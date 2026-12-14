@@ -77,7 +77,9 @@ SUMMARY: Final = re.compile(
     MULTILINE,
 )
 RUNNING: Final = re.compile(r"^running (\d+) tests?$", MULTILINE)
-TEST_LINE: Final = re.compile(r"^test (\S+) \.\.\. (ok|FAILED|ignored).*$", MULTILINE)
+TEST_LINE: Final = re.compile(
+    r"^test (\S+) \.\.\. (ok|FAILED|ignored).*$", MULTILINE
+)
 
 type Owners = Mapping[str, FrozenOrderedSet[str]]
 
@@ -184,7 +186,9 @@ def check_owners(
         filter(
             None,
             (
-                owner_problem(candidate, rule=rule, entries=entries, owners=owners)
+                owner_problem(
+                    candidate, rule=rule, entries=entries, owners=owners
+                )
                 for candidate in candidates
                 for rule in candidate.rules
             ),
@@ -194,7 +198,9 @@ def check_owners(
     return Err(problem) if problem is not None else Ok(None)
 
 
-def owned(candidate: Candidate, *, entry: str, owners: Owners) -> FrozenOrderedSet[str]:
+def owned(
+    candidate: Candidate, *, entry: str, owners: Owners
+) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
         rule
         for rule in candidate.rules
@@ -206,7 +212,9 @@ def others(
     candidate: Candidate, *, entry: str, entries: Sequence[str]
 ) -> FrozenList[str]:
     return FrozenList(
-        other for other in entries if other != entry and other in candidate.entries
+        other
+        for other in entries
+        if other != entry and other in candidate.entries
     )
 
 
@@ -239,7 +247,9 @@ def first_dependent(
                     return Ok(
                         Proven(
                             vector=candidate.id,
-                            shared_with=others(candidate, entry=entry, entries=entries),
+                            shared_with=others(
+                                candidate, entry=entry, entries=entries
+                            ),
                         )
                     )
                 case _:
@@ -357,7 +367,9 @@ def suite_counts(printed: str) -> Result[SuiteCounts, str]:
     )
     total = passed + failed + ignored + measured
     if passed + failed == 0 or int(started.group(1)) != total:
-        return Err("the runner did not execute a nonempty consistent test suite")
+        return Err(
+            "the runner did not execute a nonempty consistent test suite"
+        )
     return Ok(
         SuiteCounts(
             status=summary.group(1),
@@ -371,7 +383,8 @@ def suite_counts(printed: str) -> Result[SuiteCounts, str]:
 
 def ran_alone(printed: str, *, counts: SuiteCounts, selected: str) -> bool:
     names = FrozenList(
-        (found.group(1), found.group(2)) for found in TEST_LINE.finditer(printed)
+        (found.group(1), found.group(2))
+        for found in TEST_LINE.finditer(printed)
     )
     verdict = "ok" if counts.status == "ok" else "FAILED"
     alone = FrozenList(((selected, verdict),))
@@ -388,7 +401,9 @@ def completion(
 ) -> Result[bool, str]:
     passed = counts.status == "ok" and counts.failed == 0 and returncode == 0
     failed = (
-        counts.status == "FAILED" and counts.failed > 0 and returncode == failure_code
+        counts.status == "FAILED"
+        and counts.failed > 0
+        and returncode == failure_code
     )
     if passed == failed:
         return Err("test completion and process status disagree")
@@ -411,7 +426,9 @@ def completed_test(
                 return Err(
                     "the exact selected direct-vector test did not execute alone"
                 )
-            return completion(counts, returncode=returncode, failure_code=failure_code)
+            return completion(
+                counts, returncode=returncode, failure_code=failure_code
+            )
         case Err(message):
             return Err(message)
         case _:
@@ -446,17 +463,19 @@ def verdict_line(entry: str, *, domain_name: str, verdict: Verdict) -> str:
 
 
 def report(domain_name: str, *, verdicts: Mapping[str, Verdict]) -> Report:
-    proven = sum(1 for verdict in verdicts.values() if isinstance(verdict, Proven))
-    unproven = sum(1 for verdict in verdicts.values() if isinstance(verdict, Unproven))
-    lines = FrozenList(
-        (
-            *(
-                verdict_line(entry, domain_name=domain_name, verdict=verdict)
-                for entry, verdict in verdicts.items()
-            ),
-            f"adjusted: {domain_name}: {proven} of {len(verdicts)} Parameter entries have a vector that fails when its owned overrides are removed",
-        )
+    proven = sum(
+        1 for verdict in verdicts.values() if isinstance(verdict, Proven)
     )
+    unproven = sum(
+        1 for verdict in verdicts.values() if isinstance(verdict, Unproven)
+    )
+    lines = FrozenList((
+        *(
+            verdict_line(entry, domain_name=domain_name, verdict=verdict)
+            for entry, verdict in verdicts.items()
+        ),
+        f"adjusted: {domain_name}: {proven} of {len(verdicts)} Parameter entries have a vector that fails when its owned overrides are removed",
+    ))
     return Report(lines=lines, unproven=unproven)
 
 
@@ -470,12 +489,13 @@ def missing(name: str, *, spec: str, candidates: Sequence[Candidate]) -> Report:
         entry for candidate in candidates for entry in candidate.entries
     )
     without = FrozenList(entry for entry in entries if entry not in adjusted)
-    lines = FrozenList(
+    lines = FrozenList((
+        *(
+            f"adjusted: {name}: {entry} has no adjusted vector"
+            for entry in without
+        ),
         (
-            *(f"adjusted: {name}: {entry} has no adjusted vector" for entry in without),
-            (
-                f"adjusted: {name}: {len(entries) - len(without)} of {len(entries)} Parameter entries have an adjusted vector"
-            ),
-        )
-    )
+            f"adjusted: {name}: {len(entries) - len(without)} of {len(entries)} Parameter entries have an adjusted vector"
+        ),
+    ))
     return Report(lines=lines, unproven=len(without))

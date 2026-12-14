@@ -53,7 +53,9 @@ class Policy:
 
     def domains(self, krate: str) -> FrozenList[str]:
         housed = FrozenList(
-            domain for domain, home in self.model_crates.items() if home == krate
+            domain
+            for domain, home in self.model_crates.items()
+            if home == krate
         )
         own = FrozenList((krate.replace("_", "-"),))
         return FrozenList() if krate == "types" else housed or own
@@ -67,10 +69,14 @@ class Crate:
     sources: Sequence[tuple[str, str]]
 
 
-def normal_step(parts: Sequence[str] | None, part: str) -> FrozenList[str] | None:
+def normal_step(
+    parts: Sequence[str] | None, part: str
+) -> FrozenList[str] | None:
     if parts is None or part == "/" or (part == ".." and not parts):
         return None
-    return FrozenList(parts[:-1]) if part == ".." else FrozenList((*parts, part))
+    return (
+        FrozenList(parts[:-1]) if part == ".." else FrozenList((*parts, part))
+    )
 
 
 def normal(path: str) -> str | None:
@@ -100,24 +106,24 @@ def approval_line(
         case []:
             return None
         case [name, kinds, features]:
-            return approval_row(name, kinds=kinds, features=features, pinned=pinned)
+            return approval_row(
+                name, kinds=kinds, features=features, pinned=pinned
+            )
         case _:
             return f"allowed_deps.txt: `{line}` is not three columns"
 
 
 def denied_lints(workspace: WorkspaceTable) -> FrozenOrderedSet[str]:
     tables = (("", workspace.lints.rust), ("clippy::", workspace.lints.clippy))
-    return FrozenOrderedSet(
-        (
-            "warnings",
-            *(
-                f"{prefix}{name}"
-                for prefix, lints in tables
-                for name, value in lints.items()
-                if lint_level(value) in DENIED_LEVELS
-            ),
-        )
-    )
+    return FrozenOrderedSet((
+        "warnings",
+        *(
+            f"{prefix}{name}"
+            for prefix, lints in tables
+            for name, value in lints.items()
+            if lint_level(value) in DENIED_LEVELS
+        ),
+    ))
 
 
 def policy(
@@ -126,12 +132,15 @@ def policy(
     rows = FrozenList(
         row
         for line in allowed.splitlines()
-        if (row := approval_line(line, pinned=workspace.dependencies)) is not None
+        if (row := approval_line(line, pinned=workspace.dependencies))
+        is not None
     )
     error = next((row for row in rows if isinstance(row, str)), None)
     if error is not None:
         return error
-    approved = FrozenOrderedDict(row for row in rows if not isinstance(row, str))
+    approved = FrozenOrderedDict(
+        row for row in rows if not isinstance(row, str)
+    )
     return Policy(
         denied=denied_lints(workspace),
         approved=approved,
@@ -184,10 +193,14 @@ def approval_findings(
 ) -> Iterator[Finding]:
     table = found.table
     if table.version != approval.version or kind not in approval.kinds:
-        detail = f"{name}: {kind} dependency requires approval at its exact version"
+        detail = (
+            f"{name}: {kind} dependency requires approval at its exact version"
+        )
         yield Finding(path="", tag="dep-registry", detail=detail)
     for key in found.extra:
-        detail = f"{name}: the key `{key}` is not allowed on a registry dependency"
+        detail = (
+            f"{name}: the key `{key}` is not allowed on a registry dependency"
+        )
         yield Finding(path="", tag="dep-registry", detail=detail)
     yield from (
         Finding(
@@ -215,7 +228,9 @@ def registry_findings(
         detail = f"{name}: {package} is not in allowed_deps.txt"
         yield Finding(path="", tag="dep-registry", detail=detail)
     else:
-        yield from approval_findings(name, kind=kind, found=found, approval=approval)
+        yield from approval_findings(
+            name, kind=kind, found=found, approval=approval
+        )
 
 
 def dependency_findings(
@@ -230,7 +245,9 @@ def dependency_findings(
     if isinstance(found, Finding):
         yield found
     else:
-        yield from registry_findings(name, kind=kind, found=found, approved=approved)
+        yield from registry_findings(
+            name, kind=kind, found=found, approved=approved
+        )
 
 
 def manifest_findings(
@@ -240,7 +257,9 @@ def manifest_findings(
     approved: Mapping[str, Approval],
 ) -> Iterator[Finding]:
     if manifest.lints is None or manifest.lints.workspace is not True:
-        yield Finding(path="", tag="lints-key", detail="no `[lints] workspace = true`")
+        yield Finding(
+            path="", tag="lints-key", detail="no `[lints] workspace = true`"
+        )
     for deps, kind in manifest.scopes():
         for name, raw in deps.items():
             yield from dependency_findings(
@@ -252,14 +271,18 @@ def include_allowed(target: str, *, text: bool, domains: Sequence[str]) -> bool:
     spec = any(target == f"docs/behaviours/{domain}.md" for domain in domains)
     rest = target.removeprefix(f"{CLEAN}/")
     source = (
-        PurePosixPath(target).suffix == ".rs" and rest != target and "/src/" in rest
+        PurePosixPath(target).suffix == ".rs"
+        and rest != target
+        and "/src/" in rest
     )
     return text and (spec or source)
 
 
 def include_target(file: str, *, literal: str) -> str | None:
     parent = str(PurePosixPath(file).parent)
-    return normal(f"{parent}/{literal}") if not literal.startswith("/") else None
+    return (
+        normal(f"{parent}/{literal}") if not literal.startswith("/") else None
+    )
 
 
 def literal_finding(
@@ -270,9 +293,13 @@ def literal_finding(
         target, text=include.text, domains=domains
     )
     own = '" or "'.join(domains)
-    detail = f'"{include.path}" is not "{own}"\'s spec or a clean crate\'s source'
+    detail = (
+        f'"{include.path}" is not "{own}"\'s spec or a clean crate\'s source'
+    )
     return (
-        Finding(path=file, tag="include-path", detail=detail) if not allowed else None
+        Finding(path=file, tag="include-path", detail=detail)
+        if not allowed
+        else None
     )
 
 
@@ -317,12 +344,16 @@ def source_findings(
         Finding(path=file, tag=hit.tag, detail=hit.detail) for hit in found.hits
     )
     includes = (
-        include_finding(file, include=i, domains=domains) for i in found.includes
+        include_finding(file, include=i, domains=domains)
+        for i in found.includes
     )
     reads = (
-        read_finding(file, read=read, domains=domains) for read in found.vector_reads
+        read_finding(file, read=read, domains=domains)
+        for read in found.vector_reads
     )
-    yield from (finding for finding in (*includes, *reads) if finding is not None)
+    yield from (
+        finding for finding in (*includes, *reads) if finding is not None
+    )
 
 
 def source_path(path: str) -> bool:
@@ -357,7 +388,8 @@ def check_crate(
             crate.manifest, workspace=workspace, approved=policy.approved
         )
         yield from (
-            Finding(path=f"{rel}/Cargo.toml", tag=f.tag, detail=f.detail) for f in found
+            Finding(path=f"{rel}/Cargo.toml", tag=f.tag, detail=f.detail)
+            for f in found
         )
     parsed = FrozenList((path, toks(text)) for path, text in crate.sources)
     for path, tokens in parsed:

@@ -65,14 +65,18 @@ def test_spans(toks: Toks) -> Iterator[range]:
     nothing = Jump[range](found=(), resume=0)
     jumps = accumulate(
         toks.indices(),
-        lambda jump, at: jump.skipped() if jump.held(at) else test_span(toks, at=at),
+        lambda jump, at: (
+            jump.skipped() if jump.held(at) else test_span(toks, at=at)
+        ),
         initial=nothing,
     )
     return (span for jump in jumps for span in jump.found)
 
 
 def test_items(toks: Toks) -> FrozenOrderedSet[int]:
-    return FrozenOrderedSet(index for span in test_spans(toks) for index in span)
+    return FrozenOrderedSet(
+        index for span in test_spans(toks) for index in span
+    )
 
 
 @final
@@ -109,7 +113,9 @@ class Walk:
 
     def group(self, open_at: int, *, target: str) -> Iterator[Edge]:
         toks = self.toks
-        for index, depth in toks.levels(open_at + 1, end=toks.after_group(open_at) - 1):
+        for index, depth in toks.levels(
+            open_at + 1, end=toks.after_group(open_at) - 1
+        ):
             first = index == open_at + 1 or toks.text(index - 1) == ","
             if depth == 0 and first:
                 yield from self.references(index, current=target)
@@ -153,7 +159,9 @@ def grown(
 ) -> FrozenOrderedSet[str]:
     if not frontier:
         return FrozenOrderedSet(seen)
-    found = FrozenOrderedSet(edge.target for edge in edges if edge.source in frontier)
+    found = FrozenOrderedSet(
+        edge.target for edge in edges if edge.source in frontier
+    )
     return grown(
         edges,
         seen=FrozenOrderedSet((*seen, *found)),

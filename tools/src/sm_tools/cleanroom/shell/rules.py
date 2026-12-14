@@ -11,7 +11,10 @@ from sm_tools.cleanroom.core.scan import Finding, must_decode, scan, utf8
 from sm_tools.repository.shell import cargo_manifest
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.repository_data import RepositoryDataError, model_crates
-lazy from sm_tools.repository.core.cargo_manifest import Manifest, WorkspaceTable
+lazy from sm_tools.repository.core.cargo_manifest import (
+    Manifest,
+    WorkspaceTable,
+)
 
 LEXICON: Final = Path("tools/cleanroom/scan_lexicon")
 PLAN: Final = Path("docs/architecture/domains.toml")
@@ -45,7 +48,9 @@ def manifest(path: Path) -> Manifest:
 
 def workspace(path: Path) -> WorkspaceTable:
     text = read(path) if path.is_file() else ""
-    return decoded(cargo_manifest.workspace(text), str(path), refusal=UnreadableError)
+    return decoded(
+        cargo_manifest.workspace(text), str(path), refusal=UnreadableError
+    )
 
 
 def load_policy(trusted: Path) -> rules.Policy:
@@ -141,4 +146,6 @@ def listed(path: Path) -> FrozenList[Path]:
 def scan_path(lexicon: Lexicon, path: Path) -> Iterator[Finding]:
     for file in listed(path):
         text = scan_text(file, explicit=file == path)
-        yield from (scan(lexicon, path=str(file), src=text) if text is not None else ())
+        yield from (
+            scan(lexicon, path=str(file), src=text) if text is not None else ()
+        )

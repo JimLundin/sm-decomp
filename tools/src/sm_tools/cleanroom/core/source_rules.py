@@ -68,60 +68,56 @@ GROUP_STARTS: Final = FrozenOrderedSet(("{", ","))
 UNIMPORTED: Final = FrozenOrderedSet(("self", "as"))
 BOOLEANS: Final = FrozenOrderedSet(("true", "false"))
 STD: Final = FrozenOrderedSet(("std", "core", "alloc"))
-KEYWORDS: Final = FrozenOrderedSet(
-    (
-        "as",
-        "async",
-        "await",
-        "break",
-        "const",
-        "continue",
-        "dyn",
-        "else",
-        "enum",
-        "extern",
-        "fn",
-        "for",
-        "if",
-        "impl",
-        "in",
-        "let",
-        "loop",
-        "match",
-        "mod",
-        "move",
-        "mut",
-        "pub",
-        "ref",
-        "return",
-        "static",
-        "struct",
-        "trait",
-        "type",
-        "union",
-        "unsafe",
-        "use",
-        "where",
-        "while",
-        "yield",
-    )
-)
-SUFFIXES: Final = FrozenList(
-    (
-        "i8",
-        "i16",
-        "i32",
-        "i64",
-        "i128",
-        "isize",
-        "u8",
-        "u16",
-        "u32",
-        "u64",
-        "u128",
-        "usize",
-    )
-)
+KEYWORDS: Final = FrozenOrderedSet((
+    "as",
+    "async",
+    "await",
+    "break",
+    "const",
+    "continue",
+    "dyn",
+    "else",
+    "enum",
+    "extern",
+    "fn",
+    "for",
+    "if",
+    "impl",
+    "in",
+    "let",
+    "loop",
+    "match",
+    "mod",
+    "move",
+    "mut",
+    "pub",
+    "ref",
+    "return",
+    "static",
+    "struct",
+    "trait",
+    "type",
+    "union",
+    "unsafe",
+    "use",
+    "where",
+    "while",
+    "yield",
+))
+SUFFIXES: Final = FrozenList((
+    "i8",
+    "i16",
+    "i32",
+    "i64",
+    "i128",
+    "isize",
+    "u8",
+    "u16",
+    "u32",
+    "u64",
+    "u128",
+    "usize",
+))
 FLOATS: Final = FrozenList(("f32", "f64"))
 RADIX_PREFIXES: Final = ("0x", "0o", "0b")
 LOCAL_STARTS: Final = FrozenOrderedSet("abcdefghijklmnopqrstuvwxyz_")
@@ -134,12 +130,12 @@ MIN_LOOKUP_ROWS: Final = 2
 
 def check(toks: Toks, *, test_file: bool, denied: Container[str]) -> Source:
     return Source(
-        hits=FrozenList(
-            (
-                *renames(toks),
-                *lints(toks, region=regions(toks), test_file=test_file, denied=denied),
-            )
-        ),
+        hits=FrozenList((
+            *renames(toks),
+            *lints(
+                toks, region=regions(toks), test_file=test_file, denied=denied
+            ),
+        )),
         includes=FrozenList(includes(toks)),
         vector_reads=FrozenList(vector_reads(toks)),
     )
@@ -184,7 +180,9 @@ def std_hits(toks: Toks, *, at: int) -> Iterator[Hit]:
     first, second, third, fourth = (toks.text(at + k) for k in range(4))
     if (first, second) == ("std", "as") and toks.word(at + 2):
         yield Hit(tag="std-alias", detail=f"std as {third}")
-    if (first, second, third) == ("std", "::", "{") and std_group_renamed(toks, at=at):
+    if (first, second, third) == ("std", "::", "{") and std_group_renamed(
+        toks, at=at
+    ):
         yield Hit(tag="std-alias", detail="std::{self as ..}")
     if (first, second, third) == ("std", "::", "$") and toks.word(at + 3):
         yield Hit(tag="std-macro-ident", detail=f"std::${fourth}")
@@ -227,7 +225,9 @@ def include_at(toks: Toks, *, at: int) -> Include:
 
 def includes(toks: Toks) -> Iterator[Include]:
     return (
-        include_at(toks, at=at) for at in toks.indices() if include_call(toks, at=at)
+        include_at(toks, at=at)
+        for at in toks.indices()
+        if include_call(toks, at=at)
     )
 
 
@@ -310,20 +310,20 @@ def ends_item(toks: Toks, *, previous: int) -> bool:
     )
 
 
-def value_spans(toks: Toks, *, at: int, value: tuple[int, int]) -> FrozenList[Span]:
+def value_spans(
+    toks: Toks, *, at: int, value: tuple[int, int]
+) -> FrozenList[Span]:
     equals, stop = value
     logic = Parser(toks=toks, limit=stop).behaviour(equals + 1)
-    return FrozenList(
-        (
-            Span(start=at, end=equals + 1, region=Region.TYPES),
-            Span(
-                start=equals + 1,
-                end=stop,
-                region=Region.LOGIC if logic else Region.DATA,
-            ),
-            Span(start=stop, end=stop + 1, region=Region.TYPES),
-        )
-    )
+    return FrozenList((
+        Span(start=at, end=equals + 1, region=Region.TYPES),
+        Span(
+            start=equals + 1,
+            end=stop,
+            region=Region.LOGIC if logic else Region.DATA,
+        ),
+        Span(start=stop, end=stop + 1, region=Region.TYPES),
+    ))
 
 
 def value_item(toks: Toks, *, at: int) -> tuple[int, int] | None:
@@ -334,9 +334,9 @@ def value_item(toks: Toks, *, at: int) -> tuple[int, int] | None:
 def item_spans(toks: Toks, *, at: int, previous: int) -> FrozenList[Span]:
     item = toks.word(at) and ends_item(toks, previous=previous)
     if item and toks.text(at) in TYPE_ITEMS:
-        return FrozenList(
-            (Span(start=at, end=toks.after_item(at), region=Region.TYPES),)
-        )
+        return FrozenList((
+            Span(start=at, end=toks.after_item(at), region=Region.TYPES),
+        ))
     value = value_item(toks, at=at) if item else None
     if value is not None:
         return value_spans(toks, at=at, value=value)
@@ -349,9 +349,9 @@ def spans_at(toks: Toks, *, at: int, previous: int) -> FrozenList[Span]:
         end = toks.after_item(at + CFG_TEST_LENGTH)
         return FrozenList((Span(start=at, end=end, region=Region.TEST),))
     if open_at is not None:
-        return FrozenList(
-            (Span(start=at, end=toks.after_group(open_at), region=Region.ATTR),)
-        )
+        return FrozenList((
+            Span(start=at, end=toks.after_group(open_at), region=Region.ATTR),
+        ))
     return item_spans(toks, at=at, previous=previous)
 
 
@@ -387,16 +387,14 @@ def regions(toks: Toks) -> Mapping[int, Region]:
         if index < toks.size
     )
     data = FrozenList(lookups(toks, region=region))
-    return FrozenOrderedDict(
-        (
-            *region.items(),
-            *(
-                (index, Region.DATA)
-                for start, end in data
-                for index in range(start, min(end, toks.size))
-            ),
-        )
-    )
+    return FrozenOrderedDict((
+        *region.items(),
+        *(
+            (index, Region.DATA)
+            for start, end in data
+            for index in range(start, min(end, toks.size))
+        ),
+    ))
 
 
 @final
@@ -424,7 +422,9 @@ def _advanced(state: Loop, *, step: Callable[[int], Loop]) -> Loop:
             assert_never(state)
 
 
-def _repeated(start: int, *, step: Callable[[int], Loop], limit: int) -> int | None:
+def _repeated(
+    start: int, *, step: Callable[[int], Loop], limit: int
+) -> int | None:
     states = accumulate(
         range(limit - start + 2),
         lambda state, _: _advanced(state, step=step),
@@ -433,11 +433,15 @@ def _repeated(start: int, *, step: Callable[[int], Loop], limit: int) -> int | N
     return next((state.at for state in states if isinstance(state, Done)), None)
 
 
-def _otherwise(found: int | None, *, then: Callable[[], int | None]) -> int | None:
+def _otherwise(
+    found: int | None, *, then: Callable[[], int | None]
+) -> int | None:
     return found if found is not None else then()
 
 
-def _after(found: int | None, *, step: Callable[[int], int | None]) -> int | None:
+def _after(
+    found: int | None, *, step: Callable[[int], int | None]
+) -> int | None:
     return step(found) if found is not None else None
 
 
@@ -501,7 +505,9 @@ class Parser:
         return self.named(at)
 
     def starts_path(self, at: int) -> bool:
-        return self.tok(at, kind=Kind.WORD) or self.tok(at, kind=Kind.PUNCT, text="::")
+        return self.tok(at, kind=Kind.WORD) or self.tok(
+            at, kind=Kind.PUNCT, text="::"
+        )
 
     def named(self, at: int) -> int | None:
         if not self.starts_path(at):
@@ -516,13 +522,17 @@ class Parser:
         return at
 
     def name(self, at: int) -> int | None:
-        found = self.tok(at, kind=Kind.WORD) and self.toks.text(at) not in KEYWORDS
+        found = (
+            self.tok(at, kind=Kind.WORD) and self.toks.text(at) not in KEYWORDS
+        )
         return at + 1 if found else None
 
     def path(self, at: int) -> int | None:
         colons = self.take(at, kind=Kind.PUNCT, text="::")
         start = colons if colons is not None else at
-        return _after(self.name(start), step=lambda end: path_rest(self, at=end))
+        return _after(
+            self.name(start), step=lambda end: path_rest(self, at=end)
+        )
 
     def range_end(self, at: int) -> int | None:
         literal = self.literal(at)
@@ -586,10 +596,14 @@ def path_rest(parser: Parser, *, at: int) -> int | None:
     colons = parser.take(at, kind=Kind.PUNCT, text="::")
     if colons is None:
         return at
-    return _after(parser.name(colons), step=lambda end: path_rest(parser, at=end))
+    return _after(
+        parser.name(colons), step=lambda end: path_rest(parser, at=end)
+    )
 
 
-def _items_step(parser: Parser, *, at: int, item: Callable[[int], int | None]) -> Loop:
+def _items_step(
+    parser: Parser, *, at: int, item: Callable[[int], int | None]
+) -> Loop:
     closed = parser.close(at)
     if closed is not None:
         return Done(at=closed)
@@ -597,7 +611,9 @@ def _items_step(parser: Parser, *, at: int, item: Callable[[int], int | None]) -
     if found is None:
         return Done(at=None)
     comma = parser.take(found, kind=Kind.PUNCT, text=",")
-    return Going(at=comma) if comma is not None else Done(at=parser.close(found))
+    return (
+        Going(at=comma) if comma is not None else Done(at=parser.close(found))
+    )
 
 
 def fields_step(parser: Parser, *, at: int) -> Loop:
@@ -689,10 +705,14 @@ def row(toks: Toks, *, start: int, end: int) -> tuple[int, int] | None:
         and not Parser(toks=toks, limit=end).behaviour(value)
         and not names_local(toks, start=value, end=end)
     )
-    return (value, end) if data and pattern(toks, start=start, end=arrow) else None
+    return (
+        (value, end) if data and pattern(toks, start=start, end=arrow) else None
+    )
 
 
-def rows(toks: Toks, *, start: int, end: int) -> FrozenList[tuple[int, int]] | None:
+def rows(
+    toks: Toks, *, start: int, end: int
+) -> FrozenList[tuple[int, int]] | None:
     found = FrozenList(
         row(toks, start=part, end=stop)
         for part, stop in split_top(toks, start=start, end=end, separator=",")
@@ -723,7 +743,9 @@ def lookup(toks: Toks, *, at: int) -> FrozenList[tuple[int, int]] | None:
     return None
 
 
-def lookups(toks: Toks, *, region: Mapping[int, Region]) -> Iterator[tuple[int, int]]:
+def lookups(
+    toks: Toks, *, region: Mapping[int, Region]
+) -> Iterator[tuple[int, int]]:
     for at in toks.indices():
         if region.get(at) == Region.LOGIC and toks.word(at):
             yield from lookup(toks, at=at) or ()
@@ -752,7 +774,11 @@ def lint_names(toks: Toks, *, start: int, end: int) -> Iterator[str]:
 
 
 def lint_level(toks: Toks, *, at: int) -> bool:
-    return toks.word(at) and toks.text(at) in LINT_LEVELS and toks.text(at + 1) == "("
+    return (
+        toks.word(at)
+        and toks.text(at) in LINT_LEVELS
+        and toks.text(at + 1) == "("
+    )
 
 
 def denied_lints(
@@ -815,7 +841,9 @@ def group_name(toks: Toks, *, index: int, depth: int) -> bool:
 def group_names(toks: Toks, *, open_at: int) -> str:
     names = FrozenList(
         toks.text(index)
-        for index, depth in toks.levels(open_at + 1, end=toks.after_group(open_at) - 1)
+        for index, depth in toks.levels(
+            open_at + 1, end=toks.after_group(open_at) - 1
+        )
         if group_name(toks, index=index, depth=depth)
     )
     return f"{{{', '.join(names)}}}" if names else ""
@@ -842,7 +870,9 @@ def enum_path(toks: Toks, *, index: int) -> bool:
 def variant_imports(toks: Toks, *, at: int) -> Iterator[Hit]:
     for index in toks.indices(at + 1, end=use_end(toks, at=at)):
         names = (
-            imported_names(toks, at=index + 2) if enum_path(toks, index=index) else ""
+            imported_names(toks, at=index + 2)
+            if enum_path(toks, index=index)
+            else ""
         )
         if names:
             yield Hit(
@@ -892,7 +922,9 @@ def code_hits(toks: Toks, *, at: int, region: Region | None) -> Iterator[Hit]:
     if toks.word(at) and toks.text(at) == "use" and toks.text(at + 1) != "<":
         yield from variant_imports(toks, at=at)
     if magic(toks, at=at, region=region):
-        yield Hit(tag="magic-literal", detail=f"line {toks.line(at)}: {toks.text(at)}")
+        yield Hit(
+            tag="magic-literal", detail=f"line {toks.line(at)}: {toks.text(at)}"
+        )
 
 
 def lint_step(
@@ -908,10 +940,16 @@ def lint_step(
     open_at = toks.attribute_at(at)
     if open_at is not None:
         end = toks.after_group(open_at)
-        hits = lint_attr(toks, start=at, end=end, denied=denied) if not in_test else ()
+        hits = (
+            lint_attr(toks, start=at, end=end, denied=denied)
+            if not in_test
+            else ()
+        )
         return Jump(found=FrozenList(hits), resume=end)
     return Jump(
-        found=FrozenList(code_hits(toks, at=at, region=here) if not in_test else ()),
+        found=FrozenList(
+            code_hits(toks, at=at, region=here) if not in_test else ()
+        ),
         resume=at + 1,
     )
 
