@@ -375,7 +375,9 @@ def build_executable(
     packages = workspace_packages(root, cargo)
     match packages.get(root.resolve() / "crates/verify"):
         case str() as verify:
-            requested = CargoTarget(package_id=verify, name="replay", kind="bin", test=False)
+            requested = CargoTarget(
+                package_id=verify, name="replay", kind="bin", test=False
+            )
         case _:
             message = "the workspace has no verify package"
             raise ValueError(message)
@@ -417,7 +419,11 @@ def replay_dependencies(tree: Path, *, locked: bool) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
         map(
             described,
-            closure(graph(tree, locked=locked), names=REPLAY_PACKAGES, kinds=REPLAY_EDGES),
+            closure(
+                graph(tree, locked=locked),
+                names=REPLAY_PACKAGES,
+                kinds=REPLAY_EDGES,
+            ),
         )
     )
 
@@ -681,8 +687,23 @@ def selectable_build[V](
     return used
 
 
+class SelectableBuilder[V](Protocol):
+    def __call__(
+        self,
+        root: Path,
+        *,
+        inputs: FrozenInputs,
+        loaded: Manifest,
+        use: Callable[[SelectableTree], V],
+    ) -> V: ...
+
+
 def run_selectable(
-    root: Path, *, inputs: FrozenInputs, loaded: Manifest
+    root: Path,
+    *,
+    inputs: FrozenInputs,
+    loaded: Manifest,
+    builder: SelectableBuilder[FrozenList[str]] = selectable_build,
 ) -> int:
     started = perf_counter()
 
@@ -694,7 +715,7 @@ def run_selectable(
             workers=len(sched_getaffinity(0)),
         )
 
-    failures = selectable_build(root, inputs=inputs, loaded=loaded, use=replay)
+    failures = builder(root, inputs=inputs, loaded=loaded, use=replay)
     elapsed = perf_counter() - started
     shown(timing(f"selectable faults={len(loaded.faults)}", seconds=elapsed))
     if failures:
@@ -707,10 +728,14 @@ def built(_selectable: SelectableTree) -> int:
 
 
 def build_selectable(
-    root: Path, *, inputs: FrozenInputs, loaded: Manifest
+    root: Path,
+    *,
+    inputs: FrozenInputs,
+    loaded: Manifest,
+    builder: SelectableBuilder[int] = selectable_build,
 ) -> int:
     started = perf_counter()
-    status = selectable_build(root, inputs=inputs, loaded=loaded, use=built)
+    status = builder(root, inputs=inputs, loaded=loaded, use=built)
     elapsed = perf_counter() - started
     shown(timing("selectable build", seconds=elapsed))
     return status
