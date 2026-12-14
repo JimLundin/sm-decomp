@@ -38,15 +38,17 @@ fn supplied_draws() -> Result<(), Box<dyn std::error::Error>> {
     let mut completed = BTreeMap::<String, RandomSequence>::new();
     for vector in vectors()? {
         let initial = match &vector.continues {
+            None => vector.before,
             Some(previous) => {
-                let saved = *completed.get(previous).ok_or_else(|| {
-                    format!("{}: continuation {previous} has not completed", vector.id)
-                })?;
+                let Some(&saved) = completed.get(previous) else {
+                    let message =
+                        format!("{}: continuation {previous} has not completed", vector.id);
+                    return Err(message.into());
+                };
                 let mut carried = saved;
                 assert_draw(&vector, &mut carried);
                 saved
             }
-            None => vector.before,
         };
         let mut sequence = toml::from_str(&toml::to_string(&initial)?)?;
         assert_draw(&vector, &mut sequence);
