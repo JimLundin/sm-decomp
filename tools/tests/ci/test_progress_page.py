@@ -38,15 +38,15 @@ def held(*runs: tuple[int, int]) -> FrozenList[FrameSpan]:
 def test_the_movies_cells_draw_each_frame_once_in_order() -> None:
     for total in (15_196, MOVIE_CELLS, 1_000, 7):
         cells = FrozenList(
-            cell_frames(cell, total) for cell in range(MOVIE_CELLS)
+            cell_frames(cell, total=total) for cell in range(MOVIE_CELLS)
         )
         firsts = FrozenList(first for first, _ in cells)
         following = FrozenList((1, *(last + 1 for _, last in cells[:-1])))
         assert firsts == following, total
         *_, (_, last) = cells
         assert last == total
-    assert cell_frames(0, 15_196) == (1, 379)
-    assert cell_frames(39, 15_196) == (14_817, 15_196)
+    assert cell_frames(0, total=15_196) == (1, 379)
+    assert cell_frames(39, total=15_196) == (14_817, 15_196)
 
 
 @pytest.mark.parametrize(
@@ -64,33 +64,43 @@ def test_the_movies_cells_draw_each_frame_once_in_order() -> None:
 def test_percentages_round_down_to_a_tenth(
     frames: int, total: int, shown: str
 ) -> None:
-    assert percent(frames, total) == shown
+    assert percent(frames, total=total) == shown
 
 
 def test_a_bar_fills_its_share_of_the_total() -> None:
-    assert bar(0, 15_196, 40) == "░" * 40
-    assert bar(2_136, 15_196, 40).startswith("█████░")
-    assert bar(1, 15_196, 40).count("█") == 1
-    assert bar(15_195, 15_196, 40).count("█") == 39
-    assert bar(15_196, 15_196, 40) == "█" * 40
-    assert bar(0, 0, 40) == "░" * 40
+    assert bar(0, total=15_196, cells=40) == "░" * 40
+    assert bar(2_136, total=15_196, cells=40).startswith("█████░")
+    assert bar(1, total=15_196, cells=40).count("█") == 1
+    assert bar(15_195, total=15_196, cells=40).count("█") == 39
+    assert bar(15_196, total=15_196, cells=40) == "█" * 40
+    assert bar(0, total=0, cells=40) == "░" * 40
 
 
 def test_the_headline_draws_each_cell_as_most_of_its_frames() -> None:
-    drawn = headline(held((0, 25), (50, 14), (100, 4)), 400, 25)
+    drawn = headline(
+        held((0, 25), (50, 14), (100, 4)), total=400, from_power_on=25
+    )
     assert drawn == "██░░░▓" + "░" * (MOVIE_CELLS - 6)
-    assert headline(held((0, 6), (5, 10)), 400, 6).startswith("█")
-    assert headline(held((0, 4), (4, 10)), 400, 4).startswith("▓")
-    assert headline(held((0, 5), (5, 5)), 400, 5).startswith("▓")
-    assert headline([], 400, 0) == "░" * 40
+    assert headline(
+        held((0, 6), (5, 10)), total=400, from_power_on=6
+    ).startswith("█")
+    assert headline(
+        held((0, 4), (4, 10)), total=400, from_power_on=4
+    ).startswith("▓")
+    assert headline(
+        held((0, 5), (5, 5)), total=400, from_power_on=5
+    ).startswith("▓")
+    assert headline([], total=400, from_power_on=0) == "░" * 40
 
 
 def test_the_headline_fills_only_when_the_movie_is_whole() -> None:
     most = FrozenList((cell * 10, 6) for cell in range(40))
-    assert headline(held(*most), 400, 0) == "░" + "▓" * 39
+    assert headline(held(*most), total=400, from_power_on=0) == "░" + "▓" * 39
     fewer = FrozenList((cell * 10, 5 if cell == 3 else 6) for cell in range(40))
-    assert headline(held(*fewer), 400, 0) == "▓▓▓░" + "▓" * 36
-    assert headline(held((0, 400)), 400, 400) == "█" * 40
+    assert (
+        headline(held(*fewer), total=400, from_power_on=0) == "▓▓▓░" + "▓" * 36
+    )
+    assert headline(held((0, 400)), total=400, from_power_on=400) == "█" * 40
 
 
 def three() -> FrozenList[Stretch]:
@@ -109,7 +119,8 @@ def from_power_on(frames: int) -> PlayedRun:
 
 def table(runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()) -> str:
     return stretch_table(
-        measure(Milestone("M", "any", "any:1"), 400, three(), runs), admitted
+        measure(Milestone("M", "any", "any:1"), 400, three(), runs),
+        admitted=admitted,
     )
 
 
@@ -215,7 +226,7 @@ def test_the_committed_stretches_render_without_cargo() -> None:
     assert stretch_gap(three(), 400) is None
     progress = read_progress(ROOT)
     assert progress_markdown(progress).startswith("The milestone is **")
-    table = stretch_table(progress, read_admitted(ROOT))
+    table = stretch_table(progress, admitted=read_admitted(ROOT))
     assert table.startswith("### By stretch\n")
     assert table.count("/issues/") == len(progress.stretches)
 
@@ -224,7 +235,7 @@ def frontier(runs: Sequence[PlayedRun], admitted: Sequence[Admitted]) -> str:
     progress = measure(
         Milestone("Through Ceres", "any", "any:1"), 400, three(), runs
     )
-    return frontier_markdown(progress, admitted)
+    return frontier_markdown(progress, admitted=admitted)
 
 
 def stopped(cut: int) -> PlayedRun:
@@ -283,7 +294,7 @@ def test_the_headline_without_a_stop() -> None:
 def test_the_committed_headline_names_the_milestone_and_its_borrowing() -> None:
     progress = read_progress(ROOT)
     admitted = read_admitted(ROOT)
-    page = frontier_markdown(progress, admitted)
+    page = frontier_markdown(progress, admitted=admitted)
     assert page.startswith(f"### {progress.name}\n")
     held = progress.from_power_on
     assert (
@@ -301,7 +312,7 @@ def timeline(
     runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()
 ) -> str:
     progress = measure(Milestone("M", "any", "any:1"), 400, three(), runs)
-    return timeline_markdown(progress, admitted)
+    return timeline_markdown(progress, admitted=admitted)
 
 
 def seeded(seed: int, frames: int) -> PlayedRun:
@@ -360,12 +371,12 @@ def test_a_run_without_held_frames_shows_only_its_stop() -> None:
         Milestone("M", "any", "any:1"), 400, three(), FrozenList((stopped(1),))
     )
     (run,) = progress.runs
-    assert run_span(run, 400, borrowing=False) == "┃" + "·" * 39
+    assert run_span(run, total=400, borrowing=False) == "┃" + "·" * 39
 
 
 def test_the_committed_timeline_draws_every_run() -> None:
     progress = read_progress(ROOT)
-    page = timeline_markdown(progress, read_admitted(ROOT))
+    page = timeline_markdown(progress, admitted=read_admitted(ROOT))
     first, *rest = spans(page)
     assert len(rest) == len(progress.runs) - 1
     assert first.startswith(("█", "▒"))

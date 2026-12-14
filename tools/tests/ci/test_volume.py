@@ -1,15 +1,17 @@
-import json
+from json import dumps
 from pathlib import PurePosixPath
+from shutil import which
+from typing import Final
 lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run
 from standards_rust.rules.cargo import Package
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.volume import change, counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts
-from sm_tools.repository.core.files import pinned, tagged, wrong_scc
+from sm_tools.repository.core.files import Counts, pinned, tagged, wrong_scc
 from sm_tools.repository.shell import inventory
 from sm_tools.repository.shell.cargo_graph import (
     IncompleteGraphError,
@@ -17,59 +19,75 @@ from sm_tools.repository.shell.cargo_graph import (
 )
 from sm_tools.repository.shell.inventory import worktree_paths
 from sm_tools.shell.git import git
-from sm_tools.shell.process import CompletedProcess
 lazy from sm_tools.repository.core.cargo_graph import Graph
-lazy from sm_tools.repository.core.files import Counts
 
 
 def graph(root: str) -> Graph:
-    members = {
+    members = FrozenOrderedDict({
         "app": ("crates/app", (("game", None), ("vectors", "dev"))),
         "game": ("crates/game", (("types", None), ("serde", None))),
         "types": ("crates/clean/types", ()),
         "vectors": ("crates/vectors", (("game", None),)),
-    }
-    packages = [
-        {
+    })
+    packages = FrozenList(
+        FrozenOrderedDict({
             "name": name,
             "id": name,
             "version": "0.1.0",
             "manifest_path": f"/repo/{path}/Cargo.toml",
-        }
-        for name, (path, _) in members.items()
-    ]
-    nodes = [
-        {
-            "id": name,
-            "deps": [
-                {"pkg": other, "dep_kinds": [{"kind": kind}]}
-                for other, kind in edges
-            ],
-        }
-        for name, (_, edges) in members.items()
-    ]
-    serde = {"name": "serde", "id": "serde", "version": "1.0.229"}
-    return read_graph(
-        json.dumps({
-            "workspace_root": root,
-            "workspace_members": list(members),
-            "packages": [*packages, {**serde, "source": "registry"}],
-            "resolve": {"nodes": [*nodes, {"id": "serde"}]},
         })
+        for name, (path, _) in members.items()
+    )
+    nodes = FrozenList(
+        FrozenOrderedDict({
+            "id": name,
+            "deps": FrozenList(
+                FrozenOrderedDict({
+                    "pkg": other,
+                    "dep_kinds": FrozenList((
+                        FrozenOrderedDict({"kind": kind}),
+                    )),
+                })
+                for other, kind in edges
+            ),
+        })
+        for name, (_, edges) in members.items()
+    )
+    serde = FrozenOrderedDict({
+        "name": "serde",
+        "id": "serde",
+        "version": "1.0.229",
+    })
+    return read_graph(
+        dumps(
+            FrozenOrderedDict({
+                "workspace_root": root,
+                "workspace_members": FrozenList(members),
+                "packages": FrozenList((
+                    *packages,
+                    FrozenOrderedDict({**serde, "source": "registry"}),
+                )),
+                "resolve": FrozenOrderedDict({
+                    "nodes": FrozenList((
+                        *nodes,
+                        FrozenOrderedDict({"id": "serde"}),
+                    ))
+                }),
+            }),
+            default=dict,
+        )
     )
 
 
 def test_cargo_metadata_names_the_first_node_without_a_package() -> None:
-    source = json.dumps({
-        "packages": [{"id": "app", "name": "app"}],
-        "resolve": {"nodes": [{"id": "app"}, {"id": "z"}, {"id": "a"}]},
-    })
+    source = """{"packages": [{"id": "app", "name": "app"}],
+        "resolve": {"nodes": [{"id": "app"}, {"id": "z"}, {"id": "a"}]}}"""
     with pytest.raises(IncompleteGraphError) as failure:
         _ = read_graph(source)
     assert failure.value.node == "z"
 
 
-FILES = (
+FILES: Final = (
     ("crates/game/src/lib.rs", 10),
     ("crates/game/src/production.rs", 25),
     ("crates/clean/types/src/lib.rs", 7),
@@ -90,24 +108,21 @@ def test_the_crates_are_the_app_s_normal_and_build_workspace_closure() -> None:
 
 def test_each_crate_sums_its_own_src_files_only() -> None:
     directories = ("crates/app", "crates/clean/types", "crates/game")
-    packages = tuple(
+    packages = FrozenList(
         Package(name=path.rsplit("/", 1).pop(), path=PurePosixPath(path))
         for path in directories
     )
-    measurements: dict[str, tuple[str, Counts]] = {
-        path: (
-            "Rust",
-            {"lines": code, "code": code, "comments": 0, "blanks": 0},
-        )
+    measurements = FrozenOrderedDict(
+        (path, ("Rust", Counts(lines=code, code=code, comments=0, blanks=0)))
         for path, code in FILES
-    }
+    )
     files = tagged(
-        tuple(measurements),
+        FrozenList(measurements),
         measurements,
         packages,
         ("crates/game/src/test_target.rs",),
     )
-    lines = counted(files, directories)
+    lines = counted(files, directories=directories)
     assert lines == FrozenOrderedDict({
         "crates/app": 0,
         "crates/clean/types": 7,
@@ -118,7 +133,7 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
 def test_the_report_sums_the_binary_and_names_the_change() -> None:
     now = FrozenOrderedDict({"crates/clean/types": 7, "crates/game": 35})
     was = FrozenOrderedDict({"crates/clean/types": 5, "crates/game": 40})
-    text = report(now, ("e439baad5", was))
+    text = report(now, before=("e439baad5", was))
     lines = text.splitlines()
     assert "engine change -3 since e439baad5" in lines
     assert any(
@@ -131,27 +146,33 @@ def test_the_change_is_read_back_from_the_report() -> None:
     now = FrozenOrderedDict({"crates/game": 35})
     assert (
         change(
-            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 30})))
+            report(
+                now,
+                before=("e439baad5", FrozenOrderedDict({"crates/game": 30})),
+            )
         )
         == 5
     )
     assert (
         change(
-            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 40})))
+            report(
+                now,
+                before=("e439baad5", FrozenOrderedDict({"crates/game": 40})),
+            )
         )
         == -5
     )
-    assert change(report(now, None)) is None
+    assert change(report(now, before=None)) is None
 
 
 def test_without_a_revision_it_names_the_total_alone() -> None:
-    text = report(FrozenOrderedDict({"crates/game": 61_000}), None)
+    text = report(FrozenOrderedDict({"crates/game": 61_000}), before=None)
     *_, last = text.splitlines()
     assert last == "engine total 61000"
 
 
 def workspace(root: Path) -> None:
-    files = {
+    files = FrozenOrderedDict({
         "Cargo.toml": '[workspace]\nmembers = ["crates/*"]\nresolver = "2"',
         "crates/app/Cargo.toml": (
             '[package]\nname = "app"\nedition = "2021"\n'
@@ -160,17 +181,17 @@ def workspace(root: Path) -> None:
         "crates/app/src/main.rs": "fn main() {}",
         "crates/game/Cargo.toml": '[package]\nname = "game"\nedition = "2021"',
         "crates/game/src/lib.rs": "",
-    }
+    })
     for name, text in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         _ = path.write_text(text)
-    try:
-        locked = run("cargo", "generate-lockfile", "--offline", cwd=str(root))
-    except FileNotFoundError:
+    if which("cargo") is None:
         pytest.skip("cargo is not installed")
+    locked = run("cargo", "generate-lockfile", "--offline", cwd=str(root))
     assert locked.returncode == 0, locked.stderr
-    git(str(root), "init", "--quiet").check_returncode()
+    created = run("git", "init", "--quiet", cwd=str(root))
+    assert created.returncode == 0, created.stderr
 
 
 def test_a_checkout_reached_through_a_symlink_finds_its_crates(
@@ -180,7 +201,7 @@ def test_a_checkout_reached_through_a_symlink_finds_its_crates(
     workspace(real)
     link = tmp_path / "link"
     link.symlink_to(real, target_is_directory=True)
-    assert tuple(counts(link, "true")) == ("crates/app", "crates/game")
+    assert FrozenList(counts(link, "true")) == ("crates/app", "crates/game")
 
 
 def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
@@ -205,9 +226,9 @@ def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
 
 
 def test_a_set_without_the_app_refuses() -> None:
-    assert no_app(("crates/app", "crates/game"), "/repo") is None
-    assert no_app((), "/repo") is not None
-    assert no_app(binary(graph("/elsewhere")), "/elsewhere") is not None
+    assert no_app(("crates/app", "crates/game"), root="/repo") is None
+    assert no_app((), root="/repo") is not None
+    assert no_app(binary(graph("/elsewhere")), root="/elsewhere") is not None
 
 
 def test_only_the_pinned_scc_runs() -> None:
@@ -219,27 +240,32 @@ def test_only_the_pinned_scc_runs() -> None:
     assert wrong_scc("scc version 4.1.0\n", pinned("UV=0.13.8\n")) is not None
 
 
-@pytest.mark.parametrize(("lines", "expected"), [("1e0", 1), ("01", None)])
+@pytest.mark.parametrize(("lines", "expected"), (("1e0", 1), ("01", None)))
 def test_scc_count_grammar_and_refusal(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     lines: str,
     expected: int | None,
 ) -> None:
-    def scc_output(
-        *command: str, **_options: object
-    ) -> CompletedProcess[bytes]:
-        csv = f"Language,Provider,Lines,Code,Comments,Blanks\nRust,lib.rs,{lines},1,0,0\n"
-        return CompletedProcess(command, 0, csv.encode(), b"")
-
-    monkeypatch.setattr(inventory, "output", scc_output)
+    scc = tmp_path / "scc"
+    _ = scc.write_text(
+        f"""#!/bin/sh
+cat <<'CSV'
+Language,Provider,Lines,Code,Comments,Blanks
+Rust,lib.rs,{lines},1,0,0
+CSV
+""",
+        encoding="utf-8",
+    )
+    scc.chmod(0o755)
     if expected is None:
         with pytest.raises(SystemExit, match="scc"):
-            _ = inventory.measured(tmp_path, "scc", ["lib.rs"])
+            _ = inventory.measured(tmp_path, str(scc), ("lib.rs",))
     else:
-        assert inventory.measured(tmp_path, "scc", ["lib.rs"]) == {
+        assert inventory.measured(
+            tmp_path, str(scc), ("lib.rs",)
+        ) == FrozenOrderedDict({
             "lib.rs": (
                 "Rust",
-                {"lines": expected, "code": 1, "comments": 0, "blanks": 0},
+                Counts(lines=expected, code=1, comments=0, blanks=0),
             )
-        }
+        })
