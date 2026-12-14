@@ -75,25 +75,32 @@ fn read<T>(path: &Path, parse: impl FnOnce(&str) -> Result<T, String>) -> Result
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
+impl SharedSeed {
+    fn add_captures(self, captures: &mut BTreeMap<String, Vec<RoomSeed>>) -> Result<(), String> {
+        if self.capture.is_empty() {
+            return Err(format!(
+                "seed at frame {} has no captures",
+                self.movie_frame
+            ));
+        }
+        for (name, entry) in self.capture {
+            captures.entry(name).or_default().push(RoomSeed {
+                room_index: entry.room_index,
+                room: self.room,
+                movie_frame: self.movie_frame,
+                nmi: entry.nmi,
+            });
+        }
+        Ok(())
+    }
+}
+
 impl MovieSeeds {
     pub fn parse(text: &str) -> Result<Self, String> {
         let table: MovieTable = toml::from_str(text).map_err(|error| error.to_string())?;
         let mut captures = BTreeMap::<_, Vec<_>>::new();
         for seed in table.seed {
-            if seed.capture.is_empty() {
-                return Err(format!(
-                    "seed at frame {} has no captures",
-                    seed.movie_frame
-                ));
-            }
-            for (name, entry) in seed.capture {
-                captures.entry(name).or_default().push(RoomSeed {
-                    room_index: entry.room_index,
-                    room: seed.room,
-                    movie_frame: seed.movie_frame,
-                    nmi: entry.nmi,
-                });
-            }
+            seed.add_captures(&mut captures)?;
         }
         for (name, seeds) in &captures {
             check_indices(seeds).map_err(|error| format!("capture {name}: {error}"))?;
@@ -122,26 +129,26 @@ impl RoomSeeds {
     }
 
     pub fn read_for(path: &Path, directory: &Path) -> Result<Self, String> {
-        read(path, |text| {
-            let legacy_error = match Self::parse(text) {
-                Ok(table) => return Ok(table),
-                Err(error) => error,
-            };
-            let mut captures = MovieSeeds::parse(text)
-                .map_err(|error| {
-                    format!("capture table: {error}; standalone table: {legacy_error}")
-                })?
-                .into_captures();
-            let seed = match captures.len() {
-                1 => captures.into_values().next(),
-                _ => directory
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .and_then(|name| captures.remove(name)),
-            }
-            .ok_or_else(|| format!("no capture for directory {}", directory.display()))?;
-            Ok(Self { seed })
-        })
+        read(path, |text| Self::parse_for(text, directory))
+    }
+
+    fn parse_for(text: &str, directory: &Path) -> Result<Self, String> {
+        let legacy_error = match Self::parse(text) {
+            Ok(table) => return Ok(table),
+            Err(error) => error,
+        };
+        let mut captures = MovieSeeds::parse(text)
+            .map_err(|error| format!("capture table: {error}; standalone table: {legacy_error}"))?
+            .into_captures();
+        let seed = match captures.len() {
+            1 => captures.into_values().next(),
+            _ => directory
+                .file_name()
+                .and_then(|name| name.to_str())
+                .and_then(|name| captures.remove(name)),
+        }
+        .ok_or_else(|| format!("no capture for directory {}", directory.display()))?;
+        Ok(Self { seed })
     }
 }
 
