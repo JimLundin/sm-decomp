@@ -260,25 +260,27 @@ fn goal_after(before: &Palette, listed: Option<&Vec<IndexedGoal>>) -> Palette {
 }
 
 fn start(inputs: Option<&InputsRow>) -> Start {
-    let arrival_x = inputs.map_or(num::Wrapping(0), |row| num::Wrapping(hex(&row.arrival_x)));
-    let given = inputs.and_then(|row| row.start.as_ref());
-    Start {
-        place: given.map_or(
-            Pair {
+    let arrival_x = num::Wrapping(inputs.map(|row| hex(&row.arrival_x)).unwrap_or_default());
+    let own = || row_colours(inputs.and_then(|row| row.own.as_ref()));
+    let Some(given) = inputs.and_then(|row| row.start.as_ref()) else {
+        return Start {
+            place: Pair {
                 x: arrival_x,
                 y: num::Wrapping(0),
             },
-            |row| place(&row.place),
-        ),
-        view: given.map_or(
-            Pair {
+            view: Pair {
                 x: num::Wrapping(0),
                 y: num::Wrapping(0),
             },
-            |row| place(&row.view),
-        ),
-        station: StationId(given.map_or(0, |row| row.station)),
-        own: row_colours(inputs.and_then(|row| row.own.as_ref())),
+            station: StationId(0),
+            own: own(),
+        };
+    };
+    Start {
+        place: place(&given.place),
+        view: place(&given.view),
+        station: StationId(given.station),
+        own: own(),
     }
 }
 
@@ -318,10 +320,8 @@ fn output_mismatches(
     if status_bar_up != report.status_bar_up.is_some() {
         wrong.push(format!("status_bar_up: expected {status_bar_up}"));
     }
-    if report
-        .arrival
-        .as_ref()
-        .is_some_and(|a| a.facing != Facing::Screen)
+    if let Some(arrival) = report.arrival.as_ref()
+        && arrival.facing != Facing::Screen
     {
         wrong.push("facing: expected the screen".to_owned());
     }
@@ -402,10 +402,10 @@ fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
 }
 
 fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
-    let rules = vector
-        .rules
-        .as_ref()
-        .map_or(Rules::REFERENCE, |row| Rules { rhythm: row.rhythm });
+    let mut rules = Rules::REFERENCE;
+    if let Some(row) = vector.rules.as_ref() {
+        rules.rhythm = row.rhythm;
+    }
     let inputs = vector.inputs.as_ref();
     let suit = suit_colours(inputs.and_then(|row| row.suit.as_ref()));
     let goal_before = goal(inputs.and_then(|row| row.colours.as_ref()));
@@ -427,22 +427,25 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
         wrong.push(format!("brightness: got {:?}", report.brightness));
     }
     let output = vector.output.as_ref();
-    assert!(
-        output.is_none_or(|o| o.start.is_none()),
-        "start is for begins only"
-    );
-    assert!(
-        output.is_none_or(|o| !matches!(o.goal, Some(GoalAfter::Kept)) || o.goal_at.is_none()),
-        "a goal kept lists no goal colour"
-    );
+    if let Some(o) = output {
+        assert!(o.start.is_none(), "start is for begins only");
+        assert!(
+            !matches!(o.goal, Some(GoalAfter::Kept)) || o.goal_at.is_none(),
+            "a goal kept lists no goal colour"
+        );
+    }
     let expected_goal = goal_after(&goal_before, output.and_then(|o| o.goal_at.as_ref()));
-    let goal_now = report
-        .status_bar_up
-        .as_ref()
-        .map_or(&goal_before, |up| &up.goal);
+    let goal_now = goal_now(&report, &goal_before);
     wrong.extend(palette_mismatches("goal", &expected_goal, goal_now));
     wrong.extend(output_mismatches(output, &report, goal_now));
     wrong
+}
+
+fn goal_now<'a>(report: &'a ArrivalReport, goal_before: &'a Palette) -> &'a Palette {
+    let Some(up) = report.status_bar_up.as_ref() else {
+        return goal_before;
+    };
+    &up.goal
 }
 
 fn run(vector: &Vector) -> Vec<String> {
