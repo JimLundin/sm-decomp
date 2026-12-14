@@ -79,8 +79,15 @@ impl Passage {
         let (held, reached) = self.contents.advance(observed);
         self.contents = held;
         report.contents = reached;
-        if reached.contains(&ContentsOpportunity::RoomSet) {
-            report.music = inputs.room_music.set_requests(inputs.music_reply);
+        for opportunity in reached {
+            match opportunity {
+                ContentsOpportunity::RoomSet => report
+                    .music
+                    .extend(inputs.room_music.set_requests(inputs.music_reply)),
+                ContentsOpportunity::Population => {
+                    report.music.append(&mut self.pending_music);
+                }
+            }
         }
     }
 
