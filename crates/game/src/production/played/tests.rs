@@ -199,6 +199,7 @@ pub(super) fn world() -> data::assets::world::World {
     };
     let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
     let version = Version {
+        music: data::assets::music::room_music(0, 0),
         level: Vec::new(),
         scrolls: Vec::new(),
         tileset: data::id::TilesetId(0),

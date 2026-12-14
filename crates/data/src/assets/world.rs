@@ -93,6 +93,7 @@ pub enum Back {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Version {
+    pub music: ::rooms::doors::RoomMusic,
     pub level: Vec<Block>,
     pub scrolls: Vec<ScrollArea>,
     pub tileset: TilesetId,
