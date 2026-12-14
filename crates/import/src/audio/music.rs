@@ -112,46 +112,15 @@ impl Tracks<'_> {
         };
         let mut events = Vec::new();
         let mut timed = false;
-        loop {
-            let [opcode] = reader.take()?;
-            let event = match opcode {
-                0 => MusicEvent::Complete,
-                1..=0x7f => self.timing(opcode, &mut reader)?,
-                0x80..=0xc7 => {
-                    MusicEvent::Tone(MusicalPitch::new(opcode & 0x7f).ok_or_else(track_fault)?)
-                }
-                0xc8 => MusicEvent::Sustain,
-                0xef => {
-                    let [lo, hi, count] = reader.take()?;
-                    let target = usize::from(u16::from_le_bytes([lo, hi]));
-                    let calls = targets.as_deref_mut().ok_or_else(track_fault)?;
-                    if !timed || target == start {
-                        return Err(track_fault());
-                    }
-                    let phrase = calls
-                        .iter()
-                        .position(|&previous| previous == target)
-                        .unwrap_or_else(|| {
-                            calls.push(target);
-                            calls.len().saturating_sub(1)
-                        });
-                    MusicEvent::Repeat {
-                        phrase: phrase.saturating_add(1),
-                        count: NonZeroU8::new(count).ok_or_else(track_fault)?,
-                    }
-                }
-                _ => self.control(opcode, &mut reader, resources)?,
-            };
-            let sounding = matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain);
-            if matches!(events.last(), Some(MusicEvent::Timing { .. })) && !sounding {
-                return Err(track_fault());
-            }
-            timed |= sounding;
-            let complete = event == MusicEvent::Complete;
+        while events.last() != Some(&MusicEvent::Complete) {
+            let targets = targets.as_deref_mut().filter(|_| timed);
+            let event = self.event(
+                &mut reader,
+                targets.map(|targets| PhraseCalls { start, targets }),
+                resources,
+            )?;
+            timed |= follows_timing(events.last(), &event)?;
             events.push(event);
-            if complete {
-                break;
-            }
         }
         if !timed
             || self
@@ -163,6 +132,25 @@ impl Tracks<'_> {
         }
         self.used.push(start..reader.at);
         Ok(events)
+    }
+
+    fn event(
+        &mut self,
+        reader: &mut Reader<'_>,
+        calls: Option<PhraseCalls<'_>>,
+        resources: &mut Resources<'_, '_>,
+    ) -> Result<MusicEvent, Refused> {
+        let [opcode] = reader.take()?;
+        match opcode {
+            0 => Ok(MusicEvent::Complete),
+            1..=0x7f => self.timing(opcode, reader),
+            0x80..=0xc7 => Ok(MusicEvent::Tone(
+                MusicalPitch::new(opcode & 0x7f).ok_or_else(track_fault)?,
+            )),
+            0xc8 => Ok(MusicEvent::Sustain),
+            0xef => repeat(reader, calls),
+            _ => self.control(opcode, reader, resources),
+        }
     }
 
     fn timing(&self, opcode: u8, reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
@@ -196,10 +184,8 @@ impl Tracks<'_> {
         let event = match opcode {
             0xe0 => {
                 let [instrument] = reader.take()?;
-                if instrument == 0 {
-                    return Err(track_fault());
-                }
-                MusicEvent::Timbre(resources.instrument(instrument)?)
+                let instrument = NonZeroU8::new(instrument).ok_or_else(track_fault)?;
+                MusicEvent::Timbre(resources.instrument(instrument.get())?)
             }
             0xe5 => {
                 let [value] = reader.take()?;
@@ -217,37 +203,8 @@ impl Tracks<'_> {
                 }
             }
             0xf4 if reader.take::<1>()? == [0] => MusicEvent::Offset(PitchOffset::Zero),
-            0xf5 => {
-                let [members, left, right] = reader.take()?;
-                if (left | right) & 0x80 != 0 {
-                    return Err(track_fault());
-                }
-                let voices = VOICES
-                    .into_iter()
-                    .zip(0..8)
-                    .filter_map(|(voice, bit)| (members & (1 << bit) != 0).then_some(voice))
-                    .collect();
-                MusicEvent::EchoMix {
-                    voices,
-                    left,
-                    right,
-                }
-            }
-            0xf7 => {
-                let [delay, feedback, filter] = reader.take()?;
-                if delay > 15
-                    || feedback > 127
-                    || filter != 0
-                    || *self.echo_delay.get_or_insert(delay) != delay
-                {
-                    return Err(track_fault());
-                }
-                MusicEvent::EchoSpace {
-                    delay,
-                    feedback,
-                    filter: u16::from(filter),
-                }
-            }
+            0xf5 => echo_mix(reader)?,
+            0xf7 => self.echo_space(reader)?,
             0xfa => {
                 let [percussion] = reader.take()?;
                 MusicEvent::Percussion(u16::from(percussion))
@@ -256,6 +213,71 @@ impl Tracks<'_> {
         };
         Ok(event)
     }
+
+    fn echo_space(&mut self, reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
+        let [delay, feedback, filter] = reader.take()?;
+        if delay > 15
+            || feedback > 127
+            || filter != 0
+            || *self.echo_delay.get_or_insert(delay) != delay
+        {
+            return Err(track_fault());
+        }
+        Ok(MusicEvent::EchoSpace {
+            delay,
+            feedback,
+            filter: u16::from(filter),
+        })
+    }
+}
+
+struct PhraseCalls<'a> {
+    start: usize,
+    targets: &'a mut Vec<usize>,
+}
+
+fn follows_timing(last: Option<&MusicEvent>, event: &MusicEvent) -> Result<bool, Refused> {
+    let sounding = matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain);
+    if matches!(last, Some(MusicEvent::Timing { .. })) && !sounding {
+        return Err(track_fault());
+    }
+    Ok(sounding)
+}
+
+fn repeat(reader: &mut Reader<'_>, calls: Option<PhraseCalls<'_>>) -> Result<MusicEvent, Refused> {
+    let [lo, hi, count] = reader.take()?;
+    let target = usize::from(u16::from_le_bytes([lo, hi]));
+    let PhraseCalls { start, targets } = calls.ok_or_else(track_fault)?;
+    if target == start {
+        return Err(track_fault());
+    }
+    let phrase = targets.iter().position(|&previous| previous == target);
+    let index = phrase.unwrap_or(targets.len());
+    if phrase.is_none() {
+        targets.push(target);
+    }
+    Ok(MusicEvent::Repeat {
+        phrase: index.saturating_add(1),
+        count: NonZeroU8::new(count).ok_or_else(track_fault)?,
+    })
+}
+
+fn echo_mix(reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
+    let [members, left, right] = reader.take()?;
+    if (left | right) & 0x80 != 0 {
+        return Err(track_fault());
+    }
+    let voices = VOICES
+        .into_iter()
+        .enumerate()
+        .filter(|&(bit, _)| members & (1 << bit) != 0)
+        .map(|(_, voice)| voice)
+        .collect();
+    Ok(MusicEvent::EchoMix {
+        voices,
+        left,
+        right,
+    })
 }
 
 #[cfg(test)]

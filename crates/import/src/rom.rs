@@ -1,5 +1,13 @@
 use sha2::{Digest as _, Sha256};
 
+#[cfg(test)]
+pub(crate) fn test_rom_path() -> std::path::PathBuf {
+    let Some(path) = std::env::var_os("SM_ROM") else {
+        return std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc");
+    };
+    path.into()
+}
+
 const BANK_BYTES: usize = 0x8000;
 
 pub use data::address::RomAddress;
