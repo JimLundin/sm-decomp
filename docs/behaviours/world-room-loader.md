@@ -432,7 +432,7 @@ Listed alphabetically: the order is §3's and §6's.
   its family, its place and the family's own parameter. The giving is the old room's actors'
   going: they all go as it is given [RL-actors-order, RL-start-whole, RL-passage-whole].
 - A passage's load → the families draw from the shared random number at the passage's
-  population placement opportunity (world-doors' `Arriving`). The passage gives the number
+  `Population` opportunity (world-doors' `Arriving`). The passage gives the number
   of work starts (`rooms::loader::PopulationWorkStarts`, to add, 1 to 65,535 starts)
   from its load to that opportunity, excluding the load's own start and
   including the work that reaches the opportunity. Starting from the load's number after
@@ -583,7 +583,8 @@ states them as this mechanism's rows without changing that spec's behaviour.
   `RoomLoadAsksMusic`) [RL-passage-whole, RL-actors-order, RL-screens-table].
 - The room's actors draw at world-doors' population placement opportunity (`Arriving`).
   The passage's work schedule gives the distance from load to placement
-  (`RoomLoadPlacesActors`) [RL-actors-order].
+  (`RoomLoadPlacesActors`) [RL-actors-order]. The load prepares the population and its replies.
+  The passage publishes the placement music at that opportunity, including on a restored cut.
 - So from that frame on the room is whole: the slide shows it, and her placing, the blocks'
   run as the slide ends, the animated tiles and the fade in read it (world-doors' `Building`).
   The original builds it over three frames of work; the cuts between them are LEGACY's ("a
