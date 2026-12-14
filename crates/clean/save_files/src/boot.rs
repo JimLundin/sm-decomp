@@ -31,7 +31,6 @@ impl<F: SaveFormat> SaveFiles<F> {
         Ok(BootReport { inspected, demos })
     }
 
-    /// The demo sets a boot that found a valid save offers: four once the game is completed.
     fn demos_by_mark(&self) -> DemoCount {
         if self.state.cartridge.mark == self.format.completed_mark() {
             DemoCount::Four
