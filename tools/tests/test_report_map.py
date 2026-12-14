@@ -1,14 +1,19 @@
 from pathlib import Path
+from sys import executable
+from typing import Final, final
+lazy from subprocess import CompletedProcess
 lazy from collections.abc import Sequence
 
 import pytest
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 from sm_tools.repository.core.report import Report
-from sm_tools.repository.shell import report
+from sm_tools.shell.process import output
 from sm_tools.shell.repository_data import decoded
 lazy from sm_tools.repository.core.report import CaseView, Catalog, Source
 
-MAP = """format = 1
+MAP: Final = """format = 1
 
 [[rule]]
 id = "movement/Travel"
@@ -26,179 +31,134 @@ targets = [
 ]
 """
 
-TRAVEL = "movement/Travel"
-CONTACT = "movement/Contact"
-WITNESS = "scoped/travel"
-HELD = "integrated/held"
-EMPTY = "integrated/unavailable"
+TRAVEL: Final = "movement/Travel"
+CONTACT: Final = "movement/Contact"
+WITNESS: Final = "scoped/travel"
+HELD: Final = "integrated/held"
+EMPTY: Final = "integrated/unavailable"
+
+
+CATALOG: Final = Path(__file__).with_name("fixtures") / "report-catalog.toml"
+REPORT: Final = "from sm_tools.repository.shell.report import main; raise SystemExit(main())"
+REPLAY: Final = fr"""#!{executable}
+from pathlib import Path
+from sys import argv, stdout
+
+_, operation, index, baseline = argv
+assert operation == "catalog"
+with Path("calls.log").open("a") as log:
+    _ = log.write(f"{{index}} {{baseline}}\n")
+_ = stdout.buffer.write(Path("catalog.toml").read_bytes())
+"""
+
+
+@final
+@record
+class Inventory:
+    root: Path
+    binary: Path
+
+    def call(self, *flags: str, index: str = "replay/index.toml") -> CompletedProcess[bytes]:
+        return output(
+            executable, "-c", REPORT, "map", index, *flags,
+            cwd=self.root,
+            env=FrozenOrderedDict({
+                "SM_REPLAY_BIN": str(self.binary),
+                "PYTHONPATH": str(CATALOG.parents[2] / "src"),
+            }),
+        )
+
+    def query(self, *flags: str, index: str = "replay/index.toml") -> Report:
+        result = self.call(*flags, index=index)
+        assert result.returncode == 0, result.stderr.decode()
+        assert not result.stderr
+        return decoded("map report", result.stdout, Report)
+
+    def refused(self, *flags: str) -> None:
+        result = self.call(*flags)
+        assert result.returncode != 0
+        assert not result.stdout
+        assert result.stderr
+
+    def calls(self) -> str:
+        return (self.root / "calls.log").read_text(encoding="utf-8")
 
 
 @pytest.fixture
 def catalog() -> Catalog:
-    return {
-        "index_lock": "scenarios/locks/test.toml",
-        "case": [
-            {
-                "declaration": {
-                    "id": WITNESS,
-                    "start": {"source": "cache-cut", "frame": 7},
-                    "end": {"cut_inclusive": 8},
-                    "rules": [CONTACT, TRAVEL],
-                    "expectations": {
-                        "fields": ["position"],
-                        "outputs": ["contact"],
-                    },
-                    "borrowed": [
-                        {
-                            "dependency": "room/geometry",
-                            "provider": "pinned test input",
-                            "fields": ["wall"],
-                            "phase": "before movement",
-                        }
-                    ],
-                },
-                "first_compared_cut": 8,
-            },
-            {
-                "declaration": {
-                    "id": HELD,
-                    "start": {"source": "native-seed"},
-                    "rules": [TRAVEL],
-                },
-                "first_compared_cut": 0,
-            },
-            {
-                "declaration": {
-                    "id": EMPTY,
-                    "start": {"source": "native-record"},
-                    "rules": [],
-                }
-            },
-        ],
-        "floor": [
-            {
-                "id": EMPTY,
-                "claim": "boundary",
-                "expected": {
-                    "status": "unsupported",
-                    "dependency": "unavailable",
-                },
-            },
-            {
-                "id": HELD,
-                "claim": "boundary",
-                "expected": {
-                    "status": "unsupported",
-                    "cut": 1,
-                    "dependency": "room",
-                },
-                "counts": {"cuts": 1},
-                "observation_sha256": "a" * 64,
-            },
-            {
-                "id": WITNESS,
-                "claim": "behaviour",
-                "expected": {"status": "pass"},
-                "counts": {"cuts": 2},
-                "observation_sha256": "b" * 64,
-            },
-        ],
-    }
+    return decoded("catalog fixture", CATALOG.read_bytes(), Catalog)
 
 
 @pytest.fixture
-def calls(
-    monkeypatch: pytest.MonkeyPatch, catalog: Catalog, tmp_path: Path
-) -> list[tuple[str, str]]:
-    observed: list[tuple[str, str]] = []
-
-    def read_catalog(index: str, baseline: str) -> Catalog:
-        observed.append((index, baseline))
-        return catalog
-
-    monkeypatch.setattr(report, "read_catalog", read_catalog)
-    monkeypatch.chdir(tmp_path)
+def inventory(tmp_path: Path) -> Inventory:
     for name in ("src", "docs", "replay"):
-        Path(name).mkdir()
+        (tmp_path / name).mkdir()
     for name in (
         "src/travel.rs",
         "src/contact.rs",
         "src/adapter.rs",
         "docs/contact.md",
     ):
-        Path(name).touch()
-    _ = Path("replay/code-map.toml").write_text(MAP, encoding="utf-8")
-    return observed
+        (tmp_path / name).touch()
+    _ = (tmp_path / "replay/code-map.toml").write_text(MAP, encoding="utf-8")
+    _ = (tmp_path / "catalog.toml").write_bytes(CATALOG.read_bytes())
+    binary = tmp_path / "replay-fixture"
+    _ = binary.write_text(REPLAY, encoding="utf-8")
+    binary.chmod(0o755)
+    return Inventory(root=tmp_path, binary=binary)
 
 
-def query(
-    capsys: pytest.CaptureFixture[str],
-    *flags: str,
-    index: str = "replay/index.toml",
-) -> Report:
-    assert report.main(["map", index, *flags]) == 0
-    captured = capsys.readouterr()
-    assert not captured.err
-    return decoded("map report", captured.out.encode(), Report)
-
-
-def case_ids(rows: Sequence[CaseView]) -> list[str]:
-    declarations = (row.get("declaration") for row in rows)
-    return [declaration.get("id") for declaration in declarations]
+def case_ids(rows: Sequence[CaseView]) -> FrozenList[str]:
+    return FrozenList(row.get("declaration").get("id") for row in rows)
 
 
 def test_inventory_preserves_declarations_floors_and_mapping_order(
-    calls: Sequence[tuple[str, str]],
     catalog: Catalog,
-    capsys: pytest.CaptureFixture[str],
+    inventory: Inventory,
 ) -> None:
-    inventory = query(capsys)
-    assert calls == [("replay/index.toml", "replay/baseline.toml")]
-    assert inventory.get("format") == 1
-    assert inventory.get("index_lock") == catalog.get("index_lock")
-    assert [row.get("declaration") for row in inventory.get("case")] == [
+    found = inventory.query()
+    assert inventory.calls() == "replay/index.toml replay/baseline.toml\n"
+    assert found.get("format") == 1
+    assert found.get("index_lock") == catalog.get("index_lock")
+    assert tuple(row.get("declaration") for row in found.get("case")) == tuple(
         row.get("declaration") for row in catalog.get("case")
-    ]
-    assert [
-        row.get("reviewed_requirement") for row in inventory.get("case")
-    ] == list(reversed(catalog.get("floor")))
-    witness, held, empty = inventory.get("case")
+    )
+    assert tuple(
+        row.get("reviewed_requirement") for row in found.get("case")
+    ) == tuple(reversed(catalog.get("floor")))
+    witness, held, empty = found.get("case")
     assert witness.get("first_compared_cut") == 8
     assert held.get("first_compared_cut") == 0
     assert "first_compared_cut" not in empty
-    assert empty.get("declared_relevance") == []
-    assert [rule.get("id") for rule in witness.get("declared_relevance")] == [
-        TRAVEL,
-        CONTACT,
-    ]
+    assert not empty.get("declared_relevance")
+    assert tuple(rule.get("id") for rule in witness.get("declared_relevance")) == (TRAVEL, CONTACT)
     travel, _ = witness.get("declared_relevance")
-    assert travel.get("targets") == [
-        {"role": "model", "path": "src/travel.rs"},
-        {"role": "adapter", "path": "src/adapter.rs"},
-    ]
+    assert tuple((target.get("role"), target.get("path")) for target in travel.get("targets")) == (
+        ("model", "src/travel.rs"),
+        ("adapter", "src/adapter.rs"),
+    )
 
 
-@pytest.mark.usefixtures("calls")
 def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
-    capsys: pytest.CaptureFixture[str],
+    inventory: Inventory,
 ) -> None:
-    by_rule = query(capsys, "--rule", TRAVEL).get("case")
+    by_rule = inventory.query("--rule", TRAVEL).get("case")
     witness, _ = by_rule
-    assert case_ids(by_rule) == [WITNESS, HELD]
+    assert case_ids(by_rule) == (WITNESS, HELD)
     floors = (row.get("reviewed_requirement") for row in by_rule)
-    assert [floor.get("expected") for floor in floors] == [
-        {"status": "pass"},
-        {"status": "unsupported", "cut": 1, "dependency": "room"},
-    ]
-    assert query(capsys, "--path", "src/travel.rs").get("case") == by_rule
-    assert query(capsys, "--path", "docs/contact.md").get("case") == [witness]
-    assert query(capsys, "--rule", CONTACT).get("case") == [witness]
-    assert query(capsys, "--rule", CONTACT, "--path", "src/travel.rs").get(
+    passed, unsupported = (floor.get("expected") for floor in floors)
+    assert passed.get("status") == "pass"
+    assert unsupported.get("status") == "unsupported"
+    assert unsupported.get("cut") == 1
+    assert unsupported.get("dependency") == "room"
+    assert inventory.query("--path", "src/travel.rs").get("case") == by_rule
+    assert tuple(inventory.query("--path", "docs/contact.md").get("case")) == (witness,)
+    assert tuple(inventory.query("--rule", CONTACT).get("case")) == (witness,)
+    assert tuple(inventory.query("--rule", CONTACT, "--path", "src/travel.rs").get(
         "case"
-    ) == [witness]
+    )) == (witness,)
     assert (
-        query(
-            capsys,
+        inventory.query(
             "--case",
             HELD,
             "--case",
@@ -214,10 +174,9 @@ def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
     )
 
 
-@pytest.mark.usefixtures("calls")
 @pytest.mark.parametrize(
     ("source", "coordinates"),
-    [
+    FrozenList((
         ("cache-cut", "row-local-cache"),
         ("played-continuation", "row-local-cache"),
         ("native-opportunity", "within-video-native-opportunity"),
@@ -225,35 +184,30 @@ def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
         ("native-seed", "native-fixture"),
         ("native-sender-offer", "native-sender-offer-cut"),
         ("constructed-sender-offer", "constructed-sender-offer-cut"),
-    ],
+    )),
 )
 def test_coordinates_follow_the_declared_start(
-    catalog: Catalog,
-    capsys: pytest.CaptureFixture[str],
+    inventory: Inventory,
     source: Source,
     coordinates: str,
 ) -> None:
-    first, *_ = catalog.get("case")
-    declaration = first.get("declaration")
-    start = declaration.get("start")
-    start.update(source=source)
-    (row,) = query(capsys, "--case", WITNESS).get("case")
+    raw = CATALOG.read_text(encoding="utf-8").replace('"cache-cut"', f'"{source}"')
+    _ = (inventory.root / "catalog.toml").write_text(raw, encoding="utf-8")
+    (row,) = inventory.query("--case", WITNESS).get("case")
     assert row.get("coordinates") == coordinates
 
 
 def test_explicit_paths_resolve_from_working_directory(
-    calls: Sequence[tuple[str, str]],
-    capsys: pytest.CaptureFixture[str],
+    inventory: Inventory,
     tmp_path: Path,
 ) -> None:
     repo = tmp_path / "other-repo"
     repo.mkdir()
     for name in ("src", "docs"):
-        _ = Path(name).rename(repo / name)
-    _ = Path("replay/code-map.toml").rename("custom-map.toml")
+        _ = (tmp_path / name).rename(repo / name)
+    _ = (tmp_path / "replay/code-map.toml").rename(tmp_path / "custom-map.toml")
 
-    rows = query(
-        capsys,
+    rows = inventory.query(
         "--repo",
         "other-repo",
         "--mapping",
@@ -264,14 +218,13 @@ def test_explicit_paths_resolve_from_working_directory(
         WITNESS,
         index="replay/custom-index.toml",
     ).get("case")
-    assert calls == [("replay/custom-index.toml", "custom-floor.toml")]
-    assert case_ids(rows) == [WITNESS]
+    assert inventory.calls() == "replay/custom-index.toml custom-floor.toml\n"
+    assert case_ids(rows) == (WITNESS,)
 
 
-@pytest.mark.usefixtures("calls")
 @pytest.mark.parametrize(
     "flags",
-    [
+    FrozenList((
         ("--case", WITNESS, "--case", WITNESS),
         ("--case", "unknown/case"),
         ("--case", HELD, "--rule", CONTACT),
@@ -284,28 +237,21 @@ def test_explicit_paths_resolve_from_working_directory(
         ("--repo", ".", "--repo", "."),
         ("--mapping", "custom.toml", "--mapping", "custom.toml"),
         ("--baseline", "custom.toml", "--baseline", "custom.toml"),
-    ],
+    )),
 )
 def test_invalid_filters_emit_no_report(
-    capsys: pytest.CaptureFixture[str], flags: Sequence[str]
+    inventory: Inventory, flags: Sequence[str]
 ) -> None:
-    refused(capsys, *flags)
+    inventory.refused(*flags)
 
 
-def refused(capsys: pytest.CaptureFixture[str], *flags: str) -> None:
-    assert report.main(["map", "replay/index.toml", *flags]) != 0
-    captured = capsys.readouterr()
-    assert not captured.out
-    assert captured.err
+
+FIRST_RULE: Final = MAP.split("[[rule]]")[1]
 
 
-_, FIRST_RULE, _ = MAP.split("[[rule]]")
-
-
-@pytest.mark.usefixtures("calls")
 @pytest.mark.parametrize(
     "mapping",
-    [
+    FrozenList((
         pytest.param("extra = true\n" + MAP, id="unknown-field"),
         pytest.param(MAP + "\n{", id="invalid-toml"),
         pytest.param(
@@ -324,19 +270,18 @@ _, FIRST_RULE, _ = MAP.split("[[rule]]")
             MAP.replace('role = "adapter"', 'role = "navigation"', 1),
             id="missing-role",
         ),
-    ],
+    )),
 )
 def test_invalid_mappings_emit_no_report(
-    capsys: pytest.CaptureFixture[str], mapping: str
+    inventory: Inventory, mapping: str
 ) -> None:
-    _ = Path("replay/code-map.toml").write_text(mapping, encoding="utf-8")
-    refused(capsys, "--case", WITNESS)
+    _ = (inventory.root / "replay/code-map.toml").write_text(mapping, encoding="utf-8")
+    inventory.refused("--case", WITNESS)
 
 
-@pytest.mark.usefixtures("calls")
 @pytest.mark.parametrize(
     "path",
-    [
+    FrozenList((
         "",
         "../outside.rs",
         "/absolute.rs",
@@ -344,31 +289,30 @@ def test_invalid_mappings_emit_no_report(
         "src",
         "src//travel.rs",
         "./src/travel.rs",
-    ],
+    )),
 )
 def test_invalid_target_paths_emit_no_report(
-    capsys: pytest.CaptureFixture[str], path: str
+    inventory: Inventory, path: str
 ) -> None:
-    _ = Path("replay/code-map.toml").write_text(
+    _ = (inventory.root / "replay/code-map.toml").write_text(
         MAP.replace("src/travel.rs", path), encoding="utf-8"
     )
-    refused(capsys, "--case", EMPTY)
+    inventory.refused("--case", EMPTY)
 
 
-@pytest.mark.usefixtures("calls")
 def test_symlink_may_target_a_file_inside_the_repository_only(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
+    inventory: Inventory, tmp_path: Path
 ) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     for name in ("src", "docs"):
-        _ = Path(name).rename(repo / name)
+        _ = (tmp_path / name).rename(repo / name)
     travel = repo / "src/travel.rs"
     travel.unlink()
     travel.symlink_to("contact.rs")
-    _ = query(capsys, "--repo", str(repo))
+    _ = inventory.query("--repo", str(repo))
     outside = tmp_path / "outside.rs"
     outside.touch()
     travel.unlink()
     travel.symlink_to(outside)
-    refused(capsys, "--repo", str(repo), "--case", EMPTY)
+    inventory.refused("--repo", str(repo), "--case", EMPTY)
