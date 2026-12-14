@@ -1,5 +1,5 @@
+import re
 from pathlib import PurePosixPath
-from re import MULTILINE, compile
 from typing import Final, Literal, final
 lazy from collections.abc import Mapping, Sequence
 
@@ -11,7 +11,7 @@ lazy from std.collections import FrozenList
 
 from sm_tools.repository.core.rust import holds_tests
 
-PIN: Final = compile(r"^SCC=(\S+)$", MULTILINE)
+PIN: Final = re.compile(r"(?m)^SCC=(\S+)$")
 
 type Role = Literal["src", "test", "doc", "data", "tooling"]
 
