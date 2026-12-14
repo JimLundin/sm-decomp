@@ -1,28 +1,33 @@
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from sys import executable
+from typing import Final, final
+lazy from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json, decoded_toml
 from std.schema import JsonValue
-lazy import pytest
+from std.record import record
 
 from sm_tools.cleanroom.core.confine import Role
-from sm_tools.cleanroom.shell.cleanroom import USAGE, main
+from sm_tools.cleanroom.shell.cleanroom import USAGE
 from sm_tools.cleanroom.shell.launch import CONFINED, Confined, settings
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
+from sm_tools.shell.process import output
 
-WORKTREE = Path("/lanes/world-doors-r2")
+WORKTREE: Final = Path("/lanes/world-doors-r2")
 
 type Section = Mapping[str, JsonValue]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Permissions:
     deny: Sequence[str]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Written:
     permissions: Permissions
 
@@ -72,9 +77,7 @@ def test_both_roles_lose_the_web_and_the_git_history() -> None:
 
 def test_the_sandbox_holds_the_denies_for_every_command() -> None:
     text = written(Role.IMPLEMENTER).decode()
-    found = decoded(decoded_json(text, schema=Mapping[str, Section]), "settings")
-
-    match found:
+    match found := decoded(decoded_json(text, schema=Mapping[str, Section]), "settings"):
         case {
             "permissions": {
                 "defaultMode": "acceptEdits",
@@ -85,20 +88,19 @@ def test_the_sandbox_holds_the_denies_for_every_command() -> None:
             pass
         case _:
             raise AssertionError(found)
-    assert sandbox == {
+    assert sandbox == FrozenOrderedDict({
         "enabled": True,
         "failIfUnavailable": True,
         "allowUnsandboxedCommands": False,
         "autoAllowBashIfSandboxed": True,
-        "filesystem": {"allowRead": ["~/.cargo", "~/.rustup"]},
-    }
+        "filesystem": FrozenOrderedDict({"allowRead": FrozenList(("~/.cargo", "~/.rustup"))}),
+    })
 
 
-def test_the_usage_names_the_launch(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr("sys.argv", ["cleanroom", "--help"])
+def test_the_usage_names_the_launch() -> None:
+    command = "from sm_tools.cleanroom.shell.cleanroom import main; raise SystemExit(main())"
+    help_page = output(executable, "-c", command, "--help", cwd=ROOT)
 
-    assert main() == 0
-    assert capsys.readouterr().out == f"{USAGE}\n"
+    assert help_page.returncode == 0
+    assert help_page.stdout.decode() == f"{USAGE}\n"
     assert "cleanroom launch implementer|reviewer" in USAGE

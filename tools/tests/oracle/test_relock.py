@@ -1,6 +1,7 @@
+from typing import Final
 lazy from pathlib import Path
 
-from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.oracle.core.relock import (
     COUNTER_WORD,
@@ -15,24 +16,26 @@ from sm_tools.oracle.core.relock import (
 )
 from sm_tools.oracle.shell.relock import Relock
 
-ROOM = 0xDF45
-CUT = Cut("any", 0, "any-boundary", 1, "DF45", 8538)
-WITH_COUNTER = TableSeed("DF45", 8538, 7839)
-WITHOUT_COUNTER = TableSeed("DF45", 8538, None)
+ROOM: Final = 0xDF45
+CUT: Final = Cut("any", 0, "any-boundary", 1, "DF45", 8538)
+WITH_COUNTER: Final = TableSeed("DF45", 8538, 7839)
+WITHOUT_COUNTER: Final = TableSeed("DF45", 8538, None)
+
+
+def patched(data: bytes, offset: int, value: bytes) -> bytes:
+    return data[:offset] + value + data[offset + len(value) :]
 
 
 def record(
     room: int = ROOM, counter: int = 7839, *, memories: bool = True
 ) -> bytes:
-    data = bytearray(HEADER + WRAM)
-    data[HEADER - 1 : HEADER] = bytes((int(memories),))
-    data[HEADER + ROOM_WORD : HEADER + ROOM_WORD + 2] = room.to_bytes(
-        2, "little"
+    header = patched(bytes(HEADER), HEADER - 1, bytes((int(memories),)))
+    wram = patched(
+        patched(bytes(WRAM), ROOM_WORD, room.to_bytes(2, "little")),
+        COUNTER_WORD,
+        counter.to_bytes(2, "little"),
     )
-    data[HEADER + COUNTER_WORD : HEADER + COUNTER_WORD + 2] = counter.to_bytes(
-        2, "little"
-    )
-    return bytes(data)
+    return header + wram
 
 
 def relock(tmp_path: Path, seed: TableSeed = WITH_COUNTER) -> Relock:
@@ -67,13 +70,13 @@ def outcome(verdict: Verdict) -> tuple[bool, bool]:
 
 
 def test_a_window_holds_its_captures_together_in_frame_order() -> None:
-    lines = [
+    lines = FrozenList((
         "skip 100-x 3 no-lsnes-movie",
         "cut any 9000 any-boundary 10 DF8D 12793",
         "cut any 900 any-boundary 2 DF8D 8950",
         "cut any 9000 any-boundary 4 DF45 9500",
         "derive scenario-a 5 any 5 --word 09C2=0001",
-    ]
+    ))
     assert sorted(lines, key=plan_order) == [
         "cut any 900 any-boundary 2 DF8D 8950",
         "cut any 9000 any-boundary 4 DF45 9500",
