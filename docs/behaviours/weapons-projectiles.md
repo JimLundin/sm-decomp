@@ -194,11 +194,13 @@ mode update. Their helper observation operations do not prescribe public model f
 - CannonAndShots and time running and signed cooldown positive → cooldown decreases by one [W-cool-positive].
 - CannonAndShots and time running and signed cooldown nonpositive → cooldown becomes zero [W-cool-negative].
 - The [Discovery release](samus-intro-turns.md#order-that-matters) reaches the cinematic
-  weapons turn → advance cooldown at the start of that opportunity. The HUD can then run its
+  weapons turn with time running and cannon and shots active → advance cooldown at the start
+  of that opportunity. The HUD can then run its
   item controls. Continue with selection-dependent firing and shot motion using the cooldown
   already advanced and the selection the item controls leave. The continuation shares the
   firing and shot-motion rules with the complete turn. Either way, apply spacing once
-  [W-cool-positive, W-missile-cooling, W-missile-press, W-missile-unselected].
+  [W-cool-positive, W-missile-cooling, W-missile-press, W-missile-unselected,
+  W-missile-candidate-order].
 - successful spawn with new press this or previous frame → cooldown becomes 15 [W-spawn-press, W-spawn-previous].
 - successful spawn without either new press → cooldown becomes 25 [W-spawn-held].
 - checked: oracle (W-cool-frozen, W-cool-positive, W-cool-negative, W-shots-only, W-whole-frozen-shots-only, W-spawn-press, W-spawn-previous, W-spawn-held)
