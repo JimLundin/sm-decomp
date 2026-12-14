@@ -108,7 +108,11 @@ pub fn differences(left: &[u8], right: &[u8]) -> Vec<(&'static str, usize)> {
             let (a, b) = (part(left, start, end), part(right, start, end));
             let differing =
                 a.iter().zip(b).filter(|(x, y)| x != y).count() + a.len().abs_diff(b.len());
-            (differing > 0).then_some((name, differing))
+            if differing > 0 {
+                Some((name, differing))
+            } else {
+                None
+            }
         })
         .collect();
     if left.len() != right.len() {

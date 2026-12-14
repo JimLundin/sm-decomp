@@ -98,10 +98,10 @@ pub fn run_row_with(
     observing: &Observe<'_>,
     observe: &mut dyn FnMut(&FrameRecord),
 ) -> Result<RowRun, RowError> {
-    let start = sources
-        .seed
-        .as_ref()
-        .map_or(Start::PowerOn, |seed| Start::State(seed.state.clone()));
+    let start = match &sources.seed {
+        Some(seed) => Start::State(seed.state.clone()),
+        None => Start::PowerOn,
+    };
     let mut oracle = match observing.peek {
         Some(peek) => Lsnes::open_measuring(rom, start, observing.watch, peek),
         None => Lsnes::open_watching(rom, start, observing.watch),

@@ -38,6 +38,19 @@ const fn cut_letter(record: &FrameRecord) -> char {
     }
 }
 
+fn write_hits(hits: &mut String, frame: u64, record: &FrameRecord) {
+    for hit in &record.hits {
+        let _ = writeln!(
+            hits,
+            "{frame} {:06x} {} {} {:08x}",
+            hit.pc,
+            hit.beam.v,
+            hit.beam.h,
+            u32::from_le_bytes(hit.peek)
+        );
+    }
+}
+
 pub struct Writer {
     directory: PathBuf,
     records: BufWriter<std::fs::File>,
@@ -72,30 +85,27 @@ impl Writer {
 
     #[must_use]
     pub fn watching(mut self, addresses: &[u32]) -> Self {
-        self.hits = (!addresses.is_empty()).then(|| {
+        self.hits = if addresses.is_empty() {
+            None
+        } else {
             let list: Vec<String> = addresses.iter().map(|pc| format!("{pc:06x}")).collect();
-            format!("# watched {}\n# frame pc line dot peek\n", list.join(","))
-        });
+            Some(format!(
+                "# watched {}\n# frame pc line dot peek\n",
+                list.join(",")
+            ))
+        };
         self
     }
 
     pub fn push(&mut self, record: &FrameRecord) -> std::io::Result<()> {
         self.scratch.clear();
         if let Some(hits) = self.hits.as_mut() {
-            for hit in &record.hits {
-                let _ = writeln!(
-                    hits,
-                    "{} {:06x} {} {} {:08x}",
-                    self.frames,
-                    hit.pc,
-                    hit.beam.v,
-                    hit.beam.h,
-                    u32::from_le_bytes(hit.peek)
-                );
-            }
+            write_hits(hits, self.frames, record);
         }
-        let whole = usize::try_from(self.frames)
-            .is_ok_and(|position| position.is_multiple_of(lean::KEY_INTERVAL));
+        let whole = matches!(
+            usize::try_from(self.frames),
+            Ok(position) if position.is_multiple_of(lean::KEY_INTERVAL)
+        );
         lean::encode(record, &mut self.memories, whole, &mut self.scratch);
         self.records.write_all(&self.scratch)?;
         let length = u64::try_from(self.scratch.len()).unwrap_or(u64::MAX);
@@ -113,7 +123,10 @@ impl Writer {
 
     pub fn finish(mut self, id: &str, pins: &Pins) -> std::io::Result<u64> {
         self.records.flush()?;
-        let shown = |pin: Option<Sha256>| pin.map_or_else(|| "-".to_owned(), |pin| pin.to_string());
+        let shown = |pin: Option<Sha256>| match pin {
+            Some(pin) => pin.to_string(),
+            None => "-".to_owned(),
+        };
         let text = format!(
             "{LEAN_HEAD}\nrow {id}\nseed_record {}\nseed_words {}\npads {}\nframes {}\nlsnes {}\nserver {}\n# frame offset length cut\n{}",
             shown(pins.seed_record),
