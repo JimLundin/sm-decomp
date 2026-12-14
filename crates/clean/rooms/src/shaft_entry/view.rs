@@ -1,6 +1,6 @@
 use std::num::Wrapping;
 
-use crate::doors::DoorRule;
+use crate::doors::{DoorRule, Report};
 use crate::shaft_entry::state::{
     HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed, ScreenLines, ScreenMode,
     ViewSplit,
@@ -41,6 +41,15 @@ pub const fn split_ended(view: RoomView) -> RoomView {
     RoomView {
         split: ViewSplit::Unsplit,
         ..view
+    }
+}
+
+#[must_use]
+pub const fn after_passage_cut(view: RoomView, report: &Report) -> RoomView {
+    if report.lines_end {
+        split_ended(view)
+    } else {
+        view
     }
 }
 
