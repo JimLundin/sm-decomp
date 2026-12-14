@@ -1,9 +1,4 @@
 [[exception]]
-path = "src/sm_tools/repository/core/*.py"
-rule = "PUR001:standards_rust.rules.cargo"
-reason = "the standards' Cargo model is its own bottom layer: frozen package records and pure path functions over them"
-
-[[exception]]
 path = "src/sm_tools/ci/shell/check_replay_transition.py"
 rule = "unused"
 names = [
