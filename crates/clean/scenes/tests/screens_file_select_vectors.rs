@@ -214,8 +214,27 @@ fn phase(before: &Before) -> MenuPhase {
             turn_left: TurnLeft::new(before.turn_left.expect("a turn left")).expect("1 to 255"),
         },
         "leaving" => MenuPhase::Leaving,
-        other => MenuPhase::Out(way_out(other).unwrap_or_else(|| panic!("unknown stage {other}"))),
+        other => {
+            let Some(way) = way_out(other) else {
+                panic!("unknown stage {other}");
+            };
+            MenuPhase::Out(way)
+        }
     }
+}
+
+fn copy_and_clear(before: &Before) -> CopyAndClear {
+    let Some(offered) = before.offered else {
+        return UNSTATED_OFFER;
+    };
+    offer(offered)
+}
+
+fn fade_wait(before: &Before) -> FadeCount {
+    let Some(wait) = before.fade_wait else {
+        return UNSTATED_WAIT;
+    };
+    FadeCount::new(wait).expect("a fade wait within 32,768")
 }
 
 fn state(before: &Before) -> FileSelectState {
@@ -231,10 +250,8 @@ fn state(before: &Before) -> FileSelectState {
                     .as_deref()
                     .expect("a cursor once the menu is ready"),
             ),
-            copy_and_clear: before.offered.map_or(UNSTATED_OFFER, offer),
-            fade_wait: before.fade_wait.map_or(UNSTATED_WAIT, |wait| {
-                FadeCount::new(wait).expect("a fade wait within 32,768")
-            }),
+            copy_and_clear: copy_and_clear(before),
+            fade_wait: fade_wait(before),
         }),
     };
     FileSelectState {
@@ -310,8 +327,9 @@ fn buttons(vector: &Vector, names: &[String]) -> Set<ControllerButton> {
     names
         .iter()
         .map(|name| {
-            let button = ControllerButton::from_name(name)
-                .unwrap_or_else(|| panic!("{}: unknown button {name}", vector.id));
+            let Some(button) = ControllerButton::from_name(name) else {
+                panic!("{}: unknown button {name}", vector.id);
+            };
             (button, true)
         })
         .collect()
@@ -325,9 +343,10 @@ fn frame_end_of(vector: &Vector) -> FrameEnd {
         vector.id
     );
     let frame = |index: usize| {
-        pressed
-            .get(index)
-            .map_or_else(Set::default, |names| buttons(vector, names))
+        let Some(names) = pressed.get(index) else {
+            return Set::default();
+        };
+        buttons(vector, names)
     };
     match vector.finished {
         0 => FrameEnd::NoneFinished,
@@ -373,7 +392,10 @@ fn compare<T: PartialEq + std::fmt::Debug>(
 }
 
 fn goes_on(frame: Option<&FileSelectReport>) -> bool {
-    frame.is_some_and(|report| report.frame == FrameOfWork::GoesOn)
+    let Some(report) = frame else {
+        return false;
+    };
+    report.frame == FrameOfWork::GoesOn
 }
 
 fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FileSelectReport]) {
