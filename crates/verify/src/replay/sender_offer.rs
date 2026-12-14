@@ -9,9 +9,9 @@ use game::production::{
 use serde::{Deserialize, Serialize};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
 use sound::{
-    CueId, CueQueue, GroupState, Loudness, OfferPermission, Playback, QueueAllowance,
-    ReleaseMemory, Request, ResidentMusicReply, SenderProgress, SenderState, SongMix, SongState,
-    SoundGroup, State,
+    CueId, CueQueue, DemoPlayback, ExplosionSuppression, GroupState, Loudness, OfferCurrent,
+    OfferPermission, Playback, QueueAllowance, ReleaseMemory, Request, ResidentMusicReply,
+    SenderProgress, SenderState, SongMix, SongState, SoundGroup, Sounds, State,
 };
 
 use super::compare::Observation;
@@ -120,12 +120,52 @@ struct NativeOffer {
     permission: OfferPermission,
     prefetch_master_ticks: u64,
     exec_master_ticks: u64,
-    disabled: bool,
-    demo: bool,
-    exploding: bool,
+    #[serde(rename = "disabled", deserialize_with = "sounds")]
+    sounds: Sounds,
+    #[serde(deserialize_with = "demo")]
+    demo: DemoPlayback,
+    #[serde(rename = "exploding", deserialize_with = "explosion")]
+    explosion: ExplosionSuppression,
     previous_group_service_id: Option<u64>,
     previous_group_service_end_master_ticks: Option<u64>,
     seed: Seed,
+}
+
+fn sounds<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Sounds, D::Error> {
+    Ok(if bool::deserialize(value)? {
+        Sounds::Disabled
+    } else {
+        Sounds::Enabled
+    })
+}
+
+fn demo<'de, D: serde::Deserializer<'de>>(value: D) -> Result<DemoPlayback, D::Error> {
+    Ok(if bool::deserialize(value)? {
+        DemoPlayback::Active
+    } else {
+        DemoPlayback::Inactive
+    })
+}
+
+fn explosion<'de, D: serde::Deserializer<'de>>(value: D) -> Result<ExplosionSuppression, D::Error> {
+    Ok(if bool::deserialize(value)? {
+        ExplosionSuppression::Active
+    } else {
+        ExplosionSuppression::Inactive
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Service {
+    Pending,
+    Idle,
+}
+
+impl From<bool> for Service {
+    fn from(pending: bool) -> Self {
+        if pending { Self::Pending } else { Self::Idle }
+    }
 }
 
 #[derive(Deserialize, PartialEq)]
@@ -139,7 +179,7 @@ struct Seed {
     now_master_ticks: u64,
     boundary: StartBoundary,
     cut: Option<u64>,
-    service_pending: bool,
+    service_pending: Service,
     queue: VecDeque<CueId>,
     #[serde(flatten)]
     progress: RecordedProgress,
@@ -192,11 +232,11 @@ impl RecordedProgress {
 
 impl NativeOffer {
     fn permission(&self) -> Result<OfferPermission, Outcome> {
-        let permission = if self.disabled {
+        let permission = if self.sounds == Sounds::Disabled {
             OfferPermission::Disabled
-        } else if self.demo {
+        } else if self.demo == DemoPlayback::Active {
             OfferPermission::Demo
-        } else if self.exploding {
+        } else if self.explosion == ExplosionSuppression::Active {
             OfferPermission::Explosion
         } else {
             OfferPermission::Enabled
@@ -221,7 +261,7 @@ impl NativeOffer {
             }
         };
         at_cut
-            && !seed.service_pending
+            && seed.service_pending == Service::Idle
             && seed.now_master_ticks < self.prefetch_master_ticks
             && self.prefetch_master_ticks.checked_add(2) == Some(self.exec_master_ticks)
     }
@@ -273,12 +313,13 @@ pub(super) fn silent_transport(group: SoundGroup, sender: SenderState) -> State 
     let mut sender = Some(sender);
     State {
         senders: enum_map::EnumMap::from_fn(|line| {
-            sender
-                .take_if(|_| line == group)
-                .unwrap_or_else(|| SenderState {
+            let Some(sender) = sender.take_if(|_| line == group) else {
+                return SenderState {
                     queue: CueQueue::default(),
                     progress: SenderProgress::Ready,
-                })
+                };
+            };
+            sender
         }),
         request_lines: enum_map::EnumMap::from_fn(|_| Request::Absent),
         groups: enum_map::EnumMap::from_fn(|line| GroupState {
@@ -308,13 +349,29 @@ pub(super) fn silent_transport(group: SoundGroup, sender: SenderState) -> State 
     }
 }
 
+#[derive(Clone, Copy)]
+enum ReplayCut {
+    SingleOffer,
+    UninterruptedContact,
+}
+
+#[derive(Clone, Copy)]
+struct NativeCut {
+    source_id: usize,
+    cut: u64,
+    scope: ReplayCut,
+}
+
 fn native_records(
     path: &Path,
     packet: &SenderPacket,
-    source_id: usize,
-    cut: u64,
-    require_no_intervening_contact: bool,
+    selected: NativeCut,
 ) -> Result<(NativeOffer, Fifo), Outcome> {
+    let NativeCut {
+        source_id,
+        cut,
+        scope,
+    } = selected;
     let inputs: Inputs = packet.inputs.read(path)?;
     let expected: Expected = packet.expected.read(path)?;
     if !inputs.header.valid(packet)
@@ -331,7 +388,7 @@ fn native_records(
     {
         return Err(data_failure(None, "sender offer source order or bracket"));
     }
-    if require_no_intervening_contact {
+    if matches!(scope, ReplayCut::UninterruptedContact) {
         let (offer, fifo) = inputs
             .offer
             .get(source_id)
@@ -365,7 +422,15 @@ fn native(
     source_id: usize,
     cut: u64,
 ) -> Result<Window, Outcome> {
-    let (offer, fifo) = native_records(path, packet, source_id, cut, false)?;
+    let (offer, fifo) = native_records(
+        path,
+        packet,
+        NativeCut {
+            source_id,
+            cut,
+            scope: ReplayCut::SingleOffer,
+        },
+    )?;
     let request = sound::Offer {
         cue: offer.cue,
         allowance: offer.allowance,
@@ -401,7 +466,6 @@ pub(super) fn contact_ingress(
     cut: u64,
     seed_master_ticks: u64,
 ) -> Result<ContactIngress, Outcome> {
-    use sound::{DemoPlayback, ExplosionSuppression, OfferCurrent, Sounds};
     let inputs: Inputs = packet.inputs.read(path)?;
     if !inputs.header.valid(packet) || inputs.offer.len() != packet.windows {
         return Err(data_failure(None, "native Contact ingress header"));
@@ -422,21 +486,9 @@ pub(super) fn contact_ingress(
     }
     offer.permission()?;
     let current = OfferCurrent {
-        sounds: if offer.disabled {
-            Sounds::Disabled
-        } else {
-            Sounds::Enabled
-        },
-        demo: if offer.demo {
-            DemoPlayback::Active
-        } else {
-            DemoPlayback::Inactive
-        },
-        power_bomb: if offer.exploding {
-            ExplosionSuppression::Active
-        } else {
-            ExplosionSuppression::Inactive
-        },
+        sounds: offer.sounds,
+        demo: offer.demo,
+        power_bomb: offer.explosion,
     };
     Ok(ContactIngress {
         seed: offer.seed.decode(cut)?,
@@ -458,7 +510,15 @@ pub(super) fn contact_fifo(
     source_id: usize,
     cut: u64,
 ) -> Result<ContactFifo, Outcome> {
-    let (offer, fifo) = native_records(path, packet, source_id, cut, true)?;
+    let (offer, fifo) = native_records(
+        path,
+        packet,
+        NativeCut {
+            source_id,
+            cut,
+            scope: ReplayCut::UninterruptedContact,
+        },
+    )?;
     Ok(ContactFifo {
         ingress_prefetch: offer.prefetch_master_ticks,
         service_master_ticks: fifo.master_ticks,
