@@ -5,6 +5,7 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from subprocess import TimeoutExpired
 from typing import Annotated
 lazy from collections.abc import Mapping, Sequence
 
@@ -34,8 +35,9 @@ from sm_tools.ci.core.steps import (
 )
 from sm_tools.ci.shell.check_output import stream_checks
 from sm_tools.ci.shell.replay_data import installed, supplied, verified_inputs
+from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.shell.decoding import decoded, json_bytes
-from sm_tools.shell.process import output, streamed
+from sm_tools.shell.process import output, streamed, timed
 from sm_tools.shell.worktree_lock import build_lock
 
 
@@ -84,15 +86,15 @@ def unit_of(line: str) -> Unit | None:
             return None
 
 
-def check_environment() -> dict[str, str]:
+def check_environment(*, token_timeout: float = GH_SECONDS) -> dict[str, str]:
     environment = dict(os.environ)
     if any(environment.get(name) for name in ("GH_TOKEN", "GITHUB_TOKEN")):
         return environment
     try:
-        found = output("gh", "auth", "token")
-    except FileNotFoundError:
+        found = timed("gh", "auth", "token", timeout=token_timeout)
+    except (OSError, TimeoutExpired, UnicodeError):
         return environment
-    if found.returncode == 0 and (token := found.stdout.decode().strip()):
+    if found.returncode == 0 and (token := found.stdout.strip()):
         environment["GH_TOKEN"] = token
     return environment
 

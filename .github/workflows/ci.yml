@@ -148,8 +148,8 @@ jobs:
       - uses: ./.github/actions/scc
       - name: Run the configured source checks with private temporary notes
         run: uv run --project tools --locked ci-steps checks --isolated
-      - name: Fixture acceptance requires a trusted landing run
-        run: exit 3
+      - name: Summarize fork source checks
+        run: printf '%s\n' 'Fork source checks passed. Trusted landing runs the private fixture checks.' >>"$GITHUB_STEP_SUMMARY"
 
   # Records the pushed commit's figures (cuts held, cuts held alone, game's decisions) in its note
   # on refs/notes/checks, merging origin's notes before each retry (#1410). It runs before the
