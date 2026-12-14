@@ -21,8 +21,8 @@ use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestina
 use rooms::loader::{
     BeamColours, Belonging, ConditionalVersion, DoorwayPlan, EachSuitColours, Entrance,
     FlashbackLoad, FlashbackRooms, HerColours, LoadTurn, LoaderContent, NamedPlace, PlayRoom,
-    PopulationWorkStarts, RoomId, RoomLoad, RoomLoadEvent, RoomPlan, RoomVersion, SpeciesRow,
-    StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan, VersionSetup,
+    PopulationWorkStarts, RoomId, RoomLoad, RoomLoadEvent, RoomLoadOutput, RoomPlan, RoomVersion,
+    SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -1136,6 +1136,7 @@ fn preface(name: &str) -> LoadPhase {
 struct Seen {
     refused: Option<RoomLoadRefusal>,
     events: Vec<RoomLoadEvent>,
+    completion: Option<RoomLoadCompletion>,
 }
 
 struct Outcome {
@@ -1287,7 +1288,10 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     match turn.run(&mut outcome.owners.play_room(), |population| {
         families_answer(population, music)
     }) {
-        Ok(events) => outcome.seen.events = events,
+        Ok(RoomLoadOutput { events, completion }) => {
+            outcome.seen.events = events;
+            outcome.seen.completion = completion;
+        }
         Err(refusal) => outcome.seen.refused = Some(refusal),
     }
     outcome
@@ -1737,24 +1741,20 @@ fn check_music(vector: &Vector, outcome: &Outcome, found: &mut Found) {
         };
         found.check(
             "placement_requests",
-            format!("{:?}", [&completion]),
-            format!("{:?}", completions_now(outcome)),
+            format!("{:?}", Some(&completion)),
+            format!("{:?}", outcome.seen.completion.as_ref()),
         );
     }
-}
-
-fn completions_now(outcome: &Outcome) -> Vec<&RoomLoadCompletion> {
-    outcome
-        .seen
-        .events
-        .iter()
-        .filter_map(|event| {
-            let RoomLoadEvent::PassageCompleted(completion) = event else {
-                return None;
-            };
-            Some(completion)
-        })
-        .collect()
+    let completes = vector.before.kind == KindName::Passage && outcome.seen.refused.is_none();
+    found.check(
+        "completion",
+        if completes { "given" } else { "none" },
+        if outcome.seen.completion.is_some() {
+            "given"
+        } else {
+            "none"
+        },
+    );
 }
 
 fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, found: &mut Found) {

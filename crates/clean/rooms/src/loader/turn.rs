@@ -79,7 +79,12 @@ pub enum RoomLoadEvent {
     Haze(HazeColour),
     CapBehindHer(DoorwayId),
     Population(Population),
-    PassageCompleted(RoomLoadCompletion),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RoomLoadOutput {
+    pub events: Vec<RoomLoadEvent>,
+    pub completion: Option<RoomLoadCompletion>,
 }
 
 const HUD_MAP_ROW_SHIFT: i32 = 1;
@@ -91,14 +96,14 @@ impl LoadTurn<'_> {
         &self,
         room: &mut PlayRoom<'_>,
         families: impl FnOnce(&Population) -> FamiliesAnswer,
-    ) -> Result<Vec<RoomLoadEvent>, RoomLoadRefusal> {
+    ) -> Result<RoomLoadOutput, RoomLoadRefusal> {
         let entering = match self.load {
             RoomLoad::Passage { doorway, .. } => RoomAndEntrance::through(doorway, self.content)?,
             RoomLoad::Start {
                 request,
                 preface: LoadPhase::Ready,
             } => RoomAndEntrance::start(request, self.content)?,
-            RoomLoad::Start { .. } => return Ok(Vec::new()),
+            RoomLoad::Start { .. } => return Ok(RoomLoadOutput::default()),
         };
         let chosen = entering.choose(self.content, self.owner_sets, self.run)?;
         let before_families = self.colours_before_families(room.palettes, &chosen)?;
@@ -130,13 +135,14 @@ impl LoadTurn<'_> {
         };
         step_random(room.random, reply.draws);
         events.push(RoomLoadEvent::Population(population));
-        if let RoomLoad::Passage { doorway, .. } = self.load {
-            events.push(RoomLoadEvent::PassageCompleted(RoomLoadCompletion {
+        let completion = match self.load {
+            RoomLoad::Passage { doorway, .. } => Some(RoomLoadCompletion {
                 doorway,
                 placement_music: reply.music,
-            }));
-        }
-        Ok(events)
+            }),
+            RoomLoad::Start { .. } => None,
+        };
+        Ok(RoomLoadOutput { events, completion })
     }
 
     fn drawn_from(&self, mut random: RandomSequence) -> RandomNumber {
