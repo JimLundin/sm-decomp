@@ -2128,7 +2128,9 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
     let entered = samus;
     let items: Set<Item> = step.items.iter().map(|i| (i.model(), true)).collect();
 
-    let published = samus.hold_ordinary_proposal(items);
+    let held = buttons(&step.pad);
+    let pressed = buttons(&step.pressed);
+    let published = samus.hold_ordinary_proposal(held, pressed, items);
     assert_eq!(
         published.map(|p| p.map(proposed)),
         Ok(expected.clone()),
