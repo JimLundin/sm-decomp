@@ -1,31 +1,35 @@
 import re
-from dataclasses import dataclass
 from itertools import dropwhile, starmap
+from re import compile
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList
+from std.record import record
 
-FIGURES = "figures"
-LINE = re.compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")
-FIGURES_REF = "refs/notes/checks"
-RECORD = "\x1e"
-TREND_COMMITS = 100
-LEVELS = "▁▂▃▄▅▆▇█"
-GAP = "·"
-NO_FIGURES = (
+FIGURES: Final = "figures"
+LINE: Final = compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")
+FIGURES_REF: Final = "refs/notes/checks"
+RECORD: Final = "\x1e"
+TREND_COMMITS: Final = 100
+LEVELS: Final = "▁▂▃▄▅▆▇█"
+GAP: Final = "·"
+NO_FIGURES: Final = (
     "### Trend over main\n\nNo commit on main records its figures yet. CI "
     "records them in the note of each commit pushed to main.\n"
 )
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Figures:
     held: int
     alone: int
     decisions: int
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Point:
     commit: str
     figures: Figures | None
@@ -40,7 +44,7 @@ def figures_line(figures: Figures) -> str:
 
 def _figures(match: re.Match[str]) -> Figures:
     held, alone, decisions = (int(value) for value in match.groups())
-    return Figures(held, alone, decisions)
+    return Figures(held=held, alone=alone, decisions=decisions)
 
 
 def noted(note: str) -> Figures | None:
@@ -51,7 +55,7 @@ def noted(note: str) -> Figures | None:
 
 def _point(record: str) -> Point:
     commit, _, note = record.partition("\n")
-    return Point(commit.strip(), noted(note))
+    return Point(commit=commit.strip(), figures=noted(note))
 
 
 def history(newest_first_log: str) -> FrozenList[Point]:
@@ -67,7 +71,7 @@ def since_first_measured(points: Sequence[Point]) -> FrozenList[Point]:
     return FrozenList(dropwhile(_unmeasured, points))
 
 
-def _level(value: int, low: int, high: int) -> str:
+def _level(value: int, low: int, *, high: int) -> str:
     top = len(LEVELS) - 1
     step = top // 2 if high == low else (value - low) * top // (high - low)
     return LEVELS[step : step + 1]
@@ -79,7 +83,7 @@ def sparkline(values: Sequence[int | None]) -> str:
         return GAP * len(values)
     low, high = min(known), max(known)
     return "".join(
-        _level(value, low, high) if value is not None else GAP
+        _level(value, low, high=high) if value is not None else GAP
         for value in values
     )
 

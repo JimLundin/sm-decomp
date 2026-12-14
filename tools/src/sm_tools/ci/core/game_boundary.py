@@ -1,20 +1,27 @@
 from itertools import pairwise
+from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
+lazy from std.collections import OrderedSet
 
 from sm_tools.ci.core.game_source import GAME, Place, quoted
 from sm_tools.repository.core import rust
-from sm_tools.repository.core.rust import holds_tests
+from sm_tools.repository.core.rust import (
+    Leaf,
+    Span,
+    holds_tests,
+    production_leaves,
+)
 
-USAGE = "usage: game-boundary BASE|--write\n"
-LEDGER = "tools/ledgers/game_boundary.toml"
-REWRITE = "`game-boundary --write` rewrites the ledger"
-HEADER = (
+USAGE: Final = "usage: game-boundary BASE|--write\n"
+LEDGER: Final = "tools/ledgers/game_boundary.toml"
+REWRITE: Final = "`game-boundary --write` rewrites the ledger"
+HEADER: Final = (
     "# The decisions of each module of game outside its platform; it only"
     " shrinks.\n# `game-boundary --write` rewrites it from the working tree.\n"
 )
-PLATFORM = FrozenList((
+PLATFORM: Final = FrozenList((
     "lib.rs",
     "content",
     "frame",
@@ -28,14 +35,14 @@ PLATFORM = FrozenList((
     "state/video_flags.rs",
     "state/sram",
 ))
-FIX = (
+FIX: Final = (
     "Game holds only its platform: the content loader, the loop runner, the"
     " encoders and the outputs (`PLATFORM` in"
     " tools/src/sm_tools/ci/core/game_boundary.py). Put an encoder under exact/"
     " and an output under state/; report a decision of the game as a finding"
     " for a clean round (.agents/skills/integrator/SKILL.md, step 2)"
 )
-SETTLED = FrozenOrderedSet((
+SETTLED: Final = FrozenOrderedSet((
     "if",
     "while",
     "loop",
@@ -45,8 +52,10 @@ SETTLED = FrozenOrderedSet((
     "<=",
     ">=",
 ))
-NOT_A_LOOP = FrozenOrderedSet(("impl_item", "for_lifetimes"))
-END = rust.Leaf("", "", "", "", 0, rust.Span(0, 0))
+NOT_A_LOOP: Final = FrozenOrderedSet(("impl_item", "for_lifetimes"))
+END: Final = Leaf(
+    kind="", text="", parent="", item="", line=0, span=Span(start=0, end=0)
+)
 
 type Ledger = Mapping[str, int]
 type Found = Mapping[str, Sequence[int]]
@@ -63,12 +72,12 @@ def scanned(path: str) -> bool:
     return not holds_tests(path) and not platform(path.removeprefix(GAME))
 
 
-def spaced(source: bytes, span: rust.Span) -> bool:
+def spaced(source: bytes, *, span: rust.Span) -> bool:
     before = source[span.start - 1 : span.start]
     return before == b" " == source[span.end : span.end + 1]
 
 
-def decides(source: bytes, leaf: rust.Leaf, after: rust.Leaf) -> bool:
+def decides(source: bytes, *, leaf: rust.Leaf, after: rust.Leaf) -> bool:
     match leaf.kind:
         case kind if kind in SETTLED:
             return True
@@ -78,7 +87,7 @@ def decides(source: bytes, leaf: rust.Leaf, after: rust.Leaf) -> bool:
             return leaf.text == "matches" and after.kind == "!"
         case "<" | ">":
             return leaf.parent == "binary_expression" or (
-                leaf.parent == "token_tree" and spaced(source, leaf.span)
+                leaf.parent == "token_tree" and spaced(source, span=leaf.span)
             )
         case _:
             return False
@@ -86,12 +95,12 @@ def decides(source: bytes, leaf: rust.Leaf, after: rust.Leaf) -> bool:
 
 def decisions(text: str) -> FrozenList[int]:
     source = text.encode()
-    leaves = rust.production_leaves(source)
+    leaves = production_leaves(source)
     return FrozenList(
         sorted(
             leaf.line
             for leaf, after in pairwise((*leaves, END))
-            if decides(source, leaf, after)
+            if decides(source, leaf=leaf, after=after)
         )
     )
 
@@ -109,24 +118,21 @@ def summary(found: Found) -> str:
 
 
 def new_lines(
-    path: str, lines: Sequence[int], added: FrozenOrderedSet[Place]
+    path: str, *, lines: Sequence[int], added: OrderedSet[Place]
 ) -> str:
     new = sorted(FrozenOrderedSet(n for n in lines if (path, n) in added))
     return ", ".join(map(str, new)) if new else "it moved here"
 
 
 def against_ledger(
-    path: str,
-    lines: Sequence[int],
-    added: FrozenOrderedSet[Place],
-    ledger: Ledger,
+    path: str, *, lines: Sequence[int], added: OrderedSet[Place], ledger: Ledger
 ) -> str | None:
     held = f"game boundary: {path} holds {len(lines)} decisions"
     match ledger.get(path):
         case None:
             return f"game boundary: {path} is a module outside game's platform. {FIX}"
         case listed if len(lines) > listed:
-            where = new_lines(path, lines, added)
+            where = new_lines(path, lines=lines, added=added)
             return f"{held} and the ledger lists {listed}; the change adds them at lines {where}. {FIX}"
         case listed if len(lines) < listed:
             return f"{held} and the ledger lists {listed}: lower it; {REWRITE}"
@@ -134,7 +140,7 @@ def against_ledger(
             return None
 
 
-def against_base(path: str, count: int, at_base: Ledger) -> str | None:
+def against_base(path: str, *, count: int, at_base: Ledger) -> str | None:
     match at_base.get(path):
         case None:
             return f"game boundary: the ledger adds {path}, and it only shrinks. {FIX}"
@@ -146,12 +152,13 @@ def against_base(path: str, count: int, at_base: Ledger) -> str | None:
 
 def findings(
     found: Found,
-    added: FrozenOrderedSet[Place],
+    *,
+    added: OrderedSet[Place],
     ledger: Ledger,
     at_base: Ledger | None,
 ) -> FrozenList[str]:
     held = (
-        against_ledger(path, lines, added, ledger)
+        against_ledger(path, lines=lines, added=added, ledger=ledger)
         for path, lines in sorted(found.items())
     )
     gone = (
@@ -160,7 +167,7 @@ def findings(
         if path not in found
     )
     shrunk = (
-        against_base(path, count, at_base)
+        against_base(path, count=count, at_base=at_base)
         for path, count in sorted(ledger.items())
         if at_base is not None
     )

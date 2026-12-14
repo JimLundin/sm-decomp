@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 from subprocess import CalledProcessError
+from typing import Final
 
 from sm_tools.ci.core.engine_size import (
     Elf,
@@ -14,11 +15,11 @@ from sm_tools.ci.core.engine_size import (
 from sm_tools.shell.decoding import decoded, toml_bytes
 from sm_tools.shell.process import output
 
-BUILD = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
-BINARY = Path("target/release/super-metroid")
-BASELINE = Path("scenarios/engine-size.toml")
-USAGE = "usage: engine-size [--write]"
-DEMANGLE = ("c++filt", "--no-verbose", "--format=rust")
+BUILD: Final = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
+BINARY: Final = Path("target/release/super-metroid")
+BASELINE: Final = Path("scenarios/engine-size.toml")
+USAGE: Final = "usage: engine-size [--write]"
+DEMANGLE: Final = ("c++filt", "--no-verbose", "--format=rust")
 
 
 def listed(table_option: str, binary: Path) -> str:
@@ -32,9 +33,9 @@ def read_elf(binary: Path) -> Elf:
     demangled = output(*DEMANGLE, stdin=names, check=True)
     shown = demangled.stdout.decode("utf-8", errors="replace")
     return Elf(
-        binary.stat().st_size,
-        readelf_sections(listed("--section-headers", binary)),
-        with_rust_names(found, shown.splitlines()),
+        file_size=binary.stat().st_size,
+        sections=readelf_sections(listed("--section-headers", binary)),
+        functions=with_rust_names(found, shown.splitlines()),
     )
 
 

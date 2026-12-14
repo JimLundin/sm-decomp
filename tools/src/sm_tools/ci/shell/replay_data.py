@@ -3,12 +3,16 @@ import fcntl
 import hashlib
 import lzma
 import os
-import shutil
 import sys
 import tarfile
-import tempfile
+from argparse import ArgumentParser
 from contextlib import contextmanager
+from fcntl import flock
 from pathlib import Path, PurePosixPath
+from shutil import rmtree
+from tarfile import open
+from tempfile import TemporaryDirectory, mkdtemp
+from typing import Final, final
 lazy from collections.abc import Callable, Generator
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -54,10 +58,11 @@ from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import publish
 from sm_tools.shell.process import streamed
 
-FILE_DIGESTS = "files.sha256"
-LOCK_FILE = ".replay-data.lock"
+FILE_DIGESTS: Final = "files.sha256"
+LOCK_FILE: Final = ".replay-data.lock"
 
 
+@final
 class Arguments(argparse.Namespace):
     command: str = ""
     rom: Path = Path()
@@ -151,7 +156,7 @@ def locked_installation_folder(
         yield False
         return
     with lock:
-        fcntl.flock(lock, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        flock(lock, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
         yield True
 
 
@@ -191,7 +196,7 @@ def normalized(info: tarfile.TarInfo) -> tarfile.TarInfo:
 
 def archive_manifest(path: Path) -> str:
     entries: list[tuple[PurePosixPath, str]] = []
-    with tarfile.open(path, "r:xz") as archive:
+    with open(path, "r:xz") as archive:
         for member in checked(archive).getmembers():
             if not member.isfile():
                 continue
@@ -205,14 +210,14 @@ def archive_manifest(path: Path) -> str:
     return manifest(entries)
 
 
-def pack(source: Path, rom: Path, out: Path, pins: Pins = PINS) -> None:
+def pack(source: Path, rom: Path, *, out: Path, pins: Pins = PINS) -> None:
     env = cipher_env(rom, pins.rom)
     out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=out) as scratch:
+    with TemporaryDirectory(dir=out) as scratch:
         plain = Path(scratch) / PLAIN
         with (
             lzma.open(plain, "wb", preset=9 | lzma.PRESET_EXTREME) as xz,
-            tarfile.open(fileobj=xz, mode="w") as archive,
+            open(fileobj=xz, mode="w") as archive,
         ):
             for part in PARTS:
                 archive.add(source / part, part, filter=normalized)
@@ -220,7 +225,11 @@ def pack(source: Path, rom: Path, out: Path, pins: Pins = PINS) -> None:
         file_digest = manifest_digest(archive_manifest(plain))
         _ = streamed(*encrypting(str(plain), str(asset)), env=env, check=True)
     lines = packed(
-        asset.name, sha256(asset), asset.stat().st_size, str(asset), file_digest
+        asset.name,
+        sha256(asset),
+        size=asset.stat().st_size,
+        path=str(asset),
+        file_digest=file_digest,
     )
     print("\n".join(lines))
 
@@ -251,7 +260,7 @@ def sweep(destination: Path, replaced: Path) -> None:
             and path.is_dir()
             and path.resolve() not in kept
         ):
-            shutil.rmtree(path)
+            rmtree(path)
 
 
 def write_installed_manifest(install: Path, pins: Pins) -> None:
@@ -264,7 +273,7 @@ def write_installed_manifest(install: Path, pins: Pins) -> None:
 
 
 def extracted(plain: Path, *, install: Path, pins: Pins) -> None:
-    with tarfile.open(plain, "r:xz") as archive:
+    with open(plain, "r:xz") as archive:
         checked(archive).extractall(install, filter="data")
     heads = FrozenList(
         first_line(index.read_text(encoding="utf-8"))
@@ -287,7 +296,7 @@ def accept_asset(
             env={"PATH": env["PATH"]},
             check=True,
         )
-    if refusal := asset_refusal(str(asset), sha256(asset), pins.asset):
+    if refusal := asset_refusal(str(asset), sha256(asset), pin=pins.asset):
         raise SystemExit(refusal)
     plain = scratch / PLAIN
     _ = streamed(*decrypting(str(asset), str(plain)), env=env, check=True)
@@ -305,9 +314,7 @@ def installed_asset(
     replaced = destination.resolve()
     try:
         install = Path(
-            tempfile.mkdtemp(
-                prefix=f".{destination.name}.", dir=destination.parent
-            )
+            mkdtemp(prefix=f".{destination.name}.", dir=destination.parent)
         )
         extracted(plain, install=install, pins=pins)
         _ = (install / ROM_LINK).write_bytes(image)
@@ -324,6 +331,7 @@ def installed_asset(
 def fetch(
     rom: Path,
     destination: Path,
+    *,
     local: Path | None,
     sealed: Path | None,
     pins: Pins = PINS,
@@ -332,7 +340,7 @@ def fetch(
     with locked_installation_folder(destination.parent, exclusive=True) as held:
         if not held:
             raise FileNotFoundError(destination.parent)
-        with tempfile.TemporaryDirectory() as folder:
+        with TemporaryDirectory() as folder:
             scratch = Path(folder)
             source = rom if sealed is None else scratch / ROM_LINK
             if sealed is not None:
@@ -358,7 +366,7 @@ def stamped(destination: Path) -> str | None:
 
 
 def current(destination: Path, pins: Pins = PINS) -> str | None:
-    return stale(str(destination), stamped(destination), pins)
+    return stale(str(destination), stamped(destination), pins=pins)
 
 
 def check(destination: Path, pins: Pins = PINS) -> int:
@@ -385,11 +393,11 @@ def witnessed(
 ) -> Result[FrozenOrderedDict[str, str], str]:
     destination = destination or installed()
     resolved = destination.resolve()
-    if refusal := stale(str(destination), stamped(resolved), pins):
+    if refusal := stale(str(destination), stamped(resolved), pins=pins):
         return Err(refusal)
     if not (resolved / ROM_LINK).is_file():
         return Err(no_rom(str(destination)))
-    return Ok(witness(resolved, ROOT, receipts))
+    return Ok(witness(resolved, ROOT, receipts=receipts))
 
 
 def supplied(
@@ -403,7 +411,7 @@ def supplied(
         if leased is None:
             print(no_rom(str(chosen)))
             return 3
-        with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
+        with TemporaryDirectory(prefix="receipts.") as receipts:
             match witnessed(Path(receipts), pins, destination=leased):
                 case Err(refusal):
                     print(refusal)
@@ -419,7 +427,7 @@ def supplied(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=DESCRIPTION)
+    parser = ArgumentParser(description=DESCRIPTION)
     commands = parser.add_subparsers(dest="command", required=True)
     fetching = commands.add_parser("fetch", help=FETCH_HELP)
     _ = fetching.add_argument("rom", type=Path)
@@ -434,9 +442,11 @@ def main() -> int:
     _ = packing.add_argument("out", type=Path)
     args = parser.parse_args(namespace=Arguments())
     if args.command == "fetch":
-        fetch(args.rom, args.destination, args.asset, args.sealed_rom)
+        fetch(
+            args.rom, args.destination, local=args.asset, sealed=args.sealed_rom
+        )
     elif args.command == "check":
         return check(args.destination)
     else:
-        pack(args.source, args.rom, args.out)
+        pack(args.source, args.rom, out=args.out)
     return 0

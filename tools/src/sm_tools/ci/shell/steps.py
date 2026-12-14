@@ -1,19 +1,20 @@
-import io
 import os
 import sys
-import tempfile
-import zipfile
-from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from subprocess import TimeoutExpired
-from typing import Annotated
+from tempfile import TemporaryDirectory
+from typing import Annotated, final
+from zipfile import ZipFile
 lazy from collections.abc import Mapping, Sequence
 
 from pydantic import Field
 from std.collections import FrozenList
 from std.decode import decoded_json
+from std.record import record
 from std.result import Err, Ok
 
+from sm_tools.ci.core.replay_data import PINS
 from sm_tools.ci.core.steps import (
     GUARDS,
     NIGHTLY_TESTS,
@@ -44,28 +45,33 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.shell.decoding import decoded, json_bytes
 from sm_tools.shell.process import output, streamed, timed
 from sm_tools.shell.worktree_lock import build_lock
+lazy from sm_tools.ci.core.replay_data import Pins
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class CacheRecord:
     id: int
     key: str
     created_at: Annotated[str, Field(alias="createdAt")]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class RunRecord:
     head_branch: str | None = None
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class ArtifactRecord:
     id: int
     expired: bool = False
     workflow_run: RunRecord = RunRecord()
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class ArtifactListing:
     artifacts: Sequence[ArtifactRecord] = ()
 
@@ -161,7 +167,7 @@ def check_part(standards: str, part: str) -> int:
 
 
 def isolated_checks(standards: str) -> int:
-    with tempfile.TemporaryDirectory(prefix="sm-checks.") as folder:
+    with TemporaryDirectory(prefix="sm-checks.") as folder:
         origin = Path(folder) / "notes.git"
         checkout = Path(folder) / "checkout"
         _ = streamed("git", "init", "-q", "--bare", str(origin), check=True)
@@ -229,7 +235,7 @@ def duplication(
     if pin := pinned_tool(standards, "JSCPD"):
         cwd = "tools" if language == "python" else None
         return streamed(
-            *duplication_command(standards, pin, base, language=language),
+            *duplication_command(standards, pin, base=base, language=language),
             cwd=cwd,
         )
     _ = sys.stderr.write("JSCPD is missing from the standards' tool pins\n")
@@ -246,7 +252,7 @@ def proof_environment(destination: Path) -> dict[str, str]:
     return environment
 
 
-def nightly_checks(standards: str, base: str, destination: Path) -> int:
+def nightly_checks(standards: str, base: str, *, destination: Path) -> int:
     status = supplied(
         lambda: streamed(
             *NIGHTLY_TESTS,
@@ -277,7 +283,7 @@ def nightly_checks(standards: str, base: str, destination: Path) -> int:
     )
 
 
-def required(standards: str, *, nightly: bool) -> int:
+def required(standards: str, *, nightly: bool, pins: Pins = PINS) -> int:
     chosen = installed()
     with build_lock(Path.cwd()), held_installation(chosen) as destination:
         if destination is None:
@@ -285,7 +291,7 @@ def required(standards: str, *, nightly: bool) -> int:
                 f"replay data at {chosen} has no installation folder\n"
             )
             return 3
-        if refusal := verified_inputs(destination):
+        if refusal := verified_inputs(destination, pins):
             _ = sys.stderr.write(f"{refusal}\n")
             return 3
         return required_checks(
@@ -304,7 +310,11 @@ def required_checks(standards: str, *, nightly: bool, destination: Path) -> int:
     for arguments in REPLAY:
         if status := streamed(*TOOLS, "run", *arguments, env=environment):
             return status
-    return nightly_checks(standards, base, destination) if nightly else 0
+    return (
+        nightly_checks(standards, base, destination=destination)
+        if nightly
+        else 0
+    )
 
 
 def summary() -> int:
@@ -324,9 +334,15 @@ def api(path: str, *arguments: str) -> bytes:
 
 def artifacts(listing: bytes) -> FrozenList[Artifact]:
     found = json_bytes(listing, ArtifactListing)
-    entries = decoded(found, "ci-steps: the artifact listing", SystemExit)
+    entries = decoded(
+        found, "ci-steps: the artifact listing", refusal=SystemExit
+    )
     return FrozenList(
-        Artifact(found.id, found.expired, found.workflow_run.head_branch)
+        Artifact(
+            id=found.id,
+            expired=found.expired,
+            branch=found.workflow_run.head_branch,
+        )
         for found in entries.artifacts
     )
 
@@ -338,7 +354,7 @@ def receipts() -> int:
     found = latest_receipts(artifacts(listing))
     if found is not None:
         archive = api(f"actions/artifacts/{found}/zip")
-        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+        with ZipFile(BytesIO(archive)) as zipped:
             zipped.extractall(folder)
     appended("GITHUB_ENV", f"RECEIPTS={folder}\n")
     return 0
@@ -353,9 +369,10 @@ def current() -> int:
 
 def caches(listing: bytes) -> FrozenList[Cache]:
     listed = json_bytes(listing, Sequence[CacheRecord])
-    entries = decoded(listed, "ci-steps: the cache listing", SystemExit)
+    entries = decoded(listed, "ci-steps: the cache listing", refusal=SystemExit)
     return FrozenList(
-        Cache(found.id, found.key, found.created_at) for found in entries
+        Cache(id=found.id, key=found.key, created_at=found.created_at)
+        for found in entries
     )
 
 
