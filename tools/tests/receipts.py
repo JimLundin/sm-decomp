@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from typing import final
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
@@ -8,6 +8,7 @@ from std.record import record
 from sm_tools.shell.decoding import decoded
 
 
+@final
 @closed_record
 @record
 class SavedResult:
@@ -16,6 +17,7 @@ class SavedResult:
     receipts: Sequence[str]
 
 
+@final
 @closed_record
 @record
 class SavedReceipt:
@@ -27,12 +29,14 @@ class SavedReceipt:
     job: Sequence[SavedResult] = ()
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class WitnessRow:
     outcome: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class WitnessDetail:
     witness: Sequence[WitnessRow]
 

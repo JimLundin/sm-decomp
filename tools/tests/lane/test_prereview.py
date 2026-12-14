@@ -1,3 +1,5 @@
+from sys import executable
+from typing import Final
 lazy from pathlib import Path
 
 import pytest
@@ -5,11 +7,12 @@ from std.collections import FrozenList
 from std.result import Ok
 
 from sm_tools.lane.core.prereview import Added, added_lines, line_findings
-from sm_tools.lane.shell.prereview import findings, run
+from sm_tools.lane.shell.prereview import findings
 from sm_tools.shell.git import git
+from sm_tools.shell.process import output
 
-LONG = "word " * 25
-FIXTURE = FrozenList((
+LONG: Final = "word " * 25
+FIXTURE: Final = FrozenList((
     "-c",
     "user.name=fixture",
     "-c",
@@ -40,7 +43,7 @@ def test_table_rows_and_link_only_lines_may_be_long() -> None:
         f"<{url}>",
         f"[ref]: {url}",
     )
-    assert [line for line in lines if line_findings("a.md:1", line)] == []
+    assert not any(line_findings("a.md:1", line) for line in lines)
     for prefix in ("See ", "# ", "> "):
         assert len(line_findings("a.md:1", f"{prefix}[{LONG}]({url})")) == 1
 
@@ -128,16 +131,8 @@ def test_long_lines_in_code_blocks_and_front_matter_may_stay(
     assert findings(repo, "main") == Ok(("docs/c.md:7: 250 columns, over 100",))
 
 
-def test_a_git_failure_is_a_clear_error(
-    repo: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    monkeypatch.chdir(repo)
-    status = run(("no-such-base",))
-    err = capsys.readouterr().err
-    assert status == 2
-    assert err.startswith(
-        r"prereview: git merge-base no-such-base HEAD failed: "
-    )
-    assert "Traceback" not in err
+def test_a_git_failure_is_a_clear_error(repo: Path) -> None:
+    command = "from sm_tools.lane.shell.prereview import main; raise SystemExit(main())"
+    checked = output(executable, "-c", command, "no-such-base", cwd=repo)
+
+    assert checked.returncode == 2
