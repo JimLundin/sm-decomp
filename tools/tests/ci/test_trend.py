@@ -1,9 +1,11 @@
-import os
+from os import devnull, environ
+from typing import Final
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime.process import run
 from hypothesis import given
-from hypothesis import strategies as st
+from hypothesis.strategies import integers
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.trend import FIGURES_REF as NOTES
@@ -23,41 +25,41 @@ from sm_tools.ci.core.trend import (
 )
 from sm_tools.ci.shell.trend import main_history, measured
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.git import git
 
-FIXTURE_GIT = FrozenOrderedDict({
+FIXTURE_GIT: Final = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
     "GIT_COMMITTER_NAME": "fixture",
     "GIT_COMMITTER_EMAIL": "fixture@invalid",
-    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_GLOBAL": devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
 })
-LOW, MIDDLE, HIGH = LEVELS[:1], LEVELS[3:4], LEVELS[-1:]
+ENVIRONMENT: Final = FrozenOrderedDict({**environ, **FIXTURE_GIT})
+LOW: Final = LEVELS[:1]
+MIDDLE: Final = LEVELS[3:4]
+HIGH: Final = LEVELS[-1:]
+
+
+def output(repo: Path, *arguments: str) -> str:
+    done = run("git", "-C", str(repo), *arguments, env=ENVIRONMENT)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
 
 
 @pytest.fixture
-def three_commits(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> tuple[Path, FrozenList[str]]:
-    for name, value in FIXTURE_GIT.items():
-        monkeypatch.setenv(name, value)
-    git(str(tmp_path), "init", "-q", "-b", "main").check_returncode()
+def three_commits(tmp_path: Path) -> tuple[Path, FrozenList[str]]:
+    _ = output(tmp_path, "init", "-q", "-b", "main")
     return tmp_path, FrozenList(
         committed(tmp_path, name) for name in ("one", "two", "three")
     )
 
 
 def committed(repo: Path, name: str) -> str:
-    git(
-        str(repo), "commit", "-q", "--allow-empty", "-m", name
-    ).check_returncode()
-    head = git(str(repo), "rev-parse", "HEAD")
-    head.check_returncode()
-    return head.stdout.strip()
+    _ = output(repo, "commit", "-q", "--allow-empty", "-m", name)
+    return output(repo, "rev-parse", "HEAD")
 
 
-@given(st.integers(0, 10**6), st.integers(0, 10**6), st.integers(0, 10**6))
+@given(integers(0, 10**6), integers(0, 10**6), integers(0, 10**6))
 def test_a_figures_line_reads_back_as_its_figures(
     held: int, alone: int, decisions: int
 ) -> None:
@@ -75,21 +77,17 @@ def test_a_planted_note_on_one_of_three_commits_leaves_two_gaps(
 ) -> None:
     repo, (first, second, third) = three_commits
     figures = Figures(5, 3, 40)
-    git(
-        str(repo), "notes", f"--ref={NOTES}", "add", "-m", "rust lint a", first
-    ).check_returncode()
-    git(
-        str(repo),
+    _ = output(repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint a", first)
+    _ = output(
+        repo,
         "notes",
         f"--ref={NOTES}",
         "append",
         "-m",
         figures_line(figures),
         first,
-    ).check_returncode()
-    git(
-        str(repo), "notes", f"--ref={NOTES}", "add", "-m", "rust lint b", third
-    ).check_returncode()
+    )
+    _ = output(repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint b", third)
 
     points = main_history(repo, "HEAD")
 

@@ -1,14 +1,21 @@
+from typing import Final
+
 import pytest
-from std.collections import FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
 
 from sm_tools.ci.core.mechanisms import findings, is_spec, listed
 from sm_tools.repository.core.rust import top_level_modules
 
-LIB = (
+LIB: Final = (
     "pub mod light;\nmod random;\npub use random::Number;\npub mod title {\n"
     "    pub mod inner {}\n}\n#[cfg(test)]\nmod tests;\n"
 )
-LIST = """# The shared mechanisms
+LIST: Final = """# The shared mechanisms
 
 ## Shared mechanisms
 
@@ -27,7 +34,7 @@ LIST = """# The shared mechanisms
 
 | `types::ignored` | |
 """
-AREA_LIST = """
+AREA_LIST: Final = """
 ## Area crate modules
 
 | Module | Holds |
@@ -35,9 +42,9 @@ AREA_LIST = """
 | `actors::ceres` | the station's actors |
 | `types::random` | a number |
 """
-TYPES_LIB = "mod random;\npub mod title {}\n"
-SPEC_PATH = "docs/behaviours/screens-flight.md"
-CERES = "pub mod ceres;\n"
+TYPES_LIB: Final = "mod random;\npub mod title {}\n"
+SPEC_PATH: Final = "docs/behaviours/screens-flight.md"
+CERES: Final = "pub mod ceres;\n"
 
 
 def qualified(crate: str, lib: str) -> FrozenOrderedSet[str]:
@@ -55,32 +62,36 @@ def both(types: str, actors: str = "") -> FrozenOrderedSet[str]:
 
 
 def check(
-    declared: FrozenOrderedSet[str], text: str = LIST, spec: str | None = None
-) -> list[str]:
-    specs = {SPEC_PATH: spec} if spec is not None else {}
-    return list(findings(declared, text, LIST, specs))
+    declared: OrderedSet[str], text: str = LIST, spec: str | None = None
+) -> FrozenList[str]:
+    specs: FrozenOrderedDict[str, str] = (
+        FrozenOrderedDict({SPEC_PATH: spec})
+        if spec is not None
+        else FrozenOrderedDict()
+    )
+    return findings(FrozenOrderedSet(declared), text, LIST, specs)
 
 
 def test_the_types_root_declares_its_top_level_modules_without_tests() -> None:
-    assert list(qualified("types", LIB)) == [
+    assert FrozenList(qualified("types", LIB)) == (
         "types::light",
         "types::random",
         "types::title",
-    ]
+    )
 
 
 def test_the_list_names_each_section_s_modules_by_their_first_cell() -> None:
     rows = listed(LIST)
-    assert list(rows.shared) == ["render::light", "types::random"]
-    assert list(rows.domain) == ["types::title"]
+    assert FrozenList(rows.shared) == ("render::light", "types::random")
+    assert FrozenList(rows.domain) == ("types::title",)
     assert not rows.area
 
 
 def test_an_area_crate_s_own_module_is_listed_under_its_section() -> None:
     area_list = LIST + AREA_LIST
-    assert list(listed(area_list).area) == ["actors::ceres"]
+    assert FrozenList(listed(area_list).area) == ("actors::ceres",)
     declared = both(TYPES_LIB, CERES)
-    assert check(declared, area_list) == []
+    assert check(declared, area_list) == FrozenList()
     (found,) = check(declared)
     assert "`actors::ceres`" in found
 
@@ -92,7 +103,7 @@ def test_an_area_crate_s_own_module_is_no_shared_mechanism() -> None:
 
 
 def test_a_list_that_matches_the_types_passes() -> None:
-    assert check(both(TYPES_LIB)) == []
+    assert check(both(TYPES_LIB)) == FrozenList()
 
 
 def test_a_new_module_of_types_needs_its_row() -> None:
@@ -117,22 +128,22 @@ def test_the_domain_modules_only_shrink() -> None:
         "| `types::random` (root) | a number |",
         "| `types::random` (root) | a number |\n| `types::fade` | a fade |",
     )
-    assert check(declared, shared) == []
+    assert check(declared, shared) == FrozenList()
 
 
 def test_the_spec_names_listed_shared_mechanisms_or_none() -> None:
     header = (
         "# Flight\n\n## Header\n\nMechanisms: `render::light`, types::random\n"
     )
-    assert check(both(TYPES_LIB), spec=header) == []
-    assert check(both(TYPES_LIB), spec="# Flight\n\nMechanisms: none\n") == []
+    assert check(both(TYPES_LIB), spec=header) == FrozenList()
+    assert (
+        check(both(TYPES_LIB), spec="# Flight\n\nMechanisms: none\n")
+        == FrozenList()
+    )
 
 
 def test_a_missing_header_line_fails_even_if_the_body_names_one() -> None:
-    header = (
-        "# Flight\n\n## Header\n\n````text\n```\nMechanisms: render::light\n"
-        "````\n"
-    )
+    header = "# Flight\n\n## Header\n\n````text\n```\nMechanisms: render::light\n````\n"
     body = "## Flight\n\nMechanisms: render::light\n"
     (found,) = check(both(TYPES_LIB), spec=header + body)
     assert "add a `Mechanisms:` line" in found
@@ -146,13 +157,13 @@ def test_a_second_line_fails() -> None:
 
 @pytest.mark.parametrize(
     "name",
-    [
+    FrozenList((
         "types::missing",
         "types::title",
         "types::light",
         "none, render::light",
         "",
-    ],
+    )),
 )
 def test_only_shared_mechanism_names_are_accepted(name: str) -> None:
     spec = f"# Flight\n\n## Header\n\nMechanisms: {name}\n"

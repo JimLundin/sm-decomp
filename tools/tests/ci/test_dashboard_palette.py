@@ -1,13 +1,15 @@
 import math
 import re
 from importlib.resources import files
+from typing import Final
 lazy from collections.abc import Mapping
 
 import pytest
+from std.collections import FrozenList, FrozenOrderedDict
 
-WCAG_TEXT_FLOOR = 4.5
-WCAG_FOCUS_AND_MARK_FLOOR = 3.0
-PAIRS = (
+WCAG_TEXT_FLOOR: Final = 4.5
+WCAG_FOCUS_AND_MARK_FLOOR: Final = 3.0
+PAIRS: Final = (
     *(
         (text, ground, WCAG_TEXT_FLOOR)
         for text in ("ink", "muted", "accent")
@@ -22,18 +24,18 @@ PAIRS = (
         for mark in ("bar", "played", "seeded", "stop")
     ),
 )
-HEX = r"#[0-9a-f]{6}"
-TOKEN = re.compile(
+HEX: Final = r"#[0-9a-f]{6}"
+TOKEN: Final = re.compile(
     rf"--(?P<name>[a-z]+):\s*light-dark\(\s*(?P<light>{HEX}),\s*(?P<dark>{HEX})\s*\)"
 )
 
 
 def palette(scheme: str) -> Mapping[str, str]:
     page = (files("sm_tools.ci.shell") / "report.html").read_text("utf-8")
-    return {
-        str(token.group("name")): str(token.group(scheme))
+    return FrozenOrderedDict(
+        (str(token.group("name")), str(token.group(scheme)))
         for token in TOKEN.finditer(page)
-    }
+    )
 
 
 def linear(value: int) -> float:
@@ -60,7 +62,7 @@ def test_contrast_matches_known_extremes() -> None:
     assert contrast("#777777", "#777777") == pytest.approx(1)
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("scheme", FrozenList(("light", "dark")))
 @pytest.mark.parametrize(("front", "ground", "floor"), PAIRS)
 def test_dashboard_colours_hold_their_contrast_floor(
     scheme: str, front: str, ground: str, floor: float

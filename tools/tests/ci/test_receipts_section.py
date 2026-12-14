@@ -1,3 +1,4 @@
+from typing import Final
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
@@ -15,9 +16,9 @@ from sm_tools.repository.core.data import ReceiptResult, RunnerReceipt
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import ReceiptRow, ResultRow
 
-REVISION = "0123456789abcdef0123456789abcdef01234567"
-COMMIT = f"https://github.com/JimLundin/sm-decomp/commit/{REVISION}"
-PASSED = FrozenList((ReceiptResult("all", "passed"),))
+REVISION: Final = "0123456789abcdef0123456789abcdef01234567"
+COMMIT: Final = f"https://github.com/JimLundin/sm-decomp/commit/{REVISION}"
+PASSED: Final = FrozenList((ReceiptResult("all", "passed"),))
 
 
 def receipt(
@@ -28,17 +29,23 @@ def receipt(
     passed = bool(jobs) and all(
         result.outcome == "passed" for result in (*builds, *jobs)
     )
-    return RunnerReceipt(REVISION, selection, passed, {}, builds, jobs)
+    return RunnerReceipt(
+        REVISION, selection, passed, FrozenOrderedDict(), builds, jobs
+    )
 
 
 def test_each_selection_is_a_row_with_its_linked_revision() -> None:
-    markdown = receipts_markdown([receipt("played"), receipt("baseline")])
+    markdown = receipts_markdown(
+        FrozenList((receipt("played"), receipt("baseline")))
+    )
 
-    rows = [line for line in markdown.splitlines() if line.startswith("| ")]
-    assert rows[2:] == [
+    rows = FrozenList(
+        line for line in markdown.splitlines() if line.startswith("| ")
+    )
+    assert rows[2:] == FrozenList(
         f"| {selection} | [`0123456789ab`]({COMMIT}) | 1 of 1 | 1 of 1 | passed |"
         for selection in ("baseline", "played")
-    ]
+    )
 
 
 def test_a_failed_selection_names_what_did_not_pass() -> None:
@@ -51,19 +58,19 @@ def test_a_failed_selection_names_what_did_not_pass() -> None:
         )),
     )
 
-    markdown = receipts_markdown([failed])
+    markdown = receipts_markdown(FrozenList((failed,)))
 
     assert (
         "| 1 of 1 | 1 of 3 | **failed**: first\\|case failed, third incomplete |"
         in markdown
     )
-    assert receipts_markdown([receipt("none", jobs=FrozenList())]).endswith(
-        "| 1 of 1 | 0 of 0 | **failed**: no jobs |\n"
-    )
+    assert receipts_markdown(
+        FrozenList((receipt("none", jobs=FrozenList()),))
+    ).endswith("| 1 of 1 | 0 of 0 | **failed**: no jobs |\n")
 
 
 def test_no_receipts_says_so() -> None:
-    assert receipts_markdown([]).endswith(NO_RECEIPTS)
+    assert receipts_markdown(FrozenList()).endswith(NO_RECEIPTS)
     assert read_receipts(None) == FrozenList()
 
 
