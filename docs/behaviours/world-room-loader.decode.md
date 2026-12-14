@@ -231,6 +231,8 @@ without comparing line-band publication timing or changing the fade rules.
 
 The vectors give the authored setup and the recorded boss result as inputs and
 the presence and colour as outputs. The cases without a haze and the crossed
-seal cases use invented content. Do not supply the observed program or colour
-as a production input. The two sides of the live setup need an indexed witness
+seal cases use invented content. The four cells and the pending placement are
+asserted separately from the haze, following the shaft entry's seal vectors.
+Do not supply the observed program or colour as a production input. The two
+sides of the live setup need an indexed witness
 or an existing played comparison before claiming production coverage.

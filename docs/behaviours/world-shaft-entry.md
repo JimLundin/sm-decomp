@@ -77,8 +77,9 @@ the split, and every room it builds starts with the affine view disabled.
 - switch: Fixed.
 - The escape version starts its room setup → make the four door cells solid, whatever
   kind each had. Keep each changed cell's complete look and mark. Keep every cell outside
-  the four-cell placement as it was. Place a haze and keep a temporary placement for the
-  four cells [C-seal-door, C-seal-keeps-typed-marks].
+  the four-cell placement as it was. Keep a temporary placement for the four cells
+  [C-seal-door, C-seal-keeps-typed-marks]. The shaft's escape version also places a haze
+  through the room loader's `RoomLoadSetsUp`.
 - The temporary placement takes its first block-script turn → retire it with
   the four cells still solid [C-seal-placement-retires].
 - The ordinary version starts its room setup → the cells and the placement are unchanged
