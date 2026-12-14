@@ -14,4 +14,4 @@ pub use request::{
     Entrance, PopulationWorkStarts, RoomId, RoomLoad, RoomLoadRefusal, RoomLoadRequest,
     RoomVersion, StartPlace,
 };
-pub use turn::{Belonging, LoadTurn, PlayRoom, RoomLoadEvent};
+pub use turn::{Belonging, LoadTurn, PlayRoom, RoomLoadEvent, RoomLoadOutput};
