@@ -241,6 +241,26 @@ struct Clips {
     small_explosion: Vec<(u16, Frames)>,
 }
 
+impl Clips {
+    const fn mounts(&self, kind: BurstKind) -> bool {
+        match kind {
+            BurstKind::Smoke => !self.smoke.is_empty(),
+            BurstKind::SmallExplosion => !self.small_explosion.is_empty(),
+        }
+    }
+}
+
+/// The restored slots whose kind the vector mounts content for, which that content must admit.
+fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
+    let mut pool = pool.clone();
+    for slot in &mut pool.0 {
+        if slot.is_some_and(|effect| !mounted.mounts(effect.burst.kind)) {
+            *slot = None;
+        }
+    }
+    pool
+}
+
 /// A kind the vector gives no content for gets a clip no vector reaches.
 fn clip(shows: &[(u16, Frames)]) -> EffectClip {
     let mut shows = shows.iter().map(|&(figure, hold)| (FigureId(figure), hold));
@@ -383,6 +403,11 @@ pub fn run(vector: &Vector) {
         BurstKind::SmallExplosion => clip(&vector.clips.small_explosion),
     };
     let mut pool = restore(vector.all_slots, &vector.effects);
+    assert!(
+        mounted_slots(&pool, &vector.clips).admitted_by(&clips),
+        "{} effects",
+        vector.id
+    );
     pool.accept(vector.bursts.iter().copied().map(Burst::from));
     if let Some(view) = vector.lifetime_view {
         pool.advance(PreScrollView(point(view)), &clips);
