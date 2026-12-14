@@ -122,12 +122,7 @@ def options(arguments: Sequence[str]) -> Result[Options, str]:
 
 
 def flags_for_index(index: str, *, rest: Sequence[str]) -> Result[Options, str]:
-    pairs = FrozenList(
-        (flag, value)
-        for pair in batched(rest, 2)
-        if len(pair) == 2
-        for flag, value in (pair,)
-    )
+    pairs = FrozenList(batched(rest, 2, strict=True))
     single = FrozenList(
         (flag, value) for flag, value in pairs if flag != "--case"
     )
