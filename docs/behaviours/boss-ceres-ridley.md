@@ -802,7 +802,7 @@ this spec allows and read it back.
 | Output | Type | Read by |
 | --- | --- | --- |
 | a boss encountered | Ridley in Ceres, as he is placed | interface-hud (`BossBlanksTheMap`) |
-| the music's stop | `sound::MusicRequest` `Silence`, `Usual`, as he is placed | the music request |
+| the music's stop | `sound::MusicRequest` `Silence`, `Usual`, from his placement; the passage delivers it at the population's opportunity (world-doors' `ArrivingMusic`) | the music request |
 | the shake's stop | the screen's shake ends, as he is placed | the screen's shaking (R3) |
 | the stage | `Calm`, as he is placed | progress (P1) |
 | his room's colours | as he is placed, these goal colours: `Baby` and `HisDoor` take what his room's content holds for them; every colour `Doors` shows turns black, and with them `Ridley`'s, the colours he is drawn in, because the two share the set (§22.5's owners) | the passage's fade (world-doors) |

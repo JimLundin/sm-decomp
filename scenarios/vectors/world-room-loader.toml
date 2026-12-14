@@ -238,6 +238,13 @@ before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"] }
 after = { actors = { old = "Gone", placed = ["Vent", "Vent", "Drone", "Lamp"] }, drawn_from = 10838, random = 2113 }
 
 [[vector]]
+id = "RL-population-work-starts"
+source = "constructed"
+entries = ["RoomLoadPlacesActors"]
+before = { kind = "Passage", doorway = "IntoShaft", population_work_starts = 1 }
+after = { drawn_from = 368, random = 19 }
+
+[[vector]]
 id = "RL-start-whole"
 source = "constructed"
 entries = ["StartLoad", "RoomLoadLetsGo", "RoomLoadLaysOutCells", "RoomLoadFetchesTiles", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadMapsRoom", "RoomLoadPlacesActors"]

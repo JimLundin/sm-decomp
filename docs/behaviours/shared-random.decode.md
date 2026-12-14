@@ -67,3 +67,16 @@ captured products or the terminal number as production input. The first
 and adjacent intervals use the same exposure profile. Production proof of
 a wrong-product rejection, split budgets, suspend and restore, and the
 next cross-domain consumer remains an integration obligation.
+
+
+## Work-start draws in passage contents
+
+The main work loop calls the shared advance at `$82:894F` before it dispatches the game
+state. The passage into Ridley's room (`chain-any-0005-E06B`) changes the number once
+at each of cuts 140, 147, 148 and 178, each the first cut after a work start. The number
+holds at the other 43 cuts from 140 through 186. In particular the requested cuts 146 and
+177 still belong to work that started on an earlier interrupted cut. The room's load
+draw is the first of the four. The three later starts feed the population's number.
+Compare the complete number with the shared formula, and supply the work start as
+borrowed timing on interrupted cuts. For vents, the room loader's decode notes compare
+the number through the end of the contents and the waits from the families' own draws.
