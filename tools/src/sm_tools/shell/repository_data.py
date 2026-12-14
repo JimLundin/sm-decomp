@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Annotated, Literal, NotRequired, TypedDict
+from typing import Annotated, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
@@ -45,8 +45,8 @@ class IndexRow(TypedDict):
 
 class ReplayIndex(TypedDict):
     format: Annotated[int, Field(ge=2, le=2)]
-    engine_api: Literal["production-v1"]
-    observation_schema: Literal["semantic-v1"]
+    engine_api: str
+    observation_schema: str
     case: Annotated[Sequence[IndexRow], Field(min_length=1)]
 
 
@@ -149,11 +149,14 @@ def baseline(path: Path) -> Sequence[BaselineCase]:
 
 
 def index(path: Path) -> Sequence[IndexCase]:
-    match read(path, ReplayIndex):
-        case {"case": cases}:
-            pass
-        case document:
-            raise KeyError(document)
+    document = read(path, ReplayIndex)
+    if document["engine_api"] != "production-v1":
+        message = f"{path}: engine_api: expected production-v1"
+        raise RepositoryDataError(message)
+    if document["observation_schema"] != "semantic-v1":
+        message = f"{path}: observation_schema: expected semantic-v1"
+        raise RepositoryDataError(message)
+    cases = document["case"]
     unique_ids(path, (case_id(case) for case in cases))
     for case in cases:
         check_case(path, case)
