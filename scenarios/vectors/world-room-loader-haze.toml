@@ -1,0 +1,47 @@
+# The room haze rows in docs/behaviours/world-room-loader.md.
+# Each case runs one successful play load. In before, haze is whether the
+# destination version places a Ceres haze. sealed names the independent shaft
+# sealing setup. The version content is otherwise invented and valid.
+# In after, haze is the room's colour at placement, or "none" for no request.
+
+[[vector]]
+id = "RL-haze-blue"
+source = "recorded"
+entries = ["RoomLoadSetsUp"]
+before = { load = "start", haze = true, sealed = false, ridley_defeated = false }
+after = { haze = "blue" }
+
+[[vector]]
+id = "RL-haze-red"
+source = "recorded"
+entries = ["RoomLoadSetsUp"]
+before = { load = "passage", haze = true, sealed = true, ridley_defeated = true }
+after = { haze = "red" }
+
+[[vector]]
+id = "RL-haze-unsealed"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { load = "passage", haze = true, sealed = false, ridley_defeated = true }
+after = { haze = "red" }
+
+[[vector]]
+id = "RL-haze-sealed"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { load = "start", haze = true, sealed = true, ridley_defeated = false }
+after = { haze = "blue" }
+
+[[vector]]
+id = "RL-haze-none"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { load = "passage", haze = false, sealed = false, ridley_defeated = false }
+after = { haze = "none" }
+
+[[vector]]
+id = "RL-haze-none-defeated"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { load = "start", haze = false, sealed = false, ridley_defeated = true }
+after = { haze = "none" }

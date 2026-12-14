@@ -2,7 +2,8 @@
 
 Mechanisms: render::palette, types::room_cell
 
-Vectors: [world-room-loader.toml](../../scenarios/vectors/world-room-loader.toml).
+Vectors: [room loads](../../scenarios/vectors/world-room-loader.toml) and
+[room haze](../../scenarios/vectors/world-room-loader-haze.toml).
 
 ## Header
 
@@ -88,6 +89,7 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   `ColoursWhere`). `render` owns two rules: owners
   that share a set show the colours laid last, and an owner's colours are the colours its set
   shows, which `render` lays where the set shows them (MECHANISMS' `render::palette` row);
+- the haze: the colour in which the room places a haze, `effects::haze::HazeColour`;
 - the HUD: `hud::Room` and the area, `types::Area`;
 - the actors: the new room's population, `actors::Population` (its entries
   `actors::PopulationEntry`, each with its family `actors::ActorFamily`, in the population's order),
@@ -188,6 +190,8 @@ room start in `crates/game/src/production/played/start.rs` (the station start, t
 `room_loading::start`), and the load choices in `crates/game/src/production/played/room_video.rs`,
 `room_bg1.rs`, `room_tiles.rs` and `room_palette.rs`. Their byte work (uploads, tilemap words,
 scroll registers) stays game's encoder. Production builds no Landing Site room:
+The haze row replaces the room setup's presence and colour selection in
+`crates/game/src/production/shaft_entry.rs` (`State::fetched`).
 `crates/game/src/production/played/landing_site.rs` runs only the landing load's preface
 (world-landing-load), so the `LandingSite` start replaces no game code.
 
@@ -526,6 +530,13 @@ Listed alphabetically: the order is §3's and §6's.
   `ShaftViewStarts` is an entrance's rule, its `ShaftDoorSeals` a version's setup), on the
   cells the placements left: a setup that changes a placed cell leaves the setup's kind there
   [RL-setup-order].
+- A play load whose version places a Ceres haze and whose run has Ceres Ridley undefeated →
+  place a blue haze [RL-haze-blue, RL-haze-sealed].
+- The same load with Ceres Ridley defeated → place a red haze [RL-haze-red, RL-haze-unsealed].
+- A play load whose version supplies no Ceres haze → place none, regardless of progress
+  [RL-haze-none, RL-haze-none-defeated].
+- The room's haze is part of its setup on the load's turn and independent of whether its setup
+  seals the door. [Ceres haze](world-haze.md) takes the chosen colour and runs its fade.
 - The shaft's setup run by a passage → its first block-script turn is the blocks' run the
   passage runs as the slide ends (world-doors' `Arriving`, `WhatRuns`; world-shaft-entry's
   `ShaftDoorSeals`) [RL-setup-order].
@@ -533,7 +544,7 @@ Listed alphabetically: the order is §3's and §6's.
   play after the start [RL-start-version].
 - A passage load → the door cap closing behind her is placed after the setup, at the door cell
   of the doorway she came in by (world-blocks, W2) [RL-passage-whole].
-- checked: constructed.
+- checked: constructed for setup order and oracle for the room's haze.
 
 ## 3. The kinds of load
 
@@ -625,6 +636,7 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 | the camera | `camera::Room`, and a room built (its lead changes' `room_built`); at a start by a start place, `camera::ViewPosition` | `camera::Room`'s refusal, `camera::RoomError` |
 | render | the colours the screen shows and heads for, each laid by its owner (`render::palette::ColourOwner`) over the set `render::palette::OwnerSets` gives it (`RoomLoadColours`), at a passage and a start | the colours as they stand; which owners have a set, for `UnknownColourOwner` |
 | sound | nothing: the passage asks for the room's music (world-doors' `Arriving`, `Landing`), reading `sound::MusicReply` | nothing |
+| the haze | a room setup's `effects::haze::HazeColour` when it places a haze; no request otherwise | nothing |
 | the HUD | `hud::Room` and `types::Area` | nothing |
 | the run | `session::progress::EnteredRoom` | `session::progress::Version` |
 | `actors` | the population (`actors::Population`), whole and in order, with the run and the number the families draw from (`RoomLoadPlacesActors`); its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their own colours and how many numbers they drew; or `Unsupported` |

@@ -204,3 +204,33 @@ spec has no such type: the population's giving clears the old room's actors, all
 - The named start's type: `types::landing_load::Destination` was the round's first choice; the
   loader now owns `rooms::NamedStart` (`LandingSite`, `StationStart`, `Elsewhere`), so the landing
   load's own destination stays world-landing-load's.
+
+## The room's haze
+
+The station's shaft, hall and adjacent ordinary setups place a haze through
+`$8F:C976`. The shaft's sealed setup (`$8F:C96E`) falls through to the same call
+after placing the seal. Ridley's room setup (`$8F:C97B`) changes its background
+tile base and also calls that haze placement. The tile-base effect is outside this
+haze observation. The selected version's authored setup supplies whether it places
+a haze. No comparison here needs the imported rooms' full content in a vector.
+
+`$88:DDC7` reads Ceres Ridley's main boss bit (`$7E:D82E`, low bit). It chooses the
+blue program (`$88:DED3`, later positions `$DEE2` and `$DEE6`) while the bit is clear
+and the red program (`$88:DEEB`, later positions `$DEFA` and `$DEFE`) while set.
+The programs start their fades in the colour read by `$88:DE10` and `$DE15`.
+The observer reads the active entries at `$7E:18B4` and instruction positions at
+`$7E:18CC`. It compares presence and the selected colour from the program identity,
+without comparing line-band publication timing or changing the fade rules.
+
+| Cached row | Cut | Observation |
+| --- | --- | --- |
+| `chain-any-0001-DF45` | 0 | The ordinary shaft's loaded start already has the blue haze. |
+| `chain-any-0001-DF45` | 325 | The hall's setup places blue after the previous room's haze ended at 293. |
+| `chain-any-0005-E06B` | 179 | Ridley's room places blue. |
+| `chain-any-0010-DF8D` | 222 | The escape shaft's setup places red after the prior haze ended at 157. |
+
+The vectors give the authored setup and the recorded boss result as inputs and
+the presence and colour as outputs. The cases without a haze and the crossed
+seal cases use invented content. Do not supply the observed program or colour
+as a production input. The two sides of the live setup need an indexed witness
+or an existing played comparison before claiming production coverage.
