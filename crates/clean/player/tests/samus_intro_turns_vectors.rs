@@ -2,7 +2,7 @@
 
 use core::num::Wrapping;
 
-use player::intro_turns::{IntroTurnsState, PoseBodies, PoseHistory, control_turn};
+use player::intro_turns::{IntroTurnsState, MissingBody, PoseBodies, PoseHistory};
 use player::pose::{Action, Aim, Gun, Legs, Pose};
 use serde::Deserialize;
 use types::item_controls::ItemControls;
@@ -63,8 +63,9 @@ struct Creation {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Output {
-    item_controls: ItemControls,
-    weapons: UpdateMode,
+    item_controls: Option<ItemControls>,
+    weapons: Option<UpdateMode>,
+    missing_body: Option<PoseName>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -125,15 +126,12 @@ struct EntryBody {
 }
 
 impl PoseBodies for EntryBody {
-    fn radius(&self, pose: Pose) -> Radius {
+    fn radius(&self, pose: Pose) -> Option<Radius> {
         assert_eq!(
             pose, self.pose,
             "the turn read the body of a pose other than its entry's"
         );
-        radius(
-            self.radius
-                .expect("the turn read the body content, but the vector gives none"),
-        )
+        self.radius.map(radius)
     }
 }
 
@@ -178,20 +176,31 @@ fn start_room(state: &mut IntroTurnsState, inputs: &Inputs, id: &str) {
 
 fn turn(state: &mut IntroTurnsState, vector: &Vector) {
     let inputs = &vector.inputs;
+    let id = &vector.id;
     let phase = inputs.phase.expect("a turn has a phase").scene();
     let entry_pose = vector.before.pose.expect("a turn has her pose at entry");
     let body = EntryBody {
         pose: entry_pose.pose(),
         radius: inputs.entry_body,
     };
-    state.sample_body(phase, entry_pose.pose(), &body);
-    for recorded in [inputs.place, inputs.choice].into_iter().flatten() {
-        state.poses.remember(recorded.pose());
+    let entered = state.enter_turn(phase, entry_pose.pose(), &body);
+    let output = vector.output.as_ref();
+    let expected_missing = output
+        .and_then(|o| o.missing_body)
+        .map(|p| MissingBody { pose: p.pose() });
+    assert_eq!(entered.err(), expected_missing, "{id}: missing body");
+    let Ok(answer) = entered else {
+        return;
+    };
+    if let Some(place) = inputs.place {
+        state.place_at_handoff(place.pose());
     }
-    let answer = control_turn(phase);
-    if let Some(output) = &vector.output {
-        assert_eq!(answer.item_controls, output.item_controls, "{}", vector.id);
-        assert_eq!(answer.weapons, output.weapons, "{}", vector.id);
+    state.resolve_choice(inputs.choice.map(PoseName::pose));
+    if let Some(expected) = output.and_then(|o| o.item_controls) {
+        assert_eq!(answer.item_controls, expected, "{id}: item controls");
+    }
+    if let Some(expected) = output.and_then(|o| o.weapons) {
+        assert_eq!(answer.weapons, expected, "{id}: weapons");
     }
 }
 

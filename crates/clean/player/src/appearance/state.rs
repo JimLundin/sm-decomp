@@ -2,6 +2,7 @@ use crate::appearance::clip::{BoostStage, Clip, ClipSlowdown, Frames, Hold, Inst
 use crate::pose::Action;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
+use types::item_controls::ItemControlOutcome;
 use types::{WholeEnergy, bounded_quantity};
 
 use crate::appearance::cannon::CannonDelay;
@@ -122,6 +123,17 @@ impl AppearanceState {
             hurt_count: HurtCount::NONE,
             drawn_energy: energy,
             dust: None,
+        }
+    }
+
+    /// One item-controls opportunity (`CannonItemDelay`). Only the cannon delay changes, so the
+    /// opportunity can run on its own while the rest of her appearance turn is absent; the
+    /// ordinary turn applies its outcome through here too.
+    #[must_use]
+    pub fn after_item_controls(self, outcome: ItemControlOutcome) -> Self {
+        Self {
+            cannon: self.cannon.after(outcome),
+            ..self
         }
     }
 
