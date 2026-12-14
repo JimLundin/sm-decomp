@@ -54,15 +54,18 @@ def test_comment_exception_only_permits_an_opening_spec_marker(
     assert done.returncode == 1
     assert "crates/clean/sample/src/lib.rs:5:" in done.stdout
 
-    other = source.with_name("other.rs")
-    _ = other.write_text(marker, encoding="utf-8")
+    _ = source.with_name("other.rs").write_text(marker, encoding="utf-8")
     _ = source.write_text(marker, encoding="utf-8")
     other_check = check(tmp_path, source)
     assert other_check.returncode == 1
     assert "crates/clean/sample/src/other.rs:2:" in other_check.stdout
 
-    other.unlink()
-    source.unlink()
+
+def test_comment_exception_requires_a_matching_source_file(
+    tmp_path: Path,
+) -> None:
+    initialize(tmp_path)
+    source = tmp_path / "crates/clean/sample/src/lib.rs"
     missing = check(tmp_path, source)
     assert missing.returncode == 1
     assert "crates/clean/sample/src/lib.rs:" in missing.stdout

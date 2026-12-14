@@ -2,14 +2,14 @@ from json import dumps
 from queue import SimpleQueue
 lazy from pathlib import Path
 
+import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-lazy from pytest import CaptureFixture
 
 from sm_tools.ci.shell.check_output import stream_checks
 
 
 def test_standards_stream_prints_each_finding_once(
-    tmp_path: Path, capsys: CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     finding = FrozenOrderedDict({
         "rule": "structure",
