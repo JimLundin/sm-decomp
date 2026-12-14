@@ -789,7 +789,7 @@ The checkpoints restore each disjoint window from its own starting owners.
 
 ## Finding the code for a replay segment
 
-The read-only `map` command joins the typed index and validated reviewed baseline with
+The Python `report map` command joins the typed index and validated reviewed baseline with
 [rule-to-code metadata](../scenarios/replay/code-map.toml). It executes no replay and needs no
 ROM or cache. Each rule declares model and adapter files; navigation targets point to its
 specification and to the replay and import code around it. Targets are existing
@@ -805,14 +805,14 @@ flowchart LR
     E[Borrowed stimuli and scope limits] --> C
 ```
 
-Run from the repository root, using the `REPLAY` and `INDEX` above:
+Run from the repository root with the `INDEX` defined above:
 
 ```sh
-$REPLAY map "$INDEX"
-$REPLAY map "$INDEX" --case movement/W15
-$REPLAY map "$INDEX" --rule samus-movement/TravelledDistances
-$REPLAY map "$INDEX" --path crates/clean/player/src/movement/travel.rs
-$REPLAY map "$INDEX" --mapping scenarios/replay/code-map.toml \
+uv run --locked --project tools report map "$INDEX"
+uv run --locked --project tools report map "$INDEX" --case movement/W15
+uv run --locked --project tools report map "$INDEX" --rule samus-movement/TravelledDistances
+uv run --locked --project tools report map "$INDEX" --path crates/clean/player/src/movement/travel.rs
+uv run --locked --project tools report map "$INDEX" --mapping scenarios/replay/code-map.toml \
   --baseline scenarios/replay/baseline.toml --repo . --case audio/native-control
 ```
 
