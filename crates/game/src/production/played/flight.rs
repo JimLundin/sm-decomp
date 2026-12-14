@@ -80,9 +80,8 @@ impl Journey {
                 let report = played(flight, end, scene, rules, sprite_budget);
                 self.arrival_on_next_work =
                     scene_mode::after_flight(report.as_ref()).map_err(|_| Fault::HandedOn)?;
-                let draws = report
-                    .as_ref()
-                    .is_some_and(|report| report.random_draws == RandomDraws::One);
+                let draws =
+                    report.as_ref().map(|report| report.random_draws) == Some(RandomDraws::One);
                 let drew = draws && !std::mem::take(&mut self.setup_already_drew);
                 (report, drew)
             }

@@ -23,20 +23,17 @@ impl MovementContent {
     }
 
     pub(super) fn validate(&self) -> Result<(), AdmissionFault> {
-        for (index, entry) in self.poses.iter().enumerate() {
-            if self
-                .poses
+        let conflict = self.poses.iter().enumerate().find(|(index, entry)| {
+            self.poses
                 .iter()
-                .take(index)
-                .any(|prior| prior.pose == entry.pose && prior != entry)
-            {
-                return Err(AdmissionFault::ConflictingPose(entry.pose));
-            }
+                .take(*index)
+                .any(|prior| prior.pose == entry.pose && prior != *entry)
+        });
+        if let Some((_, entry)) = conflict {
+            return Err(AdmissionFault::ConflictingPose(entry.pose));
         }
-        for entry in MAP {
-            if self.pose(entry.key).is_none() {
-                return Err(AdmissionFault::MissingPose(entry.key));
-            }
+        if let Some(entry) = MAP.iter().find(|entry| self.pose(entry.key).is_none()) {
+            return Err(AdmissionFault::MissingPose(entry.key));
         }
         Ok(())
     }

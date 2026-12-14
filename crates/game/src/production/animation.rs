@@ -30,14 +30,14 @@ impl AppearanceContent {
         paces: Paces,
         pulse: PulseColours,
     ) -> Result<Self, ClipFault> {
-        for (index, entry) in figures.iter().enumerate() {
-            if figures
+        let conflict = figures.iter().enumerate().find(|(index, entry)| {
+            figures
                 .iter()
-                .take(index)
+                .take(*index)
                 .any(|prior| prior.figure == entry.figure && prior.clip != entry.clip)
-            {
-                return Err(ClipFault::Conflicting(entry.figure));
-            }
+        });
+        if let Some((_, entry)) = conflict {
+            return Err(ClipFault::Conflicting(entry.figure));
         }
         Ok(Self {
             figures,

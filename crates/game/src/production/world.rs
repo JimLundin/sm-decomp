@@ -80,20 +80,15 @@ impl MovementWorld {
         let width = u16::from(self.cells.width());
         let count = self.cells.cells().len();
         let height = u16::try_from(self.cells.height()).unwrap_or(u16::MAX);
-        for y in 0..height {
-            'cells: for x in 0..width {
-                let start = Pair { x, y };
-                let Some(mut at) = GridCell::new(x, y) else {
-                    continue 'cells;
-                };
-                for _ in 0..=count {
-                    match room.span(Span::one(at))() {
-                        Ok(Block::StandsFor(Some(next))) => at = next,
-                        Ok(_) | Err(_) => continue 'cells,
-                    }
-                }
-                return Err(WorldFault::StandInLoop(start));
-            }
+        let mut cells = (0..height).flat_map(|y| {
+            (0..width).filter_map(move |x| Some((Pair { x, y }, GridCell::new(x, y)?)))
+        });
+        let next = |at, _| match room.span(Span::one(at))() {
+            Ok(Block::StandsFor(Some(next))) => Some(next),
+            Ok(_) | Err(_) => None,
+        };
+        if let Some((start, _)) = cells.find(|&(_, at)| (0..=count).try_fold(at, next).is_some()) {
+            return Err(WorldFault::StandInLoop(start));
         }
         Ok(())
     }
