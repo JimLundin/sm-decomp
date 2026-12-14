@@ -105,7 +105,11 @@ jobs:
         if: github.event_name == 'schedule' || inputs.nightly
         run: uv run --project tools --locked ci-steps checks --isolated
       - name: Run the replay checks and source guards
-        run: uv run --project tools --locked ci-steps required ${{ (github.event_name == 'schedule' || inputs.nightly) && '--nightly' || '' }}
+        if: github.event_name != 'schedule' && !inputs.nightly
+        run: uv run --project tools --locked ci-steps required
+      - name: Run the replay checks, source guards, and nightly tests
+        if: github.event_name == 'schedule' || inputs.nightly
+        run: uv run --project tools --locked ci-steps required --nightly
       # The Pages job builds the receipt section from main's latest runner receipts (#1336).
       - name: Keep main's runner receipts
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
