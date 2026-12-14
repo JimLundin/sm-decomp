@@ -14,6 +14,7 @@ use game::{
 use import::rom::Rom;
 use oracle_record::FrameRecord;
 use render::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS};
+use scenes::intro::state::FightVisibility;
 
 pub(super) use inputs::Inputs;
 
@@ -46,9 +47,14 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         segments,
         cuts.clone(),
         |cut, prior, current| {
-            let timing = inputs::timing(prior, current, cut, cut == first)?;
-            let previous_turn = last_turn.as_ref().unwrap_or(prior);
-            stimuli.read(previous_turn, current, timing, cut)?;
+            let phase = if cut == first {
+                inputs::CutPhase::Setup
+            } else {
+                inputs::CutPhase::Ongoing
+            };
+            let timing = inputs::timing(prior, current, cut, phase)?;
+            let previous = last_turn.as_ref().unwrap_or(prior);
+            stimuli.read(inputs::ActorTurn { previous, current }, timing, cut)?;
             expected.push(native.read_record(prior, current, cut)?);
             if timing.takes_turn() {
                 last_turn = Some(current.clone());
@@ -110,25 +116,27 @@ pub(super) fn actual(
 }
 
 fn word(record: &FrameRecord, address: usize) -> u16 {
-    let bytes = record.wram.get(address..address.saturating_add(2));
-    bytes
-        .and_then(|bytes| bytes.try_into().ok())
-        .map_or(0, u16::from_le_bytes)
+    let Some(bytes) = record
+        .wram
+        .get(address..)
+        .and_then(<[u8]>::first_chunk::<2>)
+    else {
+        return 0;
+    };
+    u16::from_le_bytes(*bytes)
 }
 
 pub(super) fn played_state(
     record: &FrameRecord,
-    shown: bool,
+    visibility: FightVisibility,
     encounter: Option<&scenes::flashback::EncounterState>,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-    let script = word(record, 0x1b1d);
-    let started = shown && script != 0;
+    let started = visibility == FightVisibility::InFront && word(record, 0x1b1d) != 0;
     let field = "intro-encounter.started";
     let mut expected = vec![Observation::quantity(field, i64::from(started))];
     let mut actual = vec![Observation::quantity(field, i64::from(encounter.is_some()))];
     if started {
-        let pending = script == 0xcb05 && word(record, 0x1a5d) == 0;
-        let observed = expected::decode(record, pending)
+        let observed = expected::decode(record, expected::pending_start(record))
             .ok_or_else(|| data_failure(None, "played intro encounter"))?;
         expected.extend(expected::state(&observed));
     }
@@ -156,7 +164,7 @@ fn an_observed_actor_turn_survives_a_held_input_clock() {
     let clock = inputs::CINEMATIC_FRAME..inputs::CINEMATIC_FRAME + 2;
     current.wram[clock.clone()].copy_from_slice(&pending.wram[clock]);
     assert!(
-        !inputs::timing(&pending, &current, first_turn, false)
+        !inputs::timing(&pending, &current, first_turn, inputs::CutPhase::Ongoing)
             .unwrap()
             .takes_turn()
     );

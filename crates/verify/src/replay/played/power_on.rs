@@ -606,11 +606,12 @@ impl Run {
             .as_ref()
             .filter(|_| fight_visible)
             .map(|battle| &battle.encounter);
-        let (expected, actual) = crate::replay::flashback::played_state(
-            record,
-            shown && !discovery_selected,
-            encounter,
-        )?;
+        let fight = if shown && !discovery_selected {
+            FightVisibility::InFront
+        } else {
+            FightVisibility::Hidden
+        };
+        let (expected, actual) = crate::replay::flashback::played_state(record, fight, encounter)?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
         let (expected, actual) =
