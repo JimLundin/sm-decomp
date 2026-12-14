@@ -146,7 +146,7 @@ def mapped_paths(mapping: CodeMap) -> FrozenOrderedSet[str]:
 
 def validate_targets(rule: Rule, valid_paths: FrozenOrderedSet[str]) -> None:
     targets = rule.get("targets")
-    paths: dict[str, None] = {}
+    paths = set[str]()
     for target in targets:
         path = target.get("path")
         if path not in valid_paths:
@@ -155,7 +155,7 @@ def validate_targets(rule: Rule, valid_paths: FrozenOrderedSet[str]) -> None:
         if path in paths:
             message = f"DuplicateTarget({path!r})"
             raise MapError(message)
-        paths.update({path: None})
+        paths.add(path)
     roles = FrozenOrderedSet(target.get("role") for target in targets)
     if "model" not in roles or "adapter" not in roles:
         message = f"MissingRole({rule.get('id')!r})"
@@ -177,7 +177,7 @@ def validate_mapping(
     inventory = FrozenOrderedSet(
         rule for case in declarations(cases) for rule in case.get("rules")
     )
-    mapped: dict[str, None] = {}
+    mapped = set[str]()
     for rule in mapping.get("rule"):
         identity = rule.get("id")
         if identity in mapped:
@@ -186,7 +186,7 @@ def validate_mapping(
         if identity not in inventory:
             message = f"UnknownRule({identity!r})"
             raise MapError(message)
-        mapped.update({identity: None})
+        mapped.add(identity)
         validate_targets(rule, valid_paths)
     missing = min(
         (identity for identity in inventory if identity not in mapped),
@@ -199,7 +199,7 @@ def validate_mapping(
 
 def validate_case_ids(cases: Sequence[CatalogCase], ids: Sequence[str]) -> None:
     available = FrozenOrderedSet(case.get("id") for case in declarations(cases))
-    seen: dict[str, None] = {}
+    seen = set[str]()
     for identity in ids:
         if identity in seen:
             message = f"Index(DuplicateSelection({identity!r}))"
@@ -207,7 +207,7 @@ def validate_case_ids(cases: Sequence[CatalogCase], ids: Sequence[str]) -> None:
         if identity not in available:
             message = f"Index(UnknownCase({identity!r}))"
             raise MapError(message)
-        seen.update({identity: None})
+        seen.add(identity)
 
 
 def selected_cases(
