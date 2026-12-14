@@ -1,7 +1,6 @@
-from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Annotated, Literal, NotRequired, TypedDict, assert_never
-lazy from collections.abc import Sequence
+lazy from collections.abc import Mapping, Sequence
 
 from pydantic import Field
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
@@ -64,7 +63,19 @@ class CodeMap(TypedDict, closed=True):
     rule: Sequence[Rule]
 
 
-Report = Mapping[str, TomlValue]
+class CaseView(TypedDict, closed=True):
+    coordinates: str
+    first_compared_cut: NotRequired[int]
+    declaration: Case
+    reviewed_requirement: Floor
+    declared_relevance: Sequence[Rule]
+
+
+class Report(TypedDict, closed=True):
+    format: Literal[1]
+    purpose: str
+    index_lock: str
+    case: Sequence[CaseView]
 
 
 class MapError(ValueError):
@@ -272,7 +283,7 @@ def coordinates(source: Source) -> str:
 
 def case_view(
     row: CatalogCase, floors: Mapping[str, Floor], rules: Sequence[Rule]
-) -> Report:
+) -> CaseView:
     case = row.get("declaration")
     identity = case.get("id")
     match floors.get(identity):
@@ -282,19 +293,17 @@ def case_view(
         case floor:
             pass
     start = case.get("start")
-    view: dict[str, TomlValue] = {
-        "coordinates": coordinates(start.get("source"))
+    view: CaseView = {
+        "coordinates": coordinates(start.get("source")),
+        "declaration": case,
+        "reviewed_requirement": floor,
+        "declared_relevance": tuple(
+            rule for rule in rules if rule.get("id") in case.get("rules")
+        ),
     }
     cut = row.get("first_compared_cut")
     if cut is not None:
         view.update(first_compared_cut=cut)
-    view.update(
-        declaration=case,
-        reviewed_requirement=floor,
-        declared_relevance=tuple(
-            rule for rule in rules if rule.get("id") in case.get("rules")
-        ),
-    )
     return view
 
 
