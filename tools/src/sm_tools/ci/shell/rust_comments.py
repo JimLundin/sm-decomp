@@ -1,27 +1,39 @@
 import re
 from dataclasses import replace
 from pathlib import Path
+lazy from collections.abc import Iterator
 
-from checks.base.catalog import validate
-from checks.base.comments import Source, sources
-from checks.base.exceptions import COMMENT, Exceptions, Issue
-from checks.gates.shared import exceptions_at
-from checks.rules.repository.comment_rule import comment_issues, file_issues
-from checks.runtime.process import output
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from standards_rust.rules.catalog import RUST_RULES
+from checks.base.exceptions import COMMENT, EXCEPTIONS, Issue
+from checks.base.values import any_match, matches
+from checks.languages.judging import exceptions_at
+from checks.rules.repository.comment_rule import file_issues
+from standards_rust.rules.policy import failure, kept
+from standards_rust.rules.sources import rust_source
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.base.comments import Source
 
 from sm_tools.repository.core import rust
+from sm_tools.shell.git import git
 from sm_tools.shell.repository_data import crate_domains
 
 CLEAN = Path("crates/clean")
 DOMAINS = Path("docs/architecture/domains.toml")
 ENTRY = re.compile(r"^### ([A-Za-z0-9]+)\s*$", re.MULTILINE)
 MARKER = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
-FIXTURES = FrozenOrderedSet((
+MARKER_FILES = FrozenOrderedSet(
+    (
+        "crates/clean/actors/src/ceres/flight_tail.rs",
+        "crates/clean/hud/src/status_bar.rs",
+        "crates/clean/session/src/progress/inventory.rs",
+        "crates/clean/player/src/movement/change.rs",
+        "crates/clean/player/src/movement/step.rs",
+        "crates/clean/camera/src/lib.rs",
+    )
+)
+FIXTURES = (
     "tools/cleanroom/rule_fixtures/**/*.rs",
     "tools/cleanroom/scan_fixtures/*.rs",
-))
+)
 
 
 def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
@@ -37,9 +49,7 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
         return FrozenOrderedSet()
     entries = FrozenOrderedSet[str]()
     for spec in specs:
-        entries |= FrozenOrderedSet(
-            ENTRY.findall(spec.read_text(encoding="utf-8"))
-        )
+        entries |= FrozenOrderedSet(ENTRY.findall(spec.read_text(encoding="utf-8")))
     syntax = rust.parse(source.text.encode())
     lines = FrozenOrderedDict(enumerate(source.text.splitlines(), start=1))
     return FrozenOrderedSet(
@@ -50,30 +60,36 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
     )
 
 
-def marker_issues(file: str, source: Source) -> FrozenList[Issue]:
-    allowed = permitted_marker_lines(Path(file), source)
-    if not allowed:
-        return FrozenList((
-            Issue(
-                file,
-                "comment exception requires a mirror marker at the start of a visible function",
-            ),
-            *file_issues("rust", file, source),
-        ))
+def source_issues(file: str, *, source: Source) -> Iterator[Issue]:
+    markers = (
+        permitted_marker_lines(Path(file), source)
+        if file in MARKER_FILES
+        else FrozenOrderedSet()
+    )
+    if file in MARKER_FILES and not markers:
+        yield Issue(
+            location=file,
+            message="comment exception requires a mirror marker at the start of a visible function",
+        )
     ordinary = replace(
         source,
         comments=FrozenList(
-            comment
-            for comment in source.comments
-            if comment.line not in allowed
+            comment for comment in source.comments if comment.line not in markers
         ),
     )
-    return FrozenList(file_issues("rust", file, ordinary))
+    yield from file_issues(
+        file,
+        source=ordinary,
+        kept=kept(ordinary),
+        failures=FrozenOrderedDict(
+            (comment, failure(comment)) for comment in ordinary.comments
+        ),
+    )
 
 
 def main() -> int:
-    listed = output(
-        "git",
+    listed = git(
+        ".",
         "ls-files",
         "--cached",
         "--others",
@@ -81,56 +97,45 @@ def main() -> int:
         "-z",
         "--",
         "*.rs",
-        check=True,
     )
-    files = FrozenList(
-        name
-        for name in listed.stdout.decode().split("\0")
-        if name and Path(name).is_file()
+    listed.check_returncode()
+    files = FrozenOrderedSet(
+        name for name in listed.stdout.split("\0") if name and Path(name).is_file()
     )
-    loaded = exceptions_at(".")
-    exceptions = Exceptions(
-        FrozenList(entry for entry in loaded.entries if entry.rule == COMMENT),
-        loaded.problems,
-    )
-    texts = FrozenOrderedDict(
-        (name, Path(name).read_text(encoding="utf-8")) for name in files
-    )
-    parsed = sources("rust", texts)
-    markers = Exceptions(
-        FrozenList(
-            entry for entry in exceptions.entries if entry.path not in FIXTURES
-        ),
-        FrozenList(),
-    )
-    issues = (
-        *validate(RUST_RULES, exceptions, files, FrozenOrderedSet()),
-        *(
-            Issue(
-                entry.path,
-                "a Rust comment exception must name one checked Rust file",
-            )
-            for entry in markers.entries
-            if entry.path not in parsed
-        ),
-        *comment_issues(
-            "rust",
-            FrozenOrderedDict(
-                (file, source)
-                for file, source in parsed.items()
-                if not exceptions.covers(COMMENT, file)
+    exceptions = exceptions_at(".")
+    issues = FrozenList(
+        (
+            *exceptions.problems,
+            *(
+                Issue(
+                    location=EXCEPTIONS,
+                    message=f"{entry.path}: Rust comment exceptions belong in the rust-comments checker",
+                )
+                for entry in exceptions.entries
+                if entry.rule == COMMENT
             ),
-        ),
-        *(
-            issue
-            for file, source in parsed.items()
-            if markers.covers(COMMENT, file)
-            for issue in marker_issues(file, source)
-        ),
+            *(
+                Issue(
+                    location=pattern,
+                    message="comment exception matches no checked Rust file",
+                )
+                for pattern in (*MARKER_FILES, *FIXTURES)
+                if not any(matches(file, glob=pattern) for file in files)
+            ),
+            *(
+                issue
+                for file in files
+                if not any_match(file, globs=FIXTURES)
+                for issue in source_issues(
+                    file,
+                    source=rust_source(Path(file).read_text(encoding="utf-8")),
+                )
+            ),
+        )
     )
     if issues:
         for issue in issues:
-            print(f"{issue.path}: {issue.message}")
+            print(f"{issue.location}: {issue.message}")
         print(f"Found {len(issues)} issues")
         return 1
     print("All checks passed")

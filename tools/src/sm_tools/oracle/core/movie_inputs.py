@@ -9,7 +9,7 @@ DESCRIPTION = (
     "Import a clean-start LSMV or BK2 movie as hexadecimal SNES controller"
     " words."
 )
-BUTTON_BITS = FrozenOrderedDict.of({
+BUTTON_BITS = FrozenOrderedDict({
     "B": 0x8000,
     "Y": 0x4000,
     "Select": 0x2000,

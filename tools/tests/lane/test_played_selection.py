@@ -3,11 +3,12 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime import process
 from std.collections import FrozenOrderedDict
 
 from sm_tools.lane.shell.played_selection import played_jobs
+from sm_tools.shell import process
 from sm_tools.shell.engine_runner import Selection, run_selection
+from sm_tools.shell.process import CompletedProcess
 from tests.receipts import saved_receipt
 lazy from sm_tools.core.engine_runner import Receipt
 
@@ -120,7 +121,7 @@ def run(
         cwd: str,
         check: bool = False,
         env: Mapping[str, str] | None = None,
-    ) -> process.CompletedProcess[bytes]:
+    ) -> CompletedProcess[bytes]:
         assert cwd == str(root)
         _, verb, *_ = command
         if verb == "metadata":
@@ -130,7 +131,7 @@ def run(
                     {"id": package, "manifest_path": str(verify / "Cargo.toml")}
                 ]
             }
-            return process.CompletedProcess(
+            return CompletedProcess(
                 command, 0, json.dumps(metadata).encode(), b""
             )
         assert not check
@@ -147,9 +148,7 @@ def run(
             "profile": {"test": not diagnostic},
             "executable": str(binary),
         }
-        return process.CompletedProcess(
-            command, 0, json.dumps(artifact).encode(), b""
-        )
+        return CompletedProcess(command, 0, json.dumps(artifact).encode(), b"")
 
     monkeypatch.setattr(process, "output", cargo)
     jobs = played_jobs(root, selectors, environment, diagnostic=diagnostic)

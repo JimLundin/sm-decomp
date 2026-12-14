@@ -4,7 +4,6 @@ lazy from collections.abc import Mapping, Sequence
 
 from pydantic import Field
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
-from std.schema import Range
 
 type TomlValue = (
     str | int | bool | Sequence[TomlValue] | Mapping[str, TomlValue]
@@ -59,7 +58,7 @@ class Rule(TypedDict, closed=True):
 
 
 class CodeMap(TypedDict, closed=True):
-    version: Annotated[int, Range(least=0, most=65535), Field(alias="format")]
+    version: Annotated[int, Field(ge=0, le=65535, alias="format")]
     rule: Sequence[Rule]
 
 

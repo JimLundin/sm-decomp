@@ -7,9 +7,12 @@ dependencies = [
     "checks",
     "markdown-it-py==4.3.0",
     "msgspec==0.23.0",
-    "ordered",
+    "librarian",
+    "standards-python",
+    "standards-rust",
     "pydantic",
-    "std[shell]",
+    "std",
+    "tomli-w",
     "tree-sitter==0.27.0",
     "tree-sitter-rust==0.24.2",
 ]
@@ -53,9 +56,11 @@ dev = [
 required-version = ">=0.13"
 
 [tool.uv.sources]
-checks = { git = "https://github.com/JimLundin/standards", subdirectory = "checks", rev = "d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" }
-ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" }
-std = { git = "https://github.com/orchestra-dev/std.git", rev = "5abb036c35288b33ac47004e92df63e5fd9a7d7f" }
+checks = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "checks", rev = "1d3319f614501cc40494f5fc450f485614172c09" }
+standards-python = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/python", rev = "1d3319f614501cc40494f5fc450f485614172c09" }
+standards-rust = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/rust", rev = "1d3319f614501cc40494f5fc450f485614172c09" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "7368daaf633ff6d947f31aa2eac42cfbbcf6568d" }
+std = { git = "https://github.com/orchestra-dev/std.git", rev = "410d883b4f7fe77433eeec6f9f904348d48d275b" }
 
 [tool.importlinter]
 root_package = "sm_tools"

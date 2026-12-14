@@ -1,8 +1,6 @@
 import sys
 from pathlib import Path
-
-from checks.runtime.process import CalledProcessError, output
-from std.decode import decoded_toml
+from subprocess import CalledProcessError
 
 from sm_tools.ci.core.engine_size import (
     Elf,
@@ -13,7 +11,8 @@ from sm_tools.ci.core.engine_size import (
     sizes,
     with_rust_names,
 )
-from sm_tools.shell.decoding import decoded
+from sm_tools.shell.decoding import decoded, toml_bytes
+from sm_tools.shell.process import output
 
 BUILD = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
 BINARY = Path("target/release/super-metroid")
@@ -43,7 +42,7 @@ def recorded(baseline: Path, current: Sizes, *, write: bool) -> Sizes:
     if write:
         _ = baseline.write_text(current.toml(), encoding="utf-8")
         return current
-    found = decoded_toml(baseline.read_bytes(), Sizes)
+    found = toml_bytes(baseline.read_bytes(), schema=Sizes)
     return decoded(found, str(baseline))
 
 

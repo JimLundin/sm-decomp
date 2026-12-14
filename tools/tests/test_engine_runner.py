@@ -4,8 +4,6 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime import process
-from checks.runtime.process import CompletedProcess
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok
 
@@ -17,6 +15,7 @@ from sm_tools.core.engine_runner import (
     build_groups,
     executable,
 )
+from sm_tools.shell import process
 from sm_tools.shell.engine_runner import (
     Job,
     JobResult,
@@ -26,6 +25,7 @@ from sm_tools.shell.engine_runner import (
     run_selection,
     workspace_packages,
 )
+from sm_tools.shell.process import CompletedProcess
 from tests.receipts import SavedReceipt, SavedResult, saved_receipt
 
 

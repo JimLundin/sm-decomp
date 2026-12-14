@@ -3,15 +3,15 @@ from dataclasses import dataclass
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.git import git
 from std.collections import FrozenOrderedDict
 from std.result import Err, Ok
 lazy from checks.runtime.git import Repository
 
 from sm_tools.ci.core.trend import Figures, noted
 from sm_tools.ci.shell.figures import opened, record, run
+from sm_tools.shell.git import git
 
-FIXTURE_GIT = FrozenOrderedDict.of({
+FIXTURE_GIT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
     "GIT_COMMITTER_NAME": "fixture",

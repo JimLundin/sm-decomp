@@ -105,7 +105,7 @@ def finding_status(found: Sequence[str]) -> int:
 def changed_docs(
     diff: str, untracked: Mapping[str, str]
 ) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
-    return FrozenOrderedDict.of({
+    return FrozenOrderedDict({
         **changed_numbers(diff),
         **{path: all_lines(text) for path, text in untracked.items()},
     })

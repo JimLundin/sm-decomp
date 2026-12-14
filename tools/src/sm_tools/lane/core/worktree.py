@@ -99,7 +99,6 @@ CHECK_IN = 30
 MINUTE = 60
 GH_SECONDS = 120
 ISSUES_FILE = "sm-issues"
-GATE_PID = "gate.pid"
 ADD_LOCK = "sm-worktree-add.lock"
 HOME_PROJECT = "sm-decomp"
 ACTIVE = "in-progress"

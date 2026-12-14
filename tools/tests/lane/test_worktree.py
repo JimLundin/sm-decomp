@@ -10,14 +10,15 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.git import git
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+from sm_tools.ci.shell import steps
 from sm_tools.lane.core.worktree import ADD_LOCK, GB, BuildUsage, Checkout
 from sm_tools.lane.shell import worktree
 from sm_tools.lane.shell.worktree import run
+from sm_tools.shell.git import git
 
-IDENTITY = FrozenOrderedDict.of({
+IDENTITY = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "worktree-check",
     "GIT_AUTHOR_EMAIL": "worktree-check@localhost",
     "GIT_COMMITTER_NAME": "worktree-check",
@@ -46,7 +47,7 @@ if called == "gh auth token":
 MOVE = "home issue move sm-decomp {} status in-progress"
 ASSIGN = "home issue assign sm-decomp {}"
 NO_ISSUE = FrozenList(("--no-issue",))
-SOURCES = FrozenOrderedDict.of({
+SOURCES = FrozenOrderedDict({
     ".gitignore": "target/",
     "same.rs": "same",
     "changed.rs": "old",
@@ -403,6 +404,29 @@ def test_prune_keeps_a_landed_build_while_the_gate_holds_its_lock(
     assert not (landed / "target").exists()
 
 
+def test_prune_keeps_the_build_during_failed_ci_checks(
+    fixture: Fixture,
+) -> None:
+    landed = landed_lane(fixture, "landed")
+    target = landed / "target"
+
+    def fail_checks(
+        *arguments: str, cwd: Path | None, env: Mapping[str, str]
+    ) -> int:
+        assert cwd == landed
+        assert not env
+        assert arguments[-1] == "run"
+        assert run(("prune",)) == 0
+        assert target.is_dir()
+        return 17
+
+    fixture.monkeypatch.setattr(steps, "check_environment", dict)
+    fixture.monkeypatch.setattr(steps, "streamed", fail_checks)
+    assert steps.checks("/standards", cwd=landed) == 17
+    assert run(("prune",)) == 0
+    assert not target.exists()
+
+
 def test_prune_holds_the_gate_lock_while_removing_a_target(
     fixture: Fixture,
 ) -> None:
@@ -646,7 +670,16 @@ def test_standards_uses_the_pinned_checkout(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    pin = "aabbcc"
+    full = tmp_path / "standards"
+    full.mkdir()
+    git(str(full), "init", "-q").check_returncode()
+    (full / "checks").mkdir()
+    _ = (full / "checks/pyproject.toml").write_text("")
+    git(str(full), "add", "checks").check_returncode()
+    for name, value in IDENTITY.items():
+        monkeypatch.setenv(name, value)
+    git(str(full), "commit", "-qm", "checks").check_returncode()
+    pin = git(str(full), "rev-parse", "HEAD").stdout.strip()
     config = tmp_path / "tools/pyproject.toml"
     config.parent.mkdir()
     _ = config.write_text(
@@ -654,9 +687,10 @@ def test_standards_uses_the_pinned_checkout(
 checks = {{ rev = "{pin}" }}
 """
     )
-    full = tmp_path / "sm-standards" / pin
-    (full / "checks").mkdir(parents=True)
-    _ = (full / "checks/pyproject.toml").write_text("")
+    cached = tmp_path / "sm-standards" / pin
+    cached.parent.mkdir()
+    _ = full.rename(cached)
+    full = cached
     monkeypatch.setenv("TEMP", str(tmp_path))
     monkeypatch.delenv("STANDARDS", raising=False)
     monkeypatch.chdir(tmp_path)
@@ -664,3 +698,9 @@ checks = {{ rev = "{pin}" }}
     assert run(("standards",)) == 0
     output = capsys.readouterr().out
     assert f"standards (STANDARDS) are at {full}" in output
+
+    monkeypatch.setenv("STANDARDS", str(full))
+    git(
+        str(full), "commit", "--allow-empty", "-qm", "updated"
+    ).check_returncode()
+    assert run(("standards",)) == 1

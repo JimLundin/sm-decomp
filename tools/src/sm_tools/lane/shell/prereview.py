@@ -3,7 +3,6 @@ from functools import partial
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from checks.runtime.git import git
 from std.collections import FrozenList
 from std.result import Err, Ok
 lazy from std.result import Result
@@ -14,6 +13,7 @@ from sm_tools.lane.core.prereview import (
     finding_status,
     reported,
 )
+from sm_tools.shell.git import git
 
 
 def read(*arguments: str, cwd: Path) -> Result[str, str]:

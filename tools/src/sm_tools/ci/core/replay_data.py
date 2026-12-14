@@ -9,6 +9,9 @@ ASSET = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
 ASSET_SHA256 = (
     "13ae1c5340eee4f8a68446ae08af78163880dfffff5331353739173e8ecfe828"
 )
+FILE_MANIFEST_SHA256 = (
+    "89ff384130f699e44f5e520e5526cdc88becb5426937915f0793c5b8358f54d0"
+)
 ROM_SHA256 = "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72"
 CACHE_FORMAT = "# sm-decomp record cache lean 2"
 RELEASE = "https://github.com/JimLundin/sm-decomp/releases/download/ci-data/"
@@ -49,7 +52,7 @@ CHECK_HELP = "exit 0 when DEST holds the pinned replay data, 3 when it is stale 
 INSTALLED = "installed.toml"
 ROM_LINK = "sm.smc"
 LOCK = "scenarios/locks/lsnes.toml"
-WITNESS = FrozenOrderedDict.of({
+WITNESS = FrozenOrderedDict({
     "SM_ROM": ROM_LINK,
     "SM_CACHE": "cache",
     "SM_AUDIO_NATIVE": "native",
@@ -70,9 +73,10 @@ class Pins:
     rom: str = ROM_SHA256
     asset: str = ASSET_SHA256
     cache: str = CACHE_FORMAT
+    files: str | None = None
 
 
-PINS = Pins()
+PINS = Pins(files=FILE_MANIFEST_SHA256)
 
 
 def passphrase(image: bytes, pin: str) -> str:
@@ -121,10 +125,23 @@ def asset_name(plain_digest: str) -> str:
     return f"replay-data-{plain_digest[:16]}.tar.xz.enc"
 
 
-def packed(name: str, digest: str, size: int, path: str) -> FrozenList[str]:
+def manifest(entries: Sequence[tuple[PurePosixPath, str]]) -> str:
+    return "".join(
+        f"{digest}  {path.as_posix()}\n" for path, digest in sorted(entries)
+    )
+
+
+def manifest_digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def packed(
+    name: str, digest: str, size: int, path: str, file_digest: str
+) -> FrozenList[str]:
     return FrozenList((
         f"name   {name}",
         f"sha256 {digest}",
+        f"files  {file_digest}",
         f"bytes  {size}",
         f"path   {path}",
     ))
