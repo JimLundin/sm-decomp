@@ -1,9 +1,22 @@
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
 
-USAGE = """usage: worktree add <branch> <path> <base> (--issue N... | --no-issue)
+SEED_SOURCE_DATE = 946684800
+BUILD_CONFIG = FrozenOrderedSet((
+    "Cargo.toml",
+    "Cargo.lock",
+    "build.rs",
+    "rust-toolchain",
+    "rust-toolchain.toml",
+    "clippy.toml",
+    ".clippy.toml",
+))
+CARGO_CONFIG = FrozenOrderedSet(("config", "config.toml"))
+
+USAGE = """usage: lane worktree add <branch> <path> <base> (--issue N... | --no-issue)
        | seed | standards | status | usage | prune [--dry-run]
 
 add: a lane worktree on a new branch, its target/ taking the build of the seed, one worktree at
@@ -11,7 +24,7 @@ $SM_SEED_DIR (default $TEMP/sm-seed) built at main the way lanes build. The buil
 (copied where links fail or with SM_SEED_COPY=1), and the dep-info files cargo rewrites in place
 are copied. The lane's tracked files are dated 2000-01-01 and those that differ from the seed's
 commit are touched, so only what they feed rebuilds. When a build configuration file differs, such
-as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched, as mtimes restore does.
+as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched.
 It names the pinned standards checkout under $TEMP/sm-standards.
 Before it makes the worktree, it claims the issue each --issue names, one per issue the lane
 works on, through the home CLI run in ~/projects: home issue move sm-decomp N status in-progress,
@@ -244,7 +257,7 @@ def refusal(reason: str, builds: Sequence[BuildUsage]) -> str:
         f"{build.checkout.path} ({gigabytes(reclaimable(build))})"
         for build in candidates
     )
-    hint = f"; worktree prune frees the builds of {named}" if named else ""
+    hint = f"; lane worktree prune frees the builds of {named}" if named else ""
     return f"worktree: no new lane: {reason}{hint}"
 
 
@@ -275,3 +288,10 @@ def status_row(lane: Lane, now: float, check_in: int) -> str:
 def pruned_line(checkout: Checkout, size: int, *, dry_run: bool) -> str:
     verb = "would remove" if dry_run else "removed"
     return f"{verb} {checkout.path}/target ({gigabytes(size)})"
+
+
+def configures_build(name: str) -> bool:
+    path = PurePosixPath(name)
+    return path.name in BUILD_CONFIG or (
+        path.parent.name == ".cargo" and path.name in CARGO_CONFIG
+    )

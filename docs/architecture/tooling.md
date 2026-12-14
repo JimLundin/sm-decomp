@@ -165,7 +165,7 @@ call those binaries.
 | `codebase-report` | `report dashboard DEST` writes the Pages artifact for CI using the same report document as the other views. |
 | `land` | `lane land NAME LANES...` for the root. `--title` and `--body-file` describe the PR, `--after` orders stacked landings and `--dry-run` proves a batch locally. |
 | `movie-inputs` | `oracle movie-inputs MOVIE OUTPUT --rom ROM` for the capture operator, who supplies the ROM against which the movie is checked. |
-| `mtimes` | Delete. The Cargo save and restore actions use the standards' `rust-target-cache` action, which runs `checks mtimes record` and `restore` (#1332, JimLundin/standards#193). |
+| `mtimes` | Delete. The Cargo save and restore actions cache the registry and sccache compiler outputs. Cargo builds from a fresh target directory and source file timestamps stay as checked out. |
 | `played` | `run played [ROW[/START-END] ...]` for lanes running reviewed rows. CI can request a diagnostic row and explicit cuts. |
 | `prereview` | `check prereview [BASE]` for lane and landing checks, including stacked work with a different base. |
 | `record-caches` | `oracle record-caches ROWS BUNDLE ROM CACHE [JOBS]` for capture operators. Preserve cached-row checks and the watch selection. |

@@ -16,7 +16,6 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok, each, partitioned
 lazy from std.result import Result
 
-from sm_tools.ci.shell.mtimes import date_since
 from sm_tools.lane.core.land import LandingError, gated
 from sm_tools.lane.core.pyproject import Pyproject
 from sm_tools.lane.core.worktree import (
@@ -31,6 +30,7 @@ from sm_tools.lane.core.worktree import (
     RESERVE_GB,
     SEED_BUILD,
     SEED_FOLDER,
+    SEED_SOURCE_DATE,
     SEEDED,
     USAGE,
     BuildUsage,
@@ -42,6 +42,7 @@ from sm_tools.lane.core.worktree import (
     claimed,
     claims_of,
     cold,
+    configures_build,
     pruned_line,
     recorded,
     refusal,
@@ -451,6 +452,32 @@ def add(branch: str, path: Path, base: str, seed: Path, repo: Path) -> int:
         return add_and_seed(branch, path, base, seed, repo)
 
 
+def tracked(root: Path, *arguments: str) -> FrozenList[str]:
+    done = git(str(root), *arguments[:1], "-z", *arguments[1:])
+    done.check_returncode()
+    return FrozenList(name for name in done.stdout.split("\0") if name)
+
+
+def date_sources(
+    root: Path, names: Sequence[str], date: tuple[int, int] | None = None
+) -> None:
+    for name in names:
+        with contextlib.suppress(FileNotFoundError):
+            os.utime(root / name, date, follow_symlinks=False)
+
+
+def date_since(root: Path, seed: str) -> str:
+    changed = tracked(root, "diff", "--name-only", seed, "HEAD", "--")
+    sources = tracked(root, "ls-files")
+    config = next(filter(configures_build, changed), None)
+    if config is not None:
+        date_sources(root, sources)
+        return f"{config} changed since the seed; touched every tracked file"
+    date_sources(root, sources, (SEED_SOURCE_DATE, SEED_SOURCE_DATE))
+    date_sources(root, changed)
+    return f"touched the {len(changed)} files changed since the seed"
+
+
 def add_and_seed(
     branch: str, path: Path, base: str, seed: Path, repo: Path
 ) -> int:
@@ -654,7 +681,3 @@ def run(arguments: Sequence[str]) -> int:
         case _:
             print(USAGE, file=sys.stderr)
             return 2
-
-
-def main() -> int:
-    return run(sys.argv[1:])

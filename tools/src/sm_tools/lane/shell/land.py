@@ -549,7 +549,7 @@ def checks_in(worktree: Path, landing_base: str) -> Proof:
 
 def parser() -> argparse.ArgumentParser:
     parsing = argparse.ArgumentParser(
-        prog="land", description="Land reviewed lanes on main."
+        prog="lane land", description="Land reviewed lanes on main."
     )
     _ = parsing.add_argument("name", help="the landing branch is land/NAME")
     _ = parsing.add_argument(
@@ -615,7 +615,3 @@ def run(arguments: Sequence[str]) -> int:
         print(error, file=sys.stderr)
         return error.code
     return 0
-
-
-def main() -> int:
-    return run(sys.argv[1:])

@@ -95,7 +95,7 @@ of lane branches, each on the one below, so a shared file changes once per step.
 integrating on the step below as soon as that step compiles, without waiting for its gate or
 landing. When a lower step's code changes, each step above it rebases onto it (`git rebase
 --onto`) and runs its narrow checks again. The coordinator stages the whole stack, or its ready
-prefix, and the root lands it bottom-up as one batch, its lanes in order (`land NAME STEP...`),
+prefix, and the root lands it bottom-up as one batch, its lanes in order (`lane land NAME STEP...`),
 with one full proof. A single step lands alone only when another group needs it first.
 Independent groups' batches land one after another, each one re-proof. A coordinator runs each
 group and records its rulings in the group's section of the coordination log; the root keeps the
@@ -497,12 +497,12 @@ is its sub-issues, and Bug for a defect. An issue awaiting scope or priority has
 The [sm-decomp board](https://github.com/users/JimLundin/projects/1) shows each issue's Status.
 The `home` CLI (`~/projects/home.toml`) manages it, run from `~/projects`. GitHub adds every new
 issue as backlog, moves it to in-review when a PR links it, and to done when it closes. A lane
-claims its issue as it starts: `uv run --locked --project tools worktree add <branch> <path>
+claims its issue as it starts: `uv run --locked --project tools lane worktree add <branch> <path>
 <base> --issue N` runs `home issue move sm-decomp N status in-progress`, which home's flow refuses
-while a blocker is open, then `home issue assign sm-decomp N`, and `worktree status` shows each
+while a blocker is open, then `home issue assign sm-decomp N`, and `lane worktree status` shows each
 lane's issues. At each other state change, the agent moves the Status with `home issue move
 sm-decomp N status S`: ready once the issue has a type, and in-progress when it is assigned
-outside `worktree add`.
+outside `lane worktree add`.
 
 Update the body at ownership, scope or state changes rather than posting each tool action.
 

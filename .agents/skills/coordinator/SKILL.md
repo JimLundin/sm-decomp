@@ -22,7 +22,8 @@ Your brief names the group and its issues in order, bottom first.
    step below compiles, without waiting for its gate or landing.
 2. **Brief the group's lanes**: observers, the adversary's spec and round gates, integrators and
    wording lanes, each on its step's branch, each named by role, branch and the issue it works
-   on, which the lane passes to `worktree add --issue N` to claim it. Each observer's brief names
+   on, which the lane passes to `lane worktree add --issue N` to claim it. Each observer's
+   brief names
    the mechanisms of [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) the domain's rows belong
    to, the mechanism spec it is a case of, the domain's area crate, and the landed specs that
    state a shape the domain shares. Each integrator's brief names
@@ -48,12 +49,12 @@ Your brief names the group and its issues in order, bottom first.
 6. **Report to the root** at the fixed points: a spec at LAUNCH or DESIGN DECISION, a step ready
    to land (its head, its runners' lines, its review, its `uv run --locked --project tools volume
    origin/main` change and its turnaround, start to hand-off), and a question that crosses
-   groups. Run `uv run --locked --project tools worktree status` at least every 15 minutes
+   groups. Run `uv run --locked --project tools lane worktree status` at least every 15 minutes
    while lanes are in flight and before each report, and act on any `SILENT` or `DIRTY` row of
    your group. When you end a turn, report at once: what finished, or what you are waiting on.
 7. **Stage the landing**: the whole stack, or the prefix of it whose steps are reviewed and
    narrow-proved, its lanes in order, with the landing's title and body. The root lands it as one
-   batch, `land NAME STEP...`, with one full proof on the combined tree. Name a step that must
+   batch, `lane land NAME STEP...`, with one full proof on the combined tree. Name a step that must
    land alone first because another group needs it.
 
 ## The root's part
