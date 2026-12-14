@@ -289,3 +289,13 @@ def test_a_malformed_working_ledger_exits_cleanly(
     _ = (repo / ledger).write_text("invalid = false\n", encoding="utf-8")
     with pytest.raises(SystemExit):
         _ = check(repo, "HEAD")
+
+
+def test_an_unreadable_historical_ledger_exits_cleanly(repo: Path) -> None:
+    path = game_boundary.LEDGER
+    _ = (repo / path).write_bytes(b"\xff")
+    git(str(repo), "add", "--", path).check_returncode()
+    tree = git(str(repo), "write-tree").stdout.strip()
+    git(str(repo), "restore", "--source=HEAD", "--", path).check_returncode()
+    with pytest.raises(SystemExit):
+        _ = boundary_command.check(repo, tree)

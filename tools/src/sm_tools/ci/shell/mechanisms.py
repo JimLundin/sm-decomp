@@ -29,10 +29,11 @@ def mechanisms(root: Path, base: str) -> FrozenList[str]:
         for path in changes.changed_paths(root, base, SPECS)
         if is_spec(path)
     )
+    previous = changes.file_at(root, base, LIST)
     return findings(
         declared(root),
         (root / LIST).read_text(encoding="utf-8"),
-        changes.file_at(root, base, LIST),
+        previous.decode() if previous is not None else None,
         specs,
     )
 
