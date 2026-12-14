@@ -313,6 +313,7 @@ version = "0.1.0"
 dependencies = [
  "actors",
  "camera",
+ "effects",
  "enum-map",
  "hud",
  "render",

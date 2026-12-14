@@ -9,6 +9,7 @@ description = "The world-doors, world-intro-rooms, world-landing-load, world-roo
 [dependencies]
 actors = { path = "../actors" }
 camera = { path = "../camera" }
+effects = { path = "../effects" }
 hud = { path = "../hud" }
 render = { path = "../render" }
 session = { path = "../session" }
