@@ -42,8 +42,8 @@ origin, and verifies the configured units. On GitHub HTTPS remotes the runner au
 `gh auth token`.
 
 `ci-steps required` runs the source guards for copies, literals, game boundaries, and shared
-mechanisms against `origin/main`. It checks the installed ROM digest and every cache and native
-fixture against the pinned file manifest written when the encrypted asset was installed. It then runs the
+mechanisms against the remote main branch. It checks the installed ROM digest and every cache and
+native fixture against the pinned file manifest written when the encrypted asset was installed. It then runs the
 baseline and required replay witnesses, content tests, and planted faults fresh, using the
 checkout's Rust toolchain and the standards' cargo-nextest pin. CI and landing use this command
 even when every source check already has a recorded pass. Reinstall replay data
