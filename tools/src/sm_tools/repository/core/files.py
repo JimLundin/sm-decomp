@@ -1,28 +1,33 @@
-import re
 from pathlib import PurePosixPath
-from typing import Literal, TypedDict
+from re import MULTILINE, compile
+from typing import Final, Literal, final
 lazy from collections.abc import Mapping, Sequence
 
 from standards_rust.rules.cargo import owner
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 lazy from standards_rust.rules.cargo import Package
 lazy from std.collections import FrozenList
 
 from sm_tools.repository.core.rust import holds_tests
 
-PIN = re.compile(r"^SCC=(\S+)$", re.MULTILINE)
+PIN: Final = compile(r"^SCC=(\S+)$", MULTILINE)
 
 type Role = Literal["src", "test", "doc", "data", "tooling"]
 
 
-class Counts(TypedDict):
+@final
+@record
+class Counts:
     lines: int
     code: int
     comments: int
     blanks: int
 
 
-class File(TypedDict):
+@final
+@record
+class File:
     path: str
     crate: Package | None
     role: Role
@@ -30,33 +35,33 @@ class File(TypedDict):
     counts: Counts | None
 
 
-class Repository(TypedDict):
+@final
+@record
+class Repository:
     revision: str | None
     files: FrozenOrderedDict[str, File]
     packages: FrozenList[Package]
 
 
-TOOLING_ROOTS = FrozenOrderedSet((
+TOOLING_ROOTS: Final = FrozenOrderedSet((
     ".agents",
     ".cargo",
     ".config",
     ".github",
     "tools",
 ))
-DATA_ROOTS = FrozenOrderedSet(("movies", "scenarios"))
+DATA_ROOTS: Final = FrozenOrderedSet(("movies", "scenarios"))
 
 
-def is_test(
-    path: str, file: PurePosixPath, test_targets: Sequence[str]
-) -> bool:
-    return path in test_targets or holds_tests(file.as_posix())
+def is_test(path: str, *, test_targets: Sequence[str]) -> bool:
+    return path in test_targets or holds_tests(PurePosixPath(path).as_posix())
 
 
-def is_data(top: str, file: PurePosixPath) -> bool:
+def is_data(top: str, *, file: PurePosixPath) -> bool:
     return top in DATA_ROOTS or "vectors" in file.parts
 
 
-def is_source(file: PurePosixPath, crate: Package | None) -> bool:
+def is_source(file: PurePosixPath, *, crate: Package | None) -> bool:
     return (
         crate is not None
         and PurePosixPath(crate.path, "src") in file.parents
@@ -64,43 +69,60 @@ def is_source(file: PurePosixPath, crate: Package | None) -> bool:
     )
 
 
-def role(path: str, crate: Package | None, test_targets: Sequence[str]) -> Role:
+def role(
+    path: str, *, crate: Package | None, test_targets: Sequence[str]
+) -> Role:
     file = PurePosixPath(path)
     top = next(iter(file.parts), "")
-    if is_test(path, file, test_targets):
+    if is_test(path, test_targets=test_targets):
         return "test"
     if file.suffix == ".md":
         return "doc"
-    if is_data(top, file):
+    if is_data(top, file=file):
         return "data"
     if top in TOOLING_ROOTS:
         return "tooling"
-    if is_source(file, crate):
+    if is_source(file, crate=crate):
         return "src"
     return "data"
 
 
 def tagged(
     paths: Sequence[str],
+    *,
     measurements: Mapping[str, tuple[str, Counts]],
     packages: Sequence[Package],
     test_targets: Sequence[str],
 ) -> FrozenOrderedDict[str, File]:
-    rows: list[tuple[str, File]] = []
-    for path in paths:
-        crate = owner(path, packages=packages)
-        language, counts = measurements.get(path, (None, None))
-        rows.append((
+    return FrozenOrderedDict(
+        (
             path,
-            {
-                "path": path,
-                "crate": crate,
-                "role": role(path, crate, test_targets),
-                "language": language,
-                "counts": counts,
-            },
-        ))
-    return FrozenOrderedDict(rows)
+            file_of(
+                path,
+                crate=owner(path, packages=packages),
+                measurement=measurements.get(path),
+                test_targets=test_targets,
+            ),
+        )
+        for path in paths
+    )
+
+
+def file_of(
+    path: str,
+    *,
+    crate: Package | None,
+    measurement: tuple[str, Counts] | None,
+    test_targets: Sequence[str],
+) -> File:
+    language, counts = measurement if measurement is not None else (None, None)
+    return File(
+        path=path,
+        crate=crate,
+        role=role(path, crate=crate, test_targets=test_targets),
+        language=language,
+        counts=counts,
+    )
 
 
 def pinned(tools_env: str) -> str | None:
@@ -108,8 +130,8 @@ def pinned(tools_env: str) -> str | None:
     return found.group(1) if found else None
 
 
-def wrong_scc(version: str, pin: str | None) -> str | None:
-    *_, found = ["missing", *version.split()]
+def wrong_scc(version: str, *, pin: str | None) -> str | None:
+    *_, found = ("missing", *version.split())
     if pin is not None and found == pin:
         return None
     return (

@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
-from typing import TypedDict
+from typing import Annotated, Final, TypedDict
 
+from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_toml
 from std.schema import TomlValue
@@ -18,51 +19,59 @@ from sm_tools.repository.core.cargo_manifest import (
     WorkspaceTable,
 )
 
-TableRow = TypedDict(
-    "TableRow",
-    {
-        "version": str,
-        "features": Sequence[str],
-        "package": str,
-        "path": str,
-        "git": TomlValue,
-        "registry": TomlValue,
-        "registry-index": TomlValue,
-        "workspace": bool,
-    },
-    total=False,
-    extra_items=TomlValue,
-)
-TABLE_KEYS = FrozenOrderedSet((*TableRow.__optional_keys__, "default-features"))
+
+class TableRow(TypedDict, total=False, extra_items=TomlValue):
+    version: str
+    features: Sequence[str]
+    package: str
+    path: str
+    git: TomlValue
+    registry: TomlValue
+    workspace: bool
+
+
+TABLE_KEYS: Final = FrozenOrderedSet((
+    "version",
+    "features",
+    "package",
+    "path",
+    "git",
+    "registry",
+    "registry-index",
+    "workspace",
+    "default-features",
+))
 type DependencyRows = Mapping[str, str | TableRow]
-ScopeRow = TypedDict(
-    "ScopeRow",
-    {
-        "dependencies": DependencyRows,
-        "dev-dependencies": DependencyRows,
-        "dev_dependencies": DependencyRows,
-    },
-    total=False,
-)
 
 
-class ManifestRow(ScopeRow, total=False):
+class ScopeRow(TypedDict, total=False, extra_items=TomlValue):
+    dependencies: DependencyRows
+    dev: Annotated[DependencyRows, Field(alias="dev-dependencies")]
+    dev_dependencies: DependencyRows
+
+
+class ManifestRow(TypedDict, total=False, extra_items=TomlValue):
+    dependencies: DependencyRows
+    dev: Annotated[DependencyRows, Field(alias="dev-dependencies")]
+    dev_dependencies: DependencyRows
     lints: Lints
     target: Mapping[str, ScopeRow]
 
 
-class WorkspaceRow(TypedDict, total=False):
+class WorkspaceRow(TypedDict, total=False, extra_items=TomlValue):
     dependencies: DependencyRows
     lints: LintTables
 
 
-class WorkspaceManifestRow(TypedDict, total=False):
+class WorkspaceManifestRow(TypedDict, total=False, extra_items=TomlValue):
     workspace: WorkspaceRow
 
 
 def dependency(row: str | TableRow) -> Dependency:
     if isinstance(row, str):
-        return Dependency(DependencyTable(version=row), FrozenList())
+        return Dependency(
+            table=DependencyTable(version=row), extra=FrozenList()
+        )
     table = DependencyTable(
         version=row.get("version"),
         features=row.get("features"),
@@ -74,39 +83,62 @@ def dependency(row: str | TableRow) -> Dependency:
         workspace=row.get("workspace"),
     )
     return Dependency(
-        table, FrozenList(key for key in row if key not in TABLE_KEYS)
+        table=table,
+        extra=FrozenList(key for key in row if key not in TABLE_KEYS),
     )
 
 
 def dependencies(rows: DependencyRows | None) -> Dependencies:
     return FrozenOrderedDict(
-        (name, dependency(row)) for name, row in (rows or {}).items()
+        (name, dependency(row))
+        for name, row in (rows or FrozenOrderedDict()).items()
     )
 
 
-def scoped(row: ScopeRow) -> dict[str, Dependencies]:
-    return {
-        "dependencies": dependencies(row.get("dependencies")),
-        "dev_dependencies": dependencies(row.get("dev-dependencies")),
-        "dev_dependencies_underscore": dependencies(
-            row.get("dev_dependencies")
-        ),
-    }
+def scope_of(
+    normal: DependencyRows | None,
+    *,
+    dev: DependencyRows | None,
+    dev_underscore: DependencyRows | None,
+) -> Scope:
+    return Scope(
+        dependencies=dependencies(normal),
+        dev_dependencies=dependencies(dev),
+        dev_dependencies_underscore=dependencies(dev_underscore),
+    )
+
+
+def target_scope(row: ScopeRow) -> Scope:
+    return scope_of(
+        row.get("dependencies"),
+        dev=row.get("dev"),
+        dev_underscore=row.get("dev_dependencies"),
+    )
 
 
 def manifest_of(row: ManifestRow) -> Manifest:
     return Manifest(
-        **scoped(row),
+        scope=scope_of(
+            row.get("dependencies"),
+            dev=row.get("dev"),
+            dev_underscore=row.get("dev_dependencies"),
+        ),
         lints=row.get("lints"),
         target=FrozenOrderedDict(
-            (name, Scope(**scoped(target)))
-            for name, target in row.get("target", {}).items()
+            (name, target_scope(target))
+            for name, target in row.get(
+                "target", FrozenOrderedDict[str, ScopeRow]()
+            ).items()
         ),
     )
 
 
 def workspace_of(row: WorkspaceManifestRow) -> WorkspaceTable:
-    table = row.get("workspace", {})
+    match row.get("workspace"):
+        case None:
+            return WorkspaceTable()
+        case table:
+            pass
     return WorkspaceTable(
         dependencies=dependencies(table.get("dependencies")),
         lints=table.get("lints", LintTables()),
