@@ -1,19 +1,36 @@
 from pathlib import Path
 from sys import executable
-from typing import Final, final
+from typing import Annotated, Final, NotRequired, TypedDict, final
 lazy from collections.abc import Sequence
 
 import pytest
 from checks.runtime.process import run
+from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from checks.runtime.process import ProcessResult
 
-from sm_tools.repository.shell.report import CatalogRow, ReportRow
+from sm_tools.repository.shell.report import CatalogRow
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import decoded
 lazy from sm_tools.repository.core.report import Source
-lazy from sm_tools.repository.shell.report import CaseViewRow
+lazy from sm_tools.repository.shell.report import CaseRow, FloorRow, RuleRow
+
+
+class CaseViewRow(TypedDict, closed=True):
+    coordinates: str
+    first_compared_cut: NotRequired[int]
+    declaration: CaseRow
+    reviewed_requirement: FloorRow
+    declared_relevance: Sequence[RuleRow]
+
+
+class ReportRow(TypedDict, closed=True):
+    format: Annotated[int, Field(ge=1, le=1)]
+    purpose: str
+    index_lock: str
+    case: Sequence[CaseViewRow]
+
 
 FIRST_RULE: Final = """
 id = "movement/Travel"
