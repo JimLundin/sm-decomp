@@ -339,7 +339,7 @@ The reference checks the initial full hold of nine recorded admissions. It takes
 arriving kind and position from the records for that check. The original full-pool
 reference above and production replay cover allocation, arrivals and output composition.
 
-Use `enemy-interactions/shaft-actor-picture` and the required
+Use the shaft actor picture [indexed case](../../scenarios/replay/index.toml) and the required
 `live_bursts_restore_pending_fade_and_ordinary_room_effects` witness on import. The
 restores at joined cuts 241 and 285 cover pending publication and ordinary live effects,
 and reject foreign or missing art. A planted adapter fault that shortens an imported show

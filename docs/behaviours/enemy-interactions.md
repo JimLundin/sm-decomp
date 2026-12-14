@@ -18,8 +18,9 @@ sprite pieces and publishes the prepared picture. C1 reads the countdown from
 It reads dust and both ordinary and held body draws from [samus-appearance](samus-appearance.md).
 It reads standing draws from [screens-blackout](screens-blackout.md). The room schedule supplies
 the route and work opportunity and retains publication timing. Art resolution and sprite
-placement retain their owners. The effect program replaces the clip countdown in
-`effect.rs`. The shaft adapter in `played/shaft/burst.rs` supplies the programs and art.
+placement retain their owners. The effect program supplies the clip countdown.
+The [shaft adapter](../../crates/game/src/production/played/shaft/burst.rs) supplies the
+programs and art.
 
 | Quantity | Domain type and meaning | Read by |
 | --- | --- | --- |
