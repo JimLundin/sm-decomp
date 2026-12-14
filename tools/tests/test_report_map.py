@@ -1,10 +1,18 @@
-import tomllib
 from pathlib import Path
-from typing import cast
+lazy from collections.abc import Sequence
 
 import pytest
-from sm_tools.repository.core.report import Catalog, Report, Source
+
+from sm_tools.repository.core.report import Report
 from sm_tools.repository.shell import report
+from sm_tools.shell.repository_data import decoded
+lazy from sm_tools.repository.core.report import (
+    Case,
+    Catalog,
+    Floor,
+    Rule,
+    Source,
+)
 
 MAP = """format = 1
 
@@ -42,14 +50,17 @@ def catalog() -> Catalog:
                     "start": {"source": "cache-cut", "frame": 7},
                     "end": {"cut_inclusive": 8},
                     "rules": [CONTACT, TRAVEL],
-                    "expectations": {"fields": ["position"], "outputs": ["contact"]},
+                    "expectations": {
+                        "fields": ["position"],
+                        "outputs": ["contact"],
+                    },
                     "borrowed": [
                         {
                             "dependency": "room/geometry",
                             "provider": "pinned test input",
                             "fields": ["wall"],
                             "phase": "before movement",
-                        },
+                        }
                     ],
                 },
                 "first_compared_cut": 8,
@@ -67,19 +78,26 @@ def catalog() -> Catalog:
                     "id": EMPTY,
                     "start": {"source": "native-record"},
                     "rules": [],
-                },
+                }
             },
         ],
         "floor": [
             {
                 "id": EMPTY,
                 "claim": "boundary",
-                "expected": {"status": "unsupported", "dependency": "unavailable"},
+                "expected": {
+                    "status": "unsupported",
+                    "dependency": "unavailable",
+                },
             },
             {
                 "id": HELD,
                 "claim": "boundary",
-                "expected": {"status": "unsupported", "cut": 1, "dependency": "room"},
+                "expected": {
+                    "status": "unsupported",
+                    "cut": 1,
+                    "dependency": "room",
+                },
                 "counts": {"cuts": 1},
                 "observation_sha256": "a" * 64,
             },
@@ -120,35 +138,42 @@ def calls(
 
 
 def query(
-    capsys: pytest.CaptureFixture[str], *flags: str, index: str = "replay/index.toml"
+    capsys: pytest.CaptureFixture[str],
+    *flags: str,
+    index: str = "replay/index.toml",
 ) -> Report:
     assert report.main(["map", index, *flags]) == 0
     captured = capsys.readouterr()
     assert not captured.err
-    document = cast(object, tomllib.loads(captured.out))
-    return cast(Report, document)
+    return decoded("map report", captured.out.encode(), Report)
 
 
 def test_inventory_preserves_declarations_floors_and_mapping_order(
-    calls: list[tuple[str, str]], catalog: Catalog, capsys: pytest.CaptureFixture[str]
+    calls: Sequence[tuple[str, str]],
+    catalog: Catalog,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     inventory = query(capsys)
     assert calls == [("replay/index.toml", "replay/baseline.toml")]
-    assert inventory["format"] == 1
-    assert inventory["index_lock"] == catalog["index_lock"]
-    assert [row["declaration"] for row in inventory["case"]] == [
-        row["declaration"] for row in catalog["case"]
+    assert inventory.get("format") == 1
+    assert inventory.get("index_lock") == catalog.get("index_lock")
+    assert [row.get("declaration") for row in inventory.get("case")] == [
+        row.get("declaration") for row in catalog.get("case")
     ]
-    assert [row["reviewed_requirement"] for row in inventory["case"]] == list(
-        reversed(catalog["floor"])
-    )
-    witness, held, empty = inventory["case"]
+    assert [
+        row.get("reviewed_requirement") for row in inventory.get("case")
+    ] == list(reversed(catalog.get("floor")))
+    witness, held, empty = inventory.get("case")
     assert witness.get("first_compared_cut") == 8
     assert held.get("first_compared_cut") == 0
     assert "first_compared_cut" not in empty
-    assert empty["declared_relevance"] == []
-    assert [rule["id"] for rule in witness["declared_relevance"]] == [TRAVEL, CONTACT]
-    assert witness["declared_relevance"][0]["targets"] == [
+    assert empty.get("declared_relevance") == []
+    assert [rule.get("id") for rule in witness.get("declared_relevance")] == [
+        TRAVEL,
+        CONTACT,
+    ]
+    travel, _ = witness.get("declared_relevance")
+    assert travel.get("targets") == [
         {"role": "model", "path": "src/travel.rs"},
         {"role": "adapter", "path": "src/adapter.rs"},
     ]
@@ -158,18 +183,24 @@ def test_inventory_preserves_declarations_floors_and_mapping_order(
 def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    by_rule = query(capsys, "--rule", TRAVEL)["case"]
-    assert [row["declaration"]["id"] for row in by_rule] == [WITNESS, HELD]
-    assert [row["reviewed_requirement"]["expected"] for row in by_rule] == [
+    by_rule = query(capsys, "--rule", TRAVEL).get("case")
+    witness, _ = by_rule
+    assert [row.get("declaration").get("id") for row in by_rule] == [
+        WITNESS,
+        HELD,
+    ]
+    assert [
+        row.get("reviewed_requirement").get("expected") for row in by_rule
+    ] == [
         {"status": "pass"},
         {"status": "unsupported", "cut": 1, "dependency": "room"},
     ]
-    assert query(capsys, "--path", "src/travel.rs")["case"] == by_rule
-    assert query(capsys, "--path", "docs/contact.md")["case"] == [by_rule[0]]
-    assert query(capsys, "--rule", CONTACT)["case"] == [by_rule[0]]
-    assert query(capsys, "--rule", CONTACT, "--path", "src/travel.rs")["case"] == [
-        by_rule[0]
-    ]
+    assert query(capsys, "--path", "src/travel.rs").get("case") == by_rule
+    assert query(capsys, "--path", "docs/contact.md").get("case") == [witness]
+    assert query(capsys, "--rule", CONTACT).get("case") == [witness]
+    assert query(capsys, "--rule", CONTACT, "--path", "src/travel.rs").get(
+        "case"
+    ) == [witness]
     assert (
         query(
             capsys,
@@ -183,7 +214,7 @@ def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
             TRAVEL,
             "--path",
             "src/travel.rs",
-        )["case"]
+        ).get("case")
         == by_rule
     )
 
@@ -207,13 +238,17 @@ def test_coordinates_follow_the_declared_start(
     source: Source,
     coordinates: str,
 ) -> None:
-    catalog["case"][0]["declaration"]["start"]["source"] = source
-    (row,) = query(capsys, "--case", WITNESS)["case"]
-    assert row["coordinates"] == coordinates
+    first, *_ = catalog.get("case")
+    start = first.get("declaration").get("start")
+    start.update(source=source)
+    (row,) = query(capsys, "--case", WITNESS).get("case")
+    assert row.get("coordinates") == coordinates
 
 
 def test_explicit_paths_resolve_from_working_directory(
-    calls: list[tuple[str, str]], capsys: pytest.CaptureFixture[str], tmp_path: Path
+    calls: Sequence[tuple[str, str]],
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
     repo = tmp_path / "other-repo"
     repo.mkdir()
@@ -232,9 +267,9 @@ def test_explicit_paths_resolve_from_working_directory(
         "--case",
         WITNESS,
         index="replay/custom-index.toml",
-    )["case"]
+    ).get("case")
     assert calls == [("replay/custom-index.toml", "custom-floor.toml")]
-    assert [row["declaration"]["id"] for row in rows] == [WITNESS]
+    assert [row.get("declaration").get("id") for row in rows] == [WITNESS]
 
 
 @pytest.mark.usefixtures("calls")
@@ -256,7 +291,7 @@ def test_explicit_paths_resolve_from_working_directory(
     ],
 )
 def test_invalid_filters_emit_no_report(
-    capsys: pytest.CaptureFixture[str], flags: tuple[str, ...]
+    capsys: pytest.CaptureFixture[str], flags: Sequence[str]
 ) -> None:
     refused(capsys, *flags)
 
@@ -268,7 +303,7 @@ def refused(capsys: pytest.CaptureFixture[str], *flags: str) -> None:
     assert captured.err
 
 
-FIRST_RULE = MAP.split("[[rule]]")[1]
+_, FIRST_RULE, _ = MAP.split("[[rule]]")
 
 
 @pytest.mark.usefixtures("calls")
@@ -277,8 +312,12 @@ FIRST_RULE = MAP.split("[[rule]]")[1]
     [
         pytest.param("extra = true\n" + MAP, id="unknown-field"),
         pytest.param(MAP + "\n{", id="invalid-toml"),
-        pytest.param(MAP.replace("format = 1", "format = 2"), id="unsupported-format"),
-        pytest.param(MAP.replace("[[rule]]" + FIRST_RULE, ""), id="missing-rule"),
+        pytest.param(
+            MAP.replace("format = 1", "format = 2"), id="unsupported-format"
+        ),
+        pytest.param(
+            MAP.replace("[[rule]]" + FIRST_RULE, ""), id="missing-rule"
+        ),
         pytest.param(MAP + "[[rule]]" + FIRST_RULE, id="duplicate-rule"),
         pytest.param(MAP.replace(TRAVEL, "unknown/rule"), id="unknown-rule"),
         pytest.param(
@@ -286,7 +325,8 @@ FIRST_RULE = MAP.split("[[rule]]")[1]
             id="conflicting-target",
         ),
         pytest.param(
-            MAP.replace('role = "adapter"', 'role = "navigation"', 1), id="missing-role"
+            MAP.replace('role = "adapter"', 'role = "navigation"', 1),
+            id="missing-role",
         ),
     ],
 )
