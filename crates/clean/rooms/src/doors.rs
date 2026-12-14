@@ -14,7 +14,7 @@ pub use contents::{ContentsOpportunity, ContentsProgress};
 pub use io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomSound, Scene, SlideScreen,
 };
-pub use load::RoomLoadCompletion;
+pub use load::{PendingRoomLoad, RoomLoadCompletion, RoomLoadCompletionRefusal};
 pub use music::RoomMusic;
 pub use passage::{
     Arrival, Door, DoorRule, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage,

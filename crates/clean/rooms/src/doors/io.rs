@@ -5,6 +5,7 @@ use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
 use crate::doors::colours::ColourGroup;
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
+use crate::doors::load::AskedLoad;
 use crate::doors::music::RoomMusic;
 use crate::doors::passage::{Arrival, Doors};
 use crate::doors::touch::FrameOfPlay;
@@ -113,9 +114,10 @@ impl Report {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Exports {
     pub doors: Doors,
     pub scene: Scene,
     pub report: Report,
+    pub(crate) asked_load: Option<AskedLoad>,
 }

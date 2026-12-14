@@ -1481,7 +1481,7 @@ fn differences(vector: &Vector, outcome: &Outcome, content: &LoaderContent) -> V
     check_layout(&vector.after, outcome, content, &mut found);
     check_setup(&vector.after, outcome, &mut found);
     check_actors(&vector.after, outcome, &mut found);
-    check_music(&vector.after, outcome, &mut found);
+    check_music(vector, outcome, &mut found);
     check_colours(&vector.after, outcome, content, &mut found);
     check_haze(&vector.after, outcome, &mut found);
     found.0
@@ -1715,7 +1715,8 @@ fn check_actors(after: &After, outcome: &Outcome, found: &mut Found) {
     }
 }
 
-fn check_music(after: &After, outcome: &Outcome, found: &mut Found) {
+fn check_music(vector: &Vector, outcome: &Outcome, found: &mut Found) {
+    let after = &vector.after;
     if let Some(music) = &after.music {
         found.check(
             "music",
@@ -1725,6 +1726,13 @@ fn check_music(after: &After, outcome: &Outcome, found: &mut Found) {
     }
     if let Some(requests) = &after.placement_requests {
         let completion = RoomLoadCompletion {
+            doorway: doorway(
+                vector
+                    .before
+                    .doorway
+                    .as_deref()
+                    .expect("a passage's doorway"),
+            ),
             placement_music: placement_requests(Some(requests)),
         };
         found.check(
