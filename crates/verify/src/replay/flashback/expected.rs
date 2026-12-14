@@ -62,30 +62,23 @@ pub(in crate::replay) struct Expectations {
 
 impl Expectations {
     pub(super) fn new(rom: Lorom<'_>) -> Result<Self, Outcome> {
-        let bad = || data_failure(None, "flashback observed OAM mask source");
         let mut encounter_tiles = BTreeSet::new();
-        for (pictures, palette) in [
+        let pictures = [
             (BRAIN_IMAGES.as_slice(), 7),
             (RING_IMAGES.as_slice(), 7),
             (SMALL_IMAGES.as_slice(), 5),
             (LARGE_IMAGES.as_slice(), 5),
-        ] {
-            for &picture in pictures.iter().filter(|&&picture| picture != 0) {
-                let at = RomAddress::new(0x8c, picture);
-                let [lo, hi] =
-                    <[u8; 2]>::try_from(rom.read(at, 2).map_err(|_| bad())?).map_err(|_| bad())?;
-                let size = usize::from(u16::from_le_bytes([lo, hi])).saturating_mul(5);
-                let entries = rom
-                    .read(at.advance(2).ok_or_else(bad)?, size)
-                    .map_err(|_| bad())?;
-                encounter_tiles.extend(
-                    entries
-                        .as_chunks::<5>()
-                        .0
-                        .iter()
-                        .map(|&[_, _, _, lo, hi]| u16::from_le_bytes([lo, hi]) | (palette << 9)),
-                );
-            }
+        ]
+        .into_iter()
+        .flat_map(|(pictures, palette)| {
+            pictures
+                .iter()
+                .copied()
+                .filter(|picture| *picture != 0)
+                .map(move |picture| (picture, palette))
+        });
+        for (picture, palette) in pictures {
+            extend_picture(&mut encounter_tiles, rom, picture, palette)?;
         }
         Ok(Self { encounter_tiles })
     }
@@ -97,10 +90,10 @@ impl Expectations {
         cut: u64,
     ) -> Result<ExpectedCut, Outcome> {
         let bad = || data_failure(Some(cut), "flashback encounter record");
-        let pending = word(current, SCRIPT) == 0xcb05 && word(current, PICTURE) == 0;
-        let observed = decode(current, pending).ok_or_else(bad)?;
+        let start = pending_start(current);
+        let observed = decode(current, start).ok_or_else(bad)?;
         let finished = word(current, 0x05b6) != word(previous, 0x05b6);
-        let acted = !pending
+        let acted = start == PendingStart::Clear
             && if word(previous, SCRIPT) != 0 || word(current, SCRIPT) != 0 {
                 [SCRIPT, PICTURE, HOLD, 0x1b7d]
                     .into_iter()
@@ -117,33 +110,17 @@ impl Expectations {
         };
         fields.extend(effects(events));
 
-        let colours = if let Some(flash) = events.and_then(|events| events.palette) {
-            let mirror = std::array::from_fn(|index| {
-                word(
-                    current,
-                    FLASH_MIRROR.saturating_add(index.saturating_mul(2)),
-                )
-            });
-            let cgram = current.cgram.get(FLASH_CGRAM..).ok_or_else(bad)?;
-            if mirror != cgram
-                || (matches!(flash.colours, FlashContents::Fill(_)) && mirror != [0x7fff; 16])
-            {
-                return Err(bad());
-            }
-            Some(mirror)
+        fields.extend(palette(checked_palette(current, events, cut)?));
+        let (drawing, y) = if finished {
+            (
+                Some(self.oam(&current.oam).ok_or_else(bad)?),
+                Some(word(current, 0x00b3).cast_signed()),
+            )
         } else {
-            None
-        };
-        fields.extend(palette(colours));
-        let drawing = if finished {
-            Some(self.oam(&current.oam).ok_or_else(bad)?)
-        } else {
-            None
+            (None, None)
         };
         fields.push(oam(drawing));
-        fields.push(background(
-            finished.then(|| word(current, 0x00b3).cast_signed()),
-        ));
+        fields.push(background(y));
         Ok(ExpectedCut {
             semantic_count: semantics.len(),
             output_count: fields.len().saturating_sub(semantics.len()),
@@ -162,6 +139,61 @@ impl Expectations {
     }
 }
 
+fn extend_picture(
+    encounter_tiles: &mut BTreeSet<u16>,
+    rom: Lorom<'_>,
+    picture: u16,
+    palette: u16,
+) -> Result<(), Outcome> {
+    let bad = || data_failure(None, "flashback observed OAM mask source");
+    let at = RomAddress::new(0x8c, picture);
+    let [lo, hi] = <[u8; 2]>::try_from(rom.read(at, 2).map_err(|_| bad())?).map_err(|_| bad())?;
+    let size = usize::from(u16::from_le_bytes([lo, hi])).saturating_mul(5);
+    let entries = rom
+        .read(at.advance(2).ok_or_else(bad)?, size)
+        .map_err(|_| bad())?;
+    encounter_tiles.extend(
+        entries
+            .as_chunks::<5>()
+            .0
+            .iter()
+            .map(|&[_, _, _, lo, hi]| u16::from_le_bytes([lo, hi]) | (palette << 9)),
+    );
+    Ok(())
+}
+
+fn checked_palette(
+    current: &FrameRecord,
+    events: Option<Effects>,
+    cut: u64,
+) -> Result<Option<[u16; 16]>, Outcome> {
+    let Some(flash) = events.and_then(|events| events.palette) else {
+        return Ok(None);
+    };
+    let bad = || data_failure(Some(cut), "flashback encounter record");
+    let mirror = std::array::from_fn(|index| {
+        word(
+            current,
+            FLASH_MIRROR.saturating_add(index.saturating_mul(2)),
+        )
+    });
+    let cgram = current.cgram.get(FLASH_CGRAM..).ok_or_else(bad)?;
+    if mirror != cgram
+        || (matches!(flash.colours, FlashContents::Fill(_)) && mirror != [0x7fff; 16])
+    {
+        return Err(bad());
+    }
+    Ok(Some(mirror))
+}
+
+pub(super) fn pending_start(record: &FrameRecord) -> PendingStart {
+    if word(record, SCRIPT) == 0xcb05 && word(record, PICTURE) == 0 {
+        PendingStart::Pending
+    } else {
+        PendingStart::Clear
+    }
+}
+
 fn pending(mut state: EncounterState, word: impl Fn(usize) -> u16) -> Option<EncounterState> {
     const PAIR_SLOT: usize = 28;
     if word(SCRIPT) != 0xcb05
@@ -177,7 +209,7 @@ fn pending(mut state: EncounterState, word: impl Fn(usize) -> u16) -> Option<Enc
     Some(state)
 }
 
-pub(super) fn decode(record: &FrameRecord, starting: bool) -> Option<EncounterState> {
+pub(super) fn decode(record: &FrameRecord, start: PendingStart) -> Option<EncounterState> {
     let w = |address| word(record, address);
     let mut state = EncounterState {
         start: PendingStart::Clear,
@@ -187,75 +219,85 @@ pub(super) fn decode(record: &FrameRecord, starting: bool) -> Option<EncounterSt
         rings: enum_map::EnumMap::default(),
         bursts: enum_map::EnumMap::default(),
     };
-    if starting {
+    if start == PendingStart::Pending {
         return pending(state, w);
     }
 
     for slot in 0..15_u8 {
-        let at = |base: usize| w(base.saturating_add(usize::from(slot).saturating_mul(2)));
-        let pointer = at(SCRIPT);
-        if pointer == 0 {
-            continue;
-        }
-        let hold = Frames::new(at(HOLD))?;
-        let progress = at(0x1b7d);
-        let routine = at(0x1b3d);
-        let rank = DrawRank(14_u8.saturating_sub(slot));
-        let art = at(PICTURE);
-        let point = Pair {
-            x: Wrapping(at(0x1a7d)),
-            y: Wrapping(at(0x1a9d)),
-        };
-        match (slot, pointer) {
-            (0, _) => state.brain = Some(brain(at, hold)?),
-            (_, 0xce11 | 0xce17) if rank == DrawRank::FOREMOST => {
-                state.next_pair = Some(PairSchedule {
-                    pair: if pointer == 0xce11 {
-                        RingPair::First
-                    } else {
-                        RingPair::Second
-                    },
-                    hold,
-                });
-            }
-            (_, 0xcdef..=0xce09) => {
-                let path = *RING_PATHS.get(usize::from(progress))?;
-                let moving_offset = if pointer >= 0xcdfd { 2 } else { 0 };
-                let index = pointer.checked_sub(0xcdef_u16.saturating_add(moving_offset))? / 4;
-                let index = usize::from(index);
-                if RING_IMAGES.get(index) != Some(&art) || at(0x1abd) != 0xe00 {
-                    return None;
-                }
-                state.rings[path] = Some(Ring {
-                    position: Pair {
-                        x: fixed(point.x, at(0x1add)),
-                        y: fixed(point.y, at(0x1afd)),
-                    },
-                    clip: shown(index, hold),
-                    rank,
-                });
-            }
-            _ if routine == 0xba0f => {
-                let (start, places, images) = if pointer >= 0xcdcb {
-                    (0xcdcb, 0, SMALL_IMAGES)
-                } else {
-                    (0xcdab, 3, LARGE_IMAGES)
-                };
-                let index = usize::from(pointer.checked_sub(start)? / 4);
-                let place = *BURST_PLACES.get(usize::from(progress).saturating_add(places))?;
-                if images.get(index) != Some(&art) || at(0x1abd) != 0xa00 {
-                    return None;
-                }
-                state.bursts[place] = Some(FlashbackBurst {
-                    at: point,
-                    clip: shown(index, hold),
-                    rank,
-                });
-            }
-            _ => return None,
-        }
+        decode_slot(&mut state, record, slot)?;
     }
     Some(state)
+}
+
+fn decode_slot(state: &mut EncounterState, record: &FrameRecord, slot: u8) -> Option<()> {
+    let at = |base: usize| {
+        word(
+            record,
+            base.saturating_add(usize::from(slot).saturating_mul(2)),
+        )
+    };
+    let pointer = at(SCRIPT);
+    if pointer == 0 {
+        return Some(());
+    }
+    let hold = Frames::new(at(HOLD))?;
+    let progress = at(0x1b7d);
+    let routine = at(0x1b3d);
+    let rank = DrawRank(14_u8.saturating_sub(slot));
+    let art = at(PICTURE);
+    let point = Pair {
+        x: Wrapping(at(0x1a7d)),
+        y: Wrapping(at(0x1a9d)),
+    };
+    match (slot, pointer) {
+        (0, _) => state.brain = Some(brain(at, hold)?),
+        (_, 0xce11 | 0xce17) if rank == DrawRank::FOREMOST => {
+            state.next_pair = Some(PairSchedule {
+                pair: if pointer == 0xce11 {
+                    RingPair::First
+                } else {
+                    RingPair::Second
+                },
+                hold,
+            });
+        }
+        (_, 0xcdef..=0xce09) => {
+            let path = *RING_PATHS.get(usize::from(progress))?;
+            let moving_offset = if pointer >= 0xcdfd { 2 } else { 0 };
+            let index = pointer.checked_sub(0xcdef_u16.saturating_add(moving_offset))? / 4;
+            let index = usize::from(index);
+            if RING_IMAGES.get(index) != Some(&art) || at(0x1abd) != 0xe00 {
+                return None;
+            }
+            state.rings[path] = Some(Ring {
+                position: Pair {
+                    x: fixed(point.x, at(0x1add)),
+                    y: fixed(point.y, at(0x1afd)),
+                },
+                clip: shown(index, hold),
+                rank,
+            });
+        }
+        _ if routine == 0xba0f => {
+            let (start, places, images) = if pointer >= 0xcdcb {
+                (0xcdcb, 0, SMALL_IMAGES)
+            } else {
+                (0xcdab, 3, LARGE_IMAGES)
+            };
+            let index = usize::from(pointer.checked_sub(start)? / 4);
+            let place = *BURST_PLACES.get(usize::from(progress).saturating_add(places))?;
+            if images.get(index) != Some(&art) || at(0x1abd) != 0xa00 {
+                return None;
+            }
+            state.bursts[place] = Some(FlashbackBurst {
+                at: point,
+                clip: shown(index, hold),
+                rank,
+            });
+        }
+        _ => return None,
+    }
+    Some(())
 }
 
 fn brain(at: impl Fn(usize) -> u16, hold: Frames) -> Option<Brain> {
@@ -329,22 +371,16 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
     } else {
         None
     };
-    let palette = if let Some(white) = flash {
-        let colours = if white {
-            FlashContents::Fill(Colour::new(0x7fff)?)
-        } else {
-            let mut row = [Colour::BLACK; 16];
-            for (index, colour) in row.iter_mut().enumerate() {
-                *colour = Colour::new(c(FLASH_MIRROR.saturating_add(index.saturating_mul(2))))?;
-            }
-            FlashContents::Normal(RowColours(row))
-        };
-        Some(FlashRow {
+    let palette = match flash {
+        None => None,
+        Some(true) => Some(FlashRow {
             sprite: ImagePalette(7),
-            colours,
-        })
-    } else {
-        None
+            colours: FlashContents::Fill(Colour::new(0x7fff)?),
+        }),
+        Some(false) => Some(FlashRow {
+            sprite: ImagePalette(7),
+            colours: FlashContents::Normal(RowColours(normal_palette(c)?)),
+        }),
     };
 
     let cue = c(STAGE) == PAGE_TWO_PENDING && p(STAGE) != PAGE_TWO_PENDING;
@@ -361,6 +397,14 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
         palette,
         intro,
     })
+}
+
+fn normal_palette(word: impl Fn(usize) -> u16) -> Option<[Colour; 16]> {
+    let mut row = [Colour::BLACK; 16];
+    for (index, colour) in row.iter_mut().enumerate() {
+        *colour = Colour::new(word(FLASH_MIRROR.saturating_add(index.saturating_mul(2))))?;
+    }
+    Some(row)
 }
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
@@ -411,34 +455,18 @@ pub(super) fn state(state: &EncounterState) -> Vec<Observation> {
         .next_pair
         .map(|pair| words([ordinal(&RING_PAIRS, &pair.pair), pair.hold.get()]))
         .unwrap_or_default();
-    let rings = words(state.rings.values().flat_map(|ring| {
-        ring.map_or([0; 8], |ring| {
-            let (x, fx) = ring.position.x.words();
-            let (y, fy) = ring.position.y.words();
-            [
-                1,
-                x,
-                fx,
-                y,
-                fy,
-                step(ring.clip),
-                ring.clip.hold.get(),
-                u16::from(ring.rank.0),
-            ]
-        })
-    }));
-    let bursts = words(state.bursts.values().flat_map(|burst| {
-        burst.map_or([0; 6], |burst| {
-            [
-                1,
-                burst.at.x.0,
-                burst.at.y.0,
-                step(burst.clip),
-                burst.clip.hold.get(),
-                u16::from(burst.rank.0),
-            ]
-        })
-    }));
+    let rings = words(
+        state
+            .rings
+            .values()
+            .flat_map(|ring| ring_words(ring.as_ref())),
+    );
+    let bursts = words(
+        state
+            .bursts
+            .values()
+            .flat_map(|burst| burst_words(burst.as_ref())),
+    );
     vec![
         Observation::quantity(
             "flashback.pending-start",
@@ -452,19 +480,55 @@ pub(super) fn state(state: &EncounterState) -> Vec<Observation> {
     ]
 }
 
+fn ring_words(ring: Option<&Ring>) -> [u16; 8] {
+    let Some(ring) = ring else {
+        return [0; 8];
+    };
+    let (x, fx) = ring.position.x.words();
+    let (y, fy) = ring.position.y.words();
+    [
+        1,
+        x,
+        fx,
+        y,
+        fy,
+        step(ring.clip),
+        ring.clip.hold.get(),
+        u16::from(ring.rank.0),
+    ]
+}
+
+fn burst_words(burst: Option<&FlashbackBurst>) -> [u16; 6] {
+    let Some(burst) = burst else {
+        return [0; 6];
+    };
+    [
+        1,
+        burst.at.x.0,
+        burst.at.y.0,
+        step(burst.clip),
+        burst.clip.hold.get(),
+        u16::from(burst.rank.0),
+    ]
+}
+
 pub(super) fn effects(events: Option<Effects>) -> Vec<Observation> {
     let shot = events
         .and_then(|event| event.missile_impact)
-        .map_or_else(Vec::new, |id| vec![id.0]);
+        .into_iter()
+        .map(|id| id.0)
+        .collect();
     let push = events
         .and_then(|event| event.ring_knockback)
-        .map_or_else(Vec::new, |push| {
-            vec![
+        .into_iter()
+        .flat_map(|push| {
+            [
                 u8::from(push.direction == Side::Right),
                 push.invincible_beats,
                 push.knockback_beats,
             ]
-        });
+        })
+        .collect();
     let flash = match events
         .and_then(|event| event.palette)
         .map(|flash| flash.colours)
@@ -491,7 +555,7 @@ pub(super) fn effects(events: Option<Effects>) -> Vec<Observation> {
 }
 
 pub(super) fn palette(row: Option<[u16; 16]>) -> [Observation; 2] {
-    let bytes = row.map_or_else(Vec::new, words);
+    let bytes = words(row.into_iter().flatten());
     [
         field("flashback.palette-mirror", bytes.clone()),
         field("flashback.cgram", bytes),
@@ -499,18 +563,18 @@ pub(super) fn palette(row: Option<[u16; 16]>) -> [Observation; 2] {
 }
 
 pub(super) fn oam(drawn: Option<Vec<u8>>) -> Observation {
-    let bytes = drawn.map_or_else(Vec::new, |pieces| {
-        let mut bytes = vec![1];
+    let mut bytes = Vec::new();
+    if let Some(pieces) = drawn {
+        bytes.push(1);
         bytes.extend(pieces);
-        bytes
-    });
+    }
     field("flashback.oam", bytes)
 }
 
 pub(super) fn background(y: Option<i16>) -> Observation {
     field(
         "flashback.bg1-y",
-        y.map_or_else(Vec::new, |y| y.to_le_bytes().to_vec()),
+        y.into_iter().flat_map(i16::to_le_bytes).collect(),
     )
 }
 
