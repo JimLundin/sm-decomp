@@ -131,6 +131,7 @@ pub enum InputProvider {
     ScopedCeresFlyby,
     ScopedCeresWarning,
     PlayedShaftSound,
+    PlayedRoomOutputs,
     ScopedCeresFightPicture,
     ShaftPictures,
     ScopedGetawayInputs,
@@ -353,6 +354,7 @@ impl InputProvider {
                 | Self::ScopedCeresFightPicture
                 | Self::ScopedCeresWarning
                 | Self::PlayedShaftSound
+                | Self::PlayedRoomOutputs
                 | Self::ShaftPictures
         )
     }
@@ -618,7 +620,9 @@ fn start_valid(case: &Case) -> bool {
                 && *frame < case.end.cut_inclusive
                 && matches!(
                     case.inputs,
-                    InputProvider::PlayedShaftSound | InputProvider::ShaftPictures
+                    InputProvider::PlayedShaftSound
+                        | InputProvider::PlayedRoomOutputs
+                        | InputProvider::ShaftPictures
                 )
         }
         Start::CacheCut { frame } => {

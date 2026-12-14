@@ -52,12 +52,6 @@ const FLIGHT: u16 = 0x1e;
 const FIRST_FRAME: u16 = 0xbca0;
 const LABEL_FUNCTION: u16 = 0xa38f;
 
-const MUSIC_QUEUE_BYTES: u16 = 16;
-const MUSIC_QUEUE_MASK: u16 = MUSIC_QUEUE_BYTES - 1;
-const MUSIC_QUEUE_NEXT: WramWord = wram("MUSIC_QUEUE_NEXT", 0x0639);
-const MUSIC_TRACKS: WramWord = wram("MUSIC_TRACKS", 0x0619);
-const MUSIC_DELAYS: WramWord = wram("MUSIC_DELAYS", 0x0629);
-
 const STAGES: [(u16, Stage); 7] = [
     (FIRST_FRAME, Stage::Starting),
     (0xbde4, Stage::WaitingForMusic),
@@ -565,37 +559,12 @@ impl Run {
             field: "flight.sound-effects".into(),
             bytes: Vec::new(),
         });
-        expected.push(music_observation(recorded_music(previous, current)?));
+        expected.push(music_observation(
+            crate::replay::music_request::queued_since(&previous.wram, &current.wram)?,
+        ));
         actual.push(music_observation(music));
         Ok((expected, actual))
     }
-}
-
-fn recorded_music(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<[u16; 2]>, Outcome> {
-    let next = |record: &FrameRecord| {
-        let next = word(&record.wram, MUSIC_QUEUE_NEXT)?;
-        if next < MUSIC_QUEUE_BYTES && next.is_multiple_of(2) {
-            Ok(next)
-        } else {
-            Err(data_failure(None, MUSIC_QUEUE_NEXT.name))
-        }
-    };
-    let start = next(previous)?;
-    let end = next(current)?;
-    let bytes = end.wrapping_sub(start) & MUSIC_QUEUE_MASK;
-    (0..bytes)
-        .step_by(2)
-        .map(|distance| {
-            let entry = start.wrapping_add(distance) & MUSIC_QUEUE_MASK;
-            let slot = |table: WramWord| {
-                word(
-                    &current.wram,
-                    wram(table.name, table.offset.wrapping_add(entry)),
-                )
-            };
-            Ok([slot(MUSIC_TRACKS)?, slot(MUSIC_DELAYS)?])
-        })
-        .collect()
 }
 
 fn played_music(requests: &[sound::MusicRequest]) -> Vec<[u16; 2]> {

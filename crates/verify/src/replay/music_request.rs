@@ -1,7 +1,7 @@
 use super::{data_failure, result::Outcome};
-use data::assets::music::{SETS, SHARED_TRACKS, rows};
-use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrack};
-use std::borrow::Cow;
+use crate::source::WramWord;
+use data::assets::music::{BEFORE_THE_FIRST_PLACE, SETS, rows, set_at, track_at};
+use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest};
 
 pub(super) const READY_IN_SILENCE: MusicReply = MusicReply {
     waiting: false,
@@ -10,9 +10,22 @@ pub(super) const READY_IN_SILENCE: MusicReply = MusicReply {
 };
 
 const SET_ENTRY: u16 = 0xff00;
-const BEFORE_THE_FIRST_PLACE: u16 = 4;
 const CURRENT_SET: usize = 0x07f3;
 const CURRENT_TRACK: usize = 0x07f5;
+const ROOM_SET: usize = 0x07cb;
+const QUEUE_BYTES: u16 = 16;
+const QUEUE_NEXT: WramWord = WramWord {
+    name: "MUSIC_QUEUE_NEXT",
+    offset: 0x0639,
+};
+const QUEUE_TRACKS: WramWord = WramWord {
+    name: "MUSIC_TRACKS",
+    offset: 0x0619,
+};
+const QUEUE_DELAYS: WramWord = WramWord {
+    name: "MUSIC_DELAYS",
+    offset: 0x0629,
+};
 
 pub(super) fn entry(change: &MusicChange) -> Option<u16> {
     match change {
@@ -32,37 +45,63 @@ pub(super) fn words(request: &MusicRequest) -> Option<[u16; 2]> {
     Some([entry(&request.change)?, request.delay.passes().get()])
 }
 
+pub(super) fn queued_since(previous: &[u8], current: &[u8]) -> Result<Vec<[u16; 2]>, Outcome> {
+    let cursor = |wram| {
+        let next = QUEUE_NEXT
+            .read(wram)
+            .map_err(|_| data_failure(None, QUEUE_NEXT.name))?;
+        if next < QUEUE_BYTES && next.is_multiple_of(2) {
+            Ok(next)
+        } else {
+            Err(data_failure(None, QUEUE_NEXT.name))
+        }
+    };
+    let first = cursor(previous)?;
+    let last = cursor(current)?;
+    let mask = QUEUE_BYTES - 1;
+    let bytes = last.wrapping_sub(first) & mask;
+    (0..bytes)
+        .step_by(2)
+        .map(|distance| {
+            let offset = first.wrapping_add(distance) & mask;
+            let read = |table: WramWord| {
+                WramWord {
+                    name: table.name,
+                    offset: table.offset.wrapping_add(offset),
+                }
+                .read(current)
+                .map_err(|_| data_failure(None, table.name))
+            };
+            Ok([read(QUEUE_TRACKS)?, read(QUEUE_DELAYS)?])
+        })
+        .collect()
+}
+
+pub(super) fn queued_room_changes(
+    previous: &[u8],
+    current: &[u8],
+) -> Result<Vec<MusicChange>, Outcome> {
+    let set = current
+        .get(ROOM_SET)
+        .ok_or_else(|| data_failure(None, "room music set"))?;
+    let set = set_at(u16::from(*set));
+    queued_since(previous, current)?
+        .into_iter()
+        .map(|[command, _]| match command {
+            0xff01..=0xffff => set_at(command & 0xff)
+                .map(MusicChange::Set)
+                .ok_or_else(|| data_failure(None, "queued music set")),
+            track => Ok(match track_at(set.as_ref(), track) {
+                MusicHeard::Silence => MusicChange::Silence,
+                MusicHeard::Track(track) => MusicChange::Track(track),
+            }),
+        })
+        .collect()
+}
+
 pub(super) fn reply(waiting: bool, wram: &[u8]) -> Result<MusicReply, Outcome> {
-    let set = match word(wram, CURRENT_SET)? {
-        0 => None,
-        number => Some(
-            SETS.iter()
-                .find(|&&(_, named)| u16::from(named) == number)
-                .map_or_else(
-                    || MusicSet::new(unnamed("set", number)),
-                    |(set, _)| set.clone(),
-                ),
-        ),
-    };
-    let track = match word(wram, CURRENT_TRACK)? {
-        0 => MusicHeard::Silence,
-        number => MusicHeard::Track(
-            SHARED_TRACKS
-                .iter()
-                .find(|&&(_, shared)| u16::from(shared) == number)
-                .map(|(track, _)| track.clone())
-                .or_else(|| {
-                    rows()
-                        .into_iter()
-                        .find(|row| {
-                            Some(&row.set) == set.as_ref()
-                                && BEFORE_THE_FIRST_PLACE.saturating_add(row.place.get()) == number
-                        })
-                        .map(|row| row.track)
-                })
-                .unwrap_or_else(|| MusicTrack::new(unnamed("track", number))),
-        ),
-    };
+    let set = set_at(word(wram, CURRENT_SET)?);
+    let track = track_at(set.as_ref(), word(wram, CURRENT_TRACK)?);
     Ok(MusicReply {
         waiting,
         set,
@@ -75,10 +114,6 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
         .and_then(|bytes| bytes.try_into().ok())
         .map(u16::from_le_bytes)
         .ok_or_else(|| data_failure(None, "current music"))
-}
-
-fn unnamed(kind: &str, number: u16) -> Cow<'static, str> {
-    Cow::Owned(format!("{kind} {number:#06x}"))
 }
 
 #[cfg(test)]
@@ -118,6 +153,33 @@ mod tests {
         assert_eq!(
             reply.track,
             MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("time_up")))
+        );
+    }
+
+    #[test]
+    fn queued_room_changes_keep_write_order_across_the_ring() {
+        let mut previous = vec![0_u8; 0x0800];
+        previous[0x0639] = 14;
+        let mut current = previous.clone();
+        current[0x0639] = 6;
+        current[0x0627..0x0629].copy_from_slice(&0_u16.to_le_bytes());
+        current[0x0619..0x061b].copy_from_slice(&0xff2d_u16.to_le_bytes());
+        current[0x061b..0x061d].copy_from_slice(&0x0007_u16.to_le_bytes());
+        current[0x061d..0x061f].copy_from_slice(&0x0080_u16.to_le_bytes());
+        current[0x07cb] = 0x2d;
+        current[0x07f3] = 0x2e;
+        assert_eq!(
+            super::queued_room_changes(&previous, &current).unwrap(),
+            [
+                MusicChange::Silence,
+                MusicChange::Set(MusicSet::CERES),
+                MusicChange::Track(MusicTrack::ESCAPE),
+                MusicChange::Silence,
+            ],
+        );
+        assert_eq!(
+            super::queued_room_changes(&current, &current).unwrap(),
+            Vec::<MusicChange>::new(),
         );
     }
 
