@@ -1,15 +1,16 @@
-import argparse
 import os
 import sys
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from queue import SimpleQueue
 from shlex import join
 from subprocess import CompletedProcess
 from typing import final
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 from sm_tools.ci.core.replay_selection import (
     INDEX,
@@ -22,7 +23,7 @@ from sm_tools.ci.core.replay_selection import (
     shards,
 )
 from sm_tools.ci.core.witnesses import failures
-from sm_tools.ci.shell import check_replay_transition
+from sm_tools.ci.shell.check_replay_transition import check
 from sm_tools.ci.shell.replay_data import check_cache
 from sm_tools.ci.shell.witnesses import job
 from sm_tools.core.engine_runner import BuildRequest, failed_line
@@ -30,10 +31,6 @@ from sm_tools.shell import process, run_context
 from sm_tools.shell.engine_runner import Job, JobResult, publish
 from sm_tools.shell.git import git
 from sm_tools.shell.replay_binary import replay_build, verify_package
-
-
-def transition(checkout: Path) -> int:
-    return check_replay_transition.check(checkout)
 
 
 def extract_write(extra: Sequence[str]) -> tuple[Path | None, FrozenList[str]]:
@@ -60,7 +57,7 @@ def built_binary(
 
 def preflight(extra: Sequence[str], *, raw: bool, checkout: Path) -> int:
     if not raw:
-        return transition(checkout)
+        return check(checkout)
     if "--baseline" in extra:
         message = "a raw case cannot compare with a baseline"
         raise ValueError(message)
@@ -88,56 +85,109 @@ def output(result: CompletedProcess[bytes]) -> int:
     return result.returncode
 
 
-def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
-    checkout = Path.cwd()
-    if status := preflight(extra, raw=raw, checkout=checkout):
-        return status
-    environment = dict(os.environ)
+def announced(
+    checkout: Path, name: str, *, arguments: Sequence[str], raw: bool
+) -> None:
     head = git(str(checkout), "rev-parse", "HEAD")
     head.check_returncode()
-    revision = head.stdout.strip()
-    command = reproduction(name, extra, raw=raw)
-    print(f"Reproduce on {revision} with {command}", flush=True)
-    observed, options = extract_write(extra)
-    override = environment.get("SM_REPLAY_BIN")
-    builds = replay_build(
-        checkout,
-        package="" if override else verify_package(checkout, environment),
-        environment=environment,
-    )
-    status = 1
+    command = reproduction(name, arguments, raw=raw)
+    _ = sys.stdout.write(f"Reproduce on {head.stdout.strip()} with {command}\n")
+    sys.stdout.flush()
 
-    def check(
-        artifacts: Mapping[BuildRequest, Path], scratch: Path
+
+@final
+@record
+class Case:
+    name: str
+    options: FrozenList[str]
+    observed: Path | None
+    raw: bool
+    environment: Mapping[str, str]
+    builds: Sequence[BuildRequest]
+
+    def run(
+        self, binary: str, *, scratch: Path, statuses: SimpleQueue[int]
     ) -> JobResult:
-        nonlocal status
-        binary = override or built_binary(artifacts, builds)
         detail = scratch / "case.toml"
         command = compare(
-            environment,
+            self.environment,
             binary=binary,
-            selection=("--case", name),
-            extra=(*options, "--write", str(detail)),
-            raw=raw,
+            selection=("--case", self.name),
+            extra=(*self.options, "--write", str(detail)),
+            raw=self.raw,
         )
-        status = output(process.output(*command, env=environment))
+        status = output(process.output(*command, env=self.environment))
+        statuses.put(status)
         if not detail.is_file():
             return JobResult(outcome="failed")
-        if observed is not None:
-            publish(observed, detail.read_bytes())
+        if self.observed is not None:
+            publish(self.observed, detail.read_bytes())
         return JobResult(
             outcome="failed" if status else "passed",
             receipts=FrozenList((detail,)),
         )
 
-    receipt = run_context.execute(
-        "case-raw" if raw else "case",
-        jobs=(Job(name=name, builds=builds, run=check),),
-        root=checkout,
-        environment=environment,
-        inputs={} if raw else None,
+    def execute(self, checkout: Path) -> int:
+        statuses = SimpleQueue[int]()
+
+        def observe(
+            artifacts: Mapping[BuildRequest, Path], scratch: Path
+        ) -> JobResult:
+            binary = self.environment.get("SM_REPLAY_BIN") or built_binary(
+                artifacts, self.builds
+            )
+            return self.run(binary, scratch=scratch, statuses=statuses)
+
+        receipt = run_context.execute(
+            "case-raw" if self.raw else "case",
+            jobs=(
+                Job(
+                    name=self.name, builds=FrozenList(self.builds), run=observe
+                ),
+            ),
+            root=checkout,
+            environment=self.environment,
+            inputs=FrozenOrderedDict() if self.raw else None,
+        )
+        return 0 if receipt.passed else exit_code(statuses)
+
+
+def exit_code(statuses: SimpleQueue[int]) -> int:
+    return (statuses.get_nowait() or 1) if not statuses.empty() else 1
+
+
+def run_case(
+    name: str,
+    extra: Sequence[str],
+    *,
+    raw: bool = False,
+    environment: Mapping[str, str] | None = None,
+) -> int:
+    checkout = Path.cwd()
+    if status := preflight(extra, raw=raw, checkout=checkout):
+        return status
+    settings = (
+        environment
+        if environment is not None
+        else FrozenOrderedDict(os.environ)
     )
-    return 0 if receipt.passed else status or 1
+    announced(checkout, name, arguments=extra, raw=raw)
+    observed, options = extract_write(extra)
+    builds = replay_build(
+        checkout,
+        package=""
+        if settings.get("SM_REPLAY_BIN")
+        else verify_package(checkout, settings),
+        environment=settings,
+    )
+    return Case(
+        name=name,
+        options=options,
+        observed=observed,
+        raw=raw,
+        environment=settings,
+        builds=builds,
+    ).execute(checkout)
 
 
 def baseline_parts(
@@ -150,7 +200,7 @@ def baseline_parts(
 ) -> tuple[JobResult, FrozenList[str]]:
     with ThreadPoolExecutor(max_workers=count + 1) as pool:
         witnessed = pool.submit(witness)
-        checked = [
+        checked = FrozenList(
             pool.submit(
                 process.output,
                 *compare(
@@ -167,20 +217,12 @@ def baseline_parts(
                 env=environment,
             )
             for shard in range(count)
-        ]
-        failed: list[str] = []
-        for shard, future in enumerate(checked):
-            result = future.result()
-            status = result.returncode
-            log = (result.stdout + result.stderr).decode(
-                "utf-8", errors="replace"
-            )
-            print(
-                part_report(f"shard-{shard}", status=status, log=log),
-                flush=True,
-            )
-            if status:
-                failed.append(last_line(f"shard-{shard}", log=log))
+        )
+        failed = FrozenList(
+            failure
+            for shard, future in enumerate(checked)
+            if (failure := shard_failure(shard, future.result())) is not None
+        )
         witnesses = witnessed.result()
     passed = witnesses.outcome == "passed" and not failed
     details = FrozenList((
@@ -193,121 +235,190 @@ def baseline_parts(
     ))
     return JobResult(
         outcome="passed" if passed else "failed", receipts=details
-    ), FrozenList(failed)
+    ), failed
 
 
-def report_failures(named: Sequence[str], *, passed: bool) -> None:
-    if not passed and named:
-        print(failed_line(named), flush=True)
+def shown(text: str) -> None:
+    _ = sys.stdout.write(f"{text}\n")
+    sys.stdout.flush()
 
 
-def run_baseline(receipt: str) -> int:
-    checkout = Path.cwd()
-    environment = dict(os.environ)
+def shard_failure(shard: int, result: CompletedProcess[bytes]) -> str | None:
+    label = f"shard-{shard}"
+    log = (result.stdout + result.stderr).decode("utf-8", errors="replace")
+    shown(part_report(label, status=result.returncode, log=log))
+    return last_line(label, log=log) if result.returncode else None
+
+
+def baseline_preflight(checkout: Path, environment: Mapping[str, str]) -> int:
     if status := check_cache(environment.get("SM_CACHE"), checkout):
         return status
     if missing := missing_input(environment):
-        print(missing, file=sys.stderr)
+        _ = sys.stderr.write(f"{missing}\n")
         return 2
-    if status := transition(checkout):
-        return status
-    observed = Path(receipt)
-    package = verify_package(checkout, environment)
-    builds = replay_build(checkout, package=package, environment=environment)
-    witness_log: list[str] = []
-    shard_failures = FrozenList[str]()
-    witness = job(
-        checkout,
-        package,
-        target="",
-        log=witness_log.append,
-        environment=environment,
-    )
-    status = 1
-
-    def baseline(
-        artifacts: Mapping[BuildRequest, Path], scratch: Path
-    ) -> JobResult:
-        nonlocal status, shard_failures
-        binary = environment.get("SM_REPLAY_BIN") or built_binary(
-            artifacts, builds
-        )
-        listed = process.output(binary, "list", INDEX, env=environment)
-        if listed.returncode:
-            status = output(listed)
-            return JobResult(outcome="failed")
-        count = shards(environment, cases=len(listed.stdout.splitlines()))
-
-        def run_witnesses() -> JobResult:
-            location = scratch / "witnesses"
-            location.mkdir()
-            result = witness.run(artifacts, location)
-            print(
-                part_report(
-                    "witnesses",
-                    status=int(result.outcome != "passed"),
-                    log="\n".join(witness_log),
-                ),
-                flush=True,
-            )
-            return result
-
-        parts, shard_failures = baseline_parts(
-            binary,
-            scratch,
-            environment=environment,
-            count=count,
-            witness=run_witnesses,
-        )
-        if parts.outcome != "passed":
-            return parts
-        detail = scratch / "baseline.toml"
-        command = merge(binary, logs=scratch, receipt=str(detail), count=count)
-        status = output(process.output(*command, env=environment))
-        if status or not detail.is_file():
-            return JobResult(outcome="failed", receipts=parts.receipts)
-        publish(observed, detail.read_bytes())
-        return JobResult(
-            outcome="passed", receipts=FrozenList((*parts.receipts, detail))
-        )
-
-    result = run_context.execute(
-        "baseline",
-        jobs=(
-            Job(
-                name="baseline",
-                builds=FrozenList((*builds, *witness.builds)),
-                run=baseline,
-            ),
-        ),
-        root=checkout,
-        environment=environment,
-    )
-    report_failures(
-        (*failures(witness_log), *shard_failures), passed=result.passed
-    )
-    return 0 if result.passed else status or 1
+    return check(checkout)
 
 
 @final
-class BaselineArguments(argparse.Namespace):
+@record
+class Baseline:
+    observed: Path
+    environment: Mapping[str, str]
+    builds: FrozenList[BuildRequest]
+    witness: Job
+    witness_log: SimpleQueue[str]
+    statuses: SimpleQueue[int]
+    shard_failures: SimpleQueue[FrozenList[str]]
+
+    def run_witnesses(
+        self, artifacts: Mapping[BuildRequest, Path], scratch: Path
+    ) -> JobResult:
+        location = scratch / "witnesses"
+        location.mkdir()
+        result = self.witness.run(artifacts, location)
+        lines = FrozenList(
+            self.witness_log.get_nowait()
+            for _ in range(self.witness_log.qsize())
+        )
+        shown(
+            part_report(
+                "witnesses",
+                status=int(result.outcome != "passed"),
+                log="\n".join(lines),
+            )
+        )
+        self.shard_failures.put(failures(lines))
+        return result
+
+    def merge_parts(
+        self,
+        binary: str,
+        *,
+        scratch: Path,
+        count: int,
+        parts: JobResult,
+    ) -> JobResult:
+        detail = scratch / "baseline.toml"
+        command = merge(binary, logs=scratch, receipt=str(detail), count=count)
+        status = output(process.output(*command, env=self.environment))
+        self.statuses.put(status)
+        if status or not detail.is_file():
+            return JobResult(outcome="failed", receipts=parts.receipts)
+        publish(self.observed, detail.read_bytes())
+        return JobResult(
+            outcome="passed",
+            receipts=FrozenList((*parts.receipts, detail)),
+        )
+
+    def run(
+        self, artifacts: Mapping[BuildRequest, Path], scratch: Path
+    ) -> JobResult:
+        binary = self.environment.get("SM_REPLAY_BIN") or built_binary(
+            artifacts, self.builds
+        )
+        listed = process.output(binary, "list", INDEX, env=self.environment)
+        if listed.returncode:
+            self.statuses.put(output(listed))
+            return JobResult(outcome="failed")
+        count = shards(self.environment, cases=len(listed.stdout.splitlines()))
+        parts, failed = baseline_parts(
+            binary,
+            scratch,
+            environment=self.environment,
+            count=count,
+            witness=lambda: self.run_witnesses(artifacts, scratch),
+        )
+        self.shard_failures.put(failed)
+        if parts.outcome != "passed":
+            return parts
+        return self.merge_parts(
+            binary, scratch=scratch, count=count, parts=parts
+        )
+
+    def execute(self, checkout: Path) -> int:
+        result = run_context.execute(
+            "baseline",
+            jobs=(
+                Job(
+                    name="baseline",
+                    builds=FrozenList((*self.builds, *self.witness.builds)),
+                    run=self.run,
+                ),
+            ),
+            root=checkout,
+            environment=self.environment,
+        )
+        if result.passed:
+            return 0
+        named = FrozenList((
+            *failures(
+                FrozenList(
+                    self.witness_log.get_nowait()
+                    for _ in range(self.witness_log.qsize())
+                )
+            ),
+            *(
+                line
+                for _ in range(self.shard_failures.qsize())
+                for line in self.shard_failures.get_nowait()
+            ),
+        ))
+        if named:
+            shown(failed_line(named))
+        return exit_code(self.statuses)
+
+
+def run_baseline(
+    receipt: str, *, environment: Mapping[str, str] | None = None
+) -> int:
+    checkout = Path.cwd()
+    settings = (
+        environment
+        if environment is not None
+        else FrozenOrderedDict(os.environ)
+    )
+    if status := baseline_preflight(checkout, settings):
+        return status
+    package = verify_package(checkout, settings)
+    builds = replay_build(checkout, package=package, environment=settings)
+    log = SimpleQueue[str]()
+    witness = job(
+        checkout, package, target="", log=log.put, environment=settings
+    )
+    return Baseline(
+        observed=Path(receipt),
+        environment=settings,
+        builds=builds,
+        witness=witness,
+        witness_log=log,
+        statuses=SimpleQueue(),
+        shard_failures=SimpleQueue(),
+    ).execute(checkout)
+
+
+@final
+class BaselineArguments:
     receipt: str = ""
 
 
 @final
-class CaseArguments(argparse.Namespace):
+class CaseArguments:
     name: str = ""
     raw: bool = False
 
 
-def baseline(args: Sequence[str]) -> int:
+def baseline(
+    args: Sequence[str], *, environment: Mapping[str, str] | None = None
+) -> int:
     parser = ArgumentParser(prog="run baseline")
     _ = parser.add_argument("receipt", metavar="RECEIPT")
     parsed = parser.parse_args(args, namespace=BaselineArguments())
-    return run_baseline(parsed.receipt)
+    return run_baseline(parsed.receipt, environment=environment)
 
 
-def case(args: Sequence[str]) -> int:
+def case(
+    args: Sequence[str], *, environment: Mapping[str, str] | None = None
+) -> int:
     parser = ArgumentParser(prog="run case", allow_abbrev=False)
     _ = parser.add_argument("name", metavar="ID")
     _ = parser.add_argument(
@@ -317,6 +428,11 @@ def case(args: Sequence[str]) -> int:
     )
     parsed, extra = parser.parse_known_args(args, namespace=CaseArguments())
     try:
-        return run_case(parsed.name, FrozenList(extra), raw=parsed.raw)
+        return run_case(
+            parsed.name,
+            FrozenList(extra),
+            raw=parsed.raw,
+            environment=environment,
+        )
     except ValueError as error:
         parser.error(str(error))
