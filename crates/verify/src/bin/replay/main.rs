@@ -9,9 +9,9 @@ use verify::replay::{
     result::CaseResult,
 };
 
-mod map;
+mod catalog;
 
-const USAGE: &str = "replay map INDEX [--mapping FILE] [--baseline FILE] [--repo ROOT] [--case ID ...] [--rule RULE] [--path FILE]\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK (END may pass ROW into the rows that continue it)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
+const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK (END may pass ROW into the rows that continue it)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
 
 struct Options {
     ids: Vec<CaseId>,
@@ -114,8 +114,8 @@ enum Operation {
 
 fn run(args: &[String]) -> Result<String, String> {
     match args {
-        [command, rest @ ..] if command == "map" => {
-            return map::run(rest).map_err(|fault| format!("map: {fault:?}"));
+        [command, index, baseline] if command == "catalog" => {
+            return catalog::read(Path::new(index), Path::new(baseline));
         }
         [command, rest @ ..] if command == "played" => return played(rest),
         _ => {}
