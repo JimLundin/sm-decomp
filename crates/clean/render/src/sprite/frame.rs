@@ -104,10 +104,7 @@ fn kept_pieces(request: &SpriteDrawRequest<'_>) -> Vec<KeptPiece> {
 }
 
 fn pieces_of(kept: &[KeptPiece]) -> Pieces {
-    let Ok(count) = u16::try_from(kept.len()) else {
-        return Pieces(u16::MAX);
-    };
-    Pieces(count)
+    Pieces(u16::try_from(kept.len()).unwrap_or(u16::MAX))
 }
 
 struct Drawing {

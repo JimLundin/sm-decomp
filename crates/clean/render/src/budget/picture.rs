@@ -12,10 +12,7 @@ pub fn picture_draws<T>(
     pieces
         .chunk_by(|a, b| pictured(a) && pictured(b))
         .map(|run| {
-            let Ok(count) = u16::try_from(run.len()) else {
-                return Err(TooManyPieces);
-            };
-            let count = Pieces(count);
+            let count = Pieces(u16::try_from(run.len()).map_err(|_| TooManyPieces)?);
             let run_pictured = match run {
                 [first, ..] => pictured(first),
                 [] => false,
