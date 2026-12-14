@@ -136,7 +136,8 @@ room set and saves that progress with the passage.
 | the escape's timer running | `bool` (B8) | `TheFades`, `WhatRuns` |
 | the sounds sent | `bool`: every sound request so far has been sent (U1) | `Quieting` |
 | the music's reply | `sound::MusicReply`, as this frame of work finds it (U1): whether a request still waits; the current set (`sound::MusicSet`, or none); the current track (`sound::MusicHeard`). The music is ready when no request waits | `Arriving`, `Landing` |
-| the room's music | `rooms::doors::RoomMusic` (to add), the next room's, from its load on: its set (`sound::MusicSet`, or none) and its track (`sound::MusicHeard`, or none) (R2's `RoomLoadAsksMusic`) | `Arriving`, `Landing` |
+| the room's music | `rooms::doors::RoomMusic`, the next room's, from its load on: its set (`sound::MusicSet`, or none) and its track (`sound::MusicHeard`, or none) (R2's `RoomLoadAsksMusic`) | `Arriving`, `Landing` |
+| the population's placement requests | `sound::MusicRequest` in population order, given by the completed room load | `ArrivingMusic` |
 | the passage turn ready | `bool`: this frame reaches the passage turn's completed changes, once per turn (borrowed timing until T1) | `PassageTime` |
 | contents progress | `rooms::doors::ContentsProgress`: before the room set, the room set reached, or population placement reached (borrowed timing until T1) | `Arriving` |
 | frame publication | `bool`: this frame publishes the prepared picture, reads the pad and counts outside the slide's forced frames (borrowed timing until T1) | `FinishedFrames` |
@@ -160,7 +161,7 @@ room set and saves that progress with the passage.
 | the next room's load | `load`, the held door's doorway (`DoorwayId`), once, on its frame of work (§1.5, `Building`); none on every other frame | R2 |
 | the old room's line effects end | `bool`, on the frame of work that takes the arrival (`Squaring`) | world-shaft-entry's `ShaftViewEnds` |
 | the room's sound requests | the silence on the first frame of work; sounds held off from then until play goes on, and let through when it does | U1 |
-| the next room's music | `sound::MusicRequest`s (the music-request mechanism's), in order: on `Arriving`'s second frame of work, when the room names a set that is not the current one, silence (`Silence`, `Usual`) and then the set (`Set`, `Usual`); as the music is ready (`Landing`), when the room names a track and it is not already playing, the track (`Track`, or `Silence` for the room's silence, `After(8)`) | U1 |
+| the next room's music | ordered `sound::MusicRequest` values from the room, then its population, as the contents reaches each opportunity (`ArrivingMusic`); the room's track request when the music is ready (`Landing`) | U1 |
 | her sound requests | `AtTheDoor` on the first frame of work, `SpinAgain` on the last (`Quieting`, `TheFades`) | samus-appearance |
 | the mini-map on | `true` on the first frame of work (H2's input `the mini-map turned on`) | H2 |
 
@@ -172,10 +173,16 @@ next room whole on that frame (world-room-loader's `PassageLoad`), so everything
 does after it, and every frame the screen shows from the slide on, is of the next room. The
 passage owns when; R2 owns what the room holds.
 
+Only the step that asks for the load can take its completion. The completion gives the
+passage the new population's placement requests and begins its contents before RoomSet
+[building-placement-music, prepare]. The passage carries those requests from the
+load through set-off and placement to the contents work [placed-music-from-load].
+
 What else the passage asks of others on its frames is its own output, not a load: the old room's
-line effects end as it takes the arrival (`Squaring`); the next room's music set is asked for and
-its track started, each when the room's music names it and it isn't already current (`Arriving`,
-`Landing`); the animated tiles run once and the blocks' run runs once
+line effects end as it takes the arrival (`Squaring`); the next room's set and then its
+population's requests are published as their contents opportunities are reached
+(`ArrivingMusic`); the track is requested once the music is ready (`Landing`); the animated
+tiles run once and the blocks' run runs once
 (`WhatRuns`).
 
 ---
@@ -469,9 +476,14 @@ Cells: phase, frames of work, next phase
   A cut reporting the held or an earlier stage gives no opportunity. Work can report either
   opportunity before its turn is ready. Restoring after the room set keeps placement pending
   [contents-set, contents-placement, contents-repeat, contents-regression, contents-ready].
-  The room music reads RoomSet (`ArrivingMusic`); the loader reads Population to publish
-  the placements' outputs (`world-room-loader/PassageLoad`).
+  The room music reads RoomSet and the pending placement music reads Population
+  (`ArrivingMusic`).
 - Other passage work reports no contents opportunity [contents-other-work].
+- The population placement opportunity is in `Arriving` with `n` 1. Give the loader
+  the positive count of work starts after the load's `BeforeTheSlide(1)` through this
+  opportunity: `BeforeTheSlide(2)`, `Arriving` with `n` 0, and `Arriving` with `n` 1.
+  A held cut of any of those work frames adds no start. Derive the count from the
+  passage's own phases and limits, using the loader's units (`RoomLoadPlacesActors`).
 - `Arriving`, `n` 2, the slide not yet ended → it stays [slide-left]
 - `Arriving`, `n` 2, the slide ended this frame → the blocks' run runs once
   (`WhatRuns`); her visor's colour becomes `(0, 31, 14)` (red, green, blue) at once;
@@ -530,18 +542,21 @@ Cells: phase, frames of work, next phase
 
 ### ArrivingMusic
 - kind: mechanic.
-- summary: the passage asks for the next room's set as she arrives and for its track once the
-  music is ready, each only when the room names it and it isn't the music already current.
+- summary: the passage gives the room's and population's requests at their contents
+  opportunities, then asks for the room's track once the music is ready.
 - params: the delays: `Usual` for the silence and the set; `After(8)` for the track.
 - switch: Fixed.
 - Here the room's music is the next room's (`rooms::doors::RoomMusic`), and the current set and
   track and whether a request waits are the music's reply as the frame of work finds it
   (`sound::MusicReply`).
+- The room load supplies its population requests to the passage's pending music.
+  The passage saves and restores the pending requests with the contents progress.
+  A new room load replaces the requests and begins before RoomSet.
 - The newly reached RoomSet opportunity, the room names a set `s` that is not current → silence
-  (`Silence`,
-  `Usual`), then `s` (`Set(s)`, `Usual`), in that order [loading-waits]
-- The same, the room names the current set, or no set → nothing is asked [music-set-same,
-  music-set-none]
+  (`Silence`, `Usual`), then `s` (`Set(s)`, `Usual`), in that order
+  [loading-waits, placement-music-before-ready, placement-music-together].
+- The same, the room names the current set, or no set → no room-set request is made
+  [music-set-same, music-set-none, placement-music-no-set].
 - `Music { started: false }`, the music ready, the room names a track `t` → `t` is asked
   (`Track(t)`, `After(8)`), unless the room's set is the current set, none being none, and `t` is
   the current track [music-ready, music-track-same, music-track-no-set, music-track-no-set-none]
@@ -551,8 +566,14 @@ Cells: phase, frames of work, next phase
 - So a room that names no set finds its track already playing only while no set is current: with
   a set current, its track is asked even when it is the current one [music-track-no-set,
   music-track-no-set-none].
-- A pending cut may ask for the set if it first reaches RoomSet. An earlier turn, or a cut with
-  no newly reached opportunity, asks for nothing [work-pending-slide, place-right, contents-repeat].
+- The newly reached Population opportunity → give the pending placement requests once in
+  population order and clear them. If the cut reaches both opportunities, give the room-set
+  requests first. Population can give requests even when the room names no set or its
+  current set [placement-music-resumes, placement-music-together, placement-music-no-set].
+- Work completion and the opportunities are separate. A pending cut can give requests as
+  it reaches either opportunity. A cut with no newly reached opportunity leaves the
+  pending requests as they are [work-pending-slide, place-right, placement-music-holds,
+  placement-music-repeated].
 - checked: oracle (the 17 cached passages: the set asked in the one passage whose room names a
   set not current, Ridley's room; the track asked in the three whose room names a track and no
   set and in Ridley's room's silence; nothing asked in the passage into a room naming the set
