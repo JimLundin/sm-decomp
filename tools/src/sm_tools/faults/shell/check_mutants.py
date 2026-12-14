@@ -136,7 +136,7 @@ class ReplayCaseRow:
 
 @dataclass(frozen=True, slots=True)
 class ReplayReceipt:
-    format: Annotated[int, Field(ge=1, le=1)]
+    format: int
     cases: Annotated[Sequence[ReplayCaseRow], Field(min_length=1, max_length=1)]
 
 
@@ -218,7 +218,7 @@ def receipt(output: str, case: str) -> Receipt | None:
             decoded_toml(text, schema=RawReceipt),
         ):
             case (
-                Ok(ReplayReceipt(cases=[observed])),
+                Ok(ReplayReceipt(format=1, cases=[observed])),
                 Ok(RawReceipt([raw])),
             ) if observed.id == case:
                 return receipt_of(raw, observed.outcome.status)
