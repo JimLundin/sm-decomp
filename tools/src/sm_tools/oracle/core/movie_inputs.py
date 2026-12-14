@@ -3,13 +3,13 @@ import hashlib
 from itertools import starmap
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 DESCRIPTION = (
     "Import a clean-start LSMV or BK2 movie as hexadecimal SNES controller"
     " words."
 )
-BUTTON_BITS = FrozenOrderedDict({
+BUTTON_BITS = FrozenOrderedDict.of({
     "B": 0x8000,
     "Y": 0x4000,
     "Select": 0x2000,

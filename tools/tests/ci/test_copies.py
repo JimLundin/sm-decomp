@@ -1,4 +1,4 @@
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.copies import TAIL, Source, findings, normal, origins
 from sm_tools.lane.core.prereview import Added

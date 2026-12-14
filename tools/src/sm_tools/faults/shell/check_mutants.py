@@ -21,8 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from pydantic import Field
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_toml
 from std.record import record
 from std.result import Ok
@@ -82,8 +82,8 @@ from sm_tools.shell.engine_runner import (
 )
 lazy from sm_tools.repository.core.cargo_graph import Resolved
 
-REPLAY_PACKAGES = FrozenOrderedSet(("verify",))
-REPLAY_EDGES = FrozenOrderedSet(("normal", "build"))
+REPLAY_PACKAGES: FrozenOrderedSet[str] = FrozenOrderedSet(("verify",))
+REPLAY_EDGES: FrozenOrderedSet[str] = FrozenOrderedSet(("normal", "build"))
 REPLAY_CRASH_SIGNALS = (
     signal.SIGSEGV,
     signal.SIGABRT,

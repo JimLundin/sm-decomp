@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 USAGE = """usage: ci-steps verify | gate rust|python | summary | receipts | current
        ci-steps prune-caches FAMILY KEY

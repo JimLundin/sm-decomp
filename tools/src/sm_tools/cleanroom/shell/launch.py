@@ -3,7 +3,7 @@ import shlex
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 from std.decode import decoded_toml
 from std.record import record
 

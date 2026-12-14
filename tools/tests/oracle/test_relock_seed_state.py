@@ -3,11 +3,11 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenOrderedDict
+from std.collections import FrozenOrderedDict
 
 from sm_tools.oracle.shell.relock import same_native_state
 
-MEMBERS = FrozenOrderedDict({
+MEMBERS = FrozenOrderedDict.of({
     "projectid": b"invented-project",
     "corestate": b"invented-machine-state",
     "input": b"invented-input",

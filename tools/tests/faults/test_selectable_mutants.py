@@ -4,7 +4,7 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.core.engine_runner import BuildError
 from sm_tools.faults.core.check_mutants import (

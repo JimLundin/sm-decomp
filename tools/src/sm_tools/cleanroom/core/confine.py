@@ -1,7 +1,7 @@
 from enum import Enum
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 UNSEEN_TOOLS = FrozenList(("WebFetch", "WebSearch"))
 

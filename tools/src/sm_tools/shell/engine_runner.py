@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
 
 from sm_tools.core.engine_runner import (
     Artifact,
-    ArtifactSelectionError,
     BuildError,
     BuildGroup,
     BuildRequest,
@@ -130,10 +130,20 @@ def messages(output: str) -> FrozenList[Artifact | BuildError]:
     return FrozenList(decoded)
 
 
+class ArtifactSelectionError(ValueError):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+
+
 def reported_executable(
     checkout: Path, report: Sequence[Artifact | BuildError], target: CargoTarget
 ) -> Path:
-    path = checkout / executable(report, target)
+    match executable(report, target):
+        case Ok(found):
+            path = checkout / found
+        case Err(unselected):
+            message = f"cargo reported {unselected.found} executables for {unselected.target}"
+            raise ArtifactSelectionError(message)
     if not path.is_file():
         message = f"reported executable for {target.name} is missing"
         raise ArtifactSelectionError(message)
@@ -305,7 +315,7 @@ def build_selected(
     environment: Mapping[str, str],
     log: Callable[[str], None],
 ) -> tuple[FrozenOrderedDict[BuildRequest, Path], FrozenList[Result]]:
-    available = FrozenOrderedDict[BuildRequest, Path]()
+    available: FrozenOrderedDict[BuildRequest, Path] = FrozenOrderedDict()
     results: list[Result] = []
     groups = build_groups(
         FrozenList(request for job in selection.jobs for request in job.builds)

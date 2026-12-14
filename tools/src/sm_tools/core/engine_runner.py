@@ -5,7 +5,15 @@ from typing import Literal
 lazy from collections.abc import Sequence
 lazy from pathlib import PurePath
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    grouped,
+)
+from std.record import record
+from std.result import Err, Ok
+lazy import std.result
 
 SHOWN_FAILURES = 5
 FAILURE_WIDTH = 1200
@@ -33,14 +41,15 @@ class BuildError:
     line: int | None = None
 
 
-class ArtifactSelectionError(ValueError):
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
+@record
+class Unselected:
+    target: str
+    found: int
 
 
 def executable(
     report: Sequence[Artifact | BuildError], target: CargoTarget
-) -> str:
+) -> std.result.Result[str, Unselected]:
     matches = FrozenList(
         row.executable
         for row in report
@@ -48,12 +57,9 @@ def executable(
     )
     match matches:
         case (found,):
-            return found
+            return Ok(found)
         case _:
-            message = (
-                f"cargo reported {len(matches)} executables for {target.name}"
-            )
-            raise ArtifactSelectionError(message)
+            return Err(Unselected(target=target.name, found=len(matches)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,21 +139,13 @@ def selector(target: CargoTarget) -> FrozenList[str]:
 
 
 def build_groups(requests: Sequence[BuildRequest]) -> FrozenList[BuildGroup]:
-    keys = FrozenOrderedSet(
-        (request.context, request.target.test) for request in requests
-    )
+    groups = grouped(requests, by=lambda row: (row.context, row.target.test))
     return FrozenList(
         BuildGroup(
             context,
-            FrozenList(
-                FrozenOrderedSet(
-                    request.target
-                    for request in requests
-                    if (request.context, request.target.test) == (context, test)
-                )
-            ),
+            FrozenList(FrozenOrderedSet(request.target for request in found)),
         )
-        for context, test in keys
+        for (context, _), found in groups.items()
     )
 
 

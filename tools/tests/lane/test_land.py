@@ -6,7 +6,7 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.lane.core.land import (
     PR_TRIES,
@@ -25,7 +25,7 @@ RECORDING = FrozenList((
 FAIL = FrozenList((sys.executable, "-c", "raise SystemExit(3)"))
 FAILING = FrozenList((FAIL,))
 PUSH_PASSES = FrozenList((sys.executable, "-I", "-m", "checks", "push-passes"))
-ENVIRONMENT = FrozenOrderedDict({
+ENVIRONMENT = FrozenOrderedDict.of({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
     "GIT_COMMITTER_NAME": "fixture",

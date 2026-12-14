@@ -4,7 +4,12 @@ from dataclasses import dataclass
 from itertools import groupby
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
 
 from sm_tools.ci.core.game_source import GAME, Place, quoted
 from sm_tools.repository.core import rust
@@ -77,17 +82,17 @@ def sightings(files: Mapping[str, str]) -> FrozenList[Sighting]:
     )
 
 
-def counts(found: Sequence[Sighting]) -> Counter[Key]:
-    return Counter(sighting.key for sighting in found)
+def counts(found: Sequence[Sighting]) -> FrozenOrderedDict[Key, int]:
+    return tally(sighting.key for sighting in found)
 
 
-def flat(ledger: Ledger) -> Counter[Key]:
-    return Counter({
-        Key(path, item, spelling): count
+def flat(ledger: Ledger) -> FrozenOrderedDict[Key, int]:
+    return FrozenOrderedDict(
+        (Key(path, item, spelling), count)
         for path, items in ledger.items()
         for item, spellings in items.items()
         for spelling, count in spellings.items()
-    })
+    )
 
 
 def path_of(row: Row) -> str:

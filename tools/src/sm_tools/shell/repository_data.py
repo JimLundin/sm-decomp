@@ -4,8 +4,8 @@ lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
 import std.collections
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from pydantic import Field
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_toml
 from std.record import record
 from std.schema import Length, Pattern, Range

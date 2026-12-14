@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field, replace
 lazy from collections.abc import Iterator, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 
 @dataclass(frozen=True, slots=True)

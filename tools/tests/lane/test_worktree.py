@@ -11,13 +11,13 @@ lazy from pathlib import Path
 
 import pytest
 from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.lane.core.worktree import ADD_LOCK, GB, BuildUsage, Checkout
 from sm_tools.lane.shell import worktree
 from sm_tools.lane.shell.worktree import run
 
-IDENTITY = FrozenOrderedDict({
+IDENTITY = FrozenOrderedDict.of({
     "GIT_AUTHOR_NAME": "worktree-check",
     "GIT_AUTHOR_EMAIL": "worktree-check@localhost",
     "GIT_COMMITTER_NAME": "worktree-check",
@@ -46,7 +46,7 @@ if called == "gh auth token":
 MOVE = "home issue move sm-decomp {} status in-progress"
 ASSIGN = "home issue assign sm-decomp {}"
 NO_ISSUE = FrozenList(("--no-issue",))
-SOURCES = FrozenOrderedDict({
+SOURCES = FrozenOrderedDict.of({
     ".gitignore": "target/",
     "same.rs": "same",
     "changed.rs": "old",

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 lazy from collections.abc import Container, Iterator, Mapping
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.tokens import Toks, literal_path
 from sm_tools.repository.core.rust import Kind

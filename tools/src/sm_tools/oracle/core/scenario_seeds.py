@@ -1,9 +1,9 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 lazy from collections.abc import Mapping
 
-from ordered.types import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenOrderedDict, FrozenOrderedSet
 
-WORK_RAM_WORDS = FrozenOrderedDict({
+WORK_RAM_WORDS = FrozenOrderedDict.of({
     "energy": 0x09C2,
     "max_energy": 0x09C4,
     "reserve_energy": 0x09D6,
@@ -23,7 +23,7 @@ WORK_RAM_WORDS = FrozenOrderedDict({
     "x": 0x0AF6,
     "y": 0x0AFA,
 })
-ITEM_BITS = FrozenOrderedDict({
+ITEM_BITS = FrozenOrderedDict.of({
     "varia": 0x0001,
     "spring-ball": 0x0002,
     "morph-ball": 0x0004,
@@ -36,14 +36,14 @@ ITEM_BITS = FrozenOrderedDict({
     "grapple": 0x4000,
     "x-ray": 0x8000,
 })
-BEAM_BITS = FrozenOrderedDict({
+BEAM_BITS = FrozenOrderedDict.of({
     "wave": 0x0001,
     "ice": 0x0002,
     "spazer": 0x0004,
     "plasma": 0x0008,
     "charge": 0x1000,
 })
-HUD_SELECTION_ORDER = FrozenOrderedDict({
+HUD_SELECTION_ORDER = FrozenOrderedDict.of({
     "none": 0,
     "missiles": 1,
     "super-missiles": 2,
@@ -65,19 +65,15 @@ WORD_MAX = 0xFFFF
 @dataclass(frozen=True, slots=True)
 class Scenario:
     base: str
-    edits: Mapping[str, int | str] = field(
-        default_factory=FrozenOrderedDict[str, int | str]
-    )
-    work_ram_words: Mapping[int, int] = field(
-        default_factory=FrozenOrderedDict[int, int]
-    )
+    edits: Mapping[str, int | str] = FrozenOrderedDict()
+    work_ram_words: Mapping[int, int] = FrozenOrderedDict()
     note: str = ""
 
 
 def special_beam(beam: str) -> Scenario:
     return Scenario(
         base="100-input-phase:305",
-        edits=FrozenOrderedDict({
+        edits=FrozenOrderedDict.of({
             "equipped_beams": f"charge+{beam}",
             "power_bombs": 10,
             "selected_item": "power-bombs",
@@ -90,10 +86,10 @@ def special_beam(beam: str) -> Scenario:
     )
 
 
-SCENARIOS = FrozenOrderedDict({
+SCENARIOS = FrozenOrderedDict.of({
     "coverage-metroid-ice": Scenario(
         base="100-input-phase:317",
-        edits=FrozenOrderedDict({
+        edits=FrozenOrderedDict.of({
             "equipped_items": "varia+morph-ball+gravity+hi-jump+bombs",
             "equipped_beams": "ice+plasma+charge",
             "selected_item": "none",
@@ -110,7 +106,7 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "coverage-metroid": Scenario(
         base="100-input-phase:317",
-        edits=FrozenOrderedDict({
+        edits=FrozenOrderedDict.of({
             "equipped_items": (
                 "varia+spring-ball+morph-ball+gravity+hi-jump+space-jump"
                 "+bombs+speed-booster+grapple+x-ray"
@@ -124,7 +120,7 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "coverage-botwoon": Scenario(
         base="low-input-phase:122",
-        edits=FrozenOrderedDict({
+        edits=FrozenOrderedDict.of({
             "energy": 699,
             "max_energy": 699,
             "reserve_energy": 0,
@@ -136,7 +132,7 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "draygon-repel": Scenario(
         base="100-boundary:259",
-        edits=FrozenOrderedDict({
+        edits=FrozenOrderedDict.of({
             "energy": 1099,
             "reserve_energy": 300,
             "selected_item": "grapple",
@@ -150,7 +146,7 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "one-energy-crocomire": Scenario(
         base="100-input-phase:142",
-        edits=FrozenOrderedDict({"energy": 1, "reserve_energy": 0}),
+        edits=FrozenOrderedDict.of({"energy": 1, "reserve_energy": 0}),
         note=(
             "death at the first hit in Crocomire's room: the movie words now"
             " play out as on hardware, where Samus is never killed, so the"
@@ -159,7 +155,7 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "crystal-flash": Scenario(
         base="100-input-phase:305",
-        edits=FrozenOrderedDict({
+        edits=FrozenOrderedDict.of({
             "energy": 40,
             "reserve_energy": 0,
             "power_bombs": 11,
@@ -172,12 +168,12 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "oum-roll": Scenario(
         base="100-input-phase:256",
-        edits=FrozenOrderedDict({"x": 540, "y": 590}),
+        edits=FrozenOrderedDict.of({"x": 540, "y": 590}),
         note="Samus beside the first Oum, which the route never approaches",
     ),
     "tatori-touch": Scenario(
         base="100-input-phase:221",
-        edits=FrozenOrderedDict({"energy": 999}),
+        edits=FrozenOrderedDict.of({"energy": 999}),
         note=(
             "Tatori room with full energy, where the movie arrives with one,"
             " so Samus survives the turtles' touch"
@@ -185,8 +181,8 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "ridley-swoop": Scenario(
         base="100-boundary:118",
-        edits=FrozenOrderedDict({"energy": 699, "reserve_energy": 200}),
-        work_ram_words=FrozenOrderedDict({0x0F8C: 9000}),
+        edits=FrozenOrderedDict.of({"energy": 699, "reserve_energy": 200}),
+        work_ram_words=FrozenOrderedDict.of({0x0F8C: 9000}),
         note=(
             "Ridley fight at half health with full energy: Ridley's health,"
             " enemy slot 0, down to 9000, where he swoops, which the movie's"
@@ -195,7 +191,7 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "wrecked-ship-hand": Scenario(
         base="100-input-phase:211",
-        edits=FrozenOrderedDict({"x": 1192, "y": 347}),
+        edits=FrozenOrderedDict.of({"x": 1192, "y": 347}),
         note=(
             "Samus on the Wrecked Ship Chozo hand in the Bowling Alley after"
             " Phantoon, which the movie passes"
@@ -203,7 +199,7 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "kihunter-wings": Scenario(
         base="100-input-phase:184",
-        edits=FrozenOrderedDict({"equipped_beams": 0, "x": 232, "y": 187}),
+        edits=FrozenOrderedDict.of({"equipped_beams": 0, "x": 232, "y": 187}),
         note=(
             "Samus beside a kihunter with the power beam: in the top corridor"
             " of the Crateria kihunter room beside the left kihunter, so her"
@@ -212,8 +208,8 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "etecoon-tunnel-jump": Scenario(
         base="100-input-phase:43",
-        edits=FrozenOrderedDict({"x": 550, "y": 1979}),
-        work_ram_words=FrozenOrderedDict({
+        edits=FrozenOrderedDict.of({"x": 550, "y": 1979}),
+        work_ram_words=FrozenOrderedDict.of({
             0x11FA: 560,
             0x11FE: 1993,
             0x1212: 0xE854,
@@ -235,7 +231,7 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "lower-norfair-hand": Scenario(
         base="100-input-phase:133",
-        edits=FrozenOrderedDict({
+        edits=FrozenOrderedDict.of({
             "collected_items": (
                 "varia+morph-ball+screw-attack+hi-jump+space-jump+bombs"
                 "+speed-booster+x-ray"
@@ -255,7 +251,7 @@ SCENARIOS = FrozenOrderedDict({
     },
     "dachora": Scenario(
         base="100-input-phase:44",
-        edits=FrozenOrderedDict({"x": 170, "y": 1691}),
+        edits=FrozenOrderedDict.of({"x": 170, "y": 1691}),
         note=(
             "Samus beside the dachora, on the floor of its room entered at"
             " the top before the route has the speed booster"
@@ -263,7 +259,7 @@ SCENARIOS = FrozenOrderedDict({
     ),
     "one-energy-save": Scenario(
         base="any-boundary:110",
-        edits=FrozenOrderedDict({"energy": 1, "reserve_energy": 0}),
+        edits=FrozenOrderedDict.of({"energy": 1, "reserve_energy": 0}),
         note=(
             "save, then death at the first hit: Samus saves in the any%"
             " movie's Norfair save room (B167), and the first hit outside"

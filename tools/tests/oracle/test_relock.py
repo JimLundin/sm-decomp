@@ -1,6 +1,6 @@
 lazy from pathlib import Path
 
-from ordered.types import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.oracle.core.relock import (
     COUNTER_WORD,
@@ -43,8 +43,8 @@ def relock(tmp_path: Path, seed: TableSeed = WITH_COUNTER) -> Relock:
         tmp_path / "out",
         tmp_path / "logs",
         FrozenOrderedSet[str](),
-        FrozenOrderedDict({"CAPTURES": str(tmp_path / "captures")}),
-        FrozenOrderedDict({"any-boundary": FrozenOrderedDict({1: seed})}),
+        FrozenOrderedDict.of({"CAPTURES": str(tmp_path / "captures")}),
+        FrozenOrderedDict.of({"any-boundary": FrozenOrderedDict.of({1: seed})}),
     )
 
 

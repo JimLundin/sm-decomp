@@ -2,8 +2,14 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from ordered.types import OrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    duplicates,
+    grouped,
+)
+lazy from std.collections import OrderedSet
 
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
 
@@ -33,7 +39,7 @@ ppu-recut: re-cuts with the PPU tier the seed records of OLD, a decrypted relock
 PLAN cuts (only those ROWs start from, given ROWs), checks each is the old record and then the PPU
 part alone and that its state equals the old outside rerecord history, then packs and encrypts
 WORK/relock-v2-lsnes with the old states and prints the lock's new `bundles` line."""
-MOVIES = FrozenOrderedDict({
+MOVIES = FrozenOrderedDict.of({
     "100-": "100",
     "any-": "any",
     "low-": "low",
@@ -50,7 +56,7 @@ BUNDLE = "relock-v2-lsnes"
 PHASES = FrozenList(("cut", "realign", "derive", "check"))
 ALL_PHASES = "all"
 RERECORD_HISTORY = FrozenOrderedSet(("rrdata", "rerecords"))
-PHASE_STEPS = FrozenOrderedDict({
+PHASE_STEPS = FrozenOrderedDict.of({
     ALL_PHASES: PHASES,
     **{phase: FrozenList((phase,)) for phase in PHASES},
 })
@@ -120,25 +126,28 @@ def seed_name(index: int) -> str:
     return f"{index:04d}"
 
 
+def seed_of(given: tuple[str, int, TableSeed]) -> Seed:
+    capture, index, _ = given
+    return capture, index
+
+
+def capture_of(given: tuple[str, int, TableSeed]) -> str:
+    capture, _, _ = given
+    return capture
+
+
 def indexed_seeds(
     seeds: Sequence[tuple[str, int, TableSeed]],
 ) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
-    seen: dict[Seed, None] = {}
-    for name, index, _ in seeds:
-        if (name, index) in seen:
-            message = f"capture {name}: seed {index} given twice"
-            raise ValueError(message)
-        _ = seen.setdefault((name, index))
+    twice = next(iter(duplicates(map(seed_of, seeds))), None)
+    if twice is not None:
+        name, index = twice
+        message = f"capture {name}: seed {index} given twice"
+        raise ValueError(message)
+    by_capture = grouped(seeds, by=capture_of)
     return FrozenOrderedDict(
-        (
-            name,
-            FrozenOrderedDict(
-                (index, seed)
-                for capture, index, seed in seeds
-                if capture == name
-            ),
-        )
-        for name in sorted(FrozenOrderedSet(name for name, _, _ in seeds))
+        (name, FrozenOrderedDict((index, seed) for _, index, seed in rows))
+        for name, rows in sorted(by_capture.items())
     )
 
 
@@ -314,14 +323,15 @@ def derivations(
     )
 
 
+def window_of(cut: Cut) -> tuple[str, int]:
+    return cut.movie, cut.rung
+
+
 def window_order(found: Sequence[Cut]) -> FrozenList[Window]:
-    grouped: dict[tuple[str, int], list[Cut]] = {}
-    for cut in found:
-        grouped.setdefault((cut.movie, cut.rung), []).append(cut)
-    order = sorted(grouped.items(), key=window_reach, reverse=True)
+    windows = grouped(found, by=window_of)
+    order = sorted(windows.items(), key=window_reach, reverse=True)
     return FrozenList(
-        Window(movie, rung, FrozenList(window_cuts))
-        for (movie, rung), window_cuts in order
+        Window(movie, rung, window_cuts) for (movie, rung), window_cuts in order
     )
 
 
@@ -558,7 +568,7 @@ def recut_lines(plan_text: str) -> FrozenOrderedDict[tuple[str, str], str]:
                 _ = lines.setdefault((capture, seed_name(int(index))), line)
             case _:
                 pass
-    return FrozenOrderedDict(lines)
+    return FrozenOrderedDict.of(lines)
 
 
 def recut_plan(

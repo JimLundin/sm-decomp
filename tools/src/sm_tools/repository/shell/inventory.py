@@ -6,9 +6,9 @@ from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from standards_rust.gates.rust import read_metadata
 from standards_rust.rules.cargo import relative, workspace
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
@@ -129,7 +129,7 @@ def inventory(
     root: Path, scc: str, paths: Sequence[str], revision: str | None = None
 ) -> Repository:
     members = metadata(root, "--locked", "--no-deps")
-    packages = workspace(members)
+    packages = FrozenList(workspace(members))
     tests = FrozenList(
         relative(target.source, str(root))
         for package in members.packages

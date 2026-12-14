@@ -9,7 +9,7 @@ lazy from collections.abc import Callable, Sequence
 
 from checks.runtime import notes, process
 from checks.runtime.git import git
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.volume import change
 from sm_tools.lane.core.land import (
