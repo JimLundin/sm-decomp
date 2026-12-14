@@ -176,7 +176,8 @@ pub struct State {
     pub actor: Actor,
     pub grid: Option<CollisionGrid>,
     phase: Option<Phase>,
-    #[serde(default)]
+    // The active room and admitted content recover these cells after a restore.
+    #[serde(skip)]
     movement_world: Option<MovementWorld>,
 }
 
