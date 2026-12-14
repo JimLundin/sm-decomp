@@ -2357,6 +2357,15 @@ after = "self.effects.slots.accept(arrival.filter(|_| false).map(|burst| Burst {
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
+name = "shaft-effect-show-hold-shortened"
+rule = "enemy-interactions/EffectClip"
+responsibility = "shaft-picture"
+file = "crates/game/src/production/played/shaft/burst.rs"
+before = "Frames::new(picture.hold.get()).unwrap_or(Frames::ONE)"
+after = "Frames::new(picture.hold.get().saturating_sub(1)).unwrap_or(Frames::ONE)"
+case = "enemy-interactions/shaft-actor-picture"
+
+[[fault]]
 name = "shaft-effect-layer-reversed"
 rule = "enemy-interactions/ShaftPictureOrder"
 responsibility = "shaft-picture"

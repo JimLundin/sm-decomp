@@ -2,10 +2,11 @@ use super::word;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use actors::{
     ceres::picture::RoomPoint,
-    effect::{ActiveEffect, Burst, BurstKind, EffectPhase, EffectSlots},
+    effect::{Burst, BurstKind, EffectSlots},
 };
 use core::num::NonZeroU16;
 use oracle_record::FrameRecord;
+use types::program::{At, StepIndex};
 
 const SLOT_HEADER: usize = 0x1997;
 const SLOT_X: usize = 0x1a4b;
@@ -18,11 +19,13 @@ const NO_MAP: u16 = 0x8000;
 
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     (0..18)
-        .map(|index| decode_slot(record, index).map(|effect| observation(index, effect)))
+        .map(|index| decode_slot(record, index).map(|slot| observation(index, slot)))
         .collect()
 }
 
-fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ActiveEffect>, Outcome> {
+type ObservedEffect = (Burst, Option<(usize, u16)>);
+
+fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffect>, Outcome> {
     let read = |field: usize| word(record, field.saturating_add(index.saturating_mul(2)));
     let bad = || data_failure(Some(record.index), "shaft effect slot");
     match read(SLOT_HEADER)? {
@@ -39,38 +42,38 @@ fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ActiveEffect
     let offset = cursor.saturating_sub(first);
     let map_pending = read(SLOT_MAP)? == NO_MAP;
     let remaining = NonZeroU16::new(read(SLOT_TIMER)?).ok_or_else(bad)?;
-    let phase = match (offset, map_pending) {
-        (0, true) => EffectPhase::Waiting,
-        (offset, false) if offset.is_multiple_of(4) => EffectPhase::Showing {
-            frame: usize::from(offset / 4).checked_sub(1).ok_or_else(bad)?,
-            remaining,
-        },
+    let shown = match (offset, map_pending) {
+        (0, true) if remaining == NonZeroU16::MIN => None,
+        (offset, false) if offset.is_multiple_of(4) => Some((
+            usize::from(offset / 4).checked_sub(1).ok_or_else(bad)?,
+            remaining.get(),
+        )),
         _ => return Err(bad()),
     };
-    Ok(Some(ActiveEffect {
-        burst: Burst {
+    Ok(Some((
+        Burst {
             kind,
             centre: RoomPoint {
                 x: read(SLOT_X)?,
                 y: read(SLOT_Y)?,
             },
         },
-        phase,
-    }))
+        shown,
+    )))
 }
 
-fn observation(index: usize, effect: Option<ActiveEffect>) -> Observation {
+fn observation(index: usize, effect: Option<ObservedEffect>) -> Observation {
     let mut bytes = Vec::new();
-    if let Some(effect) = effect {
-        bytes.push(match effect.burst.kind {
+    if let Some((burst, shown)) = effect {
+        bytes.push(match burst.kind {
             BurstKind::Smoke => 0,
             BurstKind::SmallExplosion => 1,
         });
-        bytes.extend(effect.burst.centre.x.to_le_bytes());
-        bytes.extend(effect.burst.centre.y.to_le_bytes());
-        if let EffectPhase::Showing { frame, remaining } = effect.phase {
+        bytes.extend(burst.centre.x.to_le_bytes());
+        bytes.extend(burst.centre.y.to_le_bytes());
+        if let Some((frame, remaining)) = shown {
             bytes.extend(u16::try_from(frame).unwrap_or(u16::MAX).to_le_bytes());
-            bytes.extend(remaining.get().to_le_bytes());
+            bytes.extend(remaining.to_le_bytes());
         }
     }
     Observation {
@@ -80,11 +83,16 @@ fn observation(index: usize, effect: Option<ActiveEffect>) -> Observation {
 }
 
 pub(crate) fn actual(pool: &EffectSlots) -> impl Iterator<Item = Observation> + '_ {
-    pool.0
-        .iter()
-        .copied()
-        .enumerate()
-        .map(|(index, effect)| observation(index, effect))
+    pool.0.iter().copied().enumerate().map(|(index, effect)| {
+        let projected = effect.map(|effect| {
+            let shown = match effect.cursor.at {
+                At::Before(_) => None,
+                At::On(StepIndex(frame)) => Some((frame, effect.cursor.hold.get())),
+            };
+            (effect.burst, shown)
+        });
+        observation(index, projected)
+    })
 }
 
 #[test]

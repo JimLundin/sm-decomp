@@ -182,7 +182,7 @@ decisions = 9
 decisions = 4
 
 ["crates/game/src/production/played/shaft/burst.rs"]
-decisions = 19
+decisions = 16
 
 ["crates/game/src/production/played/shaft/composition.rs"]
 decisions = 1
