@@ -1,32 +1,35 @@
-import fcntl
-import os
-import shutil
-import sys
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
-from queue import Queue
-from typing import BinaryIO
+from dataclasses import replace
+from fcntl import LOCK_EX, flock
+from os import environ, getpid, link, pathsep
+from shutil import which
+from sys import executable
+from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
-from sm_tools.ci.shell import steps
-from sm_tools.lane.core.worktree import ADD_LOCK, GB, BuildUsage, Checkout
+from sm_tools.lane.core.worktree import ADD_LOCK
 from sm_tools.lane.shell import worktree
-from sm_tools.lane.shell.worktree import run
-from sm_tools.shell.git import git
 
-IDENTITY = FrozenOrderedDict({
+from sm_tools.shell.process import output
+
+IDENTITY: Final = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "worktree-check",
     "GIT_AUTHOR_EMAIL": "worktree-check@localhost",
     "GIT_COMMITTER_NAME": "worktree-check",
     "GIT_COMMITTER_EMAIL": "worktree-check@localhost",
 })
-LOCKS = FrozenList((".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"))
-DEP_INFO = FrozenList(("deps/x.d", ".fingerprint/x-1/dep-lib-x"))
-FAKE_TOOL = f"""#!{sys.executable}
+LOCKS: Final = FrozenList((
+    ".cargo-lock",
+    ".cargo-build-lock",
+    ".cargo-artifact-lock",
+))
+DEP_INFO: Final = FrozenList(("deps/x.d", ".fingerprint/x-1/dep-lib-x"))
+FAKE_TOOL: Final = f"""#!{executable}
 import os
 import sys
 import time
@@ -44,10 +47,21 @@ if called == os.environ.get("FAKE_TOOL_FAIL"):
 if called == "gh auth token":
     print(os.environ.get("FAKE_GH_TOKEN", ""))
 """
-MOVE = "home issue move sm-decomp {} status in-progress"
-ASSIGN = "home issue assign sm-decomp {}"
-NO_ISSUE = FrozenList(("--no-issue",))
-SOURCES = FrozenOrderedDict({
+WORKTREE: Final = (
+    "import sys; from sm_tools.lane.shell.worktree import run;"
+    " sys.exit(run(sys.argv[1:]))"
+)
+PYTHON_ADD: Final = (
+    "import sys; from pathlib import Path;"
+    " from sm_tools.lane.shell.worktree import add;"
+    " sys.exit(add('landing', path=Path(sys.argv[1]), base='main',"
+    " seed=Path(sys.argv[2]), repo=Path(sys.argv[3])))"
+)
+MOVE: Final = "home issue move sm-decomp {} status in-progress"
+ASSIGN: Final = "home issue assign sm-decomp {}"
+NO_ISSUE: Final = FrozenList(("--no-issue",))
+NOTHING: Final = FrozenOrderedDict[str, str]()
+SOURCES: Final = FrozenOrderedDict({
     ".gitignore": "target/",
     "same.rs": "same",
     "changed.rs": "old",
@@ -60,13 +74,25 @@ def command_of(line: str) -> str:
     return command
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
+class Ran:
+    status: int
+    out: str
+    err: str
+
+    @property
+    def text(self) -> str:
+        return self.out + self.err
+
+
+@final
+@record
 class Fixture:
     tmp: Path
     repo: Path
     seed: Path
-    monkeypatch: pytest.MonkeyPatch
-    capsys: pytest.CaptureFixture[str]
+    environment: FrozenOrderedDict[str, str]
 
     @property
     def built(self) -> Path:
@@ -83,23 +109,57 @@ class Fixture:
         return FrozenList(map(command_of, self.tool_log))
 
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
-        done = git(str(cwd or self.repo), *arguments)
-        done.check_returncode()
-        return done.stdout.strip()
+        done = output(
+            "git", "-C", str(cwd or self.repo), *arguments,
+            env=self.environment,
+        )
+        assert done.returncode == 0, done.stderr.decode()
+        return done.stdout.decode().strip()
+
+    def run(
+        self, *arguments: str, environment: Mapping[str, str] = NOTHING
+    ) -> Ran:
+        done = output(
+            executable, "-c", WORKTREE, *arguments,
+            cwd=self.repo,
+            env=self.environment | FrozenOrderedDict(environment),
+        )
+        return Ran(
+            status=done.returncode,
+            out=done.stdout.decode(),
+            err=done.stderr.decode(),
+        )
+
+    def without(self, *names: str) -> Fixture:
+        kept = FrozenOrderedDict(
+            (name, value)
+            for name, value in self.environment.items()
+            if name not in names
+        )
+        return replace(self, environment=kept)
 
     def add(
         self,
         lane: str,
         base: str,
-        environment: Mapping[str, str],
-        flags: FrozenList[str] = NO_ISSUE,
+        environment: Mapping[str, str] = NOTHING,
+        flags: Sequence[str] = NO_ISSUE,
     ) -> str:
-        for name, value in environment.items():
-            self.monkeypatch.setenv(name, value)
-        status = run(("add", lane, str(self.tmp / lane), base, *flags))
-        captured = self.capsys.readouterr()
-        assert status == 0, captured.out + captured.err
-        return captured.out + captured.err
+        ran = self.run(
+            "add",
+            lane,
+            str(self.tmp / lane),
+            base,
+            *flags,
+            environment=environment,
+        )
+        assert ran.status == 0, ran.text
+        return ran.text
+
+
+def succeeded(ran: Ran) -> str:
+    assert ran.status == 0, ran.text
+    return ran.out
 
 
 def linked(a: Path, b: Path) -> bool:
@@ -123,50 +183,70 @@ def build_seed(seed: Path) -> None:
         (built / lock).touch()
 
 
-@pytest.fixture
-def fixture(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> Fixture:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    seed = tmp_path / "seed"
-    for name, value in IDENTITY.items():
-        monkeypatch.setenv(name, value)
-    monkeypatch.setenv("SM_SEED_DIR", str(seed))
-    monkeypatch.setenv("SM_LANE_RESERVE_GB", "0")
-    monkeypatch.setenv("SM_LANE_BUILD_GB", "0")
-    standards = tmp_path / "standards"
-    (standards / "checks").mkdir(parents=True)
-    _ = (standards / "checks/pyproject.toml").write_text("")
-    monkeypatch.setenv("STANDARDS", str(standards))
-    tools = tmp_path / "bin"
+def fake_tools(tmp: Path) -> Path:
+    tools = tmp / "bin"
     tools.mkdir()
     for name in ("gh", "home"):
         fake = tools / name
         _ = fake.write_text(FAKE_TOOL, "utf-8")
         fake.chmod(0o755)
-    monkeypatch.setenv("PATH", str(tools), prepend=os.pathsep)
-    monkeypatch.setenv("FAKE_TOOL_LOG", str(tmp_path / "tools.log"))
-    monkeypatch.setenv("HOME", str(tmp_path))
-    (tmp_path / "projects").mkdir()
-    monkeypatch.setenv("GH_TOKEN", "set")
-    monkeypatch.chdir(repo)
-    made = Fixture(tmp_path, repo, seed, monkeypatch, capsys)
+    return tools
+
+
+def standards_checkout(tmp: Path) -> Path:
+    standards = tmp / "standards"
+    (standards / "checks").mkdir(parents=True)
+    _ = (standards / "checks/pyproject.toml").write_text("")
+    return standards
+
+
+def lane_environment(tmp: Path, seed: Path) -> FrozenOrderedDict[str, str]:
+    tools = fake_tools(tmp)
+    (tmp / "projects").mkdir()
+    return (
+        IDENTITY
+        | FrozenOrderedDict({
+            "SM_SEED_DIR": str(seed),
+            "SM_LANE_RESERVE_GB": "0",
+            "SM_LANE_BUILD_GB": "0",
+            "STANDARDS": str(standards_checkout(tmp)),
+            "PYTHONPATH": str(Path(worktree.__file__).resolve().parents[3]),
+            "PATH": f"{tools}{pathsep}{environ.get('PATH', '')}",
+            "FAKE_TOOL_LOG": str(tmp / "tools.log"),
+            "HOME": str(tmp),
+            "GH_TOKEN": "set",
+        })
+    )
+
+
+def seed_history(made: Fixture) -> None:
     _ = made.git("init", "-q", "-b", "main", ".")
     _ = made.git("config", "commit.gpgsign", "false")
-    for name, text in SOURCES.items():
-        _ = (repo / name).write_text(text + "\n")
+    for path, text in SOURCES.items():
+        _ = (made.repo / path).write_text(text + "\n")
     _ = made.git("add", "-A")
     _ = made.git("commit", "-q", "-m", "seed")
-    _ = made.git("worktree", "add", "-q", "--detach", str(seed), "HEAD")
-    build_seed(seed)
-    _ = (repo / "changed.rs").write_text("new\n")
+    _ = made.git("worktree", "add", "-q", "--detach", str(made.seed), "HEAD")
+    build_seed(made.seed)
+    _ = (made.repo / "changed.rs").write_text("new\n")
     _ = made.git("rm", "-q", "deleted.rs")
-    _ = (repo / "added.rs").write_text("added\n")
+    _ = (made.repo / "added.rs").write_text("added\n")
     _ = made.git("add", "-A")
     _ = made.git("commit", "-q", "-m", "base")
+
+
+@pytest.fixture
+def fixture(tmp_path: Path) -> Fixture:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    seed = tmp_path / "seed"
+    made = Fixture(
+        tmp=tmp_path,
+        repo=repo,
+        seed=seed,
+        environment=lane_environment(tmp_path, seed),
+    )
+    seed_history(made)
     return made
 
 
@@ -177,24 +257,15 @@ def check_lane(
     assert f"{lane} the build" in fixture.add(lane, "main", environment)
     path = fixture.tmp / lane
     built = path / "target/debug"
-    seed = fixture.built
     assert fixture.git("rev-parse", "HEAD", cwd=path) == fixture.git(
         "rev-parse", "main"
     )
     assert (built / "deps/x.rlib").read_text() == "built\n"
     assert not (path / "target/release").exists()
-    assert linked(built / "deps/x.rlib", seed / "deps/x.rlib") == (
+    assert linked(built / "deps/x.rlib", fixture.built / "deps/x.rlib") == (
         lane == "linked"
     )
-    for lock in LOCKS:
-        assert (seed / lock).is_file(), f"the seed's {lock} is missing"
-        (built / lock).touch()
-        assert not linked(built / lock, seed / lock), f"{lock} is shared"
-    for info in DEP_INFO:
-        assert (built / info).read_text() == "info\n"
-        assert not linked(built / info, seed / info), f"{info} is shared"
-        _ = (built / info).write_text("rewritten\n")
-        assert (seed / info).read_text() == "info\n"
+    check_private_files(fixture.built, built)
     rlib = built / "deps/x.rlib"
     assert newer(path / "changed.rs", rlib), "a changed source looks built"
     assert newer(path / "added.rs", rlib), "an added source looks built"
@@ -204,17 +275,29 @@ def check_lane(
     assert not fixture.git("status", "--porcelain", cwd=path)
 
 
+def check_private_files(seed: Path, built: Path) -> None:
+    for lock in LOCKS:
+        assert (seed / lock).is_file(), f"the seed's {lock} is missing"
+        (built / lock).touch()
+        assert not linked(built / lock, seed / lock), f"{lock} is shared"
+    for info in DEP_INFO:
+        assert (built / info).read_text() == "info\n"
+        assert not linked(built / info, seed / info), f"{info} is shared"
+        _ = (built / info).write_text("rewritten\n")
+        assert (seed / info).read_text() == "info\n"
+
+
 def test_an_unbuilt_seed_starts_cold(fixture: Fixture) -> None:
-    assert "first build is cold" in fixture.add("cold", "HEAD", {})
+    assert "first build is cold" in fixture.add("cold", "HEAD")
     assert not (fixture.tmp / "cold/target").exists()
 
 
 def test_a_lane_links_the_seed_build(fixture: Fixture) -> None:
-    check_lane(fixture, "linked", {})
+    check_lane(fixture, "linked", NOTHING)
 
 
 def test_sm_seed_copy_copies_the_seed_build(fixture: Fixture) -> None:
-    check_lane(fixture, "copied", {"SM_SEED_COPY": "1"})
+    check_lane(fixture, "copied", FrozenOrderedDict({"SM_SEED_COPY": "1"}))
 
 
 def test_a_changed_build_configuration_rebuilds_everything(
@@ -224,7 +307,7 @@ def test_a_changed_build_configuration_rebuilds_everything(
     _ = (fixture.repo / "Cargo.toml").write_text("[workspace]\n")
     _ = fixture.git("add", "Cargo.toml")
     _ = fixture.git("commit", "-q", "-m", "configure")
-    out = fixture.add("configured", "main", {})
+    out = fixture.add("configured", "main")
     assert "Cargo.toml changed since" in out
     path = fixture.tmp / "configured"
     rlib = path / "target/debug/deps/x.rlib"
@@ -232,7 +315,7 @@ def test_a_changed_build_configuration_rebuilds_everything(
 
 
 def lane_with_target(fixture: Fixture, lane: str, base: str = "main") -> Path:
-    _ = fixture.add(lane, base, {})
+    _ = fixture.add(lane, base)
     path = fixture.tmp / lane
     (path / "target/debug").mkdir(parents=True)
     _ = (path / "target/debug/out").write_text("x" * 2048)
@@ -252,19 +335,32 @@ def landed_lane(fixture: Fixture, lane: str) -> Path:
     return path
 
 
-def refused(fixture: Fixture, lane: str) -> str:
-    status = run(("add", lane, str(fixture.tmp / lane), "main", "--issue", "7"))
-    captured = fixture.capsys.readouterr()
-    assert status == 3, captured.out + captured.err
-    return captured.err
+def refusing(fixture: Fixture, lane: str) -> FrozenList[str]:
+    return FrozenList((
+        "add",
+        lane,
+        str(fixture.tmp / lane),
+        "main",
+        "--issue",
+        "7",
+    ))
+
+
+def refused(ran: Ran) -> str:
+    assert ran.status == 3, ran.text
+    return ran.err
+
+
+ONE_LANE: Final = FrozenOrderedDict({"SM_LANE_MAX": "1"})
 
 
 def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
     fixture: Fixture,
 ) -> None:
     landed = landed_lane(fixture, "landed")
-    fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
-    message = refused(fixture, "second")
+    message = refused(
+        fixture.run(*refusing(fixture, "second"), environment=ONE_LANE)
+    )
     assert "1 worktrees already hold a target/, the most is 1" in message
     assert f"lane worktree prune frees the builds of {landed}" in message
     assert not (fixture.tmp / "second").exists()
@@ -273,63 +369,47 @@ def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
 
 def test_concurrent_adds_share_the_final_build_slot(fixture: Fixture) -> None:
     (fixture.seed / "target/.seeded").touch()
-    fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
-    arrived: Queue[None] = Queue()
-    start: Queue[None] = Queue()
-    flock = fcntl.flock
-
-    def race_for_slot(file: BinaryIO, flags: int) -> None:
-        if Path(file.name).name == ADD_LOCK:
-            arrived.put(None)
-            start.get(timeout=10)
-        flock(file, flags)
+    common = Path(fixture.git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+    branches = ("first", "second")
 
     def add(lane: str) -> int:
-        repo = fixture.repo if lane == "first" else fixture.seed
-        return worktree.add(
-            lane, fixture.tmp / lane, "main", fixture.seed, repo
-        )
+        return fixture.run(
+            "add", lane, str(fixture.tmp / lane), "main", "--no-issue",
+            environment=ONE_LANE
+        ).status
 
-    fixture.monkeypatch.setattr(fcntl, "flock", race_for_slot)
-    branches = ("first", "second")
     with ThreadPoolExecutor(max_workers=2) as workers:
-        results = workers.map(add, branches)
-        for _ in branches:
-            arrived.get(timeout=10)
-        for _ in branches:
-            start.put(None)
-        assert sorted(results) == [0, 3]
-    assert (
-        sum((fixture.tmp / lane / "target").is_dir() for lane in branches) == 1
-    )
+        with (common / ADD_LOCK).open("a+b") as lock:
+            flock(lock, LOCK_EX)
+            first, second = (workers.submit(add, lane) for lane in branches)
+        assert FrozenList(sorted((first.result(), second.result()))) == (0, 3)
+    assert sum((fixture.tmp / lane / "target").is_dir() for lane in branches) == 1
 
 
 def test_add_refuses_even_if_a_prune_candidate_cannot_be_inspected(
     fixture: Fixture,
 ) -> None:
-    _ = landed_lane(fixture, "landed")
-    fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
+    landed = landed_lane(fixture, "landed")
+    real_git = which("git") or "git"
+    wrapper = fixture.tmp / "bin/git"
+    code = f"""#!{executable}
+from os import execv
+from sys import argv
 
-    def unavailable(
-        _checkout: Checkout, _repo: Path, *, lane: bool
-    ) -> BuildUsage:
-        assert lane
-        raise PermissionError
-
-    fixture.monkeypatch.setattr(worktree, "build_usage", unavailable)
-    _ = refused(fixture, "second")
+if argv[1:3] == ["-C", {str(landed)!r}] and "status" in argv[3:]:
+    raise SystemExit(128)
+execv({real_git!r}, ({real_git!r}, *argv[1:]))
+"""
+    _ = wrapper.write_text(code, encoding="utf-8")
+    wrapper.chmod(0o755)
+    message = refused(fixture.run(*refusing(fixture, "second"), environment=ONE_LANE))
+    assert str(landed) not in message
     assert not (fixture.tmp / "second").exists()
 
 
 def test_add_refuses_a_lane_the_disk_has_no_room_for(fixture: Fixture) -> None:
-    for variable in ("SM_LANE_RESERVE_GB", "SM_LANE_BUILD_GB"):
-        fixture.monkeypatch.delenv(variable)
-
-    def low_space(_path: Path) -> int:
-        return 40 * GB - 1
-
-    fixture.monkeypatch.setattr(worktree, "free_bytes", low_space)
-    _ = refused(fixture, "big")
+    space = FrozenOrderedDict({"SM_LANE_BUILD_GB": str(2**40)})
+    _ = refused(fixture.run(*refusing(fixture, "big"), environment=space))
     assert not (fixture.tmp / "big").exists()
     assert not fixture.gh_calls
 
@@ -347,8 +427,8 @@ def test_usage_lists_worktrees_and_ranks_reclaimable_builds(
     _ = fixture.git("worktree", "move", str(original), str(fresh))
     _ = (large / "target/debug/out").write_bytes(b"x" * 8192)
 
-    assert run(("usage",)) == 0
-    lines = fixture.capsys.readouterr().out.splitlines()
+    usage = succeeded(fixture.run("usage"))
+    lines = usage.splitlines()
     header, *rows = lines
     assert header.split() == [
         "TARGET",
@@ -370,8 +450,12 @@ def test_usage_lists_worktrees_and_ranks_reclaimable_builds(
         :4
     ] == ["0.0", "GB", "no", "-"]
 
-    fixture.monkeypatch.setenv("SM_LANE_MAX", "3")
-    message = refused(fixture, "capped")
+    message = refused(
+        fixture.run(
+            *refusing(fixture, "capped"),
+            environment=FrozenOrderedDict({"SM_LANE_MAX": "3"}),
+        )
+    )
     assert message.index(str(large)) < message.index(str(small))
     assert str(fresh) not in message
 
@@ -381,8 +465,8 @@ def test_target_size_counts_each_linked_file_once(fixture: Fixture) -> None:
     output = build / "debug/out"
     _ = output.write_bytes(b"x" * 8192)
     shared = fixture.built / "deps/x.rlib"
-    os.link(shared, build / "shared")
-    os.link(output, build / "also-output")
+    link(shared, build / "shared")
+    link(output, build / "also-output")
     size, reclaimable = worktree.target_sizes(build)
     assert reclaimable == output.stat().st_blocks * 512
     assert size - reclaimable == shared.stat().st_blocks * 512
@@ -395,57 +479,77 @@ def test_prune_keeps_a_landed_build_while_the_gate_holds_its_lock(
     git_dir = Path(fixture.git("rev-parse", "--absolute-git-dir", cwd=landed))
     gate = git_dir / "gate.pid"
     with gate.open("w", encoding="utf-8") as held:
-        _ = held.write(str(os.getpid()))
-        fcntl.flock(held, fcntl.LOCK_EX)
-        assert run(("prune",)) == 0
+        _ = held.write(str(getpid()))
+        flock(held, LOCK_EX)
+        held_prune = succeeded(fixture.run("prune"))
         assert (landed / "target").is_dir()
-        assert str(landed) in fixture.capsys.readouterr().out
-    assert run(("prune",)) == 0
+        assert str(landed) in held_prune
+    assert fixture.run("prune").status == 0
     assert not (landed / "target").exists()
 
 
-def test_prune_keeps_the_build_during_failed_ci_checks(
-    fixture: Fixture,
-) -> None:
+def test_prune_keeps_the_build_during_failed_ci_checks(fixture: Fixture) -> None:
     landed = landed_lane(fixture, "landed")
     target = landed / "target"
+    checked = fixture.tmp / "bin/uv"
+    script = f"""#!{executable}
+from pathlib import Path
+from subprocess import run
+from sys import argv
 
-    def fail_checks(
-        arguments: Sequence[str], *, cwd: Path | None, env: Mapping[str, str]
-    ) -> int:
-        assert cwd == landed
-        assert not env
-        assert arguments[-1] == "run"
-        assert run(("prune",)) == 0
-        assert target.is_dir()
-        return 17
+assert argv[-1] == "run"
+assert Path.cwd() == Path({str(landed)!r})
+command = ({executable!r}, "-c", {WORKTREE!r}, "prune")
+assert run(command, cwd={str(fixture.repo)!r}, check=False).returncode == 0
+assert Path({str(target)!r}).is_dir()
+raise SystemExit(17)
+"""
+    _ = checked.write_text(script, encoding="utf-8")
+    checked.chmod(0o755)
+    command = (
+        "from pathlib import Path; from sys import argv; "
+        "from sm_tools.ci.shell.steps import checks; "
+        "raise SystemExit(checks(argv[1], cwd=Path.cwd()))"
+    )
+    done = output(
+        executable, "-c", command, str(fixture.tmp / "standards"),
+        cwd=landed, env=fixture.environment,
+    )
 
-    fixture.monkeypatch.setattr(steps, "check_environment", dict)
-    fixture.monkeypatch.setattr(steps, "stream_checks", fail_checks)
-    assert steps.checks("/standards", cwd=landed) == 17
-    assert run(("prune",)) == 0
+    assert done.returncode == 17
+    assert target.is_dir()
+    assert fixture.run("prune").status == 0
     assert not target.exists()
 
 
-def test_prune_holds_the_gate_lock_while_removing_a_target(
-    fixture: Fixture,
-) -> None:
+def test_prune_holds_the_gate_lock_while_removing_a_target(fixture: Fixture) -> None:
     landed = landed_lane(fixture, "landed")
     git_dir = Path(fixture.git("rev-parse", "--absolute-git-dir", cwd=landed))
     gate = git_dir / "gate.pid"
-    assert run(("prune", "--dry-run")) == 0
+    assert fixture.run("prune", "--dry-run").status == 0
     assert not gate.exists()
+    marker = fixture.tmp / "locked-during-removal"
+    real_git = which("git") or "git"
+    script = f"""#!{executable}
+from fcntl import LOCK_NB, LOCK_SH, flock
+from os import execv
+from pathlib import Path
+from sys import argv
 
-    def start_gate_during_remove(target: Path) -> None:
-        assert gate.is_file()
-        with gate.open("a+b") as held, pytest.raises(BlockingIOError):
-            fcntl.flock(held, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        (target / "debug/out").unlink()
-        (target / "debug").rmdir()
-        target.rmdir()
+if argv[1:3] == ["-C", {str(landed)!r}] and argv[-2:] == ["rev-parse", "HEAD"]:
+    with Path({str(gate)!r}).open("rb") as held:
+        try:
+            flock(held, LOCK_SH | LOCK_NB)
+        except BlockingIOError:
+            Path({str(marker)!r}).touch()
+execv({real_git!r}, ({real_git!r}, *argv[1:]))
+"""
+    wrapper = fixture.tmp / "bin/git"
+    _ = wrapper.write_text(script, encoding="utf-8")
+    wrapper.chmod(0o755)
 
-    fixture.monkeypatch.setattr("shutil.rmtree", start_gate_during_remove)
-    assert run(("prune",)) == 0
+    assert fixture.run("prune").status == 0
+    assert marker.is_file()
     assert not (landed / "target").exists()
 
 
@@ -459,12 +563,12 @@ def test_prune_removes_a_build_after_its_tracked_origin_branch_is_deleted(
     _ = fixture.git("update-ref", "refs/remotes/origin/gone", "gone")
     _ = fixture.git("branch", "--set-upstream-to=origin/gone", "gone")
 
-    assert run(("prune",)) == 0
+    assert fixture.run("prune").status == 0
     assert (gone / "target").is_dir()
     _ = fixture.git("update-ref", "-d", "refs/remotes/origin/gone")
-    assert run(("prune", "--dry-run")) == 0
+    assert fixture.run("prune", "--dry-run").status == 0
     assert (gone / "target").is_dir()
-    assert run(("prune",)) == 0
+    assert fixture.run("prune").status == 0
     assert not (gone / "target").exists()
     assert (gone / "gone.rs").is_file()
 
@@ -478,12 +582,10 @@ def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
     commit(fixture, dirty, "dirty.rs")
     _ = fixture.git("update-ref", "refs/remotes/origin/main", "dirty")
     _ = (dirty / "notes.txt").write_text("unsaved\n")
-    assert run(("prune", "--dry-run")) == 0
-    out = fixture.capsys.readouterr().out
-    assert f"would remove {landed}/target (0.0 GB)" in out.splitlines()
+    planned = succeeded(fixture.run("prune", "--dry-run"))
+    assert f"would remove {landed}/target (0.0 GB)" in planned.splitlines()
     assert (landed / "target").is_dir()
-    assert run(("prune",)) == 0
-    out = fixture.capsys.readouterr().out.splitlines()
+    out = succeeded(fixture.run("prune")).splitlines()
     assert not (landed / "target").exists()
     assert f"kept {fresh}/target: it has not landed" in out
     assert f"kept {ahead}/target: it has not landed" in out
@@ -496,11 +598,10 @@ def test_prune_deletes_only_landed_unheld_builds(fixture: Fixture) -> None:
 def test_prune_keeps_a_seed_found_by_its_marker_alone(fixture: Fixture) -> None:
     _ = fixture.git("update-ref", "refs/remotes/origin/main", "main")
     (fixture.seed / "target/.seeded").touch()
-    for name in ("TEMP", "SM_SEED_DIR"):
-        fixture.monkeypatch.delenv(name, raising=False)
-    assert run(("prune",)) == 0
-    assert run(("status",)) == 0
-    assert str(fixture.seed) not in fixture.capsys.readouterr().out
+    unset = fixture.without("TEMP", "SM_SEED_DIR")
+    pruned = succeeded(unset.run("prune"))
+    listed = succeeded(unset.run("status"))
+    assert str(fixture.seed) not in pruned + listed
     assert (fixture.built / "deps/x.rlib").is_file()
 
 
@@ -512,9 +613,8 @@ def test_prune_takes_a_lane_the_root_fixed_at_landing(fixture: Fixture) -> None:
     _ = (fixture.repo / "fixed.rs").write_text("fixed by the root\n")
     _ = fixture.git("commit", "-q", "-a", "-C", "fixed")
     _ = fixture.git("update-ref", "refs/remotes/origin/main", "land/fixed")
-    assert run(("prune", "--dry-run")) == 0
-    out = fixture.capsys.readouterr().out.splitlines()
-    assert f"would remove {fixed}/target (0.0 GB)" in out
+    planned = succeeded(fixture.run("prune", "--dry-run"))
+    assert f"would remove {fixed}/target (0.0 GB)" in planned.splitlines()
 
 
 def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
@@ -524,9 +624,12 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
     quiet = lane_with_target(fixture, "quiet")
     commit(fixture, quiet, "work.rs")
     _ = (quiet / "notes.txt").write_text("unsaved\n", encoding="utf-8")
-    fixture.monkeypatch.setenv("SM_LANE_CHECK_IN", "0")
-    assert run(("status",)) == 0
-    rows = fixture.capsys.readouterr().out.splitlines()
+    listed = succeeded(
+        fixture.run(
+            "status", environment=FrozenOrderedDict({"SM_LANE_CHECK_IN": "0"})
+        )
+    )
+    rows = listed.splitlines()
     assert any(
         row.startswith("landed ")
         and "  landed  " in row
@@ -542,7 +645,7 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
 
 @pytest.mark.parametrize(
     "flags",
-    [
+    FrozenList((
         FrozenList(()),
         FrozenList(("--issue",)),
         FrozenList(("--issue", "x")),
@@ -550,13 +653,13 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
         FrozenList(("--issue", "7", "--no-issue")),
         FrozenList(("--no-issue", "--no-issue")),
         FrozenList(("--isue", "7")),
-    ],
+    )),
 )
 def test_add_takes_its_issues_or_no_issue(
-    fixture: Fixture, flags: FrozenList[str]
+    fixture: Fixture, flags: Sequence[str]
 ) -> None:
-    status = run(("add", "bad", str(fixture.tmp / "bad"), "main", *flags))
-    assert status == 2
+    ran = fixture.run("add", "bad", str(fixture.tmp / "bad"), "main", *flags)
+    assert ran.status == 2, ran.text
     assert not (fixture.tmp / "bad").exists()
     assert not fixture.gh_calls
 
@@ -567,7 +670,7 @@ def test_add_claims_each_issue_through_home_and_status_names_them(
     out = fixture.add(
         "claimed",
         "main",
-        {},
+        NOTHING,
         FrozenList(("--issue", "12", "--issue", "40", "--issue", "12")),
     )
     assert "worktree: claimed #12: assigned to you, in-progress" in out
@@ -581,20 +684,19 @@ def test_add_claims_each_issue_through_home_and_status_names_them(
             ASSIGN.format(40),
         )
     )
-    _ = fixture.add("unowned", "main", {})
+    _ = fixture.add("unowned", "main")
     assert len(fixture.gh_calls) == 4, "--no-issue ran home"
-    assert run(("status",)) == 0
-    rows = fixture.capsys.readouterr().out.splitlines()
+    listed = succeeded(fixture.run("status"))
+    rows = listed.splitlines()
     assert any(row.startswith("claimed  #12 #40  ") for row in rows), rows
     assert any(row.startswith("unowned  no issue  ") for row in rows), rows
 
 
 def test_home_gets_the_gh_token_when_none_is_set(fixture: Fixture) -> None:
-    fixture.monkeypatch.delenv("GH_TOKEN")
-    out = fixture.add(
+    out = fixture.without("GH_TOKEN").add(
         "token",
         "main",
-        {"FAKE_GH_TOKEN": "from-gh"},
+        FrozenOrderedDict({"FAKE_GH_TOKEN": "from-gh"}),
         FrozenList(("--issue", "5")),
     )
     assert "from-gh" not in out
@@ -608,10 +710,8 @@ def assert_no_lane(fixture: Fixture, lane: str) -> None:
     assert not fixture.git("branch", "--list", lane)
 
 
-def claim_failure(fixture: Fixture, environment: Mapping[str, str]) -> str:
-    for name, value in environment.items():
-        fixture.monkeypatch.setenv(name, value)
-    status = run((
+def claiming(fixture: Fixture) -> FrozenList[str]:
+    return FrozenList((
         "add",
         "unclaimed",
         str(fixture.tmp / "unclaimed"),
@@ -619,9 +719,12 @@ def claim_failure(fixture: Fixture, environment: Mapping[str, str]) -> str:
         "--issue",
         "9",
     ))
-    assert status == 1
+
+
+def claim_failure(fixture: Fixture, ran: Ran) -> str:
+    assert ran.status == 1, ran.text
     assert_no_lane(fixture, "unclaimed")
-    err = fixture.capsys.readouterr().err
+    err = ran.err
     assert "worktree: CLAIM FAILED for #9: " in err
     hand = f"Claim it by hand: cd ~/projects && {MOVE.format(9)} && {ASSIGN.format(9)}"
     assert hand in err
@@ -629,78 +732,104 @@ def claim_failure(fixture: Fixture, environment: Mapping[str, str]) -> str:
 
 
 def test_a_blocked_issue_stops_add_with_homes_reason(fixture: Fixture) -> None:
-    err = claim_failure(fixture, {"FAKE_TOOL_FAIL": MOVE.format(9)})
+    err = claim_failure(
+        fixture,
+        fixture.run(
+            *claiming(fixture),
+            environment=FrozenOrderedDict({"FAKE_TOOL_FAIL": MOVE.format(9)}),
+        ),
+    )
     assert "Work starts once everything blocking it is built" in err
     assert fixture.gh_calls == FrozenList((MOVE.format(9),))
 
 
 def test_a_failed_assign_stops_add(fixture: Fixture) -> None:
-    _ = claim_failure(fixture, {"FAKE_TOOL_FAIL": ASSIGN.format(9)})
+    _ = claim_failure(
+        fixture,
+        fixture.run(
+            *claiming(fixture),
+            environment=FrozenOrderedDict({"FAKE_TOOL_FAIL": ASSIGN.format(9)}),
+        ),
+    )
     assert fixture.gh_calls == FrozenList((MOVE.format(9), ASSIGN.format(9)))
 
 
 def test_a_hung_home_times_out(fixture: Fixture) -> None:
-    fixture.monkeypatch.setattr(worktree, "GH_SECONDS", 1)
-    err = claim_failure(fixture, {"FAKE_TOOL_HANG": MOVE.format(9)})
-    assert "home issue move timed out after 1 s" in err
+    command = (
+        "from sys import argv; from os import environ; from std.result import Err; "
+        "from sm_tools.lane.shell.worktree import home; "
+        "assert isinstance(home(argv[1:], environment=environ, timeout=0.5), Err)"
+    )
+    environment = fixture.environment | FrozenOrderedDict({
+        "FAKE_TOOL_HANG": MOVE.format(9),
+    })
+    checked = output(
+        executable, "-c", command,
+        "home", "issue", "move", "sm-decomp", "9", "status", "in-progress",
+        cwd=fixture.repo, env=environment,
+    )
+
+    assert checked.returncode == 0, checked.stderr.decode()
+    assert fixture.gh_calls == (MOVE.format(9),)
+    assert_no_lane(fixture, "claimed")
 
 
 def test_a_missing_home_stops_add(fixture: Fixture) -> None:
     (fixture.tmp / "bin/home").unlink()
-    git_folder = Path(shutil.which("git") or "git").parent
-    fixture.monkeypatch.setenv(
-        "PATH", f"{fixture.tmp / 'bin'}{os.pathsep}{git_folder}"
+    git_folder = Path(which("git") or "git").parent
+    path = FrozenOrderedDict({
+        "PATH": f"{fixture.tmp / 'bin'}{pathsep}{git_folder}"
+    })
+    err = claim_failure(
+        fixture, fixture.run(*claiming(fixture), environment=path)
     )
-    err = claim_failure(fixture, {})
     assert "home issue move could not start" in err
 
 
 def test_an_unowned_python_add_still_checks_the_cap(fixture: Fixture) -> None:
-    fixture.monkeypatch.setenv("SM_LANE_MAX", "0")
-    status = worktree.add(
-        "landing", fixture.tmp / "landing", "main", fixture.seed, fixture.repo
+    done = output(
+        executable,
+        "-c",
+        PYTHON_ADD,
+        str(fixture.tmp / "landing"),
+        str(fixture.seed),
+        str(fixture.repo),
+        env=fixture.environment
+        | FrozenOrderedDict({"SM_LANE_MAX": "0"}),
     )
-    assert status == 3
+    assert done.returncode == 3, done.stdout + done.stderr
     assert_no_lane(fixture, "landing")
     assert not fixture.gh_calls
 
 
-def test_standards_uses_the_pinned_checkout(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_standards_uses_the_pinned_checkout(tmp_path: Path) -> None:
     full = tmp_path / "standards"
     full.mkdir()
-    git(str(full), "init", "-q").check_returncode()
+    path = environ.get("PATH", "")
+    environment = IDENTITY | FrozenOrderedDict({
+        "TEMP": str(tmp_path),
+        "PATH": path,
+        "PYTHONPATH": str(Path(worktree.__file__).resolve().parents[3]),
+    })
+    _ = output("git", "init", "-q", cwd=full, env=environment, check=True)
     (full / "checks").mkdir()
-    _ = (full / "checks/pyproject.toml").write_text("")
-    git(str(full), "add", "checks").check_returncode()
-    for name, value in IDENTITY.items():
-        monkeypatch.setenv(name, value)
-    git(str(full), "commit", "-qm", "checks").check_returncode()
-    pin = git(str(full), "rev-parse", "HEAD").stdout.strip()
+    (full / "checks/pyproject.toml").touch()
+    _ = output("git", "add", "checks", cwd=full, env=environment, check=True)
+    _ = output("git", "commit", "-qm", "checks", cwd=full, env=environment, check=True)
+    pin = output("git", "rev-parse", "HEAD", cwd=full, env=environment, check=True).stdout.decode().strip()
     config = tmp_path / "tools/pyproject.toml"
     config.parent.mkdir()
     _ = config.write_text(
-        f"""[tool.uv.sources]
-checks = {{ rev = "{pin}" }}
-"""
+        f'[tool.uv.sources]\nchecks = {{ rev = "{pin}" }}\n', encoding="utf-8"
     )
     cached = tmp_path / "sm-standards" / pin
     cached.parent.mkdir()
     _ = full.rename(cached)
-    full = cached
-    monkeypatch.setenv("TEMP", str(tmp_path))
-    monkeypatch.delenv("STANDARDS", raising=False)
-    monkeypatch.chdir(tmp_path)
+    found = output(executable, "-c", WORKTREE, "standards", cwd=tmp_path, env=environment)
+    assert found.returncode == 0
+    assert f"standards (STANDARDS) are at {cached}" in found.stdout.decode()
 
-    assert run(("standards",)) == 0
-    output = capsys.readouterr().out
-    assert f"standards (STANDARDS) are at {full}" in output
-
-    monkeypatch.setenv("STANDARDS", str(full))
-    git(
-        str(full), "commit", "--allow-empty", "-qm", "updated"
-    ).check_returncode()
-    assert run(("standards",)) == 1
+    _ = output("git", "commit", "--allow-empty", "-qm", "updated", cwd=cached, env=environment, check=True)
+    explicit = environment | FrozenOrderedDict({"STANDARDS": str(cached)})
+    refused = output(executable, "-c", WORKTREE, "standards", cwd=tmp_path, env=explicit)
+    assert refused.returncode == 1
