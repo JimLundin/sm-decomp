@@ -19,7 +19,7 @@ class Run:
 
 def ci_run(text: str, head: str) -> WorkflowRun | None:
     found = decoded_json(text, schema=tuple[Run, ...])
-    runs = decoded(found, "gh run list", RunListingError)
+    runs = decoded(found, "gh run list", refusal=RunListingError)
     return next(
         filter(None, (pull_request_run(run, head=head) for run in runs)), None
     )

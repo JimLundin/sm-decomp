@@ -598,7 +598,7 @@ def fetch_standards(rev: str, *, place: Path) -> None:
 def standards(top: Path) -> Path | None:
     config = top / "tools/pyproject.toml"
     try:
-        revision = read(config, Pyproject).tool.uv.sources.checks.rev
+        revision = read(config, schema=Pyproject).tool.uv.sources.checks.rev
     except (OSError, RepositoryDataError) as error:
         say(f"could not read the standards pin: {error}")
         return None
