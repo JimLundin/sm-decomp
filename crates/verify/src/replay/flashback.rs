@@ -26,7 +26,14 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         .ok_or_else(|| data_failure(None, "flashback first comparison"))?;
     let cuts = first..=case.end.cut_inclusive;
     let lock = super::read_lock(sources)?;
-    let (rows, press) = handoff.before(case, first, sources, &lock)?;
+    let (rows, press) = handoff.before(
+        intro_sources::SegmentStart {
+            row: &case.row,
+            cut: first,
+        },
+        sources,
+        &lock,
+    )?;
     let image = super::cartridge::open(&sources.rom)?;
     let rom = image.lorom();
     let art = super::cartridge::from_rom(&image)?.scenes.flashback;
@@ -35,8 +42,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let mut expected = Vec::new();
     let mut last_turn = None;
     intro_sources::visit(
-        rows,
-        press,
+        intro_sources::RecordedRun { rows, seed: press },
         segments,
         cuts.clone(),
         |cut, prior, current| {

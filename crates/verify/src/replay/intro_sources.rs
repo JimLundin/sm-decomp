@@ -29,13 +29,17 @@ impl Segment {
             .checked_sub(self.first)
             .and_then(|span| first.checked_add(span))
             .ok_or_else(|| data_failure(Some(first), "intro segment extent"))?;
-        for (cut, local) in [(first, self.first), (last, self.last)] {
-            let (row, frame) = rows.place(cut)?;
-            if row != self.row || frame != local {
-                return Err(data_failure(Some(cut), "intro segment movie coordinates"));
-            }
-        }
+        self.qualify_cut(rows, first, self.first)?;
+        self.qualify_cut(rows, last, self.last)?;
         Ok(last)
+    }
+
+    fn qualify_cut(&self, rows: &mut Rows<'_>, cut: u64, local: u64) -> Result<(), Outcome> {
+        let (row, frame) = rows.place(cut)?;
+        if row != self.row || frame != local {
+            return Err(data_failure(Some(cut), "intro segment movie coordinates"));
+        }
+        Ok(())
     }
 }
 
@@ -72,26 +76,21 @@ impl Join {
             return false;
         };
         let (provider, segments) = match self {
-            Self::Room { records, .. } => {
-                if records.len() != Some(2) {
-                    return false;
-                }
-                (
-                    InputProvider::IntroRoomJoinInputs,
-                    std::slice::from_ref(records),
-                )
-            }
+            Self::Room { records, .. } if records.len() == Some(2) => (
+                InputProvider::IntroRoomJoinInputs,
+                std::slice::from_ref(records),
+            ),
             Self::Playback { segments } => (
                 InputProvider::CinematicActorOpportunities,
                 segments.as_slice(),
             ),
             Self::Discovery { segments } => (InputProvider::DiscoveryInputs, segments.as_slice()),
-            Self::Flashback { handoff, segments } => {
-                if handoff.row.is_empty() || handoff.cut == u64::MAX {
-                    return false;
-                }
+            Self::Flashback { handoff, segments }
+                if !handoff.row.is_empty() && handoff.cut != u64::MAX =>
+            {
                 (InputProvider::FlashbackInputs, segments.as_slice())
             }
+            Self::Room { .. } | Self::Flashback { .. } => return false,
         };
         let Some(length) = case
             .end
@@ -147,8 +146,7 @@ pub(super) struct RecordCut {
 impl RecordCut {
     pub(super) fn before<'a>(
         &self,
-        case: &Case,
-        first: u64,
+        first: SegmentStart<'_>,
         sources: &'a Sources,
         lock: &'a Lock,
     ) -> Result<(Rows<'a>, FrameRecord), Outcome> {
@@ -156,22 +154,36 @@ impl RecordCut {
         let successor = self
             .cut
             .checked_add(1)
-            .ok_or_else(|| data_failure(Some(first), "intro handoff successor"))?;
+            .ok_or_else(|| data_failure(Some(first.cut), "intro handoff successor"))?;
         let (row, frame) = rows.place(successor)?;
-        if row != case.row || frame != first {
-            return Err(data_failure(Some(first), "intro handoff predecessor"));
+        if row != first.row || frame != first.cut {
+            return Err(data_failure(Some(first.cut), "intro handoff predecessor"));
         }
         Ok((rows, handoff))
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct SegmentStart<'a> {
+    pub row: &'a str,
+    pub cut: u64,
+}
+
+pub(super) struct RecordedRun<'a> {
+    pub rows: Rows<'a>,
+    pub seed: FrameRecord,
+}
+
 pub(super) fn visit(
-    mut rows: Rows<'_>,
-    mut previous: FrameRecord,
+    records: RecordedRun<'_>,
     segments: &[Segment],
     mut cuts: RangeInclusive<u64>,
     mut compare: impl FnMut(u64, &FrameRecord, &FrameRecord) -> Result<(), Outcome>,
 ) -> Result<(), Outcome> {
+    let RecordedRun {
+        mut rows,
+        seed: mut previous,
+    } = records;
     let mut before = previous.index;
     for segment in segments {
         let start = before
@@ -183,11 +195,7 @@ pub(super) fn visit(
                 .next()
                 .ok_or_else(|| data_failure(None, "intro segment past horizon"))?;
             let current = rows.record(record)?;
-            if current.wram.len() != 0x2_0000
-                || previous.video_frame.checked_add(1) != Some(current.video_frame)
-            {
-                return Err(data_failure(Some(cut), "intro consecutive movie records"));
-            }
+            require_consecutive(&previous, &current, cut)?;
             compare(cut, &previous, &current)?;
             previous = current;
         }
@@ -195,6 +203,19 @@ pub(super) fn visit(
     }
     if let Some(cut) = cuts.next() {
         return Err(data_failure(Some(cut), "incomplete intro horizon"));
+    }
+    Ok(())
+}
+
+fn require_consecutive(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    if current.wram.len() != 0x2_0000
+        || previous.video_frame.checked_add(1) != Some(current.video_frame)
+    {
+        return Err(data_failure(Some(cut), "intro consecutive movie records"));
     }
     Ok(())
 }
