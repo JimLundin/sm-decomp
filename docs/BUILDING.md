@@ -8,60 +8,60 @@ Credits and licences for the tools and data the project uses are [below](#credit
 ```sh
 cargo build --release -p app             # the production application: target/release/super-metroid
 cargo build --profile verify -p verify --bin replay  # indexed replay: target/verify/replay
-gate() { uv run --frozen -q --project "$STANDARDS/checks" python -I -m checks gate "$@"; }
-gate rust step --checks=format,lint,test,workflows,doc-links .
-gate python step tools
+uv run --locked --project tools ci-steps checks
+uv run --locked --project tools ci-steps required
 uv run --locked --project tools volume [REV] # the code lines in the app binary, and their change
 ```
 
 ## The checks
 
-The [standards](https://github.com/JimLundin/standards)' gate runs every check locally and in
-CI. The `checks` dependency in `tools/pyproject.toml` selects the runner revision.
-`lane worktree add` and `uv run --locked --project tools lane worktree standards` fetch and print
-its checkout under `$TEMP/sm-standards/<rev>`. Set `STANDARDS` to that checkout. `gate` above is
-`checks gate` run from it, with the language, the tier and the project. The `step` tier runs where
-the owner allows it. On the devbox set `STANDARDS_LOCAL_TIERS=1`. Each Rust runner checks its own version
-of `rust-decisions` when it is on `PATH`. Omit it from the check environment for these
-commands. Standards runs take no machine lock, so lanes and landings run their checks side
-by side.
+The [standards](https://github.com/orchestra-dev/standards) runner reads the Rust and Python
+parts and repository commands in [`checks.toml`](../checks.toml). The `checks` dependency in
+`tools/pyproject.toml` pins its revision. `lane worktree add` fetches the checkout, and
+`uv run --locked --project tools lane worktree standards` prints its path under
+`$TEMP/sm-standards/<rev>`. Export `STANDARDS` with that checkout path. The repository wrappers
+lock the worktree while checks build, so `lane worktree prune` keeps its target during the run.
 
-The repository root is a Rust project for the gate. It runs the format, lint and test units of
-each package and the tests with cargo-nextest at the standards' `NEXTEST` pin, and checks
-Markdown links and anchors. The `release` tier also uses jscpd to find new Rust clones against
-the base.
-The detector covers Rust throughout the repository, including tests, and requires a match of
-at least 70 tokens across eight lines. CI uses the pull request's base
-commit or the previous tip on pushes to main. Scheduled runs scan the scheduled main
-commit against itself. Manual runs compare against origin/main.
-To run only the duplication unit locally, fetch origin/main and run:
+Run a single part from the repository root while iterating:
 
 ```sh
-STANDARDS_LOCAL_TIERS=1 gate rust release --checks=duplication --suites= --duplication-base=origin/main .
+uv run --locked --project tools ci-steps part .
+uv run --locked --project tools ci-steps part tools
 ```
 
-The Rust gate also runs the suites of [`checks.toml`](../checks.toml): the dependency rules
-(`cargo deny`), the crate, copy, literal, game-boundary, mechanism and clean-room checks,
-the shared Rust comment check, the verifier's importer list (`verify` reads content through
-`import::content`, and the other `import` paths it may name are the address lookups listed in
-[`verify_imports.py`](../tools/src/sm_tools/ci/core/verify_imports.py)), the planted faults'
-manifest and the adjusted vectors. The `step` tier
-adds the adjusted vectors' probes, the engine's size,
-replay, the content tests and the faults. `tools/` is a Python project of its own, held to the
-Python standard with its tests. Only shell modules take entries in `tools/exceptions.toml`.
+The Rust part runs format, lint, and tests with cargo-nextest at the `NEXTEST` pin, as well
+as workflow and doc-link checks. The command checks include `cargo deny`, the crate and
+clean-room rules, the [verifier importer list](../tools/src/sm_tools/ci/core/verify_imports.py),
+the planted faults' manifest, the adjusted vectors, and engine size. Run the shared Rust
+comment check directly with `uv run --locked --project tools rust-comments`.
 
-Run the Rust comment check on its own with
-`gate rust step --checks= --suite=rust-comments .`. The suite imports the shared
-rule from the `checks` Python package. Update that dependency when advancing the standards
-revision pinned in `tools/pyproject.toml`.
+Librarian keys each unit on the files it reads, the standards, and the tools, and shares its
+passes through Git notes. `ci-steps checks` runs units without a pass, pushes their passes to
+origin, and verifies the configured units. On GitHub HTTPS remotes the runner authenticates with
+`GH_TOKEN` or `GITHUB_TOKEN`. The local `ci-steps` wrapper can obtain the token from
+`gh auth token`.
 
-Each unit is a check over a scope, keyed on the files it reads, the standards and the tools, and
-each pass is a note on refs/notes/checks that the runner pushes to origin. A unit whose key has
-a pass prints `passed (recorded)` and doesn't run, so CI and the landing run only what changed
-since a lane's run. `--verify` runs nothing and names each unit without a pass; `--affected`
-names the packages and suites without one; `--suite=NAME` runs one suite. Each unit prints one
-line, and the run's last line names the folder of the units' logs. `.config/nextest.toml` starts
-the longest test first, verify's check of the committed runs against the lock.
+`ci-steps required` runs the source guards for copies, literals, game boundaries, and shared
+mechanisms against `origin/main`. It checks the installed ROM digest and every cache and native
+fixture against the pinned file manifest written when the encrypted asset was installed. It then runs the
+baseline and required replay witnesses, content tests, and planted faults fresh, using the
+checkout's Rust toolchain and the standards' cargo-nextest pin. CI and landing use this command
+even when every source check already has a recorded pass. Reinstall replay data
+with `replay-data fetch` if the installation predates the file manifest.
+
+Nightly CI reruns all configured source checks in a checkout with private temporary notes.
+It also runs the full Rust suite including ignored tests with the fixture environment
+and 1,024 proptest cases, detects new Rust clones, scans Python duplication, measures
+Python mutations, and counts Python lines. The clone detector
+covers Rust including tests and requires at least 70 tokens across eight lines. After fetching
+origin/main, check a branch locally with:
+
+```sh
+uv run --locked --project tools ci-steps duplication origin/main
+```
+
+Fork pull requests run source checks with read-only repository access and private temporary
+notes. Their fixture acceptance requires a trusted landing run.
 
 The application currently refuses power-on with an explicit missing-production-owner result.
 Building it does not imply playable boot or whole-movie support. Use indexed scoped cases to
@@ -81,11 +81,10 @@ The oracle drives lsnes rr2-beta23 as a separate process and links no emulator c
 release binary's file size, its approximate stripped size and its section sizes against the
 committed baseline, with the largest crates and functions by code bytes. It reads the binary with
 binutils' `readelf` and `c++filt`. `--write` records the build
-as the new baseline. The `engine-size` suite runs it and prints the report into its log. No size
+as the new baseline. The `engine-size` check runs it and prints the report into its log. No size
 fails it.
 
-CI (`.github/workflows/ci.yml`) runs [the two runners](#the-checks), so only the units without a
-recorded pass run there. [STATUS](STATUS.md) shows how to run replay locally.
+[STATUS](STATUS.md) shows how to run individual replay cases locally.
 
 ## Run one verification check
 
@@ -106,8 +105,9 @@ receipts into the same TOML an unsharded check writes. Set `SM_REPLAY_SHARDS` to
 count within the number of indexed cases.
 
 Each selection writes its build and job outcomes under target/engine-runs/. Set
-`SM_RUN_RECEIPT` to a separate file for each run whose result you want to keep. Detailed
-receipts live beside that file in its `.details` directory, named by their SHA-256 digest.
+`SM_RUN_RECEIPTS` for a separate output directory or `SM_RUN_RECEIPT` to retain one run
+at a chosen path. CI uploads receipts from its job's temporary directory. Detailed receipts
+live beside each receipt in its `.details` directory, named by their SHA-256 digest.
 CI on main uploads the receipts it writes as the `runner-receipts` artifact, and the dashboard
 shows those from main's latest upload.
 
@@ -187,7 +187,7 @@ seed's hard links need the seed and the lanes on one file system, so point `TEMP
 folder in your shell's profile:
 
 ```sh
-export TEMP=$HOME/scratch STANDARDS_LOCAL_TIERS=1
+export TEMP=$HOME/scratch
 mkdir -p "$TEMP/collab"
 ```
 
@@ -195,8 +195,8 @@ mkdir -p "$TEMP/collab"
 
 **The replay data** is CI's record cache and native fixtures, one encrypted asset that the
 `replay-data` tool [pins](../tools/src/sm_tools/ci/core/replay_data.py) and decrypts with a key
-made from the ROM. It lives outside `/tmp`, so it survives a reboot. One command installs it and,
-when the pin changes, installs it again:
+made from the ROM. It lives outside `/tmp`, so it survives a reboot. Run this command to install
+it, refresh an old install's manifest, or install a new pin:
 
 ```sh
 uv run --locked --project tools replay-data fetch rom/sm.smc "$TEMP/collab/replay-data/current"
@@ -276,8 +276,7 @@ The trend beneath the frontier walks the first-parent history of HEAD and reads 
 `figures held=H alone=A decisions=D` line in each commit's note on refs/notes/checks. CI on
 `main` is its only writer: on each push to `main` its `figures` job runs
 `uv run --project tools --locked figures "$GITHUB_SHA"`, which appends the line to that commit's
-note unless the note already holds one, and pushes the notes through the pinned standards'
-notes push, which merges origin's before each retry.
+note unless the note already holds one, and merges origin's notes before each push retry.
 Pull requests and scheduled runs record nothing, and commits from before the first measured one
 are not backfilled. The trend starts at the first commit with figures and shows a commit without
 them as a gap; fetch the notes first to see it locally.

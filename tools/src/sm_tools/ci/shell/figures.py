@@ -5,14 +5,15 @@ from functools import partial
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
-from checks.runtime import notes
-from checks.runtime.git import git, repository, top
-from std.result import Err, Ok, outcome
+from checks.runtime.git import has_remote, repository, top
+from checks.runtime.notes import redacted
+from std.result import Err, Ok
 lazy from checks.runtime.git import Repository
 lazy from std.result import Result
 
-from sm_tools.ci.core.trend import Figures, figures_line, noted
+from sm_tools.ci.core.trend import FIGURES_REF, Figures, figures_line, noted
 from sm_tools.ci.shell.trend import measured
+from sm_tools.shell.git import git
 from sm_tools.shell.repository_data import RepositoryDataError
 
 
@@ -27,33 +28,65 @@ class Unrecorded:
 
 
 def note_of(root: Path, commit: str) -> str:
-    done = git(str(root), "notes", f"--ref={notes.REF}", "show", commit)
+    done = git(str(root), "notes", f"--ref={FIGURES_REF}", "show", commit)
     return done.stdout if done.returncode == 0 else ""
 
 
 def opened(root: Path) -> Result[Repository, Unrecorded]:
     unopened = Unrecorded("open the repository", str(root))
-    return outcome(repository(str(root)), otherwise=unopened)
+    match repository(str(root)):
+        case Ok(repo):
+            return Ok(repo)
+        case Err():
+            return Err(unopened)
+
+
+def fetch_figures(root: Path) -> None:
+    incoming = "refs/notes/origin/checks"
+    fetched = git(str(root), "fetch", "origin", f"+{FIGURES_REF}:{incoming}")
+    if fetched.returncode == 0:
+        _ = git(
+            str(root),
+            "notes",
+            f"--ref={FIGURES_REF}",
+            "merge",
+            "-q",
+            "-s",
+            "cat_sort_uniq",
+            incoming,
+        )
+
+
+def push_figures(root: Path, *, attempts: int) -> Unrecorded | None:
+    pushed = git(str(root), "push", "origin", FIGURES_REF)
+    if pushed.returncode == 0:
+        return None
+    fetch_figures(root)
+    if attempts > 1:
+        return push_figures(root, attempts=attempts - 1)
+    return Unrecorded(
+        f"push {FIGURES_REF}: git push failed", redacted(pushed.stderr)
+    )
 
 
 def record(
     repo: Repository, commit: str, measure: Callable[[Path], Figures]
 ) -> Result[str, Unrecorded]:
     root = Path(top(repo))
-    _ = notes.fetch(repo)
+    origin = has_remote(repo, name="origin")
+    if origin:
+        fetch_figures(root)
     if noted(note_of(root, commit)) is not None:
         return Ok(f"{commit[:9]} already records its figures")
     line = figures_line(measure(root))
     appended = git(
-        str(root), "notes", f"--ref={notes.REF}", "append", "-m", line, commit
+        str(root), "notes", f"--ref={FIGURES_REF}", "append", "-m", line, commit
     )
     if appended.returncode != 0:
         step = f"append to {commit[:9]}'s note"
         return Err(Unrecorded(step, appended.stderr))
-    failed = notes.push(repo)
-    if failed is not None:
-        step = f"push {notes.REF}: {failed.operation} failed"
-        return Err(Unrecorded(step, failed.diagnostic))
+    if origin and (failed := push_figures(root, attempts=3)) is not None:
+        return Err(failed)
     return Ok(f"recorded {line} for {commit[:9]}")
 
 

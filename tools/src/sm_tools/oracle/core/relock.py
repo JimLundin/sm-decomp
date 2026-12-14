@@ -6,11 +6,11 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    duplicates,
     grouped,
 )
 lazy from std.collections import OrderedSet
 
+from sm_tools.core.collections import first_duplicate
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
 
 USAGE = """usage: oracle relock plan NATIVE LADDERS
@@ -39,7 +39,7 @@ ppu-recut: re-cuts with the PPU tier the seed records of OLD, a decrypted relock
 PLAN cuts (only those ROWs start from, given ROWs), checks each is the old record and then the PPU
 part alone and that its state equals the old outside rerecord history, then packs and encrypts
 WORK/relock-v2-lsnes with the old states and prints the lock's new `bundles` line."""
-MOVIES = FrozenOrderedDict.of({
+MOVIES = FrozenOrderedDict({
     "100-": "100",
     "any-": "any",
     "low-": "low",
@@ -56,7 +56,7 @@ BUNDLE = "relock-v2-lsnes"
 PHASES = FrozenList(("cut", "realign", "derive", "check"))
 ALL_PHASES = "all"
 RERECORD_HISTORY = FrozenOrderedSet(("rrdata", "rerecords"))
-PHASE_STEPS = FrozenOrderedDict.of({
+PHASE_STEPS = FrozenOrderedDict({
     ALL_PHASES: PHASES,
     **{phase: FrozenList((phase,)) for phase in PHASES},
 })
@@ -139,7 +139,7 @@ def capture_of(given: tuple[str, int, TableSeed]) -> str:
 def indexed_seeds(
     seeds: Sequence[tuple[str, int, TableSeed]],
 ) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
-    twice = next(iter(duplicates(map(seed_of, seeds))), None)
+    twice = first_duplicate(map(seed_of, seeds))
     if twice is not None:
         name, index = twice
         message = f"capture {name}: seed {index} given twice"
@@ -568,7 +568,7 @@ def recut_lines(plan_text: str) -> FrozenOrderedDict[tuple[str, str], str]:
                 _ = lines.setdefault((capture, seed_name(int(index))), line)
             case _:
                 pass
-    return FrozenOrderedDict.of(lines)
+    return FrozenOrderedDict(lines)
 
 
 def recut_plan(

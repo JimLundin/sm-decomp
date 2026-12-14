@@ -19,15 +19,13 @@ from collections.abc import (
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Annotated, Literal
+from typing import Annotated
 
-from checks.runtime import process
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import decoded_toml
+from std.decode import closed_record, decoded_toml
 from std.record import record
 from std.result import Ok
-from std.schema import Length
 lazy from std.schema import TomlValue
 
 from sm_tools.ci.shell.replay_data import check_cache, supplied
@@ -73,7 +71,7 @@ from sm_tools.faults.core.selectable_faults import (
 from sm_tools.repository.core import rust
 from sm_tools.repository.core.cargo_graph import closure
 from sm_tools.repository.shell.inventory import graph
-from sm_tools.shell import repository_data
+from sm_tools.shell import process, repository_data
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import (
@@ -102,9 +100,10 @@ REPLAY_SOURCES = ("SM_ROM", "SM_CACHE", "SM_AUDIO_NATIVE")
 type Listing = Callable[[Path], FrozenOrderedSet[Path]]
 
 
-type Named = Annotated[str, Length(least=1)]
+type Named = Annotated[str, Field(min_length=1)]
 
 
+@closed_record
 @record
 class FaultRow:
     name: Named
@@ -137,7 +136,7 @@ class ReplayCaseRow:
 
 @dataclass(frozen=True, slots=True)
 class ReplayReceipt:
-    format: Literal[1]
+    format: Annotated[int, Field(ge=1, le=1)]
     cases: Annotated[Sequence[ReplayCaseRow], Field(min_length=1, max_length=1)]
 
 
@@ -151,7 +150,7 @@ WORD_START = re.compile(r"(?<!^)(?=[A-Z])")
 
 
 def fault_manifest(source: str) -> Manifest:
-    data = decoded(decoded_toml(source, FaultDocument), MANIFEST)
+    data = decoded(decoded_toml(source, schema=FaultDocument), MANIFEST)
     try:
         roster = FrozenList(
             Fault(
@@ -215,8 +214,8 @@ def receipt(output: str, case: str) -> Receipt | None:
             continue
         text = output[start:].removeprefix("replay: ")
         match (
-            decoded_toml(text, ReplayReceipt),
-            decoded_toml(text, RawReceipt),
+            decoded_toml(text, schema=ReplayReceipt),
+            decoded_toml(text, schema=RawReceipt),
         ):
             case (
                 Ok(ReplayReceipt(cases=[observed])),

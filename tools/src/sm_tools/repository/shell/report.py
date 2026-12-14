@@ -1,12 +1,13 @@
 import os
 import sys
 from pathlib import Path
+from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 lazy from collections.abc import Sequence
 
-from checks.runtime.process import CalledProcessError, output
 from std.collections import FrozenOrderedSet
-from std.decode import decoded_toml, encoded_toml
+from std.decode import decoded_toml
+from tomli_w import dumps
 
 from sm_tools.core.engine_runner import build_groups
 from sm_tools.repository.core.report import (
@@ -15,7 +16,6 @@ from sm_tools.repository.core.report import (
     CodeMap,
     MapError,
     Options,
-    Report,
     map_report,
     mapped_paths,
     options,
@@ -30,6 +30,7 @@ from sm_tools.shell.engine_runner import (
     build_and_pin,
     report_build_failure,
 )
+from sm_tools.shell.process import output
 from sm_tools.shell.replay_binary import replay_build, verify_package
 
 USAGE = (
@@ -73,7 +74,7 @@ def read_mapping(path: str) -> CodeMap:
     except (OSError, ValueError) as error:
         raise MapError(MISSING) from error
     try:
-        return decoded(decoded_toml(text, CodeMap), path)
+        return decoded(decoded_toml(text, schema=CodeMap), path)
     except ValueError as error:
         message = "Syntax"
         raise MapError(message) from error
@@ -120,7 +121,11 @@ def render(query: Options) -> str:
     mapping = read_mapping(mapping_path)
     validate_mapping(mapping, catalog.get("case"), valid_paths(root, mapping))
     report = map_report(catalog, mapping, query.selection)
-    return decoded(encoded_toml(report, schema=Report), "report", MapError)
+    try:
+        return dumps(report)
+    except (TypeError, ValueError) as error:
+        message = "report: Invalid TOML value"
+        raise MapError(message) from error
 
 
 def main(argv: Sequence[str] | None = None) -> int:

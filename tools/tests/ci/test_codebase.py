@@ -1,9 +1,10 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Annotated
 
+from pydantic import Field
 from std.collections import FrozenList
 from std.decode import decoded_json
-from std.schema import camel, keyed
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
 from sm_tools.repository.core.data import Admitted
@@ -17,16 +18,15 @@ type Directory = Mapping[str, Mapping[str, File] | File]
 FIELDS = ("language", "lines", "code", "comments", "blanks")
 
 
-@keyed(camel)
 @dataclass(frozen=True, slots=True)
 class Report:
     revision: str
-    file_fields: Sequence[str]
+    file_fields: Annotated[Sequence[str], Field(alias="fileFields")]
     tree: Mapping[str, Directory | File]
 
 
 def decoded(encoded: str) -> Report:
-    return decoding.decoded(decoded_json(encoded, Report), "report")
+    return decoding.decoded(decoded_json(encoded, schema=Report), "report")
 
 
 def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:

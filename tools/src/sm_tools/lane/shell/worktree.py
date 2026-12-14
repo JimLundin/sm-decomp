@@ -8,20 +8,20 @@ import time
 from collections import Counter
 from functools import partial
 from pathlib import Path
-lazy from collections.abc import Generator, Iterator, Mapping, Sequence
+from subprocess import CalledProcessError, TimeoutExpired
+lazy from collections.abc import Iterator, Mapping, Sequence
 
-from checks.runtime import process
-from checks.runtime.git import git
+from checks.runtime.process import run as run_process
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok, each, partitioned
 lazy from std.result import Result
 
-from sm_tools.lane.core.land import LandingError, gated
+from sm_tools.ci.core.steps import checks_command
+from sm_tools.lane.core.land import LandingError
 from sm_tools.lane.core.pyproject import Pyproject
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
     CHECK_IN,
-    GATE_PID,
     GH_SECONDS,
     ISSUES_FILE,
     LANE_GB,
@@ -54,10 +54,13 @@ from sm_tools.lane.core.worktree import (
     usage_row,
 )
 from sm_tools.lane.shell.scratch import scratch
+from sm_tools.shell import process
+from sm_tools.shell.git import git
 from sm_tools.shell.repository_data import RepositoryDataError, read
+from sm_tools.shell.worktree_lock import build_lock, gate_available
 
 GH = "gh"
-STANDARDS_URL = "https://github.com/JimLundin/standards"
+STANDARDS_URL = "https://github.com/orchestra-dev/standards.git"
 STANDARDS = "STANDARDS"
 GATE_PROJECT = "checks/pyproject.toml"
 
@@ -285,30 +288,6 @@ def origin_branch_gone(repo: Path, branch: str | None) -> bool:
     )
 
 
-@contextlib.contextmanager
-def gate_available(path: Path, *, create: bool) -> Generator[bool]:
-    found = git(
-        str(path), "rev-parse", "--path-format=absolute", "--git-path", GATE_PID
-    )
-    found.check_returncode()
-    place = Path(found.stdout.strip())
-    with contextlib.ExitStack() as stack:
-        try:
-            gate = stack.enter_context(place.open("a+b" if create else "rb"))
-        except FileNotFoundError:
-            if create:
-                raise
-            yield True
-            return
-        mode = fcntl.LOCK_EX if create else fcntl.LOCK_SH
-        try:
-            fcntl.flock(gate, mode | fcntl.LOCK_NB)
-        except BlockingIOError:
-            yield False
-        else:
-            yield True
-
-
 def prune_blocker(
     checkout: Checkout, repo: Path, *, on_main: bool
 ) -> str | None:
@@ -380,9 +359,7 @@ def capped(path: Path, repo: Path, seed: Path) -> str | None:
         return None
     available: list[BuildUsage] = []
     for checkout in targets:
-        with contextlib.suppress(
-            OSError, process.CalledProcessError, LandingError
-        ):
+        with contextlib.suppress(OSError, CalledProcessError, LandingError):
             available.append(build_usage(checkout, repo, lane=True))
     return refusal(reason, available)
 
@@ -522,16 +499,19 @@ def build_seed(seed: Path) -> int:
     place = standards(seed)
     if place is None:
         return 1
-    rust, _ = gated(str(place), "origin/main")
-    _ = process.streamed(*rust, cwd=str(seed), check=True)
-    _ = process.streamed(
-        *SEED_BUILD,
-        cwd=str(seed),
-        check=True,
-        env=os.environ | {"CARGO_PROFILE_TEST_OPT_LEVEL": "3"},
-    )
-    (seed / SEEDED).touch()
-    size = process.run("du", "-sh", str(seed / "target"))
+    rust = checks_command(str(place), "run", ".")
+    with build_lock(seed):
+        _ = process.streamed(
+            *rust, cwd=str(seed), check=True, env=home_environment()
+        )
+        _ = process.streamed(
+            *SEED_BUILD,
+            cwd=str(seed),
+            check=True,
+            env=os.environ | {"CARGO_PROFILE_TEST_OPT_LEVEL": "3"},
+        )
+        (seed / SEEDED).touch()
+    size = run_process("du", "-sh", str(seed / "target"))
     size.check_returncode()
     short = git(str(seed), "rev-parse", "--short", "HEAD").stdout.strip()
     print(seed_built(short, size.stdout))
@@ -556,27 +536,22 @@ def fetch_standards(rev: str, place: Path) -> None:
 
 
 def standards(top: Path) -> Path | None:
-    chosen = os.environ.get(STANDARDS)
-    place = Path(chosen) if chosen else pinned_standards(top)
-    if place is None:
-        return None
-    if (place / GATE_PROJECT).is_file():
-        return place
-    print(f"no standards gate at {place}. Set {STANDARDS}.")
-    return None
-
-
-def pinned_standards(top: Path) -> Path | None:
     config = top / "tools/pyproject.toml"
     try:
-        rev = read(config, Pyproject).tool.uv.sources.checks.rev
+        revision = read(config, Pyproject).tool.uv.sources.checks.rev
     except (OSError, RepositoryDataError) as error:
-        print(f"could not read the standards pin: {error}. Set {STANDARDS}.")
+        print(f"could not read the standards pin: {error}")
         return None
-    place = scratch() / "sm-standards" / rev
-    if not (place / GATE_PROJECT).is_file():
-        fetch_standards(rev, place)
-    return place
+    chosen = os.environ.get(STANDARDS)
+    place = Path(chosen) if chosen else scratch() / "sm-standards" / revision
+    if not chosen and not place.exists():
+        fetch_standards(revision, place)
+    if (place / GATE_PROJECT).is_file():
+        head = git(str(place), "rev-parse", "HEAD")
+        if head.returncode == 0 and head.stdout.strip() == revision:
+            return place
+    print(f"expected standards {revision} at {place}. Check {STANDARDS}.")
+    return None
 
 
 def show_standards(top: Path) -> int:
@@ -591,8 +566,8 @@ def home_environment() -> dict[str, str] | None:
     if os.environ.get("GH_TOKEN"):
         return None
     try:
-        done = process.run(GH, "auth", "token", timeout=GH_SECONDS)
-    except OSError, process.TimedOutError:
+        done = process.timed(GH, "auth", "token", timeout=GH_SECONDS)
+    except OSError, TimeoutExpired:
         return None
     token = done.stdout.strip()
     return {**os.environ, "GH_TOKEN": token} if token else None
@@ -603,13 +578,13 @@ def home(
 ) -> Result[None, str]:
     named = " ".join(command[:3])
     try:
-        done = process.run(
+        done = process.timed(
             *command,
-            cwd=str(Path.home() / "projects"),
+            cwd=Path.home() / "projects",
             env=environment,
             timeout=GH_SECONDS,
         )
-    except process.TimedOutError:
+    except TimeoutExpired:
         return Err(f"{named} timed out after {GH_SECONDS} s")
     except OSError as error:
         return Err(f"{named} could not start: {error}")

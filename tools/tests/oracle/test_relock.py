@@ -43,8 +43,8 @@ def relock(tmp_path: Path, seed: TableSeed = WITH_COUNTER) -> Relock:
         tmp_path / "out",
         tmp_path / "logs",
         FrozenOrderedSet[str](),
-        FrozenOrderedDict.of({"CAPTURES": str(tmp_path / "captures")}),
-        FrozenOrderedDict.of({"any-boundary": FrozenOrderedDict.of({1: seed})}),
+        FrozenOrderedDict({"CAPTURES": str(tmp_path / "captures")}),
+        FrozenOrderedDict({"any-boundary": FrozenOrderedDict({1: seed})}),
     )
 
 

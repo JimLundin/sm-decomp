@@ -3,8 +3,6 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime import process
-from checks.runtime.process import CompletedProcess
 from checks.runtime.process import run as run_process
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.runtime.process import ProcessResult
@@ -12,7 +10,8 @@ lazy from checks.runtime.process import ProcessResult
 from sm_tools.ci.core.witnesses import failures, verdict_without_output
 from sm_tools.ci.shell import witnesses
 from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
-from sm_tools.shell import engine_runner, run_context
+from sm_tools.shell import engine_runner, process, run_context
+from sm_tools.shell.process import CompletedProcess
 from tests.receipts import saved_receipt, witness_detail
 lazy from sm_tools.core.engine_runner import BuildGroup
 

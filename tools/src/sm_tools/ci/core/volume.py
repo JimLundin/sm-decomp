@@ -41,7 +41,7 @@ def rust_source_lines(file: File) -> tuple[str, int] | None:
             "language": "Rust",
             "counts": {"code": code},
         } if crate is not None:
-            return crate.path, code
+            return crate.path.as_posix(), code
         case {"crate": _, "role": _, "language": _, "counts": _}:
             return None
         case _:

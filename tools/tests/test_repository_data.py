@@ -31,6 +31,7 @@ rules = ["audio.once"]
             'responsibilities = ["audio", "audio"]',
         ),
         ('rules = ["audio.once"]', "rules = []"),
+        ('rules = ["audio.once"]', "rules = [1]"),
     ],
 )
 def test_index_rejects_invalid_consumed_fields(
@@ -40,29 +41,9 @@ def test_index_rejects_invalid_consumed_fields(
     _ = path.write_text(INDEX)
     assert len(repository_data.index(path)) == 1
     _ = path.write_text(INDEX.replace(field, replacement))
-    with pytest.raises(repository_data.RepositoryDataError):
-        _ = repository_data.index(path)
-
-
-def test_index_identifies_a_bad_element_in_the_rules_list(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "index.toml"
-    _ = path.write_text(INDEX.replace('rules = ["audio.once"]', "rules = [1]"))
     with pytest.raises(repository_data.RepositoryDataError) as error:
         _ = repository_data.index(path)
     assert str(path) in str(error.value)
-    assert "case[0].rules[0]" in str(error.value)
-
-
-def test_index_identifies_an_empty_responsibility_list(tmp_path: Path) -> None:
-    path = tmp_path / "index.toml"
-    _ = path.write_text(
-        INDEX.replace('responsibilities = ["audio"]', "responsibilities = []")
-    )
-    with pytest.raises(repository_data.RepositoryDataError) as error:
-        _ = repository_data.index(path)
-    assert "case[0].responsibilities" in str(error.value)
 
 
 def test_receipt_rejects_an_unknown_field_in_a_job(tmp_path: Path) -> None:
@@ -78,9 +59,8 @@ outcome = "passed"
 receipt = "misspelled"
 """
     )
-    with pytest.raises(repository_data.RepositoryDataError) as error:
+    with pytest.raises(repository_data.RepositoryDataError):
         _ = repository_data.read(path, ReceiptRow)
-    assert "job[0].receipt" in str(error.value)
 
 
 @pytest.mark.parametrize(

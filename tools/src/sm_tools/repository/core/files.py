@@ -88,7 +88,7 @@ def tagged(
 ) -> FrozenOrderedDict[str, File]:
     rows: list[tuple[str, File]] = []
     for path in paths:
-        crate = owner(path, packages)
+        crate = owner(path, packages=packages)
         language, counts = measurements.get(path, (None, None))
         rows.append((
             path,

@@ -277,7 +277,7 @@ def selectable_sources(
             PurePosixPath("crates", crate, "Cargo.toml") for crate in crates
         )
     )
-    return FrozenOrderedDict.of(files) | instrumented | manifests
+    return FrozenOrderedDict(files) | instrumented | manifests
 
 
 def check_selector_dependencies(

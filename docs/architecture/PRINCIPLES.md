@@ -195,9 +195,9 @@ for behaviour. Behaviour specs describe the domain in the player's terms.
 seen the original follow this module?" A source check rejects routine-label names (`func_80_8343`).
 
 **K10. The code explains itself.** Rust follows the shared comment check. It accepts the shared
-keep-list and reviewed `comment` entries in [exceptions.toml](../../exceptions.toml). In Rust
-code, each exception names one file and permits only mirror markers at the start of visible
-clean functions. Fixture exceptions preserve the clean-room checkers' source text inputs.
+keep-list and the reviewed paths in the `rust-comments` checker. Each listed clean Rust file
+permits only mirror markers at the start of visible functions. The fixture paths preserve the
+clean-room checkers' source text inputs.
 Contracts belong in the relevant design or behaviour spec. Record differences from
 the original in [LEGACY](../LEGACY.md). The `rust-comments` suite runs locally and in CI.
 The workspace disables Clippy's `missing_errors_doc` requirement. Error contracts use

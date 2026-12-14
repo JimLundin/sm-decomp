@@ -5,12 +5,12 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from subprocess import CalledProcessError, CompletedProcess
 from typing import Annotated, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from checks.runtime import process
+from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedSet
-from std.schema import Length, Pattern
 
 from sm_tools.ci.core.witnesses import (
     DESCRIPTION,
@@ -34,6 +34,7 @@ from sm_tools.core.engine_runner import (
     Receipt,
     quote,
 )
+from sm_tools.shell import process
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
 from sm_tools.shell.repository_data import read
@@ -41,9 +42,9 @@ from sm_tools.shell.run_context import execute
 
 MANIFEST = "required-witnesses.toml"
 SEVERITY: FrozenList[Outcome] = FrozenList(("incomplete", "failed"))
-WitnessName = Annotated[str, Pattern(regex=rf"\A{NAME.pattern}\z")]
-WitnessGroup = Annotated[list[WitnessName], Length(least=1)]
-WitnessGroups = Annotated[dict[str, WitnessGroup], Length(least=1)]
+WitnessName = Annotated[str, Field(pattern=rf"\A{NAME.pattern}\z")]
+WitnessGroup = Annotated[list[WitnessName], Field(min_length=1)]
+WitnessGroups = Annotated[dict[str, WitnessGroup], Field(min_length=1)]
 
 
 class Arguments(argparse.Namespace):
@@ -63,7 +64,7 @@ def witness_names(path: Path) -> FrozenList[str]:
 
 def libtest(
     binary: Path, cwd: Path, environment: Mapping[str, str], *args: str
-) -> process.CompletedProcess[bytes]:
+) -> CompletedProcess[bytes]:
     return process.output(str(binary), *args, cwd=str(cwd), env=environment)
 
 
@@ -266,7 +267,7 @@ def run(args: Sequence[str]) -> int:
         TypeError,
         ValueError,
         KeyError,
-        process.CalledProcessError,
+        CalledProcessError,
     ) as error:
         print(f"INFRASTRUCTURE FAILURE: {error}", file=sys.stderr)
         return 3

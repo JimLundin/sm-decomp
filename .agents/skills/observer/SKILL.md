@@ -72,7 +72,7 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    a routine, an enum ordered like a RAM code, a word the lexicon flags, a rule or a shape
    another landed spec already states, an exchange type restated, and a name without its domain. Run
    `uv run --locked --project tools cleanroom scan` on the spec and vectors,
-   `uv run --frozen -q --project "$STANDARDS/checks" python -I -m checks gate rust commit --checks=doc-links --suites= .`, and
+   `uv run --locked --project tools ci-steps part .`, and
    `uv run --locked --project tools mechanisms BASE` against the spec's base. Done when all
    three pass.
 9. **Commit** and push your branch. Report: scope, units, the mechanisms the spec states rows of and

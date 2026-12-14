@@ -1,44 +1,4 @@
 [[exception]]
-path = "crates/clean/actors/src/ceres/flight_tail.rs"
-rule = "comment"
-reason = "the mirror marker names GetawayBackdrop at the start of run"
-
-[[exception]]
-path = "crates/clean/hud/src/status_bar.rs"
-rule = "comment"
-reason = "the mirror marker names SwitchClick at the start of draw_status_bar"
-
-[[exception]]
-path = "crates/clean/session/src/progress/inventory.rs"
-rule = "comment"
-reason = "the mirror marker names TakingItems at the start of take"
-
-[[exception]]
-path = "crates/clean/player/src/movement/change.rs"
-rule = "comment"
-reason = "the mirror marker names WallJump at the start of take_pose"
-
-[[exception]]
-path = "crates/clean/player/src/movement/step.rs"
-rule = "comment"
-reason = "the mirror marker names GetawayTravels at the start of react_after_draw"
-
-[[exception]]
-path = "crates/clean/camera/src/lib.rs"
-rule = "comment"
-reason = "the mirror marker names TheLeadSetting at the start of step"
-
-[[exception]]
-path = "tools/cleanroom/rule_fixtures/**/*.rs"
-rule = "comment"
-reason = "the clean-room rules tests read these sources as data, including comments with denied API names"
-
-[[exception]]
-path = "tools/cleanroom/scan_fixtures/*.rs"
-rule = "comment"
-reason = "the clean-room scan tests read these sources as data and scan their comments"
-
-[[exception]]
 path = "crates/clean/sound/tests/audio_transport_example.rs"
 rule = "clippy::expect_used"
 reason = "invented example values and saved state must be valid"
@@ -279,66 +239,11 @@ rule = "clippy::pedantic"
 reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
 
 [[exception]]
-path = "crates/clean/sound/tests/audio_transport_example.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/sound/tests/audio_transport_spec.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/sound/tests/audio_transport_vectors.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/hud/tests/interface_hud_persistence.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/hud/tests/interface_hud_vectors.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/session/tests/run_progress_checkpoint.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
 path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
 rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/player/tests/samus_intro_entry_vectors.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+reason = "the vector runner builds TOML values to decode named pose parts and actions with a held direction"
 
 [[exception]]
 path = "crates/clean/scenes/tests/screens_arrival_vectors.rs"
 rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/scenes/tests/screens_discovery_vectors.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/scenes/tests/screens_options_vectors.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
-
-[[exception]]
-path = "crates/clean/projectiles/src/tests.rs"
-rule = "record-format"
-reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+reason = "the boundary tests build TOML integers to check which values FadeCount and PauseFrames accept"

@@ -2,12 +2,11 @@ import os
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.git import git
-from checks.runtime.notes import REF as NOTES
 from hypothesis import given
 from hypothesis import strategies as st
 from std.collections import FrozenList, FrozenOrderedDict
 
+from sm_tools.ci.core.trend import FIGURES_REF as NOTES
 from sm_tools.ci.core.trend import (
     GAP,
     LEVELS,
@@ -24,8 +23,9 @@ from sm_tools.ci.core.trend import (
 )
 from sm_tools.ci.shell.trend import main_history, measured
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.git import git
 
-FIXTURE_GIT = FrozenOrderedDict.of({
+FIXTURE_GIT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
     "GIT_COMMITTER_NAME": "fixture",
