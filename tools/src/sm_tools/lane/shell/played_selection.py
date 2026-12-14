@@ -1,12 +1,11 @@
 import argparse
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
-lazy from typing import IO
 
+from checks.runtime import process
 from checks.runtime.git import git
 from std.collections import FrozenList
 
@@ -25,26 +24,6 @@ REQUIRED = ("SM_CACHE", "SM_ROM")
 class Arguments(argparse.Namespace):
     diagnostic: bool = False
     selectors: Sequence[str] = ()
-
-
-def output(
-    command: Sequence[str], checkout: Path, environment: Mapping[str, str]
-) -> tuple[int, str]:
-    lines: list[str] = []
-    with subprocess.Popen(
-        command,
-        cwd=checkout,
-        env=environment,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        encoding="utf-8",
-        errors="replace",
-    ) as child:
-        stdout: IO[str] | None = child.stdout
-        for line in stdout or ():
-            print(line, end="", flush=True)
-            lines.append(line)
-    return child.returncode, "".join(lines)
 
 
 def workspace_package(root: Path, manifest: Path) -> str:
@@ -76,14 +55,12 @@ def reviewed_job(
     def reviewed(
         paths: Mapping[BuildRequest, Path], _scratch: Path
     ) -> JobResult:
-        status, text = output(
-            (
-                artifact(paths, request),
-                *single_test(TEST, "--ignored"),
-                "--nocapture",
-            ),
-            verify,
-            test_environment,
+        status, text = process.tee(
+            artifact(paths, request),
+            *single_test(TEST, "--ignored"),
+            "--nocapture",
+            cwd=str(verify),
+            env=test_environment,
         )
         try:
             result = verdict_without_output(TEST, status, text)
@@ -125,8 +102,8 @@ def diagnostic_job(
     def diagnostic(
         paths: Mapping[BuildRequest, Path], _scratch: Path
     ) -> JobResult:
-        status, _ = output(
-            (artifact(paths, request), *arguments), root, environment
+        status, _ = process.tee(
+            artifact(paths, request), *arguments, cwd=str(root), env=environment
         )
         return JobResult("failed" if status else "passed")
 

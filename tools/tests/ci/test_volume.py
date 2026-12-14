@@ -2,6 +2,8 @@ import json
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime.git import git
+from checks.runtime.process import CompletedProcess, run
 from standards_rust.rules.cargo import Package
 from std.collections import FrozenOrderedDict
 
@@ -14,7 +16,6 @@ from sm_tools.repository.shell.cargo_graph import (
     read_graph,
 )
 from sm_tools.repository.shell.inventory import worktree_paths
-from sm_tools.shell.process import run
 lazy from sm_tools.repository.core.cargo_graph import Graph
 lazy from sm_tools.repository.core.files import Counts
 
@@ -166,12 +167,11 @@ def workspace(root: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         _ = path.write_text(text)
     try:
-        locked = run(("cargo", "generate-lockfile", "--offline"), cwd=root)
+        locked = run("cargo", "generate-lockfile", "--offline", cwd=str(root))
     except FileNotFoundError:
         pytest.skip("cargo is not installed")
-    assert locked.status == 0, locked.output()
-    created = run(("git", "init", "--quiet"), cwd=root)
-    assert created.status == 0, created.output()
+    assert locked.returncode == 0, locked.stderr
+    git(str(root), "init", "--quiet").check_returncode()
 
 
 def test_a_checkout_reached_through_a_symlink_finds_its_crates(
@@ -193,8 +193,7 @@ def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
     outside = tmp_path / "outside"
     outside.mkdir()
     _ = (outside / "main.rs").write_text("fn main() {}")
-    added = run(("git", "add", "."), cwd=root)
-    assert added.status == 0, added.output()
+    git(str(root), "add", ".").check_returncode()
     (actual / "main.rs").unlink()
     actual.rmdir()
     actual.symlink_to(outside, target_is_directory=True)
@@ -228,8 +227,11 @@ def test_scc_count_grammar_and_refusal(
     lines: str,
     expected: int | None,
 ) -> None:
-    def scc_output(*_: object) -> str:
-        return f"Language,Provider,Lines,Code,Comments,Blanks\nRust,lib.rs,{lines},1,0,0\n"
+    def scc_output(
+        *command: str, **_options: object
+    ) -> CompletedProcess[bytes]:
+        csv = f"Language,Provider,Lines,Code,Comments,Blanks\nRust,lib.rs,{lines},1,0,0\n"
+        return CompletedProcess(command, 0, csv.encode(), b"")
 
     monkeypatch.setattr(inventory, "output", scc_output)
     if expected is None:

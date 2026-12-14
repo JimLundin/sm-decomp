@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from checks.runtime import process
 from checks.runtime.git import git
 from std.collections import FrozenList
 
@@ -23,7 +24,7 @@ from sm_tools.ci.core.witnesses import failures
 from sm_tools.ci.shell import check_replay_transition, witnesses
 from sm_tools.ci.shell.replay_data import check_cache
 from sm_tools.core.engine_runner import BuildRequest, failed_line
-from sm_tools.shell import process, run_context
+from sm_tools.shell import run_context
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import Job, JobResult, publish
 from sm_tools.shell.replay_binary import replay_build, verify_package
@@ -79,10 +80,10 @@ def reproduction(name: str, extra: Sequence[str], *, raw: bool) -> str:
     ))
 
 
-def output(result: process.Finished) -> int:
+def output(result: process.CompletedProcess[bytes]) -> int:
     _ = sys.stdout.write(result.stdout.decode("utf-8", errors="replace"))
     _ = sys.stderr.write(result.stderr.decode("utf-8", errors="replace"))
-    return result.status
+    return result.returncode
 
 
 def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
@@ -117,7 +118,7 @@ def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
             (*options, "--write", str(detail)),
             raw=raw,
         )
-        status = output(process.run(command, environment=environment))
+        status = output(process.output(*command, env=environment))
         if not detail.is_file():
             return JobResult("failed")
         if observed is not None:
@@ -147,8 +148,8 @@ def baseline_parts(
         witnessed = pool.submit(witness)
         checked = [
             pool.submit(
-                process.run,
-                compare(
+                process.output,
+                *compare(
                     environment,
                     binary,
                     ("--all",),
@@ -159,14 +160,14 @@ def baseline_parts(
                         shard_receipt(scratch, shard),
                     ),
                 ),
-                environment=environment,
+                env=environment,
             )
             for shard in range(count)
         ]
         failed: list[str] = []
         for shard, future in enumerate(checked):
             result = future.result()
-            status = result.status
+            status = result.returncode
             log = (result.stdout + result.stderr).decode(
                 "utf-8", errors="replace"
             )
@@ -220,8 +221,8 @@ def run_baseline(receipt: str) -> int:
         binary = environment.get("SM_REPLAY_BIN") or built_binary(
             artifacts, builds
         )
-        listed = process.run((binary, "list", INDEX), environment=environment)
-        if listed.status:
+        listed = process.output(binary, "list", INDEX, env=environment)
+        if listed.returncode:
             status = output(listed)
             return JobResult("failed")
         count = shards(environment, len(listed.stdout.splitlines()))
@@ -247,7 +248,7 @@ def run_baseline(receipt: str) -> int:
             return parts
         detail = scratch / "baseline.toml"
         command = merge(binary, scratch, str(detail), count)
-        status = output(process.run(command, environment=environment))
+        status = output(process.output(*command, env=environment))
         if status or not detail.is_file():
             return JobResult("failed", parts.receipts)
         publish(observed, detail.read_bytes())

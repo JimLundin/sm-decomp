@@ -24,29 +24,9 @@ rule = "print"
 reason = "the replay data's shell prints the packed asset's name, digest, size and path, and why an install is stale"
 
 [[exception]]
-path = "src/sm_tools/ci/shell/replay_data.py"
-rule = "suspicious-subprocess-import"
-reason = "runs openssl and curl with argument lists the core builds, never through a shell"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/replay_data.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs openssl and curl with argument lists the core builds, never through a shell"
-
-[[exception]]
 path = "src/sm_tools/ci/shell/witnesses.py"
 rule = "print"
 reason = "the witnesses' shell prints each test's verdict and the count passed, never the test's own output"
-
-[[exception]]
-path = "src/sm_tools/shell/process.py"
-rule = "suspicious-subprocess-import"
-reason = "the tools' one runner of processes, which runs git by name from PATH and the commands the fault runner and its tests compose, never through a shell"
-
-[[exception]]
-path = "src/sm_tools/shell/process.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "the tools' one runner of processes, which runs git by name from PATH and the commands the fault runner and its tests compose, never through a shell"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/land.py"
@@ -54,29 +34,9 @@ rule = "print"
 reason = "the landing shell prints each pick, poll and removal as it happens"
 
 [[exception]]
-path = "src/sm_tools/lane/shell/land.py"
-rule = "suspicious-subprocess-import"
-reason = "runs gh by name from PATH and the checks in the landing worktree, with fixed arguments"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/land.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs gh by name from PATH and the checks in the landing worktree, with fixed arguments"
-
-[[exception]]
 path = "src/sm_tools/lane/shell/played_selection.py"
 rule = "print"
 reason = "the played selection prints the verifier's report and invocation errors"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/played_selection.py"
-rule = "suspicious-subprocess-import"
-reason = "runs the verifier executable selected from Cargo's artifacts"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/played_selection.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs the verifier executable selected from Cargo's artifacts"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/prereview.py"
@@ -87,21 +47,6 @@ reason = "the prereview shell prints the findings the core makes"
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "print"
 reason = "the worktree shell prints how a lane took the seed's build and each claim of its issues"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/worktree.py"
-rule = "suspicious-subprocess-import"
-reason = "runs the Rust runner, cargo and du with fixed arguments to build the seed, and gh with fixed arguments and an issue number to claim it"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/worktree.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs the Rust runner, cargo and du with fixed arguments to build the seed, and gh with fixed arguments and an issue number to claim it"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/worktree.py"
-rule = "start-process-with-partial-path"
-reason = "runs uv, cargo, du and gh by name from PATH, as the owner's shell does"
 
 [[exception]]
 path = "src/sm_tools/faults/shell/check_mutants.py"
@@ -119,29 +64,9 @@ rule = "print"
 reason = "the cache recorder's shell prints each row's verdict and its usage and refusals"
 
 [[exception]]
-path = "src/sm_tools/oracle/shell/record_caches.py"
-rule = "suspicious-subprocess-import"
-reason = "runs cargo, the cache reader and the oracle with argument lists the core builds, never through a shell"
-
-[[exception]]
-path = "src/sm_tools/oracle/shell/record_caches.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs cargo, the cache reader and the oracle with argument lists the core builds, never through a shell"
-
-[[exception]]
 path = "src/sm_tools/oracle/shell/relock.py"
 rule = "print"
 reason = "the re-lock's shell prints the plan, each job's exit, the check summaries and the new bundle's pin"
-
-[[exception]]
-path = "src/sm_tools/oracle/shell/relock.py"
-rule = "suspicious-subprocess-import"
-reason = "runs the oracle and openssl with argument lists the core builds, never through a shell"
-
-[[exception]]
-path = "src/sm_tools/oracle/shell/relock.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs the oracle and openssl with argument lists the core builds, never through a shell"
 
 [[exception]]
 path = "src/sm_tools/cleanroom/shell/adjusted_vectors_run.py"
@@ -157,21 +82,6 @@ reason = "the adjusted vectors' shell prints each domain's verdicts and the refu
 path = "src/sm_tools/ci/shell/mtimes.py"
 rule = "print"
 reason = "the build dating shell prints the line the core makes for what it touched"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/mtimes.py"
-rule = "suspicious-subprocess-import"
-reason = "runs git by name from PATH with fixed arguments to list, compare and fetch commits"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/mtimes.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs git by name from PATH with fixed arguments to list, compare and fetch commits"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/mtimes.py"
-rule = "start-process-with-partial-path"
-reason = "runs git by name from PATH with fixed arguments to list, compare and fetch commits"
 
 
 [[exception]]

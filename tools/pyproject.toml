@@ -55,8 +55,8 @@ dev = [
 required-version = ">=0.13"
 
 [tool.uv.sources]
-checks = { git = "https://github.com/JimLundin/standards", subdirectory = "checks", rev = "7f9233426797c730d0e8922277abb6d7df560340" }
-ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "7f9233426797c730d0e8922277abb6d7df560340" }
+checks = { git = "https://github.com/JimLundin/standards", subdirectory = "checks", rev = "d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" }
+ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "5abb036c35288b33ac47004e92df63e5fd9a7d7f" }
 
 [tool.importlinter]

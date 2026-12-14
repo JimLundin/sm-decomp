@@ -2,7 +2,6 @@ import contextlib
 import fcntl
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -11,6 +10,7 @@ from functools import partial
 from pathlib import Path
 lazy from collections.abc import Generator, Iterator, Mapping, Sequence
 
+from checks.runtime import process
 from checks.runtime.git import git
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok, each, partitioned
@@ -380,7 +380,7 @@ def capped(path: Path, repo: Path, seed: Path) -> str | None:
     available: list[BuildUsage] = []
     for checkout in targets:
         with contextlib.suppress(
-            OSError, subprocess.CalledProcessError, LandingError
+            OSError, process.CalledProcessError, LandingError
         ):
             available.append(build_usage(checkout, repo, lane=True))
     return refusal(reason, available)
@@ -496,20 +496,16 @@ def build_seed(seed: Path) -> int:
     if place is None:
         return 1
     rust, _ = gated(str(place), "origin/main")
-    _ = subprocess.run(rust, cwd=seed, check=True)
-    _ = subprocess.run(
-        SEED_BUILD,
-        cwd=seed,
+    _ = process.streamed(*rust, cwd=str(seed), check=True)
+    _ = process.streamed(
+        *SEED_BUILD,
+        cwd=str(seed),
         check=True,
         env=os.environ | {"CARGO_PROFILE_TEST_OPT_LEVEL": "3"},
     )
     (seed / SEEDED).touch()
-    size = subprocess.run(
-        ("du", "-sh", str(seed / "target")),
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    size = process.run("du", "-sh", str(seed / "target"))
+    size.check_returncode()
     short = git(str(seed), "rev-parse", "--short", "HEAD").stdout.strip()
     print(seed_built(short, size.stdout))
     return 0
@@ -568,14 +564,8 @@ def home_environment() -> dict[str, str] | None:
     if os.environ.get("GH_TOKEN"):
         return None
     try:
-        done = subprocess.run(
-            (GH, "auth", "token"),
-            capture_output=True,
-            text=True,
-            timeout=GH_SECONDS,
-            check=False,
-        )
-    except OSError, subprocess.TimeoutExpired:
+        done = process.run(GH, "auth", "token", timeout=GH_SECONDS)
+    except OSError, process.TimedOutError:
         return None
     token = done.stdout.strip()
     return {**os.environ, "GH_TOKEN": token} if token else None
@@ -586,16 +576,13 @@ def home(
 ) -> Result[None, str]:
     named = " ".join(command[:3])
     try:
-        done = subprocess.run(
-            command,
-            cwd=Path.home() / "projects",
+        done = process.run(
+            *command,
+            cwd=str(Path.home() / "projects"),
             env=environment,
-            capture_output=True,
-            text=True,
             timeout=GH_SECONDS,
-            check=False,
         )
-    except subprocess.TimeoutExpired:
+    except process.TimedOutError:
         return Err(f"{named} timed out after {GH_SECONDS} s")
     except OSError as error:
         return Err(f"{named} could not start: {error}")

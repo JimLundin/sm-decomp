@@ -3,13 +3,13 @@ from dataclasses import dataclass
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime.git import git
 from std.collections import FrozenOrderedDict
 from std.result import Err, Ok
 lazy from checks.runtime.git import Repository
 
 from sm_tools.ci.core.trend import Figures, noted
 from sm_tools.ci.shell.figures import opened, record, run
-from sm_tools.lane.shell.land import output
 
 FIXTURE_GIT = FrozenOrderedDict.of({
     "GIT_AUTHOR_NAME": "fixture",
@@ -36,9 +36,11 @@ class Pushed:
     commit: str
 
     def on_origin(self) -> str:
-        return output(
-            self.origin, "notes", f"--ref={NOTES}", "show", self.commit
+        note = git(
+            str(self.origin), "notes", f"--ref={NOTES}", "show", self.commit
         )
+        note.check_returncode()
+        return note.stdout.strip()
 
 
 def at(root: Path) -> Repository:
@@ -48,8 +50,10 @@ def at(root: Path) -> Repository:
 
 
 def noted_on_origin(clone: Path, message: str) -> None:
-    _ = output(clone, "notes", f"--ref={NOTES}", "add", "-f", "-m", message)
-    _ = output(clone, "push", "-q", "origin", NOTES)
+    git(
+        str(clone), "notes", f"--ref={NOTES}", "add", "-f", "-m", message
+    ).check_returncode()
+    git(str(clone), "push", "-q", "origin", NOTES).check_returncode()
 
 
 @pytest.fixture
@@ -57,15 +61,25 @@ def pushed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pushed:
     for name, value in FIXTURE_GIT.items():
         monkeypatch.setenv(name, value)
     origin = tmp_path / "origin.git"
-    _ = output(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(
+        str(tmp_path), "init", "-q", "--bare", "-b", "main", str(origin)
+    ).check_returncode()
     seeded = tmp_path / "seeded"
-    _ = output(tmp_path, "init", "-q", "-b", "main", str(seeded))
-    _ = output(seeded, "commit", "-q", "--allow-empty", "-m", "pushed")
-    _ = output(seeded, "push", "-q", str(origin), "main")
+    git(
+        str(tmp_path), "init", "-q", "-b", "main", str(seeded)
+    ).check_returncode()
+    git(
+        str(seeded), "commit", "-q", "--allow-empty", "-m", "pushed"
+    ).check_returncode()
+    git(str(seeded), "push", "-q", str(origin), "main").check_returncode()
     clones = (tmp_path / "ours", tmp_path / "theirs")
     for clone in clones:
-        _ = output(tmp_path, "clone", "-q", str(origin), str(clone))
-    return Pushed(origin, *clones, output(seeded, "rev-parse", "HEAD"))
+        git(
+            str(tmp_path), "clone", "-q", str(origin), str(clone)
+        ).check_returncode()
+    head = git(str(seeded), "rev-parse", "HEAD")
+    head.check_returncode()
+    return Pushed(origin, *clones, head.stdout.strip())
 
 
 def test_a_pushed_commit_gets_its_figures_once(pushed: Pushed) -> None:

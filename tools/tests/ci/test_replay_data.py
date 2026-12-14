@@ -11,6 +11,7 @@ from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
+from checks.runtime.process import streamed
 from std.result import Err, Ok
 
 from sm_tools.ci.core.replay_data import (
@@ -22,7 +23,7 @@ from sm_tools.ci.core.replay_data import (
     encrypting,
 )
 from sm_tools.ci.shell import replay_data
-from sm_tools.ci.shell.replay_data import cipher_env, fetch, pack, run, sha256
+from sm_tools.ci.shell.replay_data import cipher_env, fetch, pack, sha256
 from sm_tools.shell.checkout import ROOT
 
 ROM = b"a test ROM, not the game"
@@ -59,7 +60,11 @@ class Layout:
                 data = b"x" * member.size if member.isfile() else b""
                 archive.addfile(member, io.BytesIO(data) if data else None)
         asset = self.root / "asset.enc"
-        run(encrypting(str(plain), str(asset)), cipher_env(self.rom, PINS.rom))
+        _ = streamed(
+            *encrypting(str(plain), str(asset)),
+            env=cipher_env(self.rom, PINS.rom),
+            check=True,
+        )
         return asset
 
     def fetch(self, asset: Path, sealed: Path | None = None) -> None:
@@ -83,10 +88,11 @@ def layout(tmp_path: Path) -> Layout:
 def forbid_tools(monkeypatch: pytest.MonkeyPatch) -> list[Sequence[str]]:
     ran: list[Sequence[str]] = []
 
-    def record(command: Sequence[str], _env: Mapping[str, str]) -> None:
+    def record(*command: str, **_: Mapping[str, str] | bool) -> int:
         ran.append(command)
+        return 0
 
-    monkeypatch.setattr(replay_data, "run", record)
+    monkeypatch.setattr(replay_data, "streamed", record)
     return ran
 
 
@@ -113,7 +119,9 @@ def test_sealed_rom_is_decrypted_with_its_key_before_the_install(
     sealed = tmp_path / "payload.enc"
     monkeypatch.setenv("SM_ROM_KEY", "a test key")
     seal = (*ROM_CIPHER, "-salt", "-in", str(files.rom))
-    run((*seal, "-out", str(sealed)), {"SM_ROM_KEY": "a test key"})
+    _ = streamed(
+        *seal, "-out", str(sealed), env={"SM_ROM_KEY": "a test key"}, check=True
+    )
     files.rom.unlink()
     files.fetch(asset, sealed)
     assert files.rom.read_bytes() == ROM

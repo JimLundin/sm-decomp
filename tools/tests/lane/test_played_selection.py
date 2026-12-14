@@ -3,10 +3,10 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime import process
 from std.collections import FrozenOrderedDict
 
 from sm_tools.lane.shell.played_selection import played_jobs
-from sm_tools.shell import process
 from sm_tools.shell.engine_runner import Selection, run_selection
 from tests.receipts import saved_receipt
 lazy from sm_tools.core.engine_runner import Receipt
@@ -41,7 +41,7 @@ def test_reviewed_selection_requires_the_exact_test_to_finish(
             f'[ "$1" = "{TEST}" ] && [ "$2" = --exact ] && [ "$3" = --ignored ] && [ "$6" = --nocapture ] || exit 7',
             '[ "$SM_PLAYED" = "row-a row-b/1-3" ] || exit 8',
             '[ "$PWD" = "$CHECKOUT/crates/verify" ] || exit 9',
-            'printf "%s\\n" "PLAYED row-a/0-5 held=4 reviewed held=4 HOLDS"',
+            'printf "%s\\n" "PLAYED row-a/0-5 held=4 reviewed held=4 HOLDS" >&2',
             f"printf '%s' '{harness}'",
             f"exit {status}",
         )),
@@ -116,21 +116,25 @@ def run(
     }
 
     def cargo(
-        command: Sequence[str],
-        *,
-        cwd: Path,
-        environment: Mapping[str, str] | None = None,
-    ) -> process.Finished:
-        assert cwd == root
+        *command: str,
+        cwd: str,
+        check: bool = False,
+        env: Mapping[str, str] | None = None,
+    ) -> process.CompletedProcess[bytes]:
+        assert cwd == str(root)
         _, verb, *_ = command
         if verb == "metadata":
+            assert check
             metadata = {
                 "packages": [
                     {"id": package, "manifest_path": str(verify / "Cargo.toml")}
                 ]
             }
-            return process.Finished(0, json.dumps(metadata).encode(), b"")
-        assert environment is not None
+            return process.CompletedProcess(
+                command, 0, json.dumps(metadata).encode(), b""
+            )
+        assert not check
+        assert env is not None
         assert verb == ("build" if diagnostic else "test")
         assert ("--bin" if diagnostic else "--lib") in command
         artifact = {
@@ -143,9 +147,11 @@ def run(
             "profile": {"test": not diagnostic},
             "executable": str(binary),
         }
-        return process.Finished(0, json.dumps(artifact).encode(), b"")
+        return process.CompletedProcess(
+            command, 0, json.dumps(artifact).encode(), b""
+        )
 
-    monkeypatch.setattr(process, "run", cargo)
+    monkeypatch.setattr(process, "output", cargo)
     jobs = played_jobs(root, selectors, environment, diagnostic=diagnostic)
     logs: list[str] = []
     output = root / "receipt.toml"

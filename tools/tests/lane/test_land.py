@@ -6,6 +6,7 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime.git import git
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.lane.core.land import (
@@ -17,7 +18,14 @@ from sm_tools.lane.core.land import (
 )
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.github import ci_run
-from sm_tools.lane.shell.land import Landing, output, pick
+from sm_tools.lane.shell.land import Landing, pick
+
+
+def output(repo: Path, *arguments: str) -> str:
+    done = git(str(repo), *arguments)
+    done.check_returncode()
+    return done.stdout.strip()
+
 
 RECORDING = FrozenList((
     FrozenList(("git", "notes", "--ref=checks", "add", "-f", "-m", "a pass")),
@@ -218,7 +226,9 @@ def runs(*rows: tuple[str, str, str, str]) -> str:
     return json.dumps([dict(zip(keys, row, strict=True)) for row in rows])
 
 
-def test_lands_lanes_and_removes_only_landed_ones(fixture: Fixture) -> None:
+def test_lands_lanes_and_removes_only_landed_ones(
+    fixture: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
     first = fixture.lane("lane/a", "main", "a1.txt", "a2.txt")
     stacked = fixture.lane("lane/b", "lane/a", "b.txt")
     dirty = fixture.lane("lane/c", "main", "c.txt")
@@ -226,12 +236,20 @@ def test_lands_lanes_and_removes_only_landed_ones(fixture: Fixture) -> None:
     moved = fixture.lane("lane/d", "main", "d.txt")
     github = FakeGitHub(fixture.repo)
     _ = commit(moved, "unpushed.txt")
+    _ = output(fixture.repo, "config", "user.name", "Landing operator")
+    _ = output(fixture.repo, "config", "user.email", "operator@invalid")
+    monkeypatch.delenv("GIT_COMMITTER_NAME")
+    monkeypatch.delenv("GIT_COMMITTER_EMAIL")
     code, out = fixture.run_land(
         "batch", ("lane/a", "lane/b", "lane/c", "lane/d"), github
     )
     assert code == 0, out
     landed = output(fixture.origin, "log", "--format=%s", "main").split()
     assert landed == ["d.txt", "c.txt", "b.txt", "a2.txt", "a1.txt", "base.txt"]
+    committers = output(
+        fixture.origin, "log", "-2", "--format=%cn <%ce>", "main"
+    ).splitlines()
+    assert committers == ["Landing operator <operator@invalid>"] * 2
     assert github.comments == [1]
     assert not (first.exists())
     assert not (stacked.exists())
@@ -381,8 +399,7 @@ def test_a_landing_prints_its_milestone_running_total(fixture: Fixture) -> None:
     assert code == 0, out
     assert github.milestones == [5]
     assert (
-        f"milestone 5: engine 60282 → 60280 since {START}, running -2;"
-        " this landing +2"
+        f"milestone 5: engine 60282 → 60280 since {START}, running -2; this landing +2"
     ) in out
 
 

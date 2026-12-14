@@ -1,8 +1,10 @@
 lazy from collections.abc import Callable
+lazy from pathlib import Path
 
 from std.decode import decoded_json
 from std.result import Err, Ok
 from std.schema import Malformed
+lazy from checks.runtime.process import CompletedProcess
 lazy from std.result import Result
 
 
@@ -24,3 +26,13 @@ def decoded[T](
             return value
         case Err(malformed):
             raise refusal(malformed.at(origin).message)
+
+
+def command_text(
+    result: CompletedProcess[bytes], program: str, root: Path
+) -> str:
+    if result.returncode:
+        errors = result.stderr.decode("utf-8", errors="replace")
+        message = f"{program} in {root}: {errors}"
+        raise SystemExit(message)
+    return result.stdout.decode("utf-8", errors="replace")

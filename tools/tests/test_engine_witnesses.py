@@ -3,6 +3,8 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime import process
+from checks.runtime.process import CompletedProcess
 from checks.runtime.process import run as run_process
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.runtime.process import ProcessResult
@@ -10,7 +12,7 @@ lazy from checks.runtime.process import ProcessResult
 from sm_tools.ci.core.witnesses import failures, verdict_without_output
 from sm_tools.ci.shell import witnesses
 from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
-from sm_tools.shell import engine_runner, process, run_context
+from sm_tools.shell import engine_runner, run_context
 from tests.receipts import saved_receipt, witness_detail
 lazy from sm_tools.core.engine_runner import BuildGroup
 
@@ -80,13 +82,17 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     built: list[BuildGroup] = []
 
     def libtest(
-        _binary: Path, _cwd: Path, _environment: Mapping[str, str], *args: str
-    ) -> process.Finished:
+        executable: str, *args: str, cwd: str, env: Mapping[str, str]
+    ) -> CompletedProcess[bytes]:
+        assert Path(executable).is_file()
+        assert cwd == str(verify)
+        assert env.get("SM_WITNESS_TEST") == "selected"
         commands.append(FrozenList(args))
         first, *_ = args
         if first == "--list":
             listing = "\n".join(f"{name}: test" for name in case.listed)
-            return process.Finished(
+            return CompletedProcess(
+                args,
                 0,
                 f"{listing}\n\n{len(case.listed)} tests, 0 benchmarks\n".encode(),
                 b"",
@@ -97,7 +103,8 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
             f"test result: {verdict}. {int(exit_code == 0)} passed; "
             f"{int(exit_code != 0)} failed; 0 ignored; 0 measured; 0 filtered out;"
         )
-        return process.Finished(
+        return CompletedProcess(
+            args,
             exit_code,
             f"test {first} ... {verdict}\nfixture contents\n{summary}\n".encode(),
             b"fixture contents",
@@ -118,9 +125,10 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
 
     output = tmp_path / "receipt.toml"
     monkeypatch.setenv("SM_RUN_RECEIPT", str(output))
+    monkeypatch.setenv("SM_WITNESS_TEST", "selected")
     monkeypatch.setattr(witnesses, "ROOT", tmp_path)
     monkeypatch.setattr(witnesses, "workspace_packages", metadata)
-    monkeypatch.setattr(witnesses, "libtest", libtest)
+    monkeypatch.setattr(process, "output", libtest)
     monkeypatch.setattr(engine_runner, "build", build)
     monkeypatch.setattr(run_context, "git", revision)
     assert witnesses.run((case.target,) if case.target else ()) == case.status

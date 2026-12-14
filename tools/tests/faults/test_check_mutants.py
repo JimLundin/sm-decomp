@@ -6,6 +6,9 @@ from pathlib import Path, PurePosixPath
 lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 
 import pytest
+from checks.runtime import process
+from checks.runtime.git import git
+from checks.runtime.process import CalledProcessError, CompletedProcess
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
@@ -40,7 +43,7 @@ from sm_tools.faults.shell.check_mutants import (
     scratch_files,
     sync_tree,
 )
-from sm_tools.shell import process, repository_data, run
+from sm_tools.shell import repository_data, run
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import ArtifactSelectionError
 from tests.faults.outcomes import outcome
@@ -301,11 +304,14 @@ def finishing(
 ) -> None:
     stdout = "\n".join(json.dumps(row) for row in rows).encode()
 
-    def finished(command: Sequence[str], *, cwd: Path) -> process.Finished:
-        assert cwd.is_dir()
+    def finished(
+        *command: str, cwd: str, check: bool = False
+    ) -> CompletedProcess[bytes]:
+        assert Path(cwd).is_dir()
         _, verb, *_ = command
         if verb == "metadata":
-            package = cwd / "crates/verify"
+            assert check
+            package = Path(cwd) / "crates/verify"
             metadata = {
                 "packages": [
                     {
@@ -314,10 +320,13 @@ def finishing(
                     }
                 ]
             }
-            return process.Finished(0, json.dumps(metadata).encode(), b"")
-        return process.Finished(status, stdout, b"")
+            return CompletedProcess(
+                command, 0, json.dumps(metadata).encode(), b""
+            )
+        assert not check
+        return CompletedProcess(command, status, stdout, b"")
 
-    monkeypatch.setattr(process, "run", finished)
+    monkeypatch.setattr(process, "output", finished)
 
 
 def test_build_failure_cannot_execute_a_stale_artifact(
@@ -326,7 +335,7 @@ def test_build_failure_cannot_execute_a_stale_artifact(
     stale = tmp_path / "replay"
     _ = stale.write_bytes(b"stale executable")
     finishing(monkeypatch, 101, (artifact(tmp_path, stale),))
-    with pytest.raises(process.CommandError):
+    with pytest.raises(CalledProcessError):
         _ = build_executable(tmp_path, target=tmp_path / "build")
 
 
@@ -375,7 +384,7 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
     warning = {"reason": "compiler-message", "message": {"level": "warning"}}
     finishing(monkeypatch, 101, (warning, error))
     fault = Fault("sample", "audio", "src/lib.rs", "y", "x", "audio/case")
-    with pytest.raises(process.CommandError):
+    with pytest.raises(CalledProcessError):
         _ = build_executable(
             tmp_path, target=tmp_path / "build", faults=(fault,)
         )
@@ -387,15 +396,15 @@ def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
     tmp_path: Path,
 ) -> None:
     root = tmp_path / "repository"
-    _ = process.checked(("git", "init", "-q", str(root)), cwd=tmp_path)
+    git(str(tmp_path), "init", "-q", str(root)).check_returncode()
     tracked = root / "tracked.rs"
     absent = root / "absent.rs"
     _ = tracked.write_bytes(b"initial\n")
     _ = absent.write_bytes(b"initial\n")
-    _ = process.checked(("git", "add", "tracked.rs", "absent.rs"), cwd=root)
+    git(str(root), "add", "tracked.rs", "absent.rs").check_returncode()
     _ = tracked.write_bytes(b"dirty\r\n")
     absent.unlink()
-    untracked = root / "config.toml"
+    untracked = root / os.fsdecode(b"config\xff\r.toml")
     _ = untracked.write_bytes(b"input\n")
     inputs = capture(root)
     _ = inputs.check(root)

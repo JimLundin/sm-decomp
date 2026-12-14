@@ -1,9 +1,9 @@
 import os
-import subprocess
 import sys
 from pathlib import Path
 
 from checks.runtime.git import git
+from checks.runtime.process import DEVNULL, TimeoutExpired, streamed
 from std.collections import FrozenList
 
 from sm_tools.ci.core.mtimes import (
@@ -58,16 +58,22 @@ def has_commit(root: Path, commit: str) -> bool:
 
 def fetched(root: Path, commit: str, timeout: float) -> bool:
     try:
-        _ = subprocess.run(
-            ("git", "fetch", "-q", "--no-tags", "--depth=1", "origin", commit),
+        _ = streamed(
+            "git",
+            "fetch",
+            "-q",
+            "--no-tags",
+            "--depth=1",
+            "origin",
+            commit,
             cwd=root,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdin=DEVNULL,
+            stdout=DEVNULL,
+            stderr=DEVNULL,
             timeout=timeout,
             check=False,
         )
-    except subprocess.TimeoutExpired:
+    except TimeoutExpired:
         return False
     return has_commit(root, commit)
 

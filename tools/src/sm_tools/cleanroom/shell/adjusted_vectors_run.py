@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Annotated, NotRequired, TypedDict, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from checks.runtime.process import CalledProcessError, output
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import validated
 from std.schema import Pattern
@@ -44,7 +45,7 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     without_vector_file,
 )
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
-from sm_tools.shell import engine_runner, process, repository_data, run_context
+from sm_tools.shell import engine_runner, repository_data, run_context
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import Job, JobResult
 
@@ -388,14 +389,14 @@ def passes(
     chosen = {VECTOR_FILE: str(vector_file)} if vector_file is not None else {}
     env = {**without_vector_file(os.environ), **chosen}
     try:
-        result = process.run(
-            test_command(str(executable), selection), cwd=cwd, environment=env
+        result = output(
+            *test_command(str(executable), selection), cwd=str(cwd), env=env
         )
     except OSError as error:
         message = "the test runner could not be launched"
         raise CannotProbeError(message) from error
     return completed_test(
-        result.stdout, result.status, LIBTEST_FAILED, selection
+        result.stdout, result.returncode, LIBTEST_FAILED, selection
     )
 
 
@@ -528,7 +529,7 @@ def build_requests(
             )
             for found in loaded
         )
-    except (OSError, TypeError, ValueError, process.CommandError) as error:
+    except (OSError, TypeError, ValueError, CalledProcessError) as error:
         raise CannotProbeError(str(error)) from error
     for found, request in zip(loaded, requests, strict=True):
         if requests.count(request) > 1:
@@ -580,7 +581,7 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
             environment=os.environ,
             inputs={"domains": ",".join(names)},
         )
-    except (OSError, ValueError, process.CommandError) as error:
+    except (OSError, ValueError, CalledProcessError) as error:
         raise CannotProbeError(str(error)) from error
     result = next(iter(results), 0)
     if isinstance(result, CannotProbeError):

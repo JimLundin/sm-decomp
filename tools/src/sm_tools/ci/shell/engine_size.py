@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 
+from checks.runtime.process import CalledProcessError, output
 from std.decode import decoded_toml
 
 from sm_tools.ci.core.engine_size import (
@@ -13,7 +14,6 @@ from sm_tools.ci.core.engine_size import (
     with_rust_names,
 )
 from sm_tools.shell.decoding import decoded
-from sm_tools.shell.process import CommandError, checked, run
 
 BUILD = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
 BINARY = Path("target/release/super-metroid")
@@ -22,21 +22,19 @@ USAGE = "usage: engine-size [--write]"
 DEMANGLE = ("c++filt", "--no-verbose", "--format=rust")
 
 
-def listed(*command: str) -> str:
-    return checked(command).decode("utf-8", errors="replace")
+def listed(table_option: str, binary: Path) -> str:
+    table = output("readelf", table_option, "--wide", str(binary), check=True)
+    return table.stdout.decode("utf-8", errors="replace")
 
 
 def read_elf(binary: Path) -> Elf:
-    found = readelf_symtab_functions(
-        listed("readelf", "--syms", "--wide", str(binary))
-    )
+    found = readelf_symtab_functions(listed("--syms", binary))
     names = "".join(f"{item.name}\n" for item in found).encode()
-    shown = checked(DEMANGLE, stdin=names).decode("utf-8", errors="replace")
+    demangled = output(*DEMANGLE, stdin=names, check=True)
+    shown = demangled.stdout.decode("utf-8", errors="replace")
     return Elf(
         binary.stat().st_size,
-        readelf_sections(
-            listed("readelf", "--section-headers", "--wide", str(binary))
-        ),
+        readelf_sections(listed("--section-headers", binary)),
         with_rust_names(found, shown.splitlines()),
     )
 
@@ -55,13 +53,14 @@ def engine_report(binary: Path, baseline: Path, *, write: bool) -> str:
 
 
 def build_report(*, write: bool) -> int:
-    return run(BUILD, capture_stderr=False).status or printed(write=write)
+    built = output(*BUILD, capture_stderr=False)
+    return built.returncode or printed(write=write)
 
 
 def printed(*, write: bool) -> int:
     try:
         print(engine_report(BINARY, BASELINE, write=write), end="")
-    except (OSError, ValueError, CommandError) as error:
+    except (OSError, ValueError, CalledProcessError) as error:
         print(f"engine-size: {error}", file=sys.stderr)
         return 1
     return 0

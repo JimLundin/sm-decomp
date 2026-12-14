@@ -2,11 +2,11 @@ import sys
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
+from checks.runtime.process import CalledProcessError, output
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.game_source import GAME, Place, report
 from sm_tools.shell import changes
-from sm_tools.shell.process import CommandError
 from sm_tools.shell.sources import rust_sources
 
 
@@ -34,7 +34,8 @@ def printed(findings: Sequence[str]) -> int:
 def command(
     usage: str, check: Callable[[Path, str], int], write: Callable[[Path], int]
 ) -> int:
-    root = Path(changes.git(Path(), "rev-parse", "--show-toplevel").strip())
+    toplevel = output("git", "rev-parse", "--show-toplevel", check=True)
+    root = Path(toplevel.stdout.decode().strip())
     try:
         match sys.argv[1:]:
             case ["--write"]:
@@ -44,6 +45,6 @@ def command(
             case _:
                 _ = sys.stderr.write(usage)
                 return 2
-    except CommandError as error:
+    except CalledProcessError as error:
         _ = sys.stderr.write(f"{error}\n")
         return 2
