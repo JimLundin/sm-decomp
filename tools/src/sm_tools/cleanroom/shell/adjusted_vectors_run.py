@@ -731,7 +731,7 @@ def check_domains(root: Path, *, names: Sequence[str]) -> int:
     try:
         receipt = run_context.execute(
             "vectors",
-            FrozenList(
+            jobs=FrozenList(
                 (
                     Job(
                         name=NAME,
