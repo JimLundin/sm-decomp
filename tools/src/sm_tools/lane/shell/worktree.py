@@ -546,7 +546,7 @@ def standards(top: Path) -> Path | None:
 def pinned_standards(top: Path) -> Path | None:
     config = top / "tools/pyproject.toml"
     try:
-        rev = read(config, Pyproject).tool.uv.sources.ordered.rev
+        rev = read(config, Pyproject).tool.uv.sources.checks.rev
     except (OSError, RepositoryDataError) as error:
         print(f"could not read the standards pin: {error}. Set {STANDARDS}.")
         return None

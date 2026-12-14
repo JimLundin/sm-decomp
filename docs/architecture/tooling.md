@@ -236,6 +236,13 @@ wrong seed frame. For adjustment metadata, compare probe ownership and selection
 run the missing and adjusted checks. Each conversion updates writers, readers, tests and references
 together. Frozen historical snapshots keep their original bytes and pins.
 
+## Effects in the Python tools
+
+A core function can use `std.collections`, return a `std.result.Result`, or build and compose
+a `std.effect.Effect`. Return the effect description to the shell. The shell supplies the
+services and executes it with `std.runtime.run` or `await`. The purity check reads a Git
+dependency's core layers and pure-module declarations at the revision in `tools/uv.lock`.
+
 ## Data validation
 
 The shell decodes TOML with `std.decode.decoded_toml` and JSON with `std.decode.decoded_json`.
