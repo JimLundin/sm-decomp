@@ -2081,9 +2081,6 @@ fn proposed(c: player::movement::Choice) -> (Pose, Vec<Effect>, bool) {
     (c.pose, c.effects.to_vec(), c.aim_step)
 }
 
-/// R-discovery-ordinary-pose as the discovery release: the outgoing actor's movement State
-/// keeps the proposal through publication and a checkpoint restore, nothing else of hers
-/// changes, and a new actor starts with none.
 #[test]
 fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
     let steps = file().pose_step;
