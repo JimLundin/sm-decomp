@@ -125,363 +125,248 @@ fn before(step: usize, hold: u16, count: Option<u16>) -> Cursor {
     }
 }
 
-fn program_r() -> Vec<Step<Letters>> {
-    vec![show('A', 1), signal(), repeat(0, 3), show('B', 4)]
+fn program_r() -> Program<Letters> {
+    Program(vec![show('A', 1), signal(), repeat(0, 3), show('B', 4)])
 }
 
-fn program_o() -> Vec<Step<Letters>> {
-    vec![show('A', 3), own(), repeat(0, 2), show('B', 2)]
+fn program_o() -> Program<Letters> {
+    Program(vec![show('A', 3), own(), repeat(0, 2), show('B', 2)])
 }
 
-/// What a case runs: the program's steps, the cursor it starts from and the owner it asks.
-struct Given {
-    steps: Vec<Step<Letters>>,
+/// Runs `program` from `cursor`, asking `owner`, and checks what it sees: the cursor after, the
+/// events handed out in order, and how many times the owner carried out its own step.
+fn case(
+    program: &Program<Letters>,
     cursor: Cursor,
-    owner: Answering,
-}
-
-/// What a case expects to see: the cursor after, the events handed out in order, and how many
-/// times the owner carried out its own step.
-struct Seen {
-    after: Option<Cursor>,
-    handed: &'static [Handed],
-    carried_out: u32,
-}
-
-fn case(given: Given, seen: &Seen) {
-    let Given {
-        steps,
-        cursor,
-        mut owner,
-    } = given;
-    let program = Program(steps);
-    let ran = run(cursor, &program, &mut owner);
-    assert_eq!(ran.after, seen.after, "the cursor after");
-    let handed_out: Vec<Handed> = ran.handed.iter().map(handed).collect();
-    assert_eq!(handed_out, seen.handed, "what was handed out");
-    assert_eq!(
-        owner.carried_out, seen.carried_out,
-        "times own was carried out"
-    );
+    mut owner: Answering,
+    (after, expected, carried_out): (Option<Cursor>, &[Handed], u32),
+) {
+    let ran = run(cursor, program, &mut owner);
+    assert_eq!(ran.after, after, "the cursor after");
+    let given: Vec<Handed> = ran.handed.iter().map(handed).collect();
+    assert_eq!(given, expected, "what was handed out");
+    assert_eq!(owner.carried_out, carried_out, "times own was carried out");
 }
 
 #[test]
 fn pr_go_on() {
     case(
-        Given {
-            steps: vec![show('A', 2), goto(0)],
-            cursor: on(0, 1, Some(1)),
-            owner: any(),
-        },
-        &Seen {
-            after: Some(on(0, 2, Some(1))),
-            handed: &[Handed::Show('A', 0)],
-            carried_out: 0,
-        },
+        &Program(vec![show('A', 2), goto(0)]),
+        on(0, 1, Some(1)),
+        any(),
+        (Some(on(0, 2, Some(1))), &[Handed::Show('A', 0)], 0),
     );
 }
 
 #[test]
 fn pr_go_on_past_end() {
     case(
-        Given {
-            steps: vec![show('A', 1), goto(5)],
-            cursor: on(0, 1, None),
-            owner: any(),
-        },
-        &Seen {
-            after: None,
-            handed: &[],
-            carried_out: 0,
-        },
+        &Program(vec![show('A', 1), goto(5)]),
+        on(0, 1, None),
+        any(),
+        (None, &[], 0),
     );
 }
 
 #[test]
 fn pr_past_last() {
     case(
-        Given {
-            steps: vec![show('A', 1)],
-            cursor: on(0, 1, None),
-            owner: any(),
-        },
-        &Seen {
-            after: None,
-            handed: &[],
-            carried_out: 0,
-        },
+        &Program(vec![show('A', 1)]),
+        on(0, 1, None),
+        any(),
+        (None, &[], 0),
     );
 }
 
 #[test]
 fn pr_never_holds() {
     case(
-        Given {
-            steps: vec![show('A', 1), goto(2), goto(1)],
-            cursor: on(0, 1, None),
-            owner: any(),
-        },
-        &Seen {
-            after: None,
-            handed: &[],
-            carried_out: 0,
-        },
+        &Program(vec![show('A', 1), goto(2), goto(1)]),
+        on(0, 1, None),
+        any(),
+        (None, &[], 0),
     );
 }
 
 #[test]
 fn pr_repeat_starts() {
     case(
-        Given {
-            steps: program_r(),
-            cursor: on(0, 1, None),
-            owner: any(),
-        },
-        &Seen {
-            after: Some(on(0, 1, Some(2))),
-            handed: &[Handed::Signal('s'), Handed::Show('A', 0)],
-            carried_out: 0,
-        },
+        &program_r(),
+        on(0, 1, None),
+        any(),
+        (
+            Some(on(0, 1, Some(2))),
+            &[Handed::Signal('s'), Handed::Show('A', 0)],
+            0,
+        ),
     );
 }
 
 #[test]
 fn pr_repeat_again() {
     case(
-        Given {
-            steps: program_r(),
-            cursor: on(0, 1, Some(2)),
-            owner: any(),
-        },
-        &Seen {
-            after: Some(on(0, 1, Some(1))),
-            handed: &[Handed::Signal('s'), Handed::Show('A', 0)],
-            carried_out: 0,
-        },
+        &program_r(),
+        on(0, 1, Some(2)),
+        any(),
+        (
+            Some(on(0, 1, Some(1))),
+            &[Handed::Signal('s'), Handed::Show('A', 0)],
+            0,
+        ),
     );
 }
 
 #[test]
 fn pr_repeat_last() {
     case(
-        Given {
-            steps: program_r(),
-            cursor: on(0, 1, Some(1)),
-            owner: any(),
-        },
-        &Seen {
-            after: Some(on(3, 4, None)),
-            handed: &[Handed::Signal('s'), Handed::Show('B', 3)],
-            carried_out: 0,
-        },
+        &program_r(),
+        on(0, 1, Some(1)),
+        any(),
+        (
+            Some(on(3, 4, None)),
+            &[Handed::Signal('s'), Handed::Show('B', 3)],
+            0,
+        ),
     );
 }
 
 #[test]
 fn pr_repeat_once() {
     case(
-        Given {
-            steps: vec![show('A', 1), repeat(0, 1), show('B', 4)],
-            cursor: on(0, 1, None),
-            owner: any(),
-        },
-        &Seen {
-            after: Some(on(2, 4, None)),
-            handed: &[Handed::Show('B', 2)],
-            carried_out: 0,
-        },
+        &Program(vec![show('A', 1), repeat(0, 1), show('B', 4)]),
+        on(0, 1, None),
+        any(),
+        (Some(on(2, 4, None)), &[Handed::Show('B', 2)], 0),
     );
 }
 
 #[test]
 fn pr_repeat_no_hold() {
     case(
-        Given {
-            steps: vec![show('A', 1), repeat(1, 65_535), show('B', 2)],
-            cursor: on(0, 1, None),
-            owner: any(),
-        },
-        &Seen {
-            after: Some(on(2, 2, None)),
-            handed: &[Handed::Show('B', 2)],
-            carried_out: 0,
-        },
+        &Program(vec![show('A', 1), repeat(1, 65_535), show('B', 2)]),
+        on(0, 1, None),
+        any(),
+        (Some(on(2, 2, None)), &[Handed::Show('B', 2)], 0),
     );
 }
 
 #[test]
 fn pr_spawn() {
     case(
-        Given {
-            steps: vec![show('A', 1), spawn(), show('B', 2)],
-            cursor: on(0, 1, None),
-            owner: any(),
-        },
-        &Seen {
-            after: Some(on(2, 2, None)),
-            handed: &[Handed::Spawn('x'), Handed::Show('B', 2)],
-            carried_out: 0,
-        },
+        &Program(vec![show('A', 1), spawn(), show('B', 2)]),
+        on(0, 1, None),
+        any(),
+        (
+            Some(on(2, 2, None)),
+            &[Handed::Spawn('x'), Handed::Show('B', 2)],
+            0,
+        ),
     );
 }
 
 #[test]
 fn pr_own_next() {
     case(
-        Given {
-            steps: program_o(),
-            cursor: on(0, 1, Some(1)),
-            owner: answering(Flow::Next),
-        },
-        &Seen {
-            after: Some(on(3, 2, None)),
-            handed: &[Handed::Show('B', 3)],
-            carried_out: 1,
-        },
+        &program_o(),
+        on(0, 1, Some(1)),
+        answering(Flow::Next),
+        (Some(on(3, 2, None)), &[Handed::Show('B', 3)], 1),
     );
 }
 
 #[test]
 fn pr_own_goto() {
     case(
-        Given {
-            steps: program_o(),
-            cursor: on(0, 1, None),
-            owner: answering(Flow::Goto(StepIndex(3))),
-        },
-        &Seen {
-            after: Some(on(3, 2, None)),
-            handed: &[Handed::Show('B', 3)],
-            carried_out: 1,
-        },
+        &program_o(),
+        on(0, 1, None),
+        answering(Flow::Goto(StepIndex(3))),
+        (Some(on(3, 2, None)), &[Handed::Show('B', 3)], 1),
     );
 }
 
 #[test]
 fn pr_own_hold() {
     case(
-        Given {
-            steps: program_o(),
-            cursor: on(0, 1, Some(1)),
-            owner: answers(Some(Flow::Hold(frames(5))), Holds::Twice),
-        },
-        &Seen {
-            after: Some(on(1, 5, Some(1))),
-            handed: &[],
-            carried_out: 1,
-        },
+        &program_o(),
+        on(0, 1, Some(1)),
+        answers(Some(Flow::Hold(frames(5))), Holds::Twice),
+        (Some(on(1, 5, Some(1))), &[], 1),
     );
 }
 
 #[test]
 fn pr_own_hold_counts() {
     case(
-        Given {
-            steps: program_o(),
-            cursor: on(1, 5, Some(1)),
-            owner: any(),
-        },
-        &Seen {
-            after: Some(on(1, 4, Some(1))),
-            handed: &[],
-            carried_out: 0,
-        },
+        &program_o(),
+        on(1, 5, Some(1)),
+        any(),
+        (Some(on(1, 4, Some(1))), &[], 0),
     );
 }
 
 #[test]
 fn pr_own_stay() {
     case(
-        Given {
-            steps: program_o(),
-            cursor: on(0, 1, Some(1)),
-            owner: answering(Flow::Stay),
-        },
-        &Seen {
-            after: Some(before(1, 1, Some(1))),
-            handed: &[],
-            carried_out: 1,
-        },
+        &program_o(),
+        on(0, 1, Some(1)),
+        answering(Flow::Stay),
+        (Some(before(1, 1, Some(1))), &[], 1),
     );
 }
 
 #[test]
 fn pr_own_stay_again() {
     case(
-        Given {
-            steps: program_o(),
-            cursor: before(1, 1, Some(1)),
-            owner: answering(Flow::Next),
-        },
-        &Seen {
-            after: Some(on(3, 2, None)),
-            handed: &[Handed::Show('B', 3)],
-            carried_out: 1,
-        },
+        &program_o(),
+        before(1, 1, Some(1)),
+        answering(Flow::Next),
+        (Some(on(3, 2, None)), &[Handed::Show('B', 3)], 1),
     );
 }
 
 #[test]
 fn pr_own_end() {
     case(
-        Given {
-            steps: program_o(),
-            cursor: on(0, 1, Some(1)),
-            owner: answering(Flow::End),
-        },
-        &Seen {
-            after: None,
-            handed: &[],
-            carried_out: 1,
-        },
+        &program_o(),
+        on(0, 1, Some(1)),
+        answering(Flow::End),
+        (None, &[], 1),
     );
 }
 
 #[test]
 fn pr_hold_by_owner() {
     case(
-        Given {
-            steps: vec![show('A', 1), show('B', 3)],
-            cursor: on(0, 1, None),
-            owner: answers(None, Holds::Twice),
-        },
-        &Seen {
-            after: Some(on(1, 6, None)),
-            handed: &[Handed::Show('B', 1)],
-            carried_out: 0,
-        },
+        &Program(vec![show('A', 1), show('B', 3)]),
+        on(0, 1, None),
+        answers(None, Holds::Twice),
+        (Some(on(1, 6, None)), &[Handed::Show('B', 1)], 0),
     );
 }
 
 #[test]
 fn pr_before_counts() {
     case(
-        Given {
-            steps: vec![signal(), show('A', 2)],
-            cursor: before(1, 3, None),
-            owner: any(),
-        },
-        &Seen {
-            after: Some(before(1, 2, None)),
-            handed: &[],
-            carried_out: 0,
-        },
+        &Program(vec![signal(), show('A', 2)]),
+        before(1, 3, None),
+        any(),
+        (Some(before(1, 2, None)), &[], 0),
     );
 }
 
 #[test]
 fn pr_showing_show() {
-    assert_eq!(Program(program_o()).showing(on(0, 2, None)), Some(&'A'));
+    assert_eq!(program_o().showing(on(0, 2, None)), Some(&'A'));
 }
 
 #[test]
 fn pr_showing_before() {
-    assert_eq!(Program(program_o()).showing(before(0, 1, None)), None);
+    assert_eq!(program_o().showing(before(0, 1, None)), None);
 }
 
 #[test]
 fn pr_showing_own() {
-    assert_eq!(Program(program_o()).showing(on(1, 5, Some(1))), None);
+    assert_eq!(program_o().showing(on(1, 5, Some(1))), None);
 }
 
 #[test]
