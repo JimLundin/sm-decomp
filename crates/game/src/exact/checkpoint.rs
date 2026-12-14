@@ -31,7 +31,14 @@ pub fn restore_seed(
     Ok(match content {
         ProductionContent::Escape(_) => ProductionSeed::Escape(decode(state)?),
         ProductionContent::Blackout(_) => ProductionSeed::Blackout(decode(state)?),
-        ProductionContent::IntroRooms(_) => ProductionSeed::IntroRooms(decode(state)?),
+        ProductionContent::IntroRooms(content) => {
+            let mut state: Box<crate::production::played::intro_rooms::Scoped> = decode(state)?;
+            state
+                .rooms
+                .restore_movement(&content.rooms)
+                .map_err(AdmissionFault::IntroRooms)?;
+            ProductionSeed::IntroRooms(state)
+        }
         ProductionContent::Flashback(_) => ProductionSeed::Flashback(decode(state)?),
         ProductionContent::Playback(_) => ProductionSeed::Playback(decode(state)?),
         ProductionContent::IntroMissiles(_) => ProductionSeed::IntroMissiles(decode(state)?),

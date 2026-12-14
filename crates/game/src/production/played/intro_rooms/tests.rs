@@ -79,4 +79,16 @@ fn movement_uses_the_fight_rooms_opened_marks() {
 
     let opened = content.open(super::Start::Fight, &mut actor).unwrap();
     assert_eq!(opened.one(first), Ok(Block::StandsFor(None)));
+
+    let actor = super::Actor::created(&player::intro_entry::Creation { energy: 99 }).unwrap();
+    let mut live = super::State::new(actor, None);
+    live.phase = Some(super::Phase::Played(super::Start::Fight));
+    live.movement_world_cache = Some(opened);
+    let saved = canonical::to_bytes(&live);
+    let mut restored: super::State = canonical::from_bytes(&saved).unwrap();
+    assert!(restored.movement_world_cache.is_none());
+    restored.restore_movement(&content).unwrap();
+    let restored_world = restored.movement_world_cache.as_ref().unwrap();
+    assert_eq!(restored_world.one(first), Ok(Block::StandsFor(None)));
+    assert_eq!(restored, live);
 }

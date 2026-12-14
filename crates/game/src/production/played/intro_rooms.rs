@@ -219,6 +219,14 @@ impl State {
         matches!(self.phase, Some(Phase::Pending(_)))
     }
 
+    pub(crate) fn restore_movement(&mut self, content: &Content) -> Result<(), Fault> {
+        self.movement_world_cache = self
+            .active()
+            .map(|room| content.open(room, &mut self.actor.room_actor()))
+            .transpose()?;
+        Ok(())
+    }
+
     pub fn start(
         &mut self,
         start: Start,
@@ -291,14 +299,14 @@ impl State {
         item_controls: ItemControls,
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
-        let actor = &mut self.actor;
         if self.movement_world_cache.is_none() {
-            self.movement_world_cache = Some(content.open(active, &mut actor.room_actor())?);
+            self.restore_movement(content)?;
         }
+        let actor = &mut self.actor;
         let world = self
             .movement_world_cache
             .as_ref()
-            .ok_or(Fault::Layout)?
+            .ok_or(Fault::Order)?
             .room();
         let mut activities = types::Set::default();
         activities[player::appearance::Activity::Cinematic] = true;
