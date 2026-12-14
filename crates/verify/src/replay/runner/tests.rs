@@ -1,4 +1,4 @@
-use super::execute;
+use super::CutReader;
 use crate::replay::{Sources, admission, index::Index, readers::ExpectedReader, result::Outcome};
 
 #[test]
@@ -147,14 +147,12 @@ fn native_expected_mutation_cannot_change_carried_production() {
     let mut reference = admission::admit(&case, &sources).unwrap();
     let mut altered = admission::admit(&case, &sources).unwrap();
     for admitted in [&mut reference, &mut altered] {
-        execute(
-            &case,
-            &mut admitted.inputs,
-            &mut admitted.expected,
-            &mut admitted.production,
-            &mut admitted.actual,
-            0,
-        )
+        CutReader {
+            case: &case,
+            inputs: &mut admitted.inputs,
+            expected: &mut admitted.expected,
+        }
+        .execute(&mut admitted.production, &mut admitted.actual, 0)
         .unwrap();
     }
     let ExpectedReader::Audio(tape) = &mut altered.expected else {
@@ -171,17 +169,15 @@ fn native_expected_mutation_cannot_change_carried_production() {
         .unwrap();
     observed.bytes[0] ^= 1;
     let field = observed.field.clone();
-    execute(
-        &case,
-        &mut reference.inputs,
-        &mut reference.expected,
-        &mut reference.production,
-        &mut reference.actual,
-        1,
-    )
+    CutReader {
+        case: &case,
+        inputs: &mut reference.inputs,
+        expected: &mut reference.expected,
+    }
+    .execute(&mut reference.production, &mut reference.actual, 1)
     .unwrap();
     assert!(
-        matches!(execute(&case, &mut altered.inputs, &mut altered.expected, &mut altered.production, &mut altered.actual, 1),
+        matches!(CutReader {case: &case, inputs: &mut altered.inputs, expected: &mut altered.expected}.execute(&mut altered.production, &mut altered.actual, 1),
         Err(Outcome::Difference { cut: 1, field: actual }) if actual == field)
     );
     assert!(altered.production.state().eq(reference.production.state()));

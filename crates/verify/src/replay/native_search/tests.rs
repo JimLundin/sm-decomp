@@ -99,10 +99,12 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         ..Sources::default()
     };
     let mut baseline = admission::admit(&case, &sources).unwrap();
-    runner::execute(
-        &case,
-        &mut baseline.inputs,
-        &mut baseline.expected,
+    runner::CutReader {
+        case: &case,
+        inputs: &mut baseline.inputs,
+        expected: &mut baseline.expected,
+    }
+    .execute(
         &mut baseline.production,
         &mut baseline.actual,
         case.end.cut_inclusive,
@@ -136,10 +138,12 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
             std::fs::write(path, "format = 0\n").unwrap();
         }
         let mut admitted = admission::admit(&case, &mutation_sources).unwrap();
-        let failure = runner::execute(
-            &case,
-            &mut admitted.inputs,
-            &mut admitted.expected,
+        let failure = runner::CutReader {
+            case: &case,
+            inputs: &mut admitted.inputs,
+            expected: &mut admitted.expected,
+        }
+        .execute(
             &mut admitted.production,
             &mut admitted.actual,
             case.end.cut_inclusive,
@@ -278,10 +282,12 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
         },
     )
     .unwrap();
-    runner::execute(
-        &case,
-        &mut admitted.inputs,
-        &mut admitted.expected,
+    runner::CutReader {
+        case: &case,
+        inputs: &mut admitted.inputs,
+        expected: &mut admitted.expected,
+    }
+    .execute(
         &mut admitted.production,
         &mut admitted.actual,
         case.end.cut_inclusive,
