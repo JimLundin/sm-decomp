@@ -50,16 +50,22 @@ def known(address: str) -> Lexicon:
 
 
 def classes(lex: Lexicon, src: str) -> FrozenList[Class]:
-    return FrozenList(finding.kind for finding in scan(lex, path="x.md", src=src))
+    return FrozenList(
+        finding.kind for finding in scan(lex, path="x.md", src=src)
+    )
 
 
 def test_the_clean_fixtures_pass(lexicon: Lexicon) -> None:
-    found = FrozenList(scan_path(lexicon, ROOT / "tools/cleanroom/scan_fixtures"))
+    found = FrozenList(
+        scan_path(lexicon, ROOT / "tools/cleanroom/scan_fixtures")
+    )
     assert not found
 
 
 def test_address_forms_are_caught(lexicon: Lexicon) -> None:
-    found = classes(lexicon, "Source::bank(0x12, 0x3456), $12:3456, $3456, bank $12")
+    found = classes(
+        lexicon, "Source::bank(0x12, 0x3456), $12:3456, $3456, bank $12"
+    )
     assert found.count(Class.ADDRESS_FORM) == 5
 
 
@@ -69,7 +75,10 @@ def test_routes_are_caught(lexicon: Lexicon) -> None:
 
 def test_every_route_is_found_by_the_lexicons_hash(lexicon: Lexicon) -> None:
     assert FrozenList(
-        Route(length=len(plain.encode()), hash=salted_hash(lexicon.salt, item=plain))
+        Route(
+            length=len(plain.encode()),
+            hash=salted_hash(lexicon.salt, item=plain),
+        )
         for plain in PLAIN_ROUTES
     ) == FrozenList(lexicon.routes)
     found = FrozenList(
@@ -81,22 +90,35 @@ def test_every_route_is_found_by_the_lexicons_hash(lexicon: Lexicon) -> None:
         )
         for plain in PLAIN_ROUTES
     )
-    assert found == FrozenList(((Class.ROUTE, plain),) for plain in PLAIN_ROUTES)
+    assert found == FrozenList(
+        ((Class.ROUTE, plain),) for plain in PLAIN_ROUTES
+    )
 
 
 def test_only_a_hit_the_start_did_not_hold_is_added() -> None:
     lex = known("AB12")
     start = "fn a() {}\n0xAB12\n"
-    assert not added(lex, path="x.rs", start=start, head="fn b() {}\n\n0xAB12\n")
+    assert not added(
+        lex, path="x.rs", start=start, head="fn b() {}\n\n0xAB12\n"
+    )
     grown = added(lex, path="x.rs", start=start, head="0xAB12\n0xAB12\n")
-    assert FrozenList(finding.kind for finding in grown) == (Class.ADDRESS_KNOWN,)
+    assert FrozenList(finding.kind for finding in grown) == (
+        Class.ADDRESS_KNOWN,
+    )
     assert len(added(lex, path="x.rs", start=None, head="0xAB12\n")) == 1
 
 
-def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -> None:
+def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -> (
+    None
+):
     lex = known("AB12")
     hits = FrozenOrderedDict(
-        (src, FrozenList((f.line, f.kind) for f in scan(lex, path="x.rs", src=src)))
+        (
+            src,
+            FrozenList(
+                (f.line, f.kind) for f in scan(lex, path="x.rs", src=src)
+            ),
+        )
         for src in (
             "0xAB12",
             "0xab12",
@@ -108,30 +130,32 @@ def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -
             "AB120",
         )
     )
-    assert hits == FrozenOrderedDict(
-        {
-            "0xAB12": ((1, Class.ADDRESS_KNOWN),),
-            "0xab12": ((1, Class.ADDRESS_KNOWN),),
-            "AB12": ((1, Class.ADDRESS_KNOWN),),
-            "7EAB12": ((1, Class.ADDRESS_KNOWN),),
-            "0xAB13": (),
-            "ab12_x": (),
-            "x.AB12": (),
-            "AB120": (),
-        }
-    )
+    assert hits == FrozenOrderedDict({
+        "0xAB12": ((1, Class.ADDRESS_KNOWN),),
+        "0xab12": ((1, Class.ADDRESS_KNOWN),),
+        "AB12": ((1, Class.ADDRESS_KNOWN),),
+        "7EAB12": ((1, Class.ADDRESS_KNOWN),),
+        "0xAB13": (),
+        "ab12_x": (),
+        "x.AB12": (),
+        "AB120": (),
+    })
 
 
 def test_a_lexicon_with_a_bad_hash_is_unreadable() -> None:
     assert parse_lexicon("s\n", addresses="zz\n", routes="") == "bad hash zz"
-    assert parse_lexicon("s\n", addresses="", routes="x 0a\n") == "bad route x 0a"
+    assert (
+        parse_lexicon("s\n", addresses="", routes="x 0a\n") == "bad route x 0a"
+    )
 
 
 def test_acquisition_errors_cannot_certify_clean_inputs(
     lexicon: Lexicon, tmp_path: Path
 ) -> None:
     with pytest.raises(UnreadableError):
-        _ = FrozenList(scan_path(lexicon, tmp_path / "missing-scanner-input.rs"))
+        _ = FrozenList(
+            scan_path(lexicon, tmp_path / "missing-scanner-input.rs")
+        )
 
 
 def test_binary_exclusion_is_only_for_discovered_non_source_members(
