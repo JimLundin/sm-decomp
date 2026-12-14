@@ -1812,6 +1812,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
         knockback,
         getaway: Getaway::Idle,
         getaway_release_speed: None,
+        pending_proposal: None,
     }
 }
 
@@ -2056,13 +2057,11 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
     };
     let mut misses = Vec::new();
     if let Some(ordinary) = &step.ordinary {
-        let proposed = moment
-            .ordinary_proposal(start)
-            .map(|p| p.map(|c| (c.pose, c.effects.to_vec(), c.aim_step)));
+        let formed = moment.ordinary_proposal(start).map(|p| p.map(proposed));
         let expected = Ok(ordinary.expected());
-        if proposed != expected {
+        if formed != expected {
             misses.push(format!(
-                "{id} ({}): ordinary proposal expected {expected:?}, actual {proposed:?}",
+                "{id} ({}): ordinary proposal expected {expected:?}, actual {formed:?}",
                 step.source
             ));
         }
@@ -2076,6 +2075,93 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
         ));
     }
     (!misses.is_empty()).then(|| misses.join("; "))
+}
+
+fn proposed(c: player::movement::Choice) -> (Pose, Vec<Effect>, bool) {
+    (c.pose, c.effects.to_vec(), c.aim_step)
+}
+
+/// R-discovery-ordinary-pose as the discovery release: the outgoing actor's movement State
+/// keeps the proposal through publication and a checkpoint restore, nothing else of hers
+/// changes, and a new actor starts with none.
+#[test]
+fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
+    let steps = file().pose_step;
+    let step = steps
+        .iter()
+        .find(|s| s.id == "R-discovery-ordinary-pose")
+        .expect("the discovery release's pose step");
+    assert!(
+        step.pad.is_empty() && step.pressed.is_empty() && !step.jump_pressed,
+        "the release reads a neutral pad"
+    );
+    let (met, _) = step.met.model();
+    assert!(!step.in_the_air(met), "she is released on the ground");
+    let expected = step.ordinary.as_ref().expect("a proposal").expected();
+    let pose = step.pose.pose();
+    let speed = step.speed_x.expect("her running speed");
+    let fresh = Samus::appears(Position { x: ZERO, y: ZERO }, pose.facing).samus;
+    assert_eq!(
+        fresh.pending_proposal, None,
+        "a new actor holds no proposal"
+    );
+    let mut samus = Samus {
+        pose,
+        run: Run {
+            speed: speed.size,
+            way: if speed.negative {
+                Side::Left
+            } else {
+                Side::Right
+            },
+            ..fresh.run
+        },
+        choices: Choices {
+            latest: pose,
+            before: Some(Pose {
+                action: Action::Still,
+                ..pose
+            }),
+        },
+        ..fresh
+    };
+    let entered = samus;
+    let items: Set<Item> = step.items.iter().map(|i| (i.model(), true)).collect();
+
+    let published = samus.hold_ordinary_proposal(items);
+    assert_eq!(
+        published.map(|p| p.map(proposed)),
+        Ok(expected.clone()),
+        "published"
+    );
+    let pending = samus.pending_proposal.expect("the proposal is held");
+    assert_eq!(pending.entry(), entered.pose, "the movement entry");
+    assert_eq!(
+        pending.proposal().map(|p| p.map(proposed)),
+        Ok(expected.clone())
+    );
+    assert_eq!(
+        Samus {
+            pending_proposal: None,
+            ..samus
+        },
+        entered,
+        "pose, motion, choice history and the rest of movement State hold"
+    );
+
+    let restored = restored_samus(&samus);
+    assert_eq!(restored, samus, "the held State restores whole");
+    let kept = restored.pending_proposal.expect("the restored proposal");
+    assert_eq!(kept.entry(), entered.pose);
+    assert_eq!(kept.proposal().map(|p| p.map(proposed)), Ok(expected));
+
+    let earlier = toml::to_string(&entered).unwrap();
+    assert!(!earlier.contains("pending_proposal"), "{earlier}");
+    assert_eq!(
+        restored_samus(&entered),
+        entered,
+        "an old checkpoint has none"
+    );
 }
 
 fn show_cell(cell: Cell) -> String {
@@ -3177,6 +3263,7 @@ impl GetawayTable {
             knockback: Knockback::spent(Side::of(pose.facing)),
             getaway,
             getaway_release_speed: self.release_speed.map(|speed| speed.0),
+            pending_proposal: None,
         }
     }
 }
@@ -4080,6 +4167,7 @@ impl WholeState {
             },
             getaway: self.getaway.model(),
             getaway_release_speed: self.release_speed.0,
+            pending_proposal: None,
             choices: Choices {
                 latest: self.choices.latest.0,
                 before: self.choices.before.pose(),

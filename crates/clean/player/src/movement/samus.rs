@@ -3,6 +3,7 @@ use crate::movement::collide::{Bounds, Moved, Probe, Stop};
 use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::JumpHeld;
 use crate::movement::knockback::Knockback;
+use crate::movement::pending::PendingProposal;
 use crate::movement::run::Run;
 use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::vertical::Vertical;
@@ -157,6 +158,9 @@ pub struct Samus {
     pub knockback: Knockback,
     pub getaway: Getaway,
     pub getaway_release_speed: Option<Fixed>,
+    /// An ordinary proposal her resolver hasn't taken up; a State saved without one has none.
+    #[serde(default)]
+    pub pending_proposal: Option<PendingProposal>,
 }
 
 impl Samus {
