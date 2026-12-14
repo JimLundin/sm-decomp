@@ -198,6 +198,7 @@ tier = "step"
 packages = ["verify"]
 paths = [
     "tools/src/sm_tools/ci/*/replay_selection.py",
+    "tools/src/sm_tools/shell/replay_binary.py",
     "tools/src/sm_tools/ci/*/check_replay_transition.py",
     "tools/src/sm_tools/ci/*/witnesses.py",
     "tools/src/sm_tools/core/**",
