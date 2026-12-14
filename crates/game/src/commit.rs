@@ -63,13 +63,16 @@ impl Video {
         let serviced = std::mem::take(&mut self.batch.vram);
         for transfer in &serviced {
             let (from, bytes) = write_vram(&mut self.memory.vram, transfer, graphics);
-            if let Some(channel) = self.dma.get_mut(VRAM_CHANNEL) {
-                channel.control = DmaControl::TO_TWO_REGISTERS;
-                channel.destination = BBusRegister::VramData;
-                channel.transferred(from, bytes);
-            }
+            self.record_vram_transfer(from, bytes);
         }
         serviced
+    }
+
+    fn record_vram_transfer(&mut self, from: BusAddress, bytes: usize) {
+        if let Some(channel) = self.dma.get_mut(VRAM_CHANNEL) {
+            channel.select_vram();
+            channel.transferred(from, bytes);
+        }
     }
 
     pub(crate) fn publish_standing_strips(&mut self, art: &StandingArt) -> StandingStrips {
@@ -84,32 +87,36 @@ impl Video {
         let Some(channel) = self.dma.get_mut(VRAM_CHANNEL) else {
             return StandingStrips::default();
         };
-        for (destinations, strips) in transfers {
-            for (to, strip) in destinations.into_iter().zip(strips) {
-                if let Some((strip, bytes)) =
-                    strip.and_then(|strip| art.uploads.get(&strip).map(|bytes| (strip, bytes)))
-                {
-                    channel.control = DmaControl::TO_TWO_REGISTERS;
-                    channel.destination = BBusRegister::VramData;
-                    write_words(&mut self.memory.vram, to, 1, words(bytes));
-                    channel.transferred(strip.from.into(), bytes.len());
-                }
-            }
+        let uploads = transfers
+            .into_iter()
+            .flat_map(|(to, strips)| to.into_iter().zip(strips));
+        for (to, strip) in uploads.filter_map(|(to, strip)| strip.map(|strip| (to, strip))) {
+            let Some(bytes) = art.uploads.get(&strip) else {
+                continue;
+            };
+            channel.select_vram();
+            write_words(&mut self.memory.vram, to, 1, words(bytes));
+            channel.transferred(strip.from.into(), bytes.len());
         }
         strips
     }
 
     pub fn transfer_samus_tiles(&mut self, sheet: &SpriteSheet, sources: &[BusAddress]) {
         let queued = self.batch.samus_tiles;
-        for (definition, destinations) in [
+        let uploads = [
             (queued.top, SAMUS_TOP_TILES),
             (queued.bottom, SAMUS_BOTTOM_TILES),
-        ] {
-            if let Some((upload, &source)) =
-                definition.and_then(|id| sheet.upload(id).zip(sources.get(usize::from(id.0))))
-            {
-                self.transfer_samus_half(upload, source, destinations);
-            }
+        ];
+        for (upload, source, destinations) in
+            uploads
+                .into_iter()
+                .filter_map(|(definition, destinations)| {
+                    let id = definition?;
+                    let (upload, &source) = sheet.upload(id).zip(sources.get(usize::from(id.0)))?;
+                    Some((upload, source, destinations))
+                })
+        {
+            self.transfer_samus_half(upload, source, destinations);
         }
     }
 
@@ -122,8 +129,7 @@ impl Video {
         let Some(channel) = self.dma.get_mut(VRAM_CHANNEL) else {
             return;
         };
-        channel.control = DmaControl::TO_TWO_REGISTERS;
-        channel.destination = BBusRegister::VramData;
+        channel.select_vram();
         let vram = &mut self.memory.vram;
         let mut transfer = |bytes: &[u8], source, to| {
             write_words(vram, to, 1, words(bytes));
@@ -155,6 +161,11 @@ fn words(bytes: &[u8]) -> impl Iterator<Item = u16> {
 }
 
 impl DmaChannel {
+    const fn select_vram(&mut self) {
+        self.control = DmaControl::TO_TWO_REGISTERS;
+        self.destination = BBusRegister::VramData;
+    }
+
     pub(crate) const fn upload_oam(&mut self) {
         self.control = DmaControl::TO_ONE_REGISTER;
         self.destination = BBusRegister::OamData;
