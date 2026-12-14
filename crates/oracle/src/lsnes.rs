@@ -19,18 +19,18 @@ const QUIT_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[must_use]
 pub fn executable() -> PathBuf {
-    std::env::var_os("SM_LSNES").map_or_else(
-        || {
-            std::env::var_os("PATH")
-                .and_then(|paths| {
-                    std::env::split_paths(&paths)
-                        .map(|directory| directory.join("lsnes"))
-                        .find(|path| path.is_file())
-                })
-                .unwrap_or_else(|| PathBuf::from("lsnes"))
-        },
-        PathBuf::from,
-    )
+    if let Some(path) = std::env::var_os("SM_LSNES") {
+        return path.into();
+    }
+    let found = std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths)
+            .map(|directory| directory.join("lsnes"))
+            .find(|path| path.is_file())
+    });
+    match found {
+        Some(path) => path,
+        None => PathBuf::from("lsnes"),
+    }
 }
 
 pub fn executable_sha256() -> std::io::Result<Sha256> {
@@ -110,23 +110,7 @@ impl Trace {
         let mut fields = line.split(' ');
         match fields.next()? {
             "cut" => Some(TraceLine::Cut),
-            "pc" => {
-                let pc = u32::from_str_radix(fields.next()?, 16).ok()?;
-                let v = fields.next()?.parse().ok()?;
-                let h = fields.next()?.parse().ok()?;
-                let peek = match fields.next() {
-                    Some(encoded) if encoded.len() == 8 => {
-                        u32::from_str_radix(encoded, 16).ok()?.to_be_bytes()
-                    }
-                    None if !need_peek || pc == rti => [0; 4],
-                    _ => return None,
-                };
-                Some(TraceLine::Hit(Hit {
-                    pc,
-                    beam: Beam { v, h },
-                    peek,
-                }))
-            }
+            "pc" => parse_hit(fields, need_peek, rti).map(TraceLine::Hit),
             _ => None,
         }
     }
@@ -134,21 +118,7 @@ impl Trace {
     fn take(&mut self, cut: Cut) -> Result<Vec<Hit>, Cause> {
         let text = std::fs::read(&self.log).map_err(|error| Cause::Record(error.to_string()))?;
         let text = String::from_utf8_lossy(text.get(self.read..).unwrap_or_default()).into_owned();
-        let mut lines = Vec::new();
-        let mut consumed = None;
-        let mut at = 0;
-        for line in text.split_inclusive('\n') {
-            at += line.len();
-            match Self::parse(line.trim_end(), self.peek, self.rti) {
-                Some(TraceLine::Hit(hit)) => lines.push(hit),
-                Some(TraceLine::Cut) => {
-                    consumed = Some(at);
-                    break;
-                }
-                None => return Err(Cause::Record("invalid trace line".into())),
-            }
-        }
-        let consumed = consumed.ok_or_else(|| Cause::Record("trace: no cut line".into()))?;
+        let (mut lines, consumed) = trace_hits(&text, self.peek, self.rti)?;
         self.read += consumed;
         if self.dangling
             && let Some(first) = lines.iter().position(|hit| hit.pc == self.rti)
@@ -156,10 +126,10 @@ impl Trace {
             self.dangling = false;
             lines.drain(..=first);
         }
-        if lines
-            .first()
-            .is_some_and(|hit| hit.pc == self.rti && hit.beam.v >= BOUNDARY_LINE)
-        {
+        if matches!(
+            lines.first(),
+            Some(hit) if hit.pc == self.rti && hit.beam.v >= BOUNDARY_LINE
+        ) {
             lines.remove(0);
         }
         let mut hits = std::mem::take(&mut self.carried);
@@ -170,6 +140,36 @@ impl Trace {
         hits.extend(lines.into_iter().filter(|hit| hit.pc != self.rti));
         Ok(hits)
     }
+}
+
+fn parse_hit(mut fields: std::str::Split<'_, char>, need_peek: bool, rti: u32) -> Option<Hit> {
+    let pc = u32::from_str_radix(fields.next()?, 16).ok()?;
+    let v = fields.next()?.parse().ok()?;
+    let h = fields.next()?.parse().ok()?;
+    let peek = match fields.next() {
+        Some(encoded) if encoded.len() == 8 => u32::from_str_radix(encoded, 16).ok()?.to_be_bytes(),
+        None if !need_peek || pc == rti => [0; 4],
+        _ => return None,
+    };
+    Some(Hit {
+        pc,
+        beam: Beam { v, h },
+        peek,
+    })
+}
+
+fn trace_hits(text: &str, need_peek: bool, rti: u32) -> Result<(Vec<Hit>, usize), Cause> {
+    let mut hits = Vec::new();
+    let mut consumed = 0;
+    for line in text.split_inclusive('\n') {
+        consumed += line.len();
+        match Trace::parse(line.trim_end(), need_peek, rti) {
+            Some(TraceLine::Hit(hit)) => hits.push(hit),
+            Some(TraceLine::Cut) => return Ok((hits, consumed)),
+            None => return Err(Cause::Record("invalid trace line".into())),
+        }
+    }
+    Err(Cause::Record("trace: no cut line".into()))
 }
 
 const BOUNDARY_LINE: u16 = 241;
@@ -199,7 +199,11 @@ fn nmi_rti(rom: &[u8]) -> Option<u32> {
     });
     let at = found.next()?;
     let last = u32::try_from(EPILOGUE.len() - 1).ok()?;
-    found.next().is_none().then_some(at + last)
+    if found.next().is_none() {
+        Some(at + last)
+    } else {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,7 +220,7 @@ impl core::str::FromStr for WramWord {
         let (offset, value) = text.split_once('=').ok_or_else(bad)?;
         let offset = u32::from_str_radix(offset, 16).map_err(|_| bad())?;
         let value = u16::from_str_radix(value, 16).map_err(|_| bad())?;
-        if usize::try_from(offset).map_or(true, |offset| offset + 1 >= WRAM) {
+        if !matches!(usize::try_from(offset), Ok(offset) if offset + 1 < WRAM) {
             return Err(format!("{text}: the word lies outside work RAM"));
         }
         Ok(Self { offset, value })
@@ -226,9 +230,10 @@ impl core::str::FromStr for WramWord {
 impl WramWord {
     pub fn read(self, wram: &[u8]) -> u16 {
         let at = usize::try_from(self.offset).unwrap_or(usize::MAX);
-        wram.get(at..)
-            .and_then(<[u8]>::first_chunk::<2>)
-            .map_or(0, |pair| u16::from_le_bytes(*pair))
+        match wram.get(at..).and_then(<[u8]>::first_chunk::<2>) {
+            Some(pair) => u16::from_le_bytes(*pair),
+            None => 0,
+        }
     }
 }
 
@@ -258,7 +263,7 @@ impl NativeSeed {
     fn read_checked(path: &Path, pins: Option<(Sha256, Option<Sha256>)>) -> Result<Self, String> {
         let state = std::fs::read(path)
             .map_err(|error| format!("native seed {}: {error}", path.display()))?;
-        if pins.is_some_and(|(pin, _)| Sha256::of(&state) != pin) {
+        if matches!(pins, Some((pin, _)) if Sha256::of(&state) != pin) {
             return Err(format!(
                 "{}: seed pin differs from the lock",
                 path.display()
@@ -270,7 +275,7 @@ impl NativeSeed {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => return Err(format!("{}: {error}", words_path.display())),
         };
-        if pins.is_some_and(|(_, pin)| bytes.as_deref().map(Sha256::of) != pin) {
+        if matches!(pins, Some((_, pin)) if bytes.as_deref().map(Sha256::of) != pin) {
             return Err(format!(
                 "{}: edit pin differs from the lock",
                 words_path.display()
@@ -310,9 +315,10 @@ impl NativeSeed {
     }
 
     pub fn apply(&self, lsnes: &mut Lsnes) -> Result<(), OracleError> {
-        self.words
-            .iter()
-            .try_for_each(|&word| lsnes.write_wram(word))
+        for &word in &self.words {
+            lsnes.write_wram(word)?;
+        }
+        Ok(())
     }
 }
 
@@ -322,6 +328,62 @@ pub const IDENTITY: OracleId = OracleId {
     patches: &[],
     fixes: &[],
 };
+
+fn configure_trace(
+    command: &mut Command,
+    watch: &[u32],
+    (rti, log): (u32, &Path),
+    peek: Option<u32>,
+) {
+    let list: Vec<String> = watch
+        .iter()
+        .chain([&rti])
+        .map(|address| format!("{address:06x}"))
+        .collect();
+    command
+        .env("OH_TRACE", list.join(","))
+        .env("OH_TRACE_LOG", log);
+    match peek {
+        Some(peek) => command.env("OH_TRACE_PEEK", format!("{peek:05x}")),
+        None => command.env_remove("OH_TRACE_PEEK"),
+    };
+}
+
+fn forward_replies(
+    stdout: std::process::ChildStdout,
+    sender: mpsc::Sender<std::io::Result<String>>,
+) {
+    for line in BufReader::new(stdout).lines() {
+        if sender.send(line).is_err() {
+            break;
+        }
+    }
+}
+
+fn announced_size(
+    replies: &Receiver<std::io::Result<String>>,
+    waited: Duration,
+) -> Result<usize, Cause> {
+    let deadline = Instant::now() + waited;
+    loop {
+        let line = match replies.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(Ok(line)) => line,
+            Ok(Err(error)) => return Err(Cause::Reply(error)),
+            Err(RecvTimeoutError::Disconnected) => return Err(Cause::Exited),
+            Err(RecvTimeoutError::Timeout) => return Err(Cause::Silent(waited)),
+        };
+        let Some(size) = line
+            .strip_prefix("R ")
+            .and_then(|rest| rest.split(' ').next())
+        else {
+            continue;
+        };
+        return size
+            .trim()
+            .parse()
+            .map_err(|_| Cause::Record(format!("announced {line}")));
+    }
+}
 
 impl Lsnes {
     pub fn open_watching(rom: &[u8], start: Start, addresses: &[u32]) -> Result<Self, OracleError> {
@@ -367,19 +429,7 @@ impl Lsnes {
         } else {
             let rti = nmi_rti(rom).ok_or(OracleError::Rom)?;
             let log = directory.join(TRACE_LOG);
-            let list: Vec<String> = watch
-                .iter()
-                .chain([&rti])
-                .map(|address| format!("{address:06x}"))
-                .collect();
-            command
-                .env("OH_TRACE", list.join(","))
-                .env("OH_TRACE_LOG", &log);
-            if let Some(peek) = peek {
-                command.env("OH_TRACE_PEEK", format!("{peek:05x}"));
-            } else {
-                command.env_remove("OH_TRACE_PEEK");
-            }
+            configure_trace(&mut command, watch, (rti, &log), peek);
             Some(Trace {
                 log,
                 read: 0,
@@ -409,13 +459,7 @@ impl Lsnes {
             return Err(OracleError::Rom);
         };
         let (sender, replies) = mpsc::channel();
-        std::thread::spawn(move || {
-            for line in BufReader::new(stdout).lines() {
-                if sender.send(line).is_err() {
-                    break;
-                }
-            }
-        });
+        std::thread::spawn(move || forward_replies(stdout, sender));
         Ok(Self {
             child,
             requests,
@@ -433,13 +477,11 @@ impl Lsnes {
     }
 
     fn directory() -> PathBuf {
-        let unique = format!(
-            "oracle-lsnes-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |elapsed| elapsed.as_nanos())
-        );
+        let elapsed = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+            Ok(elapsed) => elapsed.as_nanos(),
+            Err(_) => 0,
+        };
+        let unique = format!("oracle-lsnes-{}-{elapsed}", std::process::id());
         std::env::temp_dir().join(unique)
     }
 
@@ -480,10 +522,10 @@ impl Lsnes {
     }
 
     fn exit_report(&mut self) -> String {
-        let status = self
-            .child
-            .wait()
-            .map_or_else(|error| error.to_string(), |status| status.to_string());
+        let status = match self.child.wait() {
+            Ok(status) => status.to_string(),
+            Err(error) => error.to_string(),
+        };
         let tail = |name: &str| {
             let bytes = std::fs::read(self.directory.join(name)).unwrap_or_default();
             let text = String::from_utf8_lossy(&bytes);
@@ -526,27 +568,7 @@ impl Lsnes {
         } else {
             STEP_TIMEOUT
         };
-        let deadline = Instant::now() + waited;
-        let size = loop {
-            let line = match self
-                .replies
-                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-            {
-                Ok(Ok(line)) => line,
-                Ok(Err(error)) => return Err(self.fail(Cause::Reply(error))),
-                Err(RecvTimeoutError::Disconnected) => return Err(self.fail(Cause::Exited)),
-                Err(RecvTimeoutError::Timeout) => return Err(self.fail(Cause::Silent(waited))),
-            };
-            if let Some(size) = line
-                .strip_prefix("R ")
-                .and_then(|rest| rest.split(' ').next())
-            {
-                match size.trim().parse::<usize>() {
-                    Ok(size) => break size,
-                    Err(_) => return Err(self.fail(Cause::Record(format!("announced {line}")))),
-                }
-            }
-        };
+        let size = announced_size(&self.replies, waited).map_err(|cause| self.fail(cause))?;
         let bytes = match std::fs::read(self.directory.join("record.bin")) {
             Ok(bytes) if bytes.len() == size => bytes,
             Ok(bytes) => {
