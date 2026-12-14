@@ -41,7 +41,7 @@ impl AudioPacket {
             && valid_hash(&self.resources_sha256)
             && self.roster_files > 0
             && self.pins > 0
-            && usize::try_from(self.expiry_prefix_end).is_ok_and(|end| end < self.cuts)
+            && matches!(usize::try_from(self.expiry_prefix_end), Ok(end) if end < self.cuts)
     }
 }
 
@@ -131,6 +131,19 @@ struct Publication {
     at: Instant,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(from = "bool")]
+enum MusicReplyState {
+    Pending,
+    Clear,
+}
+
+impl From<bool> for MusicReplyState {
+    fn from(pending: bool) -> Self {
+        if pending { Self::Pending } else { Self::Clear }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Cut {
@@ -140,7 +153,7 @@ struct Cut {
     replies: [u8; 4],
     fields: Vec<SemanticObservation>,
     #[serde(rename = "pending_music")]
-    _pending_music: bool,
+    _pending_music: MusicReplyState,
 }
 
 #[derive(Deserialize)]
@@ -184,6 +197,23 @@ pub struct Seed {
     pub resident_music_reply: ResidentMusicReply,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum ReplayExtent {
+    ExpiryPrefix,
+    Complete,
+}
+
+impl From<bool> for ReplayExtent {
+    fn from(expire: bool) -> Self {
+        if expire {
+            Self::ExpiryPrefix
+        } else {
+            Self::Complete
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fixture {
@@ -193,7 +223,7 @@ struct Fixture {
     publications: Vec<Publication>,
     initial_replies: [u8; 4],
     cuts: Vec<Cut>,
-    expire: bool,
+    expire: ReplayExtent,
     aliases: Vec<Alias>,
     source_writer_masks: usize,
     masks: Vec<WriterMask>,
@@ -263,9 +293,8 @@ fn aliases_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
             .len()
             == aliases.len()
         && observed.iter().all(|expected| {
-            aliases.get(cue_name(expected.cue)).is_some_and(|actual| {
-                group(expected.group).ok() == Some(actual.group) && expected.byte == actual.byte
-            })
+            matches!(aliases.get(cue_name(expected.cue)),
+                Some(actual) if group(expected.group).ok() == Some(actual.group) && expected.byte == actual.byte)
         })
 }
 
@@ -294,7 +323,7 @@ pub fn load(
     packet: &AudioPacket,
 ) -> Result<(InputTape, ExpectedTape), ProviderFault> {
     let fixture = read(path, hash)?;
-    if fixture.expire && end > packet.expiry_prefix_end {
+    if fixture.expire == ReplayExtent::ExpiryPrefix && end > packet.expiry_prefix_end {
         return Err(ProviderFault::Admission(
             "expiry ends before the external repeat-count intervention",
         ));
@@ -373,11 +402,9 @@ fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {
 }
 
 fn within(cuts: &[Cut], index: usize, at: Instant) -> bool {
-    let after_previous = index
-        .checked_sub(1)
-        .and_then(|previous| cuts.get(previous))
-        .is_none_or(|previous| at > previous.at);
-    cuts.get(index).is_some_and(|cut| at <= cut.at) && after_previous
+    let previous = index.checked_sub(1).and_then(|previous| cuts.get(previous));
+    let after_previous = !matches!(previous, Some(previous) if at <= previous.at);
+    matches!(cuts.get(index), Some(cut) if at <= cut.at) && after_previous
 }
 
 fn turns(count: usize) -> Result<TurnCount, ProviderFault> {
@@ -413,40 +440,10 @@ fn frames(
         if number > end {
             break;
         }
-        let mut offers = Vec::new();
-        let mut service = None;
-        for &(line, byte, at) in writes
-            .iter()
-            .filter(|(_, _, at)| within(&fixture.cuts, index, *at))
-        {
-            service.get_or_insert(at);
-            if byte != 0 && byte != presented[line] {
-                let cue = fixture
-                    .aliases
-                    .iter()
-                    .find(|alias| group(alias.group).ok() == Some(line) && alias.byte == byte)
-                    .map(|alias| alias.cue)
-                    .ok_or(ProviderFault::Admission("unsupported presentation byte"))?;
-                if cue.group() != line {
-                    return Err(ProviderFault::Admission("cue group mismatch"));
-                }
-                offers.push(sound::Offer {
-                    cue,
-                    allowance: QueueAllowance::Fifteen,
-                    permission: OfferPermission::Enabled,
-                });
-            }
-            presented[line] = byte;
-        }
+        let (offers, service) = frame_offers(fixture, writes, index, &mut presented)?;
         let in_frame = |at: &&Instant| within(&fixture.cuts, index, **at);
         let effect = completed.iter().filter(in_frame).count();
-        let before = service.map_or(effect, |service| {
-            completed
-                .iter()
-                .filter(in_frame)
-                .filter(|at| **at < service)
-                .count()
-        });
+        let before = earlier_turns(&completed, in_frame, service, effect);
         let after = effect.saturating_sub(before);
         frames.push((
             number,
@@ -465,6 +462,60 @@ fn frames(
     Ok(frames)
 }
 
+fn frame_offers(
+    fixture: &Fixture,
+    writes: &[(SoundGroup, u8, Instant)],
+    index: usize,
+    presented: &mut enum_map::EnumMap<SoundGroup, u8>,
+) -> Result<(Vec<sound::Offer>, Option<Instant>), ProviderFault> {
+    let mut offers = Vec::new();
+    let mut service = None;
+    for &(line, byte, at) in writes
+        .iter()
+        .filter(|(_, _, at)| within(&fixture.cuts, index, *at))
+    {
+        service.get_or_insert(at);
+        if byte != 0 && byte != presented[line] {
+            let cue = presented_cue(&fixture.aliases, line, byte)?;
+            offers.push(sound::Offer {
+                cue,
+                allowance: QueueAllowance::Fifteen,
+                permission: OfferPermission::Enabled,
+            });
+        }
+        presented[line] = byte;
+    }
+    Ok((offers, service))
+}
+
+fn presented_cue(aliases: &[Alias], line: SoundGroup, byte: u8) -> Result<CueId, ProviderFault> {
+    let cue = aliases
+        .iter()
+        .find(|alias| group(alias.group).ok() == Some(line) && alias.byte == byte)
+        .map(|alias| alias.cue)
+        .ok_or(ProviderFault::Admission("unsupported presentation byte"))?;
+    if cue.group() != line {
+        return Err(ProviderFault::Admission("cue group mismatch"));
+    }
+    Ok(cue)
+}
+
+fn earlier_turns(
+    completed: &[Instant],
+    in_frame: impl FnMut(&&Instant) -> bool,
+    service: Option<Instant>,
+    effect: usize,
+) -> usize {
+    let Some(service) = service else {
+        return effect;
+    };
+    completed
+        .iter()
+        .filter(in_frame)
+        .filter(|at| **at < service)
+        .count()
+}
+
 fn expected(
     fixture: &Fixture,
     writes: &[(SoundGroup, u8, Instant)],
@@ -476,55 +527,69 @@ fn expected(
         if number > end {
             break;
         }
-        let published = |line: Line| {
-            fixture
-                .publications
-                .iter()
-                .filter(|publication| publication.line == line && publication.at <= cut.at)
-                .count()
-        };
-        let complete = published(Line::Group(SoundGroup::Contact));
-        let mut fields: Vec<_> = cut
-            .fields
-            .iter()
-            .map(|field| Observation::quantity(field.field.clone(), field.value))
-            .collect();
-        let semantic_count = fields.len();
-        let reply = |index: usize| cut.replies.get(index).copied().unwrap_or_default();
-        fields.push(Observation::quantity("audio.reply0", i64::from(reply(0))));
-        let mut replies = 1_usize;
-        for line in SoundGroup::IN_TURN_ORDER {
-            let index = slot(line);
-            if published(Line::Group(line)) == complete {
-                fields.push(Observation::quantity(
-                    format!("audio.reply{index}"),
-                    i64::from(reply(index)),
-                ));
-                replies = replies.saturating_add(1);
-            }
-            let written = writes
-                .iter()
-                .rfind(|(group, _, at)| *group == line && *at <= cut.at)
-                .map_or_else(
-                    || encode(&fixture.aliases, line, fixture.seed.requests[line]),
-                    |(_, byte, _)| Some(*byte),
-                )
-                .ok_or(ProviderFault::Admission("seed request alias"))?;
-            fields.push(Observation::quantity(
-                format!("audio.request{index}"),
-                i64::from(written),
-            ));
-        }
-        cuts.push((
-            number,
-            ExpectedCut {
-                fields,
-                semantic_count,
-                replies,
-            },
-        ));
+        cuts.push((number, expected_cut(fixture, writes, cut)?));
     }
     Ok(ExpectedTape { cuts })
+}
+
+fn expected_cut(
+    fixture: &Fixture,
+    writes: &[(SoundGroup, u8, Instant)],
+    cut: &Cut,
+) -> Result<ExpectedCut, ProviderFault> {
+    let published = |line: Line| {
+        fixture
+            .publications
+            .iter()
+            .filter(|publication| publication.line == line && publication.at <= cut.at)
+            .count()
+    };
+    let complete = published(Line::Group(SoundGroup::Contact));
+    let mut fields: Vec<_> = cut
+        .fields
+        .iter()
+        .map(|field| Observation::quantity(field.field.clone(), field.value))
+        .collect();
+    let semantic_count = fields.len();
+    let reply = |index: usize| cut.replies.get(index).copied().unwrap_or_default();
+    fields.push(Observation::quantity("audio.reply0", i64::from(reply(0))));
+    let mut replies = 1_usize;
+    for line in SoundGroup::IN_TURN_ORDER {
+        let index = slot(line);
+        if published(Line::Group(line)) == complete {
+            fields.push(Observation::quantity(
+                format!("audio.reply{index}"),
+                i64::from(reply(index)),
+            ));
+            replies = replies.saturating_add(1);
+        }
+        let written = request_byte(fixture, writes, cut.at, line)?;
+        fields.push(Observation::quantity(
+            format!("audio.request{index}"),
+            i64::from(written),
+        ));
+    }
+    Ok(ExpectedCut {
+        fields,
+        semantic_count,
+        replies,
+    })
+}
+
+fn request_byte(
+    fixture: &Fixture,
+    writes: &[(SoundGroup, u8, Instant)],
+    cut: Instant,
+    line: SoundGroup,
+) -> Result<u8, ProviderFault> {
+    if let Some((_, byte, _)) = writes
+        .iter()
+        .rfind(|(group, _, at)| *group == line && *at <= cut)
+    {
+        return Ok(*byte);
+    }
+    encode(&fixture.aliases, line, fixture.seed.requests[line])
+        .ok_or(ProviderFault::Admission("seed request alias"))
 }
 
 pub(super) fn advance(
