@@ -1,5 +1,7 @@
 use super::compare::Observation;
-use super::index::{Case, ExpectedProvider, FixtureFile, InputProvider, Responsibility, Start};
+use super::index::{
+    Case, Checkpoints, ExpectedProvider, FixtureFile, InputProvider, Responsibility, Start,
+};
 use super::readers::{
     ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, Tape, record,
 };
@@ -443,7 +445,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     } = recipe(case, &seed_record.wram, sources, &mut inputs)?;
     let production = Production::admit(seed, content.clone(), rules.clone())
         .map_err(|_| data_failure(Some(frame), "recorded production admission"))?;
-    if case.checkpoints {
+    if case.checkpoints == Checkpoints::Required {
         production
             .save()
             .map_err(

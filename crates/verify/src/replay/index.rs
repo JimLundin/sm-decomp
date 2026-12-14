@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -198,9 +198,7 @@ pub struct NativeProjection {
 }
 
 pub(super) fn fixture_component(name: &str) -> bool {
-    Path::new(name)
-        .file_name()
-        .is_some_and(|part| part == std::ffi::OsStr::new(name))
+    Path::new(name).file_name() == Some(std::ffi::OsStr::new(name))
 }
 
 pub(super) fn pinned_directory(directory: &str, sha256: &str) -> bool {
@@ -280,9 +278,7 @@ pub struct FixtureFile {
 impl FixtureFile {
     pub(super) fn valid(&self) -> bool {
         let component = |part: &str| fixture_component(part) && !part.contains('\0');
-        self.path
-            .split_once('/')
-            .is_some_and(|(directory, name)| component(directory) && component(name))
+        matches!(self.path.split_once('/'), Some((directory, name)) if component(directory) && component(name))
             && valid_hash(&self.sha256)
     }
 
@@ -322,15 +318,12 @@ impl FixturePair {
 
     fn valid(&self) -> bool {
         let revision_valid = if self.provider == InputProvider::EarlyMapInputs {
-            self.repository
-                .as_deref()
-                .is_some_and(|revision| valid_hex(revision, 40))
+            matches!(self.repository.as_deref(), Some(revision) if valid_hex(revision, 40))
         } else {
             self.repository.is_none()
         };
         let slots_valid = if self.provider == InputProvider::ScopedShotDrawingInputs {
-            self.door_slots()
-                .is_some_and(super::shot_drawing::valid_slots)
+            matches!(self.door_slots(), Some(slots) if super::shot_drawing::valid_slots(slots))
         } else {
             self.door_slots.is_none()
         };
@@ -399,7 +392,31 @@ pub struct Case<Input = Borrowed> {
     #[serde(skip)]
     pub(super) operations: Operations,
     #[serde(default)]
-    pub checkpoints: bool,
+    pub checkpoints: Checkpoints,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Checkpoints {
+    #[default]
+    Omitted,
+    Required,
+}
+
+impl From<bool> for Checkpoints {
+    fn from(required: bool) -> Self {
+        if required {
+            Self::Required
+        } else {
+            Self::Omitted
+        }
+    }
+}
+
+impl From<Checkpoints> for bool {
+    fn from(checkpoints: Checkpoints) -> Self {
+        checkpoints == Checkpoints::Required
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -487,19 +504,9 @@ impl TryFrom<IndexDocument> for Index {
     type Error = &'static str;
 
     fn try_from(doc: IndexDocument) -> Result<Self, Self::Error> {
-        let mut by_provider = std::collections::BTreeMap::new();
-        for pair in doc.fixture {
-            if !pair.valid() || by_provider.insert(pair.provider, pair).is_some() {
-                return Err("invalid or duplicate provider fixture");
-            }
-        }
+        let by_provider = fixture_pairs(doc.fixture)?;
         let declarations = doc.native_packet.unwrap_or_default();
-        let mut kinds = std::collections::HashSet::new();
-        for packet in &declarations {
-            if !packet.valid() || !kinds.insert(std::mem::discriminant(packet)) {
-                return Err("invalid or duplicate native packet");
-            }
-        }
+        validate_native_packets(&declarations)?;
         let shared_witnesses = doc
             .played_witnesses
             .map(|data| Witnesses::resolve(Some(data)))
@@ -511,22 +518,7 @@ impl TryFrom<IndexDocument> for Index {
             .collect::<Option<Vec<_>>>()
             .ok_or("invalid case or borrowed input operation")?;
         for case in &mut cases {
-            if case.inputs.uses_played_witnesses() {
-                case.played_witnesses =
-                    Some(match (case.played_witnesses.take(), &shared_witnesses) {
-                        (None, Some(shared)) => shared.clone(),
-                        (declared, _) => Witnesses::resolve(declared)?,
-                    });
-            }
-            if case.native_packet.is_none() {
-                case.native_packet = declarations
-                    .iter()
-                    .find(|packet| packet.applies_to(case))
-                    .cloned();
-            }
-            if case.fixture.is_none() {
-                case.fixture = by_provider.get(&case.inputs).cloned();
-            }
+            inherit_requirements(case, shared_witnesses.as_ref(), &declarations, &by_provider)?;
         }
         Ok(Self {
             format: doc.format,
@@ -536,6 +528,53 @@ impl TryFrom<IndexDocument> for Index {
             cases,
         })
     }
+}
+
+fn fixture_pairs(
+    pairs: Vec<FixturePair>,
+) -> Result<BTreeMap<InputProvider, FixturePair>, &'static str> {
+    let mut by_provider = BTreeMap::new();
+    for pair in pairs {
+        if !pair.valid() || by_provider.insert(pair.provider, pair).is_some() {
+            return Err("invalid or duplicate provider fixture");
+        }
+    }
+    Ok(by_provider)
+}
+
+fn validate_native_packets(packets: &[NativePacket]) -> Result<(), &'static str> {
+    let mut kinds = HashSet::new();
+    for packet in packets {
+        if !packet.valid() || !kinds.insert(std::mem::discriminant(packet)) {
+            return Err("invalid or duplicate native packet");
+        }
+    }
+    Ok(())
+}
+
+fn inherit_requirements(
+    case: &mut Case,
+    shared_witnesses: Option<&Witnesses>,
+    declarations: &[NativePacket],
+    by_provider: &BTreeMap<InputProvider, FixturePair>,
+) -> Result<(), &'static str> {
+    if case.inputs.uses_played_witnesses() {
+        let declared = case.played_witnesses.take();
+        case.played_witnesses = Some(match (declared, shared_witnesses) {
+            (None, Some(shared)) => shared.clone(),
+            (declared, _) => Witnesses::resolve(declared)?,
+        });
+    }
+    if case.native_packet.is_none() {
+        case.native_packet = declarations
+            .iter()
+            .find(|packet| packet.applies_to(case))
+            .cloned();
+    }
+    if case.fixture.is_none() {
+        case.fixture = by_provider.get(&case.inputs).cloned();
+    }
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -587,16 +626,28 @@ pub enum IndexFault {
 fn scope_valid(case: &Case) -> bool {
     let owners: BTreeSet<_> = case.responsibilities.iter().collect();
     owners.len() == case.responsibilities.len()
-        && case.expectations.output_cut.is_none_or(|at| {
-            case.first_cut().is_some_and(|first| at >= first)
-                && at <= case.end.cut_inclusive
-                && !case.expectations.outputs.is_empty()
-        })
+        && output_cut_valid(case)
         && super::recorded::Witness::valid_for(case)
-        && case
-            .connected_packet
-            .as_ref()
-            .is_none_or(|packet| packet.admits(case))
+        && !matches!(case.connected_packet.as_ref(), Some(packet) if !packet.admits(case))
+}
+
+const fn output_cut_valid(case: &Case) -> bool {
+    let Some(cut) = case.expectations.output_cut else {
+        return true;
+    };
+    matches!(case.first_cut(), Some(first) if cut >= first)
+        && cut <= case.end.cut_inclusive
+        && !case.expectations.outputs.is_empty()
+}
+
+fn played_window_valid(case: &Case) -> bool {
+    match case.expectations.played.as_ref() {
+        None => true,
+        Some(PlayedWindow::FightPicture { .. }) => {
+            case.inputs == InputProvider::ScopedCeresFightPicture
+        }
+        Some(PlayedWindow::Flyby { .. }) => case.inputs == InputProvider::ScopedCeresFlyby,
+    }
 }
 
 fn start_valid(case: &Case) -> bool {
@@ -637,9 +688,10 @@ fn start_valid(case: &Case) -> bool {
                 && *frame < case.end.cut_inclusive
         }
         Start::NativeSeed { path, sha256 } => !path.as_os_str().is_empty() && valid_hash(sha256),
-        Start::NativeSenderOffer { source_id } => case
-            .sender_packet()
-            .is_ok_and(|packet| *source_id < packet.windows && packet.row == case.row),
+        Start::NativeSenderOffer { source_id } => matches!(
+            case.sender_packet(),
+            Ok(packet) if *source_id < packet.windows && packet.row == case.row
+        ),
         Start::ConstructedSenderOffer { control } => {
             control.valid() && case.row == "constructed-sender-queue" && case.end.cut_inclusive == 0
         }
@@ -721,10 +773,7 @@ impl Case {
             .collect();
         let unique: BTreeSet<_> = observations.iter().copied().collect();
         if case.inputs.uses_played_witnesses() != case.played_witnesses.is_some()
-            || case
-                .played_witnesses
-                .as_ref()
-                .is_some_and(|data| !data.valid())
+            || matches!(case.played_witnesses.as_ref(), Some(data) if !data.valid())
         {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
@@ -733,35 +782,21 @@ impl Case {
         {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
-        if case
-            .native_packet
-            .as_ref()
-            .is_some_and(|packet| !packet.applies_to(case) || !packet.valid())
-        {
+        if matches!(
+            case.native_packet.as_ref(),
+            Some(packet) if !packet.applies_to(case) || !packet.valid()
+        ) {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
         if case.inputs == InputProvider::NativeFrameInputs && case.audio_packet().is_err() {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
-        if case
-            .intro_join
-            .as_ref()
-            .is_some_and(|join| !join.valid(case))
-        {
+        if matches!(case.intro_join.as_ref(), Some(join) if !join.valid(case)) {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
         if (case.expectations.projection.is_some()
             && case.inputs != InputProvider::NativeSearchInputs)
-            || case
-                .expectations
-                .played
-                .as_ref()
-                .is_some_and(|window| !match window {
-                    PlayedWindow::FightPicture { .. } => {
-                        case.inputs == InputProvider::ScopedCeresFightPicture
-                    }
-                    PlayedWindow::Flyby { .. } => case.inputs == InputProvider::ScopedCeresFlyby,
-                })
+            || !played_window_valid(case)
             || (case.connected_packet.is_some()
                 && case.inputs != InputProvider::ConnectedOrdinaryInputs)
             || case.id.0.is_empty()
@@ -837,14 +872,7 @@ impl Index {
         if self.cases.is_empty() {
             return Err(IndexFault::Empty);
         }
-        let mut ids = BTreeSet::new();
-        for case in &self.cases {
-            if !ids.insert(&case.id) {
-                return Err(IndexFault::DuplicateCase(case.id.clone()));
-            }
-            case.validate()?;
-        }
-        Ok(())
+        validate_cases(&self.cases)
     }
 
     pub fn select(
@@ -855,19 +883,16 @@ impl Index {
     ) -> Result<Vec<&Case>, IndexFault> {
         let mut unique = BTreeSet::new();
         for id in ids {
-            if !unique.insert(id) {
-                return Err(IndexFault::DuplicateSelection(id.clone()));
-            }
-            if !self.cases.iter().any(|case| &case.id == id) {
-                return Err(IndexFault::UnknownCase(id.clone()));
-            }
+            validate_selection(id, &mut unique, &self.cases)?;
         }
         let selected: Vec<_> = self
             .cases
             .iter()
             .filter(|case| ids.is_empty() || ids.contains(&case.id))
-            .filter(|case| rule.is_none_or(|rule| case.rules.iter().any(|named| named == rule)))
-            .filter(|case| kind.is_none_or(|kind| case.kind == kind))
+            .filter(
+                |case| !matches!(rule, Some(rule) if !case.rules.iter().any(|named| named == rule)),
+            )
+            .filter(|case| !matches!(kind, Some(kind) if case.kind != kind))
             .collect();
         if selected.is_empty() {
             Err(IndexFault::Empty)
@@ -875,6 +900,31 @@ impl Index {
             Ok(selected)
         }
     }
+}
+
+fn validate_cases(cases: &[Case]) -> Result<(), IndexFault> {
+    let mut ids = BTreeSet::new();
+    for case in cases {
+        if !ids.insert(&case.id) {
+            return Err(IndexFault::DuplicateCase(case.id.clone()));
+        }
+        case.validate()?;
+    }
+    Ok(())
+}
+
+fn validate_selection<'a>(
+    id: &'a CaseId,
+    unique: &mut BTreeSet<&'a CaseId>,
+    cases: &[Case],
+) -> Result<(), IndexFault> {
+    if !unique.insert(id) {
+        return Err(IndexFault::DuplicateSelection(id.clone()));
+    }
+    if !cases.iter().any(|case| &case.id == id) {
+        return Err(IndexFault::UnknownCase(id.clone()));
+    }
+    Ok(())
 }
 
 #[must_use]

@@ -85,34 +85,14 @@ impl Baseline {
         let cases: BTreeMap<_, _> = index.cases.iter().map(|case| (&case.id, case)).collect();
         let mut floors = BTreeMap::new();
         for floor in &self.cases {
-            let Entry::Vacant(entry) = floors.entry(&floor.id) else {
-                return Err(BaselineFault::DuplicateCase(floor.id.clone()));
-            };
-            let case = cases
-                .get(&floor.id)
-                .ok_or_else(|| BaselineFault::MissingCase(floor.id.clone()))?;
-            let valid = match (&floor.claim, &floor.expected) {
-                (Claim::Behaviour, Outcome::Pass) => {
-                    floor.counts.cuts > 0 && valid_hash(&floor.observation_sha256)
-                }
-                (Claim::Boundary, Outcome::Unsupported { .. }) => {
-                    if floor.counts.cuts == 0 {
-                        floor.observation_sha256.is_empty()
-                    } else {
-                        valid_hash(&floor.observation_sha256)
-                    }
-                }
-                _ => false,
-            };
-            if !valid {
-                return Err(BaselineFault::InvalidClaim(floor.id.clone()));
-            }
-            entry.insert((*case, floor));
+            insert_floor(&mut floors, &cases, floor)?;
         }
-        for case in &index.cases {
-            if !floors.contains_key(&case.id) {
-                return Err(BaselineFault::MissingCase(case.id.clone()));
-            }
+        if let Some(case) = index
+            .cases
+            .iter()
+            .find(|case| !floors.contains_key(&case.id))
+        {
+            return Err(BaselineFault::MissingCase(case.id.clone()));
         }
         if floors.is_empty() {
             return Err(BaselineFault::Empty);
@@ -144,8 +124,40 @@ impl Baseline {
     }
 }
 
+type Floors<'a> = BTreeMap<&'a CaseId, (&'a Case, &'a Floor)>;
+
+fn insert_floor<'a>(
+    floors: &mut Floors<'a>,
+    cases: &BTreeMap<&CaseId, &'a Case>,
+    floor: &'a Floor,
+) -> Result<(), BaselineFault> {
+    let Entry::Vacant(entry) = floors.entry(&floor.id) else {
+        return Err(BaselineFault::DuplicateCase(floor.id.clone()));
+    };
+    let case = cases
+        .get(&floor.id)
+        .ok_or_else(|| BaselineFault::MissingCase(floor.id.clone()))?;
+    if !valid_floor(floor) {
+        return Err(BaselineFault::InvalidClaim(floor.id.clone()));
+    }
+    entry.insert((*case, floor));
+    Ok(())
+}
+
+fn valid_floor(floor: &Floor) -> bool {
+    match (&floor.claim, &floor.expected, floor.counts.cuts) {
+        (Claim::Behaviour, Outcome::Pass, 0) => false,
+        (Claim::Boundary, Outcome::Unsupported { .. }, 0) => floor.observation_sha256.is_empty(),
+        (Claim::Behaviour, Outcome::Pass, _)
+        | (Claim::Boundary, Outcome::Unsupported { .. }, _) => {
+            valid_hash(&floor.observation_sha256)
+        }
+        _ => false,
+    }
+}
+
 pub struct ValidatedBaseline<'a> {
-    floors: BTreeMap<&'a CaseId, (&'a Case, &'a Floor)>,
+    floors: Floors<'a>,
 }
 
 impl ValidatedBaseline<'_> {
@@ -157,76 +169,98 @@ impl ValidatedBaseline<'_> {
         if selected.is_empty() {
             return Err(BaselineFault::Empty);
         }
-        let mut expected_ids = BTreeSet::new();
-        for id in selected {
-            if !expected_ids.insert(id) {
-                return Err(BaselineFault::DuplicateCase(id.clone()));
-            }
-        }
+        let expected_ids = unique_ids(selected)?;
         let mut ids = BTreeSet::new();
         let mut summary = Summary::default();
         let mut changed = Vec::new();
         for result in results {
-            if !ids.insert(&result.id) {
-                return Err(BaselineFault::DuplicateCase(result.id.clone()));
-            }
-            if !expected_ids.contains(&result.id) {
-                return Err(BaselineFault::MissingCase(result.id.clone()));
-            }
-            let (case, floor) = self
-                .floors
-                .get(&result.id)
-                .ok_or_else(|| BaselineFault::MissingCase(result.id.clone()))?;
-            let start_cut = match case.start {
-                Start::CacheCut { frame }
-                | Start::NativeRecord { frame, .. }
-                | Start::PlayedContinuation { frame, .. } => Some(frame),
-                Start::NativeOpportunity { .. }
-                | Start::NativeSeed { .. }
-                | Start::NativeSenderOffer { .. }
-                | Start::ConstructedSenderOffer { .. } => None,
-            };
-            if result.kind != case.kind
-                || result.row != case.row
-                || result.start_cut != start_cut
-                || result.end_cut != case.end.cut_inclusive
-                || result.limits != case.limits
-            {
-                return Err(BaselineFault::Metadata(result.id.clone()));
-            }
-            if result.outcome != floor.expected {
-                return Err(BaselineFault::Result(result.id.clone()));
-            }
-            if result.counts != floor.counts {
-                return Err(BaselineFault::Counts(result.id.clone()));
-            }
-            if result.observation_sha256 != floor.observation_sha256 {
-                changed.push(Observed {
-                    id: result.id.clone(),
-                    observation_sha256: result.observation_sha256.clone(),
-                });
-                continue;
-            }
-            match floor.claim {
-                Claim::Behaviour => summary.passed_cases = summary.passed_cases.saturating_add(1),
-                Claim::Boundary => {
-                    summary.held_boundary_cases = summary.held_boundary_cases.saturating_add(1);
-                }
-            }
-            if matches!(result.outcome, Outcome::Unsupported { .. }) {
-                summary.unsupported_cases = summary.unsupported_cases.saturating_add(1);
-            }
+            insert_id(&mut ids, &result.id)?;
+            let floor = selected_floor(&self.floors, &expected_ids, result)?;
+            changed.extend(summary.record(result, floor));
         }
-        for id in expected_ids {
-            if !ids.contains(id) {
-                return Err(BaselineFault::MissingCase(id.clone()));
-            }
+        if let Some(id) = expected_ids.difference(&ids).next() {
+            return Err(BaselineFault::MissingCase((*id).clone()));
         }
         if !changed.is_empty() {
             return Err(BaselineFault::Digest(changed));
         }
         Ok(summary)
     }
+}
+
+impl Summary {
+    fn record(&mut self, result: &CaseResult, floor: &Floor) -> Option<Observed> {
+        if result.observation_sha256 != floor.observation_sha256 {
+            return Some(Observed {
+                id: result.id.clone(),
+                observation_sha256: result.observation_sha256.clone(),
+            });
+        }
+        let count = match floor.claim {
+            Claim::Behaviour => &mut self.passed_cases,
+            Claim::Boundary => &mut self.held_boundary_cases,
+        };
+        *count = count.saturating_add(1);
+        if matches!(result.outcome, Outcome::Unsupported { .. }) {
+            self.unsupported_cases = self.unsupported_cases.saturating_add(1);
+        }
+        None
+    }
+}
+
+fn insert_id<'a>(ids: &mut BTreeSet<&'a CaseId>, id: &'a CaseId) -> Result<(), BaselineFault> {
+    if !ids.insert(id) {
+        return Err(BaselineFault::DuplicateCase(id.clone()));
+    }
+    Ok(())
+}
+
+fn unique_ids(selected: &[CaseId]) -> Result<BTreeSet<&CaseId>, BaselineFault> {
+    let mut ids = BTreeSet::new();
+    for id in selected {
+        insert_id(&mut ids, id)?;
+    }
+    Ok(ids)
+}
+
+fn selected_floor<'a>(
+    floors: &Floors<'a>,
+    expected_ids: &BTreeSet<&CaseId>,
+    result: &CaseResult,
+) -> Result<&'a Floor, BaselineFault> {
+    if !expected_ids.contains(&result.id) {
+        return Err(BaselineFault::MissingCase(result.id.clone()));
+    }
+    let (case, floor) = floors
+        .get(&result.id)
+        .ok_or_else(|| BaselineFault::MissingCase(result.id.clone()))?;
+    if !metadata_matches(case, result) {
+        return Err(BaselineFault::Metadata(result.id.clone()));
+    }
+    if result.outcome != floor.expected {
+        return Err(BaselineFault::Result(result.id.clone()));
+    }
+    if result.counts != floor.counts {
+        return Err(BaselineFault::Counts(result.id.clone()));
+    }
+    Ok(floor)
+}
+
+fn metadata_matches(case: &Case, result: &CaseResult) -> bool {
+    let start_cut = match case.start {
+        Start::CacheCut { frame }
+        | Start::NativeRecord { frame, .. }
+        | Start::PlayedContinuation { frame, .. } => Some(frame),
+        Start::NativeOpportunity { .. }
+        | Start::NativeSeed { .. }
+        | Start::NativeSenderOffer { .. }
+        | Start::ConstructedSenderOffer { .. } => None,
+    };
+    result.kind == case.kind
+        && result.row == case.row
+        && result.start_cut == start_cut
+        && result.end_cut == case.end.cut_inclusive
+        && result.limits == case.limits
 }
 
 #[cfg(test)]

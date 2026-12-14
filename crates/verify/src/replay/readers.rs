@@ -181,41 +181,36 @@ impl InputReader {
             Self::NativeSearch(inputs) => inputs.advance(production, cut),
             Self::Recorded(reader) => reader.advance(production, cut),
             Self::Audio(tape) => audio::advance(production, tape, cut),
-            Self::Movement { cache, content } => {
-                let Some(samus) = production.world().and_then(|world| world.movement.as_ref())
-                else {
-                    return Err(data_failure(Some(cut), "movement owned scope"));
-                };
-                let initial_pose = samus.pose;
-                let inputs = movement::input(
-                    &record(
-                        cache,
-                        cut.checked_sub(1)
-                            .ok_or_else(|| data_failure(Some(cut), "movement preceding cut"))?,
-                    )?
-                    .wram,
-                    initial_pose,
-                    content,
-                )?;
-                production
-                    .advance(
-                        game::production::MovementFrame {
-                            inputs: inputs.stimuli(),
-                            world: &inputs.world,
-                        }
-                        .into(),
-                    )
-                    .map_err(|fault| {
-                        movement::advance_failure(
-                            cut,
-                            initial_pose,
-                            "admitted movement body content",
-                            fault,
-                        )
-                    })
-            }
+            Self::Movement { cache, content } => advance_movement(production, cache, content, cut),
         }
     }
+}
+
+fn advance_movement(
+    production: &mut Production,
+    cache: &mut Cache,
+    content: &movement::Content,
+    cut: u64,
+) -> Result<ProductionOutputs, Outcome> {
+    let Some(samus) = production.world().and_then(|world| world.movement.as_ref()) else {
+        return Err(data_failure(Some(cut), "movement owned scope"));
+    };
+    let initial_pose = samus.pose;
+    let preceding = cut
+        .checked_sub(1)
+        .ok_or_else(|| data_failure(Some(cut), "movement preceding cut"))?;
+    let inputs = movement::input(&record(cache, preceding)?.wram, initial_pose, content)?;
+    production
+        .advance(
+            game::production::MovementFrame {
+                inputs: inputs.stimuli(),
+                world: &inputs.world,
+            }
+            .into(),
+        )
+        .map_err(|fault| {
+            movement::advance_failure(cut, initial_pose, "admitted movement body content", fault)
+        })
 }
 
 fn movement_state_fields(state: &player::movement::Samus) -> Vec<Observation> {
@@ -251,21 +246,31 @@ fn movement_actual(
     actual.push(movement::reached(&outputs.reached));
     actual.push(Observation::quantity(
         "movement.landing.floor",
-        i64::from(outputs.floor_response.is_some_and(|floor| {
-            floor.kind == player::movement::FloorResponseKind::UprightTouchdown
-        })),
+        i64::from(matches!(
+            outputs.floor_response,
+            Some(floor) if floor.kind == player::movement::FloorResponseKind::UprightTouchdown
+        )),
     ));
     Ok(actual)
+}
+
+pub(super) struct Projection<'a> {
+    pub production: &'a Production,
+    pub outputs: ProductionOutputs,
+    pub cut: u64,
 }
 
 impl ActualReader {
     pub fn accept(
         &mut self,
         inputs: &InputReader,
-        production: &Production,
-        outputs: ProductionOutputs,
-        cut: u64,
+        projection: Projection<'_>,
     ) -> Result<Vec<Observation>, Outcome> {
+        let Projection {
+            production,
+            outputs,
+            cut,
+        } = projection;
         match (self, inputs, outputs) {
             (Self::Intro, InputReader::Intro(_), ProductionOutputs::Intro(report)) => {
                 super::played::intro::indexed::actual(production, report.as_deref())
@@ -379,21 +384,7 @@ impl ActualReader {
             Self::NativeSearch(_) => super::touched_cells::initial(),
             Self::Recorded(actual) => actual.initial(production),
             Self::Audio(aliases) => audio::actual(production, aliases),
-            Self::Movement => {
-                let Some(state) = production.world().and_then(|world| world.movement.as_ref())
-                else {
-                    return Err(data_failure(None, "movement null scope"));
-                };
-                let mut null = movement_state_fields(state);
-                null.extend(movement::TRAVELS.map(|field| Observation::quantity(field, 0)));
-                null.push(Observation::quantity("movement.landing.floor", 0));
-                null.push(Observation::quantity("movement.wall_test", 0));
-                null.push(Observation {
-                    field: "movement.reached".to_owned(),
-                    bytes: Vec::new(),
-                });
-                Ok(null)
-            }
+            Self::Movement => movement_null(production),
         }
     }
 
@@ -406,6 +397,21 @@ impl ActualReader {
             _ => true,
         }
     }
+}
+
+fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
+    let Some(state) = production.world().and_then(|world| world.movement.as_ref()) else {
+        return Err(data_failure(None, "movement null scope"));
+    };
+    let mut null = movement_state_fields(state);
+    null.extend(movement::TRAVELS.map(|field| Observation::quantity(field, 0)));
+    null.push(Observation::quantity("movement.landing.floor", 0));
+    null.push(Observation::quantity("movement.wall_test", 0));
+    null.push(Observation {
+        field: "movement.reached".to_owned(),
+        bytes: Vec::new(),
+    });
+    Ok(null)
 }
 
 impl ExpectedReader {
