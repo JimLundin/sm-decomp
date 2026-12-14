@@ -2,17 +2,10 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import pytest
-
 from sm_tools.repository.core.report import Report
 from sm_tools.repository.shell import report
 from sm_tools.shell.repository_data import decoded
-lazy from sm_tools.repository.core.report import (
-    Case,
-    Catalog,
-    Floor,
-    Rule,
-    Source,
-)
+lazy from sm_tools.repository.core.report import Catalog, Source
 
 MAP = """format = 1
 
