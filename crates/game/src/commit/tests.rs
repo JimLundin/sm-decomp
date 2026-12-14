@@ -137,11 +137,11 @@ fn content_uploads_write_the_rom_graphics_the_content_holds() {
     assert_eq!(video.batch.vram, []);
 }
 
-fn samus_tiles(second: bool) -> SpriteSheet {
+fn samus_tiles(second: &[u8]) -> SpriteSheet {
     SpriteSheet {
         uploads: vec![TileUpload {
             first: vec![1, 2, 3, 4],
-            second: if second { vec![5, 6, 7, 8] } else { Vec::new() },
+            second: second.to_vec(),
         }],
         ..SpriteSheet::default()
     }
@@ -155,7 +155,7 @@ fn samus_halves_upload_both_parts_through_dma_1() {
         top: Some(TilesId(0)),
         bottom: Some(TilesId(0)),
     };
-    video.transfer_samus_tiles(&samus_tiles(true), &[at(0x8000).into()]);
+    video.transfer_samus_tiles(&samus_tiles(&[5, 6, 7, 8]), &[at(0x8000).into()]);
     assert_eq!(video.memory.vram[0x6000..0x6002], [0x0201, 0x0403]);
     assert_eq!(video.memory.vram[0x6100..0x6102], [0x0605, 0x0807]);
     assert_eq!(video.memory.vram[0x6080..0x6082], [0x0201, 0x0403]);
@@ -178,10 +178,10 @@ fn samus_halves_upload_both_parts_through_dma_1() {
 #[test]
 fn a_part_2_of_size_0_and_an_empty_queue_transfer_nothing_more() {
     let mut video = Video::default();
-    video.transfer_samus_tiles(&samus_tiles(false), &[at(0x8000).into()]);
+    video.transfer_samus_tiles(&samus_tiles(&[]), &[at(0x8000).into()]);
     assert_eq!(video.dma[1], DmaChannel::default());
     video.batch.samus_tiles.top = Some(TilesId(0));
-    video.transfer_samus_tiles(&samus_tiles(false), &[at(0x8000).into()]);
+    video.transfer_samus_tiles(&samus_tiles(&[]), &[at(0x8000).into()]);
     assert_eq!(video.memory.vram[0x6000..0x6002], [0x0201, 0x0403]);
     assert_eq!(video.memory.vram[0x6100], 0);
     assert_eq!(video.dma[1].source, 0x8004);

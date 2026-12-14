@@ -24,9 +24,7 @@ impl NmiBatch {
         let mut draw = SpriteDraw::default();
         draw.place(picture, origin);
         for piece in &mut draw.pieces {
-            if u8::try_from(piece.at.y).is_err() {
-                piece.at.y = i32::from(HIDDEN_Y);
-            }
+            hide_outside_screen(piece);
         }
         self.draw_sprites(Budget::Wrapping, &draw)
     }
@@ -52,6 +50,12 @@ impl NmiBatch {
         }
         self.sprites = SlotsUsed::NONE;
         Ok(())
+    }
+}
+
+fn hide_outside_screen(piece: &mut SpritePiece) {
+    if u8::try_from(piece.at.y).is_err() {
+        piece.at.y = i32::from(HIDDEN_Y);
     }
 }
 
@@ -99,11 +103,7 @@ impl Oam {
         match placement {
             Placement::Slot(slot) if usize::from(slot.get()) < OAM_SPRITES => Ok(()),
             Placement::Beyond(setting) if setting_bytes(setting).end <= OAM_HIGH_BYTES => {
-                if high_bits(piece) == 0 {
-                    Ok(())
-                } else {
-                    Err(Unencodable::StrayWrite)
-                }
+                encode_beyond(piece)
             }
             Placement::Slot(_) | Placement::Beyond(_) => Err(Unencodable::OutsideTheTable),
         }
@@ -112,20 +112,24 @@ impl Oam {
     pub(crate) fn write(&mut self, piece: &SpritePiece, placement: Placement) {
         let entry = low_entry(piece);
         match placement {
-            Placement::Slot(slot) => {
-                let index = usize::from(slot.get());
-                if let Some(low) = self.low.get_mut(index) {
-                    *low = entry;
-                }
-                if let Some(byte) = self.high.get_mut(index / 4) {
-                    *byte |= high_bits(piece) << ((index % 4).wrapping_mul(2));
-                }
-            }
-            Placement::Beyond(setting) => {
-                if let Some(bytes) = self.high.get_mut(setting_bytes(setting)) {
-                    bytes.copy_from_slice(&[entry.x, entry.y, entry.tile, entry.attributes]);
-                }
-            }
+            Placement::Slot(slot) => self.write_slot(slot, entry, high_bits(piece)),
+            Placement::Beyond(setting) => self.write_beyond(setting, entry),
+        }
+    }
+
+    fn write_slot(&mut self, slot: SlotIndex, entry: OamEntry, high: u8) {
+        let index = usize::from(slot.get());
+        if let Some(low) = self.low.get_mut(index) {
+            *low = entry;
+        }
+        if let Some(byte) = self.high.get_mut(index / 4) {
+            *byte |= high << ((index % 4).wrapping_mul(2));
+        }
+    }
+
+    fn write_beyond(&mut self, setting: SettingIndex, entry: OamEntry) {
+        if let Some(bytes) = self.high.get_mut(setting_bytes(setting)) {
+            bytes.copy_from_slice(&[entry.x, entry.y, entry.tile, entry.attributes]);
         }
     }
 
@@ -141,11 +145,20 @@ impl Oam {
 
     pub(crate) fn hide(&mut self, slots: RangeInclusive<u16>) {
         let (first, last) = (usize::from(*slots.start()), usize::from(*slots.end()));
-        if let Some(hidden) = self.low.get_mut(first..=last) {
-            for entry in hidden {
-                entry.y = HIDDEN_Y;
-            }
+        let Some(hidden) = self.low.get_mut(first..=last) else {
+            return;
+        };
+        for entry in hidden {
+            entry.y = HIDDEN_Y;
         }
+    }
+}
+
+fn encode_beyond(piece: &SpritePiece) -> Result<(), Unencodable> {
+    if high_bits(piece) == 0 {
+        Ok(())
+    } else {
+        Err(Unencodable::StrayWrite)
     }
 }
 
