@@ -7,8 +7,9 @@ import shutil
 import sys
 import tarfile
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Generator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
@@ -50,9 +51,11 @@ from sm_tools.ci.core.replay_data import (
 )
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.engine_runner import publish
 from sm_tools.shell.process import streamed
 
 FILE_DIGESTS = "files.sha256"
+LOCK_FILE = ".replay-data.lock"
 
 
 class Arguments(argparse.Namespace):
@@ -95,6 +98,8 @@ def verified_inputs(destination: Path, pins: Pins = PINS) -> str | None:
     if refusal := current(destination, pins):
         return refusal
     rom = destination / ROM_LINK
+    if rom.is_symlink():
+        return f"replay data at {destination} uses a linked ROM; reinstall it with replay-data fetch"
     try:
         if sha256(rom) != pins.rom:
             return not_the_rom(str(rom))
@@ -125,11 +130,46 @@ def required(name: str) -> str:
 
 
 def cipher_env(rom: Path, pin: str = ROM_SHA256) -> dict[str, str]:
+    return cipher_image(rom.read_bytes(), rom=rom, pin=pin)
+
+
+def cipher_image(image: bytes, *, rom: Path, pin: str) -> dict[str, str]:
     try:
-        key = passphrase(rom.read_bytes(), pin)
+        key = passphrase(image, pin)
     except ValueError:
         raise SystemExit(not_the_rom(str(rom))) from None
     return {"PATH": required("PATH"), "SM_SEED_PASSPHRASE": key}
+
+
+@contextmanager
+def locked_installation_folder(
+    folder: Path, *, exclusive: bool
+) -> Generator[bool]:
+    try:
+        lock = (folder / LOCK_FILE).open("a+b")
+    except FileNotFoundError:
+        yield False
+        return
+    with lock:
+        fcntl.flock(lock, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        yield True
+
+
+@contextmanager
+def held_installation(destination: Path) -> Generator[Path | None]:
+    parent = destination.parent.resolve()
+    with locked_installation_folder(parent, exclusive=False) as held:
+        if not held:
+            yield None
+            return
+        resolved = destination.resolve()
+        if resolved.parent == parent:
+            yield resolved
+            return
+        with locked_installation_folder(
+            resolved.parent, exclusive=False
+        ) as target:
+            yield resolved if target else None
 
 
 def first_line(text: str) -> str:
@@ -223,6 +263,64 @@ def write_installed_manifest(install: Path, pins: Pins) -> None:
     _ = (install / FILE_DIGESTS).write_text(recorded, encoding="utf-8")
 
 
+def extracted(plain: Path, *, install: Path, pins: Pins) -> None:
+    with tarfile.open(plain, "r:xz") as archive:
+        checked(archive).extractall(install, filter="data")
+    heads = FrozenList(
+        first_line(index.read_text(encoding="utf-8"))
+        for index in install.glob(f"cache/*/{ROW_INDEX}")
+    )
+    if refusal := other_format(heads, pins.cache):
+        raise SystemExit(refusal)
+    write_installed_manifest(install, pins)
+    _ = (install / INSTALLED).write_text(stamp(pins), encoding="utf-8")
+
+
+def accept_asset(
+    scratch: Path, *, local: Path | None, image: bytes, rom: Path, pins: Pins
+) -> Path:
+    env = cipher_image(image, rom=rom, pin=pins.rom)
+    asset = local or scratch / ASSET
+    if local is None:
+        _ = streamed(
+            *downloading(str(asset)),
+            env={"PATH": env["PATH"]},
+            check=True,
+        )
+    if refusal := asset_refusal(str(asset), sha256(asset), pins.asset):
+        raise SystemExit(refusal)
+    plain = scratch / PLAIN
+    _ = streamed(*decrypting(str(asset), str(plain)), env=env, check=True)
+    return plain
+
+
+def installed_asset(
+    plain: Path,
+    *,
+    destination: Path,
+    image: bytes,
+    export: Path | None,
+    pins: Pins,
+) -> None:
+    replaced = destination.resolve()
+    try:
+        install = Path(
+            tempfile.mkdtemp(
+                prefix=f".{destination.name}.", dir=destination.parent
+            )
+        )
+        extracted(plain, install=install, pins=pins)
+        _ = (install / ROM_LINK).write_bytes(image)
+        if export is not None:
+            export.parent.mkdir(parents=True, exist_ok=True)
+            publish(export, image)
+        link = install.with_name(f"{install.name}.link")
+        link.symlink_to(install.name)
+        _ = link.replace(destination)
+    finally:
+        sweep(destination, replaced)
+
+
 def fetch(
     rom: Path,
     destination: Path,
@@ -230,50 +328,26 @@ def fetch(
     sealed: Path | None,
     pins: Pins = PINS,
 ) -> None:
-    if sealed is not None:
-        unseal(sealed, rom)
-    env = cipher_env(rom, pins.rom)
-    with tempfile.TemporaryDirectory() as scratch:
-        asset = local or Path(scratch) / ASSET
-        if local is None:
-            _ = streamed(
-                *downloading(str(asset)),
-                env={key: value for key, value in env.items() if key == "PATH"},
-                check=True,
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with locked_installation_folder(destination.parent, exclusive=True) as held:
+        if not held:
+            raise FileNotFoundError(destination.parent)
+        with tempfile.TemporaryDirectory() as folder:
+            scratch = Path(folder)
+            source = rom if sealed is None else scratch / ROM_LINK
+            if sealed is not None:
+                unseal(sealed, source)
+            image = source.read_bytes()
+            plain = accept_asset(
+                scratch, local=local, image=image, rom=rom, pins=pins
             )
-        if refusal := asset_refusal(str(asset), sha256(asset), pins.asset):
-            raise SystemExit(refusal)
-        plain = Path(scratch) / PLAIN
-        _ = streamed(*decrypting(str(asset), str(plain)), env=env, check=True)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        lock = destination.parent / f".{destination.name}.lock"
-        with lock.open("w") as held:
-            fcntl.flock(held, fcntl.LOCK_EX)
-            replaced = destination.resolve()
-            try:
-                install = Path(
-                    tempfile.mkdtemp(
-                        prefix=f".{destination.name}.", dir=destination.parent
-                    )
-                )
-                with tarfile.open(plain, "r:xz") as archive:
-                    checked(archive).extractall(install, filter="data")
-                heads = FrozenList(
-                    first_line(index.read_text(encoding="utf-8"))
-                    for index in install.glob(f"cache/*/{ROW_INDEX}")
-                )
-                if refusal := other_format(heads, pins.cache):
-                    raise SystemExit(refusal)
-                write_installed_manifest(install, pins)
-                _ = (install / INSTALLED).write_text(
-                    stamp(pins), encoding="utf-8"
-                )
-                (install / ROM_LINK).symlink_to(rom.resolve())
-                link = install.with_name(f"{install.name}.link")
-                link.symlink_to(install.name)
-                _ = link.replace(destination)
-            finally:
-                sweep(destination, replaced)
+            installed_asset(
+                plain,
+                destination=destination,
+                image=image,
+                export=rom if sealed is not None else None,
+                pins=pins,
+            )
 
 
 def stamped(destination: Path) -> str | None:
@@ -324,19 +398,24 @@ def supplied(
     *,
     destination: Path | None = None,
 ) -> int:
-    with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
-        match witnessed(Path(receipts), pins, destination=destination):
-            case Err(refusal):
-                print(refusal)
-                return 3
-            case Ok(found):
-                kept = os.environ.copy()
-                os.environ.update(found)
-                try:
-                    return command()
-                finally:
-                    os.environ.clear()
-                    os.environ.update(kept)
+    chosen = destination or installed()
+    with held_installation(chosen) as leased:
+        if leased is None:
+            print(no_rom(str(chosen)))
+            return 3
+        with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
+            match witnessed(Path(receipts), pins, destination=leased):
+                case Err(refusal):
+                    print(refusal)
+                    return 3
+                case Ok(found):
+                    kept = os.environ.copy()
+                    os.environ.update(found)
+                    try:
+                        return command()
+                    finally:
+                        os.environ.clear()
+                        os.environ.update(kept)
 
 
 def main() -> int:

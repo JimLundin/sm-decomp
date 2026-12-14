@@ -202,10 +202,11 @@ it, refresh an old install's manifest, or install a new pin:
 uv run --locked --project tools replay-data fetch rom/sm.smc "$TEMP/collab/replay-data/current"
 ```
 
-`current` is a symlink. The fetch writes a new install beside it and then points `current` at the
-new install in one rename, so a lane's replay keeps reading the files it already opened. It keeps
-the install it replaced, for runs still reading it, and deletes the older ones. Fetches into one
-symlink take turns.
+`current` is a symlink. Replay holds a shared lock on the install directory through its last use
+of the files. Fetch takes an exclusive lock before any decryption, creates a generation with
+its own verified ROM, and points `current` at that generation in one rename. It keeps the
+generation it replaced and deletes older unused generations. Reinstall earlier replay data
+whose ROM is a symlink to another file.
 
 **The witness environment** is what the ROM suites and the replay tools read: the ROM, the
 record cache, the native fixtures, the lsnes lock and the receipts' paths. The runner (`run`,

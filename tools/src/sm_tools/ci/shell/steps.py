@@ -34,7 +34,12 @@ from sm_tools.ci.core.steps import (
     stale_caches,
 )
 from sm_tools.ci.shell.check_output import stream_checks
-from sm_tools.ci.shell.replay_data import installed, supplied, verified_inputs
+from sm_tools.ci.shell.replay_data import (
+    held_installation,
+    installed,
+    supplied,
+    verified_inputs,
+)
 from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.shell.decoding import decoded, json_bytes
 from sm_tools.shell.process import output, streamed, timed
@@ -92,7 +97,7 @@ def check_environment(*, token_timeout: float = GH_SECONDS) -> dict[str, str]:
         return environment
     try:
         found = timed("gh", "auth", "token", timeout=token_timeout)
-    except (OSError, TimeoutExpired, UnicodeError):
+    except OSError, TimeoutExpired, UnicodeError:
         return environment
     if found.returncode == 0 and (token := found.stdout.strip()):
         environment["GH_TOKEN"] = token
@@ -273,22 +278,33 @@ def nightly_checks(standards: str, base: str, destination: Path) -> int:
 
 
 def required(standards: str, *, nightly: bool) -> int:
-    destination = installed().resolve()
-    if refusal := verified_inputs(destination):
-        _ = sys.stderr.write(f"{refusal}\n")
-        return 3
+    chosen = installed()
+    with build_lock(Path.cwd()), held_installation(chosen) as destination:
+        if destination is None:
+            _ = sys.stderr.write(
+                f"replay data at {chosen} has no installation folder\n"
+            )
+            return 3
+        if refusal := verified_inputs(destination):
+            _ = sys.stderr.write(f"{refusal}\n")
+            return 3
+        return required_checks(
+            standards, nightly=nightly, destination=destination
+        )
+
+
+def required_checks(standards: str, *, nightly: bool, destination: Path) -> int:
     environment = proof_environment(destination)
     if not nextest_ready(standards, environment):
         return 2
-    with build_lock(Path.cwd()):
-        base = variable("DUPLICATION_BASE") or "origin/main"
-        for name in GUARDS:
-            if status := streamed(*TOOLS, name, "origin/main"):
-                return status
-        for arguments in REPLAY:
-            if status := streamed(*TOOLS, "run", *arguments, env=environment):
-                return status
-        return nightly_checks(standards, base, destination) if nightly else 0
+    base = variable("DUPLICATION_BASE") or "origin/main"
+    for name in GUARDS:
+        if status := streamed(*TOOLS, name, "origin/main"):
+            return status
+    for arguments in REPLAY:
+        if status := streamed(*TOOLS, "run", *arguments, env=environment):
+            return status
+    return nightly_checks(standards, base, destination) if nightly else 0
 
 
 def summary() -> int:
