@@ -70,7 +70,10 @@ fn receipts(record: &FrameRecord) -> Result<Vec<Receipt>, Outcome> {
             };
             let to = u16::from_le_bytes([dl, dh]);
             let bytes = u16::from_le_bytes([ll, lh]);
-            (to == destination && bytes == STRIP_BYTES && from.bank == 0xb0).then_some(Receipt {
+            if to != destination || bytes != STRIP_BYTES || from.bank != 0xb0 {
+                return None;
+            }
+            Some(Receipt {
                 destination: to,
                 source: from,
                 bytes,

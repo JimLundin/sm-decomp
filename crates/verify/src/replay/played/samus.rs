@@ -67,7 +67,12 @@ pub(super) fn expected(
     {
         let before = movement::observed_state(previous)?;
         let stopped = super::word(wram, SOLID_CONTACT)? != 0;
-        seeded.vertical.phase = phase_after_push(&before, &seeded, stopped);
+        let run = if stopped {
+            RunAfterPush::Stopped
+        } else {
+            RunAfterPush::Unstopped
+        };
+        seeded.vertical.phase = phase_after_push(&before, &seeded, run);
     }
     let mut fields = parts(&seeded);
     fields.push(last_draw_observation(last_draw(wram)?));
@@ -120,7 +125,13 @@ fn parts(samus: &player::movement::Samus) -> Vec<Observation> {
     ]
 }
 
-fn phase_after_push(before: &Samus, after: &Samus, stopped: bool) -> Phase {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RunAfterPush {
+    Stopped,
+    Unstopped,
+}
+
+fn phase_after_push(before: &Samus, after: &Samus, run: RunAfterPush) -> Phase {
     let phase = after.vertical.phase;
     if before.pose.action != Action::Recoiling || after.vertical.speed != ZERO {
         return phase;
@@ -131,14 +142,15 @@ fn phase_after_push(before: &Samus, after: &Samus, stopped: bool) -> Phase {
             if before.knockback.time_left == PushFrames::NONE
                 && before.vertical.phase == Phase::Rising
                 && (before.knockback.push == Some(Push::Up)
-                    || before.knockback.push == Some(Push::Down) && !stopped) =>
+                    || before.knockback.push == Some(Push::Down)
+                        && run == RunAfterPush::Unstopped) =>
         {
             Phase::Falling
         }
         (Action::Leaping, Some(Push::Down), Phase::Moonfall)
             if before.knockback.push == Some(Push::Down)
                 && ((before.vertical.phase == Phase::Ground && before.vertical.speed == ZERO)
-                    || (stopped && after.run.speed == ZERO)) =>
+                    || (run == RunAfterPush::Stopped && after.run.speed == ZERO)) =>
         {
             Phase::Ground
         }
@@ -152,7 +164,7 @@ fn knockback(knockback: player::movement::Knockback) -> Observation {
         side,
         push,
     } = knockback;
-    let side = push.is_some().then_some(side);
+    let side = push.map(|_| side);
     Observation::encoded("movement.knockback", &(time_left, side, push))
 }
 
@@ -164,7 +176,11 @@ fn run(run: &player::movement::Run) -> Observation {
         dash,
         dashing,
     } = run;
-    let way = (*carry == player::movement::Carry::CarriesOn).then_some(way);
+    let way = if *carry == player::movement::Carry::CarriesOn {
+        Some(way)
+    } else {
+        None
+    };
     Observation::encoded("movement.run", &(speed, way, carry, dash, dashing))
 }
 

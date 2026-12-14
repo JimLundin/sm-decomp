@@ -1,6 +1,6 @@
 #[test]
 fn push_exit_in_air_requires_the_preceding_rise_and_no_floor_stop() {
-    use super::{Action, Phase, Push, phase_after_push};
+    use super::{Action, Phase, Push, RunAfterPush, phase_after_push};
 
     let mut before = super::movement::seed(&vec![0; 0x10000]).unwrap();
     before.pose.action = Action::Recoiling;
@@ -10,21 +10,24 @@ fn push_exit_in_air_requires_the_preceding_rise_and_no_floor_stop() {
     after.knockback.push = None;
     after.vertical.phase = Phase::GroundFalling;
 
-    assert_eq!(phase_after_push(&before, &after, false), Phase::Falling);
     assert_eq!(
-        phase_after_push(&before, &after, true),
+        phase_after_push(&before, &after, RunAfterPush::Unstopped),
+        Phase::Falling
+    );
+    assert_eq!(
+        phase_after_push(&before, &after, RunAfterPush::Stopped),
         Phase::GroundFalling
     );
     before.vertical.phase = Phase::Ground;
     assert_eq!(
-        phase_after_push(&before, &after, false),
+        phase_after_push(&before, &after, RunAfterPush::Unstopped),
         Phase::GroundFalling
     );
 }
 
 #[test]
 fn grounded_leap_keeps_its_footing_until_the_first_leap_move() {
-    use super::{Action, Phase, Push, phase_after_push};
+    use super::{Action, Phase, Push, RunAfterPush, phase_after_push};
 
     let mut before = super::movement::seed(&vec![0; 0x10000]).unwrap();
     before.pose.action = Action::Recoiling;
@@ -33,12 +36,24 @@ fn grounded_leap_keeps_its_footing_until_the_first_leap_move() {
     after.pose.action = Action::Leaping;
     after.vertical.phase = Phase::Moonfall;
 
-    assert_eq!(phase_after_push(&before, &after, false), Phase::Ground);
+    assert_eq!(
+        phase_after_push(&before, &after, RunAfterPush::Unstopped),
+        Phase::Ground
+    );
     before.vertical.phase = Phase::Rising;
-    assert_eq!(phase_after_push(&before, &after, false), Phase::Moonfall);
-    assert_eq!(phase_after_push(&before, &after, true), Phase::Ground);
+    assert_eq!(
+        phase_after_push(&before, &after, RunAfterPush::Unstopped),
+        Phase::Moonfall
+    );
+    assert_eq!(
+        phase_after_push(&before, &after, RunAfterPush::Stopped),
+        Phase::Ground
+    );
     before.pose.action = Action::Leaping;
-    assert_eq!(phase_after_push(&before, &after, false), Phase::Moonfall);
+    assert_eq!(
+        phase_after_push(&before, &after, RunAfterPush::Unstopped),
+        Phase::Moonfall
+    );
 }
 
 #[test]

@@ -29,7 +29,7 @@ pub(super) fn compare(
     let ridley_room = crate::source::ROOM_PTR.read(&frame.current.wram).ok() == Some(0xe0b5);
     if ridley_room
         && origin(frame.previous) != origin(frame.current)
-        && span.as_ref().is_some_and(Range::is_empty)
+        && matches!(&span, Some(span) if span.is_empty())
     {
         return Err(differs("drawn"));
     }
@@ -116,6 +116,13 @@ fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observat
 
 type Piece = ([u8; 4], u8);
 
+fn append_piece(bytes: &mut Vec<u8>, piece: Option<Piece>) {
+    if let Some((low, high)) = piece {
+        bytes.extend(low);
+        bytes.push(high);
+    }
+}
+
 fn picture(
     span: Range<usize>,
     mut entries: impl FnMut(usize) -> (Option<Piece>, Option<Piece>),
@@ -129,12 +136,8 @@ fn picture(
     );
     for slot in span {
         let (batch, memory) = entries(slot);
-        for (bytes, entry) in [(&mut prepared, batch), (&mut physical, memory)] {
-            if let Some((low, high)) = entry {
-                bytes.extend(low);
-                bytes.push(high);
-            }
-        }
+        append_piece(&mut prepared, batch);
+        append_piece(&mut physical, memory);
     }
     [
         visible,
