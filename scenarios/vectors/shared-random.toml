@@ -89,3 +89,20 @@ before = { number = 18 }
 after = { number = 363 }
 drawn = 363
 continues = "C-carried-overflow"
+
+[[passage_work]]
+id = "R-passage-start"
+source = "constructed"
+entries = ["PassageWorkStarts"]
+before = { number = 0 }
+work_begun = true
+after = { number = 273 }
+
+[[passage_work]]
+id = "R-passage-continues"
+source = "constructed"
+entries = ["PassageWorkStarts"]
+before = { number = 273 }
+work_begun = false
+after = { number = 273 }
+continues = "R-passage-start"
