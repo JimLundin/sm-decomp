@@ -244,12 +244,13 @@ pub fn word_cell(word: u16) -> Option<MapCell> {
 pub fn squares(cells: &MapCells) -> std::collections::BTreeSet<MapSquare> {
     let mut squares = std::collections::BTreeSet::new();
     for (row, &word) in (0_u32..).zip(&cells.0) {
-        for column in (0..u64::BITS).filter(|&column| word.wrapping_shr(column) & 1 != 0) {
-            let square = row.wrapping_mul(u64::BITS).wrapping_add(column);
-            if let Ok(square) = u16::try_from(square) {
-                squares.insert(MapSquare(square));
-            }
-        }
+        let start = row.wrapping_mul(u64::BITS);
+        squares.extend(
+            (0..u64::BITS)
+                .filter(|&column| word.wrapping_shr(column) & 1 != 0)
+                .filter_map(|column| u16::try_from(start.wrapping_add(column)).ok())
+                .map(MapSquare),
+        );
     }
     squares
 }
