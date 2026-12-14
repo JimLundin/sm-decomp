@@ -46,6 +46,7 @@ pub struct Content {
 }
 
 impl Content {
+    #[must_use]
     pub fn new(loader: &LoaderContent) -> Self {
         Self {
             opened: loader.flashbacks.clone(),
@@ -80,7 +81,7 @@ pub struct Actor {
 }
 
 impl Actor {
-    fn room_actor(&self) -> IntroActor {
+    const fn room_actor(&self) -> IntroActor {
         IntroActor {
             centre: self.samus.movement.position,
             previous: self.turns.previous_centre,
