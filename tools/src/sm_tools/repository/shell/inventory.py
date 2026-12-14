@@ -3,10 +3,10 @@ from io import StringIO
 from pathlib import Path
 from shutil import which
 from tempfile import TemporaryDirectory
-from typing import Annotated, Final, final
+from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
-from pydantic import Field, TypeAdapter, ValidationError
+from msgspec import ValidationError, convert
 from standards_rust.rules.cargo import (
     MetadataPayload,
     metadata_of,
@@ -49,20 +49,32 @@ SCC_OPTIONS: Final = FrozenList((
 @final
 @record
 class SccRow:
-    language: Annotated[str, Field(alias="Language")]
-    provider: Annotated[str, Field(alias="Provider")]
-    lines: Annotated[int, Field(alias="Lines")]
-    code: Annotated[int, Field(alias="Code")]
-    comments: Annotated[int, Field(alias="Comments")]
-    blanks: Annotated[int, Field(alias="Blanks")]
+    language: str
+    provider: str
+    lines: int
+    code: int
+    comments: int
+    blanks: int
 
 
-SCC_ROW: Final = TypeAdapter(SccRow)
+SCC_COLUMNS: Final = FrozenOrderedSet((
+    "Language",
+    "Provider",
+    "Lines",
+    "Code",
+    "Comments",
+    "Blanks",
+))
 
 
 def scc_row(line: Mapping[str, str]) -> SccRow:
+    fields = FrozenOrderedDict(
+        (name.lower(), value)
+        for name, value in line.items()
+        if name in SCC_COLUMNS
+    )
     try:
-        return SCC_ROW.validate_strings(line)
+        return convert(fields, type=SccRow, strict=False)
     except ValidationError as error:
         message = f"scc: {error}"
         raise SystemExit(message) from error
