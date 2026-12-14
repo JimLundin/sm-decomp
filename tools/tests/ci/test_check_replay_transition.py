@@ -4,12 +4,9 @@ from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
-from std.collections import FrozenList
-
 from sm_tools.ci.core.check_replay_transition import (
     Disposition,
     HistoricalClaim,
-    InvalidTransitionError,
     PriorClaims,
     Snapshot,
     Transition,
@@ -17,6 +14,8 @@ from sm_tools.ci.core.check_replay_transition import (
 )
 from sm_tools.ci.shell.check_replay_transition import checked, transition_ledger
 from sm_tools.repository.core.data import BaselineCase
+from std.collections import FrozenList
+from std.result import Err, Ok
 
 TEXT: Final = "movement first 4\nmovement second 0\n"
 DIGEST: Final = sha256(TEXT.encode()).hexdigest()
@@ -84,42 +83,44 @@ def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
 
 
 def test_zero_floor_still_requires_a_disposition() -> None:
-    assert validate(prior(), transition(claims()), baseline=baseline()) == 2
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(claims()[:1]), baseline=baseline())
+    assert validate(prior(), transition(claims()), baseline=baseline()) == Ok(2)
+    found = validate(prior(), transition(claims()[:1]), baseline=baseline())
+    assert isinstance(found, Err)
 
 
 def test_unsupported_is_not_replacement_behaviour_proof() -> None:
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(
-            prior(), transition(claims()), baseline=baseline(boundary=True)
-        )
+    found = validate(
+        prior(), transition(claims()), baseline=baseline(boundary=True)
+    )
+    assert isinstance(found, Err)
 
 
 def test_retirement_requires_an_explicit_loss() -> None:
     retired = FrozenList((claim("first", 4, "retired"), claim("second", 0)))
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(retired), baseline=baseline())
+    found = validate(prior(), transition(retired), baseline=baseline())
+    assert isinstance(found, Err)
     disclosed = FrozenList((
         claim("first", 4, "retired", ("former complete-row coverage",)),
         claim("second", 0),
     ))
-    assert validate(prior(), transition(disclosed), baseline=baseline()) == 2
+    assert validate(prior(), transition(disclosed), baseline=baseline()) == Ok(
+        2
+    )
 
 
 def test_duplicate_and_modified_history_are_rejected() -> None:
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(
-            prior(),
-            transition(FrozenList((*claims(), claim("first", 4)))),
-            baseline=baseline(),
-        )
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(
-            prior(),
-            transition(FrozenList((claim("first", 3), claim("second", 0)))),
-            baseline=baseline(),
-        )
+    found = validate(
+        prior(),
+        transition(FrozenList((*claims(), claim("first", 4)))),
+        baseline=baseline(),
+    )
+    assert isinstance(found, Err)
+    found = validate(
+        prior(),
+        transition(FrozenList((claim("first", 3), claim("second", 0)))),
+        baseline=baseline(),
+    )
+    assert isinstance(found, Err)
 
 
 @pytest.mark.parametrize("format_number", FrozenList(("true", "1.0", '"1"')))

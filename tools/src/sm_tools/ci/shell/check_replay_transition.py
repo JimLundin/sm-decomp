@@ -1,13 +1,12 @@
-import argparse
 import hashlib
 import sys
 from argparse import ArgumentParser
 from pathlib import Path
 from typing import Annotated, Literal, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator, Mapping, Sequence
 
 from pydantic import Field
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_toml, validated
 from std.record import record
 from std.result import Err
@@ -35,7 +34,7 @@ type Sha256 = Annotated[str, Field(pattern=r"\A[0-9a-f]{64}\z")]
 
 
 @final
-class Arguments(argparse.Namespace):
+class Arguments:
     root: Path = ROOT
 
 
@@ -105,16 +104,14 @@ def document[T](path: str, source: str, *, schema: type[T]) -> T:
 
 def snapshot_entries(
     fields: Mapping[str, TomlValue], prefix: str
-) -> FrozenList[Entry]:
-    entries: list[Entry] = []
+) -> Iterator[Entry]:
     for name, value in fields.items():
         identity = f"{prefix}{name}"
         if isinstance(value, Mapping):
-            entries.extend(snapshot_entries(value, f"{identity}."))
-        else:
-            count = decoded(validated(value, schema=int), identity)
-            entries.append((identity, FrozenList((count,))))
-    return FrozenList(entries)
+            yield from snapshot_entries(value, f"{identity}.")
+            continue
+        count = decoded(validated(value, schema=int), identity)
+        yield identity, FrozenList((count,))
 
 
 def toml_entries(path: str, source: str) -> FrozenList[Entry]:
@@ -129,7 +126,11 @@ def toml_entries(path: str, source: str) -> FrozenList[Entry]:
                 entry
                 for row in rows
                 for entry in snapshot_entries(
-                    {key: value for key, value in row.items() if key != "row"},
+                    FrozenOrderedDict(
+                        (key, value)
+                        for key, value in row.items()
+                        if key != "row"
+                    ),
                     f"{decoded(validated(row.get('row'), schema=str), 'row')}/",
                 )
             )
@@ -149,11 +150,11 @@ def toml_entries(path: str, source: str) -> FrozenList[Entry]:
 def coverage_identity(parts: Sequence[str]) -> str | None:
     match parts:
         case (_, "entry", *rest):
-            suffix = tuple(rest[:1])
+            suffix = FrozenList(rest[:1])
         case (_, "field", *_):
-            suffix = (" ".join(parts[4:]),)
+            suffix = FrozenList((" ".join(parts[4:]),))
         case (_, _, *_):
-            suffix = ()
+            suffix = FrozenList[str]()
         case _:
             return None
     return "/".join((*parts[:2], *suffix))
@@ -296,11 +297,9 @@ def outcome(root: Path) -> Outcome:
 
 def check(root: Path) -> int:
     result = outcome(root)
-    print(
-        result.line,
-        file=sys.stderr if result.status else sys.stdout,
-        flush=True,
-    )
+    destination = sys.stderr if result.status else sys.stdout
+    _ = destination.write(f"{result.line}\n")
+    _ = destination.flush()
     return result.status
 
 
