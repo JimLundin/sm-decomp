@@ -33,7 +33,9 @@ def lines(text: str) -> Iterator[str]:
 def literal(token: str) -> int | None:
     value, *_ = split(r"[ui]", token.replace("_", ""), maxsplit=1)
     try:
-        numeric = int(value, 0) if value.startswith(("0x", "0b")) else int(value)
+        numeric = (
+            int(value, 0) if value.startswith(("0x", "0b")) else int(value)
+        )
     except ValueError:
         return None
     return numeric if 0 <= numeric <= MAX_U32 else None
@@ -48,7 +50,9 @@ def heading_addresses(line: str, *, bank: str) -> Iterator[str]:
     address, separator, _ = line.partition(": ")
     start, _, _ = address.partition("..")
     offset = start.upper()
-    if not (separator and len(offset) == ADDRESS_DIGITS and HEX.fullmatch(offset)):
+    if not (
+        separator and len(offset) == ADDRESS_DIGITS and HEX.fullmatch(offset)
+    ):
         return
     yield f"o:{offset}"
     if bank:
@@ -61,7 +65,8 @@ def log_line_addresses(line: str, *, bank: str) -> Iterator[str]:
         yield from heading_addresses(heading, bank=bank)
         return
     yield from (
-        f"w:{match.group(1).upper()}" for match in finditer(r"\[\$7E:(.{4})", line)
+        f"w:{match.group(1).upper()}"
+        for match in finditer(r"\[\$7E:(.{4})", line)
     )
 
 
@@ -101,8 +106,12 @@ class Plain:
         )
 
     def observer_rust(self, tokens: Sequence[str]) -> None:
-        values = (offset_address(tokens, index=index) for index in range(len(tokens)))
-        self._addressed(f"w:{value:04X}" for value in values if value is not None)
+        values = (
+            offset_address(tokens, index=index) for index in range(len(tokens))
+        )
+        self._addressed(
+            f"w:{value:04X}" for value in values if value is not None
+        )
 
     def decode_notes(self, src: str) -> None:
         self._addressed(
@@ -113,26 +122,22 @@ class Plain:
         )
 
     def contents(self, salt: str) -> tuple[FrozenOrderedDict[str, str], str]:
-        files = FrozenOrderedDict(
-            {
-                "addresses": "".join(
-                    f"{value:016x}\n"
-                    for value in sorted(
-                        FrozenOrderedSet(
-                            salted_hash(salt, item=item) for item in self.addresses
-                        )
+        files = FrozenOrderedDict({
+            "addresses": "".join(
+                f"{value:016x}\n"
+                for value in sorted(
+                    FrozenOrderedSet(
+                        salted_hash(salt, item=item) for item in self.addresses
                     )
-                ),
-                "routes": "".join(
-                    f"{len(marker.encode())} {salted_hash(salt, item=marker):016x}\n"
-                    for marker in self.routes
-                ),
-                "salt": f"{salt}\n",
-            }
-        )
-        summary = (
-            f"lexicon: {len(self.addresses)} addresses, {len(self.routes)} routes\n"
-        )
+                )
+            ),
+            "routes": "".join(
+                f"{len(marker.encode())} {salted_hash(salt, item=marker):016x}\n"
+                for marker in self.routes
+            ),
+            "salt": f"{salt}\n",
+        })
+        summary = f"lexicon: {len(self.addresses)} addresses, {len(self.routes)} routes\n"
         return files, summary
 
 
@@ -176,6 +181,10 @@ def parse_lexicon(salt: str, *, addresses: str, routes: str) -> Lexicon | str:
         return error
     return Lexicon(
         salt=salt.strip(),
-        addresses=FrozenOrderedSet(value for value in hashes if isinstance(value, int)),
-        routes=FrozenList(route for route in parsed if isinstance(route, Route)),
+        addresses=FrozenOrderedSet(
+            value for value in hashes if isinstance(value, int)
+        ),
+        routes=FrozenList(
+            route for route in parsed if isinstance(route, Route)
+        ),
     )

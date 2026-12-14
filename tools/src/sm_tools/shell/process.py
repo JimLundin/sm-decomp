@@ -1,8 +1,7 @@
-import subprocess
 import sys
 from io import StringIO
 from pathlib import Path
-from subprocess import CompletedProcess
+from subprocess import PIPE, STDOUT, CompletedProcess, Popen, run
 lazy from collections.abc import Callable, Mapping
 lazy from typing import IO
 
@@ -13,7 +12,7 @@ def timed(
     cwd: Path | None = None,
     env: Mapping[str, str] | None = None,
 ) -> CompletedProcess[str]:
-    return subprocess.run(
+    return run(
         arguments,
         capture_output=True,
         text=True,
@@ -32,11 +31,11 @@ def output(
     check: bool = False,
     capture_stderr: bool = True,
 ) -> CompletedProcess[bytes]:
-    return subprocess.run(
+    return run(
         arguments,
         input=stdin,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE if capture_stderr else None,
+        stdout=PIPE,
+        stderr=PIPE if capture_stderr else None,
         env=env,
         cwd=cwd,
         check=check,
@@ -49,7 +48,7 @@ def streamed(
     env: Mapping[str, str] | None = None,
     check: bool = False,
 ) -> int:
-    return subprocess.run(arguments, cwd=cwd, env=env, check=check).returncode
+    return run(arguments, cwd=cwd, env=env, check=check).returncode
 
 
 def lines(
@@ -58,12 +57,12 @@ def lines(
     cwd: str | Path | None = None,
     env: Mapping[str, str] | None = None,
 ) -> int:
-    with subprocess.Popen(
+    with Popen(
         arguments,
         cwd=cwd,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stdout=PIPE,
+        stderr=STDOUT,
         encoding="utf-8",
         errors="replace",
     ) as child:

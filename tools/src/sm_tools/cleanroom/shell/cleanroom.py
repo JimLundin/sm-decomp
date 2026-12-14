@@ -31,9 +31,9 @@ USAGE: Final = (
 
 
 def read(path: Path) -> str:
-    return (sys.stdin.buffer.read() if path == Path("-") else path.read_bytes()).decode(
-        "utf-8"
-    )
+    return (
+        sys.stdin.buffer.read() if path == Path("-") else path.read_bytes()
+    ).decode("utf-8")
 
 
 def add_routes(plain: Plain, routes: str) -> None:
@@ -122,15 +122,16 @@ def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
 
 
 def main() -> int:
-    if FrozenList(sys.argv[1:]) in (("--help",), ("-h",)):
-        print(USAGE)
+    args = FrozenList(sys.argv[1:])
+    if args in {("--help",), ("-h",)}:
+        _ = sys.stdout.write(f"{USAGE}\n")
         return 0
     try:
-        output, failed = run(sys.argv[1:])
+        output, failed = run(args)
     except (OSError, ValueError, UnreadableError) as error:
-        print(error, file=sys.stderr)
+        _ = sys.stderr.write(f"{error}\n")
         return 2
-    print(output, end="")
+    _ = sys.stdout.write(output)
     return int(failed)
 
 

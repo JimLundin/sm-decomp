@@ -100,7 +100,11 @@ class Toks:
             lambda level, index: self.level_after(level, index=index),
             initial=first,
         )
-        return steps if start < (end if end is not None else self.size) else iter(())
+        return (
+            steps
+            if start < (end if end is not None else self.size)
+            else iter(())
+        )
 
     def after_group(self, start: int) -> int:
         return next(
@@ -124,13 +128,18 @@ class Toks:
 
     def after_item(self, start: int) -> int:
         return next(
-            (level.index + 1 for level in self.stepped(start) if self.item_ends(level)),
+            (
+                level.index + 1
+                for level in self.stepped(start)
+                if self.item_ends(level)
+            ),
             self.size,
         )
 
     def cfg_test_at(self, index: int) -> bool:
         return all(
-            self.text(index + offset) == text for offset, text in enumerate(CFG_TEST)
+            self.text(index + offset) == text
+            for offset, text in enumerate(CFG_TEST)
         )
 
     def attribute_at(self, index: int) -> int | None:
@@ -145,7 +154,9 @@ class Toks:
                 return None
 
     def levels(self, start: int, *, end: int) -> Iterator[tuple[int, int]]:
-        return ((level.index, level.depth) for level in self.stepped(start, end=end))
+        return (
+            (level.index, level.depth) for level in self.stepped(start, end=end)
+        )
 
 
 def toks(src: str) -> Toks:
