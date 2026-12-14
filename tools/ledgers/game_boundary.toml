@@ -149,7 +149,7 @@ decisions = 33
 decisions = 24
 
 ["crates/game/src/production/played/intro_rooms.rs"]
-decisions = 16
+decisions = 15
 
 ["crates/game/src/production/played/landing_site.rs"]
 decisions = 45

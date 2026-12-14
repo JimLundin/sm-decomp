@@ -182,11 +182,13 @@ centre stays at the room's placement through each room.
 ## Source references
 
 - [src/intro_turns/control.rs](../../crates/clean/player/src/intro_turns/control.rs)
-  - `FinishIntroControlTurn` (`Authority::of`, `ControlTurn`, module, `control_turn`)
+  - `FinishIntroControlTurn` (`Authority::of`, `ControlTurn`, `ControlTurn::under`)
 - [src/intro_turns/state.rs](../../crates/clean/player/src/intro_turns/state.rs)
   - `IntroSamusCreated` (`IntroTurnsState::created`)
   - `RememberIntroPose` (`IntroTurnsState::poses`, `IntroTurnsState::previous_centre`,
-    `IntroTurnsState::start_room`, `PoseHistory`, `PoseHistory::remember`)
-  - `SampleIntroBody` (`IntroTurnsState::radius`, `IntroTurnsState::sample_body`)
+    `IntroTurnsState::start_room`, `IntroTurnsState::resolve_choice`,
+    `IntroTurnsState::place_at_handoff`, `PoseHistory`)
+  - `SampleIntroBody` (`IntroTurnsState::radius`, `IntroTurnsState::enter_turn`,
+    `MissingBody`, `PoseBodies`)
 - [clean/types/src/item_controls.rs](../../crates/clean/types/src/item_controls.rs)
   - `FinishIntroControlTurn` (`ItemControls`)

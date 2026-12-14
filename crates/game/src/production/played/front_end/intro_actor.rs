@@ -3,6 +3,23 @@ use super::super::{flashback, intro_missiles as missiles, intro_rooms as rooms};
 use super::ActorsContent;
 use super::intro_cannon::{Cannon, VIEW};
 
+pub(super) struct TurnOwners<'a> {
+    pub(super) entry: &'a mut IntroEntryState,
+    pub(super) cannon: &'a mut Cannon,
+}
+
+impl TurnOwners<'_> {
+    pub(super) fn stock_at_start(&self, items: Set<types::Item>) -> hud::StockAtStart {
+        hud::StockAtStart {
+            counts: EnumMap::from_fn(|ammo| self.entry.supplies.ammunition[ammo].count),
+            equipped: hud::Equipped {
+                grapple_beam: items[types::Item::GrappleBeam],
+                x_ray_scope: items[types::Item::XRayScope],
+            },
+        }
+    }
+}
+
 pub(super) type ActorReplies = (
     player::appearance::SoundsWaiting,
     Option<player::appearance::PulseObservations>,
@@ -71,12 +88,12 @@ pub struct Actors {
     pub rooms: Option<rooms::State>,
     pub battle: Option<Battle>,
     pub discovery: Option<super::DiscoveryRoom>,
+    cannon: Cannon,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Battle {
     pub playback: Playback,
-    cannon: Cannon,
     pub encounter_draw: SpriteDraw,
     pub weapon_draws: [SpriteDraw; 2],
     pub encounter: flashback::EncounterState,
@@ -92,7 +109,7 @@ impl Battle {
     fn actor_turn(
         &mut self,
         room: &mut rooms::State,
-        entry: &mut IntroEntryState,
+        owners: &mut TurnOwners<'_>,
         dissolve: u16,
         parity: Parity,
         motion: &rooms::Motion<'_>,
@@ -103,9 +120,9 @@ impl Battle {
         let turn = self
             .playback
             .turn(playback::WholeX(x.0), playback::CrossfadeCount(dissolve));
-        let control = player::intro_turns::control_turn(phase);
-        room.actor
-            .sample_body(phase, motion.movement)
+        let control = room
+            .actor
+            .enter_turn(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
         if let Some(handoff) = turn.handoff {
             if handoff != playback::Handoff::StandLeft {
@@ -115,7 +132,7 @@ impl Battle {
                 .actor
                 .stand_left(&content.room.appearance)
                 .map_err(Fault::IntroRoom)?;
-            room.actor.turns.poses.remember(standing);
+            room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
             (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
@@ -126,31 +143,28 @@ impl Battle {
             _ => return Err(Fault::IntroControls),
         };
         let mode = control.weapons;
-        let (input, eligible) = self.cannon.inputs(
+        let (input, eligible) = owners.cannon.inputs(
             &room.actor,
             pad,
-            entry.controls[Control::Shoot],
+            owners.entry.controls[Control::Shoot],
             mode,
             &content.missiles,
         )?;
+        let item_controls = room
+            .actor
+            .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
         let motion = room
-            .actor_turn(
-                pad,
-                parity,
-                &content.room.rooms,
-                motion,
-                control.item_controls,
-            )
+            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)
             .map_err(Fault::IntroRoom)?;
-        let candidates = self.cannon.update(
+        let candidates = owners.cannon.update(
             &mut room.actor,
-            &mut entry.supplies.ammunition[Ammo::Missiles],
+            &mut owners.entry.supplies.ammunition[Ammo::Missiles],
             &input,
             eligible,
             &content.missiles,
         )?;
         if let Some(outcome) = &motion.movement {
-            self.cannon.moved(outcome);
+            owners.cannon.moved(outcome);
         }
         Ok((
             candidates,
@@ -200,14 +214,14 @@ impl Battle {
             normal,
         )
     }
+}
 
+impl Actors {
     #[must_use]
     pub const fn cannon_protection(&self) -> u16 {
         self.cannon.protection
     }
-}
 
-impl Actors {
     pub(super) fn waiting(file: ActorFile, settings: Settings) -> Self {
         let intro_file = IntroFile {
             energy: file.energy.count,
@@ -237,6 +251,7 @@ impl Actors {
             rooms: None,
             battle: None,
             discovery: None,
+            cannon: Cannon::default(),
         }
     }
 
@@ -322,7 +337,6 @@ impl Actors {
         }
         self.battle = Some(Battle {
             playback,
-            cannon: Cannon::default(),
             encounter_draw: SpriteDraw::default(),
             weapon_draws: Default::default(),
             encounter,
@@ -348,10 +362,20 @@ impl Actors {
     ) -> Result<super::intro_discovery::DiscoveryTurn, Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         let motion = motion(content, self.gear.items, replies)?;
-        self.discovery
-            .as_mut()
-            .ok_or(Fault::DiscoveryRoom)?
-            .turn(room, dissolve, closes, parity, &motion, content)
+        self.discovery.as_mut().ok_or(Fault::DiscoveryRoom)?.turn(
+            room,
+            &mut TurnOwners {
+                entry: &mut self.entry,
+                cannon: &mut self.cannon,
+            },
+            super::intro_discovery::Frame {
+                dissolve,
+                closes,
+                parity,
+            },
+            &motion,
+            content,
+        )
     }
 
     pub(super) fn turn(
@@ -375,7 +399,10 @@ impl Actors {
             let motion = motion(content, self.gear.items, replies)?;
             battle.actor_turn(
                 room,
-                &mut self.entry,
+                &mut TurnOwners {
+                    entry: &mut self.entry,
+                    cannon: &mut self.cannon,
+                },
                 frame.state().dissolve,
                 parity,
                 &motion,
@@ -420,7 +447,7 @@ impl Actors {
         }
         let hiding = effects.intro == Some(flashback::FightCue::HideSamus);
         battle.weapon_draws = if visible && !hiding {
-            battle.cannon.drawn(movie);
+            self.cannon.drawn(movie);
             missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
                 .map_err(Fault::IntroWeapon)?
         } else {

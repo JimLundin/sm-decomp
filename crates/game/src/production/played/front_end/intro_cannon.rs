@@ -87,6 +87,37 @@ impl Cannon {
             w1::Rules::REFERENCE,
             &mut world,
         );
+        self.publish(actor, stock, &world, prepared)
+    }
+
+    pub(super) fn continue_release(
+        &mut self,
+        actor: &mut rooms::Actor,
+        stock: &mut Stock,
+        input: &w1::UpdateInput,
+        eligible: bool,
+        content: &missiles::Content,
+        spaced: missiles::SpacedRelease,
+    ) -> Result<(), Fault> {
+        let mut world = Contacts::default();
+        let prepared = spaced.prepare(
+            input,
+            (*stock, actor.carry.selection),
+            eligible,
+            content,
+            &mut world,
+        );
+        self.publish(actor, stock, &world, prepared)?;
+        Ok(())
+    }
+
+    fn publish(
+        &mut self,
+        actor: &mut rooms::Actor,
+        stock: &mut Stock,
+        world: &Contacts,
+        prepared: missiles::Prepared,
+    ) -> Result<Vec<w1::MissileCandidate>, Fault> {
         if world.requested {
             return Err(Fault::IntroShotContact);
         }

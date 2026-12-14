@@ -92,3 +92,33 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     assert_eq!(restored_world.one(first), Ok(Block::StandsFor(None)));
     assert_eq!(restored, live);
 }
+
+#[test]
+fn a_locked_intro_turn_carries_its_radius_without_body_content() {
+    use super::{Actor, ControlTurn, Fault, ItemControls, STANDING_LEFT, ScenePhase};
+    use core::num::Wrapping;
+    use types::{Pair, weapons::UpdateMode};
+
+    let mut actor = Actor::created(&player::intro_entry::Creation { energy: 99 }).unwrap();
+    actor.samus.movement.pose = STANDING_LEFT;
+    let radius = Pair {
+        x: Wrapping(5),
+        y: Wrapping(21),
+    };
+    actor.turns.radius = radius;
+    let content = super::super::MovementContent::unread();
+
+    assert_eq!(
+        actor.enter_turn(ScenePhase::BattleLocked, &content),
+        Ok(ControlTurn {
+            item_controls: ItemControls::Skipped,
+            weapons: UpdateMode::ShotsOnly,
+        })
+    );
+    assert_eq!(actor.turns.radius, radius);
+    assert_eq!(
+        actor.enter_turn(ScenePhase::Off, &content),
+        Err(Fault::Samus(super::super::Fault::Body(STANDING_LEFT)))
+    );
+    assert_eq!(actor.turns.radius, radius);
+}

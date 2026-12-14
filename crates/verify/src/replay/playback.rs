@@ -89,6 +89,37 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
+pub(super) fn room_entry_phase(ram: &[u8]) -> Result<ScenePhase, Outcome> {
+    // Only the phase variant is consumed by the first-room opportunity.
+    let place = TimelinePlace::at_start();
+    match Phase::native(ram)? {
+        Phase::Battle => Ok(ScenePhase::Battle(place)),
+        Phase::Approach => Ok(ScenePhase::Approach(place)),
+        Phase::Off | Phase::Watch | Phase::Locked | Phase::Released => {
+            Err(data_failure(None, "native intro room entry phase"))
+        }
+    }
+}
+
+#[cfg(test)]
+pub(super) fn discovery_released(before: &[u8], after: &[u8]) -> Result<bool, Outcome> {
+    Ok(Phase::native(before)? == Phase::Watch && Phase::native(after)? == Phase::Released)
+}
+
+#[cfg(test)]
+pub(super) fn released_pose_proposal(ram: &[u8]) -> Result<Option<player::pose::Pose>, Outcome> {
+    if Phase::native(ram)? != Phase::Released {
+        return Ok(None);
+    }
+    let pose = word(ram, 0x0a28)?;
+    (pose != u16::MAX)
+        .then(|| {
+            data::assets::samus::map::key_of(data::pose::PoseId(pose))
+                .ok_or_else(|| data_failure(None, "native release pose proposal"))
+        })
+        .transpose()
+}
+
 fn word(ram: &[u8], at: usize) -> Result<u16, Outcome> {
     let bytes = ram
         .get(at..)
