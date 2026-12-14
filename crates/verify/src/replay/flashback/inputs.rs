@@ -8,6 +8,7 @@ use game::production::{
     },
 };
 use oracle_record::FrameRecord;
+use scenes::cut::CutEnd;
 use types::{Pair, Parity, Px};
 
 pub(super) const CINEMATIC_FRAME: usize = 0x1a51;
@@ -35,7 +36,7 @@ enum Permission {
 #[derive(Clone, Copy)]
 pub(super) struct Timing {
     permission: Permission,
-    pub(super) finished: bool,
+    finished: CutEnd,
 }
 
 impl Timing {
@@ -44,13 +45,19 @@ impl Timing {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum CutPhase {
+    Setup,
+    Ongoing,
+}
+
 pub(super) fn timing(
     previous: &FrameRecord,
     current: &FrameRecord,
     cut: u64,
-    starting: bool,
+    phase: CutPhase,
 ) -> Result<Timing, Outcome> {
-    if starting {
+    if phase == CutPhase::Setup {
         if super::super::played::platform::finished(current)
             || word(current, 0x1a57) == 0
             || word(current, 0x1f51) != 0xb250
@@ -59,7 +66,7 @@ pub(super) fn timing(
         }
         return Ok(Timing {
             permission: Permission::Start,
-            finished: false,
+            finished: CutEnd::Unfinished,
         });
     }
     let actor = word(current, CINEMATIC_FRAME) != word(previous, CINEMATIC_FRAME);
@@ -75,7 +82,11 @@ pub(super) fn timing(
         } else {
             Permission::Held
         },
-        finished,
+        finished: if finished {
+            CutEnd::Finished
+        } else {
+            CutEnd::Unfinished
+        },
     })
 }
 
@@ -92,6 +103,12 @@ enum Work {
 struct Input {
     work: Work,
     camera: Option<Pair<Px>>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ActorTurn<'a> {
+    pub previous: &'a FrameRecord,
+    pub current: &'a FrameRecord,
 }
 
 pub(in crate::replay) struct Inputs {
@@ -121,11 +138,11 @@ impl Inputs {
 
     pub(super) fn read(
         &mut self,
-        previous_turn: &FrameRecord,
-        current: &FrameRecord,
+        records: ActorTurn<'_>,
         timing: Timing,
         cut: u64,
     ) -> Result<(), Outcome> {
+        let ActorTurn { previous, current } = records;
         let work = match timing.permission {
             Permission::Start => Work::Start(self.background_y),
             Permission::Actor => Work::Turn {
@@ -141,15 +158,18 @@ impl Inputs {
                 },
                 play: RoomPlay {
                     samus_x: Wrapping(word(current, SAMUS_X)),
-                    shots: missiles(previous_turn, current, cut)?,
+                    shots: missiles(previous, current, cut)?,
                 },
             },
             Permission::Held => Work::Held,
         };
-        let camera = timing.finished.then(|| Pair {
-            x: Wrapping(word(current, 0x0911)),
-            y: Wrapping(word(current, 0x0915)),
-        });
+        let camera = match timing.finished {
+            CutEnd::Finished => Some(Pair {
+                x: Wrapping(word(current, 0x0911)),
+                y: Wrapping(word(current, 0x0915)),
+            }),
+            CutEnd::Unfinished => None,
+        };
         self.tape.values.push(Input { work, camera });
         Ok(())
     }
@@ -213,21 +233,15 @@ fn missiles(
     let mut shots = Vec::new();
     for id in (0..5_u8).rev() {
         let slot = usize::from(id).saturating_mul(2);
-        let (x, velocity) = if born == Some(id) {
-            (
+        let candidate = if born == Some(id) {
+            Some((
                 u32::from(word(previous, SAMUS_X).wrapping_sub(11)) << 16,
                 -256_i32,
-            )
-        } else if word(previous, SHOT_TYPE.saturating_add(slot)) & SHOT_KIND == MISSILE {
-            if word(previous, SHOT_HEADING.saturating_add(slot)) & 15 != 7 {
-                return Err(bad());
-            }
-            (
-                centre(previous, slot),
-                i32::from(word(previous, SHOT_VELOCITY.saturating_add(slot)).cast_signed())
-                    .wrapping_sub(80),
-            )
+            ))
         } else {
+            earlier_missile(previous, slot, cut)?
+        };
+        let Some((x, velocity)) = candidate else {
             continue;
         };
         let next_x = x.wrapping_add_signed(velocity << 8);
@@ -242,4 +256,25 @@ fn missiles(
         });
     }
     Ok(shots)
+}
+
+fn earlier_missile(
+    record: &FrameRecord,
+    slot: usize,
+    cut: u64,
+) -> Result<Option<(u32, i32)>, Outcome> {
+    if word(record, SHOT_TYPE.saturating_add(slot)) & SHOT_KIND != MISSILE {
+        return Ok(None);
+    }
+    if word(record, SHOT_HEADING.saturating_add(slot)) & 15 != 7 {
+        return Err(data_failure(
+            Some(cut),
+            "flashback missile candidate alignment",
+        ));
+    }
+    let velocity = word(record, SHOT_VELOCITY.saturating_add(slot)).cast_signed();
+    Ok(Some((
+        centre(record, slot),
+        i32::from(velocity).wrapping_sub(80),
+    )))
 }
