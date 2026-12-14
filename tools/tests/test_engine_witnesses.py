@@ -4,13 +4,14 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
-
 from sm_tools.ci.core.witnesses import failures, verdict_without_output
 from sm_tools.ci.shell.witnesses import Witnesses, exit_status
 from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
 from sm_tools.shell.engine_runner import Selection, run_selection
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
+from std.result import Ok
+
 from tests.receipts import saved_receipt, witness_detail
 from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 
@@ -208,7 +209,9 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 
 def test_a_failed_witness_names_its_panic_site_but_not_its_output() -> None:
-    done = verdict_without_output(FIRST, 101, stdout=LIBTEST_FAILURE)
+    found = verdict_without_output(FIRST, 101, stdout=LIBTEST_FAILURE)
+    assert isinstance(found, Ok)
+    done = found.value
     named = f"TEST FAILURE {FIRST} at crates/verify/src/replay/first.rs:2:31"
     assert not done.passed
     first, *_ = done.lines
