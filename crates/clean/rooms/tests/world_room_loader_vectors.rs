@@ -9,6 +9,7 @@ use actors::{
     ActorFamily, ColourRun, FamiliesAnswer, Population, PopulationEntry, PopulationReply, Species,
 };
 use camera::{Heights, ViewPosition};
+use effects::haze::HazeColour;
 use enum_map::EnumMap;
 use render::{
     ActorOwner, ActorSet, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes,
@@ -85,6 +86,14 @@ struct Before {
     beams: Option<Vec<Beam>>,
     suit: Option<Vec<Item>>,
     preface: Option<String>,
+    haze_setup: Option<HazeSetupRecord>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HazeSetupRecord {
+    places_haze: bool,
+    seal_top: Option<[u16; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -111,6 +120,28 @@ struct After {
     music: Option<MusicRecord>,
     heading: Option<ColoursRecord>,
     showing: Option<ColoursRecord>,
+    haze: Option<HazeRecord>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum HazeRecord {
+    Placed(HazeColour),
+    Absent(String),
+}
+
+const NO_HAZE: &str = "none";
+
+impl HazeRecord {
+    fn expected(&self) -> Option<HazeColour> {
+        match self {
+            Self::Placed(colour) => Some(*colour),
+            Self::Absent(name) => {
+                assert_eq!(name, NO_HAZE, "unknown haze");
+                None
+            }
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -308,7 +339,7 @@ fn cells(name: &str) -> RoomCells {
     RoomCells::new(COLUMNS, cells).unwrap()
 }
 
-const ROOMS: [(&str, u16); 21] = [
+const ROOMS: [(&str, u16); 22] = [
     ("Hall", 1),
     ("BadTiles", 2),
     ("BadSpecies", 3),
@@ -330,14 +361,16 @@ const ROOMS: [(&str, u16); 21] = [
     ("MixedDoors", 19),
     ("BadOwner", 20),
     ("BadGlow", 21),
+    ("Hazy", 22),
 ];
-const DOORWAYS: [(&str, u16); 6] = [
+const DOORWAYS: [(&str, u16); 7] = [
     ("IntoShaft", 1),
     ("FromVault", 2),
     ("IntoVast", 3),
     ("IntoAttic", 4),
     ("IntoCellar", 5),
     ("Nowhere", 6),
+    ("IntoHazy", 7),
 ];
 const SPECIES: [(&str, u16); 8] = [
     ("Drone", 1),
@@ -482,6 +515,7 @@ fn calm(cells_name: &str) -> VersionPlan {
         species: species_rows(&[("Drone", "DroneOwner")]),
         population: population(&["Drone"]),
         setup: VersionSetup::Nothing,
+        places_ceres_haze: false,
         music: room_music(NONE, NONE),
     }
 }
@@ -945,6 +979,25 @@ fn content() -> LoaderContent {
     }
 }
 
+fn with_hazy(content: &LoaderContent, setup: &HazeSetupRecord) -> LoaderContent {
+    let mut content = content.clone();
+    let hazy = faulty(VersionPlan {
+        setup: setup
+            .seal_top
+            .map_or(VersionSetup::Nothing, |top| VersionSetup::Shaft {
+                version: ShaftVersion::Escape,
+                door_top: cell(top),
+            }),
+        places_ceres_haze: setup.places_haze,
+        ..calm("CalmCells")
+    });
+    content.rooms.insert(room_id("Hazy"), hazy);
+    content
+        .doorways
+        .insert(doorway("IntoHazy"), doorway_plan("Hazy", DoorRule::Nothing));
+    content
+}
+
 const FIRST_RANDOM: u16 = 19;
 const BASE_SPLIT: ViewSplit = ViewSplit::HudAbove(ScreenLines(20));
 
@@ -1371,6 +1424,7 @@ fn differences(vector: &Vector, outcome: &Outcome, content: &LoaderContent) -> V
     check_actors(&vector.after, outcome, &mut found);
     check_music(&vector.after, outcome, &mut found);
     check_colours(&vector.after, outcome, content, &mut found);
+    check_haze(&vector.after, outcome, &mut found);
     found.0
 }
 
@@ -1626,6 +1680,24 @@ fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, foun
     }
 }
 
+fn check_haze(after: &After, outcome: &Outcome, found: &mut Found) {
+    if let Some(record) = &after.haze {
+        let placed: Vec<HazeColour> = outcome
+            .seen
+            .events
+            .iter()
+            .filter_map(|event| {
+                let RoomLoadEvent::Haze(colour) = event else {
+                    return None;
+                };
+                Some(*colour)
+            })
+            .collect();
+        let expected: Vec<HazeColour> = record.expected().into_iter().collect();
+        found.check("haze", format!("{expected:?}"), format!("{placed:?}"));
+    }
+}
+
 fn vectors() -> Vec<Vector> {
     let text = vector_file::read("world-room-loader").expect("the vector file");
     toml::from_str::<File>(&text)
@@ -1640,8 +1712,16 @@ fn every_vector_passes() {
     let content = content();
     let mut failures = Vec::new();
     for vector in &vectors {
-        assert_eq!(vector.source, "constructed", "{}", vector.id);
+        assert!(
+            ["constructed", "recorded"].contains(&vector.source.as_str()),
+            "{}",
+            vector.id
+        );
         assert!(!vector.entries.is_empty(), "{}", vector.id);
+        let content = vector.before.haze_setup.as_ref().map_or_else(
+            || Cow::Borrowed(&content),
+            |setup| Cow::Owned(with_hazy(&content, setup)),
+        );
         let outcome = run(vector, &content);
         let found = differences(vector, &outcome, &content);
         if !found.is_empty() {
