@@ -126,9 +126,6 @@ impl AppearanceState {
         }
     }
 
-    /// One item-controls opportunity (`CannonItemDelay`). Only the cannon delay changes, so the
-    /// opportunity can run on its own while the rest of her appearance turn is absent; the
-    /// ordinary turn applies its outcome through here too.
     #[must_use]
     pub fn after_item_controls(self, outcome: ItemControlOutcome) -> Self {
         Self {

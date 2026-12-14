@@ -94,16 +94,6 @@ impl Moment {
         Ok(self.choose(pose, classify(pose)?).pose)
     }
 
-    /// The ordinary proposal a scene asks for before movement (`PadChart`): the pad chart alone,
-    /// read from her pose, pad, items and horizontal speed as the turn starts, with the forward
-    /// step `AimingAndShooting` gives a running pose. What her moves meet and an animation's end
-    /// are the resolver's, so neither is read. A row keeping her pose is no proposal; the let-go
-    /// row is one even when it keeps it. Nothing of hers changes: a skipped resolver leaves the
-    /// proposal pending with its effects unapplied.
-    ///
-    /// # Errors
-    ///
-    /// The pose has no situation in the pad chart.
     pub fn ordinary_proposal(&self, pose: Pose) -> Result<Option<Choice>, UnknownPose> {
         let before_movement = Self {
             met: None,

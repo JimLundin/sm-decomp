@@ -359,7 +359,6 @@ struct PoseStep {
     after: StepAfter,
 }
 
-/// The pad-chart proposal before movement: an empty table is no proposal.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OrdinaryTable {
