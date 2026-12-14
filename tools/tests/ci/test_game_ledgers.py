@@ -1,4 +1,4 @@
-lazy from collections.abc import Sequence
+lazy from collections.abc import Callable, Sequence
 lazy from pathlib import Path
 
 import pytest
@@ -135,7 +135,7 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
 def test_the_written_ledger_counts_each_module_including_zero() -> None:
     text = game_boundary.written(found(played=(3, 9), fade=()))
     assert boundary_command.parsed(text) == ledger(fade=0, played=2)
-    with pytest.raises(Exception, match="leaks"):
+    with pytest.raises(SystemExit):
         _ = boundary_command.parsed(
             f'["{PLAYED}"]\ndecisions = 2\nleaks = []\n'
         )
@@ -274,3 +274,18 @@ def test_game_boundary_fails_on_a_plant_even_after_rewriting_the_ledger(
     assert boundary_command.write(repo) == 0
     assert boundary_command.check(repo, "HEAD") == 1
     assert after_write in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("ledger", "check"),
+    [
+        (literals.LEDGER, literals_command.check),
+        (game_boundary.LEDGER, boundary_command.check),
+    ],
+)
+def test_a_malformed_working_ledger_exits_cleanly(
+    repo: Path, ledger: str, check: Callable[[Path, str], int]
+) -> None:
+    _ = (repo / ledger).write_text("invalid = false\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        _ = check(repo, "HEAD")
