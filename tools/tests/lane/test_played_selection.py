@@ -60,9 +60,7 @@ def test_reviewed_selection_requires_the_exact_test_to_finish(
         encoding="utf-8",
     )
     binary.chmod(0o755)
-    receipt = run(
-        tmp_path, binary, ("row-a", "row-b/1-3"), diagnostic=False
-    )
+    receipt = run(tmp_path, binary, ("row-a", "row-b/1-3"), diagnostic=False)
     assert (
         "PLAYED row-a/0-5 held=4 reviewed held=4 HOLDS"
         in capsys.readouterr().out
@@ -117,15 +115,23 @@ def run(
     verify = root / "crates/verify"
     verify.mkdir(parents=True)
     package = f"path+{verify.as_uri()}#verify@1"
-    metadata = dumps(FrozenOrderedDict({
-        "packages": FrozenList((FrozenOrderedDict({
-            "id": package,
-            "manifest_path": str(verify / "Cargo.toml"),
-        }),)),
-    }), default=dict)
+    metadata = dumps(
+        FrozenOrderedDict({
+            "packages": FrozenList((
+                FrozenOrderedDict({
+                    "id": package,
+                    "manifest_path": str(verify / "Cargo.toml"),
+                }),
+            )),
+        }),
+        default=dict,
+    )
     built = artifact(
-        package, "replay" if diagnostic else "verify", binary,
-        test=not diagnostic, kind="bin" if diagnostic else "lib",
+        package,
+        "replay" if diagnostic else "verify",
+        binary,
+        test=not diagnostic,
+        kind="bin" if diagnostic else "lib",
     )
     command = "build" if diagnostic else "test"
     target = "--bin" if diagnostic else "--lib"
@@ -133,10 +139,10 @@ def run(
         root / "tools-bin",
         action=(
             'if sys.argv[1] == "metadata":\n'
-            f'    print({metadata!r})\n'
-            '    sys.exit(0)\n'
-            f'assert sys.argv[1] == {command!r} and {target!r} in sys.argv\n'
-            f'print({built!r})'
+            f"    print({metadata!r})\n"
+            "    sys.exit(0)\n"
+            f"assert sys.argv[1] == {command!r} and {target!r} in sys.argv\n"
+            f"print({built!r})"
         ),
     )
     environment = FrozenOrderedDict({
@@ -147,14 +153,29 @@ def run(
         "SM_LOCK": "lock",
     })
     jobs = played_jobs(
-        root, selectors=selectors, environment=environment, diagnostic=diagnostic
+        root,
+        selectors=selectors,
+        environment=environment,
+        diagnostic=diagnostic,
     )
     output = root / "receipt.toml"
     receipt = run_selection(
-        Selection(revision="revision", name="played", inputs=FrozenOrderedDict(), jobs=jobs),
-        output=output, log=ignore, environment=environment,
+        Selection(
+            revision="revision",
+            name="played",
+            inputs=FrozenOrderedDict(),
+            jobs=jobs,
+        ),
+        output=output,
+        log=ignore,
+        environment=environment,
     )
-    assert FrozenList(call.command[0] for call in cargo_calls(cargo)) == ("metadata", command)
+    assert FrozenList(
+        verb for verb, *_ in (call.command for call in cargo_calls(cargo))
+    ) == (
+        "metadata",
+        command,
+    )
     assert saved_receipt(output).passed == receipt.passed
     return receipt
 

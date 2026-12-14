@@ -1,34 +1,36 @@
 from pathlib import Path
 from sys import executable
 from typing import Final, final
-lazy from subprocess import CompletedProcess
 lazy from collections.abc import Sequence
 
 import pytest
+from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.repository.shell.report import CatalogRow, ReportRow
-from sm_tools.shell.process import output
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import decoded
 lazy from sm_tools.repository.core.report import Source
 lazy from sm_tools.repository.shell.report import CaseViewRow
 
-MAP: Final = """format = 1
-
-[[rule]]
+FIRST_RULE: Final = """
 id = "movement/Travel"
 targets = [
     {role = "model", path = "src/travel.rs"},
     {role = "adapter", path = "src/adapter.rs"},
 ]
 
-[[rule]]
+"""
+MAP: Final = f"""format = 1
+
+[[rule]]{FIRST_RULE}[[rule]]
 id = "movement/Contact"
 targets = [
-    {role = "model", path = "src/contact.rs"},
-    {role = "adapter", path = "src/adapter.rs"},
-    {role = "navigation", path = "docs/contact.md"},
+    {{role = "model", path = "src/contact.rs"}},
+    {{role = "adapter", path = "src/adapter.rs"}},
+    {{role = "navigation", path = "docs/contact.md"}},
 ]
 """
 
@@ -41,7 +43,7 @@ EMPTY: Final = "integrated/unavailable"
 
 CATALOG: Final = Path(__file__).with_name("fixtures") / "report-catalog.toml"
 REPORT: Final = "from sm_tools.repository.shell.report import main; raise SystemExit(main())"
-REPLAY: Final = fr"""#!{executable}
+REPLAY: Final = rf"""#!{executable}
 from pathlib import Path
 from sys import argv, stdout
 
@@ -59,21 +61,30 @@ class Inventory:
     root: Path
     binary: Path
 
-    def call(self, *flags: str, index: str = "replay/index.toml") -> CompletedProcess[bytes]:
-        return output(
-            executable, "-c", REPORT, "map", index, *flags,
-            cwd=self.root,
+    def call(
+        self, *flags: str, index: str = "replay/index.toml"
+    ) -> ProcessResult:
+        return run(
+            executable,
+            "-c",
+            REPORT,
+            "map",
+            index,
+            *flags,
+            cwd=str(self.root),
             env=FrozenOrderedDict({
                 "SM_REPLAY_BIN": str(self.binary),
-                "PYTHONPATH": str(CATALOG.parents[2] / "src"),
+                "PYTHONPATH": str(ROOT / "tools/src"),
             }),
         )
 
     def query(self, *flags: str, index: str = "replay/index.toml") -> ReportRow:
         result = self.call(*flags, index=index)
-        assert result.returncode == 0, result.stderr.decode()
+        assert result.returncode == 0, result.stderr
         assert not result.stderr
-        return decoded("map report", data=result.stdout, schema=ReportRow)
+        return decoded(
+            "map report", data=result.stdout.encode(), schema=ReportRow
+        )
 
     def refused(self, *flags: str) -> None:
         result = self.call(*flags)
@@ -87,7 +98,9 @@ class Inventory:
 
 @pytest.fixture
 def catalog() -> CatalogRow:
-    return decoded("catalog fixture", data=CATALOG.read_bytes(), schema=CatalogRow)
+    return decoded(
+        "catalog fixture", data=CATALOG.read_bytes(), schema=CatalogRow
+    )
 
 
 @pytest.fixture
@@ -123,9 +136,9 @@ def test_inventory_preserves_declarations_floors_and_mapping_order(
     assert inventory.calls() == "replay/index.toml replay/baseline.toml\n"
     assert found.get("format") == 1
     assert found.get("index_lock") == catalog.get("index_lock")
-    assert FrozenList(row.get("declaration") for row in found.get("case")) == FrozenList(
-        row.get("declaration") for row in catalog.get("case")
-    )
+    assert FrozenList(
+        row.get("declaration") for row in found.get("case")
+    ) == FrozenList(row.get("declaration") for row in catalog.get("case"))
     assert FrozenList(
         row.get("reviewed_requirement") for row in found.get("case")
     ) == FrozenList(reversed(catalog.get("floor")))
@@ -134,9 +147,14 @@ def test_inventory_preserves_declarations_floors_and_mapping_order(
     assert held.get("first_compared_cut") == 0
     assert "first_compared_cut" not in empty
     assert not empty.get("declared_relevance")
-    assert FrozenList(rule.get("id") for rule in witness.get("declared_relevance")) == (TRAVEL, CONTACT)
+    assert FrozenList(
+        rule.get("id") for rule in witness.get("declared_relevance")
+    ) == (TRAVEL, CONTACT)
     travel, _ = witness.get("declared_relevance")
-    assert FrozenList((target.get("role"), target.get("path")) for target in travel.get("targets")) == (
+    assert FrozenList(
+        (target.get("role"), target.get("path"))
+        for target in travel.get("targets")
+    ) == (
         ("model", "src/travel.rs"),
         ("adapter", "src/adapter.rs"),
     )
@@ -150,16 +168,26 @@ def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
     assert case_ids(by_rule) == (WITNESS, HELD)
     floors = (row.get("reviewed_requirement") for row in by_rule)
     passed, unsupported = (floor.get("expected") for floor in floors)
-    assert passed.get("status") == "pass"
-    assert unsupported.get("status") == "unsupported"
-    assert unsupported.get("cut") == 1
-    assert unsupported.get("dependency") == "room"
+    match (passed, unsupported):
+        case (
+            {"status": "pass"},
+            {"status": "unsupported", "cut": 1, "dependency": "room"},
+        ):
+            pass
+        case other:
+            pytest.fail(str(other))
     assert inventory.query("--path", "src/travel.rs").get("case") == by_rule
-    assert FrozenList(inventory.query("--path", "docs/contact.md").get("case")) == (witness,)
-    assert FrozenList(inventory.query("--rule", CONTACT).get("case")) == (witness,)
-    assert FrozenList(inventory.query("--rule", CONTACT, "--path", "src/travel.rs").get(
-        "case"
-    )) == (witness,)
+    assert FrozenList(
+        inventory.query("--path", "docs/contact.md").get("case")
+    ) == (witness,)
+    assert FrozenList(inventory.query("--rule", CONTACT).get("case")) == (
+        witness,
+    )
+    assert FrozenList(
+        inventory.query("--rule", CONTACT, "--path", "src/travel.rs").get(
+            "case"
+        )
+    ) == (witness,)
     assert (
         inventory.query(
             "--case",
@@ -194,7 +222,9 @@ def test_coordinates_follow_the_declared_start(
     source: Source,
     coordinates: str,
 ) -> None:
-    raw = CATALOG.read_text(encoding="utf-8").replace('"cache-cut"', f'"{source}"')
+    raw = CATALOG.read_text(encoding="utf-8").replace(
+        '"cache-cut"', f'"{source}"'
+    )
     _ = (inventory.root / "catalog.toml").write_text(raw, encoding="utf-8")
     (row,) = inventory.query("--case", WITNESS).get("case")
     assert row.get("coordinates") == coordinates
@@ -248,10 +278,6 @@ def test_invalid_filters_emit_no_report(
     inventory.refused(*flags)
 
 
-
-FIRST_RULE: Final = MAP.split("[[rule]]")[1]
-
-
 @pytest.mark.parametrize(
     "mapping",
     FrozenList((
@@ -278,7 +304,9 @@ FIRST_RULE: Final = MAP.split("[[rule]]")[1]
 def test_invalid_mappings_emit_no_report(
     inventory: Inventory, mapping: str
 ) -> None:
-    _ = (inventory.root / "replay/code-map.toml").write_text(mapping, encoding="utf-8")
+    _ = (inventory.root / "replay/code-map.toml").write_text(
+        mapping, encoding="utf-8"
+    )
     inventory.refused("--case", WITNESS)
 
 

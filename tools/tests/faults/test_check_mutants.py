@@ -3,16 +3,14 @@ from json import dumps
 from os import fsdecode, utime
 from pathlib import Path, PurePosixPath
 from sys import executable
-from subprocess import CalledProcessError
 from typing import Final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Sequence
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
-from sm_tools.shell.engine_runner import ArtifactSelectionError
 from sm_tools.faults.core.check_mutants import (
     BASELINE,
     DOMAINS,
@@ -32,8 +30,8 @@ from sm_tools.faults.shell import check_mutants
 from sm_tools.faults.shell.check_mutants import (
     CRASHES,
     Build,
-    SelectableTree,
     FrozenInputs,
+    SelectableTree,
     build_executable,
     capture,
     catalogue_specs,
@@ -47,9 +45,19 @@ from sm_tools.faults.shell.check_mutants import (
     sync_tree,
 )
 from sm_tools.shell import repository_data
-from sm_tools.shell.process import output
 from sm_tools.shell.checkout import ROOT
-from tests.faults.outcomes import Log, outcome, replay_bin
+from sm_tools.shell.engine_runner import (
+    ArtifactSelectionError,
+    CargoBuildError,
+)
+from sm_tools.shell.process import output
+from tests.faults.outcomes import (
+    Log,
+    ReplayFixture,
+    bare_refusal,
+    outcome,
+    replay_bin,
+)
 
 
 def roster() -> FrozenList[Fault]:
@@ -76,7 +84,9 @@ def test_rule_inventory_includes_entries_without_a_fault_or_case(
     )
     write(specs / "world-blocks.decode.md", "### Notes\n")
     found = catalogue_rules(catalogue_specs(tmp_path))
-    assert found == Ok(FrozenList(("world-blocks/Closure", "world-blocks/Untested")))
+    assert found == Ok(
+        FrozenList(("world-blocks/Closure", "world-blocks/Untested"))
+    )
     with (specs / "world-blocks.md").open("a", encoding="utf-8") as spec:
         _ = spec.write("### Untested\n")
     assert isinstance(catalogue_rules(catalogue_specs(tmp_path)), Err)
@@ -191,7 +201,9 @@ def test_run_faults_uses_the_selectable_runner(tmp_path: Path) -> None:
     expected = fault_manifest(raw.decode())
     chosen_status = 17
 
-    def selectable(root: Path, *, inputs: FrozenInputs, loaded: Manifest) -> int:
+    def selectable(
+        root: Path, *, inputs: FrozenInputs, loaded: Manifest
+    ) -> int:
         assert (root, inputs.files.get(ROOT / MANIFEST), loaded) == (
             ROOT,
             raw,
@@ -207,11 +219,25 @@ def test_run_faults_uses_the_selectable_runner(tmp_path: Path) -> None:
     )
 
 
-def test_build_shares_the_selectable_build_and_replays_nothing(tmp_path: Path) -> None:
-    raw = (ROOT / MANIFEST).read_bytes()
-    fault = Fault(name="zero", responsibility="audio", file="source.rs", before="before", after="after", case="audio/example")
-    selected = Manifest(faults=FrozenList((fault,)), callers=FrozenOrderedDict())
-    frozen = FrozenInputs(files=FrozenOrderedDict({ROOT / MANIFEST: raw}))
+def test_build_shares_the_selectable_build_and_replays_nothing(
+    tmp_path: Path,
+) -> None:
+    fault = Fault(
+        name="zero",
+        responsibility="audio",
+        file="source.rs",
+        before="before",
+        after="after",
+        case="audio/example",
+    )
+    selected = Manifest(
+        faults=FrozenList((fault,)), callers=FrozenOrderedDict()
+    )
+    frozen = FrozenInputs(
+        files=FrozenOrderedDict({
+            ROOT / MANIFEST: (ROOT / MANIFEST).read_bytes()
+        })
+    )
     tree = tmp_path / "source"
     tree.mkdir()
     calls = tmp_path / "replay-calls.log"
@@ -219,10 +245,14 @@ def test_build_shares_the_selectable_build_and_replays_nothing(tmp_path: Path) -
         tmp_path / "replay",
         calls=calls,
         default=(0, outcome("pass", fault.case)),
-        by_selector=FrozenOrderedDict({"1": (1, outcome("difference", fault.case))}),
+        by_selector=FrozenOrderedDict({
+            "1": (1, outcome("difference", fault.case))
+        }),
     )
     build = Build(tree=tree, executable=binary, environment=FrozenOrderedDict())
-    selectable = SelectableTree(build=build, frozen=capture(tree, listing=scratch_files))
+    selectable = SelectableTree(
+        build=build, frozen=capture(tree, listing=scratch_files)
+    )
     builds = Log[Path]()
 
     def builder[V](
@@ -237,23 +267,39 @@ def test_build_shares_the_selectable_build_and_replays_nothing(tmp_path: Path) -
         builds.add(root)
         return use(selectable)
 
-    assert check_mutants.build_selectable(ROOT, inputs=frozen, loaded=selected, builder=builder) == 0
+    assert (
+        check_mutants.build_selectable(
+            ROOT, inputs=frozen, loaded=selected, builder=builder
+        )
+        == 0
+    )
     assert builds.entries == (ROOT,)
     assert not calls.exists()
 
-    assert check_mutants.run_selectable(ROOT, inputs=frozen, loaded=selected, builder=builder) == 0
+    assert (
+        check_mutants.run_selectable(
+            ROOT, inputs=frozen, loaded=selected, builder=builder
+        )
+        == 0
+    )
     assert builds.entries == (ROOT, ROOT)
-    assert FrozenList(calls.read_text(encoding="utf-8").splitlines()) == ("", "1", "")
+    assert FrozenList(calls.read_text(encoding="utf-8").splitlines()) == (
+        "",
+        "1",
+        "",
+    )
 
 
-def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(tmp_path: Path) -> None:
+def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
+    tmp_path: Path,
+) -> None:
     command = (
         "from pathlib import Path; from sys import argv; "
         "from sm_tools.faults.shell.check_mutants import faults; "
         "raise SystemExit(faults(argv[1:], root=Path.cwd()))"
     )
     environment = FrozenOrderedDict({
-        "PYTHONPATH": str(Path(check_mutants.__file__).resolve().parents[3]),
+        "PYTHONPATH": str(ROOT / "tools/src"),
         "SM_REPLAY_DATA": str(tmp_path / "missing-replay-data"),
     })
     replayed = output(executable, "-c", command, cwd=tmp_path, env=environment)
@@ -264,9 +310,10 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(tmp_path
         "from pathlib import Path; from sm_tools.faults.shell.check_mutants import faults; "
         "\ntry:\n    faults(('build',), root=Path.cwd())\nexcept FileNotFoundError:\n    raise SystemExit(17)"
     )
-    built = output(executable, "-c", build_command, cwd=tmp_path, env=environment)
+    built = output(
+        executable, "-c", build_command, cwd=tmp_path, env=environment
+    )
     assert built.returncode == 17, built.stderr.decode()
-
 
 
 def test_check_mutants_no_longer_builds_or_replays() -> None:
@@ -323,7 +370,7 @@ def test_build_failure_cannot_execute_a_stale_artifact(tmp_path: Path) -> None:
     stale = tmp_path / "replay"
     _ = stale.write_bytes(b"stale executable")
     environment = finishing(tmp_path, 101, (artifact(tmp_path, stale),))
-    with pytest.raises(CalledProcessError):
+    with pytest.raises(CargoBuildError):
         _ = build_executable(
             tmp_path, target=tmp_path / "build", environment=environment
         )
@@ -383,8 +430,15 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
         "message": FrozenOrderedDict({"level": "warning"}),
     })
     environment = finishing(tmp_path, 101, (warning, error))
-    fault = Fault(name="sample", responsibility="audio", file="src/lib.rs", before="y", after="x", case="audio/case")
-    with pytest.raises(CalledProcessError):
+    fault = Fault(
+        name="sample",
+        responsibility="audio",
+        file="src/lib.rs",
+        before="y",
+        after="x",
+        case="audio/case",
+    )
+    with pytest.raises(CargoBuildError):
         _ = build_executable(
             tmp_path,
             target=tmp_path / "build",
@@ -414,7 +468,7 @@ def refuses_then_restores(
 ) -> None:
     original = path.read_bytes() if path.exists() else None
     _ = path.write_bytes(changed)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, check=bare_refusal):
         _ = inputs.check(root)
     if original is None:
         path.unlink()
@@ -437,7 +491,7 @@ def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
     ):
         refuses_then_restores(inputs, root, path, changed)
     untracked.unlink()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, check=bare_refusal):
         _ = inputs.check(root)
 
 
@@ -466,7 +520,9 @@ def test_synced_tree_rewrites_only_changed_files_and_drops_the_rest(
     for path in scratch_files(tree):
         utime(path, ns=(built, built))
     sync_tree(
-        root, tree=tree, files=FrozenOrderedDict({kept: b"kept\n", patched: b"fault 2\n"})
+        root,
+        tree=tree,
+        files=FrozenOrderedDict({kept: b"kept\n", patched: b"fault 2\n"}),
     )
     assert scratch_files(tree) == FrozenOrderedSet((
         tree / kept,
@@ -488,7 +544,14 @@ def failures(
     restored: tuple[int, str] | None = None,
     baseline: tuple[int, str] | None = None,
 ) -> FrozenList[str]:
-    fault = Fault(name="zero", responsibility="audio", file="source.rs", before="before", after="after", case="audio/example")
+    fault = Fault(
+        name="zero",
+        responsibility="audio",
+        file="source.rs",
+        before="before",
+        after="after",
+        case="audio/example",
+    )
     healthy = (0, outcome("pass"))
     tree = tmp_path / "source"
     tree.mkdir(exist_ok=True)
@@ -497,7 +560,9 @@ def failures(
     binary = replay_bin(
         tmp_path / "replay",
         calls=calls,
-        by_call=(baseline or healthy, result, restored or healthy),
+        fixture=ReplayFixture(
+            by_call=(baseline or healthy, result, restored or healthy)
+        ),
     )
     return replay_selectable(
         Build(tree=tree, executable=binary, environment=FrozenOrderedDict()),
@@ -507,9 +572,10 @@ def failures(
     )
 
 
-
 def exercise(
-    tmp_path: Path, result: tuple[int, str], restored: tuple[int, str] | None = None
+    tmp_path: Path,
+    result: tuple[int, str],
+    restored: tuple[int, str] | None = None,
 ) -> bool:
     return not failures(tmp_path, result, restored)
 
@@ -535,7 +601,14 @@ def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
 ) -> None:
     loaded = Manifest(
         faults=FrozenList(
-            Fault(name=f"fault{index}", responsibility="audio", file="source.rs", before="old", after="new", case="case")
+            Fault(
+                name=f"fault{index}",
+                responsibility="audio",
+                file="source.rs",
+                before="old",
+                after="new",
+                case="case",
+            )
             for index in range(7)
         ),
         callers=FrozenOrderedDict(),
@@ -551,20 +624,30 @@ def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
     empty = FrozenInputs(files=FrozenOrderedDict())
 
     def building(
-        _root: Path,
+        root: Path,
         *,
         inputs: FrozenInputs,
         loaded: Manifest,
         use: Callable[[SelectableTree], FrozenList[str]],
     ) -> FrozenList[str]:
+        assert root == ROOT
         assert inputs == empty
         assert len(loaded.faults) == 7
-        build = Build(tree=tree, executable=binary, environment=FrozenOrderedDict())
-        return use(SelectableTree(build=build, frozen=capture(tree, listing=scratch_files)))
+        build = Build(
+            tree=tree, executable=binary, environment=FrozenOrderedDict()
+        )
+        return use(
+            SelectableTree(
+                build=build, frozen=capture(tree, listing=scratch_files)
+            )
+        )
 
-    assert check_mutants.run_selectable(
-        ROOT, inputs=empty, loaded=loaded, builder=building
-    ) == 1
+    assert (
+        check_mutants.run_selectable(
+            ROOT, inputs=empty, loaded=loaded, builder=building
+        )
+        == 1
+    )
     *_, last = capsys.readouterr().out.splitlines()
     assert last == (
         "Failed 7: SURVIVED fault0: case status=pass exit=0; "
@@ -653,7 +736,9 @@ def test_supported_responsibilities_cannot_lose_faults() -> None:
         replace(first, rule="samus-movement/DoesNotExist"),
         replace(first, rule="shared-random/AdvanceRandom"),
     ):
-        assert isinstance(validate_coverage(known, faults=(changed, *rest)), Err)
+        assert isinstance(
+            validate_coverage(known, faults=(changed, *rest)), Err
+        )
 
 
 def test_every_case_rule_is_a_catalogue_entry() -> None:
@@ -664,7 +749,9 @@ def test_every_case_rule_is_a_catalogue_entry() -> None:
     )
     missing = min(declared - FrozenOrderedSet(fault.rule for fault in faults))
     published = FrozenList(rule for rule in known.rules if rule != missing)
-    assert isinstance(validate_coverage(replace(known, rules=published), faults=faults), Err)
+    assert isinstance(
+        validate_coverage(replace(known, rules=published), faults=faults), Err
+    )
 
 
 def test_every_anchor_names_one_place_in_its_source() -> None:
@@ -735,7 +822,7 @@ def test_manifest_validation_checks_anchors_without_building(
         if unique:
             assert check_mutants.run(("validate",), root=tmp_path) == 0
         else:
-            with pytest.raises(ValueError, match="one unique changed fragment"):
+            with pytest.raises(ValueError, check=bare_refusal):
                 _ = check_mutants.run(("validate",), root=tmp_path)
 
 
@@ -748,7 +835,7 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
     adapter = tmp_path / "crates/game/src/production.rs"
     adapter.parent.mkdir(parents=True)
     adapter.symlink_to(outside)
-    with pytest.raises(ValueError, match="outside game's production"):
+    with pytest.raises(ValueError, check=bare_refusal):
         _ = check_mutants.run(("validate",), root=tmp_path)
     adapter.unlink()
     write(adapter, "let elapsed = measured;\n")
@@ -760,7 +847,7 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
     )
     owned.parent.mkdir(parents=True, exist_ok=True)
     owned.symlink_to(outside)
-    with pytest.raises(ValueError, match="outside game's production"):
+    with pytest.raises(ValueError, check=bare_refusal):
         _ = check_mutants.run(("validate",), root=tmp_path)
 
 
@@ -819,15 +906,22 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
         "report": stopped.strip(),
         "outcome": FrozenOrderedDict({"status": "difference"}),
     })
-    assert receipt(stopped, case=case) == receipt_of(observed, status="difference")
-    for output in (
+    assert receipt(stopped, case=case) == receipt_of(
+        observed, status="difference"
+    )
+    for printed in (
         played_report("End", row="row-2"),
         played_report("End") * 2,
         "",
     ):
-        assert receipt(output, case=case) is None
+        assert receipt(printed, case=case) is None
     fault = Fault(
-        name="stale", responsibility="played", file=PLAYED_RUNNER, before="controller.held", after="stale.held", case=case
+        name="stale",
+        responsibility="played",
+        file=PLAYED_RUNNER,
+        before="controller.held",
+        after="stale.held",
+        case=case,
     )
 
     def played(status: int, output: str) -> Replay:
@@ -862,7 +956,9 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
         ),
         (played(0, played_report("End")), False),
     ):
-        found = detected(fault, replay=result, crashes=CRASHES).value is not None
+        found = (
+            detected(fault, replay=result, crashes=CRASHES).value is not None
+        )
         assert found == killed, result
 
 
@@ -876,7 +972,9 @@ def test_a_played_startup_result_other_than_a_data_failure_is_invalid() -> None:
         case="played row-1 0 9",
     )
     startup = 'replay: played: Unsupported { cut: None, dependency: "pad" }'
-    found = detected(fault, replay=replay(1, startup, fault.case), crashes=CRASHES)
+    found = detected(
+        fault, replay=replay(1, startup, fault.case), crashes=CRASHES
+    )
     assert found.value is None
     first_line, *_ = found.lines
     assert first_line.startswith("INVALID stale: "), found.lines

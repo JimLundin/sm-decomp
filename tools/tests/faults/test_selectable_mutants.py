@@ -28,7 +28,12 @@ from sm_tools.faults.shell.check_mutants import (
 )
 from sm_tools.repository.core.rust import parse
 from sm_tools.shell.process import output
-from tests.faults.outcomes import outcome, replay_bin
+from tests.faults.outcomes import (
+    ReplayFixture,
+    bare_refusal,
+    outcome,
+    replay_bin,
+)
 
 CASE: Final = "audio/example"
 
@@ -44,7 +49,14 @@ def generated(result: Result[bytes, ValueError]) -> bytes:
 
 
 def change(source: bytes, ordinal: int, before: str, after: str) -> Replacement:
-    fault = Fault(name=str(ordinal), responsibility="test", file="test.rs", before=before, after=after, case="case")
+    fault = Fault(
+        name=str(ordinal),
+        responsibility="test",
+        file="test.rs",
+        before=before,
+        after=after,
+        case="case",
+    )
     anchor = require_unique_anchor(fault, source=source)
     assert isinstance(anchor, Ok)
     return Replacement(
@@ -58,7 +70,9 @@ def change(source: bytes, ordinal: int, before: str, after: str) -> Replacement:
 def instrument(
     source: bytes, variants: Sequence[Replacement], callers: Sequence[str]
 ) -> Result[bytes, ValueError]:
-    return instrument_file(source, syntax=parse(source), replacements=variants, callers=callers)
+    return instrument_file(
+        source, syntax=parse(source), replacements=variants, callers=callers
+    )
 
 
 def test_overlapping_anchors_keep_independent_literal_bodies(
@@ -83,9 +97,20 @@ fn main() { println!("{}", outer(3)); }
     )
     instrumented = generated(instrument(source, variants, ("outer",)))
     executable = tmp_path / "switch"
-    _ = output("rustc", "--edition=2024", "-", "-o", str(executable), cwd=tmp_path, stdin=instrumented, check=True)
+    _ = output(
+        "rustc",
+        "--edition=2024",
+        "-",
+        "-o",
+        str(executable),
+        cwd=tmp_path,
+        stdin=instrumented,
+        check=True,
+    )
     scores = FrozenList(
-        output(str(executable), str(ordinal), cwd=tmp_path, check=True).stdout.decode().strip()
+        output(str(executable), str(ordinal), cwd=tmp_path, check=True)
+        .stdout.decode()
+        .strip()
         for ordinal in (0, 1, 2, 3, 0)
     )
     assert scores == ("8", "20", "4", "26", "8")
@@ -107,7 +132,9 @@ def test_refuses_edits_outside_a_body_and_overlapping_nested_functions() -> (
         ((), ("missing",)),
     ):
         assert isinstance(instrument(source, variants, callers), Err)
-    nested = generated(instrument(source, (change(source, 1, "{ 2 }", "{ 4 }"),), ()))
+    nested = generated(
+        instrument(source, (change(source, 1, "{ 2 }", "{ 4 }"),), ())
+    )
     guarded = (
         b"fn inner() -> u8 { match ::gamma_rt::active() {"
         b" /* fault 1 */ 1 => { 4 }, /* original */ _ => { 2 } } }"
@@ -118,7 +145,14 @@ def test_refuses_edits_outside_a_body_and_overlapping_nested_functions() -> (
 
 
 def launches_until_refused(root: Path, edit_at: int) -> int:
-    fault = Fault(name="sample", responsibility="audio", file="source.rs", before="old", after="new", case=CASE)
+    fault = Fault(
+        name="sample",
+        responsibility="audio",
+        file="source.rs",
+        before="old",
+        after="new",
+        case=CASE,
+    )
     tree = root / "source"
     tree.mkdir(parents=True)
     scenario = tree / "scenario.toml"
@@ -129,12 +163,16 @@ def launches_until_refused(root: Path, edit_at: int) -> int:
     binary = replay_bin(
         root / "tools",
         calls=calls,
-        by_call=(healthy, (1, outcome("difference")), healthy),
-        edit=(edit_at, scenario),
+        fixture=ReplayFixture(
+            by_call=(healthy, (1, outcome("difference")), healthy),
+            edit=(edit_at, scenario),
+        ),
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, check=bare_refusal):
         _ = replay_selectable(
-            Build(tree=tree, executable=binary, environment=FrozenOrderedDict()),
+            Build(
+                tree=tree, executable=binary, environment=FrozenOrderedDict()
+            ),
             faults=(fault,),
             frozen=frozen,
             workers=1,
@@ -142,18 +180,27 @@ def launches_until_refused(root: Path, edit_at: int) -> int:
     return len(calls.read_text(encoding="utf-8").splitlines())
 
 
-def test_worker_validates_the_private_inputs_used_for_replay(tmp_path: Path) -> None:
+def test_worker_validates_the_private_inputs_used_for_replay(
+    tmp_path: Path,
+) -> None:
     for edit_at, launched in ((1, 1), (2, 3), (3, 3)):
         root = tmp_path / str(edit_at)
         assert launches_until_refused(root, edit_at) == launched
-
 
 
 def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     faults = FrozenList(
-        Fault(name=name, responsibility="audio", file="source.rs", before="old", after="new", case=CASE, rule=name)
+        Fault(
+            name=name,
+            responsibility="audio",
+            file="source.rs",
+            before="old",
+            after="new",
+            case=CASE,
+            rule=name,
+        )
         for name in ("first", "second")
     )
     tree = tmp_path / "source"
@@ -172,7 +219,13 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
         frozen=capture(tree, listing=scratch_files),
         workers=1,
     )
-    assert FrozenList(calls.read_text(encoding="utf-8").splitlines()) == ("", "1", "", "2", "")
+    assert FrozenList(calls.read_text(encoding="utf-8").splitlines()) == (
+        "",
+        "1",
+        "",
+        "2",
+        "",
+    )
     log = capsys.readouterr().out
     assert rule_coverage(("first", "second"), faults=faults, logs=(log,)) == (
         "first: killed through first",
@@ -218,7 +271,14 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     faults = FrozenList(
-        Fault(name=name, responsibility="audio", file="source.rs", before="old", after="new", case=CASE)
+        Fault(
+            name=name,
+            responsibility="audio",
+            file="source.rs",
+            before="old",
+            after="new",
+            case=CASE,
+        )
         for name in ("kill", "survivor", "invalid", "crash")
     )
     tree = tmp_path / "source"
@@ -234,7 +294,7 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
             "3": (1, outcome("unsupported")),
             "4": (-11, ""),
         }),
-        wait_for_last=True,
+        fixture=ReplayFixture(wait_for_last=True),
     )
     assert replay_selectable(
         Build(tree=tree, executable=binary, environment=FrozenOrderedDict()),
@@ -247,9 +307,12 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
     )
     assert calls.with_suffix(".last").is_file()
     lines = FrozenList(
-        line.partition(" seconds=")[0]
-        for line in capsys.readouterr().out.splitlines()
-        if not line.startswith("TIMING input-check ")
+        prefix
+        for prefix, _, _ in (
+            line.partition(" seconds=")
+            for line in capsys.readouterr().out.splitlines()
+        )
+        if not prefix.startswith("TIMING input-check")
     )
     assert lines == manifest_order_log()
 
@@ -262,13 +325,29 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
     )
     built = generated(instrument(source, variants, ()))
     faults = (
-        Fault(name="first", responsibility="test", file="test.rs", before="2 + 3", after="2 - 3", case="case"),
-        Fault(name="second", responsibility="test", file="test.rs", before="2 + 3", after="2 * 3", case="case"),
+        Fault(
+            name="first",
+            responsibility="test",
+            file="test.rs",
+            before="2 + 3",
+            after="2 - 3",
+            case="case",
+        ),
+        Fault(
+            name="second",
+            responsibility="test",
+            file="test.rs",
+            before="2 + 3",
+            after="2 * 3",
+            case="case",
+        ),
     )
     sources = FrozenOrderedDict({"test.rs": built})
 
     def named(at: bytes) -> str:
-        error = BuildError(message="invented", file="test.rs", start=built.index(at), line=2)
+        error = BuildError(
+            message="invented", file="test.rs", start=built.index(at), line=2
+        )
         return named_error(error, sources=sources, faults=faults)
 
     assert (
@@ -279,4 +358,7 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
     )
     for outside in (b"2 + 3", b"{ 4 }", b"{ 1 }"):
         assert named(outside) == "error: invented (test.rs:2)", outside
-    assert named_error(BuildError(message="bare"), sources=sources, faults=faults) == "error: bare"
+    assert (
+        named_error(BuildError(message="bare"), sources=sources, faults=faults)
+        == "error: bare"
+    )

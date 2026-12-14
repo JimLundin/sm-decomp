@@ -1,3 +1,4 @@
+from json import dumps
 from os import pathsep
 from shutil import which
 from sys import executable
@@ -6,11 +7,11 @@ lazy from collections.abc import Callable, Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from json import dumps
-lazy from subprocess import CompletedProcess
+from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.result import Err, Ok
+lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CannotProbeError,
@@ -34,15 +35,14 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     reviewed,
     rule_owners,
     rules_of,
-    run,
     vectors,
 )
 from sm_tools.core.engine_runner import CargoTarget
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.process import output
-from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 from tests.receipts import saved_receipt
+from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 
 FIXTURES: Final = ROOT / "tools/cleanroom/adjusted_vectors_fixtures"
 NONE: Final[FrozenList[str]] = FrozenList()
@@ -171,7 +171,9 @@ def fake_test(
 
 
 def receipt_row(line: str) -> tuple[FrozenList[str], str]:
-    arguments, text = decoded(decoded_json(line, schema=tuple[Sequence[str], str]), "probe receipt")
+    arguments, text = decoded(
+        decoded_json(line, schema=tuple[Sequence[str], str]), "probe receipt"
+    )
     return FrozenList(arguments), text
 
 
@@ -310,7 +312,9 @@ def test_a_fixed_count_adapter_accepts_control_and_refutes_reference() -> None:
 
     assert prove(
         text, entries=("Step",), owners=STEP_OWNERS, run=fixed_count_adapter
-    ) == FrozenOrderedDict({"Step": Proven(vector="adjusted", shared_with=NONE)})
+    ) == FrozenOrderedDict({
+        "Step": Proven(vector="adjusted", shared_with=NONE)
+    })
     assert observed.entries() == (
         (("reference", "adjusted"), True),
         (("reference", "adjusted-probe"), False),
@@ -336,7 +340,9 @@ def test_dependent_failure_cannot_credit_an_ignored_direct_parameter() -> None:
         def direct(
             probed: str, dependent: object = dependent, reads: str = reads
         ) -> bool:
-            assert parsed(probed, what="the probe").get("dependent") == dependent
+            assert (
+                parsed(probed, what="the probe").get("dependent") == dependent
+            )
             return model(reads)(probed)
 
         assert prove(
@@ -367,13 +373,21 @@ def test_a_failed_baseline_or_a_runner_error_refuses() -> None:
     )
     for failure_call in (1, 2, 3):
         with pytest.raises(CannotProbeError):
-            _ = prove(text, entries=("Step",), owners=STEP_OWNERS, run=failing_at(failure_call))
+            _ = prove(
+                text,
+                entries=("Step",),
+                owners=STEP_OWNERS,
+                run=failing_at(failure_call),
+            )
     with pytest.raises(CannotProbeError):
         _ = prove(text, entries=("Step",), owners=STEP_OWNERS, run=never_passes)
 
 
 def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
-    assert completed_test(GOOD, returncode=0, failure_code=101, selected="direct") == Ok(True)
+    passed, refused = True, False
+    assert completed_test(
+        GOOD, returncode=0, failure_code=101, selected="direct"
+    ) == Ok(passed)
     failed = (
         GOOD
         .replace(b"... ok", b"... FAILED")
@@ -381,8 +395,10 @@ def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
         .replace(b"1 passed", b"0 passed")
         .replace(b"0 failed", b"1 failed")
     )
-    assert completed_test(failed, returncode=101, failure_code=101, selected="direct") == Ok(False)
-    for output in (
+    assert completed_test(
+        failed, returncode=101, failure_code=101, selected="direct"
+    ) == Ok(refused)
+    for printed in (
         GOOD.replace(b"direct", b"wrong"),
         GOOD
         .replace(b"direct ... ok", b"direct ... ignored")
@@ -393,7 +409,12 @@ def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
         ),
         GOOD.replace(b"test direct ... ok\n", b""),
     ):
-        assert isinstance(completed_test(output, returncode=0, failure_code=101, selected="direct"), Err)
+        assert isinstance(
+            completed_test(
+                printed, returncode=0, failure_code=101, selected="direct"
+            ),
+            Err,
+        )
 
 
 VECTOR_COMMAND: Final = (
@@ -403,7 +424,7 @@ VECTOR_COMMAND: Final = (
 )
 
 
-def vector_command(root: Path, *arguments: str) -> CompletedProcess[bytes]:
+def vector_command(root: Path, *arguments: str) -> ProcessResult:
     tools = root / "tools-bin"
     path = str(Path(which("git") or "/usr/bin/git").parent)
     environment = FrozenOrderedDict({
@@ -414,7 +435,14 @@ def vector_command(root: Path, *arguments: str) -> CompletedProcess[bytes]:
         "GIT_COMMITTER_NAME": "vectors fixture",
         "GIT_COMMITTER_EMAIL": "fixture@invalid",
     })
-    return output(executable, "-c", VECTOR_COMMAND, *arguments, cwd=root, env=environment)
+    return run(
+        executable,
+        "-c",
+        VECTOR_COMMAND,
+        *arguments,
+        cwd=str(root),
+        env=environment,
+    )
 
 
 def cargo_for(
@@ -422,14 +450,26 @@ def cargo_for(
 ) -> Path:
     _ = output("git", "init", "-q", cwd=root, check=True)
     _ = output(
-        "git", "-c", "user.name=fixture", "-c", "user.email=fixture@invalid",
-        "commit", "--allow-empty", "-qm", "Fixture", cwd=root, check=True,
+        "git",
+        "-c",
+        "user.name=fixture",
+        "-c",
+        "user.email=fixture@invalid",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "Fixture",
+        cwd=root,
+        check=True,
     )
     crate_path = root / "crates/clean" / crate
     package = f"path+{crate_path.as_uri()}#{crate}@0.1.0"
     metadata = (
-        '{"packages":[{"id":' + dumps(package)
-        + ',"manifest_path":' + dumps(str(crate_path / "Cargo.toml")) + '}]}'
+        '{"packages":[{"id":'
+        + dumps(package)
+        + ',"manifest_path":'
+        + dumps(str(crate_path / "Cargo.toml"))
+        + "}]}"
     )
     report = artifact(package, crate, binary, kind="lib")
     checked = root / "build-input.toml"
@@ -437,11 +477,11 @@ def cargo_for(
         root / "tools-bin",
         action=(
             f'if sys.argv[1] == "metadata":\n'
-            f'    print({metadata!r})\n'
-            '    sys.exit(0)\n'
+            f"    print({metadata!r})\n"
+            "    sys.exit(0)\n"
             'assert sys.argv[1] == "test" and "--lib" in sys.argv\n'
-            f'Path({str(checked)!r}).write_bytes(Path({str(vector_file)!r}).read_bytes())\n'
-            f'print({report!r})'
+            f"Path({str(checked)!r}).write_bytes(Path({str(vector_file)!r}).read_bytes())\n"
+            f"print({report!r})"
         ),
     )
 
@@ -457,11 +497,18 @@ def test_one_build_answers_every_probe_of_its_vectors(
     )
     path = demo(tmp_path, text, "direct")
     receipt = tmp_path / "receipt"
-    cargo = cargo_for(tmp_path, crate="demo", vector_file=path, binary=fake_test(tmp_path, path, receipt))
+    cargo = cargo_for(
+        tmp_path,
+        crate="demo",
+        vector_file=path,
+        binary=fake_test(tmp_path, path, receipt),
+    )
     done = vector_command(tmp_path, "demo")
 
-    assert done.returncode == 0, done.stderr.decode()
-    assert "adjusted: demo: Step depends on its rules in adjusted" in done.stdout.decode()
+    assert done.returncode == 0, done.stderr
+    assert (
+        "adjusted: demo: Step depends on its rules in adjusted" in done.stdout
+    )
     assert path.read_bytes() == text.encode()
     assert (tmp_path / "build-input.toml").read_bytes() == text.encode()
     assert sum("test" in call.command for call in cargo_calls(cargo)) == 1
@@ -508,7 +555,16 @@ def test_a_probe_reaches_the_test_through_its_own_file(tmp_path: Path) -> None:
         "PYTHONPATH": str(ROOT / "tools/src"),
         "SM_VECTOR_FILE": str(tmp_path / "stale.toml"),
     })
-    status = output(executable, "-c", command, str(binary), str(tmp_path), str(scratch), probed, env=environment)
+    status = output(
+        executable,
+        "-c",
+        command,
+        str(binary),
+        str(tmp_path),
+        str(scratch),
+        probed,
+        env=environment,
+    )
     assert status.returncode == 0, status.stderr.decode()
     assert [t for _, t in receipts(receipt)] == [
         committed.rstrip(),
@@ -532,16 +588,20 @@ def test_linked_files_require_valid_reviewed_test_selection() -> None:
     ):
         with pytest.raises(CannotProbeError):
             _ = reviewed(f"{owners}[probe]\n{selection}", domain="demo")
-    selected = reviewed(f'{owners}[probe]\ntest = "vectors::direct"\n', domain="demo")
+    selected = reviewed(
+        f'{owners}[probe]\ntest = "vectors::direct"\n', domain="demo"
+    )
     assert probe_test(selected, domain="demo", text=text) == "vectors::direct"
-    assert rule_owners(selected, domain="demo", required=True) == FrozenOrderedDict({
-        "step": STEP
-    })
-    moved = reviewed(f'{owners}[probe]\ntest = "vectors::other"\n', domain="demo")
+    assert rule_owners(
+        selected, domain="demo", required=True
+    ) == FrozenOrderedDict({"step": STEP})
+    moved = reviewed(
+        f'{owners}[probe]\ntest = "vectors::other"\n', domain="demo"
+    )
     assert probe_test(moved, domain="demo", text=text) == "vectors::other"
-    assert rule_owners(moved, domain="demo", required=True) == FrozenOrderedDict({
-        "step": STEP
-    })
+    assert rule_owners(
+        moved, domain="demo", required=True
+    ) == FrozenOrderedDict({"step": STEP})
 
 
 def expected_row(
@@ -636,7 +696,9 @@ def test_shared_vector_proves_each_executed_parameter_separately() -> None:
         )
 
     owners: Owners = FrozenOrderedDict({"step": STEP, "margin": MARGIN})
-    assert prove(text, entries=("Step", "Margin"), owners=owners, run=answer) == FrozenOrderedDict({
+    assert prove(
+        text, entries=("Step", "Margin"), owners=owners, run=answer
+    ) == FrozenOrderedDict({
         "Step": Proven(vector="shared", shared_with=FrozenList(("Margin",))),
         "Margin": Proven(vector="shared", shared_with=FrozenList(("Step",))),
     })
@@ -648,20 +710,22 @@ def test_missing_unknown_or_ambiguous_ownership_refuses() -> None:
     text = vector(
         'id = "shared"\nentries = ["Step", "Margin"]\nrules = { step = 3, margin = 9 }\nbefore = 2\nafter = 5\n'
     )
-    unknown: FrozenOrderedSet[str] = FrozenOrderedSet(("Unknown",))
-    both: FrozenOrderedSet[str] = FrozenOrderedSet(("Step", "Margin"))
-    owners: FrozenList[Owners] = FrozenList((
+    unknown = FrozenOrderedSet[str](("Unknown",))
+    both = FrozenOrderedSet[str](("Step", "Margin"))
+    owners = FrozenList[Owners]((
         FrozenOrderedDict(),
         FrozenOrderedDict({"step": STEP, "margin": unknown}),
         FrozenOrderedDict({"step": STEP, "margin": both}),
     ))
     for owned in owners:
         with pytest.raises(CannotProbeError):
-            _ = prove(text, entries=("Step", "Margin"), owners=owned, run=model())
+            _ = prove(
+                text, entries=("Step", "Margin"), owners=owned, run=model()
+            )
 
 
 def test_the_owners_check_refuses_an_unowned_override_and_runs_no_test(
-    tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     spec = tmp_path / "docs/behaviours/demo.md"
     spec.parent.mkdir(parents=True)
@@ -676,7 +740,9 @@ def test_the_owners_check_refuses_an_unowned_override_and_runs_no_test(
     )
     metadata = tmp_path / "tools/cleanroom/adjusted_rule_owners/demo.toml"
     metadata.parent.mkdir(parents=True)
-    cargo_for(tmp_path, crate="demo", vector_file=path, binary=tmp_path / "unused")
+    _ = cargo_for(
+        tmp_path, crate="demo", vector_file=path, binary=tmp_path / "unused"
+    )
     for owners, refused in (
         ('step = ["Step"]\n', True),
         ('step = ["Step"]\nmargin = ["Margin"]\n', False),
@@ -741,7 +807,9 @@ def test_selective_replacement_preserves_nested_unrelated_overrides() -> None:
 def test_ownership_metadata_is_required_only_when_adjusted_candidates_exist() -> (
     None
 ):
-    assert rule_owners(None, domain="demo", required=False) == FrozenOrderedDict()
+    assert (
+        rule_owners(None, domain="demo", required=False) == FrozenOrderedDict()
+    )
     with pytest.raises(CannotProbeError):
         _ = rule_owners(None, domain="demo", required=True)
     for text in (
@@ -752,16 +820,21 @@ def test_ownership_metadata_is_required_only_when_adjusted_candidates_exist() ->
         with pytest.raises(CannotProbeError):
             _ = reviewed(text, domain="demo")
     found = reviewed('[owners]\nstep = ["Step"]\n', domain="demo")
-    assert rule_owners(found, domain="demo", required=True) == FrozenOrderedDict({
-        "step": STEP
-    })
+    assert rule_owners(
+        found, domain="demo", required=True
+    ) == FrozenOrderedDict({"step": STEP})
 
 
 def test_completed_nonempty_test_results_are_the_only_model_answers() -> None:
+    passed, refused = True, False
     for failure_code in (1, 101):
-        assert completed_test(PASSED, returncode=0, failure_code=failure_code) == Ok(True)
-        assert completed_test(FAILED, returncode=failure_code, failure_code=failure_code) == Ok(False)
-        for code, output in (
+        assert completed_test(
+            PASSED, returncode=0, failure_code=failure_code
+        ) == Ok(passed)
+        assert completed_test(
+            FAILED, returncode=failure_code, failure_code=failure_code
+        ) == Ok(refused)
+        for code, printed in (
             (126, FAILED),
             (2, FAILED),
             (-9, FAILED),
@@ -783,11 +856,16 @@ def test_completed_nonempty_test_results_are_the_only_model_answers() -> None:
                 ),
             ),
         ):
-            assert isinstance(completed_test(output, returncode=code, failure_code=failure_code), Err)
+            assert isinstance(
+                completed_test(
+                    printed, returncode=code, failure_code=failure_code
+                ),
+                Err,
+            )
 
 
 def test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter(
-    tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     text = vector(
         'id = "adjusted"\nentries = ["Step"]\nrules = { step = 1 }\nbefore = 2\nafter = 3\n'
@@ -833,7 +911,9 @@ def test_linux_selects_dedicated_vectors_or_library_adapter(
     )
     assert adjusted_vectors_run.test_target(
         "demo", crate="demo", root=tmp_path, package="demo-id"
-    ) == CargoTarget(package_id="demo-id", name="vectors", kind="test", test=True)
+    ) == CargoTarget(
+        package_id="demo-id", name="vectors", kind="test", test=True
+    )
 
 
 def test_nested_vectors_select_the_integration_target(tmp_path: Path) -> None:
@@ -844,7 +924,9 @@ def test_nested_vectors_select_the_integration_target(tmp_path: Path) -> None:
     )
     assert adjusted_vectors_run.test_target(
         "demo", crate="demo", root=tmp_path, package="demo-id"
-    ) == CargoTarget(package_id="demo-id", name="vectors", kind="test", test=True)
+    ) == CargoTarget(
+        package_id="demo-id", name="vectors", kind="test", test=True
+    )
 
 
 def test_a_domain_in_another_crate_selects_its_own_vector_target(
@@ -863,18 +945,22 @@ def test_a_domain_in_another_crate_selects_its_own_vector_target(
     )
     assert adjusted_vectors_run.test_target(
         "demo-one", crate="area", root=tmp_path, package="area-id"
-    ) == CargoTarget(package_id="area-id", name="demo_one_vectors", kind="test", test=True)
+    ) == CargoTarget(
+        package_id="area-id", name="demo_one_vectors", kind="test", test=True
+    )
     (tests / "demo_two_vectors").mkdir()
     _ = (tests / "demo_two_vectors/main.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
     assert adjusted_vectors_run.test_target(
         "demo-two", crate="area", root=tmp_path, package="area-id"
-    ) == CargoTarget(package_id="area-id", name="demo_two_vectors", kind="test", test=True)
+    ) == CargoTarget(
+        package_id="area-id", name="demo_two_vectors", kind="test", test=True
+    )
 
 
 def test_the_model_entry_names_the_crate_and_one_target_serves_one_domain(
-    tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     for name in ("demo-one", "demo-two"):
         spec = tmp_path / f"docs/behaviours/{name}.md"
@@ -914,7 +1000,9 @@ def test_owners_selects_the_check_and_its_domains(tmp_path: Path) -> None:
     for domain in ("alpha", "beta"):
         spec = tmp_path / f"docs/behaviours/{domain}.md"
         spec.parent.mkdir(parents=True, exist_ok=True)
-        _ = spec.write_text("### Step\n- switch: Parameter.\n", encoding="utf-8")
+        _ = spec.write_text(
+            "### Step\n- switch: Parameter.\n", encoding="utf-8"
+        )
         path = tmp_path / f"scenarios/vectors/{domain}.toml"
         path.parent.mkdir(parents=True, exist_ok=True)
         _ = path.write_text("", encoding="utf-8")
@@ -926,24 +1014,23 @@ def test_owners_selects_the_check_and_its_domains(tmp_path: Path) -> None:
     ):
         done = vector_command(tmp_path, *arguments)
         assert done.returncode == 0
-        assert all(domain in done.stdout.decode() for domain in passed)
-        assert ("alpha" in done.stdout.decode()) == ("alpha" in passed)
+        assert all(domain in done.stdout for domain in passed)
+        assert ("alpha" in done.stdout) == ("alpha" in passed)
     _ = cargo_for(
         tmp_path, crate="beta", vector_file=path, binary=tmp_path / "unused"
     )
     complete = vector_command(tmp_path)
     assert complete.returncode == 2
-    assert "alpha" in complete.stderr.decode()
+    assert "alpha" in complete.stderr
     selected = vector_command(tmp_path, "beta")
     assert selected.returncode == 2
-    assert "alpha" not in selected.stderr.decode()
-
+    assert "alpha" not in selected.stderr
 
 
 def test_missing_names_each_parameter_entry_no_vector_adjusts_and_fails(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    status = run(("--missing", "demo"), root=FIXTURES)
+    status = adjusted_vectors_run.run(("--missing", "demo"), root=FIXTURES)
     assert status == 1
     assert capsys.readouterr().out.splitlines() == [
         "adjusted: demo: Missing has no adjusted vector",
@@ -977,7 +1064,7 @@ def test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal(
             _ = (root / broken).write_text(
                 "[owners\n", encoding="utf-8", newline="\n"
             )
-        status = run(("--owners", "demo"), root=root)
+        status = adjusted_vectors_run.run(("--owners", "demo"), root=root)
         errors = capsys.readouterr().err
         assert status == (2 if broken is not None else 0), errors
         assert bool(errors) == (broken is not None)

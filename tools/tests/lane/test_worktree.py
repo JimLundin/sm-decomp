@@ -14,7 +14,7 @@ from std.record import record
 
 from sm_tools.lane.core.worktree import ADD_LOCK
 from sm_tools.lane.shell import worktree
-
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import output
 
 IDENTITY: Final = FrozenOrderedDict({
@@ -110,7 +110,10 @@ class Fixture:
 
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
         done = output(
-            "git", "-C", str(cwd or self.repo), *arguments,
+            "git",
+            "-C",
+            str(cwd or self.repo),
+            *arguments,
             env=self.environment,
         )
         assert done.returncode == 0, done.stderr.decode()
@@ -120,7 +123,10 @@ class Fixture:
         self, *arguments: str, environment: Mapping[str, str] = NOTHING
     ) -> Ran:
         done = output(
-            executable, "-c", WORKTREE, *arguments,
+            executable,
+            "-c",
+            WORKTREE,
+            *arguments,
             cwd=self.repo,
             env=self.environment | FrozenOrderedDict(environment),
         )
@@ -203,20 +209,17 @@ def standards_checkout(tmp: Path) -> Path:
 def lane_environment(tmp: Path, seed: Path) -> FrozenOrderedDict[str, str]:
     tools = fake_tools(tmp)
     (tmp / "projects").mkdir()
-    return (
-        IDENTITY
-        | FrozenOrderedDict({
-            "SM_SEED_DIR": str(seed),
-            "SM_LANE_RESERVE_GB": "0",
-            "SM_LANE_BUILD_GB": "0",
-            "STANDARDS": str(standards_checkout(tmp)),
-            "PYTHONPATH": str(Path(worktree.__file__).resolve().parents[3]),
-            "PATH": f"{tools}{pathsep}{environ.get('PATH', '')}",
-            "FAKE_TOOL_LOG": str(tmp / "tools.log"),
-            "HOME": str(tmp),
-            "GH_TOKEN": "set",
-        })
-    )
+    return IDENTITY | FrozenOrderedDict({
+        "SM_SEED_DIR": str(seed),
+        "SM_LANE_RESERVE_GB": "0",
+        "SM_LANE_BUILD_GB": "0",
+        "STANDARDS": str(standards_checkout(tmp)),
+        "PYTHONPATH": str(ROOT / "tools/src"),
+        "PATH": f"{tools}{pathsep}{environ.get('PATH', '')}",
+        "FAKE_TOOL_LOG": str(tmp / "tools.log"),
+        "HOME": str(tmp),
+        "GH_TOKEN": "set",
+    })
 
 
 def seed_history(made: Fixture) -> None:
@@ -369,13 +372,19 @@ def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
 
 def test_concurrent_adds_share_the_final_build_slot(fixture: Fixture) -> None:
     (fixture.seed / "target/.seeded").touch()
-    common = Path(fixture.git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+    common = Path(
+        fixture.git("rev-parse", "--path-format=absolute", "--git-common-dir")
+    )
     branches = ("first", "second")
 
     def add(lane: str) -> int:
         return fixture.run(
-            "add", lane, str(fixture.tmp / lane), "main", "--no-issue",
-            environment=ONE_LANE
+            "add",
+            lane,
+            str(fixture.tmp / lane),
+            "main",
+            "--no-issue",
+            environment=ONE_LANE,
         ).status
 
     with ThreadPoolExecutor(max_workers=2) as workers:
@@ -383,7 +392,9 @@ def test_concurrent_adds_share_the_final_build_slot(fixture: Fixture) -> None:
             flock(lock, LOCK_EX)
             first, second = (workers.submit(add, lane) for lane in branches)
         assert FrozenList(sorted((first.result(), second.result()))) == (0, 3)
-    assert sum((fixture.tmp / lane / "target").is_dir() for lane in branches) == 1
+    assert (
+        sum((fixture.tmp / lane / "target").is_dir() for lane in branches) == 1
+    )
 
 
 def test_add_refuses_even_if_a_prune_candidate_cannot_be_inspected(
@@ -402,7 +413,9 @@ execv({real_git!r}, ({real_git!r}, *argv[1:]))
 """
     _ = wrapper.write_text(code, encoding="utf-8")
     wrapper.chmod(0o755)
-    message = refused(fixture.run(*refusing(fixture, "second"), environment=ONE_LANE))
+    message = refused(
+        fixture.run(*refusing(fixture, "second"), environment=ONE_LANE)
+    )
     assert str(landed) not in message
     assert not (fixture.tmp / "second").exists()
 
@@ -488,7 +501,9 @@ def test_prune_keeps_a_landed_build_while_the_gate_holds_its_lock(
     assert not (landed / "target").exists()
 
 
-def test_prune_keeps_the_build_during_failed_ci_checks(fixture: Fixture) -> None:
+def test_prune_keeps_the_build_during_failed_ci_checks(
+    fixture: Fixture,
+) -> None:
     landed = landed_lane(fixture, "landed")
     target = landed / "target"
     checked = fixture.tmp / "bin/uv"
@@ -512,8 +527,12 @@ raise SystemExit(17)
         "raise SystemExit(checks(argv[1], cwd=Path.cwd()))"
     )
     done = output(
-        executable, "-c", command, str(fixture.tmp / "standards"),
-        cwd=landed, env=fixture.environment,
+        executable,
+        "-c",
+        command,
+        str(fixture.tmp / "standards"),
+        cwd=landed,
+        env=fixture.environment,
     )
 
     assert done.returncode == 17
@@ -522,7 +541,9 @@ raise SystemExit(17)
     assert not target.exists()
 
 
-def test_prune_holds_the_gate_lock_while_removing_a_target(fixture: Fixture) -> None:
+def test_prune_holds_the_gate_lock_while_removing_a_target(
+    fixture: Fixture,
+) -> None:
     landed = landed_lane(fixture, "landed")
     git_dir = Path(fixture.git("rev-parse", "--absolute-git-dir", cwd=landed))
     gate = git_dir / "gate.pid"
@@ -764,9 +785,18 @@ def test_a_hung_home_times_out(fixture: Fixture) -> None:
         "FAKE_TOOL_HANG": MOVE.format(9),
     })
     checked = output(
-        executable, "-c", command,
-        "home", "issue", "move", "sm-decomp", "9", "status", "in-progress",
-        cwd=fixture.repo, env=environment,
+        executable,
+        "-c",
+        command,
+        "home",
+        "issue",
+        "move",
+        "sm-decomp",
+        "9",
+        "status",
+        "in-progress",
+        cwd=fixture.repo,
+        env=environment,
     )
 
     assert checked.returncode == 0, checked.stderr.decode()
@@ -794,29 +824,39 @@ def test_an_unowned_python_add_still_checks_the_cap(fixture: Fixture) -> None:
         str(fixture.tmp / "landing"),
         str(fixture.seed),
         str(fixture.repo),
-        env=fixture.environment
-        | FrozenOrderedDict({"SM_LANE_MAX": "0"}),
+        env=fixture.environment | FrozenOrderedDict({"SM_LANE_MAX": "0"}),
     )
     assert done.returncode == 3, done.stdout + done.stderr
     assert_no_lane(fixture, "landing")
     assert not fixture.gh_calls
 
 
-def test_standards_uses_the_pinned_checkout(tmp_path: Path) -> None:
-    full = tmp_path / "standards"
+def pinned_checkout(full: Path, *, environment: Mapping[str, str]) -> str:
     full.mkdir()
-    path = environ.get("PATH", "")
-    environment = IDENTITY | FrozenOrderedDict({
-        "TEMP": str(tmp_path),
-        "PATH": path,
-        "PYTHONPATH": str(Path(worktree.__file__).resolve().parents[3]),
-    })
     _ = output("git", "init", "-q", cwd=full, env=environment, check=True)
     (full / "checks").mkdir()
     (full / "checks/pyproject.toml").touch()
     _ = output("git", "add", "checks", cwd=full, env=environment, check=True)
-    _ = output("git", "commit", "-qm", "checks", cwd=full, env=environment, check=True)
-    pin = output("git", "rev-parse", "HEAD", cwd=full, env=environment, check=True).stdout.decode().strip()
+    _ = output(
+        "git", "commit", "-qm", "checks", cwd=full, env=environment, check=True
+    )
+    return (
+        output(
+            "git", "rev-parse", "HEAD", cwd=full, env=environment, check=True
+        )
+        .stdout.decode()
+        .strip()
+    )
+
+
+def test_standards_uses_the_pinned_checkout(tmp_path: Path) -> None:
+    full = tmp_path / "standards"
+    environment = IDENTITY | FrozenOrderedDict({
+        "TEMP": str(tmp_path),
+        "PATH": environ.get("PATH", ""),
+        "PYTHONPATH": str(ROOT / "tools/src"),
+    })
+    pin = pinned_checkout(full, environment=environment)
     config = tmp_path / "tools/pyproject.toml"
     config.parent.mkdir()
     _ = config.write_text(
@@ -825,11 +865,24 @@ def test_standards_uses_the_pinned_checkout(tmp_path: Path) -> None:
     cached = tmp_path / "sm-standards" / pin
     cached.parent.mkdir()
     _ = full.rename(cached)
-    found = output(executable, "-c", WORKTREE, "standards", cwd=tmp_path, env=environment)
+    found = output(
+        executable, "-c", WORKTREE, "standards", cwd=tmp_path, env=environment
+    )
     assert found.returncode == 0
     assert f"standards (STANDARDS) are at {cached}" in found.stdout.decode()
 
-    _ = output("git", "commit", "--allow-empty", "-qm", "updated", cwd=cached, env=environment, check=True)
+    _ = output(
+        "git",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "updated",
+        cwd=cached,
+        env=environment,
+        check=True,
+    )
     explicit = environment | FrozenOrderedDict({"STANDARDS": str(cached)})
-    refused = output(executable, "-c", WORKTREE, "standards", cwd=tmp_path, env=explicit)
+    refused = output(
+        executable, "-c", WORKTREE, "standards", cwd=tmp_path, env=explicit
+    )
     assert refused.returncode == 1
