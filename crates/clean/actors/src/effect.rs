@@ -208,28 +208,6 @@ impl ActiveEffect {
         self,
         slot: EffectSlot,
         (view, shake): (DrawView, Displacement),
-        clips: &EffectClips<'_>,
-    ) -> Option<FigureRequest> {
-        let EffectPhase::Showing { frame, .. } = self.phase else {
-            return None;
-        };
-        let origin = self.burst.centre.relative_to(view.0).shifted(shake);
-        if !origin.in_picture_window() {
-            return None;
-        }
-        Some(FigureRequest {
-            figure: clips[self.burst.kind].frame(frame)?.figure,
-            origin,
-            order: ShaftPictureOrder::Effect(Reverse(slot)),
-        })
-    }
-}
-
-impl ActiveEffect {
-    fn picture(
-        self,
-        slot: EffectSlot,
-        (view, shake): (DrawView, Displacement),
         clips: &EffectClips,
     ) -> Option<FigureRequest> {
         let figure = clips[self.burst.kind].figure(self.cursor)?;

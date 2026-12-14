@@ -7,10 +7,7 @@ use actors::{
         Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint,
         ShaftPictureOrder,
     },
-    effect::{
-        ActiveEffect, Burst, BurstKind, ClipFrame, EffectClip, EffectClips, EffectPhase,
-        EffectSlots,
-    },
+    effect::{Burst, BurstKind, EffectClip, EffectClips, EffectSlots},
 };
 use data::assets::{
     fingerprint::ContentFingerprint,
@@ -18,58 +15,42 @@ use data::assets::{
 };
 use data::spritemap::SpriteSize;
 use serde::{Deserialize, Serialize};
-use types::{Pair, Px};
+use types::{Pair, Px, program::Frames};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BurstArt {
     art: ShaftBurst,
-    smoke: [ClipFrame; 4],
-    explosion: [ClipFrame; 6],
+    clips: EffectClips,
     fingerprint: ContentFingerprint,
 }
 
 impl BurstArt {
     #[must_use]
     pub fn new(art: ShaftBurst) -> Self {
-        let mut next = 0_u16;
-        let mut frame = |picture: &Picture| {
-            let figure = FigureId(next);
-            next = next.saturating_add(1);
-            ClipFrame {
-                figure,
-                duration: picture.hold,
-            }
+        let clip = |mut next: u16, first: &Picture, rest: &[Picture]| {
+            let mut show = |picture: &Picture| {
+                let figure = FigureId(next);
+                next = next.saturating_add(1);
+                (
+                    figure,
+                    Frames::new(picture.hold.get()).unwrap_or(Frames::ONE),
+                )
+            };
+            EffectClip::showing(show(first), rest.iter().map(show))
         };
-        let smoke = art.smoke.each_ref().map(&mut frame);
-        let explosion = art.small_explosion.each_ref().map(frame);
+        let [smoke, smoke_rest @ ..] = &art.smoke;
+        let [explosion, explosion_rest @ ..] = &art.small_explosion;
+        let explosion_start = u16::try_from(art.smoke.len()).unwrap_or(u16::MAX);
+        let clips = enum_map::enum_map! {
+            BurstKind::Smoke => clip(0, smoke, smoke_rest),
+            BurstKind::SmallExplosion => clip(explosion_start, explosion, explosion_rest),
+        };
         let fingerprint = fingerprint(&art);
         Self {
             art,
-            smoke,
-            explosion,
+            clips,
             fingerprint,
         }
-    }
-
-    fn clips(&self) -> EffectClips<'_> {
-        let [smoke, smoke_rest @ ..] = &self.smoke;
-        let [explosion, explosion_rest @ ..] = &self.explosion;
-        enum_map::enum_map! {
-            BurstKind::Smoke => EffectClip { first: *smoke, rest: smoke_rest },
-            BurstKind::SmallExplosion => EffectClip { first: *explosion, rest: explosion_rest },
-        }
-    }
-
-    fn admits(&self, effect: ActiveEffect) -> bool {
-        let EffectPhase::Showing { frame, remaining } = effect.phase else {
-            return true;
-        };
-        let frames = match effect.burst.kind {
-            BurstKind::Smoke => self.smoke.as_slice(),
-            BurstKind::SmallExplosion => self.explosion.as_slice(),
-        };
-        let current = frames.get(frame);
-        current.iter().any(|frame| remaining <= frame.duration)
     }
 
     pub fn draw(&self, batch: &mut NmiBatch, figure: FigureRequest) -> Result<(), Fault> {
@@ -147,7 +128,7 @@ impl ShaftEffects {
                         .0
                         .iter()
                         .flatten()
-                        .all(|&effect| art.admits(effect)) =>
+                        .all(|effect| art.clips[effect.burst.kind].admits(effect.cursor)) =>
             {
                 Ok(())
             }
@@ -178,7 +159,7 @@ impl EscapeShaft {
         }));
         self.effects
             .slots
-            .advance(PreScrollView(room_point(view)), &art.clips());
+            .advance(PreScrollView(room_point(view)), &art.clips);
         Ok(())
     }
 
@@ -198,7 +179,7 @@ impl EscapeShaft {
                     dx: shake.x,
                     dy: shake.y,
                 },
-                &art.clips(),
+                &art.clips,
             )
             .collect())
     }
