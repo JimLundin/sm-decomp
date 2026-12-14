@@ -1,10 +1,12 @@
 use crate::appearance::{AppearanceMoves, DashReport, Figure, MoveEvent};
+use crate::movement::chart::{Choice, Moment};
 use crate::movement::collide::{Bounds, Moved, Probe, Stop};
 use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::JumpHeld;
 use crate::movement::knockback::Knockback;
 use crate::movement::pending::PendingProposal;
 use crate::movement::run::Run;
+use crate::movement::situation::UnknownPose;
 use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::vertical::Vertical;
 use crate::pose::{Action, Aim, Pose, Sprite};
@@ -158,7 +160,6 @@ pub struct Samus {
     pub knockback: Knockback,
     pub getaway: Getaway,
     pub getaway_release_speed: Option<Fixed>,
-    /// An ordinary proposal her resolver hasn't taken up; a State saved without one has none.
     #[serde(default)]
     pub pending_proposal: Option<PendingProposal>,
 }
@@ -166,6 +167,28 @@ pub struct Samus {
 impl Samus {
     pub const fn apply_ring_push(&mut self, hit: Hit) {
         self.knockback.take(Some(hit));
+    }
+
+    pub fn hold_ordinary_proposal(
+        &mut self,
+        held: Buttons,
+        pressed: Buttons,
+        items: Set<Item>,
+    ) -> Result<Option<Choice>, UnknownPose> {
+        let moment = Moment {
+            pad: held,
+            pressed,
+            items,
+            animation_ends: None,
+            speed: self.run.speed,
+            airborne: !self.vertical.on_ground(),
+            met: None,
+        };
+        let proposal = moment.ordinary_proposal(self.pose)?;
+        if proposal.is_some() {
+            self.pending_proposal = Some(PendingProposal::new(self.pose, moment));
+        }
+        Ok(proposal)
     }
 
     pub(crate) fn rides_the_elevator(&self, f: &MovementFrame) -> bool {
