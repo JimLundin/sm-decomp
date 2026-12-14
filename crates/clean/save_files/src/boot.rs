@@ -21,11 +21,7 @@ impl<F: SaveFormat> SaveFiles<F> {
             let found = receipt.is_valid();
             inspected.push(receipt);
             if found {
-                let demos = if self.state.cartridge.mark == self.format.completed_mark() {
-                    DemoCount::Four
-                } else {
-                    DemoCount::Three
-                };
+                let demos = self.demos_by_mark();
                 return Ok(BootReport { inspected, demos });
             }
         }
@@ -34,5 +30,14 @@ impl<F: SaveFormat> SaveFiles<F> {
             inspected,
             demos: DemoCount::Three,
         })
+    }
+
+    /// The demo sets a boot that found a valid save offers: four once the game is completed.
+    fn demos_by_mark(&self) -> DemoCount {
+        if self.state.cartridge.mark == self.format.completed_mark() {
+            DemoCount::Four
+        } else {
+            DemoCount::Three
+        }
     }
 }
