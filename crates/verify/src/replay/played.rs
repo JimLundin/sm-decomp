@@ -764,10 +764,17 @@ impl<'a> Run<'a> {
     ) -> Result<played::passage::Passing, Outcome> {
         let doors = self.state.passage.doors;
         let platform = self.passage_timing(current);
+        let fetching = fetching_contents(doors);
+        let contents = fetching
+            .then(|| return_timing::contents(place.0, current))
+            .flatten();
         Ok(played::passage::Passing {
             work_begun: finished(previous)
                 && !shaft_native::fetch_retires(&self.state.station, doors),
-            work_done: platform.ready || fetching_contents(doors),
+            work_done: platform.ready || (fetching && contents.is_none_or(|work| work.ready)),
+            contents: contents.map_or(rooms::doors::ContentsProgress::BeforeSet, |work| {
+                work.progress
+            }),
             publishes: platform.publishes,
             enemy_tiles: platform::door_enemy_tiles(previous, current),
             shaft_background: platform::shaft_background(current, doors),

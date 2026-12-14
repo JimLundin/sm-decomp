@@ -283,6 +283,7 @@ pub(super) fn return_fetch(
         door,
         arrival: Some(arrival),
         slide_frames,
+        contents: rooms::doors::ContentsProgress::BeforeSet,
     };
     Ok(Some(ReturnFetch {
         passage,

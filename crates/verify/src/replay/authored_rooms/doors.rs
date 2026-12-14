@@ -285,6 +285,7 @@ impl DoorCase {
         let inputs = rooms::doors::Inputs {
             play,
             turn_ready: true,
+            contents: rooms::doors::ContentsProgress::BeforeSet,
             publishes: true,
             sounds_sent: true,
             timer_running: false,
