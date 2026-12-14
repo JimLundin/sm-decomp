@@ -1,6 +1,5 @@
 import re
 from itertools import dropwhile, starmap
-from re import compile
 from typing import Final, final
 lazy from collections.abc import Sequence
 
@@ -8,7 +7,7 @@ from std.collections import FrozenList
 from std.record import record
 
 FIGURES: Final = "figures"
-LINE: Final = compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")
+LINE: Final = re.compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")
 FIGURES_REF: Final = "refs/notes/checks"
 RECORD: Final = "\x1e"
 TREND_COMMITS: Final = 100

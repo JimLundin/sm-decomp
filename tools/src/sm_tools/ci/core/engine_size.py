@@ -1,5 +1,5 @@
+import re
 from itertools import islice
-from re import compile
 from typing import Final, final
 lazy from collections.abc import Sequence
 
@@ -10,11 +10,11 @@ SECTION_HEADER_BYTES: Final = 64
 LISTED: Final = 10
 NAME_CHARACTERS: Final = 100
 SYMBOL_FIELDS: Final = 8
-SECTION: Final = compile(
+SECTION: Final = re.compile(
     r"\s*\[\s*\d+\]\s+(\S+)\s+(\S+)\s+[0-9a-f]+\s+[0-9a-f]+\s+([0-9a-f]+)\s+[0-9a-f]+\s+([A-Za-z]*)\s+\d+\s+\d+\s+\d+\s*"
 )
 SYMBOL_TABLE: Final = "Symbol table '"
-LEADING: Final = compile(r"\w*")
+LEADING: Final = re.compile(r"\w*")
 PRIMITIVES: Final = FrozenOrderedSet((
     "bool",
     "char",
