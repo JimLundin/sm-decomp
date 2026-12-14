@@ -16,7 +16,7 @@ pub fn choose(
 ) -> FileSelectReport {
     let first = pressed
         .iter()
-        .find_map(|(action, &is_in)| is_in.then_some(action));
+        .find_map(|(action, &is_in)| if is_in { Some(action) } else { None });
     match first {
         Some(MenuAction::Choose) => press_item(menu, turn),
         Some(MenuAction::Up) => move_cursor(menu, CursorStep::Up),
