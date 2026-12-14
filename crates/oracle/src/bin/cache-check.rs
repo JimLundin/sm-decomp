@@ -17,6 +17,32 @@ fn require_pin(path: &Path, expected: Sha256) -> Result<(), String> {
     Ok(())
 }
 
+fn require_watches(
+    captured: &mut Vec<u32>,
+    requested: &str,
+    carry_watches: bool,
+    id: &str,
+) -> Result<(), String> {
+    if requested.is_empty() {
+        return Ok(());
+    }
+    for address in requested.split(',') {
+        let pc = u32::from_str_radix(
+            address.trim_start_matches('$').replace(':', "").as_str(),
+            16,
+        )
+        .map_err(|_| format!("invalid watch address: {address}"))?;
+        if captured.contains(&pc) {
+            continue;
+        }
+        if !carry_watches {
+            return Err(format!("{id}: cache did not watch {pc:06x}"));
+        }
+        captured.push(pc);
+    }
+    Ok(())
+}
+
 fn run(args: &[String]) -> Result<String, String> {
     if let [lock_path] = args {
         return Lock::read(Path::new(lock_path)).map(|lock| format!("{}\n", lock.rows.len()));
@@ -68,22 +94,7 @@ fn run(args: &[String]) -> Result<String, String> {
         return Err(format!("{id}: recorded by another server"));
     }
     let mut captured = cache.watched().to_vec();
-    if !requested.is_empty() {
-        for address in requested.split(',') {
-            let pc = u32::from_str_radix(
-                address.trim_start_matches('$').replace(':', "").as_str(),
-                16,
-            )
-            .map_err(|_| format!("invalid watch address: {address}"))?;
-            if captured.contains(&pc) {
-                continue;
-            }
-            if !carry_watches {
-                return Err(format!("{id}: cache did not watch {pc:06x}"));
-            }
-            captured.push(pc);
-        }
-    }
+    require_watches(&mut captured, requested, carry_watches, id)?;
     let mut end = 0;
     for (index, entry) in cache.entries().iter().enumerate() {
         if u64::try_from(index).ok() != Some(entry.frame.0) || entry.offset != end {
