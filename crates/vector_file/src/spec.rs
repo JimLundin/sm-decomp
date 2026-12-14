@@ -72,7 +72,7 @@ pub fn cited(vectors: &str) -> Result<Vec<String>, String> {
     let mut names = BTreeSet::new();
     Citations {
         names: &mut names,
-        in_array: false,
+        place: CitationPlace::Value,
     }
     .deserialize(toml::Deserializer::parse(vectors).map_err(|e| e.to_string())?)
     .map_err(|e| e.to_string())?;
@@ -81,7 +81,34 @@ pub fn cited(vectors: &str) -> Result<Vec<String>, String> {
 
 struct Citations<'n> {
     names: &'n mut BTreeSet<String>,
-    in_array: bool,
+    place: CitationPlace,
+}
+
+enum CitationPlace {
+    Value,
+    ArrayItem,
+}
+
+impl Citations<'_> {
+    fn read_value<'de, A: MapAccess<'de>>(
+        &mut self,
+        key: &str,
+        table: &mut A,
+    ) -> Result<(), A::Error> {
+        match (&self.place, key) {
+            (CitationPlace::ArrayItem, "entries") => {
+                self.names.extend(table.next_value::<Vec<String>>()?);
+            }
+            (CitationPlace::Value, "entries") => {
+                table.next_value::<IgnoredAny>()?;
+            }
+            (_, _) => table.next_value_seed(Citations {
+                names: self.names,
+                place: CitationPlace::Value,
+            })?,
+        }
+        Ok(())
+    }
 }
 
 impl<'de> DeserializeSeed<'de> for Citations<'_> {
@@ -103,25 +130,16 @@ impl<'de> Visitor<'de> for Citations<'_> {
         while items
             .next_element_seed(Citations {
                 names: self.names,
-                in_array: true,
+                place: CitationPlace::ArrayItem,
             })?
             .is_some()
         {}
         Ok(())
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, mut table: A) -> Result<(), A::Error> {
+    fn visit_map<A: MapAccess<'de>>(mut self, mut table: A) -> Result<(), A::Error> {
         while let Some(key) = table.next_key::<String>()? {
-            if self.in_array && key == "entries" {
-                self.names.extend(table.next_value::<Vec<String>>()?);
-            } else if key != "entries" {
-                table.next_value_seed(Citations {
-                    names: self.names,
-                    in_array: false,
-                })?;
-            } else {
-                table.next_value::<IgnoredAny>()?;
-            }
+            self.read_value(&key, &mut table)?;
         }
         Ok(())
     }
@@ -264,10 +282,11 @@ impl Place {
 
 fn bullet(text: &str) -> Option<(&str, &str)> {
     let (field, value) = text.strip_prefix("- ")?.split_once(':')?;
-    field
-        .chars()
-        .all(|c| c.is_ascii_alphabetic())
-        .then_some((field, value.trim()))
+    if field.chars().all(|c| c.is_ascii_alphabetic()) {
+        Some((field, value.trim()))
+    } else {
+        None
+    }
 }
 
 fn is_upper_camel_case(id: &str) -> bool {
