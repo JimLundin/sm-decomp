@@ -1305,3 +1305,52 @@ her = ["0024.0800", "0075.A7FF"]
 seen = ["0024", "0075"]
 camera = ["00FC.4000", "0200.6800"]
 after = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Left", view = ["0000", "0200"], spawn = ["0030.4000", "0080.8000"] }, slide = 1, her = ["0030.4000", "0080.8000"], seen = ["0030", "0080"], camera = ["00FC.4000", "0200.6800"], runs = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+# Each contents_step runs Arriving with n = 1. Progress starts at before, the cut reports
+# observed and ready, and after is the held progress. offers are the ordered new opportunities.
+# restore admits the before state through the passage checkpoint representation.
+[[contents_step]]
+id = "contents-set"
+before = "BeforeSet"
+observed = "RoomSet"
+ready = false
+after = "RoomSet"
+offers = ["RoomSet"]
+set_music = true
+
+[[contents_step]]
+id = "contents-placement"
+before = "RoomSet"
+restore = true
+observed = "Population"
+ready = false
+after = "Population"
+offers = ["Population"]
+set_music = false
+
+[[contents_step]]
+id = "contents-repeat"
+before = "Population"
+observed = "Population"
+ready = false
+after = "Population"
+offers = []
+set_music = false
+
+[[contents_step]]
+id = "contents-regression"
+before = "RoomSet"
+observed = "BeforeSet"
+ready = false
+after = "RoomSet"
+offers = []
+set_music = false
+
+[[contents_step]]
+id = "contents-ready"
+before = "BeforeSet"
+observed = "BeforeSet"
+ready = true
+after = "Population"
+offers = ["RoomSet", "Population"]
+set_music = true

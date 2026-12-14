@@ -456,19 +456,21 @@ Cells: phase, frames of work, next phase
 ### Arriving
 - kind: mechanic.
 - summary: she is placed in the next room as the slide begins; two frames of work follow, the
-  second asking for the next room's music set; she lands on the frame the slide ends.
+  second offering the room set and population placement; she lands on the frame the slide ends.
 - params: none.
 - switch: Fixed.
 - The cut after `SettingOff` first begins in `Arriving` with `placed` false. Its turn ready
   or pending → she is placed (`WhereSheLands`) and `placed` becomes true. This cut does
   not advance the slide [place-right, place-pending, C-authored-place-left, C-authored-place-up].
 - `Arriving`, `n` 0, its turn ready → `n` 1 [place-right]
-- `Arriving`, `n` 1, its turn ready → `n` 2, and the next room's music set is asked for
-  (`ArrivingMusic`) [loading-waits, music-set-same, music-set-none]
+- `Arriving`, `n` 1, its turn ready → `n` 2 [loading-waits, music-set-same, music-set-none].
 - During `Arriving`'s second work turn (`n` 1), report each newly reached contents
   opportunity once, the room set before population placement. A ready turn reaches both.
   A cut reporting the held or an earlier stage gives no opportunity. Work can report either
-  opportunity before its turn is ready. Restoring after the room set keeps placement pending.
+  opportunity before its turn is ready. Restoring after the room set keeps placement pending
+  [contents-set, contents-placement, contents-repeat, contents-regression, contents-ready].
+  The room music reads RoomSet (`ArrivingMusic`); the loader reads Population to publish
+  the placements' outputs (`world-room-loader/PassageLoad`).
 - Other passage work reports no contents opportunity.
 - `Arriving`, `n` 2, the slide not yet ended → it stays [slide-left]
 - `Arriving`, `n` 2, the slide ended this frame → the blocks' run runs once
@@ -535,7 +537,8 @@ Cells: phase, frames of work, next phase
 - Here the room's music is the next room's (`rooms::doors::RoomMusic`), and the current set and
   track and whether a request waits are the music's reply as the frame of work finds it
   (`sound::MusicReply`).
-- `Arriving`, `n` 1, the room names a set `s` that is not the current set → silence (`Silence`,
+- The newly reached RoomSet opportunity, the room names a set `s` that is not current → silence
+  (`Silence`,
   `Usual`), then `s` (`Set(s)`, `Usual`), in that order [loading-waits]
 - The same, the room names the current set, or no set → nothing is asked [music-set-same,
   music-set-none]
@@ -548,8 +551,8 @@ Cells: phase, frames of work, next phase
 - So a room that names no set finds its track already playing only while no set is current: with
   a set current, its track is asked even when it is the current one [music-track-no-set,
   music-track-no-set-none].
-- Only `Arriving` with `n` 1 on a ready turn asks for the set: a pending turn, and `Arriving` with
-  `n` 0, ask for nothing [work-pending-slide, place-right]
+- A pending cut may ask for the set if it first reaches RoomSet. An earlier turn, or a cut with
+  no newly reached opportunity, asks for nothing [work-pending-slide, place-right, contents-repeat].
 - checked: oracle (the 17 cached passages: the set asked in the one passage whose room names a
   set not current, Ridley's room; the track asked in the three whose room names a track and no
   set and in Ridley's room's silence; nothing asked in the passage into a room naming the set
