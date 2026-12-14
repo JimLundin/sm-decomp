@@ -98,6 +98,10 @@ def reported(found: Sequence[str]) -> FrozenList[str]:
     return FrozenList(f"prereview: {finding}" for finding in found)
 
 
+def finding_status(found: Sequence[str]) -> int:
+    return 1 if found else 0
+
+
 def changed_docs(
     diff: str, untracked: Mapping[str, str]
 ) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
