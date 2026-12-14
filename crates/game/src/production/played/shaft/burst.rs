@@ -1,11 +1,10 @@
-use super::EscapeShaft;
+use super::{EscapeShaft, actor_picture::room_point};
 use crate::production::played::Fault;
 use crate::state::video::NmiBatch;
 use actors::ceres::{RumbleBurst, RumbleParticle};
 use actors::{
     ceres::picture::{
-        Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint,
-        ShaftPictureOrder,
+        Displacement, DrawView, FigureId, FigureRequest, PreScrollView, ShaftPictureOrder,
     },
     effect::{Burst, BurstKind, EffectClip, EffectClips, EffectSlots},
 };
@@ -184,13 +183,6 @@ impl EscapeShaft {
         restored.validate(art)?;
         self.effects = restored;
         Ok(())
-    }
-}
-
-const fn room_point(point: Pair<Px>) -> RoomPoint {
-    RoomPoint {
-        x: point.x.0,
-        y: point.y.0,
     }
 }
 
