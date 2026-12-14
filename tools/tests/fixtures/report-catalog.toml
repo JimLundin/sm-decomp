@@ -1,0 +1,87 @@
+index_lock = "scenarios/locks/test.toml"
+
+[[case]]
+first_compared_cut = 8
+
+[case.declaration]
+id = "scoped/travel"
+rules = [
+    "movement/Contact",
+    "movement/Travel",
+]
+
+[case.declaration.start]
+source = "cache-cut"
+frame = 7
+
+[case.declaration.end]
+cut_inclusive = 8
+
+[case.declaration.expectations]
+fields = [
+    "position",
+]
+outputs = [
+    "contact",
+]
+
+[[case.declaration.borrowed]]
+dependency = "room/geometry"
+provider = "pinned test input"
+fields = [
+    "wall",
+]
+phase = "before movement"
+
+[[case]]
+first_compared_cut = 0
+
+[case.declaration]
+id = "integrated/held"
+rules = [
+    "movement/Travel",
+]
+
+[case.declaration.start]
+source = "native-seed"
+
+[[case]]
+
+[case.declaration]
+id = "integrated/unavailable"
+rules = []
+
+[case.declaration.start]
+source = "native-record"
+
+[[floor]]
+id = "integrated/unavailable"
+claim = "boundary"
+
+[floor.expected]
+status = "unsupported"
+dependency = "unavailable"
+
+[[floor]]
+id = "integrated/held"
+claim = "boundary"
+observation_sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+[floor.expected]
+status = "unsupported"
+cut = 1
+dependency = "room"
+
+[floor.counts]
+cuts = 1
+
+[[floor]]
+id = "scoped/travel"
+claim = "behaviour"
+observation_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+[floor.expected]
+status = "pass"
+
+[floor.counts]
+cuts = 2
