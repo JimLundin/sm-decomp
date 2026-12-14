@@ -1402,8 +1402,9 @@ holds or has just pressed. Vectors: the `[[pose_step]]` entries of the vector fi
 - checked: oracle (the `[[pose_step]]` vectors; NM1, a morph refused crouched); constructed
   (C-morph-no-ball-air, a morph refused in a straight jump).
 
-The [intro release](samus-intro-turns.md#order-that-matters) reads the ordinary
-`player::movement::Choice` before movement.
+The [intro release](samus-intro-turns.md#order-that-matters) requests the ordinary
+proposal before movement. The resulting `player::movement::Choice` belongs to the
+outgoing actor's movement State.
 
 ### PadChart
 - kind: mechanic.
@@ -1431,9 +1432,12 @@ The [intro release](samus-intro-turns.md#order-that-matters) reads the ordinary
   [R-discovery-ordinary-pose, C-ordinary-before-wall].
 - Running, the let-go row with zero horizontal speed → propose standing in her current facing,
   with the running row's effect and no forward step [C-ordinary-stop-running].
-- The ordinary proposal leaves movement State untouched. If the scene skips the resolver, the
-  proposal remains pending with its effects unapplied. During the discovery release, this
-  preserves the running pose and both remembered poses [R-discovery-ordinary-pose].
+- On the discovery release, carry the ordinary proposal in Samus's movement State. Its
+  effects and forward step stay pending. The visible pose, motion and pose history hold
+  [R-discovery-ordinary-pose].
+- The actor has no further movement opportunity before it retires → keep its pending proposal
+  through a held cut and checkpoint restore. The new-file actor starts with no pending
+  proposal [R-discovery-ordinary-pose].
 - Wall jumping, its last row, with the screw attack or space jump switched on → its effect
   doesn't act: she takes the spin, drawn as `HowSheIsDrawn` says, with her horizontal speed, her
   dash and her carrying on kept, and she goes on dashing [R-walljump-letgo,

@@ -23,7 +23,7 @@ and her cached radii.
   Battle, and the release turn reads Watch. The phase's place in its timeline is not read.
 - The pose bodies (content), and the pose chooser's resolved choice and her pose after
   movement ([samus-movement](samus-movement.md#posefollows)). On release,
-  `player::movement::Choice` carries the movement owner's unresolved proposal.
+  movement's State carries its unresolved proposal as a `player::movement::Choice`.
 
 **Leaves to others.**
 - Her pose, position, pose choices, knockback and ordinary movement are samus-movement's.
@@ -172,9 +172,9 @@ Under the decision made at the start of the turn, advance the weapon cooldown, t
 HUD item controls. Apply the outcome once to appearance's
 [cannon delay](samus-appearance.md#cannonitemdelay) before selection-dependent cannon work
 and the shot update. The [release order](screens-playback.md#order-that-matters) skips
-movement resolution and the rest of the appearance turn. The proposal stays pending.
-Samus carries her pose and
-both remembered poses [R-discovery-release-turn].
+movement resolution and the rest of the appearance turn. The outgoing actor's movement
+State carries the pending proposal. Samus carries her pose and both remembered poses
+[R-discovery-release-turn].
 
 The last visible room turn runs before the intro hides her and the shots. The previous
 centre stays at the room's placement through each room.
