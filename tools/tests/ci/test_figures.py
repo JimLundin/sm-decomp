@@ -97,17 +97,17 @@ def pushed(tmp_path: Path) -> Pushed:
 
 def test_a_pushed_commit_gets_its_figures_once(pushed: Pushed) -> None:
     noted_on_origin(pushed.theirs, "rust lint .")
-    out = figures.record(at(pushed.ours), pushed.commit, measure)
+    out = figures.record_figures(at(pushed.ours), pushed.commit, measure)
     assert out == Ok(f"recorded {LINE} for {pushed.commit[:9]}")
     assert pushed.on_origin().splitlines() == ["rust lint .", "", LINE]
-    again = figures.record(at(pushed.theirs), pushed.commit, measure)
+    again = figures.record_figures(at(pushed.theirs), pushed.commit, measure)
     assert again == Ok(f"{pushed.commit[:9]} already records its figures")
     assert pushed.on_origin().count(LINE) == 1
     assert noted(pushed.on_origin()) == FIGURES
 
 
 def test_a_commit_without_a_note_on_origin_gets_one(pushed: Pushed) -> None:
-    _ = figures.record(at(pushed.ours), pushed.commit, measure)
+    _ = figures.record_figures(at(pushed.ours), pushed.commit, measure)
     assert pushed.on_origin().splitlines() == [LINE]
 
 
@@ -118,7 +118,7 @@ def test_a_notes_push_that_loses_a_race_merges_and_retries(
         noted_on_origin(pushed.theirs, "python lint tools")
         return measure(root)
 
-    _ = figures.record(at(pushed.ours), pushed.commit, racing)
+    _ = figures.record_figures(at(pushed.ours), pushed.commit, racing)
     assert pushed.on_origin().splitlines() == [LINE, "python lint tools"]
 
 
@@ -128,7 +128,7 @@ def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
     hook = pushed.origin / "hooks" / "pre-receive"
     _ = hook.write_text("#!/bin/sh\necho busy >&2\nexit 1\n", encoding="utf-8")
     hook.chmod(0o755)
-    match figures.record(at(pushed.ours), pushed.commit, measure):
+    match figures.record_figures(at(pushed.ours), pushed.commit, measure):
         case Err(unrecorded):
             assert f"push {NOTES}: git push failed" in unrecorded.message
         case found:

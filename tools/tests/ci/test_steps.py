@@ -62,19 +62,19 @@ UNPROVEN: Final = (
 
 @pytest.mark.parametrize(
     ("records", "status", "expected"),
-    (
+    FrozenList((
         (PASSED, 0, 0),
         (UNPROVEN, 1, 2),
         ((), 0, None),
         (PASSED[:2], 0, None),
         (PASSED[:-1], 0, None),
-        (PASSED + ("{",), 0, None),
+        ((*PASSED, "{"), 0, None),
         ((*PASSED[:-1], '{"record":"run","status":"passed"}'), 0, None),
         ((line("lint", "failed"), *PASSED[1:]), 0, None),
         (PASSED, 1, None),
         (UNPROVEN, 0, None),
         (UNPROVEN, 2, None),
-    ),
+    )),
 )
 def test_verify_requires_complete_results_from_both_parts(
     records: Sequence[str], status: int, expected: int | None
@@ -325,7 +325,7 @@ def test_latest_receipts_is_mains_first_unexpired_artifact() -> None:
     assert latest_receipts(artifacts(b'{"artifacts": []}')) is None
 
 
-@pytest.mark.parametrize("decode", (artifacts, caches))
+@pytest.mark.parametrize("decode", FrozenList((artifacts, caches)))
 def test_malformed_github_listing_exits_cleanly(
     decode: Callable[[bytes], object],
 ) -> None:

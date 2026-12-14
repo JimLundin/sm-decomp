@@ -2,7 +2,7 @@ from hashlib import sha256
 from os import environ, pathsep
 from sys import executable
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
@@ -197,12 +197,7 @@ def installed_fakes(root: Path, *, reviewed: bool = True) -> Path:
 def replay(
     root: Path,
     *arguments: str,
-    collision: str = "",
-    cases: int = 77,
-    shards: str = "",
-    list_status: int = 0,
-    replay_status: int = 0,
-    witness_status: int = 0,
+    overrides: Mapping[str, str] | None = None,
     actual_build: bool = False,
     cached: bool = True,
 ) -> ProcessResult:
@@ -231,15 +226,16 @@ def replay(
         "FAKE_LOG": str(root / "calls"),
         "SM_ROM": "player-rom",
         "SM_AUDIO_NATIVE": "recorded-native",
-        "FAKE_CASES": str(cases),
-        "FAILING_SHARD": collision,
-        "LIST_STATUS": str(list_status),
-        "REPLAY_STATUS": str(replay_status),
-        "WITNESS_STATUS": str(witness_status),
-        "SM_REPLAY_SHARDS": shards,
+        "FAKE_CASES": "77",
+        "FAILING_SHARD": "",
+        "LIST_STATUS": "0",
+        "REPLAY_STATUS": "0",
+        "WITNESS_STATUS": "0",
+        "SM_REPLAY_SHARDS": "",
         "SM_RUN_RECEIPT": str(root / "run.toml"),
         "CARGO": str(root / "cargo"),
         "CARGO_TARGET_DIR": str(root / "build"),
+        **(overrides or FrozenOrderedDict()),
     })
     return run(
         executable, "-c", CONSOLE, *arguments, cwd=str(root), env=environment
@@ -264,7 +260,15 @@ def test_checks_one_case_after_the_transition_claims(tmp_path: Path) -> None:
 
 def test_propagates_the_check_status(tmp_path: Path) -> None:
     _ = installed_fakes(tmp_path)
-    assert replay(tmp_path, "case", CASE, replay_status=19).returncode == 19
+    assert (
+        replay(
+            tmp_path,
+            "case",
+            CASE,
+            overrides=FrozenOrderedDict({"REPLAY_STATUS": "19"}),
+        ).returncode
+        == 19
+    )
 
 
 def test_stops_at_a_failed_transition_check(tmp_path: Path) -> None:
@@ -330,7 +334,12 @@ def test_a_failed_shard_fails_before_merging(
 ) -> None:
     _ = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
-    done = replay(tmp_path, "baseline", str(receipt), collision="1/3")
+    done = replay(
+        tmp_path,
+        "baseline",
+        str(receipt),
+        overrides=FrozenOrderedDict({"FAILING_SHARD": "1/3"}),
+    )
     assert done.returncode != 0
     lines = done.stdout.splitlines()
     assert "::error::shard-1 failed with exit 17" in lines
@@ -345,7 +354,12 @@ def test_a_failed_witness_fails_with_its_log(
 ) -> None:
     _ = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
-    done = replay(tmp_path, "baseline", str(receipt), witness_status=101)
+    done = replay(
+        tmp_path,
+        "baseline",
+        str(receipt),
+        overrides=FrozenOrderedDict({"WITNESS_STATUS": "101"}),
+    )
     assert done.returncode != 0
     lines = done.stdout.splitlines()
     assert any(line.startswith("::error::witnesses ") for line in lines)
@@ -396,7 +410,12 @@ def test_every_shard_is_checked_and_merged_in_order(
 ) -> None:
     _ = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
-    done = replay(tmp_path, "baseline", str(receipt), shards=chosen)
+    done = replay(
+        tmp_path,
+        "baseline",
+        str(receipt),
+        overrides=FrozenOrderedDict({"SM_REPLAY_SHARDS": chosen}),
+    )
     assert done.returncode == 0, done.stderr
     assert receipt.read_text() == "".join(
         f"{shard}/{count}\n" for shard in range(count)
@@ -407,7 +426,12 @@ def test_a_failed_listing_starts_nothing(tmp_path: Path) -> None:
     log = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
     assert (
-        replay(tmp_path, "baseline", str(receipt), list_status=29).returncode
+        replay(
+            tmp_path,
+            "baseline",
+            str(receipt),
+            overrides=FrozenOrderedDict({"LIST_STATUS": "29"}),
+        ).returncode
         == 29
     )
     assert not any(
@@ -428,7 +452,12 @@ def test_runner_retains_a_failing_cases_observed_receipt(
     receipt = tmp_path / "run.toml"
     assert (
         replay(
-            tmp_path, "case", CASE, "--write", str(observed), replay_status=19
+            tmp_path,
+            "case",
+            CASE,
+            "--write",
+            str(observed),
+            overrides=FrozenOrderedDict({"REPLAY_STATUS": "19"}),
         ).returncode
         == 19
     )

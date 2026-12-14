@@ -341,10 +341,10 @@ def test_game_boundary_fails_on_a_plant_even_after_rewriting_the_ledger(
 
 @pytest.mark.parametrize(
     ("ledger", "check"),
-    (
+    FrozenList((
         (literals.LEDGER, sm_tools.ci.shell.literals.check),
         (game_boundary.LEDGER, sm_tools.ci.shell.game_boundary.check),
-    ),
+    )),
 )
 def test_a_malformed_working_ledger_exits_cleanly(
     repo: Path, ledger: str, check: Callable[[Path, str], int]

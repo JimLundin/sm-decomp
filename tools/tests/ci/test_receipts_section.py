@@ -106,9 +106,9 @@ def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
 def test_the_document_and_the_page_hold_the_same_sections(
     tmp_path: Path,
 ) -> None:
-    markdown = sections(ROOT, None, ())
+    markdown = sections(ROOT, None, trend=())
 
-    written(tmp_path, markdown, '{"tree":{}}')
+    written(tmp_path, markdown, tree='{"tree":{}}')
 
     document = (tmp_path / "report.md").read_text(encoding="utf-8")
     page = (tmp_path / "index.html").read_text(encoding="utf-8")

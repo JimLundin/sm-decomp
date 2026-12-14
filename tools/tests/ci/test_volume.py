@@ -240,7 +240,9 @@ def test_only_the_pinned_scc_runs() -> None:
     assert wrong_scc("scc version 4.1.0\n", pinned("UV=0.13.8\n")) is not None
 
 
-@pytest.mark.parametrize(("lines", "expected"), (("1e0", 1), ("01", None)))
+@pytest.mark.parametrize(
+    ("lines", "expected"), FrozenList((("1e0", 1), ("01", None)))
+)
 def test_scc_count_grammar_and_refusal(
     tmp_path: Path,
     lines: str,
