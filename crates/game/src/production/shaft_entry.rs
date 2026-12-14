@@ -1,5 +1,5 @@
 use crate::state::video::{BgMode, Mode7, Mode7Select};
-use data::assets::world::RoomSetup;
+use effects::haze::HazeColour;
 use rooms::shaft_entry::door;
 use rooms::shaft_entry::state::{
     DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
@@ -35,10 +35,16 @@ pub enum Haze {
     Red,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Setup {
-    pub room: RoomSetup,
-    pub ridley_beaten: bool,
+impl TryFrom<HazeColour> for Haze {
+    type Error = super::room_loading::LoadFault;
+
+    fn try_from(colour: HazeColour) -> Result<Self, Self::Error> {
+        match colour {
+            HazeColour::Blue => Ok(Self::Ordinary),
+            HazeColour::Red => Ok(Self::Red),
+            HazeColour::Green => Err(Self::Error::HazeColour(colour)),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -131,27 +137,23 @@ impl State {
         self.placement = door::block_script_turn(self.placement);
     }
 
-    pub fn fetched(
+    pub fn accept_setup(
         &mut self,
-        setup: Setup,
-        sealing: Option<door::RoomSetup>,
+        event: rooms::loader::RoomLoadEvent,
     ) -> Result<(), super::room_loading::LoadFault> {
+        use rooms::loader::RoomLoadEvent;
+        match event {
+            RoomLoadEvent::SetUp(door::RoomSetup::Sealed(pending)) => self.placement = pending,
+            RoomLoadEvent::Haze(colour) => self.haze = colour.try_into()?,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    pub fn fetched(&mut self) -> Result<(), super::room_loading::LoadFault> {
         if self.view.affine() {
             self.view.rotation = Rotation::seeded(self.view.room.rotation)?;
         }
-        if let Some(door::RoomSetup::Sealed(pending)) = sealing {
-            self.placement = pending;
-        }
-        let haze_placed = sealing.is_some_and(|sealing| sealing != door::RoomSetup::Unchanged)
-            || matches!(
-                setup.room,
-                RoomSetup::CeresHaze | RoomSetup::CeresRidleyHaze
-            );
-        self.haze = match (haze_placed, setup.ridley_beaten) {
-            (false, _) => Haze::Absent,
-            (true, true) => Haze::Red,
-            (true, false) => Haze::Ordinary,
-        };
         Ok(())
     }
 }

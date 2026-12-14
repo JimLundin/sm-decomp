@@ -164,7 +164,7 @@ impl Started {
             (&mut room, &mut map),
             (palette, random),
             content.ceres_colours,
-            |_, _, _| Ok(()),
+            |_, _| Ok(()),
         )?;
         room.tileset = taken.uploads;
         let placed = taken.placed.ok_or(Fault::NewGame)?;

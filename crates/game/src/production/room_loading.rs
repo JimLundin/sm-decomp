@@ -19,6 +19,7 @@ pub enum LoadFault {
     Start,
     Geometry,
     ShaftSeed,
+    HazeColour(effects::haze::HazeColour),
 }
 
 pub fn door_cells(

@@ -182,7 +182,7 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
         (&mut room, &mut map),
         (&mut palettes, &mut random),
         &ceres_colours,
-        |_, _, _| Ok(()),
+        |_, _| Ok(()),
     )?;
     room.tileset = taken.uploads;
     room.entered_through = Some(through);
