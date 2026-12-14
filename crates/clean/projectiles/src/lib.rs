@@ -532,9 +532,6 @@ impl<'a, W: World> UpdatePass<'a, W> {
         }
         self.events
     }
-    /// The time-running cannon-and-shots step after spacing: firing reads the cooldown spacing
-    /// has already advanced, then every shot moves. The complete turn and the Discovery
-    /// continuation both run it.
     fn fire_and_move(&mut self, state: &mut State, fire: impl FnOnce(&mut Self, &mut State)) {
         fire(self, state);
         self.update_slots(state);
@@ -873,30 +870,16 @@ const fn intro_fight_pass<'a, W: World>(
         events: Vec::new(),
     }
 }
-/// The Discovery release's cinematic weapons turn (`ShotSpacing`), spaced and waiting for the
-/// HUD's item controls.
-///
-/// It is the caller's schedule, not part of [`State`]. Only [`space_discovery_release`] makes
-/// one and [`SpacedWeaponsTurn::continue_release`] spends it, so the turn advances the
-/// cooldown once.
 #[derive(Debug)]
 #[must_use = "the Discovery release continues its weapons turn with this"]
 pub struct SpacedWeaponsTurn {
     spaced: (),
 }
-/// Start the Discovery release's weapons turn, with time running and cannon and shots active:
-/// advance the cooldown (`ShotSpacing`) before the HUD runs its item controls.
 pub fn space_discovery_release(state: &mut State) -> SpacedWeaponsTurn {
     update_spacing(&mut state.cooldown, UpdateMode::CannonAndShots, false);
     SpacedWeaponsTurn { spaced: () }
 }
 impl SpacedWeaponsTurn {
-    /// Finish the Discovery release's weapons turn after the HUD's item controls.
-    ///
-    /// `supply` is the selection those controls leave. Firing reads the cooldown already
-    /// advanced, and firing and shot motion follow the same rules as [`update_intro_fight`]'s
-    /// time-running cannon-and-shots turn. The turn's mode and time are fixed, so `input.mode`
-    /// and `input.time_stopped` are not read.
     #[must_use]
     pub fn continue_release(
         self,

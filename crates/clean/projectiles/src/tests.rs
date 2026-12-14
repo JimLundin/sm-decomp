@@ -2569,14 +2569,9 @@ fn spacing_vector(id: &str) -> Result<(SpacingBefore, SpacingAfter), String> {
         Err(format!("{id}: not a spacing vector"))
     }
 }
-/// How a time-running cinematic weapons turn is driven.
 #[derive(Clone, Copy, Debug)]
 enum WeaponsRoute {
-    /// One `update_intro_fight` call.
     Complete,
-    /// The Discovery release: `spacings` spacing calls, the HUD item-controls gap, then the
-    /// continuation. The release makes exactly one spacing call; 0 and 2 show what skipping
-    /// or repeating it would do.
     Discovery { spacings: usize },
 }
 const DISCOVERY: WeaponsRoute = WeaponsRoute::Discovery { spacings: 1 };
@@ -2617,7 +2612,6 @@ fn cinematic_turn(
                 turn = space_discovery_release(&mut state);
             }
             cooldown_after_spacing = Some(state.cooldown);
-            // The HUD's item controls run here and leave `supply` as the selection.
             turn.continue_release(
                 &mut state,
                 &input,

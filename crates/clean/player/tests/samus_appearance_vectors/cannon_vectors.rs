@@ -200,8 +200,6 @@ fn frame_of<'a>(
     Some((played, moving_content("a cannon frame", given, library)))
 }
 
-/// An item-controls opportunity with the rest of her appearance turn absent: a skip is an
-/// opportunity whose controls don't run. Her whole State stays apart from the delay.
 fn alone(appearance: AppearanceState, step: &HistoryStep, at: &str) -> AppearanceState {
     let outcome = match step.kind {
         Operation::EarlyControls => ItemControlOutcome::Ran(step.answer()),
