@@ -1,16 +1,18 @@
 import sys
 from collections import Counter
-from dataclasses import dataclass
 from pathlib import Path
+from typing import final
 lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 
 from std.decode import decoded_json
+from std.record import record
 from std.result import Ok
 
 from sm_tools.shell.process import lines
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Finding:
     rule: str
     message: str
@@ -25,18 +27,21 @@ class Finding:
         return f"{prefix}[{self.rule}] {self.message}"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Reason:
     text: str
     fix: str | None = None
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Log:
     log: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Record:
     record: str
     language: str = ""

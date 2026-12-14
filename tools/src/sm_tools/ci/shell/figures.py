@@ -1,12 +1,14 @@
 import argparse
 import sys
-from dataclasses import dataclass
+from argparse import ArgumentParser
 from functools import partial
 from pathlib import Path
+from typing import final
 lazy from collections.abc import Callable, Sequence
 
 from checks.runtime.git import has_remote, repository, top
 from checks.runtime.notes import redacted
+from std.record import record
 from std.result import Err, Ok
 lazy from checks.runtime.git import Repository
 lazy from std.result import Result
@@ -17,7 +19,8 @@ from sm_tools.shell.git import git
 from sm_tools.shell.repository_data import RepositoryDataError
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Unrecorded:
     step: str
     reason: str
@@ -33,7 +36,7 @@ def note_of(root: Path, commit: str) -> str:
 
 
 def opened(root: Path) -> Result[Repository, Unrecorded]:
-    unopened = Unrecorded("open the repository", str(root))
+    unopened = Unrecorded(step="open the repository", reason=str(root))
     match repository(str(root)):
         case Ok(repo):
             return Ok(repo)
@@ -65,12 +68,13 @@ def push_figures(root: Path, *, attempts: int) -> Unrecorded | None:
     if attempts > 1:
         return push_figures(root, attempts=attempts - 1)
     return Unrecorded(
-        f"push {FIGURES_REF}: git push failed", redacted(pushed.stderr)
+        step=f"push {FIGURES_REF}: git push failed",
+        reason=redacted(pushed.stderr),
     )
 
 
-def record(
-    repo: Repository, commit: str, measure: Callable[[Path], Figures]
+def record_figures(
+    repo: Repository, commit: str, *, measure: Callable[[Path], Figures]
 ) -> Result[str, Unrecorded]:
     root = Path(top(repo))
     origin = has_remote(repo, name="origin")
@@ -84,7 +88,7 @@ def record(
     )
     if appended.returncode != 0:
         step = f"append to {commit[:9]}'s note"
-        return Err(Unrecorded(step, appended.stderr))
+        return Err(Unrecorded(step=step, reason=appended.stderr))
     if origin and (failed := push_figures(root, attempts=3)) is not None:
         return Err(failed)
     return Ok(f"recorded {line} for {commit[:9]}")
@@ -94,7 +98,7 @@ def commit_of(root: Path, revision: str) -> Result[str, Unrecorded]:
     done = git(str(root), "rev-parse", "--verify", f"{revision}^{{commit}}")
     if done.returncode != 0:
         step = f"read {revision} as a commit"
-        return Err(Unrecorded(step, done.stderr))
+        return Err(Unrecorded(step=step, reason=done.stderr))
     return Ok(done.stdout.strip())
 
 
@@ -102,18 +106,19 @@ def recorded(root: Path, revision: str) -> Result[str, Unrecorded]:
     match commit_of(root, revision):
         case Ok(commit):
             return opened(root) >> partial(
-                record, commit=commit, measure=measured
+                record_figures, commit=commit, measure=measured
             )
         case Err(unrecorded):
             return Err(unrecorded)
 
 
+@final
 class Arguments(argparse.Namespace):
     revision: str = "HEAD"
 
 
 def run(arguments: Sequence[str]) -> int:
-    parsing = argparse.ArgumentParser(
+    parsing = ArgumentParser(
         prog="figures",
         description=(
             "Append a commit's figures to its note on refs/notes/checks and push"

@@ -1,24 +1,29 @@
-import hashlib
-from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import PurePath, PurePosixPath
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
-ASSET = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
-ASSET_SHA256 = (
+ASSET: Final = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
+ASSET_SHA256: Final = (
     "13ae1c5340eee4f8a68446ae08af78163880dfffff5331353739173e8ecfe828"
 )
-FILE_MANIFEST_SHA256 = (
+FILE_MANIFEST_SHA256: Final = (
     "89ff384130f699e44f5e520e5526cdc88becb5426937915f0793c5b8358f54d0"
 )
-ROM_SHA256 = "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72"
-CACHE_FORMAT = "# sm-decomp record cache lean 2"
-RELEASE = "https://github.com/JimLundin/sm-decomp/releases/download/ci-data/"
-PARTS = FrozenList(("cache", "native"))
-PLAIN = "replay-data.tar.xz"
-SEED_SALT = b"sm-decomp-seeds-v1"
-CIPHER = FrozenList((
+ROM_SHA256: Final = (
+    "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72"
+)
+CACHE_FORMAT: Final = "# sm-decomp record cache lean 2"
+RELEASE: Final = (
+    "https://github.com/JimLundin/sm-decomp/releases/download/ci-data/"
+)
+PARTS: Final = FrozenList(("cache", "native"))
+PLAIN: Final = "replay-data.tar.xz"
+SEED_SALT: Final = b"sm-decomp-seeds-v1"
+CIPHER: Final = FrozenList((
     "openssl",
     "enc",
     "-aes-256-cbc",
@@ -30,7 +35,7 @@ CIPHER = FrozenList((
     "-pass",
     "env:SM_SEED_PASSPHRASE",
 ))
-ROM_CIPHER = FrozenList((
+ROM_CIPHER: Final = FrozenList((
     "openssl",
     "enc",
     "-aes-256-cbc",
@@ -40,19 +45,19 @@ ROM_CIPHER = FrozenList((
     "-pass",
     "env:SM_ROM_KEY",
 ))
-DESCRIPTION = "Fetch or pack the one encrypted asset of the record cache and native fixtures"
-FETCH_HELP = (
+DESCRIPTION: Final = "Fetch or pack the one encrypted asset of the record cache and native fixtures"
+FETCH_HELP: Final = (
     "install the pinned asset beside DEST and point the symlink DEST at it,"
     " so DEST/cache and DEST/native hold it"
 )
-ASSET_HELP = "a local copy instead of the ci-data release's"
-SEALED_HELP = "decrypt this with SM_ROM_KEY into ROM first"
-PACK_HELP = "encrypt SOURCE/cache and SOURCE/native into OUT"
-CHECK_HELP = "exit 0 when DEST holds the pinned replay data, 3 when it is stale or unstamped"
-INSTALLED = "installed.toml"
-ROM_LINK = "sm.smc"
-LOCK = "scenarios/locks/lsnes.toml"
-WITNESS = FrozenOrderedDict({
+ASSET_HELP: Final = "a local copy instead of the ci-data release's"
+SEALED_HELP: Final = "decrypt this with SM_ROM_KEY into ROM first"
+PACK_HELP: Final = "encrypt SOURCE/cache and SOURCE/native into OUT"
+CHECK_HELP: Final = "exit 0 when DEST holds the pinned replay data, 3 when it is stale or unstamped"
+INSTALLED: Final = "installed.toml"
+ROM_LINK: Final = "sm.smc"
+LOCK: Final = "scenarios/locks/lsnes.toml"
+WITNESS: Final = FrozenOrderedDict({
     "SM_ROM": ROM_LINK,
     "SM_CACHE": "cache",
     "SM_AUDIO_NATIVE": "native",
@@ -60,15 +65,16 @@ WITNESS = FrozenOrderedDict({
     "SM_SEARCH_PACKET": "native/native-search-inputs-v1",
     "SM_TOUCH_PACKET": "native/native-search-order-v1",
 })
-RECEIPTS = FrozenList((
+RECEIPTS: Final = FrozenList((
     "SM_SEARCH_RECEIPT",
     "SM_SEARCH_FAULT_RECEIPT",
     "SM_TOUCH_RECEIPT",
 ))
-ROW_INDEX = "lean.txt"
+ROW_INDEX: Final = "lean.txt"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Pins:
     rom: str = ROM_SHA256
     asset: str = ASSET_SHA256
@@ -76,13 +82,13 @@ class Pins:
     files: str | None = None
 
 
-PINS = Pins(files=FILE_MANIFEST_SHA256)
+PINS: Final = Pins(files=FILE_MANIFEST_SHA256)
 
 
 def passphrase(image: bytes, pin: str) -> str:
-    if hashlib.sha256(image).hexdigest() != pin:
+    if sha256(image).hexdigest() != pin:
         raise ValueError
-    return hashlib.sha256(SEED_SALT + image).hexdigest()
+    return sha256(SEED_SALT + image).hexdigest()
 
 
 def not_the_rom(rom: str) -> str:
@@ -132,11 +138,11 @@ def manifest(entries: Sequence[tuple[PurePosixPath, str]]) -> str:
 
 
 def manifest_digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return sha256(text.encode("utf-8")).hexdigest()
 
 
 def packed(
-    name: str, digest: str, size: int, path: str, file_digest: str
+    name: str, digest: str, *, size: int, path: str, file_digest: str
 ) -> FrozenList[str]:
     return FrozenList((
         f"name   {name}",
@@ -154,7 +160,7 @@ def unsafe_member(name: str, *, plain: bool) -> str | None:
     return None
 
 
-def asset_refusal(asset: str, digest: str, pin: str) -> str | None:
+def asset_refusal(asset: str, digest: str, *, pin: str) -> str | None:
     if digest != pin:
         return f"{asset}: SHA-256 differs from the pin {pin}"
     return None
@@ -170,7 +176,7 @@ def stamp(pins: Pins) -> str:
     return f'asset_sha256 = "{pins.asset}"\ncache_format = "{pins.cache}"\n'
 
 
-def stale(destination: str, stamped: str | None, pins: Pins) -> str | None:
+def stale(destination: str, stamped: str | None, *, pins: Pins) -> str | None:
     if stamped == stamp(pins):
         return None
     return (
@@ -181,7 +187,7 @@ def stale(destination: str, stamped: str | None, pins: Pins) -> str | None:
 
 
 def witness(
-    install: PurePath, top: PurePath, receipts: PurePath
+    install: PurePath, top: PurePath, *, receipts: PurePath
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict((
         *((name, str(install / part)) for name, part in WITNESS.items()),

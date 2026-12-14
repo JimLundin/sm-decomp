@@ -1,12 +1,14 @@
 import argparse
-import tarfile
-import tempfile
+from argparse import ArgumentParser
 from pathlib import Path
-from typing import cast
+from tarfile import open
+from tempfile import TemporaryDirectory
+from typing import Final, cast, final
 lazy from collections.abc import Sequence
 
 from markdown_it import MarkdownIt
 from std.collections import FrozenList
+from std.result import Err
 
 from sm_tools.ci.core.codebase import (
     admitted_markdown,
@@ -28,11 +30,12 @@ from sm_tools.repository.shell.progress import (
 )
 from sm_tools.shell.decoding import command_text
 from sm_tools.shell.process import output
-from sm_tools.shell.repository_data import ReceiptRow, read
+from sm_tools.shell.repository_data import read_receipt
 lazy from sm_tools.ci.core.trend import Point
 lazy from sm_tools.repository.core.data import RunnerReceipt
 
 
+@final
 class Arguments(argparse.Namespace):
     destination: Path = Path()
     receipts: Path | None = None
@@ -42,35 +45,35 @@ def read_receipts(folder: Path | None) -> FrozenList[RunnerReceipt]:
     if folder is None:
         return FrozenList()
     return FrozenList(
-        read(path, ReceiptRow) for path in sorted(folder.glob("*.toml"))
+        read_receipt(path) for path in sorted(folder.glob("*.toml"))
     )
 
 
 def sections(
-    source: Path, receipts: Path | None, trend: Sequence[Point]
+    source: Path, receipts: Path | None, *, trend: Sequence[Point]
 ) -> str:
     progress = read_progress(source)
     admitted = read_admitted(source)
     return "\n".join((
-        frontier_markdown(progress, admitted),
+        frontier_markdown(progress, admitted=admitted),
         trend_markdown(trend),
         progress_markdown(progress),
-        timeline_markdown(progress, admitted),
-        stretch_table(progress, admitted),
-        admitted_markdown(read_owned(source), read_by_tag(source)),
+        timeline_markdown(progress, admitted=admitted),
+        stretch_table(progress, admitted=admitted),
+        admitted_markdown(read_owned(source), tags=read_by_tag(source)),
         receipts_markdown(read_receipts(receipts)),
     ))
 
 
 def archived(
-    root: Path, place: Path, revision: str
+    root: Path, place: Path, *, revision: str
 ) -> tuple[Path, FrozenList[str]]:
     source = place / "source"
     source.mkdir()
     archive = place / "source.tar"
     archived = output("git", "archive", "-o", str(archive), revision, cwd=root)
-    _ = command_text(archived, "git", root)
-    with tarfile.open(archive) as tree:
+    _ = command_text(archived, "git", root=root)
+    with open(archive) as tree:
         entries = tree.getmembers()
         members = (
             entry for entry in entries if entry.isfile() or entry.isdir()
@@ -83,10 +86,10 @@ def archived(
     )
 
 
-DOCUMENT_HEADING = "# Replay progress and runner receipts\n\n"
+DOCUMENT_HEADING: Final = "# Replay progress and runner receipts\n\n"
 
 
-def written(destination: Path, markdown: str, tree: str) -> None:
+def written(destination: Path, markdown: str, *, tree: str) -> None:
     renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
     progress = cast("str", renderer.render(markdown))
     template = (
@@ -105,7 +108,7 @@ def written(destination: Path, markdown: str, tree: str) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
+    parser = ArgumentParser(
         description="Count the files at HEAD and render the codebase report."
     )
     _ = parser.add_argument("destination", type=Path)
@@ -118,15 +121,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     destination = arguments.destination
     cwd = Path.cwd()
     toplevel = output("git", "rev-parse", "--show-toplevel", cwd=cwd)
-    root = Path(command_text(toplevel, "git", cwd).strip())
+    root = Path(command_text(toplevel, "git", root=cwd).strip())
     head = output("git", "rev-parse", "HEAD", cwd=root)
-    revision = command_text(head, "git", root).strip()
+    revision = command_text(head, "git", root=root).strip()
     scc = pinned_scc(root)
-    with tempfile.TemporaryDirectory() as place:
-        source, paths = archived(root, Path(place), revision)
-        repository = inventory(source, scc, paths, revision)
+    with TemporaryDirectory() as place:
+        source, paths = archived(root, Path(place), revision=revision)
+        repository = inventory(source, scc=scc, paths=paths, revision=revision)
         markdown = sections(
-            source, arguments.receipts, main_history(root, revision)
+            source, arguments.receipts, trend=main_history(root, revision)
         )
-    written(destination, markdown, embedded_tree(repository))
+    tree = embedded_tree(repository)
+    if isinstance(tree, Err):
+        raise SystemExit(tree.error)
+    written(destination, markdown, tree=tree.value)
     return 0

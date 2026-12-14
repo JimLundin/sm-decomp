@@ -1,16 +1,18 @@
 import argparse
 import os
 import sys
+from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from functools import partial
+from os import process_cpu_count
 from pathlib import Path
 from subprocess import CalledProcessError, CompletedProcess
-from typing import Annotated, cast
+from typing import Annotated, Final, cast, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
 
 from sm_tools.ci.core.witnesses import (
     DESCRIPTION,
@@ -40,19 +42,22 @@ from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
 from sm_tools.shell.repository_data import read
 from sm_tools.shell.run_context import execute
 
-MANIFEST = "required-witnesses.toml"
+MANIFEST: Final = "required-witnesses.toml"
 SEVERITY: FrozenList[Outcome] = FrozenList(("incomplete", "failed"))
 WitnessName = Annotated[str, Field(pattern=rf"\A{NAME.pattern}\z")]
 WitnessGroup = Annotated[list[WitnessName], Field(min_length=1)]
 WitnessGroups = Annotated[dict[str, WitnessGroup], Field(min_length=1)]
 
 
+@final
 class Arguments(argparse.Namespace):
     test: str | None = None
 
 
 def witness_names(path: Path) -> FrozenList[str]:
-    groups = read(path, cast("type[dict[str, list[str]]]", WitnessGroups))
+    groups = read(
+        path, schema=cast("type[dict[str, list[str]]]", WitnessGroups)
+    )
     try:
         return required(
             FrozenList(name for group in groups.values() for name in group)
@@ -68,7 +73,8 @@ def libtest(
     return process.output(str(binary), *args, cwd=str(cwd), env=environment)
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Witnesses:
     target: str
     log: Callable[[str], None]
@@ -100,7 +106,7 @@ class Witnesses:
             done = verdict_without_output(
                 name,
                 finished.returncode,
-                finished.stdout.decode("utf-8", errors="replace"),
+                stdout=finished.stdout.decode("utf-8", errors="replace"),
             )
         except (OSError, ValueError) as error:
             return "incomplete", FrozenList((
@@ -115,7 +121,7 @@ class Witnesses:
             listed = self.discover(binary, verify)
         except (OSError, ValueError) as error:
             self.log(f"INFRASTRUCTURE FAILURE: {error}")
-            return JobResult("incomplete")
+            return JobResult(outcome="incomplete")
 
         absent = missing(names, listed, selected=bool(self.target))
         if absent:
@@ -131,14 +137,15 @@ class Witnesses:
         output = scratch / "witnesses.toml"
         _ = output.write_text(detail(names, results), encoding="utf-8")
         return JobResult(
-            "failed" if absent else aggregate(results), FrozenList((output,))
+            outcome="failed" if absent else aggregate(results),
+            receipts=FrozenList((output,)),
         )
 
     def run_all(
         self, binary: Path, verify: Path, names: FrozenList[str]
     ) -> FrozenList[Outcome]:
         results: list[Outcome] = []
-        with ThreadPoolExecutor(os.process_cpu_count()) as pool:
+        with ThreadPoolExecutor(process_cpu_count()) as pool:
             for outcome, lines in pool.map(
                 partial(self.run_one, binary, verify), names
             ):
@@ -163,13 +170,17 @@ class Witnesses:
             else witness_names(verify / MANIFEST)
         )
         request = BuildRequest(
-            BuildContext(
-                checkout,
-                Path(self.environment.get("CARGO_TARGET_DIR") or "target"),
-                "verify",
+            context=BuildContext(
+                checkout=checkout,
+                target_dir=Path(
+                    self.environment.get("CARGO_TARGET_DIR") or "target"
+                ),
+                profile="verify",
                 cargo=self.environment.get("CARGO") or "cargo",
             ),
-            CargoTarget(package, "verify", "lib", test=True),
+            target=CargoTarget(
+                package_id=package, name="verify", kind="lib", test=True
+            ),
         )
 
         def selected(
@@ -181,7 +192,9 @@ class Witnesses:
                 case _:
                     raise KeyError(request)
 
-        return Job("witnesses", FrozenList((request,)), selected)
+        return Job(
+            name="witnesses", builds=FrozenList((request,)), run=selected
+        )
 
 
 def detail(names: FrozenList[str], results: FrozenList[Outcome]) -> str:
@@ -217,12 +230,14 @@ def verify_package(environment: Mapping[str, str]) -> str:
 def job(
     checkout: Path,
     package: str,
+    *,
     target: str,
     log: Callable[[str], None],
-    *,
     environment: Mapping[str, str],
 ) -> Job:
-    return Witnesses(target, log, environment).job(checkout, package)
+    return Witnesses(target=target, log=log, environment=environment).job(
+        checkout, package
+    )
 
 
 def exit_status(receipt: Receipt, *, missing_test: bool) -> int:
@@ -237,9 +252,7 @@ def exit_status(receipt: Receipt, *, missing_test: bool) -> int:
 
 
 def run(args: Sequence[str]) -> int:
-    parser = argparse.ArgumentParser(
-        prog="run witnesses", description=DESCRIPTION
-    )
+    parser = ArgumentParser(prog="run witnesses", description=DESCRIPTION)
     _ = parser.add_argument("test", nargs="?", help=TEST_HELP)
     target = parser.parse_args(args, namespace=Arguments()).test or ""
     if target and not NAME.fullmatch(target):
@@ -254,11 +267,14 @@ def run(args: Sequence[str]) -> int:
     try:
         verify = verify_package(environment)
         selected = Witnesses(
-            target, partial(print, flush=True), environment, mark_missing
+            target=target,
+            log=partial(print, flush=True),
+            environment=environment,
+            on_missing=mark_missing,
         )
         receipt = execute(
             f"witnesses {target}" if target else "witnesses",
-            (selected.job(ROOT, verify),),
+            jobs=(selected.job(ROOT, verify),),
             root=ROOT,
             environment=environment,
         )

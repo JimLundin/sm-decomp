@@ -3,9 +3,12 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from itertools import islice
 from pathlib import PurePosixPath
+from re import compile
+from typing import Final, final
 lazy from collections.abc import Iterator, Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 from tree_sitter import Node, Parser
 
 from sm_tools.repository.core.rust import (
@@ -23,23 +26,27 @@ COLOUR_OWNERS: FrozenOrderedSet[str] = FrozenOrderedSet((
     "crates/clean/render/src/palette.rs",
     "crates/game/src/state/video.rs",
 ))
-REPLAY = "crates/verify/src/replay"
-FAILURE_TEXT = "failure_text"
-README = "crates/README.md"
-TABLE_HEADER = "| Crate | Owns | Workspace dependencies |"
-TABLE_DIVIDER = "| --- | --- | --- |"
-LISTS = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
-TYPED = FrozenOrderedSet(("parameter", "field_declaration", "let_declaration"))
-ITEMS = FrozenOrderedSet(("function_item", "mod_item", "impl_item"))
-ATTRIBUTES = FrozenOrderedSet(("attribute_item", "inner_attribute_item"))
-ADDRESS_TYPES = FrozenOrderedSet(("BusAddress", "RomAddress"))
-ADDRESS_FIELDS = FrozenOrderedSet(("bank", "offset"))
-BANK_DIGITS = 2
-OFFSET_DIGITS = 4
-H = "[0-9A-Fa-f]"
-END = r"(?!\w)"
-OBSERVER = re.compile(rf"(?:[Pp]robes?|[Oo]bservers?){END}")
-ADDRESS_FORMS = "|".join((
+REPLAY: Final = "crates/verify/src/replay"
+FAILURE_TEXT: Final = "failure_text"
+README: Final = "crates/README.md"
+TABLE_HEADER: Final = "| Crate | Owns | Workspace dependencies |"
+TABLE_DIVIDER: Final = "| --- | --- | --- |"
+LISTS: Final = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
+TYPED: Final = FrozenOrderedSet((
+    "parameter",
+    "field_declaration",
+    "let_declaration",
+))
+ITEMS: Final = FrozenOrderedSet(("function_item", "mod_item", "impl_item"))
+ATTRIBUTES: Final = FrozenOrderedSet(("attribute_item", "inner_attribute_item"))
+ADDRESS_TYPES: Final = FrozenOrderedSet(("BusAddress", "RomAddress"))
+ADDRESS_FIELDS: Final = FrozenOrderedSet(("bank", "offset"))
+BANK_DIGITS: Final = 2
+OFFSET_DIGITS: Final = 4
+H: Final = "[0-9A-Fa-f]"
+END: Final = r"(?!\w)"
+OBSERVER: Final = compile(rf"(?:[Pp]robes?|[Oo]bservers?){END}")
+ADDRESS_FORMS: Final = "|".join((
     rf"0x7[EeFf]_?{H}{{4}}",
     rf"\${H}{{2}}:?{H}{{4}}",
     rf"0x[89A-Da-d]{H}_?[89A-Fa-f]{H}{{3}}",
@@ -47,13 +54,14 @@ ADDRESS_FORMS = "|".join((
     rf"0x42{H}{{2}}",
     rf"0x43[0-7]{H}",
 ))
-ADDRESS = re.compile(f"(?:{ADDRESS_FORMS}){END}")
-ROUTINE = re.compile(rf"(?<!\w)(?:func|sub|loc)_{H}{{2}}_?{H}{{4}}{END}")
-DEBUG = re.compile(r"(?<!\{)(?:\{\{)*\{[^{}]*:[^{}]*\?\}")
-COLOUR_DETAIL = "use render::Colour for asset colours"
-HEX = re.compile(r"0x(?P<digits>[0-9A-Fa-f_]*)")
+ADDRESS: Final = compile(f"(?:{ADDRESS_FORMS}){END}")
+ROUTINE: Final = compile(rf"(?<!\w)(?:func|sub|loc)_{H}{{2}}_?{H}{{4}}{END}")
+DEBUG: Final = compile(r"(?<!\{)(?:\{\{)*\{[^{}]*:[^{}]*\?\}")
+COLOUR_DETAIL: Final = "use render::Colour for asset colours"
+HEX: Final = compile(r"0x(?P<digits>[0-9A-Fa-f_]*)")
 
 
+@final
 @dataclass(frozen=True, slots=True, order=True)
 class Finding:
     path: str
@@ -203,6 +211,7 @@ def crate_of(path: str) -> str:
             return ""
 
 
+@final
 class Kind(Enum):
     OBSERVER = auto()
     ROUTINE = auto()
@@ -213,7 +222,8 @@ class Kind(Enum):
     COLOUR = auto()
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Rule:
     name: str
     kind: Kind
@@ -227,14 +237,39 @@ class Rule:
 
 
 NONE: FrozenOrderedSet[str] = FrozenOrderedSet()
-RULES = FrozenList((
-    Rule("rule 4 (no probe or observer)", Kind.OBSERVER, ENGINE, NONE),
-    Rule("K9 (no routine-label names)", Kind.ROUTINE, ENGINE, NONE),
-    Rule("K8 (no expect)", Kind.EXPECT, ENGINE, NONE),
-    Rule("rule 5 (no SNES address literal)", Kind.ADDRESS, ADDRESSED, NONE),
-    Rule("rule 5 (no split SNES address literal)", Kind.SPLIT, ADDRESSED, NONE),
-    Rule("rule 5 (no raw WRAM slice)", Kind.WRAM, ADDRESSED, NONE),
-    Rule("Colour", Kind.COLOUR, None, COLOUR_OWNERS),
+RULES: Final = FrozenList((
+    Rule(
+        name="rule 4 (no probe or observer)",
+        kind=Kind.OBSERVER,
+        crates=ENGINE,
+        owners=NONE,
+    ),
+    Rule(
+        name="K9 (no routine-label names)",
+        kind=Kind.ROUTINE,
+        crates=ENGINE,
+        owners=NONE,
+    ),
+    Rule(name="K8 (no expect)", kind=Kind.EXPECT, crates=ENGINE, owners=NONE),
+    Rule(
+        name="rule 5 (no SNES address literal)",
+        kind=Kind.ADDRESS,
+        crates=ADDRESSED,
+        owners=NONE,
+    ),
+    Rule(
+        name="rule 5 (no split SNES address literal)",
+        kind=Kind.SPLIT,
+        crates=ADDRESSED,
+        owners=NONE,
+    ),
+    Rule(
+        name="rule 5 (no raw WRAM slice)",
+        kind=Kind.WRAM,
+        crates=ADDRESSED,
+        owners=NONE,
+    ),
+    Rule(name="Colour", kind=Kind.COLOUR, crates=None, owners=COLOUR_OWNERS),
 ))
 
 

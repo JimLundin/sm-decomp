@@ -1,40 +1,44 @@
-from dataclasses import dataclass
+from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
 lazy from sm_tools.repository.core.data import BaselineCase
 
-DESCRIPTION = (
+DESCRIPTION: Final = (
     "Check the historical claim ledger, without executing any game or replay."
 )
-DISPOSITIONS = FrozenOrderedSet((
+DISPOSITIONS: Final = FrozenOrderedSet((
     "preserved",
     "replaced",
     "retired",
     "unsupported",
     "internal",
 ))
-WITNESSED = FrozenOrderedSet(("preserved", "replaced"))
-LOSSY = FrozenOrderedSet(("retired", "unsupported"))
+WITNESSED: Final = FrozenOrderedSet(("preserved", "replaced"))
+LOSSY: Final = FrozenOrderedSet(("retired", "unsupported"))
 
 type Key = tuple[str, str]
 type Atom = tuple[str, FrozenList[int]]
 type Entry = tuple[str, FrozenList[int]]
 
 
+@final
 class InvalidTransitionError(ValueError):
     def __init__(self, identity: str) -> None:
         super().__init__(f"transition does not hold: {identity}")
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Outcome:
     status: int
     line: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Snapshot:
     path: str
     digest: str
@@ -44,27 +48,31 @@ class Snapshot:
     entries: FrozenList[Entry]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class HistoricalClaim:
     key: Key
     digest: str
     counts: FrozenList[int]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Requirement:
     claim: HistoricalClaim
     meaning: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class PriorClaims:
     source: str
     snapshots: FrozenList[Snapshot]
     requirements: FrozenList[Requirement]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Disposition:
     claim: HistoricalClaim
     kind: str
@@ -74,13 +82,15 @@ class Disposition:
     checks: FrozenList[str]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class DevelopmentCheck:
     id: str
     status: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Transition:
     source: str
     claims: FrozenList[Disposition]
@@ -130,6 +140,7 @@ def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
 def check_claim(
     claim: Disposition,
     label: str,
+    *,
     floors: Mapping[str, BaselineCase],
     internal: Mapping[str, DevelopmentCheck],
 ) -> None:
@@ -150,35 +161,27 @@ def check_claim(
         )
     lost = bool(claim.losses)
     if disposition in WITNESSED:
-        check_witnessed(witnesses, label, floors)
+        check_witnessed(witnesses, label, floors=floors)
     if disposition in LOSSY:
         require(f"undisclosed loss: {label}", holds=lost)
     if disposition == "preserved":
         require(f"preserved claim with loss: {label}", holds=not lost)
     if disposition == "internal":
-        check_internal(claim, label, internal)
+        check_internal(claim, label, internal=internal)
 
 
 def passing_behaviour(case: BaselineCase | None) -> bool:
-    match case:
-        case None:
-            return False
-        case {"claim": claim, "expected": {"status": status}}:
-            return claim == "behaviour" and status == "pass"
-        case _:
-            raise KeyError(case)
+    return (
+        case is not None and case.claim == "behaviour" and case.status == "pass"
+    )
 
 
 def baseline_id(case: BaselineCase) -> str:
-    match case:
-        case {"id": identity}:
-            return identity
-        case _:
-            raise KeyError(case)
+    return case.id
 
 
 def check_witnessed(
-    witnesses: Sequence[str], label: str, floors: Mapping[str, BaselineCase]
+    witnesses: Sequence[str], label: str, *, floors: Mapping[str, BaselineCase]
 ) -> None:
     require(f"replacement without witness: {label}", holds=bool(witnesses))
     require(
@@ -190,7 +193,7 @@ def check_witnessed(
 
 
 def check_internal(
-    claim: Disposition, label: str, internal: Mapping[str, DevelopmentCheck]
+    claim: Disposition, label: str, *, internal: Mapping[str, DevelopmentCheck]
 ) -> None:
     _, identity = claim.claim.key
     require(
@@ -211,7 +214,10 @@ def check_internal(
 
 
 def validate(
-    prior: PriorClaims, transition: Transition, baseline: Sequence[BaselineCase]
+    prior: PriorClaims,
+    transition: Transition,
+    *,
+    baseline: Sequence[BaselineCase],
 ) -> int:
     require("historical source", holds=transition.source == prior.source)
     atoms = prior_atoms(prior)
@@ -234,6 +240,6 @@ def validate(
             f"changed historical claim: {label}",
             holds=(claim.claim.digest, claim.claim.counts) == atoms.get(key),
         )
-        check_claim(claim, label, floors, internal)
+        check_claim(claim, label, floors=floors, internal=internal)
     require("unclassified historical claims", holds=len(seen) == len(atoms))
     return len(seen)

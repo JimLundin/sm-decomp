@@ -1,10 +1,12 @@
 import argparse
 import os
-import shlex
 import sys
+from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from shlex import join
 from subprocess import CompletedProcess
+from typing import final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList
@@ -20,18 +22,18 @@ from sm_tools.ci.core.replay_selection import (
     shards,
 )
 from sm_tools.ci.core.witnesses import failures
-from sm_tools.ci.shell import check_replay_transition, witnesses
+from sm_tools.ci.shell import check_replay_transition
 from sm_tools.ci.shell.replay_data import check_cache
+from sm_tools.ci.shell.witnesses import job
 from sm_tools.core.engine_runner import BuildRequest, failed_line
 from sm_tools.shell import process, run_context
-from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import Job, JobResult, publish
 from sm_tools.shell.git import git
 from sm_tools.shell.replay_binary import replay_build, verify_package
 
 
-def transition() -> int:
-    return check_replay_transition.check(ROOT)
+def transition(checkout: Path) -> int:
+    return check_replay_transition.check(checkout)
 
 
 def extract_write(extra: Sequence[str]) -> tuple[Path | None, FrozenList[str]]:
@@ -56,9 +58,9 @@ def built_binary(
             raise KeyError(builds)
 
 
-def preflight(extra: Sequence[str], *, raw: bool) -> int:
+def preflight(extra: Sequence[str], *, raw: bool, checkout: Path) -> int:
     if not raw:
-        return transition()
+        return transition(checkout)
     if "--baseline" in extra:
         message = "a raw case cannot compare with a baseline"
         raise ValueError(message)
@@ -66,7 +68,7 @@ def preflight(extra: Sequence[str], *, raw: bool) -> int:
 
 
 def reproduction(name: str, extra: Sequence[str], *, raw: bool) -> str:
-    return shlex.join((
+    return join((
         "uv",
         "run",
         "--locked",
@@ -87,9 +89,9 @@ def output(result: CompletedProcess[bytes]) -> int:
 
 
 def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
-    if status := preflight(extra, raw=raw):
-        return status
     checkout = Path.cwd()
+    if status := preflight(extra, raw=raw, checkout=checkout):
+        return status
     environment = dict(os.environ)
     head = git(str(checkout), "rev-parse", "HEAD")
     head.check_returncode()
@@ -100,8 +102,8 @@ def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
     override = environment.get("SM_REPLAY_BIN")
     builds = replay_build(
         checkout,
-        "" if override else verify_package(checkout, environment),
-        environment,
+        package="" if override else verify_package(checkout, environment),
+        environment=environment,
     )
     status = 1
 
@@ -113,23 +115,24 @@ def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
         detail = scratch / "case.toml"
         command = compare(
             environment,
-            binary,
-            ("--case", name),
-            (*options, "--write", str(detail)),
+            binary=binary,
+            selection=("--case", name),
+            extra=(*options, "--write", str(detail)),
             raw=raw,
         )
         status = output(process.output(*command, env=environment))
         if not detail.is_file():
-            return JobResult("failed")
+            return JobResult(outcome="failed")
         if observed is not None:
             publish(observed, detail.read_bytes())
         return JobResult(
-            "failed" if status else "passed", FrozenList((detail,))
+            outcome="failed" if status else "passed",
+            receipts=FrozenList((detail,)),
         )
 
     receipt = run_context.execute(
         "case-raw" if raw else "case",
-        (Job(name, builds, check),),
+        jobs=(Job(name=name, builds=builds, run=check),),
         root=checkout,
         environment=environment,
         inputs={} if raw else None,
@@ -140,6 +143,7 @@ def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
 def baseline_parts(
     binary: str,
     scratch: Path,
+    *,
     environment: Mapping[str, str],
     count: int,
     witness: Callable[[], JobResult],
@@ -151,13 +155,13 @@ def baseline_parts(
                 process.output,
                 *compare(
                     environment,
-                    binary,
-                    ("--all",),
-                    (
+                    binary=binary,
+                    selection=("--all",),
+                    extra=(
                         "--shard",
                         f"{shard}/{count}",
                         "--write",
-                        shard_receipt(scratch, shard),
+                        shard_receipt(scratch, shard=shard),
                     ),
                 ),
                 env=environment,
@@ -171,9 +175,12 @@ def baseline_parts(
             log = (result.stdout + result.stderr).decode(
                 "utf-8", errors="replace"
             )
-            print(part_report(f"shard-{shard}", status, log), flush=True)
+            print(
+                part_report(f"shard-{shard}", status=status, log=log),
+                flush=True,
+            )
             if status:
-                failed.append(last_line(f"shard-{shard}", log))
+                failed.append(last_line(f"shard-{shard}", log=log))
         witnesses = witnessed.result()
     passed = witnesses.outcome == "passed" and not failed
     details = FrozenList((
@@ -181,12 +188,12 @@ def baseline_parts(
         *(
             detail
             for shard in range(count)
-            if (detail := Path(shard_receipt(scratch, shard))).is_file()
+            if (detail := Path(shard_receipt(scratch, shard=shard))).is_file()
         ),
     ))
-    return JobResult("passed" if passed else "failed", details), FrozenList(
-        failed
-    )
+    return JobResult(
+        outcome="passed" if passed else "failed", receipts=details
+    ), FrozenList(failed)
 
 
 def report_failures(named: Sequence[str], *, passed: bool) -> None:
@@ -202,15 +209,19 @@ def run_baseline(receipt: str) -> int:
     if missing := missing_input(environment):
         print(missing, file=sys.stderr)
         return 2
-    if status := transition():
+    if status := transition(checkout):
         return status
     observed = Path(receipt)
     package = verify_package(checkout, environment)
-    builds = replay_build(checkout, package, environment)
+    builds = replay_build(checkout, package=package, environment=environment)
     witness_log: list[str] = []
     shard_failures = FrozenList[str]()
-    witness = witnesses.job(
-        checkout, package, "", witness_log.append, environment=environment
+    witness = job(
+        checkout,
+        package,
+        target="",
+        log=witness_log.append,
+        environment=environment,
     )
     status = 1
 
@@ -224,8 +235,8 @@ def run_baseline(receipt: str) -> int:
         listed = process.output(binary, "list", INDEX, env=environment)
         if listed.returncode:
             status = output(listed)
-            return JobResult("failed")
-        count = shards(environment, len(listed.stdout.splitlines()))
+            return JobResult(outcome="failed")
+        count = shards(environment, cases=len(listed.stdout.splitlines()))
 
         def run_witnesses() -> JobResult:
             location = scratch / "witnesses"
@@ -234,29 +245,41 @@ def run_baseline(receipt: str) -> int:
             print(
                 part_report(
                     "witnesses",
-                    int(result.outcome != "passed"),
-                    "\n".join(witness_log),
+                    status=int(result.outcome != "passed"),
+                    log="\n".join(witness_log),
                 ),
                 flush=True,
             )
             return result
 
         parts, shard_failures = baseline_parts(
-            binary, scratch, environment, count, run_witnesses
+            binary,
+            scratch,
+            environment=environment,
+            count=count,
+            witness=run_witnesses,
         )
         if parts.outcome != "passed":
             return parts
         detail = scratch / "baseline.toml"
-        command = merge(binary, scratch, str(detail), count)
+        command = merge(binary, logs=scratch, receipt=str(detail), count=count)
         status = output(process.output(*command, env=environment))
         if status or not detail.is_file():
-            return JobResult("failed", parts.receipts)
+            return JobResult(outcome="failed", receipts=parts.receipts)
         publish(observed, detail.read_bytes())
-        return JobResult("passed", FrozenList((*parts.receipts, detail)))
+        return JobResult(
+            outcome="passed", receipts=FrozenList((*parts.receipts, detail))
+        )
 
     result = run_context.execute(
         "baseline",
-        (Job("baseline", FrozenList((*builds, *witness.builds)), baseline),),
+        jobs=(
+            Job(
+                name="baseline",
+                builds=FrozenList((*builds, *witness.builds)),
+                run=baseline,
+            ),
+        ),
         root=checkout,
         environment=environment,
     )
@@ -266,24 +289,26 @@ def run_baseline(receipt: str) -> int:
     return 0 if result.passed else status or 1
 
 
+@final
 class BaselineArguments(argparse.Namespace):
     receipt: str = ""
 
 
+@final
 class CaseArguments(argparse.Namespace):
     name: str = ""
     raw: bool = False
 
 
 def baseline(args: Sequence[str]) -> int:
-    parser = argparse.ArgumentParser(prog="run baseline")
+    parser = ArgumentParser(prog="run baseline")
     _ = parser.add_argument("receipt", metavar="RECEIPT")
     parsed = parser.parse_args(args, namespace=BaselineArguments())
     return run_baseline(parsed.receipt)
 
 
 def case(args: Sequence[str]) -> int:
-    parser = argparse.ArgumentParser(prog="run case", allow_abbrev=False)
+    parser = ArgumentParser(prog="run case", allow_abbrev=False)
     _ = parser.add_argument("name", metavar="ID")
     _ = parser.add_argument(
         "--raw",

@@ -1,37 +1,46 @@
-from dataclasses import dataclass
-lazy from collections.abc import Iterator, Mapping
+from functools import reduce
+from typing import Final, final
+lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
 from sm_tools.repository.core.rust import holds_tests
 lazy from sm_tools.lane.core.prereview import Added
 
-SHORTEST = 24
-BLOCK_GAP = 3
-PLAIN = FrozenOrderedSet("{}()[];, ")
-VISIBILITY = FrozenList(("pub ", "pub(crate) ", "pub(super) "))
-TAIL = "production behaviour comes from a clean round through the observer: ask the observer for a spec"
+SHORTEST: Final = 24
+BLOCK_GAP: Final = 3
+PLAIN: Final = FrozenOrderedSet("{}()[];, ")
+VISIBILITY: Final = FrozenList(("pub ", "pub(crate) ", "pub(super) "))
+TAIL: Final = "production behaviour comes from a clean round through the observer: ask the observer for a spec"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Origin:
     path: str
     line: int
     commit: str | None
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Source:
     path: str
     text: str
     commit: str | None
 
 
+def _without(text: str, *, prefix: str) -> str:
+    if not text.startswith(prefix):
+        return text
+    return _without(text.removeprefix(prefix), prefix=prefix)
+
+
 def unexported(text: str) -> str:
-    for prefix in VISIBILITY:
-        while text.startswith(prefix):
-            text = text.removeprefix(prefix)
-    return text
+    return reduce(
+        lambda left, prefix: _without(left, prefix=prefix), VISIBILITY, text
+    )
 
 
 def normal(line: str) -> str | None:
@@ -47,14 +56,14 @@ def normal(line: str) -> str | None:
 
 def keyed(source: Source) -> Iterator[tuple[str, Origin]]:
     return (
-        (key, Origin(source.path, number, source.commit))
+        (key, Origin(path=source.path, line=number, commit=source.commit))
         for number, line in enumerate(source.text.splitlines(), start=1)
         if (key := normal(line)) is not None
     )
 
 
 def origins(
-    learned: FrozenList[Source], forgotten: Mapping[str, str]
+    learned: Sequence[Source], *, forgotten: Mapping[str, str]
 ) -> FrozenOrderedDict[str, Origin]:
     gone = FrozenOrderedSet(
         key
@@ -73,24 +82,29 @@ def origins(
     )
 
 
-def finding(added: Added, origin: Origin) -> str:
+def finding(added: Added, *, origin: Origin) -> str:
     owner = "import" if origin.path.startswith("crates/import") else "verify"
     at = f" at {origin.commit:.9}" if origin.commit is not None else ""
     return f"copy: {added.path}:{added.number}: this is {owner}'s code ({origin.path}:{origin.line}{at}); {TAIL}"
 
 
+def _origin(line: Added, *, known: Mapping[str, Origin]) -> Origin | None:
+    if holds_tests(line.path):
+        return None
+    key = normal(line.line)
+    return known.get(key) if key is not None else None
+
+
 def findings(
-    added: FrozenList[Added], known: Mapping[str, Origin]
+    added: Sequence[Added], *, known: Mapping[str, Origin]
 ) -> FrozenList[str]:
     matched = FrozenList(
         (line, origin)
         for line in added
-        if not holds_tests(line.path)
-        and (key := normal(line.line)) is not None
-        and (origin := known.get(key)) is not None
+        if (origin := _origin(line, known=known)) is not None
     )
     return FrozenList(
-        finding(line, origin)
+        finding(line, origin=origin)
         for line, origin in matched
         if any(
             other.path == line.path

@@ -1,12 +1,13 @@
 import sys
 from pathlib import Path
+from typing import Final
 
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
 from sm_tools.repository.shell.cargo_graph import read_graph
 from sm_tools.repository.shell.inventory import cargo_metadata
 from sm_tools.shell.sources import rust_sources
 
-README = Path("crates/README.md")
+README: Final = Path("crates/README.md")
 
 
 def main() -> int:

@@ -1,23 +1,25 @@
 import re
-from dataclasses import dataclass
+from re import compile
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
 
-DESCRIPTION = (
+DESCRIPTION: Final = (
     "Run the required ignored witnesses or one exact verification library test."
 )
-TEST_HELP = "exact verify library test name"
-NAME_ERROR = "expected a fully qualified verify library test name"
-NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)+")
-SUMMARY = re.compile(
+TEST_HELP: Final = "exact verify library test name"
+NAME_ERROR: Final = "expected a fully qualified verify library test name"
+NAME: Final = compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)+")
+SUMMARY: Final = compile(
     r"^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; \d+ filtered out;.*$",
     re.MULTILINE,
 )
-LIST_SUMMARY = re.compile(r"^(\d+) tests?, \d+ benchmarks?$", re.MULTILINE)
-LISTED = ": test"
-PANIC = re.compile(r"^thread .* panicked at (\S+:\d+:\d+):$", re.MULTILINE)
-FAILURES = FrozenList((
+LIST_SUMMARY: Final = compile(r"^(\d+) tests?, \d+ benchmarks?$", re.MULTILINE)
+LISTED: Final = ": test"
+PANIC: Final = compile(r"^thread .* panicked at (\S+:\d+:\d+):$", re.MULTILINE)
+FAILURES: Final = FrozenList((
     "TEST FAILURE ",
     "MISSING TEST ",
     "MISSING REQUIRED WITNESS ",
@@ -25,7 +27,8 @@ FAILURES = FrozenList((
 ))
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Verdict:
     status: int
     summary: str
@@ -33,13 +36,24 @@ class Verdict:
     label: str
 
 
-VERDICTS = FrozenList((
-    Verdict(0, "ok", FrozenList(("1", "0", "0", "0")), "PASS"),
-    Verdict(101, "FAILED", FrozenList(("0", "1", "0", "0")), "TEST FAILURE"),
+VERDICTS: Final = FrozenList((
+    Verdict(
+        status=0,
+        summary="ok",
+        counts=FrozenList(("1", "0", "0", "0")),
+        label="PASS",
+    ),
+    Verdict(
+        status=101,
+        summary="FAILED",
+        counts=FrozenList(("0", "1", "0", "0")),
+        label="TEST FAILURE",
+    ),
 ))
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Completion:
     passed: bool
     lines: FrozenList[str]
@@ -89,7 +103,7 @@ def panic_site(status: int, stdout: str) -> str:
 
 
 def completion(
-    verdict: Verdict, name: str, status: int, stdout: str
+    verdict: Verdict, name: str, *, status: int, stdout: str
 ) -> Completion:
     reproduce = FrozenList((
         f"Reproduce with uv run --locked --project tools run witnesses {name}",
@@ -103,7 +117,9 @@ def completion(
     )
 
 
-def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
+def verdict_without_output(
+    name: str, status: int, *, stdout: str
+) -> Completion:
     summary = SUMMARY.findall(stdout)
     for verdict in VERDICTS:
         if (
@@ -111,7 +127,7 @@ def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
             and summary == [(verdict.summary, *verdict.counts)]
             and f"test {name} ... {verdict.summary}" in stdout.splitlines()
         ):
-            return completion(verdict, name, status, stdout)
+            return completion(verdict, name, status=status, stdout=stdout)
     message = (
         f"{name}: libtest did not complete the required test (exit {status})"
     )

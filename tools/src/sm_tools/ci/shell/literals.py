@@ -14,13 +14,13 @@ from sm_tools.shell.decoding import decoded, toml_bytes
 def check(root: Path, commit: str) -> int:
     text = (root / core.LEDGER).read_bytes()
     found = toml_bytes(text, schema=dict[str, dict[str, dict[str, int]]])
-    ledger = decoded(found, core.LEDGER, SystemExit)
+    ledger = decoded(found, core.LEDGER, refusal=SystemExit)
     return printed(
         core.findings(
             core.sightings(working_files(root)),
             added(root, commit),
-            core.flat(ledger),
-            core.counts(core.sightings(files_at(root, commit))),
+            listed=core.flat(ledger),
+            at_base=core.counts(core.sightings(files_at(root, commit))),
         )
     )
 
@@ -32,4 +32,4 @@ def write(root: Path) -> int:
 
 
 def main() -> int:
-    return command(core.USAGE, check, write)
+    return command(core.USAGE, check, write=write)
