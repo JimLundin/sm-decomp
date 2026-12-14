@@ -1,11 +1,11 @@
+from pathlib import Path
 from sys import executable
 from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
-from pathlib import Path
 
 from std.decode import decoded_json, decoded_toml
-from std.schema import JsonValue
 from std.record import record
+from std.schema import JsonValue
 
 from sm_tools.cleanroom.core.confine import Role
 from sm_tools.cleanroom.shell.cleanroom import USAGE
@@ -35,7 +35,7 @@ def written(role: Role) -> bytes:
     path = Path(ROOT, CONFINED)
     text = path.read_text(encoding="utf-8")
     confined = decoded(decoded_toml(text, schema=Confined), str(path))
-    return settings(confined, role, WORKTREE)
+    return settings(confined, role, worktree=WORKTREE)
 
 
 def denied(role: Role) -> Sequence[str]:
@@ -76,7 +76,9 @@ def test_both_roles_lose_the_web_and_the_git_history() -> None:
 
 def test_the_sandbox_holds_the_denies_for_every_command() -> None:
     text = written(Role.IMPLEMENTER).decode()
-    match found := decoded(decoded_json(text, schema=Mapping[str, Section]), "settings"):
+    match found := decoded(
+        decoded_json(text, schema=Mapping[str, Section]), "settings"
+    ):
         case {
             "permissions": {
                 "defaultMode": "acceptEdits",
@@ -101,7 +103,9 @@ def test_the_sandbox_holds_the_denies_for_every_command() -> None:
 
 
 def test_the_usage_names_the_launch() -> None:
-    command = "from sm_tools.cleanroom.shell.cleanroom import main; raise SystemExit(main())"
+    command = (
+        "from sm_tools.cleanroom.shell.cleanroom import main; raise SystemExit(main())"
+    )
     help_page = output(executable, "-c", command, "--help", cwd=ROOT)
 
     assert help_page.returncode == 0
