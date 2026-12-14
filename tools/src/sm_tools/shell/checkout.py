@@ -1,6 +1,7 @@
 from pathlib import Path
+from typing import Final
 
-LOCK = "Cargo.lock"
+LOCK: Final = "Cargo.lock"
 (ROOT,) = (
     folder
     for folder in Path(__file__).resolve().parents

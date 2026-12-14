@@ -1,4 +1,5 @@
 from functools import partial
+from typing import assert_never
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 lazy from subprocess import CompletedProcess
@@ -22,13 +23,16 @@ def json_bytes[T](data: bytes, schema: type[T]) -> Result[T, Malformed]:
     return _utf8(data) >> partial(decoded_json, schema=schema)
 
 
-def toml_bytes[T](data: str | bytes, *, schema: type[T]) -> Result[T, Malformed]:
+def toml_bytes[T](
+    data: str | bytes, *, schema: type[T]
+) -> Result[T, Malformed]:
     return _utf8(data) >> partial(decoded_toml, schema=schema)
 
 
 def decoded[T](
     found: Result[T, Malformed],
     origin: str,
+    *,
     refusal: Callable[[str], Exception | SystemExit] = ValueError,
 ) -> T:
     match found:
@@ -36,10 +40,12 @@ def decoded[T](
             return value
         case Err(malformed):
             raise refusal(malformed.at(origin).message)
+        case _:
+            assert_never(found)
 
 
 def command_text(
-    result: CompletedProcess[bytes], program: str, root: Path
+    result: CompletedProcess[bytes], program: str, *, root: Path
 ) -> str:
     if result.returncode:
         errors = result.stderr.decode("utf-8", errors="replace")

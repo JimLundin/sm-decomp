@@ -1,17 +1,20 @@
 import sys
+from itertools import accumulate, islice
 from pathlib import Path
 from subprocess import CalledProcessError
+from typing import Final, final
 lazy from collections.abc import Callable, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
 from sm_tools.lane.core.prereview import Added, added_lines
 from sm_tools.shell.git import git
 from sm_tools.shell.process import output
 
-RUST = ".rs"
-DIFF = ("diff", "--no-ext-diff", "--no-renames")
-UNTRACKED = ("ls-files", "-z", "--others", "--exclude-standard", "--")
+RUST: Final = ".rs"
+DIFF: Final = ("diff", "--no-ext-diff", "--no-renames")
+UNTRACKED: Final = ("ls-files", "-z", "--others", "--exclude-standard", "--")
 
 
 def merge_base(root: Path, base: str) -> str:
@@ -27,7 +30,9 @@ def untracked(root: Path, folders: Sequence[str]) -> FrozenList[str]:
     )
 
 
-def added(root: Path, base: str, folders: Sequence[str]) -> FrozenList[Added]:
+def added(
+    root: Path, *, base: str, folders: Sequence[str]
+) -> FrozenList[Added]:
     diff = output(
         "git",
         "-c",
@@ -42,7 +47,7 @@ def added(root: Path, base: str, folders: Sequence[str]) -> FrozenList[Added]:
         check=True,
     )
     new = (
-        Added(path, number, line)
+        Added(path=path, number=number, line=line)
         for path in untracked(root, folders)
         for number, line in enumerate(
             (root / path).read_text(encoding="utf-8").splitlines(), start=1
@@ -55,7 +60,9 @@ def added(root: Path, base: str, folders: Sequence[str]) -> FrozenList[Added]:
     )
 
 
-def changed_paths(root: Path, base: str, folder: str) -> FrozenOrderedSet[str]:
+def changed_paths(
+    root: Path, base: str, *, folder: str
+) -> FrozenOrderedSet[str]:
     changed = output(
         "git",
         *DIFF,
@@ -72,20 +79,38 @@ def changed_paths(root: Path, base: str, folder: str) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(sorted(path for path in paths if path))
 
 
-def batch(output: bytes, count: int) -> FrozenList[str]:
-    texts: list[str] = []
-    rest = output
-    for _ in range(count):
-        header, _, rest = rest.partition(b"\n")
-        _, _, length = header.rpartition(b" ")
-        size = int(length)
-        texts.append(rest[:size].decode("utf-8", errors="replace"))
-        rest = rest[size + 1 :]
-    return FrozenList(texts)
+@final
+@record
+class BatchEntry:
+    path: str
+    text: str
+    rest: bytes
+
+
+def next_entry(previous: BatchEntry, path: str) -> BatchEntry:
+    header, _, body = previous.rest.partition(b"\n")
+    *_, length = header.rpartition(b" ")
+    size = int(length)
+    return BatchEntry(
+        path=path,
+        text=body[:size].decode("utf-8", errors="replace"),
+        rest=body[size + 1 :],
+    )
+
+
+def batch(
+    output: bytes, *, paths: Sequence[str]
+) -> FrozenOrderedDict[str, str]:
+    entries = accumulate(
+        paths, next_entry, initial=BatchEntry(path="", text="", rest=output)
+    )
+    return FrozenOrderedDict(
+        (entry.path, entry.text) for entry in islice(entries, 1, None)
+    )
 
 
 def files_at(
-    root: Path, commit: str, folders: Sequence[str]
+    root: Path, *, commit: str, folders: Sequence[str]
 ) -> FrozenOrderedDict[str, str]:
     listed = output(
         "git",
@@ -108,12 +133,10 @@ def files_at(
     blobs = output(
         "git", "cat-file", "--batch", cwd=str(root), stdin=request, check=True
     )
-    return FrozenOrderedDict(
-        zip(paths, batch(blobs.stdout, len(paths)), strict=True)
-    )
+    return batch(blobs.stdout, paths=paths)
 
 
-def file_at(root: Path, commit: str, path: str) -> bytes | None:
+def file_at(root: Path, commit: str, *, path: str) -> bytes | None:
     listed = git(
         str(root),
         "-c",
