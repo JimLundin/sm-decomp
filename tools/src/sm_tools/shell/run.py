@@ -1,4 +1,5 @@
 import sys
+from typing import Final
 lazy from collections.abc import Sequence
 
 lazy from sm_tools.ci.shell import (
@@ -11,7 +12,7 @@ lazy from sm_tools.cleanroom.shell import adjusted_vectors_run
 lazy from sm_tools.faults.shell import check_mutants
 lazy from sm_tools.lane.shell import played_selection
 
-USAGE = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW ...]
+USAGE: Final = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW ...]
            | witnesses [TEST] | faults [build] | vectors [DOMAIN ...]
            | content"""
 
@@ -35,10 +36,10 @@ def dispatch(arguments: Sequence[str]) -> int:
         case ["content", *args]:
             command = content.run
         case ["--help"] | ["-h"]:
-            print(USAGE)
+            _ = sys.stdout.write(f"{USAGE}\n")
             return 0
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2
     return replay_data.supplied(lambda: command(args))
 

@@ -1,26 +1,27 @@
 import sys
+from typing import Final
 lazy from collections.abc import Sequence
 
-from sm_tools.lane.core.worktree import USAGE as WORKTREE_USAGE
+from sm_tools.lane.core.worktree import USAGE
 lazy from sm_tools.lane.shell import land, worktree
 
-USAGE = "usage: lane {worktree,land} [ARG ...]"
+LANE_USAGE: Final = "usage: lane {worktree,land} [ARG ...]"
 
 
 def dispatch(arguments: Sequence[str]) -> int:
     match arguments:
         case ["worktree", "--help" | "-h"]:
-            print(WORKTREE_USAGE)
+            _ = sys.stdout.write(f"{USAGE}\n")
             return 0
         case ["worktree", *args]:
             return worktree.run(args)
         case ["land", *args]:
             return land.run(args)
         case ["--help"] | ["-h"]:
-            print(USAGE)
+            _ = sys.stdout.write(f"{LANE_USAGE}\n")
             return 0
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{LANE_USAGE}\n")
             return 2
 
 
