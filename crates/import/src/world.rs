@@ -390,6 +390,7 @@ fn version(
         .map(|&(_, setup)| setup)
         .ok_or_else(|| room_refusal(room, "setup", Why::Unknown))?;
     Ok(Version {
+        music: data::assets::music::room_music(state.music.data, state.music.track),
         level: state.layers.layer1,
         scrolls: state.scroll_areas,
         tileset,

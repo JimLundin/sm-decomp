@@ -279,6 +279,10 @@ fn each_room_holds_what_the_decoder_reads() {
             );
             assert_eq!(&version.plms, &state.plms);
             assert_eq!(
+                version.music,
+                data::assets::music::room_music(state.music.data, state.music.track),
+            );
+            assert_eq!(
                 tileset_index(version.tileset),
                 Some(TilesetIndex(state.tileset))
             );
@@ -411,6 +415,7 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
 
 fn vented(mount: world::VentMount) -> Version {
     Version {
+        music: data::assets::music::room_music(0, 0),
         level: Vec::new(),
         scrolls: Vec::new(),
         tileset: CERES_ELEVATOR,

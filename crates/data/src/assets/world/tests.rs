@@ -2,6 +2,7 @@ use super::*;
 
 fn room(id: RoomId) -> Room {
     let version = || Version {
+        music: crate::assets::music::room_music(0, 0),
         level: Vec::new(),
         scrolls: Vec::new(),
         tileset: TilesetId(0),

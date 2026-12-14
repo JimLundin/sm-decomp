@@ -64,6 +64,7 @@ fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
         .checked_mul(usize::from(size.height))
         .unwrap();
     let version = Version {
+        music: data::assets::music::room_music(0, 0),
         level: vec![Block::default(); size.blocks()],
         scrolls: vec![ScrollArea::Blue; screens],
         tileset: template.default.tileset,
