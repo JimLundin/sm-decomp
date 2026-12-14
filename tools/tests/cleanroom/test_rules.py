@@ -1,8 +1,8 @@
-lazy from pathlib import Path
 from shutil import copytree
 from sys import executable
 from typing import Final
 lazy from collections.abc import Sequence
+lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
@@ -13,14 +13,16 @@ from sm_tools.cleanroom.core.source_rules import zero_or_one
 from sm_tools.cleanroom.core.tokens import literal_path
 from sm_tools.cleanroom.shell.rules import UnreadableError, check, load_policy
 from sm_tools.repository.core.rust import Kind, Token, typed_tokens
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import output
 
-from sm_tools.shell.checkout import ROOT
 FIXTURES: Final = ROOT / "tools/cleanroom/rule_fixtures"
 PACKAGE: Final = '[package]\nname = "demo"\nedition.workspace = true\n\n'
 LINTS: Final = "[lints]\nworkspace = true\n\n"
 MIN_FIXTURES: Final = 70
-CLEANROOM: Final = "from sm_tools.cleanroom.shell.cleanroom import main; raise SystemExit(main())"
+CLEANROOM: Final = (
+    "from sm_tools.cleanroom.shell.cleanroom import main; raise SystemExit(main())"
+)
 
 
 def tags(root: Path, policy: Policy | None = None) -> FrozenList[str]:
@@ -74,9 +76,7 @@ def member(root: Path, section: str, deps: str) -> None:
 
 def pinned(name: str) -> str:
     text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
-    return next(
-        line for line in text.splitlines() if line.startswith(f"{name} = ")
-    )
+    return next(line for line in text.splitlines() if line.startswith(f"{name} = "))
 
 
 def test_an_inherited_dependency_takes_the_workspace_version_and_features(
@@ -95,9 +95,7 @@ def test_an_inherited_dependency_takes_the_workspace_version_and_features(
     workspace(demo, f"serde = {{ version = {version}, features = ['rc'] }}")
     assert refused(tags(demo), "dep-registry")
     workspace(demo, pinned("serde"))
-    member(
-        demo, "dependencies", 'serde = { workspace = true, features = ["rc"] }'
-    )
+    member(demo, "dependencies", 'serde = { workspace = true, features = ["rc"] }')
     assert refused(tags(demo), "dep-registry")
     member(demo, "dependencies", "toml.workspace = true")
     workspace(demo, pinned("toml"))
@@ -121,30 +119,34 @@ def test_a_bad_unused_workspace_dependency_is_rejected(demo: Path) -> None:
 
 
 def test_zero_and_one_in_every_spelling() -> None:
-    small = FrozenList((
-        "0",
-        "1",
-        "0x0",
-        "0b1",
-        "1u8",
-        "0_u16",
-        "1.0",
-        "0.0f32",
-        "00",
-    ))
+    small = FrozenList(
+        (
+            "0",
+            "1",
+            "0x0",
+            "0b1",
+            "1u8",
+            "0_u16",
+            "1.0",
+            "0.0f32",
+            "00",
+        )
+    )
     large = FrozenList(("2", "15_i16", "0x7FFF", "0b10", "0.5", "1e5", "10"))
     assert not FrozenList(text for text in small if not zero_or_one(text))
     assert not FrozenList(text for text in large if zero_or_one(text))
 
 
 def test_a_file_is_its_module() -> None:
-    paths = FrozenList((
-        "lib.rs",
-        "a/mod.rs",
-        "a/b.rs",
-        "library.rs",
-        "domain.rs",
-    ))
+    paths = FrozenList(
+        (
+            "lib.rs",
+            "a/mod.rs",
+            "a/b.rs",
+            "library.rs",
+            "domain.rs",
+        )
+    )
     assert FrozenList(module_of(path) for path in paths) == (
         "crate",
         "crate::a",
@@ -167,7 +169,9 @@ def is_literal(token: Token) -> bool:
 
 
 def test_comments_strings_and_chars_hide_their_contents() -> None:
-    src = "fn a() { /* b */ let s = (\"e // f\", 'g', '\\n', r#\"h\"#); } // i\nfn j() {}"
+    src = (
+        "fn a() { /* b */ let s = (\"e // f\", 'g', '\\n', r#\"h\"#); } // i\nfn j() {}"
+    )
     words = FrozenList(text for kind, text in kinds(src) if kind == Kind.WORD)
     assert words == ("fn", "a", "let", "s", "fn", "j")
 
@@ -204,9 +208,7 @@ def test_lifetimes_are_not_chars_and_lines_count() -> None:
 
 
 def test_a_literal_path_is_a_plain_or_raw_string() -> None:
-    tokens = typed_tokens(
-        'const A: [&str; 4] = ["a/b.toml", r#"c.md"#, "q\\"", b"x"];'
-    )
+    tokens = typed_tokens('const A: [&str; 4] = ["a/b.toml", r#"c.md"#, "q\\"", b"x"];')
     literals = FrozenList(token for token in tokens if is_literal(token))
     assert FrozenList(literal_path(token) for token in literals) == (
         "a/b.toml",
@@ -229,13 +231,15 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
     assert refused(found, "include-path")
     assert refused(found, "vector-read")
     both = Policy(
-        policy.denied,
-        policy.approved,
-        FrozenOrderedDict({"demo": "demo", "other": "demo"}),
+        denied=policy.denied,
+        approved=policy.approved,
+        model_crates=FrozenOrderedDict({"demo": "demo", "other": "demo"}),
     )
     assert not tags(demo, both)
     other = Policy(
-        policy.denied, policy.approved, FrozenOrderedDict({"other": "demo"})
+        denied=policy.denied,
+        approved=policy.approved,
+        model_crates=FrozenOrderedDict({"other": "demo"}),
     )
     assert refused(tags(demo, other), "vector-read")
 
@@ -251,6 +255,4 @@ def test_the_command_reports_and_fails_on_findings() -> None:
     assert (clean, failed_clean) == ("rules: 0 findings\n", False)
     assert failed
     lints_key = "lints-key: no `[lints] workspace = true`"
-    assert found == (
-        f"crates/clean/demo/Cargo.toml: {lints_key}\nrules: 1 findings\n"
-    )
+    assert found == (f"crates/clean/demo/Cargo.toml: {lints_key}\nrules: 1 findings\n")

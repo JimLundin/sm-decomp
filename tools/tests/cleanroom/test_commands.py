@@ -2,6 +2,8 @@ from pathlib import Path
 from sys import executable
 from typing import Final
 
+from std.collections import FrozenList
+
 from sm_tools.shell.process import output
 
 LEXICON_RUN: Final = """from sm_tools.cleanroom.shell.cleanroom import run
@@ -25,15 +27,15 @@ def test_lexicon_writes_salted_inputs_for_the_scanner(tmp_path: Path) -> None:
     assert not ran.returncode, ran.stderr.decode()
     assert ran.stdout.decode() == "lexicon: 2 addresses, 1 routes\n"
     lexicon = tmp_path / "tools/cleanroom/scan_lexicon"
-    assert tuple(sorted(path.name for path in lexicon.iterdir())) == (
+    assert FrozenList(sorted(path.name for path in lexicon.iterdir())) == (
         "addresses",
         "routes",
         "salt",
     )
-    assert tuple((lexicon / "addresses").read_text(encoding="utf-8").splitlines()) == (
+    assert FrozenList(
+        (lexicon / "addresses").read_text(encoding="utf-8").splitlines()
+    ) == (
         "7ccd69a354fa7cb1",
         "e25c1cc6a1ad7fda",
     )
-    assert (lexicon / "routes").read_text(
-        encoding="utf-8"
-    ) == "14 3c5a3e06825d1fea\n"
+    assert (lexicon / "routes").read_text(encoding="utf-8") == "14 3c5a3e06825d1fea\n"
