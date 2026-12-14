@@ -66,29 +66,11 @@ impl<'rom> Upload<'rom> {
 
     pub(super) fn parse(mut bytes: &'rom [u8]) -> Result<Self, Refused> {
         let mut blocks: Vec<Region<'_>> = Vec::new();
-        loop {
-            let ([lo, hi, dest_lo, dest_hi], tail) =
-                bytes.split_first_chunk::<4>().ok_or_else(upload_fault)?;
-            let count = usize::from(u16::from_le_bytes([*lo, *hi]));
-            if count == 0 {
-                return Ok(Self(blocks));
-            }
-            let start = usize::from(u16::from_le_bytes([*dest_lo, *dest_hi]));
-            let end = start.saturating_add(count);
-            if end > 0x1_0000
-                || blocks
-                    .iter()
-                    .any(|block| block.start < end && block.end() > start)
-            {
-                return Err(upload_fault());
-            }
-            let (payload, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
-            blocks.push(Region {
-                start,
-                bytes: payload,
-            });
+        while let Some((block, rest)) = upload_block(&blocks, bytes)? {
+            blocks.push(block);
             bytes = rest;
         }
+        Ok(Self(blocks))
     }
 
     pub(super) fn slice(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
@@ -179,40 +161,11 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         if start < SAMPLE_DATA {
             return Err(resource_fault());
         }
-        let sample = self.sample_bounds(start, loop_at)?;
+        let sample = sample_bounds(self, start, loop_at)?;
         let id = SampleId(u16::try_from(self.samples.len()).map_err(|_| resource_fault())?);
         self.samples.push(sample);
         self.sample_ids.insert(index, id);
         Ok(id)
-    }
-
-    fn sample_bounds(&self, start: usize, loop_at: usize) -> Result<SampleSource, Refused> {
-        let mut frames = 0_u32;
-        let mut cursor = start;
-        let mut loop_from = None;
-        loop {
-            let [header, ..] = self.read::<BLOCK_BYTES>(cursor)?;
-            if cursor == loop_at {
-                loop_from = Some(frames);
-            }
-            frames = frames.saturating_add(FRAMES_PER_BLOCK);
-            if header & 1 != 0 {
-                let loop_from = if header & 2 == 0 {
-                    None
-                } else {
-                    Some(loop_from.ok_or_else(resource_fault)?)
-                };
-                let bytes = self
-                    .source(start..cursor.saturating_add(BLOCK_BYTES))?
-                    .bytes;
-                return Ok(SampleSource {
-                    frames,
-                    loop_from,
-                    source_sha256: Sha256::digest(bytes).into(),
-                });
-            }
-            cursor = cursor.saturating_add(BLOCK_BYTES);
-        }
     }
 
     fn read<const N: usize>(&self, at: usize) -> Result<[u8; N], Refused> {
@@ -244,11 +197,67 @@ impl<'rom, 'source> Resources<'rom, 'source> {
     }
 }
 
+fn sample_bounds(
+    resources: &Resources<'_, '_>,
+    start: usize,
+    loop_at: usize,
+) -> Result<SampleSource, Refused> {
+    let mut frames = 0_u32;
+    let mut cursor = start;
+    let mut loop_from = None;
+    let ending = loop {
+        let [header, ..] = resources.read::<BLOCK_BYTES>(cursor)?;
+        if cursor == loop_at {
+            loop_from = Some(frames);
+        }
+        frames = frames.saturating_add(FRAMES_PER_BLOCK);
+        cursor = cursor.saturating_add(BLOCK_BYTES);
+        if header & 1 != 0 {
+            break header;
+        }
+    };
+    let loop_from = if ending & 2 == 0 {
+        None
+    } else {
+        Some(loop_from.ok_or_else(resource_fault)?)
+    };
+    let bytes = resources.source(start..cursor)?.bytes;
+    Ok(SampleSource {
+        frames,
+        loop_from,
+        source_sha256: Sha256::digest(bytes).into(),
+    })
+}
+
+fn upload_block<'rom>(
+    blocks: &[Region<'_>],
+    bytes: &'rom [u8],
+) -> Result<Option<(Region<'rom>, &'rom [u8])>, Refused> {
+    let ([lo, hi, dest_lo, dest_hi], tail) =
+        bytes.split_first_chunk::<4>().ok_or_else(upload_fault)?;
+    let count = usize::from(u16::from_le_bytes([*lo, *hi]));
+    if count == 0 {
+        return Ok(None);
+    }
+    let start = usize::from(u16::from_le_bytes([*dest_lo, *dest_hi]));
+    let end = start.saturating_add(count);
+    if end > 0x1_0000
+        || blocks
+            .iter()
+            .any(|block| block.start < end && block.end() > start)
+    {
+        return Err(upload_fault());
+    }
+    let (bytes, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
+    Ok(Some((Region { start, bytes }, rest)))
+}
+
 fn entry<const N: usize>(base: usize, end: usize, index: u8) -> Result<usize, Refused> {
     let at = base.saturating_add(usize::from(index).saturating_mul(N));
-    (at.saturating_add(N) <= end)
-        .then_some(at)
-        .ok_or_else(resource_fault)
+    if at.saturating_add(N) > end {
+        return Err(resource_fault());
+    }
+    Ok(at)
 }
 
 #[cfg(test)]

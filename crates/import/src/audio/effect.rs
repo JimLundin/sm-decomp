@@ -80,27 +80,32 @@ pub(super) fn decode(
         if area.overlaps(&library.range) {
             return Err(in_cue(cue_fault()));
         }
-        let region = common.slice(library.range).map_err(in_cue)?;
-        let clip = clip(
-            region,
-            library.directory_end,
-            definition,
-            resources,
-            &mut used,
-        )
-        .map_err(in_cue)?;
+        let source = CueLibrary {
+            region: common.slice(library.range).map_err(in_cue)?,
+            directory_end: library.directory_end,
+        };
+        let clip = clip(source, definition, resources, &mut used).map_err(in_cue)?;
         clips.insert(definition.cue, clip);
     }
     Ok((clips, aliases))
 }
 
-fn clip(
-    region: Region<'_>,
+#[derive(Clone, Copy)]
+struct CueLibrary<'rom> {
+    region: Region<'rom>,
     directory_end: usize,
+}
+
+fn clip(
+    source: CueLibrary<'_>,
     definition: CueSource,
     resources: &mut Resources<'_, '_>,
     used: &mut Vec<Range<usize>>,
 ) -> Result<EffectClip, Refused> {
+    let CueLibrary {
+        region,
+        directory_end,
+    } = source;
     let index = usize::from(definition.alias.byte.checked_sub(1).ok_or_else(cue_fault)?);
     let entry = region.start.saturating_add(index.saturating_mul(2));
     let directory = region.slice(region.start..directory_end)?;
@@ -119,23 +124,23 @@ fn clip(
     }
 
     let mut end = head;
-    let parts = roots
+    let mut parts = Vec::new();
+    for (root, limit) in roots
         .iter()
         .copied()
         .zip(roots.iter().copied().skip(1).chain([region.end()]))
-        .map(|(root, limit)| {
-            if root != end {
-                return Err(cue_fault());
-            }
-            let reader = Reader {
-                region: region.slice(root..limit)?,
-                at: root,
-            };
-            let (result, next) = part(reader, resources)?;
-            end = next;
-            Ok(result)
-        })
-        .collect::<Result<_, _>>()?;
+    {
+        if root != end {
+            return Err(cue_fault());
+        }
+        let reader = Reader {
+            region: region.slice(root..limit)?,
+            at: root,
+        };
+        let (result, next) = part(reader, resources)?;
+        end = next;
+        parts.push(result);
+    }
     if used.iter().any(|old| list < old.end && old.start < end) {
         return Err(cue_fault());
     }
@@ -166,28 +171,34 @@ fn part(
                 });
             }
             0..=0xf4 => {
-                let [_, _, note, duration] = reader.take()?;
-                let pitch = pitch(note)?;
-                if motion
-                    .as_ref()
-                    .is_some_and(|slide| slide.target.get() <= pitch.get())
-                {
-                    return Err(effect_fault());
-                }
-                spans.push(EffectSpan {
-                    duration: EffectTurns(NonZeroU8::new(duration).ok_or_else(effect_fault)?),
-                    pitch,
-                    timbre: resources.instrument(opcode)?,
-                    motion: motion.clone(),
-                });
+                spans.push(span(&mut reader, resources, opcode, motion.clone())?);
             }
             _ => return Err(effect_fault()),
         }
     };
-    if spans.is_empty() || loop_start.is_some_and(|index| index >= spans.len()) {
+    if spans.is_empty() || matches!(loop_start, Some(index) if index >= spans.len()) {
         return Err(effect_fault());
     }
     Ok((EffectPartContent { spans, loop_start }, reader.at))
+}
+
+fn span(
+    reader: &mut Reader<'_>,
+    resources: &mut Resources<'_, '_>,
+    instrument: u8,
+    motion: Option<PitchMotion>,
+) -> Result<EffectSpan, Refused> {
+    let [_, _, note, duration] = reader.take()?;
+    let pitch = pitch(note)?;
+    if matches!(&motion, Some(slide) if slide.target.get() <= pitch.get()) {
+        return Err(effect_fault());
+    }
+    Ok(EffectSpan {
+        duration: EffectTurns(NonZeroU8::new(duration).ok_or_else(effect_fault)?),
+        pitch,
+        timbre: resources.instrument(instrument)?,
+        motion,
+    })
 }
 
 fn pitch(value: u8) -> Result<EffectPitch, Refused> {
