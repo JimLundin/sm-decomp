@@ -193,11 +193,8 @@ reason = "the Rust comment check shell writes locations and its verdict to stdou
 path = "src/sm_tools/shell/repository_data.py"
 rule = "unused"
 names = [
-    "ReplayBaseline.format",
     "ReplayIndex.engine_api",
-    "ReplayIndex.format",
     "ReplayIndex.observation_schema",
-    "ReplayLock.format",
 ]
 reason = "the decoder reads these TypedDict fields by name to enforce repository data schemas"
 
