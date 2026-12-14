@@ -5,14 +5,13 @@ from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.record import record
+from std.result import Ok
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
 from sm_tools.repository.core.data import Admitted
 from sm_tools.repository.core.files import Counts, Repository, tagged
 from sm_tools.repository.core.progress import by_tag, owned
-from sm_tools.shell.decoding import decoded as required_decoding
 from sm_tools.shell import decoding
-lazy from sm_tools.repository.core.files import Counts
 
 
 @final
@@ -42,13 +41,15 @@ def decoded(encoded: str) -> Report:
 
 def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:
     paths = (*measurements, "uncounted")
-    return embedded_tree(
+    built = embedded_tree(
         Repository(
             files=tagged(paths, measurements, (), ()),
             revision="abc",
             packages=FrozenList(),
         )
     )
+    assert isinstance(built, Ok), built
+    return built.value
 
 
 def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
@@ -114,7 +115,7 @@ def test_masked_fields_render_under_their_issue_or_domain_tag() -> None:
         Admitted("masked", "the random draw during lag", FrozenList((1049,))),
     ))
 
-    markdown = admitted_markdown(owned(admitted), by_tag(admitted))
+    markdown = admitted_markdown(owned(admitted), tags=by_tag(admitted))
 
     assert "- Masked:\n  - the random draw during lag\n" in markdown
     assert "#### Domain E1\n\n- Masked:\n  - OAM: the caret\n" in markdown
