@@ -37,9 +37,9 @@ palette (`$7E:C200..C3FF`), the enemy population in its order (`$0F78` onward, o
 entry, slot order being the population's), and the HUD map place, at the load's cut and from the end
 of the original's contents work on. The colours the loading writes straight to the palette while the
 screen is dark (the beam's) are compared with the palette, not masked.
-The room's music is a version content comparison.
-World-doors compares the music requests on its scoped publication witness below.
-Older plays borrow the music readiness and compare no requests. The
+The room's music is a version content comparison. The scoped publication witness for
+world-doors compares its requests separately when the producer is integrated. Older
+plays borrow the music readiness and compare no requests. The
 families' draws (#1451): the integrator compares `$05E5` and each vent's wait `$0FAE` at the first
 record after `$E4A9` runs (`$099C` = `$E659`) on `chain-any-0008-E021`, `chain-any-0009-DFD7` and
 `chain-any-0010-DF8D` (records 220, 287 and 235), so the oracle claim of `RoomLoadPlacesActors` is a
@@ -250,9 +250,10 @@ and oracle decoding, with model-facing set and track names shared across both pa
 The version's metadata controls the request. Actual playback and start music have
 their own owners.
 
-Use the room's decoded fields as an import comparison, and the passage's requests as
-separate replay outputs. For `chain-any-0005-E06B`, compare the request order at cuts
-179, 184 and 279, using the sites in [world-doors' decode](world-doors.decode.md).
+Use the room's decoded fields as an import comparison. The planned witness uses the
+passage's requests as separate replay outputs. For `chain-any-0005-E06B`, compare the
+request order at cuts 179, 184 and 279, using the sites in
+[world-doors' decode](world-doors.decode.md).
 The cached controls are outside the admitted Ceres production rooms. At cut 336 of
 `chain-0224-D0B9`, where the room's set and track are already current, the queue gains
 no request. A room with an unnamed set and named track writes its track at cut 344 of
