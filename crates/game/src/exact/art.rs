@@ -52,16 +52,16 @@ fn planar_tile(tile: &Tile) -> [u8; TILE_BYTES] {
         .zip(low.as_chunks_mut::<2>().0)
         .zip(high.as_chunks_mut::<2>().0)
     {
-        let [zero, one, two, three] = row_planes(row);
+        let [zero, one, two, three] = row_planes(*row);
         *low = [zero, one];
         *high = [two, three];
     }
     bytes
 }
 
-fn row_planes(row: &[u8; TILE_SIDE]) -> [u8; 4] {
+fn row_planes(row: [u8; TILE_SIDE]) -> [u8; 4] {
     let mut planes = [0u8; 4];
-    for (x, &pixel) in row.iter().enumerate() {
+    for (x, pixel) in row.into_iter().enumerate() {
         let shift = TILE_SIDE.wrapping_sub(1).wrapping_sub(x);
         let [zero, one, two, three] = &mut planes;
         *zero |= (pixel & 1) << shift;

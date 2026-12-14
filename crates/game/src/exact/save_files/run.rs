@@ -183,15 +183,19 @@ fn gear_pair(gear: &Gear) -> [u16; 2] {
 const SAVE_HAS_NO_WORD: ControllerButton = ControllerButton::Start;
 
 fn save_word(button: ControllerButton) -> Option<u16> {
-    (button != SAVE_HAS_NO_WORD).then(|| pad::bit(button))
+    if button == SAVE_HAS_NO_WORD {
+        None
+    } else {
+        Some(pad::bit(button))
+    }
 }
 
 fn button(value: u16) -> Binding {
-    pad::bits()
-        .find_map(|(button, _)| {
-            (save_word(button) == Some(value)).then_some(Binding::Button(button))
-        })
-        .unwrap_or(Binding::Unrecognized(OpaqueValue::Word(value)))
+    let Some((button, _)) = pad::bits().find(|&(button, _)| save_word(button) == Some(value))
+    else {
+        return Binding::Unrecognized(OpaqueValue::Word(value));
+    };
+    Binding::Button(button)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -260,19 +264,13 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
         },
         energy: supply(16, 17),
         reserves: supply(26, 25),
-        reserve_mode: {
-            let value = read(raw, RESERVE_MODE);
-            RESERVE_MODES
-                .iter()
-                .find_map(|&(mode_word, mode)| (value == mode_word).then_some(Stored::Known(mode)))
-                .unwrap_or(Stored::Unrecognized(OpaqueValue::Word(value)))
-        },
+        reserve_mode: reserve_mode(read(raw, RESERVE_MODE)),
         spare_supply_word: read(raw, SPARE_SUPPLY),
         ammunition: EnumMap::from_fn(|kind| supply(ammo(kind), ammo(kind).wrapping_add(1))),
-        weapon: WEAPONS.get(usize::from(weapon_word)).copied().map_or(
-            Stored::Unrecognized(OpaqueValue::Word(weapon_word)),
-            Stored::Known,
-        ),
+        weapon: match WEAPONS.get(usize::from(weapon_word)) {
+            Some(&value) => Stored::Known(value),
+            None => Stored::Unrecognized(OpaqueValue::Word(weapon_word)),
+        },
         play_time: PlayTime {
             frames: PlayFrames::new(u8::try_from(read(raw, 28)).unwrap_or(u8::MAX))
                 .unwrap_or(PlayFrames::ZERO),
@@ -325,7 +323,8 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
         Stored::Unrecognized(value) => word(value),
         Stored::Known(mode) => RESERVE_MODES
             .iter()
-            .find_map(|&(mode_word, key)| (key == mode).then_some(mode_word))
+            .find(|&&(_, key)| key == mode)
+            .map(|&(mode_word, _)| mode_word)
             .unwrap_or_default(),
     };
     write(raw, RESERVE_MODE, reserve_mode);
@@ -386,7 +385,8 @@ fn content(bytes: &[u8]) -> ContentFlags {
             .iter()
             .flat_map(|&byte| (0..8).map(move |bit| byte & (1 << bit) != 0))
             .zip(0..=u16::MAX)
-            .filter_map(|(set, index)| set.then_some(index))
+            .filter(|&(set, _)| set)
+            .map(|(_, index)| index)
             .collect(),
     )
 }
@@ -436,12 +436,7 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
         *out = value.to_le_bytes()[0];
     }
     for number in 0..64 {
-        if let Some(event) = data::room::event(number)
-            && let Some(byte) = raw.get_mut(usize::from(number / 8))
-        {
-            let mask = 1 << (number % 8);
-            *byte = (*byte & !mask) | if progress.events[event] { mask } else { 0 };
-        }
+        write_progress_event(progress, raw, number);
     }
     let mut stations = [0; AREAS.len()];
     let mut elevators = [0; AREAS.len()];
@@ -458,15 +453,7 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
             boss,
             overlay(u16::from(read(raw, boss)), &BOSSES, &progress.bosses[area]).to_le_bytes()[0],
         );
-        if let Some(map) = raw.get_mut(232_usize.wrapping_add(index))
-            && progress.maps_collected[area] != (*map != 0)
-        {
-            *map = if progress.maps_collected[area] {
-                u8::MAX
-            } else {
-                0
-            };
-        }
+        write_collected_map(progress, raw, index, area);
         let slot = index.wrapping_mul(2);
         write(raw, 216_usize.wrapping_add(slot), station);
         write(raw, 217_usize.wrapping_add(slot), elevator);
@@ -482,6 +469,69 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
     }
 }
 
+fn reserve_mode(value: u16) -> Stored<ReserveMode> {
+    let Some(&(_, mode)) = RESERVE_MODES.iter().find(|&&(word, _)| value == word) else {
+        return Stored::Unrecognized(OpaqueValue::Word(value));
+    };
+    Stored::Known(mode)
+}
+
+fn restart_destination(value: u16) -> Destination {
+    let Some(&(_, destination)) = DESTINATIONS.iter().find(|&&(word, _)| word == value) else {
+        return Destination::Unrecognized(OpaqueValue::Word(value));
+    };
+    destination
+}
+
+fn write_progress_event(progress: &Progress, raw: &mut [u8], number: u8) {
+    if let Some(event) = data::room::event(number)
+        && let Some(byte) = raw.get_mut(usize::from(number / 8))
+    {
+        let mask = 1 << (number % 8);
+        *byte = (*byte & !mask) | if progress.events[event] { mask } else { 0 };
+    }
+}
+
+fn write_collected_map(progress: &Progress, raw: &mut [u8], index: usize, area: Area) {
+    if let Some(map) = raw.get_mut(232_usize.wrapping_add(index))
+        && progress.maps_collected[area] != (*map != 0)
+    {
+        *map = if progress.maps_collected[area] {
+            u8::MAX
+        } else {
+            0
+        };
+    }
+}
+
+fn unpack_map(map: &mut [u8], indices: &[u8], packed: &mut impl Iterator<Item = u8>) {
+    for (&index, value) in indices.iter().zip(packed) {
+        write(map, usize::from(index), value);
+    }
+}
+
+fn pack_map<'a>(
+    map: &[u8],
+    indices: &[u8],
+    old: &mut impl Iterator<Item = u8>,
+    packed: &mut impl Iterator<Item = &'a mut u8>,
+) {
+    let mut original = [0; types::save_files::MAP_BYTES];
+    let values: Vec<_> = old.take(indices.len()).collect();
+    for (&index, &value) in indices.iter().zip(&values) {
+        write(&mut original, usize::from(index), value);
+    }
+    for ((&index, previous), out) in indices.iter().zip(values).zip(packed) {
+        let index = usize::from(index);
+        let current = read(map, index);
+        *out = if current == read(&original, index) {
+            previous
+        } else {
+            current
+        };
+    }
+}
+
 impl Format {
     pub(super) fn decode_run(&self, payload: &EncodedRun) -> RunSnapshot {
         let words = payload.as_slice();
@@ -489,9 +539,7 @@ impl Format {
         let mut maps = blank_maps();
         let mut packed = bytes.get(MAP).unwrap_or_default().iter().copied();
         for (area, indices) in AREAS.into_iter().zip(&self.0.projection) {
-            for (&index, value) in indices.iter().zip(&mut packed) {
-                write(maps[area].as_mut_slice(), usize::from(index), value);
-            }
+            unpack_map(maps[area].as_mut_slice(), indices, &mut packed);
         }
         RunSnapshot {
             profile: decode_profile(words.get(..PROFILE).unwrap_or_default()),
@@ -502,20 +550,14 @@ impl Format {
             ),
             maps,
             restart: RestartPoint {
-                destination: {
-                    let value = read(words, 170);
-                    DESTINATIONS
-                        .iter()
-                        .find_map(|&(stored, key)| (stored == value).then_some(key))
-                        .unwrap_or(Destination::Unrecognized(OpaqueValue::Word(value)))
+                destination: restart_destination(read(words, 170)),
+                area: {
+                    let value = read(words, 172);
+                    match AREAS.get(usize::from(value)) {
+                        Some(&area) => StoredArea::Known(area),
+                        None => StoredArea::Unrecognized(OpaqueValue::Word(value)),
+                    }
                 },
-                area: AREAS
-                    .get(usize::from(read(words, 172)))
-                    .copied()
-                    .map_or_else(
-                        || StoredArea::Unrecognized(OpaqueValue::Word(read(words, 172))),
-                        StoredArea::Known,
-                    ),
                 station: StationId(read(words, 171)),
             },
             tail: RetainedWords(
@@ -539,7 +581,8 @@ impl Format {
         } else {
             DESTINATIONS
                 .iter()
-                .find_map(|&(stored, key)| (key == known).then_some(stored))
+                .find(|&&(_, key)| key == known)
+                .map(|&(stored, _)| stored)
                 .unwrap_or_default()
         };
         write(words, 170, destination);
@@ -569,20 +612,7 @@ impl Format {
             .map(|value| value.to_le_bytes()[0]);
         let mut packed = bytes.get_mut(MAP).unwrap_or_default().iter_mut();
         for (area, indices) in AREAS.into_iter().zip(&self.0.projection) {
-            let mut original = [0; types::save_files::MAP_BYTES];
-            let values: Vec<_> = old.by_ref().take(indices.len()).collect();
-            for (&index, &value) in indices.iter().zip(&values) {
-                write(&mut original, usize::from(index), value);
-            }
-            for ((&index, previous), out) in indices.iter().zip(values).zip(&mut packed) {
-                let index = usize::from(index);
-                let current = read(run.maps[area].as_slice(), index);
-                *out = if current == read(&original, index) {
-                    previous
-                } else {
-                    current
-                };
-            }
+            pack_map(run.maps[area].as_slice(), indices, &mut old, &mut packed);
         }
         for (out, value) in bytes
             .get_mut(TAIL..)

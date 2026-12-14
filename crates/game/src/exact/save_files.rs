@@ -164,31 +164,36 @@ impl BootProgress {
     #[must_use]
     pub fn image(self, mut initial: BatteryImage) -> BatteryImage {
         let words = initial.as_mut_slice().as_chunks_mut::<2>().0;
-        let limit = words.len();
         match self {
-            Self::Clearing(first) => words
-                .iter_mut()
-                .skip(usize::from(first))
-                .for_each(|word| *word = [0; 2]),
-            Self::Testing(first) => {
-                if let Some((cleared, testing)) = words.split_at_mut_checked(usize::from(first)) {
-                    cleared.fill([0; 2]);
-                    pattern(testing, testing.len());
-                }
-            }
-            Self::Restoring(first) => {
-                if let Some((testing, _)) = words.split_at_mut_checked(usize::from(first)) {
-                    pattern(testing, limit);
-                }
-            }
+            Self::Clearing(first) => clear_words(words.iter_mut().skip(usize::from(first))),
+            Self::Testing(first) => test_words(words, usize::from(first)),
+            Self::Restoring(first) => restore_words(words, usize::from(first)),
             Self::ClearingFiles(count) => {
                 let max = ::save_files::PAYLOAD_WORDS * 3;
-                for word in words.iter_mut().skip(8).take(usize::from(count).min(max)) {
-                    *word = [0; 2];
-                }
+                clear_words(words.iter_mut().skip(8).take(usize::from(count).min(max)));
             }
         }
         initial
+    }
+}
+
+fn clear_words<'a>(words: impl Iterator<Item = &'a mut [u8; 2]>) {
+    for word in words {
+        *word = [0; 2];
+    }
+}
+
+fn test_words(words: &mut [[u8; 2]], first: usize) {
+    if let Some((cleared, testing)) = words.split_at_mut_checked(first) {
+        cleared.fill([0; 2]);
+        pattern(testing, testing.len());
+    }
+}
+
+fn restore_words(words: &mut [[u8; 2]], first: usize) {
+    let limit = words.len();
+    if let Some((testing, _)) = words.split_at_mut_checked(first) {
+        pattern(testing, limit);
     }
 }
 
