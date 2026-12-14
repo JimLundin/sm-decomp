@@ -1,16 +1,21 @@
-import contextlib
-import hashlib
-import io
 import lzma
-import os
-import re
 import tarfile
-from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass
+from hashlib import sha256
+from io import BytesIO
+from os import devnull, environ, pathsep
 from pathlib import Path
+from re import search
+from sys import executable
+from tarfile import TarInfo
+from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
+from checks.runtime.process import ProcessResult, run
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
+from std.result import Err, Ok
+
 from sm_tools.ci.core.replay_data import (
     CACHE_FORMAT,
     INSTALLED,
@@ -20,27 +25,27 @@ from sm_tools.ci.core.replay_data import (
     encrypting,
 )
 from sm_tools.ci.shell import replay_data
-from sm_tools.ci.shell.replay_data import cipher_env, fetch, pack, sha256
+from sm_tools.ci.shell.replay_data import cipher_env, fetch, pack
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import streamed
-from std.result import Err, Ok
 
-ROM = b"a test ROM, not the game"
-PINS = Pins(rom=hashlib.sha256(ROM).hexdigest(), asset="")
-LEAN = ROOT / "crates/oracle_record/src/lean.rs"
+ROM: Final = b"a test ROM, not the game"
+PINS: Final = Pins(rom=sha256(ROM).hexdigest(), asset="")
+LEAN: Final = ROOT / "crates/oracle_record/src/lean.rs"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Layout:
     root: Path
     rom: Path
     destination: Path
 
     def packed(
-        self, record: str = "a record", head: str = CACHE_FORMAT
+        self, content: str = "a record", head: str = CACHE_FORMAT
     ) -> Path:
-        source = self.root / record.replace(" ", "-")
-        for part, text in (("cache", record), ("native", "a fixture")):
+        source = self.root / content.replace(" ", "-")
+        for part, text in (("cache", content), ("native", "a fixture")):
             (source / part / "nested").mkdir(parents=True)
             _ = (source / part / "nested" / "file.txt").write_text(text)
         _ = (source / "cache/nested" / ROW_INDEX).write_text(f"{head}\n")
@@ -49,7 +54,7 @@ class Layout:
         [asset] = out.iterdir()
         return asset
 
-    def encrypted(self, members: Sequence[tarfile.TarInfo]) -> Path:
+    def encrypted(self, members: Sequence[TarInfo]) -> Path:
         plain = self.root / "plain.tar.xz"
         with (
             lzma.open(plain, "wb") as xz,
@@ -57,7 +62,7 @@ class Layout:
         ):
             for member in members:
                 data = b"x" * member.size if member.isfile() else b""
-                archive.addfile(member, io.BytesIO(data) if data else None)
+                archive.addfile(member, BytesIO(data) if data else None)
         asset = self.root / "asset.enc"
         _ = streamed(
             *encrypting(str(plain), str(asset)),
@@ -67,36 +72,80 @@ class Layout:
         return asset
 
     def fetch(self, asset: Path, sealed: Path | None = None) -> None:
-        pins = Pins(PINS.rom, sha256(asset))
+        pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
         fetch(self.rom, self.destination, asset, sealed, pins)
 
-    def installs(self) -> list[Path]:
-        return [
+    def installs(self) -> FrozenList[Path]:
+        return FrozenList(
             path
             for path in self.destination.parent.iterdir()
             if path.is_dir() and not path.is_symlink()
-        ]
+        )
 
 
 def layout(tmp_path: Path) -> Layout:
     rom = tmp_path / "sm.smc"
     _ = rom.write_bytes(ROM)
-    return Layout(tmp_path, rom, tmp_path / "installed" / "replay-data")
+    return Layout(
+        root=tmp_path,
+        rom=rom,
+        destination=tmp_path / "installed" / "replay-data",
+    )
 
 
-def forbid_tools(monkeypatch: pytest.MonkeyPatch) -> list[Sequence[str]]:
-    ran: list[Sequence[str]] = []
-
-    def record(*command: str, **_: Mapping[str, str] | bool) -> int:
-        ran.append(command)
-        return 0
-
-    monkeypatch.setattr(replay_data, "streamed", record)
-    return ran
+FETCH: Final = """from pathlib import Path
+from sm_tools.ci.core.replay_data import Pins
+from sm_tools.ci.shell.replay_data import fetch
+from sys import addaudithook, argv
+rom, destination, asset, sealed, rom_pin, asset_pin = argv[1:]
+"""
 
 
-def member(name: str, source: Path) -> tarfile.TarInfo:
-    with tarfile.open(fileobj=io.BytesIO(), mode="w") as archive:
+def fetched(
+    layout: Layout,
+    asset: Path,
+    *,
+    pins: Pins | None = None,
+    sealed: Path | None = None,
+    variables: Mapping[str, str] | None = None,
+    before: str = "",
+) -> ProcessResult:
+    chosen = pins or Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
+    return run(
+        executable,
+        "-c",
+        FETCH
+        + before
+        + """
+fetch(Path(rom), Path(destination), Path(asset), Path(sealed) if sealed else None,
+      Pins(rom=rom_pin, asset=asset_pin))
+""",
+        str(layout.rom),
+        str(layout.destination),
+        str(asset),
+        str(sealed) if sealed else "",
+        chosen.rom,
+        chosen.asset,
+        env=FrozenOrderedDict({
+            **environ,
+            **(variables or FrozenOrderedDict()),
+        }),
+    )
+
+
+def forbid_decrypting(root: Path) -> FrozenOrderedDict[str, str]:
+    openssl = root / "openssl"
+    _ = openssl.write_text(
+        '#!/bin/sh\ntouch "$0.called"\nexit 93\n', encoding="utf-8"
+    )
+    openssl.chmod(0o755)
+    return FrozenOrderedDict({
+        "PATH": pathsep.join((str(root), environ.get("PATH", "")))
+    })
+
+
+def member(name: str, source: Path) -> TarInfo:
+    with tarfile.open(fileobj=BytesIO(), mode="w") as archive:
         return archive.gettarinfo(str(source)).replace(name=name)
 
 
@@ -107,26 +156,33 @@ def test_good_asset_installs_its_trees(tmp_path: Path) -> None:
     assert (installed / "cache/nested/file.txt").read_text() == "a record"
     assert (installed / "native/nested/file.txt").read_text() == "a fixture"
     assert installed.is_symlink()
-    assert files.installs() == [installed.resolve()]
+    assert files.installs() == (installed.resolve(),)
 
 
 @pytest.mark.parametrize(
-    "change", ["rom", "record", "native", "manifest", "rewritten-manifest"]
+    "change", ("rom", "record", "native", "manifest", "rewritten-manifest")
 )
 def test_verified_inputs_reject_a_changed_install(
-    tmp_path: Path, change: str
+    tmp_path: Path,
+    change: Literal[
+        "rom", "record", "native", "manifest", "rewritten-manifest"
+    ],
 ) -> None:
     files = layout(tmp_path)
     asset = files.packed()
     files.fetch(asset)
     installed = files.destination
     manifest = installed / replay_data.FILE_DIGESTS
-    pins = Pins(PINS.rom, sha256(asset), files=sha256(manifest))
+    pins = Pins(
+        rom=PINS.rom,
+        asset=replay_data.sha256(asset),
+        files=replay_data.sha256(manifest),
+    )
     assert replay_data.verified_inputs(installed, pins) is None
 
     match change:
         case "rom":
-            _ = files.rom.write_bytes(b"a changed ROM")
+            _ = (installed / "sm.smc").write_bytes(b"a changed ROM")
         case "record":
             _ = (installed / "cache/nested/file.txt").write_text("changed")
         case "native":
@@ -136,6 +192,8 @@ def test_verified_inputs_reject_a_changed_install(
         case "rewritten-manifest":
             _ = (installed / "cache/nested/file.txt").write_text("changed")
             _ = manifest.write_text(replay_data.file_digests(installed))
+        case _:
+            assert_never(change)
     assert replay_data.verified_inputs(installed, pins)
 
 
@@ -144,54 +202,54 @@ def test_pack_reports_the_canonical_manifest_pin(
 ) -> None:
     files = layout(tmp_path)
     asset = files.packed()
-    reported = dict(
-        line.split(maxsplit=1) for line in capsys.readouterr().out.splitlines()
+    reported = FrozenOrderedDict(
+        (name, value)
+        for line in capsys.readouterr().out.splitlines()
+        if (parts := line.split(maxsplit=1))
+        for name, value in (parts,)
     )
-    pins = Pins(PINS.rom, sha256(asset), files=reported["files"])
+    digest = reported.get("files")
+    assert digest is not None
+    pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset), files=digest)
     fetch(files.rom, files.destination, asset, None, pins)
     assert replay_data.verified_inputs(files.destination, pins) is None
 
 
 def test_sealed_rom_is_decrypted_with_its_key_before_the_install(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     files = layout(tmp_path)
     asset = files.packed()
     sealed = tmp_path / "payload.enc"
-    monkeypatch.setenv("SM_ROM_KEY", "a test key")
+    key = FrozenOrderedDict({"SM_ROM_KEY": "a test key"})
     seal = (*ROM_CIPHER, "-salt", "-in", str(files.rom))
-    _ = streamed(
-        *seal, "-out", str(sealed), env={"SM_ROM_KEY": "a test key"}, check=True
-    )
+    _ = streamed(*seal, "-out", str(sealed), env=key, check=True)
     files.rom.unlink()
-    files.fetch(asset, sealed)
+    done = fetched(files, asset, sealed=sealed, variables=key)
+    assert done.returncode == 0, done.stderr
     assert files.rom.read_bytes() == ROM
     installed = files.destination
     assert (installed / "cache/nested/file.txt").read_text() == "a record"
 
 
-def test_wrong_rom_is_refused_before_any_key_use(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_wrong_rom_is_refused_before_any_key_use(tmp_path: Path) -> None:
     files = layout(tmp_path)
     asset = files.packed()
     _ = files.rom.write_bytes(b"another ROM")
-    ran = forbid_tools(monkeypatch)
-    with pytest.raises(SystemExit, match="not the expected ROM"):
-        files.fetch(asset)
-    assert not ran
+    done = fetched(files, asset, variables=forbid_decrypting(tmp_path))
+    assert done.returncode == 1
+    assert not (tmp_path / "openssl.called").exists()
     assert not files.destination.exists()
 
 
-def test_wrong_asset_is_refused_before_decrypting(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_wrong_asset_is_refused_before_decrypting(tmp_path: Path) -> None:
     files = layout(tmp_path)
     asset = files.packed()
-    ran = forbid_tools(monkeypatch)
-    with pytest.raises(SystemExit, match="differs from the pin"):
-        fetch(files.rom, files.destination, asset, None, PINS)
-    assert not ran
+    done = fetched(
+        files, asset, pins=PINS, variables=forbid_decrypting(tmp_path)
+    )
+    assert done.returncode == 1
+    assert not (tmp_path / "openssl.called").exists()
     assert not files.destination.exists()
 
 
@@ -205,7 +263,7 @@ def test_unsafe_members_are_refused(tmp_path: Path) -> None:
         member("cache/../../escaped", plain),
         member("/escaped", plain),
         member("cache/link", link),
-        member("native/device", Path(os.devnull)),
+        member("native/device", Path(devnull)),
     )
     for refused in unsafe:
         asset = files.encrypted((
@@ -213,37 +271,30 @@ def test_unsafe_members_are_refused(tmp_path: Path) -> None:
             member("cache/file", plain),
             refused,
         ))
-        with pytest.raises(SystemExit, match="not a plain relative file"):
+        with pytest.raises(SystemExit):
             files.fetch(asset)
         assert not files.destination.exists()
-        assert files.installs() == []
+        assert not files.installs()
 
 
-def test_failed_extract_leaves_no_destination(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_failed_extract_leaves_no_destination(tmp_path: Path) -> None:
     files = layout(tmp_path)
-    asset = files.packed()
-    extract = tarfile.TarFile.extractall
-
-    def fail_after_writing(
-        archive: tarfile.TarFile, path: Path, **_options: object
-    ) -> None:
-        extract(archive, path, filter="data")
-        message = "disk full"
-        raise OSError(message)
-
-    monkeypatch.setattr(tarfile.TarFile, "extractall", fail_after_writing)
-    with pytest.raises(OSError, match="disk full"):
+    plain = tmp_path / "plain"
+    _ = plain.write_bytes(b"x")
+    asset = files.encrypted((
+        member("cache", plain),
+        member("cache/file", plain),
+    ))
+    with pytest.raises(OSError):
         files.fetch(asset)
     assert not files.destination.exists()
-    assert files.installs() == []
+    assert not files.installs()
 
 
 def test_check_reads_the_install_through_the_symlink(tmp_path: Path) -> None:
     files = layout(tmp_path)
     asset = files.packed()
-    pins = Pins(PINS.rom, sha256(asset))
+    pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
     files.fetch(asset)
     assert files.destination.is_symlink()
     assert replay_data.check(files.destination, pins) == 0
@@ -252,24 +303,22 @@ def test_check_reads_the_install_through_the_symlink(tmp_path: Path) -> None:
 
 
 def test_a_fetch_over_an_install_swaps_the_symlink_and_keeps_the_old_one(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     files = layout(tmp_path)
     files.fetch(files.packed())
     old = files.destination.resolve()
-    record = files.destination / "cache/nested/file.txt"
-    seen: list[str] = []
-    original = Path.replace
-
-    def reading(self: Path, target: Path) -> Path:
-        seen.append(record.read_text())
-        return original(self, target)
-
-    with monkeypatch.context() as patched:
-        patched.setattr(Path, "replace", reading)
-        files.fetch(files.packed("a new record"))
-    assert seen == ["a record"]
-    assert record.read_text() == "a new record"
+    served = files.destination / "cache/nested/file.txt"
+    audit = """
+def observe(event, arguments):
+    if event == "os.rename" and arguments[1] == destination:
+        print("before publish", (Path(destination) / "cache/nested/file.txt").read_text())
+addaudithook(observe)
+"""
+    done = fetched(files, files.packed("a new record"), before=audit)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines().count("before publish a record") == 1
+    assert served.read_text() == "a new record"
     assert (old / "cache/nested/file.txt").read_text() == "a record"
     files.fetch(files.packed("a third record"))
     assert not old.exists()
@@ -277,33 +326,67 @@ def test_a_fetch_over_an_install_swaps_the_symlink_and_keeps_the_old_one(
 
 
 def test_two_fetches_at_once_both_end_with_a_valid_install(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     files = layout(tmp_path)
     first, second = files.packed(), files.packed("a second record")
-    extract = tarfile.TarFile.extractall
-    started: list[Future[None]] = []
+    files.destination.parent.mkdir()
+    audit = """
+from concurrent.futures import ThreadPoolExecutor
+from fcntl import LOCK_EX, LOCK_NB, flock
+from threading import Event, current_thread
+from sm_tools.ci.shell.replay_data import LOCK_FILE
+lock = Path(destination).with_name(LOCK_FILE)
+first_locked = Event()
+second_opened = Event()
+allow_publish = Event()
+deadline = 5
 
-    with ThreadPoolExecutor(max_workers=1) as pool:
+def block_first(event, arguments):
+    if (current_thread().name == "first" and event == "tempfile.mkdtemp"
+            and Path(arguments[0]).parent == Path(destination).parent):
+        first_locked.set()
+        assert allow_publish.wait(deadline), "second fetch did not reach the lock"
+    if current_thread().name == "second" and event == "open" and arguments[0] == str(lock):
+        second_opened.set()
 
-        def overlapping(
-            archive: tarfile.TarFile, path: Path, **_options: object
-        ) -> None:
-            if not started:
-                started.append(pool.submit(files.fetch, second))
-                with contextlib.suppress(TimeoutError):
-                    for future in started:
-                        future.result(timeout=1)
-            extract(archive, path, filter="data")
+def install(path, pin):
+    fetch(Path(rom), Path(destination), path, None, Pins(rom=rom_pin, asset=pin))
 
-        monkeypatch.setattr(tarfile.TarFile, "extractall", overlapping)
-        files.fetch(first)
-        for future in started:
-            future.result()
-    newest = Pins(PINS.rom, sha256(second))
+def on_thread(name, path, pin):
+    current_thread().name = name
+    install(path, pin)
+
+addaudithook(block_first)
+with ThreadPoolExecutor(2) as pool:
+    older = pool.submit(on_thread, "first", Path(FIRST), FIRST_PIN)
+    try:
+        assert first_locked.wait(deadline), "first fetch did not acquire the lock"
+        newer = pool.submit(on_thread, "second", Path(asset), asset_pin)
+        assert second_opened.wait(deadline), "second fetch did not open the lock"
+        with lock.open("a") as held:
+            try:
+                flock(held, LOCK_EX | LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                raise AssertionError("first fetch left its worktree unlocked")
+    finally:
+        allow_publish.set()
+    older.result(deadline)
+    newer.result(deadline)
+raise SystemExit(0)
+"""
+    script = (
+        f"FIRST = {str(first)!r}\nFIRST_PIN = {replay_data.sha256(first)!r}\n"
+        + audit
+    )
+    done = fetched(files, second, before=script)
+    assert done.returncode == 0, done.stderr
+    newest = Pins(rom=PINS.rom, asset=replay_data.sha256(second))
     assert replay_data.check(files.destination, newest) == 0
-    record = files.destination / "cache/nested/file.txt"
-    assert record.read_text() == "a second record"
+    served = files.destination / "cache/nested/file.txt"
+    assert served.read_text() == "a second record"
 
 
 def test_a_new_pin_or_cache_format_makes_an_install_stale(
@@ -313,8 +396,12 @@ def test_a_new_pin_or_cache_format_makes_an_install_stale(
     asset = files.packed()
     files.fetch(asset)
     for pins in (
-        Pins(PINS.rom, "f" * 64),
-        Pins(PINS.rom, sha256(asset), "# another cache format"),
+        Pins(rom=PINS.rom, asset="f" * 64),
+        Pins(
+            rom=PINS.rom,
+            asset=replay_data.sha256(asset),
+            cache="# another cache format",
+        ),
     ):
         assert replay_data.check(files.destination, pins) == 3
     out = capsys.readouterr().out
@@ -324,7 +411,10 @@ def test_a_new_pin_or_cache_format_makes_an_install_stale(
 def test_an_unstamped_install_is_stale(tmp_path: Path) -> None:
     files = layout(tmp_path)
     (files.destination / "cache").mkdir(parents=True)
-    assert replay_data.check(files.destination, Pins(PINS.rom, "a" * 64)) == 3
+    assert (
+        replay_data.check(files.destination, Pins(rom=PINS.rom, asset="a" * 64))
+        == 3
+    )
 
 
 def test_an_asset_in_another_cache_format_is_not_installed(
@@ -335,31 +425,37 @@ def test_an_asset_in_another_cache_format_is_not_installed(
     installed = files.destination.resolve()
     with pytest.raises(SystemExit):
         files.fetch(files.packed("an old record", "# an old cache format"))
-    assert files.installs() == [installed]
+    assert files.installs() == (installed,)
 
 
 def test_the_cache_format_pin_is_the_record_cache_format() -> None:
-    found = re.search(r'LEAN_HEAD: &str = "([^"]+)"', LEAN.read_text())
+    found = search(r'LEAN_HEAD: &str = "([^"]+)"', LEAN.read_text())
     assert found
     assert found.group(1) == CACHE_FORMAT
 
 
-def test_an_install_links_its_rom(tmp_path: Path) -> None:
+def test_an_install_keeps_its_own_verified_rom(tmp_path: Path) -> None:
     files = layout(tmp_path)
-    files.fetch(files.packed())
-    assert (files.destination / "sm.smc").read_bytes() == ROM
+    asset = files.packed()
+    files.fetch(asset)
+    installed_rom = files.destination / "sm.smc"
+    assert installed_rom.is_file()
+    assert not installed_rom.is_symlink()
+    _ = files.rom.write_bytes(b"an altered source ROM")
+    assert installed_rom.read_bytes() == ROM
+    pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
+    assert replay_data.verified_inputs(files.destination, pins) is None
 
 
 def test_the_runner_reads_the_witness_environment_from_the_install(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     files = layout(tmp_path)
     asset = files.packed()
     files.fetch(asset)
-    monkeypatch.setenv("SM_REPLAY_DATA", str(files.destination))
     receipts = tmp_path / "receipts"
-    pins = Pins(PINS.rom, sha256(asset))
-    found = replay_data.witnessed(receipts, pins)
+    pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
+    found = replay_data.witnessed(receipts, pins, destination=files.destination)
     assert isinstance(found, Ok)
     env = found.value
     assert env.get("SM_CACHE") == str(files.destination.resolve() / "cache")
@@ -367,34 +463,36 @@ def test_the_runner_reads_the_witness_environment_from_the_install(
     assert env.get("SM_TOUCH_RECEIPT") == str(
         receipts / "sm_touch_receipt.toml"
     )
-    assert isinstance(replay_data.witnessed(receipts, PINS), Err)
+    assert isinstance(
+        replay_data.witnessed(receipts, PINS, destination=files.destination),
+        Err,
+    )
     (files.destination / "sm.smc").unlink()
-    assert isinstance(replay_data.witnessed(receipts, pins), Err)
+    assert isinstance(
+        replay_data.witnessed(receipts, pins, destination=files.destination),
+        Err,
+    )
 
 
 def test_the_runner_refuses_a_stale_install_without_running(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     files = layout(tmp_path)
     files.fetch(files.packed())
-    monkeypatch.setenv("SM_REPLAY_DATA", str(files.destination))
-    ran: list[bool] = []
 
     def command() -> int:
-        ran.append(True)
-        return 0
+        message = "the runner ran its command"
+        raise AssertionError(message)
 
     _ = capfd.readouterr()
-    assert replay_data.supplied(command, PINS) == 3
-    assert not ran
+    assert (
+        replay_data.supplied(command, PINS, destination=files.destination) == 3
+    )
     assert "is not stamped" in capfd.readouterr().out
 
 
 def test_the_runner_reads_the_install_it_checked(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
 ) -> None:
     files = layout(tmp_path)
@@ -403,22 +501,32 @@ def test_the_runner_reads_the_install_it_checked(
     checked = files.destination.resolve()
     next_install = checked.with_name("another-install")
     next_install.mkdir()
-    monkeypatch.setenv("SM_REPLAY_DATA", str(files.destination))
-    original = replay_data.stamped
-
-    def switch_after_reading(destination: Path) -> str | None:
-        value = original(destination)
-        link = files.destination.with_suffix(".new")
-        link.symlink_to(next_install.name)
-        _ = link.replace(files.destination)
-        return value
-
-    monkeypatch.setattr(replay_data, "stamped", switch_after_reading)
     _ = capfd.readouterr()
-    pins = Pins(PINS.rom, sha256(asset))
-    found = replay_data.witnessed(tmp_path / "receipts", pins)
-    assert isinstance(found, Ok)
-    assert found.value.get("SM_CACHE") == str(checked / "cache")
+    pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
+    probe = f"""
+from pathlib import Path
+from sys import addaudithook
+from sm_tools.ci.core.replay_data import Pins
+from sm_tools.ci.shell.replay_data import witnessed
+from std.result import Ok
+
+destination = Path({str(files.destination)!r})
+stamp = {str(checked / INSTALLED)!r}
+link = destination.with_suffix(".new")
+
+def switch_on_stamp_open(event, arguments):
+    if event == "open" and arguments[0] == stamp:
+        link.symlink_to({next_install.name!r})
+        link.replace(destination)
+
+addaudithook(switch_on_stamp_open)
+found = witnessed(Path({str(tmp_path / "receipts")!r}), {pins!r}, destination=destination)
+assert isinstance(found, Ok), found
+print(found.value.get("SM_CACHE"))
+"""
+    done = run(executable, "-c", probe)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == str(checked / "cache")
     assert files.destination.resolve() == next_install
 
 

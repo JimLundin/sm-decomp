@@ -56,7 +56,11 @@ FILE: Final = 20000
 
 def elf() -> Elf:
     found = readelf_symtab_functions(SYMBOLS)
-    return Elf(FILE, readelf_sections(SECTIONS), with_rust_names(found, SHOWN))
+    return Elf(
+        file_size=FILE,
+        sections=readelf_sections(SECTIONS),
+        functions=with_rust_names(found, SHOWN),
+    )
 
 
 def test_sizes_come_from_the_named_sections_and_stripping_drops_symbols_and_debug_info() -> (
@@ -64,10 +68,14 @@ def test_sizes_come_from_the_named_sections_and_stripping_drops_symbols_and_debu
 ):
     found = readelf_sections(SECTIONS)
     assert len(found) == 8
-    assert Section(".text", "PROGBITS", loaded=True, size=32) in found
-    assert Section(".symtab", "SYMTAB", loaded=False, size=0x90) in found
+    assert Section(name=".text", kind="PROGBITS", loaded=True, size=32) in found
+    assert (
+        Section(name=".symtab", kind="SYMTAB", loaded=False, size=0x90) in found
+    )
     removed = 0x90 + 0x30 + 0xA + 3 * 64
-    assert sizes(elf()) == Sizes(FILE, FILE - removed, 32, 16, 8, 64)
+    assert sizes(elf()) == Sizes(
+        file=FILE, stripped=FILE - removed, text=32, rodata=16, data=8, bss=64
+    )
 
 
 def test_code_bytes_group_by_crate_and_count_only_sized_symtab_functions() -> (
@@ -83,7 +91,7 @@ def test_built_in_type_methods_count_as_core_and_unmangled_symbols_as_other() ->
     None
 ):
     crates = FrozenList(
-        crate_of(Function("mangled", 1, shown))
+        crate_of(Function(name="mangled", size=1, rust=shown))
         for shown in (
             "<str>::trim",
             "<char>::is_assigned",
@@ -97,9 +105,14 @@ def test_built_in_type_methods_count_as_core_and_unmangled_symbols_as_other() ->
 
 
 def test_a_symbol_the_demangler_leaves_alone_shows_its_own_name() -> None:
-    found = with_rust_names(FrozenList((Function("main", 3),)), ("main",))
-    assert found == FrozenList((Function("main", 3),))
-    assert readable(Function("x", 1, "a" * 101)) == "a" * 100 + "..."
+    found = with_rust_names(
+        FrozenList((Function(name="main", size=3),)), ("main",)
+    )
+    assert found == FrozenList((Function(name="main", size=3),))
+    assert (
+        readable(Function(name="x", size=1, rust="a" * 101))
+        == "a" * 100 + "..."
+    )
 
 
 def test_the_report_shows_each_size_against_the_baseline() -> None:

@@ -25,21 +25,21 @@ FLOORS: Final = (("first", 4), ("second", 0))
 
 def prior() -> PriorClaims:
     return PriorClaims(
-        "fixed",
-        FrozenList((
+        source="fixed",
+        snapshots=FrozenList((
             Snapshot(
-                "floors.txt",
-                DIGEST,
-                DIGEST,
-                2,
-                2,
-                FrozenList(
+                path="floors.txt",
+                digest=DIGEST,
+                actual_digest=DIGEST,
+                noncomment_lines=2,
+                actual_lines=2,
+                entries=FrozenList(
                     (f"movement/{name}", FrozenList((count,)))
                     for name, count in FLOORS
                 ),
             ),
         )),
-        FrozenList(),
+        requirements=FrozenList(),
     )
 
 
@@ -50,14 +50,16 @@ def claim(
     lost: Sequence[str] = (),
 ) -> Disposition:
     return Disposition(
-        HistoricalClaim(
-            ("floors.txt", f"movement/{name}"), DIGEST, FrozenList((count,))
+        claim=HistoricalClaim(
+            key=("floors.txt", f"movement/{name}"),
+            digest=DIGEST,
+            counts=FrozenList((count,)),
         ),
-        disposition,
-        "Independent scoped witness.",
-        FrozenList(("movement/case",)),
-        FrozenList(lost),
-        FrozenList(),
+        kind=disposition,
+        reason="Independent scoped witness.",
+        witnesses=FrozenList(("movement/case",)),
+        losses=FrozenList(lost),
+        checks=FrozenList(),
     )
 
 
@@ -66,7 +68,9 @@ def claims() -> FrozenList[Disposition]:
 
 
 def transition(entries: Sequence[Disposition]) -> Transition:
-    return Transition("fixed", FrozenList(entries), FrozenList())
+    return Transition(
+        source="fixed", claims=FrozenList(entries), checks=FrozenList()
+    )
 
 
 def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:

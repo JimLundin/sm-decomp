@@ -204,7 +204,9 @@ def test_the_literal_scope_includes_outer_bridges_and_leaves_out_encoding_and_st
 
 
 def seen(item: str, spelling: str, *lines: int) -> FrozenList[Sighting]:
-    return FrozenList(Sighting(Key("a.rs", item, spelling), n) for n in lines)
+    return FrozenList(
+        Sighting(key=Key("a.rs", item, spelling), line=n) for n in lines
+    )
 
 
 def counted(item: str, spelling: str, count: int) -> tuple[Key, int]:
