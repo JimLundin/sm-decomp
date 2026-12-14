@@ -6,9 +6,10 @@ Vectors: [weapons-projectiles.toml](../../scenarios/vectors/weapons-projectiles.
 
 ## Header
 
-**Scope.** W1's first part is the uncharged power beam: holding shoot, the muzzle where a shot
-appears, motion inherited from Samus, acceleration, contact, disappearance and its visible clip.
-W1 also covers the ordinary missiles Samus fires leftward in the intro fight, their impact
+**Scope.** Area crate `projectiles`. W1's first part is the uncharged power beam: holding
+shoot, the muzzle where a shot appears, motion inherited from Samus, acceleration, contact,
+disappearance and its visible clip. W1 also covers the ordinary missiles Samus fires leftward
+in the intro fight, their impact
 and exhaust. Other beams, charging, other missile paths, bombs and weapon selection remain later
 W1 work. These rules replace the corresponding flight, firing and presentation behaviour of the
 old projectile owner. [NewlyCreated](#newlycreated) replaces game's own choice of a new
@@ -192,6 +193,12 @@ mode update. Their helper observation operations do not prescribe public model f
 - ShotsOnly → retain cooldown, do not fire; update existing shots even when time stopped [W-shots-only, W-whole-frozen-shots-only].
 - CannonAndShots and time running and signed cooldown positive → cooldown decreases by one [W-cool-positive].
 - CannonAndShots and time running and signed cooldown nonpositive → cooldown becomes zero [W-cool-negative].
+- The [Discovery release](samus-intro-turns.md#order-that-matters) reaches the cinematic
+  weapons turn → advance cooldown at the start of that opportunity. The HUD can then run its
+  item controls. Continue with selection-dependent firing and shot motion using the cooldown
+  already advanced and the selection the item controls leave. The continuation shares the
+  firing and shot-motion rules with the complete turn. Either way, apply spacing once
+  [W-cool-positive, W-missile-cooling, W-missile-press, W-missile-unselected].
 - successful spawn with new press this or previous frame → cooldown becomes 15 [W-spawn-press, W-spawn-previous].
 - successful spawn without either new press → cooldown becomes 25 [W-spawn-held].
 - checked: oracle (W-cool-frozen, W-cool-positive, W-cool-negative, W-shots-only, W-whole-frozen-shots-only, W-spawn-press, W-spawn-previous, W-spawn-held)
