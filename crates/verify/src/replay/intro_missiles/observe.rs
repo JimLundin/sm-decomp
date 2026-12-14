@@ -63,23 +63,13 @@ pub(super) fn weapon_state(
 }
 
 pub(super) fn shots(weapons: &w1::State) -> [Observation; 3] {
-    use w1::ShotState::{Flying, Free, Impact};
     let w1::State {
         count,
         cooldown,
         slots,
         exhaust,
     } = weapons;
-    let slots = slots.values().flat_map(|shot| match shot {
-        Free {
-            trail,
-            retained_fraction,
-        } => {
-            vec![0, trail.0, retained_fraction.x.0, retained_fraction.y.0]
-        }
-        Flying { body, consumed } => parts(body, 1, *consumed),
-        Impact { body } => parts(body, 2, false),
-    });
+    let slots = slots.values().flat_map(parts);
     let exhaust = exhaust.iter().flat_map(|exhaust| match exhaust {
         w1::ExhaustSlot::Free => vec![0],
         w1::ExhaustSlot::Puff(puff) => vec![
@@ -102,7 +92,17 @@ fn index(value: usize) -> u16 {
     u16::try_from(value).unwrap_or(u16::MAX)
 }
 
-fn parts(body: &w1::ShotBody, phase: u16, consumed: bool) -> Vec<u16> {
+fn parts(shot: &w1::ShotState) -> Vec<u16> {
+    use w1::ShotState::{Flying, Free, Impact};
+
+    let (body, phase, consumed) = match shot {
+        Free {
+            trail,
+            retained_fraction,
+        } => return vec![0, trail.0, retained_fraction.x.0, retained_fraction.y.0],
+        Flying { body, consumed } => (body, 1, u16::from(*consumed)),
+        Impact { body } => (body, 2, 0),
+    };
     let axes = body.heading.axes();
     let kind = match body.kind {
         w1::ShotKind::Beam => 0,
@@ -127,7 +127,7 @@ fn parts(body: &w1::ShotBody, phase: u16, consumed: bool) -> Vec<u16> {
         index(body.next_frame.index()),
         id(body.picture.as_ref()),
         kind,
-        u16::from(consumed),
+        consumed,
         u16::from(body.trail_appearance.is_some()),
     ]
 }
@@ -163,6 +163,7 @@ pub(super) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
             | w1::Event::ImpactSound(_) => None,
         })
         .flatten();
+    let contacts = output.map(|out| out.point_contacts).unwrap_or_default();
     vec![
         field(DEBIT, [debit]),
         field(
@@ -178,7 +179,7 @@ pub(super) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
                 .flat_map(|turn| turn.candidates.iter())
                 .flat_map(|shot| [u16::from(slot_id(shot.slot)), shot.whole_x]),
         ),
-        field(WORLD, [index(output.map_or(0, |out| out.point_contacts))]),
+        field(WORLD, [index(contacts)]),
         field(SOUND, [sound]),
         field(
             OAM,
@@ -223,33 +224,23 @@ pub(super) fn expected_events(
     current: &[u8],
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut debit = 0;
-    let mut impact = Vec::new();
-    let mut puffs = Vec::new();
-    let mut candidates = Vec::new();
-    if let Some(prior) = prior {
-        debit = word(prior, 0x09c6)?
+    let mut events = ExpectedEvents::default();
+    let debit = if let Some(prior) = prior {
+        let debit = word(prior, 0x09c6)?
             .checked_sub(word(current, 0x09c6)?)
             .ok_or_else(|| data_failure(Some(cut), "missile stock transition"))?;
         for id in (0..5_u16).rev() {
-            let offset = usize::from(id).saturating_mul(2);
-            let before = |base: usize| word(prior, base.saturating_add(offset));
-            let after = |base: usize| word(current, base.saturating_add(offset));
-            let hit = before(0x0c18)? != 0x8800 && after(0x0c18)? == 0x8800;
-            if hit {
-                impact.push(id);
-            }
-            let flew = hit
-                || (after(0x0c18)? == 0x8100
-                    && (before(0x0c18)? != 0x8100 || before(0x0c90)? != after(0x0c90)?));
-            if flew && before(0x0c18)? == 0x8100 && before(0x0c90)? == 1 {
-                puffs.extend([id, before(0x0b64)?, before(0x0b78)?]);
-            }
-            if flew {
-                candidates.extend([id, after(0x0b64)?]);
-            }
+            observe_slot(prior, current, id, &mut events)?;
         }
-    }
+        debit
+    } else {
+        0
+    };
+    let ExpectedEvents {
+        impact,
+        puffs,
+        candidates,
+    } = events;
     Ok(vec![
         field(DEBIT, [debit]),
         field(IMPACT, impact),
@@ -258,6 +249,38 @@ pub(super) fn expected_events(
         field(WORLD, [0]),
         field(SOUND, [0]),
     ])
+}
+
+#[derive(Default)]
+struct ExpectedEvents {
+    impact: Vec<u16>,
+    puffs: Vec<u16>,
+    candidates: Vec<u16>,
+}
+
+fn observe_slot(
+    prior: &[u8],
+    current: &[u8],
+    id: u16,
+    events: &mut ExpectedEvents,
+) -> Result<(), Outcome> {
+    let offset = usize::from(id).saturating_mul(2);
+    let before = |base: usize| word(prior, base.saturating_add(offset));
+    let after = |base: usize| word(current, base.saturating_add(offset));
+    let hit = before(0x0c18)? != 0x8800 && after(0x0c18)? == 0x8800;
+    if hit {
+        events.impact.push(id);
+    }
+    let flew = hit
+        || (after(0x0c18)? == 0x8100
+            && (before(0x0c18)? != 0x8100 || before(0x0c90)? != after(0x0c90)?));
+    if flew && before(0x0c18)? == 0x8100 && before(0x0c90)? == 1 {
+        events.puffs.extend([id, before(0x0b64)?, before(0x0b78)?]);
+    }
+    if flew {
+        events.candidates.extend([id, after(0x0b64)?]);
+    }
+    Ok(())
 }
 
 #[test]

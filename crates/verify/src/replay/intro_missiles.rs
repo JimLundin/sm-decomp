@@ -20,7 +20,7 @@ use oracle_record::FrameRecord;
 use projectiles as w1;
 use types::supplies::Stock;
 
-pub(super) use expected::Expected;
+pub(super) use expected::{Expected, WeaponState};
 pub(super) use inputs::Inputs;
 
 pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {

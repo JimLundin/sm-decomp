@@ -15,6 +15,14 @@ const IMPACT: u16 = 0xa039;
 const EXHAUST_START: u16 = 0xb5a1;
 const SPRITES: u8 = 0x93;
 
+#[derive(Clone, Copy)]
+pub(in crate::replay) struct WeaponState<'a> {
+    pub shots: &'a projectiles::State,
+    pub stock: Stock,
+    pub selection: Selection,
+    pub protection: u16,
+}
+
 #[derive(Clone)]
 pub(in crate::replay) struct Expected {
     shot_pictures: Vec<u16>,
@@ -26,14 +34,7 @@ pub(in crate::replay) struct Expected {
 impl Expected {
     pub(in crate::replay) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
         let flight = rom_word(rom, SPRITES, FLIGHT.wrapping_add(2))?;
-        let mut shot_pictures = vec![flight];
-        for number in 0..6_u16 {
-            let address = IMPACT.wrapping_add(number.wrapping_mul(8)).wrapping_add(2);
-            let picture = rom_word(rom, SPRITES, address)?;
-            if !shot_pictures.contains(&picture) {
-                shot_pictures.push(picture);
-            }
-        }
+        let shot_pictures = impact_pictures(rom, flight)?;
         let shot_maps = shot_pictures
             .iter()
             .map(|&pointer| {
@@ -72,8 +73,7 @@ impl Expected {
     pub(in crate::replay) fn played(
         &self,
         frame: &FrameRecord,
-        shots: &projectiles::State,
-        owners: (Stock, Selection, u16),
+        weapons: WeaponState<'_>,
         draws: Option<&[game::intent::SpriteDraw; 2]>,
     ) -> Result<
         (
@@ -83,19 +83,12 @@ impl Expected {
         Outcome,
     > {
         let mut expected = self.state(frame)?;
-        let mut actual = super::observe::weapon_state(shots, owners);
+        let mut actual = super::observe::weapon_state(
+            weapons.shots,
+            (weapons.stock, weapons.selection, weapons.protection),
+        );
         if let Some(draws) = draws {
-            let mut batch = game::state::video::NmiBatch::default();
-            for visit in draws {
-                batch
-                    .draw_sprites(render::budget::Placing::Wrapping, visit)
-                    .map_err(crate::replay::sprite_refusal(None))?;
-            }
-            batch.finalise_oam();
-            actual.push(field(
-                OAM,
-                super::observe::actual_oam(&batch.oam).into_iter().flatten(),
-            ));
+            actual.push(field(OAM, drawn_sprites(draws)?.into_iter().flatten()));
             expected.push(field(OAM, self.oam(frame)?.into_iter().flatten()));
         }
         Ok((expected, actual))
@@ -268,35 +261,81 @@ impl Expected {
         frame: &FrameRecord,
         visible: &[[u16; 4]],
     ) -> Result<(), Outcome> {
-        let camera_x = word(frame, 0x0911)?;
-        let camera_y = word(frame, 0x0915)?;
+        let view = ImpactView {
+            visible,
+            camera: [word(frame, 0x0911)?, word(frame, 0x0915)?],
+        };
         for offset in (0..10_usize).step_by(2) {
-            let w = |column: usize| word(frame, column.saturating_add(offset));
-            if w(0x0c18)? != 0x8800 {
-                continue;
-            }
-            let picture = w(0x0cb8)?;
-            let map = slot_index(&self.shot_pictures, picture)
-                .and_then(|index| self.shot_maps.get(usize::from(index)))
-                .ok_or_else(|| data_failure(Some(frame.index), "live missile impact picture"))?;
-            let x = w(0x0b64)?.wrapping_sub(camera_x);
-            let y = w(0x0b78)?.wrapping_sub(camera_y);
-            if map.entries.iter().any(|piece| {
-                visible.contains(&[
-                    x.wrapping_add(piece.x.cast_unsigned()) & 511,
-                    y.wrapping_add(u16::from(piece.y)) & 255,
-                    piece.attributes.word(),
-                    u16::from(piece.size == SpriteSize::Large),
-                ])
-            }) {
-                return Err(data_failure(
-                    Some(frame.index),
-                    "cinematic impact appears in OAM",
-                ));
-            }
+            self.require_omitted_impact(frame, offset, view)?;
         }
         Ok(())
     }
+
+    fn require_omitted_impact(
+        &self,
+        frame: &FrameRecord,
+        offset: usize,
+        view: ImpactView<'_>,
+    ) -> Result<(), Outcome> {
+        let w = |column: usize| word(frame, column.saturating_add(offset));
+        if w(0x0c18)? != 0x8800 {
+            return Ok(());
+        }
+        let picture = w(0x0cb8)?;
+        let map = slot_index(&self.shot_pictures, picture)
+            .and_then(|index| self.shot_maps.get(usize::from(index)))
+            .ok_or_else(|| data_failure(Some(frame.index), "live missile impact picture"))?;
+        let [camera_x, camera_y] = view.camera;
+        let x = w(0x0b64)?.wrapping_sub(camera_x);
+        let y = w(0x0b78)?.wrapping_sub(camera_y);
+        if contains_impact(view.visible, map, x, y) {
+            return Err(data_failure(
+                Some(frame.index),
+                "cinematic impact appears in OAM",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ImpactView<'a> {
+    visible: &'a [[u16; 4]],
+    camera: [u16; 2],
+}
+
+fn contains_impact(visible: &[[u16; 4]], map: &Spritemap, x: u16, y: u16) -> bool {
+    map.entries.iter().any(|piece| {
+        visible.contains(&[
+            x.wrapping_add(piece.x.cast_unsigned()) & 511,
+            y.wrapping_add(u16::from(piece.y)) & 255,
+            piece.attributes.word(),
+            u16::from(piece.size == SpriteSize::Large),
+        ])
+    })
+}
+
+fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<[u16; 4]>, Outcome> {
+    let mut batch = game::state::video::NmiBatch::default();
+    for visit in draws {
+        batch
+            .draw_sprites(render::budget::Placing::Wrapping, visit)
+            .map_err(crate::replay::sprite_refusal(None))?;
+    }
+    batch.finalise_oam();
+    Ok(super::observe::actual_oam(&batch.oam))
+}
+
+fn impact_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<u16>, Outcome> {
+    let mut pictures = vec![flight];
+    for number in 0..6_u16 {
+        let address = IMPACT.wrapping_add(number.wrapping_mul(8)).wrapping_add(2);
+        let picture = rom_word(rom, SPRITES, address)?;
+        if !pictures.contains(&picture) {
+            pictures.push(picture);
+        }
+    }
+    Ok(pictures)
 }
 
 fn slot_index(values: &[u16], value: u16) -> Option<u16> {
