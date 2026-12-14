@@ -8,10 +8,11 @@ import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 
-from sm_tools.repository.core.report import Report
+from sm_tools.repository.shell.report import CatalogRow, ReportRow
 from sm_tools.shell.process import output
 from sm_tools.shell.repository_data import decoded
-lazy from sm_tools.repository.core.report import CaseView, Catalog, Source
+lazy from sm_tools.repository.core.report import Source
+lazy from sm_tools.repository.shell.report import CaseViewRow
 
 MAP: Final = """format = 1
 
@@ -68,11 +69,11 @@ class Inventory:
             }),
         )
 
-    def query(self, *flags: str, index: str = "replay/index.toml") -> Report:
+    def query(self, *flags: str, index: str = "replay/index.toml") -> ReportRow:
         result = self.call(*flags, index=index)
         assert result.returncode == 0, result.stderr.decode()
         assert not result.stderr
-        return decoded("map report", result.stdout, Report)
+        return decoded("map report", data=result.stdout, schema=ReportRow)
 
     def refused(self, *flags: str) -> None:
         result = self.call(*flags)
@@ -85,21 +86,22 @@ class Inventory:
 
 
 @pytest.fixture
-def catalog() -> Catalog:
-    return decoded("catalog fixture", CATALOG.read_bytes(), Catalog)
+def catalog() -> CatalogRow:
+    return decoded("catalog fixture", data=CATALOG.read_bytes(), schema=CatalogRow)
 
 
 @pytest.fixture
 def inventory(tmp_path: Path) -> Inventory:
     for name in ("src", "docs", "replay"):
         (tmp_path / name).mkdir()
-    for name in (
+    targets = (
         "src/travel.rs",
         "src/contact.rs",
         "src/adapter.rs",
         "docs/contact.md",
-    ):
-        (tmp_path / name).touch()
+    )
+    for target in targets:
+        (tmp_path / target).touch()
     _ = (tmp_path / "replay/code-map.toml").write_text(MAP, encoding="utf-8")
     _ = (tmp_path / "catalog.toml").write_bytes(CATALOG.read_bytes())
     binary = tmp_path / "replay-fixture"
@@ -108,32 +110,33 @@ def inventory(tmp_path: Path) -> Inventory:
     return Inventory(root=tmp_path, binary=binary)
 
 
-def case_ids(rows: Sequence[CaseView]) -> FrozenList[str]:
-    return FrozenList(row.get("declaration").get("id") for row in rows)
+def case_ids(rows: Sequence[CaseViewRow]) -> FrozenList[str]:
+    declarations = (row.get("declaration") for row in rows)
+    return FrozenList(declaration.get("id") for declaration in declarations)
 
 
 def test_inventory_preserves_declarations_floors_and_mapping_order(
-    catalog: Catalog,
+    catalog: CatalogRow,
     inventory: Inventory,
 ) -> None:
     found = inventory.query()
     assert inventory.calls() == "replay/index.toml replay/baseline.toml\n"
     assert found.get("format") == 1
     assert found.get("index_lock") == catalog.get("index_lock")
-    assert tuple(row.get("declaration") for row in found.get("case")) == tuple(
+    assert FrozenList(row.get("declaration") for row in found.get("case")) == FrozenList(
         row.get("declaration") for row in catalog.get("case")
     )
-    assert tuple(
+    assert FrozenList(
         row.get("reviewed_requirement") for row in found.get("case")
-    ) == tuple(reversed(catalog.get("floor")))
+    ) == FrozenList(reversed(catalog.get("floor")))
     witness, held, empty = found.get("case")
     assert witness.get("first_compared_cut") == 8
     assert held.get("first_compared_cut") == 0
     assert "first_compared_cut" not in empty
     assert not empty.get("declared_relevance")
-    assert tuple(rule.get("id") for rule in witness.get("declared_relevance")) == (TRAVEL, CONTACT)
+    assert FrozenList(rule.get("id") for rule in witness.get("declared_relevance")) == (TRAVEL, CONTACT)
     travel, _ = witness.get("declared_relevance")
-    assert tuple((target.get("role"), target.get("path")) for target in travel.get("targets")) == (
+    assert FrozenList((target.get("role"), target.get("path")) for target in travel.get("targets")) == (
         ("model", "src/travel.rs"),
         ("adapter", "src/adapter.rs"),
     )
@@ -152,9 +155,9 @@ def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
     assert unsupported.get("cut") == 1
     assert unsupported.get("dependency") == "room"
     assert inventory.query("--path", "src/travel.rs").get("case") == by_rule
-    assert tuple(inventory.query("--path", "docs/contact.md").get("case")) == (witness,)
-    assert tuple(inventory.query("--rule", CONTACT).get("case")) == (witness,)
-    assert tuple(inventory.query("--rule", CONTACT, "--path", "src/travel.rs").get(
+    assert FrozenList(inventory.query("--path", "docs/contact.md").get("case")) == (witness,)
+    assert FrozenList(inventory.query("--rule", CONTACT).get("case")) == (witness,)
+    assert FrozenList(inventory.query("--rule", CONTACT, "--path", "src/travel.rs").get(
         "case"
     )) == (witness,)
     assert (

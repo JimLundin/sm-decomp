@@ -148,13 +148,13 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     missing = tmp_path / "missing"
     witnesses = Witnesses(case.target, print, environment, missing.touch)
     selection = Selection(
-        "revision",
-        "witnesses",
-        FrozenOrderedDict(),
-        FrozenList((witnesses.job(tmp_path, "verify#1"),)),
+        revision="revision",
+        name="witnesses",
+        inputs=FrozenOrderedDict(),
+        jobs=FrozenList((witnesses.job(tmp_path, "verify#1"),)),
     )
     output = tmp_path / "receipt.toml"
-    receipt = run_selection(selection, output, print, environment=environment)
+    receipt = run_selection(selection, output=output, log=print, environment=environment)
     assert exit_status(receipt, missing_test=missing.is_file()) == case.status
     assert len(cargo_calls(cargo)) == 1
     (job,) = saved_receipt(output).job
