@@ -378,6 +378,23 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     - **Landed code is reshaped by area.** Each area whose landed model holds a machine shape
       gets a repair or a round, filed under one milestone. The room loader's round 3 waits for
       its spec to be reshaped under this decision before it lands.
+45. **The engine's shape is measured, and each measure only shrinks** (Jim, 2026-12-14). We
+    build a small engine dedicated to this game, in little code of our own. A feature such as
+    lighting is added to this engine; the game is not moved onto a general one. Three shapes
+    made the engine grow with the game's content and not with its rules, and the `design` suite
+    counts each in [its ledger](../../tools/ledgers/design.toml):
+    - **Machine arithmetic in a clean model:** wrapping operations and sign casts, where the
+      model should name the rule (decision 44).
+    - **A frame owner that names its actors:** the fields of `played`'s `State`, `Content` and
+      `Outputs` and the variants of its `Fault`. An actor reports through shared outputs, reads
+      its content by kind and carries its own faults.
+    - **A module per scene, room or actor:** the modules of `scenes`, of game's `production`
+      and of `verify`'s `replay`. Content is rows of data stepped by one mechanism, and one
+      comparison verifies them.
+
+    The suite refuses a rise in any count and requires the ledger to be lowered when the code
+    improves. A review that finds another shape growing with content adds its measure to the
+    ledger in the change that reports it.
 
 
 What this rules out: code whose structure is the original's routines. That means a function per

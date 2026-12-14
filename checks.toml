@@ -104,6 +104,12 @@ command = ["uv", "run", "-q", "--locked", "--project", "tools", "game-boundary",
 tier = "commit"
 
 [[suite]]
+name = "design"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "design", "origin/main"]
+[[suite.when]]
+tier = "commit"
+
+[[suite]]
 name = "mechanisms"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "mechanisms", "origin/main"]
 [[suite.when]]

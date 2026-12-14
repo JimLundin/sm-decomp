@@ -77,6 +77,9 @@ role skill your brief names. For engineering work, follow the task route in AGEN
     suites, which take seconds. Game holds only its platform, and every module of `types` is in
     the shared-mechanism list
     ([PROCESS](../../../docs/cleanroom/PROCESS.md#one-engine-built-from-shared-mechanisms));
+  - when it changes `crates/clean`, `crates/game` or `crates/verify`, the `design` suite, which
+    takes seconds. Its measures of the engine's shape only shrink
+    ([MODEL §1 decision 45](../../../docs/architecture/MODEL.md#1-the-goal-and-what-is-exact));
   - each required witness whose code reads an item the lane changed. The witnesses are the
     names in `crates/verify/required-witnesses.toml`; one lives in the module its name gives
     (`replay::movement_touchdown::tests::…` in `crates/verify/src/replay/movement_touchdown`).
@@ -90,8 +93,8 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   narrow-proved head to the gate, takes the fixes in and runs the checks those fixes touch.
 - The landing runs the full proof: the Rust runner's format, lint and test units of each package,
   the workflow and doc-link units, then the suites of `checks.toml` (the shared Rust
-  comment check, dependency, crate, copy, literal, game-boundary, mechanism, clean-room and progress
-  report checks, the planted faults' manifest, the adjusted
+  comment check, dependency, crate, copy, literal, game-boundary, design, mechanism, clean-room
+  and progress report checks, the planted faults' manifest, the adjusted
   vectors, the engine's size, the replay baseline with its required played witnesses, the
   content tests and the full fault run), and the Python runner. Each pass is a note on
   refs/notes/checks, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI

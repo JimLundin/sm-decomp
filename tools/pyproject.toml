@@ -16,6 +16,7 @@ dependencies = [
 adjusted-vectors-run = "sm_tools.cleanroom.shell.adjusted_vectors_run:main"
 cleanroom = "sm_tools.cleanroom.shell.cleanroom:main"
 copies = "sm_tools.ci.shell.copies:main"
+design = "sm_tools.ci.shell.design:main"
 check-mutants = "sm_tools.faults.shell.check_mutants:main"
 ci-steps = "sm_tools.ci.shell.steps:main"
 engine-size = "sm_tools.ci.shell.engine_size:main"

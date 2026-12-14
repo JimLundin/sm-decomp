@@ -41,7 +41,7 @@ STANDARDS_LOCAL_TIERS=1 gate rust release --checks=duplication --suites= --dupli
 ```
 
 The Rust gate also runs the suites of [`checks.toml`](../checks.toml): the dependency rules
-(`cargo deny`), the crate, copy, literal, game-boundary, mechanism and clean-room checks,
+(`cargo deny`), the crate, copy, literal, game-boundary, design, mechanism and clean-room checks,
 the shared Rust comment check, the verifier's importer list (`verify` reads content through
 `import::content`, and the other `import` paths it may name are the address lookups listed in
 [`verify_imports.py`](../tools/src/sm_tools/ci/core/verify_imports.py)), the planted faults'

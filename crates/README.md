@@ -77,6 +77,12 @@ added to `game` outside its platform (the content loader, the loop runner, the e
 outputs) and a decision added to a module outside it, against
 [its ledger](../tools/ledgers/game_boundary.toml), which only shrinks. Both run from `tools/`
 (`uv run --locked --project tools game-boundary origin/main`), and `--write` rewrites the ledger.
+[`design BASE`](../tools/src/sm_tools/ci/core/design.py) holds three measures of the engine's
+shape to [its ledger](../tools/ledgers/design.toml), which only shrinks
+([MODEL §1 decision 45](../docs/architecture/MODEL.md#1-the-goal-and-what-is-exact)): the
+wrapping arithmetic and sign casts in each clean model, the fields and variants of the frame
+owner's `State`, `Content`, `Outputs` and `Fault`, and the modules under `scenes`, game's
+`production` and `verify`'s `replay`. It runs the same way, and `--write` rewrites the ledger.
 [`mechanisms BASE`](../tools/src/sm_tools/ci/core/mechanisms.py) holds
 [the shared-mechanism list](../docs/cleanroom/MECHANISMS.md), which every implementer
 reads, to the modules of `types`, `render`, `actors` and `collision`; its domain modules only

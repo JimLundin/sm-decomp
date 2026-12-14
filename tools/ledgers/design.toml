@@ -1,0 +1,72 @@
+# Measures of the engine's shape; each count only shrinks.
+# `design --write` rewrites it from the working tree.
+
+[arithmetic]
+"crates/clean/actors/src/actor.rs" = 1
+"crates/clean/actors/src/ceres/fight_picture.rs" = 2
+"crates/clean/actors/src/ceres/flight.rs" = 11
+"crates/clean/actors/src/ceres/flight_tail.rs" = 12
+"crates/clean/actors/src/ceres/flyby.rs" = 4
+"crates/clean/actors/src/ceres/inputs.rs" = 2
+"crates/clean/actors/src/ceres/pad.rs" = 2
+"crates/clean/actors/src/ceres/picture.rs" = 4
+"crates/clean/actors/src/ceres/reach.rs" = 1
+"crates/clean/actors/src/ceres/ridley_art.rs" = 3
+"crates/clean/actors/src/ceres/ridley_picture.rs" = 14
+"crates/clean/actors/src/ceres/shaft_overlay.rs" = 2
+"crates/clean/actors/src/ceres/shaft_rotation.rs" = 1
+"crates/clean/actors/src/ceres/steam.rs" = 9
+"crates/clean/actors/src/ceres/tail.rs" = 2
+"crates/clean/actors/src/ceres/tail_aim.rs" = 9
+"crates/clean/actors/src/ceres/takeoff.rs" = 2
+"crates/clean/collision/src/lib.rs" = 3
+"crates/clean/effects/src/quake.rs" = 2
+"crates/clean/player/src/appearance/body.rs" = 2
+"crates/clean/player/src/appearance/elevator.rs" = 13
+"crates/clean/player/src/health.rs" = 1
+"crates/clean/player/src/movement/collide.rs" = 4
+"crates/clean/player/src/movement/getaway.rs" = 5
+"crates/clean/player/src/movement/rules.rs" = 1
+"crates/clean/player/src/movement/step.rs" = 1
+"crates/clean/projectiles/src/lib.rs" = 80
+"crates/clean/render/src/plane.rs" = 8
+"crates/clean/render/src/sprite/plane.rs" = 12
+"crates/clean/rooms/src/shaft_entry/door.rs" = 1
+"crates/clean/save_files/src/read.rs" = 2
+"crates/clean/scenes/src/blackout/state.rs" = 2
+"crates/clean/scenes/src/boot/power_on.rs" = 1
+"crates/clean/scenes/src/discovery/drawing.rs" = 2
+"crates/clean/scenes/src/discovery/state.rs" = 6
+"crates/clean/scenes/src/explosion/bursts.rs" = 3
+"crates/clean/scenes/src/explosion/departure.rs" = 1
+"crates/clean/scenes/src/explosion/plane.rs" = 1
+"crates/clean/scenes/src/explosion/sky.rs" = 3
+"crates/clean/scenes/src/flashback/bursts.rs" = 2
+"crates/clean/scenes/src/flashback/encounter.rs" = 2
+"crates/clean/scenes/src/flashback/state.rs" = 1
+"crates/clean/scenes/src/flight/sprites.rs" = 4
+"crates/clean/scenes/src/flight/state.rs" = 4
+"crates/clean/scenes/src/intro/baby.rs" = 1
+"crates/clean/scenes/src/intro/dissolve.rs" = 9
+"crates/clean/scenes/src/intro/pages.rs" = 1
+"crates/clean/scenes/src/intro/state.rs" = 2
+"crates/clean/scenes/src/zebes/approach.rs" = 1
+"crates/clean/scenes/src/zebes/slide.rs" = 1
+"crates/clean/scenes/src/zebes/state.rs" = 5
+"crates/clean/session/src/play_time.rs" = 4
+"crates/clean/session/src/progress/inventory.rs" = 2
+"crates/clean/shared_random/src/lib.rs" = 7
+"crates/clean/sound/src/effects.rs" = 1
+"crates/clean/sound/src/music.rs" = 1
+"crates/clean/types/src/lib.rs" = 5
+
+[members]
+"crates/game/src/production/played.rs Content" = 23
+"crates/game/src/production/played.rs Fault" = 38
+"crates/game/src/production/played.rs Outputs" = 21
+"crates/game/src/production/played.rs State" = 16
+
+[modules]
+"crates/clean/scenes/src/" = 131
+"crates/game/src/production/" = 83
+"crates/verify/src/replay/" = 137
