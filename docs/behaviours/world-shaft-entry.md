@@ -54,9 +54,14 @@ rotation is enabled, and the room's rotation owns counting from that hold.
 - summary: leaving the shaft turns the screen back to its tiled view.
 - params: none.
 - switch: Fixed.
-- The passage lets the room's line effects go as it takes the arrival → the split ends, and
-  the whole screen uses the HUD's tiled mode. This holds for every doorway
-  [C-split-ends, R-exit-split-ends].
+- On a passage cut, shaft entry takes the `rooms::doors::Report` and the old
+  `rooms::shaft_entry::state::RoomView`. The report's line-effects end → end the
+  split, so the whole screen uses the HUD's tiled mode. This holds for every
+  doorway [C-split-ends, R-exit-split-ends].
+- A passage report without the line-effects end → the room view stays as it is
+  [C-split-held].
+- A start load lets the old line effects go (`RoomLoadLetsGo`) → apply the same
+  end to the old view [C-start-split-ends; world-room-loader's RL-start-whole].
 - The passage loads the next room → for every room built, disable the affine view. The
   room mode request, the matrix, the pivot and the rotation seed keep their values
   [C-view-across-build, R-exit-built].

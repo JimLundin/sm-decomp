@@ -155,7 +155,7 @@ decisions = 15
 decisions = 45
 
 ["crates/game/src/production/played/passage.rs"]
-decisions = 37
+decisions = 36
 
 ["crates/game/src/production/played/play_time.rs"]
 decisions = 1

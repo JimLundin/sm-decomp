@@ -2,7 +2,7 @@
 
 use std::num::Wrapping;
 
-use rooms::doors::DoorRule;
+use rooms::doors::{DoorRule, Report};
 use rooms::shaft_entry::door::{
     CLOSING_PLACEMENT_TOP, RoomSetup, ShaftVersion, block_script_turn, start_room_setup,
 };
@@ -10,7 +10,7 @@ use rooms::shaft_entry::state::{
     DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
     ScreenLines, ScreenMode, ViewSplit,
 };
-use rooms::shaft_entry::view::{affine_off, after_door_setup, split_ended};
+use rooms::shaft_entry::view::{affine_off, after_door_setup, after_passage_cut, split_ended};
 use serde::Deserialize;
 use tilemap::RoomCells;
 use types::ceres_shaft::ShaftView;
@@ -67,6 +67,8 @@ impl Record {
 enum Setup {
     ShaftView,
     LinesEnd,
+    LinesHeld,
+    StartLinesEnd,
     RoomLoaded,
     ShaftExit,
     SealEntrance,
@@ -238,10 +240,19 @@ fn file() -> File {
     toml::from_str(&text).expect("a vector file the test knows every key of")
 }
 
+fn passage_cut(lines_end: bool) -> Report {
+    Report {
+        lines_end,
+        ..Report::play()
+    }
+}
+
 fn view_after(setup: Setup, view: RoomView) -> RoomView {
     match setup {
         Setup::ShaftView => after_door_setup(view, DoorRule::ToCeresElevatorShaft),
-        Setup::LinesEnd => split_ended(view),
+        Setup::LinesEnd => after_passage_cut(view, &passage_cut(true)),
+        Setup::LinesHeld => after_passage_cut(view, &passage_cut(false)),
+        Setup::StartLinesEnd => split_ended(view),
         Setup::RoomLoaded => affine_off(view),
         Setup::ShaftExit => after_door_setup(view, DoorRule::FromCeresElevatorShaft),
         Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
@@ -272,6 +283,8 @@ fn run_door(vector: &Vector) {
         Setup::OrdinaryVersion => Some(ShaftVersion::Ordinary),
         Setup::ShaftView
         | Setup::LinesEnd
+        | Setup::LinesHeld
+        | Setup::StartLinesEnd
         | Setup::RoomLoaded
         | Setup::ShaftExit
         | Setup::RunBlockScripts => None,
@@ -309,7 +322,12 @@ fn every_vector_passes() {
     assert!(!file.vector.is_empty());
     for vector in &file.vector {
         match vector.input.setup {
-            Setup::ShaftView | Setup::LinesEnd | Setup::RoomLoaded | Setup::ShaftExit => {
+            Setup::ShaftView
+            | Setup::LinesEnd
+            | Setup::LinesHeld
+            | Setup::StartLinesEnd
+            | Setup::RoomLoaded
+            | Setup::ShaftExit => {
                 run_view(vector);
             }
             Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
