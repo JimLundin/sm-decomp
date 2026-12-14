@@ -19,7 +19,7 @@ struct Catalog<'a> {
     floor: &'a [Floor],
 }
 
-pub(super) fn read(index: &Path, baseline: &Path) -> Result<String, String> {
+pub fn read(index: &Path, baseline: &Path) -> Result<String, String> {
     let snapshot = replay::read_index(index).map_err(|fault| format!("Index({fault:?})"))?;
     let baseline = Baseline::read(baseline).map_err(|fault| format!("Baseline({fault:?})"))?;
     baseline
