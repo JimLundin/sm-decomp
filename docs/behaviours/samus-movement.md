@@ -2883,6 +2883,8 @@ collision body and speed content come from the existing pose and room inputs.
   - `TransitionFiringAim`
   - `TravelledDistances`
   - `WallJump`
+- [src/movement/pending.rs](../../crates/clean/player/src/movement/pending.rs)
+  - `PadChart` (`PendingProposal`, `PendingProposal::proposal`)
 - [src/movement/refused.rs](../../crates/clean/player/src/movement/refused.rs)
   - `TheRoomRefuses` (module, `Question`, `Refused`)
 - [src/movement/rules.rs](../../crates/clean/player/src/movement/rules.rs)
@@ -2890,6 +2892,7 @@ collision body and speed content come from the existing pose and room inputs.
 - [src/movement/samus.rs](../../crates/clean/player/src/movement/samus.rs)
   - `AcceptedFloorResponse` (`Outcome::floor_response`)
   - `AimingAndShooting`, `AnimationEnds`, `WallJump` (`Outcome::appearance_moves`)
+  - `PadChart` (`Samus::hold_ordinary_proposal`, `Samus::pending_proposal`)
   - `RingPush` (`Samus::apply_ring_push`)
   - `TouchdownRequests` (`Outcome::touchdown_graphics`, `Outcome::touchdown_requests`)
   - `TransitionFiringAim` (`Outcome::pending_aim`)

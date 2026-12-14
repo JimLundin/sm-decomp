@@ -173,6 +173,7 @@ pub(super) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
         knockback,
         getaway: getaway(wram)?,
         getaway_release_speed: None,
+        pending_proposal: None,
     })
 }
 

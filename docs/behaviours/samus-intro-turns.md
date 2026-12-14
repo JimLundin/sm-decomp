@@ -78,8 +78,8 @@ previous centre. A turn's resolved choice and its scene phase are inputs.
 ### IntroSamusCreated
 
 - kind: mechanic.
-- summary: a newly created Samus remembers only where and how she was made, and has no body
-  size yet.
+- summary: a newly created Samus remembers where and how she was made and the body size her
+  creation gives.
 - params: none.
 - switch: Fixed.
 - Her creation arrives → her previous centre is where she is made, its fractions included.

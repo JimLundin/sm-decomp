@@ -90,7 +90,6 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
 }
 
 pub(super) fn room_entry_phase(ram: &[u8]) -> Result<ScenePhase, Outcome> {
-    // Only the phase variant is consumed by the first-room opportunity.
     let place = TimelinePlace::at_start();
     match Phase::native(ram)? {
         Phase::Battle => Ok(ScenePhase::Battle(place)),
