@@ -55,15 +55,14 @@ and her cached radii.
   ([weapons-projectiles](weapons-projectiles.md)).
 
 In `crates/game/src/production/played/front_end/intro_actor.rs` and `intro_discovery.rs`:
-- `Battle::actor_turn`'s order and the discovery turn's: sample, handoff placement, pad or
-  neutral pad, cannon and item controls, movement (SampleIntroBody, RememberIntroPose,
-  FinishIntroControlTurn and the order below). The `controlled` flag becomes the scene phase
-  this model reads; the shots' update mode is FinishIntroControlTurn's output.
+- The separate entry-phase decisions in `Battle::actor_turn` and `DiscoveryRoom::turn`
+  become one result for the body sample, item controls and weapons mode.
 - The release branch of `DiscoveryRoom::turn` skips the actor turn when playback releases.
-- `Actors::turn`: her turn, health tick and shots' update only while the fight is visible
-  (screens-intro, unstated); its parity flipped for the encounter (screens-intro, unstated);
-  its ring protection and push (samus-health and samus-movement, unstated); its weapons drawn
-  only while visible and not hidden (screens-intro's "the fight visible" and its hide request).
+
+The ordinary fight's wider turn scheduling remains in the battle adapter. This release rule
+covers the actor turn in Discovery, including its work before movement and appearance would
+resolve. The fight's encounter parity, visibility, health and drawing have their current
+owners.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
@@ -160,21 +159,21 @@ handoff can remember a pose before the ordinary choice resolves. A cut before th
 actor turn leaves the sampled body and pose history at that point's values.
 
 The turn's starting phase decides the body sample, item controls and weapons work together.
-The body sample comes before the handoff placement, pad choice, item controls and cannon,
-then movement and animation. On the handoff's turn the placement comes before the last
-ordinary choice. The recorded controls make that choice on a neutral sample. On a locked turn
+The body sample precedes the handoff placement and pose choice. On the handoff's turn the
+placement comes before the last ordinary choice, which uses a neutral sample. On a locked turn
 the recorded pad is neutral and supplies no new choice. A choice pending from earlier stays
-available to movement's resolver until it is
-replaced, and movement, animation, reactions and palette run as ever (samus-movement,
-samus-appearance). Existing shots advance and the cannon cooldown carries
-(weapons-projectiles).
+available to movement's resolver until replaced. Movement, animation, reactions and palette
+continue (samus-movement, samus-appearance). Existing shots advance and the cannon cooldown
+carries (weapons-projectiles).
 
 On the discovery release turn, use playback's neutral pad for samus-movement's
 [PadChart](samus-movement.md#padchart). The running let-go row proposes her current running pose.
-Under the decision made at the start of the turn, run the HUD item controls, apply the outcome
-once to appearance's [cannon delay](samus-appearance.md#cannonitemdelay), then update the cannon
-and shots. The [release order](screens-playback.md#order-that-matters) skips movement resolution
-and the rest of the appearance turn. The proposal stays pending and Samus carries her pose and
+Under the decision made at the start of the turn, advance the weapon cooldown, then run the
+HUD item controls. Apply the outcome once to appearance's
+[cannon delay](samus-appearance.md#cannonitemdelay) before selection-dependent cannon work
+and the shot update. The [release order](screens-playback.md#order-that-matters) skips
+movement resolution and the rest of the appearance turn. The proposal stays pending.
+Samus carries her pose and
 both remembered poses [R-discovery-release-turn].
 
 The last visible room turn runs before the intro hides her and the shots. The previous

@@ -24,6 +24,16 @@ turn's outcome in played/intro_rooms.rs `State::actor_turn`). A same-pose choice
 the history, so the history cannot be inferred from two poses. The inherited standing proposal
 on the locked movie path resolves to the already remembered standing pose.
 
+The recorded demo turn calls the HUD and projectile work at $90:E700 → $90:E70A before
+the later movement resolver. Inside $90:DCDD, $90:DCEA advances the weapon cooldown,
+$90:DCED runs HUD switching and supplies the appearance delay outcome, $90:DCF8 handles
+selection-dependent weapons, and $90:DD00 advances shots.
+
+In game's ordinary battle turn, `Battle::actor_turn` prepares cannon inputs before the room's
+movement and full appearance turn. It advances the cannon and shots after the room turn returns.
+The release rule below the spec's turn order applies to Discovery. Moving the wider battle
+sequence out of the adapter needs its own comparison.
+
 ## Witnesses
 
 | Vector | Cut in any-intro-2219 unless named | Observation |
