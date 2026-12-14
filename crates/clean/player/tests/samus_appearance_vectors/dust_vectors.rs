@@ -170,19 +170,15 @@ impl DustVector {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied wall-jump dust vectors executed"
-)]
 fn wall_jump_dust_vectors() {
     let (file, _) = read_file();
     for vector in &file.wall_jump_dust {
         vector.run();
     }
-    println!(
+    super::report(format_args!(
         "{} wall-jump dust vectors passed",
         file.wall_jump_dust.len()
-    );
+    ));
 }
 
 #[test]

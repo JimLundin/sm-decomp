@@ -37,11 +37,8 @@ struct SampleRow {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(
-        dead_code,
-        reason = "the source says where a vector came from, not what it checks"
-    )]
-    source: String,
+    #[serde(rename = "source")]
+    _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     #[serde(default)]
