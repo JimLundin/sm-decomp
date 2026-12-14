@@ -122,13 +122,7 @@ impl ShaftEffects {
         match (self.art, art) {
             (None, _) if self.empty() => Ok(()),
             (Some(expected), Some(art))
-                if expected == art.fingerprint
-                    && self
-                        .slots()
-                        .0
-                        .iter()
-                        .flatten()
-                        .all(|effect| art.clips[effect.burst.kind].admits(effect.cursor)) =>
+                if expected == art.fingerprint && self.slots.admitted_by(&art.clips) =>
             {
                 Ok(())
             }
