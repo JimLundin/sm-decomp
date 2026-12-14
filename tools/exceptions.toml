@@ -4,26 +4,10 @@ rule = "PUR001:standards_rust.rules.cargo"
 reason = "the standards' Cargo model is its own bottom layer: frozen package records and pure path functions over them"
 
 [[exception]]
-path = "src/sm_tools/shell/repository_data.py"
-rule = "unused"
-names = [
-    "ReplayIndex.engine_api",
-    "ReplayIndex.observation_schema",
-]
-reason = "the decoder reads these TypedDict fields by name to enforce repository data schemas"
-
-[[exception]]
 path = "src/sm_tools/ci/shell/check_replay_transition.py"
 rule = "unused"
 names = [
     "CheckRow.receipt_sha256",
-    "TransitionDocument.format",
     "TransitionDocument.review_sha256",
 ]
 reason = "the decoder reads the historical claims and transition ledger through these schema fields"
-
-[[exception]]
-path = "src/sm_tools/faults/shell/check_mutants.py"
-rule = "unused"
-names = ["ReplayReceipt.format"]
-reason = "the decoder reads these schema fields to check the fault manifest and replay receipt"
