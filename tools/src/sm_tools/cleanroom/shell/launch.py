@@ -98,7 +98,7 @@ def launch(
     role: Role, branch: str, *, worktree: Path, base: str, brief: Path
 ) -> tuple[str, bool]:
     absolute = worktree.absolute()
-    if add_lane(branch, absolute, base, ()):
+    if add_lane(branch, path=absolute, base=base, issues=()):
         return f"LAUNCH STOPPED: no worktree at {absolute}\n", True
     command = join(
         (

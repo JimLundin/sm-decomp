@@ -60,7 +60,7 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
     crate, *_ = path.relative_to(CLEAN).parts
     specs = FrozenList(
         spec
-        for domain in crate_domains(DOMAINS, crate)
+        for domain in crate_domains(DOMAINS, crate=crate)
         if (spec := Path("docs/behaviours") / f"{domain}.md").is_file()
     )
     if not specs:
