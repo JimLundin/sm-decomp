@@ -73,32 +73,18 @@ impl EffectClip {
         shaped.then_some(Self(program))
     }
 
-    #[must_use]
-    pub const fn program(&self) -> &Program<EffectFigures> {
-        &self.0
-    }
-
-    /// Whether a restored cursor is one this clip's play can reach: waiting before the first
-    /// show with a hold of one, or on a show with at most its content hold, with no repeat count.
-    #[must_use]
-    pub fn admits(&self, cursor: Cursor) -> bool {
-        if cursor.counter.is_some() {
-            return false;
-        }
+    /// Whether a restored cursor is one this clip's play can reach: the waiting cursor, or on a
+    /// show with at most its content hold and no repeat count.
+    fn admits(&self, cursor: Cursor) -> bool {
         match cursor.at {
-            At::Before(step) => step == FIRST_SHOW && cursor.hold == Frames::ONE,
-            At::On(step) => match self.0.0.get(step.0) {
-                Some(Step::Show { hold, .. }) => cursor.hold <= *hold,
-                Some(
-                    Step::Goto(_)
-                    | Step::Repeat { .. }
-                    | Step::Signal(_)
-                    | Step::Spawn(_)
-                    | Step::Family(_)
-                    | Step::End,
-                )
-                | None => false,
-            },
+            At::Before(_) => cursor == WAITING,
+            At::On(step) => {
+                cursor.counter.is_none()
+                    && matches!(
+                        self.0.0.get(step.0),
+                        Some(Step::Show { hold, .. }) if cursor.hold <= *hold
+                    )
+            }
         }
     }
 
@@ -139,36 +125,17 @@ impl ActiveEffect {
     }
 }
 
-/// A restored pool refused because an occupied slot's cursor is not one its mounted clip admits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct InadmissibleEffect {
-    pub slot: EffectSlot,
-}
-
-impl core::fmt::Display for InadmissibleEffect {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "effect {:?} has a cursor its clip does not admit",
-            self.slot
-        )
-    }
-}
-
-impl core::error::Error for InadmissibleEffect {}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EffectSlots(pub [Option<ActiveEffect>; EFFECT_SLOT_COUNT]);
 
 impl EffectSlots {
-    /// Admits a saved pool against its mounted clips, or names the first slot refused.
-    pub fn restore(saved: Self, clips: &EffectClips) -> Result<Self, InadmissibleEffect> {
-        let refused = saved.0.iter().enumerate().find_map(|(index, slot)| {
-            let effect = (*slot)?;
-            let admitted = clips[effect.burst.kind].admits(effect.cursor);
-            (!admitted).then(|| EffectSlot::new(index)).flatten()
-        });
-        refused.map_or(Ok(saved), |slot| Err(InadmissibleEffect { slot }))
+    /// Whether every occupied slot holds a cursor its mounted clip's play can reach.
+    #[must_use]
+    pub fn admitted_by(&self, clips: &EffectClips) -> bool {
+        self.0
+            .iter()
+            .flatten()
+            .all(|effect| clips[effect.burst.kind].admits(effect.cursor))
     }
 
     pub fn accept(&mut self, bursts: impl IntoIterator<Item = Burst>) {

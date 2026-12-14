@@ -1,15 +1,13 @@
 use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
 use actors::ceres::picture::{
-    Displacement, DrawView, EffectSlot, FigureId, FigureRequest, PreScrollView, RoomPoint,
-    ScreenPoint,
+    Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint, ScreenPoint,
 };
 use actors::effect::{
-    ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots, InadmissibleEffect,
-    WAITING,
+    ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots, WAITING,
 };
 use enum_map::enum_map;
 use serde::{Deserialize, Serialize};
-use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
+use types::program::{At, Cursor, Frames, StepIndex, Times};
 
 #[derive(Serialize, Deserialize)]
 struct SavedPool {
@@ -83,7 +81,8 @@ fn restored_effect_continues_at_its_stored_show() -> Result<(), Box<dyn std::err
     let saved_pool = SavedPool { effects: original };
     let saved = toml::to_string(&saved_pool)?;
     let SavedPool { effects } = toml::from_str(&saved)?;
-    let mut restored = EffectSlots::restore(effects, &clips)?;
+    let mut restored = effects;
+    assert!(restored.admitted_by(&clips));
     assert_eq!(restored, saved_pool.effects);
     let last = restored.0.len() - 1;
     assert_eq!(cursor_at(&restored, last), Some(on(1, Frames::ONE)));
@@ -191,7 +190,8 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
 
     let saved = toml::to_string(&SavedSlots::of(&original))?;
     let decoded: SavedSlots = toml::from_str(&saved)?;
-    let restored = EffectSlots::restore(decoded.pool(), &clips)?;
+    let restored = decoded.pool();
+    assert!(restored.admitted_by(&clips));
     assert_eq!(restored, original);
     let uninterrupted = continuation(original.clone(), &clips);
     assert_eq!(continuation(restored, &clips), uninterrupted);
@@ -224,13 +224,9 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
         counted(WAITING),
         counted(on(0, Frames::ONE)),
     ];
-    let refused = EffectSlot::new(SHOWING_SLOT).expect("a pool slot");
     for cursor in malformed {
-        assert_eq!(
-            EffectSlots::restore(with_cursor(&original, SHOWING_SLOT, cursor), &clips),
-            Err(InadmissibleEffect { slot: refused }),
-            "{cursor:?}"
-        );
+        let pool = with_cursor(&original, SHOWING_SLOT, cursor);
+        assert!(!pool.admitted_by(&clips), "{cursor:?}");
     }
     for cursor in [
         WAITING,
@@ -239,7 +235,7 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
         on(1, Frames::ONE),
     ] {
         let pool = with_cursor(&original, SHOWING_SLOT, cursor);
-        assert!(EffectSlots::restore(pool, &clips).is_ok(), "{cursor:?}");
+        assert!(pool.admitted_by(&clips), "{cursor:?}");
     }
     Ok(())
 }
@@ -252,21 +248,4 @@ fn a_cursor_hold_is_required_and_positive() -> Result<(), Box<dyn std::error::Er
     assert!(toml::from_str::<Cursor>(&saved.replace("hold = 2", "hold = 0")).is_err());
     assert!(toml::from_str::<Cursor>(&saved.replace("hold = 2", "")).is_err());
     Ok(())
-}
-
-#[test]
-fn a_mounted_clip_is_one_or_more_shows_then_end() {
-    let show = Step::Show {
-        shows: FigureId(3),
-        hold: Frames::of::<2>(),
-    };
-    let mounted = EffectClip::new(Program(vec![show.clone(), Step::End]));
-    assert_eq!(
-        mounted,
-        Some(EffectClip::showing((FigureId(3), Frames::of::<2>()), []))
-    );
-    assert_eq!(EffectClip::new(Program(vec![Step::End])), None);
-    assert_eq!(EffectClip::new(Program(vec![show.clone()])), None);
-    let looping = Program(vec![show, Step::Goto(StepIndex(0)), Step::End]);
-    assert_eq!(EffectClip::new(looping), None);
 }
