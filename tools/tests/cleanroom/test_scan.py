@@ -1,4 +1,4 @@
-from pathlib import Path
+lazy from pathlib import Path
 
 import pytest
 from ordered.types import FrozenList, FrozenOrderedSet
@@ -18,8 +18,8 @@ from sm_tools.cleanroom.shell.rules import (
     scan_path,
     scan_text,
 )
+from sm_tools.shell.checkout import ROOT
 
-REPO = Path(__file__).resolve().parent.parent.parent.parent
 PLAIN_ROUTES = (
     "patrickjohnston",
     "bank log",
@@ -37,7 +37,7 @@ PLAIN_ROUTES = (
 
 @pytest.fixture(scope="module")
 def lexicon() -> Lexicon:
-    return load_lexicon(REPO / LEXICON)
+    return load_lexicon(ROOT / LEXICON)
 
 
 def known(address: str) -> Lexicon:
@@ -51,7 +51,7 @@ def classes(lex: Lexicon, src: str) -> list[Class]:
 
 
 def test_the_clean_fixtures_pass(lexicon: Lexicon) -> None:
-    found = list(scan_path(lexicon, REPO / "tools/cleanroom/scan_fixtures"))
+    found = list(scan_path(lexicon, ROOT / "tools/cleanroom/scan_fixtures"))
     assert found == []
 
 
@@ -163,7 +163,7 @@ def raises(path: Path, *, explicit: bool) -> bool:
 def test_the_command_takes_a_lexicon_and_needs_operands(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.chdir(REPO)
+    monkeypatch.chdir(ROOT)
     clean = tmp_path / "note.md"
     _ = clean.write_text("read the bank logs\n", encoding="utf-8")
     report, failed = run(["scan", "--lexicon", str(LEXICON), str(clean)])

@@ -1,6 +1,6 @@
 import shutil
-from pathlib import Path
 lazy from collections.abc import Sequence
+lazy from pathlib import Path
 
 import pytest
 
@@ -11,16 +11,16 @@ from sm_tools.cleanroom.core.tokens import literal_path
 from sm_tools.cleanroom.shell import rules as shell
 from sm_tools.cleanroom.shell.cleanroom import run
 from sm_tools.repository.core.rust import Kind, typed_tokens
+from sm_tools.shell.checkout import ROOT
 
-REPO = Path(__file__).resolve().parent.parent.parent.parent
-FIXTURES = REPO / "tools/cleanroom/rule_fixtures"
+FIXTURES = ROOT / "tools/cleanroom/rule_fixtures"
 PACKAGE = '[package]\nname = "demo"\nedition.workspace = true\n\n'
 LINTS = "[lints]\nworkspace = true\n\n"
 MIN_FIXTURES = 70
 
 
 def tags(root: Path, policy: rules.Policy | None = None) -> list[str]:
-    found = shell.check(root, policy or shell.load_policy(REPO))
+    found = shell.check(root, policy or shell.load_policy(ROOT))
     return [finding.text() for finding in found]
 
 
@@ -69,7 +69,7 @@ def member(root: Path, section: str, deps: str) -> None:
 
 
 def pinned(name: str) -> str:
-    text = (REPO / "Cargo.toml").read_text(encoding="utf-8")
+    text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
     return next(
         line for line in text.splitlines() if line.startswith(f"{name} = ")
     )
@@ -188,7 +188,7 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
     _ = (tests / "other_spec.rs").write_text(
         spec.replace("demo", "other"), encoding="utf-8"
     )
-    policy = shell.load_policy(REPO)
+    policy = shell.load_policy(ROOT)
     found = tags(demo, policy)
     assert refused(found, "include-path")
     assert refused(found, "vector-read")
@@ -203,7 +203,7 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
 def test_the_command_reports_and_fails_on_findings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.chdir(REPO)
+    monkeypatch.chdir(ROOT)
     clean, failed_clean = run(["check", str(FIXTURES / "clean")])
     found, failed = run(["check", str(FIXTURES / "lints-key__missing")])
     assert (clean, failed_clean) == ("rules: 0 findings\n", False)
