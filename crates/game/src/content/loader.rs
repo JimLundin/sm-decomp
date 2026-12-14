@@ -313,6 +313,12 @@ fn version_plan(
             })
             .collect::<Result<_, ContentFault>>()?,
         population: population(version),
+        places_ceres_haze: matches!(
+            version.setup,
+            world::RoomSetup::CeresHaze
+                | world::RoomSetup::CeresHazeDoorShut { .. }
+                | world::RoomSetup::CeresRidleyHaze
+        ),
         setup: version
             .setup
             .closing_anchor()

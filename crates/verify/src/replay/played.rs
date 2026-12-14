@@ -1170,6 +1170,15 @@ impl<'a> Run<'a> {
         actual: &mut Vec<Observation>,
     ) -> Result<(), Outcome> {
         let current = frame.current;
+        if matches!(
+            frame.place,
+            ("chain-any-0001-DF45", 0 | 325) | ("chain-any-0005-E06B", 179)
+        ) {
+            expected.push(super::shaft_entry::expected_haze(current)?);
+            actual.push(super::shaft_entry::haze_field(
+                self.state.passage.room.entry.haze,
+            ));
+        }
         let load = platform::room_load_left(current)?;
         if retiring_return && load.is_none() {
             if !finished(current) {

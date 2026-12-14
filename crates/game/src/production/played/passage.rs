@@ -7,7 +7,6 @@ use player::PlayerReport;
 use render::Palettes;
 use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, RoomMusic, Scene};
 use rooms::loader::{LoadTurn, PlayRoom, RoomLoad, RoomLoadEvent, RoomVersion};
-use rooms::shaft_entry::door::RoomSetup;
 use types::{Pair, Parts};
 
 pub const NO_MUSIC_NAMED: RoomMusic = RoomMusic {
@@ -352,7 +351,6 @@ impl super::State {
             run: &self.progress,
             stage: self.station.stage,
         };
-        let ridley_beaten = self.progress.defeated[types::Area::Ceres][types::BossKind::MainBoss];
         let passage = &mut self.passage;
         let mut enemy_tiles = None;
         let taken = load(
@@ -360,14 +358,10 @@ impl super::State {
             (&mut passage.room, &mut passage.map_room),
             (palette, random),
             &content.ceres_colours,
-            |room, destination, sealing| {
+            |room, destination| {
                 let version = room_loading::version(&content.rooms.world, destination)
                     .ok_or(Fault::Load(LoadFault::Room(through)))?;
-                let setup = shaft_entry::Setup {
-                    room: version.setup,
-                    ridley_beaten,
-                };
-                room.entry.fetched(setup, sealing).map_err(Fault::Load)?;
+                room.entry.fetched().map_err(Fault::Load)?;
                 super::room_video::show_affine(&mut room.entry);
                 enemy_tiles = Some(&version.door_enemy_tiles);
                 Ok(())
@@ -390,7 +384,7 @@ pub fn load(
     (room, map): (&mut Room, &mut hud::Room),
     (palette, random): (&mut Palettes, &mut shared_random::RandomSequence),
     ceres_colours: &actors::ceres::PopulationColourSets,
-    set_up: impl FnOnce(&mut Room, RoomVersion, Option<RoomSetup>) -> Result<(), Fault>,
+    set_up: impl FnOnce(&mut Room, RoomVersion) -> Result<(), Fault>,
 ) -> Result<Taken, Fault> {
     let mut held = StationActors::empty();
     let mut placing = None;
@@ -419,7 +413,6 @@ pub fn load(
         )
         .map_err(Fault::RoomLoad)?;
     let mut taken = Taken::default();
-    let mut setup = None;
     for event in events {
         match event {
             RoomLoadEvent::RoomBuilt(destination) => {
@@ -432,7 +425,9 @@ pub fn load(
             RoomLoadEvent::Uploads { tileset, .. } => {
                 taken.uploads = Some(data::id::TilesetId(tileset.0));
             }
-            RoomLoadEvent::SetUp(given) => setup = Some(given),
+            event @ (RoomLoadEvent::SetUp(_) | RoomLoadEvent::Haze(_)) => {
+                room.entry.accept_setup(event).map_err(Fault::Load)?;
+            }
             RoomLoadEvent::LetGo(_)
             | RoomLoadEvent::StartPlaced { .. }
             | RoomLoadEvent::CapBehindHer(_)
@@ -440,7 +435,7 @@ pub fn load(
         }
     }
     if let Some(destination) = taken.version {
-        set_up(room, destination, setup)?;
+        set_up(room, destination)?;
     }
     if let Some(placing) = placing {
         taken.placing(placing, held, &room.entry.view)?;

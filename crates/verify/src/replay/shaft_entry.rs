@@ -99,13 +99,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
             matrix: [scale_x, shear_x, shear_y, scale_y],
             centre: [centre_x, centre_y],
         },
-        haze: if program(wram, &[0xdeeb, 0xdefa, 0xdefe])? {
-            Haze::Red
-        } else if program(wram, &[0xded3, 0xdee2, 0xdee6])? {
-            Haze::Ordinary
-        } else {
-            Haze::Absent
-        },
+        haze: observed_haze(wram)?,
         view: View {
             hud: view.hud,
             select: view.transform.select,
@@ -145,6 +139,24 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
             rotation: view.rotation,
         },
     })
+}
+
+fn observed_haze(wram: &[u8]) -> Result<Haze, Outcome> {
+    Ok(if program(wram, &[0xdeeb, 0xdefa, 0xdefe])? {
+        Haze::Red
+    } else if program(wram, &[0xded3, 0xdee2, 0xdee6])? {
+        Haze::Ordinary
+    } else {
+        Haze::Absent
+    })
+}
+
+pub(super) fn haze_field(haze: Haze) -> Observation {
+    part("haze", canonical::to_bytes(&haze))
+}
+
+pub(super) fn expected_haze(record: &FrameRecord) -> Result<Observation, Outcome> {
+    observed_haze(&record.wram).map(haze_field)
 }
 
 fn part(name: &str, bytes: Vec<u8>) -> Observation {
@@ -280,7 +292,7 @@ pub(super) fn fields(
             "placement",
             canonical::to_bytes(&placement(state.placement)),
         ),
-        part("haze", canonical::to_bytes(&state.haze)),
+        haze_field(state.haze),
     ])
 }
 
@@ -306,7 +318,7 @@ pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
             "placement",
             canonical::to_bytes(&placement(state.placement)),
         ),
-        part("haze", canonical::to_bytes(&state.haze)),
+        haze_field(state.haze),
     ])
 }
 
