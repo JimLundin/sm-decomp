@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from queue import Queue
 from typing import BinaryIO
-lazy from collections.abc import Mapping
+lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
@@ -411,7 +411,7 @@ def test_prune_keeps_the_build_during_failed_ci_checks(
     target = landed / "target"
 
     def fail_checks(
-        *arguments: str, cwd: Path | None, env: Mapping[str, str]
+        arguments: Sequence[str], *, cwd: Path | None, env: Mapping[str, str]
     ) -> int:
         assert cwd == landed
         assert not env
@@ -421,7 +421,7 @@ def test_prune_keeps_the_build_during_failed_ci_checks(
         return 17
 
     fixture.monkeypatch.setattr(steps, "check_environment", dict)
-    fixture.monkeypatch.setattr(steps, "streamed", fail_checks)
+    fixture.monkeypatch.setattr(steps, "stream_checks", fail_checks)
     assert steps.checks("/standards", cwd=landed) == 17
     assert run(("prune",)) == 0
     assert not target.exists()
