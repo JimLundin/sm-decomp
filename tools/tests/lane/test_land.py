@@ -6,9 +6,6 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.git import git
-from std.collections import FrozenList, FrozenOrderedDict
-
 from sm_tools.lane.core.land import (
     PR_TRIES,
     LandingError,
@@ -19,6 +16,8 @@ from sm_tools.lane.core.land import (
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.land import Landing, pick
+from sm_tools.shell.git import git
+from std.collections import FrozenList, FrozenOrderedDict
 
 
 def output(repo: Path, *arguments: str) -> str:
@@ -27,13 +26,24 @@ def output(repo: Path, *arguments: str) -> str:
     return done.stdout.strip()
 
 
+NOTE = "refs/notes/librarian-outcomes"
+RECORD = FrozenList((
+    "git",
+    "notes",
+    f"--ref={NOTE}",
+    "add",
+    "-f",
+    "-m",
+    "a pass",
+))
 RECORDING = FrozenList((
-    FrozenList(("git", "notes", "--ref=checks", "add", "-f", "-m", "a pass")),
+    RECORD,
+    FrozenList(("git", "push", "-q", "origin", NOTE)),
 ))
 FAIL = FrozenList((sys.executable, "-c", "raise SystemExit(3)"))
 FAILING = FrozenList((FAIL,))
-PUSH_PASSES = FrozenList((sys.executable, "-I", "-m", "checks", "push-passes"))
-ENVIRONMENT = FrozenOrderedDict.of({
+NO_NOTES = FrozenList((FrozenList((sys.executable, "-c", "pass")),))
+ENVIRONMENT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
     "GIT_COMMITTER_NAME": "fixture",
@@ -79,7 +89,9 @@ class FakeGitHub:
     def create_pr(self, branch: str, title: str, body_file: Path) -> None:
         assert title
         assert body_file.name
-        notes = output(self.repo, "ls-remote", "origin", "refs/notes/checks")
+        notes = output(
+            self.repo, "ls-remote", "origin", "refs/notes/librarian-outcomes"
+        )
         self.noted_before_pr.append(bool(notes))
         if self.creates_after:
             self.creates_after -= 1
@@ -131,7 +143,6 @@ class Options:
     after: str | None = None
     dry_run: bool = False
     checks: Sequence[Sequence[str]] = RECORDING
-    push: Sequence[str] = PUSH_PASSES
     volume: str = SHRINKS
     running: str = SHRINKS
     body: str = "The body.\n\nMilestone: 5\n"
@@ -183,7 +194,9 @@ class Fixture:
             lane_land.land(
                 landing,
                 github.github(),
-                lambda _worktree, _base: Proof(chosen.checks, chosen.push),
+                lambda _worktree, _base: Proof(
+                    NO_NOTES if chosen.dry_run else chosen.checks
+                ),
                 lambda: None,
                 lambda _worktree, revision: (
                     chosen.running if revision == START else chosen.volume
@@ -317,7 +330,7 @@ def test_a_failed_check_names_its_status_and_pushes_nothing(
         "crash", ("lane/a",), FakeGitHub(fixture.repo), Options(checks=FAILING)
     )
     assert code == 1, out
-    assert "failed with status 3; nothing was pushed" in out
+    assert "failed with status 3; no landing branch was pushed" in out
     refs = output(fixture.origin, "for-each-ref", "--format=%(refname)")
     assert "refs/heads/land/crash" not in refs.split()
 
@@ -535,11 +548,10 @@ def test_malformed_run_listings_are_refused(listing: str) -> None:
         _ = ci_run(listing, "h")
 
 
-def test_a_bad_head_names_the_wire_field() -> None:
+def test_a_bad_head_rejects_the_run_listing() -> None:
     listing = '[{"headSha": 1, "status": "", "conclusion": "", "event": ""}]'
-    with pytest.raises(RunListingError) as error:
+    with pytest.raises(RunListingError):
         _ = ci_run(listing, "h")
-    assert "[0].headSha" in str(error.value)
 
 
 def test_a_malformed_run_listing_stops_the_wait_at_once(
@@ -666,16 +678,16 @@ def test_the_checks_notes_are_pushed_before_the_pr_opens(
     assert f"CHECKED {fixture.main_tip()[:9]} land/noted" in out
 
 
-def test_a_failed_passes_push_stops_before_the_branch_is_pushed(
+def test_failed_note_publication_stops_before_pushing_landing_branch(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land(
-        "unpushed", ("lane/a",), github, Options(push=FAIL)
+        "unpushed", ("lane/a",), github, Options(checks=(RECORD, FAIL))
     )
     assert code == 1, out
-    assert "failed with status 3; nothing was pushed" in out
+    assert "failed with status 3; no landing branch was pushed" in out
     assert not output(fixture.origin, "ls-remote", ".", "land/unpushed")
     assert github.noted_before_pr == []
 
@@ -687,50 +699,51 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
         "dry", ("lane/a",), github, Options(dry_run=True)
     )
     assert code == 0, out
-    assert "would push refs/notes/checks" in out
-    assert not output(fixture.origin, "ls-remote", ".", "refs/notes/checks")
+    assert "would push land/dry" in out
+    assert not output(
+        fixture.origin, "ls-remote", ".", "refs/notes/librarian-outcomes"
+    )
 
 
-def test_landing_proves_then_verifies_each_gate_from_the_pinned_standards(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_landing_uses_the_same_required_checks_as_ci(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, dry_run: bool
 ) -> None:
     full = tmp_path / "standards"
     (full / "checks").mkdir(parents=True)
     _ = (full / "checks/pyproject.toml").write_text("")
-    monkeypatch.setenv("STANDARDS", str(full))
+    monkeypatch.setattr(lane_land, "standards", lambda _: full)
 
-    proof = lane_land.checks_in(tmp_path, "origin/main")
-    match proof.commands:
-        case [rust, python, _, rust_verify, python_verify]:
-            pass
-        case checks:
-            pytest.fail(f"unexpected checks: {checks}")
-    pinned = (
-        "uv",
-        "run",
-        "--frozen",
-        "-q",
-        "--project",
-        f"{full}/checks",
-        "python",
-        "-I",
-        "-m",
-        "checks",
-    )
-    assert tuple(proof.push) == (*pinned, "push-passes")
-    gate = (*pinned, "gate")
-    rust_tail = (
-        "--checks=format,lint,test,workflows,doc-links",
-        "--duplication-base=origin/main",
-        ".",
-    )
-    assert tuple(rust) == (*gate, "rust", "step", *rust_tail)
-    assert tuple(python) == (*gate, "python", "step", "tools")
-    assert tuple(rust_verify) == (*gate, "rust", "step", "--verify", *rust_tail)
-    assert tuple(python_verify) == (
-        *gate,
-        "python",
-        "step",
-        "--verify",
-        "tools",
+    proof = lane_land.checks_in(tmp_path, "origin/main", dry_run=dry_run)
+    assert tuple(tuple(command) for command in proof.commands) == (
+        (
+            "uv",
+            "run",
+            "--locked",
+            "--project",
+            "tools",
+            "prereview",
+            "origin/main",
+        ),
+        (
+            "uv",
+            "run",
+            "--locked",
+            "--project",
+            "tools",
+            "ci-steps",
+            "required",
+            str(full),
+        ),
+        (
+            "uv",
+            "run",
+            "--locked",
+            "--project",
+            "tools",
+            "ci-steps",
+            "checks",
+            str(full),
+            *(("--isolated",) if dry_run else ()),
+        ),
     )

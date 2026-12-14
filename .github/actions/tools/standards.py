@@ -9,7 +9,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-REPOSITORY = "https://github.com/JimLundin/standards"
+REPOSITORY = "https://github.com/orchestra-dev/standards.git"
 
 
 def pinned() -> str:

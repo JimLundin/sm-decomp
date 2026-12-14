@@ -6,16 +6,21 @@ from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
-from checks.runtime.process import output
-from standards_rust.gates.rust import read_metadata
-from standards_rust.rules.cargo import relative, workspace
+from standards_rust.rules.cargo import (
+    MetadataPayload,
+    metadata_of,
+    relative,
+    workspace,
+)
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.decode import decoded_json
 lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
 from sm_tools.repository.core.files import pinned, tagged, wrong_scc
 from sm_tools.repository.shell.cargo_graph import read_graph
-from sm_tools.shell.decoding import command_text
+from sm_tools.shell.decoding import command_text, decoded
+from sm_tools.shell.process import output
 lazy from sm_tools.repository.core.cargo_graph import Graph
 lazy from sm_tools.repository.core.files import Counts, Repository
 
@@ -118,7 +123,12 @@ def cargo_metadata(root: Path, *options: str) -> str:
 
 
 def metadata(root: Path, *options: str) -> CargoMetadata:
-    return read_metadata(cargo_metadata(root, *options))
+    payload = decoded_json(
+        cargo_metadata(root, *options), schema=MetadataPayload
+    )
+    return decoded(
+        metadata_of(payload), f"cargo metadata in {root}", SystemExit
+    )
 
 
 def graph(root: Path, *, locked: bool = True) -> Graph:
@@ -134,10 +144,10 @@ def inventory(
     members = metadata(root, "--locked", "--no-deps")
     packages = FrozenList(workspace(members))
     tests = FrozenList(
-        relative(target.source, str(root))
+        relative(target.source, root=str(root))
         for package in members.packages
         for target in package.targets
-        if "test" in target.kinds and target.source is not None
+        if "test" in target.kinds
     )
     regular = FrozenList(
         path

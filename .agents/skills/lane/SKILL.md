@@ -54,49 +54,26 @@ role skill your brief names. For engineering work, follow the task route in AGEN
 
 ## Prove it
 
-- Each check runs once (MODEL §1 decision 39), and the full proof runs at landing, on the
-  combined tree. A lane runs only the narrow checks its change touches, from the top of its
-  worktree:
-
-  ```sh
-  gate() { uv run --frozen -q --project "$STANDARDS/checks" python -I -m checks gate "$@"; }
-  gate rust step --affected --checks=format,lint,test,workflows,doc-links .
-  gate rust step --checks=format,lint,test,workflows,doc-links --suite=NAME .
-  uv run --locked --project tools prereview origin/main
-  ```
-
-  `--affected` runs nothing: it names the packages and suites without a pass. `--suite=NAME`
-  runs the named checks, where a package with a recorded pass prints `passed (recorded)`, and
-  that one suite; `--checks= --suite=NAME` runs the suite alone. Run each affected suite this
-  way. Run the Python gate (`gate python step tools`) when `tools/`
-  changed, and run the affected crates' tests and replay cases below. Run played runs or faults only
-  when the change touches them. Every lane also runs:
-  - prereview against its base, which takes seconds and holds spec and decode lines to 100
-    columns;
+- A lane runs the narrow checks its change touches. From the worktree root, run
+  `uv run --locked --project tools ci-steps part .`
+  for the Rust part or use `part tools` for the Python part. The runner reuses the passes
+  that Librarian has recorded for the same inputs. Run affected crate tests and replay
+  cases directly when iterating. Every lane also runs:
+  - `uv run --locked --project tools prereview BASE` against its base, which takes seconds
+    and holds spec and decode lines to 100 columns;
   - when it changes `crates/game` or `crates/clean/types`, the `game-boundary` and `mechanisms`
-    suites, which take seconds. Game holds only its platform, and every module of `types` is in
-    the shared-mechanism list
-    ([PROCESS](../../../docs/cleanroom/PROCESS.md#one-engine-built-from-shared-mechanisms));
-  - each required witness whose code reads an item the lane changed. The witnesses are the
-    names in `crates/verify/required-witnesses.toml`; one lives in the module its name gives
-    (`replay::movement_touchdown::tests::…` in `crates/verify/src/replay/movement_touchdown`).
-    Grep those modules for each type, field and function the lane changed, for example
-    `grep -rlw World crates/verify/src/replay`, and run each match by its exact name:
-    `uv run --locked --project tools run witnesses NAME`. The tool takes
-    one name, or none for all of them. `--affected` names only the whole replay suite here.
+    checks. Game holds only its platform, and every module of `types` is in the
+    [shared-mechanism list](../../../docs/cleanroom/PROCESS.md#one-engine-built-from-shared-mechanisms);
+  - each required witness whose code reads an item the lane changed. The witnesses are
+    listed in `crates/verify/required-witnesses.toml` and run by exact name with
+    `uv run --locked --project tools run witnesses NAME`.
 
   `lane worktree add` fetches the checkout for `$STANDARDS`, pinned in `tools/pyproject.toml`.
   A stacked branch runs prereview against the branch it builds on. A gated lane hands its
   narrow-proved head to the gate, takes the fixes in and runs the checks those fixes touch.
-- The landing runs the full proof: the Rust runner's format, lint and test units of each package,
-  the workflow and doc-link units, then the suites of `checks.toml` (the shared Rust
-  comment check, dependency, crate, copy, literal, game-boundary, mechanism, clean-room and progress
-  report checks, the planted faults' manifest, the adjusted
-  vectors, the engine's size, the replay baseline with its required played witnesses, the
-  content tests and the full fault run), and the Python runner. Each pass is a note on
-  refs/notes/checks, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI
-  reuses the pass. The ROM suites' runners read the installed replay data themselves
-  ([BUILDING](../../../docs/BUILDING.md)).
+- Landing and CI verify the Rust and Python parts and command checks from `checks.toml`.
+  Both run `ci-steps required` for the source guards and the fresh fixture-backed replay
+  baseline, required witnesses, content tests, and faults. See [BUILDING](../../../docs/BUILDING.md).
 - Hand the branch over as it is when `git merge-tree --write-tree origin/main HEAD` exits 0: the
   landing picks it onto `main`. Rebase only to resolve a conflict it names, then run the narrow
   checks again.

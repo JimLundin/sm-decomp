@@ -60,7 +60,7 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    Exact encoding is byte layout in the console's memory; an order, overflow or drop is behaviour,
    so report it as a finding for a round.
 6. **Register and validate.** Update the report's model/provider mapping, then run the narrow checks
-   ([lane](../lane/SKILL.md#prove-it)): `--affected`, the affected suites, crate tests with `cargo
+   ([lane](../lane/SKILL.md#prove-it)): the relevant part or checks, crate tests with `cargo
    test -p <crate>`, the affected replay cases, prereview against your base and each required
    witness whose code reads an item you changed, and the `game-boundary` and `mechanisms`
    suites. Run the played runs and the faults only when your change touches them. Report that

@@ -1,7 +1,7 @@
-name: Python tools
+name: Repository tools
 description: >-
-  Checks out the pinned standards. Installs its uv and Python pins. Exports STANDARDS and the
-  standards' tool pins.
+  Checks out the pinned standards. Installs its uv, Python and Node pins. Exports STANDARDS and
+  the standards' tool pins.
 runs:
   using: composite
   steps:
@@ -14,3 +14,7 @@ runs:
         python-version: ${{ env.PYTHON }}
         enable-cache: true
         cache-dependency-glob: tools/uv.lock
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      with:
+        node-version: ${{ env.NODE }}
+        package-manager-cache: false

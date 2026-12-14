@@ -4,10 +4,9 @@ import shlex
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from subprocess import CompletedProcess
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from checks.runtime import process
-from checks.runtime.git import git
 from std.collections import FrozenList
 
 from sm_tools.ci.core.replay_selection import (
@@ -24,9 +23,10 @@ from sm_tools.ci.core.witnesses import failures
 from sm_tools.ci.shell import check_replay_transition, witnesses
 from sm_tools.ci.shell.replay_data import check_cache
 from sm_tools.core.engine_runner import BuildRequest, failed_line
-from sm_tools.shell import run_context
+from sm_tools.shell import process, run_context
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import Job, JobResult, publish
+from sm_tools.shell.git import git
 from sm_tools.shell.replay_binary import replay_build, verify_package
 
 
@@ -80,7 +80,7 @@ def reproduction(name: str, extra: Sequence[str], *, raw: bool) -> str:
     ))
 
 
-def output(result: process.CompletedProcess[bytes]) -> int:
+def output(result: CompletedProcess[bytes]) -> int:
     _ = sys.stdout.write(result.stdout.decode("utf-8", errors="replace"))
     _ = sys.stderr.write(result.stderr.decode("utf-8", errors="replace"))
     return result.returncode

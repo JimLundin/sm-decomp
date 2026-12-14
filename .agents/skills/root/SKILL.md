@@ -179,17 +179,15 @@ without a pass (MODEL §1 decision 39).
    grows the engine; land shrinking changes first. It also stops when the body has no
    `Milestone:` line, when the milestone's description has no start line, and when a
    `Milestone: none` landing changes the engine. A dry run prints the same lines.
-2. It runs the full proof there, from the pinned standards: the Rust and Python runners,
-   prereview against the landing's base, then both runners with `--verify`. A unit already
-   passed on the same inputs prints `passed (recorded)`. It stops before any push when a command
-   fails, so a batch whose checks fail is found from the runners' lines, before CI.
-3. It pushes refs/notes/checks with the pinned standards' `checks push-passes`, then land/NAME,
-   then opens its PR, retrying `gh pr create`, and stops when no PR opens. When another runner's
-   notes push wins the race, `push-passes` fetches origin's notes, merges them into its own and
-   pushes again, up to 3 tries. CI verifies the head against the notes and runs only the units
-   without a pass. The tool waits for that run, polling through gh and fetch failures until it
-   times out, then fast-forwards `main` to the head. `tuner report gate` reads the run's job
-   times.
+2. It runs prereview against the landing's base, then `ci-steps required` to run the source
+   guards and the fixture-backed replay, content, and fault checks. The pinned standards'
+   `checks run` reuses or records passes for the configured source checks and publishes
+   them, then `checks verify` verifies the proof. A dry run uses an isolated checkout and
+   notes remote for the standards run.
+3. It pushes land/NAME, opens its PR, and waits for CI at that head, polling through gh and
+   fetch failures until the timeout. CI verifies the source passes and runs the fixture
+   checks fresh. After CI passes, it fast-forwards `main` to the head. `tuner report gate`
+   reads the run's job times.
 4. It removes the worktree, local branch and remote branch of each lane and of the landing once
    all their commits are on `main`, by hash or as the same patch. A worktree stays when it has
    uncommitted changes or ignored files other than `target/` and Python caches, and so does a

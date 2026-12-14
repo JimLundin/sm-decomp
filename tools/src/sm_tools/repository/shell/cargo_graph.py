@@ -13,7 +13,7 @@ class IncompleteGraphError(ValueError):
 
 
 def read_graph(source: str) -> Graph:
-    found = decoded_json(source, MetadataPayload)
+    found = decoded_json(source, schema=MetadataPayload)
     match graph_of(decoded(found, "cargo metadata")):
         case Ok(graph):
             return graph

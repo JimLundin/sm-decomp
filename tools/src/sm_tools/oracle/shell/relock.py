@@ -8,9 +8,9 @@ import zipfile
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
+from subprocess import DEVNULL, STDOUT
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from checks.runtime.process import DEVNULL, STDOUT, output, streamed
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from std.collections import OrderedSet
 
@@ -69,6 +69,7 @@ from sm_tools.oracle.core.relock import (
 from sm_tools.repository.core.data import MovieSeeds
 from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.process import output, streamed
 
 LOCK = ROOT / "scenarios/locks/lsnes.toml"
 MOVIE_TABLES = ROOT / "movies"

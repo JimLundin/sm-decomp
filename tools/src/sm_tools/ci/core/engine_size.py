@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from itertools import islice
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList, FrozenOrderedSet, totals
+from std.collections import FrozenList, FrozenOrderedSet
 
 SECTION_HEADER_BYTES = 64
 LISTED = 10
@@ -174,7 +174,10 @@ def by_size(row: tuple[str, int]) -> tuple[int, str]:
 
 
 def by_crate(found: Sequence[Function]) -> FrozenList[tuple[str, int]]:
-    sized = totals(found, by=crate_of, of=lambda item: item.size)
+    sized: dict[str, int] = {}
+    for item in found:
+        owner = crate_of(item)
+        sized[owner] = sized.get(owner, 0) + item.size
     return FrozenList(sorted(sized.items(), key=by_size))
 
 

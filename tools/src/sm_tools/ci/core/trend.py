@@ -7,6 +7,7 @@ from std.collections import FrozenList
 
 FIGURES = "figures"
 LINE = re.compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")
+FIGURES_REF = "refs/notes/checks"
 RECORD = "\x1e"
 TREND_COMMITS = 100
 LEVELS = "▁▂▃▄▅▆▇█"

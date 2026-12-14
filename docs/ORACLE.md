@@ -324,7 +324,7 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass "pass:$pass" -
   `pads/<row>.pads`. These remain independent source assets;
   indexed replay declares which seed and input formats its admission supports.
 - **The replay data** holds the lockstep record cache under `cache/` and the native fixtures
-  under `native/`, one asset pinned by `ASSET` and `ASSET_SHA256` in
+  under `native/`, one asset pinned by `ASSET`, `ASSET_SHA256`, and `FILE_MANIFEST_SHA256` in
   the [replay data pins](../tools/src/sm_tools/ci/core/replay_data.py).
   `uv run --locked --project tools replay-data fetch ROM DEST` installs it. The cache retains
   independent recorded rows and watched causal traces.
@@ -334,6 +334,8 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass "pass:$pass" -
   the selected case, never silently skips it.
   `replay-data pack` makes a new asset from a new cache or fixture; a new asset is a commit
   that repins it.
+- `replay-data pack` reports the encrypted asset's `name` and `sha256`, and the `files`
+  digest of its canonical extracted-file manifest. Update all three source pins for a new asset.
 - Only the root uploads (`timeout 600 gh release upload ci-data FILE`). Nothing unencrypted and
   ROM-derived is ever committed or uploaded; logs carry ids, frames, field names and hashes.
 

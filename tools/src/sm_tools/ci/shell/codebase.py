@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import cast
 lazy from collections.abc import Sequence
 
-from checks.runtime.process import output
 from markdown_it import MarkdownIt
 from std.collections import FrozenList
 
@@ -28,6 +27,7 @@ from sm_tools.repository.shell.progress import (
     read_progress,
 )
 from sm_tools.shell.decoding import command_text
+from sm_tools.shell.process import output
 from sm_tools.shell.repository_data import ReceiptRow, read
 lazy from sm_tools.ci.core.trend import Point
 lazy from sm_tools.repository.core.data import RunnerReceipt

@@ -1,48 +1,49 @@
 import io
 import os
 import sys
+import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-lazy from collections.abc import Sequence
+from typing import Annotated
+lazy from collections.abc import Mapping, Sequence
 
-from checks.runtime.process import output, streamed
+from pydantic import Field
 from std.collections import FrozenList
 from std.decode import decoded_json
 from std.result import Err, Ok
-from std.schema import camel, keyed
 
 from sm_tools.ci.core.steps import (
-    LANGUAGES,
+    GUARDS,
+    NIGHTLY_TESTS,
+    PROOF_OVERRIDES,
     RECEIPTS,
-    SCHEDULED,
+    REPLAY,
+    TOOLS,
     USAGE,
+    VERIFY_ERROR,
     Artifact,
     Cache,
     Unit,
     checks_command,
-    gate_command,
+    duplication_command,
     latest_receipts,
-    project_arguments,
+    missing_checks,
     reproduce,
-    runs_ignored_tests,
     stale_caches,
-    verified,
-    verify_error,
 )
-from sm_tools.ci.shell.replay_data import supplied
+from sm_tools.ci.shell.check_output import stream_checks
+from sm_tools.ci.shell.replay_data import installed, supplied, verified_inputs
 from sm_tools.shell.decoding import decoded, json_bytes
+from sm_tools.shell.process import output, streamed
+from sm_tools.shell.worktree_lock import build_lock
 
-STEP = "step"
-VERIFY = "--verify"
 
-
-@keyed(camel)
 @dataclass(frozen=True, slots=True)
 class CacheRecord:
     id: int
     key: str
-    created_at: str
+    created_at: Annotated[str, Field(alias="createdAt")]
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,73 +77,222 @@ def appended(name: str, text: str) -> None:
 
 
 def unit_of(line: str) -> Unit | None:
-    match decoded_json(line, Unit):
+    match decoded_json(line, schema=Unit):
         case Ok(unit):
             return unit
         case Err():
             return None
 
 
-def units(log: str) -> FrozenList[Unit]:
-    return FrozenList(
-        unit
-        for line in log.splitlines()
-        if line.startswith("{") and (unit := unit_of(line)) is not None
-    )
+def check_environment() -> dict[str, str]:
+    environment = dict(os.environ)
+    if any(environment.get(name) for name in ("GH_TOKEN", "GITHUB_TOKEN")):
+        return environment
+    try:
+        found = output("gh", "auth", "token")
+    except FileNotFoundError:
+        return environment
+    if found.returncode == 0 and (token := found.stdout.decode().strip()):
+        environment["GH_TOKEN"] = token
+    return environment
 
 
-def verify_log(language: str) -> str:
-    project = project_arguments(language, variable("RUST_CHECKS"), None)
-    command = gate_command(
-        variable("STANDARDS"), language, (STEP, VERIFY), project
+def verified_checks(
+    standards: str, environment: Mapping[str, str], *, cwd: Path | None = None
+) -> int | None:
+    units: list[Unit | None] = []
+
+    def collect(line: str) -> None:
+        if line.startswith("{"):
+            units.append(unit_of(line))
+
+    status = stream_checks(
+        checks_command(standards, "verify"),
+        cwd=cwd,
+        env=environment,
+        on_line=collect,
     )
-    done = output(*command)
-    log = (done.stdout + done.stderr).decode("utf-8", errors="replace")
-    print(log, end="")
-    error = verify_error(language, done.returncode, units(log))
-    if error is not None:
-        raise SystemExit(error)
-    return log
+    return missing_checks(units, status=status)
 
 
 def verify() -> int:
-    if variable("TIER") != STEP:
-        appended("GITHUB_OUTPUT", SCHEDULED)
-        return 0
-    logs = "".join(verify_log(language) for language in LANGUAGES)
-    _ = temp("verify.jsonl").write_text(logs, encoding="utf-8")
-    appended("GITHUB_OUTPUT", verified(units(logs)).outputs())
+    with build_lock(Path.cwd()):
+        missing = verified_checks(variable("STANDARDS"), check_environment())
+    if missing is None:
+        _ = sys.stderr.write(f"{VERIFY_ERROR}\n")
+        return 2
+    appended("GITHUB_OUTPUT", f"missing={missing}\n")
     return 0
 
 
-def gate(language: str) -> int:
-    if runs_ignored_tests(language, variable("RUST_CHECKS")):
-        return supplied(lambda: gated(language))
-    return gated(language)
+def checks(
+    standards: str,
+    *,
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> int:
+    environment = check_environment() if env is None else env
+    with build_lock(cwd or Path.cwd()):
+        status = stream_checks(
+            checks_command(standards, "run"), cwd=cwd, env=environment
+        )
+        if status:
+            return status
+        missing = verified_checks(standards, environment, cwd=cwd)
+        if missing is None:
+            _ = sys.stderr.write(f"{VERIFY_ERROR}\n")
+            return 2
+        return int(missing > 0)
 
 
-def gated(language: str) -> int:
-    base = os.environ.get("DUPLICATION_BASE")
-    project = project_arguments(language, variable("RUST_CHECKS"), base)
-    tier = FrozenList(variable("TIER").split())
-    command = gate_command(variable("STANDARDS"), language, tier, project)
-    log = temp(f"{language}.jsonl")
-    with log.open("wb") as saved:
-        status = streamed(*command, stdout=saved)
-    print(log.read_text(encoding="utf-8", errors="replace"), end="")
-    return status
+def check_part(standards: str, part: str) -> int:
+    environment = check_environment()
+    with build_lock(Path.cwd()):
+        return stream_checks(
+            checks_command(standards, "run", part), env=environment
+        )
+
+
+def isolated_checks(standards: str) -> int:
+    with tempfile.TemporaryDirectory(prefix="sm-checks.") as folder:
+        origin = Path(folder) / "notes.git"
+        checkout = Path(folder) / "checkout"
+        _ = streamed("git", "init", "-q", "--bare", str(origin), check=True)
+        _ = streamed(
+            "git",
+            "clone",
+            "-q",
+            "--shared",
+            "--no-tags",
+            ".",
+            str(checkout),
+            check=True,
+        )
+        _ = streamed(
+            "git",
+            "remote",
+            "set-url",
+            "origin",
+            str(origin),
+            cwd=checkout,
+            check=True,
+        )
+        environment = dict(os.environ)
+        _ = environment.pop("GH_TOKEN", None)
+        _ = environment.pop("GITHUB_TOKEN", None)
+        return checks(standards, cwd=checkout, env=environment)
+
+
+def pinned_tool(standards: str, name: str) -> str | None:
+    try:
+        pins = Path(standards, "tools.env").read_text(encoding="utf-8")
+    except OSError, UnicodeError:
+        return None
+    prefix = f"{name}="
+    return next(
+        (
+            line.removeprefix(prefix)
+            for line in pins.splitlines()
+            if line.startswith(prefix)
+        ),
+        None,
+    )
+
+
+def nextest_ready(standards: str, environment: Mapping[str, str]) -> bool:
+    pin = pinned_tool(standards, "NEXTEST")
+    if not pin:
+        print(
+            "NEXTEST is missing from the standards' tool pins", file=sys.stderr
+        )
+        return False
+    found = output("cargo", "nextest", "--version", env=environment)
+    version = found.stdout.decode(errors="replace").split()
+    if found.returncode == 0 and tuple(version[:2]) == ("cargo-nextest", pin):
+        return True
+    _ = sys.stderr.write(
+        f"install cargo-nextest {pin} before running the required checks\n"
+    )
+    return False
+
+
+def duplication(
+    standards: str, base: str | None, *, language: str = "rust"
+) -> int:
+    if pin := pinned_tool(standards, "JSCPD"):
+        cwd = "tools" if language == "python" else None
+        return streamed(
+            *duplication_command(standards, pin, base, language=language),
+            cwd=cwd,
+        )
+    _ = sys.stderr.write("JSCPD is missing from the standards' tool pins\n")
+    return 2
+
+
+def proof_environment(destination: Path) -> dict[str, str]:
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in PROOF_OVERRIDES
+    }
+    environment["SM_REPLAY_DATA"] = str(destination)
+    return environment
+
+
+def nightly_checks(standards: str, base: str, destination: Path) -> int:
+    status = supplied(
+        lambda: streamed(
+            *NIGHTLY_TESTS,
+            env=dict(proof_environment(destination), PROPTEST_CASES="1024"),
+        ),
+        destination=destination,
+    )
+    if status:
+        return status
+    if status := duplication(standards, base):
+        return status
+    if status := duplication(standards, None, language="python"):
+        return status
+    if status := stream_checks(
+        checks_command(standards, "mutate", "tools"),
+        env=check_environment(),
+    ):
+        return status
+    return streamed(
+        "scc",
+        "--exclude-dir",
+        ".git,mutants,mutants.out,mutants.out.old,.stryker-tmp",
+        "--include-ext",
+        "py,pyw",
+        "--no-cocomo",
+        ".",
+        cwd="tools",
+    )
+
+
+def required(standards: str, *, nightly: bool) -> int:
+    destination = installed().resolve()
+    if refusal := verified_inputs(destination):
+        _ = sys.stderr.write(f"{refusal}\n")
+        return 3
+    environment = proof_environment(destination)
+    if not nextest_ready(standards, environment):
+        return 2
+    with build_lock(Path.cwd()):
+        base = variable("DUPLICATION_BASE") or "origin/main"
+        for name in GUARDS:
+            if status := streamed(*TOOLS, name, "origin/main"):
+                return status
+        for arguments in REPLAY:
+            if status := streamed(*TOOLS, "run", *arguments, env=environment):
+                return status
+        return nightly_checks(standards, base, destination) if nightly else 0
 
 
 def summary() -> int:
-    for language in LANGUAGES:
-        results = temp(f"{language}.jsonl")
-        if results.is_file():
-            command = checks_command(
-                variable("STANDARDS"), "summary", str(results)
-            )
-            done = output(*command, capture_stderr=False)
-            print(done.stdout.decode("utf-8", errors="replace"), end="")
-    print(reproduce(variable("GITHUB_SHA"), variable("GITHUB_RUN_ID")))
+    _ = sys.stdout.write(
+        f"{reproduce(variable('GITHUB_SHA'), variable('GITHUB_RUN_ID'))}\n"
+    )
     return 0
 
 
@@ -212,24 +362,48 @@ def prune_caches(family: str, key: str) -> int:
 
 
 def usage() -> int:
-    print(USAGE, file=sys.stderr)
+    _ = sys.stderr.write(f"{USAGE}\n")
     return 2
+
+
+def configured_step(command: str, arguments: Sequence[str]) -> int:
+    match FrozenList(arguments):
+        case [first, *rest] if not first.startswith("--"):
+            standards, flags = first, rest
+        case _:
+            standards, flags = variable("STANDARDS"), arguments
+    match command, flags:
+        case "checks", []:
+            return checks(standards)
+        case "checks", ["--isolated"]:
+            return isolated_checks(standards)
+        case "required", []:
+            return required(standards, nightly=False)
+        case "required", ["--nightly"]:
+            return required(standards, nightly=True)
+        case _:
+            return usage()
 
 
 def main() -> int:
     match FrozenList(sys.argv[1:]):
         case ["verify"]:
-            status = verify()
-        case ["gate", "rust" | "python" as language]:
-            status = gate(language)
+            return verify()
+        case ["part", "." | "tools" as part]:
+            return check_part(variable("STANDARDS"), part)
+        case ["checks" | "required" as command, *arguments]:
+            return configured_step(command, arguments)
+        case ["duplication", *bases] if len(bases) <= 1:
+            return duplication(
+                variable("STANDARDS"), next(iter(bases), "origin/main")
+            )
         case ["summary"]:
-            status = summary()
+            return summary()
         case ["receipts"]:
-            status = receipts()
+            return receipts()
         case ["current"]:
-            status = current()
+            return current()
         case ["prune-caches", family, key]:
-            status = prune_caches(family, key)
+            return prune_caches(family, key)
         case _:
-            status = usage()
-    return status
+            return usage()

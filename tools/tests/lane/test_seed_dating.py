@@ -3,20 +3,20 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.git import git
 from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.lane.shell.worktree import date_since, date_sources
+from sm_tools.shell.git import git
 
 BUILT = 1_000_000_000
 SOURCES = FrozenList(("leaf.rs", "added.rs", "root.rs"))
-EVERYTHING = FrozenOrderedDict.of({
+EVERYTHING = FrozenOrderedDict({
     "leaf.rs": True,
     "added.rs": True,
     "root.rs": True,
 })
-CHANGED = FrozenOrderedDict.of({
+CHANGED = FrozenOrderedDict({
     "leaf.rs": True,
     "added.rs": True,
     "root.rs": False,
@@ -34,7 +34,7 @@ BUILD_CONFIG = FrozenList((
     "clippy.toml",
     "crates/leaf/.clippy.toml",
 ))
-IDENTITY = FrozenOrderedDict.of({
+IDENTITY = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "seed-dating-check",
     "GIT_AUTHOR_EMAIL": "seed-dating-check@localhost",
     "GIT_COMMITTER_NAME": "seed-dating-check",

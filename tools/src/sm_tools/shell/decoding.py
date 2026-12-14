@@ -1,19 +1,29 @@
+from functools import partial
 lazy from collections.abc import Callable
 lazy from pathlib import Path
+lazy from subprocess import CompletedProcess
 
-from std.decode import decoded_json
+from std.decode import decoded_json, decoded_toml
 from std.result import Err, Ok
 from std.schema import Malformed
-lazy from checks.runtime.process import CompletedProcess
 lazy from std.result import Result
 
 
-def json_bytes[T](data: bytes, schema: type[T]) -> Result[T, Malformed]:
+def _utf8(data: str | bytes) -> Result[str, Malformed]:
+    if isinstance(data, str):
+        return Ok(data)
     try:
-        text = data.decode()
+        return Ok(data.decode())
     except UnicodeDecodeError as error:
         return Err(Malformed(message=f"Invalid UTF-8 at byte {error.start}"))
-    return decoded_json(text, schema)
+
+
+def json_bytes[T](data: bytes, schema: type[T]) -> Result[T, Malformed]:
+    return _utf8(data) >> partial(decoded_json, schema=schema)
+
+
+def toml_bytes[T](data: str | bytes, *, schema: type[T]) -> Result[T, Malformed]:
+    return _utf8(data) >> partial(decoded_toml, schema=schema)
 
 
 def decoded[T](

@@ -6,9 +6,6 @@ from pathlib import Path, PurePosixPath
 lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 
 import pytest
-from checks.runtime import process
-from checks.runtime.git import git
-from checks.runtime.process import CalledProcessError, CompletedProcess
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
@@ -43,9 +40,11 @@ from sm_tools.faults.shell.check_mutants import (
     scratch_files,
     sync_tree,
 )
-from sm_tools.shell import repository_data, run
+from sm_tools.shell import process, repository_data, run
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import ArtifactSelectionError
+from sm_tools.shell.git import git
+from sm_tools.shell.process import CalledProcessError, CompletedProcess
 from tests.faults.outcomes import outcome
 
 
@@ -187,7 +186,7 @@ def test_run_faults_uses_the_selectable_runner(
     use_current_cache(tmp_path, monkeypatch)
     raw = (ROOT / MANIFEST).read_bytes()
     loaded = fault_manifest(raw.decode())
-    frozen = FrozenInputs(FrozenOrderedDict.of({ROOT / MANIFEST: raw}))
+    frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
     calls: list[tuple[Path, FrozenInputs, Manifest]] = []
 
     def captured(root: Path) -> FrozenInputs:
@@ -213,7 +212,7 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
 ) -> None:
     monkeypatch.delenv("SM_CACHE", raising=False)
     raw = (ROOT / MANIFEST).read_bytes()
-    frozen = FrozenInputs(FrozenOrderedDict.of({ROOT / MANIFEST: raw}))
+    frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
     made = Build(ROOT, ROOT / "replay", {})
     builds: list[Path] = []
     replays: list[int] = []
@@ -270,7 +269,7 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
 
     def prepare(_root: Path) -> tuple[FrozenInputs, Manifest]:
         raw = (ROOT / MANIFEST).read_bytes()
-        frozen = FrozenInputs(FrozenOrderedDict.of({ROOT / MANIFEST: raw}))
+        frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
         return frozen, fault_manifest(raw.decode())
 
     monkeypatch.setattr(check_mutants, "replay_faults", replaying)
@@ -690,7 +689,7 @@ def fabricated_repository(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def fabricate_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
     def known(_root: Path) -> Coverage:
         return Coverage(
-            FrozenOrderedDict.of({
+            FrozenOrderedDict({
                 "audio/example": ReplayCase(
                     FrozenList(("audio",)), FrozenList()
                 )

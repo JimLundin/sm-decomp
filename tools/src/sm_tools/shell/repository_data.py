@@ -3,13 +3,12 @@ from typing import Annotated, Literal, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
-import std.collections
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import decoded_toml
+from std.decode import closed_record
 from std.record import record
-from std.schema import Length, Pattern, Range
 
+from sm_tools.core.collections import first_duplicate
 from sm_tools.repository.core.data import (
     Admitted,
     Milestone,
@@ -26,14 +25,14 @@ lazy from sm_tools.repository.core.data import BaselineCase, IndexCase
 
 MAX_SEED_INDEX = 2**32 - 1
 
-type Frame = Annotated[int, Range(least=0)]
-type Issue = Annotated[int, Range(least=1)]
-type DomainTag = Annotated[str, Pattern(regex=r"^[A-Z][0-9]+\z")]
-type Named = Annotated[str, Length(least=1)]
+type Frame = Annotated[int, Field(ge=0)]
+type Issue = Annotated[int, Field(ge=1)]
+type DomainTag = Annotated[str, Field(pattern=r"^[A-Z][0-9]+\z")]
+type Named = Annotated[str, Field(min_length=1)]
 
 
 class ReplayBaseline(TypedDict):
-    format: Annotated[int, Range(least=0, most=(1 << 16) - 1)]
+    format: Annotated[int, Field(ge=0, le=(1 << 16) - 1)]
     case: Sequence[BaselineCase]
 
 
@@ -45,7 +44,7 @@ class IndexRow(TypedDict):
 
 
 class ReplayIndex(TypedDict):
-    format: Literal[2]
+    format: Annotated[int, Field(ge=2, le=2)]
     engine_api: Literal["production-v1"]
     observation_schema: Literal["semantic-v1"]
     case: Annotated[Sequence[IndexRow], Field(min_length=1)]
@@ -53,7 +52,7 @@ class ReplayIndex(TypedDict):
 
 @dataclass(frozen=True, slots=True)
 class MilestoneRow(Milestone):
-    ends: Annotated[str, Pattern(regex=r"^[^:]+:[0-9]+\z")]
+    ends: Annotated[str, Field(pattern=r"^[^:]+:[0-9]+\z")]
 
 
 class Domains(TypedDict):
@@ -94,25 +93,27 @@ class MovieProgress:
     admitted: Sequence[AdmittedRow] = ()
 
 
+@closed_record
 @record
 class ResultRow(ReceiptResult):
     pass
 
 
+@closed_record
 @record
 class ReceiptRow(RunnerReceipt):
-    revision: Annotated[str, Pattern(regex=r"^[0-9a-f]{40}\z")]
+    revision: Annotated[str, Field(pattern=r"^[0-9a-f]{40}\z")]
     build: Sequence[ResultRow] = ()
     job: Sequence[ResultRow] = ()
 
 
 class LockRow(TypedDict):
     id: str
-    start: Annotated[str, Pattern(regex=r"^(?:power-on|[^:]+:[0-9]+)\z")]
+    start: Annotated[str, Field(pattern=r"^(?:power-on|[^:]+:[0-9]+)\z")]
 
 
 class ReplayLock(TypedDict):
-    format: Literal[2]
+    format: Annotated[int, Field(ge=2, le=2)]
     row: NotRequired[Sequence[LockRow]]
 
 
@@ -124,7 +125,7 @@ class RepositoryDataError(ValueError):
 def decoded[Document](
     name: object, data: bytes, schema: type[Document]
 ) -> Document:
-    found = decoded_toml(data, schema)
+    found = decoding.toml_bytes(data, schema=schema)
     return decoding.decoded(found, str(name), RepositoryDataError)
 
 
@@ -133,7 +134,7 @@ def read[Document](path: Path, schema: type[Document]) -> Document:
 
 
 def unique_ids(path: Path, ids: Iterable[str]) -> None:
-    repeated = next(iter(std.collections.duplicates(ids)), None)
+    repeated = first_duplicate(ids)
     if repeated is not None:
         message = f"{path}: duplicate id {repeated}"
         raise RepositoryDataError(message)

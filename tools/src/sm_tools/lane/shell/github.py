@@ -1,23 +1,23 @@
 from dataclasses import dataclass
+from typing import Annotated
 
+from pydantic import Field
 from std.decode import decoded_json
-from std.schema import camel, keyed
 
 from sm_tools.lane.core.land import RunListingError, WorkflowRun
 from sm_tools.shell.decoding import decoded
 
 
-@keyed(camel)
 @dataclass(frozen=True, slots=True)
 class Run:
-    head_sha: str
+    head_sha: Annotated[str, Field(alias="headSha")]
     status: str
     conclusion: str
     event: str
 
 
 def ci_run(text: str, head: str) -> WorkflowRun | None:
-    found = decoded_json(text, list[Run])
+    found = decoded_json(text, schema=list[Run])
     runs = decoded(found, "gh run list", RunListingError)
     return next(
         (

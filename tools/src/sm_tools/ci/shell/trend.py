@@ -1,15 +1,14 @@
 lazy from pathlib import Path
 
-from checks.runtime import notes
-from checks.runtime.process import output
 lazy from std.collections import FrozenList
 
 from sm_tools.ci.core.codebase import held_alone
 from sm_tools.ci.core.game_boundary import LEDGER
-from sm_tools.ci.core.trend import RECORD, Figures, history
+from sm_tools.ci.core.trend import FIGURES_REF, RECORD, Figures, history
 from sm_tools.ci.shell.game_boundary import parsed
 from sm_tools.repository.shell.progress import read_admitted, read_progress
 from sm_tools.shell.decoding import command_text
+from sm_tools.shell.process import output
 lazy from sm_tools.ci.core.trend import Point
 
 
@@ -24,7 +23,7 @@ def main_history(root: Path, revision: str) -> FrozenList[Point]:
         "git",
         "log",
         "--first-parent",
-        f"--notes={notes.REF}",
+        f"--notes={FIGURES_REF}",
         f"--format={RECORD}%H%n%N",
         revision,
         cwd=root,

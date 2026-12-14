@@ -5,10 +5,9 @@ use std::path::Path;
 use types::DoorwayId;
 
 #[test]
+#[ignore = "requires the pinned record cache and player ROM"]
 fn shaft_background_carries_across_native_fetch_cuts() {
-    let Ok(cache) = std::env::var("SM_CACHE") else {
-        return;
-    };
+    let cache = std::env::var("SM_CACHE").unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let lock =
         Lock::parse(&std::fs::read_to_string(root.join("scenarios/locks/lsnes.toml")).unwrap())
@@ -31,9 +30,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
     let witnesses = rows.witnesses().unwrap();
     let trace = &witnesses.shaft().unwrap().background;
     let mut background = game::production::played::room_tiles::ShaftBackground::default();
-    let Ok(path) = std::env::var("SM_ROM") else {
-        return;
-    };
+    let path = std::env::var("SM_ROM").unwrap();
     let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
     let effects = &crate::replay::cartridge::from_rom(&rom)
         .unwrap()

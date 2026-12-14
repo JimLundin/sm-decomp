@@ -1,9 +1,9 @@
 import json
+from pathlib import PurePosixPath
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.git import git
-from checks.runtime.process import CompletedProcess, run
+from checks.runtime.process import run
 from standards_rust.rules.cargo import Package
 from std.collections import FrozenOrderedDict
 
@@ -16,6 +16,8 @@ from sm_tools.repository.shell.cargo_graph import (
     read_graph,
 )
 from sm_tools.repository.shell.inventory import worktree_paths
+from sm_tools.shell.git import git
+from sm_tools.shell.process import CompletedProcess
 lazy from sm_tools.repository.core.cargo_graph import Graph
 lazy from sm_tools.repository.core.files import Counts
 
@@ -89,7 +91,8 @@ def test_the_crates_are_the_app_s_normal_and_build_workspace_closure() -> None:
 def test_each_crate_sums_its_own_src_files_only() -> None:
     directories = ("crates/app", "crates/clean/types", "crates/game")
     packages = tuple(
-        Package(path.rsplit("/", 1).pop(), path) for path in directories
+        Package(name=path.rsplit("/", 1).pop(), path=PurePosixPath(path))
+        for path in directories
     )
     measurements: dict[str, tuple[str, Counts]] = {
         path: (
@@ -105,7 +108,7 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
         ("crates/game/src/test_target.rs",),
     )
     lines = counted(files, directories)
-    assert lines == FrozenOrderedDict.of({
+    assert lines == FrozenOrderedDict({
         "crates/app": 0,
         "crates/clean/types": 7,
         "crates/game": 35,
@@ -113,8 +116,8 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
 
 
 def test_the_report_sums_the_binary_and_names_the_change() -> None:
-    now = FrozenOrderedDict.of({"crates/clean/types": 7, "crates/game": 35})
-    was = FrozenOrderedDict.of({"crates/clean/types": 5, "crates/game": 40})
+    now = FrozenOrderedDict({"crates/clean/types": 7, "crates/game": 35})
+    was = FrozenOrderedDict({"crates/clean/types": 5, "crates/game": 40})
     text = report(now, ("e439baad5", was))
     lines = text.splitlines()
     assert "engine change -3 since e439baad5" in lines
@@ -125,20 +128,16 @@ def test_the_report_sums_the_binary_and_names_the_change() -> None:
 
 
 def test_the_change_is_read_back_from_the_report() -> None:
-    now = FrozenOrderedDict.of({"crates/game": 35})
+    now = FrozenOrderedDict({"crates/game": 35})
     assert (
         change(
-            report(
-                now, ("e439baad5", FrozenOrderedDict.of({"crates/game": 30}))
-            )
+            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 30})))
         )
         == 5
     )
     assert (
         change(
-            report(
-                now, ("e439baad5", FrozenOrderedDict.of({"crates/game": 40}))
-            )
+            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 40})))
         )
         == -5
     )
@@ -146,7 +145,7 @@ def test_the_change_is_read_back_from_the_report() -> None:
 
 
 def test_without_a_revision_it_names_the_total_alone() -> None:
-    text = report(FrozenOrderedDict.of({"crates/game": 61_000}), None)
+    text = report(FrozenOrderedDict({"crates/game": 61_000}), None)
     *_, last = text.splitlines()
     assert last == "engine total 61000"
 

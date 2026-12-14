@@ -7,10 +7,9 @@ import shutil
 import sys
 import tarfile
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 lazy from collections.abc import Callable
 
-from checks.runtime.process import streamed
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 lazy from std.result import Result
@@ -36,6 +35,8 @@ from sm_tools.ci.core.replay_data import (
     decrypting,
     downloading,
     encrypting,
+    manifest,
+    manifest_digest,
     no_rom,
     not_the_rom,
     other_format,
@@ -49,6 +50,9 @@ from sm_tools.ci.core.replay_data import (
 )
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.process import streamed
+
+FILE_DIGESTS = "files.sha256"
 
 
 class Arguments(argparse.Namespace):
@@ -64,6 +68,52 @@ class Arguments(argparse.Namespace):
 def sha256(path: Path) -> str:
     with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def file_digests(destination: Path) -> str:
+    entries: list[tuple[PurePosixPath, str]] = []
+    for part in PARTS:
+        for path in (destination / part, *(destination / part).rglob("*")):
+            if not path.is_symlink() and path.is_dir():
+                continue
+            if path.is_symlink() or not path.is_file():
+                raise OSError(path)
+            entries.append((
+                PurePosixPath(path.relative_to(destination)),
+                sha256(path),
+            ))
+    return manifest(entries)
+
+
+def checked_manifest(recorded: str, pins: Pins) -> bool:
+    return bool(recorded) and (
+        pins.files is None or manifest_digest(recorded) == pins.files
+    )
+
+
+def verified_inputs(destination: Path, pins: Pins = PINS) -> str | None:
+    if refusal := current(destination, pins):
+        return refusal
+    rom = destination / ROM_LINK
+    try:
+        if sha256(rom) != pins.rom:
+            return not_the_rom(str(rom))
+    except OSError:
+        return no_rom(str(destination))
+
+    try:
+        recorded = (destination / FILE_DIGESTS).read_text(encoding="utf-8")
+        if (
+            checked_manifest(recorded, pins)
+            and file_digests(destination) == recorded
+        ):
+            return None
+    except OSError, UnicodeError:
+        pass
+    return (
+        f"replay data at {destination} differs from its installation or lacks a file manifest;"
+        " reinstall the pinned replay data with replay-data fetch"
+    )
 
 
 def required(name: str) -> str:
@@ -99,6 +149,22 @@ def normalized(info: tarfile.TarInfo) -> tarfile.TarInfo:
     )
 
 
+def archive_manifest(path: Path) -> str:
+    entries: list[tuple[PurePosixPath, str]] = []
+    with tarfile.open(path, "r:xz") as archive:
+        for member in checked(archive).getmembers():
+            if not member.isfile():
+                continue
+            if (file := archive.extractfile(member)) is None:
+                raise OSError(member.name)
+            digest = hashlib.sha256()
+            with file:
+                while block := file.read(1024 * 1024):
+                    digest.update(block)
+            entries.append((PurePosixPath(member.name), digest.hexdigest()))
+    return manifest(entries)
+
+
 def pack(source: Path, rom: Path, out: Path, pins: Pins = PINS) -> None:
     env = cipher_env(rom, pins.rom)
     out.mkdir(parents=True, exist_ok=True)
@@ -111,8 +177,11 @@ def pack(source: Path, rom: Path, out: Path, pins: Pins = PINS) -> None:
             for part in PARTS:
                 archive.add(source / part, part, filter=normalized)
         asset = out / asset_name(sha256(plain))
+        file_digest = manifest_digest(archive_manifest(plain))
         _ = streamed(*encrypting(str(plain), str(asset)), env=env, check=True)
-    lines = packed(asset.name, sha256(asset), asset.stat().st_size, str(asset))
+    lines = packed(
+        asset.name, sha256(asset), asset.stat().st_size, str(asset), file_digest
+    )
     print("\n".join(lines))
 
 
@@ -143,6 +212,15 @@ def sweep(destination: Path, replaced: Path) -> None:
             and path.resolve() not in kept
         ):
             shutil.rmtree(path)
+
+
+def write_installed_manifest(install: Path, pins: Pins) -> None:
+    recorded = file_digests(install)
+    if not checked_manifest(recorded, pins):
+        raise SystemExit(
+            "the extracted replay files do not match the pinned manifest"
+        )
+    _ = (install / FILE_DIGESTS).write_text(recorded, encoding="utf-8")
 
 
 def fetch(
@@ -186,6 +264,7 @@ def fetch(
                 )
                 if refusal := other_format(heads, pins.cache):
                     raise SystemExit(refusal)
+                write_installed_manifest(install, pins)
                 _ = (install / INSTALLED).write_text(
                     stamp(pins), encoding="utf-8"
                 )
@@ -228,9 +307,9 @@ def installed() -> Path:
 
 
 def witnessed(
-    receipts: Path, pins: Pins = PINS
+    receipts: Path, pins: Pins = PINS, *, destination: Path | None = None
 ) -> Result[FrozenOrderedDict[str, str], str]:
-    destination = installed()
+    destination = destination or installed()
     resolved = destination.resolve()
     if refusal := stale(str(destination), stamped(resolved), pins):
         return Err(refusal)
@@ -239,9 +318,14 @@ def witnessed(
     return Ok(witness(resolved, ROOT, receipts))
 
 
-def supplied(command: Callable[[], int], pins: Pins = PINS) -> int:
+def supplied(
+    command: Callable[[], int],
+    pins: Pins = PINS,
+    *,
+    destination: Path | None = None,
+) -> int:
     with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
-        match witnessed(Path(receipts), pins):
+        match witnessed(Path(receipts), pins, destination=destination):
             case Err(refusal):
                 print(refusal)
                 return 3

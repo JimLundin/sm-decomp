@@ -7,13 +7,13 @@ import tomllib
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, datetime, time
 from pathlib import Path
+from subprocess import CalledProcessError
 from typing import Annotated, NotRequired, TypedDict, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from checks.runtime.process import CalledProcessError, output
+from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import validated
-from std.schema import Pattern
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CLEAN_CRATES,
@@ -48,6 +48,7 @@ from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
 from sm_tools.shell import engine_runner, repository_data, run_context
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import Job, JobResult
+from sm_tools.shell.process import output
 
 RULES_TABLE = "[vector.rules]"
 VECTOR_TABLE = "[[vector]]"
@@ -89,7 +90,7 @@ class VectorDocument(TypedDict):
 
 
 def converted[T](value: object, schema: type[T], origin: str) -> T:
-    return decoded(validated(value, schema), origin, CannotProbeError)
+    return decoded(validated(value, schema=schema), origin, CannotProbeError)
 
 
 def vectors(text: str) -> FrozenList[TomlTable]:
@@ -283,7 +284,7 @@ def probe(
 
 
 class ProbeSelection(TypedDict):
-    test: Annotated[str, Pattern(regex=SELECTION)]
+    test: Annotated[str, Field(pattern=SELECTION)]
 
 
 class Reviewed(TypedDict):

@@ -11,9 +11,6 @@ from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
-from checks.runtime.process import streamed
-from std.result import Err, Ok
-
 from sm_tools.ci.core.replay_data import (
     CACHE_FORMAT,
     INSTALLED,
@@ -25,6 +22,8 @@ from sm_tools.ci.core.replay_data import (
 from sm_tools.ci.shell import replay_data
 from sm_tools.ci.shell.replay_data import cipher_env, fetch, pack, sha256
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.process import streamed
+from std.result import Err, Ok
 
 ROM = b"a test ROM, not the game"
 PINS = Pins(rom=hashlib.sha256(ROM).hexdigest(), asset="")
@@ -109,6 +108,48 @@ def test_good_asset_installs_its_trees(tmp_path: Path) -> None:
     assert (installed / "native/nested/file.txt").read_text() == "a fixture"
     assert installed.is_symlink()
     assert files.installs() == [installed.resolve()]
+
+
+@pytest.mark.parametrize(
+    "change", ["rom", "record", "native", "manifest", "rewritten-manifest"]
+)
+def test_verified_inputs_reject_a_changed_install(
+    tmp_path: Path, change: str
+) -> None:
+    files = layout(tmp_path)
+    asset = files.packed()
+    files.fetch(asset)
+    installed = files.destination
+    manifest = installed / replay_data.FILE_DIGESTS
+    pins = Pins(PINS.rom, sha256(asset), files=sha256(manifest))
+    assert replay_data.verified_inputs(installed, pins) is None
+
+    match change:
+        case "rom":
+            _ = files.rom.write_bytes(b"a changed ROM")
+        case "record":
+            _ = (installed / "cache/nested/file.txt").write_text("changed")
+        case "native":
+            (installed / "native/nested/file.txt").unlink()
+        case "manifest":
+            manifest.unlink()
+        case "rewritten-manifest":
+            _ = (installed / "cache/nested/file.txt").write_text("changed")
+            _ = manifest.write_text(replay_data.file_digests(installed))
+    assert replay_data.verified_inputs(installed, pins)
+
+
+def test_pack_reports_the_canonical_manifest_pin(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = layout(tmp_path)
+    asset = files.packed()
+    reported = dict(
+        line.split(maxsplit=1) for line in capsys.readouterr().out.splitlines()
+    )
+    pins = Pins(PINS.rom, sha256(asset), files=reported["files"])
+    fetch(files.rom, files.destination, asset, None, pins)
+    assert replay_data.verified_inputs(files.destination, pins) is None
 
 
 def test_sealed_rom_is_decrypted_with_its_key_before_the_install(

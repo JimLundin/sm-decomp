@@ -265,14 +265,12 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
       game's wiring this way.
     - **A round's brief states what it deletes.** A new mechanism names the copies it replaces
       and roughly their lines; the round gate reports the round's net change against that.
-39. **A landing rests on its recorded passes** (Jim, 2026-11-28 and 2026-11-29). CI doesn't
-    repeat what already ran locally. The standards' runners run every check, the repository's
-    own as suites of `checks.toml`, and record each pass as a note on refs/notes/checks under
-    a key of the files it read, the standards and the tools. The land tool runs them on the
-    landing's tree, verifies them and pushes the notes; CI verifies the head against them and
-    runs only the units without a pass. A main push to a checked head runs nothing. Each check
-    runs once on the final tree; narrow checks run while iterating. The nightly run with
-    `--no-cache` is the backstop for a local environment that drifts.
+39. **A landing rests on recorded source passes and fresh fixture checks** (Jim, 2026-11-28
+    and 2026-11-29). Librarian records the configured checks' passes under keys of the files
+    they read, the standards, and the tools. Landing and CI verify these passes and run the
+    source checks that need new ones. Both validate the pinned ROM and replay asset's installed
+    file identities and run replay, content, and faults fresh. The nightly also runs the
+    full Rust suite with fixtures, including the ignored tests.
 40. **The community's tools come before our own** (Jim, 2026-11-29). A need that git, cargo,
     GitHub or a maintained community tool already meets (the standards' pinned tools among them,
     such as scc for volume and jscpd for duplication) is met with that tool. The project writes

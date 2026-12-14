@@ -5,15 +5,14 @@ import sys
 from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
-from checks.runtime import process
-from checks.runtime.git import git
 from std.collections import FrozenList
 
 from sm_tools.ci.core.replay_data import LOCK
 from sm_tools.ci.core.witnesses import single_test, verdict_without_output
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
-from sm_tools.shell import run_context
+from sm_tools.shell import process, run_context
 from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
+from sm_tools.shell.git import git
 lazy from sm_tools.core.engine_runner import Receipt
 
 TEST = "replay::played::tests::reviewed_runs_hold"

@@ -1,12 +1,13 @@
 import sys
 from pathlib import Path
+from subprocess import CalledProcessError
 lazy from collections.abc import Callable, Sequence
 
-from checks.runtime.git import git
-from checks.runtime.process import CalledProcessError, output
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.lane.core.prereview import Added, added_lines
+from sm_tools.shell.git import git
+from sm_tools.shell.process import output
 
 RUST = ".rs"
 DIFF = ("diff", "--no-ext-diff", "--no-renames")

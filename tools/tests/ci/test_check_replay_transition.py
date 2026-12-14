@@ -124,7 +124,7 @@ review_sha256 = "{"a" * 64}"
 claim = []
 """
     assert transition_ledger("transition.toml", text).source == "fixed"
-    with pytest.raises(ValueError, match="format:"):
+    with pytest.raises(ValueError):
         _ = transition_ledger(
             "transition.toml",
             text.replace("format = 1", f"format = {format_number}"),

@@ -2,12 +2,13 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime import process
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.ci.shell import content
+from sm_tools.shell import process
 from sm_tools.shell.engine_runner import Selection, run_selection
+from sm_tools.shell.process import CompletedProcess
 
 
 @pytest.mark.parametrize("status", [0, 100])
@@ -22,12 +23,12 @@ def test_content_records_the_locked_nextest_selection(
 
     def nextest(
         *command: str, cwd: str, env: Mapping[str, str], capture_stderr: bool
-    ) -> process.CompletedProcess[bytes]:
+    ) -> CompletedProcess[bytes]:
         assert cwd == str(tmp_path)
         assert env == fixtures
         assert not capture_stderr
         calls.append(command)
-        return process.CompletedProcess(command, status, b"")
+        return CompletedProcess(command, status, b"")
 
     monkeypatch.setattr(process, "output", nextest)
     output = tmp_path / "receipt.toml"
@@ -49,6 +50,8 @@ def test_content_records_the_locked_nextest_selection(
             "run",
             "--locked",
             "--no-fail-fast",
+            "--run-ignored",
+            "all",
             "--hide-progress-bar",
             "--failure-output",
             "never",

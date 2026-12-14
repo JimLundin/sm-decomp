@@ -10,10 +10,11 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from io import BytesIO, TextIOWrapper
 from pathlib import Path
+from shutil import which
+from subprocess import STDOUT
 lazy from collections.abc import Mapping, Sequence
 lazy from typing import TextIO
 
-from checks.runtime.process import STDOUT, output, present, streamed
 from std.collections import FrozenList
 
 from sm_tools.oracle.core.record_caches import (
@@ -46,6 +47,7 @@ from sm_tools.oracle.core.record_caches import (
     waits,
 )
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.process import output, streamed
 
 RENAME_EXCHANGE = 2
 AT_FDCWD = -100
@@ -214,7 +216,7 @@ def reader_refusal(
     checker: FrozenList[str], lock: Path, environment: Mapping[str, str]
 ) -> str | None:
     executable, *_ = checker
-    if not present(executable, environment):
+    if which(executable, path=environment.get("PATH")) is None:
         return reader_unavailable(executable)
     listed = output(
         *lock_rows_command(checker, str(lock)),

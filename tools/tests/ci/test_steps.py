@@ -1,91 +1,157 @@
 import json
-lazy from collections.abc import Callable
+from contextlib import nullcontext
+from pathlib import Path
+lazy from collections.abc import Callable, Mapping, Sequence
 
 import pytest
-
 from sm_tools.ci.core.steps import (
-    SCHEDULED,
-    Unit,
-    Verified,
-    gate_command,
+    GUARDS,
+    REPLAY,
+    TOOLS,
+    checks_command,
     latest_receipts,
-    project_arguments,
-    runs_ignored_tests,
+    missing_checks,
     stale_caches,
-    verified,
-    verify_error,
 )
-from sm_tools.ci.shell.steps import artifacts, caches, units
-
-RUST_CHECKS = "--checks=format,lint"
-
-
-def line(unit: str, status: str) -> str:
-    return json.dumps({"unit": unit, "status": status, "record": "unit"})
+from sm_tools.ci.shell import steps
+from sm_tools.ci.shell.steps import artifacts, caches, unit_of
 
 
-def test_verified_counts_unproven_units_and_needs_the_rom_for_a_rom_suite() -> (
-    None
-):
-    log = "\n".join((
-        "plan: lint run",
-        line("lint", "unproven"),
-        line("format", "passed"),
-        line("replay", "unproven"),
-        "{not json",
-    ))
-    assert verified(units(log)) == Verified(2, rom=True)
-    assert verified(units(log)).outputs() == "missing=2\nrom=true\n"
+def line(check: str, status: str, *, language: str = "python") -> str:
+    return json.dumps({
+        "record": "check",
+        "check": check,
+        "language": language,
+        "scope": ".",
+        "key": None,
+        "findings": [],
+        "status": status,
+    })
 
 
-def test_verified_without_a_rom_suite_writes_no_rom_line() -> None:
-    log = "\n".join((line("lint", "unproven"), line("faults", "passed")))
-    assert verified(units(log)).outputs() == "missing=1\n"
+def terminal(status: str) -> str:
+    return json.dumps({"record": "run", "status": status, "errors": []})
 
 
-def test_scheduled_runs_mark_every_unit_missing() -> None:
-    assert SCHEDULED == "missing=all\nrom=true\n"
+PASSED = (
+    line("lint", "recorded"),
+    terminal("passed"),
+    line("format", "recorded", language="rust"),
+    terminal("passed"),
+)
+UNPROVEN = (
+    line("lint", "unproven"),
+    line("format", "unproven"),
+    terminal("failed"),
+    *PASSED[2:],
+)
 
 
-def test_verify_error_only_when_a_failure_names_no_missing_unit() -> None:
-    assert verify_error("rust", 0, ()) is None
-    assert verify_error("rust", 1, (Unit("lint", "unproven"),)) is None
-    error = verify_error("python", 2, units("Traceback"))
-    assert error == (
-        "::error::python --verify failed without naming a missing unit (status 2)"
-    )
+@pytest.mark.parametrize(
+    ("records", "status", "expected"),
+    (
+        (PASSED, 0, 0),
+        (UNPROVEN, 1, 2),
+        ((), 0, None),
+        (PASSED[:2], 0, None),
+        (PASSED[:-1], 0, None),
+        (PASSED + ("{",), 0, None),
+        ((*PASSED[:-1], '{"record":"run","status":"passed"}'), 0, None),
+        ((line("lint", "failed"), *PASSED[1:]), 0, None),
+        (PASSED, 1, None),
+        (UNPROVEN, 0, None),
+        (UNPROVEN, 2, None),
+    ),
+)
+def test_verify_requires_complete_results_from_both_parts(
+    records: tuple[str, ...], status: int, expected: int | None
+) -> None:
+    assert missing_checks(tuple(map(unit_of, records)), status=status) == expected
 
 
-def test_gate_commands_follow_the_language() -> None:
-    rust = project_arguments("rust", RUST_CHECKS, "abc123")
-    assert tuple(rust) == (RUST_CHECKS, "--duplication-base=abc123", ".")
-    assert tuple(project_arguments("rust", RUST_CHECKS, None)) == (
-        RUST_CHECKS,
-        ".",
-    )
-    assert tuple(project_arguments("python", RUST_CHECKS, "abc123")) == (
-        "tools",
-    )
-    command = gate_command(
-        "/s", "python", ("release", "--no-cache"), ("tools",)
-    )
-    assert tuple(command) == (
+def test_verify_does_not_publish_a_missing_count_for_truncated_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stream(
+        command: Sequence[str],
+        *,
+        cwd: Path | None = None,
+        env: Mapping[str, str] | None = None,
+        on_line: Callable[[str], None] | None = None,
+    ) -> int:
+        assert tuple(command) == tuple(checks_command("/s", "verify"))
+        assert on_line is not None
+        on_line(PASSED[0])
+        return 0
+
+    report = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(report))
+    monkeypatch.setenv("STANDARDS", "/s")
+    monkeypatch.setattr(steps, "build_lock", lambda _: nullcontext())
+    monkeypatch.setattr(steps, "check_environment", dict)
+    monkeypatch.setattr(steps, "stream_checks", stream)
+    assert steps.verify() == 2
+    assert not report.exists()
+
+
+def test_commands_use_the_current_standards_cli() -> None:
+    prefix = (
         "uv",
         "run",
         "--frozen",
         "-q",
+        "--all-packages",
         "--project",
         "/s/checks",
         "python",
         "-I",
         "-m",
         "checks",
-        "gate",
-        "python",
-        "release",
-        "--no-cache",
-        "tools",
     )
+    assert tuple(checks_command("/s", "run")) == (*prefix, "run")
+    assert tuple(checks_command("/s", "verify")) == (*prefix, "verify")
+
+
+def test_required_checks_repeat_with_verified_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def run(*command: str, env: Mapping[str, str] | None = None) -> int:
+        if (
+            command[: len(TOOLS)] == tuple(TOOLS)
+            and command[len(TOOLS)] == "run"
+        ):
+            assert env is not None
+            assert env["SM_REPLAY_DATA"] == str(tmp_path)
+            assert "SM_REPLAY_BIN" not in env
+        calls.append(command)
+        return 0
+
+    monkeypatch.setenv("SM_REPLAY_DATA", str(tmp_path))
+    monkeypatch.setenv("SM_REPLAY_BIN", "stale-binary")
+    monkeypatch.setattr(steps, "nextest_ready", lambda *_: True)
+    monkeypatch.setattr(steps, "build_lock", lambda _: nullcontext())
+    monkeypatch.setattr(steps, "verified_inputs", lambda _: None)
+    monkeypatch.setattr(steps, "streamed", run)
+    expected = [
+        *((*TOOLS, name, "origin/main") for name in GUARDS),
+        *((*TOOLS, "run", *arguments) for arguments in REPLAY),
+    ]
+    assert steps.required("/s", nightly=False) == 0
+    assert steps.required("/s", nightly=False) == 0
+    assert calls == expected * 2
+
+
+def test_required_checks_stop_before_running_with_missing_inputs(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(steps, "verified_inputs", lambda _: "fixture missing")
+    monkeypatch.setattr(
+        steps, "streamed", lambda *_: pytest.fail("ran a check")
+    )
+    assert steps.required("/s", nightly=False) == 3
+    assert "fixture missing" in capsys.readouterr().err
 
 
 def listed(*entries: tuple[int, str, str]) -> bytes:
@@ -93,16 +159,6 @@ def listed(*entries: tuple[int, str, str]) -> bytes:
         {"id": number, "key": key, "createdAt": created}
         for number, key, created in entries
     ]).encode()
-
-
-def test_only_the_rust_gate_with_release_tests_runs_the_ignored_tests() -> None:
-    release = "--checks=format,test,test-release,duplication"
-    assert runs_ignored_tests("rust", release)
-    assert runs_ignored_tests("rust", "--checks=test-release")
-    assert not runs_ignored_tests("python", release)
-    assert not runs_ignored_tests("rust", RUST_CHECKS)
-    assert not runs_ignored_tests("rust", "--suite=test-release")
-    assert not runs_ignored_tests("rust", "--checks=test-release-notes")
 
 
 def test_stale_caches_are_those_created_before_the_saved_one() -> None:

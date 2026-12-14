@@ -77,7 +77,9 @@ def edge_kinds(edge: EdgePayload) -> FrozenOrderedSet[str]:
 def local_path(package: PackagePayload, root: str) -> str | None:
     match package:
         case PackagePayload(source=None, manifest_path=str(manifest)):
-            return relative(PurePosixPath(manifest).parent.as_posix(), root)
+            return relative(
+                PurePosixPath(manifest).parent.as_posix(), root=root
+            )
         case _:
             return None
 

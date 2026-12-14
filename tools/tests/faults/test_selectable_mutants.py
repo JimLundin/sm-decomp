@@ -4,7 +4,7 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime import process
+from checks.runtime.process import run as run_process
 from std.collections import FrozenList
 
 from sm_tools.core.engine_runner import BuildError
@@ -30,6 +30,7 @@ from sm_tools.faults.shell.check_mutants import (
     scratch_files,
 )
 from sm_tools.repository.core.rust import parse
+from sm_tools.shell import process
 from tests.faults.outcomes import outcome
 
 CASE = "audio/example"
@@ -89,7 +90,7 @@ fn main() { println!("{}", outer(3)); }
     )
     scores: list[str] = []
     for ordinal in (0, 1, 2, 3, 0):
-        done = process.run(str(executable), str(ordinal), cwd=str(tmp_path))
+        done = run_process(str(executable), str(ordinal), cwd=str(tmp_path))
         done.check_returncode()
         scores.append(done.stdout.strip())
     assert scores == ["8", "20", "4", "26", "8"]

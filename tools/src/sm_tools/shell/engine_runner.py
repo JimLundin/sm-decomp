@@ -7,11 +7,10 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from subprocess import CalledProcessError, CompletedProcess
 from typing import cast, override
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from checks.runtime import process
-from checks.runtime.process import CalledProcessError, CompletedProcess
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 
@@ -27,6 +26,7 @@ from sm_tools.core.engine_runner import (
     build_groups,
     executable,
 )
+from sm_tools.shell import process
 
 
 def fields(value: object) -> Mapping[str, object]:

@@ -1,12 +1,12 @@
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
-from checks.runtime.git import git
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import PINS, ROM_LINK
 from sm_tools.ci.shell.replay_data import current
 from sm_tools.shell.engine_runner import Job, Selection, run_selection
+from sm_tools.shell.git import git
 lazy from sm_tools.core.engine_runner import Receipt
 
 
@@ -49,14 +49,15 @@ def execute(
     inputs: Mapping[str, str] | None = None,
 ) -> Receipt:
     receipt = environment.get("SM_RUN_RECEIPT")
-    output = root / (receipt or f"target/engine-runs/{name}.toml")
+    folder = root / (environment.get("SM_RUN_RECEIPTS") or "target/engine-runs")
+    output = root / receipt if receipt else folder / f"{name}.toml"
     output.parent.mkdir(parents=True, exist_ok=True)
     head = git(str(root), "rev-parse", "HEAD")
     head.check_returncode()
     selection = Selection(
         head.stdout.strip(),
         name,
-        FrozenOrderedDict.of(inputs)
+        FrozenOrderedDict(inputs)
         if inputs is not None
         else installed_inputs(root, environment),
         FrozenList(jobs),

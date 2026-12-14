@@ -124,7 +124,7 @@ def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
         )
         _ = atoms.setdefault(key, (claim.digest, claim.counts))
     require("empty historical claims", holds=bool(atoms))
-    return FrozenOrderedDict.of(atoms)
+    return FrozenOrderedDict(atoms)
 
 
 def check_claim(

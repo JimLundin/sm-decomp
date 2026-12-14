@@ -5,7 +5,7 @@ lazy from collections.abc import Callable, Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime import process
+from checks.runtime.process import run as run_process
 from std.collections import FrozenList
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
@@ -170,7 +170,7 @@ def fakes(
         def execute(
             _artifacts: Mapping[BuildRequest, Path], _scratch: Path
         ) -> JobResult:
-            result = process.run("required-witnesses", env=environment)
+            result = run_process("required-witnesses", env=environment)
             for line in (result.stdout + result.stderr).splitlines():
                 log(line)
             return JobResult("failed" if result.returncode else "passed")

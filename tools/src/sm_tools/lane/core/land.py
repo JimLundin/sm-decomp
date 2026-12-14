@@ -6,6 +6,8 @@ lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+from sm_tools.ci.core.steps import REQUIRED, TOOLS
+
 PR_TRIES = 6
 POLL_SECONDS = 15
 POLLS = 3 * 3600 // POLL_SECONDS
@@ -22,7 +24,7 @@ HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
 RUN_FIELDS = "headSha,status,conclusion,event"
-RUST_CHECKS = "--checks=format,lint,test,workflows,doc-links"
+LIBRARIAN_OUTCOMES = "refs/notes/librarian-outcomes"
 PREREVIEW = FrozenList((
     "uv",
     "run",
@@ -108,63 +110,25 @@ def conflict(
     )
 
 
-def checks(standards: str, *arguments: str) -> FrozenList[str]:
-    return FrozenList((
-        "uv",
-        "run",
-        "--frozen",
-        "-q",
-        "--project",
-        f"{standards}/checks",
-        "python",
-        "-I",
-        "-m",
-        "checks",
-        *arguments,
-    ))
-
-
-def gate(standards: str, language: str, *rest: str) -> FrozenList[str]:
-    return checks(standards, "gate", language, "step", *rest)
-
-
-def gated(
-    standards: str, base: str, *modes: str
-) -> FrozenList[FrozenList[str]]:
-    return FrozenList((
-        gate(
-            standards,
-            "rust",
-            *modes,
-            RUST_CHECKS,
-            f"--duplication-base={base}",
-            ".",
-        ),
-        gate(standards, "python", *modes, "tools"),
-    ))
-
-
 @dataclass(frozen=True, slots=True)
 class Proof:
     commands: Sequence[Sequence[str]]
-    push: Sequence[str]
 
 
-def proving(standards: str, base: str) -> Proof:
+def proving(standards: str, base: str, *, dry_run: bool) -> Proof:
+    modes = ("--isolated",) if dry_run else ()
+    checks = FrozenList((*TOOLS, "ci-steps", "checks", standards, *modes))
     return Proof(
         FrozenList((
-            *gated(standards, base),
             FrozenList((*PREREVIEW, base)),
-            *gated(standards, base, "--verify"),
+            FrozenList((*REQUIRED, standards)),
+            checks,
         )),
-        checks(standards, "push-passes"),
     )
 
 
 def failed_check(command: Sequence[str], status: int) -> str:
-    return (
-        f"{' '.join(command)} failed with status {status}; nothing was pushed"
-    )
+    return f"{' '.join(command)} failed with status {status}; no landing branch was pushed"
 
 
 def landed_comment(notes: str, head: str) -> str:

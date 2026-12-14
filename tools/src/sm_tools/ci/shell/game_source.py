@@ -1,12 +1,13 @@
 import sys
 from pathlib import Path
+from subprocess import CalledProcessError
 lazy from collections.abc import Callable, Sequence
 
-from checks.runtime.process import CalledProcessError, output
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.game_source import GAME, Place, report
 from sm_tools.shell import changes
+from sm_tools.shell.process import output
 from sm_tools.shell.sources import rust_sources
 
 

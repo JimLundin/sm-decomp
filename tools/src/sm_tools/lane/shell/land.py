@@ -3,15 +3,19 @@ import shutil
 import sys
 import time
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from subprocess import CalledProcessError, TimeoutExpired
 lazy from collections.abc import Callable, Sequence
 
-from checks.runtime import notes, process
-from checks.runtime.git import git, resolved
+from checks.runtime.git import resolved
+from checks.runtime.process import run as run_process
 from std.collections import FrozenList
+lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.ci.core.volume import change
 from sm_tools.lane.core.land import (
+    LIBRARIAN_OUTCOMES,
     PENDING,
     POLL_SECONDS,
     POLLS,
@@ -41,6 +45,8 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
+from sm_tools.shell import process
+from sm_tools.shell.git import git
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,8 +61,8 @@ class GitHub:
 
 def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
     try:
-        done = process.run("gh", *arguments, timeout=timeout)
-    except process.TimedOutError as error:
+        done = process.timed("gh", *arguments, timeout=timeout)
+    except TimeoutExpired as error:
         message = f"gh {' '.join(arguments[:2])} timed out"
         raise LandingError(message) from error
     if done.returncode != 0:
@@ -132,10 +138,10 @@ class Gh:
         _ = gh("pr", "comment", str(pr), "--body", body)
 
 
-def required(result: process.ProcessResult) -> str:
+def required(result: ProcessResult) -> str:
     try:
         result.check_returncode()
-    except process.CalledProcessError as error:
+    except CalledProcessError as error:
         message = f"{error}: {result.stderr.strip()}"
         raise LandingError(message) from error
     return result.stdout.strip()
@@ -183,19 +189,19 @@ def start(landing: Landing) -> None:
                 seed_dir(),
                 landing.repo,
             )
-        except (OSError, process.CalledProcessError) as error:
+        except (OSError, CalledProcessError) as error:
             message = f"could not add the landing worktree {worktree}: {error}"
             raise LandingError(message) from error
         if status:
             message = f"could not add the landing worktree {worktree}"
             raise LandingError(message)
-    elif resolved(str(worktree), "CHERRY_PICK_HEAD"):
+    elif resolved(str(worktree), revision="CHERRY_PICK_HEAD"):
         message = f"finish or abort the cherry-pick in {worktree}, then run this again"
         raise LandingError(message, 2)
 
 
 def pick_one(worktree: Path, commit: str, lane: str) -> None:
-    picked = process.run(
+    picked = run_process(
         "git", "cherry-pick", "--ff", commit, cwd=str(worktree)
     )
     if picked.returncode == 0:
@@ -205,7 +211,7 @@ def pick_one(worktree: Path, commit: str, lane: str) -> None:
     files = required(unmerged).split()
     if (
         not files
-        and resolved(str(worktree), "CHERRY_PICK_HEAD")
+        and resolved(str(worktree), revision="CHERRY_PICK_HEAD")
         and git(str(worktree), "diff", "--cached", "--quiet").returncode == 0
     ):
         _ = required(git(str(worktree), "cherry-pick", "--skip"))
@@ -246,7 +252,7 @@ def prove(landing: Landing, commands: Sequence[Sequence[str]]) -> str:
 
 
 def engine_volume(worktree: Path, landing_base: str) -> str:
-    done = process.run(*VOLUME, landing_base, cwd=str(worktree))
+    done = run_process(*VOLUME, landing_base, cwd=str(worktree))
     if done.returncode != 0:
         message = f"{' '.join(VOLUME)} failed with status {done.returncode}: {done.stderr.strip()}"
         raise LandingError(message)
@@ -390,7 +396,7 @@ def remove_worktree(repo: Path, path: Path) -> None:
 def clean_local(
     repo: Path, branch: str, path: Path | None, target: str, *, dry_run: bool
 ) -> bool:
-    local = resolved(str(repo), f"refs/heads/{branch}")
+    local = resolved(str(repo), revision=f"refs/heads/{branch}")
     if local:
         cherry = git(str(repo), "cherry", target, local)
         if on(required(cherry)):
@@ -432,7 +438,7 @@ def clean_remote(
     repo: Path, branch: str, target: str, *, dry_run: bool
 ) -> None:
     verb = "would remove" if dry_run else "removed"
-    remote = resolved(str(repo), f"refs/remotes/origin/{branch}")
+    remote = resolved(str(repo), revision=f"refs/remotes/origin/{branch}")
     if not remote:
         return
     cherry = git(str(repo), "cherry", target, remote)
@@ -490,7 +496,7 @@ def merge(
     _ = required(landed)
     print(f"landed #{pr} at {head[:9]}", flush=True)
     try:
-        github.comment(pr, landed_comment(notes.REF, head))
+        github.comment(pr, landed_comment(LIBRARIAN_OUTCOMES, head))
     except LandingError as error:
         print(f"could not comment on #{pr}: {error}", flush=True)
 
@@ -504,7 +510,7 @@ def land(
 ) -> None:
     _ = required(git(str(landing.repo), "fetch", "-q", "origin"))
     pushed = resolved(
-        str(landing.repo), f"refs/remotes/origin/{landing.branch}"
+        str(landing.repo), revision=f"refs/remotes/origin/{landing.branch}"
     )
     if (
         pushed
@@ -527,21 +533,20 @@ def land(
     print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
     match landing.body:
         case None:
-            planned = f"push {notes.REF} and {landing.branch} at {head[:9]}"
+            planned = f"push {landing.branch} at {head[:9]}"
             print(
                 f"dry run: would {planned}, open its PR and land it", flush=True
             )
             clean(landing, head, dry_run=True)
         case body_file:
-            _ = prove(landing, (proof.push,))
             merge(landing, github, head, body_file, wait)
             clean(landing, head, dry_run=False)
 
 
-def checks_in(worktree: Path, landing_base: str) -> Proof:
+def checks_in(worktree: Path, landing_base: str, *, dry_run: bool) -> Proof:
     match standards(worktree):
         case Path() as full:
-            return proving(str(full), landing_base)
+            return proving(str(full), landing_base, dry_run=dry_run)
         case None:
             message = "no standards checkout to run the checks with"
             raise LandingError(message)
@@ -610,7 +615,8 @@ def run(arguments: Sequence[str]) -> int:
         Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment, Gh.milestone
     )
     try:
-        land(landing, github, checks_in, wait_a_poll, engine_volume)
+        checking = partial(checks_in, dry_run=parsed.dry_run)
+        land(landing, github, checking, wait_a_poll, engine_volume)
     except LandingError as error:
         print(error, file=sys.stderr)
         return error.code
