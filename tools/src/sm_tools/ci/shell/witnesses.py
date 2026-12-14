@@ -13,12 +13,14 @@ lazy from collections.abc import Callable, Mapping, Sequence
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+from std.result import Err
 
 from sm_tools.ci.core.witnesses import (
     DESCRIPTION,
     NAME,
     NAME_ERROR,
     TEST_HELP,
+    Completion,
     available,
     discovery_failure,
     inclusion,
@@ -58,19 +60,26 @@ def witness_names(path: Path) -> FrozenList[str]:
     groups = read(
         path, schema=cast("type[dict[str, list[str]]]", WitnessGroups)
     )
-    try:
-        return required(
-            FrozenList(name for group in groups.values() for name in group)
-        )
-    except ValueError as error:
-        message = f"{path}: {error}"
-        raise ValueError(message) from error
+    found = required(
+        FrozenList(name for group in groups.values() for name in group)
+    )
+    if isinstance(found, Err):
+        message = f"{path}: {found.error}"
+        raise ValueError(message)
+    return found.value
 
 
 def libtest(
-    binary: Path, cwd: Path, environment: Mapping[str, str], *args: str
+    binary: Path, cwd: Path, *args: str, environment: Mapping[str, str]
 ) -> CompletedProcess[bytes]:
     return process.output(str(binary), *args, cwd=str(cwd), env=environment)
+
+
+def witness_completion(name: str, status: int, *, stdout: str) -> Completion:
+    found = verdict_without_output(name, status, stdout=stdout)
+    if isinstance(found, Err):
+        raise ValueError(found.error)
+    return found.value
 
 
 @final
@@ -85,25 +94,28 @@ class Witnesses:
         listing = libtest(
             binary,
             verify,
-            self.environment,
             "--list",
             inclusion(selected=bool(self.target)),
+            environment=self.environment,
         )
         if listing.returncode:
             raise ValueError(discovery_failure(listing.returncode))
-        return available(listing.stdout.decode("utf-8", errors="replace"))
+        found = available(listing.stdout.decode("utf-8", errors="replace"))
+        if isinstance(found, Err):
+            raise ValueError(found.error)
+        return found.value
 
     def run_one(
-        self, binary: Path, verify: Path, name: str
+        self, name: str, *, binary: Path, verify: Path
     ) -> tuple[Outcome, FrozenList[str]]:
         try:
             finished = libtest(
                 binary,
                 verify,
-                self.environment,
                 *single_test(name, inclusion(selected=bool(self.target))),
+                environment=self.environment,
             )
-            done = verdict_without_output(
+            done = witness_completion(
                 name,
                 finished.returncode,
                 stdout=finished.stdout.decode("utf-8", errors="replace"),
@@ -115,7 +127,7 @@ class Witnesses:
         return ("passed" if done.passed else "failed"), done.lines
 
     def execute(
-        self, binary: Path, verify: Path, scratch: Path, names: FrozenList[str]
+        self, binary: Path, verify: Path, *, scratch: Path, names: Sequence[str]
     ) -> JobResult:
         try:
             listed = self.discover(binary, verify)
@@ -132,7 +144,7 @@ class Witnesses:
                 "incomplete" if name in listed else "failed" for name in names
             )
         else:
-            results = self.run_all(binary, verify, names)
+            results = self.run_all(binary, verify, names=names)
 
         output = scratch / "witnesses.toml"
         _ = output.write_text(detail(names, results), encoding="utf-8")
@@ -142,12 +154,12 @@ class Witnesses:
         )
 
     def run_all(
-        self, binary: Path, verify: Path, names: FrozenList[str]
+        self, binary: Path, verify: Path, *, names: Sequence[str]
     ) -> FrozenList[Outcome]:
         results: list[Outcome] = []
         with ThreadPoolExecutor(process_cpu_count()) as pool:
             for outcome, lines in pool.map(
-                partial(self.run_one, binary, verify), names
+                partial(self.run_one, binary=binary, verify=verify), names
             ):
                 for line in lines:
                     self.log(line)
@@ -188,7 +200,9 @@ class Witnesses:
         ) -> JobResult:
             match paths.get(request):
                 case Path() as built:
-                    return self.execute(built, verify, scratch, names)
+                    return self.execute(
+                        built, verify, scratch=scratch, names=names
+                    )
                 case _:
                     raise KeyError(request)
 
@@ -197,7 +211,7 @@ class Witnesses:
         )
 
 
-def detail(names: FrozenList[str], results: FrozenList[Outcome]) -> str:
+def detail(names: Sequence[str], results: Sequence[Outcome]) -> str:
     return "\n".join(
         line
         for name, result in zip(names, results, strict=True)
@@ -210,7 +224,7 @@ def detail(names: FrozenList[str], results: FrozenList[Outcome]) -> str:
     )
 
 
-def aggregate(results: FrozenList[Outcome]) -> Outcome:
+def aggregate(results: Sequence[Outcome]) -> Outcome:
     for outcome in SEVERITY:
         if outcome in results:
             return outcome
