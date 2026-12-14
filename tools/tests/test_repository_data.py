@@ -5,7 +5,6 @@ import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.shell import repository_data
-from sm_tools.shell.repository_data import ReceiptRow
 
 INDEX: Final = """format = 2
 engine_api = "production-v1"
@@ -33,7 +32,7 @@ receipt = "misspelled"
 """
     )
     with pytest.raises(repository_data.RepositoryDataError):
-        _ = repository_data.read(path, ReceiptRow)
+        _ = repository_data.read_receipt(path)
 
 
 @pytest.mark.parametrize(
@@ -120,7 +119,9 @@ def test_a_model_entry_names_its_crate_or_takes_its_own_name(
 ) -> None:
     path = tmp_path / "domains.toml"
     assert repository_data.model_crates(path) == FrozenOrderedDict()
-    assert repository_data.crate_domains(path, "demo_one") == ("demo-one",)
+    assert repository_data.crate_domains(path, crate="demo_one") == (
+        "demo-one",
+    )
     _ = path.write_text(
         """[[model]]
 name = "demo-one"
@@ -144,8 +145,10 @@ crate = "area"
         "demo-two": "area",
         "demo-three": "area",
     })
-    assert repository_data.crate_domains(path, "area") == (
+    assert repository_data.crate_domains(path, crate="area") == (
         "demo-two",
         "demo-three",
     )
-    assert repository_data.crate_domains(path, "demo_one") == ("demo-one",)
+    assert repository_data.crate_domains(path, crate="demo_one") == (
+        "demo-one",
+    )

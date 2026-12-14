@@ -160,7 +160,7 @@ def inherited(
         message = f"{name}: invalid override on an inherited dependency"
         return Finding(path="", tag="dep-registry", detail=message)
     features = (*(base.table.features or ()), *(found.table.features or ()))
-    return with_features(base, features)
+    return with_features(base, features=features)
 
 
 def resolve(

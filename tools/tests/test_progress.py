@@ -7,6 +7,7 @@ from sm_tools.repository.core.data import (
     Admitted,
     Milestone,
     PlayedRun,
+    RunDetails,
     RunOutcome,
     Stretch,
 )
@@ -24,28 +25,50 @@ from sm_tools.shell.repository_data import RepositoryDataError
 def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
     runs = FrozenList((
         PlayedRun(
-            "power-on", 0, 12, 4, RunOutcome("unsupported", 5), 0, power_on=True
+            row="power-on",
+            start=0,
+            end=12,
+            held=4,
+            outcome=RunOutcome(status="unsupported", details=RunDetails(cut=5)),
+            seed_frame=0,
+            power_on=True,
         ),
-        PlayedRun("overlap", 6, 11, 5, RunOutcome("pass"), 2, power_on=False),
-        PlayedRun("later", 1, 6, 5, RunOutcome("pass"), 8, power_on=False),
         PlayedRun(
-            "holds-nothing",
-            3,
-            5,
-            0,
-            RunOutcome("difference", 4),
-            7,
+            row="overlap",
+            start=6,
+            end=11,
+            held=5,
+            outcome=RunOutcome(status="pass"),
+            seed_frame=2,
+            power_on=False,
+        ),
+        PlayedRun(
+            row="later",
+            start=1,
+            end=6,
+            held=5,
+            outcome=RunOutcome(status="pass"),
+            seed_frame=8,
+            power_on=False,
+        ),
+        PlayedRun(
+            row="holds-nothing",
+            start=3,
+            end=5,
+            held=0,
+            outcome=RunOutcome(status="difference", details=RunDetails(cut=4)),
+            seed_frame=7,
             power_on=False,
         ),
     ))
     progress = measure(
-        Milestone("Example", "any", "any-example:1"),
-        12,
-        FrozenList((
-            Stretch("First", (1, 5), 1),
-            Stretch("Second", (6, 12), 2),
+        Milestone(name="Example", movie="any", ends="any-example:1"),
+        total=12,
+        stretches=FrozenList((
+            Stretch(name="First", frames=(1, 5), issue=1),
+            Stretch(name="Second", frames=(6, 12), issue=2),
         )),
-        runs,
+        runs=runs,
     )
 
     assert (progress.total, progress.from_power_on, progress.passing) == (
@@ -115,9 +138,17 @@ issue = 1
 def test_admitted_items_are_listed_under_each_owning_issue() -> None:
     owners = owned(
         FrozenList((
-            Admitted("borrowed", "lag", FrozenList((1049,))),
-            Admitted("borrowed", "lag and audio", FrozenList((1049, 1050))),
-            Admitted("seed-held", "the language", FrozenList((1153,))),
+            Admitted(kind="borrowed", item="lag", issues=FrozenList((1049,))),
+            Admitted(
+                kind="borrowed",
+                item="lag and audio",
+                issues=FrozenList((1049, 1050)),
+            ),
+            Admitted(
+                kind="seed-held",
+                item="the language",
+                issues=FrozenList((1153,)),
+            ),
         ))
     )
 
@@ -160,12 +191,14 @@ def test_every_reviewed_admitted_item_names_an_issue() -> None:
 
 def test_a_masked_item_is_listed_under_its_issues_and_its_tags() -> None:
     admitted = FrozenList((
-        Admitted("masked", "OAM: the caret", tags=FrozenList(("E1",))),
         Admitted(
-            "masked",
-            "partial writes during lag",
-            FrozenList((1049,)),
-            FrozenList(("E2",)),
+            kind="masked", item="OAM: the caret", tags=FrozenList(("E1",))
+        ),
+        Admitted(
+            kind="masked",
+            item="partial writes during lag",
+            issues=FrozenList((1049,)),
+            tags=FrozenList(("E2",)),
         ),
     ))
 

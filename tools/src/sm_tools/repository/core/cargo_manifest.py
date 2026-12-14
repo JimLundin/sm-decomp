@@ -1,15 +1,19 @@
-from dataclasses import dataclass, field, replace
+from dataclasses import field, replace
+from typing import final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class LintLevel:
     level: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class DependencyTable:
     version: str | None = None
     features: Sequence[str] | None = None
@@ -21,7 +25,8 @@ class DependencyTable:
     workspace: bool | None = None
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Dependency:
     table: DependencyTable
     extra: FrozenList[str]
@@ -38,7 +43,8 @@ def no_levels() -> Mapping[str, str | LintLevel]:
     return FrozenOrderedDict[str, str | LintLevel]()
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
+@final
+@record
 class Scope:
     dependencies: Dependencies = field(default_factory=no_dependencies)
     dev_dependencies: Dependencies = field(default_factory=no_dependencies)
@@ -52,7 +58,8 @@ class Scope:
         yield self.dev_dependencies_underscore, "dev"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Lints:
     workspace: bool | None = None
 
@@ -61,18 +68,21 @@ def no_targets() -> Mapping[str, Scope]:
     return FrozenOrderedDict[str, Scope]()
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Manifest(Scope):
+@final
+@record
+class Manifest:
+    scope: Scope = field(default_factory=Scope)
     lints: Lints | None = None
     target: Mapping[str, Scope] = field(default_factory=no_targets)
 
     def scopes(self) -> Iterator[tuple[Dependencies, str]]:
-        yield from self.kinds()
+        yield from self.scope.kinds()
         for scope in self.target.values():
             yield from scope.kinds()
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class LintTables:
     rust: Mapping[str, str | LintLevel] = field(default_factory=no_levels)
     clippy: Mapping[str, str | LintLevel] = field(default_factory=no_levels)
@@ -82,14 +92,17 @@ def no_lints() -> LintTables:
     return LintTables()
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
+@final
+@record
 class WorkspaceTable:
     dependencies: Dependencies = field(default_factory=no_dependencies)
     lints: LintTables = field(default_factory=no_lints)
 
 
-def with_features(found: Dependency, features: Sequence[str]) -> Dependency:
-    return Dependency(replace(found.table, features=features), found.extra)
+def with_features(found: Dependency, *, features: Sequence[str]) -> Dependency:
+    return Dependency(
+        table=replace(found.table, features=features), extra=found.extra
+    )
 
 
 def lint_level(value: str | LintLevel) -> str:

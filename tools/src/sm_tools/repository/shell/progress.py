@@ -1,9 +1,8 @@
-lazy from collections.abc import Sequence
+from typing import Final
 lazy from pathlib import Path
 
-lazy from std.collections import FrozenList
+from std.collections import FrozenList
 
-from sm_tools.repository.core.data import MovieSeeds
 from sm_tools.repository.core.progress import (
     by_tag,
     measure,
@@ -14,16 +13,22 @@ from sm_tools.repository.core.progress import (
 from sm_tools.shell.repository_data import (
     Domains,
     MovieProgress,
+    MovieSeeds,
     RepositoryDataError,
+    admission_of,
+    milestone_of,
     read,
+    run_of,
+    stretch_of,
 )
-lazy from sm_tools.repository.core.data import Admitted, Milestone, RoomSeedRow
+lazy from sm_tools.repository.core.data import Admitted, Milestone
 lazy from sm_tools.repository.core.progress import Owned, Progress, Tagged
+lazy from sm_tools.shell.repository_data import RoomSeedRow
 
-MOVIE_PROGRESS = "scenarios/replay/movie-progress.toml"
+MOVIE_PROGRESS: Final = "scenarios/replay/movie-progress.toml"
 
 
-def _room_index(seed: RoomSeedRow, capture: str) -> int | None:
+def _room_index(seed: RoomSeedRow, *, capture: str) -> int | None:
     captures = seed.get("capture")
     match captures.get(capture):
         case {"room_index": room}:
@@ -32,49 +37,58 @@ def _room_index(seed: RoomSeedRow, capture: str) -> int | None:
             return None
 
 
-def _end_frame(root: Path, milestone: Milestone) -> int:
+def _end_frame(root: Path, *, milestone: Milestone) -> int:
     capture, index = milestone.ends.split(":")
     wanted = int(index)
     path = root / "movies" / f"room-seeds-{milestone.movie}.toml"
     frame = next(
         (
             seed.get("movie_frame")
-            for seed in read(path, MovieSeeds).get("seed")
-            if _room_index(seed, capture) == wanted
+            for seed in read(path, schema=MovieSeeds).get("seed")
+            if _room_index(seed, capture=capture) == wanted
         ),
         None,
     )
     if frame is None:
         message = f"{path}: missing seed {milestone.ends}"
-        raise RepositoryDataError(message)
+        raise RepositoryDataError(message=message)
     return frame
 
 
 def read_progress(root: Path) -> Progress:
     path = root / "docs/architecture/domains.toml"
-    match read(path, Domains):
-        case {"milestone": milestone}:
+    match read(path, schema=Domains):
+        case {"milestone": row}:
             pass
         case _:
             message = f"{path}: missing milestone"
-            raise RepositoryDataError(message)
-    movie = read(root / MOVIE_PROGRESS, MovieProgress)
-    total = _end_frame(root, milestone)
-    gap = stretch_gap(movie.stretch, total)
+            raise RepositoryDataError(message=message)
+    movie = read(root / MOVIE_PROGRESS, schema=MovieProgress)
+    milestone = milestone_of(row)
+    total = _end_frame(root, milestone=milestone)
+    stretches = FrozenList(map(stretch_of, movie.stretch))
+    gap = stretch_gap(stretches, total=total)
     if gap is not None:
         message = f"{root / MOVIE_PROGRESS}: {gap}"
-        raise RepositoryDataError(message)
-    return measure(milestone, total, movie.stretch, movie.run)
+        raise RepositoryDataError(message=message)
+    return measure(
+        milestone,
+        total=total,
+        stretches=stretches,
+        runs=FrozenList(map(run_of, movie.run)),
+    )
 
 
-def read_admitted(root: Path) -> Sequence[Admitted]:
+def read_admitted(root: Path) -> FrozenList[Admitted]:
     path = root / MOVIE_PROGRESS
-    admitted = read(path, MovieProgress).admitted
+    admitted = FrozenList(
+        map(admission_of, read(path, schema=MovieProgress).admitted)
+    )
     for entry in admitted:
         why = unowned(entry)
         if why is not None:
             message = f"{path}: {entry.item}: {why}"
-            raise RepositoryDataError(message)
+            raise RepositoryDataError(message=message)
     return admitted
 
 

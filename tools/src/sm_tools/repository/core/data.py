@@ -1,25 +1,14 @@
-from dataclasses import dataclass
-from typing import Literal, NotRequired, TypedDict
+from typing import Literal, final
 lazy from collections.abc import Mapping, Sequence
 
+from std.record import record
 
-class ExpectedOutcome(TypedDict):
-    status: Literal[
-        "pass",
-        "difference",
-        "unsupported",
-        "data-failure",
-        "checkpoint-failure",
-    ]
+type Status = Literal[
+    "pass", "difference", "unsupported", "data-failure", "checkpoint-failure"
+]
+type Claim = Literal["behaviour", "boundary"]
 
-
-class BaselineCase(TypedDict):
-    id: str
-    claim: Literal["behaviour", "boundary"]
-    expected: ExpectedOutcome
-
-
-Responsibility = Literal[
+type Responsibility = Literal[
     "blackout",
     "intro",
     "intro-rooms",
@@ -48,44 +37,62 @@ Responsibility = Literal[
 ]
 
 
-class IndexCase(TypedDict):
+@final
+@record
+class BaselineCase:
+    id: str
+    claim: Claim
+    status: Status
+
+
+@final
+@record
+class IndexCase:
     id: str
     inputs: str
     responsibilities: Sequence[Responsibility]
     rules: Sequence[str]
 
 
-class Model(TypedDict):
-    name: str
-    crate: NotRequired[str]
-
-
 type FrameSpan = tuple[int, int]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Milestone:
     name: str
     movie: str
     ends: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Stretch:
     name: str
     frames: FrameSpan
     issue: int
 
 
-@dataclass(frozen=True, slots=True)
-class RunOutcome:
-    status: Literal["pass", "difference", "unsupported"]
+@final
+@record
+class RunDetails:
     cut: int | None = None
     field: str | None = None
     dependency: str | None = None
 
 
-@dataclass(frozen=True, slots=True)
+type RunStatus = Literal["pass", "difference", "unsupported"]
+
+
+@final
+@record
+class RunOutcome:
+    status: RunStatus
+    details: RunDetails = RunDetails()
+
+
+@final
+@record
 class PlayedRun:
     row: str
     start: int
@@ -96,7 +103,8 @@ class PlayedRun:
     power_on: bool
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Admitted:
     kind: Literal["borrowed", "seed-held", "masked"]
     item: str
@@ -104,14 +112,16 @@ class Admitted:
     tags: Sequence[str] = ()
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class ReceiptResult:
     name: str
     outcome: Literal["passed", "failed", "incomplete"]
     receipts: Sequence[str] = ()
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class RunnerReceipt:
     revision: str
     selection: str
@@ -119,18 +129,3 @@ class RunnerReceipt:
     inputs: Mapping[str, str]
     build: Sequence[ReceiptResult] = ()
     job: Sequence[ReceiptResult] = ()
-
-
-class CaptureSeedRow(TypedDict):
-    room_index: int
-    nmi: NotRequired[int]
-
-
-class RoomSeedRow(TypedDict):
-    room: str
-    movie_frame: int
-    capture: Mapping[str, CaptureSeedRow]
-
-
-class MovieSeeds(TypedDict):
-    seed: Sequence[RoomSeedRow]
