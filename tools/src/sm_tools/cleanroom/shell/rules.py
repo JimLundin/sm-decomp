@@ -1,16 +1,17 @@
 import stat
 from pathlib import Path
-lazy from collections.abc import Callable, Iterator
+lazy from collections.abc import Iterator
 
-import msgspec
 from ordered.types import FrozenList, FrozenOrderedDict
 
 from sm_tools.cleanroom.core import rules
 from sm_tools.cleanroom.core.lexicon import Lexicon, parse_lexicon
 from sm_tools.cleanroom.core.scan import Finding as ScanFinding
 from sm_tools.cleanroom.core.scan import must_decode, scan, utf8
-from sm_tools.repository.core import cargo_manifest
+from sm_tools.repository.shell import cargo_manifest as cargo_rows
+from sm_tools.shell.decoding import decoded
 from sm_tools.shell.repository_data import RepositoryDataError, model_crates
+lazy from sm_tools.repository.core import cargo_manifest
 
 LEXICON = Path("tools/cleanroom/scan_lexicon")
 PLAN = Path("docs/architecture/domains.toml")
@@ -37,23 +38,14 @@ def read(path: Path) -> str:
     return text
 
 
-def decoded[Record](
-    path: Path, decode: Callable[[str], Record], text: str
-) -> Record:
-    try:
-        return decode(text)
-    except msgspec.MsgspecError as error:
-        message = f"{path}: {error}"
-        raise UnreadableError(message) from error
-
-
 def manifest(path: Path) -> cargo_manifest.Manifest:
-    return decoded(path, cargo_manifest.manifest, read(path))
+    found = cargo_rows.manifest(read(path))
+    return decoded(found, str(path), UnreadableError)
 
 
 def workspace(path: Path) -> cargo_manifest.WorkspaceTable:
     text = read(path) if path.is_file() else ""
-    return decoded(path, cargo_manifest.workspace, text)
+    return decoded(cargo_rows.workspace(text), str(path), UnreadableError)
 
 
 def load_policy(trusted: Path) -> rules.Policy:

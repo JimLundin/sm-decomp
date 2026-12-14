@@ -238,33 +238,32 @@ together. Frozen historical snapshots keep their original bytes and pins.
 
 ## Data validation
 
-Load TOML with `tomllib` in the shell. One `TypedDict` per input shape names the fields Python
-uses. Project tools can read a subset of a Rust-owned document. Use `NotRequired` where absence
-has meaning, for example the NMI of an opening capture. The core receives typed rows and decides
-what result to report. It does not parse files or inspect generic dictionaries for their shape.
+The shell decodes TOML with `std.decode.decoded_toml` and JSON with `std.decode.decoded_json`.
+Use `validated` for values the shell already parsed. Put wire schemas in the receiving shell.
+Declare the fields the tool consumes with a `TypedDict` or a frozen dataclass. A projection
+ignores unrelated fields, and `NotRequired` preserves meaningful absence. Use `closed_record`
+for formats such as fault rows and runner receipts that refuse unknown fields. Use constraints
+for required lengths, ranges and patterns. The core receives typed records and applies the
+repository rules.
 
-Use `msgspec.convert` with a `TypedDict` and `strict=True` at the shell boundary where a named
-failure needs runtime checking. The package has a CPython 3.15 Linux wheel. In a Python 3.15
-probe, version 0.23.0 accepted an integer frame count and rejected a missing count, a Boolean and
-a numeric string. Use a typed projection for the fields a reader owns. A format that must reject
-unknown fields needs an explicit closed schema at its boundary.
+The replay index, baseline, domains and lock readers check their own projections of the
+repository documents. The Rust snapshot reader still checks the index pin and floor. The
+Python witnesses, fault manifest and replay transition readers check shape at the shell
+boundary. Their cores check catalogue coverage, witness identity and the reviewed claims.
+The adjusted vector reader keeps the raw TOML values needed to rewrite a probe. The clean-room
+and repository shells decode Cargo manifests and metadata before checking dependencies. A
+malformed dependency definition fails the manifest read even if no member inherits it. Cargo
+dependency table keys outside the supported set are retained for the dependency rules.
 
-| Replace | Keep at the caller that needs the result |
-| --- | --- |
-| `sm_tools.core.decoded` table, string, list and integer extractors. `sm_tools.core.manifests` and the cargo-backed `sm_tools.shell.manifests` adapter. | Read index, baseline, domains and lock directly. Refuse a malformed field at the path that supplied it. Compare the projections and rejections with the Rust index snapshot reader, lock parser and baseline reader. A checked run still enforces its index pin and floor. |
-| TOML and nested-row decoding in `ci.core.check_replay_transition`, `ci.core.required_witnesses` and `faults.core.check_mutants`. | Reject malformed or duplicate exact test names. A fault anchor must identify its intended edit. The transition compares every historical digest and count with the reviewed source. These are rule verdicts on typed values. |
-| Primitive decoding of room seeds in `oracle.core.relock` and of adjusted owners, probe tests and vector metadata in `cleanroom.core.adjusted_vectors_run`. | The capture planner resolves a capture and seed index. Adjusted probes require a declared owner and an observable test result. Both report a missing reference by identity. |
-| Uses of the shared decoder on Cargo messages, GitHub responses and fault receipts. | Declare separate wire types in the shells that receive these payloads. Share the Cargo adapter. |
+File and producer names prefix validation refusals. Include array indices and nested keys
+when checking field diagnostics, for example `case[0].rules[0]` for a bad rule in the first
+replay case. Keep evidence checks on typed values. A well-formed SHA-256 can still pin the wrong
+receipt, and a syntactically valid case ID can still leave a historical claim uncovered.
 
-For the transition, check format, status and SHA-256 syntax in the shell. The rule compares
-the complete set of historical identities and rejects duplicate IDs, changed counts or digests,
-absent or nonpassing witnesses, undisclosed losses and internal checks without proof.
-
-Decode malformed data once and report its file or producer and field. Use a schema constraint
-only when it names an existing failure, such as a non-integer count. Keep independent evidence
-checks on typed values: a well-formed SHA-256 can still pin the wrong receipt, and a syntactically
-valid case ID can still leave a historical claim uncovered. Exercise both with changed fixtures
-before removing the old code.
+The scc inventory reads Pascal-case CSV headers and uses `msgspec.convert` with
+`strict=False` for counts supplied as text. Its numeric grammar accepts integral decimals
+and exponents and rejects leading zeros and plus signs. A plain integer conversion would
+change that accepted input.
 
 ## Shared standards
 

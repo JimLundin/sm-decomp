@@ -1,9 +1,16 @@
-import msgspec
+from dataclasses import dataclass
+
+from pydantic import ConfigDict, with_config
+from pydantic.alias_generators import to_camel
+from std.decode import decoded_json
 
 from sm_tools.lane.core.land import RunListingError, WorkflowRun
+from sm_tools.shell.decoding import decoded
 
 
-class Run(msgspec.Struct, frozen=True, rename="camel"):
+@with_config(ConfigDict(alias_generator=to_camel))
+@dataclass(frozen=True, slots=True)
+class Run:
     head_sha: str
     status: str
     conclusion: str
@@ -11,11 +18,8 @@ class Run(msgspec.Struct, frozen=True, rename="camel"):
 
 
 def ci_run(text: str, head: str) -> WorkflowRun | None:
-    try:
-        runs = msgspec.json.decode(text, type=list[Run])
-    except msgspec.DecodeError as error:
-        message = f"gh run list: {error}"
-        raise RunListingError(message) from error
+    found = decoded_json(text, schema=list[Run])
+    runs = decoded(found, "gh run list", RunListingError)
     return next(
         (
             WorkflowRun(head, run.status, run.conclusion, run.event)

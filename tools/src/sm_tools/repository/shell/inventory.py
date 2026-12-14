@@ -3,7 +3,7 @@ import io
 import shutil
 import tempfile
 from pathlib import Path
-lazy from collections.abc import Sequence
+lazy from collections.abc import Mapping, Sequence
 
 import msgspec
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -12,8 +12,8 @@ from standards_rust.rules.cargo import relative, workspace
 lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
-from sm_tools.repository.core.cargo_graph import read_graph
 from sm_tools.repository.core.files import pinned, tagged, wrong_scc
+from sm_tools.repository.shell.cargo_graph import read_graph
 from sm_tools.shell.process import run
 lazy from sm_tools.repository.core.cargo_graph import Graph
 lazy from sm_tools.repository.core.files import Counts, Repository
@@ -40,6 +40,14 @@ class SccRow(msgspec.Struct, frozen=True, rename="pascal"):
     code: int
     comments: int
     blanks: int
+
+
+def scc_row(line: Mapping[str, str]) -> SccRow:
+    try:
+        return msgspec.convert(line, type=SccRow, strict=False)
+    except msgspec.ValidationError as error:
+        message = f"scc: {error}"
+        raise SystemExit(message) from error
 
 
 def output(command: Sequence[str], root: Path) -> str:
@@ -83,7 +91,7 @@ def measured(
         csv_text = output((scc, *SCC_OPTIONS, "--", *arguments), root)
     rows: list[tuple[str, tuple[str, Counts]]] = []
     for line in csv.DictReader(io.StringIO(csv_text)):
-        row = msgspec.convert(line, type=SccRow, strict=False)
+        row = scc_row(line)
         path, language = row.provider, row.language
         counts: Counts = {
             "lines": row.lines,

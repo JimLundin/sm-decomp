@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Annotated, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
-import msgspec
 from ordered.types import FrozenList, FrozenOrderedSet
+from pydantic import Field
 
 from sm_tools.ci.core.witnesses import (
     DESCRIPTION,
@@ -41,9 +41,9 @@ from sm_tools.shell.run_context import execute
 
 MANIFEST = "required-witnesses.toml"
 SEVERITY: FrozenList[Outcome] = FrozenList(("incomplete", "failed"))
-WitnessName = Annotated[str, msgspec.Meta(pattern=rf"\A{NAME.pattern}\Z")]
-WitnessGroup = Annotated[list[WitnessName], msgspec.Meta(min_length=1)]
-WitnessGroups = Annotated[dict[str, WitnessGroup], msgspec.Meta(min_length=1)]
+WitnessName = Annotated[str, Field(pattern=rf"\A{NAME.pattern}\z")]
+WitnessGroup = Annotated[list[WitnessName], Field(min_length=1)]
+WitnessGroups = Annotated[dict[str, WitnessGroup], Field(min_length=1)]
 
 
 class Arguments(argparse.Namespace):

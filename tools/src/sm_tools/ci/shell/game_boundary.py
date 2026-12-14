@@ -1,27 +1,28 @@
 import sys
+from dataclasses import dataclass
 lazy from pathlib import Path
 
-import msgspec
 from ordered.types import FrozenOrderedDict
+from std.decode import closed_record, decoded_toml
 lazy from ordered.types import FrozenList
 
 from sm_tools.ci.core import game_boundary as core
 from sm_tools.ci.shell.game_source import added, command, printed, working_files
 from sm_tools.shell.changes import file_at
+from sm_tools.shell.decoding import decoded
 
 
-class Module(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+@closed_record
+@dataclass(frozen=True, slots=True)
+class Module:
     decisions: int
 
 
 def parsed(
     text: str | bytes, *, source: str = core.LEDGER
 ) -> FrozenOrderedDict[str, int]:
-    try:
-        modules = msgspec.toml.decode(text, type=dict[str, Module], strict=True)
-    except msgspec.DecodeError as error:
-        message = f"{source}: {error}"
-        raise SystemExit(message) from error
+    found = decoded_toml(text, schema=dict[str, Module])
+    modules = decoded(found, source, SystemExit)
     return FrozenOrderedDict((p, m.decisions) for p, m in modules.items())
 
 
