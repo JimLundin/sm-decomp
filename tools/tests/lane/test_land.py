@@ -116,7 +116,12 @@ class FakeGitHub:
             return ci_run(self.listing, head=head)
         pushed = output(self.repo, "rev-parse", f"origin/{branch}")
         return (
-            WorkflowRun(head=head, status="completed", conclusion=self.state, event="pull_request")
+            WorkflowRun(
+                head=head,
+                status="completed",
+                conclusion=self.state,
+                event="pull_request",
+            )
             if pushed == head and self.state != "pending"
             else None
         )
@@ -130,6 +135,7 @@ class FakeGitHub:
         if self.interrupts:
             raise KeyboardInterrupt
         self.comments = FrozenList((*self.comments, pr))
+
 
 @final
 @record
@@ -186,6 +192,7 @@ class Fixture:
             body_file=self.root / "body.md",
             scratch_root=self.root,
         )
+
         def checks(revision: Revision) -> Proof:
             assert revision.base
             return Proof(commands=NO_NOTES if chosen.dry_run else chosen.checks)
@@ -195,7 +202,11 @@ class Fixture:
 
         try:
             land(
-                landing, github=github, checks=checks, wait=lambda: None, volume=volume,
+                landing,
+                github=github,
+                checks=checks,
+                wait=lambda: None,
+                volume=volume,
             )
         except LandingError as error:
             return error.code, f"{self.capsys.readouterr().out}{error}\n"
@@ -238,9 +249,7 @@ def runs(*rows: WorkflowRun) -> str:
     return dumps(listing, default=dict)
 
 
-def test_lands_lanes_and_removes_only_landed_ones(
-    fixture: Fixture
-) -> None:
+def test_lands_lanes_and_removes_only_landed_ones(fixture: Fixture) -> None:
     first = fixture.lane("lane/a", "main", "a1.txt", "a2.txt")
     stacked = fixture.lane("lane/b", "lane/a", "b.txt")
     dirty = fixture.lane("lane/c", "main", "c.txt")
@@ -254,12 +263,7 @@ def test_lands_lanes_and_removes_only_landed_ones(
         "batch", ("lane/a", "lane/b", "lane/c", "lane/d"), github
     )
     assert code == 0, out
-    landed = output(fixture.origin, "log", "--format=%s", "main").split()
-    assert FrozenList(landed) == ("d.txt", "c.txt", "b.txt", "a2.txt", "a1.txt", "base.txt")
-    committers = output(
-        fixture.origin, "log", "-2", "--format=%cn <%ce>", "main"
-    ).splitlines()
-    assert FrozenList(committers) == ("Landing operator <operator@invalid>",) * 2
+    assert_landing_history(fixture.origin)
     assert github.comments == (1,)
     assert not (first.exists())
     assert not (stacked.exists())
@@ -267,22 +271,44 @@ def test_lands_lanes_and_removes_only_landed_ones(
     assert moved.exists()
     assert f"kept {dirty}: it has uncommitted changes" in out
     assert "kept lane/d" in out
+    assert_retained_branches(fixture.repo)
+
+
+def assert_landing_history(origin: Path) -> None:
+    landed = output(origin, "log", "--format=%s", "main").split()
+    assert FrozenList(landed) == (
+        "d.txt",
+        "c.txt",
+        "b.txt",
+        "a2.txt",
+        "a1.txt",
+        "base.txt",
+    )
+    committers = output(
+        origin, "log", "-2", "--format=%cn <%ce>", "main"
+    ).splitlines()
+    assert (
+        FrozenList(committers) == ("Landing operator <operator@invalid>",) * 2
+    )
+
+
+def assert_retained_branches(repo: Path) -> None:
     branches = output(
-        fixture.repo,
+        repo,
         "for-each-ref",
         "--format=%(refname)",
         "refs/heads",
         "refs/remotes",
     )
-    assert sorted(
-        ref for ref in branches.split() if not ref.endswith("/HEAD")
-    ) == [
+    assert FrozenList(
+        sorted(ref for ref in branches.split() if not ref.endswith("/HEAD"))
+    ) == (
         "refs/heads/lane/c",
         "refs/heads/lane/d",
         "refs/heads/main",
         "refs/remotes/origin/lane/c",
         "refs/remotes/origin/main",
-    ]
+    )
 
 
 def conflicting_lanes(fixture: Fixture) -> None:
@@ -370,7 +396,15 @@ def test_a_red_run_or_a_moved_main_lands_nothing(fixture: Fixture) -> None:
     _ = fixture.lane("lane/b", "main", "b.txt")
     github = FakeGitHub(fixture.repo)
     _ = output(fixture.repo, "fetch", "-q", "origin")
-    pick(Landing(repo=fixture.repo, name="moved", lanes=FrozenList(("lane/b",)), after=None, scratch_root=fixture.root))
+    pick(
+        Landing(
+            repo=fixture.repo,
+            name="moved",
+            lanes=FrozenList(("lane/b",)),
+            after=None,
+            scratch_root=fixture.root,
+        )
+    )
     moved = fixture.lane("lane/other", "main", "other.txt")
     _ = output(moved, "push", "-q", "origin", "HEAD:main")
     moved_code, moved_out = fixture.run_land("moved", ("lane/b",), github)
@@ -538,10 +572,24 @@ def test_a_volume_without_its_change_line_stops_the_landing(
 def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
     assert ci_run(runs(), head="h") is None
     listing = runs(
-        WorkflowRun(head="old", status="completed", conclusion="success", event="pull_request"),
-        WorkflowRun(head="h", status="completed", conclusion="success", event="push"),
-        WorkflowRun(head="h", status="in_progress", conclusion="", event="pull_request"),
-        WorkflowRun(head="h", status="completed", conclusion="success", event="pull_request"),
+        WorkflowRun(
+            head="old",
+            status="completed",
+            conclusion="success",
+            event="pull_request",
+        ),
+        WorkflowRun(
+            head="h", status="completed", conclusion="success", event="push"
+        ),
+        WorkflowRun(
+            head="h", status="in_progress", conclusion="", event="pull_request"
+        ),
+        WorkflowRun(
+            head="h",
+            status="completed",
+            conclusion="success",
+            event="pull_request",
+        ),
     )
     assert ci_run(listing, head="h") == WorkflowRun(
         head="h", status="in_progress", conclusion="", event="pull_request"
@@ -715,7 +763,7 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
     )
 
 
-@pytest.mark.parametrize("dry_run", (False, True))
+@pytest.mark.parametrize("dry_run", FrozenList((False, True)))
 def test_landing_uses_the_same_required_checks_as_ci(
     tmp_path: Path, *, dry_run: bool
 ) -> None:

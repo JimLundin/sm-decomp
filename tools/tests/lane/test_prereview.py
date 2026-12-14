@@ -45,7 +45,9 @@ def test_table_rows_and_link_only_lines_may_be_long() -> None:
     )
     assert not any(line_findings(line, where="a.md:1") for line in lines)
     for prefix in ("See ", "# ", "> "):
-        assert len(line_findings(f"{prefix}[{LONG}]({url})", where="a.md:1")) == 1
+        assert (
+            len(line_findings(f"{prefix}[{LONG}]({url})", where="a.md:1")) == 1
+        )
 
 
 def test_only_added_lines_are_read_with_their_new_numbers() -> None:

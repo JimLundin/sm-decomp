@@ -34,14 +34,12 @@ class Case:
     outcomes: FrozenList[str]
 
 
-def libtest(
-    root: Path, *, verify: Path, case: Case
-) -> Path:
+def libtest(root: Path, *, verify: Path, case: Case) -> Path:
     binary = root / "verify"
     commands = root / "libtest-commands.log"
     names = "\n".join(f"{name}: test" for name in case.listed)
     listing = f"{names}\n\n{len(case.listed)} tests, 0 benchmarks\n"
-    code = fr"""#!{executable}
+    code = rf"""#!{executable}
 from os import environ, getcwd
 from pathlib import Path
 from sys import argv, exit, stderr, stdout
@@ -132,35 +130,11 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     capsys: pytest.CaptureFixture[str],
     case: Case,
 ) -> None:
-    verify = tmp_path / "crates/verify"
-    verify.mkdir(parents=True)
-    _ = (verify / "required-witnesses.toml").write_text(
-        f'group = ["{FIRST}", "{SECOND}"]\n', encoding="utf-8"
-    )
-    binary = libtest(tmp_path, verify=verify, case=case)
-    cargo = fake_cargo(
-        tmp_path / "cargo-bin", stdout=artifact("verify#1", "verify", binary, kind="lib")
-    )
-    environment = FrozenOrderedDict({
-        "CARGO": str(cargo),
-        "SM_WITNESS_TEST": "selected",
-    })
-    missing = tmp_path / "missing"
-    witnesses = Witnesses(case.target, print, environment, missing.touch)
-    selection = Selection(
-        revision="revision",
-        name="witnesses",
-        inputs=FrozenOrderedDict(),
-        jobs=FrozenList((witnesses.job(tmp_path, "verify#1"),)),
-    )
-    output = tmp_path / "receipt.toml"
-    receipt = run_selection(selection, output=output, log=print, environment=environment)
-    assert exit_status(receipt, missing_test=missing.is_file()) == case.status
-    assert len(cargo_calls(cargo)) == 1
-    (job,) = saved_receipt(output).job
+    receipt = witness_run(tmp_path, case=case)
+    (job,) = saved_receipt(receipt).job
     assert job.outcome == STATUS_OUTCOMES.get(case.status)
     (digest,) = job.receipts
-    detail = output.with_name("receipt.toml.details") / f"{digest}.toml"
+    detail = receipt.with_name("receipt.toml.details") / f"{digest}.toml"
     contents = detail.read_text(encoding="utf-8")
     assert (
         FrozenList(row.outcome for row in witness_detail(detail).witness)
@@ -168,10 +142,48 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     )
     commands = (tmp_path / "libtest-commands.log").read_text(encoding="utf-8")
     assert_ran_the_selected_tests(
-        case, FrozenList(FrozenList(line.split()) for line in commands.splitlines())
+        case,
+        FrozenList(FrozenList(line.split()) for line in commands.splitlines()),
     )
     logs = capsys.readouterr()
     assert "fixture contents" not in contents + logs.out + logs.err
+
+
+def witness_run(tmp_path: Path, *, case: Case) -> Path:
+    verify = tmp_path / "crates/verify"
+    verify.mkdir(parents=True)
+    _ = (verify / "required-witnesses.toml").write_text(
+        f'group = ["{FIRST}", "{SECOND}"]\n', encoding="utf-8"
+    )
+    binary = libtest(tmp_path, verify=verify, case=case)
+    cargo = fake_cargo(
+        tmp_path / "cargo-bin",
+        stdout=artifact("verify#1", "verify", binary, kind="lib"),
+    )
+    environment = FrozenOrderedDict({
+        "CARGO": str(cargo),
+        "SM_WITNESS_TEST": "selected",
+    })
+    missing = tmp_path / "missing"
+    witnesses = Witnesses(
+        target=case.target,
+        log=print,
+        environment=environment,
+        on_missing=missing.touch,
+    )
+    selection = Selection(
+        revision="revision",
+        name="witnesses",
+        inputs=FrozenOrderedDict(),
+        jobs=FrozenList((witnesses.job(tmp_path, "verify#1"),)),
+    )
+    output = tmp_path / "receipt.toml"
+    receipt = run_selection(
+        selection, output=output, log=print, environment=environment
+    )
+    assert exit_status(receipt, missing_test=missing.is_file()) == case.status
+    assert len(cargo_calls(cargo)) == 1
+    return output
 
 
 LIBTEST_FAILURE: Final = f"""
@@ -196,7 +208,7 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 
 def test_a_failed_witness_names_its_panic_site_but_not_its_output() -> None:
-    done = verdict_without_output(FIRST, 101, LIBTEST_FAILURE)
+    done = verdict_without_output(FIRST, 101, stdout=LIBTEST_FAILURE)
     named = f"TEST FAILURE {FIRST} at crates/verify/src/replay/first.rs:2:31"
     assert not done.passed
     first, *_ = done.lines
