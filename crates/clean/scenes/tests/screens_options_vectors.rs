@@ -198,10 +198,10 @@ const fn way_out_name(way_out: WayOut) -> &'static str {
 }
 
 fn reported_begins(input: &Input) -> FileBegins {
-    input
-        .begins
-        .as_deref()
-        .map_or(FileBegins::Intro, file_begins)
+    let Some(name) = input.begins.as_deref() else {
+        return FileBegins::Intro;
+    };
+    file_begins(name)
 }
 
 fn file_start(input: &Input) -> FileStart {
@@ -243,8 +243,9 @@ fn pressed(names: Option<&Vec<String>>) -> Set<ControllerButton> {
         .into_iter()
         .flatten()
         .map(|name| {
-            let button = ControllerButton::from_name(name)
-                .unwrap_or_else(|| panic!("unknown button {name}"));
+            let Some(button) = ControllerButton::from_name(name) else {
+                panic!("unknown button {name}");
+            };
             (button, true)
         })
         .collect()
@@ -394,10 +395,10 @@ fn outcome(vector: &Vector) -> Outcome {
     match (&vector.before, &vector.file_select) {
         (Some(before), None) => {
             let mut state = before_state(before);
-            step(&mut state, frame_end, reported_begins(&vector.input))
-                .map_or(Outcome::Unsupported, |sounds| {
-                    Outcome::Played(state, sounds)
-                })
+            let Ok(sounds) = step(&mut state, frame_end, reported_begins(&vector.input)) else {
+                return Outcome::Unsupported;
+            };
+            Outcome::Played(state, sounds)
         }
         (None, Some(stage)) => {
             match begin(

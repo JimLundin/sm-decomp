@@ -34,11 +34,17 @@ pub fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> MenuIte
     let next = menu::neighbour(&MenuItem::TOP_TO_BOTTOM, from, step);
     match offer {
         CopyAndClear::Offered => next,
-        CopyAndClear::NotOffered => skips(step)
-            .iter()
-            .find(|skip| skip.onto == next)
-            .map_or(next, |skip| skip.to),
+        CopyAndClear::NotOffered => past_skips(next, step),
     }
+}
+
+fn past_skips(next: MenuItem, step: CursorStep) -> MenuItem {
+    for skip in skips(step) {
+        if skip.onto == next {
+            return skip.to;
+        }
+    }
+    next
 }
 
 #[must_use]
