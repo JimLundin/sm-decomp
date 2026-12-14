@@ -299,6 +299,29 @@ fn check_discovery_proposal(
     }
 }
 
+fn discovery_frame<'a>(
+    finished: bool,
+    controller: super::Controller,
+    content: &'a super::Content,
+    answers: &'a super::Borrowed,
+) -> super::CartridgeFrame<'a, super::Borrowed> {
+    let pressed = super::screens::pressed(controller);
+    super::CartridgeFrame {
+        end: super::FrameInput {
+            work: if finished {
+                scenes::menu::FrameEnd::OneFinished(pressed)
+            } else {
+                scenes::menu::FrameEnd::NoneFinished
+            },
+            upload: super::DriverUpload::Continuing,
+        },
+        in_flight: pressed,
+        rules: &super::RULES,
+        content,
+        platform: answers,
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
@@ -332,22 +355,8 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     for cut in cuts.clone() {
         let current = rows.record(cut).unwrap();
         let finished = super::super::finished(&current);
-        let pressed = super::screens::pressed(controller);
         let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
-        let frame = super::CartridgeFrame {
-            end: super::FrameInput {
-                work: if finished {
-                    scenes::menu::FrameEnd::OneFinished(pressed)
-                } else {
-                    scenes::menu::FrameEnd::NoneFinished
-                },
-                upload: super::DriverUpload::Continuing,
-            },
-            in_flight: pressed,
-            rules: &super::RULES,
-            content: &run.content,
-            platform: &answers,
-        };
+        let frame = discovery_frame(finished, controller, &run.content, &answers);
         let advance = |state: &mut super::front_end::State, cartridge: &mut super::Cartridge| {
             state
                 .step_with_cartridge(cartridge, &run.format, &frame)
