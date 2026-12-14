@@ -23,8 +23,12 @@ impl NmiBatch {
     ) -> Result<(), Refusal> {
         let mut draw = SpriteDraw::default();
         draw.place(picture, origin);
-        for piece in &mut draw.pieces {
-            hide_outside_screen(piece);
+        let outside_screen = draw
+            .pieces
+            .iter_mut()
+            .filter(|piece| u8::try_from(piece.at.y).is_err());
+        for piece in outside_screen {
+            piece.at.y = i32::from(HIDDEN_Y);
         }
         self.draw_sprites(Budget::Wrapping, &draw)
     }
@@ -50,12 +54,6 @@ impl NmiBatch {
         }
         self.sprites = SlotsUsed::NONE;
         Ok(())
-    }
-}
-
-fn hide_outside_screen(piece: &mut SpritePiece) {
-    if u8::try_from(piece.at.y).is_err() {
-        piece.at.y = i32::from(HIDDEN_Y);
     }
 }
 
