@@ -473,20 +473,18 @@ impl Video {
         &mut self,
         programs: &[data::assets::countdown::IndirectHdmaProgram; 3],
     ) {
-        let [haze, mode, scroll] = *programs;
-        for (channel, raster) in [(2, haze), (3, mode), (7, scroll)] {
-            if let Some(registers) = self.dma.get_mut(channel) {
-                *registers = DmaChannel {
-                    control: DmaControl::from_byte(raster.control),
-                    destination: BBusRegister::from_byte(raster.destination),
-                    source: raster.opening.source.offset,
-                    source_bank: raster.opening.source.bank,
-                    indirect_bank: raster.data_bank,
-                    count: raster.terminal_address,
-                    table: raster.terminal_cursor,
-                    line_counter: 0,
-                };
-            }
+        let [_, _, haze, mode, _, _, _, scroll] = &mut self.dma;
+        for (registers, raster) in [haze, mode, scroll].into_iter().zip(programs) {
+            *registers = DmaChannel {
+                control: DmaControl::from_byte(raster.control),
+                destination: BBusRegister::from_byte(raster.destination),
+                source: raster.opening.source.offset,
+                source_bank: raster.opening.source.bank,
+                indirect_bank: raster.data_bank,
+                count: raster.terminal_address,
+                table: raster.terminal_cursor,
+                line_counter: 0,
+            };
         }
     }
 
