@@ -1,3 +1,4 @@
+from typing import Final
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
@@ -6,7 +7,14 @@ from std.collections import FrozenOrderedDict
 from sm_tools.shell.changes import RUST
 from sm_tools.shell.process import output
 
-LISTED = ("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--")
+LISTED: Final = (
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "--",
+)
 
 
 def rust_sources(
