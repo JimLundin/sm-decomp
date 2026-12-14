@@ -74,6 +74,7 @@ from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import (
+    CargoBuildError,
     messages,
     reported_executable,
     workspace_packages,
@@ -371,7 +372,7 @@ def build_executable(
             f"{named_error(error, sources=sources, faults=faults)}\n"
             for error in errors
         )
-        built.check_returncode()
+        raise CargoBuildError(command, built, errors=errors)
     packages = workspace_packages(root, cargo)
     match packages.get(root.resolve() / "crates/verify"):
         case str() as verify:
