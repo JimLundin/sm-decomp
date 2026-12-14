@@ -393,7 +393,7 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() {
 
 #[test]
 fn movie_seed_comparisons_report_room_status_and_optional_range_locations() {
-    use super::movie_report::seed_comparison;
+    use super::movie_report::{SeedFrame, seed_comparison};
     use std::collections::VecDeque;
 
     let seed = room_seed(17, 0xadbe, 10);
@@ -414,7 +414,15 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() {
         }
         let request = MovieRequest::parse(&command).unwrap();
         assert!(request.seeds.is_some());
-        let (matched, report) = seed_comparison(&seed, 14, &history, &capture, request.ranges);
+        let (matched, report) = seed_comparison(
+            &seed,
+            SeedFrame {
+                frame: 14,
+                history: &history,
+            },
+            &capture,
+            request.ranges,
+        );
         assert!(!matched);
         let seed_line = report
             .lines()

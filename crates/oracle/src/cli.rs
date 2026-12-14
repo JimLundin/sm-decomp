@@ -15,10 +15,19 @@ fn fail(message: impl core::fmt::Display) -> ! {
     std::process::exit(2)
 }
 
+fn or_exit<T>(result: Result<T, impl core::fmt::Display>) -> T {
+    match result {
+        Ok(value) => value,
+        Err(error) => fail(error),
+    }
+}
+
+fn read_file(path: &Path) -> Vec<u8> {
+    or_exit(std::fs::read(path).map_err(|error| format!("{}: {error}", path.display())))
+}
+
 fn room_seeds(path: &Path, directory: &Path) -> Vec<RoomSeed> {
-    RoomSeeds::read_for(path, directory)
-        .unwrap_or_else(|error| fail(error))
-        .seed
+    or_exit(RoomSeeds::read_for(path, directory)).seed
 }
 
 fn word(wram: &[u8], address: usize) -> u16 {
@@ -50,35 +59,41 @@ impl Cutting {
     }
 }
 
+struct SaveTargets<'a> {
+    seeds: &'a [(Vec<RoomSeed>, PathBuf)],
+    ladder: Option<&'a mut Cutting>,
+}
+
 fn save_after_step(
     lsnes: &mut Lsnes,
-    lists: &[(Vec<RoomSeed>, PathBuf)],
-    mut cutting: Option<&mut Cutting>,
+    targets: SaveTargets<'_>,
     (step, frames): (u64, u64),
     (requested, pending): (Option<PathBuf>, &mut Option<PendingSave>),
 ) {
+    let SaveTargets {
+        seeds: lists,
+        ladder: mut cutting,
+    } = targets;
     if let Some(save) = pending.take() {
         for target in save.seeds {
-            std::fs::copy(&save.state, &target)
-                .unwrap_or_else(|error| fail(format!("{}: {error}", save.state.display())));
+            or_exit(
+                std::fs::copy(&save.state, &target)
+                    .map_err(|error| format!("{}: {error}", save.state.display())),
+            );
             println!("native seed {}: state after step {step}", target.display());
         }
         if let (Some((frame, record)), Some(cutting)) = (save.rung, cutting.as_deref_mut()) {
-            cutting
-                .ladder
-                .add(frame, &record, &save.state)
-                .unwrap_or_else(|error| fail(error));
+            or_exit(cutting.ladder.add(frame, &record, &save.state));
             println!("rung {}", cutting.ladder.state_path(frame).display());
         }
     }
     let mut seeds = Vec::new();
     for (list, directory) in lists {
         for seed in list.iter().filter(|seed| seed.movie_frame == step + 1) {
-            std::fs::write(
+            or_exit(std::fs::write(
                 directory.join(format!("{:04}.record", seed.room_index)),
                 lsnes.raw(),
-            )
-            .unwrap_or_else(|error| fail(error));
+            ));
             seeds.push(directory.join(format!("{:04}.lss", seed.room_index)));
         }
     }
@@ -98,7 +113,37 @@ fn save_due(
     lists
         .iter()
         .any(|(list, _)| list.iter().any(|seed| seed.movie_frame == step + 1))
-        || cutting.is_some_and(|cutting| cutting.rung_after(step, frames))
+        || matches!(cutting, Some(cutting) if cutting.rung_after(step, frames))
+}
+
+fn show_lag(mismatches: &mut usize, line: &str) {
+    *mismatches += 1;
+    if *mismatches <= 40 {
+        println!("{line}");
+    }
+}
+
+fn show_trace(frame: usize, record: &FrameRecord) {
+    println!(
+        "trace {frame}: state {:04x} door {:04x} wait {:?} cut {:?} hdmaen {:02x} dmap {:02x?}",
+        word(&record.wram, 0x0998),
+        word(&record.wram, 0x099c),
+        record.wait_entry,
+        record.cut,
+        record.ppu.hdmaen,
+        record
+            .ppu
+            .dma
+            .iter()
+            .map(|channel| channel[0])
+            .collect::<Vec<u8>>()
+    );
+    for hit in &record.hits {
+        println!(
+            "  hit {:08x} {} {} {:02x?}",
+            hit.pc, hit.beam.v, hit.beam.h, hit.peek
+        );
+    }
 }
 
 fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
@@ -119,11 +164,12 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
         cutting,
         from_ladder,
     } = requests::MovieRequest::parse(arguments)?;
-    let rom =
-        std::fs::read(&rom).unwrap_or_else(|error| fail(format!("{}: {error}", rom.display())));
-    let pads = crate::inputs::read(&inputs).unwrap_or_else(|error| fail(error));
+    let rom = read_file(&rom);
+    let pads = or_exit(crate::inputs::read(&inputs));
     let frames = frames.unwrap_or(pads.len());
-    let seeds = seeds.map(|(table, directory)| (room_seeds(&table, &directory), directory));
+    let mut seeds = seeds.map(|(table, directory)| {
+        movie_report::SeedObserver::new(room_seeds(&table, &directory), directory, ranges)
+    });
     let native: Vec<_> = native
         .into_iter()
         .map(|(table, directory)| (room_seeds(&table, &directory), directory))
@@ -132,17 +178,10 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     let mut lag_mismatches = 0;
     let (mut start, mut first) = match start {
         requests::MovieStart::PowerOn => (Start::PowerOn, 0),
-        requests::MovieStart::Saved { state, frame } => (
-            Start::State(
-                std::fs::read(&state)
-                    .unwrap_or_else(|error| fail(format!("{}: {error}", state.display()))),
-            ),
-            frame,
-        ),
+        requests::MovieStart::Saved { state, frame } => (Start::State(read_file(&state)), frame),
     };
     let mut cutting = cutting.map(|(every, directory)| {
-        let ladder =
-            crate::ladder::Ladder::open(&directory, &inputs).unwrap_or_else(|error| fail(error));
+        let ladder = or_exit(crate::ladder::Ladder::open(&directory, &inputs));
         Cutting { ladder, every }
     });
     if let Some(directory) = &from_ladder {
@@ -155,35 +194,26 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
                 "--from-ladder resumes for --native-seeds; for another frame use `oracle ladder-rung`",
             )
         };
-        let ladder =
-            crate::ladder::Ladder::open(directory, &inputs).unwrap_or_else(|error| fail(error));
+        let ladder = or_exit(crate::ladder::Ladder::open(directory, &inputs));
         match ladder.nearest(target) {
             Some(rung) => {
                 let path = ladder.state_path(rung);
-                start = Start::State(
-                    std::fs::read(&path)
-                        .unwrap_or_else(|error| fail(format!("{}: {error}", path.display()))),
-                );
-                first = usize::try_from(rung).unwrap_or_else(|_| fail("rung past the movie"));
+                start = Start::State(read_file(&path));
+                first = or_exit(usize::try_from(rung).map_err(|_| "rung past the movie"));
                 println!("from rung {} for step {target}", path.display());
             }
             None => println!("no rung at or before step {target}: from power-on"),
         }
     }
-    let mut oracle = match &trace {
+    let mut oracle = or_exit(match &trace {
         Some((_, _, pcs)) => Lsnes::open_measuring(&rom, start, pcs, 0x099c),
         None => Lsnes::open(&rom, start),
-    }
-    .unwrap_or_else(|error| fail(error));
+    });
     let mut pending_save: Option<PendingSave> = None;
     if let Some(streams) = streams {
-        oracle
-            .record_streams(streams)
-            .unwrap_or_else(|error| fail(error));
+        or_exit(oracle.record_streams(streams));
     }
-    let mut history: std::collections::VecDeque<Box<[u8]>> = std::collections::VecDeque::new();
-    let mut next_seed = 0;
-    let (mut lag, mut overrun, mut no_nmi, mut synced, mut checked) = (0u64, 0u64, 0u64, 0, 0);
+    let (mut lag, mut overrun, mut no_nmi) = (0u64, 0u64, 0u64);
     let started = Instant::now();
     let run = u64::try_from(frames.min(pads.len())).unwrap_or(u64::MAX);
     for (frame, &pad) in pads.iter().enumerate().take(frames).skip(first) {
@@ -192,19 +222,21 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
         let save = save_due(&native, cutting.as_ref(), (step, run));
         oracle.memories = memories || save;
         if save {
-            requested = Some(oracle.request_save().unwrap_or_else(|error| fail(error)));
+            requested = Some(or_exit(oracle.request_save()));
         }
         if let Some(&next) = pads.get(frame + 1) {
             oracle.preview(next);
         }
-        let record: &FrameRecord = oracle.step(pad).unwrap_or_else(|error| fail(error));
+        let record: &FrameRecord = or_exit(oracle.step(pad));
         let record = record.clone();
         let record = &record;
         if !native.is_empty() || cutting.is_some() {
             save_after_step(
                 &mut oracle,
-                &native,
-                cutting.as_mut(),
+                SaveTargets {
+                    seeds: &native,
+                    ladder: cutting.as_mut(),
+                },
                 (step, run),
                 (requested, &mut pending_save),
             );
@@ -220,34 +252,12 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
             && let Some(row) = log.get(frame)
             && let Some(line) = movie_report::lag_difference(frame, record, row, positions_only)
         {
-            lag_mismatches += 1;
-            if lag_mismatches <= 40 {
-                println!("{line}");
-            }
+            show_lag(&mut lag_mismatches, &line);
         }
         if let Some((from, to, _)) = &trace
             && (*from..=*to).contains(&frame)
         {
-            println!(
-                "trace {frame}: state {:04x} door {:04x} wait {:?} cut {:?} hdmaen {:02x} dmap {:02x?}",
-                word(&record.wram, 0x0998),
-                word(&record.wram, 0x099c),
-                record.wait_entry,
-                record.cut,
-                record.ppu.hdmaen,
-                record
-                    .ppu
-                    .dma
-                    .iter()
-                    .map(|channel| channel[0])
-                    .collect::<Vec<u8>>()
-            );
-            for hit in &record.hits {
-                println!(
-                    "  hit {:08x} {} {} {:02x?}",
-                    hit.pc, hit.beam.v, hit.beam.h, hit.peek
-                );
-            }
+            show_trace(frame, record);
         }
         if let Some((from, every)) = watch
             && frame >= from
@@ -266,27 +276,8 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
                 record.pad.0
             );
         }
-        let Some((list, directory)) = &seeds else {
-            continue;
-        };
-        history.push_back(record.wram.clone());
-        if history.len() > 7 {
-            history.pop_front();
-        }
-        while let Some(seed) = list.get(next_seed) {
-            let frame = frame as u64 + 1;
-            if seed.movie_frame + 3 > frame {
-                break;
-            }
-            next_seed += 1;
-            let Ok(capture) = crate::seed::capture_wram(directory, seed.room_index) else {
-                continue;
-            };
-            checked += 1;
-            let (matched, report) =
-                movie_report::seed_comparison(seed, frame, &history, &capture, ranges);
-            synced += usize::from(matched);
-            print!("{report}");
+        if let Some(seeds) = &mut seeds {
+            seeds.observe(frame as u64 + 1, record);
         }
     }
     let seconds = started.elapsed().as_secs_f64();
@@ -294,8 +285,8 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
         "frames {frames} in {seconds:.2}s: {:.0} frames/s; NMIs without a joypad read {lag}, overrun NMIs {overrun}, frames without NMI {no_nmi}",
         frames.saturating_sub(first) as f64 / seconds
     );
-    if seeds.is_some() {
-        println!("room seeds in the same room: {synced} of {checked}");
+    if let Some(seeds) = seeds {
+        seeds.print_summary();
     }
     Ok(())
 }
@@ -305,39 +296,30 @@ fn derive_seed(arguments: &[String]) {
     let [rom, base, out, rest @ ..] = arguments else {
         fail("derive-seed ROM BASE.lss OUT.lss [--word OFFSET=VALUE]...")
     };
-    let rom = std::fs::read(rom).unwrap_or_else(|error| fail(format!("{rom}: {error}")));
-    let base = NativeSeed::read(Path::new(base)).unwrap_or_else(|error| fail(error));
+    let rom = read_file(Path::new(rom));
+    let base = or_exit(NativeSeed::read(Path::new(base)));
     let mut seed = base.clone();
     let mut options = rest.iter();
     while let Some(option) = options.next() {
         match option.as_str() {
-            "--word" => seed.words.push(
-                options
-                    .next()
-                    .unwrap_or_else(|| fail("--word OFFSET=VALUE"))
-                    .parse()
-                    .unwrap_or_else(|error| fail(error)),
-            ),
+            "--word" => seed.words.push(or_exit(
+                or_exit(options.next().ok_or("--word OFFSET=VALUE")).parse(),
+            )),
             other => fail(format!("unknown option {other}")),
         }
     }
     let out = Path::new(out);
     if let Some(parent) = out.parent() {
-        std::fs::create_dir_all(parent).unwrap_or_else(|error| fail(error));
+        or_exit(std::fs::create_dir_all(parent));
     }
-    seed.write(out).unwrap_or_else(|error| fail(error));
+    or_exit(seed.write(out));
     let step = |seed: &NativeSeed| {
-        let mut lsnes =
-            Lsnes::open(&rom, Start::State(seed.state.clone())).unwrap_or_else(|error| fail(error));
-        seed.apply(&mut lsnes).unwrap_or_else(|error| fail(error));
-        lsnes
-            .step(crate::record::Pad(0))
-            .unwrap_or_else(|error| fail(error))
-            .wram
-            .clone()
+        let mut lsnes = or_exit(Lsnes::open(&rom, Start::State(seed.state.clone())));
+        or_exit(seed.apply(&mut lsnes));
+        or_exit(lsnes.step(crate::record::Pad(0))).wram.clone()
     };
     let plain = step(&base);
-    let derived = step(&NativeSeed::read(out).unwrap_or_else(|error| fail(error)));
+    let derived = step(&or_exit(NativeSeed::read(out)));
     for word in &seed.words {
         let (kept, report) = seed_write_report(*word, &plain, &derived);
         println!("{report}");
@@ -361,12 +343,8 @@ fn seed_write_report(word: crate::lsnes::WramWord, plain: &[u8], derived: &[u8])
 
 pub fn main(arguments: &[String]) -> i32 {
     match arguments.split_first() {
-        Some((command, rest)) if command == "movie" => {
-            movie(rest).unwrap_or_else(|error| fail(error))
-        }
-        Some((command, rest)) if command == "corpus" => {
-            corpus(rest).unwrap_or_else(|error| fail(error))
-        }
+        Some((command, rest)) if command == "movie" => or_exit(movie(rest)),
+        Some((command, rest)) if command == "corpus" => or_exit(corpus(rest)),
         Some((command, rest)) if command == "trace" => trace(rest),
         Some((command, rest)) if command == "measure" => measure(rest),
         Some((command, rest)) if command == "derive-seed" => derive_seed(rest),
@@ -395,10 +373,12 @@ fn ladder_check(arguments: &[String]) -> i32 {
         }
         _ => fail(usage),
     };
-    let rom = std::fs::read(rom).unwrap_or_else(|error| fail(format!("{rom}: {error}")));
-    let pads = crate::inputs::read(Path::new(inputs)).unwrap_or_else(|error| fail(error));
-    let ladder = crate::ladder::Ladder::open(Path::new(directory), Path::new(inputs))
-        .unwrap_or_else(|error| fail(error));
+    let rom = read_file(Path::new(rom));
+    let pads = or_exit(crate::inputs::read(Path::new(inputs)));
+    let ladder = or_exit(crate::ladder::Ladder::open(
+        Path::new(directory),
+        Path::new(inputs),
+    ));
     let frames: Vec<u64> = ladder.frames().collect();
     let (mut equal, mut different) = (0u32, 0u32);
     for pair in frames.windows(2) {
@@ -407,7 +387,7 @@ fn ladder_check(arguments: &[String]) -> i32 {
             continue;
         }
         let started = Instant::now();
-        let verdict = check_rung(&rom, &pads, &ladder, from, to);
+        let verdict = check_rung(&rom, &pads, &ladder, from..to);
         let seconds = started.elapsed().as_secs_f64();
         match verdict {
             Ok(parts) if parts.is_empty() => {
@@ -442,9 +422,12 @@ fn check_rung(
     rom: &[u8],
     pads: &[crate::Pad],
     ladder: &crate::ladder::Ladder,
-    from: u64,
-    to: u64,
+    frames: std::ops::Range<u64>,
 ) -> Result<Vec<(&'static str, usize)>, String> {
+    let std::ops::Range {
+        start: from,
+        end: to,
+    } = frames;
     let read = |path: PathBuf| {
         std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
     };
@@ -478,11 +461,11 @@ fn ladder_rung(arguments: &[String]) {
     let [inputs, directory, frame] = arguments else {
         fail("ladder-rung INPUTS DIR FRAME")
     };
-    let frame = frame
-        .parse()
-        .unwrap_or_else(|_| fail("ladder-rung INPUTS DIR FRAME"));
-    let ladder = crate::ladder::Ladder::open(Path::new(directory), Path::new(inputs))
-        .unwrap_or_else(|error| fail(error));
+    let frame = or_exit(frame.parse().map_err(|_| "ladder-rung INPUTS DIR FRAME"));
+    let ladder = or_exit(crate::ladder::Ladder::open(
+        Path::new(directory),
+        Path::new(inputs),
+    ));
     match ladder.nearest(frame) {
         Some(rung) => println!("{rung} {}", ladder.state_path(rung).display()),
         None => fail(format!("no rung at or before frame {frame}")),
@@ -490,17 +473,21 @@ fn ladder_rung(arguments: &[String]) {
 }
 
 fn read_lag_log(path: &Path) -> Vec<lag_log::LagFrame> {
-    std::fs::read(path)
-        .map_err(|error| error.to_string())
-        .and_then(|bytes| lag_log::parse(&bytes))
-        .unwrap_or_else(|error| fail(format!("{}: {error}", path.display())))
+    or_exit(
+        std::fs::read(path)
+            .map_err(|error| error.to_string())
+            .and_then(|bytes| lag_log::parse(&bytes))
+            .map_err(|error| format!("{}: {error}", path.display())),
+    )
 }
 
 fn read_corpus_lock(path: &Path) -> crate::lock::Lock {
-    let text = std::fs::read_to_string(path)
-        .unwrap_or_else(|error| fail(format!("{}: {error}", path.display())));
-    let lock = crate::lock::Lock::parse(&text)
-        .unwrap_or_else(|error| fail(format!("{}: {error}", path.display())));
+    let text = or_exit(
+        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display())),
+    );
+    let lock = or_exit(
+        crate::lock::Lock::parse(&text).map_err(|error| format!("{}: {error}", path.display())),
+    );
     let oracle = crate::lsnes::IDENTITY;
     let header = &lock.header;
     if header.oracle.emulator != oracle.emulator
@@ -526,6 +513,50 @@ fn read_corpus_lock(path: &Path) -> crate::lock::Lock {
     lock
 }
 
+struct CorpusWatch<'a> {
+    id: &'a str,
+    frame: u64,
+    addresses: &'a [usize],
+    last: Vec<Option<u16>>,
+    cached: Option<crate::cache::Writer>,
+}
+
+impl CorpusWatch<'_> {
+    fn record(&mut self, record: &FrameRecord) {
+        let Self {
+            id,
+            frame,
+            addresses,
+            last,
+            cached,
+        } = self;
+        if let Some(writer) = cached {
+            or_exit(
+                writer
+                    .push(record)
+                    .map_err(|error| format!("{id}: cache: {error}")),
+            );
+        }
+        for hit in &record.hits {
+            println!(
+                "  {id} frame {frame}: pc ${:06x} at {},{}",
+                hit.pc, hit.beam.v, hit.beam.h
+            );
+        }
+        let changed_words = addresses.iter().zip(last).filter_map(|(&address, last)| {
+            let value = word(&record.wram, address);
+            match last.replace(value) {
+                Some(previous) if previous == value => None,
+                _ => Some((address, value)),
+            }
+        });
+        for (address, value) in changed_words {
+            println!("  {id} frame {frame}: ${address:04x}={value:#06x}");
+        }
+        *frame += 1;
+    }
+}
+
 fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
     let requests::CorpusRequest {
         rom,
@@ -539,8 +570,7 @@ fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
         lean,
         cache,
     } = requests::CorpusRequest::parse(arguments)?;
-    let rom =
-        std::fs::read(&rom).unwrap_or_else(|error| fail(format!("{}: {error}", rom.display())));
+    let rom = read_file(&rom);
     let lock = read_corpus_lock(&lock);
     for id in &only {
         if !lock.rows.iter().any(|row| row.id.0 == *id) {
@@ -548,11 +578,17 @@ fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
         }
     }
     let lsnes = cache.as_ref().map(|_| {
-        crate::lsnes::executable_sha256()
-            .unwrap_or_else(|error| fail(format!("the lsnes executable: {error}")))
+        or_exit(
+            crate::lsnes::executable_sha256()
+                .map_err(|error| format!("the lsnes executable: {error}")),
+        )
     });
     let observing = crate::corpus::Observe {
-        streams: cache.is_some().then_some(Streams::PpuAndApuLog),
+        streams: if cache.is_some() {
+            Some(Streams::PpuAndApuLog)
+        } else {
+            None
+        },
         watch: &watched_pcs,
         lean,
         ..Default::default()
@@ -577,35 +613,23 @@ fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
                 continue;
             }
         };
-        let mut last: Vec<Option<u16>> = vec![None; watched.len()];
-        let mut frame = 0u64;
-        let mut cached = cache.as_deref().map(|root| {
-            crate::cache::Writer::create(root, id)
-                .map(|writer| writer.watching(&watched_pcs))
-                .unwrap_or_else(|error| fail(format!("{}: {error}", root.display())))
+        let cached = cache.as_deref().map(|root| {
+            or_exit(
+                crate::cache::Writer::create(root, id)
+                    .map(|writer| writer.watching(&watched_pcs))
+                    .map_err(|error| format!("{}: {error}", root.display())),
+            )
         });
-        let mut watch = |record: &FrameRecord| {
-            if let Some(writer) = cached.as_mut() {
-                writer
-                    .push(record)
-                    .unwrap_or_else(|error| fail(format!("{id}: cache: {error}")));
-            }
-            for hit in &record.hits {
-                println!(
-                    "  {id} frame {frame}: pc ${:06x} at {},{}",
-                    hit.pc, hit.beam.v, hit.beam.h
-                );
-            }
-            for (address, last) in watched.iter().zip(last.iter_mut()) {
-                let value = word(&record.wram, *address);
-                if *last != Some(value) {
-                    println!("  {id} frame {frame}: ${address:04x}={value:#06x}");
-                    *last = Some(value);
-                }
-            }
-            frame += 1;
+        let mut watch = CorpusWatch {
+            id,
+            frame: 0,
+            addresses: &watched,
+            last: vec![None; watched.len()],
+            cached,
         };
-        let run = match crate::corpus::run_row_with(&rom, sources, &observing, &mut watch) {
+        let run = match crate::corpus::run_row_with(&rom, sources, &observing, &mut |record| {
+            watch.record(record)
+        }) {
             Ok(run) => run,
             Err(error) => {
                 failed += 1;
@@ -613,10 +637,12 @@ fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
                 continue;
             }
         };
-        if let (Some(writer), Some(lsnes)) = (cached, lsnes) {
-            let bytes = writer
-                .finish(id, &crate::cache::Pins::of(row, lsnes))
-                .unwrap_or_else(|error| fail(format!("{id}: cache: {error}")));
+        if let (Some(writer), Some(lsnes)) = (watch.cached, lsnes) {
+            let bytes = or_exit(
+                writer
+                    .finish(id, &crate::cache::Pins::of(row, lsnes))
+                    .map_err(|error| format!("{id}: cache: {error}")),
+            );
             println!("  {id} cache: {} frames, {bytes} bytes", run.frames);
         }
         rows += 1;
@@ -652,13 +678,13 @@ fn trace(arguments: &[String]) {
     let [rom, lock, bundle, id, from, to] = arguments else {
         fail("trace ROM LOCK BUNDLE ID FROM TO")
     };
-    let rom = std::fs::read(rom).unwrap_or_else(|error| fail(format!("{rom}: {error}")));
+    let rom = read_file(Path::new(rom));
     let lock = read_corpus_lock(Path::new(lock));
-    let row = lock
-        .row(&crate::lock::RowId(id.clone()))
-        .unwrap_or_else(|| fail(format!("{id}: no such row in the lock")));
-    let sources =
-        crate::corpus::Sources::read(Path::new(bundle), row).unwrap_or_else(|error| fail(error));
+    let row = or_exit(
+        lock.row(&crate::lock::RowId(id.clone()))
+            .ok_or_else(|| format!("{id}: no such row in the lock")),
+    );
+    let sources = or_exit(crate::corpus::Sources::read(Path::new(bundle), row));
     let range = from.parse().unwrap_or(0)..=to.parse().unwrap_or(0);
     let mut frame = 0usize;
     let result = crate::corpus::run_row_with(
@@ -700,14 +726,14 @@ fn measure(arguments: &[String]) {
     let [rom_path, lock, bundle, ids @ ..] = arguments else {
         fail("measure ROM LOCK BUNDLE ID...")
     };
-    let rom = std::fs::read(rom_path).unwrap_or_else(|error| fail(format!("{rom_path}: {error}")));
+    let rom = read_file(Path::new(rom_path));
     let lock = read_corpus_lock(Path::new(lock));
     for id in ids {
-        let row = lock
-            .row(&crate::lock::RowId(id.clone()))
-            .unwrap_or_else(|| fail(format!("{id}: no such row in the lock")));
-        let sources = crate::corpus::Sources::read(Path::new(bundle), row)
-            .unwrap_or_else(|error| fail(error));
+        let row = or_exit(
+            lock.row(&crate::lock::RowId(id.clone()))
+                .ok_or_else(|| format!("{id}: no such row in the lock")),
+        );
+        let sources = or_exit(crate::corpus::Sources::read(Path::new(bundle), row));
         let mut measurements = crate::measure::Measurements::default();
         let result = crate::corpus::run_row_with(
             &rom,
