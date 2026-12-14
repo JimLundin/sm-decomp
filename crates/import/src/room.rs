@@ -28,7 +28,10 @@ impl RoomMap {
             .iter()
             .enumerate()
             .all(|(index, key)| !keys.iter().take(index).any(|earlier| earlier == key));
-        (distinct && u16::try_from(keys.len()).is_ok()).then_some(Self { keys })
+        if !distinct || u16::try_from(keys.len()).is_err() {
+            return None;
+        }
+        Some(Self { keys })
     }
 
     #[must_use]
@@ -68,13 +71,14 @@ impl BossBits {
     #[must_use]
     pub fn kinds(self) -> Option<Set<BossKind>> {
         let known = BOSS_KINDS.iter().fold(0, |all, &(bit, _)| all | bit);
-        (self.0 & !known == 0).then(|| {
-            let mut kinds = Set::default();
-            for &(bit, kind) in &BOSS_KINDS {
-                kinds[kind] = self.0 & bit != 0;
-            }
-            kinds
-        })
+        if self.0 & !known != 0 {
+            return None;
+        }
+        let mut kinds = Set::default();
+        for &(bit, kind) in &BOSS_KINDS {
+            kinds[kind] = self.0 & bit != 0;
+        }
+        Some(kinds)
     }
 }
 
@@ -185,10 +189,10 @@ impl Room {
     #[must_use]
     pub fn state(&self, index: StateIndex) -> Option<&RoomState> {
         let index = usize::from(index.0);
-        self.conditional
-            .get(index)
-            .map(|entry| &entry.state)
-            .or_else(|| (index == self.conditional.len()).then_some(&self.default))
+        if index == self.conditional.len() {
+            return Some(&self.default);
+        }
+        self.conditional.get(index).map(|entry| &entry.state)
     }
 
     pub fn states(&self) -> impl Iterator<Item = (StateIndex, &RoomState)> + '_ {
@@ -339,7 +343,7 @@ fn door_list<'a>(
             }
         })
         .max();
-    let count = named.map_or(0, |last| last.saturating_add(1));
+    let count = named.into_iter().map(|last| last.saturating_add(1)).sum();
     let read = Reader::new(rom, "door list");
     let mut list = Cursor { read, at };
     let doors = (0..count)

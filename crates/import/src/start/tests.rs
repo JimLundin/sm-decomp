@@ -3,10 +3,7 @@ use data::assets::start::{NamedStart, StartKey};
 use data::room::{Area, DoorKey, RoomKey};
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     Some(Rom::new(std::fs::read(path).ok()?).unwrap())
 }
 
@@ -31,6 +28,10 @@ const LIST: usize = 0x5000;
 const FIRST: u16 = 0xd000;
 const ENTRY: u16 = 14;
 
+fn encoded_door(number: u16) -> u16 {
+    if number == 1 { 0 } else { 0x8800 | number }
+}
+
 fn lists(counts: [u16; 8]) -> Vec<u8> {
     let mut image = vec![0_u8; 0x8000];
     let mut first = FIRST;
@@ -43,7 +44,7 @@ fn lists(counts: [u16; 8]) -> Vec<u8> {
                     .wrapping_sub(FIRST)
                     .wrapping_add(number.wrapping_mul(ENTRY)),
             );
-            let door = if number == 1 { 0 } else { 0x8800 | number };
+            let door = encoded_door(number);
             put(
                 &mut image,
                 LIST.wrapping_add(at),

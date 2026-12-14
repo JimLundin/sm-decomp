@@ -80,7 +80,10 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
     Ok(StartPlace {
         key,
         room: RoomKey::from_room_pointer(room),
-        doorway: (door != NO_DOOR).then(|| DoorKey::from_door_pointer(door)),
+        doorway: match door {
+            NO_DOOR => None,
+            door => Some(DoorKey::from_door_pointer(door)),
+        },
         view: (view_x, view_y),
         her: (
             view_x.wrapping_add(MIDDLE).wrapping_add(offset_x),
@@ -184,22 +187,28 @@ fn preview(
     let top = usize::from(loaded.map_position.y).saturating_add(usize::from(start.her.1 / 256));
     let columns = usize::from(PAGE_COLUMNS);
     let mut preview = [[None; 5]; 3];
-    for (y, (row, mask)) in preview.iter_mut().zip(masks).enumerate() {
-        for (x, cell) in row.iter_mut().enumerate() {
-            if mask & (0x8000 >> x) != 0 {
-                let x = left.saturating_add(x);
-                let y = top.saturating_add(y);
-                if x >= columns || y >= usize::from(MAP_ROWS) {
-                    return Err(read.refused(Why::Layout));
-                }
-                let index = y.saturating_mul(columns).saturating_add(x);
-                let value = map
-                    .tiles
-                    .get(index)
-                    .ok_or_else(|| read.refused(Why::Layout))?;
-                *cell = Some(crate::hud::look(*value).ok_or_else(|| read.refused(Why::Layout))?);
-            }
+    let visible = preview
+        .iter_mut()
+        .zip(masks)
+        .enumerate()
+        .flat_map(|(row, (cells, mask))| {
+            cells
+                .iter_mut()
+                .enumerate()
+                .filter(move |(x, _)| mask & (0x8000 >> x) != 0)
+                .map(move |(x, cell)| ((left.saturating_add(x), top.saturating_add(row)), cell))
+        });
+    for ((x, y), cell) in visible {
+        if x >= columns || y >= usize::from(MAP_ROWS) {
+            return Err(read.refused(Why::Layout));
         }
+        let index = y.saturating_mul(columns).saturating_add(x);
+        let look = map
+            .tiles
+            .get(index)
+            .and_then(|&value| crate::hud::look(value))
+            .ok_or_else(|| read.refused(Why::Layout))?;
+        *cell = Some(look);
     }
     Ok(preview)
 }

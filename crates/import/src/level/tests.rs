@@ -63,7 +63,7 @@ fn scroll_tables_give_an_area_a_screen() {
     };
     image[0x16] = 0x1f;
     let table = scroll_areas(Lorom::new(&image), RomAddress::new(0x80, 0x8010), size).unwrap();
-    let (screens, run) = table.split_at(6);
+    let (screens, run) = table.split_at_checked(6).unwrap();
     assert_eq!(
         screens,
         [

@@ -282,17 +282,9 @@ enum List {
 
 fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Script, ListPlaces), Refused> {
     let mut steps = Vec::new();
-    let mut addresses = Vec::new();
     let mut after = Vec::new();
-    let mut count: Option<(u16, Times)> = None;
+    let mut control = ScriptControl::default();
     let mut here = start;
-    let index_of = |addresses: &[u16], target: u16| -> Result<StepIndex, Refused> {
-        addresses
-            .iter()
-            .position(|&address| address == target)
-            .map(StepIndex)
-            .ok_or_else(|| read.refused(Why::Layout))
-    };
     while steps.len() < MAX_STEPS {
         let first = read.word(here)?;
         let (step, length) = if first & INSTRUCTION == 0 {
@@ -309,48 +301,7 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Script, ListPla
             after.push((read.advance(here, length)?.offset, StepIndex(steps.len())));
             (Some(step), length)
         } else {
-            match (list, first) {
-                (
-                    List::Text,
-                    PAGE_ONE_BEGINS | PAGE_TWO_BEGINS | PAGE_THREE_BEGINS | PAGE_FOUR_BEGINS
-                    | JAPANESE_PAGE_FIVE | JAPANESE_PAGE_SIX,
-                ) => (None, 2),
-                (List::Text, PAGE_THREE_ENDS) => (Some(Step::Signal(Signal::WaitForDelivery)), 2),
-                (List::Text, PAGE_FOUR_ENDS) => (Some(Step::Signal(Signal::WaitForExamination)), 2),
-                (List::Text, PAGE_TWO_ENDS) => (Some(Step::Signal(Signal::WaitForDiscovery)), 2),
-                (List::Text, PAGE_ONE_ENDS) => {
-                    (Some(Step::Signal(Signal::WaitForPressThenFight)), 2)
-                }
-                (List::Text, CARET_TO_BLINK) => (Some(Step::Signal(Signal::CaretBlinks)), 2),
-                (List::Text, WAIT_FOR_PRESS) => (Some(Step::Signal(Signal::WaitForPress)), 2),
-                (List::Text, FINISH) => (Some(Step::Signal(Signal::Finish)), 2),
-                (List::Text, DELETE) => (Some(Step::End), 2),
-                (List::Text, TEXT_GO_TO) | (List::Sprite, SPRITE_GO_TO) => {
-                    let to = index_of(&addresses, read.word(read.advance(here, 2)?)?)?;
-                    (Some(Step::Goto(to)), 4)
-                }
-                (List::Sprite, SET_COUNT) => {
-                    let times = Times::new(read.word(read.advance(here, 2)?)?)
-                        .ok_or_else(|| read.refused(Why::Range))?;
-                    if count.is_some() {
-                        return Err(read.refused(Why::Layout));
-                    }
-                    count = Some((here.offset, times));
-                    (None, 4)
-                }
-                (List::Sprite, COUNT_DOWN_AND_GO_TO) => {
-                    let target = read.word(read.advance(here, 2)?)?;
-                    let times = match count.take() {
-                        Some((set_at, times)) if set_at < target => times,
-                        _ => return Err(read.refused(Why::Layout)),
-                    };
-                    let from = index_of(&addresses, target)?;
-                    (Some(Step::Repeat { from, times }), 4)
-                }
-                (List::Sprite, START_PAGE_FOUR) => (Some(Step::Signal(Signal::PageFour)), 2),
-                (List::Sprite, START_PAGE_FIVE) => (Some(Step::Signal(Signal::PageFive)), 2),
-                _ => return Err(read.refused(Why::Unknown)),
-            }
+            control.step(read, here, (list, first))?
         };
         let ends = matches!(step, Some(Step::End | Step::Goto(_)));
         if let Some(Step::Goto(to)) = step
@@ -359,22 +310,92 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Script, ListPla
             return Err(read.refused(Why::Layout));
         }
         if let Some(step) = step {
-            addresses.push(here.offset);
+            control.addresses.push(here.offset);
             steps.push(step);
         }
-        if ends {
-            if count.is_some() {
-                return Err(read.refused(Why::Layout));
-            }
+        if ends && control.count.is_none() {
             let places = ListPlaces {
                 start: start.offset,
                 after,
             };
             return Ok((Program(steps), places));
         }
+        if ends {
+            break;
+        }
         here = read.advance(here, length)?;
     }
     Err(read.refused(Why::Layout))
+}
+
+#[derive(Default)]
+struct ScriptControl {
+    addresses: Vec<u16>,
+    count: Option<(u16, Times)>,
+}
+
+impl ScriptControl {
+    fn index_of(&self, read: Reader<'_>, target: u16) -> Result<StepIndex, Refused> {
+        self.addresses
+            .iter()
+            .position(|&address| address == target)
+            .map(StepIndex)
+            .ok_or_else(|| read.refused(Why::Layout))
+    }
+
+    fn set_count(&mut self, read: Reader<'_>, here: Place) -> Result<(), Refused> {
+        let times = Times::new(read.word(read.advance(here, 2)?)?)
+            .ok_or_else(|| read.refused(Why::Range))?;
+        if self.count.is_some() {
+            return Err(read.refused(Why::Layout));
+        }
+        self.count = Some((here.offset, times));
+        Ok(())
+    }
+
+    fn step(
+        &mut self,
+        read: Reader<'_>,
+        here: Place,
+        (list, first): (List, u16),
+    ) -> Result<(Option<Step<IntroPictures>>, usize), Refused> {
+        let decoded = match (list, first) {
+            (
+                List::Text,
+                PAGE_ONE_BEGINS | PAGE_TWO_BEGINS | PAGE_THREE_BEGINS | PAGE_FOUR_BEGINS
+                | JAPANESE_PAGE_FIVE | JAPANESE_PAGE_SIX,
+            ) => (None, 2),
+            (List::Text, PAGE_THREE_ENDS) => (Some(Step::Signal(Signal::WaitForDelivery)), 2),
+            (List::Text, PAGE_FOUR_ENDS) => (Some(Step::Signal(Signal::WaitForExamination)), 2),
+            (List::Text, PAGE_TWO_ENDS) => (Some(Step::Signal(Signal::WaitForDiscovery)), 2),
+            (List::Text, PAGE_ONE_ENDS) => (Some(Step::Signal(Signal::WaitForPressThenFight)), 2),
+            (List::Text, CARET_TO_BLINK) => (Some(Step::Signal(Signal::CaretBlinks)), 2),
+            (List::Text, WAIT_FOR_PRESS) => (Some(Step::Signal(Signal::WaitForPress)), 2),
+            (List::Text, FINISH) => (Some(Step::Signal(Signal::Finish)), 2),
+            (List::Text, DELETE) => (Some(Step::End), 2),
+            (List::Text, TEXT_GO_TO) | (List::Sprite, SPRITE_GO_TO) => {
+                let to = self.index_of(read, read.word(read.advance(here, 2)?)?)?;
+                (Some(Step::Goto(to)), 4)
+            }
+            (List::Sprite, SET_COUNT) => {
+                self.set_count(read, here)?;
+                (None, 4)
+            }
+            (List::Sprite, COUNT_DOWN_AND_GO_TO) => {
+                let target = read.word(read.advance(here, 2)?)?;
+                let times = match self.count.take() {
+                    Some((set_at, times)) if set_at < target => times,
+                    _ => return Err(read.refused(Why::Layout)),
+                };
+                let from = self.index_of(read, target)?;
+                (Some(Step::Repeat { from, times }), 4)
+            }
+            (List::Sprite, START_PAGE_FOUR) => (Some(Step::Signal(Signal::PageFour)), 2),
+            (List::Sprite, START_PAGE_FIVE) => (Some(Step::Signal(Signal::PageFive)), 2),
+            _ => return Err(read.refused(Why::Unknown)),
+        };
+        Ok(decoded)
+    }
 }
 
 fn loop_holds(steps: &[Step<IntroPictures>], to: StepIndex) -> bool {
@@ -384,11 +405,11 @@ fn loop_holds(steps: &[Step<IntroPictures>], to: StepIndex) -> bool {
         .skip(to.0)
         .any(|(at, step)| match step {
             Step::Show { .. } => true,
-            Step::Repeat { from, times } if times.get() > 1 => {
-                steps.get(from.0..at).is_some_and(|stretch| {
-                    stretch.iter().any(|step| matches!(step, Step::Show { .. }))
-                })
-            }
+            Step::Repeat { from, times } if times.get() > 1 => steps
+                .get(from.0..at)
+                .into_iter()
+                .flatten()
+                .any(|step| matches!(step, Step::Show { .. })),
             Step::Repeat { .. }
             | Step::Goto(_)
             | Step::Signal(_)

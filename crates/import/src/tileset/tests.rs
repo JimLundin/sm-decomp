@@ -5,10 +5,7 @@ use data::assets::art::{Tile, TileSheet};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     Some(Rom::new(std::fs::read(path).ok()?).unwrap())
 }
 

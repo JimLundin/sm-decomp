@@ -28,6 +28,13 @@ fn colour_group(read: Reader<'_>, name: &str, value: u16) -> Result<PictureColou
     })
 }
 
+#[derive(Clone, Copy)]
+struct AsteroidSource {
+    init: u16,
+    speed: u16,
+    list: u16,
+}
+
 struct Drawings<'a> {
     read: Reader<'a>,
     sheet: SheetBuilder<'a>,
@@ -50,13 +57,8 @@ impl Drawings<'_> {
         })
     }
 
-    fn asteroid(
-        &mut self,
-        name: &str,
-        init: u16,
-        speed: u16,
-        list: u16,
-    ) -> Result<AsteroidContent, Refused> {
+    fn asteroid(&mut self, name: &str, source: AsteroidSource) -> Result<AsteroidContent, Refused> {
+        let AsteroidSource { init, speed, list } = source;
         let read = self.read.record(name);
         let init = Place::new(SCENE, init);
         let list = Place::new(SCENE, list);
@@ -69,73 +71,71 @@ impl Drawings<'_> {
             drawing: self.drawing(name.to_owned(), read.word(read.advance(list, 2)?)?)?,
         })
     }
+}
 
-    fn track(
-        &mut self,
-        name: &str,
-        list: u16,
-        colours: &PictureColours,
-    ) -> Result<BurstTrack, Refused> {
-        let record = format!("station burst track {name}");
-        let read = self.read.record(&record);
-        let list = Place::new(SCENE, list);
-        let mut at = list;
-        let repeats = read.word(at)? == 0x94d6;
-        let passes = if repeats {
-            at = read.advance(at, 4)?;
-            positive(read, read.word(read.advance(list, 2)?)?)?
-        } else {
-            NonZeroU8::MIN
+fn track(
+    art: &mut Drawings<'_>,
+    name: &str,
+    list: u16,
+    colours: &PictureColours,
+) -> Result<BurstTrack, Refused> {
+    let record = format!("station burst track {name}");
+    let read = art.read.record(&record);
+    let list = Place::new(SCENE, list);
+    let mut at = list;
+    let repeats = read.word(at)? == 0x94d6;
+    let passes = if repeats {
+        at = read.advance(at, 4)?;
+        positive(read, read.word(read.advance(list, 2)?)?)?
+    } else {
+        NonZeroU8::MIN
+    };
+    let mut steps = Vec::new();
+    let first = at;
+    let mut duration = 0u32;
+    let mut list = FrameList::new(read, at, 0, ART_BANK);
+    while let Entry::Frame(frame) = list.entry()? {
+        let frames = positive(read, frame.hold)?;
+        duration = duration.saturating_add(u32::from(frames.get()));
+        let look = match frame.picture.offset {
+            0 => BurstShow::Blank,
+            offset => BurstShow::Drawing(art.drawing(format!("{name}-{}", steps.len()), offset)?),
         };
-        let mut steps = Vec::new();
-        let first = at;
-        let mut duration = 0u32;
-        let mut list = FrameList::new(read, at, 0, ART_BANK);
-        while let Entry::Frame(frame) = list.entry()? {
-            let frames = positive(read, frame.hold)?;
-            duration = duration.saturating_add(u32::from(frames.get()));
-            let look = if frame.picture.offset == 0 {
-                BurstShow::Blank
-            } else {
-                BurstShow::Drawing(
-                    self.drawing(format!("{name}-{}", steps.len()), frame.picture.offset)?,
-                )
-            };
-            steps.push(Step::Show {
-                shows: look,
-                hold: Frames::new(u16::from(frames.get()))
-                    .ok_or_else(|| read.refused(Why::Range))?,
-            });
-            if steps.len() > 128 {
-                return Err(read.refused(Why::Range));
-            }
+        steps.push(Step::Show {
+            shows: look,
+            hold: Frames::new(u16::from(frames.get())).ok_or_else(|| read.refused(Why::Range))?,
+        });
+        if steps.len() > 128 {
+            break;
         }
-        let mut at = list.place();
-        if repeats {
-            if read.word(at)? != 0x94c3 || read.word(read.advance(at, 2)?)? != first.offset {
-                return Err(read.refused(Why::Layout));
-            }
-            at = read.advance(at, 4)?;
-        }
-        if steps.is_empty()
-            || duration.saturating_mul(u32::from(passes.get())) > 32_767
-            || read.word(at)? != 0x9438
-        {
-            return Err(read.refused(Why::Layout));
-        }
-        if repeats {
-            steps.push(Step::Repeat {
-                from: StepIndex(0),
-                times: Times::new(u16::from(passes.get()))
-                    .ok_or_else(|| read.refused(Why::Range))?,
-            });
-        }
-        steps.push(Step::End);
-        Ok(BurstTrack {
-            program: Program(steps),
-            palette: colours.clone(),
-        })
     }
+    if steps.len() > 128 {
+        return Err(read.refused(Why::Range));
+    }
+    let mut at = list.place();
+    if repeats && (read.word(at)? != 0x94c3 || read.word(read.advance(at, 2)?)? != first.offset) {
+        return Err(read.refused(Why::Layout));
+    }
+    if repeats {
+        at = read.advance(at, 4)?;
+    }
+    if steps.is_empty()
+        || duration.saturating_mul(u32::from(passes.get())) > 32_767
+        || read.word(at)? != 0x9438
+    {
+        return Err(read.refused(Why::Layout));
+    }
+    if repeats {
+        steps.push(Step::Repeat {
+            from: StepIndex(0),
+            times: Times::new(u16::from(passes.get())).ok_or_else(|| read.refused(Why::Range))?,
+        });
+    }
+    steps.push(Step::End);
+    Ok(BurstTrack {
+        program: Program(steps),
+        palette: colours.clone(),
+    })
 }
 
 fn positive(read: Reader<'_>, word: u16) -> Result<NonZeroU8, Refused> {
@@ -168,15 +168,15 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
         },
     };
     let sky = SkyContent {
-        asteroids: enum_map! {AsteroidField::Large => art.asteroid("large-asteroids", 0xbf22, 0xbf39, 0xcc3f)?, AsteroidField::Small => art.asteroid("small-asteroids", 0xbf76, 0xbf8d, 0xcc4f)?},
+        asteroids: enum_map! {AsteroidField::Large => art.asteroid("large-asteroids", AsteroidSource { init: 0xbf22, speed: 0xbf39, list: 0xcc3f })?, AsteroidField::Small => art.asteroid("small-asteroids", AsteroidSource { init: 0xbf76, speed: 0xbf8d, list: 0xcc4f })?},
         backdrop,
         palette: sky_colours,
     };
     let tracks = enum_map! {
-        BurstGroup::First => art.track("first", 0xccdb, &burst_colours)?,
-        BurstGroup::Middle => art.track("middle", 0xccf5, &burst_colours)?,
-        BurstGroup::Last => art.track("last", 0xcd1b, &burst_colours)?,
-        BurstGroup::Final => art.track("final", 0xce1b, &burst_colours)?,
+        BurstGroup::First => track(&mut art, "first", 0xccdb, &burst_colours)?,
+        BurstGroup::Middle => track(&mut art, "middle", 0xccf5, &burst_colours)?,
+        BurstGroup::Last => track(&mut art, "last", 0xcd1b, &burst_colours)?,
+        BurstGroup::Final => track(&mut art, "final", 0xce1b, &burst_colours)?,
     };
     let (light, navigation) = crate::zebes::navigation_light(rom)?;
     let scene = ExplosionScene {

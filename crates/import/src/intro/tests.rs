@@ -14,10 +14,9 @@ impl Image {
             .file_offset(RomAddress::new(bank, offset))
             .unwrap();
         let bytes = words.iter().flat_map(|word| word.to_le_bytes());
-        self.0[at..]
-            .iter_mut()
-            .zip(bytes)
-            .for_each(|(to, from)| *to = from);
+        for (to, from) in self.0[at..].iter_mut().zip(bytes) {
+            *to = from;
+        }
     }
 }
 

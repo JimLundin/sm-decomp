@@ -67,15 +67,19 @@ pub fn sheet(bytes: &[u8], depth: Depth) -> Option<TileSheet> {
 fn planes(bytes: &[u8]) -> Tile {
     let mut tile = Tile::default();
     for (pair, planes) in bytes.as_chunks::<16>().0.iter().enumerate() {
-        for (row, &[low, high]) in tile.0.iter_mut().zip(planes.as_chunks::<2>().0) {
-            for (x, pixel) in row.iter_mut().enumerate() {
-                let shift = TILE_SIDE.wrapping_sub(1).wrapping_sub(x);
-                let index = ((low >> shift) & 1) | (((high >> shift) & 1) << 1);
-                *pixel |= index << pair.wrapping_mul(2);
-            }
+        for (row, &bits) in tile.0.iter_mut().zip(planes.as_chunks::<2>().0) {
+            add_planes(row, bits, pair.wrapping_mul(2));
         }
     }
     tile
+}
+
+fn add_planes(row: &mut [u8; TILE_SIDE], [low, high]: [u8; 2], position: usize) {
+    for (x, pixel) in row.iter_mut().enumerate() {
+        let shift = TILE_SIDE.wrapping_sub(1).wrapping_sub(x);
+        let index = ((low >> shift) & 1) | (((high >> shift) & 1) << 1);
+        *pixel |= index << position;
+    }
 }
 
 fn pixels(bytes: &[u8]) -> Tile {

@@ -35,7 +35,8 @@ impl AddressMap {
     pub fn get(&self, location: Location) -> Option<RomAddress> {
         self.entries
             .iter()
-            .find_map(|&(known, address)| (known == location).then_some(address))
+            .find(|(known, _)| *known == location)
+            .map(|&(_, address)| address)
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (Location, RomAddress)> + '_ {

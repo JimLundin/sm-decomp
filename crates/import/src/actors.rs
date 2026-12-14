@@ -72,9 +72,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
                 .word(read.advance(header, PALETTE_BANK)?)?
                 .to_le_bytes();
             let pointer = read.word(read.advance(header, PALETTE_POINTER)?)?;
-            let palette = (pointer >= ROM_HALF)
-                .then(|| read.palette(RomAddress::new(bank, pointer)))
-                .transpose()?;
+            let palette = if pointer >= ROM_HALF {
+                Some(read.palette(RomAddress::new(bank, pointer))?)
+            } else {
+                None
+            };
             Ok(Species { id, palette })
         })
         .collect::<Result<_, Refused>>()?;
@@ -193,7 +195,8 @@ pub fn other_actors(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<OtherActorPlac
 fn species_id(key: SpeciesKey) -> Option<SpeciesId> {
     PLACES
         .iter()
-        .find_map(|&(id, pointer)| (SpeciesKey(pointer) == key).then_some(id))
+        .find(|(_, pointer)| SpeciesKey(*pointer) == key)
+        .map(|&(id, _)| id)
 }
 
 pub fn ceres_vents(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<CeresVentPlacement>, Refused> {
