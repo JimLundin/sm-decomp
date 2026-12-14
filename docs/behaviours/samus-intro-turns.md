@@ -182,7 +182,7 @@ centre stays at the room's placement through each room.
 ## Source references
 
 - [src/intro_turns/control.rs](../../crates/clean/player/src/intro_turns/control.rs)
-  - `FinishIntroControlTurn` (`Authority::of`, `ControlTurn`, `ControlTurn::under`)
+  - `FinishIntroControlTurn` (`EntryLock::of`, `ControlTurn`, `ControlTurn::under`)
 - [src/intro_turns/state.rs](../../crates/clean/player/src/intro_turns/state.rs)
   - `IntroSamusCreated` (`IntroTurnsState::created`)
   - `RememberIntroPose` (`IntroTurnsState::poses`, `IntroTurnsState::previous_centre`,
