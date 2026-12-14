@@ -20,9 +20,13 @@ pub fn step(
     subtitles: SubtitleChoice,
     cut: Cut,
 ) -> ZebesReport {
-    let held = (!cut.finished()).then(|| report::publish(state, scene));
-    let advance = held
-        .as_ref()
-        .map_or(FrameAdvance::Finished, FrameAdvance::BorrowedLag);
+    let held;
+    let advance = match cut {
+        Cut::Finished => FrameAdvance::Finished,
+        Cut::BorrowedLag => {
+            held = report::publish(state, scene);
+            FrameAdvance::BorrowedLag(&held)
+        }
+    };
     scenes::zebes::step(state, scene, rules, subtitles, advance)
 }
