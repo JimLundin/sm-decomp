@@ -313,8 +313,15 @@ fn music_request(row: &MusicRow) -> MusicRequest {
 fn music_difference(output: Option<&OutputRow>, got: &[MusicRequest]) -> Option<String> {
     let wanted: Vec<MusicRequest> = output
         .and_then(|output| output.music.as_ref())
-        .map_or_else(Vec::new, |rows| rows.iter().map(music_request).collect());
-    (wanted != got).then(|| format!("music: expected {wanted:?}, got {got:?}"))
+        .into_iter()
+        .flatten()
+        .map(music_request)
+        .collect();
+    if wanted == got {
+        None
+    } else {
+        Some(format!("music: expected {wanted:?}, got {got:?}"))
+    }
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -474,7 +481,15 @@ fn placement(&(x, y, drift, wraps): &PlacementRow) -> SpritePlacement {
     }
 }
 
-fn turn(row: &TurnRow) -> SceneTurn {
+fn turn(row: Option<&TurnRow>) -> SceneTurn {
+    let Some(row) = row else {
+        return SceneTurn {
+            angle: PlaneAngle::SQUARE,
+            plane: Pair { x: 0, y: 0 },
+            sprites: EnumMap::default(),
+            vortex: None,
+        };
+    };
     let sprites = &row.sprites;
     SceneTurn {
         angle: angle(&row.angle),
@@ -504,9 +519,10 @@ const fn stand_in_piece(offset: PieceOffset) -> SpritePiece {
 }
 
 fn look(row: Option<&Vec<PieceOffset>>) -> SpriteFigure {
-    row.map_or(SpriteFigure::EMPTY, |offsets| {
-        SpriteFigure::new(offsets.iter().copied().map(stand_in_piece).collect()).unwrap()
-    })
+    let Some(offsets) = row else {
+        return SpriteFigure::EMPTY;
+    };
+    SpriteFigure::new(offsets.iter().copied().map(stand_in_piece).collect()).unwrap()
 }
 
 const STAND_IN_COLOURS: SpriteColourRows = SpriteColourRows {
@@ -586,35 +602,32 @@ const STAND_IN_SETUP: SceneSetup = SceneSetup {
     speed: RushSpeed(0),
 };
 
+fn setup(ready: Option<&ReadyRow>) -> SceneSetup {
+    let Some(ready) = ready else {
+        return STAND_IN_SETUP;
+    };
+    SceneSetup {
+        angle: angle(&ready.angle),
+        zoom: ready.zoom,
+        plane: whole(ready.plane),
+        stars: whole(ready.stars),
+        speed: RushSpeed(ready.speed),
+    }
+}
+
+fn label(steps: Option<&Vec<StepRow>>) -> Program<Clip<Keystroke>> {
+    let Some(steps) = steps else {
+        return Program(Vec::new());
+    };
+    Program(steps.iter().map(label_step).chain([Step::End]).collect())
+}
+
 fn scene(row: Option<&SceneRow>) -> Scene {
-    let setup = row
-        .and_then(|row| row.ready.as_ref())
-        .map_or(STAND_IN_SETUP, |ready| SceneSetup {
-            angle: angle(&ready.angle),
-            zoom: ready.zoom,
-            plane: whole(ready.plane),
-            stars: whole(ready.stars),
-            speed: RushSpeed(ready.speed),
-        });
-    let turn = row.and_then(|row| row.turn.as_ref()).map_or_else(
-        || SceneTurn {
-            angle: PlaneAngle::SQUARE,
-            plane: Pair { x: 0, y: 0 },
-            sprites: EnumMap::default(),
-            vortex: None,
-        },
-        turn,
-    );
-    let label = row
-        .and_then(|row| row.label.as_ref())
-        .map_or_else(Vec::new, |steps| {
-            steps.iter().map(label_step).chain([Step::End]).collect()
-        });
     Scene {
         origin: Scene::SHIPPED_ORIGIN,
-        setup,
-        turn,
-        label: Program(label),
+        setup: setup(row.and_then(|row| row.ready.as_ref())),
+        turn: turn(row.and_then(|row| row.turn.as_ref())),
+        label: label(row.and_then(|row| row.label.as_ref())),
         vortex: vortex_program(row.and_then(|row| row.vortex.as_ref())),
         looks: looks(row.and_then(|row| row.looks.as_ref())),
         colours: STAND_IN_COLOURS,
@@ -643,17 +656,15 @@ fn run(vector: &Vector) -> Vec<String> {
             "a vector of the State the flight begins with runs no frame"
         );
         let begun = State::begins();
-        return (begun != expected)
-            .then(|| format!("begins: expected {expected:?}, got {begun:?}"))
-            .into_iter()
-            .collect();
+        if begun == expected {
+            return Vec::new();
+        }
+        return vec![format!("begins: expected {expected:?}, got {begun:?}")];
     }
-    let rules = vector
-        .rules
-        .as_ref()
-        .map_or(Rules::REFERENCE, |rules| Rules {
-            rhythm: rules.rhythm,
-        });
+    let mut rules = Rules::REFERENCE;
+    if let Some(adjusted) = vector.rules.as_ref() {
+        rules.rhythm = adjusted.rhythm;
+    }
     let inputs = vector.inputs.as_ref();
     let music = queue_status(inputs.and_then(|inputs| inputs.track_waits) == Some(true));
     let scene = scene(inputs.and_then(|inputs| inputs.scene.as_ref()));
@@ -687,18 +698,16 @@ fn plane_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     let transform = report.plane.matrix;
     let got_transform = [transform.a, transform.b, transform.c, transform.d];
     let mut differences = Vec::new();
-    if output
-        .transform
-        .is_some_and(|wanted| wanted != got_transform)
+    if let Some(wanted) = output.transform
+        && wanted != got_transform
     {
         differences.push(format!(
             "transform: expected {:?}, got {got_transform:?}",
             output.transform
         ));
     }
-    if output
-        .scroll
-        .is_some_and(|wanted| whole(wanted) != report.plane.scroll)
+    if let Some(wanted) = output.scroll
+        && whole(wanted) != report.plane.scroll
     {
         differences.push(format!(
             "scroll: expected {:?}, got {:?}",
@@ -727,12 +736,18 @@ fn random_draws(count: u8) -> RandomDraws {
 fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
     let wanted = output.hands_on.as_ref()?.expected();
     let got = hands_on(actual);
-    (wanted != got).then(|| format!("hands_on: expected {wanted:?}, got {got:?}"))
+    if wanted == got {
+        None
+    } else {
+        Some(format!("hands_on: expected {wanted:?}, got {got:?}"))
+    }
 }
 
 fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     let mut differences = Vec::new();
-    if output.done.is_some_and(|wanted| wanted != report.done) {
+    if let Some(wanted) = output.done
+        && wanted != report.done
+    {
         differences.push(format!(
             "done: expected {:?}, got {}",
             output.done, report.done
@@ -808,10 +823,14 @@ fn pieces_of(sprite: &DrawnSprite, frame: &SpriteFrame) -> Vec<Option<Pair<i16>>
             } else {
                 row.strict_sub(PLANE_ROWS)
             };
-            ((piece.column, piece.row) != PARKED).then(|| Pair {
-                x: i16::try_from(piece.column).unwrap(),
-                y,
-            })
+            if (piece.column, piece.row) == PARKED {
+                None
+            } else {
+                Some(Pair {
+                    x: i16::try_from(piece.column).unwrap(),
+                    y,
+                })
+            }
         })
         .collect()
 }
@@ -837,11 +856,11 @@ fn capped_draws(report: &FlightReport) -> Vec<Draw> {
 }
 
 fn drawn_as(row: &DrawnRow, got: &DrawnSprite, frame: &SpriteFrame) -> bool {
-    appearance(row) == got.appearance
-        && Pair { x: row.x, y: row.y } == got.place
-        && row.pieces.as_ref().is_none_or(|pieces| {
-            pieces.iter().map(landing).collect::<Vec<_>>() == pieces_of(got, frame)
-        })
+    let placed = appearance(row) == got.appearance && Pair { x: row.x, y: row.y } == got.place;
+    let Some(pieces) = row.pieces.as_ref() else {
+        return placed;
+    };
+    placed && pieces.iter().map(landing).collect::<Vec<_>>() == pieces_of(got, frame)
 }
 
 fn drawn_difference(
@@ -855,7 +874,11 @@ fn drawn_difference(
             .iter()
             .zip(got)
             .all(|(row, sprite)| drawn_as(row, sprite, frame));
-    (!same).then(|| format!("drawn: got {got:?}, frame {frame:?}"))
+    if same {
+        None
+    } else {
+        Some(format!("drawn: got {got:?}, frame {frame:?}"))
+    }
 }
 
 #[test]
