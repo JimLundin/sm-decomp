@@ -11,7 +11,7 @@ lazy from sm_tools.core.engine_runner import Receipt
 
 
 def installed_inputs(
-    root: Path, *, environment: Mapping[str, str]
+    root: Path, environment: Mapping[str, str]
 ) -> FrozenOrderedDict[str, str]:
     cache = environment.get("SM_CACHE")
     if not cache:
@@ -42,8 +42,8 @@ def installed_inputs(
 
 def execute(
     name: str,
-    *,
     jobs: Sequence[Job],
+    *,
     root: Path,
     environment: Mapping[str, str],
     inputs: Mapping[str, str] | None = None,
