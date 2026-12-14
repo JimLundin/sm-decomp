@@ -76,13 +76,13 @@ def reviewed_job(
             _ = sys.stderr.write(
                 f"played: {TEST} did not complete as the one test\n"
             )
-            return JobResult("incomplete")
-        return JobResult("passed" if result.passed else "failed")
+            return JobResult(outcome="incomplete")
+        return JobResult(outcome="passed" if result.passed else "failed")
 
     return Job(
-        "reviewed",
-        FrozenList((request,)),
-        reviewed,
+        name="reviewed",
+        builds=FrozenList((request,)),
+        run=reviewed,
     )
 
 
@@ -120,12 +120,12 @@ def diagnostic_job(
             cwd=str(root),
             env=environment,
         )
-        return JobResult("failed" if status else "passed")
+        return JobResult(outcome="failed" if status else "passed")
 
     return Job(
-        f"diagnostic {selector}",
-        FrozenList((request,)),
-        diagnostic,
+        name=f"diagnostic {selector}",
+        builds=FrozenList((request,)),
+        run=diagnostic,
     )
 
 
@@ -140,14 +140,17 @@ def played_jobs(
     cargo = environment.get("CARGO") or "cargo"
     package = workspace_package(root, manifest=verify, cargo=cargo)
     context = BuildContext(
-        root,
-        root / (environment.get("CARGO_TARGET_DIR") or "target"),
-        "verify",
+        checkout=root,
+        target_dir=root / (environment.get("CARGO_TARGET_DIR") or "target"),
+        profile="verify",
         cargo=cargo,
     )
     if diagnostic:
         request = BuildRequest(
-            context, CargoTarget(package, "replay", "bin", test=False)
+            context=context,
+            target=CargoTarget(
+                package_id=package, name="replay", kind="bin", test=False
+            ),
         )
         return FrozenList(
             diagnostic_job(
@@ -156,7 +159,10 @@ def played_jobs(
             for selector in selectors
         )
     request = BuildRequest(
-        context, CargoTarget(package, "verify", "lib", test=True)
+        context=context,
+        target=CargoTarget(
+            package_id=package, name="verify", kind="lib", test=True
+        ),
     )
     return FrozenList((
         reviewed_job(

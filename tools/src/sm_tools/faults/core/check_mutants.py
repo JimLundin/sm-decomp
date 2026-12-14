@@ -251,14 +251,6 @@ def catalogue_rules(
             return Ok(FrozenList(sorted(entry.rule for entry in entries)))
 
 
-def expects_pass(case: BaselineCase) -> bool:
-    match case:
-        case {"expected": {"status": "pass"}}:
-            return True
-        case _:
-            return False
-
-
 def coverage(
     index: Sequence[IndexCase],
     *,
@@ -267,16 +259,16 @@ def coverage(
 ) -> Coverage:
     cases = FrozenOrderedDict(
         (
-            case.get("id"),
+            case.id,
             ReplayCase(
-                responsibilities=FrozenList(case.get("responsibilities")),
-                rules=FrozenList(case.get("rules")),
+                responsibilities=FrozenList(case.responsibilities),
+                rules=FrozenList(case.rules),
             ),
         )
         for case in index
     )
     supported = FrozenOrderedSet(
-        case.get("id") for case in baseline if expects_pass(case)
+        case.id for case in baseline if case.status == "pass"
     )
     return Coverage(cases=cases, supported=supported, rules=FrozenList(rules))
 

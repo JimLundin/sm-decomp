@@ -12,6 +12,7 @@ from std.record import record
 from std.result import Err, Ok, Result, collected
 lazy from std.collections import OrderedSet
 
+from sm_tools.core.collections import first_duplicate
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
 
 USAGE: Final = """usage: oracle relock plan NATIVE LADDERS
@@ -153,28 +154,13 @@ def seed_name(index: int) -> str:
     return f"{index:04d}"
 
 
-def first_positions[Key](keys: Sequence[Key]) -> FrozenOrderedDict[Key, int]:
-    return FrozenOrderedDict(
-        (key, position)
-        for position, key in reversed(FrozenList(enumerate(keys)))
-    )
-
-
 def indexed_seeds(
     seeds: Sequence[IndexedSeed],
 ) -> Result[
     FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]], ValueError
 ]:
     keys = FrozenList((seed.capture, seed.index) for seed in seeds)
-    first = first_positions(keys)
-    match next(
-        (
-            key
-            for position, key in enumerate(keys)
-            if first.get(key) != position
-        ),
-        None,
-    ):
+    match first_duplicate(keys):
         case (name, index):
             return Err(ValueError(f"capture {name}: seed {index} given twice"))
         case _:
@@ -721,7 +707,10 @@ def recut_lines(plan_text: str) -> FrozenOrderedDict[tuple[str, str], str]:
         for line in plan_text.splitlines()
         if (cut := recut_line(line)) is not None
     )
-    first = first_positions(FrozenList(key for key, _ in found))
+    first = FrozenOrderedDict(
+        (key, position)
+        for position, (key, _) in reversed(FrozenList(enumerate(found)))
+    )
     return FrozenOrderedDict(
         (key, line)
         for position, (key, line) in enumerate(found)

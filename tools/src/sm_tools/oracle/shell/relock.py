@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tarfile
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
@@ -70,10 +71,10 @@ from sm_tools.oracle.core.relock import (
     window_tables,
 )
 from sm_tools.oracle.shell.settled import settled
-from sm_tools.repository.core.data import MovieSeeds
 from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import output, streamed
+from sm_tools.shell.repository_data import MovieSeeds
 
 LOCK: Final = ROOT / "scenarios/locks/lsnes.toml"
 MOVIE_TABLES: Final = ROOT / "movies"
@@ -105,7 +106,7 @@ def held_seeds(directory: Path) -> FrozenOrderedSet[Seed]:
 def table_seeds(
     path: Path,
 ) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
-    rows = repository_data.read(path, MovieSeeds).get("seed")
+    rows = repository_data.read(path, schema=MovieSeeds).get("seed")
     return settled(
         indexed_seeds(
             FrozenList(
@@ -195,9 +196,9 @@ def run_staggered(
 
 def logged(command: Sequence[str], *, log: Path, check: bool = False) -> int:
     with log.open("w", encoding="utf-8") as output:
-        return streamed(
-            *command, stdin=DEVNULL, stdout=output, stderr=STDOUT, check=check
-        )
+        return subprocess.run(
+            command, stdin=DEVNULL, stdout=output, stderr=STDOUT, check=check
+        ).returncode
 
 
 def said(text: str) -> None:
