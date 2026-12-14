@@ -1517,9 +1517,11 @@ before = '''        let control = room
             .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)
             .map_err(Fault::IntroRoom)?;
 '''
-after = '''        let control = player::intro_turns::ControlTurn::under(
-            player::intro_turns::Authority::of(phase),
-        );
+after = '''        let control = room
+            .actor
+            .clone()
+            .enter_turn(phase, motion.movement)
+            .map_err(Fault::IntroRoom)?;
         let movement_content = motion.movement;
         if let Some(handoff) = turn.handoff {
             if handoff != playback::Handoff::StandLeft {
