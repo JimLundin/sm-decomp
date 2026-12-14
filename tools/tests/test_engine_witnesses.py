@@ -1,23 +1,22 @@
-from dataclasses import dataclass
-lazy from collections.abc import Mapping
+from sys import executable
+from typing import Final, final
+lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.process import run as run_process
 from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.runtime.process import ProcessResult
+from std.record import record
 
 from sm_tools.ci.core.witnesses import failures, verdict_without_output
-from sm_tools.ci.shell import witnesses
+from sm_tools.ci.shell.witnesses import Witnesses, exit_status
 from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
-from sm_tools.shell import engine_runner, process, run_context
-from sm_tools.shell.process import CompletedProcess
+from sm_tools.shell.engine_runner import Selection, run_selection
 from tests.receipts import saved_receipt, witness_detail
-lazy from sm_tools.core.engine_runner import BuildGroup
+from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 
-FIRST = "test::first"
-SECOND = "test::second"
-STATUS_OUTCOMES = FrozenOrderedDict[int, str]((
+FIRST: Final = "test::first"
+SECOND: Final = "test::second"
+STATUS_OUTCOMES: Final = FrozenOrderedDict[int, str]((
     (0, "passed"),
     (3, "incomplete"),
     (4, "failed"),
@@ -25,7 +24,8 @@ STATUS_OUTCOMES = FrozenOrderedDict[int, str]((
 ))
 
 
-@dataclass(frozen=True)
+@final
+@record
 class Case:
     target: str
     listed: FrozenList[str]
@@ -34,39 +34,101 @@ class Case:
     outcomes: FrozenList[str]
 
 
+def libtest(
+    root: Path, *, verify: Path, case: Case
+) -> Path:
+    binary = root / "verify"
+    commands = root / "libtest-commands.log"
+    names = "\n".join(f"{name}: test" for name in case.listed)
+    listing = f"{names}\n\n{len(case.listed)} tests, 0 benchmarks\n"
+    code = fr"""#!{executable}
+from os import environ, getcwd
+from pathlib import Path
+from sys import argv, exit, stderr, stdout
+
+assert getcwd() == {str(verify)!r}
+assert environ.get("SM_WITNESS_TEST") == "selected"
+_, first, *arguments = argv
+with Path({str(commands)!r}).open("a") as log:
+    _ = log.write(" ".join((first, *arguments)) + "\n")
+if first == "--list":
+    _ = stdout.write({listing!r})
+    exit(0)
+status = {case.libtest_status} if first == {FIRST!r} else 0
+verdict = "FAILED" if status else "ok"
+_ = stdout.write(
+    f"test {{first}} ... {{verdict}}\nfixture contents\n"
+    f"test result: {{verdict}}. {{int(status == 0)}} passed; "
+    f"{{int(status != 0)}} failed; 0 ignored; 0 measured; 0 filtered out;"
+)
+_ = stderr.write("fixture contents")
+exit(status)
+"""
+    _ = binary.write_text(code, encoding="utf-8")
+    binary.chmod(0o755)
+    return binary
+
+
+def assert_ran_the_selected_tests(
+    case: Case, commands: Sequence[FrozenList[str]]
+) -> None:
+    included = "--include-ignored" if case.target else "--ignored"
+    listing, *runs = commands
+    assert listing == ("--list", included)
+    names = (
+        ()
+        if case.status == 4
+        else (case.target,)
+        if case.target
+        else (FIRST, SECOND)
+    )
+    assert sorted(runs) == sorted(
+        (name, "--exact", included, "--color", "never") for name in names
+    )
+
+
 @pytest.mark.parametrize(
     "case",
-    [
+    FrozenList((
         Case(
-            "",
-            FrozenList((FIRST, SECOND)),
-            0,
-            0,
-            FrozenList(("passed", "passed")),
-        ),
-        Case(FIRST, FrozenList((FIRST,)), 0, 0, FrozenList(("passed",))),
-        Case(
-            "", FrozenList((FIRST,)), 0, 4, FrozenList(("incomplete", "failed"))
+            target="",
+            listed=FrozenList((FIRST, SECOND)),
+            libtest_status=0,
+            status=0,
+            outcomes=FrozenList(("passed", "passed")),
         ),
         Case(
-            "",
-            FrozenList((FIRST, SECOND)),
-            101,
-            5,
-            FrozenList(("failed", "passed")),
+            target=FIRST,
+            listed=FrozenList((FIRST,)),
+            libtest_status=0,
+            status=0,
+            outcomes=FrozenList(("passed",)),
         ),
         Case(
-            "",
-            FrozenList((FIRST, SECOND)),
-            99,
-            3,
-            FrozenList(("incomplete", "passed")),
+            target="",
+            listed=FrozenList((FIRST,)),
+            libtest_status=0,
+            status=4,
+            outcomes=FrozenList(("incomplete", "failed")),
         ),
-    ],
+        Case(
+            target="",
+            listed=FrozenList((FIRST, SECOND)),
+            libtest_status=101,
+            status=5,
+            outcomes=FrozenList(("failed", "passed")),
+        ),
+        Case(
+            target="",
+            listed=FrozenList((FIRST, SECOND)),
+            libtest_status=99,
+            status=3,
+            outcomes=FrozenList(("incomplete", "passed")),
+        ),
+    )),
 )
 def test_witness_selection_retains_completed_results_and_redacts_output(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     case: Case,
 ) -> None:
@@ -75,63 +137,26 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     _ = (verify / "required-witnesses.toml").write_text(
         f'group = ["{FIRST}", "{SECOND}"]\n', encoding="utf-8"
     )
-    binary = tmp_path / "verify"
-    binary.touch()
-    commands: list[FrozenList[str]] = []
-    built: list[BuildGroup] = []
-
-    def libtest(
-        executable: str, *args: str, cwd: str, env: Mapping[str, str]
-    ) -> CompletedProcess[bytes]:
-        assert Path(executable).is_file()
-        assert cwd == str(verify)
-        assert env.get("SM_WITNESS_TEST") == "selected"
-        commands.append(FrozenList(args))
-        first, *_ = args
-        if first == "--list":
-            listing = "\n".join(f"{name}: test" for name in case.listed)
-            return CompletedProcess(
-                args,
-                0,
-                f"{listing}\n\n{len(case.listed)} tests, 0 benchmarks\n".encode(),
-                b"",
-            )
-        exit_code = case.libtest_status if first == FIRST else 0
-        verdict = "FAILED" if exit_code else "ok"
-        summary = (
-            f"test result: {verdict}. {int(exit_code == 0)} passed; "
-            f"{int(exit_code != 0)} failed; 0 ignored; 0 measured; 0 filtered out;"
-        )
-        return CompletedProcess(
-            args,
-            exit_code,
-            f"test {first} ... {verdict}\nfixture contents\n{summary}\n".encode(),
-            b"fixture contents",
-        )
-
-    def build(
-        group: BuildGroup, _environment: Mapping[str, str]
-    ) -> tuple[Path]:
-        built.append(group)
-        return (binary,)
-
-    def metadata(_root: Path, _cargo: str) -> FrozenOrderedDict[Path, str]:
-        return FrozenOrderedDict(((verify, "verify#1"),))
-
-    def revision(directory: str, *_arguments: str) -> ProcessResult:
-        assert directory == str(tmp_path)
-        return run_process("echo", "revision")
-
+    binary = libtest(tmp_path, verify=verify, case=case)
+    cargo = fake_cargo(
+        tmp_path / "cargo-bin", stdout=artifact("verify#1", "verify", binary, kind="lib")
+    )
+    environment = FrozenOrderedDict({
+        "CARGO": str(cargo),
+        "SM_WITNESS_TEST": "selected",
+    })
+    missing = tmp_path / "missing"
+    witnesses = Witnesses(case.target, print, environment, missing.touch)
+    selection = Selection(
+        "revision",
+        "witnesses",
+        FrozenOrderedDict(),
+        FrozenList((witnesses.job(tmp_path, "verify#1"),)),
+    )
     output = tmp_path / "receipt.toml"
-    monkeypatch.setenv("SM_RUN_RECEIPT", str(output))
-    monkeypatch.setenv("SM_WITNESS_TEST", "selected")
-    monkeypatch.setattr(witnesses, "ROOT", tmp_path)
-    monkeypatch.setattr(witnesses, "workspace_packages", metadata)
-    monkeypatch.setattr(process, "output", libtest)
-    monkeypatch.setattr(engine_runner, "build", build)
-    monkeypatch.setattr(run_context, "git", revision)
-    assert witnesses.run((case.target,) if case.target else ()) == case.status
-    assert len(built) == 1
+    receipt = run_selection(selection, output, print, environment=environment)
+    assert exit_status(receipt, missing_test=missing.is_file()) == case.status
+    assert len(cargo_calls(cargo)) == 1
     (job,) = saved_receipt(output).job
     assert job.outcome == STATUS_OUTCOMES.get(case.status)
     (digest,) = job.receipts
@@ -141,24 +166,15 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
         FrozenList(row.outcome for row in witness_detail(detail).witness)
         == case.outcomes
     )
-    included = "--include-ignored" if case.target else "--ignored"
-    listing, *runs = commands
-    assert tuple(listing) == ("--list", included)
-    names = (
-        ()
-        if case.status == 4
-        else (case.target,)
-        if case.target
-        else (FIRST, SECOND)
-    )
-    assert sorted(tuple(args) for args in runs) == sorted(
-        (name, "--exact", included, "--color", "never") for name in names
+    commands = (tmp_path / "libtest-commands.log").read_text(encoding="utf-8")
+    assert_ran_the_selected_tests(
+        case, FrozenList(FrozenList(line.split()) for line in commands.splitlines())
     )
     logs = capsys.readouterr()
     assert "fixture contents" not in contents + logs.out + logs.err
 
 
-LIBTEST_FAILURE = f"""
+LIBTEST_FAILURE: Final = f"""
 running 1 test
 test {FIRST} ... FAILED
 

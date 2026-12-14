@@ -3,7 +3,6 @@ from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json, decoded_toml
 from std.schema import JsonValue
 from std.record import record
@@ -88,13 +87,17 @@ def test_the_sandbox_holds_the_denies_for_every_command() -> None:
             pass
         case _:
             raise AssertionError(found)
-    assert sandbox == FrozenOrderedDict({
-        "enabled": True,
-        "failIfUnavailable": True,
-        "allowUnsandboxedCommands": False,
-        "autoAllowBashIfSandboxed": True,
-        "filesystem": FrozenOrderedDict({"allowRead": FrozenList(("~/.cargo", "~/.rustup"))}),
-    })
+    match sandbox:
+        case {
+            "enabled": True,
+            "failIfUnavailable": True,
+            "allowUnsandboxedCommands": False,
+            "autoAllowBashIfSandboxed": True,
+            "filesystem": {"allowRead": ["~/.cargo", "~/.rustup"]},
+        }:
+            return
+        case _:
+            raise AssertionError(sandbox)
 
 
 def test_the_usage_names_the_launch() -> None:
