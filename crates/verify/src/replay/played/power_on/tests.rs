@@ -251,8 +251,13 @@ fn check_constructed_release(
     let actors = discovery_actors(&mut state);
     let actor = &actors.rooms.as_ref().unwrap().actor;
     assert_eq!(
-        actor.samus, expected,
-        "only appearance's cannon delay changes at {cut}"
+        actor.samus.appearance.cannon.remaining(),
+        1,
+        "appearance cannon delay advances once at {cut}"
+    );
+    assert!(
+        actor.samus == expected,
+        "remaining player state carries at {cut}"
     );
     assert_eq!(
         actor.shots.cooldown,
