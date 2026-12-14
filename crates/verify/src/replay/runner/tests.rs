@@ -42,7 +42,7 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
         .find(|case| case.id.0 == "sender-offer/ordered-pair")
         .unwrap()
         .clone();
-    case.checkpoints = false;
+    case.checkpoints = super::Checkpoints::Omitted;
     let sources = Sources::default();
     let complete = crate::replay::run(&case, &sources);
     assert!(complete.passed());
@@ -138,7 +138,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
         .unwrap()
         .clone();
     case.end.cut_inclusive = 1;
-    case.checkpoints = false;
+    case.checkpoints = super::Checkpoints::Omitted;
     let sources = Sources {
         native: std::env::var_os("SM_AUDIO_NATIVE").unwrap().into(),
         rom: std::env::var_os("SM_ROM").unwrap().into(),

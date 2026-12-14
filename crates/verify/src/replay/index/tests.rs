@@ -89,7 +89,11 @@ fn current_indexes_require_each_consumed_native_declaration() {
                     | ("audio", super::NativePacket::Audio(_))
             )
         });
-        assert!(!Index::try_from(doc).is_ok_and(|index| index.validate().is_ok()));
+        assert!(
+            Index::try_from(doc)
+                .and_then(|index| index.validate().map_err(|_| "invalid index"))
+                .is_err()
+        );
     }
 }
 
@@ -253,10 +257,9 @@ fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
             .fields
             .iter_mut()
             .chain(&mut expectations.outputs)
+            .filter(|name| *name == flag)
         {
-            if name == flag {
-                name.push('s');
-            }
+            name.push('s');
         }
         assert_eq!(
             case.declares(known, flag),
