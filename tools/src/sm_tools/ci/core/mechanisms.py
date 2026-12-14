@@ -1,5 +1,5 @@
+import re
 from itertools import accumulate, islice, takewhile
-from re import compile
 from typing import Final, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
@@ -16,7 +16,7 @@ SHARED: Final = "## Shared mechanisms"
 DOMAIN: Final = "## Domain modules"
 AREA: Final = "## Area crate modules"
 HEADER: Final = "## Header"
-NAME: Final = compile(r"[A-Za-z0-9_]*")
+NAME: Final = re.compile(r"[A-Za-z0-9_]*")
 FENCES: Final = FrozenList(("`", "~"))
 SHORTEST_FENCE: Final = 3
 

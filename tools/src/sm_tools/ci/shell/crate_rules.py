@@ -2,6 +2,8 @@ import sys
 from pathlib import Path
 from typing import Final
 
+from std.result import Err
+
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
 from sm_tools.repository.shell.cargo_graph import read_graph
 from sm_tools.repository.shell.inventory import cargo_metadata
@@ -16,12 +18,15 @@ def main() -> int:
     try:
         inventory = inventory_findings(
             read_graph(cargo_metadata(root, "--locked", "--all-features")),
-            README.read_text(encoding="utf-8"),
+            readme=README.read_text(encoding="utf-8"),
         )
     except ValueError as error:
         _ = sys.stderr.write(f"crate-rules: {error}\n")
         return 2
-    found = (*inventory, *source_findings(texts))
+    if isinstance(inventory, Err):
+        _ = sys.stderr.write(f"crate-rules: {inventory.error}\n")
+        return 2
+    found = (*inventory.value, *source_findings(texts))
     _ = sys.stdout.write("".join(f"{finding.text()}\n" for finding in found))
     _ = sys.stdout.write(f"crate-rules: {len(found)} findings\n")
     return 1 if found else 0

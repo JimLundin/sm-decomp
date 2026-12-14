@@ -1,7 +1,9 @@
+from dataclasses import replace
+from functools import reduce
 from typing import Final, final
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 
 USAGE: Final = """usage: ci-steps verify | part .|tools | checks [STANDARDS] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | receipts | current
@@ -63,7 +65,7 @@ class Unit:
     status: str
     language: str = ""
     check: str = ""
-    errors: tuple[str, ...] | None = None
+    errors: Sequence[str] | None = None
 
 
 @final
@@ -82,42 +84,67 @@ class Artifact:
     branch: str | None
 
 
-def missing_checks(found: Sequence[Unit | None], *, status: int) -> int | None:
-    completed: set[str] = set()
-    language = ""
-    unproven = 0
-    missing = 0
-    for unit in found:
-        match unit:
-            case Unit(
-                record="check", status="recorded" | "skipped" | "unproven"
-            ):
-                if (
-                    not unit.check
-                    or not unit.language
-                    or unit.language in completed
-                    or (language and language != unit.language)
-                ):
-                    return None
-                language = unit.language
-                unproven += int(unit.status == "unproven")
-            case Unit(record="run", errors=()):
-                expected = "failed" if unproven else "passed"
-                if not language or unit.status != expected:
-                    return None
-                completed.add(language)
-                missing += unproven
-                language = ""
-                unproven = 0
-            case _:
-                return None
+LANGUAGES: Final = FrozenOrderedSet(("python", "rust"))
+
+
+@final
+@record
+class Verification:
+    completed: FrozenOrderedSet[str] = FrozenOrderedSet()
+    language: str = ""
+    unproven: int = 0
+    missing: int = 0
+
+
+def checked_unit(state: Verification, unit: Unit) -> Verification | None:
     if (
-        language
-        or completed != {"python", "rust"}
-        or status != int(missing > 0)
+        not unit.check
+        or unit.language not in LANGUAGES
+        or unit.language in state.completed
+        or (state.language and state.language != unit.language)
     ):
         return None
-    return missing
+    return replace(
+        state,
+        language=unit.language,
+        unproven=state.unproven + int(unit.status == "unproven"),
+    )
+
+
+def checked_run(state: Verification, unit: Unit) -> Verification | None:
+    expected = "failed" if state.unproven else "passed"
+    if not state.language or unit.status != expected:
+        return None
+    return Verification(
+        completed=state.completed | FrozenOrderedSet((state.language,)),
+        missing=state.missing + state.unproven,
+    )
+
+
+def checked(
+    state: Verification | None, unit: Unit | None
+) -> Verification | None:
+    if state is None:
+        return None
+    match unit:
+        case Unit(record="check", status="recorded" | "skipped" | "unproven"):
+            return checked_unit(state, unit)
+        case Unit(record="run", errors=()):
+            return checked_run(state, unit)
+        case _:
+            return None
+
+
+def missing_checks(found: Sequence[Unit | None], *, status: int) -> int | None:
+    state = reduce(checked, found, Verification())
+    if (
+        state is None
+        or state.language
+        or len(state.completed) != len(LANGUAGES)
+        or status != int(state.missing > 0)
+    ):
+        return None
+    return state.missing
 
 
 def checks_command(standards: str, *arguments: str) -> FrozenList[str]:

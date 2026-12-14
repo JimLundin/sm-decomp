@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import final
 lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 
+from std.collections import FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
 from std.result import Ok
@@ -63,6 +64,39 @@ def diagnostics(found: Record) -> Iterator[str]:
         yield finding.text()
 
 
+@final
+@record
+class Check:
+    language: str
+    name: str
+    outcome: str
+
+
+def record_of(line: str) -> Record | None:
+    if not line.startswith("{"):
+        return None
+    match decoded_json(line, schema=Record):
+        case Ok(found):
+            return found
+        case _:
+            return None
+
+
+def measure(found: Record, totals: Counter[Check]) -> str:
+    if found.record != "check":
+        return ""
+    key = Check(language=found.language, name=found.check, outcome=found.status)
+    first = totals.get(key, 0) == 0
+    totals.update((key,))
+    if first and found.status == "failed" and found.logged is not None:
+        return f"{found.language} {found.check}: log at {found.logged.log}"
+    return ""
+
+
+def counts(key: Check) -> tuple[str, str, str]:
+    return key.language, key.name, key.outcome
+
+
 def stream_checks(
     command: Sequence[str],
     *,
@@ -70,40 +104,30 @@ def stream_checks(
     env: Mapping[str, str] | None = None,
     on_line: Callable[[str], None] | None = None,
 ) -> int:
-    seen: set[str] = set()
-    totals: Counter[tuple[str, str, str]] = Counter()
+    seen = FrozenOrderedSet[str]()
+    totals = Counter[Check]()
 
     def emit(message: str) -> None:
+        nonlocal seen
         if message and message not in seen:
-            seen.add(message)
+            seen = seen | FrozenOrderedSet((message,))
             _ = sys.stdout.write(f"{message}\n")
             _ = sys.stdout.flush()
 
     def consume(line: str) -> None:
         if on_line is not None:
             on_line(line)
-        decoded = (
-            decoded_json(line, schema=Record) if line.startswith("{") else None
-        )
-        if not isinstance(decoded, Ok):
+        found = record_of(line)
+        if found is None:
             emit(line.rstrip())
             return
-        found = decoded.value
-        if found.record == "check":
-            key = (found.language, found.check, found.status)
-            if (
-                found.status == "failed"
-                and found.logged is not None
-                and not totals[key]
-            ):
-                emit(
-                    f"{found.language} {found.check}: log at {found.logged.log}"
-                )
-            totals[key] += 1
+        emit(measure(found, totals))
         for diagnostic in diagnostics(found):
             emit(diagnostic)
 
     status = lines(*command, cwd=cwd, env=env, consume=consume)
-    for (language, check, outcome), count in sorted(totals.items()):
-        _ = sys.stdout.write(f"{language} {check}: {count} {outcome}\n")
+    for key in sorted(totals, key=counts):
+        _ = sys.stdout.write(
+            f"{key.language} {key.name}: {totals.get(key, 0)} {key.outcome}\n"
+        )
     return status

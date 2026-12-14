@@ -1,5 +1,4 @@
 import re
-from re import compile
 from typing import Final, final
 lazy from collections.abc import Sequence
 
@@ -11,14 +10,18 @@ DESCRIPTION: Final = (
 )
 TEST_HELP: Final = "exact verify library test name"
 NAME_ERROR: Final = "expected a fully qualified verify library test name"
-NAME: Final = compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)+")
-SUMMARY: Final = compile(
+NAME: Final = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)+")
+SUMMARY: Final = re.compile(
     r"^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; \d+ filtered out;.*$",
     re.MULTILINE,
 )
-LIST_SUMMARY: Final = compile(r"^(\d+) tests?, \d+ benchmarks?$", re.MULTILINE)
+LIST_SUMMARY: Final = re.compile(
+    r"^(\d+) tests?, \d+ benchmarks?$", re.MULTILINE
+)
 LISTED: Final = ": test"
-PANIC: Final = compile(r"^thread .* panicked at (\S+:\d+:\d+):$", re.MULTILINE)
+PANIC: Final = re.compile(
+    r"^thread .* panicked at (\S+:\d+:\d+):$", re.MULTILINE
+)
 FAILURES: Final = FrozenList((
     "TEST FAILURE ",
     "MISSING TEST ",
