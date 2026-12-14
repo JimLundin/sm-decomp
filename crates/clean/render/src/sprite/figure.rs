@@ -59,7 +59,11 @@ impl SpriteFigure {
 
     #[must_use]
     pub fn new(pieces: Vec<SpritePiece>) -> Option<Self> {
-        (pieces.len() <= MOST_PIECES).then_some(Self(pieces))
+        if pieces.len() <= MOST_PIECES {
+            Some(Self(pieces))
+        } else {
+            None
+        }
     }
 
     #[must_use]
@@ -72,7 +76,10 @@ impl TryFrom<Vec<SpritePiece>> for SpriteFigure {
     type Error = &'static str;
 
     fn try_from(pieces: Vec<SpritePiece>) -> Result<Self, Self::Error> {
-        Self::new(pieces).ok_or("a figure holds at most 65,535 pieces")
+        let Some(figure) = Self::new(pieces) else {
+            return Err("a figure holds at most 65,535 pieces");
+        };
+        Ok(figure)
     }
 }
 

@@ -48,16 +48,20 @@ pub fn frame(
 ) -> SpriteFrame {
     let mut drawing = Drawing::begin(rules);
     for (request, drawn) in in_frame_order(order, requests) {
-        if drawn
-            .window
-            .is_some_and(|window| !window.keeps(drawn.place))
-        {
-            drawing.frame.dropped.push(request);
-        } else {
+        if window_keeps(drawn) {
             drawing.request(request, drawn);
+        } else {
+            drawing.frame.dropped.push(request);
         }
     }
     drawing.finish()
+}
+
+fn window_keeps(request: &SpriteDrawRequest<'_>) -> bool {
+    let Some(window) = request.window else {
+        return true;
+    };
+    window.keeps(request.place)
 }
 
 fn in_frame_order<'list, 'figure>(
@@ -100,7 +104,10 @@ fn kept_pieces(request: &SpriteDrawRequest<'_>) -> Vec<KeptPiece> {
 }
 
 fn pieces_of(kept: &[KeptPiece]) -> Pieces {
-    Pieces(u16::try_from(kept.len()).unwrap_or(u16::MAX))
+    let Ok(count) = u16::try_from(kept.len()) else {
+        return Pieces(u16::MAX);
+    };
+    Pieces(count)
 }
 
 struct Drawing {
@@ -131,11 +138,13 @@ impl Drawing {
         match drawn.placing {
             Placing::Wrapping => self.draw(request, Draw::Wrapping(pieces_of(&kept)), &kept),
             Placing::Capped => self.draw(request, Draw::Capped(pieces_of(&kept)), &kept),
-            Placing::Lone => {
-                for piece in &kept {
-                    self.draw(request, Draw::Lone, core::slice::from_ref(piece));
-                }
-            }
+            Placing::Lone => self.draw_each_alone(request, &kept),
+        }
+    }
+
+    fn draw_each_alone(&mut self, request: SpriteRequestIndex, kept: &[KeptPiece]) {
+        for piece in kept {
+            self.draw(request, Draw::Lone, core::slice::from_ref(piece));
         }
     }
 
