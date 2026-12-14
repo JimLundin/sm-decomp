@@ -86,25 +86,27 @@ def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
 
 
 def test_zero_floor_still_requires_a_disposition() -> None:
-    assert validate(prior(), transition(claims()), baseline()) == 2
+    assert validate(prior(), transition(claims()), baseline=baseline()) == 2
     with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(claims()[:1]), baseline())
+        _ = validate(prior(), transition(claims()[:1]), baseline=baseline())
 
 
 def test_unsupported_is_not_replacement_behaviour_proof() -> None:
     with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(claims()), baseline(boundary=True))
+        _ = validate(
+            prior(), transition(claims()), baseline=baseline(boundary=True)
+        )
 
 
 def test_retirement_requires_an_explicit_loss() -> None:
     retired = FrozenList((claim("first", 4, "retired"), claim("second", 0)))
     with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(retired), baseline())
+        _ = validate(prior(), transition(retired), baseline=baseline())
     disclosed = FrozenList((
         claim("first", 4, "retired", ("former complete-row coverage",)),
         claim("second", 0),
     ))
-    assert validate(prior(), transition(disclosed), baseline()) == 2
+    assert validate(prior(), transition(disclosed), baseline=baseline()) == 2
 
 
 def test_duplicate_and_modified_history_are_rejected() -> None:
@@ -112,17 +114,17 @@ def test_duplicate_and_modified_history_are_rejected() -> None:
         _ = validate(
             prior(),
             transition(FrozenList((*claims(), claim("first", 4)))),
-            baseline(),
+            baseline=baseline(),
         )
     with pytest.raises(InvalidTransitionError):
         _ = validate(
             prior(),
             transition(FrozenList((claim("first", 3), claim("second", 0)))),
-            baseline(),
+            baseline=baseline(),
         )
 
 
-@pytest.mark.parametrize("format_number", ("true", "1.0", '"1"'))
+@pytest.mark.parametrize("format_number", FrozenList(("true", "1.0", '"1"')))
 def test_transition_ledger_requires_the_integer_format(
     format_number: str,
 ) -> None:
@@ -133,11 +135,14 @@ review_sha256 = "{"a" * 64}"
 claim = []
 """
     assert transition_ledger("transition.toml", text).source == "fixed"
-    with pytest.raises(ValueError):
+    try:
         _ = transition_ledger(
             "transition.toml",
             text.replace("format = 1", f"format = {format_number}"),
         )
+    except ValueError:
+        return
+    pytest.fail("accepted a noninteger transition format")
 
 
 def test_ledger_rejects_boolean_as_historical_count() -> None:
@@ -169,10 +174,10 @@ id = "pose"
 status = "pass"
 receipt_sha256 = "{receipt}"
 """.format(review="a" * 64, digest="b" * 64, receipt="c" * 64)
-    assert checked(snapshots, ledger, FrozenList()).status == 0
+    assert checked(snapshots, ledger, cases=FrozenList()).status == 0
     assert (
         checked(
-            snapshots, ledger.replace("c" * 64, "x" * 64), FrozenList()
+            snapshots, ledger.replace("c" * 64, "x" * 64), cases=FrozenList()
         ).status
         == 1
     )
@@ -180,11 +185,13 @@ receipt_sha256 = "{receipt}"
         checked(
             snapshots,
             ledger.replace('status = "pass"', 'status = "fail"'),
-            FrozenList(),
+            cases=FrozenList(),
         ).status
         == 1
     )
     assert (
-        checked(snapshots, ledger.replace("[1]", "[true]"), FrozenList()).status
+        checked(
+            snapshots, ledger.replace("[1]", "[true]"), cases=FrozenList()
+        ).status
         == 1
     )

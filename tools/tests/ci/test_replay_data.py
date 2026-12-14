@@ -27,7 +27,7 @@ from sm_tools.ci.core.replay_data import (
 from sm_tools.ci.shell import replay_data
 from sm_tools.ci.shell.replay_data import cipher_env, fetch, pack
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.process import streamed
+from sm_tools.shell.process import streamed, timed
 
 ROM: Final = b"a test ROM, not the game"
 PINS: Final = Pins(rom=sha256(ROM).hexdigest(), asset="")
@@ -50,7 +50,7 @@ class Layout:
             _ = (source / part / "nested" / "file.txt").write_text(text)
         _ = (source / "cache/nested" / ROW_INDEX).write_text(f"{head}\n")
         out = source / "out"
-        pack(source, self.rom, out, PINS)
+        pack(source, self.rom, out=out, pins=PINS)
         [asset] = out.iterdir()
         return asset
 
@@ -73,7 +73,7 @@ class Layout:
 
     def fetch(self, asset: Path, sealed: Path | None = None) -> None:
         pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
-        fetch(self.rom, self.destination, asset, sealed, pins)
+        fetch(self.rom, self.destination, local=asset, sealed=sealed, pins=pins)
 
     def installs(self) -> FrozenList[Path]:
         return FrozenList(
@@ -101,24 +101,26 @@ rom, destination, asset, sealed, rom_pin, asset_pin = argv[1:]
 """
 
 
-def fetched(
-    layout: Layout,
-    asset: Path,
-    *,
-    pins: Pins | None = None,
-    sealed: Path | None = None,
-    variables: Mapping[str, str] | None = None,
-    before: str = "",
-) -> ProcessResult:
-    chosen = pins or Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
-    return run(
+@final
+@record
+class Fetch:
+    pins: Pins | None = None
+    sealed: Path | None = None
+    variables: Mapping[str, str] | None = None
+    before: str = ""
+
+
+def fetched(layout: Layout, asset: Path, options: Fetch) -> ProcessResult:
+    chosen = options.pins or Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
+    sealed = options.sealed
+    return timed(
         executable,
         "-c",
         FETCH
-        + before
+        + options.before
         + """
-fetch(Path(rom), Path(destination), Path(asset), Path(sealed) if sealed else None,
-      Pins(rom=rom_pin, asset=asset_pin))
+fetch(Path(rom), Path(destination), local=Path(asset), sealed=Path(sealed) if sealed else None,
+      pins=Pins(rom=rom_pin, asset=asset_pin))
 """,
         str(layout.rom),
         str(layout.destination),
@@ -126,9 +128,10 @@ fetch(Path(rom), Path(destination), Path(asset), Path(sealed) if sealed else Non
         str(sealed) if sealed else "",
         chosen.rom,
         chosen.asset,
+        timeout=15,
         env=FrozenOrderedDict({
             **environ,
-            **(variables or FrozenOrderedDict()),
+            **(options.variables or FrozenOrderedDict()),
         }),
     )
 
@@ -160,7 +163,8 @@ def test_good_asset_installs_its_trees(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "change", ("rom", "record", "native", "manifest", "rewritten-manifest")
+    "change",
+    FrozenList(("rom", "record", "native", "manifest", "rewritten-manifest")),
 )
 def test_verified_inputs_reject_a_changed_install(
     tmp_path: Path,
@@ -180,21 +184,34 @@ def test_verified_inputs_reject_a_changed_install(
     )
     assert replay_data.verified_inputs(installed, pins) is None
 
+    tamper(install=installed, manifest=manifest, change=change)
+    assert replay_data.verified_inputs(installed, pins)
+
+
+def tamper(
+    *,
+    install: Path,
+    manifest: Path,
+    change: Literal[
+        "rom", "record", "native", "manifest", "rewritten-manifest"
+    ],
+) -> None:
     match change:
         case "rom":
-            _ = (installed / "sm.smc").write_bytes(b"a changed ROM")
+            _ = (install / "sm.smc").write_bytes(b"a changed ROM")
         case "record":
-            _ = (installed / "cache/nested/file.txt").write_text("changed")
+            _ = (install / "cache/nested/file.txt").write_text("changed")
         case "native":
-            (installed / "native/nested/file.txt").unlink()
+            (install / "native/nested/file.txt").unlink()
         case "manifest":
             manifest.unlink()
         case "rewritten-manifest":
-            _ = (installed / "cache/nested/file.txt").write_text("changed")
-            _ = manifest.write_text(replay_data.file_digests(installed))
+            _ = (install / "cache/nested/file.txt").write_text("changed")
+            _ = manifest.write_text(
+                replay_data.file_digests(install), encoding="utf-8"
+            )
         case _:
             assert_never(change)
-    assert replay_data.verified_inputs(installed, pins)
 
 
 def test_pack_reports_the_canonical_manifest_pin(
@@ -211,8 +228,18 @@ def test_pack_reports_the_canonical_manifest_pin(
     digest = reported.get("files")
     assert digest is not None
     pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset), files=digest)
-    fetch(files.rom, files.destination, asset, None, pins)
+    fetch(files.rom, files.destination, local=asset, sealed=None, pins=pins)
     assert replay_data.verified_inputs(files.destination, pins) is None
+
+
+SEAL_KEY: Final = FrozenOrderedDict({"SM_ROM_KEY": "a test key"})
+
+
+def sealed_rom(files: Layout) -> Path:
+    sealed = files.root / "payload.enc"
+    seal = (*ROM_CIPHER, "-salt", "-in", str(files.rom))
+    _ = streamed(*seal, "-out", str(sealed), env=SEAL_KEY, check=True)
+    return sealed
 
 
 def test_sealed_rom_is_decrypted_with_its_key_before_the_install(
@@ -220,12 +247,9 @@ def test_sealed_rom_is_decrypted_with_its_key_before_the_install(
 ) -> None:
     files = layout(tmp_path)
     asset = files.packed()
-    sealed = tmp_path / "payload.enc"
-    key = FrozenOrderedDict({"SM_ROM_KEY": "a test key"})
-    seal = (*ROM_CIPHER, "-salt", "-in", str(files.rom))
-    _ = streamed(*seal, "-out", str(sealed), env=key, check=True)
+    sealed = sealed_rom(files)
     files.rom.unlink()
-    done = fetched(files, asset, sealed=sealed, variables=key)
+    done = fetched(files, asset, Fetch(sealed=sealed, variables=SEAL_KEY))
     assert done.returncode == 0, done.stderr
     assert files.rom.read_bytes() == ROM
     installed = files.destination
@@ -236,7 +260,7 @@ def test_wrong_rom_is_refused_before_any_key_use(tmp_path: Path) -> None:
     files = layout(tmp_path)
     asset = files.packed()
     _ = files.rom.write_bytes(b"another ROM")
-    done = fetched(files, asset, variables=forbid_decrypting(tmp_path))
+    done = fetched(files, asset, Fetch(variables=forbid_decrypting(tmp_path)))
     assert done.returncode == 1
     assert not (tmp_path / "openssl.called").exists()
     assert not files.destination.exists()
@@ -246,7 +270,7 @@ def test_wrong_asset_is_refused_before_decrypting(tmp_path: Path) -> None:
     files = layout(tmp_path)
     asset = files.packed()
     done = fetched(
-        files, asset, pins=PINS, variables=forbid_decrypting(tmp_path)
+        files, asset, Fetch(pins=PINS, variables=forbid_decrypting(tmp_path))
     )
     assert done.returncode == 1
     assert not (tmp_path / "openssl.called").exists()
@@ -285,7 +309,7 @@ def test_failed_extract_leaves_no_destination(tmp_path: Path) -> None:
         member("cache", plain),
         member("cache/file", plain),
     ))
-    with pytest.raises(OSError):
+    with pytest.raises(NotADirectoryError):
         files.fetch(asset)
     assert not files.destination.exists()
     assert not files.installs()
@@ -315,7 +339,7 @@ def observe(event, arguments):
         print("before publish", (Path(destination) / "cache/nested/file.txt").read_text())
 addaudithook(observe)
 """
-    done = fetched(files, files.packed("a new record"), before=audit)
+    done = fetched(files, files.packed("a new record"), Fetch(before=audit))
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines().count("before publish a record") == 1
     assert served.read_text() == "a new record"
@@ -351,7 +375,7 @@ def block_first(event, arguments):
         second_opened.set()
 
 def install(path, pin):
-    fetch(Path(rom), Path(destination), path, None, Pins(rom=rom_pin, asset=pin))
+    fetch(Path(rom), Path(destination), local=path, sealed=None, pins=Pins(rom=rom_pin, asset=pin))
 
 def on_thread(name, path, pin):
     current_thread().name = name
@@ -381,12 +405,81 @@ raise SystemExit(0)
         f"FIRST = {str(first)!r}\nFIRST_PIN = {replay_data.sha256(first)!r}\n"
         + audit
     )
-    done = fetched(files, second, before=script)
+    done = fetched(files, second, Fetch(before=script))
     assert done.returncode == 0, done.stderr
     newest = Pins(rom=PINS.rom, asset=replay_data.sha256(second))
     assert replay_data.check(files.destination, newest) == 0
     served = files.destination / "cache/nested/file.txt"
     assert served.read_text() == "a second record"
+
+
+def test_a_sealed_fetch_waits_for_the_active_replay_reader(
+    tmp_path: Path,
+) -> None:
+    files = layout(tmp_path)
+    old_asset = files.packed()
+    files.fetch(old_asset)
+    previous = files.destination.resolve()
+    new_asset = files.packed("a second record")
+    sealed = sealed_rom(files)
+    _ = files.rom.write_bytes(b"source before publication")
+    audit = f"""OLD_PIN = {replay_data.sha256(old_asset)!r}
+from concurrent.futures import ThreadPoolExecutor
+from fcntl import LOCK_EX, LOCK_NB, flock
+from os import environ
+from threading import Event, current_thread
+from sm_tools.ci.shell.replay_data import LOCK_FILE, supplied
+
+link = Path(destination)
+source = Path(rom)
+lock = link.with_name(LOCK_FILE)
+stable = link.resolve()
+attempted = Event()
+reader = current_thread()
+
+def observe_lock(event, arguments):
+    if current_thread() != reader and event == "open" and arguments[0] == str(lock):
+        attempted.set()
+
+addaudithook(observe_lock)
+with ThreadPoolExecutor(1) as pool:
+    def replay():
+        written = pool.submit(fetch, source, link, local=Path(asset), sealed=Path(sealed),
+                              pins=Pins(rom=rom_pin, asset=asset_pin))
+        assert attempted.wait(5), "the writer did not attempt to take the lock"
+        with lock.open("a+b") as held:
+            try:
+                flock(held, LOCK_EX | LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                raise AssertionError("the replay reader held no shared lock")
+        assert not written.done()
+        assert Path(environ["SM_ROM"]) == stable / "sm.smc"
+        assert source.read_bytes() == b"source before publication"
+        assert link.resolve() == stable
+        return written
+
+    installed = None
+    def read():
+        global installed
+        installed = replay()
+        return 0
+
+    assert supplied(read, Pins(rom=rom_pin, asset=OLD_PIN), destination=link) == 0
+    assert installed is not None
+    installed.result(5)
+raise SystemExit(0)
+"""
+    done = fetched(
+        files, new_asset, Fetch(sealed=sealed, variables=SEAL_KEY, before=audit)
+    )
+    assert done.returncode == 0, done.stderr
+    assert files.rom.read_bytes() == ROM
+    assert (previous / "sm.smc").read_bytes() == ROM
+    assert (
+        files.destination / "cache/nested/file.txt"
+    ).read_text() == "a second record"
 
 
 def test_a_new_pin_or_cache_format_makes_an_install_stale(
