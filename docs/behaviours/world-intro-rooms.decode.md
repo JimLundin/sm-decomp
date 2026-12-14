@@ -23,10 +23,10 @@ the original: 224 and 384 words, whole rows of 16 and 32, within 512 backed cell
 importer checks that shape for the content it supplies.
 
 Both source ranges give cell words without a length header or a mark table. Import them
-through the existing block-word decoder with neutral marks. Use
-`data::level::Block::new` and the existing typed collision conversion to make
-`production::world::MovementWorld`. The populated rectangles have no stand-ins,
-reacting cells or doorways. There are no solid actor boxes supplied by room loading.
+through the existing block-word decoder with neutral marks. Production calls the room loader's
+`FlashbackLoad` for the room opening and converts its populated grid to
+`production::world::MovementWorld`. The populated rectangles have no stand-ins, reacting cells or
+doorways. There are no solid actor boxes supplied by room loading.
 The fight and discovery encounter owners supply their own contacts.
 
 The marks and the cells beyond each load belong to the platform's memory image. Borrow

@@ -173,7 +173,7 @@ pub(super) fn room_content(
     let flashbacks = game::content::loader::flashback_rooms(intro).map_err(|_| bad())?;
     let loader = game::content::loader::loader_content(&assets.rooms, flashbacks, |_| None)
         .map_err(|_| bad())?;
-    let rooms = rooms::Content::new(intro.clone(), &loader).map_err(|_| bad())?;
+    let rooms = rooms::Content::new(&loader);
     let movement = movement::Content::load(path)?;
     let appearance = appearance::Content::from_rom(rom)?;
     Ok((
