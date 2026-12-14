@@ -52,7 +52,11 @@ impl SpriteFrameOrder {
             .iter()
             .enumerate()
             .all(|(place, layer)| !layers.iter().take(place).any(|earlier| earlier == layer));
-        each_once.then_some(Self(Cow::Owned(layers)))
+        if each_once {
+            Some(Self(Cow::Owned(layers)))
+        } else {
+            None
+        }
     }
 
     #[must_use]
@@ -69,7 +73,10 @@ impl TryFrom<Vec<SpriteLayer>> for SpriteFrameOrder {
     type Error = &'static str;
 
     fn try_from(layers: Vec<SpriteLayer>) -> Result<Self, Self::Error> {
-        Self::new(layers).ok_or("a frame's order names each layer at most once")
+        let Some(order) = Self::new(layers) else {
+            return Err("a frame's order names each layer at most once");
+        };
+        Ok(order)
     }
 }
 
