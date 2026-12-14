@@ -36,6 +36,7 @@ from sm_tools.repository.core.report import (
     Report,
     Rule,
     Target,
+    TomlValue,
     invalid_mapping,
     map_report,
     mapped_paths,
@@ -52,7 +53,7 @@ from sm_tools.shell.engine_runner import (
 )
 from sm_tools.shell.process import output
 from sm_tools.shell.replay_binary import replay_build, verify_package
-lazy from sm_tools.repository.core.report import Role, Source, TomlValue
+lazy from sm_tools.repository.core.report import Role, Source
 
 USAGE: Final = (
     "usage: report map INDEX [--mapping FILE] [--baseline FILE] [--repo ROOT] "
@@ -99,21 +100,6 @@ class RuleRow(TypedDict, closed=True):
 class CodeMapRow(TypedDict, closed=True):
     version: Annotated[int, Field(ge=0, le=65535, alias="format")]
     rule: Sequence[RuleRow]
-
-
-class CaseViewRow(TypedDict, closed=True):
-    coordinates: str
-    first_compared_cut: NotRequired[int]
-    declaration: CaseRow
-    reviewed_requirement: FloorRow
-    declared_relevance: Sequence[RuleRow]
-
-
-class ReportRow(TypedDict, closed=True):
-    format: Annotated[int, Field(ge=1, le=1)]
-    purpose: str
-    index_lock: str
-    case: Sequence[CaseViewRow]
 
 
 @final
