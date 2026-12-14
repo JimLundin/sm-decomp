@@ -81,46 +81,8 @@ impl PowerContent {
             .map(asset::ClipId::Flight)
             .chain([asset::ClipId::Impact]);
         for kind in kinds {
-            let source_clip = source.clip(kind);
-            if source_clip.frames.is_empty() {
-                return Err(Fault::Content);
-            }
-            let frames = source_clip
-                .frames
-                .iter()
-                .map(|frame| {
-                    source
-                        .sheet
-                        .sprites
-                        .get(usize::from(frame.picture.0))
-                        .ok_or(Fault::Picture)?;
-                    let trail = source
-                        .trails
-                        .get(usize::from(frame.trail_appearance.0))
-                        .ok_or(Fault::Trail)?;
-                    Ok(beam::Frame {
-                        hold: beam::FrameHold::new(frame.hold.updates()).ok_or(Fault::Content)?,
-                        picture: picture(frame.picture.0),
-                        radius: beam::Axes {
-                            x: beam::Radius(frame.radius.x),
-                            y: beam::Radius(frame.radius.y),
-                        },
-                        trail_appearance: match trail {
-                            asset::TrailAppearance::PowerBeam(_) => {
-                                Some(appearance(frame.trail_appearance.0))
-                            }
-                            asset::TrailAppearance::Inactive => None,
-                        },
-                    })
-                })
-                .collect::<Result<Vec<_>, Fault>>()?;
-            let ending = match source_clip.end {
-                asset::ClipEnd::Remove => beam::ClipEnding::Remove,
-                asset::ClipEnd::RepeatFrom(at) => beam::ClipEnding::RepeatFrom(
-                    beam::ClipFrame::new(usize::from(at.0), frames.len()).ok_or(Fault::Content)?,
-                ),
-            };
-            clips.insert(clip_id(kind), beam::Clip { frames, ending });
+            let clip = power_clip(source, kind)?;
+            clips.insert(clip_id(kind), clip);
         }
         let model = beam::PowerBeam {
             damage: beam::Damage::new(source.damage.points()).ok_or(Fault::Content)?,
@@ -140,38 +102,39 @@ impl PowerContent {
         }
         let mut flying = false;
         for shot in state.slots.values() {
-            let body = match shot {
-                beam::ShotState::Free { .. } => continue,
-                beam::ShotState::Flying { body, .. } => {
-                    flying = true;
-                    body
-                }
-                beam::ShotState::Impact { body } => body,
-            };
-            if body.kind != beam::ShotKind::Beam {
-                return Err(Fault::Applicability);
-            }
-            let expected_clip = match shot {
-                beam::ShotState::Flying { body, .. } => &self.model.flying_clips[body.heading],
-                beam::ShotState::Impact { .. } => &self.model.impact_clip,
-                beam::ShotState::Free { .. } => return Err(Fault::Content),
-            };
-            if &body.clip != expected_clip {
-                return Err(Fault::Content);
-            }
-            let clip = self.model.clips.get(&body.clip).ok_or(Fault::Content)?;
-            if body.next_frame.index() > clip.frames.len() {
-                return Err(Fault::Content);
-            }
-            if let Some(picture) = &body.picture {
-                self.picture(picture)?;
-            }
-            if let Some(appearance) = &body.trail_appearance {
-                self.trail(appearance)?;
-            }
+            self.validate_shot(shot)?;
+            flying |= matches!(shot, beam::ShotState::Flying { .. });
         }
         if flying && state.count.0 == 0 {
             return Err(Fault::Applicability);
+        }
+        Ok(())
+    }
+
+    fn validate_shot(&self, shot: &beam::ShotState) -> Result<(), Fault> {
+        let Some(body) = shot.body() else {
+            return Ok(());
+        };
+        if body.kind != beam::ShotKind::Beam {
+            return Err(Fault::Applicability);
+        }
+        let expected = match shot {
+            beam::ShotState::Flying { .. } => &self.model.flying_clips[body.heading],
+            beam::ShotState::Impact { .. } => &self.model.impact_clip,
+            beam::ShotState::Free { .. } => return Err(Fault::Content),
+        };
+        if &body.clip != expected {
+            return Err(Fault::Content);
+        }
+        let clip = self.model.clips.get(&body.clip).ok_or(Fault::Content)?;
+        if body.next_frame.index() > clip.frames.len() {
+            return Err(Fault::Content);
+        }
+        if let Some(picture) = &body.picture {
+            self.picture(picture)?;
+        }
+        if let Some(appearance) = &body.trail_appearance {
+            self.trail(appearance)?;
         }
         Ok(())
     }
@@ -231,20 +194,65 @@ impl PowerContent {
             asset::MuzzleAim::PreviousAim => beam::MuzzleAim::PreviousAim,
             asset::MuzzleAim::Aimed(h) => beam::MuzzleAim::Aimed(heading(h)),
         };
-        let offsets = |values: &asset::Headings<asset::Offset>| {
-            EnumMap::from_fn(|h| {
-                let offset = values.get(firing_direction(h));
-                beam::Offset {
-                    x: i64::from(offset.x),
-                    y: i64::from(offset.y),
-                }
-            })
-        };
         Ok(beam::Muzzle {
             aim,
             lift: u64::from(muzzle.lift),
-            stationary: offsets(&muzzle.stationary),
-            moving: offsets(&muzzle.moving),
+            stationary: model_offsets(&muzzle.stationary),
+            moving: model_offsets(&muzzle.moving),
         })
     }
+}
+
+fn power_clip(source: &asset::PowerBeam, kind: asset::ClipId) -> Result<beam::Clip, Fault> {
+    let clip = source.clip(kind);
+    if clip.frames.is_empty() {
+        return Err(Fault::Content);
+    }
+    let frames = clip
+        .frames
+        .iter()
+        .copied()
+        .map(|frame| power_frame(source, frame))
+        .collect::<Result<Vec<_>, Fault>>()?;
+    let ending = match clip.end {
+        asset::ClipEnd::Remove => beam::ClipEnding::Remove,
+        asset::ClipEnd::RepeatFrom(at) => beam::ClipEnding::RepeatFrom(
+            beam::ClipFrame::new(usize::from(at.0), frames.len()).ok_or(Fault::Content)?,
+        ),
+    };
+    Ok(beam::Clip { frames, ending })
+}
+
+fn power_frame(source: &asset::PowerBeam, frame: asset::Frame) -> Result<beam::Frame, Fault> {
+    source
+        .sheet
+        .sprites
+        .get(usize::from(frame.picture.0))
+        .ok_or(Fault::Picture)?;
+    let trail = source
+        .trails
+        .get(usize::from(frame.trail_appearance.0))
+        .ok_or(Fault::Trail)?;
+    Ok(beam::Frame {
+        hold: beam::FrameHold::new(frame.hold.updates()).ok_or(Fault::Content)?,
+        picture: picture(frame.picture.0),
+        radius: beam::Axes {
+            x: beam::Radius(frame.radius.x),
+            y: beam::Radius(frame.radius.y),
+        },
+        trail_appearance: match trail {
+            asset::TrailAppearance::PowerBeam(_) => Some(appearance(frame.trail_appearance.0)),
+            asset::TrailAppearance::Inactive => None,
+        },
+    })
+}
+
+fn model_offsets(values: &asset::Headings<asset::Offset>) -> EnumMap<beam::Heading, beam::Offset> {
+    EnumMap::from_fn(|heading| {
+        let offset = values.get(firing_direction(heading));
+        beam::Offset {
+            x: i64::from(offset.x),
+            y: i64::from(offset.y),
+        }
+    })
 }
