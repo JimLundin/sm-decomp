@@ -93,7 +93,7 @@ def require(identity: str, *, holds: bool) -> None:
 
 
 def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
-    atoms = FrozenOrderedDict[Key, Atom]()
+    atoms: dict[Key, Atom] = {}
     for snapshot in prior.snapshots:
         path = snapshot.path
         require(
@@ -110,9 +110,7 @@ def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
                 f"duplicate historical identity: {path}/{identity}",
                 holds=key not in atoms,
             )
-            atoms |= FrozenOrderedDict((
-                (key, (snapshot.actual_digest, counts)),
-            ))
+            _ = atoms.setdefault(key, (snapshot.actual_digest, counts))
     for requirement in prior.requirements:
         claim = requirement.claim
         key = claim.key
@@ -124,9 +122,9 @@ def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
             "explicit requirement meaning",
             holds=bool(requirement.meaning.strip()),
         )
-        atoms |= FrozenOrderedDict(((key, (claim.digest, claim.counts)),))
+        _ = atoms.setdefault(key, (claim.digest, claim.counts))
     require("empty historical claims", holds=bool(atoms))
-    return atoms
+    return FrozenOrderedDict(atoms)
 
 
 def check_claim(
@@ -223,7 +221,7 @@ def validate(
     require(
         "duplicate content check", holds=len(internal) == len(transition.checks)
     )
-    seen = FrozenOrderedSet[Key]()
+    seen = set[Key]()
     for claim in transition.claims:
         key = claim.claim.key
         label = "/".join(key)
@@ -231,7 +229,7 @@ def validate(
             f"unknown or duplicate claim: {label}",
             holds=key in atoms and key not in seen,
         )
-        seen |= FrozenOrderedSet((key,))
+        seen.add(key)
         require(
             f"changed historical claim: {label}",
             holds=(claim.claim.digest, claim.claim.counts) == atoms.get(key),
