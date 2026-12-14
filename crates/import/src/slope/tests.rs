@@ -28,10 +28,7 @@ fn the_tables_decode_shape_by_shape() {
 }
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     let image = std::fs::read(path).ok()?;
     Some(Rom::new(image).unwrap())
 }

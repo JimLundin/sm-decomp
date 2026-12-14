@@ -237,14 +237,16 @@ impl Places {
     pub fn runs(&self, plm: u16) -> Option<Runs> {
         self.plms
             .iter()
-            .find_map(|&(known, runs)| (known == plm).then_some(runs))
+            .find(|(known, _)| *known == plm)
+            .map(|&(_, runs)| runs)
     }
 
     #[must_use]
     pub fn plm_of(&self, id: ReactionId, script: Script) -> Option<u16> {
         self.plms
             .iter()
-            .find_map(|&(plm, runs)| (runs == Runs::Script(id, script)).then_some(plm))
+            .find(|(_, runs)| *runs == Runs::Script(id, script))
+            .map(|&(plm, _)| plm)
     }
 
     #[must_use]
@@ -413,20 +415,19 @@ fn list(read: Reader<'_>, plm: u16) -> Result<u16, Refused> {
 fn by_bts(
     read: Reader<'_>,
     common: (u16, u8),
-    areas: u16,
-    per_area: u8,
+    areas: (u16, u8),
     area: u16,
 ) -> Result<[Option<u16>; 256], Refused> {
     let mut plms = [None; 256];
     let area_table = read.word(Place::new(
         COLLISION_BANK,
-        areas.wrapping_add(area.wrapping_mul(2)),
+        areas.0.wrapping_add(area.wrapping_mul(2)),
     ))?;
     for (bts, plm) in (0_u8..=255).zip(plms.iter_mut()) {
         let (table, index, entries) = if bts & AREA_TABLE == 0 {
             (common.0, bts, common.1)
         } else {
-            (area_table, bts & !AREA_TABLE, per_area)
+            (area_table, bts & !AREA_TABLE, areas.1)
         };
         if index < entries {
             *plm = Some(read.word(Place::new(
@@ -444,43 +445,37 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
         let special = by_bts(
             read,
             (table::SPECIAL, 0x50),
-            table::SPECIAL_AREAS,
-            0x10,
+            (table::SPECIAL_AREAS, 0x10),
             area,
         )?;
         tables.special.push(special.map(|plm| {
-            plm.and_then(|plm| {
-                if plm == SCROLL_TOUCH {
-                    Some(Mark::Scroll)
-                } else {
-                    places.mark_of(plm, MetAs::Crumble)
-                }
+            plm.and_then(|plm| match plm {
+                SCROLL_TOUCH => Some(Mark::Scroll),
+                _ => places.mark_of(plm, MetAs::Crumble),
             })
         }));
         let bombed = by_bts(
             read,
             (table::SPECIAL_BOMBED, 0x50),
-            table::SPECIAL_BOMBED_AREAS,
-            0x08,
+            (table::SPECIAL_BOMBED_AREAS, 0x08),
             area,
         )?;
         tables
             .special_bombed
-            .push(bombed.map(|plm| plm.is_some_and(|plm| NOTHING.contains(&plm))));
+            .push(bombed.map(|plm| matches!(plm, Some(plm) if NOTHING.contains(&plm))));
         let shootable = by_bts(
             read,
             (table::SHOOTABLE, 0x50),
-            table::SHOOTABLE_AREAS,
-            0x08,
+            (table::SHOOTABLE_AREAS, 0x08),
             area,
         )?;
         tables
             .shootable
             .push(shootable.map(|plm| plm.and_then(|plm| places.mark_of(plm, MetAs::Shot))));
-        let inside = by_bts(read, (0, 0), table::INSIDE_AREAS, 0x10, area)?;
+        let inside = by_bts(read, (0, 0), (table::INSIDE_AREAS, 0x10), area)?;
         tables
             .inside
-            .push(inside.map(|plm| plm.is_some_and(|plm| INSIDE_NOTHING.contains(&plm))));
+            .push(inside.map(|plm| matches!(plm, Some(plm) if INSIDE_NOTHING.contains(&plm))));
     }
     for index in 0..u16::from(table::BOMBABLE_ENTRIES) {
         let plm = read.word(Place::new(

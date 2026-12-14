@@ -48,7 +48,10 @@ impl SpeciesMap {
                 .take(index)
                 .any(|(earlier, _)| earlier == key)
         });
-        (distinct && u16::try_from(species.len()).is_ok()).then_some(Self { species })
+        if !distinct || u16::try_from(species.len()).is_err() {
+            return None;
+        }
+        Some(Self { species })
     }
 
     #[must_use]

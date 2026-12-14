@@ -5,21 +5,21 @@ fn patch_checks_alignment_capacity_and_complete_tiles() {
     let bytes = [0; 32];
     let read = Reader::new(Lorom::new(&bytes), "test patch");
     assert_eq!(
-        patch(read, 0x1820, &bytes, FOREGROUND_BASE, 1024)
+        patch(read, 0x1820, &bytes, (FOREGROUND_BASE, 1024))
             .unwrap()
             .first,
         TileRef(898)
     );
     assert_eq!(
-        patch(read, 0x1821, &bytes, FOREGROUND_BASE, 1024),
+        patch(read, 0x1821, &bytes, (FOREGROUND_BASE, 1024)),
         Err(read.refused(Why::Layout))
     );
     assert_eq!(
-        patch(read, 0x1820, &bytes[..31], FOREGROUND_BASE, 1024),
+        patch(read, 0x1820, &bytes[..31], (FOREGROUND_BASE, 1024)),
         Err(read.refused(Why::Layout))
     );
     assert_eq!(
-        patch(read, 0x1820, &bytes, FOREGROUND_BASE, 898),
+        patch(read, 0x1820, &bytes, (FOREGROUND_BASE, 898)),
         Err(read.refused(Why::Layout))
     );
 }

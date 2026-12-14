@@ -6,17 +6,33 @@ use data::assets::playback::{PadAction, PadHold, PadSample, ScenePad};
 pub fn import(rom: Lorom<'_>) -> Result<ScenePad, Refused> {
     let read = Reader::new(rom, "intro battle input");
     Ok(ScenePad {
-        battle: timeline(read, 0x8694, 17, false)?,
-        approach: timeline(read.record("discovery approach input"), 0x860d, 2, true)?,
-        watch: timeline(read.record("discovery watch input"), 0x8623, 5, true)?,
+        battle: timeline(read, 0x8694, 17, Stop::AnyInput)?,
+        approach: timeline(
+            read.record("discovery approach input"),
+            0x860d,
+            2,
+            Stop::WalkingLeft,
+        )?,
+        watch: timeline(
+            read.record("discovery watch input"),
+            0x8623,
+            5,
+            Stop::WalkingLeft,
+        )?,
     })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stop {
+    AnyInput,
+    WalkingLeft,
 }
 
 fn timeline(
     read: Reader<'_>,
     start: u16,
     entries: u16,
-    discovery: bool,
+    stop: Stop,
 ) -> Result<Vec<PadHold>, Refused> {
     let mut holds = Vec::with_capacity(usize::from(entries));
     for entry in 0..entries {
@@ -31,7 +47,7 @@ fn timeline(
             .ok_or_else(|| read.refused(Why::Range))?;
         let sample = sample(u16::from_le_bytes([h0, h1]), u16::from_le_bytes([p0, p1]))
             .ok_or_else(|| read.refused(Why::Layout))?;
-        if discovery
+        if stop == Stop::WalkingLeft
             && entry == entries.saturating_sub(1)
             && sample.held != PadSample::walking_left().held
         {

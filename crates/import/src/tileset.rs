@@ -75,7 +75,11 @@ fn uses_shared(world: &World, id: TilesetId) -> Result<bool, Refused> {
         let drawn = (0..=room.conditional.len())
             .filter_map(|place| room.version(place))
             .any(|version| version.tileset == id);
-        drawn.then_some(room.place.area != Area::Ceres)
+        if drawn {
+            Some(room.place.area != Area::Ceres)
+        } else {
+            None
+        }
     });
     let first = areas
         .next()

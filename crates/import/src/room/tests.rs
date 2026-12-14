@@ -213,10 +213,7 @@ fn loading_records_each_location() {
 }
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     let image = std::fs::read(path).ok()?;
     Some(Rom::new(image).unwrap())
 }
@@ -269,7 +266,7 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     let blocks = &state.layers.layer1;
     assert_eq!(blocks.len(), room.size.blocks());
     assert_eq!(state.layers.layer2, None);
-    let (words, bts) = state.level.bytes[2..].split_at(layer1);
+    let (words, bts) = state.level.bytes[2..].split_at_checked(layer1).unwrap();
     for ((block, word), bts) in blocks.iter().zip(words.as_chunks::<2>().0).zip(bts) {
         assert_eq!(&block.word().to_le_bytes(), word);
         assert_eq!(block.kind.cartridge_bts(), Some(*bts));
@@ -334,25 +331,36 @@ fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
         if rooms.contains_key(&pointer) {
             continue;
         }
-        let (list, read) = conditions(image, pointer)
-            .unwrap_or_else(|error| panic!("room {pointer:#06X}: {error:?}"));
-        let doors = (0..).map(|door: u16| {
-            let at = list.offset.wrapping_add(door.wrapping_mul(2));
-            source_word(image, RomAddress::new(list.bank, at))
-        });
-        for entry in doors {
-            if entry < 0x8000 {
-                break;
-            }
-            match source_word(image, RomAddress::new(0x83, entry)) {
-                0 => {}
-                next if room_headers.contains(&next) => todo.push(next),
-                _ => break,
-            }
-        }
+        let (list, read) = match conditions(image, pointer) {
+            Ok(conditions) => conditions,
+            Err(error) => panic!("room {pointer:#06X}: {error:?}"),
+        };
+        append_room_targets(image, list, &room_headers, &mut todo);
         rooms.insert(pointer, read);
     }
     rooms
+}
+
+fn append_room_targets(
+    image: Lorom<'_>,
+    list: RomAddress,
+    room_headers: &std::ops::Range<u16>,
+    todo: &mut Vec<u16>,
+) {
+    let doors = (0..).map(|door: u16| {
+        let at = list.offset.wrapping_add(door.wrapping_mul(2));
+        source_word(image, RomAddress::new(list.bank, at))
+    });
+    for entry in doors {
+        if entry < 0x8000 {
+            break;
+        }
+        match source_word(image, RomAddress::new(0x83, entry)) {
+            0 => {}
+            next if room_headers.contains(&next) => todo.push(next),
+            _ => break,
+        }
+    }
 }
 
 #[test]

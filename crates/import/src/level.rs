@@ -64,15 +64,9 @@ pub fn scroll_areas(
         let [low, _] = pointer.offset.to_le_bytes();
         let bottom = ScrollArea::from(low.wrapping_add(1));
         let top = screens.saturating_sub(width);
-        return Ok((0..screens)
-            .map(|screen| {
-                if screen < top {
-                    ScrollArea::Green
-                } else {
-                    bottom
-                }
-            })
-            .collect());
+        let mut areas = vec![ScrollArea::Green; top];
+        areas.resize(screens, bottom);
+        return Ok(areas);
     }
     Ok(Reader::new(rom, "scroll areas")
         .bytes(pointer, SCROLL_TABLE_BYTES)?

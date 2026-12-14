@@ -86,35 +86,40 @@ pub const LOADED: [RoomId; 7] = [
 pub fn key(id: RoomId) -> Option<RoomKey> {
     PLACES
         .iter()
-        .find_map(|&(known, pointer)| (known == id).then(|| RoomKey::from_room_pointer(pointer)))
+        .find(|(known, _)| *known == id)
+        .map(|&(_, pointer)| RoomKey::from_room_pointer(pointer))
 }
 
 #[must_use]
 pub fn id(key: RoomKey) -> Option<RoomId> {
     PLACES
         .iter()
-        .find_map(|&(id, pointer)| (RoomKey::from_room_pointer(pointer) == key).then_some(id))
+        .find(|(_, pointer)| RoomKey::from_room_pointer(*pointer) == key)
+        .map(|&(id, _)| id)
 }
 
 #[must_use]
 pub fn tileset_index(id: TilesetId) -> Option<TilesetIndex> {
     TILESETS
         .iter()
-        .find_map(|&(known, index)| (known == id).then_some(index))
+        .find(|(known, _)| *known == id)
+        .map(|&(_, index)| index)
 }
 
 #[must_use]
 pub fn doorway(at: RomAddress) -> Option<DoorwayId> {
-    DOORWAYS.iter().find_map(|&(doorway, pointer)| {
-        (RomAddress::new(DOOR_BANK, pointer) == at).then_some(doorway)
-    })
+    DOORWAYS
+        .iter()
+        .find(|(_, pointer)| RomAddress::new(DOOR_BANK, *pointer) == at)
+        .map(|&(doorway, _)| doorway)
 }
 
 #[must_use]
 pub fn doorway_pointer(door: DoorwayId) -> Option<u16> {
     DOORWAYS
         .iter()
-        .find_map(|&(id, pointer)| (id == door).then_some(pointer))
+        .find(|(id, _)| *id == door)
+        .map(|&(_, pointer)| pointer)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -173,7 +178,8 @@ fn door_rule(read: Reader<'_>, at: RomAddress) -> Result<DoorRule, Refused> {
     let pointer = read.word(read.advance(at, 10)?)?;
     DOOR_RULES
         .iter()
-        .find_map(|&(known, rule)| (known == pointer).then_some(rule))
+        .find(|(known, _)| *known == pointer)
+        .map(|&(_, rule)| rule)
         .ok_or_else(|| read.refused(Why::Unknown))
 }
 
@@ -363,7 +369,8 @@ fn version(
     let index = TilesetIndex(state.tileset);
     let tileset = TILESETS
         .iter()
-        .find_map(|&(id, known)| (known == index).then_some(id))
+        .find(|(_, known)| *known == index)
+        .map(|&(id, _)| id)
         .ok_or_else(|| room_refusal(room, "tileset", Why::Unknown))?;
     let back = if state.layers.layer2.is_some() {
         Back::Level
@@ -379,9 +386,8 @@ fn version(
     let in_room = |error: Refused| error.in_record(&format!("room {}", room.0));
     let setup = SETUPS
         .iter()
-        .find_map(|&(pointer, setup)| {
-            (RomAddress::new(ROOM_BANK, pointer) == state.setup_code).then_some(setup)
-        })
+        .find(|(pointer, _)| RomAddress::new(ROOM_BANK, *pointer) == state.setup_code)
+        .map(|&(_, setup)| setup)
         .ok_or_else(|| room_refusal(room, "setup", Why::Unknown))?;
     Ok(Version {
         level: state.layers.layer1,
@@ -411,11 +417,7 @@ fn version(
 }
 
 pub fn check_mounted_vents(world: &World, starts: &Starts) -> Result<(), Refused> {
-    let turns = |door: DoorwayId| {
-        world
-            .doorway(door)
-            .is_some_and(|doorway| doorway.rule == DoorRule::ToCeresElevatorShaft)
-    };
+    let turns = |door: DoorwayId| matches!(world.doorway(door), Some(doorway) if doorway.rule == DoorRule::ToCeresElevatorShaft);
     for room in world.rooms().filter(|room| holds_mounted_vents(room)) {
         let refused = || room_refusal(room.id, "mounted vent entry", Why::Layout);
         if world
@@ -426,10 +428,7 @@ pub fn check_mounted_vents(world: &World, starts: &Starts) -> Result<(), Refused
         }
         let key = key(room.id).ok_or_else(refused)?;
         if !starts.entering(key).all(|place| {
-            place
-                .doorway
-                .and_then(|door| doorway(door.0))
-                .is_some_and(turns)
+            matches!(place.doorway.and_then(|door| doorway(door.0)), Some(door) if turns(door))
         }) {
             return Err(refused());
         }

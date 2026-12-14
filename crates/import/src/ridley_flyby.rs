@@ -100,7 +100,7 @@ fn tiles(read: Reader<'_>, table: u16, offset: usize) -> Result<Tiles, Refused> 
     };
     let count = u16::from_le_bytes([count_low, count_high]);
     let start = u16::from_le_bytes([start_low, start_high]);
-    if count == 0 || start.checked_add(count).is_none_or(|end| end > 0x4000) {
+    if count == 0 || !matches!(start.checked_add(count), Some(end) if end <= 0x4000) {
         return Err(read.refused(Why::Layout));
     }
     let source = crate::rom::address_from_long([low, high, bank]);
