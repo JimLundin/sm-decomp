@@ -1,5 +1,5 @@
 use crate::state::video::{BgMode, Mode7, Mode7Select};
-use data::assets::world::{DoorRule, RoomSetup};
+use data::assets::world::RoomSetup;
 use rooms::shaft_entry::door;
 use rooms::shaft_entry::state::{
     DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
@@ -37,7 +37,6 @@ pub enum Haze {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Setup {
-    pub door: DoorRule,
     pub room: RoomSetup,
     pub ridley_beaten: bool,
 }
@@ -137,7 +136,7 @@ impl State {
         setup: Setup,
         sealing: Option<door::RoomSetup>,
     ) -> Result<(), super::room_loading::LoadFault> {
-        if setup.door == DoorRule::ToCeresElevatorShaft {
+        if self.view.affine() {
             self.view.rotation = Rotation::seeded(self.view.room.rotation)?;
         }
         if let Some(door::RoomSetup::Sealed(pending)) = sealing {

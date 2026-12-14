@@ -361,17 +361,9 @@ impl super::State {
             (palette, random),
             &content.ceres_colours,
             |room, destination, sealing| {
-                let unknown = || Fault::Load(LoadFault::Room(through));
-                let version =
-                    room_loading::version(&content.rooms.world, destination).ok_or_else(unknown)?;
-                let door = content
-                    .loader
-                    .doorways
-                    .get(&through)
-                    .ok_or_else(unknown)?
-                    .rule;
+                let version = room_loading::version(&content.rooms.world, destination)
+                    .ok_or(Fault::Load(LoadFault::Room(through)))?;
                 let setup = shaft_entry::Setup {
-                    door,
                     room: version.setup,
                     ridley_beaten,
                 };
