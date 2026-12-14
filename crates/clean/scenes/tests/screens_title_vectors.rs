@@ -67,18 +67,17 @@ fn vectors() -> Vec<Vector> {
 }
 
 fn rules(overrides: &RuleOverrides) -> Rules {
-    let reference = Rules::REFERENCE;
-    Rules {
-        fast_step: overrides
-            .fast_step
-            .map_or(reference.fast_step, |k| Levels::new(k).unwrap()),
-        demo_wait: overrides
-            .demo_wait
-            .map_or(reference.demo_wait, |w| DemoWait::new(w).unwrap()),
-        leave_pace: overrides
-            .leave_pace
-            .map_or(reference.leave_pace, |p| LeavePace::new(p).unwrap()),
+    let mut rules = Rules::REFERENCE;
+    if let Some(k) = overrides.fast_step {
+        rules.fast_step = Levels::new(k).unwrap();
     }
+    if let Some(w) = overrides.demo_wait {
+        rules.demo_wait = DemoWait::new(w).unwrap();
+    }
+    if let Some(p) = overrides.leave_pace {
+        rules.leave_pace = LeavePace::new(p).unwrap();
+    }
+    rules
 }
 
 fn screen((light, level): &(String, u8)) -> ScreenLight {
@@ -139,21 +138,19 @@ fn tune(name: &str) -> MusicRequest {
     }
 }
 
+fn button(name: &str) -> ControllerButton {
+    let Some(button) = ControllerButton::from_name(name) else {
+        panic!("unknown button {name}");
+    };
+    button
+}
+
 fn frame_end(vector: &Vector) -> FrameEnd {
     let pressed = |frame: usize| -> types::Set<ControllerButton> {
         vector
             .pressed
             .get(frame)
-            .map(|names| {
-                names
-                    .iter()
-                    .map(|name| {
-                        let button = ControllerButton::from_name(name)
-                            .unwrap_or_else(|| panic!("unknown button {name}"));
-                        (button, true)
-                    })
-                    .collect()
-            })
+            .map(|names| names.iter().map(|name| (button(name), true)).collect())
             .unwrap_or_default()
     };
     assert!(
@@ -249,7 +246,11 @@ fn every_vector_passes() {
                 vector.source
             );
             let found = mismatches(vector);
-            (!found.is_empty()).then(|| format!("{}: {}", vector.id, found.join("; ")))
+            if found.is_empty() {
+                None
+            } else {
+                Some(format!("{}: {}", vector.id, found.join("; ")))
+            }
         })
         .collect();
     assert!(
