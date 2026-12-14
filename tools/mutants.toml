@@ -1349,8 +1349,8 @@ name = "played-intro-cannon-controls-ineligible"
 rule = "samus-appearance/CannonItemDelay"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "eligible: true,"
-after = "eligible: false,"
+before = "MovedBy::Demo,"
+after = "MovedBy::SomeoneElse,"
 case = "played any-power-on 0 2220"
 
 [[fault]]
@@ -1378,23 +1378,11 @@ name = "played-intro-quiet-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''        let motion = room
-            .actor_turn(
-                pad,
-                parity,
-                &content.room.rooms,
-                motion,
-                control.item_controls,
-            )'''
+            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)'''
 after = '''        let mut discarded_actor = room.clone();
         let target = if room.pending() { &mut *room } else { &mut discarded_actor };
         let motion = target
-            .actor_turn(
-                pad,
-                parity,
-                &content.room.rooms,
-                motion,
-                control.item_controls,
-            )'''
+            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)'''
 case = "played any-power-on 0 2309"
 
 [[fault]]
@@ -1490,8 +1478,9 @@ case = "played any-power-on 0 2329"
 name = "played-intro-room-body-sampled-after-motion"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''        room.actor
-            .sample_body(phase, motion.movement)
+before = '''        let control = room
+            .actor
+            .enter_turn(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
         if let Some(handoff) = turn.handoff {
             if handoff != playback::Handoff::StandLeft {
@@ -1501,7 +1490,7 @@ before = '''        room.actor
                 .actor
                 .stand_left(&content.room.appearance)
                 .map_err(Fault::IntroRoom)?;
-            room.actor.turns.poses.remember(standing);
+            room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
             (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
@@ -1512,24 +1501,25 @@ before = '''        room.actor
             _ => return Err(Fault::IntroControls),
         };
         let mode = control.weapons;
-        let (input, eligible) = self.cannon.inputs(
+        let (input, eligible) = owners.cannon.inputs(
             &room.actor,
             pad,
-            entry.controls[Control::Shoot],
+            owners.entry.controls[Control::Shoot],
             mode,
             &content.missiles,
         )?;
+        let item_controls = room
+            .actor
+            .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
         let motion = room
-            .actor_turn(
-                pad,
-                parity,
-                &content.room.rooms,
-                motion,
-                control.item_controls,
-            )
+            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)
             .map_err(Fault::IntroRoom)?;
 '''
-after = '''        if let Some(handoff) = turn.handoff {
+after = '''        let control = player::intro_turns::ControlTurn::under(
+            player::intro_turns::Authority::of(phase),
+        );
+        let movement_content = motion.movement;
+        if let Some(handoff) = turn.handoff {
             if handoff != playback::Handoff::StandLeft {
                 return Err(Fault::IntroControls);
             }
@@ -1537,7 +1527,7 @@ after = '''        if let Some(handoff) = turn.handoff {
                 .actor
                 .stand_left(&content.room.appearance)
                 .map_err(Fault::IntroRoom)?;
-            room.actor.turns.poses.remember(standing);
+            room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
             (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
@@ -1548,25 +1538,21 @@ after = '''        if let Some(handoff) = turn.handoff {
             _ => return Err(Fault::IntroControls),
         };
         let mode = control.weapons;
-        let (input, eligible) = self.cannon.inputs(
+        let (input, eligible) = owners.cannon.inputs(
             &room.actor,
             pad,
-            entry.controls[Control::Shoot],
+            owners.entry.controls[Control::Shoot],
             mode,
             &content.missiles,
         )?;
-        let movement_content = motion.movement;
+        let item_controls = room
+            .actor
+            .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
         let motion = room
-            .actor_turn(
-                pad,
-                parity,
-                &content.room.rooms,
-                motion,
-                control.item_controls,
-            )
+            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)
             .map_err(Fault::IntroRoom)?;
         room.actor
-            .sample_body(phase, movement_content)
+            .enter_turn(phase, movement_content)
             .map_err(Fault::IntroRoom)?;
 '''
 case = "played any-power-on 0 2474"
@@ -1588,14 +1574,12 @@ case = "played any-power-on 0 2474"
 name = "played-intro-pose-history-shifts-without-choice"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = '''        if her
-            .outcome
-            .as_ref()
-            .is_some_and(|outcome| outcome.recorded_choice.is_some())
-        {
-            actor.turns.poses.remember(her.samus.pose);
-        }'''
-after = '''        actor.turns.poses.remember(her.samus.pose);'''
+before = '''        actor.turns.resolve_choice(
+            her.outcome
+                .as_ref()
+                .and_then(|outcome| outcome.recorded_choice),
+        );'''
+after = '''        actor.turns.resolve_choice(Some(her.samus.pose));'''
 case = "played any-power-on 0 2475"
 
 [[fault]]
@@ -1630,13 +1614,7 @@ name = "played-intro-locked-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''        let motion = room
-            .actor_turn(
-                pad,
-                parity,
-                &content.room.rooms,
-                motion,
-                control.item_controls,
-            )'''
+            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)'''
 after = '''        let mut discarded_actor = room.clone();
         let target = if control.item_controls == ItemControls::Ran {
             &mut *room
@@ -1644,13 +1622,7 @@ after = '''        let mut discarded_actor = room.clone();
             &mut discarded_actor
         };
         let motion = target
-            .actor_turn(
-                pad,
-                parity,
-                &content.room.rooms,
-                motion,
-                control.item_controls,
-            )'''
+            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)'''
 case = "played any-power-on 0 2866"
 
 [[fault]]

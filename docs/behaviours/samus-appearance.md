@@ -1575,7 +1575,7 @@ pose history after this comparison.
   - `StartingClip` (`TABLE`, `start`)
 - [src/appearance/state.rs](../../crates/clean/player/src/appearance/state.rs)
   - `BoostStages` (`Animation`, `Laps::ONE`, `Laps::TWO`, `LapsLeft::after_lap`, `less_one`)
-  - `CannonItemDelay` (`AppearanceState`)
+  - `CannonItemDelay` (`AppearanceState`, `AppearanceState::after_item_controls`)
   - `ClipPlays` (`Animation`, `Playhead::run_down`, `less_one`)
   - `HurtColours` (`AppearanceState`)
   - `OrdinaryDryColours` (`AppearanceState`)

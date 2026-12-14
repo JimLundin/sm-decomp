@@ -667,7 +667,7 @@ impl Run {
                 (
                     intro.actors.ammunition(types::supplies::Ammo::Missiles),
                     room.actor.carry.selection,
-                    battle.cannon_protection(),
+                    intro.actors.cannon_protection(),
                 ),
                 finished.then_some(&battle.weapon_draws),
             )?;

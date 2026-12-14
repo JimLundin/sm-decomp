@@ -2857,6 +2857,9 @@ collision body and speed content come from the existing pose and room inputs.
 
 ## Source references
 
+- [src/movement/chart.rs](../../crates/clean/player/src/movement/chart.rs)
+  - `PadChart` (`Moment::ordinary_proposal`)
+
 - [src/movement/change.rs](../../crates/clean/player/src/movement/change.rs)
   - `WallJump` (`Samus::take_pose`)
 - [src/movement/collide.rs](../../crates/clean/player/src/movement/collide.rs)

@@ -502,6 +502,8 @@ encounter's burst request.
   - `NewlyCreated`
   - `ShotContact` (`EdgeGeometry`, `ShotBody::centre`, `UpdatePass`, `UpdatePass<'a, W>::fly_beam`,
     `UpdatePass<'a, W>::update_slots`, `burst`, `contact_edge`, `edge_geometry`)
-  - `ShotSpacing` (`UpdatePass<'a, W>::run`, `update`, `update_spacing`)
+  - `ShotSpacing` (`UpdatePass<'a, W>::run`, `update`, `update_spacing`,
+    `space_discovery_release`, `SpacedWeaponsTurn`)
+  - `MissileRelease` (`SpacedWeaponsTurn::continue_release`, `UpdatePass::fire_and_move`)
 - [src/tests.rs](../../crates/clean/projectiles/src/tests.rs)
   - `NewlyCreated` (`creation`)
