@@ -2,6 +2,7 @@ import os
 import sys
 from io import BytesIO
 from pathlib import Path
+from queue import SimpleQueue
 from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
 from typing import Annotated, final
@@ -9,10 +10,10 @@ from zipfile import ZipFile
 lazy from collections.abc import Mapping, Sequence
 
 from pydantic import Field
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.record import record
-from std.result import Err, Ok
+from std.result import Ok
 
 from sm_tools.ci.core.replay_data import PINS
 from sm_tools.ci.core.steps import (
@@ -93,12 +94,14 @@ def unit_of(line: str) -> Unit | None:
     match decoded_json(line, schema=Unit):
         case Ok(unit):
             return unit
-        case Err():
+        case _:
             return None
 
 
-def check_environment(*, token_timeout: float = GH_SECONDS) -> dict[str, str]:
-    environment = dict(os.environ)
+def check_environment(
+    *, token_timeout: float = GH_SECONDS
+) -> FrozenOrderedDict[str, str]:
+    environment = FrozenOrderedDict(os.environ)
     if any(environment.get(name) for name in ("GH_TOKEN", "GITHUB_TOKEN")):
         return environment
     try:
@@ -106,18 +109,18 @@ def check_environment(*, token_timeout: float = GH_SECONDS) -> dict[str, str]:
     except OSError, TimeoutExpired, UnicodeError:
         return environment
     if found.returncode == 0 and (token := found.stdout.strip()):
-        environment["GH_TOKEN"] = token
+        return FrozenOrderedDict({**environment, "GH_TOKEN": token})
     return environment
 
 
 def verified_checks(
     standards: str, environment: Mapping[str, str], *, cwd: Path | None = None
 ) -> int | None:
-    units: list[Unit | None] = []
+    units = SimpleQueue[Unit | None]()
 
     def collect(line: str) -> None:
         if line.startswith("{"):
-            units.append(unit_of(line))
+            units.put(unit_of(line))
 
     status = stream_checks(
         checks_command(standards, "verify"),
@@ -125,7 +128,10 @@ def verified_checks(
         env=environment,
         on_line=collect,
     )
-    return missing_checks(units, status=status)
+    return missing_checks(
+        FrozenList(units.get_nowait() for _ in range(units.qsize())),
+        status=status,
+    )
 
 
 def verify() -> int:
@@ -144,18 +150,22 @@ def checks(
     cwd: Path | None = None,
     env: Mapping[str, str] | None = None,
 ) -> int:
-    environment = check_environment() if env is None else env
+    environment = env if env is not None else check_environment()
     with build_lock(cwd or Path.cwd()):
         status = stream_checks(
             checks_command(standards, "run"), cwd=cwd, env=environment
         )
-        if status:
-            return status
-        missing = verified_checks(standards, environment, cwd=cwd)
-        if missing is None:
-            _ = sys.stderr.write(f"{VERIFY_ERROR}\n")
-            return 2
-        return int(missing > 0)
+        return status or verified_status(standards, environment, cwd=cwd)
+
+
+def verified_status(
+    standards: str, environment: Mapping[str, str], *, cwd: Path | None
+) -> int:
+    missing = verified_checks(standards, environment, cwd=cwd)
+    if missing is None:
+        _ = sys.stderr.write(f"{VERIFY_ERROR}\n")
+        return 2
+    return int(missing > 0)
 
 
 def check_part(standards: str, part: str) -> int:
@@ -190,9 +200,11 @@ def isolated_checks(standards: str) -> int:
             cwd=checkout,
             check=True,
         )
-        environment = dict(os.environ)
-        _ = environment.pop("GH_TOKEN", None)
-        _ = environment.pop("GITHUB_TOKEN", None)
+        environment = FrozenOrderedDict(
+            (name, value)
+            for name, value in os.environ.items()
+            if name not in ("GH_TOKEN", "GITHUB_TOKEN")
+        )
         return checks(standards, cwd=checkout, env=environment)
 
 
@@ -214,19 +226,24 @@ def pinned_tool(standards: str, name: str) -> str | None:
 
 def nextest_ready(standards: str, environment: Mapping[str, str]) -> bool:
     pin = pinned_tool(standards, "NEXTEST")
-    if not pin:
-        print(
-            "NEXTEST is missing from the standards' tool pins", file=sys.stderr
-        )
-        return False
-    found = output("cargo", "nextest", "--version", env=environment)
-    version = found.stdout.decode(errors="replace").split()
-    if found.returncode == 0 and tuple(version[:2]) == ("cargo-nextest", pin):
-        return True
-    _ = sys.stderr.write(
-        f"install cargo-nextest {pin} before running the required checks\n"
-    )
+    if pin:
+        return nextest_matches(pin, environment)
+    _ = sys.stderr.write("NEXTEST is missing from the standards' tool pins\n")
     return False
+
+
+def nextest_matches(pin: str, environment: Mapping[str, str]) -> bool:
+    found = output("cargo", "nextest", "--version", env=environment)
+    match found.stdout.decode(errors="replace").split():
+        case ["cargo-nextest", version, *_] if (
+            found.returncode == 0 and version == pin
+        ):
+            return True
+        case _:
+            _ = sys.stderr.write(
+                f"install cargo-nextest {pin} before running the required checks\n"
+            )
+            return False
 
 
 def duplication(
@@ -242,35 +259,42 @@ def duplication(
     return 2
 
 
-def proof_environment(destination: Path) -> dict[str, str]:
-    environment = {
-        name: value
-        for name, value in os.environ.items()
-        if name not in PROOF_OVERRIDES
-    }
-    environment["SM_REPLAY_DATA"] = str(destination)
-    return environment
+def proof_environment(destination: Path) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (
+            *(
+                (name, value)
+                for name, value in os.environ.items()
+                if name not in PROOF_OVERRIDES
+            ),
+            ("SM_REPLAY_DATA", str(destination)),
+        )
+    )
 
 
 def nightly_checks(standards: str, base: str, *, destination: Path) -> int:
     status = supplied(
         lambda: streamed(
             *NIGHTLY_TESTS,
-            env=dict(proof_environment(destination), PROPTEST_CASES="1024"),
+            env=FrozenOrderedDict(
+                {**proof_environment(destination), "PROPTEST_CASES": "1024"}
+            ),
         ),
         destination=destination,
     )
-    if status:
-        return status
-    if status := duplication(standards, base):
-        return status
-    if status := duplication(standards, None, language="python"):
-        return status
-    if status := stream_checks(
-        checks_command(standards, "mutate", "tools"),
-        env=check_environment(),
-    ):
-        return status
+    return (
+        status
+        or duplication(standards, base)
+        or duplication(standards, None, language="python")
+        or stream_checks(
+            checks_command(standards, "mutate", "tools"),
+            env=check_environment(),
+        )
+        or count_python()
+    )
+
+
+def count_python() -> int:
     return streamed(
         "scc",
         "--exclude-dir",
@@ -422,8 +446,6 @@ def configured_step(command: str, arguments: Sequence[str]) -> int:
 
 def main() -> int:
     match FrozenList(sys.argv[1:]):
-        case ["verify"]:
-            return verify()
         case ["part", "." | "tools" as part]:
             return check_part(variable("STANDARDS"), part)
         case ["checks" | "required" as command, *arguments]:
@@ -432,13 +454,23 @@ def main() -> int:
             return duplication(
                 variable("STANDARDS"), next(iter(bases), "origin/main")
             )
-        case ["summary"]:
-            return summary()
-        case ["receipts"]:
-            return receipts()
-        case ["current"]:
-            return current()
+        case ["verify" | "summary" | "receipts" | "current" as command]:
+            return simple_step(command)
         case ["prune-caches", family, key]:
             return prune_caches(family, key)
+        case _:
+            return usage()
+
+
+def simple_step(command: str) -> int:
+    match command:
+        case "verify":
+            return verify()
+        case "summary":
+            return summary()
+        case "receipts":
+            return receipts()
+        case "current":
+            return current()
         case _:
             return usage()
