@@ -1,9 +1,10 @@
 from enum import Enum
+from typing import Final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList
 
-UNSEEN_TOOLS = FrozenList(("WebFetch", "WebSearch"))
+UNSEEN_TOOLS: Final = FrozenList(("WebFetch", "WebSearch"))
 
 
 class Role(Enum):
@@ -12,7 +13,7 @@ class Role(Enum):
 
 
 def deny_rules(
-    worktree: str, paths: Sequence[str], commands: Sequence[str]
+    worktree: str, paths: Sequence[str], *, commands: Sequence[str]
 ) -> FrozenList[str]:
     reads = (f"Read(/{worktree}/{path})" for path in paths)
     run = (f"Bash({command} *)" for command in commands)
