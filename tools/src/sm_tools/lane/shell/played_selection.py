@@ -71,7 +71,7 @@ def reviewed_job(
             env=test_environment,
         )
         try:
-            result = verdict_without_output(TEST, status, text)
+            result = verdict_without_output(TEST, status, stdout=text)
         except ValueError:
             _ = sys.stderr.write(
                 f"played: {TEST} did not complete as the one test\n"
