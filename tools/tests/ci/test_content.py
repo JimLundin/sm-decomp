@@ -40,13 +40,13 @@ def test_content_records_the_locked_nextest_selection(
     output = tmp_path / "receipt.toml"
     receipt = run_selection(
         Selection(
-            "revision",
-            "content",
-            FrozenOrderedDict(),
-            FrozenList((content.content_job(tmp_path, fixtures),)),
+            revision="revision",
+            name="content",
+            inputs=FrozenOrderedDict(),
+            jobs=FrozenList((content.content_job(tmp_path, fixtures),)),
         ),
-        output,
-        lambda _: None,
+        output=output,
+        log=lambda _: None,
         environment=fixtures,
     )
     logged = cargo.with_name("cargo.log").read_text(encoding="utf-8")

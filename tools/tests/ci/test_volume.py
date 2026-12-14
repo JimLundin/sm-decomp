@@ -118,9 +118,9 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
     )
     files = tagged(
         FrozenList(measurements),
-        measurements,
-        packages,
-        ("crates/game/src/test_target.rs",),
+        measurements=measurements,
+        packages=packages,
+        test_targets=("crates/game/src/test_target.rs",),
     )
     lines = counted(files, directories=directories)
     assert lines == FrozenOrderedDict({
@@ -234,10 +234,12 @@ def test_a_set_without_the_app_refuses() -> None:
 def test_only_the_pinned_scc_runs() -> None:
     pin = pinned("UV=0.13.8\nSCC=4.1.0\nRUFF=0.17.6\n")
     assert pin == "4.1.0"
-    assert wrong_scc("scc version 4.1.0\n", pin) is None
-    assert wrong_scc("scc version 3.5.0\n", pin) is not None
-    assert wrong_scc("", pin) is not None
-    assert wrong_scc("scc version 4.1.0\n", pinned("UV=0.13.8\n")) is not None
+    assert wrong_scc("scc version 4.1.0\n", pin=pin) is None
+    assert wrong_scc("scc version 3.5.0\n", pin=pin) is not None
+    assert wrong_scc("", pin=pin) is not None
+    assert (
+        wrong_scc("scc version 4.1.0\n", pin=pinned("UV=0.13.8\n")) is not None
+    )
 
 
 @pytest.mark.parametrize(
@@ -261,10 +263,10 @@ CSV
     scc.chmod(0o755)
     if expected is None:
         with pytest.raises(SystemExit, match="scc"):
-            _ = inventory.measured(tmp_path, str(scc), ("lib.rs",))
+            _ = inventory.measured(tmp_path, scc=str(scc), paths=("lib.rs",))
     else:
         assert inventory.measured(
-            tmp_path, str(scc), ("lib.rs",)
+            tmp_path, scc=str(scc), paths=("lib.rs",)
         ) == FrozenOrderedDict({
             "lib.rs": (
                 "Rust",
