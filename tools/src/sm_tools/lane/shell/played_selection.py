@@ -1,7 +1,7 @@
-import os
 import re
 import sys
 from argparse import ArgumentParser
+from os import environ
 from pathlib import Path
 from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
@@ -9,7 +9,8 @@ lazy from collections.abc import Mapping, Sequence
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import LOCK
-from sm_tools.ci.core.witnesses import single_test, verdict_without_output
+from sm_tools.ci.core.witnesses import single_test
+from sm_tools.ci.shell.witnesses import witness_completion
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
 from sm_tools.shell import run_context
 from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
@@ -71,7 +72,7 @@ def reviewed_job(
             env=test_environment,
         )
         try:
-            result = verdict_without_output(TEST, status, stdout=text)
+            result = witness_completion(TEST, status, stdout=text)
         except ValueError:
             _ = sys.stderr.write(
                 f"played: {TEST} did not complete as the one test\n"
@@ -171,7 +172,9 @@ def played_jobs(
     ))
 
 
-def run(arguments: Sequence[str]) -> int:
+def run(
+    arguments: Sequence[str], *, environment: Mapping[str, str] = environ
+) -> int:
     parser = ArgumentParser(
         prog="run played",
         description="Compare played runs with their declarations or play explicit cuts.",
@@ -188,21 +191,21 @@ def run(arguments: Sequence[str]) -> int:
             "--diagnostic requires one or more ROW/START-END selectors"
         )
     if missing := next(
-        (name for name in REQUIRED if not os.environ.get(name)), None
+        (name for name in REQUIRED if not environment.get(name)), None
     ):
         _ = sys.stderr.write(f"played: set {missing}\n")
         return 2
     top = git(".", "rev-parse", "--show-toplevel")
     top.check_returncode()
     root = Path(top.stdout.strip())
-    environment = FrozenOrderedDict({
-        **os.environ,
-        "SM_LOCK": os.environ.get("SM_LOCK") or str(root / LOCK),
+    settings = FrozenOrderedDict({
+        **environment,
+        "SM_LOCK": environment.get("SM_LOCK") or str(root / LOCK),
     })
     jobs = played_jobs(
         root,
         selectors=args.selectors,
-        environment=environment,
+        environment=settings,
         diagnostic=args.diagnostic,
     )
     mode = "diagnostic" if args.diagnostic else "reviewed"
@@ -210,9 +213,9 @@ def run(arguments: Sequence[str]) -> int:
         "played",
         jobs,
         root=root,
-        environment=environment,
+        environment=settings,
         inputs=FrozenOrderedDict({
-            **run_context.installed_inputs(root, environment),
+            **run_context.installed_inputs(root, settings),
             "mode": mode,
             "selectors": " ".join(args.selectors),
         }),

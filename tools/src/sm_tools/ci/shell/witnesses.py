@@ -1,19 +1,17 @@
-import argparse
-import os
 import sys
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-from os import process_cpu_count
+from os import environ, process_cpu_count
 from pathlib import Path
 from subprocess import CalledProcessError, CompletedProcess
-from typing import Annotated, Final, cast, final
+from threading import Event
+from typing import Final, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
-from std.result import Err
+from std.result import Ok
 
 from sm_tools.ci.core.witnesses import (
     DESCRIPTION,
@@ -45,28 +43,29 @@ from sm_tools.shell.repository_data import read
 from sm_tools.shell.run_context import execute
 
 MANIFEST: Final = "required-witnesses.toml"
-SEVERITY: FrozenList[Outcome] = FrozenList(("incomplete", "failed"))
-WitnessName = Annotated[str, Field(pattern=rf"\A{NAME.pattern}\z")]
-WitnessGroup = Annotated[list[WitnessName], Field(min_length=1)]
-WitnessGroups = Annotated[dict[str, WitnessGroup], Field(min_length=1)]
+SEVERITY: Final = FrozenList[Outcome](("incomplete", "failed"))
 
 
 @final
-class Arguments(argparse.Namespace):
+class Arguments:
     test: str | None = None
 
 
 def witness_names(path: Path) -> FrozenList[str]:
-    groups = read(
-        path, schema=cast("type[dict[str, list[str]]]", WitnessGroups)
-    )
+    groups = read(path, schema=dict[str, FrozenList[str]])
+    if not groups or any(
+        not group or any(not NAME.fullmatch(name) for name in group)
+        for group in groups.values()
+    ):
+        message = f"{path}: expected nonempty groups of fully qualified tests"
+        raise ValueError(message)
     found = required(
         FrozenList(name for group in groups.values() for name in group)
     )
-    if isinstance(found, Err):
-        message = f"{path}: {found.error}"
-        raise ValueError(message)
-    return found.value
+    if isinstance(found, Ok):
+        return found.value
+    message = f"{path}: {found.error}"
+    raise ValueError(message)
 
 
 def libtest(
@@ -77,9 +76,17 @@ def libtest(
 
 def witness_completion(name: str, status: int, *, stdout: str) -> Completion:
     found = verdict_without_output(name, status, stdout=stdout)
-    if isinstance(found, Err):
-        raise ValueError(found.error)
-    return found.value
+    if isinstance(found, Ok):
+        return found.value
+    raise ValueError(found.error)
+
+
+@final
+@record
+class WitnessResult:
+    name: str
+    outcome: Outcome
+    lines: FrozenList[str] = FrozenList()
 
 
 @final
@@ -101,13 +108,13 @@ class Witnesses:
         if listing.returncode:
             raise ValueError(discovery_failure(listing.returncode))
         found = available(listing.stdout.decode("utf-8", errors="replace"))
-        if isinstance(found, Err):
-            raise ValueError(found.error)
-        return found.value
+        if isinstance(found, Ok):
+            return found.value
+        raise ValueError(found.error)
 
     def run_one(
         self, name: str, *, binary: Path, verify: Path
-    ) -> tuple[Outcome, FrozenList[str]]:
+    ) -> WitnessResult:
         try:
             finished = libtest(
                 binary,
@@ -121,10 +128,16 @@ class Witnesses:
                 stdout=finished.stdout.decode("utf-8", errors="replace"),
             )
         except (OSError, ValueError) as error:
-            return "incomplete", FrozenList((
-                f"INFRASTRUCTURE FAILURE: {error}",
-            ))
-        return ("passed" if done.passed else "failed"), done.lines
+            return WitnessResult(
+                name=name,
+                outcome="incomplete",
+                lines=FrozenList((f"INFRASTRUCTURE FAILURE: {error}",)),
+            )
+        return WitnessResult(
+            name=name,
+            outcome="passed" if done.passed else "failed",
+            lines=done.lines,
+        )
 
     def execute(
         self, binary: Path, verify: Path, *, scratch: Path, names: Sequence[str]
@@ -140,39 +153,56 @@ class Witnesses:
             self.on_missing()
             for line in absent:
                 self.log(line)
-            results: FrozenList[Outcome] = FrozenList(
-                "incomplete" if name in listed else "failed" for name in names
+        results = (
+            FrozenList(
+                WitnessResult(
+                    name=name,
+                    outcome="incomplete" if name in listed else "failed",
+                )
+                for name in names
             )
-        else:
-            results = self.run_all(binary, verify, names=names)
+            if absent
+            else self.run_all(binary, verify, names=names)
+        )
 
         output = scratch / "witnesses.toml"
-        _ = output.write_text(detail(names, results), encoding="utf-8")
+        _ = output.write_text(detail(results), encoding="utf-8")
         return JobResult(
-            outcome="failed" if absent else aggregate(results),
+            outcome="failed"
+            if absent
+            else aggregate(FrozenList(result.outcome for result in results)),
             receipts=FrozenList((output,)),
         )
 
+    def reported(self, result: WitnessResult) -> WitnessResult:
+        for line in result.lines:
+            self.log(line)
+        return result
+
     def run_all(
         self, binary: Path, verify: Path, *, names: Sequence[str]
-    ) -> FrozenList[Outcome]:
-        results: list[Outcome] = []
+    ) -> FrozenList[WitnessResult]:
         with ThreadPoolExecutor(process_cpu_count()) as pool:
-            for outcome, lines in pool.map(
-                partial(self.run_one, binary=binary, verify=verify), names
-            ):
-                for line in lines:
-                    self.log(line)
-                results.append(outcome)
+            results = FrozenList(
+                map(
+                    self.reported,
+                    pool.map(
+                        partial(self.run_one, binary=binary, verify=verify),
+                        names,
+                    ),
+                )
+            )
 
-        if "incomplete" not in results:
+        if all(result.outcome != "incomplete" for result in results):
             self.log(
                 passed(
-                    FrozenList(result == "passed" for result in results),
+                    FrozenList(
+                        result.outcome == "passed" for result in results
+                    ),
                     selected=bool(self.target),
                 )
             )
-        return FrozenList(results)
+        return results
 
     def job(self, checkout: Path, package: str) -> Job:
         verify = checkout / "crates/verify"
@@ -211,14 +241,14 @@ class Witnesses:
         )
 
 
-def detail(names: Sequence[str], results: Sequence[Outcome]) -> str:
+def detail(results: Sequence[WitnessResult]) -> str:
     return "\n".join(
         line
-        for name, result in zip(names, results, strict=True)
+        for result in results
         for line in (
             "[[witness]]",
-            f"name = {quote(name)}",
-            f"outcome = {quote(result)}",
+            f"name = {quote(result.name)}",
+            f"outcome = {quote(result.outcome)}",
             "",
         )
     )
@@ -265,32 +295,35 @@ def exit_status(receipt: Receipt, *, missing_test: bool) -> int:
     return 0 if receipt.passed else 5
 
 
-def run(args: Sequence[str]) -> int:
+def said(line: str) -> None:
+    _ = sys.stdout.write(f"{line}\n")
+    _ = sys.stdout.flush()
+
+
+def run(
+    args: Sequence[str], *, environment: Mapping[str, str] = environ
+) -> int:
     parser = ArgumentParser(prog="run witnesses", description=DESCRIPTION)
     _ = parser.add_argument("test", nargs="?", help=TEST_HELP)
     target = parser.parse_args(args, namespace=Arguments()).test or ""
     if target and not NAME.fullmatch(target):
         parser.error(NAME_ERROR)
-    missing_test = False
+    missing_test = Event()
 
-    def mark_missing() -> None:
-        nonlocal missing_test
-        missing_test = True
-
-    environment = os.environ
+    settings = environment
     try:
-        verify = verify_package(environment)
+        verify = verify_package(settings)
         selected = Witnesses(
             target=target,
-            log=partial(print, flush=True),
-            environment=environment,
-            on_missing=mark_missing,
+            log=said,
+            environment=settings,
+            on_missing=missing_test.set,
         )
         receipt = execute(
             f"witnesses {target}" if target else "witnesses",
             jobs=(selected.job(ROOT, verify),),
             root=ROOT,
-            environment=environment,
+            environment=settings,
         )
     except (
         OSError,
@@ -299,6 +332,6 @@ def run(args: Sequence[str]) -> int:
         KeyError,
         CalledProcessError,
     ) as error:
-        print(f"INFRASTRUCTURE FAILURE: {error}", file=sys.stderr)
+        _ = sys.stderr.write(f"INFRASTRUCTURE FAILURE: {error}\n")
         return 3
-    return exit_status(receipt, missing_test=missing_test)
+    return exit_status(receipt, missing_test=missing_test.is_set())
