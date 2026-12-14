@@ -324,6 +324,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let mut controller = super::Controller::seeded(&previous.wram).unwrap();
     let mut witness = discovery::PlayedWitness::default();
     let mut restored = Vec::new();
+    let mut restored_release = None;
     let mut recorded_interruptions = 0;
     let mut releases = 0;
     for cut in cuts.clone() {
@@ -350,14 +351,16 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
                 .step_with_cartridge(cartridge, &run.format, &frame)
                 .unwrap_or_else(|fault| panic!("discovery production cut {cut}: {fault:?}"))
         };
-        if crate::replay::playback::discovery_released(&previous.wram, &current.wram).unwrap() {
+        let releases_control =
+            crate::replay::playback::discovery_released(&previous.wram, &current.wram).unwrap();
+        if releases_control {
             check_constructed_release(&run, cut, |state, cartridge| {
                 advance(state, cartridge);
             });
             releases += 1;
         }
         let sound = advance(&mut run.state, &mut run.cartridge);
-        for (state, cartridge) in &mut restored {
+        for (state, cartridge) in restored.iter_mut().chain(restored_release.iter_mut()) {
             assert!(advance(state, cartridge) == sound, "sound at {cut}");
             assert!(*state == run.state, "front end at {cut}");
             assert!(*cartridge == run.cartridge, "cartridge at {cut}");
@@ -387,6 +390,10 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         if !finished {
             restored.push((run.state.clone(), run.cartridge.clone()));
         }
+        if releases_control {
+            assert!(cut < *cuts.end(), "release checkpoint has a continuation");
+            restored_release = Some((run.state.clone(), run.cartridge.clone()));
+        }
         controller = controller.read(current.pad.0, super::polled(&current));
         if finished {
             began = current.clone();
@@ -396,9 +403,10 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     assert_eq!(restored.len(), recorded_interruptions);
     assert_eq!(releases, 1);
     crate::replay::played::tests::diagnostic(format_args!(
-        "DISCOVERY_LOCAL cuts={} interrupted_checkpoints={} end={}",
+        "DISCOVERY_LOCAL cuts={} interrupted_checkpoints={} release_checkpoints={} end={}",
         cuts.end().saturating_sub(window.origin),
         restored.len(),
+        usize::from(restored_release.is_some()),
         cuts.end(),
     ));
 }
