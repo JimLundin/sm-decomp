@@ -6,10 +6,7 @@ use data::assets::world::rooms::{ROOMS, name};
 use data::assets::world::{BossKind, Event, Set};
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     Some(Rom::new(std::fs::read(path).ok()?).unwrap())
 }
 
@@ -135,9 +132,10 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
         assert!(held.view.x.0 == header[6], "{id:?}: view.x");
         assert!(held.view.y.0 == header[7], "{id:?}: view.y");
         let speed = i16::from_le_bytes([header[8], header[9]]);
-        let same_speed = held.speed.map_or(speed < 0, |held| {
-            i64::from(held.0) == i64::from(speed) * 256
-        });
+        let same_speed = match (held.speed, speed < 0) {
+            (Some(held), _) => i64::from(held.0) == i64::from(speed) * 256,
+            (None, negative) => negative,
+        };
         assert!(same_speed, "{id:?}: speed");
     }
 }
@@ -152,6 +150,13 @@ const LOADED: [RoomId; 7] = [
     CERES_RIDLEY_ROOM,
 ];
 
+fn destination_name(world: &World, exit: world::Door) -> &str {
+    let Some(to) = world.leads_to(exit) else {
+        return "nowhere";
+    };
+    name(to).unwrap()
+}
+
 #[test]
 fn a_door_names_the_room_it_leads_to_by_id() {
     let Some(cartridge) = rom() else {
@@ -164,11 +169,7 @@ fn a_door_names_the_room_it_leads_to_by_id() {
             .unwrap()
             .doors
             .iter()
-            .map(|door| {
-                world
-                    .leads_to(door.exit)
-                    .map_or("nowhere", |to| name(to).unwrap())
-            })
+            .map(|door| destination_name(&world, door.exit))
             .collect();
         names.sort_unstable();
         names
@@ -228,6 +229,23 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
     );
 }
 
+fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &room::Room) {
+    for (ours, &theirs) in room.doors.iter().zip(&decoded.doors.doors) {
+        match (ours.exit, theirs) {
+            (world::Door::To(through), room::Door::ToRoom(at)) => {
+                let into = world.leads_to(ours.exit).unwrap();
+                assert_eq!(key(into), Some(at));
+                assert_eq!(
+                    doorway_name(through),
+                    Some(format!("{} to {}", name(id).unwrap(), name(into).unwrap()).as_str())
+                );
+            }
+            (world::Door::Nowhere, room::Door::Nowhere) => {}
+            pair => panic!("{pair:?}"),
+        }
+    }
+}
+
 #[test]
 fn each_room_holds_what_the_decoder_reads() {
     let Some(cartridge) = rom() else {
@@ -248,20 +266,7 @@ fn each_room_holds_what_the_decoder_reads() {
         assert_eq!(room.scrollers, decoded.scrollers);
         assert_eq!(room.item_lighting, item_lighting(decoded.cre));
         assert_eq!(room.doors.len(), decoded.doors.doors.len());
-        for (ours, &theirs) in room.doors.iter().zip(&decoded.doors.doors) {
-            match (ours.exit, theirs) {
-                (world::Door::To(through), room::Door::ToRoom(at)) => {
-                    let into = world.leads_to(ours.exit).unwrap();
-                    assert_eq!(key(into), Some(at));
-                    assert_eq!(
-                        doorway_name(through),
-                        Some(format!("{} to {}", name(id).unwrap(), name(into).unwrap()).as_str())
-                    );
-                }
-                (world::Door::Nowhere, room::Door::Nowhere) => {}
-                pair => panic!("{pair:?}"),
-            }
-        }
+        assert_door_destinations(&world, id, room, &decoded);
         assert_eq!(room.conditional.len(), decoded.conditional.len());
         let places = version_places(cartridge.lorom(), id).unwrap();
         assert_eq!(places.len(), room.conditional.len() + 1);
@@ -282,9 +287,7 @@ fn each_room_holds_what_the_decoder_reads() {
             assert_eq!(held.scroll_lists, state.scroll_lists);
         }
         if room.place.area == data::room::Area::Ceres {
-            let escape = |version: &Version| {
-                tileset_name(version.tileset).is_some_and(|name| name.ends_with(", escape"))
-            };
+            let escape = |version: &Version| matches!(tileset_name(version.tileset), Some(name) if name.ends_with(", escape"));
             assert!(escape(&room.conditional[0].version), "{id:?}");
             assert!(!escape(&room.default), "{id:?}");
         }

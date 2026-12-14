@@ -23,8 +23,7 @@ impl ScrollLists {
     }
 }
 
-pub fn scroll_changes(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<ScrollChange>, Refused> {
-    let read = Reader::new(rom, "scroll changes");
+fn scroll_changes(read: Reader<'_>, at: RomAddress) -> Result<Vec<ScrollChange>, Refused> {
     let mut changes = Vec::new();
     let mut cursor = at;
     loop {
@@ -57,18 +56,7 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<(PlmPopulation, Scro
         let next = read.advance(after_id, 4)?;
         let argument = u16::from_le_bytes([argument_low, argument_high]);
         let kind = match id {
-            SCROLL => {
-                let list = RomAddress::new(ROOM_BANK, argument);
-                if let Some(known) = lists.id(list) {
-                    PlmKind::Scroll(known)
-                } else {
-                    let index =
-                        u16::try_from(lists.0.len()).map_err(|_| read.refused(Why::Range))?;
-                    decoded.scroll_changes.push(scroll_changes(rom, list)?);
-                    lists.0.push(list);
-                    PlmKind::Scroll(ScrollChangesId(index))
-                }
-            }
+            SCROLL => PlmKind::Scroll(scroll_list(read, &mut lists, &mut decoded, argument)?),
             RIGHT_EXTENSION => PlmKind::Extension(Extension::Right),
             LEFT_EXTENSION => PlmKind::Extension(Extension::Left),
             DOWN_EXTENSION => PlmKind::Extension(Extension::Down),
@@ -79,6 +67,24 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<(PlmPopulation, Scro
         decoded.entries.push(PlmEntry { kind, x, y });
         cursor = next;
     }
+}
+
+fn scroll_list(
+    read: Reader<'_>,
+    lists: &mut ScrollLists,
+    population: &mut PlmPopulation,
+    argument: u16,
+) -> Result<ScrollChangesId, Refused> {
+    let at = RomAddress::new(ROOM_BANK, argument);
+    if let Some(known) = lists.id(at) {
+        return Ok(known);
+    }
+    let index = u16::try_from(lists.0.len()).map_err(|_| read.refused(Why::Range))?;
+    population
+        .scroll_changes
+        .push(scroll_changes(read.record("scroll changes"), at)?);
+    lists.0.push(at);
+    Ok(ScrollChangesId(index))
 }
 
 #[cfg(test)]

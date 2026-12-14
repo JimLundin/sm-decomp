@@ -16,10 +16,7 @@ fn words(values: &[u16]) -> Vec<u8> {
 }
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     Rom::new(std::fs::read(path).ok()?).ok()
 }
 
@@ -176,12 +173,14 @@ fn the_games_reactions_import_with_their_marks() {
             "{}",
             reaction.name
         );
-        for script in [Script::Broken, Script::Touched, Script::Revealed] {
-            let steps = &reaction.rows.scripts[script].0;
-            for step in 0..steps.len() {
-                let position = places.position_of(id, script, step).unwrap();
-                assert_eq!(places.step_at(id, script, position), Some(step));
-            }
+        let steps = [Script::Broken, Script::Touched, Script::Revealed]
+            .into_iter()
+            .flat_map(|script| {
+                (0..reaction.rows.scripts[script].0.len()).map(move |step| (script, step))
+            });
+        for (script, step) in steps {
+            let position = places.position_of(id, script, step).unwrap();
+            assert_eq!(places.step_at(id, script, position), Some(step));
         }
         let plm = places.plm_of(id, Script::Broken).unwrap();
         assert_eq!(places.runs(plm), Some(Runs::Script(id, Script::Broken)));

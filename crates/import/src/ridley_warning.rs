@@ -1,7 +1,7 @@
 use crate::art::{Depth, cell, sheet};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
-use data::assets::art::{Colour, TileRef};
+use data::assets::art::{Cell, Colour, TileRef};
 use data::assets::ridley_warning::{
     Art, ForegroundArt, ForegroundPatch, Letter, Line, Place, SheetPatch,
 };
@@ -48,7 +48,7 @@ const ENGLISH_ROWS: [(u16, u16); 3] = [(0x5105, 22), (0x5145, 18), (0x5185, 18)]
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres warning sprite transfers");
     let sprites = transfer_list(read, SPRITE_LIST, SPRITES, |dest, bytes| {
-        patch(read, dest, bytes, SPRITE_BASE, 512)
+        patch(read, dest, bytes, (SPRITE_BASE, 512))
     })?;
     let read = read.record("Ceres warning foreground transfers");
     let foreground = transfer_list(read, FOREGROUND_LIST, FOREGROUND, |dest, bytes| {
@@ -59,7 +59,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         };
         Ok(ForegroundPatch {
             art,
-            patch: patch(read, dest, bytes, FOREGROUND_BASE, 1024)?,
+            patch: patch(read, dest, bytes, (FOREGROUND_BASE, 1024))?,
         })
     })?;
     if !sprites
@@ -90,10 +90,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
             .iter()
             .chain(foreground.iter().map(|batch| &batch.patch))
             .any(|batch| {
-                cell.tile
-                    .0
-                    .checked_sub(batch.first.0)
-                    .is_some_and(|offset| usize::from(offset) < batch.tiles.0.len())
+                matches!(
+                    cell.tile.0.checked_sub(batch.first.0),
+                    Some(offset) if usize::from(offset) < batch.tiles.0.len()
+                )
             })
     }) {
         return Err(read.record("Ceres warning lettering").refused(Why::Unknown));
@@ -165,8 +165,7 @@ fn patch(
     read: Reader<'_>,
     dest: u16,
     bytes: &[u8],
-    base: u16,
-    capacity: u16,
+    (base, capacity): (u16, u16),
 ) -> Result<SheetPatch, Refused> {
     let words = dest.wrapping_sub(base) & VRAM_WORDS.wrapping_sub(1);
     if !words.is_multiple_of(TILE_WORDS) {
@@ -185,11 +184,12 @@ fn patch(
 
 fn place(dest: u16) -> Option<Place> {
     let offset = dest.checked_sub(FOREGROUND_MAP)?;
-    (offset < MAP_WIDTH * MAP_WIDTH).then(|| {
-        let [column, _] = (offset % MAP_WIDTH).to_le_bytes();
-        let [row, _] = (offset / MAP_WIDTH).to_le_bytes();
-        Place { column, row }
-    })
+    if offset >= MAP_WIDTH * MAP_WIDTH {
+        return None;
+    }
+    let [column, _] = (offset % MAP_WIDTH).to_le_bytes();
+    let [row, _] = (offset / MAP_WIDTH).to_le_bytes();
+    Some(Place { column, row })
 }
 
 fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Line, Refused> {
@@ -231,17 +231,11 @@ fn english(read: Reader<'_>) -> Result<Vec<Letter>, Refused> {
         for (column, &letter) in
             (0..count).zip(read.bytes(RomAddress::new(BANK, cursor), usize::from(count))?)
         {
-            let glyph = match letter {
-                b' ' => None,
-                b'A'..=b'Z' => Some(cell(
-                    0x3582u16.wrapping_add(u16::from(letter.wrapping_sub(b'A'))),
-                )),
-                _ => return Err(read.refused(Why::Layout)),
-            };
+            let glyph = english_glyph(read, letter)?;
             slots.push(Letter {
                 place: place(dest.wrapping_add(column)).ok_or_else(|| read.refused(Why::Layout))?,
                 glyph,
-                rest: if slots.is_empty() { 0 } else { 2 },
+                rest: u8::from(!slots.is_empty()).wrapping_mul(2),
             });
         }
         cursor = cursor.wrapping_add(count);
@@ -250,6 +244,16 @@ fn english(read: Reader<'_>) -> Result<Vec<Letter>, Refused> {
         return Err(read.refused(Why::Layout));
     }
     Ok(slots)
+}
+
+fn english_glyph(read: Reader<'_>, letter: u8) -> Result<Option<Cell>, Refused> {
+    match letter {
+        b' ' => Ok(None),
+        b'A'..=b'Z' => Ok(Some(cell(
+            0x3582u16.wrapping_add(u16::from(letter.wrapping_sub(b'A'))),
+        ))),
+        _ => Err(read.refused(Why::Layout)),
+    }
 }
 
 #[cfg(test)]

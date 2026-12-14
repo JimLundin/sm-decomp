@@ -94,10 +94,7 @@ fn an_unmodelled_plm_keeps_its_id_and_argument_and_a_byte_no_area_has_is_kept() 
 }
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     let image = std::fs::read(path).ok()?;
     Some(Rom::new(image).unwrap())
 }

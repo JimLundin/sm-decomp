@@ -197,7 +197,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
             drift: read.offset(0xab35_u16.wrapping_add(i.wrapping_mul(4)))?,
             path: read.path(at, steps)?,
         };
-        if flight.path.last().is_none_or(|step| step.0 <= 0) {
+        if !matches!(flight.path.last(), Some(step) if step.0 > 0) {
             return Err(read
                 .read
                 .record("discovery droplet descent")

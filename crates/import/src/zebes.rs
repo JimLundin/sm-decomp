@@ -29,7 +29,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let placements = DRAW_ORDER
         .into_iter()
         .zip(1u16..)
-        .map(|((init, list), id)| picture(read, init, list, id, &mut sheet))
+        .map(|(source, id)| picture(read, source, id, &mut sheet))
         .collect::<Result<Vec<_>, _>>()?;
     let [planet, first, second, third, fourth, english, japanese] = placements.as_slice() else {
         return Err(read.refused(Why::Layout));
@@ -39,7 +39,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let dim = ColourEffectRef(3);
     let (light, navigation) = navigation_light(rom)?;
     let read_effect = |record, definition, count, width, end| {
-        effect(read.record(record), definition, count, width, end)
+        effect(read.record(record), definition, (count, width), end)
     };
     let effects = EffectContent::from([
         (
@@ -125,8 +125,7 @@ pub fn navigation_light(rom: Lorom<'_>) -> Result<(ColourEffectRef, ColourEffect
         effect(
             Reader::new(rom, "station navigation light"),
             0xe1b8,
-            14,
-            2,
+            (14, 2),
             EffectEnd::StartsOver,
         )?,
     ))
@@ -134,8 +133,7 @@ pub fn navigation_light(rom: Lorom<'_>) -> Result<(ColourEffectRef, ColourEffect
 
 fn picture(
     read: Reader<'_>,
-    init: u16,
-    list: u16,
+    (init, list): (u16, u16),
     id: u16,
     sheet: &mut SheetBuilder<'_>,
 ) -> Result<(PlacedPicture, Spritemap), Refused> {
@@ -171,8 +169,7 @@ fn picture(
 fn effect(
     read: Reader<'_>,
     definition: u16,
-    count: usize,
-    width: usize,
+    (count, width): (usize, usize),
     end: EffectEnd,
 ) -> Result<ColourEffect, Refused> {
     let list = read.word(Place::new(PALETTES, definition.wrapping_add(2)))?;
