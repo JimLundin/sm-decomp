@@ -54,6 +54,7 @@ impl Samus {
             knockback: Knockback::spent(SIDE_BEFORE_ANY_HIT),
             getaway: Getaway::Idle,
             getaway_release_speed: None,
+            pending_proposal: None,
         };
         NewSamus {
             samus,

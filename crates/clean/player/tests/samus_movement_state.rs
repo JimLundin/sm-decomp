@@ -71,6 +71,7 @@ fn saved_movement() -> SavedMovement {
             },
             getaway: player::movement::Getaway::Idle,
             getaway_release_speed: Some(Wrapping(0x0001_8000)),
+            pending_proposal: None,
         },
         distances: TravelledDistances {
             travels: DirectionalTravels::from_fn(|direction| {
