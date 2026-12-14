@@ -133,8 +133,6 @@ fn program_o() -> Program<Letters> {
     Program(vec![show('A', 3), own(), repeat(0, 2), show('B', 2)])
 }
 
-/// Runs `program` from `cursor`, asking `owner`, and checks what it sees: the cursor after, the
-/// events handed out in order, and how many times the owner carried out its own step.
 fn case(
     program: &Program<Letters>,
     cursor: Cursor,

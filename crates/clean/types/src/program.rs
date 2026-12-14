@@ -172,8 +172,6 @@ impl<'p, F: Family> Walk<'p, F> {
         self.ended(None)
     }
 
-    /// Records the step and counter pair, and gives the step only when the program has one there
-    /// and the walk has not reached that pair before.
     fn visit(&mut self, at: StepIndex) -> Option<&'p Step<F>> {
         let first_time = self.reached.insert((at, self.counter));
         self.program.0.get(at.0).filter(|_| first_time)
