@@ -94,7 +94,10 @@ impl Cursor<'_> {
 
     fn bare_key(&mut self) -> Result<String, ErrorKind> {
         let end = self.rest.find(|character| !is_bare(character));
-        let (key, rest) = self.rest.split_at(end.unwrap_or(self.rest.len()));
+        let (key, rest) = self
+            .rest
+            .split_at_checked(end.unwrap_or(self.rest.len()))
+            .ok_or(ErrorKind::Syntax("expected a key"))?;
         if key.is_empty() {
             return Err(ErrorKind::Syntax("expected a key"));
         }
@@ -133,7 +136,10 @@ impl Cursor<'_> {
         let end = self
             .rest
             .find(|character: char| !character.is_ascii_digit());
-        let (digits, rest) = self.rest.split_at(end.unwrap_or(self.rest.len()));
+        let (digits, rest) = self
+            .rest
+            .split_at_checked(end.unwrap_or(self.rest.len()))
+            .ok_or(ErrorKind::Syntax("integer out of range"))?;
         if digits.len() > 1 && digits.starts_with('0') {
             return Err(ErrorKind::Syntax("integers have no leading zero"));
         }
@@ -154,17 +160,15 @@ impl Cursor<'_> {
         if self.eat(close) {
             return Ok(items);
         }
-        loop {
+        items.push(item(self)?);
+        self.skip_blank();
+        while !self.eat(close) {
+            self.expect(',', "expected `,` or the closing bracket")?;
+            self.skip_blank();
             items.push(item(self)?);
             self.skip_blank();
-            if self.eat(close) {
-                return Ok(items);
-            }
-            if !self.eat(',') {
-                return Err(ErrorKind::Syntax("expected `,` or the closing bracket"));
-            }
-            self.skip_blank();
         }
+        Ok(items)
     }
 
     fn array(&mut self) -> Result<Value, ErrorKind> {
@@ -174,14 +178,21 @@ impl Cursor<'_> {
 
     fn table(&mut self) -> Result<Value, ErrorKind> {
         self.eat('{');
-        self.items('}', |cursor| {
-            let key = cursor.bare_key()?;
-            cursor.skip_blank();
-            if !cursor.eat('=') {
-                return Err(ErrorKind::Syntax("a key is followed by `=`"));
-            }
-            Ok((key, cursor.value()?))
-        })
-        .map(Value::Table)
+        self.items('}', Self::pair).map(Value::Table)
+    }
+
+    fn pair(&mut self) -> Result<(String, Value), ErrorKind> {
+        let key = self.bare_key()?;
+        self.skip_blank();
+        self.expect('=', "a key is followed by `=`")?;
+        Ok((key, self.value()?))
+    }
+
+    fn expect(&mut self, character: char, message: &'static str) -> Result<(), ErrorKind> {
+        if self.eat(character) {
+            Ok(())
+        } else {
+            Err(ErrorKind::Syntax(message))
+        }
     }
 }

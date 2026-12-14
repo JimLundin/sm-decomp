@@ -137,10 +137,14 @@ pub fn decode(bytes: &[u8], record: &mut FrameRecord) -> Result<(), RawError> {
         other => return Err(RawError::Kind(other)),
     };
     record.joypad_reads = le32(bytes, 10);
-    record.wait_entry = (bytes[14] != 0).then(|| Beam {
-        v: le16(bytes, 15),
-        h: le16(bytes, 17),
-    });
+    record.wait_entry = if bytes[14] == 0 {
+        None
+    } else {
+        Some(Beam {
+            v: le16(bytes, 15),
+            h: le16(bytes, 17),
+        })
+    };
     record.overscan = bytes[19] != 0;
     record.video_frame = le32(bytes, 20);
     record.pad = Pad(le16(bytes, 24));
