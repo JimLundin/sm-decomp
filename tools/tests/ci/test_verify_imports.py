@@ -1,3 +1,4 @@
+from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
@@ -11,7 +12,7 @@ from sm_tools.ci.core.verify_imports import (
 )
 from sm_tools.ci.shell.verify_imports import main
 
-FILE = "crates/verify/src/replay/case.rs"
+FILE: Final = "crates/verify/src/replay/case.rs"
 
 
 def refused(text: str) -> FrozenList[str]:
@@ -20,7 +21,7 @@ def refused(text: str) -> FrozenList[str]:
 
 @pytest.mark.parametrize(
     "line",
-    [
+    FrozenList((
         "use import::rom::{Lorom, Rom, RomAddress};",
         "let rom = import::rom::Rom::new(bytes)?;",
         "use import::reader::{Refused, Why};",
@@ -34,7 +35,7 @@ def refused(text: str) -> FrozenList[str]:
         "use import::intro::{ListPlaces, Places};",
         'content = "player-rom-import"',
         "let scenes = Scenes::import(&sources.rom, part)?;",
-    ],
+    )),
 )
 def test_the_content_call_and_the_listed_lookups_pass(line: str) -> None:
     assert refused(line) == FrozenList()
@@ -42,21 +43,24 @@ def test_the_content_call_and_the_listed_lookups_pass(line: str) -> None:
 
 @pytest.mark.parametrize(
     ("line", "paths"),
-    [
+    FrozenList((
         (
             "let art = import::shaft::import(rom.lorom()).unwrap();",
-            ["shaft::import"],
+            ("shaft::import",),
         ),
-        ("use import::samus::rom_tables;", ["samus::rom_tables"]),
-        ("use import::world::{id, import};", ["world::import"]),
-        ("let key = import::world::identity(room);", ["world::identity"]),
-        ("use import::{Places, shaft};", ["shaft"]),
-        ("use import::samus::{clips::{Clips, Imported}};", ["samus"]),
-        ("use import::*;", [UNREADABLE]),
-        ("use import as cartridge;", [WHOLE_CRATE]),
-        ("use import;", [WHOLE_CRATE]),
-        ("import::rom::Rom::new(import::blocks::load(rom)?)", ["blocks::load"]),
-    ],
+        ("use import::samus::rom_tables;", ("samus::rom_tables",)),
+        ("use import::world::{id, import};", ("world::import",)),
+        ("let key = import::world::identity(room);", ("world::identity",)),
+        ("use import::{Places, shaft};", ("shaft",)),
+        ("use import::samus::{clips::{Clips, Imported}};", ("samus",)),
+        ("use import::*;", (UNREADABLE,)),
+        ("use import as cartridge;", (WHOLE_CRATE,)),
+        ("use import;", (WHOLE_CRATE,)),
+        (
+            "import::rom::Rom::new(import::blocks::load(rom)?)",
+            ("blocks::load",),
+        ),
+    )),
 )
 def test_any_other_importer_path_is_refused(
     line: str, paths: Sequence[str]

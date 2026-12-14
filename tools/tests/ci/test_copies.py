@@ -1,12 +1,14 @@
-from std.collections import FrozenList
+from typing import Final
+
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.copies import TAIL, Source, findings, normal, origins
 from sm_tools.lane.core.prereview import Added
 
-SCREEN = "const FACING_THE_SCREEN: PoseId = PoseId(0);"
-BLOCKS = "let blocks = door.blocks.iter().filter(|b| b.open);"
-DOORS = "let doors = room.doors.iter().filter(|d| d.shut);"
-STEP = "if let Some(step) = step.and_then(Step::next) {"
+SCREEN: Final = "const FACING_THE_SCREEN: PoseId = PoseId(0);"
+BLOCKS: Final = "let blocks = door.blocks.iter().filter(|b| b.open);"
+DOORS: Final = "let doors = room.doors.iter().filter(|d| d.shut);"
+STEP: Final = "if let Some(step) = step.and_then(Step::next) {"
 
 
 def test_plain_lines_are_skipped_and_whitespace_does_not_matter() -> None:
@@ -35,10 +37,10 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
                 "0123456789abcdef",
             ),
         )),
-        {
+        FrozenOrderedDict({
             "crates/game/src/shared.rs": f"fn shared() {{\n    {BLOCKS}\n}}\n",
             "crates/game/src/shared_tests.rs": SCREEN,
-        },
+        }),
     )
     added = FrozenList((
         Added("crates/game/src/a.rs", 7, SCREEN),
@@ -57,9 +59,9 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
         Added("crates/game/src/c_tests.rs", 1, DOORS),
         Added("crates/game/src/c_tests.rs", 2, STEP),
     ))
-    assert list(findings(added, known)) == [
+    assert FrozenList(findings(added, known)) == (
         f"copy: crates/game/src/a.rs:7: this is verify's code (crates/verify/src/start.rs:2); {TAIL}",
         f"copy: crates/game/src/a.rs:10: this is verify's code (crates/verify/src/start.rs:3); {TAIL}",
         f"copy: crates/game/src/c.rs:1: this is import's code (crates/import/src/doors.rs:2 at 012345678); {TAIL}",
         f"copy: crates/game/src/c.rs:2: this is import's code (crates/import/src/doors.rs:3 at 012345678); {TAIL}",
-    ]
+    )

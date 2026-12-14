@@ -1,4 +1,5 @@
 from dataclasses import replace
+from typing import Final
 
 from std.collections import FrozenList
 
@@ -18,7 +19,7 @@ from sm_tools.ci.core.engine_size import (
     with_rust_names,
 )
 
-SECTIONS = """There are 9 section headers, starting at offset 0x1000:
+SECTIONS: Final = """There are 9 section headers, starting at offset 0x1000:
 
 Section Headers:
   [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al
@@ -34,7 +35,7 @@ Section Headers:
 Key to Flags:
   W (write), A (alloc), X (execute), M (merge), S (strings), I (info),
 """
-SYMBOLS = """
+SYMBOLS: Final = """
 Symbol table '.dynsym' contains 2 entries:
    Num:    Value          Size Type    Bind   Vis      Ndx Name
      0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND
@@ -49,8 +50,8 @@ Symbol table '.symtab' contains 6 entries:
      4: 0000000000002000    16 OBJECT  GLOBAL DEFAULT    2 table
      5: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND memcpy@GLIBC_2.14 (2)
 """
-SHOWN = ("game::tick", "game::draw", "runtime::run")
-FILE = 20000
+SHOWN: Final = ("game::tick", "game::draw", "runtime::run")
+FILE: Final = 20000
 
 
 def elf() -> Elf:
@@ -74,14 +75,14 @@ def test_code_bytes_group_by_crate_and_count_only_sized_symtab_functions() -> (
 ):
     found = elf().functions
     assert by_crate(found) == FrozenList((("runtime", 100000), ("game", 25)))
-    names = [readable(item) for item in largest(found)]
-    assert names == ["runtime::run", "game::tick", "game::draw"]
+    names = FrozenList(readable(item) for item in largest(found))
+    assert names == ("runtime::run", "game::tick", "game::draw")
 
 
 def test_built_in_type_methods_count_as_core_and_unmangled_symbols_as_other() -> (
     None
 ):
-    crates = [
+    crates = FrozenList(
         crate_of(Function("mangled", 1, shown))
         for shown in (
             "<str>::trim",
@@ -91,8 +92,8 @@ def test_built_in_type_methods_count_as_core_and_unmangled_symbols_as_other() ->
             "game::tick",
             None,
         )
-    ]
-    assert crates == ["core", "core", "core", "core", "game", "(other)"]
+    )
+    assert crates == ("core", "core", "core", "core", "game", "(other)")
 
 
 def test_a_symbol_the_demangler_leaves_alone_shows_its_own_name() -> None:
