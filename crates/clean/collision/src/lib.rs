@@ -88,7 +88,13 @@ pub fn consumption<Slot>(
         ContactShot::Power {
             figure,
             consumed: _,
-        } => overlaps_door(figure, door_box).then_some(slot),
+        } => {
+            if overlaps_door(figure, door_box) {
+                Some(slot)
+            } else {
+                None
+            }
+        }
         ContactShot::Free | ContactShot::Impact => None,
     })
 }
