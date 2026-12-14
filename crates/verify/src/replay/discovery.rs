@@ -18,13 +18,18 @@ use game::production::{
 };
 use game::state::owned::OwnedState;
 use oracle_record::FrameRecord;
+use scenes::discovery::DiscoveryReply;
 use types::Pair;
 
 fn word(r: &FrameRecord, at: usize) -> u16 {
-    r.wram
+    let Some(bytes) = r
+        .wram
         .get(at..at.saturating_add(2))
         .and_then(|v| v.try_into().ok())
-        .map_or(0, u16::from_le_bytes)
+    else {
+        return 0;
+    };
+    u16::from_le_bytes(bytes)
 }
 
 pub(super) fn completed(previous: &FrameRecord, current: &FrameRecord) -> bool {
@@ -131,17 +136,23 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     })
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct NativeCut<'a> {
+    pub previous: &'a FrameRecord,
+    pub current: &'a FrameRecord,
+}
+
 #[derive(Clone, Default)]
 pub(super) struct Played(observations::Native);
 
 impl Played {
     pub(super) fn compared(
         &mut self,
-        previous: &FrameRecord,
-        current: &FrameRecord,
+        records: NativeCut<'_>,
         state: Option<&DiscoveryState>,
-        finished: bool,
+        end: CutEnd,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+        let NativeCut { previous, current } = records;
         let visible = |record: &FrameRecord| {
             Ok::<_, Outcome>(
                 word(record, 0x1a57) != 0
@@ -155,14 +166,13 @@ impl Played {
             .0
             .compared_state(previous, current)
             .ok_or_else(|| data_failure(None, "played discovery native observations"))?;
-        if !finished {
+        if matches!(end, CutEnd::Unfinished) {
             return Ok((Vec::new(), Vec::new()));
         }
-        let actual = state.map_or_else(
-            || observations::state(&DiscoveryState::dormant()),
-            observations::state,
-        );
-        Ok((expected, actual))
+        let Some(state) = state else {
+            return Ok((expected, observations::state(&DiscoveryState::dormant())));
+        };
+        Ok((expected, observations::state(state)))
     }
 }
 
@@ -185,18 +195,31 @@ fn actual_fields(
         .into_iter()
         .flat_map(|o| &o.sounds)
         .map(|s| (s.sound.0, s.allowance.0));
+    let Some(publication) = output else {
+        fields.extend(observations::effects(
+            sounds,
+            DiscoveryReply::Playing,
+            observations::RoomTurn::Held,
+        ));
+        fields.push(observations::picture(None));
+        return Ok(fields);
+    };
     fields.extend(observations::effects(
         sounds,
-        output.is_some_and(|o| o.reply == scenes::discovery::DiscoveryReply::ReadyForPageThree),
-        output.is_some_and(|o| o.room_ran),
+        publication.reply,
+        observations::RoomTurn::from(publication.room_ran),
     ));
-    let drawing = if let Some(publication) = output {
-        observations::draw(publication)?
-    } else {
-        None
-    };
+    let drawing = observations::draw(publication)?;
     fields.push(observations::picture(drawing));
     Ok(fields)
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy)]
+pub(super) struct WitnessFrame<'a> {
+    pub state: &'a DiscoveryState,
+    pub publication: Option<&'a Publication>,
+    pub cut: u64,
 }
 
 #[cfg(test)]
@@ -207,28 +230,35 @@ pub(super) struct PlayedWitness(observations::Native);
 impl PlayedWitness {
     pub(super) fn check(
         &mut self,
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        state: &DiscoveryState,
-        publication: Option<&Publication>,
-        sound: Vec<game::production::played::front_end::Sound>,
-        cut: u64,
+        records: NativeCut<'_>,
+        frame: WitnessFrame<'_>,
+        sound: &[game::production::played::front_end::Sound],
     ) -> Result<(), Outcome> {
-        let sent = sound.into_iter().filter_map(|offer| {
-            let game::production::played::front_end::Sound::Discovery(offer) = offer else {
-                return None;
-            };
-            Some(offer)
-        });
+        let WitnessFrame {
+            state,
+            publication,
+            cut,
+        } = frame;
         let expected_offers = publication
             .into_iter()
             .flat_map(|cut| cut.sounds.iter().copied());
+        let sent = sound.iter().filter_map(discovery_offer);
         assert!(sent.eq(expected_offers), "discovery sent sounds at {cut}");
         let expected = self
             .0
-            .at(previous, current)
+            .at(records.previous, records.current)
             .ok_or_else(|| data_failure(Some(cut), "native discovery cut"))?;
         let actual = actual_fields(state, publication)?;
         super::compared(cut, &expected.fields, &actual)
     }
+}
+
+#[cfg(test)]
+const fn discovery_offer(
+    offer: &game::production::played::front_end::Sound,
+) -> Option<scenes::discovery::scene::SoundOffer> {
+    let game::production::played::front_end::Sound::Discovery(offer) = offer else {
+        return None;
+    };
+    Some(*offer)
 }
