@@ -13,7 +13,7 @@ use super::{figure, read_file};
 struct Moves {
     pose_change: Option<String>,
     centre: [u16; 2],
-    touchdown: bool,
+    touchdown: player::appearance::TouchdownGraphics,
 }
 
 #[derive(Deserialize)]
@@ -120,7 +120,7 @@ pub struct AtmosphereVector {
     source: String,
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
-    touchdown: bool,
+    touchdown: player::appearance::TouchdownGraphics,
     air: AirName,
     figure: String,
     report: Report,

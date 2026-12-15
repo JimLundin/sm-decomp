@@ -5,13 +5,22 @@ use crate::appearance::body::BodyContent;
 use crate::appearance::dust::{DustArrival, DustClip, DustDrawing, RoomPoint};
 use crate::appearance::inputs::Figure;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum TouchdownGraphics {
+    Held,
+    Published,
+}
+
+types::stored_choice!(TouchdownGraphics, false => Held, true => Published);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppearanceMoves {
     Held,
     Moved {
         pose_change: Option<Figure>,
         centre: RoomPoint,
-        touchdown: bool,
+        touchdown: TouchdownGraphics,
     },
 }
 
@@ -54,7 +63,7 @@ impl AppearanceMoves {
                     .half_height(&figure)
                     .ok_or(MissingHalfHeight(figure))?,
             },
-            None if touchdown => DustArrival::DryTouchdown,
+            None if touchdown == TouchdownGraphics::Published => DustArrival::DryTouchdown,
             None => DustArrival::None,
         };
         Ok(DustDrawing::Fresh {
@@ -70,7 +79,8 @@ impl AppearanceMoves {
         figure_after: Figure,
     ) -> Result<Option<LandingAtmosphereCleared>, UnsupportedAir> {
         let Self::Moved {
-            touchdown: true, ..
+            touchdown: TouchdownGraphics::Published,
+            ..
         } = self
         else {
             return Ok(None);

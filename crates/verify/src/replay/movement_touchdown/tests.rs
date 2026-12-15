@@ -128,7 +128,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         no_floor.world = &open;
         let no_contact = advance_without_enqueue(&mut owner, no_floor);
         assert!(no_contact.movement.floor_response.is_none());
-        assert!(!no_contact.movement.touchdown_graphics);
+        assert!(!bool::from(no_contact.movement.touchdown_graphics));
         assert_eq!(no_contact.publications.len(), 0);
 
         let mut owner = admitted.production.clone();

@@ -36,7 +36,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
             (Some(contact), energy),
         )
         .unwrap();
-    assert!(her.outcome.as_ref().unwrap().push_started);
+    assert!(bool::from(her.outcome.as_ref().unwrap().push_started));
     assert_eq!(her.samus.knockback.time_left, PushFrames::new(4).unwrap());
     assert_eq!(her.samus.knockback.side, Side::Left);
     assert!(her.samus.knockback.push.is_some());

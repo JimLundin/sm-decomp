@@ -98,7 +98,7 @@ fn complete_ordinary_call_and_publication_lifetimes() {
         .unwrap();
     assert_eq!(moves.position_after_moves().x, Wrapping(0x002B_4000));
     let outcome = caller.samus.react(moves, None).unwrap();
-    assert!(!outcome.push_started);
+    assert!(!bool::from(outcome.push_started));
     caller.travels.travels = outcome.travelled;
     if let Some(aim) = outcome.pending_aim {
         caller.pending_aim = Some(aim);
@@ -114,16 +114,16 @@ fn complete_ordinary_call_and_publication_lifetimes() {
     assert_eq!(sound_reads.as_slice(), []);
     let appearance_reads = (
         outcome.floor_response,
-        outcome.touchdown_graphics,
+        bool::from(outcome.touchdown_graphics),
         outcome.vertical_speed_after_moves,
-        outcome.handed_over,
+        bool::from(outcome.handed_over),
     );
     assert_eq!(appearance_reads.0, None);
     let camera_reads = (
         caller.samus.position,
         outcome.placed,
-        outcome.rising,
-        outcome.skidding,
+        bool::from(outcome.rising),
+        bool::from(outcome.skidding),
     );
     assert_eq!(camera_reads.1, None);
     let retained = (caller.travels, caller.pending_aim);

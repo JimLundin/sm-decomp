@@ -303,9 +303,9 @@ pub struct DashVector {
     source: String,
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
-    dashing_after_moves: bool,
-    began: bool,
-    lost: bool,
+    dashing_after_moves: player::appearance::DashDuringMoves,
+    began: player::appearance::DashStart,
+    lost: player::appearance::DashEnd,
     dash: Dash,
 }
 

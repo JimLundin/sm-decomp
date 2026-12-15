@@ -160,7 +160,7 @@ impl Samus {
             deferred_motion,
             floor_response: change.floor_response,
             touchdown_requests,
-            touchdown_graphics,
+            touchdown_graphics: touchdown_graphics.into(),
             pending_aim: change.pending_aim,
             travelled: made.travelled,
             wall_test: made.wall_test,
@@ -171,26 +171,27 @@ impl Samus {
                 StandingAnimation::PlaysOn
             },
             sprite: sprite(self.pose, &frame.items),
-            skidding: self.run.skids(self.pose.facing),
+            skidding: self.run.skids(self.pose.facing).into(),
             reached: tick.reached,
             inside,
             placed: change.placed,
             position_after_moves: made.left.position,
-            rising: self.vertical.rising(),
+            rising: self.vertical.rising().into(),
             dash: DashReport {
-                dashing_after_moves: made.left.run.dashing == Dashing::On,
-                began: start.run.dashing == Dashing::Off
-                    && made.run_button_dash == RunButtonDash::Gained,
-                lost: dashed && self.run.dashing == Dashing::Off,
+                dashing_after_moves: (made.left.run.dashing == Dashing::On).into(),
+                began: (start.run.dashing == Dashing::Off
+                    && made.run_button_dash == RunButtonDash::Gained)
+                    .into(),
+                lost: (dashed && self.run.dashing == Dashing::Off).into(),
             },
-            handed_over: change.handed_over.into(),
-            heading_down: made.left.vertical.heading_down(),
+            handed_over: change.handed_over,
+            heading_down: made.left.vertical.heading_down().into(),
             vertical_speed_after_moves: made
                 .left
                 .getaway
                 .downward_speed()
                 .unwrap_or(made.left.vertical.speed),
-            push_started: push_started.into(),
+            push_started,
         })
     }
 

@@ -62,7 +62,7 @@ fn animation_handover_bypasses_fit_at_every_supplied_target_height() {
         .unwrap();
     assert_eq!(run(vector), Vec::<String>::new());
     let (expected_state, expected_outcome) = receipt(vector);
-    assert!(expected_outcome.handed_over);
+    assert!(bool::from(expected_outcome.handed_over));
     assert_eq!(expected_outcome.placed, None);
     for radius in [[0, 0], [5, 19], [5, 21], [u16::MAX, u16::MAX]] {
         vector.next_pose.as_mut().unwrap().radius = Some(radius);
@@ -123,7 +123,7 @@ fn push_started_is_reported_where_a_push_starts() {
         let before = start(&vector.before, vector.pose.pose()).knockback.push;
         let (samus, outcome) = receipt(vector);
         let expected = before.is_none() && samus.knockback.push.is_some();
-        assert_eq!(outcome.push_started, expected, "{}", vector.id);
+        assert_eq!(bool::from(outcome.push_started), expected, "{}", vector.id);
         started += usize::from(expected);
     }
     assert!(started > 0, "no vector starts a push");
@@ -840,7 +840,7 @@ fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
         (
             "touchdown_graphics",
             after.touchdown_graphics.map(|b| b.to_string()),
-            outcome.touchdown_graphics.to_string(),
+            bool::from(outcome.touchdown_graphics).to_string(),
         ),
     ])
 }
@@ -2414,12 +2414,12 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
         (
             "rising",
             after.rising.map(|b| b.to_string()),
-            outcome.rising.to_string(),
+            bool::from(outcome.rising).to_string(),
         ),
         (
             "skidding",
             after.skidding.map(|b| b.to_string()),
-            outcome.skidding.to_string(),
+            bool::from(outcome.skidding).to_string(),
         ),
         (
             "reached",
@@ -2447,12 +2447,20 @@ fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
         flag(
             "dashing_after_moves",
             after.dashing_after_moves,
-            outcome.dash.dashing_after_moves,
+            outcome.dash.dashing_after_moves.into(),
         ),
-        flag("dash_began", after.dash_began, outcome.dash.began),
-        flag("dash_lost", after.dash_lost, outcome.dash.lost),
-        flag("handed_over", after.handed_over, outcome.handed_over),
-        flag("heading_down", after.heading_down, outcome.heading_down),
+        flag("dash_began", after.dash_began, outcome.dash.began.into()),
+        flag("dash_lost", after.dash_lost, outcome.dash.lost.into()),
+        flag(
+            "handed_over",
+            after.handed_over,
+            bool::from(outcome.handed_over),
+        ),
+        flag(
+            "heading_down",
+            after.heading_down,
+            bool::from(outcome.heading_down),
+        ),
         (
             "speed_y_after_moves",
             after.speed_y_after_moves.map(Signed::show),
@@ -3079,7 +3087,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     transport.push(later_request);
     assert_eq!(transport[0], *transport.last().unwrap());
     assert_eq!(transport.len(), outcome.touchdown_requests.len() + 1);
-    assert!(outcome.touchdown_graphics);
+    assert!(bool::from(outcome.touchdown_graphics));
     assert!(outcome.floor_response.is_some());
 }
 

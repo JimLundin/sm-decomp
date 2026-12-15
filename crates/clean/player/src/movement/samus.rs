@@ -1,10 +1,13 @@
-use crate::appearance::{AppearanceMoves, DashReport, Figure, MoveEvent};
+use crate::appearance::{
+    AppearanceMoves, DashReport, DrawVerticalHeading, Figure, MoveEvent, TouchdownGraphics,
+};
 use crate::movement::chart::{Choice, Moment};
 use crate::movement::collide::{Bounds, Moved, Probe, Stop};
 use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::JumpHeld;
-use crate::movement::knockback::Knockback;
+use crate::movement::knockback::{Knockback, PushStart};
 use crate::movement::pending::PendingProposal;
+use crate::movement::rows::AnimationHandover;
 use crate::movement::run::Run;
 use crate::movement::situation::UnknownPose;
 use crate::movement::tick::{MovementFrame, MovementTurn};
@@ -91,44 +94,68 @@ pub fn sprite(pose: Pose, items: &Set<Item>) -> Sprite {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Skid {
+    NoSkid,
+    Skidding,
+}
+
+types::stored_choice!(Skid, false => NoSkid, true => Skidding);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Rise {
+    NotRising,
+    Rising,
+}
+
+types::stored_choice!(Rise, false => NotRising, true => Rising);
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is one of the spec's yes-or-no outputs (§1, §1.4), read apart by other domains"
-)]
 pub struct Outcome {
     pub pose_change: Option<Pose>,
     pub deferred_motion: DeferredMotion,
     pub floor_response: Option<crate::movement::touchdown::FloorResponse>,
     pub touchdown_requests: Vec<types::SoundRequest>,
-    pub touchdown_graphics: bool,
+    pub touchdown_graphics: TouchdownGraphics,
     pub pending_aim: Option<crate::pose::FiringDirection>,
     pub travelled: crate::movement::travel::DirectionalTravels,
     pub wall_test: WallTest,
     pub recorded_choice: Option<Pose>,
     pub standing_animation: StandingAnimation,
     pub sprite: Sprite,
-    pub skidding: bool,
+    pub skidding: Skid,
     pub reached: Vec<Touch>,
     pub inside: Vec<Cell>,
     pub placed: Option<Fixed>,
     pub position_after_moves: Position,
-    pub rising: bool,
+    pub rising: Rise,
     pub dash: DashReport,
-    pub handed_over: bool,
-    pub heading_down: bool,
+    pub handed_over: AnimationHandover,
+    pub heading_down: DrawVerticalHeading,
     pub vertical_speed_after_moves: Fixed,
-    pub push_started: bool,
+    pub push_started: PushStart,
 }
 
 impl Outcome {
+    #[must_use]
+    pub const fn is_skidding(&self) -> bool {
+        matches!(self.skidding, Skid::Skidding)
+    }
+
+    #[must_use]
+    pub const fn is_rising(&self) -> bool {
+        matches!(self.rising, Rise::Rising)
+    }
+
     #[must_use]
     pub fn appearance_moves(&self) -> Set<MoveEvent> {
         let mut moves = Set::default();
         moves[MoveEvent::StandingRestart] = self.standing_animation == StandingAnimation::Restarts;
         moves[MoveEvent::WallJumpReadied] = self.wall_test == WallTest::Readied;
-        moves[MoveEvent::HandedOver] = self.handed_over;
-        moves[MoveEvent::PushStarted] = self.push_started;
+        moves[MoveEvent::HandedOver] = self.handed_over == AnimationHandover::HandedOver;
+        moves[MoveEvent::PushStarted] = self.push_started == PushStart::Started;
         moves[MoveEvent::ForcedRecoil] = self.deferred_motion == DeferredMotion::Clear;
         moves
     }

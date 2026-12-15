@@ -91,22 +91,49 @@ impl Dash {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum DashDuringMoves {
+    Off,
+    On,
+}
+
+types::stored_choice!(DashDuringMoves, false => Off, true => On);
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum DashStart {
+    Kept,
+    Began,
+}
+
+types::stored_choice!(DashStart, false => Kept, true => Began);
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum DashEnd {
+    Kept,
+    Lost,
+}
+
+types::stored_choice!(DashEnd, false => Kept, true => Lost);
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct DashReport {
-    pub dashing_after_moves: bool,
-    pub began: bool,
-    pub lost: bool,
+    pub dashing_after_moves: DashDuringMoves,
+    pub began: DashStart,
+    pub lost: DashEnd,
 }
 
 impl DashReport {
     #[must_use]
     pub const fn dash(self) -> Dash {
         match (self.dashing_after_moves, self.began, self.lost) {
-            (false, _, true) => Dash::Stopped,
-            (false, _, false) => Dash::Off,
-            (true, true, true) => Dash::BeganAndLost,
-            (true, true, false) => Dash::Began,
-            (true, false, true) => Dash::Lost,
-            (true, false, false) => Dash::On,
+            (DashDuringMoves::Off, _, DashEnd::Lost) => Dash::Stopped,
+            (DashDuringMoves::Off, _, DashEnd::Kept) => Dash::Off,
+            (DashDuringMoves::On, DashStart::Began, DashEnd::Lost) => Dash::BeganAndLost,
+            (DashDuringMoves::On, DashStart::Began, DashEnd::Kept) => Dash::Began,
+            (DashDuringMoves::On, DashStart::Kept, DashEnd::Lost) => Dash::Lost,
+            (DashDuringMoves::On, DashStart::Kept, DashEnd::Kept) => Dash::On,
         }
     }
 }
