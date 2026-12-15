@@ -14,6 +14,7 @@ use types::button::{JUMP, LEFT, SIDES};
 use types::{Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
 
 pub struct MovesMade {
+    pub start: Samus,
     pub met: Option<Met>,
     pub floor_stop: Option<FloorResponse>,
     pub wall_test: WallTest,
@@ -25,6 +26,7 @@ pub struct MovesMade {
 impl MovesMade {
     pub(crate) fn still(her: Samus) -> Self {
         Self {
+            start: her,
             met: None,
             floor_stop: None,
             wall_test: WallTest::Neither,
@@ -83,8 +85,8 @@ impl Samus {
         t: &mut Tick<W>,
     ) -> Asked<MovesMade, W> {
         let moves = self.motion(situation);
-        self.vertical.end_rise(situation.doing, t.frame.pad);
         let mut made = MovesMade::still(*self);
+        self.vertical.end_rise(situation.doing, t.frame.pad);
         let walled = if self.rides_the_elevator(t.frame) {
             self.ride_down(&mut made, t)?;
             false

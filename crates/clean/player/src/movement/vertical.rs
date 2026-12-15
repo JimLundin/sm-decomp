@@ -224,7 +224,7 @@ impl Vertical {
     ) -> Option<Met> {
         let shaping = footing == Footing::ChangingShape;
         if travel == VerticalTravel::AtCeiling {
-            return if shaping { None } else { Some(Met::Ceiling) };
+            return Some(Met::Ceiling).filter(|_| !shaping);
         }
         match (course, travel) {
             (Course::InTheAir, VerticalTravel::AtFloor) if shaping => {
@@ -250,18 +250,18 @@ impl Vertical {
 
     pub(crate) fn contact(
         self,
-        met: Option<Met>,
+        met: Met,
         footing: Footing,
-        springs: bool,
-        r: &MovementRules,
+        t: &Tick<impl World>,
     ) -> Option<Contact> {
-        match (met?, footing) {
+        match (met, footing) {
             (Met::WallKick, _) => Some(Contact::WallKick),
             (Met::Floor, Footing::OnHerFeet) => Some(Contact::Land),
-            (Met::Floor, Footing::Ball) if springs => Some(Contact::Hop),
-            (Met::Floor, Footing::Ball) => {
-                self.bounce(r).map(Contact::Bounce).or(Some(Contact::Land))
-            }
+
+            (Met::Floor, Footing::Ball) => self
+                .bounce(t.rules)
+                .map(Contact::Bounce)
+                .or(Some(Contact::Land)),
             (Met::Floor, Footing::Turning | Footing::ChangingShape)
             | (Met::Wall | Met::NoFloor | Met::Ceiling, _) => None,
         }

@@ -70,7 +70,7 @@ impl Samus {
             Getaway::Idle => {
                 let situation = classify(self.pose)?;
                 let made = her.make_moves(situation, &mut tick)?;
-                let selection = her.choose_pose(self, situation, &made, &tick);
+                let selection = her.choose_pose(situation, &made, &tick);
                 (made, selection)
             }
             Getaway::Pending => (
@@ -80,7 +80,7 @@ impl Samus {
             Getaway::Travelling(side) => {
                 let situation = classify(self.pose)?;
                 let made = her.getaway_moves(side, &mut tick)?;
-                let mut selection = her.choose_pose(self, situation, &made, &tick);
+                let mut selection = her.choose_pose(situation, &made, &tick);
                 selection.choice = getaway_choice(self.pose, Some(selection.choice));
                 (made, selection)
             }
@@ -123,7 +123,7 @@ impl Samus {
         let (change, push_started, deferred_motion) = match start.getaway {
             Getaway::Idle => {
                 let (selection, push_started) = her.meet_the_hit(&start, hit, selection, frame);
-                let change = her.take_pose(&start, &made, selection, &mut tick)?;
+                let change = her.take_pose(&made, selection, &mut tick)?;
                 her.after_the_change(&start, push_started, rules);
                 her.getaway_release_speed = None;
                 (change, push_started, DeferredMotion::Keep)
@@ -134,7 +134,7 @@ impl Samus {
                 DeferredMotion::Clear,
             ),
             Getaway::Travelling(_) => {
-                let change = her.take_pose(&start, &made, selection, &mut tick)?;
+                let change = her.take_pose(&made, selection, &mut tick)?;
                 (change, false, DeferredMotion::DiscardBackwardLeap)
             }
         };
