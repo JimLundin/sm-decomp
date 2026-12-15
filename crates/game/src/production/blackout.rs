@@ -335,11 +335,12 @@ impl State {
                     timer_sprites = picture::draw(&mut video.batch, &content.figures, timer)?;
                 }
                 PassSprite::StandingPicture => {
-                    if let Some(art) = &content.standing {
-                        let frame = standing.ok_or(Fault::StandingPicture)?;
-                        body::prepare(&mut video.batch, frame, art)?;
-                        body = Some(frame);
-                    }
+                    let Some(art) = &content.standing else {
+                        continue;
+                    };
+                    let frame = standing.ok_or(Fault::StandingPicture)?;
+                    body::prepare(&mut video.batch, frame, art)?;
+                    body = Some(frame);
                 }
             }
         }
@@ -361,35 +362,35 @@ impl State {
         cut: Cut,
         content: &Content,
     ) -> Result<(StandingStrips, Vec<VramTransfer>), Fault> {
-        let mut serviced = StandingStrips::default();
-        let mut regular = Vec::new();
         let queued = self.video.batch.standing_strips;
         let scene = &mut self.owners.scene;
         let unpublished = matches!(scene.pass, WorkPass::Prepared(_));
-        if cut.publish {
-            let colours = picture::colours(&self.video.batch.cgram)?;
-            scenes::blackout::advance(scene, Part::Published(Box::new(colours)));
-            if unpublished && matches!(scene.pass, WorkPass::Finished) {
-                if self.video.batch.sprites.0 != 0 {
-                    self.video.batch.finalise_oam();
-                }
-                self.video.commit_registers();
-                self.video.upload_oam_and_cgram();
-                if queued != StandingStrips::default() {
-                    let art = content
-                        .standing
-                        .as_ref()
-                        .filter(|art| {
-                            crate::samus_appearance_bridge::elevator::accepts(art, queued)
-                        })
-                        .ok_or(Fault::StandingPicture)?;
-                    serviced = self.video.publish_standing_strips(art);
-                }
-                regular = self.video.process_vram_writes(&content.graphics);
-                if let Some(platform) = self.platform.take() {
-                    platform.publish(&mut self.video)?;
-                }
-            }
+        if !cut.publish {
+            return Ok(Default::default());
+        }
+        let colours = picture::colours(&self.video.batch.cgram)?;
+        scenes::blackout::advance(scene, Part::Published(Box::new(colours)));
+        if !unpublished || !matches!(scene.pass, WorkPass::Finished) {
+            return Ok(Default::default());
+        }
+        if self.video.batch.sprites.0 != 0 {
+            self.video.batch.finalise_oam();
+        }
+        self.video.commit_registers();
+        self.video.upload_oam_and_cgram();
+        let serviced = if queued == StandingStrips::default() {
+            StandingStrips::default()
+        } else {
+            let art = content
+                .standing
+                .as_ref()
+                .filter(|art| crate::samus_appearance_bridge::elevator::accepts(art, queued))
+                .ok_or(Fault::StandingPicture)?;
+            self.video.publish_standing_strips(art)
+        };
+        let regular = self.video.process_vram_writes(&content.graphics);
+        if let Some(platform) = self.platform.take() {
+            platform.publish(&mut self.video)?;
         }
         Ok((serviced, regular))
     }

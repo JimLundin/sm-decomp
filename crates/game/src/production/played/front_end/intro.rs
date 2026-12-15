@@ -118,23 +118,24 @@ impl PlayingIntro {
             self.pending = Some(Pending::Discovery(Box::new(pending.checkpoint())));
             return Ok(());
         }
-        if self.scene.intro.stage == IntroStage::PageOneWaits && pressed.values().any(|&down| down)
+        if self.scene.intro.stage != IntroStage::PageOneWaits || !pressed.values().any(|&down| down)
         {
-            let mut preview = self.scene.intro.clone();
-            let frame =
-                scenes::intro::begin_frame(&mut preview, true, &music, &content.intro, rules);
-            if frame
-                .requests()
-                .any(|request| request == FlashbackRequest::StartZebesFight)
-            {
-                if timing != IntroTiming::SettingUpFight {
-                    return Err(intro::Fault::IntroTiming);
-                }
-                self.actors
-                    .start(frame.state().height, actors_content(content)?)?;
-                self.pending = Some(Pending::Fight { pressed, music });
-            }
+            return Ok(());
         }
+        let mut preview = self.scene.intro.clone();
+        let frame = scenes::intro::begin_frame(&mut preview, true, &music, &content.intro, rules);
+        if !frame
+            .requests()
+            .any(|request| request == FlashbackRequest::StartZebesFight)
+        {
+            return Ok(());
+        }
+        if timing != IntroTiming::SettingUpFight {
+            return Err(intro::Fault::IntroTiming);
+        }
+        self.actors
+            .start(frame.state().height, actors_content(content)?)?;
+        self.pending = Some(Pending::Fight { pressed, music });
         Ok(())
     }
 
@@ -259,7 +260,8 @@ pub(super) fn step(
     answers: &impl Answers,
 ) -> Result<Stepped, Fault> {
     let before = state.scene.intro.stage;
-    let mut drawn = finished(work);
+    let finished = finished(work);
+    let mut drawn = finished;
     let report = match work {
         FrameEnd::NoneFinished if state.pending.is_some() => None,
         FrameEnd::NoneFinished
@@ -343,7 +345,6 @@ pub(super) fn step(
         }
         FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
     };
-    let finished = finished(work);
     let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
     Ok(Stepped {
         screen: Screen::Intro(Box::new(state)),
