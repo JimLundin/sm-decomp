@@ -164,10 +164,10 @@ pub struct Room {
 impl Room {
     #[must_use]
     pub fn version(&self, place: usize) -> Option<&Version> {
-        self.conditional
-            .get(place)
-            .map(|entry| &entry.version)
-            .or_else(|| (place == self.conditional.len()).then_some(&self.default))
+        if place == self.conditional.len() {
+            return Some(&self.default);
+        }
+        self.conditional.get(place).map(|entry| &entry.version)
     }
 
     #[must_use]
@@ -180,26 +180,25 @@ impl Room {
         }
         let width = usize::from(self.size.blocks_across());
         let blocks = self.size.blocks();
-        for (place, door) in self.doors.iter().enumerate() {
-            for placement in door.footprint.iter().filter(|cell| cell.version == version) {
-                let x = usize::from(placement.cell.x);
-                let y = usize::from(placement.cell.y);
-                if x >= width {
-                    return None;
-                }
-                let index = y.checked_mul(width)?.checked_add(x)?;
-                if index >= blocks {
-                    return None;
-                }
-                let block = level.get_mut(index)?;
-                if matches!(block.kind, BlockKind::Door(_)) {
-                    return None;
-                }
-                block.kind = BlockKind::Door(DoorMark {
-                    door: DoorPlace(u16::try_from(place).ok()?),
-                    flag: placement.flag,
-                });
-            }
+        let footprint = self
+            .doors
+            .iter()
+            .enumerate()
+            .flat_map(|(place, door)| door.footprint.iter().map(move |cell| (place, cell)));
+        for (place, placement) in footprint.filter(|(_, cell)| cell.version == version) {
+            let x = usize::from(placement.cell.x);
+            let y = usize::from(placement.cell.y);
+            let index = y
+                .checked_mul(width)?
+                .checked_add(x)
+                .filter(|&index| x < width && index < blocks)?;
+            let block = level
+                .get_mut(index)
+                .filter(|block| !matches!(block.kind, BlockKind::Door(_)))?;
+            block.kind = BlockKind::Door(DoorMark {
+                door: DoorPlace(u16::try_from(place).ok()?),
+                flag: placement.flag,
+            });
         }
         Some(level)
     }
@@ -223,11 +222,11 @@ pub enum Inconsistent {
 fn repeated<T, K: PartialEq>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
     items.iter().enumerate().find_map(|(place, item)| {
         let own = key(item);
-        items
-            .iter()
-            .take(place)
-            .any(|earlier| key(earlier) == own)
-            .then_some(own)
+        if items.iter().take(place).any(|earlier| key(earlier) == own) {
+            Some(own)
+        } else {
+            None
+        }
     })
 }
 
