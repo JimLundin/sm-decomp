@@ -53,27 +53,38 @@ impl<'a> Seeds<'a> {
     pub fn following<'l>(&mut self, lock: &'l Lock, row: &Row) -> Result<Option<&'l Row>, String> {
         let played = row_movie(row);
         let next = self.first_frame(row)?.saturating_add(row.frames.0);
-        let mut found: Option<&'l Row> = None;
-        for candidate in &lock.rows {
-            let Start::Seed {
-                capture: own,
-                index,
-            } = &candidate.start
-            else {
-                continue;
-            };
-            if movie(own) != played || self.find_frame(own, *index)? != Some(next) {
-                continue;
-            }
-            if let Some(first) = found.replace(candidate) {
-                return Err(format!(
-                    "two rows follow {}: {} and {}",
-                    row.id, first.id, candidate.id
-                ));
-            }
+        let mut following = lock
+            .rows
+            .iter()
+            .filter_map(|candidate| seed_in_movie(candidate, played))
+            .filter_map(
+                |(candidate, capture, index)| match self.find_frame(capture, index) {
+                    Ok(Some(frame)) if frame == next => Some(Ok(candidate)),
+                    Ok(_) => None,
+                    Err(fault) => Some(Err(fault)),
+                },
+            );
+        let found = following.next().transpose()?;
+        if let Some(first) = found
+            && let Some(second) = following.next().transpose()?
+        {
+            return Err(format!(
+                "two rows follow {}: {} and {}",
+                row.id, first.id, second.id
+            ));
         }
         Ok(found)
     }
+}
+
+fn seed_in_movie<'a>(row: &'a Row, played: Option<&str>) -> Option<(&'a Row, &'a str, u32)> {
+    let Start::Seed { capture, index } = &row.start else {
+        return None;
+    };
+    if movie(capture) != played {
+        return None;
+    }
+    Some((row, capture, *index))
 }
 
 fn movie(capture: &str) -> Option<&str> {
