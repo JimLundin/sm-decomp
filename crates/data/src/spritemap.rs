@@ -2,14 +2,14 @@ use render::piece::PieceOffset;
 use render::sprite::{self, SpriteColourRow, SpriteFigure, SpritePicture, SpritePriority};
 use types::{Flip, Pair};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SpriteSize {
     #[default]
     Small,
     Large,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SpriteAttributes {
     pub tile: u16,
     pub palette: u8,
@@ -43,7 +43,7 @@ impl SpriteAttributes {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SpritemapEntry {
     pub x: i16,
     pub y: u8,
@@ -51,7 +51,7 @@ pub struct SpritemapEntry {
     pub attributes: SpriteAttributes,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Spritemap {
     pub entries: Vec<SpritemapEntry>,
 }

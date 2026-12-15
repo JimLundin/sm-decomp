@@ -9,7 +9,7 @@ const REFERENCE_SLOTS: u16 = 128;
 const REFERENCE_TABLE: num::NonZeroU16 =
     num::NonZeroU16::new(REFERENCE_SLOTS).expect("the reference table has slots");
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TableSize(num::NonZeroU16);
 
 impl TableSize {
@@ -64,7 +64,7 @@ impl TableSize {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub slots: TableSize,
 }

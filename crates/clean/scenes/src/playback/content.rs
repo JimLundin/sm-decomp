@@ -2,13 +2,13 @@ use core::num;
 
 use types::playback::{PadSample, TimelineProgress};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PadHold {
     pub turns: num::NonZeroU16,
     pub sample: PadSample,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ScenePad {
     pub battle: Vec<PadHold>,
     pub approach: Vec<PadHold>,

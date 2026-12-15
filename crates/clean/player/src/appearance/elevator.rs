@@ -55,7 +55,7 @@ pub struct ElevatorProjection {
     pub carried_view: ShaftView,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ArtDisplacement(pub i32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,13 +104,13 @@ impl ElevatorProjection {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ObjectSize {
     Small,
     Large,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ObjectStyle {
     pub tile: u16,
     pub palette: u8,
@@ -119,7 +119,7 @@ pub struct ObjectStyle {
     pub flips: Pair<bool>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BodyObject<P> {
     pub position: P,
     pub style: ObjectStyle,
@@ -148,26 +148,26 @@ pub enum BodyRow {
     LowerSecond,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct BodyHalf<T> {
     pub pieces: Vec<BodyPiece>,
     pub first_strip: T,
     pub second_strip: Option<T>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct StandingStepArt<T> {
     pub upper: BodyHalf<T>,
     pub lower: BodyHalf<T>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct StandingPoseArt<T> {
     pub displacement: ArtDisplacement,
     pub steps: BTreeMap<Step, StandingStepArt<T>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ElevatorArt<T> {
     pub left: StandingPoseArt<T>,
     pub right: StandingPoseArt<T>,

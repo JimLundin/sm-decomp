@@ -3,34 +3,34 @@ use core::{iter, num};
 use crate::discovery::state::{Offset, RoomPoint};
 use types::QueueAllowance;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DrawingRef(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PaletteRef(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpriteRef {
     pub drawing: DrawingRef,
     pub palette: PaletteRef,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SoundRef(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SoundOffer {
     pub sound: SoundRef,
     pub allowance: QueueAllowance,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shown {
     pub sprite: SpriteRef,
     pub hold: num::NonZeroU16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Animation {
     first: Shown,
     rest: Vec<Shown>,
@@ -78,7 +78,7 @@ impl Animation {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Track {
     leading: Vec<Offset>,
     last: Offset,
@@ -109,7 +109,7 @@ impl Track {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct FragmentContent {
     pub sprite: SpriteRef,
     pub anchor: RoomPoint,
@@ -117,14 +117,14 @@ pub struct FragmentContent {
     pub track: Track,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct DropletContent {
     pub sprite: SpriteRef,
     pub drift: Offset,
     pub track: Track,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ShellPictures {
     pub closed: SpriteRef,
     pub hatch: Animation,
@@ -133,7 +133,7 @@ pub struct ShellPictures {
     pub release_at: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct DiscoveryScene {
     pub home: RoomPoint,
     pub shell: ShellPictures,

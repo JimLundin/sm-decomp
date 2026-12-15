@@ -24,7 +24,7 @@ pub struct DiscoveryReport<F> {
     pub picture: Publication<F>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Encounter {
     pub scene: DiscoveryScene,
     rules: Rules,

@@ -5,7 +5,7 @@ use player::appearance::{ElevatorArt, StepPicture};
 
 use super::{FrameTiles, SamusAssets};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct StandingArt<Pictures> {
     pub pictures: Pictures,
     pub uploads: BTreeMap<RomWords, Box<[u8]>>,

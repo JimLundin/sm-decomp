@@ -49,7 +49,7 @@ const BURST_COOLDOWN_CAP: u16 = 20;
 const EXHAUST_INTERVAL: u16 = 4;
 const VISIBLE_SCREEN_END: u16 = 256;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub acceleration: BeamSpeed,
     pub trail_interval: FrameWord,

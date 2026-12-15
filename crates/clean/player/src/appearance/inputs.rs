@@ -25,7 +25,7 @@ pub enum GrappleActivity {
     Busy,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PulseColours {
     pub hurt: RowColours,
     pub suits: EnumMap<Suit, RowColours>,

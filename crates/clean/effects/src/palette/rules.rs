@@ -2,7 +2,7 @@ use core::num;
 
 const REFERENCE_PLACES: u8 = 8;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub places: num::NonZeroU8,
 }

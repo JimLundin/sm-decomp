@@ -1,12 +1,12 @@
 use crate::{address::RomAddress, spritemap::Spritemap};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Figures {
     pub frame: Spritemap,
     pub digits: [Spritemap; 10],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IndirectHdmaStart {
     pub source: RomAddress,
     pub lines: u8,
