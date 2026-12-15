@@ -194,11 +194,13 @@ fn energy(count: u16) -> WholeEnergy {
 }
 
 fn palette(name: &str) -> Palette {
-    let bits = name
+    let Some(bits) = name
         .strip_prefix(COLOURS_PREFIX)
         .and_then(|number| number.parse().ok())
         .and_then(Colour::new)
-        .unwrap_or_else(|| panic!("unknown colours {name}"));
+    else {
+        panic!("unknown colours {name}");
+    };
     Palette([bits; PALETTE_SLOTS])
 }
 
@@ -212,7 +214,7 @@ fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
             x: Wrapping(x),
             y: Wrapping(y),
         },
-        room: RoomName(given.room.unwrap_or_else(|| "Invented".to_owned())),
+        room: RoomName(given.room.as_deref().unwrap_or("Invented").to_owned()),
         map: ExploredCells::zeroed(),
         mini_map_runs: false,
         mini_map_off: false,
@@ -372,16 +374,18 @@ fn surroundings(before: &Snapshot, input: Option<Input>) -> Surroundings {
         }) => Reach::Reached(TimerCentiseconds(drawn_timer)),
         _ => Reach::NotReached,
     };
+    let unstated_supplies = SupplyFields::default();
     Surroundings {
         reach,
         timer_sprites: Vec::new(),
         health: Health {
             energy: energy(before.energy.unwrap_or(INVENTED_ENERGY)),
         },
-        supplies: before.supplies.as_ref().map_or_else(
-            || SupplyFields::default().supplies(),
-            SupplyFields::supplies,
-        ),
+        supplies: before
+            .supplies
+            .as_ref()
+            .unwrap_or(&unstated_supplies)
+            .supplies(),
         ordinary_hud: ordinary_hud(before.ordinary.as_ref()),
         language: match before.language.as_deref() {
             None | Some("English") => Language::English,
@@ -501,7 +505,9 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
 }
 
 fn check_carried(id: &str, want: &Carried, got: Option<&DepartureHandoff>) {
-    let got = got.unwrap_or_else(|| panic!("{id}: no dispatch"));
+    let Some(got) = got else {
+        panic!("{id}: no dispatch");
+    };
     check(id, "carried finished", want.finished, &got.finished.0);
     check(
         id,

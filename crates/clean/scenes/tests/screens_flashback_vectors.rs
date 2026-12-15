@@ -82,7 +82,10 @@ fn none<T>() -> Maybe<T> {
 }
 
 fn maybe<T>(value: Option<T>) -> Maybe<T> {
-    value.map_or_else(none, Maybe::Value)
+    let Some(value) = value else {
+        return none();
+    };
+    Maybe::Value(value)
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Default)]
@@ -192,11 +195,10 @@ const BURST_NAMES: [(&str, BurstPlace); 8] = [
 ];
 
 fn by_name<K: Copy>(names: &[(&str, K)], name: &str) -> K {
-    names
-        .iter()
-        .find(|(known, _)| *known == name)
-        .unwrap_or_else(|| panic!("unknown name {name}"))
-        .1
+    let Some(&(_, key)) = names.iter().find(|(known, _)| *known == name) else {
+        panic!("unknown name {name}");
+    };
+    key
 }
 
 fn name_of<K: Copy + PartialEq>(names: &[(&'static str, K)], key: K) -> String {
@@ -467,7 +469,7 @@ fn output_doc(effects: Option<Effects>, state: &EncounterState) -> OutputDoc {
     OutputDoc {
         burst_art: Some(drawings.iter().copied().filter_map(burst_art_doc).collect()),
         draw: Some(drawings.into_iter().map(draw_doc).collect()),
-        flash_row: Some(write.map_or_else(FlashRowDoc::default, flash_row_doc)),
+        flash_row: Some(write.map(flash_row_doc).unwrap_or_default()),
         impact: Some(maybe(
             effects.and_then(|effects| effects.missile_impact.map(|shot| shot.0)),
         )),
@@ -570,16 +572,11 @@ fn check(vector: &Vector, failures: &mut Vec<String>) {
         vector.id
     );
     let rules = rules_of(vector.rules.as_ref());
-    let mut state = vector
-        .before
-        .as_ref()
-        .map_or_else(|| state_of(&StateDoc::default()), state_of);
-    let steps = vector
-        .steps
-        .clone()
-        .unwrap_or_else(|| vec![vector.inputs.clone().unwrap_or_default()]);
+    let unstated = StateDoc::default();
+    let mut state = state_of(vector.before.as_ref().unwrap_or(&unstated));
+    let single = [vector.inputs.clone().unwrap_or_default()];
     let mut effects = None;
-    for inputs in &steps {
+    for inputs in vector.steps.as_deref().unwrap_or(&single) {
         effects = run_step(&mut state, rules, inputs);
     }
     let id = vector.id.as_str();

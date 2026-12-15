@@ -166,10 +166,9 @@ impl Number {
 }
 
 fn content_id(name: &str) -> u16 {
-    let place = NAMES
-        .iter()
-        .position(|known| *known == name)
-        .unwrap_or_else(|| panic!("unknown content name {name}"));
+    let Some(place) = NAMES.iter().position(|known| *known == name) else {
+        panic!("unknown content name {name}");
+    };
     u16::try_from(place).unwrap()
 }
 
@@ -183,10 +182,9 @@ fn label(name: &str) -> ZebesPicture {
 }
 
 fn star_field(name: &str) -> StarField {
-    let (_, field) = STAR_LABELS
-        .iter()
-        .find(|(known, _)| *known == name)
-        .unwrap_or_else(|| panic!("unknown picture label {name}"));
+    let Some((_, field)) = STAR_LABELS.iter().find(|(known, _)| *known == name) else {
+        panic!("unknown picture label {name}");
+    };
     *field
 }
 
@@ -329,7 +327,7 @@ fn state(before: &Snapshot) -> ZebesState {
         view: view(before.view.as_deref().unwrap_or("MosaicPage")),
         light: light(before.level.unwrap_or(0)),
         mosaic: MosaicWidth::new(before.block.unwrap_or(1)).unwrap(),
-        pose: pose(before.pose.unwrap_or_else(zero_pose)),
+        pose: pose(before.pose.unwrap_or(zero_pose())),
         pictures: before.pictures.as_ref().map(pictures).unwrap_or_default(),
     }
 }
@@ -505,12 +503,10 @@ fn load() -> VectorFile {
 
 fn run(sample: &SampleScene, vector: &Vector) {
     let scene = scene(sample, vector.last_field.as_deref());
-    let rules = vector
-        .rules
-        .as_ref()
-        .map_or(Rules::PLANET_REFERENCE, |rules| Rules {
-            hold_frames: Frames::new(rules.hold_frames).unwrap(),
-        });
+    let mut rules = Rules::PLANET_REFERENCE;
+    if let Some(adjusted) = &vector.rules {
+        rules.hold_frames = Frames::new(adjusted.hold_frames).unwrap();
+    }
     let subtitles = if vector.subtitle == Some(true) {
         SubtitleChoice::WithJapanese
     } else {
