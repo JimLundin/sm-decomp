@@ -61,9 +61,6 @@ impl Piece {
     }
 
     fn on_screen(self) -> ScreenPiece {
-        let signed = |value: i32| {
-            i16::try_from(value).unwrap_or_else(|_| panic!("expected a screen position, {value}"))
-        };
         BodyObject {
             position: Pair {
                 x: signed(self.0),
@@ -72,6 +69,13 @@ impl Piece {
             style: self.style(),
         }
     }
+}
+
+fn signed(value: i32) -> i16 {
+    let Ok(signed) = i16::try_from(value) else {
+        panic!("expected a screen position, {value}");
+    };
+    signed
 }
 
 #[derive(Deserialize)]

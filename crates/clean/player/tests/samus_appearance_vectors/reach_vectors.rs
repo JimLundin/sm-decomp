@@ -233,18 +233,19 @@ pub struct PlacementVector {
 impl PlacementVector {
     fn placement(&self) -> Option<StandingPlacement> {
         let placed = self.placed.as_deref();
-        match self.placement {
-            Placement::None => {
+        match (self.placement, placed) {
+            (Placement::None, _) => {
                 assert_eq!(placed, None, "{}: expected no placed pose", self.id);
                 None
             }
-            Placement::RoomStart | Placement::Handoff => Some(StandingPlacement {
-                figure: figure(
-                    placed.unwrap_or_else(|| panic!("{}: expected a placed pose", self.id)),
-                ),
+            (Placement::RoomStart | Placement::Handoff, Some(placed)) => Some(StandingPlacement {
+                figure: figure(placed),
                 remembered: figure(&self.remembered).pose,
                 start_slowdown: slowdown(self.start_slowdown),
             }),
+            (Placement::RoomStart | Placement::Handoff, None) => {
+                panic!("{}: expected a placed pose", self.id)
+            }
         }
     }
 
@@ -265,7 +266,10 @@ impl PlacementVector {
         let (id, source) = (&self.id, &self.source);
         assert_eq!(
             drawn,
-            placement.map_or(was, |placement| placement.figure),
+            match placement {
+                Some(StandingPlacement { figure, .. }) => figure,
+                None => was,
+            },
             "{id} ({source}): her figure"
         );
         assert_eq!(

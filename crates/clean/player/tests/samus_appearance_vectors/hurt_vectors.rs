@@ -167,9 +167,10 @@ fn pulse_action(name: &str) -> Action {
 }
 
 fn figure_after(given: Option<&PoseAfter>) -> Figure {
-    let (body, action) = given.map_or((types::Body::Upright, Action::Running), |pose| {
-        (named(&pose.body), pulse_action(&pose.action))
-    });
+    let (body, action) = match given {
+        Some(PoseAfter { body, action }) => (named(body), pulse_action(action)),
+        None => (types::Body::Upright, Action::Running),
+    };
     Figure {
         pose: Pose {
             body,
@@ -252,15 +253,20 @@ fn row_after(outputs: &FrameOutputs, id: &str) -> Fixture {
     let Some(colours) = outputs.her_colours else {
         return Fixture::Before;
     };
-    FIXTURES
+    let taken = FIXTURES
         .into_iter()
-        .find(|&fixture| row(red_level(fixture)) == colours)
-        .unwrap_or_else(|| panic!("{id}: expected her row to take a fixture, found {colours:?}"))
+        .find(|&fixture| row(red_level(fixture)) == colours);
+    let Some(fixture) = taken else {
+        panic!("{id}: expected her row to take a fixture, found {colours:?}");
+    };
+    fixture
 }
 
 fn hurt_count(frames: u8) -> HurtCount {
-    HurtCount::new(frames)
-        .unwrap_or_else(|| panic!("expected a hurt count of 0 to 59, found {frames}"))
+    let Some(count) = HurtCount::new(frames) else {
+        panic!("expected a hurt count of 0 to 59, found {frames}");
+    };
+    count
 }
 
 fn run(vector: &HurtVector, library: &Library) {
@@ -325,10 +331,11 @@ fn run(vector: &HurtVector, library: &Library) {
         "{id}: expected, in order, what the speaker plays as `after` lists it"
     );
     assert_eq!(outputs.contact, None, "{id}: expected no graphical contact");
-    let outcome = vector
-        .parts
-        .contains(&HurtPart::Palette)
-        .then(|| vector.outcome.expected());
+    let outcome = if vector.parts.contains(&HurtPart::Palette) {
+        Some(vector.outcome.expected())
+    } else {
+        None
+    };
     assert_eq!(
         outputs.hurt_colours, outcome,
         "{id}: expected the pulse's outcome as `outcome` gives it"

@@ -48,14 +48,18 @@ const VIEW: [u16; 2] = [0, 0];
 
 impl ArrivalVector {
     fn run(&self) {
-        let moves =
-            self.moves
-                .as_ref()
-                .map_or(AppearanceMoves::Held, |moves| AppearanceMoves::Moved {
-                    pose_change: moves.pose_change.as_deref().map(figure),
-                    centre: point(moves.centre),
-                    touchdown: moves.touchdown,
-                });
+        let moves = match &self.moves {
+            Some(Moves {
+                pose_change,
+                centre,
+                touchdown,
+            }) => AppearanceMoves::Moved {
+                pose_change: pose_change.as_deref().map(figure),
+                centre: point(*centre),
+                touchdown: *touchdown,
+            },
+            None => AppearanceMoves::Held,
+        };
         let content = ArtContent {
             half_heights: self
                 .half_heights

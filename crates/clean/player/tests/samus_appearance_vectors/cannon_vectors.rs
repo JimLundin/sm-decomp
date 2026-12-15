@@ -138,12 +138,10 @@ impl HistoryStep {
 }
 
 fn borrowed<'a>(file: &'a VectorFile, id: &str) -> &'a VectorInputs {
-    &file
-        .vector
-        .iter()
-        .find(|vector| vector.id == id)
-        .unwrap_or_else(|| panic!("expected an animation vector {id}"))
-        .inputs
+    let Some(vector) = file.vector.iter().find(|vector| vector.id == id) else {
+        panic!("expected an animation vector {id}");
+    };
+    &vector.inputs
 }
 
 fn frame_of<'a>(
@@ -222,13 +220,32 @@ fn alone(appearance: AppearanceState, step: &HistoryStep, at: &str) -> Appearanc
     after
 }
 
+fn unchanged_by(
+    appearance: AppearanceState,
+    after: AppearanceState,
+    step: &HistoryStep,
+    at: &str,
+) -> AppearanceState {
+    if step.kind != Operation::Initialize {
+        return appearance;
+    }
+    assert_eq!(
+        after,
+        initialized(),
+        "{at}: expected her whole State at initialization"
+    );
+    initialized()
+}
+
 fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     let id = &history.id;
+    let Some(cannon) = CannonDelay::new(history.initial_delay) else {
+        panic!("{id}: expected an initial delay of 0 to 2 frames");
+    };
     let mut appearance = AppearanceState {
         animation: animation(2, 3, 1, 1),
         kept_action: Action::Spinning,
-        cannon: CannonDelay::new(history.initial_delay)
-            .unwrap_or_else(|| panic!("{id}: expected an initial delay of 0 to 2 frames")),
+        cannon,
         colours: UNTOUCHED_COLOURS,
         hurt_count: HurtCount::NONE,
         drawn_energy: initialized().drawn_energy,
@@ -250,16 +267,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
             panic!("{id} step {at}: expected early controls only where other appearance is kept");
         } else if let Some((frame, content)) = frame_of(step, file, library) {
             let (after, outputs) = play(appearance, &frame, &content, &AppearanceRules::VANILLA);
-            let unchanged = if step.kind == Operation::Initialize {
-                assert_eq!(
-                    after,
-                    initialized(),
-                    "{id} step {at}: expected her whole State at initialization"
-                );
-                initialized()
-            } else {
-                appearance
-            };
+            let unchanged = unchanged_by(appearance, after, step, &format!("{id} step {at}"));
             assert_eq!(
                 after.colours, unchanged.colours,
                 "{id} step {at}: expected her colours unchanged"
