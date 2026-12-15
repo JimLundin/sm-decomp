@@ -66,7 +66,7 @@ def read_progress(root: Path) -> Progress:
     movie = read(root / MOVIE_PROGRESS, schema=MovieProgress)
     milestone = milestone_of(row)
     total = _end_frame(root, milestone=milestone)
-    stretches = FrozenList(map(stretch_of, movie.stretch))
+    stretches = FrozenList(map(stretch_of, movie.get("stretch")))
     gap = stretch_gap(stretches, total=total)
     if gap is not None:
         message = f"{root / MOVIE_PROGRESS}: {gap}"
@@ -75,14 +75,15 @@ def read_progress(root: Path) -> Progress:
         milestone,
         total=total,
         stretches=stretches,
-        runs=FrozenList(map(run_of, movie.run)),
+        runs=FrozenList(map(run_of, movie.get("run"))),
     )
 
 
 def read_admitted(root: Path) -> FrozenList[Admitted]:
     path = root / MOVIE_PROGRESS
+    movie = read(path, schema=MovieProgress)
     admitted = FrozenList(
-        map(admission_of, read(path, schema=MovieProgress).admitted)
+        map(admission_of, movie.get("admitted", FrozenList()))
     )
     for entry in admitted:
         why = unowned(entry)

@@ -88,11 +88,12 @@ def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
 
 
 def test_report_uses_the_named_end_seed(tmp_path: Path) -> None:
-    documents = FrozenOrderedDict({
+    documents = FrozenOrderedDict.of({
         "docs/architecture/domains.toml": """[milestone]
 name = "Example"
 movie = "any"
 ends = "any-example:2"
+needs = ["doors"]
 """,
         "movies/room-seeds-any.toml": """[[seed]]
 room = "0000"
@@ -133,6 +134,27 @@ issue = 1
         5,
         5,
     )
+
+
+def test_progress_requires_the_held_cut(tmp_path: Path) -> None:
+    path = tmp_path / "scenarios/replay/movie-progress.toml"
+    path.parent.mkdir(parents=True)
+    _ = path.write_text(
+        """movie = "any"
+stretch = []
+[[run]]
+row = "any-power-on"
+start = 0
+end = 6
+seed_frame = 0
+power_on = true
+frames = [1, 5]
+outcome = { status = "pass" }
+""",
+        encoding="utf-8",
+    )
+    with pytest.raises(RepositoryDataError, match="held"):
+        _ = read_owned(tmp_path)
 
 
 def test_admitted_items_are_listed_under_each_owning_issue() -> None:

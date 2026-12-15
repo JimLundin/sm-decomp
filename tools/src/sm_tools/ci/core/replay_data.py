@@ -58,7 +58,7 @@ CHECK_HELP: Final = "exit 0 when DEST holds the pinned replay data, 3 when it is
 INSTALLED: Final = "installed.toml"
 ROM_LINK: Final = "sm.smc"
 LOCK: Final = "scenarios/locks/lsnes.toml"
-WITNESS: Final = FrozenOrderedDict({
+WITNESS: Final = FrozenOrderedDict.of({
     "SM_ROM": ROM_LINK,
     "SM_CACHE": "cache",
     "SM_AUDIO_NATIVE": "native",

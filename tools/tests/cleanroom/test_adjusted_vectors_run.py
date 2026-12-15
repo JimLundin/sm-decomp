@@ -46,9 +46,9 @@ from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 
 FIXTURES: Final = ROOT / "tools/cleanroom/adjusted_vectors_fixtures"
 NONE: Final[FrozenList[str]] = FrozenList()
-STEP: Final = FrozenOrderedSet(("Step",))
-MARGIN: Final = FrozenOrderedSet(("Margin",))
-STEP_OWNERS: Final[Owners] = FrozenOrderedDict({"step": STEP})
+STEP: Final = FrozenOrderedSet[str](("Step",))
+MARGIN: Final = FrozenOrderedSet[str](("Margin",))
+STEP_OWNERS: Final[Owners] = FrozenOrderedDict.of({"step": STEP})
 
 SPEC: Final = """\
 ### Fixed
@@ -172,7 +172,7 @@ def fake_test(
 
 def receipt_row(line: str) -> tuple[FrozenList[str], str]:
     arguments, text = decoded(
-        decoded_json(line, schema=tuple[Sequence[str], str]), "probe receipt"
+        decoded_json(line, tuple[Sequence[str], str]), "probe receipt"
     )
     return FrozenList(arguments), text
 
@@ -190,7 +190,7 @@ def proof_of(
     return prove(
         text,
         entries=parameter_entries(SPEC),
-        owners=FrozenOrderedDict({"step": STEP, "margin": MARGIN}),
+        owners=FrozenOrderedDict.of({"step": STEP, "margin": MARGIN}),
         run=model(step_rule, id_ends),
     )
 
@@ -218,7 +218,7 @@ def test_a_vector_that_fails_at_the_reference_rules_proves_its_entry() -> None:
     inline = vector(
         'id = "adjusted"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
     )
-    expected = FrozenOrderedDict({
+    expected = FrozenOrderedDict.of({
         "Step": Proven(vector="adjusted", shared_with=NONE),
         "Margin": Unadjusted(),
     })
@@ -233,7 +233,7 @@ def test_empty_rules_adjust_nothing() -> None:
     empty = vector(
         'id = "empty"\nentries = ["Step"]\nrules = {}\nbefore = 2\nafter = 3\n'
     )
-    assert proof_of(empty) == FrozenOrderedDict({
+    assert proof_of(empty) == FrozenOrderedDict.of({
         "Step": Unadjusted(),
         "Margin": Unadjusted(),
     })
@@ -243,7 +243,7 @@ def test_the_reference_value_proves_nothing() -> None:
     same = vector(
         'id = "same"\nentries = ["Step"]\nrules = { step = 1 }\nbefore = 2\nafter = 3\n'
     )
-    assert proof_of(same) == FrozenOrderedDict({
+    assert proof_of(same) == FrozenOrderedDict.of({
         "Step": Unproven(),
         "Margin": Unadjusted(),
     })
@@ -253,7 +253,7 @@ def test_a_rule_the_case_does_not_reach_proves_nothing() -> None:
     other = vector(
         'id = "other"\nentries = ["Step"]\nrules = { margin = 9 }\nbefore = 2\nafter = 3\n'
     )
-    assert proof_of(other) == FrozenOrderedDict({
+    assert proof_of(other) == FrozenOrderedDict.of({
         "Step": Unproven(),
         "Margin": Unadjusted(),
     })
@@ -263,7 +263,7 @@ def test_a_later_vector_proves_what_an_earlier_one_does_not() -> None:
     both = vector(
         'id = "same"\nentries = ["Step"]\nrules = { step = 1 }\nbefore = 2\nafter = 3\n\n[[vector]]\nid = "adjusted"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
     )
-    assert proof_of(both) == FrozenOrderedDict({
+    assert proof_of(both) == FrozenOrderedDict.of({
         "Step": Proven(vector="adjusted", shared_with=NONE),
         "Margin": Unadjusted(),
     })
@@ -273,7 +273,7 @@ def test_a_vector_of_its_own_is_preferred_and_a_shared_one_says_so() -> None:
     shared = vector(
         'id = "shared"\nentries = ["Step", "Margin"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n\n[[vector]]\nid = "own"\nentries = ["Fixed", "Step"]\nrules = { step = 4 }\nbefore = 2\nafter = 6\n'
     )
-    assert proof_of(shared) == FrozenOrderedDict({
+    assert proof_of(shared) == FrozenOrderedDict.of({
         "Step": Proven(vector="own", shared_with=NONE),
         "Margin": Unproven(),
     })
@@ -312,7 +312,7 @@ def test_a_fixed_count_adapter_accepts_control_and_refutes_reference() -> None:
 
     assert prove(
         text, entries=("Step",), owners=STEP_OWNERS, run=fixed_count_adapter
-    ) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({
         "Step": Proven(vector="adjusted", shared_with=NONE)
     })
     assert observed.entries() == (
@@ -347,7 +347,7 @@ def test_dependent_failure_cannot_credit_an_ignored_direct_parameter() -> None:
 
         assert prove(
             linked, entries=("Step",), owners=STEP_OWNERS, run=direct
-        ) == FrozenOrderedDict({"Step": expected})
+        ) == FrozenOrderedDict.of({"Step": expected})
 
 
 def failing_at(call: int) -> Callable[[str], bool]:
@@ -427,7 +427,7 @@ VECTOR_COMMAND: Final = (
 def vector_command(root: Path, *arguments: str) -> ProcessResult:
     tools = root / "tools-bin"
     path = str(Path(which("git") or "/usr/bin/git").parent)
-    environment = FrozenOrderedDict({
+    environment = FrozenOrderedDict.of({
         "PATH": f"{tools}{pathsep}{path}",
         "PYTHONPATH": str(ROOT / "tools/src"),
         "GIT_AUTHOR_NAME": "vectors fixture",
@@ -551,7 +551,7 @@ def test_a_probe_reaches_the_test_through_its_own_file(tmp_path: Path) -> None:
         "assert passes(Path(binary), cwd=Path(root), selection=None); "
         "assert not file_runs(Path(binary), cwd=Path(root), selection=None, scratch=Path(scratch))(probed)"
     )
-    environment = FrozenOrderedDict({
+    environment = FrozenOrderedDict.of({
         "PYTHONPATH": str(ROOT / "tools/src"),
         "SM_VECTOR_FILE": str(tmp_path / "stale.toml"),
     })
@@ -594,20 +594,20 @@ def test_linked_files_require_valid_reviewed_test_selection() -> None:
     assert probe_test(selected, domain="demo", text=text) == "vectors::direct"
     assert rule_owners(
         selected, domain="demo", required=True
-    ) == FrozenOrderedDict({"step": STEP})
+    ) == FrozenOrderedDict.of({"step": STEP})
     moved = reviewed(
         f'{owners}[probe]\ntest = "vectors::other"\n', domain="demo"
     )
     assert probe_test(moved, domain="demo", text=text) == "vectors::other"
     assert rule_owners(
         moved, domain="demo", required=True
-    ) == FrozenOrderedDict({"step": STEP})
+    ) == FrozenOrderedDict.of({"step": STEP})
 
 
 def expected_row(
     row: TomlTable, without: Sequence[str] | None
-) -> FrozenOrderedDict[str, object]:
-    renamed = FrozenOrderedDict[str, object]({**row, "id": "adjusted-probe"})
+) -> Mapping[str, object]:
+    renamed = FrozenOrderedDict.of({**row, "id": "adjusted-probe"})
     if without is None:
         return renamed
     dropped = FrozenOrderedSet(without or rules(row))
@@ -619,21 +619,21 @@ def expected_row(
     kept = FrozenOrderedDict(
         (key, value) for key, value in renamed.items() if key != "rules"
     )
-    return FrozenOrderedDict({**kept, "rules": left}) if left else kept
+    return FrozenOrderedDict.of({**kept, "rules": left}) if left else kept
 
 
 def expected_file(
     text: str, *, without: Sequence[str] | None
 ) -> FrozenOrderedDict[str, object]:
     before, row, *after = vectors(text)
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         **parsed(text, what="the vector file"),
         "vector": FrozenList((before, expected_row(row, without), *after)),
     })
 
 
 def probed_file(probed: str) -> FrozenOrderedDict[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         **parsed(probed, what="the probe"),
         "vector": vectors(probed),
     })
@@ -665,14 +665,14 @@ def test_a_probe_id_collision_is_refused() -> None:
 
 def test_replacing_a_probe_with_malformed_rules_refuses_the_probe() -> None:
     with pytest.raises(CannotProbeError):
-        _ = rules_of(FrozenOrderedDict({"rules": 1}))
+        _ = rules_of(FrozenOrderedDict.of({"rules": 1}))
 
 
 def test_two_overrides_do_not_credit_an_ignored_parameter() -> None:
     text = vector(
         'id = "shared"\nentries = ["Step", "Margin"]\nrules = { step = 3, margin = 9 }\nbefore = 2\nafter = 5\n'
     )
-    assert proof_of(text) == FrozenOrderedDict({
+    assert proof_of(text) == FrozenOrderedDict.of({
         "Step": Proven(vector="shared", shared_with=FrozenList(("Margin",))),
         "Margin": Unproven(),
     })
@@ -695,10 +695,10 @@ def test_shared_vector_proves_each_executed_parameter_separately() -> None:
             for row in rows
         )
 
-    owners: Owners = FrozenOrderedDict({"step": STEP, "margin": MARGIN})
+    owners: Owners = FrozenOrderedDict.of({"step": STEP, "margin": MARGIN})
     assert prove(
         text, entries=("Step", "Margin"), owners=owners, run=answer
-    ) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({
         "Step": Proven(vector="shared", shared_with=FrozenList(("Margin",))),
         "Margin": Proven(vector="shared", shared_with=FrozenList(("Step",))),
     })
@@ -714,8 +714,8 @@ def test_missing_unknown_or_ambiguous_ownership_refuses() -> None:
     both = FrozenOrderedSet[str](("Step", "Margin"))
     owners = FrozenList[Owners]((
         FrozenOrderedDict(),
-        FrozenOrderedDict({"step": STEP, "margin": unknown}),
-        FrozenOrderedDict({"step": STEP, "margin": both}),
+        FrozenOrderedDict.of({"step": STEP, "margin": unknown}),
+        FrozenOrderedDict.of({"step": STEP, "margin": both}),
     ))
     for owned in owners:
         with pytest.raises(CannotProbeError):
@@ -759,12 +759,12 @@ def test_a_shared_rule_owner_is_proven_only_by_separate_entry_witnesses() -> (
     text = vector(
         'id = "step"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n\n[[vector]]\nid = "margin"\nentries = ["Margin"]\nrules = { step = 4 }\nbefore = 2\nafter = 6\n'
     )
-    owners: Owners = FrozenOrderedDict({
+    owners: Owners = FrozenOrderedDict.of({
         "step": FrozenOrderedSet(("Step", "Margin"))
     })
     assert prove(
         text, entries=("Step", "Margin"), owners=owners, run=model()
-    ) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({
         "Step": Proven(vector="step", shared_with=NONE),
         "Margin": Proven(vector="margin", shared_with=NONE),
     })
@@ -822,7 +822,7 @@ def test_ownership_metadata_is_required_only_when_adjusted_candidates_exist() ->
     found = reviewed('[owners]\nstep = ["Step"]\n', domain="demo")
     assert rule_owners(
         found, domain="demo", required=True
-    ) == FrozenOrderedDict({"step": STEP})
+    ) == FrozenOrderedDict.of({"step": STEP})
 
 
 def test_completed_nonempty_test_results_are_the_only_model_answers() -> None:
@@ -1044,7 +1044,7 @@ def test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     owners = "tools/cleanroom/adjusted_rule_owners/demo.toml"
-    valid = FrozenOrderedDict({
+    valid = FrozenOrderedDict.of({
         "docs/behaviours/demo.md": SPEC,
         "scenarios/vectors/demo.toml": vector(
             'id = "step"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'

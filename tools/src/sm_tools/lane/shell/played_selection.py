@@ -56,7 +56,7 @@ def reviewed_job(
     selectors: Sequence[str],
     environment: Mapping[str, str],
 ) -> Job:
-    test_environment = FrozenOrderedDict({
+    test_environment = FrozenOrderedDict.of({
         **environment,
         "SM_PLAYED": " ".join(selectors),
     })
@@ -198,7 +198,7 @@ def run(
     top = git(".", "rev-parse", "--show-toplevel")
     top.check_returncode()
     root = Path(top.stdout.strip())
-    settings = FrozenOrderedDict({
+    settings = FrozenOrderedDict.of({
         **environment,
         "SM_LOCK": environment.get("SM_LOCK") or str(root / LOCK),
     })
@@ -214,7 +214,7 @@ def run(
         jobs,
         root=root,
         environment=settings,
-        inputs=FrozenOrderedDict({
+        inputs=FrozenOrderedDict.of({
             **run_context.installed_inputs(root, settings),
             "mode": mode,
             "selectors": " ".join(args.selectors),

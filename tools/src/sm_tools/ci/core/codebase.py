@@ -125,7 +125,7 @@ def _embedded(
         return Err(f"file used as a directory in the report: {clash}")
     return Ok(
         dumps(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "revision": revision,
                 "fileFields": ("language", *COUNT_FIELDS),
                 "tree": _branch(placed),

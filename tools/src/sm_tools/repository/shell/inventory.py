@@ -1,21 +1,27 @@
 from csv import DictReader
 from io import StringIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from shutil import which
 from tempfile import TemporaryDirectory
-from typing import Final, final
+from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Mapping, Sequence
 
 from msgspec import ValidationError, convert
 from standards_rust.rules.cargo import (
+    CargoDependency,
     MetadataPayload,
-    metadata_of,
+    PackageMetadata,
+    PackagePayload,
+    StandardsMetadata,
+    TargetPayload,
+    metadata_from,
     relative,
     workspace,
 )
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
+from std.schema import JsonValue
 lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
@@ -164,12 +170,77 @@ def cargo_metadata(root: Path, *options: str) -> str:
     return command_text(metadata, "cargo", root=root)
 
 
-def metadata(root: Path, *options: str) -> CargoMetadata:
-    payload = decoded_json(
-        cargo_metadata(root, *options), schema=MetadataPayload
+class CargoTargetRow(TypedDict, extra_items=JsonValue):
+    name: NotRequired[str | None]
+    src_path: PurePosixPath
+    kind: NotRequired[Sequence[str]]
+
+
+class CargoDependencyRow(TypedDict, extra_items=JsonValue):
+    path: NotRequired[PurePosixPath | None]
+
+
+class StandardsRow(TypedDict, extra_items=JsonValue):
+    layer: NotRequired[JsonValue]
+
+
+class PackageMetadataRow(TypedDict, extra_items=JsonValue):
+    standards: NotRequired[StandardsRow]
+
+
+class CargoPackageRow(TypedDict, extra_items=JsonValue):
+    name: str
+    manifest_path: PurePosixPath
+    targets: NotRequired[Sequence[CargoTargetRow]]
+    dependencies: NotRequired[Sequence[CargoDependencyRow]]
+    metadata: NotRequired[PackageMetadataRow | None]
+    publish: NotRequired[Sequence[str] | None]
+
+
+class CargoMetadataRow(TypedDict, extra_items=JsonValue):
+    workspace_root: NotRequired[str]
+    target_directory: NotRequired[str | None]
+    packages: NotRequired[Sequence[CargoPackageRow]]
+
+
+def package_metadata(row: PackageMetadataRow | None) -> PackageMetadata | None:
+    if row is None:
+        return None
+    standards = row.get("standards")
+    layer = standards.get("layer") if standards else None
+    return PackageMetadata(standards=StandardsMetadata(layer=layer))
+
+
+def package_payload(row: CargoPackageRow) -> PackagePayload:
+    return PackagePayload(
+        name=row.get("name"),
+        manifest_path=row.get("manifest_path"),
+        targets=FrozenList(
+            TargetPayload(
+                name=target.get("name"),
+                src_path=target.get("src_path"),
+                kind=target.get("kind", ()),
+            )
+            for target in row.get("targets", ())
+        ),
+        dependencies=FrozenList(
+            CargoDependency(path=dependency.get("path"))
+            for dependency in row.get("dependencies", ())
+        ),
+        metadata=package_metadata(row.get("metadata")),
+        publish=row.get("publish"),
     )
-    return decoded(
-        metadata_of(payload), f"cargo metadata in {root}", refusal=SystemExit
+
+
+def metadata(root: Path, *options: str) -> CargoMetadata:
+    payload = decoded_json(cargo_metadata(root, *options), CargoMetadataRow)
+    row = decoded(payload, f"cargo metadata in {root}", refusal=SystemExit)
+    return metadata_from(
+        MetadataPayload(
+            workspace_root=row.get("workspace_root", ""),
+            target_directory=row.get("target_directory"),
+            packages=FrozenList(map(package_payload, row.get("packages", ()))),
+        )
     )
 
 

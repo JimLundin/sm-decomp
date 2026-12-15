@@ -12,6 +12,7 @@ from sm_tools.repository.core.cargo_manifest import (
     Dependencies,
     Dependency,
     DependencyTable,
+    LintLevel,
     Lints,
     LintTables,
     Manifest,
@@ -58,9 +59,14 @@ class ManifestRow(TypedDict, total=False, extra_items=TomlValue):
     target: Mapping[str, ScopeRow]
 
 
+class LintTableRow(TypedDict, total=False, extra_items=TomlValue):
+    rust: Mapping[str, str | LintLevel]
+    clippy: Mapping[str, str | LintLevel]
+
+
 class WorkspaceRow(TypedDict, total=False, extra_items=TomlValue):
     dependencies: DependencyRows
-    lints: LintTables
+    lints: LintTableRow
 
 
 class WorkspaceManifestRow(TypedDict, total=False, extra_items=TomlValue):
@@ -139,15 +145,21 @@ def workspace_of(row: WorkspaceManifestRow) -> WorkspaceTable:
             return WorkspaceTable()
         case table:
             pass
+    lints = table.get("lints", LintTableRow())
     return WorkspaceTable(
         dependencies=dependencies(table.get("dependencies")),
-        lints=table.get("lints", LintTables()),
+        lints=LintTables(
+            rust=lints.get("rust", FrozenOrderedDict[str, str | LintLevel]()),
+            clippy=lints.get(
+                "clippy", FrozenOrderedDict[str, str | LintLevel]()
+            ),
+        ),
     )
 
 
 def manifest(text: str) -> Result[Manifest, Malformed]:
-    return decoded_toml(text, schema=ManifestRow) >> manifest_of
+    return decoded_toml(text, ManifestRow) >> manifest_of
 
 
 def workspace(text: str) -> Result[WorkspaceTable, Malformed]:
-    return decoded_toml(text, schema=WorkspaceManifestRow) >> workspace_of
+    return decoded_toml(text, WorkspaceManifestRow) >> workspace_of

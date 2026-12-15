@@ -155,7 +155,7 @@ def cipher_image(
 ) -> FrozenOrderedDict[str, str]:
     match passphrase(image, pin):
         case Ok(key):
-            return FrozenOrderedDict({
+            return FrozenOrderedDict.of({
                 "PATH": required("PATH"),
                 "SM_SEED_PASSPHRASE": key,
             })
@@ -267,7 +267,7 @@ def checked(archive: TarFile) -> TarFile:
 
 def unseal(sealed: Path, rom: Path) -> None:
     rom.parent.mkdir(parents=True, exist_ok=True)
-    key = FrozenOrderedDict({
+    key = FrozenOrderedDict.of({
         "PATH": required("PATH"),
         "SM_ROM_KEY": required("SM_ROM_KEY"),
     })
@@ -318,7 +318,7 @@ def accept_asset(
     if local is None:
         _ = streamed(
             *downloading(str(asset)),
-            env=FrozenOrderedDict({"PATH": required("PATH")}),
+            env=FrozenOrderedDict.of({"PATH": required("PATH")}),
             check=True,
         )
     if refusal := asset_refusal(str(asset), sha256(asset), pin=pins.asset):
@@ -440,7 +440,7 @@ def supplied(
             found = witnessed(Path(receipts), pins, destination=leased)
             match found:
                 case Ok(values):
-                    return command(FrozenOrderedDict(os.environ) | values)
+                    return command(FrozenOrderedDict.of(os.environ) | values)
                 case _:
                     _ = sys.stdout.write(f"{found.error}\n")
                     return 3

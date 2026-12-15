@@ -565,7 +565,7 @@ def build_seed(seed: Path) -> int:
             *SEED_BUILD,
             cwd=str(seed),
             check=True,
-            env=FrozenOrderedDict({
+            env=FrozenOrderedDict.of({
                 **os.environ,
                 "CARGO_PROFILE_TEST_OPT_LEVEL": "3",
             }),
@@ -598,7 +598,14 @@ def fetch_standards(rev: str, *, place: Path) -> None:
 def standards(top: Path) -> Path | None:
     config = top / "tools/pyproject.toml"
     try:
-        revision = read(config, schema=Pyproject).tool.uv.sources.checks.rev
+        revision = (
+            read(config, schema=Pyproject)
+            .get("tool")
+            .get("uv")
+            .get("sources")
+            .get("checks")
+            .get("rev")
+        )
     except (OSError, RepositoryDataError) as error:
         say(f"could not read the standards pin: {error}")
         return None
@@ -631,7 +638,9 @@ def home_environment() -> Mapping[str, str] | None:
         return None
     token = done.stdout.strip()
     return (
-        FrozenOrderedDict({**os.environ, "GH_TOKEN": token}) if token else None
+        FrozenOrderedDict.of({**os.environ, "GH_TOKEN": token})
+        if token
+        else None
     )
 
 

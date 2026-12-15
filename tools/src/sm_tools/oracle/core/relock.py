@@ -41,7 +41,7 @@ ppu-recut: re-cuts with the PPU tier the seed records of OLD, a decrypted relock
 PLAN cuts (only those ROWs start from, given ROWs), checks each is the old record and then the PPU
 part alone and that its state equals the old outside rerecord history, then packs and encrypts
 WORK/relock-v2-lsnes with the old states and prints the lock's new `bundles` line."""
-MOVIES: Final = FrozenOrderedDict({
+MOVIES: Final = FrozenOrderedDict.of({
     "100-": "100",
     "any-": "any",
     "low-": "low",
@@ -58,7 +58,7 @@ BUNDLE: Final = "relock-v2-lsnes"
 PHASES: Final = FrozenList(("cut", "realign", "derive", "check"))
 ALL_PHASES: Final = "all"
 RERECORD_HISTORY: Final = FrozenOrderedSet(("rrdata", "rerecords"))
-PHASE_STEPS: Final = FrozenOrderedDict({
+PHASE_STEPS: Final = FrozenOrderedDict.of({
     ALL_PHASES: PHASES,
     **{phase: FrozenList((phase,)) for phase in PHASES},
 })

@@ -25,7 +25,7 @@ lazy from sm_tools.repository.core.cargo_graph import Graph
 
 ENGINE: Final = FrozenOrderedSet(("data", "game", "app"))
 ADDRESSED: Final = FrozenOrderedSet(("game", "app"))
-COLOUR_OWNERS: Final = FrozenOrderedSet((
+COLOUR_OWNERS: Final = FrozenOrderedSet[str]((
     "crates/clean/render/src/palette.rs",
     "crates/game/src/state/video.rs",
 ))

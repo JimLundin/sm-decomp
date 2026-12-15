@@ -11,25 +11,32 @@ from sm_tools.ci.shell.check_output import stream_checks
 def test_standards_stream_prints_each_finding_once(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    finding = FrozenOrderedDict({
+    finding = FrozenOrderedDict.of({
         "rule": "structure",
         "path": "tools/example.py",
         "line": 3,
         "message": "split the long routine",
     })
-    unit = FrozenOrderedDict({
+    unit = FrozenOrderedDict.of({
         "record": "check",
         "language": "python",
         "check": "rules",
         "status": "failed",
+        "kind": "check",
+        "key": "example",
+        "reason": None,
+        "logged": FrozenOrderedDict.of({
+            "log": "/fixture/lint.log",
+            "seconds": 0.25,
+        }),
         "findings": (finding,),
     })
     records = (
         *(
-            dumps(FrozenOrderedDict({**unit, "scope": scope}), default=dict)
+            dumps(FrozenOrderedDict.of({**unit, "scope": scope}), default=dict)
             for scope in ("a", "b")
         ),
-        '{"record":"run","status":"failed"}',
+        '{"status":"failed","errors":[],"logs":"/fixture","indexing":{"refreshes":1,"seconds":0.25},"record":"run"}',
     )
     report = tmp_path / "checks"
     _ = report.write_text("\n".join(records) + "\n", encoding="utf-8")
@@ -43,6 +50,7 @@ def test_standards_stream_prints_each_finding_once(
     )
 
     assert FrozenList(capsys.readouterr().out.splitlines()) == (
+        "python rules: log at /fixture/lint.log",
         "tools/example.py:3: [structure] split the long routine",
         "python rules: 2 failed",
     )

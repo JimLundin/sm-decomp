@@ -18,14 +18,14 @@ from os import environ, fsdecode, sched_getaffinity, walk
 from pathlib import Path, PurePosixPath
 from signal import SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV
 from time import perf_counter
-from typing import Annotated, Final, Protocol, final
+from typing import Annotated, Final, Protocol, TypedDict, final
 
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import closed_record, decoded_toml
+from std.decode import decoded_toml
 from std.record import record
 from std.result import Ok, Result
-lazy from std.schema import TomlValue
+from std.schema import TomlValue
 
 from sm_tools.ci.shell.replay_data import check_cache, supplied
 from sm_tools.core.engine_runner import BuildError, CargoTarget, failed_line
@@ -82,8 +82,8 @@ from sm_tools.shell.engine_runner import (
 from sm_tools.shell.process import output
 lazy from sm_tools.repository.core.cargo_graph import Resolved
 
-REPLAY_PACKAGES: Final = FrozenOrderedSet(("verify",))
-REPLAY_EDGES: Final = FrozenOrderedSet(("normal", "build"))
+REPLAY_PACKAGES: Final = FrozenOrderedSet[str](("verify",))
+REPLAY_EDGES: Final = FrozenOrderedSet[str](("normal", "build"))
 REPLAY_CRASH_SIGNALS: Final = (SIGSEGV, SIGABRT, SIGILL, SIGBUS, SIGFPE)
 CRASHES: Final = FrozenList((
     RUST_PANIC,
@@ -92,7 +92,7 @@ CRASHES: Final = FrozenList((
 SELECTOR_VARIABLES: Final = ("GAMMA_ACTIVE", "GAMMA_REACH")
 REPLAY_SOURCES: Final = ("SM_ROM", "SM_CACHE", "SM_AUDIO_NATIVE")
 RECEIPT_PREFIXES: Final = ("format = 1", "replay: format = 1")
-PASSED: Final = FrozenOrderedDict({"status": "pass"})
+PASSED: Final = FrozenOrderedDict.of({"status": "pass"})
 
 type Listing = Callable[[Path], FrozenOrderedSet[Path]]
 
@@ -101,7 +101,6 @@ type Named = Annotated[str, Field(min_length=1)]
 
 
 @final
-@closed_record
 @record
 class FaultRow:
     name: Named
@@ -122,30 +121,18 @@ class FaultDocument:
     ] = FrozenOrderedDict[str, Sequence[str]]()
 
 
-@final
-@record
-class ReplayOutcome:
+class ReplayOutcome(TypedDict, extra_items=TomlValue):
     status: str
 
 
-@final
-@record
-class ReplayCaseRow:
+class ReplayCaseRow(TypedDict, extra_items=TomlValue):
     id: str
     outcome: ReplayOutcome
 
 
-@final
-@record
-class ReplayReceipt:
+class ReplayReceipt(TypedDict, extra_items=TomlValue):
     format: int
     cases: Annotated[Sequence[ReplayCaseRow], Field(min_length=1, max_length=1)]
-
-
-@final
-@record
-class RawReceipt:
-    cases: Sequence[Mapping[str, TomlValue]]
 
 
 PLAYED_STATUS: Final = re.compile(r"(?: stop=At\(|^replay: played: )(\w+) ")
@@ -167,7 +154,7 @@ def shown(line: str) -> None:
 
 def fault_manifest(source: str) -> Manifest:
     try:
-        data = decoded(decoded_toml(source, schema=FaultDocument), MANIFEST)
+        data = decoded(decoded_toml(source, FaultDocument), MANIFEST)
         roster = FrozenList(
             Fault(
                 name=row.name,
@@ -223,10 +210,10 @@ def played_receipt(output: str, *, case: str) -> Receipt | None:
     [line] = lines
     status = played_status(line)
     return receipt_of(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "id": case,
             "report": line,
-            "outcome": FrozenOrderedDict({"status": status}),
+            "outcome": FrozenOrderedDict.of({"status": status}),
         }),
         status=status,
     )
@@ -237,15 +224,13 @@ def receipt_at(output: str, *, prefix: str, case: str) -> Receipt | None:
     if start < 0:
         return None
     text = output[start:].removeprefix("replay: ")
-    match (
-        decoded_toml(text, schema=ReplayReceipt),
-        decoded_toml(text, schema=RawReceipt),
-    ):
-        case (
-            Ok(ReplayReceipt(format=1, cases=[observed])),
-            Ok(RawReceipt(cases=[raw])),
-        ) if observed.id == case:
-            return receipt_of(raw, status=observed.outcome.status)
+    match decoded_toml(text, ReplayReceipt):
+        case Ok({"format": 1, "cases": [observed]}) if (
+            observed.get("id") == case
+        ):
+            return receipt_of(
+                observed, status=observed.get("outcome").get("status")
+            )
         case _:
             return None
 
@@ -568,7 +553,7 @@ def check_baseline(build: Build, *, case: str) -> Logged[Receipt | None]:
 def check_fault(
     build: Build, *, ordinal: int, entry: Fault, baseline: Receipt
 ) -> Logged[str | None]:
-    selected = FrozenOrderedDict({
+    selected = FrozenOrderedDict.of({
         **build.environment,
         "GAMMA_ACTIVE": str(ordinal),
     })

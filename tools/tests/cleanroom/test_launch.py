@@ -1,10 +1,9 @@
 from pathlib import Path
 from sys import executable
-from typing import Final, final
+from typing import Final, TypedDict
 lazy from collections.abc import Mapping, Sequence
 
 from std.decode import decoded_json, decoded_toml
-from std.record import record
 from std.schema import JsonValue
 
 from sm_tools.cleanroom.core.confine import Role
@@ -19,30 +18,24 @@ WORKTREE: Final = Path("/lanes/world-doors-r2")
 type Section = Mapping[str, JsonValue]
 
 
-@final
-@record
-class Permissions:
+class Permissions(TypedDict, extra_items=JsonValue):
     deny: Sequence[str]
 
 
-@final
-@record
-class Written:
+class Written(TypedDict, extra_items=JsonValue):
     permissions: Permissions
 
 
 def written(role: Role) -> bytes:
     path = Path(ROOT, CONFINED)
     text = path.read_text(encoding="utf-8")
-    confined = decoded(decoded_toml(text, schema=Confined), str(path))
+    confined = decoded(decoded_toml(text, Confined), str(path))
     return settings(confined, role, worktree=WORKTREE)
 
 
 def denied(role: Role) -> Sequence[str]:
-    found = decoded(
-        decoded_json(written(role).decode(), schema=Written), "settings"
-    )
-    return found.permissions.deny
+    found = decoded(decoded_json(written(role).decode(), Written), "settings")
+    return found.get("permissions").get("deny")
 
 
 def read_rule(path: str) -> str:
@@ -79,7 +72,7 @@ def test_both_roles_lose_the_web_and_the_git_history() -> None:
 def test_the_sandbox_holds_the_denies_for_every_command() -> None:
     text = written(Role.IMPLEMENTER).decode()
     match found := decoded(
-        decoded_json(text, schema=Mapping[str, Section]), "settings"
+        decoded_json(text, Mapping[str, Section]), "settings"
     ):
         case {
             "permissions": {

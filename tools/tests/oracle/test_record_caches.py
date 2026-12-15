@@ -85,7 +85,7 @@ def lean_record() -> bytes:
 
 @pytest.fixture(scope="module")
 def checker_override(tmp_path_factory: pytest.TempPathFactory) -> str:
-    (checker,) = cache_reader(FrozenOrderedDict({**AMBIENT, "SM_TOOLS": ""}))
+    (checker,) = cache_reader(FrozenOrderedDict.of({**AMBIENT, "SM_TOOLS": ""}))
     override = tmp_path_factory.mktemp("cache-reader") / "tools"
     _ = override.write_text(
         f"""#!{executable}
@@ -183,7 +183,7 @@ frames = 1
     def environment(
         self, watches: str, env: Mapping[str, str]
     ) -> FrozenOrderedDict[str, str]:
-        return FrozenOrderedDict({
+        return FrozenOrderedDict.of({
             **AMBIENT,
             "ORACLE": str(self.stub),
             "CALLS": str(self.calls),
@@ -274,7 +274,9 @@ def test_warm_reuse_requires_records_and_requested_watches(rig: Rig) -> None:
     rig.assert_recorded("warm", watches="82:8080,$+00:80AA")
     assert (
         rig.run_batch(
-            "warm", watches="82:8080", env=FrozenOrderedDict({"SM_TOOLS": ""})
+            "warm",
+            watches="82:8080",
+            env=FrozenOrderedDict.of({"SM_TOOLS": ""}),
         )
         == 0
     )
@@ -320,10 +322,10 @@ def test_unusable_checker_or_lock_preserves_warm_row(rig: Rig) -> None:
     malformed_lock = rig.root / "malformed.toml"
     _ = malformed_lock.write_text("invalid")
     for change in (
-        FrozenOrderedDict({"SM_TOOLS": str(old_tools)}),
-        FrozenOrderedDict({"SM_TOOLS": "true"}),
-        FrozenOrderedDict({"SM_LOCK": str(malformed_lock)}),
-        FrozenOrderedDict({"SM_LOCK": str(rig.root / "missing.toml")}),
+        FrozenOrderedDict.of({"SM_TOOLS": str(old_tools)}),
+        FrozenOrderedDict.of({"SM_TOOLS": "true"}),
+        FrozenOrderedDict.of({"SM_LOCK": str(malformed_lock)}),
+        FrozenOrderedDict.of({"SM_LOCK": str(rig.root / "missing.toml")}),
     ):
         assert rig.run_batch("warm", env=change) != 0, change
         assert index.read_bytes() == original
@@ -363,7 +365,7 @@ def test_parallel_requests_keep_both_watch_sets(
     def started(
         pool: ThreadPoolExecutor, watches: str, *, held: bool
     ) -> Future[int]:
-        hold = FrozenOrderedDict({"HOLD_ORACLE": "1" if held else ""})
+        hold = FrozenOrderedDict.of({"HOLD_ORACLE": "1" if held else ""})
         return pool.submit(
             batch,
             rig.arguments(2),

@@ -155,19 +155,19 @@ def mapping_of(row: CodeMapRow) -> CodeMap:
 
 def case_toml(view: CaseView) -> FrozenOrderedDict[str, TomlValue]:
     cut = view.case.first_compared_cut
-    return FrozenOrderedDict((
+    return FrozenOrderedDict[str, TomlValue]((
         ("coordinates", view.coordinates),
         ("declaration", view.case.declaration),
         ("reviewed_requirement", view.floor.requirement),
         (
             "declared_relevance",
             FrozenList(
-                FrozenOrderedDict((
+                FrozenOrderedDict[str, TomlValue]((
                     ("id", rule.id),
                     (
                         "targets",
                         FrozenList(
-                            FrozenOrderedDict((
+                            FrozenOrderedDict[str, TomlValue]((
                                 ("role", target.role),
                                 ("path", target.path),
                             ))
@@ -225,7 +225,7 @@ def read_mapping(path: str) -> CodeMap:
     except (OSError, ValueError) as error:
         raise MapError(message=MISSING) from error
     try:
-        return mapping_of(decoded(decoded_toml(text, schema=CodeMapRow), path))
+        return mapping_of(decoded(decoded_toml(text, CodeMapRow), path))
     except ValueError as error:
         message = "Syntax"
         raise MapError(message=message) from error

@@ -1,14 +1,13 @@
 from dataclasses import field, replace
-from typing import final
+from typing import TypedDict, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.schema import TomlValue
 
 
-@final
-@record
-class LintLevel:
+class LintLevel(TypedDict, extra_items=TomlValue):
     level: str
 
 
@@ -58,10 +57,8 @@ class Scope:
         yield self.dev_dependencies_underscore, "dev"
 
 
-@final
-@record
-class Lints:
-    workspace: bool | None = None
+class Lints(TypedDict, total=False, extra_items=TomlValue):
+    workspace: bool | None
 
 
 def no_targets() -> Mapping[str, Scope]:
@@ -106,4 +103,4 @@ def with_features(found: Dependency, *, features: Sequence[str]) -> Dependency:
 
 
 def lint_level(value: str | LintLevel) -> str:
-    return value if isinstance(value, str) else value.level
+    return value if isinstance(value, str) else value.get("level")

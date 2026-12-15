@@ -250,10 +250,10 @@ def test_the_written_ledger_reads_back_as_its_counts() -> None:
         counted("fn b", "7", 1),
     )
     assert '"fn a" = { "20" = 2, "7" = 1 }' in literals.written(counts)
-    rows = FrozenOrderedDict({
-        "a.rs": FrozenOrderedDict({
-            "fn a": FrozenOrderedDict({"20": 2, "7": 1}),
-            "fn b": FrozenOrderedDict({"7": 1}),
+    rows = FrozenOrderedDict.of({
+        "a.rs": FrozenOrderedDict.of({
+            "fn a": FrozenOrderedDict.of({"20": 2, "7": 1}),
+            "fn b": FrozenOrderedDict.of({"7": 1}),
         })
     })
     assert literals.flat(rows) == counts

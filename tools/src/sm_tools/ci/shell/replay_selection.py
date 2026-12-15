@@ -169,7 +169,7 @@ def run_case(
     settings = (
         environment
         if environment is not None
-        else FrozenOrderedDict(os.environ)
+        else FrozenOrderedDict.of(os.environ)
     )
     announced(checkout, name, arguments=extra, raw=raw)
     observed, options = extract_write(extra)
@@ -374,7 +374,7 @@ def run_baseline(
     settings = (
         environment
         if environment is not None
-        else FrozenOrderedDict(os.environ)
+        else FrozenOrderedDict.of(os.environ)
     )
     if status := baseline_preflight(checkout, settings):
         return status

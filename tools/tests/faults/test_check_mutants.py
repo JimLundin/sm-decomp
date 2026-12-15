@@ -137,7 +137,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         "VentPlaced: unknown",
         "Unassigned faults: 1",
     )
-    for label, lines in FrozenOrderedDict({
+    for label, lines in FrozenOrderedDict.of({
         "swapped restoration and resumed case": (
             *contact[:2],
             other_restoration,
@@ -170,7 +170,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
 
 def current_cache(tmp_path: Path) -> FrozenOrderedDict[str, str]:
     write(tmp_path / INSTALLED, stamp(PINS))
-    return FrozenOrderedDict({"SM_CACHE": str(tmp_path / "cache")})
+    return FrozenOrderedDict.of({"SM_CACHE": str(tmp_path / "cache")})
 
 
 @pytest.mark.parametrize(
@@ -185,7 +185,7 @@ def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
     tmp_path: Path, *, cached: bool, stamped: str | None, status: int
 ) -> None:
     environment = (
-        FrozenOrderedDict({"SM_CACHE": "cache"})
+        FrozenOrderedDict.of({"SM_CACHE": "cache"})
         if cached
         else FrozenOrderedDict[str, str]()
     )
@@ -234,7 +234,7 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
         faults=FrozenList((fault,)), callers=FrozenOrderedDict()
     )
     frozen = FrozenInputs(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             ROOT / MANIFEST: (ROOT / MANIFEST).read_bytes()
         })
     )
@@ -245,7 +245,7 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
         tmp_path / "replay",
         calls=calls,
         default=(0, outcome("pass", fault.case)),
-        by_selector=FrozenOrderedDict({
+        by_selector=FrozenOrderedDict.of({
             "1": (1, outcome("difference", fault.case))
         }),
     )
@@ -298,7 +298,7 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
         "from sm_tools.faults.shell.check_mutants import faults; "
         "raise SystemExit(faults(argv[1:], root=Path.cwd()))"
     )
-    environment = FrozenOrderedDict({
+    environment = FrozenOrderedDict.of({
         "PYTHONPATH": str(ROOT / "tools/src"),
         "SM_REPLAY_DATA": str(tmp_path / "missing-replay-data"),
     })
@@ -323,11 +323,11 @@ def test_check_mutants_no_longer_builds_or_replays() -> None:
 
 
 def artifact(root: Path, built: Path) -> FrozenOrderedDict[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "reason": "compiler-artifact",
         "package_id": f"path+{(root / 'crates/verify').as_uri()}#0.1.0",
-        "profile": FrozenOrderedDict({"test": False}),
-        "target": FrozenOrderedDict({
+        "profile": FrozenOrderedDict.of({"test": False}),
+        "target": FrozenOrderedDict.of({
             "name": "replay",
             "kind": FrozenList(("bin",)),
         }),
@@ -347,15 +347,15 @@ def finishing(
     root: Path, status: int, rows: Sequence[object]
 ) -> FrozenOrderedDict[str, str]:
     package = root / "crates/verify"
-    metadata = FrozenOrderedDict({
+    metadata = FrozenOrderedDict.of({
         "packages": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "manifest_path": str(package / "Cargo.toml"),
                 "id": f"path+{package.as_uri()}#0.1.0",
             }),
         ))
     })
-    outputs = FrozenOrderedDict({
+    outputs = FrozenOrderedDict.of({
         "metadata": (0, dumps(metadata, default=dict)),
         "build": (status, "\n".join(dumps(row, default=dict) for row in rows)),
     })
@@ -363,7 +363,7 @@ def finishing(
     write(cargo, f"#!{executable}\n{FAKE_CARGO}")
     cargo.chmod(0o755)
     write(cargo.with_name("cargo.json"), dumps(outputs, default=dict))
-    return FrozenOrderedDict({"CARGO": str(cargo)})
+    return FrozenOrderedDict.of({"CARGO": str(cargo)})
 
 
 def test_build_failure_cannot_execute_a_stale_artifact(tmp_path: Path) -> None:
@@ -387,7 +387,7 @@ def test_cargo_reported_artifact_is_required_and_respects_its_location(
         (),
         (built, built),
         (
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 **built,
                 "executable": str(tmp_path / "missing"),
             }),
@@ -410,13 +410,13 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
 ) -> None:
     source = b"fn f() { match ::gamma_rt::active() { /* fault 1 */ 1 => { x }, /* original */ _ => { y } } }"
     write(tmp_path / "src/lib.rs", source.decode())
-    error = FrozenOrderedDict({
+    error = FrozenOrderedDict.of({
         "reason": "compiler-message",
-        "message": FrozenOrderedDict({
+        "message": FrozenOrderedDict.of({
             "level": "error",
             "message": "cannot find value `x` in this scope",
             "spans": FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "file_name": "src/lib.rs",
                     "byte_start": source.index(b"x"),
                     "line_start": 1,
@@ -425,9 +425,9 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
             )),
         }),
     })
-    warning = FrozenOrderedDict({
+    warning = FrozenOrderedDict.of({
         "reason": "compiler-message",
-        "message": FrozenOrderedDict({"level": "warning"}),
+        "message": FrozenOrderedDict.of({"level": "warning"}),
     })
     environment = finishing(tmp_path, 101, (warning, error))
     fault = Fault(
@@ -510,7 +510,7 @@ def test_synced_tree_rewrites_only_changed_files_and_drops_the_rest(
     sync_tree(
         root,
         tree=tree,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             kept: b"kept\n",
             patched: b"fault 1\n",
             gone: b"gone\n",
@@ -522,7 +522,7 @@ def test_synced_tree_rewrites_only_changed_files_and_drops_the_rest(
     sync_tree(
         root,
         tree=tree,
-        files=FrozenOrderedDict({kept: b"kept\n", patched: b"fault 2\n"}),
+        files=FrozenOrderedDict.of({kept: b"kept\n", patched: b"fault 2\n"}),
     )
     assert scratch_files(tree) == FrozenOrderedSet((
         tree / kept,
@@ -720,6 +720,13 @@ def test_restored_pass_must_keep_receipt_identity(tmp_path: Path) -> None:
         assert not exercise(tmp_path, difference, restored), after
 
 
+def test_fault_row_rejects_unknown_fields() -> None:
+    source = (ROOT / MANIFEST).read_text(encoding="utf-8")
+    extra = source.replace("[[fault]]", '[[fault]]\nextra = "unexpected"', 1)
+    with pytest.raises(ValueError, check=bare_refusal):
+        _ = fault_manifest(extra)
+
+
 def test_supported_responsibilities_cannot_lose_faults() -> None:
     faults = roster()
     known = coverage_inputs(ROOT)
@@ -901,10 +908,10 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     ended = receipt(played_report("End"), case=case)
     assert ended is not None
     assert ended.passed
-    observed = FrozenOrderedDict({
+    observed = FrozenOrderedDict.of({
         "id": case,
         "report": stopped.strip(),
-        "outcome": FrozenOrderedDict({"status": "difference"}),
+        "outcome": FrozenOrderedDict.of({"status": "difference"}),
     })
     assert receipt(stopped, case=case) == receipt_of(
         observed, status="difference"
