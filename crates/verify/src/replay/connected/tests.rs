@@ -96,8 +96,11 @@ fn connected_marked_contact_and_first_wrap_have_complete_publications() {
             panic!()
         };
         let output = output.appearance.unwrap();
-        let expected_contact = (cut == 10).then_some(contact);
-        let expected_sound = (cut == 10).then_some(Sound::Footstep.offer());
+        let (expected_contact, expected_sound) = if cut == 10 {
+            (Some(contact), Some(Sound::Footstep.offer()))
+        } else {
+            (None, None)
+        };
         let graphics_match = output.contact == expected_contact;
         if !graphics_match {
             diagnostic(format_args!(
