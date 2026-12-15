@@ -108,14 +108,14 @@ impl ActorDrawVisit {
                 position,
                 mount,
                 offset,
-            } => {
-                let origin = mount.relative_to(view.0).shifted(offset).shifted(shift);
-                if !origin.in_picture_window() {
-                    return None;
-                }
-                (origin, ShaftPictureOrder::Vent(position))
-            }
+            } => (
+                mount.relative_to(view.0).shifted(offset).shifted(shift),
+                ShaftPictureOrder::Vent(position),
+            ),
         };
+        if matches!(order, ShaftPictureOrder::Vent(_)) && !origin.in_picture_window() {
+            return None;
+        }
         Some(FigureRequest {
             figure: self.figure,
             origin,
