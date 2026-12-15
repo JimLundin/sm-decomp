@@ -19,6 +19,23 @@ const RESPONSE: &str = "movement.touchdown.floor_response";
 const OFFER: &str = "sender.touchdown_offer";
 const GRAPHICS: &str = "appearance.touchdown_graphics";
 
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Graphics {
+    Published,
+    Held,
+}
+
+impl From<bool> for Graphics {
+    fn from(published: bool) -> Self {
+        if published {
+            Self::Published
+        } else {
+            Self::Held
+        }
+    }
+}
+
 #[derive(Deserialize)]
 pub(super) struct Captured {
     pub(super) cut: u64,
@@ -33,7 +50,7 @@ pub(super) struct Captured {
     cue: CueId,
     group: SoundGroup,
     allowance: QueueAllowance,
-    touchdown_graphics: bool,
+    touchdown_graphics: Graphics,
     graphics_placement: String,
     contact_service_queue: VecDeque<CueId>,
     contact_service_progress: SenderProgress,
@@ -63,7 +80,7 @@ impl Captured {
     ) -> Result<ExpectedCut, Outcome> {
         let graphics_arm = self.graphics_placement == "ClearAtmosphericSlots2And3";
         if self.selected_action != "Landing"
-            || !self.touchdown_graphics
+            || self.touchdown_graphics != Graphics::Published
             || !graphics_arm
             || self.group != SoundGroup::Contact
             || fifo.ingress_prefetch != self.observed.contact_ingress.master_ticks

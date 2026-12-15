@@ -38,14 +38,20 @@ struct Fixture<T> {
     window: Vec<T>,
 }
 
+#[derive(Clone, Copy)]
+struct Selection<'a> {
+    row: &'a str,
+    cut: u64,
+}
+
 impl<T: serde::de::DeserializeOwned> Fixture<T> {
     fn window(
         path: &Path,
         file: &FixtureFile,
-        row: &str,
-        cut: u64,
+        selected: Selection<'_>,
         at: impl Fn(&T) -> u64,
     ) -> Result<T, Outcome> {
+        let Selection { row, cut } = selected;
         let fixture: Self = file.read(path)?;
         if fixture.schema != 1 || fixture.row != row {
             return Err(data_failure(None, "touchdown fixture origin"));
@@ -75,12 +81,18 @@ struct Borrowed {
     movement_entry_x_fp16: u32,
     movement_entry_y_fp16: u32,
     movement_entry_downward_speed_fp16: u32,
-    cinematic_active: bool,
+    cinematic_active: movement::Cinematic,
     contact_offer_permission: String,
     contact_seed_queue: VecDeque<CueId>,
     contact_seed_progress: SenderProgress,
     contact_seed_master_ticks: u64,
     current_solid_actors: [SolidActor; 2],
+}
+
+impl Borrowed {
+    fn read(path: &Path, file: &FixtureFile, selected: Selection<'_>) -> Result<Self, Outcome> {
+        Fixture::window(path, file, selected, |window: &Self| window.cut)
+    }
 }
 
 #[derive(Deserialize)]
@@ -185,8 +197,10 @@ impl Expected {
         let captured = Fixture::<observations::Captured>::window(
             &self.path,
             &self.observations,
-            &self.sender.row,
-            cut,
+            Selection {
+                row: &self.sender.row,
+                cut,
+            },
             |window| window.cut,
         )?;
         let fifo = sender_offer::contact_fifo(&self.path, &self.sender, self.source_id, cut)?;
@@ -206,10 +220,11 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let wram = &before.wram;
     let files = case.fixture_pair()?;
     let sender = case.sender_packet()?;
-    let observed =
-        Fixture::<Borrowed>::window(&sources.native, &files.inputs, &case.row, cut, |window| {
-            window.cut
-        })?;
+    let selection = Selection {
+        row: &case.row,
+        cut,
+    };
+    let observed = Borrowed::read(&sources.native, &files.inputs, selection)?;
     let content = movement::Content::load(&sources.rom)?;
     let samus = movement::seed(wram)?;
     let preceding = movement::input(wram, samus.pose, &content)?;
@@ -230,7 +245,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         || samus.position.y.0 != observed.movement_entry_y_fp16
         || samus.vertical.speed.0 != observed.movement_entry_downward_speed_fp16
         || samus.pose.action != observed.current_action.action()
-        || prior_pose.is_none_or(|pose| pose.action != observed.previous_action.action())
+        || !matches!(prior_pose, Some(pose) if pose.action == observed.previous_action.action())
         || samus.pose.facing != observed.facing
         || preceding.sprite != observed.prior_selected_sprite
         || preceding.cinematic != observed.cinematic_active
