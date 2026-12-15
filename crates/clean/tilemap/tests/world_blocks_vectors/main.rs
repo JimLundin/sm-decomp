@@ -887,7 +887,7 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
                 .map(|(x, y, to, seen)| PatternLine {
                     offset: Pair { x: *x, y: *y },
                     direction: Direction::Across,
-                    cells: vec![pattern_cell(to, seen)],
+                    cells: Vec::from([pattern_cell(to, seen)]),
                 })
                 .collect(),
             hold: Frames::new(row.frames).expect("a positive show hold"),
@@ -1174,7 +1174,8 @@ fn plain() -> RoomCell {
 fn room_cells(names: &Names, rows: &[CellRow], size: Pair<usize>) -> RoomCells {
     let width = u8::try_from(size.x).expect("a room 1 to 255 cells across");
     let count = size.x.checked_mul(size.y).expect("a room's count of cells");
-    let mut cells = RoomCells::new(width, vec![plain(); count]).expect("a room the spec allows");
+    let mut cells = RoomCells::new(width, Vec::from_iter(std::iter::repeat_n(plain(), count)))
+        .expect("a room the spec allows");
     for row in rows {
         *cells.get_mut(cell(row.at)).expect("in the room") = room_cell(names, row);
     }
@@ -1684,7 +1685,8 @@ fn run_drawing_frame(
     let width = u8::try_from(size.x).expect("a room 1 to 255 cells across");
     let count = size.x.checked_mul(size.y).expect("a room's count of cells");
     let mut state = State {
-        cells: RoomCells::new(width, vec![plain(); count]).expect("a room the spec allows"),
+        cells: RoomCells::new(width, Vec::from_iter(std::iter::repeat_n(plain(), count)))
+            .expect("a room the spec allows"),
         places: run.places,
         screens: screens(None, None),
     };

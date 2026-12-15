@@ -1353,8 +1353,12 @@ mod convert {
             let (picture, mut problems) = match (picture, refusal_expected, &expected) {
                 (None, _, Some(_)) => return Err("a refused picture has no figures".into()),
                 (None, true, None) => return Ok(Vec::new()),
-                (None, false, None) => return Ok(vec!["the picture was refused".to_owned()]),
-                (Some(picture), true, _) => (picture, vec!["expected the picture refused".into()]),
+                (None, false, None) => {
+                    return Ok(Vec::from(["the picture was refused".to_owned()]));
+                }
+                (Some(picture), true, _) => {
+                    (picture, Vec::from(["expected the picture refused".into()]))
+                }
                 (Some(picture), false, _) => (picture, Vec::new()),
             };
             let laid: Laid = picture

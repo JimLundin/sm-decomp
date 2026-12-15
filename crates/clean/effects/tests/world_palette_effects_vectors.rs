@@ -265,12 +265,16 @@ fn content_that_breaks_a_bound_cannot_be_built() {
         ColourEffect::new(0, Vec::new(), EffectEnd::Ends),
         Err(BrokenContent::NoSamples)
     );
-    let two = ColourSample::new(duration, vec![Colour::BLACK; 2]).unwrap();
+    let two = ColourSample::new(
+        duration,
+        Vec::from_iter(std::iter::repeat_n(Colour::BLACK, 2)),
+    )
+    .unwrap();
     assert_eq!(
         ColourEffect::new(255, vec![two.clone()], EffectEnd::Ends),
         Err(BrokenContent::PastTheLastColour)
     );
-    let fits = ColourEffect::new(254, vec![two], EffectEnd::StartsOver).unwrap();
+    let fits = ColourEffect::new(254, Vec::from([two]), EffectEnd::StartsOver).unwrap();
     let text = toml::to_string(&fits).unwrap();
     let restored: ColourEffect = toml::from_str(&text).unwrap();
     assert_eq!(restored, fits);

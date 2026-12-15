@@ -336,7 +336,7 @@ fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) ->
         return Vec::new();
     };
     let Some(arrival) = &report.arrival else {
-        return vec!["colours: expected, but she didn't arrive".to_owned()];
+        return Vec::from(["colours: expected, but she didn't arrive".to_owned()]);
     };
     let mut expected = goal.clone();
     assert!(row.others == Some(Others::Goal), "others must be \"goal\"");
@@ -373,7 +373,7 @@ fn start_mismatches(row: &StartOutRow, handed: &NewGameStart, goal: &Palette) ->
     if &expected == handed {
         Vec::new()
     } else {
-        vec![format!("start: expected {expected:?}, got {handed:?}")]
+        Vec::from([format!("start: expected {expected:?}, got {handed:?}")])
     }
 }
 
@@ -452,7 +452,7 @@ fn run(vector: &Vector) -> Vec<String> {
     match (&vector.begins, vector.before) {
         (Some(begins), None) => run_begins(vector, begins),
         (None, Some(before)) => run_frame(vector, restored(before.state())),
-        _ => vec!["a vector has either before or begins".to_owned()],
+        _ => Vec::from(["a vector has either before or begins".to_owned()]),
     }
 }
 

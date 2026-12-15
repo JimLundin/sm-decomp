@@ -386,11 +386,11 @@ fn caption_events(report: &ZebesReport, scene: &ZebesScene) -> Vec<String> {
     match report.requests.colour_effect {
         Some(ColourEffectRequest::CaptionBrightens(effect)) => {
             assert_eq!(effect, scene.caption.brightening);
-            vec!["CaptionBrightens".to_owned()]
+            Vec::from(["CaptionBrightens".to_owned()])
         }
         Some(ColourEffectRequest::CaptionDims(effect)) => {
             assert_eq!(effect, scene.caption.dimming);
-            vec!["CaptionDims".to_owned()]
+            Vec::from(["CaptionDims".to_owned()])
         }
         Some(ColourEffectRequest::ReplaceActive { .. }) | None => Vec::new(),
     }

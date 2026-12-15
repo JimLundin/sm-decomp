@@ -126,11 +126,16 @@ fn before(step: usize, hold: u16, count: Option<u16>) -> Cursor {
 }
 
 fn program_r() -> Program<Letters> {
-    Program(vec![show('A', 1), signal(), repeat(0, 3), show('B', 4)])
+    Program(Vec::from([
+        show('A', 1),
+        signal(),
+        repeat(0, 3),
+        show('B', 4),
+    ]))
 }
 
 fn program_o() -> Program<Letters> {
-    Program(vec![show('A', 3), own(), repeat(0, 2), show('B', 2)])
+    Program(Vec::from([show('A', 3), own(), repeat(0, 2), show('B', 2)]))
 }
 
 fn case(
@@ -149,7 +154,7 @@ fn case(
 #[test]
 fn pr_go_on() {
     case(
-        &Program(vec![show('A', 2), goto(0)]),
+        &Program(Vec::from([show('A', 2), goto(0)])),
         on(0, 1, Some(1)),
         any(),
         (Some(on(0, 2, Some(1))), &[Handed::Show('A', 0)], 0),
@@ -159,7 +164,7 @@ fn pr_go_on() {
 #[test]
 fn pr_go_on_past_end() {
     case(
-        &Program(vec![show('A', 1), goto(5)]),
+        &Program(Vec::from([show('A', 1), goto(5)])),
         on(0, 1, None),
         any(),
         (None, &[], 0),
@@ -169,7 +174,7 @@ fn pr_go_on_past_end() {
 #[test]
 fn pr_past_last() {
     case(
-        &Program(vec![show('A', 1)]),
+        &Program(Vec::from([show('A', 1)])),
         on(0, 1, None),
         any(),
         (None, &[], 0),
@@ -179,7 +184,7 @@ fn pr_past_last() {
 #[test]
 fn pr_never_holds() {
     case(
-        &Program(vec![show('A', 1), goto(2), goto(1)]),
+        &Program(Vec::from([show('A', 1), goto(2), goto(1)])),
         on(0, 1, None),
         any(),
         (None, &[], 0),
@@ -231,7 +236,7 @@ fn pr_repeat_last() {
 #[test]
 fn pr_repeat_once() {
     case(
-        &Program(vec![show('A', 1), repeat(0, 1), show('B', 4)]),
+        &Program(Vec::from([show('A', 1), repeat(0, 1), show('B', 4)])),
         on(0, 1, None),
         any(),
         (Some(on(2, 4, None)), &[Handed::Show('B', 2)], 0),
@@ -241,7 +246,7 @@ fn pr_repeat_once() {
 #[test]
 fn pr_repeat_no_hold() {
     case(
-        &Program(vec![show('A', 1), repeat(1, 65_535), show('B', 2)]),
+        &Program(Vec::from([show('A', 1), repeat(1, 65_535), show('B', 2)])),
         on(0, 1, None),
         any(),
         (Some(on(2, 2, None)), &[Handed::Show('B', 2)], 0),
@@ -251,7 +256,7 @@ fn pr_repeat_no_hold() {
 #[test]
 fn pr_spawn() {
     case(
-        &Program(vec![show('A', 1), spawn(), show('B', 2)]),
+        &Program(Vec::from([show('A', 1), spawn(), show('B', 2)])),
         on(0, 1, None),
         any(),
         (
@@ -335,7 +340,7 @@ fn pr_own_end() {
 #[test]
 fn pr_hold_by_owner() {
     case(
-        &Program(vec![show('A', 1), show('B', 3)]),
+        &Program(Vec::from([show('A', 1), show('B', 3)])),
         on(0, 1, None),
         answers(None, Holds::Twice),
         (Some(on(1, 6, None)), &[Handed::Show('B', 1)], 0),
@@ -345,7 +350,7 @@ fn pr_hold_by_owner() {
 #[test]
 fn pr_before_counts() {
     case(
-        &Program(vec![signal(), show('A', 2)]),
+        &Program(Vec::from([signal(), show('A', 2)])),
         before(1, 3, None),
         any(),
         (Some(before(1, 2, None)), &[], 0),

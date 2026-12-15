@@ -1521,7 +1521,7 @@ fn ridley_content(row: &ContentRow) -> RidleyContent {
 
 fn stand_in_content() -> ContentRow {
     ContentRow {
-        eye_steps: vec![0],
+        eye_steps: Vec::from([0]),
         body_sets: 1,
     }
 }
@@ -2114,7 +2114,7 @@ fn steam_step(vector: &Vector) -> (Vec<Vent>, Option<Hit>) {
             point(row.position),
             random.expect("a placed vent's wait, 1 + (r mod 32), needs the r it is drawn from"),
         );
-        return (vec![placed], None);
+        return (Vec::from([placed]), None);
     }
     assert!(
         vector.vent.is_none() && vector.random.is_none(),
@@ -2300,7 +2300,7 @@ fn flyby_content(length: usize) -> FlybyContent {
     FlybyContent {
         path: FlybyPath {
             first,
-            rest: vec![first; length.saturating_sub(1)],
+            rest: Vec::from_iter(std::iter::repeat_n(first, length.saturating_sub(1))),
         },
         body_shades: core::array::from_fn(|shade| {
             [numbered_colour(u16::try_from(shade).unwrap()); 15]

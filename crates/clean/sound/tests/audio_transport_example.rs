@@ -22,32 +22,32 @@ const fn ep(value: u8) -> EffectPitch {
 }
 fn invented_content() -> Content {
     let ordinary = EffectClip {
-        parts: vec![EffectPartContent {
-            spans: vec![EffectSpan {
+        parts: Vec::from([EffectPartContent {
+            spans: Vec::from([EffectSpan {
                 duration: EffectTurns(positive(20)),
                 pitch: ep(24),
                 timbre: TimbreId(0),
                 motion: None,
-            }],
+            }]),
             loop_start: None,
-        }],
+        }]),
     };
     let door = EffectClip {
-        parts: vec![
+        parts: Vec::from_iter(std::iter::repeat_n(
             EffectPartContent {
-                spans: vec![EffectSpan {
+                spans: Vec::from([EffectSpan {
                     duration: EffectTurns(positive(255)),
                     pitch: ep(13),
                     timbre: TimbreId(0),
                     motion: Some(PitchMotion {
                         speed: positive(200),
-                        target: ep(14)
-                    })
-                }],
-                loop_start: None
-            };
-            2
-        ],
+                        target: ep(14),
+                    }),
+                }]),
+                loop_start: None,
+            },
+            2,
+        )),
     };
     let effects = BTreeMap::from([
         (CueId::Footstep, ordinary.clone()),
@@ -60,8 +60,8 @@ fn invented_content() -> Content {
         (CueId::Door, door),
     ]);
     let track = TrackContent {
-        phrases: vec![
-            vec![
+        phrases: Vec::from([
+            Vec::from([
                 MusicEvent::Timing {
                     duration: MusicTurns(positive(4)),
                     articulation: Some(Articulation {
@@ -75,20 +75,20 @@ fn invented_content() -> Content {
                     count: positive(2),
                 },
                 MusicEvent::Complete,
-            ],
-            vec![
+            ]),
+            Vec::from([
                 MusicEvent::Ramp {
                     turns: positive(3),
                     target: 10,
                 },
                 MusicEvent::Sustain,
                 MusicEvent::Complete,
-            ],
-        ],
+            ]),
+        ]),
     };
     Content {
         effects,
-        tracks: vec![track.clone(), track],
+        tracks: Vec::from([track.clone(), track]),
     }
 }
 fn invented_song() -> SongState {
@@ -106,7 +106,7 @@ fn invented_song() -> SongState {
         strength: 64,
     };
     SongState {
-        tracks: vec![track.clone(), track],
+        tracks: Vec::from([track.clone(), track]),
         mix: SongMix {
             master: Loudness(25600),
             percussion: 0,
@@ -214,8 +214,10 @@ fn a_frame_completes_at_most_two_turns_of_a_kind() {
 fn restore_refuses_an_overfull_queue() {
     let content = invented_content();
     let mut audio = new_audio();
-    audio.senders[SoundGroup::Action].queue =
-        CueQueue::try_from(VecDeque::from(vec![CueId::Spin; QUEUE_CAPACITY])).expect("full queue");
+    audio.senders[SoundGroup::Action].queue = CueQueue::try_from(VecDeque::from(Vec::from_iter(
+        std::iter::repeat_n(CueId::Spin, QUEUE_CAPACITY),
+    )))
+    .expect("full queue");
     let restored: State = restore(&save(&audio));
     assert_eq!(restored, audio);
     assert_eq!(
@@ -294,14 +296,14 @@ fn restore_effect_pitch_at_saved_boundaries() {
         action.history[0] = ReleaseMemory::Active(positive(2));
         action.playback = Playback::Active {
             cue: CueId::Spin,
-            parts: vec![PartState::Live(LivePart {
+            parts: Vec::from([PartState::Live(LivePart {
                 voice: EffectVoiceId::V7,
                 cursor: 1,
                 instruction: 0,
                 pitch: ep(pitch),
                 fraction: 31,
                 motion: None,
-            })],
+            })]),
         };
         frame::play(&mut audio, &content, &[], one_effect_turn);
         let mut restored = restore_pitch(&audio);
@@ -492,7 +494,7 @@ fn admission_refuses_a_group_without_its_history_or_its_own_cues() {
 }
 #[test]
 fn admission_refuses_live_parts_off_their_clip_or_voices() {
-    let two = |first, second| vec![live(first, 1), live(second, 1)];
+    let two = |first, second| Vec::from([live(first, 1), live(second, 1)]);
     assert_eq!(
         refusal(|audio, content| {
             content.effects.remove(&CueId::Door);

@@ -91,7 +91,7 @@ fn restore(original: HudState) -> HudState {
 
 #[test]
 fn complete_state_round_trips_all_selection_and_power_cases() {
-    let mut cases = vec![Selection::None];
+    let mut cases = Vec::from([Selection::None]);
     let items = enum_map! { _ => () };
     for (item, ()) in items {
         cases.push(Selection::Item(item));

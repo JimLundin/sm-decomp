@@ -273,7 +273,7 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<(Vec<RowId>
             .any(|b| reading.beats(a, b) && reading.beats(b, a))
     });
     let tied: Vec<RowId> =
-        mutual.map_or_else(|| won.iter().map(|r| r.id).collect(), |a| vec![a.id]);
+        mutual.map_or_else(|| won.iter().map(|r| r.id).collect(), |a| Vec::from([a.id]));
     (won.len() > 1 || mutual.is_some()).then(|| {
         let line = format!(
             "{:?} rows {tied:?} are left, e.g. {pose:?} {moment:?}",

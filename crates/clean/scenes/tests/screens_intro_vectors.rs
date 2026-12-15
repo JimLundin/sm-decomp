@@ -734,10 +734,10 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
         })
         .collect();
     let expected = output.encounter.map(|encounter| {
-        vec![match encounter {
+        Vec::from([match encounter {
             Encounter::Start => FlashbackRequest::StartZebesFight,
             Encounter::End => FlashbackRequest::HideFightSamusAndShots,
-        }]
+        }])
     });
     failures.check("encounter", expected.as_ref(), &requests);
     let layouts: Vec<PictureLayout> = report
@@ -752,27 +752,27 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
         })
         .collect();
     let expected = output.picture.map(|picture| {
-        vec![match picture {
+        Vec::from([match picture {
             Picture::Blend => PictureLayout::SplitBlend,
             Picture::Fight => PictureLayout::PlainFight,
             Picture::Scene => PictureLayout::PlainScene,
             Picture::Text => PictureLayout::PlainText,
-        }]
+        }])
     });
     failures.check("picture", expected.as_ref(), &layouts);
     let expected = output.discovery.map(|asked| {
-        vec![match asked {
+        Vec::from([match asked {
             DiscoveryAsked::Start => DiscoveryRequest::StartDiscovery,
             DiscoveryAsked::Finish => DiscoveryRequest::FinishDiscovery,
-        }]
+        }])
     });
     failures.check("discovery", expected.as_ref(), &discovery_requests(report));
     let expected = output.scene_selected.map(|selected| {
-        vec![match selected {
+        Vec::from([match selected {
             Selected::Discovery => ScenePicture::Discovery,
             Selected::Delivery => ScenePicture::Delivery,
             Selected::Examination => ScenePicture::Examination,
-        }]
+        }])
     });
     failures.check("scene selected", expected.as_ref(), &selections(report));
     let lights = happened(report, IntroEvent::FlashingLightsBegin);

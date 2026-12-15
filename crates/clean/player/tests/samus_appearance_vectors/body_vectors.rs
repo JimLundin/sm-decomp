@@ -295,15 +295,15 @@ fn passage_body_vectors() {
     let look = Look(HELD_LOOK.to_owned(), 1).look();
     let piece = Piece(-8, -16, 1, 0, Size::Large, 2, false, false);
     let content = ArtContent {
-        pictures: vec![(
+        pictures: Vec::from([(
             look,
             StepPicture {
                 displacement: ArtDisplacement(0),
-                upper: Some(vec![piece.art()]),
+                upper: Some(Vec::from([piece.art()])),
                 chest: None,
                 lower: None,
             },
-        )],
+        )]),
         half_heights: Vec::new(),
     };
     for vector in &file.passage_body {

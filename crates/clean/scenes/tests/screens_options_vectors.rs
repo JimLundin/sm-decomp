@@ -425,16 +425,16 @@ fn differences(vector: &Vector) -> Vec<String> {
         }
         (Outcome::Played(state, sounds), false, false) => (state, sounds),
         (Outcome::Played(state, _), ..) => {
-            return vec![format!(
+            return Vec::from([format!(
                 "unsupported {unsupported}, begun {}, got the State {state:?}",
                 !not_begun
-            )];
+            )]);
         }
         (Outcome::Unsupported | Outcome::NotBegun, ..) => {
-            return vec![format!(
+            return Vec::from([format!(
                 "unsupported {unsupported}, begun {}, got neither",
                 !not_begun
-            )];
+            )]);
         }
     };
     let observed = observed(state);

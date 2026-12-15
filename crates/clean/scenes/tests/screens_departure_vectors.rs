@@ -212,7 +212,7 @@ fn places(name: Option<PlacesName>) -> ColourEffectsState {
     match name {
         None => ColourEffectsState::all_free(THREE_PLACES),
         Some(PlacesName::LightInPlace3) => ColourEffectsState {
-            places: vec![
+            places: Vec::from([
                 Place::Free,
                 Place::Free,
                 Place::Running(RunningEffect {
@@ -220,7 +220,7 @@ fn places(name: Option<PlacesName>) -> ColourEffectsState {
                     samples_shown: 0,
                     frames_left: 0,
                 }),
-            ],
+            ]),
         },
     }
 }
