@@ -98,41 +98,48 @@ pub(super) fn restore_owner(seed: &mut ProductionSeed) {
     }
 }
 
-pub(super) fn restored_station(scene: &departure::Scene, phase: DepartureScene) -> bool {
-    matches!(
+pub(super) fn restored_station(
+    scene: &departure::Scene,
+    phase: DepartureScene,
+) -> departure::StationHandoff {
+    if matches!(
         (scene, phase),
         (departure::Scene::Station(station), DepartureScene::Station(_))
             if station.scene.stage == ExplosionStage::Complete
-    )
+    ) {
+        departure::StationHandoff::HandedOn
+    } else {
+        departure::StationHandoff::Waiting
+    }
 }
 
 pub(super) fn station_work(
     station: &explosion::State,
-    handed_on: bool,
+    handed_on: departure::StationHandoff,
     continuing: impl FnOnce() -> Result<StationStage, departure::Fault>,
 ) -> Result<SceneReport<player::health::State, Oam>, departure::Fault> {
-    if handed_on {
+    if handed_on == departure::StationHandoff::HandedOn {
         Ok(SceneReport::HandedOff(departure::hands_on(station)))
     } else {
         continuing().map(SceneReport::Station)
     }
 }
 
-pub(super) fn station_handed_on(output: &explosion::Output) -> bool {
+pub(super) fn station_handed_on(output: &explosion::Output) -> departure::StationHandoff {
     let end = if output.events.contains(&SceneEvent::BeginZebesFlight) {
         Some(SceneEnd::ZebesFlightReady)
     } else {
         None
     };
-    hand_on(ModeKind::Station, end) == Some(ModeKind::FlightToZebes)
+    if hand_on(ModeKind::Station, end) == Some(ModeKind::FlightToZebes) {
+        departure::StationHandoff::HandedOn
+    } else {
+        departure::StationHandoff::Waiting
+    }
 }
 
-pub(super) fn load_ask(landing_requested: bool) -> LoadAsk {
-    let end = if landing_requested {
-        Some(SceneEnd::LandingLoadReady)
-    } else {
-        None
-    };
+pub(super) fn load_ask(landing: Option<scenes::zebes::LandingHandoff>) -> LoadAsk {
+    let end = landing.map(|_| SceneEnd::LandingLoadReady);
     if hand_on(ModeKind::FlightToZebes, end) == Some(ModeKind::LandingLoad) {
         LoadAsk::Asked
     } else {

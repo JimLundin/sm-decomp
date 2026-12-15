@@ -106,7 +106,7 @@ pub(crate) fn actual(
                 state.finished,
                 u16::from(state.destination == rooms::NamedStart::LandingSite),
                 run.carry.progress.inventory.supplies.energy_capacity.get(),
-                u16::from(state.japanese_subtitles),
+                u16::from(state.subtitles_enabled()),
                 u16::from(scene.stage == ExplosionStage::Complete),
             ],
         ),

@@ -44,7 +44,7 @@ decisions = 6
 decisions = 25
 
 ["crates/game/src/production/escape_departure.rs"]
-decisions = 14
+decisions = 13
 
 ["crates/game/src/production/hud.rs"]
 decisions = 7
@@ -77,7 +77,7 @@ decisions = 4
 decisions = 4
 
 ["crates/game/src/production/played/departure.rs"]
-decisions = 52
+decisions = 49
 
 ["crates/game/src/production/played/departure/display.rs"]
 decisions = 8
@@ -218,7 +218,7 @@ decisions = 10
 decisions = 3
 
 ["crates/game/src/production/played/zebes.rs"]
-decisions = 25
+decisions = 21
 
 ["crates/game/src/production/ridley.rs"]
 decisions = 6

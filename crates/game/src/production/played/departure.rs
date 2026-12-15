@@ -11,7 +11,6 @@ use scenes::departure::{
     LoaderWork, RandomDraw, SceneReport, StationHandsOn, StationStage, take_cut,
 };
 use scenes::explosion::state::ExplosionStage;
-use scenes::zebes::content::SubtitleChoice;
 use types::DoorwayId;
 use types::Parts;
 
@@ -54,11 +53,11 @@ impl super::State {
             landing_site::AreaMaps {
                 active: landing_site::ExploredMap {
                     cells: super::save_snapshot::explored(&self.hud),
-                    available: self.progress.maps[area].is_known(),
+                    available: self.progress.maps[area].is_known().into(),
                 },
                 crateria: landing_site::ExploredMap {
                     cells: data::map::MapCells::from_bitmap(stored),
-                    available: selected.progress.maps_collected[types::Area::Crateria],
+                    available: selected.progress.maps_collected[types::Area::Crateria].into(),
                 },
             },
         ))
@@ -66,8 +65,11 @@ impl super::State {
 }
 
 #[must_use]
-pub fn entry_door(door: Option<DoorwayId>) -> EntryDoor {
-    door.map_or(EntryDoor::NoDoor, EntryDoor::Entered)
+pub const fn entry_door(door: Option<DoorwayId>) -> EntryDoor {
+    match door {
+        Some(door) => EntryDoor::Entered(door),
+        None => EntryDoor::NoDoor,
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -122,7 +124,14 @@ pub struct Run {
     pub departure: DepartureState,
     pub carry: Carry,
     #[serde(skip)]
-    station_handed_on: bool,
+    station_handed_on: StationHandoff,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum StationHandoff {
+    #[default]
+    Waiting,
+    HandedOn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,7 +156,7 @@ impl Run {
             scene: Scene::Station(Box::new(station)),
             departure,
             carry,
-            station_handed_on: false,
+            station_handed_on: StationHandoff::Waiting,
         }
     }
 
@@ -218,9 +227,11 @@ impl Run {
             .landing
             .advance(
                 destination,
-                &mut sequence,
-                &mut self.carry.video,
-                &content.landing,
+                landing_site::Loader {
+                    random: &mut sequence,
+                    video: &mut self.carry.video,
+                    content: &content.landing,
+                },
                 work,
             )
             .map_err(Fault::Landing)?;
@@ -238,68 +249,37 @@ impl Run {
         rules: Rules,
         cut: &explosion::Cut,
     ) -> Result<ProductionOutputs, Fault> {
-        let finished = matches!(cut, explosion::Cut::Finished { .. });
-        let end = if finished {
-            CutEnd::Finished
-        } else {
-            CutEnd::Unfinished
+        let end = match cut {
+            explosion::Cut::Finished { .. } => CutEnd::Finished,
+            explosion::Cut::Unfinished { .. } => CutEnd::Unfinished,
         };
         let mut departure = self.departure;
+        let frame = zebes::Frame {
+            rules: rules.flight,
+            cut: match end {
+                CutEnd::Finished => zebes::Cut::Finished,
+                CutEnd::Unfinished => zebes::Cut::BorrowedLag,
+            },
+        };
         let (output, draw) = match &mut self.scene {
             Scene::Station(station) => {
-                let report = scene_mode::station_work(station, self.station_handed_on, || {
-                    station_stage(station.scene.stage)
-                })?;
-                let setup = report == SceneReport::Station(StationStage::Setup);
-                match take_cut(&mut departure, DepartureCut::Scene(end, report)) {
-                    CutTaken::Station(draw) => {
-                        if setup {
-                            display::opening(
-                                &mut self.carry.video,
-                                scenes::zebes::ZebesView::ShipAndSprites,
-                            );
-                        }
-                        let out = self.carry.station_cut(content, rules, station, cut)?;
-                        self.station_handed_on = scene_mode::station_handed_on(&out);
-                        (ProductionOutputs::Explosion(Box::new(out)), draw)
-                    }
-                    CutTaken::FlightStarts(start, draw) => {
-                        display::opening(
-                            &mut self.carry.video,
-                            scenes::zebes::ZebesView::MosaicPage,
-                        );
-                        let mut flight = flight(start);
-                        flight.validate(&content.flight).map_err(Fault::Flight)?;
-                        let out = self.carry.flight_cut(
-                            &content.flight,
-                            rules.flight,
-                            &mut flight,
-                            finished,
-                        )?;
-                        if out.scene.requests.handoff.is_some() {
-                            return Err(Fault::Timing);
-                        }
-                        self.scene = Scene::Flight(Box::new(flight));
-                        self.station_handed_on = false;
-                        (ProductionOutputs::Zebes(Box::new(out)), draw)
-                    }
-                    CutTaken::Flight(_)
-                    | CutTaken::LoaderOpens(_)
-                    | CutTaken::LoaderContinues
-                    | CutTaken::Refused => return Err(Fault::Timing),
-                }
+                let report = station_report(station, self.station_handed_on)?;
+                let opening = station_opening(&report);
+                let taken = take_cut(&mut departure, DepartureCut::Scene(end, report));
+                self.station_taken(
+                    content,
+                    rules.station,
+                    StationCut {
+                        taken,
+                        cut,
+                        opening,
+                        flight_frame: frame,
+                    },
+                )?
             }
             Scene::Flight(flight) => {
-                let out = self
-                    .carry
-                    .flight_cut(&content.flight, rules.flight, flight, finished)?;
-                let ask = scene_mode::load_ask(out.scene.requests.handoff.is_some());
-                let report = SceneReport::Flight(ask);
-                let CutTaken::Flight(draw) =
-                    take_cut(&mut departure, DepartureCut::Scene(end, report))
-                else {
-                    return Err(Fault::Timing);
-                };
+                let out = self.carry.flight_cut(&content.flight, flight, frame)?;
+                let draw = flight_taken(&mut departure, end, &out)?;
                 (ProductionOutputs::Zebes(Box::new(out)), draw)
             }
         };
@@ -307,15 +287,92 @@ impl Run {
             self.carry.draw();
         }
         self.departure = departure;
-        if finished {
+        if end == CutEnd::Finished {
             self.carry.publication = self.carry.video.committed;
         }
         Ok(output)
+    }
+
+    fn station_taken(
+        &mut self,
+        content: &Content,
+        rules: explosion::Rules,
+        frame: StationCut<'_>,
+    ) -> Result<(ProductionOutputs, RandomDraw), Fault> {
+        let Scene::Station(station) = &mut self.scene else {
+            return Err(Fault::Timing);
+        };
+        match frame.taken {
+            CutTaken::Station(draw) => {
+                open_view(&mut self.carry.video, frame.opening);
+                let out = station
+                    .advance(&content.station, rules, frame.cut)
+                    .map_err(Fault::Station)?;
+                self.carry.publish_station(station, &out, frame.cut)?;
+                self.station_handed_on = scene_mode::station_handed_on(&out);
+                Ok((ProductionOutputs::Explosion(Box::new(out)), draw))
+            }
+            CutTaken::FlightStarts(start, draw) => {
+                let (flight, out) =
+                    self.carry
+                        .start_flight(&content.flight, start, frame.flight_frame)?;
+                self.scene = Scene::Flight(Box::new(flight));
+                self.station_handed_on = StationHandoff::Waiting;
+                Ok((ProductionOutputs::Zebes(Box::new(out)), draw))
+            }
+            CutTaken::Flight(_)
+            | CutTaken::LoaderOpens(_)
+            | CutTaken::LoaderContinues
+            | CutTaken::Refused => Err(Fault::Timing),
+        }
     }
 }
 
 type DepartureCut = scenes::departure::DepartureCut<player::health::State, Oam>;
 type Taken = CutTaken<player::health::State, Oam>;
+
+struct StationCut<'a> {
+    taken: Taken,
+    cut: &'a explosion::Cut,
+    opening: Option<scenes::zebes::ZebesView>,
+    flight_frame: zebes::Frame,
+}
+
+fn station_report(
+    station: &explosion::State,
+    handoff: StationHandoff,
+) -> Result<SceneReport<player::health::State, Oam>, Fault> {
+    scene_mode::station_work(station, handoff, || station_stage(station.scene.stage))
+}
+
+const fn station_opening(
+    report: &SceneReport<player::health::State, Oam>,
+) -> Option<scenes::zebes::ZebesView> {
+    if matches!(report, SceneReport::Station(StationStage::Setup)) {
+        Some(scenes::zebes::ZebesView::ShipAndSprites)
+    } else {
+        None
+    }
+}
+
+fn open_view(video: &mut Video, opening: Option<scenes::zebes::ZebesView>) {
+    if let Some(view) = opening {
+        display::opening(video, view);
+    }
+}
+
+fn flight_taken(
+    departure: &mut DepartureState,
+    end: CutEnd,
+    out: &zebes::Output,
+) -> Result<RandomDraw, Fault> {
+    let ask = scene_mode::load_ask(out.scene.requests.handoff);
+    let report = SceneReport::Flight(ask);
+    let CutTaken::Flight(draw) = take_cut(departure, DepartureCut::Scene(end, report)) else {
+        return Err(Fault::Timing);
+    };
+    Ok(draw)
+}
 
 const fn station_stage(stage: ExplosionStage) -> Result<StationStage, Fault> {
     Ok(match stage {
@@ -338,11 +395,7 @@ pub(in crate::production) fn hands_on(
         run: InheritedRun {
             finished: FinishedPasses(station.finished),
             health: station.health,
-            subtitles: if station.japanese_subtitles {
-                SubtitleChoice::WithJapanese
-            } else {
-                SubtitleChoice::EnglishOnly
-            },
+            subtitles: station.japanese_subtitles.0,
             palette: Box::new(station.colours.palette.clone()),
             sprites: station.oam,
             places: station.colours.effects.clone(),
@@ -354,62 +407,69 @@ pub(in crate::production) fn hands_on(
 fn flight(start: FlightStart<player::health::State, Oam>) -> zebes::State {
     let FlightStart { run, destination } = start;
     zebes::State::start(
-        run.finished.0,
-        run.health,
-        zebes::Colours {
-            palette: *run.palette,
-            effects: run.places,
+        zebes::SceneSeed {
+            finished: run.finished.0,
+            health: run.health,
+            colours: zebes::Colours {
+                palette: *run.palette,
+                effects: run.places,
+            },
+            oam: run.sprites,
+            subtitles: run.subtitles,
         },
-        run.sprites,
-        run.subtitles,
         destination,
     )
 }
 
 impl Carry {
-    fn station_cut(
+    fn publish_station(
         &mut self,
-        content: &Content,
-        rules: Rules,
-        station: &mut explosion::State,
+        station: &explosion::State,
+        out: &explosion::Output,
         cut: &explosion::Cut,
-    ) -> Result<explosion::Output, Fault> {
-        let out = station
-            .advance(&content.station, rules.station, cut)
-            .map_err(Fault::Station)?;
+    ) -> Result<(), Fault> {
         for page in &out.pages {
             self.station_page(page)?;
         }
         if matches!(cut, explosion::Cut::Finished { .. }) {
-            display::station(&mut self.video, station, &out);
+            display::station(&mut self.video, station, out);
         }
-        Ok(out)
+        Ok(())
+    }
+
+    fn start_flight(
+        &mut self,
+        content: &data::assets::zebes::Zebes,
+        start: FlightStart<player::health::State, Oam>,
+        frame: zebes::Frame,
+    ) -> Result<(zebes::State, zebes::Output), Fault> {
+        display::opening(&mut self.video, scenes::zebes::ZebesView::MosaicPage);
+        let mut flight = flight(start);
+        flight.validate(content).map_err(Fault::Flight)?;
+        let out = self.flight_cut(content, &mut flight, frame)?;
+        if out.scene.requests.handoff.is_some() {
+            return Err(Fault::Timing);
+        }
+        Ok((flight, out))
     }
 
     fn flight_cut(
         &mut self,
         content: &data::assets::zebes::Zebes,
-        rules: zebes::Rules,
         flight: &mut zebes::State,
-        finished: bool,
+        frame: zebes::Frame,
     ) -> Result<zebes::Output, Fault> {
-        let advance = if finished {
-            zebes::Cut::Finished
-        } else {
-            zebes::Cut::BorrowedLag
-        };
         let out = flight
             .advance(
                 content,
-                rules,
-                advance,
+                frame,
                 self.progress.inventory.supplies.energy_capacity,
             )
             .map_err(Fault::Flight)?;
         if let Some(pages) = &out.pages {
             pages.install(&mut self.video.memory.vram);
         }
-        if finished {
+        if frame.cut.finished() {
             display::flight(&mut self.video, flight, &out);
         }
         Ok(out)
@@ -429,56 +489,28 @@ impl Carry {
                 graphics,
                 sprites,
             } => {
-                let words = self
-                    .video
-                    .memory
-                    .vram
-                    .get_mut(..map.len())
-                    .ok_or(Fault::Drawing)?;
-                if words.len() != graphics.len() || !sprites.len().is_multiple_of(2) {
-                    return Err(Fault::Drawing);
-                }
-                for ((word, &map), &tile) in words.iter_mut().zip(map).zip(graphics) {
-                    *word = u16::from_le_bytes([map, tile]);
-                }
-                let words = self
-                    .video
-                    .memory
-                    .vram
-                    .get_mut(0x6000..)
-                    .ok_or(Fault::Drawing)?;
-                if words.len() != sprites.len() / 2 {
-                    return Err(Fault::Drawing);
-                }
-                for (word, &pair) in words.iter_mut().zip(sprites.as_chunks::<2>().0) {
-                    *word = u16::from_le_bytes(pair);
-                }
+                crate::exact::art::station_pages(
+                    &mut self.video.memory.vram,
+                    map,
+                    graphics,
+                    sprites,
+                )
+                .ok_or(Fault::Drawing)?;
                 self.landing
                     .pending_shadow()
                     .ok_or(Fault::Drawing)?
                     .bg2
                     .fill(0x002f);
             }
-            explosion::Pages::Ship(region, map) => self.low_map(
+            explosion::Pages::Ship(region, map) => crate::exact::art::station_map(
+                &mut self.video.memory.vram,
                 match region {
                     scenes::explosion::MapRegion::Upper => 0,
                     scenes::explosion::MapRegion::Lower => 0x300,
                 },
                 map,
-            )?,
-        }
-        Ok(())
-    }
-
-    fn low_map(&mut self, start: usize, map: &[u8]) -> Result<(), Fault> {
-        let words = self
-            .video
-            .memory
-            .vram
-            .get_mut(start..start.saturating_add(map.len()))
-            .ok_or(Fault::Drawing)?;
-        for (word, &cell) in words.iter_mut().zip(map) {
-            *word = (*word & 0xff00) | u16::from(cell);
+            )
+            .ok_or(Fault::Drawing)?,
         }
         Ok(())
     }

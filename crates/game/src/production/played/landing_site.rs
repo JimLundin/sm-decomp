@@ -8,7 +8,8 @@ use enum_map::EnumMap;
 use rooms::NamedStart;
 use rooms::landing_load::{
     Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
-    MAP_CELLS, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection, UploadContent,
+    MAP_CELLS, MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection,
+    UploadContent,
 };
 use shared_random::RandomSequence;
 use types::WholeEnergy;
@@ -19,10 +20,19 @@ use crate::exact::direct_dma::{self, Transfer, TransferPosition};
 use crate::exact::landing_load;
 use crate::state::video::{Registers, Video};
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExploredMap {
     pub cells: MapCells,
-    pub available: bool,
+    pub available: MapAvailability,
+}
+
+impl Default for ExploredMap {
+    fn default() -> Self {
+        Self {
+            cells: MapCells::default(),
+            available: MapAvailability::Unmapped,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -50,11 +60,10 @@ pub enum Phase {
     Ready,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct VideoControl {
-    pub auto_read: bool,
-    pub interrupts_off: bool,
-    pub fast_rom: bool,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VideoControl {
+    Carried,
+    Loading,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -93,68 +102,50 @@ pub enum Fault {
     Carried,
 }
 
+pub(super) struct Loader<'a> {
+    pub random: &'a mut RandomSequence,
+    pub video: &'a mut Video,
+    pub content: &'a Graphics,
+}
+
 impl State {
     #[must_use]
     pub fn new(area: Area, maps: AreaMaps, shadow: ShadowTilemaps) -> Self {
         Self::Pending(Box::new(Carried { area, maps, shadow }))
     }
 
-    pub fn advance(
+    pub(super) fn advance(
         &mut self,
         destination: NamedStart,
-        random: &mut RandomSequence,
-        video: &mut Video,
-        content: &Graphics,
+        loader: Loader<'_>,
         work: Work,
     ) -> Result<(), Fault> {
         match work {
             Work::Hold => Ok(()),
-            Work::Open(position) => self.open(destination, random, video, content, position),
-            Work::Transfer(position) => {
-                let Self::Begun(begun) = self else {
-                    return Err(Fault::Work);
-                };
-                let mut load = begun.load.clone();
-                let mut transfer = begun.transfer;
-                let bytes = position
-                    .accepted()
-                    .checked_sub(transfer.accepted)
-                    .ok_or(Fault::Dma(direct_dma::Fault::Position))?;
-                progress(&mut load, content, bytes)?;
-                transfer
-                    .advance(&mut video.memory.vram, &content.sprites, position)
-                    .map_err(Fault::Dma)?;
-                project(video, &transfer);
-                begun.load = load;
-                begun.transfer = transfer;
-                Ok(())
-            }
-            Work::Drain => {
-                let Self::Begun(begun) = self else {
-                    return Err(Fault::Work);
-                };
-                let mut load = begun.load.clone();
-                if rooms::landing_load::drain(&mut load) != Progress::Ready {
-                    return Err(Fault::Work);
-                }
-                let mut transfer = begun.transfer;
-                transfer.drain(&mut video.memory.vram).map_err(Fault::Dma)?;
-                project(video, &transfer);
-                begun.load = load;
-                begun.transfer = transfer;
-                Ok(())
-            }
+            Work::Open(position) => self.open(destination, loader, position),
+            Work::Transfer(position) => self.begun()?.transfer(loader, position),
+            Work::Drain => self.begun()?.drain(loader.video),
         }
+    }
+
+    fn begun(&mut self) -> Result<&mut Begun, Fault> {
+        let Self::Begun(begun) = self else {
+            return Err(Fault::Work);
+        };
+        Ok(begun)
     }
 
     fn open(
         &mut self,
         destination: NamedStart,
-        random: &mut RandomSequence,
-        video: &mut Video,
-        content: &Graphics,
+        loader: Loader<'_>,
         position: TransferPosition,
     ) -> Result<(), Fault> {
+        let Loader {
+            random,
+            video,
+            content,
+        } = loader;
         if content.background.len() != 4096 {
             return Err(Fault::Content);
         }
@@ -252,7 +243,7 @@ impl State {
                 Some(AreaMaps {
                     active: ExploredMap {
                         cells: landing_load::cells(&explored.explored)?,
-                        available: explored.available.into(),
+                        available: explored.available,
                     },
                     crateria: begun.crateria,
                 })
@@ -303,17 +294,42 @@ impl State {
     #[must_use]
     pub const fn control(&self) -> VideoControl {
         match self {
-            Self::Pending(_) => VideoControl {
-                auto_read: false,
-                interrupts_off: false,
-                fast_rom: false,
-            },
-            Self::Begun(_) => VideoControl {
-                auto_read: true,
-                interrupts_off: true,
-                fast_rom: true,
-            },
+            Self::Pending(_) => VideoControl::Carried,
+            Self::Begun(_) => VideoControl::Loading,
         }
+    }
+}
+
+impl Begun {
+    fn transfer(&mut self, loader: Loader<'_>, position: TransferPosition) -> Result<(), Fault> {
+        let Loader { video, content, .. } = loader;
+        let mut load = self.load.clone();
+        let mut transfer = self.transfer;
+        let bytes = position
+            .accepted()
+            .checked_sub(transfer.accepted)
+            .ok_or(Fault::Dma(direct_dma::Fault::Position))?;
+        progress(&mut load, content, bytes)?;
+        transfer
+            .advance(&mut video.memory.vram, &content.sprites, position)
+            .map_err(Fault::Dma)?;
+        project(video, &transfer);
+        self.load = load;
+        self.transfer = transfer;
+        Ok(())
+    }
+
+    fn drain(&mut self, video: &mut Video) -> Result<(), Fault> {
+        let mut load = self.load.clone();
+        if rooms::landing_load::drain(&mut load) != Progress::Ready {
+            return Err(Fault::Work);
+        }
+        let mut transfer = self.transfer;
+        transfer.drain(&mut video.memory.vram).map_err(Fault::Dma)?;
+        project(video, &transfer);
+        self.load = load;
+        self.transfer = transfer;
+        Ok(())
     }
 }
 
@@ -387,7 +403,7 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
 fn explored(map: &ExploredMap) -> ModelMap {
     ModelMap {
         explored: landing_load::squares(&map.cells),
-        available: map.available.into(),
+        available: map.available,
     }
 }
 
@@ -450,9 +466,11 @@ impl Run {
         };
         self.loader.advance(
             NamedStart::LandingSite,
-            &mut random,
-            &mut self.video,
-            content,
+            Loader {
+                random: &mut random,
+                video: &mut self.video,
+                content,
+            },
             work,
         )?;
         self.random = random.number.0;

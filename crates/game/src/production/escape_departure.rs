@@ -1,4 +1,4 @@
-use super::played::{departure, explosion, landing_site};
+use super::played::{departure, explosion, landing_site, zebes};
 use super::scene_mode;
 use super::{
     AdmissionFault, ProductionFault, ProductionOutputs, Unsupported, blackout, save_files,
@@ -6,7 +6,6 @@ use super::{
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
 use rooms::NamedStart;
-use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
 use session::mode::{ModeKind, SceneEnd};
 
@@ -125,15 +124,17 @@ impl Shaft {
             return Err(departure::Fault::Station(explosion::Fault::State));
         }
         let station = explosion::State::start(
-            run.finished.0,
-            receipt.health,
-            run.destination,
-            run.subtitles == SubtitleChoice::WithJapanese,
-            super::played::zebes::Colours {
-                palette: run.colours.clone(),
-                effects: render::colour_effects::ColourEffectsState::all_free(effects.places),
+            zebes::SceneSeed {
+                finished: run.finished.0,
+                health: receipt.health,
+                subtitles: run.subtitles,
+                colours: zebes::Colours {
+                    palette: run.colours.clone(),
+                    effects: render::colour_effects::ColourEffectsState::all_free(effects.places),
+                },
+                oam: receipt.oam,
             },
-            receipt.oam,
+            run.destination,
         );
         let video = std::mem::take(&mut self.blackout.video);
         let carry = departure::Carry {

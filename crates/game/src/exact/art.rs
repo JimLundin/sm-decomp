@@ -43,3 +43,34 @@ fn row_planes(row: [u8; TILE_SIDE]) -> [u8; 4] {
     }
     planes
 }
+
+pub(crate) fn station_pages(
+    vram: &mut [u16],
+    map: &[u8],
+    graphics: &[u8],
+    sprites: &[u8],
+) -> Option<()> {
+    let words = vram.get_mut(..map.len())?;
+    if words.len() != graphics.len() || !sprites.len().is_multiple_of(2) {
+        return None;
+    }
+    for ((word, &map), &tile) in words.iter_mut().zip(map).zip(graphics) {
+        *word = u16::from_le_bytes([map, tile]);
+    }
+    let words = vram.get_mut(0x6000..)?;
+    if words.len() != sprites.len() / 2 {
+        return None;
+    }
+    for (word, &pair) in words.iter_mut().zip(sprites.as_chunks::<2>().0) {
+        *word = u16::from_le_bytes(pair);
+    }
+    Some(())
+}
+
+pub(crate) fn station_map(vram: &mut [u16], start: usize, map: &[u8]) -> Option<()> {
+    let words = vram.get_mut(start..start.saturating_add(map.len()))?;
+    for (word, &cell) in words.iter_mut().zip(map) {
+        *word = (*word & 0xff00) | u16::from(cell);
+    }
+    Some(())
+}

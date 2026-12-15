@@ -13,13 +13,19 @@ impl Cut {
     }
 }
 
-pub fn step(
+#[derive(Clone, Copy)]
+pub(crate) struct Presentation {
+    pub rules: Rules,
+    pub subtitles: SubtitleChoice,
+}
+
+pub(crate) fn step(
     state: &mut ZebesState,
     scene: &ZebesScene,
-    rules: Rules,
-    subtitles: SubtitleChoice,
+    presentation: Presentation,
     cut: Cut,
 ) -> ZebesReport {
+    let Presentation { rules, subtitles } = presentation;
     let held;
     let advance = match cut {
         Cut::Finished => FrameAdvance::Finished { rules, subtitles },

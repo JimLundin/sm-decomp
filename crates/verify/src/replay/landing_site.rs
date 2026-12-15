@@ -304,7 +304,7 @@ fn map(record: &FrameRecord, cells: usize, flag: usize) -> Result<ExploredMap, O
         .ok_or_else(|| data_failure(Some(record.index), "landing explored map"))?;
     Ok(ExploredMap {
         cells: MapCells::from_bitmap(bitmap),
-        available: byte(record, flag)? != 0,
+        available: (byte(record, flag)? != 0).into(),
     })
 }
 
@@ -424,13 +424,10 @@ fn setup_bytes(registers: &Registers) -> Vec<u8> {
 }
 
 pub(crate) fn display_mirrors(batch: &NmiBatch, control: VideoControl) -> Vec<u8> {
+    let loading = control == VideoControl::Loading;
     setup_bytes(&batch.registers)
         .into_iter()
-        .chain([
-            u8::from(control.auto_read),
-            u8::from(!control.interrupts_off),
-            u8::from(control.fast_rom),
-        ])
+        .chain([u8::from(loading), u8::from(!loading), u8::from(loading)])
         .chain(batch.sprites.0.to_le_bytes())
         .chain(batch.fixed_colour.map(|write| write.0))
         .collect()
@@ -471,9 +468,9 @@ fn map_bytes(active: &ExploredMap, crateria: &ExploredMap) -> Vec<u8> {
         .cells
         .to_bitmap()
         .into_iter()
-        .chain([u8::from(active.available)])
+        .chain([u8::from(bool::from(active.available))])
         .chain(crateria.cells.to_bitmap())
-        .chain([u8::from(crateria.available)])
+        .chain([u8::from(bool::from(crateria.available))])
         .collect()
 }
 

@@ -36,8 +36,7 @@
 "type ClockSprite" = { "5" = 1 }
 
 ["crates/game/src/production/played/departure.rs"]
-"impl Carry::fn low_map" = { "0xff00" = 1 }
-"impl Carry::fn station_page" = { "0x002f" = 1, "0x300" = 1, "0x6000" = 1, "2" = 3 }
+"impl Carry::fn station_page" = { "0x002f" = 1, "0x300" = 1 }
 
 ["crates/game/src/production/played/departure/display.rs"]
 "fn flight" = { "0x20" = 1, "0x40" = 1, "0x80" = 1, "4" = 1 }
@@ -120,7 +119,7 @@
 
 ["crates/game/src/production/played/zebes.rs"]
 "impl Pages::fn install" = { "0x5c00" = 1, "0x6000" = 1 }
-"impl State::fn draw" = { "224" = 2, "32" = 1, "384" = 1, "8" = 1 }
+"impl State::fn draw" = { "8" = 1 }
 
 ["crates/game/src/production/ridley.rs"]
 "fn flyby_content" = { "2" = 1 }

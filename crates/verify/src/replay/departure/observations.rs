@@ -333,7 +333,7 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
             u16::from(s.scene.stage == scenes::explosion::state::ExplosionStage::Complete),
             s.finished,
             crate::replay::zebes::destination_word(s.destination)?,
-            s.japanese_subtitles,
+            s.subtitles_enabled(),
             &s.health,
         ),
         Scene::Flight(s) => {
