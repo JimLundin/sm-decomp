@@ -25,7 +25,11 @@ from sm_tools.repository.core.data import (
     Stretch,
 )
 from sm_tools.repository.core.progress import measure, stretch_gap
-from sm_tools.repository.shell.progress import read_admitted, read_progress
+from sm_tools.repository.shell.progress import (
+    read_admitted,
+    read_movie,
+    read_progress,
+)
 from sm_tools.shell.checkout import ROOT
 lazy from sm_tools.repository.core.data import FrameSpan
 
@@ -272,7 +276,9 @@ def frontier(runs: Sequence[PlayedRun], admitted: Sequence[Admitted]) -> str:
         stretches=three(),
         runs=runs,
     )
-    return frontier_markdown(progress, admitted=admitted)
+    return frontier_markdown(
+        progress, admitted=admitted, movie_frames=1500, category="any%"
+    )
 
 
 def stopped(cut: int) -> PlayedRun:
@@ -322,6 +328,15 @@ def test_the_headline_shows_both_figures_and_each_borrowed_input() -> None:
     assert "a field" not in page
 
 
+def test_full_movie_frontier_counts_beyond_the_milestone() -> None:
+    page = frontier(FrozenList((from_power_on(600),)), FrozenList())
+    assert "**400 of 400** cuts held from power-on" in page
+    assert (
+        "**600 of 1,500** consecutive frames from power-on in the full any% movie (40.0%)"
+        in page
+    )
+
+
 def test_a_run_that_borrows_nothing_shows_the_figures_equal() -> None:
     page = frontier(FrozenList((stopped(151),)), FrozenList((MASKED,)))
     assert "- **150 of 400** cuts held from power-on\n" in page
@@ -344,7 +359,13 @@ def test_the_headline_without_a_stop() -> None:
 def test_the_committed_headline_names_the_milestone_and_its_borrowing() -> None:
     progress = read_progress(ROOT)
     admitted = read_admitted(ROOT)
-    page = frontier_markdown(progress, admitted=admitted)
+    movie = read_movie(ROOT, progress.movie)
+    page = frontier_markdown(
+        progress,
+        admitted=admitted,
+        movie_frames=movie.get("frames"),
+        category=movie.get("category"),
+    )
     assert page.startswith(f"### {progress.name}\n")
     held = progress.from_power_on
     assert (
@@ -355,7 +376,7 @@ def test_the_committed_headline_names_the_milestone_and_its_borrowing() -> None:
     )
     alone = 0 if borrowed else held
     assert f"**{alone:,} of {progress.total:,}** cuts held" in page
-    assert page.count("\n- ") == 2 + len(borrowed)
+    assert page.count("\n- ") == 3 + len(borrowed)
 
 
 def timeline(

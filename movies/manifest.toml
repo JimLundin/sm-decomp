@@ -1,6 +1,7 @@
 schema_version = 1
 
 [[movies]]
+id = "any"
 author = "Sniq"
 category = "any%"
 download = "https://tasvideos.org/3653M?handler=Download"
@@ -17,6 +18,7 @@ input_poll_log_sha256 = "a666af4e5a0cee35cc8d6dbe089e6370441ca29e5c26707841ae89e
 lag_logger_sha256 = "5c69b398e159c4efcbfa4ae5c7ad79f730fc593ec854da7581e0e33d7ef1fc68"
 
 [[movies]]
+id = "low"
 author = "Sniq"
 category = "low% (13%)"
 download = "https://tasvideos.org/3273M?handler=Download"
@@ -29,6 +31,7 @@ sha256 = "1d217bb073309ae44ea3d972c5ec3201be0ec434c60f034e1e958f94fd1bcda8"
 submission = "https://tasvideos.org/5291S"
 
 [[movies]]
+id = "100"
 author = "Sniq"
 category = "100%"
 download = "https://tasvideos.org/4010M?handler=Download"
@@ -41,6 +44,7 @@ sha256 = "1bd065d89b70c16efb6f9276e82b1c07fd57ec40095f030cc6efe6663458929c"
 submission = "https://tasvideos.org/6381S"
 
 [[movies]]
+id = "spore"
 author = "nymx & Sniq"
 category = "Spore Spawn RTA"
 download = "https://tasvideos.org/4481S?handler=Download"

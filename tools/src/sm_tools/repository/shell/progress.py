@@ -12,6 +12,7 @@ from sm_tools.repository.core.progress import (
 )
 from sm_tools.shell.repository_data import (
     Domains,
+    MovieManifest,
     MovieProgress,
     MovieSeeds,
     RepositoryDataError,
@@ -23,7 +24,7 @@ from sm_tools.shell.repository_data import (
 )
 lazy from sm_tools.repository.core.data import Admitted, Milestone
 lazy from sm_tools.repository.core.progress import Owned, Progress, Tagged
-lazy from sm_tools.shell.repository_data import RoomSeedRow
+lazy from sm_tools.shell.repository_data import MovieRow, RoomSeedRow
 
 MOVIE_PROGRESS: Final = "scenarios/replay/movie-progress.toml"
 
@@ -53,6 +54,17 @@ def _end_frame(root: Path, *, milestone: Milestone) -> int:
         message = f"{path}: missing seed {milestone.ends}"
         raise RepositoryDataError(message=message)
     return frame
+
+
+def read_movie(root: Path, movie: str) -> MovieRow:
+    path = root / "movies/manifest.toml"
+    rows = read(path, schema=MovieManifest).get("movies")
+    match FrozenList(row for row in rows if row.get("id") == movie):
+        case [row]:
+            return row
+        case matches:
+            message = f"{path}: expected one movie with id {movie!r}, found {len(matches)}"
+            raise RepositoryDataError(message=message)
 
 
 def read_progress(root: Path) -> Progress:
