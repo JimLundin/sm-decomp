@@ -50,7 +50,11 @@ fn input(wram: &[u8], content: &movement::Content) -> Result<Opportunity, Outcom
         samus: inputs,
         getaway: GetawayInputs {
             view_left: Wrapping(field(wram, "front layer view left", 0x0911)?),
-            pass: (flying && picture_cursor == 2 * 104).then_some(GetawayPass),
+            pass: if flying && picture_cursor == 2 * 104 {
+                Some(GetawayPass)
+            } else {
+                None
+            },
             slowdown,
             carry,
         },
@@ -142,16 +146,24 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
     })
 }
 
+fn older_pose(pose: Option<player::pose::Pose>) -> Observation {
+    let Some(pose) = pose else {
+        return Observation {
+            field: OLDER.to_owned(),
+            bytes: Vec::new(),
+        };
+    };
+    movement::pose_observation(OLDER, pose)
+}
+
 fn actual(
     state: &player::State,
     content: &appearance::Content,
     radius: types::Radius,
 ) -> Vec<Observation> {
     let her = &state.movement;
-    let speed = her
-        .getaway
-        .downward_speed()
-        .unwrap_or_else(|| her.vertical.speed.size());
+    let falling = her.vertical.speed.size();
+    let speed = her.getaway.downward_speed().unwrap_or(falling);
     let mut fields = vec![
         phase(her.getaway),
         movement::movement_pose(her.pose),
@@ -161,13 +173,7 @@ fn actual(
         Observation::quantity("movement.vertical_speed", i64::from(speed.0)),
     ];
     fields.push(movement::pose_observation(LATEST, her.choices.latest));
-    fields.push(her.choices.before.map_or_else(
-        || Observation {
-            field: OLDER.to_owned(),
-            bytes: Vec::new(),
-        },
-        |pose| movement::pose_observation(OLDER, pose),
-    ));
+    fields.push(older_pose(her.choices.before));
     fields.extend(body_fields(radius.x.0, radius.y.0));
     fields.extend(appearance_fields(appearance::actual(
         &state.appearance,
@@ -191,6 +197,17 @@ fn advance(
             dependency: format!("scoped getaway {}", crate::replay::failure_text(&fault)),
         },
     )
+}
+
+fn checkpoint_matches(
+    cut: u64,
+    (restored, live): (&player::State, &player::State),
+    (output, publication): (&player::movement::Outcome, &player::movement::Outcome),
+) -> Result<(), Outcome> {
+    if restored != live || output != publication {
+        return Err(Outcome::CheckpointFailure { cut });
+    }
+    Ok(())
 }
 
 pub(in crate::replay) fn run(
@@ -246,10 +263,7 @@ pub(in crate::replay) fn run(
             result.record(&expected, &null, cut)?;
             restored.check(prior, saved, |_, continuation| {
                 let output = advance(continuation, &input, content, cut)?;
-                if *continuation != state || output != publication {
-                    return Err(Outcome::CheckpointFailure { cut });
-                }
-                Ok(())
+                checkpoint_matches(cut, (continuation, &state), (&output, &publication))
             })
         },
     )?;

@@ -161,25 +161,26 @@ fn check(end: End) {
         End::FinalRoomWork => assert_eq!(compared.len(), 4_997),
         End::FirstCarry => assert_eq!(compared.len(), 253),
     }
-    for case in fixture.case {
-        for span in case.spans {
-            let row_start = bounds[span.row.as_str()].0;
-            let first_cut = row_start.checked_add(span.cuts[0]).unwrap();
-            if first_cut <= last {
-                let held_end = span.cuts[1].min(last.checked_sub(row_start).unwrap());
-                tests::diagnostic(format_args!(
-                    "{} {} cuts {}..={}{}",
-                    case.id,
-                    span.row,
-                    span.cuts[0],
-                    held_end,
-                    if held_end == span.cuts[1] {
-                        ""
-                    } else {
-                        " (partial)"
-                    },
-                ));
-            }
+    let spans = fixture
+        .case
+        .iter()
+        .flat_map(|case| case.spans.iter().map(move |span| (&case.id, span)));
+    for (id, span) in spans {
+        let row_start = bounds[span.row.as_str()].0;
+        let first_cut = row_start.checked_add(span.cuts[0]).unwrap();
+        if first_cut > last {
+            continue;
         }
+        let last_cut = last.checked_sub(row_start).unwrap();
+        let held_end = span.cuts[1].min(last_cut);
+        let label = if held_end == span.cuts[1] {
+            ""
+        } else {
+            " (partial)"
+        };
+        tests::diagnostic(format_args!(
+            "{} {} cuts {}..={}{}",
+            id, span.row, span.cuts[0], held_end, label,
+        ));
     }
 }

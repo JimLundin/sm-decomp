@@ -35,26 +35,34 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
             assert!(prepared_retained, "prepared OAM at cut {cut}");
         }
         if cut >= 192 {
-            let physical_matches = video
-                .memory
-                .cgram
-                .iter()
-                .zip(current.cgram.iter())
-                .enumerate()
-                .all(|(slot, (actual, &expected))| !colours::shown(slot) || actual.0 == expected);
-            let prepared_matches = video
-                .batch
-                .cgram
-                .iter()
-                .zip(current.wram[0xc000..0xc200].as_chunks::<2>().0)
-                .enumerate()
-                .all(|(slot, (actual, expected))| {
-                    !colours::shown(slot) || actual.0 == u16::from_le_bytes(*expected)
-                });
-            assert!(physical_matches, "physical CGRAM at cut {cut}");
-            assert!(prepared_matches, "prepared CGRAM at cut {cut}");
+            assert_room_palette(cut, video, &current);
         }
         controller = controller.read(current.pad.0, polled(&current));
         previous = current;
     }
+}
+
+fn assert_room_palette(
+    cut: u64,
+    video: &game::state::video::Video,
+    current: &oracle_record::FrameRecord,
+) {
+    let physical_matches = video
+        .memory
+        .cgram
+        .iter()
+        .zip(current.cgram.iter())
+        .enumerate()
+        .all(|(slot, (actual, &expected))| !colours::shown(slot) || actual.0 == expected);
+    let prepared_matches = video
+        .batch
+        .cgram
+        .iter()
+        .zip(current.wram[0xc000..0xc200].as_chunks::<2>().0)
+        .enumerate()
+        .all(|(slot, (actual, expected))| {
+            !colours::shown(slot) || actual.0 == u16::from_le_bytes(*expected)
+        });
+    assert!(physical_matches, "physical CGRAM at cut {cut}");
+    assert!(prepared_matches, "prepared CGRAM at cut {cut}");
 }
