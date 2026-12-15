@@ -24,7 +24,7 @@ pub struct Burst {
 
 /// The program family of an effect clip: each show is a figure held for whole turns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EffectFigures {}
+enum EffectFigures {}
 
 impl program::Family for EffectFigures {
     type Shows = FigureId;
@@ -61,16 +61,6 @@ impl EffectClip {
             .chain(rest)
             .map(|(shows, hold)| Step::Show { shows, hold });
         Self(Program(shows.chain([Step::End]).collect()))
-    }
-
-    /// Mounts a program only when it has the clip's shape.
-    #[must_use]
-    pub fn new(program: Program<EffectFigures>) -> Option<Self> {
-        let (end, shows) = program.0.split_last()?;
-        let shaped = matches!(end, Step::End)
-            && !shows.is_empty()
-            && shows.iter().all(|step| matches!(step, Step::Show { .. }));
-        shaped.then_some(Self(program))
     }
 
     /// Whether a restored cursor is one this clip's play can reach: the waiting cursor, or on a
