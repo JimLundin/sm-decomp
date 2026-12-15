@@ -82,8 +82,8 @@ name = "ceres-double-run"
 rule = "boss-ceres-ridley/Waiting"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "        let frame = actors.take_turns(&start, &mut turns, |_| drawn, &rules.ceres);"
-after = "        let _ = actors.take_turns(&start, &mut turns, |_| drawn, &rules.ceres);\n        let frame = actors.take_turns(&start, &mut turns, |_| drawn, &rules.ceres);"
+before = "        let frame = actors.take_turns(&start, &mut turns, (|_| drawn, &rules.ceres));"
+after = "        let _ = actors.take_turns(&start, &mut turns, (|_| drawn, &rules.ceres));\n        let frame = actors.take_turns(&start, &mut turns, (|_| drawn, &rules.ceres));"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -161,7 +161,7 @@ name = "connected-camera-omitted"
 rule = "world-camera/FollowingHer"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''let camera = self.camera.step(rules.camera.get(), &frame);'''
+before = '''let camera = self.camera.step(&rules.camera, &frame);'''
 after = '''let _ = frame;
         let camera = self.camera;'''
 case = "played chain-any-0003-DFD7 0 15"
@@ -193,8 +193,8 @@ case = "played chain-any-0003-DFD7 0 15"
 name = "connected-camera-view-reset"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''let camera = self.camera.step(rules.camera.get(), &frame);'''
-after = '''let camera = self.camera.with_view(::camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO })).step(rules.camera.get(), &frame);'''
+before = '''let camera = self.camera.step(&rules.camera, &frame);'''
+after = '''let camera = self.camera.with_view(::camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO })).step(&rules.camera, &frame);'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
@@ -626,8 +626,8 @@ case = "played chain-any-0005-E06B 0 320"
 name = "played-baby-glow-skipped"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "    if run.colours.is_some() {"
-after = "    if run.colours.filter(|_| false).is_some() {"
+before = "for shown in frame.colours() {"
+after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::ceres::RidleyColours::Baby, _)) { continue; }"
 case = "played chain-any-0006-E0B5 0 300"
 
 [[fault]]
@@ -765,9 +765,9 @@ case = "played any-ceres-arrival 0 222"
 name = "played-ridley-eye-not-shown"
 rule = "boss-ceres-ridley/EyeFadesIn"
 responsibility = "played"
-file = "crates/game/src/production/played/ridley.rs"
-before = "for laid in actors::ceres::colours_where(colours, run, &content.ridley, owners) {"
-after = "for laid in actors::ceres::colours_where(colours, run, &content.ridley, owners)\n        .into_iter()\n        .filter(|_| colours != RidleyColours::Eye)\n    {"
+file = "crates/game/src/production/played/station.rs"
+before = "for shown in frame.colours() {"
+after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::ceres::RidleyColours::Eye, _)) { continue; }"
 case = "played chain-any-0006-E0B5 0 538"
 
 [[fault]]
@@ -869,8 +869,8 @@ case = "played chain-any-0003-DFD7 0 41"
 name = "played-camera-leap-dropped"
 responsibility = "played"
 file = "crates/game/src/production/camera_semantic.rs"
-before = "leap: current.pose.action == player::pose::Action::Leaping,"
-after = "leap: false,"
+before = "leap: (current.pose.action == player::pose::Action::Leaping).into(),"
+after = "leap: camera::Travel::WithFacing,"
 case = "played chain-any-0006-E0B5 0 727"
 
 [[fault]]
@@ -1106,9 +1106,23 @@ name = "save-files-wrong-slot"
 rule = "save-files/WriteFile"
 responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
-before = '''owner.write_file(cut, run, live_map, stage)?;'''
+before = '''owner.write_file(
+                cut,
+                LiveRun {
+                    snapshot: run,
+                    explored: live_map,
+                },
+                stage,
+            )?;'''
 after = '''owner.state.active = Some(Slot::Second);
-            owner.write_file(cut, run, live_map, stage)?;'''
+            owner.write_file(
+                cut,
+                LiveRun {
+                    snapshot: run,
+                    explored: live_map,
+                },
+                stage,
+            )?;'''
 case = "played any-power-on 0 15196"
 
 [[fault]]
@@ -1129,8 +1143,22 @@ name = "save-files-omitted-route"
 rule = "save-files/WriteFile"
 responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
-before = '''owner.write_file(cut, run, live_map, stage)?;'''
-after = '''owner.write_file(cut, run, live_map, stage)?;
+before = '''owner.write_file(
+                cut,
+                LiveRun {
+                    snapshot: run,
+                    explored: live_map,
+                },
+                stage,
+            )?;'''
+after = '''owner.write_file(
+                cut,
+                LiveRun {
+                    snapshot: run,
+                    explored: live_map,
+                },
+                stage,
+            )?;
             if let Some(slot) = owner.state.active
                 && let Some(route) = owner.state.cartridge.slots[slot].payload.as_mut_slice().get_mut(170) {
                 *route = 0;
@@ -2064,9 +2092,9 @@ case = "played chain-any-0006-E0B5 0 3149"
 name = "ridley-warning-quieting-clock-publication-withheld"
 rule = "boss-ceres-ridley/WarningEnds"
 responsibility = "played"
-file = "crates/game/src/production/played/clock_picture.rs"
-before = "        if timing.publishes {"
-after = "        if timing.publishes && matches!(picture, CountdownPicture::Shown { .. }) {"
+file = "crates/game/src/production/played.rs"
+before = ".play(&content.clock_figures, countdown, passing.publishes)"
+after = ".play(&content.clock_figures, countdown, if matches!(countdown, ::hud::CountdownPicture::Shown { .. }) { passing.publishes } else { rooms::doors::PassagePublication::Held })"
 case = "played chain-any-0006-E0B5 0 3149"
 
 [[fault]]
@@ -2190,9 +2218,9 @@ rule = "audio-transport/OfferAcceptance"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played/shaft_sound.rs"
 before = '''    Ok(sender.turn(RumbleTurn {
-        held: doors.room_sounds[RoomSound::Held],
-        rumble: burst.is_some(),
-        let_through: doors.room_sounds[RoomSound::LetThrough],
+        hold: doors.room_sounds[RoomSound::Held].into(),
+        cue: burst.is_some().into(),
+        release: doors.room_sounds[RoomSound::LetThrough].into(),
         reply,
     }))'''
 after = '''    let kept = if doors.room_sounds[RoomSound::Held] {
@@ -2202,9 +2230,9 @@ after = '''    let kept = if doors.room_sounds[RoomSound::Held] {
     };
     sender.permission = sound::Sounds::Enabled;
     let offer = sender.turn(RumbleTurn {
-        held: false,
-        rumble: burst.is_some(),
-        let_through: false,
+        hold: false.into(),
+        cue: burst.is_some().into(),
+        release: false.into(),
         reply,
     });
     sender.permission = if doors.room_sounds[RoomSound::LetThrough] {
@@ -2220,18 +2248,18 @@ name = "shaft-sound-service-before-offer"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played/shaft_sound.rs"
 before = '''    Ok(sender.turn(RumbleTurn {
-        held: doors.room_sounds[RoomSound::Held],
-        rumble: burst.is_some(),
-        let_through: doors.room_sounds[RoomSound::LetThrough],
+        hold: doors.room_sounds[RoomSound::Held].into(),
+        cue: burst.is_some().into(),
+        release: doors.room_sounds[RoomSound::LetThrough].into(),
         reply,
     }))'''
 after = '''    if let Some(reply) = reply {
         sound::serve(&mut sender.sender, &mut sender.request, reply);
     }
     Ok(sender.turn(RumbleTurn {
-        held: doors.room_sounds[RoomSound::Held],
-        rumble: burst.is_some(),
-        let_through: doors.room_sounds[RoomSound::LetThrough],
+        hold: doors.room_sounds[RoomSound::Held].into(),
+        cue: burst.is_some().into(),
+        release: doors.room_sounds[RoomSound::LetThrough].into(),
         reply: None,
     }))'''
 case = "audio-sender/shaft-bursts"
@@ -2261,11 +2289,11 @@ name = "appearance-ordinary-body-loses-flicker-phase"
 responsibility = "played"
 rule = "samus-appearance/ProtectionFlicker"
 file = "crates/game/src/production/played/samus_picture.rs"
-before = """            timed_special_colour,
+before = """            timed_special_colour: timed_special_colour.into(),
             finished_frame_parity: parity,
         };
         if !chance.body_drawn() {"""
-after = """            timed_special_colour,
+after = """            timed_special_colour: timed_special_colour.into(),
             finished_frame_parity: match parity { Parity::Even => Parity::Odd, Parity::Odd => Parity::Even },
         };
         if !chance.body_drawn() {"""
