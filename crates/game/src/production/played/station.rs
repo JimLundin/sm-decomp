@@ -121,7 +121,7 @@ pub fn in_room_order(
 
 impl State {
     #[must_use]
-    pub fn ridley_warning_ready(&self) -> bool {
+    pub const fn ridley_warning_ready(&self) -> bool {
         let Some(ridley) = self.ridley else {
             return false;
         };
