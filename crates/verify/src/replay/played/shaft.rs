@@ -3,10 +3,12 @@ use crate::replay::result::Outcome;
 use crate::replay::shaft;
 use game::production::played;
 
-pub(crate) fn expected(wram: &[u8], elevator: bool) -> Result<[Observation; 2], Outcome> {
+pub(crate) fn expected(
+    wram: &[u8],
+    elevator: shaft::ElevatorHold,
+) -> Result<[Observation; 2], Outcome> {
     Ok(shaft::observations(&shaft::pad_cover_with_elevator(
-        wram,
-        shaft::ElevatorHold::from(elevator),
+        wram, elevator,
     )?))
 }
 

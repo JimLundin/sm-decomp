@@ -1,10 +1,27 @@
+use super::return_timing::CutTiming;
 use super::{Sources, camera, colours, frame, movement, seed, word};
 use crate::replay::result::Outcome;
 use crate::source;
 use hud::{Dropped, NewArea, OutOfPlayInputs};
 use import::rom::{Rom, RomAddress};
-use rooms::doors::{Activity, Doors, FadeTime, Finishing, Inputs, Passage, Phase, Scene};
+use rooms::doors::{
+    Activity, Doors, FadeTime, Finishing, Inputs, Passage, PassagePublication, PassageWork, Phase,
+    Scene,
+};
 use types::Parts as _;
+
+macro_rules! check {
+    ($cut:expr, $field:expr, $same:expr $(,)?) => {
+        if $same {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
+                cut: $cut,
+                field: $field.to_owned(),
+            })
+        }
+    };
+}
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -32,18 +49,14 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     let mut prepared = 0_usize;
     for cut in window.first..=window.last {
         let current = rows.record(cut)?;
-        let publishes = super::finished(&current);
-        let ready = timing.ready(
-            Some(door.doorway),
-            &doors,
-            publishes,
-            current.nmi().map(|nmi| nmi.interrupted_pc),
-        );
+        let cut_timing = timing.cut(Some(door.doorway), &doors, &current);
+        let publishes = cut_timing.publishes == PassagePublication::Publishes;
+        let ready = cut_timing.ready == PassageWork::Ready;
         let inputs = Inputs {
             play: PASSING,
-            turn_ready: ready.into(),
+            turn_ready: cut_timing.ready,
             contents: rooms::doors::ContentsProgress::BeforeSet,
-            publishes: publishes.into(),
+            publishes: cut_timing.publishes,
             sounds_sent: super::sounds_sent(&previous.wram)?.into(),
             timer_running: matches!(hud.countdown, hud::Countdown::Begun(_)).into(),
             doorway: Some(door.arrival),
@@ -66,22 +79,17 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             physical = bits(&scene.palettes.current);
         }
         if let Some((saved_doors, saved_scene, mut saved_timing)) = restored.take() {
-            let ready_after_restore = saved_timing.ready(
-                Some(door.doorway),
-                &saved_doors,
-                publishes,
-                current.nmi().map(|nmi| nmi.interrupted_pc),
-            );
+            let after_timing = saved_timing.cut(Some(door.doorway), &saved_doors, &current);
             let after_restore = saved_doors.step(
                 saved_scene,
                 &Inputs {
-                    turn_ready: ready_after_restore.into(),
+                    turn_ready: after_timing.ready,
                     contents: rooms::doors::ContentsProgress::BeforeSet,
                     ..inputs
                 },
                 &rules,
             );
-            check(
+            check!(
                 cut,
                 "doors.restored-publication",
                 after_restore == exports && saved_timing == timing,
@@ -100,7 +108,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             &hud,
             &physical,
             &exports.report,
-            complete,
+            cut_timing,
             fade,
         )?;
         prepared = prepared.saturating_add(usize::from(cut >= fade.first_palette && complete));
@@ -125,7 +133,7 @@ fn compare(
     hud: &hud::HudState,
     physical: &[u16],
     report: &rooms::doors::Report,
-    complete: bool,
+    timing: CutTiming,
     fade: &super::witnesses::shaft::Fade,
 ) -> Result<(), Outcome> {
     let expected_phase = match read(&current.wram, 0x099c)? {
@@ -141,49 +149,49 @@ fn compare(
             ));
         }
     };
-    check(
+    check!(
         cut,
         "doors.phase",
         matches!(doors, Doors::Passing(passage) if passage.phase == expected_phase),
     )?;
     let expected_clock = frame::seed(&current.wram)?;
-    check(
+    check!(
         cut,
         "finished-frames",
         clock.finished_frames == expected_clock.finished_frames,
     )?;
-    check(cut, "frame-count", clock.count == expected_clock.count)?;
-    check(
+    check!(cut, "frame-count", clock.count == expected_clock.count)?;
+    check!(
         cut,
         "hud.countdown",
         hud.countdown == crate::replay::hud::countdown_origin(&current.wram)?,
     )?;
-    check(
+    check!(
         cut,
         "movement.position",
         scene.her == movement::seed(&current.wram)?.position,
     )?;
     if cut < fade.first_palette {
-        return check(
+        return check!(
             cut,
             "doors.timer-draw",
             report.runs[Activity::Timer] == (cut == fade.timer_draw),
         );
     }
     let expected = colours::palette(&current.wram)?;
-    check(
+    check!(
         cut,
         "doors.colours.goal",
         scene.palettes.target == expected.target,
     )?;
-    if complete {
-        check(
+    if timing.ready == PassageWork::Ready || timing.publishes == PassagePublication::Publishes {
+        check!(
             cut,
             "doors.colours.screen",
             scene.palettes.current == expected.current,
         )?;
     }
-    check(
+    check!(
         cut,
         "doors.colours.published",
         physical == current.cgram.as_ref(),
@@ -251,17 +259,6 @@ fn read(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
             offset,
         },
     )
-}
-
-fn check(cut: u64, field: &str, same: bool) -> Result<(), Outcome> {
-    if same {
-        Ok(())
-    } else {
-        Err(Outcome::Difference {
-            cut,
-            field: field.to_owned(),
-        })
-    }
 }
 
 fn bits(palette: &render::Palette) -> Vec<u16> {

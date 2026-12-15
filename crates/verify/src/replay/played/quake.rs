@@ -96,10 +96,26 @@ fn updated(previous: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcom
     Ok(finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY))
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum FrontLayer {
+    Quake,
+    Flyby,
+}
+
+impl FrontLayer {
+    pub(crate) const fn for_outputs(outputs: &played::Outputs) -> Self {
+        if matches!(&outputs.ridley, Some(run) if run.getaway.is_some()) {
+            Self::Flyby
+        } else {
+            Self::Quake
+        }
+    }
+}
+
 pub(crate) fn expected(
     previous: &FrameRecord,
     current: &FrameRecord,
-    flyby_controls_front: bool,
+    front_layer: FrontLayer,
 ) -> Result<Vec<Observation>, Outcome> {
     let wram = &current.wram;
     let remaining = word(wram, REMAINING)?;
@@ -113,7 +129,7 @@ pub(crate) fn expected(
     if !updated(previous, current)? {
         return Ok(fields);
     }
-    if !flyby_controls_front {
+    if matches!(front_layer, FrontLayer::Quake) {
         fields.push(offset_observation("quake.front", Some(front(wram)?)));
     }
     fields.push(offset_observation(

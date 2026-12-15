@@ -3,17 +3,21 @@ pub(crate) mod retreat;
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::ridley;
-use actors::ceres::TAIL_SEGMENTS;
+use actors::ceres::{CeresRidley, TAIL_SEGMENTS, TailSwish};
 use game::production::played;
 use oracle_record::FrameRecord;
 use types::{Pair, Px};
 
 pub(crate) fn placement(wram: &[u8]) -> Result<Observation, Outcome> {
-    Ok(placed(ridley::placed(wram)?))
+    Ok(placement_field(i64::from(ridley::placed(wram)?)))
 }
 
-pub(crate) fn placed(value: bool) -> Observation {
-    Observation::quantity("ridley.placed", i64::from(value))
+pub(crate) fn placed(ridley: Option<&CeresRidley>) -> Observation {
+    placement_field(i64::from(ridley.is_some()))
+}
+
+fn placement_field(value: i64) -> Observation {
+    Observation::quantity("ridley.placed", value)
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
@@ -43,11 +47,15 @@ pub(crate) fn expected_swish(
     current: &FrameRecord,
 ) -> Result<Observation, Outcome> {
     let added = super::screens::Queues::read(previous)?.added(current, false)?;
-    Ok(swish(added.contains(&[3, 0x21, 0])))
+    Ok(swish_field(i64::from(added.contains(&[3, 0x21, 0]))))
 }
 
-pub(crate) fn swish(requested: bool) -> Observation {
-    Observation::quantity("ridley.tail.swish-request", i64::from(requested))
+pub(crate) fn swish(request: Option<TailSwish>) -> Observation {
+    swish_field(i64::from(request.is_some()))
+}
+
+fn swish_field(requested: i64) -> Observation {
+    Observation::quantity("ridley.tail.swish-request", requested)
 }
 
 pub(crate) fn places(

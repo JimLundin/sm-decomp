@@ -5,31 +5,42 @@ use crate::replay::{
     compare::Observation,
     data_failure,
     index::{Case, Start},
-    played::{PictureScope, Run},
+    played::{PictureScope, Run, rows::Turn},
     readers::ExpectedCut,
     result::Outcome,
     runner,
 };
 use game::production::played::{room_video::RoomVideo, shaft::ShaftEffects};
-use oracle_record::FrameRecord;
 
 fn c1_field(field: &Observation) -> bool {
     field.field.starts_with("shaft-effects.slot-") || field.field.starts_with("shaft-actors.clock.")
 }
 
+macro_rules! held {
+    ($cut:expr, $field:expr, $matches:expr $(,)?) => {
+        if $matches {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
+                cut: $cut,
+                field: $field.into(),
+            })
+        }
+    };
+}
+
 fn packed(
-    cut: u64,
-    field: &str,
+    place: (u64, &str),
     native: &[u8],
-    produced: &game::state::video::Oam,
-    previous: &game::state::video::Oam,
+    oam: OamTransition<'_>,
     slots: core::ops::Range<usize>,
 ) -> Result<(Observation, Observation), Outcome> {
+    let (cut, field) = place;
     let bad = || data_failure(Some(cut), "shaft picture OAM span");
     let expected = packed_oam(native, slots.clone()).ok_or_else(bad)?;
-    let actual = packed_oam(&oam_bytes(produced), slots.clone()).ok_or_else(bad)?;
-    let prior = packed_oam(&oam_bytes(previous), slots).ok_or_else(bad)?;
-    held(cut, field, expected == actual)?;
+    let actual = packed_oam(&oam_bytes(oam.produced), slots.clone()).ok_or_else(bad)?;
+    let prior = packed_oam(&oam_bytes(oam.previous), slots).ok_or_else(bad)?;
+    held!(cut, field, expected == actual)?;
     Ok((
         Observation {
             field: field.into(),
@@ -42,15 +53,18 @@ fn packed(
     ))
 }
 
-fn held(cut: u64, field: &str, matches: bool) -> Result<(), Outcome> {
-    if matches {
-        Ok(())
-    } else {
-        Err(Outcome::Difference {
-            cut,
-            field: field.into(),
-        })
-    }
+#[derive(Clone, Copy)]
+struct OamTransition<'a> {
+    produced: &'a game::state::video::Oam,
+    previous: &'a game::state::video::Oam,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ElevatorCut {
+    Ordinary,
+    Locked,
+    Suspended,
+    LockedAndSuspended,
 }
 
 struct Selection<'a> {
@@ -58,44 +72,53 @@ struct Selection<'a> {
     prepared_prefix: u8,
     overlay_pieces: u8,
     locked_prefix: usize,
-    locked: bool,
-    suspended: bool,
+    elevator: ElevatorCut,
 }
 
 impl<'a> Selection<'a> {
     fn at(
         witnesses: &'a crate::replay::played::witnesses::Witnesses,
-        place: (&str, u64),
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        cut: u64,
+        turn: &Turn<'_>,
     ) -> Result<Self, Outcome> {
+        let Turn {
+            place,
+            previous,
+            current,
+            cut,
+            ..
+        } = *turn;
         let shaft = witnesses.shaft()?;
         if !shaft.actors(place) {
             return Err(data_failure(Some(cut), "shaft picture actor trace"));
         }
         let writers = witnesses.room_video()?;
+        let locked = shaft.elevator.contains(place)
+            && matches!(word(previous, 0x0998)?, 32 | 33)
+            && matches!(word(current, 0x0998)?, 32 | 33);
+        let suspended = crate::replay::blackout::final_room_overrun(previous, current);
+        let elevator = match (locked, suspended) {
+            (false, false) => ElevatorCut::Ordinary,
+            (true, false) => ElevatorCut::Locked,
+            (false, true) => ElevatorCut::Suspended,
+            (true, true) => ElevatorCut::LockedAndSuspended,
+        };
         Ok(Self {
             writer: writers.picture(place),
             prepared_prefix: shaft.prepared_prefix,
             overlay_pieces: writers.overlay_pieces,
             locked_prefix: usize::from(shaft.locked_prefix),
-            locked: shaft.elevator.contains(place)
-                && matches!(word(previous, 0x0998)?, 32 | 33)
-                && matches!(word(current, 0x0998)?, 32 | 33),
-            suspended: crate::replay::blackout::final_room_overrun(previous, current),
+            elevator,
         })
     }
 }
 
 fn picture(
-    room: &RoomVideo,
-    prior: &RoomVideo,
-    current: &FrameRecord,
-    cut: u64,
+    (room, prior): (&RoomVideo, &RoomVideo),
+    turn: &Turn<'_>,
     selected: &Selection<'_>,
     retained: usize,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    let Turn { current, cut, .. } = *turn;
     let video = &room.video;
     let shadow = || {
         current
@@ -103,30 +126,32 @@ fn picture(
             .get(super::super::super::ridley_warning_native::SHADOW_OAM)
             .ok_or_else(|| data_failure(Some(cut), "shaft shadow OAM"))
     };
-    let pending = |name, slots| {
+    let pending = |name: &str, slots: Span| {
         packed(
-            cut,
-            name,
+            (cut, name),
             shadow()?,
-            &video.batch.oam,
-            &prior.video.batch.oam,
+            OamTransition {
+                produced: &video.batch.oam,
+                previous: &prior.video.batch.oam,
+            },
             slots,
         )
     };
-    let published = |name, slots| {
+    let published = |name: &str, slots: Span| {
         packed(
-            cut,
-            name,
+            (cut, name),
             &current.oam,
-            &video.memory.oam,
-            &prior.video.memory.oam,
+            OamTransition {
+                produced: &video.memory.oam,
+                previous: &prior.video.memory.oam,
+            },
             slots,
         )
     };
     let prefix = usize::from(selected.prepared_prefix);
     Ok(match selected.writer {
         Some(Picture::Prepare) => {
-            held(
+            held!(
                 cut,
                 "shaft-picture.pending-cursor",
                 word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4)
@@ -135,7 +160,7 @@ fn picture(
             Vec::from([pending("shaft-picture.prepared-prefix", 0..prefix)?])
         }
         Some(Picture::Publish) => {
-            held(
+            held!(
                 cut,
                 "shaft-picture.consumed-cursor",
                 video.batch.sprites.0 == 0,
@@ -157,28 +182,15 @@ fn picture(
                 first..first.saturating_add(usize::from(selected.overlay_pieces)),
             )?])
         }
-        None if selected.locked => {
-            let mut observations = Vec::from([
-                pending(
-                    "shaft-picture.pending-locked-prefix",
-                    0..selected.locked_prefix,
-                )?,
-                published(
-                    "shaft-picture.published-locked-prefix",
-                    0..selected.locked_prefix,
-                )?,
-            ]);
-            if retained > selected.locked_prefix {
-                observations.extend([
-                    pending("mounted-vent.pending-oam", selected.locked_prefix..retained)?,
-                    published(
-                        "mounted-vent.published-oam",
-                        selected.locked_prefix..retained,
-                    )?,
-                ]);
-            }
-            if selected.suspended {
-                held(
+        None if matches!(
+            selected.elevator,
+            ElevatorCut::Locked | ElevatorCut::LockedAndSuspended
+        ) =>
+        {
+            let observations =
+                locked_picture(selected.locked_prefix, retained, pending, published)?;
+            if selected.elevator == ElevatorCut::LockedAndSuspended {
+                held!(
                     cut,
                     "shaft-picture.suspended-cursor",
                     word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4),
@@ -190,6 +202,28 @@ fn picture(
     }
     .into_iter()
     .unzip())
+}
+
+type OamPair = (Observation, Observation);
+type Span = core::ops::Range<usize>;
+
+fn locked_picture(
+    prefix: usize,
+    retained: usize,
+    pending: impl Fn(&str, Span) -> Result<OamPair, Outcome>,
+    published: impl Fn(&str, Span) -> Result<OamPair, Outcome>,
+) -> Result<Vec<OamPair>, Outcome> {
+    let mut observations = Vec::from([
+        pending("shaft-picture.pending-locked-prefix", 0..prefix)?,
+        published("shaft-picture.published-locked-prefix", 0..prefix)?,
+    ]);
+    if retained > prefix {
+        observations.extend([
+            pending("mounted-vent.pending-oam", prefix..retained)?,
+            published("mounted-vent.published-oam", prefix..retained)?,
+        ]);
+    }
+    Ok(observations)
 }
 
 pub(crate) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
@@ -234,21 +268,21 @@ fn check_hall_publication(
     let previous = &before.state.room_video.video;
     let published = &after.state.room_video.video.memory;
     if matches!(writer, Some(Picture::Prepare)) {
-        held(
+        held!(
             cut,
             "shaft-picture.physical-hold",
             &previous.memory == published,
         )?;
     }
     if matches!(writer, Some(Picture::Publish)) {
-        held(
+        held!(
             cut,
             "shaft-picture.pending-publication",
             before.state.room_video.pending_platform().is_some(),
         )?;
         let mut batch = previous.batch.clone();
         batch.finalise_oam();
-        held(
+        held!(
             cut,
             "shaft-picture.publish-held-batch",
             batch.oam == published.oam,
@@ -265,12 +299,12 @@ fn check_hall_publication(
             .escape_shaft
             .as_ref()
             .ok_or_else(|| data_failure(Some(cut), "shaft publication owners"))?;
-        held(
+        held!(
             cut,
             "shaft-picture.hold-actor-clocks",
             prior.actor_clocks == continued.actor_clocks,
         )?;
-        held(
+        held!(
             cut,
             "shaft-picture.hold-effect-slots",
             prior.effects == continued.effects,
@@ -293,56 +327,61 @@ pub(crate) fn run(
         let cut = turn.cut;
         let current = turn.current;
         let previous = turn.previous;
-        let place = turn.place;
         let prior = cut.saturating_sub(1);
-        let mut checkpoint = (cut > frame).then(|| restore(run, prior)).transpose()?;
+        let mut checkpoint = if cut > frame {
+            Some(restore(run, prior)?)
+        } else {
+            None
+        };
         let matched = turn.fields(run)?;
-        if let Some(restored) = &mut checkpoint {
-            let selected = Selection::at(run.witnesses, place, previous, current, cut)?;
-            check_hall_publication(restored, run, cut, selected.writer)?;
-            if selected.locked {
-                let art = run
-                    .played
-                    .shaft_vent_art
-                    .as_ref()
-                    .ok_or_else(|| data_failure(Some(cut), "mounted vent art"))?;
-                retained = retained.max(super::super::steam::mounted_picture::live_end(
-                    previous, current, art,
-                )?);
-            }
-            let mut frozen = super::actual(&restored.state, None);
-            let (outputs, held_picture) = picture(
-                &run.state.room_video,
-                &restored.state.room_video,
-                current,
-                cut,
-                &selected,
-                retained,
-            )?;
-            frozen.extend(held_picture);
-            let replayed = turn.fields(restored);
-            if replayed.as_ref() != Ok(&matched)
-                || restored.state.room_video != run.state.room_video
-                || restored.state.station.escape_shaft != run.state.station.escape_shaft
-            {
-                return Err(Outcome::CheckpointFailure { cut: prior });
-            }
-            let semantics: Vec<_> = matched.into_iter().filter(c1_field).collect();
-            let observed = ExpectedCut {
-                semantic_count: semantics.len(),
-                output_count: outputs.len(),
-                fields: semantics.iter().cloned().chain(outputs).collect(),
-                semantics,
-                replies: 0,
-            };
-            result.restored(1)?;
-            if matches!(selected.writer, Some(Picture::Publish)) {
-                result.published()?;
-                result.pending()?;
-                result.resumed()?;
-            }
-            result.record(&observed, &frozen, cut)?;
+        let Some(restored) = &mut checkpoint else {
+            return Ok(());
+        };
+        let selected = Selection::at(run.witnesses, &turn)?;
+        check_hall_publication(restored, run, cut, selected.writer)?;
+        if matches!(
+            selected.elevator,
+            ElevatorCut::Locked | ElevatorCut::LockedAndSuspended
+        ) {
+            let art = run
+                .played
+                .shaft_vent_art
+                .as_ref()
+                .ok_or_else(|| data_failure(Some(cut), "mounted vent art"))?;
+            retained = retained.max(super::super::steam::mounted_picture::live_end(
+                previous, current, art,
+            )?);
         }
+        let mut frozen = super::actual(&restored.state, None);
+        let (outputs, held_picture) = picture(
+            (&run.state.room_video, &restored.state.room_video),
+            &turn,
+            &selected,
+            retained,
+        )?;
+        frozen.extend(held_picture);
+        let replayed = turn.fields(restored);
+        if replayed.as_ref() != Ok(&matched)
+            || restored.state.room_video != run.state.room_video
+            || restored.state.station.escape_shaft != run.state.station.escape_shaft
+        {
+            return Err(Outcome::CheckpointFailure { cut: prior });
+        }
+        let semantics: Vec<_> = matched.into_iter().filter(c1_field).collect();
+        let observed = ExpectedCut {
+            semantic_count: semantics.len(),
+            output_count: outputs.len(),
+            fields: semantics.iter().cloned().chain(outputs).collect(),
+            semantics,
+            replies: 0,
+        };
+        result.restored(1)?;
+        if matches!(selected.writer, Some(Picture::Publish)) {
+            result.published()?;
+            result.pending()?;
+            result.resumed()?;
+        }
+        result.record(&observed, &frozen, cut)?;
         Ok(())
     })?;
     if result.counts.publications != 1 || result.counts.outputs == 0 {

@@ -18,9 +18,9 @@ const OUTPUTS: usize = 2;
 pub(crate) fn reply(
     trace: Option<&super::witnesses::shaft::Sound>,
     cut: u64,
-    finished: bool,
+    current: &oracle_record::FrameRecord,
 ) -> Option<Request> {
-    let trace = trace.filter(|_| finished)?;
+    let trace = trace.filter(|_| super::finished(current))?;
     Some(if trace.cue(cut) {
         Request::Cue(CueId::ShaftExplosion)
     } else {
