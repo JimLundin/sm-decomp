@@ -222,16 +222,16 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         return zebes::play(&mut rows, &sources.rom, seed, row, start, end);
     }
     if explosion::shaft_starts(&seed)? {
-        return explosion::play(&mut rows, &sources.rom, seed, row, start, end);
+        return explosion::play(&mut rows, &sources.rom, seed, (row, start, end));
     }
     if let Some(before) = start.checked_sub(1)
         && super::explosion::pending(&seed)?
         && super::explosion::enters_from(&rows.record(before)?)?
     {
-        return explosion::play(&mut rows, &sources.rom, seed, row, start, end);
+        return explosion::play(&mut rows, &sources.rom, seed, (row, start, end));
     }
     if flight::starts(&seed.wram).map_err(|outcome| at(start, outcome))? {
-        return flight::play(&mut rows, &sources.rom, &seed, row, start, end);
+        return flight::play(&mut rows, &sources.rom, &seed, (row, start, end));
     }
     if let Some(part) = intro::starts(&seed.wram).map_err(|outcome| at(start, outcome))? {
         return intro::play(&mut rows, &sources.rom, seed, part, row, start, end);
@@ -615,7 +615,7 @@ impl<'a> Run<'a> {
                 match self.carry_blackout(controller, next) {
                     Ok((shaft, assets)) => {
                         let (more, stop) =
-                            explosion::through_shaft(shaft, assets, rows, current, next..=end)?;
+                            explosion::through_shaft((shaft, assets), rows, (current, next..=end))?;
                         return Ok((held.saturating_add(more), stop));
                     }
                     Err(outcome) => return Ok((held, Stop::At(outcome))),
@@ -689,8 +689,7 @@ impl<'a> Run<'a> {
             data_failure(Some(next), "live shaft departure lost the pending blackout")
         })?;
         let assets = explosion::live_content(
-            &self.content.movement.rom,
-            &self.content.movement.assets,
+            (&self.content.movement.rom, &self.content.movement.assets),
             &self.played,
             live.format.clone(),
             (hud_content, scene.ordinary().clone()),

@@ -120,9 +120,11 @@ pub(crate) fn play(
                 continuation,
                 rows,
                 rom,
-                current,
-                cut.saturating_add(1)..=end,
-                Some(live),
+                super::flight::ContinueCuts {
+                    previous: current,
+                    cuts: cut.saturating_add(1)..=end,
+                    cartridge: Some(live),
+                },
             )?;
             return Ok(report(held.saturating_add(more), stop));
         }
