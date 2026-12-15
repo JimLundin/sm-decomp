@@ -132,15 +132,9 @@ pub(super) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
             0xFF => MapStatus::Downloaded,
             _ => MapStatus::OnArrival,
         };
-        for station in 0..8 {
-            if bit(
-                wram,
-                0xD8F8_usize.saturating_add(index.saturating_mul(2)),
-                station,
-            )? {
-                progress.stations[area].insert(StationId(station));
-            }
-        }
+        stations(wram, index, |station| {
+            progress.stations[area].insert(station);
+        })?;
     }
     for index in 0..512 {
         if bit(wram, 0xD870, index)? {
@@ -152,6 +146,19 @@ pub(super) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
     }
     progress.items_placed = Wrapping(word(wram, 0xD91A)?);
     Ok(progress)
+}
+
+fn stations(wram: &[u8], index: usize, mut insert: impl FnMut(StationId)) -> Result<(), Outcome> {
+    for station in 0..8 {
+        if bit(
+            wram,
+            0xD8F8_usize.saturating_add(index.saturating_mul(2)),
+            station,
+        )? {
+            insert(StationId(station));
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn validate_watches(watched: &[u32]) -> Result<(), Outcome> {

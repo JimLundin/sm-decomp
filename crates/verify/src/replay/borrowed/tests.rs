@@ -51,8 +51,13 @@ fn a_case_borrows_what_its_own_index_defines() {
     assert!(selected.iter().any(|phase| phase == "per field"));
     assert!(!selected.iter().any(|phase| phase == "per frame"));
 
-    let undefined =
-        index_with_operations_edited(|name, table| (name != OPERATION).then(|| table.to_owned()));
+    let undefined = index_with_operations_edited(|name, table| {
+        if name == OPERATION {
+            None
+        } else {
+            Some(table.to_owned())
+        }
+    });
     assert!(Index::parse(&undefined).is_err());
     assert!(Index::parse(&index_with_operations_edited(|_, _| None)).is_err());
 }
@@ -62,9 +67,11 @@ fn index_with_operations_edited(edit: impl Fn(&str, &str) -> Option<String>) -> 
     let mut operation: Option<(&str, String)> = None;
     for line in INDEX.split_inclusive('\n') {
         if line.starts_with('[') {
-            if let Some((name, table)) = operation.take() {
-                text.extend(edit(name, &table));
-            }
+            text.extend(
+                operation
+                    .take()
+                    .and_then(|(name, table)| edit(name, &table)),
+            );
             operation = line
                 .trim_end()
                 .strip_prefix("[borrowed.")

@@ -140,8 +140,15 @@ fn animation(wram: &[u8], imported: &Imported) -> Result<Animation, Outcome> {
             time_left: Frames(timer),
         },
         stage,
-        laps_left: Laps::new(laps).map_or(LapsLeft::WithoutBooster, LapsLeft::WithBooster),
+        laps_left: booster_laps(laps),
     })
+}
+
+const fn booster_laps(laps: u8) -> LapsLeft {
+    let Some(laps) = Laps::new(laps) else {
+        return LapsLeft::WithoutBooster;
+    };
+    LapsLeft::WithBooster(laps)
 }
 
 fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action, Outcome> {

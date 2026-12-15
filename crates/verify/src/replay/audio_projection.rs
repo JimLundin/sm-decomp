@@ -55,7 +55,13 @@ pub fn project(state: &State) -> Vec<SemanticObservation> {
             ("loudness", i64::from(track.loudness.0)),
             (
                 "ramp_remaining",
-                i64::from(track.ramp.as_ref().map_or(0, |ramp| ramp.remaining.get())),
+                i64::from(
+                    track
+                        .ramp
+                        .as_ref()
+                        .map(|ramp| ramp.remaining.get())
+                        .unwrap_or_default(),
+                ),
             ),
             ("timbre", i64::from(track.timbre.0)),
             ("offset", i64::from(offset)),
