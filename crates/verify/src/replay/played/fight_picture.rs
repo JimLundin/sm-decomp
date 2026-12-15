@@ -107,8 +107,6 @@ pub(super) fn run(
     case: &crate::replay::index::Case,
     result: &mut crate::replay::runner::Receipt,
 ) -> Result<(), Outcome> {
-    use crate::replay::readers::{ExpectedCut, FieldRole};
-
     let Some(PlayedWindow::FightPicture { appends }) = &case.expectations.played else {
         return Err(data_failure(None, "ordinary fight picture witnesses"));
     };
@@ -117,10 +115,9 @@ pub(super) fn run(
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
         let append = appends.iter().find(|append| append.cut == cut);
+        let scope = append.map(|point| super::PictureScope::Fight(point.cursor));
         let frame = |run: &mut super::Run<'_>| {
-            run.picture_scope = append.map_or(super::PictureScope::Room, |point| {
-                super::PictureScope::Fight(point.cursor)
-            });
+            run.picture_scope = scope.unwrap_or(super::PictureScope::Room);
             turn.fields(run)
         };
         let held = append.map(|_| {
@@ -134,23 +131,13 @@ pub(super) fn run(
         let fields = frame(run)?;
         if let Some(checkpoint) = &mut continuation {
             let rerun = frame(checkpoint).map_err(|_| Outcome::CheckpointFailure { cut })?;
-            if rerun != fields || checkpoint.state != run.state {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
+            compare_checkpoint(cut, (&rerun, &fields), (&checkpoint.state, &run.state))?;
         }
-        if appends.first().is_some_and(|first| first.cut == cut) {
+        if matches!(appends.first(), Some(first) if first.cut == cut) {
             continuation = Some(restored(run, cut)?);
         }
         if let Some(held) = held {
-            let observed = ExpectedCut::select(fields, |field| match field {
-                DOOR_CURSOR => Some(FieldRole::Semantic),
-                PREPARED | PHYSICAL => Some(FieldRole::Output),
-                _ => None,
-            });
-            if observed.semantic_count != 1 || observed.output_count != 2 {
-                return Err(data_failure(Some(cut), "ordinary fight picture comparison"));
-            }
-            result.record(&observed, &held, cut)?;
+            record_picture(result, cut, fields, &held)?;
         }
         Ok(())
     })?;
@@ -163,6 +150,35 @@ pub(super) fn run(
     result.restored(1)?;
 
     Ok(())
+}
+
+fn compare_checkpoint(
+    cut: u64,
+    (rerun, fields): (&[Observation], &[Observation]),
+    (restored, live): (&super::played::State, &super::played::State),
+) -> Result<(), Outcome> {
+    if rerun != fields || restored != live {
+        return Err(Outcome::CheckpointFailure { cut });
+    }
+    Ok(())
+}
+
+fn record_picture(
+    receipt: &mut crate::replay::runner::Receipt,
+    cut: u64,
+    fields: Vec<Observation>,
+    held: &[Observation],
+) -> Result<(), Outcome> {
+    use crate::replay::readers::{ExpectedCut, FieldRole};
+    let observed = ExpectedCut::select(fields, |field| match field {
+        DOOR_CURSOR => Some(FieldRole::Semantic),
+        PREPARED | PHYSICAL => Some(FieldRole::Output),
+        _ => None,
+    });
+    if observed.semantic_count != 1 || observed.output_count != 2 {
+        return Err(data_failure(Some(cut), "ordinary fight picture comparison"));
+    }
+    receipt.record(&observed, held, cut)
 }
 
 #[test]
