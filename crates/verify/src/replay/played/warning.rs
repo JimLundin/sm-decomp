@@ -7,7 +7,7 @@ use data::assets::ridley_warning::{Art, Place};
 use game::production::played::warning_drawing::TextColours;
 use std::ops::Range;
 
-pub(crate) fn selected(station: &played::station::State) -> bool {
+pub(crate) const fn selected(station: &played::station::State) -> bool {
     station.warning.is_some() || station.ridley_warning_ready()
 }
 
