@@ -155,85 +155,6 @@ fn warning_vram(seed: &FrameRecord) -> Result<Vec<u16>, Outcome> {
     Ok(seed.vram.to_vec())
 }
 
-fn expected(
-    frame: &Frame<'_>,
-    content: &appearance::Content,
-    hud: &super::hud::Content,
-    hud_settled: bool,
-    counted: bool,
-    retiring_return: bool,
-) -> Result<Vec<Observation>, Outcome> {
-    let wram = &frame.current.wram;
-    let finished = finished(frame.current);
-    let mut fields = samus::expected(&frame.previous.wram, wram, content)?;
-    fields.extend(camera::expected(wram)?);
-    let shaft_elevator = shaft_native::in_elevator(frame)?;
-    let passing = !shaft_elevator && passage::passing(wram)?;
-    fields.push(passage::observation(passing));
-    let load = platform::room_load_left(frame.current)?;
-    if load.is_none() && ((finished && !passing) || frame.witnesses.shaft()?.actors(frame.place)) {
-        fields.push(frame::random_observation(frame::random(wram)?));
-    }
-    if finished {
-        fields.extend(colours::observations(&colours::palette(wram)?, load, true));
-    }
-    if finished && load.is_none() {
-        fields.extend(ceres_doors::expected(wram)?);
-        if !retiring_return {
-            fields.extend(ridley::expected(wram)?);
-        }
-        fields.push(steam::state(steam::decode_shaft(wram)?.iter()));
-    }
-    fields.extend(shaft::expected(wram, shaft_elevator)?);
-    fields.extend(health::parts(&health_tail::decode(wram, None)?));
-    if hud_settled {
-        fields.extend(hud::settled(super::hud::expected(wram, hud)?, load));
-        fields.extend(hud::countdown(super::hud::countdown_origin(wram)?));
-    }
-    fields.extend(frame::expected(wram)?);
-    if !shaft_elevator {
-        fields.extend(arrival::expected(wram, counted)?);
-    }
-    Ok(fields)
-}
-
-fn actual(
-    state: &played::State,
-    content: &appearance::Content,
-    hud: &super::hud::Content,
-    current: &FrameRecord,
-    hud_settled: bool,
-    retiring_return: bool,
-) -> Result<Vec<Observation>, Outcome> {
-    let load = platform::room_load_left(current)?;
-    let mut fields = samus::actual(&state.samus, content);
-    fields.extend(camera::initial(&state.camera));
-    fields.push(passage::observation(matches!(
-        state.passage.doors,
-        Doors::Passing(_)
-    )));
-    fields.push(frame::random_observation(state.frame.random));
-    if finished(current) {
-        fields.extend(colours::observations(&state.palette, load, true));
-    }
-    if finished(current) && load.is_none() {
-        fields.extend(ceres_doors::actual(&state.station));
-        if !retiring_return {
-            fields.extend(ridley::actual(&state.station));
-        }
-        fields.push(steam::station(&state.station));
-    }
-    fields.extend(shaft::actual(&state.station));
-    fields.extend(health::parts(&state.health));
-    if hud_settled {
-        fields.extend(hud::settled(super::hud::initial(&state.hud, hud)?, load));
-        fields.extend(hud::countdown(state.hud.countdown));
-    }
-    fields.extend(frame::actual(state.frame));
-    fields.extend(arrival::actual(state.arrival));
-    Ok(fields)
-}
-
 fn at(cut: u64, outcome: Outcome) -> Outcome {
     match outcome {
         Outcome::Unsupported {
@@ -335,9 +256,11 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         seed,
         controller,
         start.saturating_add(1)..=end,
-        |record, cut| match &mut battery {
-            Some(battery) => battery.held(record, cut),
-            None => Ok(()),
+        |record, cut| {
+            let Some(battery) = &mut battery else {
+                return Ok(());
+            };
+            battery.held(record, cut)
         },
     )?;
     Ok(report(held, stop))
@@ -358,8 +281,21 @@ struct Frame<'a> {
     current: &'a FrameRecord,
     cut: u64,
     doors_before: &'a Doors,
-    publishes: bool,
+    passing: &'a played::passage::Passing,
+    vent_draws: VentDraws,
     place: (&'a str, u64),
+}
+
+impl Frame<'_> {
+    fn hud_settled(&self) -> bool {
+        finished(self.current) || !fetch_under_way(self.doors_before)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum VentDraws {
+    Unowned,
+    Room,
 }
 
 #[derive(Clone)]
@@ -762,7 +698,7 @@ impl<'a> Run<'a> {
     fn room_work(
         &mut self,
         turn: &rows::Turn<'_>,
-        owns_vent_draws: bool,
+        vent_draws: VentDraws,
     ) -> Result<played::passage::Passing, Outcome> {
         let rows::Turn {
             previous,
@@ -799,7 +735,7 @@ impl<'a> Run<'a> {
                 music: music_reply(&previous.wram)?,
             },
             random: if matches!(doors, Doors::Passing(_))
-                && !owns_vent_draws
+                && vent_draws == VentDraws::Unowned
                 && self.state.station.escape_shaft.is_none()
             {
                 Some(frame::random(&previous.wram)?)
@@ -848,7 +784,6 @@ impl<'a> Run<'a> {
                 dependency: "lag cut in play (T1)".into(),
             });
         }
-        let hud_settled = finished(current) || !fetch_under_way(&doors);
         let mut inputs = self.room.inputs.clone();
         inputs.held = movement::pad(controller.held);
         inputs.pressed = movement::pad(controller.pressed);
@@ -861,21 +796,26 @@ impl<'a> Run<'a> {
             super::appearance::activities(&previous.wram)?
                 [player::appearance::Activity::SpecialColourTime];
         (inputs.suit, inputs.grapple) = super::appearance::suit_and_grapple(&previous.wram)?;
-        let owns_vent_draws = fetch_under_way(&doors)
+        let vent_draws = if fetch_under_way(&doors)
             && !fetching_contents(&doors)
             && (!self.state.station.vents.is_empty() || self.state.station.escape_shaft.is_some())
-            && !finished(previous);
-        let passing = self.room_work(turn, owns_vent_draws)?;
+            && !finished(previous)
+        {
+            VentDraws::Room
+        } else {
+            VentDraws::Unowned
+        };
+        let passing = self.room_work(turn, vent_draws)?;
         let start = if warning::selected(&self.state.station) {
             None
         } else {
             super::hud::countdown_start(&previous.wram, &current.wram)?
         };
         let hud_frame = hud::frame(&self.room.hud, controller, start);
-        let standing_view = self.state.passage.room.entry.view.transform();
         let before = (
             scenes::blackout::FinishedPasses(self.state.frame.finished_frames),
             scenes::blackout::StatusBarFrames(self.state.frame.count.0),
+            self.state.passage.room.entry.view.transform(),
         );
         let outputs = self
             .state
@@ -890,27 +830,21 @@ impl<'a> Run<'a> {
                 field: "game-mode.active".into(),
             });
         }
-        let room_progress = self.blackout_turn(
-            (outputs.elevator_reach, outputs.next_mode),
-            before,
-            passing.work_begun,
-            standing_view,
-            passing.publishes,
-            (previous, cut),
-        )?;
         let frame = Frame {
             witnesses: self.witnesses,
             previous,
             current,
             cut,
             doors_before: &doors,
-            publishes: passing.publishes,
+            passing: &passing,
+            vent_draws,
             place,
         };
+        let room_progress = self.blackout_turn(&outputs, &frame, before)?;
         let (mut expected, mut actual) = if self.state.arrival.preparing() {
             self.preparing_fields(current, place)?
         } else {
-            self.compared(&frame, hud_settled, owns_vent_draws, &outputs)?
+            self.compared(&frame, &outputs)?
         };
         if preparing && !self.state.arrival.preparing() {
             let fresh = super::progress::decode(&current.wram)?;
@@ -918,7 +852,7 @@ impl<'a> Run<'a> {
             expected.push(same(true));
             actual.push(same(fresh == self.state.progress));
         }
-        self.compare_room_publications(&outputs, &frame, &passing, (&mut expected, &mut actual))?;
+        self.compare_room_publications(&outputs, &frame, (&mut expected, &mut actual))?;
         Ok((expected, outputs, room_progress))
     }
 
@@ -926,7 +860,6 @@ impl<'a> Run<'a> {
         &self,
         outputs: &played::Outputs,
         frame: &Frame<'_>,
-        passing: &played::passage::Passing,
         (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
     ) -> Result<(), Outcome> {
         let Frame {
@@ -959,7 +892,7 @@ impl<'a> Run<'a> {
         room_video::compare(
             &self.state.room_video,
             self.state.station.shaft_overlay(),
-            passing,
+            frame.passing,
             frame,
             expected,
             actual,
@@ -993,17 +926,21 @@ impl<'a> Run<'a> {
 
     fn blackout_turn(
         &mut self,
-        (reach, mode): (Option<actors::ceres::ElevatorLock>, Option<ModeKind>),
-        before: (
+        outputs: &played::Outputs,
+        frame: &Frame<'_>,
+        (finished_passes, status_bar_frames, view): (
             scenes::blackout::FinishedPasses,
             scenes::blackout::StatusBarFrames,
+            game::state::video::Mode7,
         ),
-        worked: bool,
-        view: game::state::video::Mode7,
-        publishes: bool,
-        (previous, cut): (&FrameRecord, u64),
     ) -> Result<Option<ReadyForBlank>, Outcome> {
         use game::production::blackout::LiveRoom;
+        let Frame {
+            previous,
+            cut,
+            passing,
+            ..
+        } = *frame;
         let unsupported = |fault| Outcome::Unsupported {
             cut: None,
             dependency: format!(
@@ -1011,7 +948,11 @@ impl<'a> Run<'a> {
                 crate::replay::failure_text(&fault)
             ),
         };
-        match (&mut self.blackout, reach, mode) {
+        match (
+            &mut self.blackout,
+            outputs.elevator_reach,
+            outputs.next_mode,
+        ) {
             (None, Some(reach), Some(ModeKind::Blackout)) => {
                 let ordinary = self
                     .state
@@ -1019,8 +960,14 @@ impl<'a> Run<'a> {
                     .ok_or_else(|| data_failure(Some(cut), "live shaft blackout HUD inputs"))?;
                 let held = (ordinary, self.language);
                 self.blackout = Some(
-                    LiveRoom::reached(&mut self.state, reach, before, publishes, held)
-                        .map_err(unsupported)?,
+                    LiveRoom::reached(
+                        &mut self.state,
+                        reach,
+                        (finished_passes, status_bar_frames),
+                        passing.publishes,
+                        held,
+                    )
+                    .map_err(unsupported)?,
                 );
             }
             (_, Some(_), _) => {
@@ -1029,14 +976,14 @@ impl<'a> Run<'a> {
                     field: "shaft.elevator-reach".into(),
                 });
             }
-            (Some(scene), None, _) if worked => {
+            (Some(scene), None, _) if passing.work_begun => {
                 let standing = game::production::blackout::StandingFrame::from_locked(
                     &self.state.samus,
                     self.state.camera.position(),
                     view,
                 );
                 return scene
-                    .worked(&mut self.state, standing, publishes)
+                    .worked(&mut self.state, standing, passing.publishes)
                     .map_err(unsupported);
             }
             (Some(_) | None, None, _) => {}
@@ -1064,6 +1011,81 @@ impl<'a> Run<'a> {
         Ok((expected, actual))
     }
 
+    fn expected(&self, frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
+        let wram = &frame.current.wram;
+        let finished = finished(frame.current);
+        let mut fields = samus::expected(&frame.previous.wram, wram, &self.content.appearance)?;
+        fields.extend(camera::expected(wram)?);
+        let shaft_elevator = shaft_native::in_elevator(frame)?;
+        let passing = !shaft_elevator && passage::passing(wram)?;
+        fields.push(passage::observation(passing));
+        let load = platform::room_load_left(frame.current)?;
+        if load.is_none()
+            && ((finished && !passing) || frame.witnesses.shaft()?.actors(frame.place))
+        {
+            fields.push(frame::random_observation(frame::random(wram)?));
+        }
+        if finished {
+            fields.extend(colours::observations(&colours::palette(wram)?, load, true));
+        }
+        if finished && load.is_none() {
+            fields.extend(ceres_doors::expected(wram)?);
+            if !self.retiring_return() {
+                fields.extend(ridley::expected(wram)?);
+            }
+            fields.push(steam::state(steam::decode_shaft(wram)?.iter()));
+        }
+        fields.extend(shaft::expected(wram, shaft_elevator)?);
+        fields.extend(health::parts(&health_tail::decode(wram, None)?));
+        if frame.hud_settled() {
+            fields.extend(hud::settled(super::hud::expected(wram, &self.hud)?, load));
+            fields.extend(hud::countdown(super::hud::countdown_origin(wram)?));
+        }
+        fields.extend(frame::expected(wram)?);
+        if !shaft_elevator {
+            fields.extend(arrival::expected(
+                wram,
+                arrival::counted(self.state.arrival),
+            )?);
+        }
+        Ok(fields)
+    }
+
+    fn actual(&self, frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
+        let state = &self.state;
+        let current = frame.current;
+        let load = platform::room_load_left(current)?;
+        let mut fields = samus::actual(&state.samus, &self.content.appearance);
+        fields.extend(camera::initial(&state.camera));
+        fields.push(passage::observation(matches!(
+            state.passage.doors,
+            Doors::Passing(_)
+        )));
+        fields.push(frame::random_observation(state.frame.random));
+        if finished(current) {
+            fields.extend(colours::observations(&state.palette, load, true));
+        }
+        if finished(current) && load.is_none() {
+            fields.extend(ceres_doors::actual(&state.station));
+            if !self.retiring_return() {
+                fields.extend(ridley::actual(&state.station));
+            }
+            fields.push(steam::station(&state.station));
+        }
+        fields.extend(shaft::actual(&state.station));
+        fields.extend(health::parts(&state.health));
+        if frame.hud_settled() {
+            fields.extend(hud::settled(
+                super::hud::initial(&state.hud, &self.hud)?,
+                load,
+            ));
+            fields.extend(hud::countdown(state.hud.countdown));
+        }
+        fields.extend(frame::actual(state.frame));
+        fields.extend(arrival::actual(state.arrival));
+        Ok(fields)
+    }
+
     fn retiring_return(&self) -> bool {
         self.state.passage.held() == Some(data::assets::world::doorways::RIDLEY_TO_ESCAPE_58)
             && matches!(
@@ -1078,31 +1100,14 @@ impl<'a> Run<'a> {
     fn compared(
         &mut self,
         frame: &Frame<'_>,
-        hud_settled: bool,
-        owns_vent_draws: bool,
         outputs: &played::Outputs,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let Frame {
             previous, current, ..
         } = *frame;
-        let retiring_return = self.retiring_return();
-        let mut expected = expected(
-            frame,
-            &self.content.appearance,
-            &self.hud,
-            hud_settled,
-            arrival::counted(self.state.arrival),
-            retiring_return,
-        )?;
-        let mut actual = actual(
-            &self.state,
-            &self.content.appearance,
-            &self.hud,
-            current,
-            hud_settled,
-            retiring_return,
-        )?;
-        self.population_fields(frame, retiring_return, &mut expected, &mut actual)?;
+        let mut expected = self.expected(frame)?;
+        let mut actual = self.actual(frame)?;
+        self.population_fields(frame, (&mut expected, &mut actual))?;
         if frame.witnesses.shaft()?.actors(frame.place) {
             let loading = platform::room_load_left(current)?.is_some();
             let outside =
@@ -1132,7 +1137,7 @@ impl<'a> Run<'a> {
                 matches!(&outputs.ridley, Some(run) if run.getaway.is_some()),
             )?);
             actual.extend(quake::actual(&self.state, outputs.quake));
-            if owns_vent_draws
+            if frame.vent_draws == VentDraws::Room
                 && !frame.witnesses.shaft()?.actors(frame.place)
                 && passage::passing(&current.wram)?
                 && platform::room_load_left(current)?.is_none()
@@ -1140,7 +1145,7 @@ impl<'a> Run<'a> {
                 expected.push(frame::random_observation(frame::random(&current.wram)?));
             }
         }
-        self.warning_fields(frame, outputs, &mut expected, &mut actual)?;
+        self.warning_fields(frame, outputs, (&mut expected, &mut actual))?;
         Ok((expected, actual))
     }
 
@@ -1190,9 +1195,7 @@ impl<'a> Run<'a> {
     fn population_fields(
         &self,
         frame: &Frame<'_>,
-        retiring_return: bool,
-        expected: &mut Vec<Observation>,
-        actual: &mut Vec<Observation>,
+        (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
     ) -> Result<(), Outcome> {
         let current = frame.current;
         if matches!(
@@ -1205,50 +1208,51 @@ impl<'a> Run<'a> {
             ));
         }
         let load = platform::room_load_left(current)?;
-        if retiring_return && load.is_none() {
-            if !finished(current) {
-                expected.extend(ceres_doors::expected(&current.wram)?);
-                actual.extend(ceres_doors::actual(&self.state.station));
-            }
+        let retiring_return = self.retiring_return() && load.is_none();
+        if retiring_return && !finished(current) {
+            expected.extend(ceres_doors::expected(&current.wram)?);
+            actual.extend(ceres_doors::actual(&self.state.station));
+        }
+        if retiring_return {
             expected.push(ridley::placement(&current.wram)?);
             actual.push(ridley::placed(self.state.station.ridley.is_some()));
         }
         let shaft = frame.witnesses.shaft()?;
-        if shaft.entry.contains(frame.place) {
-            expected.extend(super::shaft_entry::expected(current)?);
-            let room = &self.state.passage.room;
-            actual.extend(super::shaft_entry::fields(
-                &room.entry,
-                &room.blocks.cells,
-                &self.slopes,
-            )?);
-            platform::compare_shaft_background(
-                &shaft.background,
-                self.state.room_tiles,
-                &self.state.room_video.video,
-                current,
-                frame.place.1,
-            )?;
+        if !shaft.entry.contains(frame.place) {
+            return Ok(());
+        }
+        expected.extend(super::shaft_entry::expected(current)?);
+        let room = &self.state.passage.room;
+        actual.extend(super::shaft_entry::fields(
+            &room.entry,
+            &room.blocks.cells,
+            &self.slopes,
+        )?);
+        platform::compare_shaft_background(
+            &shaft.background,
+            self.state.room_tiles,
+            &self.state.room_video.video,
+            current,
+            frame.place.1,
+        )?;
 
-            if !finished(current) {
-                let observed =
-                    colours::observations(&colours::palette(&current.wram)?, load, false);
-                let played = colours::observations(&self.state.palette, load, false);
-                if shaft_native::partial_palette(frame, self.rules.doors.fade_steps) {
-                    let [_, observed_goal] = observed;
-                    let [_, played_goal] = played;
-                    expected.push(observed_goal);
-                    actual.push(played_goal);
-                } else {
-                    expected.extend(observed);
-                    actual.extend(played);
-                }
-                if load.is_none() {
-                    expected.extend(ceres_doors::expected(&current.wram)?);
-                    actual.extend(ceres_doors::actual(&self.state.station));
-                    expected.push(steam::state(steam::decode_shaft(&current.wram)?.iter()));
-                    actual.push(steam::station(&self.state.station));
-                }
+        if !finished(current) {
+            let observed = colours::observations(&colours::palette(&current.wram)?, load, false);
+            let played = colours::observations(&self.state.palette, load, false);
+            if shaft_native::partial_palette(frame, self.rules.doors.fade_steps) {
+                let [_, observed_goal] = observed;
+                let [_, played_goal] = played;
+                expected.push(observed_goal);
+                actual.push(played_goal);
+            } else {
+                expected.extend(observed);
+                actual.extend(played);
+            }
+            if load.is_none() {
+                expected.extend(ceres_doors::expected(&current.wram)?);
+                actual.extend(ceres_doors::actual(&self.state.station));
+                expected.push(steam::state(steam::decode_shaft(&current.wram)?.iter()));
+                actual.push(steam::station(&self.state.station));
             }
         }
         Ok(())
@@ -1258,8 +1262,7 @@ impl<'a> Run<'a> {
         &mut self,
         frame: &Frame<'_>,
         outputs: &played::Outputs,
-        expected: &mut Vec<Observation>,
-        actual: &mut Vec<Observation>,
+        (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
     ) -> Result<(), Outcome> {
         let warning_turn = matches!(
             frame.doors_before,
