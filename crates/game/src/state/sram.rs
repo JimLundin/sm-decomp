@@ -44,13 +44,15 @@ impl Checks {
     fn read(words: &mut impl Iterator<Item = u16>) -> Self {
         let sums: [u16; SAVE_FILES + 1] = take(words);
         let complements: [u16; SAVE_FILES + 1] = take(words);
-        let check = |index: usize| Check {
-            sum: sums.get(index).copied().unwrap_or_default(),
-            complement: complements.get(index).copied().unwrap_or_default(),
-        };
+        let [file_sums @ .., sum] = sums;
+        let [file_complements @ .., complement] = complements;
+        let mut files = file_sums
+            .into_iter()
+            .zip(file_complements)
+            .map(|(sum, complement)| Check { sum, complement });
         Self {
-            files: std::array::from_fn(check),
-            spare: check(SAVE_FILES),
+            files: std::array::from_fn(|_| files.next().unwrap_or_default()),
+            spare: Check { sum, complement },
         }
     }
 }
