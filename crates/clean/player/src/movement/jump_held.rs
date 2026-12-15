@@ -1,4 +1,4 @@
-use crate::movement::rows::Met;
+use crate::movement::rows::{AnimationHandover, Met};
 use crate::movement::rules::MovementRules;
 use crate::movement::tick::MovementFrame;
 use crate::pose::{Action, Pose};
@@ -38,7 +38,7 @@ impl JumpHeld {
 
     pub(crate) fn then(
         self,
-        t: &crate::movement::tick::Tick<impl types::World>,
+        t: &crate::movement::tick::MovementTurn<impl types::World>,
         previous: JumpButton,
         before: FrameBefore,
     ) -> Self {
@@ -103,12 +103,12 @@ fn counts(frames: Wrapping<u16>, r: &MovementRules) -> bool {
 impl FrameBefore {
     pub(crate) fn left_behind(
         met: Option<Met>,
-        handed_over: crate::movement::AnimationHandover,
+        handed_over: AnimationHandover,
         was: Pose,
         now: Pose,
     ) -> Self {
         let landed = met == Some(Met::Floor) && matches!(now.action, Action::Landing(_));
-        let ended = handed_over == crate::movement::AnimationHandover::HandedOver
+        let ended = handed_over == AnimationHandover::HandedOver
             && matches!(was.action, Action::Turning(_) | Action::Landing(_));
         if landed || ended {
             Self::LandedOrEnded

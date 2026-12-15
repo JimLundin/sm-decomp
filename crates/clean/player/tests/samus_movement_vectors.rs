@@ -44,7 +44,11 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
     };
     let mut samus = start(&vector.before, step.pose);
     let rules = applied_rules(vector);
-    let moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
+    let moves = samus
+        .moves(player::movement::MovementTurn::new(
+            &frame, &mut body, &world, &rules,
+        ))
+        .unwrap();
     let outcome = samus.react(moves, step.hit).unwrap();
     (samus, outcome)
 }
@@ -1994,7 +1998,9 @@ fn run(vector: &Vector) -> Vec<String> {
         };
         parity = other(parity);
         let stepped = samus
-            .moves(&frame, &mut body, &room, &rules)
+            .moves(player::movement::MovementTurn::new(
+                &frame, &mut body, &room, &rules,
+            ))
             .and_then(|moves| samus.react(moves, step.hit).map_err(Unmoved::Refused));
         if let Some(p) = ungiven.first() {
             misses.push(format!(
@@ -3036,7 +3042,11 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         cannon_heading: &cannon,
     };
     let rules = MovementRules::default();
-    let moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
+    let moves = samus
+        .moves(player::movement::MovementTurn::new(
+            &frame, &mut body, &world, &rules,
+        ))
+        .unwrap();
     let outcome = samus.react(moves, None).unwrap();
     let saved = toml::to_string(&samus).unwrap();
     let restored: Samus = toml::from_str(&saved).unwrap();
@@ -3408,7 +3418,11 @@ fn ordinary_cut(
     room: &Room,
 ) -> Outcome {
     let rules = MovementRules::default();
-    let moves = samus.moves(frame, body, room, &rules).unwrap();
+    let moves = samus
+        .moves(player::movement::MovementTurn::new(
+            frame, body, room, &rules,
+        ))
+        .unwrap();
     samus.react(moves, None).unwrap()
 }
 
@@ -3645,7 +3659,11 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
     assert_eq!(samus.pose, before.latest);
 
     let rules = MovementRules::default();
-    let mut moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
+    let mut moves = samus
+        .moves(player::movement::MovementTurn::new(
+            &frame, &mut body, &world, &rules,
+        ))
+        .unwrap();
     let candidate = Pose {
         action: Action::Falling,
         ..samus.pose
@@ -3899,7 +3917,11 @@ impl HistoryTurn {
         world: &Room,
     ) -> Outcome {
         let rules = MovementRules::default();
-        let mut moves = samus.moves(frame, body, world, &rules).unwrap();
+        let mut moves = samus
+            .moves(player::movement::MovementTurn::new(
+                frame, body, world, &rules,
+            ))
+            .unwrap();
         if matches!(self.turn, GetawayTurn::Travel | GetawayTurn::Release) {
             moves.supply_getaway_candidate(self.candidate());
         }
@@ -4072,7 +4094,11 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
         ..getaway_frame()
     };
     let rules = MovementRules::default();
-    let mut moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
+    let mut moves = samus
+        .moves(player::movement::MovementTurn::new(
+            &frame, &mut body, &world, &rules,
+        ))
+        .unwrap();
     moves.supply_getaway_candidate(Some(player::movement::Choice {
         effects: &[
             player::movement::Effect::LoseDash,

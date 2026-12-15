@@ -642,7 +642,7 @@ static RUNNING: Situation = Situation {
             id: RowId::AnythingElseMoving,
             needs: &[Test::Moving],
             effects: &[Effect::AsRunning],
-            aim_step: crate::movement::AimStep::StepsForward,
+            aim_step: crate::movement::rows::AimStep::StepsForward,
             place: crate::movement::rows::RowPlace::Last,
             ..NO_CHANGE
         },

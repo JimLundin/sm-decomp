@@ -1,15 +1,15 @@
-use crate::movement::chart::{AimStep, AnimationHandover, Choice, Moment};
+use crate::movement::chart::{Choice, Moment};
 use crate::movement::collide::{Probe, Stop};
 use crate::movement::fit::{Fitted, crouched};
 use crate::movement::getaway::Getaway;
 use crate::movement::moves::MovesMade;
 use crate::movement::refused::Asked;
-use crate::movement::rows::{Effect, Footing, Met, Situation};
+use crate::movement::rows::{AimStep, AnimationHandover, Effect, Footing, Met, Situation};
 use crate::movement::rules::Lowers;
 use crate::movement::run::Dashing;
 use crate::movement::samus::Samus;
 use crate::movement::situation::ENTERING;
-use crate::movement::tick::{MovementFrame, Tick};
+use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use crate::movement::vertical::Contact;
 use crate::pose::{Action, Aim, FiringDirection};
@@ -45,7 +45,7 @@ impl Samus {
         &self,
         situation: &'static Situation,
         moves: &MovesMade,
-        t: &Tick<impl World>,
+        t: &MovementTurn<impl World>,
     ) -> Selection {
         let start = &moves.start;
         let frame = t.frame;
@@ -75,7 +75,7 @@ impl Samus {
         &self,
         moves: &MovesMade,
         situation: &Situation,
-        t: &Tick<impl World>,
+        t: &MovementTurn<impl World>,
     ) -> Option<Contact> {
         let met = moves.met?;
         if met == Met::Floor
@@ -92,7 +92,7 @@ impl Samus {
         &mut self,
         moves: &MovesMade,
         selection: Selection,
-        t: &mut Tick<W>,
+        t: &mut MovementTurn<W>,
     ) -> Asked<PoseChange, W> {
         // Spec: WallJump.
         let start = &moves.start;
@@ -151,7 +151,7 @@ impl Samus {
         &mut self,
         start: &Self,
         chosen: Choice,
-        t: &mut Tick<W>,
+        t: &mut MovementTurn<W>,
     ) -> Asked<Choice, W> {
         let before = self.position;
         let heading = Side::of(start.pose.facing).heading();
@@ -170,7 +170,7 @@ impl Samus {
     fn fit_choice<W: World>(
         &mut self,
         chosen: Choice,
-        t: &mut Tick<W>,
+        t: &mut MovementTurn<W>,
     ) -> Asked<(Choice, Fitted), W> {
         if chosen.handed_over == AnimationHandover::HandedOver
             || chosen.pose == self.pose
@@ -191,7 +191,7 @@ impl Samus {
         Ok((accepted, fitted))
     }
 
-    fn lower<W: World>(&mut self, lower: Lowers, t: &mut Tick<W>) -> Asked<(), W> {
+    fn lower<W: World>(&mut self, lower: Lowers, t: &mut MovementTurn<W>) -> Asked<(), W> {
         let (from, by) = (self.bounds(t), t.rules.lowers(lower));
         let looked = t.up_or_down(from.vertical(by, Probe::Blocks))?;
         self.take_result(&looked);
@@ -203,7 +203,7 @@ impl Samus {
         &mut self,
         contact: Contact,
         start: &Self,
-        t: &Tick<impl World>,
+        t: &MovementTurn<impl World>,
     ) -> Option<FloorResponse> {
         let kind = match contact {
             Contact::WallKick => None,
@@ -223,7 +223,7 @@ impl Samus {
         response
     }
 
-    fn apply_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &Tick<impl World>) {
+    fn apply_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &MovementTurn<impl World>) {
         let (start, after_moves) = (&moves.start, &moves.left);
         if accepted.effects.iter().any(|e| e.lets_go()) {
             self.run.dashing = Dashing::Off;
@@ -246,7 +246,12 @@ impl Samus {
         }
     }
 
-    fn apply_release_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &Tick<impl World>) {
+    fn apply_release_effects(
+        &mut self,
+        moves: &MovesMade,
+        accepted: Choice,
+        t: &MovementTurn<impl World>,
+    ) {
         let was = moves.start.pose.action;
         let stopped = &moves.left;
         let entered = ENTERING
@@ -261,7 +266,12 @@ impl Samus {
         }
     }
 
-    fn apply_release_command(&mut self, effect: Effect, stopped: &Self, t: &Tick<impl World>) {
+    fn apply_release_command(
+        &mut self,
+        effect: Effect,
+        stopped: &Self,
+        t: &MovementTurn<impl World>,
+    ) {
         self.apply(effect, stopped, t);
         let was_falling =
             stopped.pose.body == Body::Upright && stopped.pose.action == Action::Falling;
@@ -309,7 +319,7 @@ impl Effect {
     }
 }
 impl Samus {
-    pub(crate) fn apply(&mut self, effect: Effect, start: &Self, t: &Tick<impl World>) {
+    pub(crate) fn apply(&mut self, effect: Effect, start: &Self, t: &MovementTurn<impl World>) {
         let pose = self.pose;
         match effect {
             Effect::Rise => self.vertical.jump(self.run.dash, t),

@@ -197,6 +197,21 @@ pub struct Beat {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AimStep {
+    KeepsPlace,
+    StepsForward,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum AnimationHandover {
+    NoHandover,
+    HandedOver,
+}
+
+types::stored_choice!(AnimationHandover, false => NoHandover, true => HandedOver);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowPlace {
     Pad,
     Last,
@@ -209,7 +224,7 @@ pub struct Row {
     pub effects: &'static [Effect],
     pub beats: &'static [RowId],
     pub beats_unless: &'static [Beat],
-    pub aim_step: super::chart::AimStep,
+    pub aim_step: AimStep,
     pub place: RowPlace,
 }
 
@@ -309,7 +324,7 @@ pub const NO_CHANGE: Row = Row {
     effects: &[],
     beats: &[],
     beats_unless: &[],
-    aim_step: super::chart::AimStep::KeepsPlace,
+    aim_step: AimStep::KeepsPlace,
     place: RowPlace::Pad,
 };
 

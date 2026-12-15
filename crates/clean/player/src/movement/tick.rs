@@ -25,6 +25,13 @@ pub enum ElevatorMotion {
 
 types::stored_choice!(ElevatorMotion, false => Held, true => Moving);
 
+impl ElevatorMotion {
+    #[must_use]
+    pub const fn is_moving(self) -> bool {
+        matches!(self, Self::Moving)
+    }
+}
+
 pub struct MovementFrame<'a> {
     pub view_left: types::Px,
     pub getaway_slowdown: GetawaySlowdown,
@@ -41,15 +48,15 @@ pub struct MovementFrame<'a> {
     pub cannon_heading: &'a dyn Fn(Pose) -> Option<crate::pose::FiringDirection>,
 }
 
-pub struct Tick<'a, W> {
-    pub frame: &'a MovementFrame<'a>,
-    pub body: &'a mut dyn FnMut(Pose) -> Radius,
-    pub world: &'a W,
-    pub rules: &'a MovementRules,
-    pub reached: Vec<Touch>,
+pub struct MovementTurn<'a, W> {
+    pub(crate) frame: &'a MovementFrame<'a>,
+    pub(crate) body: &'a mut dyn FnMut(Pose) -> Radius,
+    pub(crate) world: &'a W,
+    pub(crate) rules: &'a MovementRules,
+    pub(crate) reached: Vec<Touch>,
 }
 
-impl<'a, W: World> Tick<'a, W> {
+impl<'a, W: World> MovementTurn<'a, W> {
     #[must_use]
     pub const fn new(
         frame: &'a MovementFrame<'a>,
@@ -67,7 +74,7 @@ impl<'a, W: World> Tick<'a, W> {
     }
 }
 
-impl<W> Tick<'_, W> {
+impl<W> MovementTurn<'_, W> {
     pub(crate) fn radius(&mut self, pose: Pose) -> Radius {
         (self.body)(pose)
     }

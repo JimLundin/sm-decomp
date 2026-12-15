@@ -214,7 +214,12 @@ impl State {
             cannon_heading: &heading,
         };
         let moves = samus
-            .moves(&frame, &mut body, world, content.movement_rules)
+            .moves(crate::movement::MovementTurn::new(
+                &frame,
+                &mut body,
+                world,
+                content.movement_rules,
+            ))
             .map_err(|unmoved| match unmoved {
                 Unmoved::UnknownPose(UnknownPose(pose)) => Unplayed::Pose(pose),
                 Unmoved::Refused(refused) => Unplayed::Refused(refused),
