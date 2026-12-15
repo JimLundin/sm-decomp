@@ -83,9 +83,7 @@ fn a_record_decodes_to_itself() {
 fn short_and_long_bytes_are_refused() {
     let mut bytes = Vec::new();
     encode(&sample(), &mut bytes);
-    let short = bytes
-        .get(..bytes.len().saturating_sub(1))
-        .unwrap_or_default();
+    let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
     assert!(matches!(decode(short), Err(CodecError::Truncated(_))));
     bytes.push(0);
     assert_eq!(decode(&bytes).map(|_| ()), Err(CodecError::Trailing(1)));
