@@ -149,9 +149,10 @@ pub enum MusicCountdown {
 
 impl MusicCountdown {
     fn of_oldest(waiting: &VecDeque<MusicRequest>) -> Self {
-        waiting.front().map_or(Self::NotStarted, |oldest| {
-            Self::Left(MusicPassesLeft::from(oldest.delay.passes()))
-        })
+        let Some(oldest) = waiting.front() else {
+            return Self::NotStarted;
+        };
+        Self::Left(MusicPassesLeft::from(oldest.delay.passes()))
     }
 }
 
