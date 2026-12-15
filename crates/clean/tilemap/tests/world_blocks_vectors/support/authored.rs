@@ -773,7 +773,7 @@ impl TerrainRoomRow {
             );
             return Vec::new();
         }
-        let mut room = room.unwrap();
+        let room = room.unwrap();
         let content = RoomContent {
             doors: Vec::new(),
             reactions: BTreeMap::new(),
@@ -791,47 +791,42 @@ impl TerrainRoomRow {
         for probe in &self.probe {
             probe.check(&room, &content);
         }
-        let mut checkpoint = None;
-        for stage in &self.stage {
-            self.check_stage(stage, &mut room, &content, &mut checkpoint, &mut out);
-        }
+        out.extend(check_stages(self, room, &content));
         out
     }
+}
 
-    fn check_stage(
-        &self,
-        stage: &TerrainStage,
-        room: &mut RoomCells,
-        content: &RoomContent,
-        checkpoint: &mut Option<String>,
-        out: &mut Vec<String>,
-    ) {
-        let at = stage.apply(room);
+fn check_stages(row: &TerrainRoomRow, mut room: RoomCells, content: &RoomContent) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut checkpoint = None;
+    for stage in &row.stage {
+        let at = stage.apply(&mut room);
         if let Some(fresh) = &stage.fresh {
-            *room = self.prepare().unwrap();
+            room = row.prepare().unwrap();
             differ(
                 "fresh geometry",
-                &live_block(room, content, at),
+                &live_block(&room, content, at),
                 &met(&fresh.meets),
-                out,
+                &mut out,
             );
         }
         if stage.restore.is_some() {
-            restore(room, checkpoint.as_deref().unwrap());
+            restore(&mut room, checkpoint.as_deref().unwrap());
         }
         differ(
             "live geometry",
-            &live_block(room, content, at),
+            &live_block(&room, content, at),
             &met(&stage.meets),
-            out,
+            &mut out,
         );
         if stage.movement.is_some() {
-            self.movement.as_ref().unwrap().check(room, content);
+            row.movement.as_ref().unwrap().check(&room, content);
         }
         if stage.save.is_some() {
-            *checkpoint = Some(save(room));
+            checkpoint = Some(save(&room));
         }
     }
+    out
 }
 
 impl TerrainStage {
