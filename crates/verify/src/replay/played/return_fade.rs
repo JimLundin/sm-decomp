@@ -55,7 +55,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         scene = exports.scene.clone();
         doors = exports.doors().clone();
         hud.out_of_play(&OutOfPlayInputs {
-            mini_map_turned_on: exports.report.minimap_on == rooms::doors::PassageMiniMap::TurnOn,
+            mini_map_turned_on: exports.report.minimap_on.turns_on(),
             new_area: NewArea::SameArea,
             dropped: Dropped::Nothing,
             doors_draw: doors_draw(&exports.report),

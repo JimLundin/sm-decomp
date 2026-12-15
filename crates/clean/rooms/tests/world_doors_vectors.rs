@@ -291,7 +291,7 @@ struct AfterRecord {
     music: Vec<String>,
     her_sounds: Vec<HerSoundName>,
     finished: rooms::doors::PassagePublication,
-    restart: bool,
+    restart: CountRestart,
     screen: Option<ScreenName>,
     minimap_on: Option<bool>,
     #[serde(flatten)]
@@ -799,9 +799,9 @@ fn finishing(after: &AfterRecord) -> Finishing {
         after.restart,
         screen,
     ) {
-        (false, false, None) => Finishing::Overrun,
-        (true, false, None) => Finishing::Finished,
-        (true, true, Some(screen)) => Finishing::Restarts(screen),
+        (false, CountRestart::Continues, None) => Finishing::Overrun,
+        (true, CountRestart::Continues, None) => Finishing::Finished,
+        (true, CountRestart::Restarts, Some(screen)) => Finishing::Restarts(screen),
         other => panic!("finished, restart and screen don't agree: {other:?}"),
     }
 }
@@ -1014,7 +1014,7 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         format!("{:?}", finishing(after)),
         format!("{:?}", report.finishing),
     );
-    let minimap_on = report.minimap_on == rooms::doors::PassageMiniMap::TurnOn;
+    let minimap_on = report.minimap_on.turns_on();
     check(
         "minimap_on",
         after.minimap_on.unwrap_or(false).to_string(),
@@ -1149,12 +1149,43 @@ struct ContentsStep {
     work_frame: Option<u8>,
     before: ContentsProgress,
     #[serde(default)]
-    restore: bool,
+    restore: Continuation,
     observed: ContentsProgress,
     ready: rooms::doors::PassageWork,
     after: ContentsProgress,
     offers: Vec<OpportunityName>,
     set_music: ExpectedSetMusic,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(from = "bool")]
+enum CountRestart {
+    Continues,
+    Restarts,
+}
+
+impl From<bool> for CountRestart {
+    fn from(restarts: bool) -> Self {
+        if restarts {
+            Self::Restarts
+        } else {
+            Self::Continues
+        }
+    }
+}
+
+#[derive(Deserialize, Default, PartialEq, Eq)]
+#[serde(from = "bool")]
+enum Continuation {
+    #[default]
+    Live,
+    Restore,
+}
+
+impl From<bool> for Continuation {
+    fn from(restores: bool) -> Self {
+        if restores { Self::Restore } else { Self::Live }
+    }
 }
 
 #[derive(Deserialize, PartialEq, Eq)]
@@ -1223,7 +1254,7 @@ impl ContentsStep {
             Doors::Play => false,
         });
         let doors = carried.unwrap_or(Doors::Passing(fresh));
-        if self.restore {
+        if self.restore == Continuation::Restore {
             checkpointed(&doors)
         } else {
             doors

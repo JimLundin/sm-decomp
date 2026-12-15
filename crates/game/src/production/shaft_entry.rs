@@ -11,7 +11,7 @@ use types::ceres_shaft::ShaftView;
 
 const BEFORE_SETUP: RoomView = RoomView {
     mode: ScreenMode::Tiled,
-    affine: false,
+    affine: rooms::shaft_entry::state::AffineView::Off,
     transform: ShaftView {
         pivot: Pair {
             x: core::num::Wrapping(0),
@@ -89,7 +89,7 @@ impl Default for View {
 impl View {
     #[must_use]
     pub const fn affine(&self) -> bool {
-        self.room.affine
+        self.room.affine.is_on()
     }
 
     #[must_use]

@@ -5,10 +5,11 @@ use render::Colour;
 use render::light::{Level, ScreenLight};
 use rooms::NamedStart;
 use rooms::landing_load::{
-    BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, Colours, Display,
+    BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow, Colours, Display,
     DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, Layer, LoadPhase,
-    MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, Opening, PreparedMap, RoomEntrance, Rules,
-    Scanning, Selection, TileSize, Unsupported, Upload, UploadContent, accept, drain, open,
+    MapAvailability, MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, Opening, PreparedMap,
+    RoomEntrance, Rules, Scanning, Selection, TileSize, Unsupported, Upload, UploadContent,
+    WindowMask, accept, drain, open,
 };
 use serde::Deserialize;
 use types::{Area, Picture};
@@ -59,28 +60,55 @@ struct Before {
 #[serde(deny_unknown_fields)]
 struct StoredRecord {
     visited: Vec<u16>,
-    mapped: bool,
+    mapped: MapAvailability,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "the vector file's display record names each setting as a bool"
-)]
 struct DisplayRecord {
-    blank: bool,
+    blank: ScreenBlanking,
     brightness: u8,
     mode: u8,
-    bg3_priority: bool,
+    #[serde(deserialize_with = "bg3_placement")]
+    bg3_priority: Bg3Placement,
     tiles: String,
     object_sizes: [u8; 2],
     primary: Vec<String>,
     secondary: Vec<String>,
-    windows: bool,
-    blending: bool,
-    interlace: bool,
+    windows: WindowMask,
+    blending: ColourBlending,
+    #[serde(deserialize_with = "scanning")]
+    interlace: Scanning,
     mosaic: (u8, Vec<String>),
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(from = "bool")]
+enum ScreenBlanking {
+    Lit,
+    Blanked,
+}
+
+impl From<bool> for ScreenBlanking {
+    fn from(blanked: bool) -> Self {
+        if blanked { Self::Blanked } else { Self::Lit }
+    }
+}
+
+fn bg3_placement<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Bg3Placement, D::Error> {
+    Ok(if bool::deserialize(de)? {
+        Bg3Placement::Front
+    } else {
+        Bg3Placement::Usual
+    })
+}
+
+fn scanning<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Scanning, D::Error> {
+    Ok(if bool::deserialize(de)? {
+        Scanning::Interlaced
+    } else {
+        Scanning::Noninterlaced
+    })
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -131,7 +159,7 @@ struct After {
     room: Option<String>,
     phase: Option<String>,
     visited: Option<Vec<u16>>,
-    mapped: Option<bool>,
+    mapped: Option<MapAvailability>,
     count: Option<u16>,
     energy: Option<u16>,
     random: Option<u16>,
@@ -179,7 +207,7 @@ struct Run {
     around: Surroundings,
     content: LandingContent,
     stored: EnumMap<Area, ExploredMap>,
-    unsupported: bool,
+    unsupported: Option<Unsupported>,
 }
 
 const TOP_BAND_TILE: u16 = 0x0F0;
@@ -258,17 +286,13 @@ fn layer_names(set: EnumMap<Layer, bool>) -> Vec<String> {
 
 fn settings(record: &DisplayRecord) -> DisplaySettings {
     DisplaySettings {
-        brightness: if record.blank {
+        brightness: if record.blank == ScreenBlanking::Blanked {
             ScreenLight::Blank(Level::new(record.brightness).unwrap())
         } else {
             ScreenLight::Lit(Level::new(record.brightness).unwrap())
         },
         mode: BackgroundMode(record.mode),
-        bg3: if record.bg3_priority {
-            Bg3Placement::Front
-        } else {
-            Bg3Placement::Usual
-        },
+        bg3: record.bg3_priority,
         tiles: match record.tiles.as_str() {
             "Small" => TileSize::Small,
             "Large" => TileSize::Large,
@@ -282,11 +306,7 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
         secondary: layers(&record.secondary),
         windows: record.windows,
         blending: record.blending,
-        scanning: if record.interlace {
-            Scanning::Interlaced
-        } else {
-            Scanning::Noninterlaced
-        },
+        scanning: record.interlace,
         mosaic: Mosaic {
             size: MosaicSize::new(record.mosaic.0).unwrap(),
             layers: layers(&record.mosaic.1),
@@ -296,17 +316,17 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
 
 fn record_of(settings: &DisplaySettings) -> DisplayRecord {
     DisplayRecord {
-        blank: matches!(settings.brightness, ScreenLight::Blank(_)),
+        blank: matches!(settings.brightness, ScreenLight::Blank(_)).into(),
         brightness: settings.brightness.level().get(),
         mode: settings.mode.0,
-        bg3_priority: settings.bg3 == Bg3Placement::Front,
+        bg3_priority: settings.bg3,
         tiles: format!("{:?}", settings.tiles),
         object_sizes: [settings.object_sizes.small, settings.object_sizes.large],
         primary: layer_names(settings.primary),
         secondary: layer_names(settings.secondary),
         windows: settings.windows,
         blending: settings.blending,
-        interlace: settings.scanning == Scanning::Interlaced,
+        interlace: settings.scanning,
         mosaic: (
             settings.mosaic.size.get(),
             layer_names(settings.mosaic.layers),
@@ -314,28 +334,42 @@ fn record_of(settings: &DisplaySettings) -> DisplayRecord {
     }
 }
 
+fn starting_display(record: Option<&DisplayRecord>) -> DisplaySettings {
+    let Some(record) = record else {
+        return settings(&base_display());
+    };
+    settings(record)
+}
+
 fn base_display() -> DisplayRecord {
     DisplayRecord {
-        blank: true,
+        blank: ScreenBlanking::Blanked,
         brightness: 0,
         mode: 7,
-        bg3_priority: false,
+        bg3_priority: Bg3Placement::Usual,
         tiles: "Large".to_owned(),
         object_sizes: [16, 32],
         primary: Vec::from(["BG1".to_owned(), "Objects".to_owned()]),
         secondary: Vec::from(["BG1".to_owned()]),
-        windows: true,
-        blending: true,
-        interlace: true,
+        windows: WindowMask::Applied,
+        blending: ColourBlending::On,
+        interlace: Scanning::Interlaced,
         mosaic: (3, Vec::from(["BG1".to_owned()])),
     }
 }
 
-fn explored(visited: &[u16], mapped: bool) -> ExploredMap {
+fn explored(visited: &[u16], mapped: MapAvailability) -> ExploredMap {
     ExploredMap {
         explored: visited.iter().copied().map(MapSquare).collect(),
         available: mapped,
     }
+}
+
+fn crateria_map(stored: Option<&StoredRecord>) -> ExploredMap {
+    let Some(stored) = stored else {
+        return explored(&[3, 7], MapAvailability::Unmapped);
+    };
+    explored(&stored.visited, stored.mapped)
 }
 
 fn map_of(tile: u16, row: u8, priority: CellPriority) -> PreparedMap {
@@ -346,13 +380,20 @@ fn map_of(tile: u16, row: u8, priority: CellPriority) -> PreparedMap {
     })
 }
 
+fn queued_colour(colour: Option<Colour>) -> Maybe<[u16; 3]> {
+    let Some(colour) = colour else {
+        return Maybe::None(NoneWord::None);
+    };
+    Maybe::Some(colour.channels())
+}
+
 fn colour([red, green, blue]: [u16; 3]) -> Colour {
     Colour::from_channels([red, green, blue])
 }
 
 impl Run {
     fn from_base(before: &Before) -> Self {
-        let display = settings(&before.display.clone().unwrap_or_else(base_display));
+        let display = starting_display(before.display.as_ref());
         let state = LandingLoadState {
             destination: destination(before.target.as_deref().unwrap_or("LandingSite")),
             phase: LoadPhase::Pending,
@@ -360,7 +401,7 @@ impl Run {
                 area: area(before.area.as_deref().unwrap_or("Ceres")),
                 entrance: entrance(before.entrance.as_deref().unwrap_or("Shaft")),
             },
-            explored: explored(&[1, 2], true),
+            explored: explored(&[1, 2], MapAvailability::Mapped),
             finished: Vec::new(),
             first_map: map_of(9, 1, CellPriority::Behind),
             second_map: map_of(8, 2, CellPriority::Front),
@@ -373,16 +414,13 @@ impl Run {
                 queued: before.queued_colour.map(colour),
             },
         };
-        let crateria = before.stored.as_ref().map_or_else(
-            || explored(&[3, 7], false),
-            |s| explored(&s.visited, s.mapped),
-        );
+        let crateria = crateria_map(before.stored.as_ref());
         Self {
             first_before: state.first_map.clone(),
             second_before: state.second_map.clone(),
             state,
             around: Surroundings {
-                room: before.room.clone().unwrap_or_else(|| "Shaft".to_owned()),
+                room: before.room.as_deref().unwrap_or("Shaft").to_owned(),
                 count: before.count.unwrap_or(12),
                 energy: before.energy.unwrap_or(37),
                 random: before.random.unwrap_or(19),
@@ -411,9 +449,9 @@ impl Run {
             },
             stored: enum_map! {
                 Area::Crateria => crateria.clone(),
-                _ => explored(&[], false),
+                _ => explored(&[], MapAvailability::Unmapped),
             },
-            unsupported: false,
+            unsupported: None,
         }
     }
 
@@ -437,7 +475,7 @@ impl Run {
     }
 
     fn accepting(&mut self, bytes: u32) {
-        if self.unsupported {
+        if self.unsupported.is_some() {
             return;
         }
         match accept(&mut self.state, &self.content, Bytes(bytes)) {
@@ -445,7 +483,7 @@ impl Run {
                 self.around.refused = self.around.refused.wrapping_add(1);
             }
             Ok(_) => {}
-            Err(Unsupported) => self.unsupported = true,
+            Err(unsupported) => self.unsupported = Some(unsupported),
         }
     }
 
@@ -579,10 +617,7 @@ fn check_view(id: &str, after: &After, run: &Run) {
         after.live_colour,
         state.colours.backdrop.channels(),
     );
-    let queued = state
-        .colours
-        .queued
-        .map_or(Maybe::None(NoneWord::None), |c| Maybe::Some(c.channels()));
+    let queued = queued_colour(state.colours.queued);
     check(id, "next_colour", after.next_colour.as_ref(), &queued);
     let first = after
         .first_map
@@ -640,10 +675,14 @@ fn run_vector(vector: &Vector) {
     let after = &vector.after;
     if let Some(result) = &after.result {
         assert_eq!(result, "Unsupported", "{}: result", vector.id);
-        assert!(run.unsupported, "{}: result", vector.id);
+        assert!(run.unsupported.is_some(), "{}: result", vector.id);
         return;
     }
-    assert!(!run.unsupported, "{}: went outside the model", vector.id);
+    assert!(
+        run.unsupported.is_none(),
+        "{}: went outside the model",
+        vector.id
+    );
     check_load(&vector.id, after, &run);
     check_view(&vector.id, after, &run);
     check_surroundings(&vector.id, after, &start, &run);

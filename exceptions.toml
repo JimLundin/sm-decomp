@@ -71,12 +71,6 @@ rule = "clippy::needless_pass_by_value"
 reason = "each field's value is built for its one comparison"
 
 [[exception]]
-path = "crates/clean/rooms/tests/world_landing_load_vectors.rs"
-rule = "clippy::struct_excessive_bools"
-count = 1
-reason = "the vector file's display record names each setting as a bool"
-
-[[exception]]
 path = "tools/tests/data/cleanroom/rule_fixtures/**/*.rs"
 rule = "clippy::arithmetic_side_effects"
 reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"

@@ -99,6 +99,13 @@ pub enum PassageMiniMap {
     TurnOn,
 }
 
+impl PassageMiniMap {
+    #[must_use]
+    pub const fn turns_on(self) -> bool {
+        matches!(self, Self::TurnOn)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum Activity {
     Blocks,

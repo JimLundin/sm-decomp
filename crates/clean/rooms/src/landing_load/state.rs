@@ -27,7 +27,26 @@ pub struct MapSquare(pub u16);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExploredMap {
     pub explored: BTreeSet<MapSquare>,
-    pub available: bool,
+    pub available: MapAvailability,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum MapAvailability {
+    Unmapped,
+    Mapped,
+}
+
+impl From<bool> for MapAvailability {
+    fn from(value: bool) -> Self {
+        if value { Self::Mapped } else { Self::Unmapped }
+    }
+}
+
+impl From<MapAvailability> for bool {
+    fn from(value: MapAvailability) -> Self {
+        value == MapAvailability::Mapped
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
@@ -128,7 +147,11 @@ pub struct PreparedMap(Vec<MapCell>);
 impl PreparedMap {
     #[must_use]
     pub fn new(cells: Vec<MapCell>) -> Option<Self> {
-        (cells.len() == MAP_CELLS).then_some(Self(cells))
+        if cells.len() == MAP_CELLS {
+            Some(Self(cells))
+        } else {
+            None
+        }
     }
 
     #[must_use]
@@ -212,6 +235,44 @@ pub struct Mosaic {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum WindowMask {
+    Clear,
+    Applied,
+}
+
+impl From<bool> for WindowMask {
+    fn from(value: bool) -> Self {
+        if value { Self::Applied } else { Self::Clear }
+    }
+}
+
+impl From<WindowMask> for bool {
+    fn from(value: WindowMask) -> Self {
+        value == WindowMask::Applied
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ColourBlending {
+    Off,
+    On,
+}
+
+impl From<bool> for ColourBlending {
+    fn from(value: bool) -> Self {
+        if value { Self::On } else { Self::Off }
+    }
+}
+
+impl From<ColourBlending> for bool {
+    fn from(value: ColourBlending) -> Self {
+        value == ColourBlending::On
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DisplaySettings {
     pub brightness: ScreenLight,
     pub mode: BackgroundMode,
@@ -220,8 +281,8 @@ pub struct DisplaySettings {
     pub object_sizes: ObjectSizes,
     pub primary: Set<Layer>,
     pub secondary: Set<Layer>,
-    pub windows: bool,
-    pub blending: bool,
+    pub windows: WindowMask,
+    pub blending: ColourBlending,
     pub scanning: Scanning,
     pub mosaic: Mosaic,
 }

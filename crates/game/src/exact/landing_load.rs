@@ -2,9 +2,9 @@ use data::map::MapCells;
 use render::Colour;
 use render::light::{Level, ScreenLight};
 use rooms::landing_load::{
-    BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, DisplaySettings,
+    BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow, DisplaySettings,
     Layer as ModelLayer, MapCell, MapSquare, Mosaic as ModelMosaic, MosaicSize, ObjectSizes,
-    Scanning, TileSize, UploadDestination,
+    Scanning, TileSize, UploadDestination, WindowMask,
 };
 use types::{Picture, Set};
 
@@ -78,8 +78,8 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
         .position(|&sizes| sizes == (small, large))
         .and_then(|size| u8::try_from(size).ok())?;
     if settings.mode.0 > MODE_BITS
-        || settings.windows
-        || settings.blending
+        || settings.windows == WindowMask::Applied
+        || settings.blending == ColourBlending::On
         || settings.mosaic.layers[ModelLayer::Objects]
     {
         return None;
@@ -157,12 +157,14 @@ pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
         secondary: model_layers(registers.sub_screen)?,
         windows: (registers.windows != Windows::default()
             || !registers.main_window_mask.is_empty()
-            || !registers.sub_window_mask.is_empty()),
+            || !registers.sub_window_mask.is_empty())
+        .into(),
         blending: (registers.colour_math
             != ColourMath {
                 fixed: registers.colour_math.fixed,
                 ..ColourMath::default()
-            }),
+            })
+        .into(),
         scanning: if registers.settings.0 & INTERLACE == 0 {
             Scanning::Noninterlaced
         } else {
