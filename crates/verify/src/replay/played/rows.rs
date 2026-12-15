@@ -80,13 +80,7 @@ impl Turn<'_> {
         ),
         Outcome,
     > {
-        run.step_with_outputs(
-            self.controller,
-            self.previous,
-            self.current,
-            self.cut,
-            self.place,
-        )
+        run.step_with_outputs(self)
     }
 
     pub(super) fn check_continuation(
@@ -116,13 +110,7 @@ impl Turn<'_> {
         &self,
         run: &mut super::Run<'_>,
     ) -> Result<Vec<crate::replay::compare::Observation>, Outcome> {
-        run.step(
-            self.controller,
-            self.previous,
-            self.current,
-            self.cut,
-            self.place,
-        )
+        run.step(self)
     }
 }
 

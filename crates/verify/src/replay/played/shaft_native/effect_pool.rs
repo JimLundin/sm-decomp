@@ -112,7 +112,13 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
     for cut in 1..=518 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
-        let fields = run.step(controller, &previous, &current, cut, (&row, local))?;
+        let fields = run.step(&super::super::rows::Turn {
+            controller,
+            previous: &previous,
+            current: &current,
+            cut,
+            place: (&row, local),
+        })?;
         slot_checks = slot_checks.saturating_add(
             fields
                 .iter()
@@ -121,7 +127,13 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
         );
         for continuation in &mut restored {
             let resumed: &mut Run<'_> = continuation;
-            let replayed = resumed.step(controller, &previous, &current, cut, (&row, local))?;
+            let replayed = resumed.step(&super::super::rows::Turn {
+                controller,
+                previous: &previous,
+                current: &current,
+                cut,
+                place: (&row, local),
+            })?;
             assert!(
                 compare(&fields, &replayed).is_ok(),
                 "restored effect observations at {cut}"

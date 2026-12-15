@@ -168,13 +168,18 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
         assert_eq!(current.video_frame, previous.video_frame.wrapping_add(1));
         let (row, local) = rows.place(cut)?;
         let place = (row.as_str(), local);
-        let (fields, outputs) =
-            live.step_with_outputs(controller, &previous, &current, cut, place)?;
+        let turn = super::rows::Turn {
+            controller,
+            previous: &previous,
+            current: &current,
+            cut,
+            place,
+        };
+        let (fields, outputs) = live.step_with_outputs(&turn)?;
         check_work_edge(place, &current, &outputs);
         suffix_cuts = suffix_cuts.saturating_add(restored.len());
         for ((origin, origin_cut), run) in &mut restored {
-            let (replayed, effects) =
-                run.step_with_outputs(controller, &previous, &current, cut, place)?;
+            let (replayed, effects) = run.step_with_outputs(&turn)?;
             assert!(
                 replayed == fields,
                 "{origin}/{origin_cut} ordered observations at {row}/{local}"

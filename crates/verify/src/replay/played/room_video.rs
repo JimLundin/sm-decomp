@@ -1031,7 +1031,13 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     for cut in 1..=final_overrun {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
-        run.step(controller, &previous, &current, cut, (&row, local))?;
+        run.step(&super::rows::Turn {
+            controller,
+            previous: &previous,
+            current: &current,
+            cut,
+            place: (&row, local),
+        })?;
         if cut >= first_locked {
             assert_eq!(row, "chain-any-0011-DF45");
             assert_eq!(local, cut - first_locked + 165);
