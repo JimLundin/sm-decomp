@@ -4,7 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from re import MULTILINE
 from typing import Final
-lazy from collections.abc import Collection, Iterator, Mapping, Sequence
+lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
 from checks.base.exceptions import COMMENT, EXCEPTIONS, Issue
 from checks.base.items import UNNAMED
@@ -81,7 +81,7 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
 
 
 def source_issues(
-    file: str, *, source: Source, marker_files: Collection[str]
+    file: str, *, source: Source, marker_files: Container[str]
 ) -> Iterator[Issue]:
     markers = (
         permitted_marker_lines(Path(file), source)
@@ -235,7 +235,7 @@ def lint_count_issues(
 
 def main(
     *,
-    markers: Collection[str] | None = None,
+    markers: Container[str] | None = None,
     fixtures: Sequence[str] | None = None,
 ) -> int:
     marker_files = markers if markers is not None else MARKER_FILES
