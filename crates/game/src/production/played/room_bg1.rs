@@ -5,8 +5,8 @@ use crate::state::render::BlockPoint;
 use crate::state::video::{Scroll, VramWord};
 use data::assets::tilesets::Tilesets;
 use data::level::Tile;
-use rooms::doors::{Doors, Passage, Phase, WorkFrames};
-use types::{Pair, Parts, Position, Px};
+use rooms::doors::{Doors, Passage, Phase, Scene, WorkFrames};
+use types::{Pair, Parts, Position};
 
 const BLOCK_PIXEL_SHIFT: u32 = 4;
 
@@ -14,36 +14,36 @@ impl super::State {
     pub(super) fn apply_passage_view(
         &mut self,
         content: &super::Content,
-        view: Position,
-        seen: Pair<Px>,
+        scene: &Scene,
         step: Option<Position>,
     ) {
-        let before = self.camera.position();
         if let Some(step) = step {
-            let setting_off = matches!(
-                self.passage.doors,
-                Doors::Passing(Passage {
-                    phase: Phase::BeforeTheSlide(_),
-                    ..
-                })
-            );
-            if setting_off && step.x.0 != 0 {
-                self.start_horizontal_bg1(content, before, view, step);
-            } else if view.x == before.x + step.x && view.y == before.y + step.y {
-                self.prepare_bg1(content, view);
-            }
+            self.prepare_passage_bg1(content, scene.camera, step);
             commit_exposures(&mut self.room_video.video);
         }
-        self.camera = self.camera.passed(camera::ViewPosition(view), seen);
+        self.camera = self
+            .camera
+            .passed(camera::ViewPosition(scene.camera), scene.seen);
     }
 
-    fn start_horizontal_bg1(
-        &mut self,
-        content: &super::Content,
-        before: Position,
-        view: Position,
-        step: Position,
-    ) {
+    fn prepare_passage_bg1(&mut self, content: &super::Content, view: Position, step: Position) {
+        let before = self.camera.position();
+        let setting_off = matches!(
+            self.passage.doors,
+            Doors::Passing(Passage {
+                phase: Phase::BeforeTheSlide(_),
+                ..
+            })
+        );
+        if setting_off && step.x.0 != 0 {
+            self.start_horizontal_bg1(content, view, step);
+        } else if view.x == before.x + step.x && view.y == before.y + step.y {
+            self.prepare_bg1(content, view);
+        }
+    }
+
+    fn start_horizontal_bg1(&mut self, content: &super::Content, view: Position, step: Position) {
+        let before = self.camera.position();
         let starting = Pair {
             x: view.x - step.x,
             y: view.y - step.y,
@@ -61,14 +61,11 @@ impl super::State {
         offset.y = offset
             .y
             .wrapping_add(before.y.pixel().0.wrapping_sub(starting.y.pixel().0));
-        let ahead = if step.x.negative() { 0 } else { 16 };
         let layer = block_at(view, Scroll::default());
         let background = block_at(view, *offset);
         self.expose_bg1(
             content,
-            BlockLine::Column,
-            across(layer, ahead),
-            across(background, ahead),
+            edge(BlockLine::Column, layer, background, step.x.0.cast_signed()),
         );
     }
 
@@ -76,56 +73,30 @@ impl super::State {
         let before = block_at(self.camera.position(), Scroll::default());
         let layer = block_at(view, Scroll::default());
         let background = block_at(view, self.room_video.bg1_offset);
-        if before.x != layer.x {
-            let ahead = if layer.x.wrapping_sub(before.x).cast_signed() > 0 {
-                16
-            } else {
-                0
-            };
-            self.expose_bg1(
-                content,
+        let motions = [
+            (
                 BlockLine::Column,
-                across(layer, ahead),
-                across(background, ahead),
-            );
-        }
-        if before.y != layer.y {
-            let ahead = if layer.y.wrapping_sub(before.y).cast_signed() > 0 {
-                15
-            } else {
-                1
-            };
-            self.expose_bg1(
-                content,
-                BlockLine::Row,
-                below(layer, ahead),
-                below(background, ahead),
-            );
+                layer.x.wrapping_sub(before.x).cast_signed(),
+            ),
+            (BlockLine::Row, layer.y.wrapping_sub(before.y).cast_signed()),
+        ];
+        for (line, motion) in motions.into_iter().filter(|&(_, motion)| motion != 0) {
+            self.expose_bg1(content, edge(line, layer, background, i32::from(motion)));
         }
     }
 
-    fn expose_bg1(
-        &mut self,
-        content: &super::Content,
-        line: BlockLine,
-        level: BlockPoint,
-        background: BlockPoint,
-    ) {
+    fn expose_bg1(&mut self, content: &super::Content, exposure: LayerExposure) {
         let room = &self.passage.room;
         if room.entry.view.affine() && !self.shows_the_old_mode() {
             return;
         }
-        let Some(looks) = line_looks(room, &content.rooms.tilesets, line, level) else {
+        let Some(looks) = line_looks(room, &content.rooms.tilesets, exposure.line, exposure.level)
+        else {
             return;
         };
         expose(
             &mut self.room_video.video.batch.level,
-            &LayerExposure {
-                layer: LevelLayer::One,
-                line,
-                level,
-                background,
-            },
+            &exposure,
             VramWord(0),
             looks,
         );
@@ -156,17 +127,25 @@ fn block_at(view: Position, offset: Scroll) -> BlockPoint {
     }
 }
 
-const fn across(at: BlockPoint, columns: u16) -> BlockPoint {
-    BlockPoint {
-        x: at.x.wrapping_add(columns),
-        y: at.y,
-    }
-}
-
-const fn below(at: BlockPoint, rows: u16) -> BlockPoint {
-    BlockPoint {
-        x: at.x,
-        y: at.y.wrapping_add(rows),
+fn edge(line: BlockLine, level: BlockPoint, background: BlockPoint, motion: i32) -> LayerExposure {
+    let [back, forward] = match line {
+        BlockLine::Column => [0u16, 16],
+        BlockLine::Row => [1, 15],
+    };
+    let ahead = if motion < 0 { back } else { forward };
+    let shift = |mut at: BlockPoint| {
+        let coordinate = match line {
+            BlockLine::Column => &mut at.x,
+            BlockLine::Row => &mut at.y,
+        };
+        *coordinate = coordinate.wrapping_add(ahead);
+        at
+    };
+    LayerExposure {
+        layer: LevelLayer::One,
+        line,
+        level: shift(level),
+        background: shift(background),
     }
 }
 

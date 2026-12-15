@@ -525,9 +525,9 @@ impl State {
         let mut exports = self.passage_export(&before, passing, content, rules)?;
         let Scene {
             her,
-            seen,
             camera: view,
             palettes: mut palette,
+            ..
         } = exports.scene.clone();
         let mut enemies = match early {
             Some(enemies) => enemies,
@@ -560,7 +560,7 @@ impl State {
         self.station.pad_and_cover = pad_and_cover;
         self.samus.movement = moved;
         self.samus.last_draw_jump = drawn.last_draw_jump;
-        self.apply_passage_view(content, view, seen, exports.report.layer_2);
+        self.apply_passage_view(content, &exports.scene, exports.report.layer_2);
         let taken =
             self.load_passage_room(exports.room_load(), content, &mut palette, &mut random)?;
         self.passage_video(taken.as_ref(), passing, content)?;
