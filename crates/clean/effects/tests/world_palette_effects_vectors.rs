@@ -161,10 +161,10 @@ fn read_file() -> VectorFile {
 }
 
 fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
-    let rules = match &vector.rules {
-        Some(row) => Rules { places: row.places },
-        None => Rules::REFERENCE,
-    };
+    let mut rules = Rules::REFERENCE;
+    if let Some(row) = &vector.rules {
+        rules = Rules { places: row.places };
+    }
     let requests: Vec<Request> = vector
         .requests
         .iter()

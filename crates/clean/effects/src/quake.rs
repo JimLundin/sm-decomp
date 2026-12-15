@@ -96,10 +96,10 @@ pub const fn start_or_stop(state: &mut State, order: ShakeOrder) {
 
 #[must_use]
 pub fn drawn_offset(state: State, time: Time) -> Offset {
-    match felt_shake(state, time) {
-        Some(shake) => reached(shake.kind.reach).actors.offset(sway(shake)),
-        None => NO_OFFSET,
-    }
+    let Some(shake) = felt_shake(state, time) else {
+        return NO_OFFSET;
+    };
+    reached(shake.kind.reach).actors.offset(sway(shake))
 }
 
 pub fn step(state: &mut State, opportunity: Opportunity, time: Time) -> Outcome {
