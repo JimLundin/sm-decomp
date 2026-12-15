@@ -527,27 +527,32 @@ fn run_step(state: &mut EncounterState, rules: Rules, inputs: &InputsDoc) -> Opt
     ))
 }
 
-fn compare<T: PartialEq + core::fmt::Debug>(
-    failures: &mut Vec<String>,
-    id: &str,
-    field: &str,
-    expected: Option<&T>,
-    actual: Option<&T>,
-) {
-    if let Some(expected) = expected
-        && Some(expected) != actual
-    {
-        failures.push(format!(
-            "{id}: {field}: expected {expected:?}, got {actual:?}"
-        ));
+struct Mismatches<'a> {
+    id: &'a str,
+    found: &'a mut Vec<String>,
+}
+
+impl Mismatches<'_> {
+    fn compare<T: PartialEq + core::fmt::Debug>(
+        &mut self,
+        field: &str,
+        expected: Option<&T>,
+        actual: Option<&T>,
+    ) {
+        if let Some(expected) = expected
+            && Some(expected) != actual
+        {
+            self.found.push(format!(
+                "{}: {field}: expected {expected:?}, got {actual:?}",
+                self.id
+            ));
+        }
     }
 }
 
 macro_rules! fields {
-    ($failures:expr, $id:expr, $expected:expr, $actual:expr; $($field:ident),+) => {
-        $(compare(
-            $failures,
-            $id,
+    ($failures:expr, $expected:expr, $actual:expr; $($field:ident),+) => {
+        $($failures.compare(
             stringify!($field),
             $expected.$field.as_ref(),
             $actual.$field.as_ref(),
@@ -579,21 +584,22 @@ fn check(vector: &Vector, failures: &mut Vec<String>) {
     for inputs in vector.steps.as_deref().unwrap_or(&single) {
         effects = run_step(&mut state, rules, inputs);
     }
-    let id = vector.id.as_str();
+    let mut mismatches = Mismatches {
+        id: &vector.id,
+        found: failures,
+    };
     if let Some(expected) = &vector.expect.state {
         let actual = doc_of(&state);
-        compare(
-            failures,
-            id,
+        mismatches.compare(
             "brain",
             expected_brain(expected).as_ref(),
             actual.brain.as_ref(),
         );
-        fields!(failures, id, expected, actual; pending_start, offset, pair, rings, bursts);
+        fields!(mismatches, expected, actual; pending_start, offset, pair, rings, bursts);
     }
     if let Some(expected) = &vector.expect.output {
         let actual = output_doc(effects, &state);
-        fields!(failures, id, expected, actual; draw, impact, palette, flash_row, burst_art, cue, hide, ring_hit);
+        fields!(mismatches, expected, actual; draw, impact, palette, flash_row, burst_art, cue, hide, ring_hit);
     }
 }
 

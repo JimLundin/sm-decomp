@@ -175,8 +175,25 @@ struct Carried {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct Input {
-    reached: bool,
+    reached: ShaftReach,
     drawn_timer: u32,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(from = "bool")]
+enum ShaftReach {
+    BeforePlatform,
+    AtPlatform,
+}
+
+impl From<bool> for ShaftReach {
+    fn from(reached: bool) -> Self {
+        if reached {
+            Self::AtPlatform
+        } else {
+            Self::BeforePlatform
+        }
+    }
 }
 
 #[derive(Deserialize, Clone, Copy, Debug)]
@@ -369,7 +386,7 @@ const fn request_name(request: &Request) -> Option<&'static str> {
 fn surroundings(before: &Snapshot, input: Option<Input>) -> Surroundings {
     let reach = match input {
         Some(Input {
-            reached: true,
+            reached: ShaftReach::AtPlatform,
             drawn_timer,
         }) => Reach::Reached(TimerCentiseconds(drawn_timer)),
         _ => Reach::NotReached,
