@@ -79,11 +79,20 @@ enum TimeRecord {
 }
 
 #[derive(Clone, Copy, Deserialize)]
+#[serde(from = "bool")]
+enum ActorShakeRecord {
+    Unasked,
+    Asked,
+}
+
+types::stored_choice!(ActorShakeRecord, false => Unasked, true => Asked);
+
+#[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EffectsRecord {
     front: Offset,
     back: Offset,
-    actors: bool,
+    actors: ActorShakeRecord,
 }
 
 #[derive(Deserialize)]
@@ -130,7 +139,10 @@ impl Vector {
         Outcome::Updated(Effects {
             front: effects.front,
             back: effects.back,
-            actors_asked: effects.actors,
+            actor_shake: match effects.actors {
+                ActorShakeRecord::Asked => effects::quake::ActorShake::Asked,
+                ActorShakeRecord::Unasked => effects::quake::ActorShake::Unasked,
+            },
         })
     }
 

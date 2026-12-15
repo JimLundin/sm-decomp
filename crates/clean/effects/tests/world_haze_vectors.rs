@@ -99,12 +99,21 @@ enum BackdropName {
     Black,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(from = "bool")]
+enum ThirdBackgroundRecord {
+    Included,
+    Excluded,
+}
+
+types::stored_choice!(ThirdBackgroundRecord, false => Included, true => Excluded);
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Output {
     bands: BandsEffect,
     backdrop: BackdropName,
-    excludes_third_background: bool,
+    excludes_third_background: ThirdBackgroundRecord,
 }
 
 impl Output {
@@ -120,7 +129,7 @@ impl Output {
         assert_eq!(actual.backdrop, backdrop, "{id}: output.backdrop");
         assert_eq!(
             actual.third_background == ThirdBackground::Excluded,
-            self.excludes_third_background,
+            bool::from(self.excludes_third_background),
             "{id}: output.excludes_third_background"
         );
     }

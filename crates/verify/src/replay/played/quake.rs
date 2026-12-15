@@ -203,7 +203,7 @@ pub(crate) fn actual(state: &played::State, update: Option<Effects>) -> Vec<Obse
         kind_observation(quake.shake.map(|shake| shake.kind)),
         offset_observation("quake.front", update.map(|effects| effects.front)),
         offset_observation("quake.back", update.map(|effects| effects.back)),
-        actors_observation(update.map(|effects| effects.actors_asked)),
+        actors_observation(update.map(|effects| effects.actor_shake.asked())),
     ])
 }
 

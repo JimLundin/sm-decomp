@@ -18,7 +18,7 @@ fn a_frame_of_plays_update_moves_what_the_shake_reaches_and_a_stop_ends_it() {
     let effects = update(&mut quake).unwrap();
     assert_eq!((effects.back.x, effects.back.y), (3, 3));
     assert_eq!((effects.front.x, effects.front.y), (0, 0));
-    assert!(effects.actors_asked);
+    assert!(effects.actor_shake.asked());
     assert_eq!(quake.remaining().0, 3);
     assert_eq!(quake.phase, QuakePhase(8));
     stop(&mut quake);

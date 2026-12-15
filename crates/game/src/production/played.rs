@@ -360,10 +360,10 @@ impl State {
             (&hud_state, &hud_outputs),
             (camera.position(), body),
             (shaft_picture, &mut her),
-            (draw_shake, shaken.actors_asked),
+            (draw_shake, shaken.actor_shake.asked()),
             content,
         )?;
-        enemies.shake_ridley(shaken.actors_asked);
+        enemies.shake_ridley(shaken.actor_shake.asked());
         let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &doors.report, passing)?;
         let (doors, room, report) = doors.into_parts();
 

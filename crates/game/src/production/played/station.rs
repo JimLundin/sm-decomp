@@ -584,7 +584,7 @@ impl super::State {
             ridley::flyby_after_moves(requests, run, content, &mut quake, &mut palette)?;
         }
         let offsets = super::quake::update(&mut quake)?;
-        enemies.shake_ridley(offsets.actors_asked);
+        enemies.shake_ridley(offsets.actor_shake.asked());
         self.station.ran(&mut enemies);
         self.palette = palette;
         self.quake = quake;

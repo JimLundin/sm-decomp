@@ -10,14 +10,25 @@ pub use refused::{Unsupported, check_state};
 pub use requests::Request;
 pub use rules::Rules;
 
+#[derive(Clone, Copy)]
+pub struct Cut<'a> {
+    pub content: &'a EffectContent,
+    pub rules: Rules,
+    pub requests: &'a [Request],
+    pub finished_frames: u8,
+}
+
 pub fn play_cut(
     state: &mut ColourEffectsState,
-    content: &EffectContent,
-    rules: Rules,
-    requests: &[Request],
-    finished_frames: u8,
     palette: &mut Palette,
+    cut: Cut<'_>,
 ) -> Result<(), Unsupported> {
+    let Cut {
+        content,
+        rules,
+        requests,
+        finished_frames,
+    } = cut;
     check_state(state, content, rules)?;
     refused::check_requests(content, requests)?;
     for request in requests {
