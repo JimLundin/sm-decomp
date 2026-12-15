@@ -10,6 +10,7 @@ use crate::ceres::shaft_overlay::OverlayTurn;
 use crate::ceres::station::{DoorColours, ShakeStart, Stage};
 use crate::ceres::steam::VentTurn;
 use crate::ceres::tail::TAIL_DAMAGE;
+use crate::population::exchange::ColourRun;
 
 const PUFF_WORTH: u16 = 0;
 
@@ -74,9 +75,9 @@ pub enum RidleyColours {
     FlybyBody,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShownColours {
-    Ridley(RidleyColours),
+    Ridley(RidleyColours, ColourRun),
     Beacon,
     Glow,
 }
@@ -100,7 +101,7 @@ pub struct RidleyTurn {
     pub touch: Option<Hit>,
     pub stage: Option<Stage>,
     pub walls: Option<PlacedWalls>,
-    pub colours: Vec<RidleyColours>,
+    pub colours: Vec<(RidleyColours, ColourRun)>,
     pub flyby: Option<FlybyRequests>,
 }
 
@@ -180,10 +181,8 @@ pub struct ActorsFrame {
 }
 
 impl ActorsFrame {
-    pub fn colours(&self) -> impl Iterator<Item = ShownColours> + '_ {
-        self.turns
-            .iter()
-            .flat_map(|turn| turn.colours.iter().copied())
+    pub fn colours(&self) -> impl Iterator<Item = &ShownColours> + '_ {
+        self.turns.iter().flat_map(|turn| turn.colours.iter())
     }
 }
 
@@ -276,7 +275,11 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<D> {
             stage: turn.stage,
             hit,
             placed: turn.walls,
-            colours: turn.colours.into_iter().map(ShownColours::Ridley).collect(),
+            colours: turn
+                .colours
+                .into_iter()
+                .map(|(set, run)| ShownColours::Ridley(set, run))
+                .collect(),
             ..TurnResult::quiet(at)
         });
     }
@@ -318,6 +321,16 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<D> {
     }
 }
 
+#[must_use]
+pub fn blocking<'a>(doors: impl IntoIterator<Item = &'a CeresDoor>) -> Vec<Hitbox> {
+    doors
+        .into_iter()
+        .copied()
+        .filter(|door| door.kind != DoorKind::GetawayWall && door.phase.solid())
+        .map(CeresDoor::hitbox)
+        .collect()
+}
+
 impl StationActors {
     #[must_use]
     pub const fn empty() -> Self {
@@ -339,15 +352,10 @@ impl StationActors {
 
     #[must_use]
     pub fn blocking(&self) -> Vec<Hitbox> {
-        self.rest
-            .iter()
-            .filter_map(|actor| match actor {
-                RoomActor::Door(door) => Some(*door),
-                RoomActor::Vent => None,
-            })
-            .filter(|door| door.kind != DoorKind::GetawayWall && door.phase.solid())
-            .map(CeresDoor::hitbox)
-            .collect()
+        blocking(self.rest.iter().filter_map(|actor| match actor {
+            RoomActor::Door(door) => Some(door),
+            RoomActor::Vent => None,
+        }))
     }
 
     pub fn take_turns(

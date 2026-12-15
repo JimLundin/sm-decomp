@@ -4,9 +4,8 @@ use actors::actor::{ActorClock, Participation};
 use actors::ceres::ceres_warning::WarningState;
 use actors::ceres::{
     ActorPosition, ActorsFrame, CeresDoor, CeresRidley, FlybyRequests, FrameStart, HeadActor, Her,
-    HerPresence, Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls, RidleyColours, RidleyRun,
-    RidleyTurn, RoomActor, ShownColours, Stage, StationActors, StationProgress, Vent, VentTurn,
-    WarningTurn,
+    HerPresence, Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls, RidleyRun, RidleyTurn,
+    RoomActor, ShownColours, Stage, StationActors, StationProgress, Vent, VentTurn, WarningTurn,
 };
 use render::Palettes;
 use types::{Hit, Pair, Parts as _};
@@ -378,10 +377,7 @@ fn show_colours(
 ) -> Result<(), Fault> {
     for shown in frame.colours() {
         match shown {
-            ShownColours::Ridley(colours) => {
-                let run = turns.ridley.as_ref().ok_or(Fault::StationActor)?;
-                ridley::show(colours, run, content, palette)?;
-            }
+            ShownColours::Ridley(_, run) => ridley::show(run, content, palette)?,
             ShownColours::Beacon => {
                 let lights = turns.lights.ok_or(Fault::StationActor)?;
                 crate::production::shaft::show(lights, &content.rooms.actors.beacon, palette)
@@ -458,7 +454,7 @@ impl OwnTurns for Turns<'_> {
                 return quiet;
             }
         };
-        let turn = ridley::turn(&run);
+        let turn = ridley::turn(&run, self.content);
         self.ridley = Some(run);
         turn
     }
@@ -605,27 +601,6 @@ pub(super) const fn placed_walls(backdrop: &actors::ceres::GetawayBackdrop) -> P
         left: backdrop.left_wall.door,
         right: backdrop.right_wall.door,
     }
-}
-
-pub(super) fn ridley_colours(run: &RidleyRun) -> Vec<RidleyColours> {
-    let mut colours = Vec::new();
-    if run.colours.is_some() {
-        colours.push(RidleyColours::Baby);
-    }
-    if run.eye_colours.is_some() {
-        colours.push(RidleyColours::Eye);
-    }
-    if run.body_colours.is_some() {
-        colours.push(RidleyColours::Body);
-    }
-    if run.backdrop.is_some() {
-        colours.extend([
-            RidleyColours::GetawayBody,
-            RidleyColours::GetawayWalls,
-            RidleyColours::GetawaySpriteWalls,
-        ]);
-    }
-    colours
 }
 
 #[cfg(test)]

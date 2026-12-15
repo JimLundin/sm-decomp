@@ -83,8 +83,8 @@ fn ran_by(
         &rules(),
     )
     .and_then(|run| {
-        for colours in super::station::ridley_colours(&run) {
-            super::show(colours, &run, &content, palette)?;
+        for (_, colours) in run.colour_runs(&content.ridley, content.ceres_colours.owners) {
+            super::show(&colours, &content, palette)?;
         }
         Ok((run.ridley.phase, run.hit))
     })

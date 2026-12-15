@@ -3432,24 +3432,34 @@ fn compare<T: PartialEq + core::fmt::Debug>(
     }
 }
 
-const fn shown(name: ShownName) -> ShownColours {
+fn shown(name: ShownName) -> ShownColours {
     match name {
-        ShownName::Baby => ShownColours::Ridley(RidleyColours::Baby),
-        ShownName::Eye => ShownColours::Ridley(RidleyColours::Eye),
-        ShownName::Body => ShownColours::Ridley(RidleyColours::Body),
-        ShownName::GetawayBody => ShownColours::Ridley(RidleyColours::GetawayBody),
-        ShownName::GetawayWalls => ShownColours::Ridley(RidleyColours::GetawayWalls),
-        ShownName::GetawaySpriteWalls => ShownColours::Ridley(RidleyColours::GetawaySpriteWalls),
+        ShownName::Baby => ridley_shown(RidleyColours::Baby),
+        ShownName::Eye => ridley_shown(RidleyColours::Eye),
+        ShownName::Body => ridley_shown(RidleyColours::Body),
+        ShownName::GetawayBody => ridley_shown(RidleyColours::GetawayBody),
+        ShownName::GetawayWalls => ridley_shown(RidleyColours::GetawayWalls),
+        ShownName::GetawaySpriteWalls => ridley_shown(RidleyColours::GetawaySpriteWalls),
         ShownName::Beacon => ShownColours::Beacon,
         ShownName::Glow => ShownColours::Glow,
     }
 }
 
-fn ridley_colours(names: &[ShownName]) -> Vec<RidleyColours> {
+fn ridley_shown(set: RidleyColours) -> ShownColours {
+    ShownColours::Ridley(
+        set,
+        actors::ColourRun {
+            over: render::ColourOwner::Tiles,
+            colours: Vec::new(),
+        },
+    )
+}
+
+fn ridley_colours(names: &[ShownName]) -> Vec<(RidleyColours, actors::ColourRun)> {
     names
         .iter()
         .map(|&name| match shown(name) {
-            ShownColours::Ridley(colours) => colours,
+            ShownColours::Ridley(set, run) => (set, run),
             ShownColours::Beacon | ShownColours::Glow => {
                 panic!("{name:?} is not a set Ridley's turn shows")
             }
@@ -3683,7 +3693,7 @@ const fn size_row(start: ShakeStart) -> SizeRow {
 }
 
 fn turn_row(turn: &TurnResult) -> TurnRow {
-    let colours: Vec<ShownName> = turn.colours.iter().map(|&set| shown_name(set)).collect();
+    let colours: Vec<ShownName> = turn.colours.iter().map(shown_name).collect();
     TurnRow {
         at: turn.at.0,
         shake: turn.shake.map(size_row),
@@ -3700,7 +3710,7 @@ fn turn_row(turn: &TurnResult) -> TurnRow {
     }
 }
 
-fn shown_name(set: ShownColours) -> ShownName {
+fn shown_name(set: &ShownColours) -> ShownName {
     [
         ShownName::Baby,
         ShownName::Beacon,
@@ -3712,7 +3722,7 @@ fn shown_name(set: ShownColours) -> ShownName {
         ShownName::Glow,
     ]
     .into_iter()
-    .find(|&name| shown(name) == set)
+    .find(|&name| &shown(name) == set)
     .expect("every set has its name")
 }
 
@@ -3930,7 +3940,7 @@ impl StationVector {
             id,
             "colours",
             &colours,
-            &frame.colours().collect(),
+            &frame.colours().cloned().collect(),
         );
         let flyby = after.flyby.map(flyby_requests);
         compare(failures, id, "flyby", &flyby, &frame.flyby);

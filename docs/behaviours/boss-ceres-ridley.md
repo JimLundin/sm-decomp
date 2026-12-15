@@ -3157,7 +3157,7 @@ order here is in the vectors' `after` tables.
 ## Source references
 
 - [src/ceres/colours_where.rs](../../crates/clean/actors/src/ceres/colours_where.rs)
-  - `ColoursWhere` (module, `RidleyColours::colours_where`)
+  - `ColoursWhere` (module, `RidleyRun::colour_runs`, `RidleyRun::flyby_colours`)
 - [src/ceres/fade_steps.rs](../../crates/clean/actors/src/ceres/fade_steps.rs)
   - `FadeStepsTaken` (`FadeSteps`, `FadeSteps::taken`)
 - [src/ceres/fight_picture.rs](../../crates/clean/actors/src/ceres/fight_picture.rs)

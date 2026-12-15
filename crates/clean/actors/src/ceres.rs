@@ -60,13 +60,12 @@ pub use crate::ceres::ceres_warning::{
 pub use actors::{
     ActorPosition, ActorsFrame, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor,
     HerPresence, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, ShakeUnderWay,
-    ShownColours, StationActors, StationProgress, TurnResult, WarningTurn,
+    ShownColours, StationActors, StationProgress, TurnResult, WarningTurn, blocking,
 };
 pub use baby::{
     Baby, BabyColours, BabyCry, BabyFigure, BabyLook, BabyRoutine, BabyRun, FidgetFigure,
     GlowFigure,
 };
-pub use colours_where::colours_where;
 pub use door::{BOX_RADIUS, CeresDoor, DoorKind, OpeningSound, Placement, Run};
 pub use entry::{CeresEntry, DoorEntry, VentMount};
 pub use fade_steps::FadeSteps;

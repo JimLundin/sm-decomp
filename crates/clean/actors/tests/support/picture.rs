@@ -10,7 +10,6 @@ use actors::ceres::{
     GetawayView, HisPicture, LinkFigure, PictureDraw, PictureFigure, PiecePalette, PieceSize,
     PieceX, RidleyArt, RidleyColours, RidleyContent, RidleyLook, RidleyRun, RoomAsDrawn,
     RoomLayerOrder, Stage, TIP_LOOKS, TailIntent, TailTipLook, WING_BEATS, WingFigures, WingIntent,
-    colours_where,
 };
 use enum_map::enum_map;
 use render::budget::Placing;
@@ -319,14 +318,13 @@ impl PictureVector {
             .expect("ColoursWhere's vectors give sets");
         let content = ridley_content(sets);
         let run = shown_run(sets, &content);
-        let actual: Vec<(RidleyColours, ColourRun)> = shown
-            .iter()
-            .flat_map(|&set| {
-                colours_where(set, &run, &content, CERES_OWNERS)
-                    .into_iter()
-                    .map(move |laid| (set, laid))
-            })
-            .collect();
+        let mut actual = run.colour_runs(&content, CERES_OWNERS);
+        if let Some(flyby) = run.flyby_colours(CERES_OWNERS) {
+            actual.push((RidleyColours::FlybyBody, flyby));
+        }
+        let mut actual_sets = actual.iter().map(|(set, _)| *set).collect::<Vec<_>>();
+        actual_sets.dedup();
+        assert_eq!(actual_sets, shown);
         let expected: Vec<(RidleyColours, ColourRun)> = self
             .after
             .colours
@@ -361,10 +359,13 @@ impl PictureVector {
         names
             .into_iter()
             .map(|(name, figure)| {
-                let pieces = match self.figures.get(&name) {
-                    Some(rows) => rows.iter().map(PieceRow::piece).collect(),
-                    None => Vec::new(),
-                };
+                let pieces = self
+                    .figures
+                    .get(&name)
+                    .into_iter()
+                    .flatten()
+                    .map(PieceRow::piece)
+                    .collect();
                 (figure, pieces)
             })
             .collect()
