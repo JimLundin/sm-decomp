@@ -29,9 +29,7 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
         view_left: Wrapping(0),
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: ZERO,
-        sprite_before_movement: vector
-            .sprite_before_movement
-            .unwrap_or(player::pose::Sprite::Plain),
+        sprite_before_movement: vector.sprite_before_movement(),
         cinematic_active: vector.cinematic_active,
         pad: step.pad,
         pressed: step.pressed,
@@ -264,6 +262,14 @@ impl Vector {
             hit: self.hit,
         }
     }
+
+    /// The sprite before movement, plain where the vector leaves it out.
+    fn sprite_before_movement(&self) -> player::pose::Sprite {
+        let Some(sprite) = self.sprite_before_movement else {
+            return player::pose::Sprite::Plain;
+        };
+        sprite
+    }
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -378,6 +384,9 @@ impl OrdinaryTable {
 
 impl PoseStep {
     fn in_the_air(&self, met: Option<Met>) -> bool {
+        if let Some(in_the_air) = self.in_the_air {
+            return in_the_air;
+        }
         let in_air_pose = matches!(
             self.pose.action,
             ActionName::Jumping
@@ -385,8 +394,7 @@ impl PoseStep {
                 | ActionName::Falling
                 | ActionName::WallJumping
         );
-        self.in_the_air
-            .unwrap_or_else(|| met == Some(Met::NoFloor) || met != Some(Met::Floor) && in_air_pose)
+        met == Some(Met::NoFloor) || met != Some(Met::Floor) && in_air_pose
     }
 }
 
@@ -421,11 +429,6 @@ struct RulesTable {
 
 impl RulesTable {
     fn applied(&self, mut rules: MovementRules) -> MovementRules {
-        let set = |value: &mut Fixed, q: Option<Quantity>| {
-            if let Some(q) = q {
-                *value = q.0;
-            }
-        };
         set(&mut rules.dash_gain, self.dash_gain);
         set(&mut rules.aim_step, self.aim_step);
         set(&mut rules.elevator_descent, self.elevator_descent);
@@ -440,11 +443,6 @@ impl RulesTable {
         set(&mut rules.push.top, self.push_top);
         set(&mut rules.leap.step, self.leap_gain);
         set(&mut rules.leap.top, self.leap_top);
-        let set_px = |value: &mut Px, n: Option<u16>| {
-            if let Some(n) = n {
-                *value = Wrapping(n);
-            }
-        };
         set_px(&mut rules.small_body, self.small_body);
         set_px(&mut rules.bounce_threshold, self.bounce_threshold);
         set_px(&mut rules.move_limit, self.move_limit);
@@ -452,6 +450,20 @@ impl RulesTable {
             rules.speed_cap = cap.model();
         }
         rules
+    }
+}
+
+/// A rule the vector's `rules` table gives replaces the default one.
+const fn set(value: &mut Fixed, q: Option<Quantity>) {
+    if let Some(q) = q {
+        *value = q.0;
+    }
+}
+
+/// A pixel rule the vector's `rules` table gives replaces the default one.
+const fn set_px(value: &mut Px, n: Option<u16>) {
+    if let Some(n) = n {
+        *value = Wrapping(n);
     }
 }
 
@@ -582,6 +594,16 @@ struct Before {
     motion: Option<MotionName>,
     #[serde(default)]
     no_vertical_motion: bool,
+}
+
+impl Before {
+    /// Her knockback, spent and to the right where the vector leaves it out.
+    fn knockback(&self) -> Knockback {
+        let Some(table) = self.knockback else {
+            return Knockback::spent(Side::Right);
+        };
+        table.model()
+    }
 }
 
 #[derive(Deserialize)]
@@ -962,6 +984,22 @@ const STILL: Signed = Signed {
     size: ZERO,
 };
 
+/// A signed quantity the vector leaves out is still.
+const fn or_still(signed: Option<Signed>) -> Signed {
+    let Some(signed) = signed else {
+        return STILL;
+    };
+    signed
+}
+
+/// An amount the vector leaves out is zero.
+const fn or_zero(amount: Option<Fixed>) -> Fixed {
+    let Some(amount) = amount else {
+        return ZERO;
+    };
+    amount
+}
+
 impl TryFrom<String> for Signed {
     type Error = String;
 
@@ -1015,7 +1053,10 @@ struct AimCheckpoint {
 }
 
 fn show_aim(aim: Option<player::pose::FiringDirection>) -> String {
-    aim.map_or_else(|| "None".to_owned(), |aim| format!("{aim:?}"))
+    let Some(aim) = aim else {
+        return "None".to_owned();
+    };
+    format!("{aim:?}")
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -1649,9 +1690,7 @@ fn slope(table: &SlopeTable, faces: SlopeFaces) -> ((u16, u16), Block) {
             n
         })
     });
-    let factor = types::SlopeFactor(table.factor.as_ref().map_or(0x100, |f| {
-        u16::try_from(f.0.0).expect("dimensionless factor")
-    }));
+    let factor = slope_factor(table.factor.as_ref());
     (
         corner(table.block),
         Block::Slope(Slope {
@@ -1660,6 +1699,14 @@ fn slope(table: &SlopeTable, faces: SlopeFaces) -> ((u16, u16), Block) {
             factor,
         }),
     )
+}
+
+/// A slope's factor, `0x100` where the table leaves it out.
+fn slope_factor(factor: Option<&Factor>) -> types::SlopeFactor {
+    let Some(f) = factor else {
+        return types::SlopeFactor(0x100);
+    };
+    types::SlopeFactor(u16::try_from(f.0.0).expect("dimensionless factor"))
 }
 
 fn stepped(table: &SteppedTable) -> ((u16, u16), Block) {
@@ -1720,17 +1767,12 @@ fn room(world: &WorldTable) -> Room {
 }
 
 fn start(before: &Before, pose: Pose) -> Samus {
-    let (speed_x, speed_y) = (
-        before.speed_x.unwrap_or(STILL),
-        before.speed_y.unwrap_or(STILL),
-    );
-    let dash = before.dash.map_or(ZERO, |d| d.0);
+    let (speed_x, speed_y) = (or_still(before.speed_x), or_still(before.speed_y));
+    let dash = or_zero(before.dash.map(|d| d.0));
     let [x, y] = before.position;
     let bounces = model_bounces(before.bounces);
     let facing = Side::of(pose.facing);
-    let knockback = before
-        .knockback
-        .map_or(Knockback::spent(Side::Right), KnockbackTable::model);
+    let knockback = before.knockback();
     let pushed = pushes(pose, knockback);
     if let Some(points) = pushed.filter(|_| speed_x.size != ZERO) {
         assert_eq!(
@@ -1880,8 +1922,8 @@ const fn other(p: Parity) -> Parity {
 }
 
 fn body_size(p: Pose, step: Step, end: Option<SizedPose>, known: &[SizedPose]) -> Option<Radius> {
-    (step.pose == p)
-        .then_some((step.pose, step.radius))
+    Some((step.pose, step.radius))
+        .filter(|s| s.0 == p)
         .or_else(|| end.filter(|e| e.0 == p))
         .or_else(|| known.iter().find(|k| k.0 == p).copied())
         .map(|k| k.1)
@@ -1892,12 +1934,41 @@ fn ending(vector: &Vector) -> Option<SizedPose> {
 }
 
 fn applied_rules(vector: &Vector) -> MovementRules {
-    vector
-        .rules
-        .as_ref()
-        .map_or_else(MovementRules::default, |r| {
-            r.applied(MovementRules::default())
-        })
+    let Some(r) = &vector.rules else {
+        return MovementRules::default();
+    };
+    r.applied(MovementRules::default())
+}
+
+/// The body the frame gives for `p`; one it doesn't give is noted in `ungiven` and takes the
+/// step's radius.
+fn given_body(
+    p: Pose,
+    step: Step,
+    end: Option<SizedPose>,
+    known: &[SizedPose],
+    ungiven: &mut Vec<Pose>,
+) -> Radius {
+    let Some(radius) = body_size(p, step, end, known) else {
+        ungiven.push(p);
+        return step.radius;
+    };
+    radius
+}
+
+/// The cannon heading a frame gives `p`: the previous one for the step's pose, the frame's own
+/// for the pose it ends in.
+fn given_heading(
+    p: Pose,
+    step: Step,
+    end: Option<SizedPose>,
+    content: &FrameTable,
+) -> Option<player::pose::FiringDirection> {
+    if p == step.pose {
+        content.previous_cannon_heading
+    } else {
+        end.filter(|e| e.0 == p).and(content.cannon_heading)
+    }
 }
 
 fn run(vector: &Vector) -> Vec<String> {
@@ -1931,27 +2002,14 @@ fn run(vector: &Vector) -> Vec<String> {
     for (n, (&step, &end)) in frames.iter().zip(&ends).enumerate() {
         let last = n.wrapping_add(1) == frames.len();
         let mut ungiven = Vec::new();
-        let mut body = |p: Pose| {
-            body_size(p, step, end, &known).unwrap_or_else(|| {
-                ungiven.push(p);
-                step.radius
-            })
-        };
+        let mut body = |p: Pose| given_body(p, step, end, &known, &mut ungiven);
         let content = if last { &checked } else { &vector.lead_in[n] };
-        let cannon_heading = |p: Pose| {
-            if p == step.pose {
-                content.previous_cannon_heading
-            } else {
-                end.filter(|e| e.0 == p).and(content.cannon_heading)
-            }
-        };
+        let cannon_heading = |p: Pose| given_heading(p, step, end, content);
         let frame = MovementFrame {
             view_left: Wrapping(0),
             getaway_slowdown: player::movement::GetawaySlowdown::NONE,
             getaway_carry: ZERO,
-            sprite_before_movement: vector
-                .sprite_before_movement
-                .unwrap_or(player::pose::Sprite::Plain),
+            sprite_before_movement: vector.sprite_before_movement(),
             cinematic_active: vector.cinematic_active,
             pad: step.pad,
             pressed: step.pressed,
@@ -1995,11 +2053,28 @@ fn run(vector: &Vector) -> Vec<String> {
             ));
         }
     }
-    let played = refusal
-        .as_ref()
-        .map_or_else(|| Ok(outcome.as_ref().expect("a checked frame")), Err);
+    let played = played(refusal.as_ref(), outcome.as_ref());
     misses.extend(mismatches(&name, &vector.after, &samus, played));
     misses
+}
+
+/// What the checked frame played: its refusal where it refused, its outcome otherwise.
+fn played<'a>(
+    refusal: Option<&'a Refused<Refusal>>,
+    outcome: Option<&'a Outcome>,
+) -> Result<&'a Outcome, &'a Refused<Refusal>> {
+    if let Some(refused) = refusal {
+        return Err(refused);
+    }
+    Ok(outcome.expect("a checked frame"))
+}
+
+/// A refusal is shown as itself, a played frame as `none`.
+fn show_played(played: Result<&Outcome, &Refused<Refusal>>) -> String {
+    let Err(refused) = played else {
+        return "none".to_owned();
+    };
+    show_refused(refused)
 }
 
 fn mismatches(
@@ -2012,7 +2087,7 @@ fn mismatches(
     fields.push((
         "refused",
         after.refused.as_ref().map(RefusedTable::show),
-        played.map_or_else(show_refused, |_| "none".to_owned()),
+        show_played(played),
     ));
     if let Ok(outcome) = played {
         fields.extend(frame_outputs(after, outcome));
@@ -2051,7 +2126,7 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
         pressed,
         items,
         animation_ends,
-        speed: step.speed_x.unwrap_or(STILL).size,
+        speed: or_still(step.speed_x).size,
         airborne: step.in_the_air(met),
         met,
     };
@@ -2074,7 +2149,10 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
             step.source
         ));
     }
-    (!misses.is_empty()).then(|| misses.join("; "))
+    if misses.is_empty() {
+        return None;
+    }
+    Some(misses.join("; "))
 }
 
 fn proposed(c: player::movement::Choice) -> (Pose, Vec<Effect>, bool) {
@@ -2180,11 +2258,22 @@ fn show(f: Fixed) -> String {
 }
 
 fn show_placed(placed: Option<Fixed>) -> String {
-    placed.map_or_else(|| "none".to_owned(), show)
+    let Some(placed) = placed else {
+        return "none".to_owned();
+    };
+    show(placed)
+}
+
+/// The way she moves: a push's while one acts on her, her run's otherwise.
+fn moving_way(samus: &Samus) -> Side {
+    let Some(way) = pushes(samus.pose, samus.knockback) else {
+        return samus.run.way;
+    };
+    way
 }
 
 fn speed_x(samus: &Samus) -> Signed {
-    let way = pushes(samus.pose, samus.knockback).unwrap_or(samus.run.way);
+    let way = moving_way(samus);
     Signed {
         negative: way == Side::Left,
         size: samus.run.speed,
@@ -2454,13 +2543,15 @@ fn every_distance_history() {
                 TravelDistance(travel.accepted.value()),
             );
         }
-        for (field, expected, actual) in compared_travels(Some(&history.after), &memory.travels) {
-            if expected.as_ref() != Some(&actual) {
-                misses.push(format!(
-                    "{} ({}): {field} expected {expected:?}, actual {actual}",
-                    history.id, history.source
-                ));
-            }
+        let travels = compared_travels(Some(&history.after), &memory.travels);
+        let differ = travels
+            .into_iter()
+            .filter(|(_, expected, actual)| expected.as_ref() != Some(actual));
+        for (field, expected, actual) in differ {
+            misses.push(format!(
+                "{} ({}): {field} expected {expected:?}, actual {actual}",
+                history.id, history.source
+            ));
         }
     }
     assert!(
@@ -2500,8 +2591,10 @@ fn every_jump_history() {
 }
 
 fn file() -> VectorFile {
-    toml::from_str(&vector_file::read("samus-movement").unwrap())
-        .unwrap_or_else(|error| panic!("vector file: {} at {:?}", error.message(), error.span()))
+    match toml::from_str(&vector_file::read("samus-movement").unwrap()) {
+        Ok(file) => file,
+        Err(error) => panic!("vector file: {} at {:?}", error.message(), error.span()),
+    }
 }
 
 #[test]
@@ -2903,8 +2996,10 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
                 .iter_mut()
                 .find(|v| v.id == id)
                 .expect("supplied movement vector");
-            vector.cannon_heading = (id == "C-aim-jump-press").then_some(direction);
-            vector.previous_cannon_heading = (id != "C-aim-jump-press").then_some(direction);
+            (vector.cannon_heading, vector.previous_cannon_heading) = match id {
+                "C-aim-jump-press" => (Some(direction), None),
+                _ => (None, Some(direction)),
+            };
             vector.after.pending_aim = Some(PendingAim(Some(direction)));
             assert!(run(vector).is_empty(), "{id}: {direction:?}");
         }
@@ -3235,6 +3330,14 @@ impl GetawayTable {
         }
     }
 
+    /// Her vertical phase, on the ground where the table leaves it out.
+    const fn vertical_phase(&self) -> Phase {
+        let Some(phase) = self.vertical_phase else {
+            return Phase::Ground;
+        };
+        phase
+    }
+
     fn samus(&self) -> Samus {
         let pose = self.pose();
         let getaway = self.side.model();
@@ -3247,12 +3350,12 @@ impl GetawayTable {
                 speed: self.speed.0,
                 way: Side::of(pose.facing),
                 carry: Carry::FollowsPad,
-                dash: self.dash.map_or(ZERO, |dash| dash.0),
+                dash: or_zero(self.dash.map(|dash| dash.0)),
                 dashing: Dashing::Off,
             },
             vertical: Vertical {
                 speed: if self.recoil { ZERO } else { self.down.0 },
-                phase: self.vertical_phase.unwrap_or(Phase::Ground),
+                phase: self.vertical_phase(),
                 bounces: Bounces::None,
             },
             pose,
@@ -3270,26 +3373,34 @@ impl GetawayTable {
 impl GetawayVector {
     fn room(&self) -> Room {
         let mut world = room(&toml::from_str("").unwrap());
-        for &(left, top, right, bottom, ref kind) in &self.solid {
-            match kind {
-                GetawaySolid::Block => {
-                    world.blocks.extend((top..bottom).step_by(16).flat_map(|y| {
-                        (left..right)
-                            .step_by(16)
-                            .map(move |x| (corner([x, y]), Block::Solid))
-                    }));
-                }
-                GetawaySolid::Enemy => {
-                    let rx = right.abs_diff(left) / 2;
-                    let ry = bottom.abs_diff(top) / 2;
-                    world.enemies.push(Hitbox {
-                        centre: px_pair([left.midpoint(right), top.midpoint(bottom)]),
-                        radius: px_pair([rx, ry]),
-                    });
-                }
-            }
+        for solid in &self.solid {
+            place_solid(&mut world, solid);
         }
         world
+    }
+}
+
+/// A solid block fills its span with 16-pixel solid cells; a solid enemy is a hitbox over it.
+fn place_solid(
+    world: &mut Room,
+    &(left, top, right, bottom, ref kind): &(u16, u16, u16, u16, GetawaySolid),
+) {
+    match kind {
+        GetawaySolid::Block => {
+            world.blocks.extend((top..bottom).step_by(16).flat_map(|y| {
+                (left..right)
+                    .step_by(16)
+                    .map(move |x| (corner([x, y]), Block::Solid))
+            }));
+        }
+        GetawaySolid::Enemy => {
+            let rx = right.abs_diff(left) / 2;
+            let ry = bottom.abs_diff(top) / 2;
+            world.enemies.push(Hitbox {
+                centre: px_pair([left.midpoint(right), top.midpoint(bottom)]),
+                radius: px_pair([rx, ry]),
+            });
+        }
     }
 }
 
@@ -3389,7 +3500,7 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
     assert_eq!(samus.run.speed, ZERO, "{name}: successor speed");
     assert_eq!(samus.run.dash, ZERO, "{name}: successor dash");
     assert_eq!(
-        samus.getaway_release_speed.unwrap_or(ZERO),
+        or_zero(samus.getaway_release_speed),
         after.release_speed.0,
         "{name}: successor release speed"
     );
@@ -3427,6 +3538,14 @@ fn check_getaway_request(
     }
 }
 
+/// Her downward speed: the getaway's while it sets one, her vertical speed otherwise.
+fn downward_speed(samus: &Samus) -> Fixed {
+    let Some(speed) = samus.getaway.downward_speed() else {
+        return samus.vertical.speed;
+    };
+    speed
+}
+
 fn check_getaway(vector: &GetawayVector) {
     let name = format!("{} ({})", vector.id, vector.source);
     let mut samus = vector.before.samus();
@@ -3453,14 +3572,18 @@ fn check_getaway(vector: &GetawayVector) {
         let frame = MovementFrame {
             view_left: Wrapping(vector.view_left),
             getaway_slowdown: player::movement::GetawaySlowdown::new(vector.slowdown).unwrap(),
-            getaway_carry: vector.carry.map_or(ZERO, Signed::value),
+            getaway_carry: or_zero(vector.carry.map(Signed::value)),
             ..getaway_frame()
         };
         let outcome = ordinary_cut(&mut samus, &frame, &mut body, &vector.room());
         check_getaway_request(vector, &frame, &mut body);
         assert_eq!(
             outcome.pose_change,
-            (start == Getaway::Pending).then_some(samus.pose),
+            if start == Getaway::Pending {
+                Some(samus.pose)
+            } else {
+                None
+            },
             "{name}: pose change"
         );
         assert_eq!(outcome.floor_response, None, "{name}: floor response");
@@ -3487,20 +3610,17 @@ fn check_getaway(vector: &GetawayVector) {
     assert_eq!(samus.run.speed, after.speed.0, "{name}: horizontal speed");
     assert_eq!(
         samus.run.dash,
-        after.dash.map_or(ZERO, |dash| dash.0),
+        or_zero(after.dash.map(|dash| dash.0)),
         "{name}: retained dash"
     );
     assert_eq!(
         samus.vertical.phase,
-        after.vertical_phase.unwrap_or(Phase::Ground),
+        after.vertical_phase(),
         "{name}: vertical phase"
     );
     assert_eq!(blast_lift, after.blast_lift, "{name}: pending blast lift");
     assert_eq!(
-        samus
-            .getaway
-            .downward_speed()
-            .unwrap_or(samus.vertical.speed),
+        downward_speed(&samus),
         after.down.0,
         "{name}: downward speed"
     );
@@ -3742,7 +3862,7 @@ impl WithoutHandoff {
 }
 
 fn saved_release(speed: Quantity) -> Option<Fixed> {
-    (speed.0 != ZERO).then_some(speed.0)
+    Some(speed.0).filter(|&speed| speed != ZERO)
 }
 
 impl ReleaseHeading {
@@ -3788,22 +3908,27 @@ impl HistoryTurn {
         if let Some(heading) = &self.heading {
             assert_eq!(samus.vertical.phase, heading.phase(), "{name}: heading");
         }
-        let speed = self.down_speed.map(|speed| speed.0).or_else(|| {
-            (matches!(self.heading, Some(ReleaseHeading::None))
-                || matches!(self.visible_pose, Some(HistoryPose::JumpLanding)))
-            .then_some(ZERO)
-        });
+        let stopped = matches!(self.heading, Some(ReleaseHeading::None))
+            || matches!(self.visible_pose, Some(HistoryPose::JumpLanding));
+        let speed =
+            self.down_speed
+                .map(|speed| speed.0)
+                .or(if stopped { Some(ZERO) } else { None });
         if let Some(speed) = speed {
             assert_eq!(samus.vertical.speed, speed, "{name}: vertical speed");
         }
-        if let Some(travel) = self.down_travel {
-            let down = TravelDistance(travel.value());
+        let down = self
+            .down_travel
+            .map(|travel| TravelDistance(travel.value()));
+        if let Some(down) = down {
             assert_eq!(out.travelled[Direction::Down], down, "{name}: down travel");
-            if self.turn == GetawayTurn::Ordinary {
-                let mut expected = TravelledDistances::fresh().travels;
-                expected[Direction::Down] = down;
-                assert_eq!(out.travelled, expected, "{name}: ordinary accepted travel");
-            }
+        }
+        if let Some(down) = down
+            && self.turn == GetawayTurn::Ordinary
+        {
+            let mut expected = TravelledDistances::fresh().travels;
+            expected[Direction::Down] = down;
+            assert_eq!(out.travelled, expected, "{name}: ordinary accepted travel");
         }
         if let Some(speed) = self.release_speed {
             assert_eq!(
@@ -3872,6 +3997,15 @@ fn check_release_motion(samus: &Samus, out: &Outcome, base: &GetawayVector, name
     );
 }
 
+/// A history that opens with a release starts where the release vector does, any other from
+/// `before`.
+fn history_start(before: &GetawayTable, release: Option<&GetawayVector>) -> Samus {
+    let Some(base) = release else {
+        return before.samus();
+    };
+    base.before.samus()
+}
+
 fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) {
     let name = format!("{} ({})", vector.id, vector.source);
     let before: GetawayTable = toml::from_str(
@@ -3886,9 +4020,12 @@ radius = 21
 "#,
     )
     .unwrap();
-    let release =
-        (vector.turns.first().unwrap().turn == GetawayTurn::Release).then_some(release_drop);
-    let mut samus = release.map_or_else(|| before.samus(), |base| base.before.samus());
+    let release = if vector.turns.first().unwrap().turn == GetawayTurn::Release {
+        Some(release_drop)
+    } else {
+        None
+    };
+    let mut samus = history_start(&before, release);
     if let Some(pose) = vector.start_pose {
         samus.pose = pose.model().unwrap();
     }
@@ -3906,7 +4043,7 @@ radius = 21
         let stop = release.filter(|_| label == GetawayTurn::Release);
         if let Some(base) = stop {
             frame.getaway_slowdown = player::movement::GetawaySlowdown::new(base.slowdown).unwrap();
-            frame.getaway_carry = base.carry.map_or(ZERO, Signed::value);
+            frame.getaway_carry = or_zero(base.carry.map(Signed::value));
         }
         let out = turn.play(&mut samus, &frame, &mut body, &world);
         turn.check_motion(&samus, &out, &format!("{name}: {label:?}"));
@@ -3928,12 +4065,14 @@ radius = 21
             turn.older.model(),
             "{name}: {label:?} older pose"
         );
-        if let Some(mut restored) = checkpoint.take() {
-            if label == GetawayTurn::Ordinary
-                && let Some(expected) = comparison.take()
-            {
-                expected.check(restored, turn, &frame, &mut body, &world, &name);
-            }
+        let restored = checkpoint.take();
+        if let Some(restored) = restored
+            && label == GetawayTurn::Ordinary
+            && let Some(expected) = comparison.take()
+        {
+            expected.check(restored, turn, &frame, &mut body, &world, &name);
+        }
+        if let Some(mut restored) = restored {
             let resumed = turn.play(&mut restored, &frame, &mut body, &world);
             assert_eq!(
                 (restored, resumed),
@@ -3979,7 +4118,7 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
     };
     let frame = MovementFrame {
         getaway_slowdown: player::movement::GetawaySlowdown::new(base.slowdown).unwrap(),
-        getaway_carry: base.carry.map_or(ZERO, Signed::value),
+        getaway_carry: or_zero(base.carry.map(Signed::value)),
         ..getaway_frame()
     };
     let rules = MovementRules::default();
@@ -4239,7 +4378,10 @@ fn failing(id: &str, source: &str, fields: Vec<Compared>) -> Option<String> {
             Some(format!("{field} expected {expected}, actual {actual}"))
         })
         .collect();
-    (!differ.is_empty()).then(|| format!("{id} ({source}): {}", differ.join("; ")))
+    if differ.is_empty() {
+        return None;
+    }
+    Some(format!("{id} ({source}): {}", differ.join("; ")))
 }
 
 #[test]
