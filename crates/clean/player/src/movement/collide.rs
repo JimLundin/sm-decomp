@@ -83,7 +83,10 @@ fn past(s: Slope, h: Heading, at: Pair<Px>) -> Option<Px> {
     let row = (if floor { at.y } else { !at.y }) & IN_CELL;
     let depth = s.depth.get(usize::from((at.x & IN_CELL).0));
     let past = row + ONE - depth.copied().unwrap_or(FAR_PAST);
-    (!below_zero(past) && floor == (h == Heading::Down)).then_some(past)
+    if below_zero(past) || floor != (h == Heading::Down) {
+        return None;
+    }
+    Some(past)
 }
 
 fn onward(h: Heading) -> Px {
@@ -147,11 +150,10 @@ impl Axis {
     }
 
     fn lead(&self) -> Px {
-        edge(
-            self.terrain_target.unwrap_or_else(|| self.to()).pixel(),
-            self.ra,
-            self.heading,
-        )
+        let Some(target) = self.terrain_target else {
+            return edge(self.to().pixel(), self.ra, self.heading);
+        };
+        edge(target.pixel(), self.ra, self.heading)
     }
 
     fn put(&self, by: Px, sub: u16, stop: Option<Stop>) -> Moved {
@@ -349,8 +351,16 @@ impl<W: World> Tick<'_, W> {
         let [top_row, centre_row, bottom_row] = [top, y, bottom].map(cell);
         let rows = [
             Some(bottom),
-            (centre_row != bottom_row).then_some(y),
-            (top_row != bottom_row && bottom_row ^ centre_row ^ top_row != 0).then_some(top),
+            if centre_row == bottom_row {
+                None
+            } else {
+                Some(y)
+            },
+            if top_row != bottom_row && bottom_row ^ centre_row ^ top_row != 0 {
+                Some(top)
+            } else {
+                None
+            },
         ];
         rows.into_iter()
             .flatten()
@@ -381,7 +391,10 @@ impl<W: World> Tick<'_, W> {
             Probe::Blocks => None,
             Probe::Enemies | Probe::Walk | Probe::Move | Probe::NearWall => self.enemies(&a),
         };
-        enemy_stop.map_or_else(|| self.terrain_move(a), Ok)
+        let Some(enemy) = enemy_stop else {
+            return self.terrain_move(a);
+        };
+        Ok(enemy)
     }
 
     pub(crate) fn shove_sideways(
@@ -410,11 +423,12 @@ impl<W: World> Tick<'_, W> {
         } else {
             self.blocks(&mut a)?
         };
-        Ok(stopped.unwrap_or_else(|| {
-            let mut moved = a.put(a.ahead(a.to().pixel()), a.to().sub(), None);
-            moved.accepted = a.signed_travel(a.dist);
-            moved
-        }))
+        if let Some(stopped) = stopped {
+            return Ok(stopped);
+        }
+        let mut moved = a.put(a.ahead(a.to().pixel()), a.to().sub(), None);
+        moved.accepted = a.signed_travel(a.dist);
+        Ok(moved)
     }
 
     fn blocks(&mut self, a: &mut Axis) -> Asked<Option<Moved>, W> {
