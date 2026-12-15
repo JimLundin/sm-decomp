@@ -1,15 +1,14 @@
 import sys
-from collections import Counter
+from functools import reduce
 from pathlib import Path
+from subprocess import PIPE, STDOUT, Popen
 from typing import final
 lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 
-from std.collections import FrozenOrderedSet
+from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
 from std.result import Ok
-
-from sm_tools.shell.process import lines
 
 
 @final
@@ -82,19 +81,41 @@ def record_of(line: str) -> Record | None:
             return None
 
 
-def measure(found: Record, totals: Counter[Check]) -> str:
-    if found.record != "check":
-        return ""
-    key = Check(language=found.language, name=found.check, outcome=found.status)
-    first = totals.get(key, 0) == 0
-    totals.update((key,))
-    if first and found.status == "failed" and found.logged is not None:
-        return f"{found.language} {found.check}: log at {found.logged.log}"
-    return ""
+@final
+@record
+class Report:
+    seen: FrozenOrderedSet[str] = FrozenOrderedSet()
+    totals: FrozenOrderedDict[Check, int] = FrozenOrderedDict()
+
+    def emit(self, message: str) -> Report:
+        if not message or message in self.seen:
+            return self
+        _ = sys.stdout.write(f"{message}\n")
+        _ = sys.stdout.flush()
+        return Report(
+            seen=self.seen | FrozenOrderedSet((message,)), totals=self.totals
+        )
+
+    def measured(self, found: Record) -> Report:
+        if found.record != "check":
+            return self
+        key = Check(
+            language=found.language, name=found.check, outcome=found.status
+        )
+        count = self.totals.get(key, 0)
+        reported = Report(
+            seen=self.seen,
+            totals=self.totals | FrozenOrderedDict(((key, count + 1),)),
+        )
+        if count == 0 and found.status == "failed" and found.logged is not None:
+            return reported.emit(
+                f"{found.language} {found.check}: log at {found.logged.log}"
+            )
+        return reported
 
 
-def counts(key: Check) -> tuple[str, str, str]:
-    return key.language, key.name, key.outcome
+def counts(key: Check) -> tuple[tuple[str, str], str]:
+    return (key.language, key.name), key.outcome
 
 
 def stream_checks(
@@ -104,30 +125,26 @@ def stream_checks(
     env: Mapping[str, str] | None = None,
     on_line: Callable[[str], None] | None = None,
 ) -> int:
-    seen = FrozenOrderedSet[str]()
-    totals = Counter[Check]()
-
-    def emit(message: str) -> None:
-        nonlocal seen
-        if message and message not in seen:
-            seen = seen | FrozenOrderedSet((message,))
-            _ = sys.stdout.write(f"{message}\n")
-            _ = sys.stdout.flush()
-
-    def consume(line: str) -> None:
+    def consume(report: Report, line: str) -> Report:
         if on_line is not None:
             on_line(line)
         found = record_of(line)
         if found is None:
-            emit(line.rstrip())
-            return
-        emit(measure(found, totals))
-        for diagnostic in diagnostics(found):
-            emit(diagnostic)
+            return report.emit(line.rstrip())
+        return reduce(Report.emit, diagnostics(found), report.measured(found))
 
-    status = lines(*command, cwd=cwd, env=env, consume=consume)
-    for key in sorted(totals, key=counts):
+    with Popen(
+        command,
+        cwd=cwd,
+        env=env,
+        stdout=PIPE,
+        stderr=STDOUT,
+        encoding="utf-8",
+        errors="replace",
+    ) as child:
+        report = reduce(consume, child.stdout or (), Report())
+    for key in sorted(report.totals, key=counts):
         _ = sys.stdout.write(
-            f"{key.language} {key.name}: {totals.get(key, 0)} {key.outcome}\n"
+            f"{key.language} {key.name}: {report.totals[key]} {key.outcome}\n"
         )
-    return status
+    return child.returncode

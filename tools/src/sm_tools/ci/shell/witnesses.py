@@ -310,20 +310,19 @@ def run(
         parser.error(NAME_ERROR)
     missing_test = Event()
 
-    settings = environment
     try:
-        verify = verify_package(settings)
+        verify = verify_package(environment)
         selected = Witnesses(
             target=target,
             log=said,
-            environment=settings,
+            environment=environment,
             on_missing=missing_test.set,
         )
         receipt = execute(
             f"witnesses {target}" if target else "witnesses",
             jobs=(selected.job(ROOT, verify),),
             root=ROOT,
-            environment=settings,
+            environment=environment,
         )
     except (
         OSError,

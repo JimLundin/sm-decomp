@@ -1,3 +1,4 @@
+import sys
 from typing import Final
 
 from std.collections import FrozenList
@@ -17,7 +18,8 @@ def main() -> int:
             text=path.read_text(encoding="utf-8"),
         )
     )
-    for finding in found:
-        print(finding.text())
-    print(f"verify-imports: {len(found)} importer paths outside the list")
+    _ = sys.stdout.writelines(f"{finding.text()}\n" for finding in found)
+    _ = sys.stdout.write(
+        f"verify-imports: {len(found)} importer paths outside the list\n"
+    )
     return 1 if found else 0

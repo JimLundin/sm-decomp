@@ -1,13 +1,14 @@
-import argparse
+import tarfile
 from argparse import ArgumentParser
+from collections import ChainMap
 from pathlib import Path
-from tarfile import open
 from tempfile import TemporaryDirectory
-from typing import Final, cast, final
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from markdown_it import MarkdownIt
-from std.collections import FrozenList
+from markdown_it.renderer import RendererHTML
+from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 
 from sm_tools.ci.core.codebase import (
@@ -36,7 +37,7 @@ lazy from sm_tools.repository.core.data import RunnerReceipt
 
 
 @final
-class Arguments(argparse.Namespace):
+class Arguments:
     destination: Path = Path()
     receipts: Path | None = None
 
@@ -73,7 +74,7 @@ def archived(
     archive = place / "source.tar"
     archived = output("git", "archive", "-o", str(archive), revision, cwd=root)
     _ = command_text(archived, "git", root=root)
-    with open(archive) as tree:
+    with tarfile.open(archive) as tree:
         entries = tree.getmembers()
         members = (
             entry for entry in entries if entry.isfile() or entry.isdir()
@@ -89,9 +90,22 @@ def archived(
 DOCUMENT_HEADING: Final = "# Replay progress and runner receipts\n\n"
 
 
+def rendered(markdown: str) -> str:
+    renderer = MarkdownIt(
+        "commonmark", FrozenOrderedDict({"html": False})
+    ).enable("table")
+    html = renderer.renderer
+    if not isinstance(html, RendererHTML):
+        message = "Markdown renderer is not configured for HTML"
+        raise TypeError(message)
+    environment = ChainMap[str, object]()
+    return html.render(
+        renderer.parse(markdown, environment), renderer.options, environment
+    )
+
+
 def written(destination: Path, markdown: str, *, tree: str) -> None:
-    renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
-    progress = cast("str", renderer.render(markdown))
+    progress = rendered(markdown)
     template = (
         Path(__file__).with_name("report.html").read_text(encoding="utf-8")
     )
