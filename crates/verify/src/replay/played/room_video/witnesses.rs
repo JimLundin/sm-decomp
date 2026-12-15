@@ -72,13 +72,17 @@ impl RoomVideoWitnesses {
             && self.pictures.iter().all(|point| {
                 !point.row.is_empty()
                     && positions.insert((&point.row, point.cut))
-                    && match point.picture {
-                        Picture::Prepare | Picture::Publish => true,
-                        Picture::FirstEffect { slot, .. } => usize::from(slot) < OAM_SPRITES,
-                        Picture::Overlay { slot } => {
-                            usize::from(slot).saturating_add(count) <= OAM_SPRITES
-                        }
-                    }
+                    && point.picture.fits(count)
             })
+    }
+}
+
+impl Picture {
+    fn fits(self, count: usize) -> bool {
+        match self {
+            Self::Prepare | Self::Publish => true,
+            Self::FirstEffect { slot, .. } => usize::from(slot) < OAM_SPRITES,
+            Self::Overlay { slot } => usize::from(slot).saturating_add(count) <= OAM_SPRITES,
+        }
     }
 }

@@ -68,15 +68,14 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
 
 pub(crate) fn compare(
     room: &RoomVideo,
-    overlay_placed: bool,
-    passing: &game::production::played::passage::Passing,
+    station: &game::production::played::station::State,
     frame: &super::Frame<'_>,
-    expected: &mut Vec<super::Observation>,
-    actual: &mut Vec<super::Observation>,
+    (expected, actual): Fields<'_>,
 ) -> Result<(), super::Outcome> {
     let trace = frame.witnesses.room_video()?;
+    let passing = frame.passing;
     let overlay_due = trace.overlay_placement.contains(frame.place);
-    if overlay_due && !overlay_placed {
+    if overlay_due && !station.shaft_overlay() {
         return Err(super::Outcome::Difference {
             cut: frame.cut,
             field: "room-video.shaft-overlay-placement".into(),

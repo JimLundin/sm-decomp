@@ -730,3 +730,37 @@ pub struct Video {
     pub batch: NmiBatch,
     pub nmi_requested: NmiRequest,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ShaftRaster {
+    Pending,
+    Installed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RoomEffects {
+    Uninitialized,
+    Initialized,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub(crate) enum Sprites {
+    #[default]
+    Published,
+    Pending,
+}
+
+types::stored_choice!(Sprites, false => Published, true => Pending);
+
+impl ShaftRaster {
+    pub(crate) const fn installed(self) -> bool {
+        matches!(self, Self::Installed)
+    }
+}
+
+impl RoomEffects {
+    pub(crate) const fn initialized(self) -> bool {
+        matches!(self, Self::Initialized)
+    }
+}

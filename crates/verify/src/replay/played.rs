@@ -1002,11 +1002,9 @@ impl<'a> Run<'a> {
         }
         room_video::compare(
             &self.state.room_video,
-            self.state.station.shaft_overlay(),
-            frame.passing,
+            &self.state.station,
             frame,
-            expected,
-            actual,
+            (expected, actual),
         )?;
         if let Some(scene) = &self.blackout {
             super::blackout::observe::live_scene(

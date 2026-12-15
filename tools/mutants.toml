@@ -2383,8 +2383,8 @@ name = "shaft-held-sprite-publication-withheld"
 rule = "enemy-interactions/ShaftPictureOrder"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/room_video.rs"
-before = "if std::mem::take(&mut self.sprite_pending) {"
-after = "if std::mem::take(&mut self.sprite_pending) && self.pending_platform.is_none() {"
+before = "if bool::from(std::mem::take(&mut self.sprite_pending)) {"
+after = "if bool::from(std::mem::take(&mut self.sprite_pending)) && self.pending_platform.is_none() {"
 case = "enemy-interactions/shaft-actor-picture"
 
 

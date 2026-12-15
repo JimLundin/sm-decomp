@@ -9,8 +9,6 @@ use types::{Pair, fixed};
 impl State {
     pub fn new_game(
         begins: NewGameBegins<'_>,
-        energy: types::WholeEnergy,
-        brightness: render::light::ScreenLight,
         mut frame: frame::State,
         quake: effects::quake::State,
         staging: Option<super::room_video::EnemyStaging>,
@@ -21,6 +19,8 @@ impl State {
             colours,
             hud,
             screens,
+            energy,
+            brightness,
         } = begins;
         let rooms = loader.rooms;
         let place = rooms.starts.station_start().ok_or(Fault::NewGame)?;
@@ -99,6 +99,8 @@ pub struct NewGameBegins<'a> {
     pub colours: Palettes,
     pub hud: hud::HudState,
     pub screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
+    pub energy: types::WholeEnergy,
+    pub brightness: render::light::ScreenLight,
 }
 
 fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
