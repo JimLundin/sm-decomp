@@ -13,10 +13,10 @@ use scenes::intro::state::{
     ScriptPlace, StageWait, TextPlace,
 };
 use scenes::intro::{
-    DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, Equipment, FightReply,
-    FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, IntroReport, Letter,
-    PictureLayout, PictureName, RoomTurnAwaited, Rules, ScenePicture, Shows, Signal, Step,
-    TextTiles, begin_frame, step,
+    DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies, Equipment,
+    FightReply, FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent,
+    IntroReport, Letter, PictureLayout, PictureName, RoomTurnAwaited, Rules, ScenePicture,
+    ScriptContext, Shows, Signal, Step, TextTiles, begin_frame, step,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use sound::{
@@ -904,21 +904,23 @@ fn rules(vector: &Vector) -> Rules {
 fn frame_inputs(inputs: Option<&Inputs>) -> FrameInputs {
     let given = |read: fn(&Inputs) -> Option<bool>| inputs.and_then(read).unwrap_or(false);
     FrameInputs {
-        pressed: given(|inputs| inputs.press),
+        pressed: given(|inputs| inputs.press).into(),
         music: MusicReply {
             waiting: sound::MusicWaiting::from(given(|inputs| inputs.track_waits)),
             set: None,
             track: MusicHeard::Silence,
         },
-        fight: if given(|inputs| inputs.return_to_text) {
-            FightReply::ReadyToReturn
-        } else {
-            FightReply::Fighting
-        },
-        discovery: if given(|inputs| inputs.discovery_ready) {
-            DiscoveryReply::ReadyForPageThree
-        } else {
-            DiscoveryReply::Playing
+        encounters: EncounterReplies {
+            fight: if given(|inputs| inputs.return_to_text) {
+                FightReply::ReadyToReturn
+            } else {
+                FightReply::Fighting
+            },
+            discovery: if given(|inputs| inputs.discovery_ready) {
+                DiscoveryReply::ReadyForPageThree
+            } else {
+                DiscoveryReply::Playing
+            },
         },
     }
 }
@@ -982,10 +984,11 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
         let (mut state, turn) = load(&cut.saved);
         let report = turn.resume(
             &mut state,
-            &cut.scene,
-            cut.rules,
-            cut.frame.fight,
-            cut.frame.discovery,
+            ScriptContext {
+                content: &cut.scene,
+                rules: cut.rules,
+            },
+            cut.frame.encounters,
         );
         failures.check("resumed frame's state", Some(&cut.whole), &state);
         check_vector(&mut failures, vector, &state, &report);
@@ -1003,7 +1006,11 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     let rules = rules(vector);
     let mut split_state = state.clone();
     let report = step(&mut state, &frame, &scene, rules);
-    let split = begin_frame(&mut split_state, frame.pressed, &frame.music, &scene, rules);
+    let script = ScriptContext {
+        content: &scene,
+        rules,
+    };
+    let split = begin_frame(&mut split_state, frame.pressed, &frame.music, script);
     if vector.phase == Some(Phase::Setup) {
         let (report, turn) = split.interrupt();
         check_vector(&mut failures, vector, &split_state, &report);
@@ -1021,26 +1028,14 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
         checkpoints.insert(vector.id.clone(), cut);
         return failures.found;
     }
-    let split_report = split.finish(frame.fight, frame.discovery);
+    let split_report = split.finish(frame.encounters);
     failures.check("two-part frame's state", Some(&state), &split_state);
     failures.check("two-part frame's report", Some(&report), &split_report);
     let mut restored_state = build(before);
-    let (_, turn) = begin_frame(
-        &mut restored_state,
-        frame.pressed,
-        &frame.music,
-        &scene,
-        rules,
-    )
-    .interrupt();
+    let (_, turn) =
+        begin_frame(&mut restored_state, frame.pressed, &frame.music, script).interrupt();
     let (mut restored_state, turn) = load(&save(restored_state, &turn));
-    let _ = turn.resume(
-        &mut restored_state,
-        &scene,
-        rules,
-        frame.fight,
-        frame.discovery,
-    );
+    let _ = turn.resume(&mut restored_state, script, frame.encounters);
     failures.check("restored frame's state", Some(&state), &restored_state);
     check_vector(&mut failures, vector, &state, &report);
     failures.found

@@ -7,8 +7,8 @@ use scenes::intro::state::{
     StageWait,
 };
 use scenes::intro::{
-    DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest,
-    FrameAwaitingReply, IndexedColour, IntroContent, IntroReport, Language, RoomTurnAwaited, Rules,
+    DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest, FrameAwaitingReply,
+    IndexedColour, IntroContent, IntroReport, Language, RoomTurnAwaited, Rules, ScriptContext,
     UnsupportedLanguage, begin_frame, plays,
 };
 use serde::{Deserialize, Serialize};
@@ -116,20 +116,7 @@ pub fn played(
         .map(Some)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct EncounterReplies {
-    pub fight: FightReply,
-    pub discovery: DiscoveryReply,
-}
-
-impl EncounterReplies {
-    pub const QUIET: Self = Self {
-        fight: FightReply::Fighting,
-        discovery: DiscoveryReply::Playing,
-    };
-}
-
-pub use scenes::intro::AdvancePress;
+pub use scenes::intro::{AdvancePress, EncounterReplies};
 
 #[derive(Clone, Copy)]
 pub struct Script<'a> {
@@ -150,13 +137,15 @@ impl Script<'_> {
         let mut next = state.intro.clone();
         let room = begin_frame(
             &mut next,
-            pressed.pressed(),
+            pressed,
             music,
-            self.content,
-            self.rules,
+            ScriptContext {
+                content: self.content,
+                rules: self.rules,
+            },
         );
         let replies = room_play(&room)?;
-        let report = room.finish(replies.fight, replies.discovery);
+        let report = room.finish(replies);
         state.intro = next;
         if let Some(colours) = &report.colours {
             state.colours = colours.clone();
@@ -209,13 +198,7 @@ impl PendingRoom {
         replies: EncounterReplies,
     ) -> (State, IntroReport) {
         let Self { mut state, turn } = self;
-        let report = turn.resume(
-            &mut state.intro,
-            content,
-            rules,
-            replies.fight,
-            replies.discovery,
-        );
+        let report = turn.resume(&mut state.intro, ScriptContext { content, rules }, replies);
         if let Some(colours) = &report.colours {
             state.colours = colours.clone();
         }
@@ -235,10 +218,12 @@ impl Script<'_> {
         }
         let (report, turn) = begin_frame(
             &mut state.intro,
-            pressed.pressed(),
+            pressed,
             music,
-            self.content,
-            self.rules,
+            ScriptContext {
+                content: self.content,
+                rules: self.rules,
+            },
         )
         .interrupt();
         if let Some(colours) = &report.colours {

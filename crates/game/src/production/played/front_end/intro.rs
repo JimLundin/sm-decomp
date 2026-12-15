@@ -115,8 +115,15 @@ impl PlayingIntro {
             return Ok(());
         }
         let mut preview = self.scene.intro.clone();
-        let frame =
-            scenes::intro::begin_frame(&mut preview, true, &music, script.content, script.rules);
+        let frame = scenes::intro::begin_frame(
+            &mut preview,
+            scenes::intro::AdvancePress::Any,
+            &music,
+            scenes::intro::ScriptContext {
+                content: script.content,
+                rules: script.rules,
+            },
+        );
         if !frame
             .requests()
             .any(|request| request == FlashbackRequest::StartZebesFight)

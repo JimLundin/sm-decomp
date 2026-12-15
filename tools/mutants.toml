@@ -1021,9 +1021,9 @@ rule = "screens-intro/PageTwoBegins"
 responsibility = "intro"
 file = "crates/game/src/production/played/intro.rs"
 before = '''        let replies = room_play(&room)?;
-        let report = room.finish(replies.fight, replies.discovery);'''
+        let report = room.finish(replies);'''
 after = '''        let replies = room_play(&room)?;
-        let report = room.finish(FightReply::Fighting, replies.discovery);'''
+        let report = room.finish(EncounterReplies { fight: FightReply::Fighting, ..replies });'''
 case = "intro/flashback-from-page-one"
 
 [[fault]]
@@ -1058,10 +1058,10 @@ name = "flashback-contact-line-shifted"
 rule = "screens-flashback/BrainEndures"
 responsibility = "flashback"
 file = "crates/game/src/production/played/flashback.rs"
-before = '''scenes::flashback::beat(state, rules, parity, dissolve, play, normal)'''
+before = '''scenes::flashback::beat(state, rules, turn, normal)'''
 after = '''let mut rules = rules;
     rules.contact.limit.0 = rules.contact.limit.0.saturating_add(1);
-    scenes::flashback::beat(state, rules, parity, dissolve, play, normal)'''
+    scenes::flashback::beat(state, rules, turn, normal)'''
 case = "flashback/zebes-encounter"
 
 [[fault]]
