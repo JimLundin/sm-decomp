@@ -49,7 +49,7 @@ screens, each 256 px square; the view is 256 px across.
 | camera position | x, y: `P.S`; the view's top-left corner in the room | where the room is drawn on the screen | every entry; output |
 | retained height fraction | `VerticalFraction`, subpixel count 0 to 65535; 65536 per pixel | the leftward drift inherited by her next shot | `RememberedHeightFraction`; output to weapons-projectiles |
 | where it last saw her | x, y: `P.S` | the view's next move: its speed and whether she moved are measured from here | `FollowingHer`, `Remembering`, `RememberedHeightFraction` |
-| how it last read her | going backwards and rising, two `bool`s: as the camera read them on the last frame her motion ran | where the view aims on a frame her motion doesn't run | `HeldFrames`; through it `LeadingHer`, `AimingHeight` |
+| how it last read her | `Reading`: her `Travel` and `Ascent` on the last frame her motion ran | where the view aims on a frame her motion doesn't run | `HeldFrames`; through it `LeadingHer`, `AimingHeight` |
 | the lead setting | `LeadSetting`: `Ahead`, `KeepLeft`, `KeepRight`, `Near` (listed alphabetically; the order means nothing) | how far ahead of her the view looks | `LeadingHer`, `TheLeadSetting` |
 
 In §2's formulas, on one axis: `c` is the camera's position, `s` hers and `e` where it last saw
@@ -79,17 +79,17 @@ until the next frame her motion runs.
 | her position | x, y: `P.S`, after everything that moved her this frame | `FollowingHer`, `LeadingHer`, `AimingHeight`, `Remembering`, `RememberedHeightFraction` |
 | the y a placement put her at, if any | `PlacementY`, a pixel coordinate from 0 to 65535, or none: where pose fit or a change of shape placed her this frame (her motion's output); none on a frame nothing placed her, and then the camera follows her from where it last saw her | `Remembering`, `RememberedHeightFraction` |
 | her facing | `Left`, `Right`, `Screen` (facing the player; leads as `Right`) | `LeadingHer` |
-| she skids | `bool` (her motion's output) | `GoingBackwards` |
-| she moonwalks | `bool` (her pose) | `GoingBackwards` |
-| a push moves her | `bool`: a knockback's push is under way (samus-movement's `Push`, its §12) | `GoingBackwards` |
-| she is in her backward leap | `bool` (her motion's `Leaping`, which travels against her facing) | `GoingBackwards` |
-| rising | `bool`: she is rising, from the rise's start until it ends, a rise at 0 and the frame that spends the rise included: samus-movement's output (`RisingAndFalling`), or the knockback's while one moves her (§5) | `AimingHeight` |
+| she skids | `Travel`: whether the skid from her motion's output contributes `Backwards` | `GoingBackwards` |
+| she moonwalks | `Travel`: whether her pose is moonwalking and contributes `Backwards` | `GoingBackwards` |
+| a push moves her | `Travel`: `Backwards` while a knockback's push is under way (samus-movement's `Push`, its §12) | `GoingBackwards` |
+| she is in her backward leap | `Travel`: `Backwards` while her motion is `Leaping` | `GoingBackwards` |
+| rising | `Ascent`: `Rising` from the rise's start until it ends, a rise at 0 and the frame that spends the rise included: samus-movement's output (`RisingAndFalling`), or the knockback's while one moves her (§5) | `AimingHeight` |
 | the room's screens | a grid of the shared `ScreenKind` (`types`, the kind the blocks' scroll cells write), so many screens across (`w`) and down (`h`), and the run of screens the room's loading left after its last screen (`BelowTheRoom`) | `ClosedScreens`, `ShortScreens`, `Settling`, `RoomEdges`, `ScreensRunOn` |
 | the aim heights | the room's two distances in px: while she isn't rising, and while she rises | `AimingHeight` |
-| a room built | on a frame the room's loading builds a room (the doors' `load`) | `TheLeadSetting` |
+| a room built | `RoomBuild::Built` on a frame the room's loading builds a room (the doors' `load`) | `TheLeadSetting` |
 | a lead set | a `LeadSetting`, on a frame a boss sets one (the enemies'), or none | `TheLeadSetting` |
-| her motion runs | `bool`: false on a frame samus-movement's step doesn't run (the pad holds her); on such a frame the skid, the moonwalk, the push, the leap, the rise and the placement above aren't read. A frame she rides the elevator is one her motion runs (samus-movement's `RidingTheElevator`) | `HeldFrames` |
-| time stopped | `bool` | `TimeStopped` |
+| her motion runs | `Motion::Held` on a frame samus-movement's step doesn't run (the pad holds her); on such a frame the skid, the moonwalk, the push, the leap, the rise and the placement above aren't read. A frame she rides the elevator is one her motion runs (samus-movement's `RidingTheElevator`) | `HeldFrames` |
+| time stopped | `CameraTime::Stopped` | `TimeStopped` |
 
 **Screen kinds**, listed alphabetically (the order means nothing):
 - `Closed`: following pushes the view away from it towards its edge (`ClosedScreens`);
@@ -641,20 +641,20 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 ## Source references
 
 - [src/axis.rs](../../crates/clean/camera/src/axis.rs)
-  - `ClosedScreens` (`Axis`, `Line::whole`, `Line<'a>::held_back`, `Line<'a>::limit_back`,
+  - `ClosedScreens` (`Axis`, `Line::whole`, `Line<'a>::back_floor`, `Line<'a>::limit_back`,
     `Line<'a>::limit_forward`, `Line<'a>::past_floor`, `Line<'a>::push_ahead`,
     `Line<'a>::push_back`, `edge`)
   - `CreepReadsRightward` (`Line<'a>::ease_out`)
   - `DownwardLooksAhead` (`Axis`, `Line<'a>::looks_from`)
-  - `FollowingHer` (`Line::moved`, `Line::speed`, `Line<'a>::follow`)
+  - `FollowingHer` (`Line::motion`, `Line::speed`, `Line<'a>::follow`)
   - `PushCarries` (`Line<'a>::push_ahead`, `Line<'a>::push_back`)
   - `RoomEdges` (`Axis`, `Line::far`, `Line<'a>::limit_back`, `Line<'a>::limit_forward`,
     `Line<'a>::stop_past`, `ROOM_START`)
   - `Settling` (`Axis`, `Line<'a>::ease_back`, `Line<'a>::ease_out`, `Line<'a>::follow`,
-    `Line<'a>::held_back`, `Line<'a>::past_floor`, `Line<'a>::settle`)
+    `Line<'a>::back_floor`, `Line<'a>::past_floor`, `Line<'a>::settle`)
   - `ShortScreens` (`Line::margin`, `Line<'a>::margin_at`, `Line<'a>::settle`, `NO_MARGIN`)
   - `TimeStopped` (`Line<'a>::follow`)
-  - 1.3 What it reads (Inputs) (`Axis`, `READ_POINT`)
+  - 1.3 What it reads (Inputs) (`Axis`, `READ_POINT`, `ViewLine`)
   - 2. Following her
   - 3. Keeping the view in the room (`Axis`, `Line<'a>::follow`, `Line<'a>::limit`, module)
   - 4. Order that matters (`Line<'a>::new`)
@@ -668,16 +668,16 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   - 2. Following her
   - 3. Keeping the view in the room (`Move`)
 - [src/input.rs](../../crates/clean/camera/src/input.rs)
-  - `AimingHeight` (`MotionOutputs::rising`, `Reading`, `Reading::rising`)
+  - `AimingHeight` (`MotionOutputs::ascent`, `Reading`, `Reading::ascent`)
   - `GoingBackwards` (module, `MotionOutputs::leap`, `MotionOutputs::reading`,
     `MotionOutputs::turns`, `Reading`, `TurnsRound`)
   - `HeldFrames` (module, `Motion`, `Motion::placed`, `Motion::reading`, `MotionOutputs`, `Reading`,
     `Samus::motion`)
-  - `LeadingHer` (`LeadSetting`, `Reading::backwards`, `Samus::facing`)
+  - `LeadingHer` (`LeadSetting`, `Reading::travel`, `Samus::facing`)
   - `RememberedHeightFraction` (`MotionOutputs::placed`)
   - `Remembering` (`Motion::placed`, `MotionOutputs::placed`, `PlacementY`)
   - `TheLeadSetting` (`Frame::lead`, `LeadChanges`, `LeadChanges::applied`, `LeadSetting`)
-  - `TimeStopped` (`Frame::time_stopped`)
+  - `TimeStopped` (`Frame::time`)
   - 1.3 What it reads (Inputs) (`Frame`, module, `Samus`)
 - [src/lib.rs](../../crates/clean/camera/src/lib.rs)
   - `AimingHeight`

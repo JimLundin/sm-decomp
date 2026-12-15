@@ -6,8 +6,8 @@ use super::{
 use crate::source::{self, WramWord};
 use camera::VerticalFraction;
 use camera::{
-    Camera, Frame, Heights, LeadChanges, LeadSetting, Motion, MotionOutputs, Reading,
-    RememberedPosition, Room, Samus, TurnsRound, ViewPosition,
+    Camera, CameraTime, Frame, Heights, LeadChanges, LeadSetting, Motion, MotionOutputs,
+    RememberedPosition, Room, Samus, Travel, TurnsRound, ViewPosition,
 };
 use core::num::Wrapping;
 use types::{Facing, Pair, Parts, ScreenKind, fixed};
@@ -56,21 +56,12 @@ fn outputs(wram: &[u8]) -> Result<MotionOutputs, Outcome> {
     Ok(MotionOutputs {
         placed: None,
         turns: TurnsRound {
-            skid: word(wram, 0x0b4a)? == 1,
-            moonwalk: word(wram, 0x0a1e)?.to_le_bytes()[1] == 0x10,
-            push: word(wram, 0x0a52)? != 0,
+            skid: (word(wram, 0x0b4a)? == 1).into(),
+            moonwalk: (word(wram, 0x0a1e)?.to_le_bytes()[1] == 0x10).into(),
+            push: (word(wram, 0x0a52)? != 0).into(),
         },
-        leap: false,
-        rising: word(wram, 0x0b36)? == 1,
-    })
-}
-
-fn reading(wram: &[u8]) -> Result<Reading, Outcome> {
-    let outputs = outputs(wram)?;
-    let turns = outputs.turns;
-    Ok(Reading {
-        backwards: turns.skid || turns.moonwalk || turns.push,
-        rising: outputs.rising,
+        leap: Travel::WithFacing,
+        ascent: (word(wram, 0x0b36)? == 1).into(),
     })
 }
 
@@ -80,19 +71,14 @@ pub fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
         RememberedPosition(position(wram, SEEN_X, SEEN_Y)?),
         VerticalFraction(word(wram, VERTICAL_FRACTION)?),
         lead(wram)?,
-        reading(wram)?,
-    ))
-}
-
-enum Clock {
-    Running,
-    Stopped,
+    )
+    .with_reading(outputs(wram)?.reading()))
 }
 
 pub struct OwnedInput {
     room: Room,
     samus: Samus,
-    clock: Clock,
+    time: CameraTime,
 }
 impl OwnedInput {
     pub const fn frame(&self) -> Frame<'_> {
@@ -100,7 +86,7 @@ impl OwnedInput {
             room: &self.room,
             samus: self.samus,
             lead: LeadChanges::NONE,
-            time_stopped: matches!(self.clock, Clock::Stopped),
+            time: self.time,
         }
     }
 }
@@ -172,11 +158,7 @@ pub fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
             facing,
             motion: Motion::Runs(outputs(prior)?),
         },
-        clock: if word(prior, 0x0a78)? == 0 {
-            Clock::Running
-        } else {
-            Clock::Stopped
-        },
+        time: (word(prior, 0x0a78)? != 0).into(),
     })
 }
 

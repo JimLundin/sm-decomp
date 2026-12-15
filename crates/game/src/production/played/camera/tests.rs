@@ -1,7 +1,7 @@
 use super::super::CameraFrame;
 use super::super::tests::{rules, state};
 use super::passage_lead;
-use camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
+use camera::{Ascent, Camera, LeadSetting, Reading, RememberedPosition, Travel, ViewPosition};
 
 fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
     Camera::restore(
@@ -9,8 +9,8 @@ fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
         RememberedPosition(camera.seen()),
         camera.vertical_fraction(),
         lead,
-        last_read,
     )
+    .with_reading(last_read)
 }
 
 const NO_BOSS: CameraFrame = CameraFrame {
@@ -49,8 +49,8 @@ fn a_passage_loading_the_room_turns_the_lead_back_to_ahead() {
 fn a_held_frame_reads_her_as_her_motion_last_left_her() {
     let mut state = state(Vec::new());
     let last_read = Reading {
-        backwards: true,
-        rising: true,
+        travel: Travel::Backwards,
+        ascent: Ascent::Rising,
     };
     state.camera = restored(state.camera, LeadSetting::Ahead, last_read);
     let her = state.samus.held();

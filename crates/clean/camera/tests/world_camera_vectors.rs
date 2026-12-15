@@ -3,8 +3,9 @@
 use core::num;
 
 use camera::{
-    Camera, Frame, Heights, LeadChanges, LeadSetting, Leads, Motion, MotionOutputs, Reading,
-    RememberedPosition, Room, RoomError, Rules, Samus, TurnsRound, ViewPosition,
+    Ascent, Camera, CameraTime, Frame, Heights, LeadChanges, LeadSetting, Leads, Motion,
+    MotionOutputs, Reading, RememberedPosition, Room, RoomBuild, RoomError, Rules, Samus, Travel,
+    TurnsRound, ViewPosition,
 };
 use camera::{PlacementY, VerticalFraction};
 use serde::Deserialize;
@@ -29,11 +30,11 @@ struct Vector {
     _entries: Vec<String>,
     room: RoomShape,
     #[serde(default)]
-    lead: Lead,
+    lead: LeadSetting,
     #[serde(default)]
-    lead_set: Option<Lead>,
+    lead_set: Option<LeadSetting>,
     #[serde(default)]
-    time_stopped: bool,
+    time_stopped: CameraTime,
     before: State,
     samus: SamusShape,
     after: State,
@@ -96,12 +97,12 @@ struct LeadVector {
     source: Source,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    before: Lead,
+    before: LeadSetting,
     #[serde(default)]
-    room_built: bool,
+    room_built: RoomBuild,
     #[serde(default)]
-    lead_set: Option<Lead>,
-    after: Lead,
+    lead_set: Option<LeadSetting>,
+    after: LeadSetting,
 }
 
 #[derive(Deserialize)]
@@ -148,26 +149,6 @@ impl TryFrom<String> for Screens {
     }
 }
 
-#[derive(Deserialize, Default, Clone, Copy)]
-enum Lead {
-    #[default]
-    Ahead,
-    KeepLeft,
-    KeepRight,
-    Near,
-}
-
-impl Lead {
-    const fn setting(self) -> LeadSetting {
-        match self {
-            Self::Ahead => LeadSetting::Ahead,
-            Self::KeepLeft => LeadSetting::KeepLeft,
-            Self::KeepRight => LeadSetting::KeepRight,
-            Self::Near => LeadSetting::Near,
-        }
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
@@ -182,15 +163,15 @@ struct State {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct Last {
-    backwards: bool,
-    rising: bool,
+    backwards: Travel,
+    rising: Ascent,
 }
 
-impl Last {
-    const fn reading(self) -> Reading {
-        Reading {
-            backwards: self.backwards,
-            rising: self.rising,
+impl From<Last> for Reading {
+    fn from(last: Last) -> Self {
+        Self {
+            travel: last.backwards,
+            ascent: last.rising,
         }
     }
 }
@@ -202,34 +183,44 @@ impl State {
             RememberedPosition(pair(self.seen)),
             VerticalFraction(self.vertical_fraction),
             lead,
-            self.last.map(Last::reading).unwrap_or_default(),
         )
+        .with_reading(self.last.map(Reading::from).unwrap_or_default())
     }
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "the vector file's shape: skid, moonwalk, push, leap, held and rising are each an optional bool key of `samus`"
-)]
 struct SamusShape {
     position: [Ps; 2],
-    facing: FacingName,
+    facing: Facing,
     #[serde(default)]
-    skid: bool,
+    skid: Travel,
     #[serde(default)]
-    moonwalk: bool,
+    moonwalk: Travel,
     #[serde(default)]
-    push: bool,
+    push: Travel,
     #[serde(default)]
-    leap: bool,
+    leap: Travel,
     #[serde(default)]
-    held: bool,
+    held: MotionGate,
     #[serde(default)]
-    rising: bool,
+    rising: Ascent,
     #[serde(default)]
     placed: Option<u16>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(from = "bool")]
+enum MotionGate {
+    #[default]
+    Running,
+    Held,
+}
+
+impl From<bool> for MotionGate {
+    fn from(held: bool) -> Self {
+        if held { Self::Held } else { Self::Running }
+    }
 }
 
 impl SamusShape {
@@ -242,12 +233,12 @@ impl SamusShape {
                 push: self.push,
             },
             leap: self.leap,
-            rising: self.rising,
+            ascent: self.rising,
         };
         Samus {
             position: pair(self.position),
-            facing: self.facing.facing(),
-            motion: if self.held {
+            facing: self.facing,
+            motion: if self.held == MotionGate::Held {
                 Motion::Held
             } else {
                 Motion::Runs(outputs)
@@ -256,30 +247,18 @@ impl SamusShape {
     }
 
     fn reading(&self, before: Reading) -> Reading {
-        if self.held {
+        if self.held == MotionGate::Held {
             return before;
         }
-        let turned = self.skid || self.moonwalk || self.push;
+        let turned = bool::from(self.skid) || bool::from(self.moonwalk) || bool::from(self.push);
+        let backwards = if self.leap == Travel::Backwards {
+            !turned
+        } else {
+            turned
+        };
         Reading {
-            backwards: if self.leap { !turned } else { turned },
-            rising: self.rising,
-        }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy)]
-enum FacingName {
-    Left,
-    Right,
-    Screen,
-}
-
-impl FacingName {
-    const fn facing(self) -> Facing {
-        match self {
-            Self::Left => Facing::Left,
-            Self::Right => Facing::Right,
-            Self::Screen => Facing::Screen,
+            travel: Travel::from(backwards),
+            ascent: self.rising,
         }
     }
 }
@@ -366,19 +345,19 @@ fn run(v: Vector) -> (String, Result<(), String>) {
         samus: samus.samus(),
         room: &room,
         lead: LeadChanges {
-            room_built: false,
-            boss_sets: lead_set.map(Lead::setting),
+            room_build: RoomBuild::Unchanged,
+            boss_sets: lead_set,
         },
-        time_stopped,
+        time: time_stopped,
     };
-    let before = before.camera(lead.setting());
+    let before = before.camera(lead);
     let got = before.step(&rules.rules(), &frame);
-    let lead_after = lead_set.unwrap_or(lead).setting();
+    let lead_after = lead_set.unwrap_or(lead);
     let last_after = 'expected: {
         let Some(last) = after.last else {
             break 'expected samus.reading(before.last_read());
         };
-        last.reading()
+        Reading::from(last)
     };
     let mut wrong = Vec::new();
     if got.lead() != lead_after {
@@ -446,7 +425,6 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
         remembered,
         VerticalFraction(v.before),
         LeadSetting::Ahead,
-        Reading::default(),
     );
     let got = match v.operation {
         Operation::Follow => {
@@ -471,18 +449,14 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
                         facing: Facing::Right,
                         motion: Motion::Runs(MotionOutputs {
                             placed: v.placed.map(PlacementY),
-                            turns: TurnsRound {
-                                skid: false,
-                                moonwalk: false,
-                                push: false,
-                            },
-                            leap: false,
-                            rising: false,
+                            turns: TurnsRound::default(),
+                            leap: Travel::WithFacing,
+                            ascent: Ascent::NotRising,
                         }),
                     },
                     room: &room,
                     lead: LeadChanges::NONE,
-                    time_stopped: false,
+                    time: CameraTime::Running,
                 },
             )
         }
@@ -512,16 +486,15 @@ fn run_lead(v: LeadVector) -> (String, Result<(), String>) {
         ViewPosition(origin),
         RememberedPosition(origin),
         VerticalFraction::ZERO,
-        v.before.setting(),
-        Reading::default(),
+        v.before,
     );
     let got = camera
         .change_lead(LeadChanges {
-            room_built: v.room_built,
-            boss_sets: v.lead_set.map(Lead::setting),
+            room_build: v.room_built,
+            boss_sets: v.lead_set,
         })
         .lead();
-    let expected = v.after.setting();
+    let expected = v.after;
     let result = if got == expected {
         Ok(())
     } else {

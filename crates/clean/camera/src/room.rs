@@ -11,16 +11,6 @@ pub struct Heights {
     pub while_rising: Px,
 }
 
-impl Heights {
-    pub(crate) const fn height(self, rising: bool) -> Px {
-        if rising {
-            self.while_rising
-        } else {
-            self.while_not_rising
-        }
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum RoomError {
     MissingScreens,

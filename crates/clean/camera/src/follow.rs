@@ -1,6 +1,6 @@
 use types::{Fixed, Pair, Parts, Px, below, px};
 
-use crate::input::{Frame, LeadSetting, Reading};
+use crate::input::{Ascent, Frame, LeadSetting, Reading, Travel};
 use crate::rules::Rules;
 
 pub(crate) const fn before(a: Px, b: Px) -> bool {
@@ -60,14 +60,18 @@ pub(crate) struct Move {
 
 pub(crate) fn aim(rules: &Rules, frame: &Frame, lead: LeadSetting, reading: Reading) -> Pair<Px> {
     let samus = &frame.samus;
-    let travel = if reading.backwards {
-        samus.facing.back()
-    } else {
-        samus.facing
+    let travel = match reading.travel {
+        Travel::WithFacing => samus.facing,
+        Travel::Backwards => samus.facing.back(),
+    };
+    let heights = frame.room.heights;
+    let height = match reading.ascent {
+        Ascent::NotRising => heights.while_not_rising,
+        Ascent::Rising => heights.while_rising,
     };
     Pair {
         x: samus.position.x.pixel() - rules.lead(lead, travel),
-        y: samus.position.y.pixel() - frame.room.heights.height(reading.rising),
+        y: samus.position.y.pixel() - height,
     }
 }
 

@@ -3,7 +3,7 @@ use core::num::Wrapping;
 use types::{Fixed, Pair, Parts, Position, Px, ScreenKind, fixed};
 
 use crate::follow::{Going, Move, before, chase, exceeds, max_by_before, min_by_exceeds, speed};
-use crate::input::Frame;
+use crate::input::{CameraTime, Frame};
 use crate::room::SCREEN;
 use crate::rules::Rules;
 
@@ -21,69 +21,36 @@ fn next_edge(p: Px) -> Px {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) enum Axis {
+enum Axis {
     Across,
     Down,
 }
 
-pub(crate) struct Line<'a> {
-    frame: &'a Frame<'a>,
-    rules: &'a Rules,
+pub(crate) struct ViewLine {
     axis: Axis,
-    camera: Fixed,
+    origin: Fixed,
     read_point: Px,
-    far: Px,
-    margin: Px,
-    moved: bool,
-    speed: Fixed,
-    whole: Px,
 }
 
-impl<'a> Line<'a> {
-    pub(crate) fn new(
-        frame: &'a Frame<'a>,
-        rules: &'a Rules,
-        axis: Axis,
-        seen: Position,
-        view: Pair<Fixed>,
-    ) -> Self {
-        let her = frame.samus.position;
-        let last = frame.room.last;
-        let (camera, other, her, seen, far, margin) = match axis {
-            Axis::Across => (view.x, view.y, her.x, seen.x, last.x, NO_MARGIN),
-            Axis::Down => (view.y, view.x, her.y, seen.y, last.y, rules.margin),
-        };
-        let speed = speed(rules, her, seen);
+impl ViewLine {
+    pub(crate) fn across(view: Pair<Fixed>) -> Self {
         Self {
-            frame,
-            rules,
-            axis,
-            camera,
-            read_point: other.pixel() + READ_POINT,
-            far,
-            margin,
-            moved: her.pixel() != seen.pixel(),
-            speed,
-            whole: speed.pixel(),
+            axis: Axis::Across,
+            origin: view.x,
+            read_point: view.y.pixel() + READ_POINT,
         }
     }
 
-    pub(crate) fn follow(&self, aim: Px) -> Fixed {
-        let camera = self.camera;
-        if self.moved
-            && let Some(m) = chase(camera, aim, self.speed)
-        {
-            return fixed(self.limit(m), m.stopped.sub());
-        }
-        if self.moved || self.frame.time_stopped {
-            camera
-        } else {
-            fixed(self.settle(), camera.sub())
+    pub(crate) fn down(view: Pair<Fixed>) -> Self {
+        Self {
+            axis: Axis::Down,
+            origin: view.y,
+            read_point: view.x.pixel() + READ_POINT,
         }
     }
 
-    fn screen(&self, p: Px) -> ScreenKind {
-        let at = match self.axis {
+    const fn at(&self, p: Px) -> Pair<Px> {
+        match self.axis {
             Axis::Across => Pair {
                 x: p,
                 y: self.read_point,
@@ -92,26 +59,90 @@ impl<'a> Line<'a> {
                 x: self.read_point,
                 y: p,
             },
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PixelMotion {
+    Moved,
+    Still,
+}
+
+pub(crate) struct Line<'a> {
+    frame: &'a Frame<'a>,
+    rules: &'a Rules,
+    view: ViewLine,
+    far: Px,
+    margin: Px,
+    motion: PixelMotion,
+    speed: Fixed,
+    whole: Px,
+}
+
+impl<'a> Line<'a> {
+    pub(crate) fn new(
+        frame: &'a Frame<'a>,
+        rules: &'a Rules,
+        seen: Position,
+        view: ViewLine,
+    ) -> Self {
+        let her = frame.samus.position;
+        let last = frame.room.last;
+        let (her, seen, far, margin) = match view.axis {
+            Axis::Across => (her.x, seen.x, last.x, NO_MARGIN),
+            Axis::Down => (her.y, seen.y, last.y, rules.margin),
         };
-        self.frame.room.screen(at)
+        let speed = speed(rules, her, seen);
+        Self {
+            frame,
+            rules,
+            view,
+            far,
+            margin,
+            motion: if her.pixel() == seen.pixel() {
+                PixelMotion::Still
+            } else {
+                PixelMotion::Moved
+            },
+            speed,
+            whole: speed.pixel(),
+        }
+    }
+
+    pub(crate) fn follow(&self, aim: Px) -> Fixed {
+        let camera = self.view.origin;
+        let moved = self.motion == PixelMotion::Moved;
+        if moved && let Some(m) = chase(camera, aim, self.speed) {
+            return fixed(self.limit(m), m.stopped.sub());
+        }
+        if moved || self.frame.time == CameraTime::Stopped {
+            camera
+        } else {
+            fixed(self.settle(), camera.sub())
+        }
+    }
+
+    fn screen(&self, p: Px) -> ScreenKind {
+        self.frame.room.screen(self.view.at(p))
     }
 
     fn looks_from(&self, m: Move) -> Px {
-        match self.axis {
+        match self.view.axis {
             Axis::Across => m.stopped.pixel(),
             Axis::Down => m.reached,
         }
     }
 
     const fn stop_past(&self, bound: Px, back: Px) -> Px {
-        match self.axis {
+        match self.view.axis {
             Axis::Across => bound,
             Axis::Down => max_by_before(bound, back),
         }
     }
 
     const fn past_floor(&self, c: Px, floor: Px) -> bool {
-        match self.axis {
+        match self.view.axis {
             Axis::Across => true,
             Axis::Down => exceeds(c, floor),
         }
@@ -165,17 +196,21 @@ impl<'a> Line<'a> {
         if exceeds(c, bound) {
             return self.stop_past(bound, back);
         }
-        self.held_back(c, looked, margin, m.reached).unwrap_or(c)
+        let Some(floor) = self.back_floor(c, looked, margin) else {
+            return c;
+        };
+        max_by_before(floor, back)
     }
 
     fn settle(&self) -> Px {
-        let found = self.camera.pixel();
+        let found = self.view.origin.pixel();
         let margin = self.margin_at(found);
         let c = min_by_exceeds(max_by_before(found, ROOM_START), self.far + margin);
         if self.screen(c) == ScreenKind::Closed {
             self.ease_out(c, found)
-        } else if let Some(held) = self.held_back(c, c, margin, found) {
-            self.ease_back(edge(c) + margin, held)
+        } else if let Some(floor) = self.back_floor(c, c, margin) {
+            let held = max_by_before(floor, self.push_back(found));
+            self.ease_back(floor, held)
         } else {
             c
         }
@@ -201,10 +236,10 @@ impl<'a> Line<'a> {
         }
     }
 
-    fn held_back(&self, c: Px, looked: Px, margin: Px, from: Px) -> Option<Px> {
+    fn back_floor(&self, c: Px, looked: Px, margin: Px) -> Option<Px> {
         let floor = edge(c) + margin;
         if self.next_closed(looked) && self.past_floor(c, floor) {
-            Some(max_by_before(floor, self.push_back(from)))
+            Some(floor)
         } else {
             None
         }
