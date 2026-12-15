@@ -179,8 +179,8 @@ fn step(
     }
     dry_and_bound(controller, animation, late)?;
     let borrowed = movement::borrowed(controller, motion, &content.movement)?;
-    if borrowed.cinematic
-        || borrowed.elevator
+    if borrowed.in_cinematic()
+        || borrowed.riding_elevator()
         || word(motion, 0x0998)? != 8
         || word(motion, 0x0a78)? != 0
         || [0x18aa, 0x0a52, 0x0a56, 0x0cf8, 0x07e9]
