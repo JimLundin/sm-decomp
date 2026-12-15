@@ -431,7 +431,7 @@ impl State {
         self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
         let next_mode = self
             .after_play(content, rules)?
-            .or_else(|| super::scene_mode::rooms_mode(elevator_reach.is_some()));
+            .or_else(|| super::scene_mode::rooms_mode(elevator_reach));
         Ok(Outputs {
             movement: her.outcome,
             samus_body: sprites.samus,

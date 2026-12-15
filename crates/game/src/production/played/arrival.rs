@@ -180,7 +180,7 @@ impl super::State {
             return Ok(None);
         }
         let mut arrival = self.arrival.arrival;
-        let report = scenes::arrival::step(
+        scenes::arrival::step(
             &mut arrival,
             types::Set::default(),
             &content.start,
@@ -193,8 +193,7 @@ impl super::State {
             &content.owner_sets,
             rules.arrival,
         );
-        let mode =
-            scene_mode::arrival_mode(report.play_begins).map_err(|_| Fault::ArrivalHandoff)?;
+        let mode = scene_mode::arrival_mode(arrival.stage).map_err(|_| Fault::ArrivalHandoff)?;
         self.arrival.arrival = arrival;
         Ok(mode)
     }

@@ -207,6 +207,16 @@ pub struct Production {
     context: Arc<Context>,
 }
 
+fn admit_playback(
+    phase: playback::ScenePhase,
+    content: &playback::Content,
+) -> Result<OwnedState, AdmissionFault> {
+    if !playback::valid_phase(phase, content) {
+        return Err(AdmissionFault::Playback);
+    }
+    Ok(OwnedState::Playback(phase))
+}
+
 impl Production {
     pub fn admit(
         seed: ProductionSeed,
@@ -231,12 +241,7 @@ impl Production {
                 ProductionSeed::Playback(phase),
                 ProductionContent::Playback(content),
                 ProductionRules::Playback,
-            ) => {
-                if !playback::valid_phase(phase, content) {
-                    return Err(AdmissionFault::Playback);
-                }
-                OwnedState::Playback(phase)
-            }
+            ) => admit_playback(phase, content)?,
             (
                 ProductionSeed::IntroMissiles(state),
                 ProductionContent::IntroMissiles(_),
