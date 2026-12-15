@@ -80,7 +80,7 @@ decisions = 10
 decisions = 30
 
 ["crates/game/src/production/played/flashback.rs"]
-decisions = 12
+decisions = 11
 
 ["crates/game/src/production/played/flight.rs"]
 decisions = 9
