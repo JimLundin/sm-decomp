@@ -61,14 +61,6 @@ const fn getaway_wall(stage: Stage) -> Phase {
     }
 }
 
-const fn lock(ridley_beaten: bool, rules: &Rules) -> Phase {
-    if ridley_beaten {
-        Phase::Closed { wait: rules.poll }
-    } else {
-        Phase::Locked { wait: LOCK_LOOK }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CeresDoor {
     pub kind: DoorKind,
@@ -128,17 +120,22 @@ impl CeresDoor {
     #[must_use]
     pub fn run(self, inputs: &Inputs, rules: &Rules) -> Run {
         let counted = self.phase.counted_down();
-        let phase = counted.unwrap_or_else(|| self.step(inputs, rules));
-        let opening_starts = matches!(
-            phase,
-            Phase::Opening {
-                quarter: Quarter::First,
-                ..
-            }
-        );
+        let phase = self.count_or_step(counted, inputs, rules);
+        let sound = if counted.is_none()
+            && matches!(
+                phase,
+                Phase::Opening {
+                    quarter: Quarter::First,
+                    ..
+                }
+            ) {
+            Some(OpeningSound)
+        } else {
+            None
+        };
         Run {
             door: Self { phase, ..self },
-            sound: (counted.is_none() && opening_starts).then_some(OpeningSound),
+            sound,
             shake: self.kind.shake_layers().and_then(|layers| {
                 inputs.escape_shake(rules).map(|shake| ShakeStart {
                     shake,
@@ -149,7 +146,14 @@ impl CeresDoor {
         }
     }
 
-    fn step(self, inputs: &Inputs, rules: &Rules) -> Phase {
+    const fn count_or_step(self, counted: Option<Phase>, inputs: &Inputs, rules: &Rules) -> Phase {
+        let Some(phase) = counted else {
+            return self.step(inputs, rules);
+        };
+        phase
+    }
+
+    const fn step(self, inputs: &Inputs, rules: &Rules) -> Phase {
         let near = inputs.she_is_near(self.position, rules.reach);
         match (self.phase, near) {
             (Phase::Placed { .. }, _) => self.kind.first_phase(inputs.stage, rules),
@@ -165,41 +169,16 @@ impl CeresDoor {
                 quarter: Quarter::First,
                 wait: rules.hold,
             },
-            (Phase::Opening { quarter, .. }, _) => {
-                quarter
-                    .next()
-                    .map_or(Phase::Open { wait: rules.poll }, |quarter| Phase::Opening {
-                        quarter,
-                        wait: rules.hold,
-                    })
-            }
-            (Phase::Closing { quarter, .. }, _) => {
-                quarter
-                    .next()
-                    .map_or(Phase::Closed { wait: rules.poll }, |quarter| {
-                        Phase::Closing {
-                            quarter,
-                            wait: rules.hold,
-                        }
-                    })
-            }
+            (Phase::Opening { quarter, .. }, _) => next_opening(quarter, rules),
+            (Phase::Closing { quarter, .. }, _) => next_closing(quarter, rules),
             (Phase::Wall { .. }, _) => Phase::Wall { wait: Wait::ONE },
             (Phase::Lingering { .. }, _) => Phase::Slamming {
                 quarter: Quarter::First,
                 wait: rules.slam,
             },
-            (Phase::Slamming { quarter, .. }, _) => {
-                quarter
-                    .next()
-                    .map_or(Phase::Slammed { wait: Wait::ONE }, |quarter| {
-                        Phase::Slamming {
-                            quarter,
-                            wait: rules.slam,
-                        }
-                    })
-            }
-            (Phase::Slammed { .. }, _) => Phase::Locked { wait: LOCK_LOOK },
-            (Phase::Locked { .. }, _) => lock(inputs.ridley_beaten, rules),
+            (Phase::Slamming { quarter, .. }, _) => next_slamming(quarter, rules),
+            (Phase::Locked { .. }, _) if inputs.ridley_beaten => Phase::Closed { wait: rules.poll },
+            (Phase::Locked { .. } | Phase::Slammed { .. }, _) => Phase::Locked { wait: LOCK_LOOK },
             (Phase::Standing { .. } | Phase::Unseen { .. }, _) => getaway_wall(inputs.stage),
         }
     }
@@ -215,5 +194,35 @@ impl CeresDoor {
             centre: self.position,
             radius: BOX_RADIUS,
         }
+    }
+}
+
+const fn next_opening(quarter: Quarter, rules: &Rules) -> Phase {
+    let Some(quarter) = quarter.next() else {
+        return Phase::Open { wait: rules.poll };
+    };
+    Phase::Opening {
+        quarter,
+        wait: rules.hold,
+    }
+}
+
+const fn next_closing(quarter: Quarter, rules: &Rules) -> Phase {
+    let Some(quarter) = quarter.next() else {
+        return Phase::Closed { wait: rules.poll };
+    };
+    Phase::Closing {
+        quarter,
+        wait: rules.hold,
+    }
+}
+
+const fn next_slamming(quarter: Quarter, rules: &Rules) -> Phase {
+    let Some(quarter) = quarter.next() else {
+        return Phase::Slammed { wait: Wait::ONE };
+    };
+    Phase::Slamming {
+        quarter,
+        wait: rules.slam,
     }
 }
