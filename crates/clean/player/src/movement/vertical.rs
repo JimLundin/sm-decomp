@@ -204,8 +204,10 @@ impl Vertical {
         footing: Footing,
     ) -> Option<Met> {
         let shaping = footing == Footing::ChangingShape;
-        if stopped && by.negative() {
-            return if shaping { None } else { Some(Met::Ceiling) };
+        match (stopped && by.negative(), shaping) {
+            (true, true) => return None,
+            (true, false) => return Some(Met::Ceiling),
+            (false, _) => {}
         }
         match (course, stopped) {
             (Course::InTheAir, true) if shaping => {
