@@ -252,12 +252,39 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
     );
     let mut corrupted = production.save().unwrap();
     corrupted.state.pop();
+    let (_, mut changed_content, mut changed_rules) = movement();
+    let ProductionContent::Systems(content_values) = &mut changed_content else {
+        panic!("movement content is a systems context");
+    };
+    content_values.movement = None;
+    let ProductionRules::Systems(rule_values) = &mut changed_rules else {
+        panic!("movement rules are a systems context");
+    };
+    rule_values.camera.extra += Wrapping(1);
+    assert_eq!(
+        Production::restore(&corrupted, changed_content, changed_rules.clone()),
+        Err(AdmissionFault::ContentChanged)
+    );
+    assert_eq!(
+        Production::restore(&corrupted, content.clone(), changed_rules),
+        Err(AdmissionFault::RulesChanged)
+    );
     assert_eq!(
         Production::restore(&corrupted, content, rules),
         Err(AdmissionFault::Checkpoint(
             canonical::DecodeError::UnexpectedEnd
         ))
     );
+}
+
+#[test]
+fn restore_accepts_independently_admitted_equal_contexts() {
+    let (production, _, _) = movement();
+    let (independent, content, rules) = movement();
+    let saved = production.save().unwrap();
+    drop(production);
+
+    assert_eq!(Production::restore(&saved, content, rules), Ok(independent));
 }
 
 #[test]
