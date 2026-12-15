@@ -51,7 +51,7 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
     assert_eq!(shakes[1], None);
     let length = shakes[0].unwrap().shake.length;
     assert_eq!(escaping.quake.remaining().0, length - 1);
-    assert!(outputs.quake.unwrap().actors_asked);
+    assert!(outputs.quake.unwrap().actor_shake.asked());
 }
 
 #[test]

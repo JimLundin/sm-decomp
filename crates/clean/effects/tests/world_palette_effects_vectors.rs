@@ -3,7 +3,7 @@
 use core::num;
 use std::collections::BTreeMap;
 
-use effects::palette::{Request, Rules, check_state, play_cut};
+use effects::palette::{Cut, Request, Rules, check_state, play_cut};
 use render::colour_effects::{
     BrokenContent, ColourEffect, ColourEffectRef, ColourEffectsState, ColourSample, EffectContent,
     EffectEnd, Place, RunningEffect,
@@ -33,6 +33,16 @@ struct SampleRow {
     colours: Vec<Colour>,
 }
 
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(from = "bool")]
+enum Admission {
+    #[default]
+    Supported,
+    Unsupported,
+}
+
+types::stored_choice!(Admission, false => Supported, true => Unsupported);
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
@@ -47,7 +57,7 @@ struct Vector {
     frames: u8,
     rules: Option<RulesRow>,
     #[serde(default)]
-    unsupported: bool,
+    unsupported: Admission,
     before: Snapshot,
     after: Option<Snapshot>,
 }
@@ -179,21 +189,24 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
     let mut palette = before_palette.clone();
     let result = play_cut(
         &mut state,
-        &effects.content,
-        rules,
-        &requests,
-        vector.frames,
         &mut palette,
+        Cut {
+            content: &effects.content,
+            rules,
+            requests: &requests,
+            finished_frames: vector.frames,
+        },
     );
-    let (want_state, want_palette, want_refused) = match (&vector.after, vector.unsupported) {
-        (Some(after), false) => (
-            effects.state(after, rules),
-            colours(&after.palette, before_palette),
-            false,
-        ),
-        (None, true) => (before_state.clone(), before_palette, true),
-        _ => return Err("a vector has an after or is unsupported, not both".into()),
-    };
+    let (want_state, want_palette, want_refused) =
+        match (&vector.after, bool::from(vector.unsupported)) {
+            (Some(after), false) => (
+                effects.state(after, rules),
+                colours(&after.palette, before_palette),
+                false,
+            ),
+            (None, true) => (before_state.clone(), before_palette, true),
+            _ => return Err("a vector has an after or is unsupported, not both".into()),
+        };
     if result.is_err() != want_refused {
         return Err(format!("refused: want {want_refused}, got {result:?}"));
     }

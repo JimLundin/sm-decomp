@@ -70,10 +70,23 @@ pub enum ShakeOrder {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ActorShake {
+    Asked,
+    Unasked,
+}
+
+impl ActorShake {
+    #[must_use]
+    pub const fn asked(self) -> bool {
+        matches!(self, Self::Asked)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Effects {
     pub front: Offset,
     pub back: Offset,
-    pub actors_asked: bool,
+    pub actor_shake: ActorShake,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,7 +154,7 @@ fn effects(felt: Option<Shake>) -> Effects {
         return Effects {
             front: NO_OFFSET,
             back: NO_OFFSET,
-            actors_asked: false,
+            actor_shake: ActorShake::Unasked,
         };
     };
     let reached = reached(shake.kind.reach);
@@ -149,7 +162,10 @@ fn effects(felt: Option<Shake>) -> Effects {
     Effects {
         front: reached.front.offset(sway),
         back: reached.back.offset(sway),
-        actors_asked: matches!(reached.actors, Part::Shaken),
+        actor_shake: match reached.actors {
+            Part::Shaken => ActorShake::Asked,
+            Part::Still => ActorShake::Unasked,
+        },
     }
 }
 

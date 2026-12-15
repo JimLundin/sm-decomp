@@ -213,8 +213,17 @@ impl State {
         };
         let frames = u8::from(cut.finished());
         let Colours { palette, effects } = &mut self.colours;
-        effects::palette::play_cut(effects, &content.effects, rules, &requests, frames, palette)
-            .map_err(Fault::ColourEffect)
+        effects::palette::play_cut(
+            effects,
+            palette,
+            effects::palette::Cut {
+                content: &content.effects,
+                rules,
+                requests: &requests,
+                finished_frames: frames,
+            },
+        )
+        .map_err(Fault::ColourEffect)
     }
 
     fn draw(&mut self, content: &Zebes, report: &ZebesReport) -> Result<(), Fault> {
