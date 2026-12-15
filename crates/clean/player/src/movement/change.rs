@@ -97,7 +97,11 @@ impl Samus {
         let response = contact.and_then(|c| self.respond(c, start, t));
         self.apply_effects(start, &moves.left, accepted, t);
         Ok(PoseChange {
-            pose: Some(self.pose).filter(|&pose| pose != start.pose),
+            pose: if self.pose == start.pose {
+                None
+            } else {
+                Some(self.pose)
+            },
             handed_over: chosen.handed_over,
             placed,
             pending_aim,

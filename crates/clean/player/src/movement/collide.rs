@@ -150,10 +150,14 @@ impl Axis {
     }
 
     fn lead(&self) -> Px {
+        edge(self.target().pixel(), self.ra, self.heading)
+    }
+
+    fn target(&self) -> Fixed {
         let Some(target) = self.terrain_target else {
-            return edge(self.to().pixel(), self.ra, self.heading);
+            return self.to();
         };
-        edge(target.pixel(), self.ra, self.heading)
+        target
     }
 
     fn put(&self, by: Px, sub: u16, stop: Option<Stop>) -> Moved {
