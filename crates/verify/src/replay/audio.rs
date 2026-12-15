@@ -551,7 +551,10 @@ fn expected_cut(
         .map(|field| Observation::quantity(field.field.clone(), field.value))
         .collect();
     let semantic_count = fields.len();
-    let reply = |index: usize| cut.replies.get(index).copied().unwrap_or_default();
+    let reply = |index: usize| match cut.replies.get(index) {
+        Some(&reply) => reply,
+        None => 0,
+    };
     fields.push(Observation::quantity("audio.reply0", i64::from(reply(0))));
     let mut replies = 1_usize;
     for line in SoundGroup::IN_TURN_ORDER {

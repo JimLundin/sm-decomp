@@ -42,23 +42,21 @@ pub fn compare(expected: &[Observation], actual: &[Observation]) -> Result<(), C
     }
     let mut seen = BTreeSet::new();
     let mut indexed = BTreeMap::new();
-    let mut duplicates = BTreeSet::new();
     for observed in actual {
-        if indexed.insert(observed.field.as_str(), observed).is_some() {
-            duplicates.insert(observed.field.as_str());
-        }
+        indexed
+            .entry(observed.field.as_str())
+            .and_modify(|entry| *entry = None)
+            .or_insert(Some(observed));
     }
     for observed in expected {
         if !seen.insert(&observed.field) {
             return Err(CompareFault::DuplicateField(observed.field.clone()));
         }
-        if duplicates.contains(observed.field.as_str()) {
-            return Err(CompareFault::DuplicateField(observed.field.clone()));
-        }
         match indexed.get(observed.field.as_str()) {
             None => return Err(CompareFault::MissingActual(observed.field.clone())),
-            Some(actual) if actual.bytes == observed.bytes => {}
-            Some(actual) => {
+            Some(None) => return Err(CompareFault::DuplicateField(observed.field.clone())),
+            Some(Some(actual)) if actual.bytes == observed.bytes => {}
+            Some(Some(actual)) => {
                 let suffix = difference_suffix(observed, actual);
                 return Err(CompareFault::Difference(format!(
                     "{}{suffix}",

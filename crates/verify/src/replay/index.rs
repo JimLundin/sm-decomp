@@ -567,15 +567,16 @@ fn inherit_requirements(
             (declared, _) => Witnesses::resolve(declared)?,
         });
     }
-    if case.native_packet.is_none() {
-        case.native_packet = declarations
+    case.native_packet = case.native_packet.take().or_else(|| {
+        declarations
             .iter()
             .find(|packet| packet.applies_to(case))
-            .cloned();
-    }
-    if case.fixture.is_none() {
-        case.fixture = by_provider.get(&case.inputs).cloned();
-    }
+            .cloned()
+    });
+    case.fixture = case
+        .fixture
+        .take()
+        .or_else(|| by_provider.get(&case.inputs).cloned());
     Ok(())
 }
 
@@ -814,10 +815,10 @@ impl Case {
             || !scope_valid(case)
             || !super::borrowed::valid(case)
             || case.borrowed.iter().any(|borrowed| {
-                borrowed.dependency.is_empty()
-                    || borrowed.provider.is_empty()
-                    || borrowed.fields.is_empty()
-                    || borrowed.phase.is_empty()
+                borrowed.fields.is_empty()
+                    || [&borrowed.dependency, &borrowed.provider, &borrowed.phase]
+                        .into_iter()
+                        .any(String::is_empty)
             })
         {
             return Err(IndexFault::InvalidCase(case.id.clone()));

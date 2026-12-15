@@ -476,7 +476,7 @@ pub(super) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
                 .to_vec(),
         },
     ];
-    for (name, at) in [
+    let counters = [
         ("energy", 0x0a06),
         ("missiles", 0x0a08),
         ("supers", 0x0a0a),
@@ -484,12 +484,18 @@ pub(super) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
         ("highlighted", 0x0a0e),
         ("selected", 0x09d2),
         ("one-shot", 0x0a04),
-    ] {
-        fields.push(Observation::quantity(
-            format!("hud.{name}"),
-            i64::from(word(wram, at)?),
-        ));
-    }
+    ];
+    fields.extend(
+        counters
+            .into_iter()
+            .map(|(name, at)| {
+                Ok(Observation::quantity(
+                    format!("hud.{name}"),
+                    i64::from(word(wram, at)?),
+                ))
+            })
+            .collect::<Result<Vec<_>, Outcome>>()?,
+    );
     fields.push(Observation::quantity(
         "hud.map-off",
         i64::from(word(wram, 0x05f7)? != 0),
@@ -549,20 +555,18 @@ pub(super) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
             bytes: explored_bitmap(state),
         },
     ];
-    for (name, value) in [
-        ("energy", state.shown.energy),
-        ("missiles", state.shown.ammo[Ammo::Missiles]),
-        ("supers", state.shown.ammo[Ammo::SuperMissiles]),
-        ("bombs", state.shown.ammo[Ammo::PowerBombs]),
-        ("highlighted", item_code(state.shown.highlighted)),
-        ("selected", item_code(state.selection.item())),
-        ("one-shot", item_code(state.selection.one_shot())),
-    ] {
-        fields.push(Observation::quantity(
-            format!("hud.{name}"),
-            i64::from(value),
-        ));
-    }
+    fields.extend(
+        [
+            ("energy", state.shown.energy),
+            ("missiles", state.shown.ammo[Ammo::Missiles]),
+            ("supers", state.shown.ammo[Ammo::SuperMissiles]),
+            ("bombs", state.shown.ammo[Ammo::PowerBombs]),
+            ("highlighted", item_code(state.shown.highlighted)),
+            ("selected", item_code(state.selection.item())),
+            ("one-shot", item_code(state.selection.one_shot())),
+        ]
+        .map(|(name, value)| Observation::quantity(format!("hud.{name}"), i64::from(value))),
+    );
     fields.push(Observation::quantity(
         "hud.map-off",
         i64::from(state.mini_map == MiniMapPower::Off),

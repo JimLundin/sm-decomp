@@ -179,13 +179,15 @@ pub(super) fn input(record: &FrameRecord) -> Vec<Report> {
 }
 
 pub(super) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
-    let mut observations = Vec::new();
-    for (index, _, name) in EVENTS {
-        observations.push(Observation::quantity(
-            format!("progress.events.{name}"),
-            i64::from(bit(wram, 0xD820, index)?),
-        ));
-    }
+    let mut observations = EVENTS
+        .into_iter()
+        .map(|(index, _, name)| {
+            Ok(Observation::quantity(
+                format!("progress.events.{name}"),
+                i64::from(bit(wram, 0xD820, index)?),
+            ))
+        })
+        .collect::<Result<Vec<_>, Outcome>>()?;
     observations.push(Observation::quantity(
         "progress.zebetites",
         i64::from((byte(wram, 0xD820)? >> 3) & 7),

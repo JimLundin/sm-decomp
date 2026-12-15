@@ -34,3 +34,15 @@ fn first_difference_and_absent_observation_fail_by_identity() {
     );
     assert_eq!(compare(&[], &actual), Err(CompareFault::EmptyExpected));
 }
+
+#[test]
+fn duplicate_actual_fields_fail_only_when_expected() {
+    let position = Observation::quantity("position.x", 4);
+    let velocity = Observation::quantity("velocity.x", 2);
+    let actual = [position.clone(), velocity.clone(), position.clone()];
+    assert_eq!(compare(&[velocity], &actual), Ok(()));
+    assert_eq!(
+        compare(&[position], &actual),
+        Err(CompareFault::DuplicateField("position.x".to_owned()))
+    );
+}
