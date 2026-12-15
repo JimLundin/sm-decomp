@@ -13,17 +13,7 @@ pub enum MovementCinematic {
     Inactive,
 }
 
-impl From<bool> for MovementCinematic {
-    fn from(active: bool) -> Self {
-        if active { Self::Active } else { Self::Inactive }
-    }
-}
-
-impl From<MovementCinematic> for bool {
-    fn from(cinematic: MovementCinematic) -> Self {
-        cinematic == MovementCinematic::Active
-    }
-}
+types::stored_choice!(MovementCinematic, false => Inactive, true => Active);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "bool", into = "bool")]
@@ -33,17 +23,7 @@ pub enum ElevatorMotion {
     Held,
 }
 
-impl From<bool> for ElevatorMotion {
-    fn from(moving: bool) -> Self {
-        if moving { Self::Moving } else { Self::Held }
-    }
-}
-
-impl From<ElevatorMotion> for bool {
-    fn from(elevator: ElevatorMotion) -> Self {
-        elevator == ElevatorMotion::Moving
-    }
-}
+types::stored_choice!(ElevatorMotion, false => Held, true => Moving);
 
 pub struct MovementFrame<'a> {
     pub view_left: types::Px,
