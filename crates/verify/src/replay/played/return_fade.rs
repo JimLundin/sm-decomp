@@ -41,11 +41,11 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         );
         let inputs = Inputs {
             play: PASSING,
-            turn_ready: ready,
+            turn_ready: ready.into(),
             contents: rooms::doors::ContentsProgress::BeforeSet,
-            publishes,
-            sounds_sent: super::sounds_sent(&previous.wram)?,
-            timer_running: matches!(hud.countdown, hud::Countdown::Begun(_)),
+            publishes: publishes.into(),
+            sounds_sent: super::sounds_sent(&previous.wram)?.into(),
+            timer_running: matches!(hud.countdown, hud::Countdown::Begun(_)).into(),
             doorway: Some(door.arrival),
             groups: colours::groups(),
             music_reply: &super::music_reply(&previous.wram)?,
@@ -55,7 +55,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         scene = exports.scene.clone();
         doors = exports.doors().clone();
         hud.out_of_play(&OutOfPlayInputs {
-            mini_map_turned_on: exports.report.minimap_on,
+            mini_map_turned_on: exports.report.minimap_on == rooms::doors::PassageMiniMap::TurnOn,
             new_area: NewArea::SameArea,
             dropped: Dropped::Nothing,
             doors_draw: doors_draw(&exports.report),
@@ -75,7 +75,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             let after_restore = saved_doors.step(
                 saved_scene,
                 &Inputs {
-                    turn_ready: ready_after_restore,
+                    turn_ready: ready_after_restore.into(),
                     contents: rooms::doors::ContentsProgress::BeforeSet,
                     ..inputs
                 },
@@ -129,7 +129,9 @@ fn compare(
     fade: &super::witnesses::shaft::Fade,
 ) -> Result<(), Outcome> {
     let expected_phase = match read(&current.wram, 0x099c)? {
-        0xe29e => Phase::Quieting { asked: true },
+        0xe29e => Phase::Quieting {
+            asked: rooms::doors::SilenceRequest::Asked,
+        },
         0xe2db => Phase::Darkening(FadeTime(read(&current.wram, 0xc400)?)),
         0xe2f7 => Phase::Squaring,
         _ => {

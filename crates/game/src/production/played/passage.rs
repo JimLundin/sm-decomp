@@ -551,7 +551,7 @@ pub(super) fn scene(
     }
 }
 
-pub(super) const fn doors_inputs<'a>(
+pub(super) fn doors_inputs<'a>(
     play: FrameOfPlay<'a>,
     countdown_begun: bool,
     doorway: Option<Arrival>,
@@ -560,11 +560,11 @@ pub(super) const fn doors_inputs<'a>(
 ) -> rooms::doors::Inputs<'a> {
     rooms::doors::Inputs {
         play,
-        turn_ready: passing.work_done,
+        turn_ready: passing.work_done.into(),
         contents: passing.contents,
-        publishes: passing.publishes,
-        sounds_sent: passing.audio.sounds_sent,
-        timer_running: countdown_begun,
+        publishes: passing.publishes.into(),
+        sounds_sent: passing.audio.sounds_sent.into(),
+        timer_running: countdown_begun.into(),
         doorway,
         groups: content.colour_groups,
         music_reply: &passing.audio.music,

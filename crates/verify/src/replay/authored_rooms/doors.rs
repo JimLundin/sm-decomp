@@ -308,11 +308,11 @@ impl DoorCase {
         };
         let inputs = rooms::doors::Inputs {
             play,
-            turn_ready: true,
+            turn_ready: true.into(),
             contents: rooms::doors::ContentsProgress::BeforeSet,
-            publishes: true,
-            sounds_sent: true,
-            timer_running: false,
+            publishes: true.into(),
+            sounds_sent: true.into(),
+            timer_running: false.into(),
             doorway: None,
             groups: [rooms::doors::ColourGroup::Other; render::PALETTE_SLOTS],
             music_reply: &crate::replay::music_request::READY_IN_SILENCE,
@@ -372,7 +372,10 @@ impl DoorCase {
             matches!(
                 cut.doors(),
                 rooms::doors::Doors::Passing(rooms::doors::Passage {
-                    phase: rooms::doors::Phase::Arriving { placed: false, .. },
+                    phase: rooms::doors::Phase::Arriving {
+                        placed: rooms::doors::ArrivalPlacement::Pending,
+                        ..
+                    },
                     ..
                 })
             )

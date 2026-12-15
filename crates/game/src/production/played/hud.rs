@@ -128,7 +128,7 @@ impl super::State {
 
 pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'static> {
     OutOfPlayInputs {
-        mini_map_turned_on: report.minimap_on,
+        mini_map_turned_on: report.minimap_on == rooms::doors::PassageMiniMap::TurnOn,
         new_area: NewArea::SameArea,
         dropped: Dropped::Nothing,
         doors_draw: PassageDraws {

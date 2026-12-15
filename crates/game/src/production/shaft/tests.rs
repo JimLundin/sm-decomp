@@ -26,7 +26,9 @@ fn the_passage_fade_is_the_doors_phase_and_none_outside_a_fade() {
         Ok(PassageFade::brightening(3))
     );
     assert_eq!(
-        passage_fade(&passing(Phase::Quieting { asked: false })),
+        passage_fade(&passing(Phase::Quieting {
+            asked: rooms::doors::SilenceRequest::Unsent
+        })),
         Ok(None)
     );
     assert_eq!(passage_fade(&Doors::Play), Ok(None));

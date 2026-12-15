@@ -64,11 +64,11 @@ enum Source {
 #[serde(deny_unknown_fields)]
 struct PassageRecord {
     phase: PhaseName,
-    asked: Option<bool>,
+    asked: Option<rooms::doors::SilenceRequest>,
     t: Option<u16>,
     n: Option<u8>,
-    started: Option<bool>,
-    placed: Option<bool>,
+    started: Option<rooms::doors::ArrivalMusic>,
+    placed: Option<rooms::doors::ArrivalPlacement>,
     arrival: Option<ArrivalRecord>,
     slide: Option<u16>,
     door: Option<DoorRecord>,
@@ -290,7 +290,7 @@ struct AfterRecord {
     #[serde(default)]
     music: Vec<String>,
     her_sounds: Vec<HerSoundName>,
-    finished: bool,
+    finished: rooms::doors::PassagePublication,
     restart: bool,
     screen: Option<ScreenName>,
     minimap_on: Option<bool>,
@@ -429,11 +429,10 @@ fn needed<T>(field: Option<T>, phase: PhaseName, name: &str) -> T {
 fn phase(record: &PassageRecord) -> Option<Phase> {
     let t = || FadeTime(needed(record.t, record.phase, "t"));
     let n = || needed(record.n, record.phase, "n");
-    let flag = |field: Option<bool>, name: &str| needed(field, record.phase, name);
     Some(match record.phase {
         PhaseName::Play => return None,
         PhaseName::Arriving => Phase::Arriving {
-            placed: flag(record.placed, "placed"),
+            placed: needed(record.placed, record.phase, "placed"),
             n: WorkFrames::new(n()).expect("n is 0 to 2"),
         },
         PhaseName::BeforeTheSlide => {
@@ -443,10 +442,10 @@ fn phase(record: &PassageRecord) -> Option<Phase> {
         PhaseName::Darkening => Phase::Darkening(t()),
         PhaseName::Landing => Phase::Landing(WorkFrames::new(n()).expect("n is 0 to 1")),
         PhaseName::Music => Phase::Music {
-            started: flag(record.started, "started"),
+            started: needed(record.started, record.phase, "started"),
         },
         PhaseName::Quieting => Phase::Quieting {
-            asked: flag(record.asked, "asked"),
+            asked: needed(record.asked, record.phase, "asked"),
         },
         PhaseName::Squaring => Phase::Squaring,
     })
@@ -740,10 +739,10 @@ fn inputs<'a>(
                 .here_dark
                 .unwrap_or(rooms::doors::ItemVisibility::Visible),
         },
-        turn_ready,
-        publishes,
-        sounds_sent: record.sounds_sent.unwrap_or(true),
-        timer_running: record.timer.unwrap_or(false),
+        turn_ready: turn_ready.into(),
+        publishes: publishes.into(),
+        sounds_sent: record.sounds_sent.unwrap_or(true).into(),
+        timer_running: record.timer.unwrap_or(false).into(),
         doorway: record.doorway.as_ref().map(arrival),
         groups,
         music_reply: &play.music_reply,
@@ -795,7 +794,11 @@ fn finishing(after: &AfterRecord) -> Finishing {
         ScreenName::FrontAndSprites => SlideScreen::FrontAndSprites,
         ScreenName::Sprites => SlideScreen::Sprites,
     });
-    match (after.finished, after.restart, screen) {
+    match (
+        after.finished == rooms::doors::PassagePublication::Publishes,
+        after.restart,
+        screen,
+    ) {
         (false, false, None) => Finishing::Overrun,
         (true, false, None) => Finishing::Finished,
         (true, true, Some(screen)) => Finishing::Restarts(screen),
@@ -985,10 +988,11 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         format!("{:?}", after.load.map(DoorwayId)),
         format!("{:?}", report.load),
     );
+    let lines_end = report.lines_end == rooms::doors::PassageLineEffects::End;
     check(
         "lines_end",
-        format!("{:?}", after.lines_end.unwrap_or(false)),
-        format!("{:?}", report.lines_end),
+        after.lines_end.unwrap_or(false).to_string(),
+        lines_end.to_string(),
     );
     check(
         "music",
@@ -1010,15 +1014,17 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         format!("{:?}", finishing(after)),
         format!("{:?}", report.finishing),
     );
+    let minimap_on = report.minimap_on == rooms::doors::PassageMiniMap::TurnOn;
     check(
         "minimap_on",
-        format!("{:?}", after.minimap_on.unwrap_or(false)),
-        format!("{:?}", report.minimap_on),
+        after.minimap_on.unwrap_or(false).to_string(),
+        minimap_on.to_string(),
     );
+    let passing = report.passing == rooms::doors::DoorActivity::Passing;
     check(
         "passing",
-        format!("{:?}", !matches!(doors_before, Doors::Play)),
-        format!("{:?}", report.passing),
+        (!matches!(doors_before, Doors::Play)).to_string(),
+        passing.to_string(),
     );
     found
 }
@@ -1123,8 +1129,8 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
         let play = vector.play();
         let mut input = vector.frame_inputs(&play);
         for (ready, publishes) in signals {
-            input.turn_ready = ready;
-            input.publishes = publishes;
+            input.turn_ready = ready.into();
+            input.publishes = publishes.into();
             let result = doors
                 .clone()
                 .step(scene.clone(), &input, &rules(vector.rules.as_ref()));
@@ -1145,10 +1151,23 @@ struct ContentsStep {
     #[serde(default)]
     restore: bool,
     observed: ContentsProgress,
-    ready: bool,
+    ready: rooms::doors::PassageWork,
     after: ContentsProgress,
     offers: Vec<OpportunityName>,
-    set_music: bool,
+    set_music: ExpectedSetMusic,
+}
+
+#[derive(Deserialize, PartialEq, Eq)]
+#[serde(from = "bool")]
+enum ExpectedSetMusic {
+    Quiet,
+    Asked,
+}
+
+impl From<bool> for ExpectedSetMusic {
+    fn from(asked: bool) -> Self {
+        if asked { Self::Asked } else { Self::Quiet }
+    }
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -1171,7 +1190,7 @@ const CONTENTS_WORK_SLIDE: u16 = 10;
 fn arriving(n: u8, contents: ContentsProgress) -> Passage {
     Passage {
         phase: Phase::Arriving {
-            placed: true,
+            placed: rooms::doors::ArrivalPlacement::Placed,
             n: WorkFrames::new(n).expect("n is 0 to 2"),
         },
         door: UNNAMED_DOOR,
@@ -1213,7 +1232,7 @@ impl ContentsStep {
 
     fn inputs_record(&self) -> InputsRecord {
         InputsRecord {
-            done: Some(self.ready),
+            done: Some(self.ready == rooms::doors::PassageWork::Ready),
             room_music: Some(RoomMusicRecord {
                 set: Some(CONTENTS_ROOM_SET.to_owned()),
                 track: None,
@@ -1257,7 +1276,7 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
     if held != Some(step.after) {
         found.push(format!("held: expected {:?}, got {held:?}", step.after));
     }
-    let set_requests = if step.set_music {
+    let set_requests = if step.set_music == ExpectedSetMusic::Asked {
         music_requests(&[
             format!("{SILENCE} Usual"),
             format!("Set({CONTENTS_ROOM_SET}) Usual"),

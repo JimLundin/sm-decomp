@@ -5,12 +5,13 @@ use crate::doors::ItemVisibility;
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::io::{
-    Activity, AskedLoad, Exports, Finishing, HerSound, Inputs, Report, RoomSound, Scene,
+    Activity, AskedLoad, Exports, Finishing, HerSound, Inputs, PassageLineEffects, PassageMiniMap,
+    PassagePublication, PassageSounds, PassageTimer, PassageWork, Report, RoomSound, Scene,
     SlideScreen,
 };
 use crate::doors::passage::{
-    Arrival, Door, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase,
-    WorkFrames,
+    Arrival, ArrivalMusic, ArrivalPlacement, Door, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE,
+    LAST_LANDING, Passage, Phase, SilenceRequest, WorkFrames,
 };
 use crate::doors::rules::{Axis, Rules};
 use crate::doors::view;
@@ -20,15 +21,13 @@ impl Doors {
     #[must_use]
     pub fn step(self, scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
         match self {
-            Self::Play => Exports::of_step(
-                inputs
-                    .play
-                    .door_gone_through()
-                    .map_or(Self::Play, |door| Self::Passing(Passage::through(door))),
-                scene,
-                Report::play(),
-                None,
-            ),
+            Self::Play => {
+                let mut doors = Self::Play;
+                if let Some(door) = inputs.play.door_gone_through() {
+                    doors = Self::Passing(Passage::through(door));
+                }
+                Exports::of_step(doors, scene, Report::play(), None)
+            }
             Self::Passing(passage) => passage.step(scene, inputs, rules),
         }
     }
@@ -39,18 +38,7 @@ impl Passage {
         let mut report = Report::of_passage();
         report.finishing = self.finishing(inputs.publishes);
 
-        if let Phase::Arriving { placed, n } = self.phase {
-            if !placed {
-                scene.her = self
-                    .arrival
-                    .and_then(|arrival| arrival.spawn)
-                    .unwrap_or_else(|| placement::on_screen(scene.her, scene.camera));
-                scene.seen = view::pixels(scene.her);
-                self.phase = Phase::Arriving { placed: true, n };
-            } else if !self.slide_ended(rules) {
-                self.slide(&mut scene, &mut report, rules);
-            }
-        }
+        self.while_arriving(&mut scene, &mut report, rules);
         if self.phase == Phase::CONTENTS_WORK {
             self.contents_work(&mut report, inputs);
         }
@@ -58,17 +46,40 @@ impl Passage {
         let turn_ready = if self.phase.waits_for_slide() {
             self.slide_ended(rules)
         } else {
-            inputs.turn_ready
+            inputs.turn_ready == PassageWork::Ready
         };
-        let asked_load =
-            (turn_ready && self.asks_for_the_room()).then(|| AskedLoad::through(self.door.doorway));
-        let doors = if turn_ready {
-            self.take_turn(&mut scene, &mut report, inputs, rules)
-                .map_or(Doors::Play, |phase| Doors::Passing(Self { phase, ..self }))
+        let asked_load = if turn_ready && self.asks_for_the_room() {
+            Some(AskedLoad::through(self.door.doorway))
         } else {
-            Doors::Passing(self)
+            None
         };
-        Exports::of_step(doors, scene, report, asked_load)
+        if !turn_ready {
+            return Exports::of_step(Doors::Passing(self), scene, report, asked_load);
+        }
+        let Some(phase) = self.take_turn((&mut scene, &mut report), inputs, rules) else {
+            return Exports::of_step(Doors::Play, scene, report, asked_load);
+        };
+        self.phase = phase;
+        Exports::of_step(Doors::Passing(self), scene, report, asked_load)
+    }
+
+    fn while_arriving(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
+        let Phase::Arriving { placed, n } = self.phase else {
+            return;
+        };
+        if placed == ArrivalPlacement::Pending {
+            scene.her = match self.arrival.and_then(|arrival| arrival.spawn) {
+                Some(spawn) => spawn,
+                None => placement::on_screen(scene.her, scene.camera),
+            };
+            scene.seen = view::pixels(scene.her);
+            self.phase = Phase::Arriving {
+                placed: ArrivalPlacement::Placed,
+                n,
+            };
+        } else if !self.slide_ended(rules) {
+            self.slide(scene, report, rules);
+        }
     }
 
     fn asks_for_the_room(&self) -> bool {
@@ -76,7 +87,7 @@ impl Passage {
     }
 
     fn contents_work(&mut self, report: &mut Report, inputs: &Inputs) {
-        let observed = if inputs.turn_ready {
+        let observed = if inputs.turn_ready == PassageWork::Ready {
             ContentsProgress::Population
         } else {
             inputs.contents
@@ -89,37 +100,40 @@ impl Passage {
                 ContentsOpportunity::RoomSet => report
                     .music
                     .extend(inputs.room_music.set_requests(inputs.music_reply)),
-                ContentsOpportunity::Population => {
-                    report.music.append(&mut self.pending_music);
-                }
+                ContentsOpportunity::Population => report.music.append(&mut self.pending_music),
             }
         }
     }
 
     fn take_turn(
         &mut self,
-        scene: &mut Scene,
-        report: &mut Report,
+        (scene, report): (&mut Scene, &mut Report),
         inputs: &Inputs,
         rules: &Rules,
     ) -> Option<Phase> {
         let steps = rules.fade_steps;
         report.runs = self.phase.what_runs(self.door, inputs.timer_running, steps);
         match self.phase {
-            Phase::Quieting { asked: false } => {
-                Some(leave(&mut scene.palettes, report, self.door, inputs))
-            }
-            Phase::Quieting { asked: true } => Some(if inputs.sounds_sent {
+            Phase::Quieting {
+                asked: SilenceRequest::Unsent,
+            } => Some(leave(&mut scene.palettes, report, self.door, inputs)),
+            Phase::Quieting {
+                asked: SilenceRequest::Asked,
+            } => Some(if inputs.sounds_sent == PassageSounds::Sent {
                 Phase::Darkening(FadeTime::START)
             } else {
                 self.phase
             }),
             Phase::Darkening(t) => {
                 fade(&mut scene.palettes, t, steps);
-                Some(t.next(steps).map_or(Phase::Squaring, Phase::Darkening))
+                Some(
+                    t.next(steps)
+                        .map(Phase::Darkening)
+                        .unwrap_or(Phase::Squaring),
+                )
             }
             Phase::Squaring => Some(self.square(&mut scene.camera, inputs.doorway, report)),
-            Phase::BeforeTheSlide(n) => Some(self.before_the_slide(n, scene, report, rules)),
+            Phase::BeforeTheSlide(n) => Some(self.before_the_slide(n, (scene, report), rules)),
             Phase::Arriving { placed, n } => Some(arrive(placed, n, &mut scene.palettes, inputs)),
             Phase::Landing(n) => Some(self.land(n, &mut scene.her)),
             Phase::Music { started } => Some(music(started, &mut scene.her, inputs, report)),
@@ -133,11 +147,12 @@ impl Passage {
         doorway: Option<Arrival>,
         report: &mut Report,
     ) -> Phase {
+        if self.arrival.is_none() && doorway.is_some() {
+            self.arrival = doorway;
+            report.lines_end = PassageLineEffects::End;
+            return Phase::Squaring;
+        }
         let Some(arrival) = self.arrival else {
-            if doorway.is_some() {
-                self.arrival = doorway;
-                report.lines_end = true;
-            }
             return Phase::Squaring;
         };
         let Some(crept) = view::squared(*camera, arrival.way) else {
@@ -150,34 +165,28 @@ impl Passage {
     fn before_the_slide(
         &mut self,
         n: WorkFrames<LAST_BEFORE_THE_SLIDE>,
-        scene: &mut Scene,
-        report: &mut Report,
+        (scene, report): (&mut Scene, &mut Report),
         rules: &Rules,
     ) -> Phase {
-        match n.successor() {
-            Some(next) if self.asks_for_the_room() => {
-                report.load = Some(self.door.doorway);
-                Phase::BeforeTheSlide(next)
-            }
-            Some(next) => {
-                if self
-                    .arrival
-                    .is_some_and(|arrival| arrival.way == Heading::Up)
-                {
-                    self.slide(scene, report, rules);
-                }
-                Phase::BeforeTheSlide(next)
-            }
-            None => {
-                if let Some(arrival) = self.arrival.as_mut() {
-                    scene.camera = view::setting_off(arrival, scene.camera);
-                }
-                self.slide(scene, report, rules);
-                Phase::Arriving {
-                    placed: false,
-                    n: WorkFrames::LOWEST,
-                }
-            }
+        if let Some(next) = n.successor() {
+            self.hold_before_the_slide(scene, report, rules);
+            return Phase::BeforeTheSlide(next);
+        }
+        if let Some(arrival) = self.arrival.as_mut() {
+            scene.camera = view::setting_off(arrival, scene.camera);
+        }
+        self.slide(scene, report, rules);
+        Phase::Arriving {
+            placed: ArrivalPlacement::Pending,
+            n: WorkFrames::LOWEST,
+        }
+    }
+
+    fn hold_before_the_slide(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
+        if self.asks_for_the_room() {
+            report.load = Some(self.door.doorway);
+        } else if matches!(self.arrival, Some(arrival) if arrival.way == Heading::Up) {
+            self.slide(scene, report, rules);
         }
     }
 
@@ -202,13 +211,17 @@ impl Passage {
     }
 
     fn slide_ended(&self, rules: &Rules) -> bool {
-        self.arrival
-            .is_none_or(|arrival| self.slide_frames >= rules.slide_length[Axis::of(arrival.way)])
+        let Some(arrival) = self.arrival else {
+            return true;
+        };
+        self.slide_frames >= rules.slide_length[Axis::of(arrival.way)]
     }
 
     fn land(&self, n: WorkFrames<LAST_LANDING>, her: &mut Position) -> Phase {
         let Some(next) = n.successor() else {
-            return Phase::Music { started: false };
+            return Phase::Music {
+                started: ArrivalMusic::Waiting,
+            };
         };
         if let Some(arrival) = self.arrival {
             *her = placement::settled(*her, arrival.way);
@@ -232,19 +245,21 @@ fn leave(palettes: &mut Palettes, report: &mut Report, door: Door, inputs: &Inpu
     );
     report.room_sounds = set_of([RoomSound::Silence, RoomSound::Held]);
     report.her_sound = Some(HerSound::AtTheDoor);
-    report.minimap_on = true;
-    Phase::Quieting { asked: true }
+    report.minimap_on = PassageMiniMap::TurnOn;
+    Phase::Quieting {
+        asked: SilenceRequest::Asked,
+    }
 }
 
-fn kept_lit(door: Door, timer_running: bool) -> Set<ColourGroup> {
+fn kept_lit(door: Door, timer_running: PassageTimer) -> Set<ColourGroup> {
     let mut kept = set_of([ColourGroup::Lit]);
     kept[ColourGroup::Icon] = !door.items_dark.is_dark();
-    kept[ColourGroup::Timer] = !door.items_dark.is_dark() && timer_running;
+    kept[ColourGroup::Timer] = !door.items_dark.is_dark() && timer_running == PassageTimer::Running;
     kept
 }
 
 fn arrive(
-    placed: bool,
+    placed: ArrivalPlacement,
     n: WorkFrames<LAST_ARRIVING>,
     palettes: &mut Palettes,
     inputs: &Inputs,
@@ -256,17 +271,21 @@ fn arrive(
     Phase::Arriving { placed, n: next }
 }
 
-fn music(started: bool, her: &mut Position, inputs: &Inputs, report: &mut Report) -> Phase {
-    if started {
+fn music(started: ArrivalMusic, her: &mut Position, inputs: &Inputs, report: &mut Report) -> Phase {
+    if started == ArrivalMusic::Started {
         *her = placement::stepped_clear(*her);
         Phase::Brightening(FadeTime::START)
     } else if inputs.music_reply.waiting.is_waiting() {
-        Phase::Music { started: false }
+        Phase::Music {
+            started: ArrivalMusic::Waiting,
+        }
     } else {
         report
             .music
             .extend(inputs.room_music.track_request(inputs.music_reply));
-        Phase::Music { started: true }
+        Phase::Music {
+            started: ArrivalMusic::Started,
+        }
     }
 }
 
@@ -281,13 +300,17 @@ fn brighten(t: FadeTime, palettes: &mut Palettes, report: &mut Report, steps: u8
 }
 
 impl Passage {
-    const fn finishing(&self, publishes: bool) -> Finishing {
+    const fn finishing(&self, publishes: PassagePublication) -> Finishing {
         if matches!(
             self.phase,
-            Phase::Arriving { placed: true, .. } | Phase::Landing(_) | Phase::Music { .. }
+            Phase::Arriving {
+                placed: ArrivalPlacement::Placed,
+                ..
+            } | Phase::Landing(_)
+                | Phase::Music { .. }
         ) {
             Finishing::Restarts(SlideScreen::below_the_hud(self.door.items_dark))
-        } else if publishes {
+        } else if matches!(publishes, PassagePublication::Publishes) {
             Finishing::Finished
         } else {
             Finishing::Overrun
@@ -300,7 +323,7 @@ impl Phase {
         matches!(self, Self::Arriving { n, .. } if n.successor().is_none())
     }
 
-    fn what_runs(self, door: Door, timer_running: bool, steps: u8) -> Set<Activity> {
+    fn what_runs(self, door: Door, timer_running: PassageTimer, steps: u8) -> Set<Activity> {
         let mut runs = match self {
             Self::Quieting { .. } => set_of([Activity::Drawn, Activity::Enemies]),
             Self::Darkening(t) if !t.is_last(steps) => set_of([Activity::Drawn, Activity::Enemies]),
@@ -319,15 +342,20 @@ impl Phase {
             | Self::Music { .. }
             | Self::Squaring => Set::default(),
         };
-        runs[Activity::Timer] = timer_running && self.draws_timer(door.items_dark);
+        runs[Activity::Timer] =
+            timer_running == PassageTimer::Running && self.draws_timer(door.items_dark);
         runs
     }
 
     fn draws_timer(self, items_dark: ItemVisibility) -> bool {
         match self {
-            Self::Quieting { asked: false } => !items_dark.is_dark(),
+            Self::Quieting {
+                asked: SilenceRequest::Unsent,
+            } => !items_dark.is_dark(),
             Self::Arriving { n, .. } => n == WorkFrames::LOWEST,
-            Self::Quieting { asked: true }
+            Self::Quieting {
+                asked: SilenceRequest::Asked,
+            }
             | Self::Darkening(_)
             | Self::Squaring
             | Self::BeforeTheSlide(_)

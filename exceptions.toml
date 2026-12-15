@@ -72,12 +72,6 @@ rule = "clippy::redundant_pub_crate"
 reason = "an item only the crate's other modules use is marked pub(crate), so the crate's public interface is only what lib.rs exports"
 
 [[exception]]
-path = "crates/clean/rooms/src/doors/io.rs"
-rule = "clippy::struct_excessive_bools"
-count = 1
-reason = "each is one answer of its own domain, as the spec lists the inputs"
-
-[[exception]]
 path = "crates/clean/rooms/tests/world_landing_load_vectors.rs"
 rule = "clippy::needless_pass_by_value"
 reason = "each field's value is built for its one comparison"
