@@ -203,7 +203,7 @@ def isolated_checks(standards: str) -> int:
         environment = FrozenOrderedDict(
             (name, value)
             for name, value in os.environ.items()
-            if name not in ("GH_TOKEN", "GITHUB_TOKEN")
+            if name not in {"GH_TOKEN", "GITHUB_TOKEN"}
         )
         return checks(standards, cwd=checkout, env=environment)
 
@@ -225,8 +225,7 @@ def pinned_tool(standards: str, name: str) -> str | None:
 
 
 def nextest_ready(standards: str, environment: Mapping[str, str]) -> bool:
-    pin = pinned_tool(standards, "NEXTEST")
-    if pin:
+    if pin := pinned_tool(standards, "NEXTEST"):
         return nextest_matches(pin, environment)
     _ = sys.stderr.write("NEXTEST is missing from the standards' tool pins\n")
     return False
@@ -259,26 +258,29 @@ def duplication(
     return 2
 
 
-def proof_environment(destination: Path) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict(
-        (
-            *(
-                (name, value)
-                for name, value in os.environ.items()
-                if name not in PROOF_OVERRIDES
-            ),
-            ("SM_REPLAY_DATA", str(destination)),
-        )
-    )
+def proof_environment(
+    destination: Path,
+    *,
+    environment: Mapping[str, str] = os.environ,
+) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict((
+        *(
+            (name, value)
+            for name, value in environment.items()
+            if name not in PROOF_OVERRIDES
+        ),
+        ("SM_REPLAY_DATA", str(destination)),
+    ))
 
 
 def nightly_checks(standards: str, base: str, *, destination: Path) -> int:
     status = supplied(
-        lambda: streamed(
+        lambda leased: streamed(
             *NIGHTLY_TESTS,
-            env=FrozenOrderedDict(
-                {**proof_environment(destination), "PROPTEST_CASES": "1024"}
-            ),
+            env=FrozenOrderedDict({
+                **proof_environment(destination, environment=leased),
+                "PROPTEST_CASES": "1024",
+            }),
         ),
         destination=destination,
     )
