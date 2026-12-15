@@ -1,5 +1,5 @@
 use super::actor_picture::{ActorPictures, participation, room_point};
-use crate::exact::shaft_picture::{ShaftDraw, ShaftSprite, dust_draw};
+use crate::exact::shaft_picture::{ShaftDraw, ShaftSprite, countdown_draw, dust_draw};
 use crate::production::blackout::StandingFrame;
 use crate::production::connected::inputs::Inputs;
 use crate::production::played::{
@@ -67,27 +67,28 @@ impl State {
     ) -> Result<Spans, Fault> {
         let (view, body) = body;
         let (shake, refresh) = quake;
-        let ordinary = if enemies.shaft.is_some() {
-            self.prepare_shaft_picture(
-                opportunity,
-                enemies,
-                PictureFrame {
-                    view,
-                    shake,
-                    refresh,
-                    timer: hud.1.countdown.picture,
-                    body,
-                    held_body: None,
-                    samus_turn: Some(samus_turn),
-                },
-                content,
-            )?;
-            Spans {
-                samus: None,
-                door: None,
+        let ordinary = match enemies.shaft {
+            Some(_) => {
+                self.prepare_shaft_picture(
+                    opportunity,
+                    enemies,
+                    PictureFrame {
+                        view,
+                        shake,
+                        refresh,
+                        timer: hud.1.countdown.picture,
+                        body,
+                        held_body: None,
+                        samus_turn: Some(samus_turn),
+                    },
+                    content,
+                )?;
+                Spans {
+                    samus: None,
+                    door: None,
+                }
             }
-        } else {
-            self.write_ordinary_sprites(body.as_ref(), enemies, view, content)?
+            None => self.write_ordinary_sprites(body.as_ref(), enemies, view, content)?,
         };
         self.room_video.prepare_play_hud(hud.0)?;
         Ok(ordinary)
@@ -169,12 +170,7 @@ impl State {
             .transpose()?
             .unwrap_or(super::dust::Placement::None);
         let mut draws = self.shaft_body_draws(preparation, frame.view, frame.body, frame.held_body);
-        if let CountdownPicture::Shown { .. } = frame.timer {
-            draws.push(sprite(
-                ShaftPictureOrder::Countdown,
-                ShaftSprite::Countdown(frame.timer),
-            ));
-        }
+        draws.extend(countdown_draw(frame.timer));
         draws.extend(
             stationary
                 .into_iter()

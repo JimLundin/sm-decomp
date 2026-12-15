@@ -3,13 +3,13 @@ pub use data::assets::samus::body::Standing as Art;
 use crate::state::video::StandingStrips;
 
 pub(crate) fn accepts(art: &Art, strips: StandingStrips) -> bool {
-    if strips.upper_first.is_none() || strips.lower_first.is_none() {
+    let (Some(upper), Some(lower)) = (strips.upper_first, strips.lower_first) else {
         return false;
-    }
+    };
     [
-        strips.upper_first,
+        Some(upper),
         strips.upper_second,
-        strips.lower_first,
+        Some(lower),
         strips.lower_second,
     ]
     .into_iter()

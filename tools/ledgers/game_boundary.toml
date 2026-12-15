@@ -260,7 +260,7 @@ decisions = 0
 decisions = 3
 
 ["crates/game/src/samus_appearance_bridge/elevator.rs"]
-decisions = 2
+decisions = 1
 
 ["crates/game/src/state/owned.rs"]
 decisions = 0
