@@ -45,7 +45,6 @@ const fn row(id: u16, body: Body, action: Action, facing: Facing, aim: Aim) -> E
 
 enum Rows {
     Single(Entry),
-    // The opposite-facing entry has the next cartridge ID.
     Mirrored(Entry),
 }
 
