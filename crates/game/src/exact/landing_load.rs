@@ -270,3 +270,16 @@ pub fn cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) -> Option<Map
 
 #[cfg(test)]
 mod tests;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VideoControl {
+    Carried,
+    Loading,
+}
+
+impl VideoControl {
+    #[must_use]
+    pub const fn auto_read(self) -> bool {
+        matches!(self, Self::Loading)
+    }
+}
