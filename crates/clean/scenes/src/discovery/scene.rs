@@ -63,10 +63,12 @@ impl Animation {
     #[must_use]
     pub fn picture_at(&self, age: u16) -> Option<SpriteRef> {
         let mut start = 0_u32;
-        self.pictures().find_map(|shown| {
-            start = start.saturating_add(u32::from(shown.hold.get()));
-            (u32::from(age) < start).then_some(shown.sprite)
-        })
+        self.pictures()
+            .find(|shown| {
+                start = start.saturating_add(u32::from(shown.hold.get()));
+                u32::from(age) < start
+            })
+            .map(|shown| shown.sprite)
     }
 
     #[must_use]
