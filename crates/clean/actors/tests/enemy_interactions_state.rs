@@ -137,10 +137,13 @@ impl SavedSlots {
 
     fn pool(&self) -> EffectSlots {
         let mut pool = EffectSlots::default();
-        for &(slot, effect) in &self.occupied {
-            if let Some(place) = pool.0.get_mut(slot) {
-                *place = Some(effect);
-            }
+        for (index, place) in pool.0.iter_mut().enumerate() {
+            *place = self
+                .occupied
+                .iter()
+                .rev()
+                .find(|(slot, _)| *slot == index)
+                .map(|(_, effect)| *effect);
         }
         pool
     }

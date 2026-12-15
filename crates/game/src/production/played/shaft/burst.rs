@@ -26,23 +26,12 @@ pub struct BurstArt {
 impl BurstArt {
     #[must_use]
     pub fn new(art: ShaftBurst) -> Self {
-        let clip = |mut next: u16, first: &Picture, rest: &[Picture]| {
-            let mut show = |picture: &Picture| {
-                let figure = FigureId(next);
-                next = next.saturating_add(1);
-                (
-                    figure,
-                    Frames::new(picture.hold.get()).unwrap_or(Frames::ONE),
-                )
-            };
-            EffectClip::showing(show(first), rest.iter().map(show))
-        };
         let [smoke, smoke_rest @ ..] = &art.smoke;
         let [explosion, explosion_rest @ ..] = &art.small_explosion;
         let explosion_start = u16::try_from(art.smoke.len()).unwrap_or(u16::MAX);
         let clips = enum_map::enum_map! {
-            BurstKind::Smoke => clip(0, smoke, smoke_rest),
-            BurstKind::SmallExplosion => clip(explosion_start, explosion, explosion_rest),
+            BurstKind::Smoke => effect_clip(0, smoke, smoke_rest),
+            BurstKind::SmallExplosion => effect_clip(explosion_start, explosion, explosion_rest),
         };
         let fingerprint = fingerprint(&art);
         Self {
@@ -73,6 +62,18 @@ impl BurstArt {
             )
             .map_err(Fault::Sprites)
     }
+}
+
+fn effect_clip(mut next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {
+    let mut show = |picture: &Picture| {
+        let figure = FigureId(next);
+        next = next.saturating_add(1);
+        (
+            figure,
+            Frames::new(picture.hold.get()).unwrap_or(Frames::ONE),
+        )
+    };
+    EffectClip::showing(show(first), rest.iter().map(show))
 }
 
 fn fingerprint(art: &ShaftBurst) -> ContentFingerprint {
