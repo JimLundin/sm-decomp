@@ -1,9 +1,8 @@
-from typing import Annotated, Final, final
+from typing import Annotated, Final, NamedTuple, final
 
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
-from std.record import record
 from std.result import Ok
 lazy from std.collections import ReadableMapping
 
@@ -18,7 +17,14 @@ from sm_tools.repository.core.files import (
 from sm_tools.repository.core.progress import by_tag, owned
 from sm_tools.shell import decoding
 
-type File = tuple[str, int, int, int, int]
+
+@final
+class File(NamedTuple):
+    language: str
+    lines: int
+    code: int
+    comments: int
+    blanks: int
 
 
 type Directory = FrozenOrderedDict[str, FrozenOrderedDict[str, File] | File]
@@ -26,8 +32,7 @@ FIELDS: Final = FrozenList(("language", "lines", "code", "comments", "blanks"))
 
 
 @final
-@record
-class Report:
+class Report(NamedTuple):
     revision: str
     file_fields: Annotated[FrozenList[str], Field(alias="fileFields")]
     tree: FrozenOrderedDict[str, Directory | File]
@@ -68,7 +73,10 @@ def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
     })
     encoded = tree(measurements)
     report = decoded(encoded)
-    assert (report.revision, FrozenList(report.file_fields)) == ("abc", FIELDS)
+    assert (report.revision, FrozenList(report.file_fields)) == (
+        "abc",
+        FIELDS,
+    )
     assert report.tree == FrozenOrderedDict.of({
         "a": FrozenOrderedDict.of({
             "nested": FrozenOrderedDict.of({"model.rs": ("Rust", 4, 2, 1, 1)}),
@@ -90,7 +98,10 @@ def test_embedding_does_not_let_a_name_end_the_script_element() -> None:
     )
     assert "<" not in encoded
     report = decoded(encoded)
-    assert (report.revision, FrozenList(report.file_fields)) == ("abc", FIELDS)
+    assert (report.revision, FrozenList(report.file_fields)) == (
+        "abc",
+        FIELDS,
+    )
     assert report.tree == FrozenOrderedDict.of({
         "name<": ("</script>", 0, 0, 0, 0)
     })

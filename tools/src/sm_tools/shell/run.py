@@ -1,5 +1,5 @@
 import sys
-from typing import Final, Protocol
+from typing import Final
 
 from std.collections import FrozenList, ReadableMapping, ReadableSequence
 
@@ -18,21 +18,14 @@ USAGE: Final = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW 
            | content"""
 
 
-class Command(Protocol):
-    def __call__(
-        self,
-        args: ReadableSequence[str],
-        /,
-        *,
-        environment: ReadableMapping[str, str],
-    ) -> int: ...
-
-
-def supplied(command: Command, args: ReadableSequence[str]) -> int:
-    def invoke(environment: ReadableMapping[str, str]) -> int:
-        return command(args, environment=environment)
-
-    return replay_data.supplied(invoke)
+def usage(arguments: ReadableSequence[str]) -> int:
+    match FrozenList(arguments):
+        case ["--help"] | ["-h"]:
+            _ = sys.stdout.write(f"{USAGE}\n")
+            return 0
+        case _:
+            _ = sys.stderr.write(f"{USAGE}\n")
+            return 2
 
 
 def dispatch(arguments: ReadableSequence[str]) -> int:
@@ -53,14 +46,13 @@ def dispatch(arguments: ReadableSequence[str]) -> int:
             return adjusted_vectors_run.run_vectors(args)
         case ["content", *args]:
             command = content.run
-        case ["--help"] | ["-h"]:
-            _ = sys.stdout.write(f"{USAGE}\n")
-            return 0
         case _:
-            _ = sys.stderr.write(f"{USAGE}\n")
-            return 2
+            return usage(arguments)
 
-    return supplied(command, args)
+    def invoke(environment: ReadableMapping[str, str]) -> int:
+        return command(args, environment=environment)
+
+    return replay_data.supplied(invoke)
 
 
 def main() -> int:

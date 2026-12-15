@@ -448,12 +448,15 @@ def coverage_inputs(root: Path) -> Coverage:
     )
 
 
-def catalogue_specs(root: Path) -> Iterator[tuple[Path, str]]:
+def catalogue_specs(root: Path) -> Iterator[tuple[PurePosixPath, str]]:
     domains = repository_data.domains(root / DOMAINS)
     specs = FrozenOrderedSet(
         root / BEHAVIOURS / f"{domain}.md" for domain in domains
     )
-    return ((spec, spec.read_text(encoding="utf-8")) for spec in specs)
+    return (
+        (PurePosixPath(spec), spec.read_text(encoding="utf-8"))
+        for spec in specs
+    )
 
 
 def resolved_source(root: Path, *, source: SourceKey) -> Path:

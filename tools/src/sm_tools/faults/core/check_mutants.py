@@ -2,7 +2,7 @@ import re
 from hashlib import sha256
 from itertools import accumulate, islice
 from json import dumps
-from pathlib import Path, PurePath, PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from re import MULTILINE, Pattern, escape
 from typing import Final, NewType, final
 lazy from collections.abc import Iterable, Iterator
@@ -67,7 +67,6 @@ INPUT_CHECK: Final = rf"(?:TIMING input-check{SECONDS})?"
 COMPILATION: Final = rf"(?:TIMING compilation{SECONDS})?"
 
 
-# Manifest entries retain their original spelling until filesystem lookup.
 SourceKey = NewType("SourceKey", str)
 
 
@@ -142,7 +141,7 @@ class Logged[V]:
 @final
 @record
 class CatalogueEntry:
-    path: Path
+    path: PurePosixPath
     rule: str
 
 
@@ -238,7 +237,7 @@ def outside_fences(fenced: Fenced) -> bool:
 
 
 def catalogue_rules(
-    specs: Iterable[tuple[Path, str]],
+    specs: Iterable[tuple[PurePosixPath, str]],
 ) -> Result[FrozenList[str], ValueError]:
     entries = FrozenList(
         CatalogueEntry(path=path, rule=f"{path.stem}/{name}")
