@@ -38,15 +38,17 @@ impl ClockPicture {
                 batch
                     .oam
                     .low
+                    .as_chunks::<4>()
+                    .0
                     .iter()
-                    .take(sprites.pieces.len())
-                    .enumerate()
-                    .map(|(i, entry)| {
-                        let high = (batch.oam.high.get(i / 4).copied().unwrap_or_default()
-                            >> (i % 4).wrapping_mul(2))
-                            & 3;
-                        [entry.x, entry.y, entry.tile, entry.attributes, high]
+                    .zip(batch.oam.high)
+                    .flat_map(|(entries, bits)| {
+                        entries.iter().enumerate().map(move |(i, entry)| {
+                            let high = (bits >> i.wrapping_mul(2)) & 3;
+                            [entry.x, entry.y, entry.tile, entry.attributes, high]
+                        })
                     })
+                    .take(sprites.pieces.len())
                     .collect()
             }
             None => Vec::new(),
