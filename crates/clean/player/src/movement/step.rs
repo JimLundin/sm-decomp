@@ -6,14 +6,12 @@ use crate::movement::jump_held::{FrameBefore, JumpButton};
 use crate::movement::knockback::{Recoil, recoiling};
 use crate::movement::moves::MovesMade;
 use crate::movement::refused::{Refused, Unmoved};
-use crate::movement::rows::{FORWARD, seen};
 use crate::movement::rules::MovementRules;
 use crate::movement::run::Dashing;
 use crate::movement::samus::{Outcome, Samus, StandingAnimation, sprite};
 use crate::movement::situation::classify;
 use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::touchdown::opportunities;
-use crate::movement::vertical::Contact;
 use crate::pose::{Action, Pose};
 use core::num;
 use types::{Cell, Hit, Parts, Position, Px, Radius, Side, World, px};
@@ -144,9 +142,12 @@ impl Samus {
         her.jump_held = start.jump_held.then(rules, frame, last_draw, left);
         her.knockback.count_down();
         *self = her;
-        let kicked = change.contact == Some(Contact::WallKick);
-        let (touchdown_requests, touchdown_graphics) =
-            opportunities(change.floor_response, kicked, start.pose.action, frame);
+        let (touchdown_requests, touchdown_graphics) = opportunities(
+            change.floor_response,
+            change.contact,
+            start.pose.action,
+            frame,
+        );
         let dashed = start.run.dashing == Dashing::On || made.ran;
         Ok(Outcome {
             pose_change: change.pose,
@@ -232,8 +233,7 @@ impl Samus {
         if !self.knockback.due() || recoil == Recoil::Waits {
             return (selection, false);
         }
-        let forward_held = seen(frame.pad, start.pose.facing).any(FORWARD);
-        self.knockback.push = Some(recoil.push(forward_held));
+        self.knockback.push = Some(recoil.push(frame.pad, start.pose.facing));
         let taken = if recoil == Recoil::Recoils {
             Selection::only(recoiling(start.pose.facing))
         } else {

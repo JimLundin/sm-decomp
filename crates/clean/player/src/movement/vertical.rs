@@ -1,9 +1,10 @@
+use crate::movement::collide::{Moved, vertical_heading};
 use crate::movement::rows::{Doing, Footing, Met};
 use crate::movement::rules::{Bounce, Bounces, MovementRules};
 use crate::movement::tick::Tick;
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use types::button::JUMP;
-use types::{Buttons, Fixed, Item, Parts, VerticalSpeed, World, ZERO};
+use types::{Buttons, Fixed, Heading, Item, Parts, VerticalSpeed, World, ZERO};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Phase {
@@ -26,6 +27,26 @@ pub enum Course {
     Pulled,
     BallMovesByIt,
     InTheAir,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VerticalTravel {
+    Clear,
+    AtFloor,
+    AtCeiling,
+}
+
+impl VerticalTravel {
+    pub(crate) fn of(by: Fixed, moved: &Moved) -> Self {
+        if moved.stop.is_none() {
+            return Self::Clear;
+        }
+        if vertical_heading(by) == Heading::Up {
+            Self::AtCeiling
+        } else {
+            Self::AtFloor
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,11 +198,10 @@ impl Vertical {
     pub(crate) fn floor_stop(
         self,
         course: Course,
-        by: Fixed,
-        stopped: bool,
+        travel: VerticalTravel,
         footing: Footing,
     ) -> Option<FloorResponse> {
-        if !stopped || by.negative() {
+        if travel != VerticalTravel::AtFloor {
             return None;
         }
         let kind = match (course, footing) {
@@ -199,25 +219,24 @@ impl Vertical {
     pub(crate) fn end_move(
         &mut self,
         course: Course,
-        by: Fixed,
-        stopped: bool,
+        travel: VerticalTravel,
         footing: Footing,
     ) -> Option<Met> {
         let shaping = footing == Footing::ChangingShape;
-        match (stopped && by.negative(), shaping) {
-            (true, true) => return None,
-            (true, false) => return Some(Met::Ceiling),
-            (false, _) => {}
+        if travel == VerticalTravel::AtCeiling {
+            return if shaping { None } else { Some(Met::Ceiling) };
         }
-        match (course, stopped) {
-            (Course::InTheAir, true) if shaping => {
+        match (course, travel) {
+            (Course::InTheAir, VerticalTravel::AtFloor) if shaping => {
                 self.stand();
                 Some(Met::Floor)
             }
-            (Course::InTheAir, true) => Some(Met::Floor),
-            (Course::Pulled, false) if footing == Footing::Turning => None,
-            (Course::Pulled | Course::BallMovesByIt, false) => Some(Met::NoFloor),
-            (Course::Pulled | Course::BallMovesByIt, true) | (Course::InTheAir, false) => None,
+            (Course::InTheAir, VerticalTravel::AtFloor) => Some(Met::Floor),
+            (Course::Pulled, VerticalTravel::Clear) if footing == Footing::Turning => None,
+            (Course::Pulled | Course::BallMovesByIt, VerticalTravel::Clear) => Some(Met::NoFloor),
+            (Course::Pulled | Course::BallMovesByIt, VerticalTravel::AtFloor)
+            | (Course::InTheAir, VerticalTravel::Clear)
+            | (_, VerticalTravel::AtCeiling) => None,
         }
     }
 
