@@ -92,8 +92,40 @@ pub enum ElevatorAtStart {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaftRoute {
-    Play { new_room_work: bool },
+    Play(ShaftRoomWork),
     Passage,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShaftRoomWork {
+    Continued,
+    Held,
+}
+
+impl From<bool> for ShaftRoomWork {
+    fn from(new_work: bool) -> Self {
+        if new_work {
+            Self::Continued
+        } else {
+            Self::Held
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OverlayVisit {
+    Visited,
+    Skipped,
+}
+
+impl From<bool> for OverlayVisit {
+    fn from(visited: bool) -> Self {
+        if visited {
+            Self::Visited
+        } else {
+            Self::Skipped
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,25 +135,20 @@ pub enum ShaftPictureOpportunity {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShaftPreparation {
-    ordinary_play: bool,
-    body: BodyChoice,
+pub enum ShaftPreparation {
+    Ordinary(BodyChoice),
+    Passage(BodyChoice),
 }
 
 impl ShaftPictureOpportunity {
     #[must_use]
     pub const fn for_turn(
         route: ShaftRoute,
-        overlay_turn: bool,
+        overlay: OverlayVisit,
         elevator_at_start: ElevatorAtStart,
     ) -> Self {
-        if !overlay_turn
-            || matches!(
-                route,
-                ShaftRoute::Play {
-                    new_room_work: false
-                }
-            )
+        if matches!(overlay, OverlayVisit::Skipped)
+            || matches!(route, ShaftRoute::Play(ShaftRoomWork::Held))
         {
             return Self::Hold;
         }
@@ -129,9 +156,9 @@ impl ShaftPictureOpportunity {
             ElevatorAtStart::Unlocked => BodyChoice::Ordinary,
             ElevatorAtStart::Locked => BodyChoice::Standing,
         };
-        Self::Prepare(ShaftPreparation {
-            ordinary_play: matches!(route, ShaftRoute::Play { .. }),
-            body,
+        Self::Prepare(match route {
+            ShaftRoute::Play(_) => ShaftPreparation::Ordinary(body),
+            ShaftRoute::Passage => ShaftPreparation::Passage(body),
         })
     }
 
@@ -155,20 +182,22 @@ impl ShaftPictureOpportunity {
 impl ShaftPreparation {
     #[must_use]
     pub const fn dust_visit(self) -> bool {
-        self.ordinary_play
+        matches!(self, Self::Ordinary(_))
     }
 
     #[must_use]
     pub const fn body_choice(self) -> BodyChoice {
-        self.body
+        match self {
+            Self::Ordinary(body) | Self::Passage(body) => body,
+        }
     }
 
     #[must_use]
     pub fn includes(self, order: ShaftPictureOrder) -> bool {
         match order {
-            ShaftPictureOrder::Countdown | ShaftPictureOrder::Dust => self.ordinary_play,
+            ShaftPictureOrder::Countdown | ShaftPictureOrder::Dust => self.dust_visit(),
             ShaftPictureOrder::Body(body) => body == self.body_choice(),
-            ShaftPictureOrder::HeldBody => !self.ordinary_play,
+            ShaftPictureOrder::HeldBody => matches!(self, Self::Passage(_)),
             ShaftPictureOrder::Effect(_)
             | ShaftPictureOrder::Overlay
             | ShaftPictureOrder::Vent(_) => true,

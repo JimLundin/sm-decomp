@@ -37,7 +37,7 @@ impl State {
         } else {
             ElevatorAtStart::Unlocked
         };
-        ShaftPictureOpportunity::for_turn(route, enemies.shaft_actors.is_some(), elevator)
+        ShaftPictureOpportunity::for_turn(route, enemies.shaft_actors.is_some().into(), elevator)
     }
 
     pub(in crate::production::played) fn play_body_picture(
@@ -50,7 +50,7 @@ impl State {
         content: &Content,
     ) -> Result<(Option<BodyDraws>, ShaftPictureOpportunity), Fault> {
         let opportunity =
-            self.shaft_picture_opportunity(ShaftRoute::Play { new_room_work }, enemies);
+            self.shaft_picture_opportunity(ShaftRoute::Play(new_room_work.into()), enemies);
         let when = new_room_work.then(|| samus_picture::draw_facts(inputs));
         let body = self.ordinary_fight_body(her, health, view, when, opportunity, content)?;
         Ok((body, opportunity))

@@ -70,27 +70,26 @@ struct Placing<'s> {
     station: StationProgress,
     random: RandomSequence,
     draws: u16,
-    overlay_entered: bool,
+    overlay_entry: Option<&'s FamilyEntry<CeresEntry>>,
     placed: Vec<PlacedActor>,
     colours: Vec<ColourRun>,
 }
 
 pub fn place_population(
     entries: &[FamilyEntry<CeresEntry>],
-    station: StationProgress,
-    random: RandomNumber,
+    (station, random): (StationProgress, RandomNumber),
     held: &mut StationActors,
     sets: &PopulationColourSets,
 ) -> CeresPlacing {
-    let overlay_entered = entries
+    let overlay_entry = entries
         .iter()
-        .any(|given| given.entry == CeresEntry::Door(DoorEntry::Overlay));
+        .find(|given| given.entry == CeresEntry::Door(DoorEntry::Overlay));
     let mut placing = Placing {
         sets,
         station,
         random: RandomSequence { number: random },
         draws: 0,
-        overlay_entered,
+        overlay_entry,
         placed: Vec::new(),
         colours: Vec::new(),
     };
@@ -134,16 +133,20 @@ impl<'p> FromIterator<&'p PlacedActor> for StationActors {
     fn from_iter<I: IntoIterator<Item = &'p PlacedActor>>(placed: I) -> Self {
         let mut listed = Self::empty();
         for actor in placed {
-            match actor {
-                PlacedActor::Door(door) => listed.rest.push(RoomActor::Door(*door)),
-                PlacedActor::Vent(_) | PlacedActor::MountedVent(_) => {
-                    listed.rest.push(RoomActor::Vent);
-                }
-                PlacedActor::Overlay(_) => listed.head = Some(HeadActor::Overlay),
-                PlacedActor::Ridley(_) => listed.head = Some(HeadActor::Ridley),
-            }
+            listed.add_placed(actor);
         }
         listed
+    }
+}
+
+impl StationActors {
+    fn add_placed(&mut self, actor: &PlacedActor) {
+        match actor {
+            PlacedActor::Door(door) => self.rest.push(RoomActor::Door(*door)),
+            PlacedActor::Vent(_) | PlacedActor::MountedVent(_) => self.rest.push(RoomActor::Vent),
+            PlacedActor::Overlay(_) => self.head = Some(HeadActor::Overlay),
+            PlacedActor::Ridley(_) => self.head = Some(HeadActor::Ridley),
+        }
     }
 }
 
@@ -213,7 +216,7 @@ impl Placing<'_> {
     }
 
     fn mounted_vent_supported(&self) -> bool {
-        self.station.stage == Stage::Escape && self.overlay_entered
+        self.station.stage == Stage::Escape && self.overlay_entry.is_some()
     }
 
     fn mounted(&mut self, facing: VentFacing, place: Pair<Px>) -> Option<PlacedActor> {
