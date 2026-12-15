@@ -547,13 +547,7 @@ impl Inputs {
                 }))
             }
             Context::ShotInputs(content, tape) => {
-                return super::shot_drawing::InputCut::advance(
-                    tape,
-                    &prior.wram,
-                    content,
-                    cut,
-                    production,
-                );
+                return tape.at(cut)?.advance(&prior.wram, content, production);
             }
             Context::Camera => {
                 camera::validate_step(&prior.wram, &record(&mut self.cache, cut)?.wram)?;
