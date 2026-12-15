@@ -154,12 +154,12 @@ enum Absent {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Origin<'a> {
+pub(crate) struct Origin<'a> {
     pub pin: &'a str,
     pub wram: &'a [u8],
 }
 
-pub(super) fn load(
+pub(crate) fn load(
     file: &FixtureFile,
     native: &Path,
     window: &Window<'_>,

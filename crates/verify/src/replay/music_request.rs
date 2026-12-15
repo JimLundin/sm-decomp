@@ -3,7 +3,7 @@ use crate::source::WramWord;
 use data::assets::music::{BEFORE_THE_FIRST_PLACE, SETS, active_track_at, rows, set_at, track_at};
 use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest};
 
-pub(super) const READY_IN_SILENCE: MusicReply = MusicReply {
+pub(crate) const READY_IN_SILENCE: MusicReply = MusicReply {
     waiting: false,
     set: None,
     track: MusicHeard::Silence,
@@ -27,7 +27,7 @@ const QUEUE_DELAYS: WramWord = WramWord {
     offset: 0x0629,
 };
 
-pub(super) fn entry(change: &MusicChange) -> Option<u16> {
+pub(crate) fn entry(change: &MusicChange) -> Option<u16> {
     match change {
         MusicChange::Silence => Some(0),
         MusicChange::Set(set) => SETS
@@ -41,11 +41,11 @@ pub(super) fn entry(change: &MusicChange) -> Option<u16> {
     }
 }
 
-pub(super) fn words(request: &MusicRequest) -> Option<[u16; 2]> {
+pub(crate) fn words(request: &MusicRequest) -> Option<[u16; 2]> {
     Some([entry(&request.change)?, request.delay.passes().get()])
 }
 
-pub(super) fn queued_since(previous: &[u8], current: &[u8]) -> Result<Vec<[u16; 2]>, Outcome> {
+pub(crate) fn queued_since(previous: &[u8], current: &[u8]) -> Result<Vec<[u16; 2]>, Outcome> {
     let cursor = |wram| {
         let next = QUEUE_NEXT
             .read(wram)
@@ -77,7 +77,7 @@ pub(super) fn queued_since(previous: &[u8], current: &[u8]) -> Result<Vec<[u16; 
         .collect()
 }
 
-pub(super) fn queued_room_changes(
+pub(crate) fn queued_room_changes(
     previous: &[u8],
     current: &[u8],
 ) -> Result<Vec<MusicChange>, Outcome> {
@@ -99,7 +99,7 @@ pub(super) fn queued_room_changes(
         .collect()
 }
 
-pub(super) fn reply(wram: &[u8]) -> Result<MusicReply, Outcome> {
+pub(crate) fn reply(wram: &[u8]) -> Result<MusicReply, Outcome> {
     let set = set_at(word(wram, CURRENT_SET)?);
     let track = active_track_at(set.as_ref(), word(wram, CURRENT_TRACK)?);
     Ok(MusicReply {

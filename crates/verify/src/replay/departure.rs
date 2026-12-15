@@ -1,19 +1,19 @@
 mod observations;
-pub(super) mod scoped;
-pub(super) use observations::actual;
+pub(crate) mod scoped;
+pub(crate) use observations::actual;
 
 use super::played::rows::Rows;
 use super::result::Outcome;
 use oracle_record::FrameRecord;
 
 #[derive(Clone, Copy)]
-pub(super) struct ReceivingCut<'a> {
+pub(crate) struct ReceivingCut<'a> {
     pub(crate) previous: &'a FrameRecord,
     pub(crate) current: &'a FrameRecord,
     pub(crate) cut: u64,
 }
 
-pub(super) fn check_receiving(
+pub(crate) fn check_receiving(
     production: &game::production::Production,
     receiving: ReceivingCut<'_>,
     graphics: &data::assets::landing_site::Graphics,

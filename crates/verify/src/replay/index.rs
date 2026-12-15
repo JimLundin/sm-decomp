@@ -374,7 +374,7 @@ pub struct Case<Input = Borrowed> {
     pub content: ContentProvider,
     pub inputs: InputProvider,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) intro_join: Option<super::intro_sources::Join>,
+    pub(crate) intro_join: Option<super::intro_sources::Join>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connected_packet: Option<ConnectedPacket>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -382,9 +382,9 @@ pub struct Case<Input = Borrowed> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_packet: Option<NativePacket>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) played_witnesses: Option<Witnesses>,
+    pub(crate) played_witnesses: Option<Witnesses>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) ordinary_witness: Option<super::recorded::Witness>,
+    pub(crate) ordinary_witness: Option<super::recorded::Witness>,
     pub expectations: Expectations,
     pub limits: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -731,7 +731,7 @@ impl Case {
         Window::after(self, frame)
     }
 
-    pub(super) fn ordinary_witness(&self) -> Option<&super::recorded::Witness> {
+    pub(crate) fn ordinary_witness(&self) -> Option<&super::recorded::Witness> {
         if self.expectations.provider == ExpectedProvider::WitnessedRecordCache {
             self.ordinary_witness.as_ref()
         } else {

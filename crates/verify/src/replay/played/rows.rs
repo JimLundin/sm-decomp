@@ -51,7 +51,7 @@ impl<'a> Chain<'a> {
     }
 }
 
-pub(in crate::replay) struct Rows<'a> {
+pub(crate) struct Rows<'a> {
     chain: Chain<'a>,
     cache: &'a Path,
     opened: Vec<Cache>,
@@ -61,7 +61,7 @@ pub(in crate::replay) struct Rows<'a> {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Turn<'a> {
+pub(crate) struct Turn<'a> {
     pub(crate) controller: super::Controller,
     pub(crate) previous: &'a FrameRecord,
     pub(crate) current: &'a FrameRecord,
@@ -115,7 +115,7 @@ impl Turn<'_> {
 }
 
 impl<'a> Rows<'a> {
-    pub(super) fn replay<S>(
+    pub(crate) fn replay<S>(
         &mut self,
         mut previous: FrameRecord,
         mut controller: super::Controller,

@@ -1,4 +1,4 @@
-pub(super) mod shaft;
+pub(crate) mod shaft;
 
 use crate::replay::{data_failure, result::Outcome};
 use game::state::video::OAM_SPRITES;
@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::replay) struct Witnesses {
+pub(crate) struct Witnesses {
     room_video: Option<super::room_video::RoomVideoWitnesses>,
     shaft: Option<shaft::Shaft>,
     front_end: Option<FrontEnd>,
@@ -16,7 +16,7 @@ pub(in crate::replay) struct Witnesses {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::replay) struct RowWindow {
+pub(crate) struct RowWindow {
     pub(crate) row: String,
     pub(crate) first: u64,
     pub(crate) last: u64,
@@ -42,7 +42,7 @@ impl RowWindow {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct FrontEnd {
+pub(crate) struct FrontEnd {
     opening_hud: RowWindow,
     extra_finished: std::collections::BTreeMap<String, Vec<u64>>,
 }
@@ -72,7 +72,7 @@ impl FrontEnd {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct BodyTrace {
+pub(crate) struct BodyTrace {
     row: String,
     first: u64,
     slot: u8,
@@ -126,7 +126,7 @@ impl Witnesses {
             })
     }
 
-    pub(super) fn room_video(&self) -> Result<&super::room_video::RoomVideoWitnesses, Outcome> {
+    pub(crate) fn room_video(&self) -> Result<&super::room_video::RoomVideoWitnesses, Outcome> {
         self.room_video
             .as_ref()
             .ok_or_else(|| data_failure(None, "room video witnesses"))
@@ -138,13 +138,13 @@ impl Witnesses {
             .ok_or_else(|| data_failure(None, "shaft witnesses"))
     }
 
-    pub(super) fn front_end(&self) -> Result<&FrontEnd, Outcome> {
+    pub(crate) fn front_end(&self) -> Result<&FrontEnd, Outcome> {
         self.front_end
             .as_ref()
             .ok_or_else(|| data_failure(None, "front end witnesses"))
     }
 
-    pub(super) fn body(&self, row: &str, first: u64, last: u64) -> Option<&BodyTrace> {
+    pub(crate) fn body(&self, row: &str, first: u64, last: u64) -> Option<&BodyTrace> {
         self.samus_body
             .iter()
             .find(|trace| trace.row == row && trace.counts(first, last).is_some())
@@ -166,20 +166,18 @@ fn parse(text: &str) -> Result<Witnesses, Outcome> {
     Witnesses::resolve(index.played_witnesses).map_err(|_| bad())
 }
 
-pub(super) fn read(root: &std::path::Path) -> Result<Witnesses, Outcome> {
+pub(crate) fn read(root: &std::path::Path) -> Result<Witnesses, Outcome> {
     let text = std::fs::read_to_string(root.join("scenarios/replay/index.toml"))
         .map_err(|_| data_failure(None, "played witness catalogue"))?;
     parse(&text)
 }
 
 #[cfg(test)]
-pub(super) fn indexed() -> Result<Witnesses, Outcome> {
+pub(crate) fn indexed() -> Result<Witnesses, Outcome> {
     parse(include_str!("../../../../../scenarios/replay/index.toml"))
 }
 
-pub(in crate::replay) fn selected(
-    case: &crate::replay::index::Case,
-) -> Result<&Witnesses, Outcome> {
+pub(crate) fn selected(case: &crate::replay::index::Case) -> Result<&Witnesses, Outcome> {
     case.played_witnesses
         .as_ref()
         .ok_or_else(|| data_failure(None, "case played witnesses"))

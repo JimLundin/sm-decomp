@@ -1,5 +1,5 @@
-pub(in crate::replay) mod delivery;
-pub(in crate::replay) mod indexed;
+pub(crate) mod delivery;
+pub(crate) mod indexed;
 
 use super::platform::{Controller, finished, polled};
 use super::{Report, Stop, rows::Rows, word};
@@ -67,7 +67,7 @@ const FLASHBACK_BORROWED: &[&str] = &[
     "Zebes encounter: the independently located expiry of its explosion hold",
 ];
 
-pub(super) const FLASHBACK_MASKED: &[&str] = &[
+pub(crate) const FLASHBACK_MASKED: &[&str] = &[
     "Zebes room play: demo, collision, movement, equipment, weapons and encounter",
     "the encounter's shake, palette effects, renderers' VRAM, OAM and CGRAM and layer mirrors",
 ];
@@ -118,11 +118,11 @@ const STAGES: [(u16, IntroStage); 23] = [
     (0xbca0, IntroStage::Done),
 ];
 
-pub(in crate::replay) fn active(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn active(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(word(wram, source::GAME_STATE)? == INTRO)
 }
 
-pub(in crate::replay) fn waiting_for_room(
+pub(crate) fn waiting_for_room(
     wram: &[u8],
     room: game::production::played::intro_rooms::Start,
 ) -> Result<bool, Outcome> {
@@ -195,14 +195,14 @@ const fn wram(name: &'static str, offset: u16) -> WramWord {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Part {
+pub(crate) enum Part {
     Opening,
     Flashback,
     Delivery,
     LastPages,
 }
 
-pub(super) fn starts(wram: &[u8]) -> Result<Option<Part>, Outcome> {
+pub(crate) fn starts(wram: &[u8]) -> Result<Option<Part>, Outcome> {
     if !active(wram)? {
         return Ok(None);
     }
@@ -214,7 +214,7 @@ pub(super) fn starts(wram: &[u8]) -> Result<Option<Part>, Outcome> {
 }
 
 #[derive(Clone)]
-pub(super) struct Scenes {
+pub(crate) struct Scenes {
     pub(crate) content: IntroContent,
     reading: Reading,
 }
@@ -303,7 +303,7 @@ fn stage_observation(function: u16) -> i64 {
     stage_code(stage)
 }
 
-pub(super) fn play(
+pub(crate) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     seed: FrameRecord,
@@ -492,7 +492,7 @@ fn advance_last_pages(
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Departure {
+pub(crate) struct Departure {
     pub(crate) intro: intro::State,
     pub(crate) frame: game::production::played::frame::State,
     pub(crate) controller: Controller,
@@ -718,7 +718,7 @@ fn caret_shown(state: &IntroState, content: &IntroContent) -> bool {
 }
 
 #[derive(Clone)]
-struct Reading {
+pub(crate) struct Reading {
     places: Places,
     repeat_times: Option<u16>,
     part: Part,

@@ -20,7 +20,7 @@ const HEADINGS: [beam::Heading; 10] = [
     beam::Heading::UpFacingLeft,
 ];
 
-pub(super) fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
+pub(crate) fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
     let bytes = wram
         .get(at..at.saturating_add(2))
         .ok_or_else(|| data_failure(None, "weapons record word"))?;
@@ -53,7 +53,7 @@ const fn heading_name(heading: beam::Heading) -> &'static str {
     }
 }
 
-pub(super) fn heading(code: u16) -> Result<beam::Heading, Outcome> {
+pub(crate) fn heading(code: u16) -> Result<beam::Heading, Outcome> {
     HEADINGS
         .get(usize::from(code))
         .copied()
@@ -108,7 +108,7 @@ pub struct Input {
     pub opportunities: Vec<DoorOpportunity>,
 }
 
-pub(super) fn ordinary_input(
+pub(crate) fn ordinary_input(
     wram: &[u8],
     content: &Content,
     slots: impl Iterator<Item = u8>,
@@ -191,7 +191,7 @@ pub(super) fn ordinary_input(
     })
 }
 
-pub(super) fn terrain(wram: &[u8]) -> Result<QuietBeamWorld, Outcome> {
+pub(crate) fn terrain(wram: &[u8]) -> Result<QuietBeamWorld, Outcome> {
     let width = word(wram, 0x07a5)?;
     let height = word(wram, 0x07a7)?;
     let count = usize::from(width)

@@ -68,7 +68,7 @@ fn pad(wram: &[u8], slot: u16) -> Result<Pad, Outcome> {
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum ElevatorHold {
+pub(crate) enum ElevatorHold {
     Absent,
     Present,
 }
@@ -79,11 +79,11 @@ impl From<bool> for ElevatorHold {
     }
 }
 
-pub(super) fn pad_and_cover(wram: &[u8]) -> Result<PadAndCover, Outcome> {
+pub(crate) fn pad_and_cover(wram: &[u8]) -> Result<PadAndCover, Outcome> {
     pad_cover_with_elevator(wram, ElevatorHold::Absent)
 }
 
-pub(super) fn pad_cover_with_elevator(
+pub(crate) fn pad_cover_with_elevator(
     wram: &[u8],
     elevator: ElevatorHold,
 ) -> Result<PadAndCover, Outcome> {
@@ -100,7 +100,7 @@ pub(super) fn pad_cover_with_elevator(
     Ok(PadAndCover { pad, cover })
 }
 
-pub(super) fn observations(pad_and_cover: &PadAndCover) -> [Observation; 2] {
+pub(crate) fn observations(pad_and_cover: &PadAndCover) -> [Observation; 2] {
     [
         Observation::encoded("shaft.pad", &pad_and_cover.pad),
         Observation::encoded("shaft.cover", &pad_and_cover.cover),

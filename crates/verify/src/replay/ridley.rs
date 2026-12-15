@@ -108,12 +108,12 @@ fn slot(wram: &[u8]) -> Result<Option<u16>, Outcome> {
     Ok(None)
 }
 
-pub(super) fn placed(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn placed(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(slot(wram)?.is_some())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Shows {
+pub(crate) struct Shows {
     tangible: u8,
     moving: u8,
     roaring: u8,
@@ -139,11 +139,11 @@ const fn flyby_holds_body(phase: RidleyPhase) -> bool {
     )
 }
 
-pub(super) fn seed(wram: &[u8]) -> Result<Option<CeresRidley>, Outcome> {
+pub(crate) fn seed(wram: &[u8]) -> Result<Option<CeresRidley>, Outcome> {
     Ok(observed(wram)?.map(|(ridley, _)| ridley))
 }
 
-pub(super) fn clock(wram: &[u8]) -> Result<actors::actor::ActorClock, Outcome> {
+pub(crate) fn clock(wram: &[u8]) -> Result<actors::actor::ActorClock, Outcome> {
     let Some(slot) = slot(wram)? else {
         return Ok(actors::actor::ActorClock::default());
     };
@@ -153,7 +153,7 @@ pub(super) fn clock(wram: &[u8]) -> Result<actors::actor::ActorClock, Outcome> {
     })
 }
 
-pub(super) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outcome> {
+pub(crate) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outcome> {
     let Some(slot) = slot(wram)? else {
         return Ok(None);
     };
@@ -241,7 +241,7 @@ fn fight_wings(wram: &[u8]) -> Result<FightWings, Outcome> {
     })
 }
 
-pub(super) fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> {
+pub(crate) fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> {
     (0..TAIL_SEGMENTS)
         .map(|segment| {
             if !phase.tail_at_rest() && !phase.moving() && !flyby_holds_body(phase) {
@@ -267,7 +267,7 @@ pub(super) fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>
 
 type Tail = Option<Pair<Px>>;
 
-pub(super) fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
+pub(crate) fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
     if let Some(tail) = ridley.flight_tail {
         return tail.places().map(Some).into();
     }
@@ -614,7 +614,7 @@ const fn roar_figure_code(phase: RidleyPhase) -> (i64, u8) {
     }
 }
 
-pub(super) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Vec<Observation> {
+pub(crate) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Vec<Observation> {
     let mut fields = Vec::from([Observation::quantity(
         "ridley.placed",
         i64::from(ridley.is_some()),

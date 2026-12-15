@@ -34,7 +34,7 @@ const SEED_HELD: &[&str] = &[
     "health, item controls, room quake, sound queue occupancy and shot charge from the flight's seed",
 ];
 
-pub(super) const BORROWED: &[&str] = &[
+pub(crate) const BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished",
     "lag: whether a frame of work begins, the last one's done",
     "the beginning of the prepared room's final music service (R2 and C1's loading, T1's lag)",
@@ -166,12 +166,12 @@ impl Stage {
     }
 }
 
-pub(super) fn starts(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn starts(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(word(wram, source::GAME_STATE)? == FLIGHT
         && word(wram, source::CINEMATIC_ACTIVE)? == FIRST_FRAME)
 }
 
-pub(super) fn play(
+pub(crate) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     seed: &FrameRecord,
@@ -221,7 +221,7 @@ struct ArrivalEntry {
     carry: super::start::Carried,
 }
 
-pub(super) fn restored<T: serde::Serialize + serde::de::DeserializeOwned + PartialEq>(
+pub(crate) fn restored<T: serde::Serialize + serde::de::DeserializeOwned + PartialEq>(
     original: &T,
     cut: u64,
     owner: &'static str,
@@ -253,14 +253,14 @@ const fn save_frame(in_flight: bool, entered: bool) -> save_files::FrameOfWork {
     }
 }
 
-pub(super) struct Continuation {
+pub(crate) struct Continuation {
     pub(crate) journey: flight::Journey,
     pub(crate) controller: super::Controller,
     pub(crate) carry: super::start::Carried,
     pub(crate) video: Option<Box<Video>>,
 }
 
-pub(super) fn through(
+pub(crate) fn through(
     continuation: Continuation,
     rows: &mut Rows<'_>,
     rom: &Path,

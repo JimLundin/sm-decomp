@@ -61,11 +61,11 @@ const fn definitions(content: &Zebes) -> [(&'static Definition, ColourEffectRef)
     ]
 }
 
-pub(super) fn places(wram: &[u8], content: &Zebes) -> Result<ColourEffectsState, Outcome> {
+pub(crate) fn places(wram: &[u8], content: &Zebes) -> Result<ColourEffectsState, Outcome> {
     places_of(wram, &definitions(content))
 }
 
-pub(super) fn station_places(
+pub(crate) fn station_places(
     wram: &[u8],
     light: ColourEffectRef,
 ) -> Result<ColourEffectsState, Outcome> {
@@ -124,7 +124,7 @@ fn place_words(state: &ColourEffectsState) -> Vec<u8> {
         .collect()
 }
 
-pub(super) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {
+pub(crate) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {
     let bad = || data_failure(Some(seed.index), source);
     let mut palette = Palette([Colour::BLACK; render::PALETTE_SLOTS]);
     if seed.cgram.len() != palette.0.len() {
@@ -149,14 +149,14 @@ fn observations(state: &ColourEffectsState, palette: Vec<u8>) -> Vec<Observation
     ])
 }
 
-pub(super) fn expected(wram: &[u8], content: &Zebes) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(wram: &[u8], content: &Zebes) -> Result<Vec<Observation>, Outcome> {
     let palette = wram
         .get(PALETTE_BUFFER..PALETTE_BUFFER.saturating_add(512))
         .ok_or_else(|| data_failure(None, "recorded palette buffer"))?;
     Ok(observations(&places(wram, content)?, palette.to_vec()))
 }
 
-pub(super) fn actual(state: &game::production::played::zebes::State) -> Vec<Observation> {
+pub(crate) fn actual(state: &game::production::played::zebes::State) -> Vec<Observation> {
     let colours = &state.colours;
     observations(
         &colours.effects,

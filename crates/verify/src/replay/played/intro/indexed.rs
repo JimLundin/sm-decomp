@@ -12,7 +12,7 @@ use game::production::{
 use game::state::owned::OwnedState;
 use scenes::intro::IntroReport;
 
-pub(in crate::replay) struct Inputs {
+pub(crate) struct Inputs {
     first: u64,
     frames: Vec<FrameEnd>,
 }
@@ -30,7 +30,7 @@ impl Inputs {
     }
 }
 
-pub(in crate::replay) struct Expected {
+pub(crate) struct Expected {
     first: u64,
     cuts: Vec<ExpectedCut>,
 }
@@ -48,7 +48,7 @@ fn lookup<T>(values: &[T], first: u64, cut: u64) -> Result<&T, Outcome> {
         .ok_or_else(|| data_failure(Some(cut), "indexed intro cut"))
 }
 
-pub(in crate::replay) fn actual(
+pub(crate) fn actual(
     production: &Production,
     report: Option<&IntroReport>,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -60,7 +60,7 @@ pub(in crate::replay) fn actual(
     Ok(fields)
 }
 
-pub(in crate::replay) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let OwnedState::Intro(state) = production.state() else {
         return Err(data_failure(None, "intro null scope"));
     };
@@ -73,7 +73,7 @@ pub(in crate::replay) fn initial(production: &Production) -> Result<Vec<Observat
     Ok(fields)
 }
 
-pub(in crate::replay) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "indexed intro seed"));
     };

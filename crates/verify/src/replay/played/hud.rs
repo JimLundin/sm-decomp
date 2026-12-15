@@ -7,13 +7,13 @@ use ::hud::{Countdown, CountdownExpiry, StartTime};
 use game::production::played;
 
 #[derive(Clone)]
-pub(in crate::replay) struct Held {
+pub(crate) struct Held {
     bindings: hud::Bindings,
     stock_at_start: ::hud::StockAtStart,
     map_collected: bool,
 }
 
-pub(in crate::replay) fn held(seed: &[u8]) -> Result<Held, Outcome> {
+pub(crate) fn held(seed: &[u8]) -> Result<Held, Outcome> {
     Ok(Held {
         bindings: hud::bindings(seed)?,
         stock_at_start: hud::stock_at_start(seed)?,
@@ -21,7 +21,7 @@ pub(in crate::replay) fn held(seed: &[u8]) -> Result<Held, Outcome> {
     })
 }
 
-pub(super) fn fresh(bindings: hud::Bindings) -> Held {
+pub(crate) fn fresh(bindings: hud::Bindings) -> Held {
     Held {
         bindings,
         stock_at_start: ::hud::StockAtStart {
@@ -32,7 +32,7 @@ pub(super) fn fresh(bindings: hud::Bindings) -> Held {
     }
 }
 
-pub(super) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outcome> {
+pub(crate) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outcome> {
     const TOP: usize = 0x5800;
     const LOWER: usize = TOP + 32;
     const END: usize = LOWER + 96;
@@ -53,7 +53,7 @@ pub(super) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outco
     ])
 }
 
-pub(in crate::replay) const fn frame(
+pub(crate) const fn frame(
     held: &Held,
     controller: Controller,
     countdown_starts: Option<StartTime>,
@@ -69,7 +69,7 @@ pub(in crate::replay) const fn frame(
 
 const TIME_UP: u16 = 0x23;
 
-pub(super) fn countdown(countdown: Countdown) -> Vec<Observation> {
+pub(crate) fn countdown(countdown: Countdown) -> Vec<Observation> {
     let (begun, time, age, place) = match countdown {
         Countdown::Dormant => (false, 0, 0, ::hud::Pair { x: 0, y: 0 }),
         Countdown::Begun(begun) => (
@@ -88,12 +88,12 @@ pub(super) fn countdown(countdown: Countdown) -> Vec<Observation> {
     ])
 }
 
-pub(super) fn expiry_expected(wram: &[u8]) -> Result<Observation, Outcome> {
+pub(crate) fn expiry_expected(wram: &[u8]) -> Result<Observation, Outcome> {
     let state = super::word(wram, source::GAME_STATE)?;
     Ok(expiry(state == TIME_UP))
 }
 
-pub(super) fn expiry_actual(answer: CountdownExpiry) -> Observation {
+pub(crate) fn expiry_actual(answer: CountdownExpiry) -> Observation {
     expiry(answer == CountdownExpiry::Expired)
 }
 
@@ -103,7 +103,7 @@ fn expiry(expired: bool) -> Observation {
 
 const MAP: [&str; 2] = ["hud.map-window", "hud.map-off"];
 
-pub(super) fn settled(fields: Vec<Observation>, load: Option<RoomLoadLeft>) -> Vec<Observation> {
+pub(crate) fn settled(fields: Vec<Observation>, load: Option<RoomLoadLeft>) -> Vec<Observation> {
     let mut parts = parts(fields);
     if load.is_some() {
         parts.retain(|field| !MAP.contains(&field.field.as_str()));
@@ -114,7 +114,7 @@ pub(super) fn settled(fields: Vec<Observation>, load: Option<RoomLoadLeft>) -> V
 const MAP_WINDOW: core::ops::RangeInclusive<usize> = 26..=30;
 const HUD_COLUMNS: usize = 32;
 
-pub(super) fn parts(fields: Vec<Observation>) -> Vec<Observation> {
+pub(crate) fn parts(fields: Vec<Observation>) -> Vec<Observation> {
     let mut parts = Vec::with_capacity(fields.len().saturating_add(1));
     for field in fields {
         if field.field != "hud.grid" {

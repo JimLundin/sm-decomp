@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ObservedCut {
+pub(crate) struct ObservedCut {
     row: String,
     cut: u64,
     preceding_wram_sha256: String,
@@ -34,7 +34,7 @@ impl ObservedCut {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub(super) enum Witness {
+pub(crate) enum Witness {
     WallCells {
         source: ObservedCut,
         wall: player::movement::WallTest,
@@ -122,18 +122,18 @@ enum Context {
     Departure,
 }
 
-pub(super) struct Inputs {
+pub(crate) struct Inputs {
     cache: Box<Cache>,
     recipe: Context,
 }
 
-pub(super) struct Expected {
+pub(crate) struct Expected {
     cache: Box<Cache>,
     recipe: Context,
 }
 
 #[derive(Clone)]
-pub(super) enum Actual {
+pub(crate) enum Actual {
     Weapons,
     ShotDrawing,
     Camera,
@@ -411,7 +411,7 @@ fn recipe(
     })
 }
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "recorded recipe start"));
     };

@@ -76,7 +76,7 @@ fn recorded(record: &FrameRecord) -> Result<Recorded, Outcome> {
     })
 }
 
-pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
+pub(crate) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
     let wram = &record.wram;
     let get = |at| word(wram, at);
     let width = get(source::ROOM_WIDTH_IN_BLOCKS.offset)?;
@@ -151,11 +151,11 @@ fn observed_haze(wram: &[u8]) -> Result<Haze, Outcome> {
     })
 }
 
-pub(super) fn haze_field(haze: Haze) -> Observation {
+pub(crate) fn haze_field(haze: Haze) -> Observation {
     part("haze", canonical::to_bytes(&haze))
 }
 
-pub(super) fn expected_haze(record: &FrameRecord) -> Result<Observation, Outcome> {
+pub(crate) fn expected_haze(record: &FrameRecord) -> Result<Observation, Outcome> {
     observed_haze(&record.wram).map(haze_field)
 }
 
@@ -181,7 +181,7 @@ fn view_bytes(
     software
 }
 
-pub(super) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {
+pub(crate) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {
     let mut state = observed(record)?;
     let (width, cells) = recorded_cells(record)?;
     let level: Vec<_> = cells
@@ -282,7 +282,7 @@ const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
     }
 }
 
-pub(super) fn fields(
+pub(crate) fn fields(
     state: &State,
     cells: &tilemap::RoomCells,
     slopes: &tilemap::SlopeShapes,
@@ -309,7 +309,7 @@ pub(super) fn fields(
     ]))
 }
 
-pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     let state = observed(record)?;
     let view = recorded(record)?;
     let (width, cells) = recorded_cells(record)?;

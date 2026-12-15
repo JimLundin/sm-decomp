@@ -11,7 +11,7 @@ use types::DoorwayId;
 use types::{Body, Cell, Facing, Heading, Pair, Parts, Position, Touch};
 
 #[derive(Deserialize)]
-pub(super) struct DoorCase {
+pub(crate) struct DoorCase {
     size: [u16; 2],
     version: String,
     placements: Vec<Placement>,
@@ -466,7 +466,7 @@ fn replace(cells: &mut tilemap::RoomCells, point: Cell, kind: types::room_cell::
     cells.get_mut(point).unwrap().kind = kind;
 }
 
-pub(super) fn run(case: &DoorCase) {
+pub(crate) fn run(case: &DoorCase) {
     let mut rooms = case.rooms(None);
     let mut live = super::load(&rooms).unwrap();
     case.check_contacts(&rooms, &live, &case.contacts);
@@ -519,6 +519,6 @@ pub(super) fn run(case: &DoorCase) {
     }
 }
 
-pub(super) fn run_live(case: &DoorCase) {
+pub(crate) fn run_live(case: &DoorCase) {
     live::run(case);
 }

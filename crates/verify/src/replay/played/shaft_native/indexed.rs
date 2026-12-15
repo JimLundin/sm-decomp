@@ -192,7 +192,7 @@ fn picture(
     .unzip())
 }
 
-pub(in crate::replay::played) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
+pub(crate) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
     let mut candidate = run.clone();
     let failed = || Outcome::CheckpointFailure { cut };
     candidate
@@ -279,7 +279,7 @@ fn check_hall_publication(
     Ok(())
 }
 
-pub(in crate::replay::played) fn run(
+pub(crate) fn run(
     mut room: crate::replay::played::indexed::AdmittedRoom<'_, '_>,
     case: &Case,
     result: &mut runner::Receipt,

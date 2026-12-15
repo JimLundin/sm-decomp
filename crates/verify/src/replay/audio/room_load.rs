@@ -58,7 +58,7 @@ fn by_group<T>(groups: Groups<T>) -> enum_map::EnumMap<SoundGroup, T> {
     enum_map::EnumMap::from_array([groups.action, groups.ambient, groups.contact])
 }
 
-pub(in crate::replay) fn admit(
+pub(crate) fn admit(
     sources: &Sources,
     declaration: &AudioPacket,
     tape: &InputTape,

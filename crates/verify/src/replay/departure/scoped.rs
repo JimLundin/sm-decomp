@@ -16,7 +16,7 @@ fn observed(random: u16, door: u16, loading: i64) -> Vec<Observation> {
     ])
 }
 
-pub(in crate::replay) fn expected(now: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(now: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     Ok(observed(
         word(now, RANDOM)?,
         word(now, ENTRY_DOOR)?,
@@ -24,7 +24,7 @@ pub(in crate::replay) fn expected(now: &FrameRecord) -> Result<Vec<Observation>,
     ))
 }
 
-pub(in crate::replay) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let run = production
         .departure()
         .ok_or_else(|| data_failure(None, "departure scoped state"))?;

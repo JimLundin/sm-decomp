@@ -36,7 +36,7 @@ impl From<bool> for LoadExpectation {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Terrain {
+pub(crate) struct Terrain {
     size: [u16; 2],
     version: String,
     #[serde(rename = "terrain")]
@@ -364,7 +364,7 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
     MovementWorld::new(cells, world.content().clone(), world.enemies().to_vec()).unwrap()
 }
 
-pub(super) fn run(case: &Terrain) {
+pub(crate) fn run(case: &Terrain) {
     let loaded = load(case);
     if matches!(case.refused, LoadExpectation::Refused) {
         assert!(matches!(

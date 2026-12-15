@@ -60,17 +60,17 @@ const PICTURES: [(ZebesPicture, usize, u16, &str); 7] = [
     (ZebesPicture::Japanese, 18, 0x968d, "motion.Japanese"),
 ];
 
-pub(super) fn starts(seed: &FrameRecord) -> Result<bool, Outcome> {
+pub(crate) fn starts(seed: &FrameRecord) -> Result<bool, Outcome> {
     Ok(word(seed, GAME_FLOW)? == SCENE_FLOW
         && word(seed, SCENE)? == 0xc699
         && byte(seed, 0x0051)? & 0x80 != 0)
 }
 
-pub(super) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebes, Outcome> {
+pub(crate) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebes, Outcome> {
     Ok(super::cartridge::load(rom)?.scenes.zebes)
 }
 
-pub(super) fn seed_state(
+pub(crate) fn seed_state(
     rom: &std::path::Path,
     seed: &FrameRecord,
 ) -> Result<(Alone, data::assets::zebes::Zebes), Outcome> {
@@ -122,7 +122,7 @@ pub(super) fn seed_state(
     Ok((Alone { flight, capacity }, content))
 }
 
-pub(super) fn admit_seed(
+pub(crate) fn admit_seed(
     rom: &std::path::Path,
     seed: &FrameRecord,
 ) -> Result<(Production, ProductionContent, ProductionRules), Outcome> {
@@ -146,7 +146,7 @@ pub(super) fn admit_seed(
     Ok((production, content, rules))
 }
 
-pub(super) const fn cadence(record: &FrameRecord) -> Cut {
+pub(crate) const fn cadence(record: &FrameRecord) -> Cut {
     if super::played::platform::finished(record) {
         Cut::Finished
     } else {
@@ -154,7 +154,7 @@ pub(super) const fn cadence(record: &FrameRecord) -> Cut {
     }
 }
 
-pub(super) fn advance(
+pub(crate) fn advance(
     production: &mut Production,
     input: Cut,
     cut: u64,
@@ -214,7 +214,7 @@ fn state(production: &Production) -> Result<(&State, types::WholeEnergy), Outcom
     }
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     production: &Production,
     output: &Output,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -346,14 +346,14 @@ fn actual_outputs(state: &State, output: &Output) -> Vec<Observation> {
     fields
 }
 
-pub(super) const fn flow_word(flow: Flow) -> u16 {
+pub(crate) const fn flow_word(flow: Flow) -> u16 {
     match flow {
         Flow::Flight(_) => SCENE_FLOW,
         Flow::Loading(_) => LOADING_FLOW,
     }
 }
 
-pub(super) const fn destination(word: u16) -> Option<NamedStart> {
+pub(crate) const fn destination(word: u16) -> Option<NamedStart> {
     match word {
         LANDING_SITE => Some(NamedStart::LandingSite),
         CERES_START => Some(NamedStart::StationStart),
@@ -361,7 +361,7 @@ pub(super) const fn destination(word: u16) -> Option<NamedStart> {
     }
 }
 
-pub(super) fn destination_word(destination: NamedStart) -> Result<u16, Outcome> {
+pub(crate) fn destination_word(destination: NamedStart) -> Result<u16, Outcome> {
     match destination {
         NamedStart::LandingSite => Ok(LANDING_SITE),
         NamedStart::StationStart => Ok(CERES_START),
@@ -399,7 +399,7 @@ fn oam_bytes(entries: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<u8>
     visible
 }
 
-pub(super) fn expected(
+pub(crate) fn expected(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<ExpectedCut, Outcome> {
@@ -628,7 +628,7 @@ fn vram(record: &FrameRecord, range: core::ops::Range<usize>) -> Result<&[u16], 
         .ok_or_else(|| data_failure(Some(record.index), "flight recorded drawing pages"))
 }
 
-pub(super) fn play_cut(
+pub(crate) fn play_cut(
     production: &mut Production,
     previous: &FrameRecord,
     current: &FrameRecord,
@@ -645,7 +645,7 @@ pub(super) fn play_cut(
 }
 
 #[cfg(test)]
-pub(super) fn assert_checkpoint_holds_the_admitted_picture(
+pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     rom: &std::path::Path,
     seed: &FrameRecord,
 ) {

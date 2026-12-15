@@ -13,7 +13,7 @@ use player::appearance::{ShaftView, Step};
 use player::pose::Pose;
 use types::Pair;
 
-pub(in crate::replay) const RULE: &str = "samus-appearance/ElevatorStandingPicture";
+pub(crate) const RULE: &str = "samus-appearance/ElevatorStandingPicture";
 const SEMANTIC_FIELDS: usize = 2;
 const OUTPUT_FIELDS: usize = 6;
 
@@ -22,7 +22,7 @@ const OAM_START: usize = 17;
 const OAM_COUNT: usize = 7;
 const OAM_END: usize = OAM_START + OAM_COUNT;
 
-pub(super) struct LockedLook {
+pub(crate) struct LockedLook {
     pose: Pose,
     step: Step,
     centre: Pair<i32>,
@@ -83,7 +83,7 @@ impl LockedLook {
     }
 }
 
-pub(in crate::replay) fn prepare_art(
+pub(crate) fn prepare_art(
     record: &FrameRecord,
     state: &mut game::production::blackout::State,
     rom: Lorom<'_>,
@@ -172,7 +172,7 @@ fn strip_bytes(strips: StandingStrips) -> Vec<u8> {
     .collect()
 }
 
-pub(in crate::replay) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<Vec<u8>> {
+pub(crate) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<Vec<u8>> {
     let (low, high) = raw.split_at_checked(512)?;
     let entries = low
         .get(slots.start.wrapping_mul(4)..slots.end.wrapping_mul(4))?
@@ -233,10 +233,7 @@ fn observe(
     Ok(observations)
 }
 
-pub(in crate::replay) fn actual(
-    prod: &Production,
-    out: &Output,
-) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(prod: &Production, out: &Output) -> Result<Vec<Observation>, Outcome> {
     let state = prod
         .blackout()
         .ok_or_else(|| data_failure(None, "standing body continuation"))?;
@@ -253,7 +250,7 @@ pub(in crate::replay) fn actual(
     )
 }
 
-pub(super) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedCut, Outcome> {
+pub(crate) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedCut, Outcome> {
     let pending = pending(record, rom)?;
     let serviced = if matches!(record.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {
         pending
@@ -283,7 +280,7 @@ pub(super) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedC
 }
 
 #[cfg(test)]
-pub(in crate::replay) fn compare_live(
+pub(crate) fn compare_live(
     video: &game::state::video::Video,
     record: &FrameRecord,
     rom: Lorom<'_>,

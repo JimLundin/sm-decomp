@@ -30,7 +30,7 @@ fn count(counter: &mut usize, amount: usize) -> Result<(), Outcome> {
     Ok(())
 }
 
-pub(super) struct CutReader<'a> {
+pub(crate) struct CutReader<'a> {
     pub(crate) case: &'a Case,
     pub(crate) inputs: &'a mut InputReader,
     pub(crate) expected: &'a mut ExpectedReader,
@@ -81,12 +81,12 @@ fn at_cut(outcome: Outcome, current: u64) -> Outcome {
 }
 
 #[derive(Default)]
-pub(super) struct Receipt {
+pub(crate) struct Receipt {
     pub(crate) counts: super::result::Counts,
     digest: Vec<u8>,
 }
 
-pub(super) struct Continuations<S>(Vec<(u64, S)>);
+pub(crate) struct Continuations<S>(Vec<(u64, S)>);
 
 impl<S> Continuations<S> {
     pub(crate) const fn new() -> Self {
@@ -162,7 +162,7 @@ impl Receipt {
     }
 }
 
-pub(super) fn run(
+pub(crate) fn run(
     case: &Case,
     admitted: AdmittedCase,
     result: &mut Receipt,

@@ -20,10 +20,10 @@ use oracle_record::FrameRecord;
 use projectiles as w1;
 use types::supplies::Stock;
 
-pub(super) use expected::{Expected, WeaponState};
-pub(super) use inputs::Inputs;
+pub(crate) use expected::{Expected, WeaponState};
+pub(crate) use inputs::Inputs;
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
     let super::index::Start::CacheCut { frame: first } = case.start else {
         return Err(data_failure(None, "missile cache origin"));
     };
@@ -135,7 +135,7 @@ fn seed(frame: &FrameRecord) -> Result<ProductionSeed, Outcome> {
     })))
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     production: &Production,
     output: Option<&Output>,
 ) -> Result<Vec<Observation>, Outcome> {

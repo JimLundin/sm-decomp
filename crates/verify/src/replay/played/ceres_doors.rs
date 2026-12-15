@@ -4,7 +4,7 @@ use crate::replay::{ceres, movement};
 use game::production::played;
 use types::Hitbox;
 
-pub(super) fn seed(seed: &[u8]) -> Result<Vec<actors::ceres::CeresDoor>, Outcome> {
+pub(crate) fn seed(seed: &[u8]) -> Result<Vec<actors::ceres::CeresDoor>, Outcome> {
     let slots = ceres::doors(seed)?;
     let roster = movement::roster_slots(seed)?;
     let refuse = |dependency: &str| Outcome::Unsupported {
@@ -28,7 +28,7 @@ pub(super) fn seed(seed: &[u8]) -> Result<Vec<actors::ceres::CeresDoor>, Outcome
         .collect()
 }
 
-pub(super) fn seed_with_roster(
+pub(crate) fn seed_with_roster(
     seed: &[u8],
     native_boxes: &[Hitbox],
     supported_passage: bool,
@@ -76,7 +76,7 @@ pub(super) fn seed_with_roster(
     Ok((doors, owns_roster))
 }
 
-pub(super) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     Ok(observations(
         ceres::doors(wram)?
             .into_iter()
@@ -89,7 +89,7 @@ pub(super) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     ))
 }
 
-pub(super) fn actual(station: &played::station::State) -> Vec<Observation> {
+pub(crate) fn actual(station: &played::station::State) -> Vec<Observation> {
     observations(
         station
             .doors()

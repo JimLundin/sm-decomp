@@ -22,7 +22,7 @@ struct ShaftOwner {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Refused {
+pub(crate) enum Refused {
     Content,
     Cursor,
     Encoding,

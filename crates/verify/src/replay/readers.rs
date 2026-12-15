@@ -8,7 +8,7 @@ use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
 };
 
-pub(super) struct Tape<T> {
+pub(crate) struct Tape<T> {
     first: u64,
     values: Vec<T>,
 }
@@ -25,7 +25,7 @@ impl<T> Tape<T> {
     }
 }
 
-pub(super) enum InputReader {
+pub(crate) enum InputReader {
     Blackout(Tape<game::production::blackout::Cut>),
     Intro(super::played::intro::indexed::Inputs),
     IntroRooms(super::intro_rooms::Inputs),
@@ -47,7 +47,7 @@ pub(super) enum InputReader {
     },
 }
 
-pub(super) enum ExpectedReader {
+pub(crate) enum ExpectedReader {
     Blackout(Tape<ExpectedCut>),
     Intro(super::played::intro::indexed::Expected),
     RecordedCuts(CutTape<ExpectedCut>),
@@ -62,7 +62,7 @@ pub(super) enum ExpectedReader {
 }
 
 #[derive(Clone, PartialEq, Eq)]
-pub(super) enum ActualReader {
+pub(crate) enum ActualReader {
     Blackout(super::blackout::Entry),
     StandingBody,
     Intro,
@@ -83,7 +83,7 @@ pub(super) enum ActualReader {
 }
 
 #[derive(Clone)]
-pub(super) struct ExpectedCut {
+pub(crate) struct ExpectedCut {
     pub fields: Vec<Observation>,
     pub semantics: Vec<Observation>,
     pub semantic_count: usize,
@@ -91,7 +91,7 @@ pub(super) struct ExpectedCut {
     pub replies: usize,
 }
 
-pub(super) enum FieldRole {
+pub(crate) enum FieldRole {
     Semantic,
     Output,
 }
@@ -120,7 +120,7 @@ impl ExpectedCut {
     }
 }
 
-pub(super) struct CutTape<T> {
+pub(crate) struct CutTape<T> {
     pub first: u64,
     pub values: Vec<T>,
 }
@@ -134,7 +134,7 @@ impl<T> CutTape<T> {
     }
 }
 
-pub(super) struct AdmittedCase {
+pub(crate) struct AdmittedCase {
     pub production: Production,
     pub content: ProductionContent,
     pub rules: ProductionRules,
@@ -144,7 +144,7 @@ pub(super) struct AdmittedCase {
     pub schedule: Vec<u64>,
 }
 
-pub(super) fn record(cache: &mut Cache, cut: u64) -> Result<oracle_record::FrameRecord, Outcome> {
+pub(crate) fn record(cache: &mut Cache, cut: u64) -> Result<oracle_record::FrameRecord, Outcome> {
     let entry = *cache
         .entries()
         .iter()
@@ -254,7 +254,7 @@ fn movement_actual(
     Ok(actual)
 }
 
-pub(super) struct Projection<'a> {
+pub(crate) struct Projection<'a> {
     pub production: &'a Production,
     pub outputs: ProductionOutputs,
     pub cut: u64,

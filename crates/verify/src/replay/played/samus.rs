@@ -11,10 +11,7 @@ const SOLID_CONTACT: WramWord = WramWord {
     offset: 0x0DD0,
 };
 
-pub(in crate::replay) fn seed(
-    wram: &[u8],
-    content: &appearance::Content,
-) -> Result<player::State, Outcome> {
+pub(crate) fn seed(wram: &[u8], content: &appearance::Content) -> Result<player::State, Outcome> {
     let (appearance, figure) = appearance::owner(wram, content)?;
     Ok(player::State {
         movement: movement::seed(wram)?,
@@ -46,7 +43,7 @@ fn last_draw_observation(jump: player::movement::JumpButton) -> Observation {
     )
 }
 
-pub(super) fn expected(
+pub(crate) fn expected(
     previous: &[u8],
     wram: &[u8],
     content: &appearance::Content,
@@ -87,7 +84,7 @@ pub(super) fn expected(
     Ok(fields)
 }
 
-pub(super) fn actual(state: &player::State, content: &appearance::Content) -> Vec<Observation> {
+pub(crate) fn actual(state: &player::State, content: &appearance::Content) -> Vec<Observation> {
     let samus = &state.movement;
     let mut fields = parts(samus);
     fields.push(last_draw_observation(state.last_draw_jump));

@@ -209,7 +209,7 @@ fn passing() -> played::passage::Passing {
     }
 }
 
-pub(super) fn run(case: &DoorCase) {
+pub(crate) fn run(case: &DoorCase) {
     let (mut source, content, rules, mut input, hud) = crate::replay::played::authored_play();
     source.station.actors.head = None;
     source.station.actors.rest.clear();

@@ -39,7 +39,7 @@ impl Content {
     }
 }
 
-pub(super) fn production_content(
+pub(crate) fn production_content(
     palettes: &data::assets::samus::palettes::SamusPalettes,
     clips: &Clips,
 ) -> Result<AppearanceContent, Outcome> {
@@ -220,27 +220,27 @@ fn whole(wram: &[u8], content: &Content, imported: &Imported) -> Result<Appearan
     })
 }
 
-pub(super) fn hurt_count(wram: &[u8]) -> Result<HurtCount, Outcome> {
+pub(crate) fn hurt_count(wram: &[u8]) -> Result<HurtCount, Outcome> {
     u8::try_from(word(wram, 0x0a48)?)
         .ok()
         .and_then(HurtCount::new)
         .ok_or_else(|| data_failure(None, "observed hurt count"))
 }
 
-pub(super) fn energy(wram: &[u8]) -> Result<WholeEnergy, Outcome> {
+pub(crate) fn energy(wram: &[u8]) -> Result<WholeEnergy, Outcome> {
     WholeEnergy::new(word(wram, 0x09c2)?).ok_or_else(|| data_failure(None, "observed energy"))
 }
 
-pub(super) fn drawn_energy(wram: &[u8]) -> Result<WholeEnergy, Outcome> {
+pub(crate) fn drawn_energy(wram: &[u8]) -> Result<WholeEnergy, Outcome> {
     WholeEnergy::new(word(wram, 0x0a12)?)
         .ok_or_else(|| data_failure(None, "observed energy her drawing keeps"))
 }
 
-pub(super) fn drawn_energy_observation(energy: WholeEnergy) -> Observation {
+pub(crate) fn drawn_energy_observation(energy: WholeEnergy) -> Observation {
     Observation::quantity("appearance.drawn-energy", i64::from(energy.get()))
 }
 
-pub(super) fn hurt_observation(count: HurtCount) -> Observation {
+pub(crate) fn hurt_observation(count: HurtCount) -> Observation {
     Observation::quantity("appearance.hurt-count", i64::from(count.frames()))
 }
 
@@ -248,7 +248,7 @@ pub fn seed(wram: &[u8], content: &Content) -> Result<AppearanceState, Outcome> 
     whole(wram, content, figure(wram, content)?)
 }
 
-pub(super) fn running_owner(
+pub(crate) fn running_owner(
     wram: &[u8],
     content: &Content,
 ) -> Result<(AppearanceState, player::appearance::Figure), Outcome> {
@@ -257,7 +257,7 @@ pub(super) fn running_owner(
     Ok((state, figure))
 }
 
-pub(super) fn running_animation(
+pub(crate) fn running_animation(
     wram: &[u8],
     content: &Content,
 ) -> Result<(Animation, player::appearance::Figure), Outcome> {
@@ -286,7 +286,7 @@ fn drawn<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome>
         .ok_or_else(|| data_failure(None, "figure content"))
 }
 
-pub(super) fn owner(
+pub(crate) fn owner(
     wram: &[u8],
     content: &Content,
 ) -> Result<(AppearanceState, player::appearance::Figure), Outcome> {
@@ -294,7 +294,7 @@ pub(super) fn owner(
     Ok((whole(wram, content, imported)?, imported.figure))
 }
 
-pub(super) fn animation_owner(
+pub(crate) fn animation_owner(
     wram: &[u8],
     content: &Content,
 ) -> Result<(Animation, player::appearance::Figure), Outcome> {
@@ -349,7 +349,7 @@ pub fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome
     })
 }
 
-pub(super) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
+pub(crate) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
     let mut activities = Set::default();
     for (at, activity) in [
         (0x1f51, Activity::Cinematic),
@@ -361,7 +361,7 @@ pub(super) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
     Ok(activities)
 }
 
-pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), Outcome> {
+pub(crate) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), Outcome> {
     if word(wram, 0x0a74)? != 0 {
         return Err(data_failure(None, "observed suit selection"));
     }
@@ -371,7 +371,7 @@ pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), O
     Ok((Suit::Power, GrappleActivity::Dormant))
 }
 
-pub(super) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
+pub(crate) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
     let (suit, grapple) = suit_and_grapple(wram)?;
     Ok(PulseObservations {
         suit: Reading::Read(suit),
@@ -379,7 +379,7 @@ pub(super) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
     })
 }
 
-pub(super) fn air(wram: &[u8]) -> Result<player::appearance::Air, Outcome> {
+pub(crate) fn air(wram: &[u8]) -> Result<player::appearance::Air, Outcome> {
     let absent = |at| word(wram, at).map(|surface| surface & 0x8000 != 0);
     Ok(if absent(0x195e)? && absent(0x1962)? {
         player::appearance::Air::Dry
@@ -388,7 +388,7 @@ pub(super) fn air(wram: &[u8]) -> Result<player::appearance::Air, Outcome> {
     })
 }
 
-pub(super) fn charge(wram: &[u8]) -> Result<Charge, Outcome> {
+pub(crate) fn charge(wram: &[u8]) -> Result<Charge, Outcome> {
     Charge::new(word(wram, 0x0cd0)?).ok_or_else(|| data_failure(None, "observed charge"))
 }
 
@@ -423,7 +423,7 @@ pub fn initial(state: Animation, _content: &Content) -> Vec<Observation> {
     .collect()
 }
 
-pub(super) fn sounds_waiting(prior: &[u8]) -> Result<player::appearance::SoundsWaiting, Outcome> {
+pub(crate) fn sounds_waiting(prior: &[u8]) -> Result<player::appearance::SoundsWaiting, Outcome> {
     let waiting = crate::source::SOUND_3_QUEUE_END
         .read(prior)
         .map_err(|_| data_failure(None, "appearance sound queue write index"))?

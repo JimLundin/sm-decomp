@@ -30,7 +30,7 @@ use types::{Pair, Position};
 
 const ACTOR_FIELDS: usize = 18;
 
-pub(super) struct Inputs {
+pub(crate) struct Inputs {
     first: u64,
     setup: rooms::Opportunity,
     completion: rooms::Opportunity,
@@ -68,7 +68,7 @@ fn expected(record: &oracle_record::FrameRecord) -> Result<ExpectedCut, Outcome>
     })
 }
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Some(Join::Room {
         scene: start,
         records,
@@ -165,7 +165,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-pub(super) fn room_content(
+pub(crate) fn room_content(
     path: &std::path::Path,
     rom: &Rom,
 ) -> Result<(rooms::ScopedContent, appearance::Content), Outcome> {
@@ -188,7 +188,7 @@ pub(super) fn room_content(
     ))
 }
 
-pub(super) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms::Actor, Outcome> {
+pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms::Actor, Outcome> {
     let observed = ActorView::read(wram)?;
     let samus = super::played::samus::seed(wram, content)?;
     let mut shots = beam::State::reset(enum_map::EnumMap::from_fn(|_| beam::Axes {
@@ -419,7 +419,7 @@ impl ActorView {
     }
 }
 
-pub(super) fn actual(production: &Production, missiles: u16) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(production: &Production, missiles: u16) -> Result<Vec<Observation>, Outcome> {
     let OwnedState::IntroRooms(state) = production.state() else {
         return Err(data_failure(None, "intro room owned scope"));
     };
@@ -435,7 +435,7 @@ pub(super) fn actual(production: &Production, missiles: u16) -> Result<Vec<Obser
 }
 
 #[cfg(test)]
-pub(super) fn discovery_actor(wram: &[u8]) -> Result<(Position, rooms::DemoPad), Outcome> {
+pub(crate) fn discovery_actor(wram: &[u8]) -> Result<(Position, rooms::DemoPad), Outcome> {
     let recorded = ActorView::read(wram)?;
     Ok((recorded.centre, recorded.demo))
 }
@@ -473,7 +473,7 @@ fn actor_fields(
     .observations())
 }
 
-pub(super) fn opening_fields(
+pub(crate) fn opening_fields(
     actors: &game::production::played::front_end::Actors,
     wram: &[u8],
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
@@ -594,11 +594,11 @@ fn played_controls(
     })
 }
 
-pub(super) fn fight_shown(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn fight_shown(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(raw_word(wram, 0x1a57, "intro fight visibility")? != 0)
 }
 
-pub(super) fn populated(
+pub(crate) fn populated(
     room: Option<rooms::Start>,
     content: &rooms::Content,
     wram: &[u8],

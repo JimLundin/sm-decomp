@@ -4,7 +4,7 @@ use crate::{
 };
 use types::{Hit, Side};
 
-pub(super) fn expected(
+pub(crate) fn expected(
     field: &str,
     previous: &[u8],
     current: &[u8],
@@ -22,7 +22,7 @@ pub(super) fn expected(
     Ok(impact(field, receipt))
 }
 
-pub(super) fn actual(field: &str, hit: Option<Hit>) -> Observation {
+pub(crate) fn actual(field: &str, hit: Option<Hit>) -> Observation {
     let Some(hit) = hit else {
         return impact(field, [0; 3]);
     };

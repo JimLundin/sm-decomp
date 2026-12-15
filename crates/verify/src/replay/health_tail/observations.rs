@@ -77,7 +77,7 @@ struct AcceptedHit {
 }
 
 #[derive(Deserialize)]
-pub(in crate::replay) struct Expected {
+pub(crate) struct Expected {
     pub(crate) end_cut: u64,
     protection_after_impact: u8,
     protection_after_late_tick: u8,
@@ -166,10 +166,7 @@ fn project(cut: &Cut<'_>) -> ExpectedCut {
     }
 }
 
-pub(in crate::replay) fn actual(
-    production: &Production,
-    output: Output,
-) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(production: &Production, output: Output) -> Result<Vec<Observation>, Outcome> {
     let owner = owner(production)?;
     let health = owner.health();
     let hud = owner.hud();
@@ -186,7 +183,7 @@ pub(in crate::replay) fn actual(
     .fields)
 }
 
-pub(in crate::replay) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let protection_drawn = owner(production)?.health().protection;
     actual(
         production,
@@ -198,7 +195,7 @@ pub(in crate::replay) fn initial(production: &Production) -> Result<Vec<Observat
     )
 }
 
-pub(super) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
+pub(crate) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
     let encoded = tilemap(hud).map_err(|_| data_failure(None, "Health tail HUD tile encoding"))?;
     let mut gauge = [0; GAUGE_WORDS];
     for (slot, cell) in gauge

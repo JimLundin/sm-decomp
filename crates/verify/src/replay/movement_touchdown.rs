@@ -29,7 +29,7 @@ use crate::source;
 mod observations;
 #[cfg(test)]
 mod tests;
-pub(super) use observations::{actual, initial};
+pub(crate) use observations::{actual, initial};
 
 #[derive(Deserialize)]
 struct Fixture<T> {
@@ -152,7 +152,7 @@ impl SolidActor {
     }
 }
 
-pub(super) struct Inputs {
+pub(crate) struct Inputs {
     cut: u64,
     movement: MovementInputs,
     world: MovementWorld,
@@ -181,7 +181,7 @@ impl Inputs {
     }
 }
 
-pub(super) struct Expected {
+pub(crate) struct Expected {
     path: PathBuf,
     observations: FixtureFile,
     sender: sender_offer::SenderPacket,
@@ -208,7 +208,7 @@ impl Expected {
     }
 }
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "touchdown seed cut"));
     };

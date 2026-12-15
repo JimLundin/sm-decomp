@@ -7,7 +7,7 @@ use data::assets::ridley_warning::{Art, Place};
 use game::production::played::warning_drawing::TextColours;
 use std::ops::Range;
 
-pub(super) fn selected(station: &played::station::State) -> bool {
+pub(crate) fn selected(station: &played::station::State) -> bool {
     station.warning.is_some() || station.ridley_warning_ready()
 }
 
@@ -18,7 +18,7 @@ enum WarningPlane {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Picture {
+pub(crate) struct Picture {
     colours: TextColours,
     footprint: Option<Footprint>,
     plane: WarningPlane,

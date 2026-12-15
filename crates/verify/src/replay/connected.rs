@@ -48,13 +48,13 @@ struct Manifest {
     file: Vec<File>,
 }
 
-pub(super) struct Content {
+pub(crate) struct Content {
     pub movement: movement::Content,
     pub appearance: appearance::Content,
 }
 
 #[derive(Clone)]
-pub(super) struct Inputs {
+pub(crate) struct Inputs {
     steps: BTreeMap<u64, connected::inputs::Inputs>,
     records: BTreeMap<u64, Vec<u8>>,
 }
@@ -68,7 +68,7 @@ fn word(bytes: &[u8], at: usize) -> Result<u16, Outcome> {
     })?))
 }
 
-pub(super) fn camera_room(bytes: &[u8]) -> Result<::camera::Room, Outcome> {
+pub(crate) fn camera_room(bytes: &[u8]) -> Result<::camera::Room, Outcome> {
     let run = crate::source::SCROLLS
         .read(bytes)
         .map_err(|_| data_failure(None, "played camera screens"))?
@@ -90,7 +90,7 @@ pub(super) fn camera_room(bytes: &[u8]) -> Result<::camera::Room, Outcome> {
     ::camera::Room::new(run, size, heights).map_err(|_| data_failure(None, "played camera room"))
 }
 
-pub(super) fn camera_input(bytes: &[u8]) -> Result<CameraInputs, Outcome> {
+pub(crate) fn camera_input(bytes: &[u8]) -> Result<CameraInputs, Outcome> {
     let screens = crate::source::SCROLLS
         .read(bytes)
         .map_err(|_| data_failure(None, "connected camera screens"))?
@@ -118,7 +118,7 @@ fn lead(bytes: &[u8]) -> Result<::camera::LeadSetting, Outcome> {
     })
 }
 
-pub(super) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
+pub(crate) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
     let changed = word(before, 0x0941)? != word(after, 0x0941)?;
     let time_stopped = word(after, 0x0a78)? != 0;
     let lead_set = if changed { Some(lead(after)?) } else { None };
@@ -219,7 +219,7 @@ fn step(
     })
 }
 
-pub(super) fn seed_inputs(
+pub(crate) fn seed_inputs(
     seed: &[u8],
     items: types::Set<types::Item>,
     geometry: game::production::world::MovementWorld,
@@ -237,7 +237,7 @@ pub(super) fn seed_inputs(
     }))
 }
 
-pub(super) struct HeldTurn {
+pub(crate) struct HeldTurn {
     pub energy: types::WholeEnergy,
     pub items: types::Set<types::Item>,
     pub activities: types::Set<player::appearance::Activity>,
@@ -247,7 +247,7 @@ pub(super) struct HeldTurn {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(super) struct AppearanceInputs {
+pub(crate) struct AppearanceInputs {
     pub(crate) waiting: player::appearance::SoundsWaiting,
     pub(crate) charge: player::appearance::Charge,
     pub(crate) suit: player::appearance::Suit,
@@ -408,7 +408,7 @@ enum Chosen {
 }
 
 #[derive(Debug, Deserialize, serde::Serialize)]
-pub(super) struct Choices {
+pub(crate) struct Choices {
     latest: Chosen,
     before: Chosen,
 }
@@ -445,7 +445,7 @@ struct OrdinaryMovement {
     knockback: player::movement::Knockback,
 }
 
-pub(super) fn state_observation(state: &player::movement::Samus) -> Observation {
+pub(crate) fn state_observation(state: &player::movement::Samus) -> Observation {
     let bytes = if state.getaway == player::movement::Getaway::Idle
         && state.getaway_release_speed.is_none()
     {
@@ -468,14 +468,14 @@ pub(super) fn state_observation(state: &player::movement::Samus) -> Observation 
     }
 }
 
-pub(super) fn playing_observation(figure: player::appearance::Figure) -> Observation {
+pub(crate) fn playing_observation(figure: player::appearance::Figure) -> Observation {
     Observation {
         field: "appearance.playing".into(),
         bytes: framed(&figure),
     }
 }
 
-pub(super) fn expected(
+pub(crate) fn expected(
     bytes: &[u8],
     content: &appearance::Content,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -489,7 +489,7 @@ pub(super) fn expected(
     Ok(fields)
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     state: &game::World,
     content: &appearance::Content,
     movement: Option<&player::movement::Outcome>,
