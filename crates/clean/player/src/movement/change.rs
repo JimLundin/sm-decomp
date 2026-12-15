@@ -79,29 +79,19 @@ impl Samus {
         let (accepted, fitted) = self.fit_choice(stepped, t)?;
         let contact = contact.filter(|_| fitted.takes_the_change());
         self.pose = accepted.pose;
-        let resolved = if chosen.chooses_anew(start.pose) {
-            Some(self.pose)
-        } else {
-            None
-        };
-        let recorded = self.choices.record(resolved);
+        let recorded = self
+            .choices
+            .record(chosen.chooses_anew(start.pose).then_some(self.pose));
         let pending_aim = transition_firing_aim(start.pose, accepted.pose, t.frame);
         if let Some(lower) = accepted.lower {
             self.lower(lower, t)?;
         }
-        let placed = if fitted.moved() || accepted.lower.is_some() {
-            Some(self.position.y.with_sub(start.position.y.sub()))
-        } else {
-            None
-        };
+        let placed = (fitted.moved() || accepted.lower.is_some())
+            .then(|| self.position.y.with_sub(start.position.y.sub()));
         let response = contact.and_then(|c| self.respond(c, start, t));
         self.apply_effects(start, &moves.left, accepted, t);
         Ok(PoseChange {
-            pose: if self.pose == start.pose {
-                None
-            } else {
-                Some(self.pose)
-            },
+            pose: (self.pose != start.pose).then_some(self.pose),
             handed_over: chosen.handed_over,
             placed,
             pending_aim,
@@ -129,8 +119,7 @@ impl Samus {
             items: frame.items,
             animation_ends: frame.animation_ends,
             speed: start.run.speed,
-            airborne: matches!(contact, Some(c) if c.rises())
-                || contact.is_none() && !self.vertical.on_ground(),
+            airborne: contact.map_or_else(|| !self.vertical.on_ground(), Contact::rises),
             met,
         };
         moment.choose(start.pose, situation)

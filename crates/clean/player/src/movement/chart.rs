@@ -106,11 +106,7 @@ impl Moment {
             situation: classify(pose)?,
         }
         .pad_chart();
-        if proposed.chooses_anew(pose) {
-            Ok(Some(proposed))
-        } else {
-            Ok(None)
-        }
+        Ok(proposed.chooses_anew(pose).then_some(proposed))
     }
 
     pub(crate) fn choose(&self, pose: Pose, situation: &'static Situation) -> Choice {
@@ -139,13 +135,9 @@ impl Reading<'_> {
     }
 
     fn beats(&self, a: &Row, b: &Row) -> bool {
-        let said = self
-            .says(a, b)
-            .or_else(|| self.says(b, a).map(|b_wins| !b_wins));
-        let Some(a_wins) = said else {
-            return rank(a) > rank(b);
-        };
-        a_wins
+        self.says(a, b)
+            .or_else(|| self.says(b, a).map(|b_wins| !b_wins))
+            .unwrap_or_else(|| rank(a) > rank(b))
     }
 
     fn passes(&self, test: &Test) -> bool {
@@ -203,23 +195,19 @@ impl Reading<'_> {
 
     fn choose(&self) -> Choice {
         let pad_chart = self.pad_chart();
-        let by_moves = self.by_moves(pad_chart);
-        let ends =
-            matches!(self.moment.animation_ends, Some(end) if !gives_way(end, pad_chart.pose));
-        let Some(r) = self.first(table::ANIMATION_ENDS).filter(|_| ends) else {
-            return by_moves;
-        };
-        Choice {
-            aim_step: by_moves.aim_step,
-            handed_over: true,
-            ..self.choice(r, Decider::AnimationEnd)
-        }
-    }
-
-    fn by_moves(&self, pad_chart: Choice) -> Choice {
-        let Some(r) = self.first(table::MOVES_MET) else {
-            return pad_chart;
-        };
-        self.choice(r, Decider::MovesMet)
+        let by_moves = self
+            .first(table::MOVES_MET)
+            .map_or(pad_chart, |r| self.choice(r, Decider::MovesMet));
+        let ends = self
+            .moment
+            .animation_ends
+            .is_some_and(|end| !gives_way(end, pad_chart.pose));
+        self.first(table::ANIMATION_ENDS)
+            .filter(|_| ends)
+            .map_or(by_moves, |r| Choice {
+                aim_step: by_moves.aim_step,
+                handed_over: true,
+                ..self.choice(r, Decider::AnimationEnd)
+            })
     }
 }

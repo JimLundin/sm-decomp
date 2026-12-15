@@ -173,11 +173,7 @@ impl CountdownPlace {
     pub fn new(subpixels: Pair<u16>) -> Option<Self> {
         let across = (MIDDLE.0.x..=CORNER.0.x).contains(&subpixels.x);
         let down = (CORNER.0.y..=MIDDLE.0.y).contains(&subpixels.y);
-        if across && down {
-            Some(Self(subpixels))
-        } else {
-            None
-        }
+        (across && down).then_some(Self(subpixels))
     }
 
     #[must_use]
@@ -225,11 +221,7 @@ impl PicturePlace {
         let corner = CORNER.whole_pixels().0;
         let across = (middle.x..=corner.x).contains(&pixels.x);
         let down = (corner.y..=middle.y).contains(&pixels.y);
-        if across && down {
-            Some(Self(pixels))
-        } else {
-            None
-        }
+        (across && down).then_some(Self(pixels))
     }
 
     #[must_use]
