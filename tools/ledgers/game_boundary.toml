@@ -52,9 +52,6 @@ decisions = 11
 ["crates/game/src/production/hud.rs"]
 decisions = 7
 
-["crates/game/src/production/immutable.rs"]
-decisions = 0
-
 ["crates/game/src/production/intro_missile_scope.rs"]
 decisions = 11
 
