@@ -1016,10 +1016,10 @@ name = "intro-finishes-without-encounter-reply"
 rule = "screens-intro/PageTwoBegins"
 responsibility = "intro"
 file = "crates/game/src/production/played/intro.rs"
-before = """    let replies = room_play(&room)?;
-    let report = room.finish(replies.fight, replies.discovery);"""
-after = """    let replies = room_play(&room)?;
-    let report = room.finish(FightReply::Fighting, replies.discovery);"""
+before = '''        let replies = room_play(&room)?;
+        let report = room.finish(replies.fight, replies.discovery);'''
+after = '''        let replies = room_play(&room)?;
+        let report = room.finish(FightReply::Fighting, replies.discovery);'''
 case = "intro/flashback-from-page-one"
 
 [[fault]]
@@ -1401,7 +1401,7 @@ rule = "screens-playback/DemoReceivesScene"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
 before = '''        self.actors
-            .start(frame.state().height, actors_content(content)?)?;
+            .start(frame.state().height, actors_content(context.content)?)?;
         self.pending = Some(Pending::Fight { pressed, music });'''
 after = '''        self.pending = Some(Pending::Fight { pressed, music });'''
 case = "played any-power-on 0 2219"
@@ -1420,11 +1420,25 @@ name = "played-intro-quiet-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''        let motion = room
-            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)'''
+            .actor_turn(
+                (pad, beat.parity),
+                rooms::RoomMotion {
+                    content: &content.room.rooms,
+                    motion: &motion,
+                },
+                item_controls,
+            )'''
 after = '''        let mut discarded_actor = room.clone();
         let target = if room.pending() { &mut *room } else { &mut discarded_actor };
         let motion = target
-            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)'''
+            .actor_turn(
+                (pad, beat.parity),
+                rooms::RoomMotion {
+                    content: &content.room.rooms,
+                    motion: &motion,
+                },
+                item_controls,
+            )'''
 case = "played any-power-on 0 2309"
 
 [[fault]]
@@ -1472,8 +1486,8 @@ name = "played-intro-missile-release-skipped"
 rule = "weapons-projectiles/MissileRelease"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_cannon.rs"
-before = "new_press: w1::ShootPress::from(pad.pressed.any(button::SHOOT)),"
-after = "new_press: w1::ShootPress::None,"
+before = '''new_press: fire.press,'''
+after = '''new_press: w1::ShootPress::None,'''
 case = "played any-power-on 0 2310"
 
 [[fault]]
@@ -1512,8 +1526,8 @@ name = "played-intro-missile-impact-state-discarded"
 rule = "weapons-projectiles/MissileBurst"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = "missiles::hit(&mut room.actor.shots, slot, &content.missiles)"
-after = "missiles::hit(&mut room.actor.shots.clone(), slot, &content.missiles)"
+before = '''apply_impact(&mut room.actor.shots, hit.0, &content.missiles)'''
+after = '''apply_impact(&mut room.actor.shots.clone(), hit.0, &content.missiles)'''
 case = "played any-power-on 0 2329"
 
 [[fault]]
@@ -1525,9 +1539,7 @@ before = '''        let control = room
             .enter_turn(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
         if let Some(handoff) = turn.handoff {
-            if handoff != playback::Handoff::StandLeft {
-                return Err(Fault::IntroControls);
-            }
+            require_standing(handoff)?;
             let standing = room
                 .actor
                 .stand_left(&content.room.appearance)
@@ -1543,20 +1555,26 @@ before = '''        let control = room
             _ => return Err(Fault::IntroControls),
         };
         let mode = control.weapons;
-        let (input, eligible) = owners.cannon.inputs(
+        let previous = owners
+            .cannon
+            .last_movie_press(owners.entry.controls[Control::Shoot])?;
+        let input = owners.cannon.inputs(
             &room.actor,
-            pad,
-            owners
-                .cannon
-                .last_movie_press(owners.entry.controls[Control::Shoot])?,
-            mode,
+            RecordedFire::of(pad, previous, mode),
             &content.missiles,
         )?;
         let item_controls = room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
         let motion = room
-            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)
+            .actor_turn(
+                (pad, beat.parity),
+                rooms::RoomMotion {
+                    content: &content.room.rooms,
+                    motion: &motion,
+                },
+                item_controls,
+            )
             .map_err(Fault::IntroRoom)?;
 '''
 after = '''        let control = room
@@ -1566,9 +1584,7 @@ after = '''        let control = room
             .map_err(Fault::IntroRoom)?;
         let movement_content = motion.movement;
         if let Some(handoff) = turn.handoff {
-            if handoff != playback::Handoff::StandLeft {
-                return Err(Fault::IntroControls);
-            }
+            require_standing(handoff)?;
             let standing = room
                 .actor
                 .stand_left(&content.room.appearance)
@@ -1584,24 +1600,28 @@ after = '''        let control = room
             _ => return Err(Fault::IntroControls),
         };
         let mode = control.weapons;
-        let (input, eligible) = owners.cannon.inputs(
+        let previous = owners
+            .cannon
+            .last_movie_press(owners.entry.controls[Control::Shoot])?;
+        let input = owners.cannon.inputs(
             &room.actor,
-            pad,
-            owners
-                .cannon
-                .last_movie_press(owners.entry.controls[Control::Shoot])?,
-            mode,
+            RecordedFire::of(pad, previous, mode),
             &content.missiles,
         )?;
         let item_controls = room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
         let motion = room
-            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)
+            .actor_turn(
+                (pad, beat.parity),
+                rooms::RoomMotion {
+                    content: &content.room.rooms,
+                    motion: &motion,
+                },
+                item_controls,
+            )
             .map_err(Fault::IntroRoom)?;
-        room.actor
-            .enter_turn(phase, movement_content)
-            .map_err(Fault::IntroRoom)?;
+        room.actor.enter_turn(phase, movement_content).map_err(Fault::IntroRoom)?;
 '''
 case = "played any-power-on 0 2474"
 
@@ -1609,13 +1629,11 @@ case = "played any-power-on 0 2474"
 name = "played-intro-late-work-repeat-room-turn"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
-before = '''                    state.pending = Some(Pending::SpriteCommit);
-                    drawn = 1;'''
-after = '''                    state.pending = Some(Pending::BeforeRoom {
-                        pressed,
-                        music: heard(answers)?,
-                    });
-                    drawn = 1;'''
+before = '''                self.pending = Some(Pending::SpriteCommit);'''
+after = '''                self.pending = Some(Pending::BeforeRoom {
+                    pressed,
+                    music: heard(answers)?,
+                });'''
 case = "played any-power-on 0 2474"
 
 [[fault]]
@@ -1662,7 +1680,14 @@ name = "played-intro-locked-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''        let motion = room
-            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)'''
+            .actor_turn(
+                (pad, beat.parity),
+                rooms::RoomMotion {
+                    content: &content.room.rooms,
+                    motion: &motion,
+                },
+                item_controls,
+            )'''
 after = '''        let mut discarded_actor = room.clone();
         let target = if control.item_controls == ItemControls::Ran {
             &mut *room
@@ -1670,7 +1695,14 @@ after = '''        let mut discarded_actor = room.clone();
             &mut discarded_actor
         };
         let motion = target
-            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)'''
+            .actor_turn(
+                (pad, beat.parity),
+                rooms::RoomMotion {
+                    content: &content.room.rooms,
+                    motion: &motion,
+                },
+                item_controls,
+            )'''
 case = "played any-power-on 0 2866"
 
 [[fault]]
@@ -1697,8 +1729,8 @@ name = "played-intro-discovery-install-skipped"
 rule = "screens-playback/DemoReceivesScene"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
-before = '            self.actors.start_discovery(actors_content(content)?)?;'
-after = '            let _ = actors_content(content)?;'
+before = '''        self.actors.start_discovery(actors_content(content)?)?;'''
+after = '''        let _ = actors_content(content)?;'''
 case = "played any-power-on 0 3517"
 
 [[fault]]
@@ -1706,8 +1738,8 @@ name = "played-ceres-arrival-save-waits-for-finished-cut"
 rule = "save-files/ArrivalSaves"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/cartridge.rs"
-before = "(SaveWork::Saved, false) => self.payload_only(owner.state)?,"
-after = "(SaveWork::Saved, false) => return Ok(()),"
+before = '''(SaveWork::Saved, CutEnd::Unfinished) => self.payload_only(owner.state)?,'''
+after = '''(SaveWork::Saved, CutEnd::Unfinished) => return Ok(()),'''
 case = "played any-power-on 0 8315"
 
 [[fault]]

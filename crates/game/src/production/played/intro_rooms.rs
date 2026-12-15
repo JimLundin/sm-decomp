@@ -164,7 +164,7 @@ impl Actor {
             health,
             shots: Box::new(projectiles::State::newly_created()),
             carry: ActorCarry {
-                selection: Selection::from(Creation::SELECTION),
+                selection: Selection::of_item(Creation::SELECTION),
                 demo: DemoPad::default(),
             },
             turns: IntroTurnsState::created(Creation::CENTRE, made, Creation::RADIUS),
@@ -259,7 +259,7 @@ impl State {
         let actor = &mut self.actor;
         let mut placed = actor.room_actor();
         let movement_world_cache = content.open(start, &mut placed)?;
-        let selection = Selection::from(placed.selection);
+        let selection = Selection::of_item(placed.selection);
         let standing = actor.stand_left(appearance)?;
         actor.samus.movement.position = placed.centre;
         actor.turns.start_room(standing, placed.previous);

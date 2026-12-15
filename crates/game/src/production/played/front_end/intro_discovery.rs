@@ -1,5 +1,5 @@
 use super::super::{discovery, intro::Fault, intro_missiles, intro_rooms as rooms};
-use super::{ActorsContent, intro_actor::TurnOwners};
+use super::{ActorsContent, intro_actor::TurnOwners, intro_cannon::RecordedFire};
 use crate::production::playback::{self, Playback};
 use player::movement::UnknownPose;
 use scenes::intro::DiscoveryReply;
@@ -138,7 +138,7 @@ fn advance_room(
                 .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
             let input = owners.cannon.inputs(
                 &room.actor,
-                ((pad, previous), control.weapons),
+                RecordedFire::of(pad, previous, control.weapons),
                 &content.missiles,
             )?;
             let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
@@ -181,7 +181,7 @@ fn release(
         })?;
     let input = owners.cannon.inputs(
         &actor,
-        ((pad, previous), control.weapons),
+        RecordedFire::of(pad, previous, control.weapons),
         &content.missiles,
     )?;
     let spaced = intro_missiles::SpacedRelease::begin(&actor.shots);
