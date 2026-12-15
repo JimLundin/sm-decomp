@@ -5,7 +5,7 @@ use crate::choice::{ChoiceStage, StartData};
 use crate::files::{Refusal, SaveFiles};
 use crate::format::SaveFormat;
 use crate::menu::MenuReport;
-use crate::write::{SaveCut, WriteStage};
+use crate::write::{LiveRun, SaveCut, WriteStage};
 
 const INSPECTING_STEP: LoadStep = LoadStep::Step3;
 
@@ -82,7 +82,14 @@ impl<F: SaveFormat> SaveFiles<F> {
         let run = self.state.run.clone().ok_or(Refusal::NoRunStarted)?;
         let cut = SaveCut::CeresArrival;
         let live_map = &run.maps[cut.current_area()];
-        self.write_file(cut, &run, live_map, WriteStage::ChecksWritten)?;
+        self.write_file(
+            cut,
+            LiveRun {
+                snapshot: &run,
+                explored: live_map,
+            },
+            WriteStage::ChecksWritten,
+        )?;
         Ok(SaveWork::Saved)
     }
 }

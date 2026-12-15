@@ -45,20 +45,31 @@ pub enum WriteStage {
     ChecksWritten,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct LiveRun<'a> {
+    pub snapshot: &'a RunSnapshot,
+    pub explored: &'a ExploredCells,
+}
+
+impl LiveRun<'_> {
+    fn capture(self, cut: SaveCut) -> RunSnapshot {
+        let mut captured = self.snapshot.clone();
+        captured.maps[cut.current_area()] = self.explored.clone();
+        captured.restart = cut.restart_point();
+        captured
+    }
+}
+
 impl<F: SaveFormat> SaveFiles<F> {
     pub fn write_file(
         &mut self,
         cut: SaveCut,
-        run: &RunSnapshot,
-        live_map: &ExploredCells,
+        run: LiveRun<'_>,
         reached: WriteStage,
     ) -> Result<(), Refusal> {
         self.admit()?;
         let slot = self.state.active.ok_or(Refusal::NoActiveSlot)?;
-        let mut captured = run.clone();
-        captured.maps[cut.current_area()] = live_map.clone();
-        captured.restart = cut.restart_point();
-        let payload = self.format.encode(&captured);
+        let payload = self.format.encode(&run.capture(cut));
         let pair = integrity_pair(&payload);
         self.state.cartridge.slots[slot].payload = payload;
         self.state.pending = PendingAction::Write { slot, pair };

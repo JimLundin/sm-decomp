@@ -11,7 +11,7 @@ use save_files::{
     Stored, StoredArea, UnnamedParts, WorkingRun,
 };
 use save_files::{
-    ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, ReadOutcome,
+    ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, LiveRun, ReadOutcome,
     ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData, WriteStage,
     selection_of,
 };
@@ -707,8 +707,10 @@ fn choose_then_save(vector: &Vector) -> Facts {
     owner
         .write_file(
             SaveCut::CeresArrival,
-            &start.run,
-            &blank,
+            LiveRun {
+                snapshot: &start.run,
+                explored: &blank,
+            },
             WriteStage::ChecksWritten,
         )
         .unwrap();
@@ -730,7 +732,13 @@ fn observe_saved(facts: &mut Facts, owner: &SaveFiles<Fixture>, slot: Slot) {
     facts.mirror = Some(pair_words(record.mirror));
 }
 
-fn save(vector: &Vector, resumed: bool) -> Facts {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SavePath {
+    Continuous,
+    Resume,
+}
+
+fn save(vector: &Vector, path: SavePath) -> Facts {
     let slot = vector.slot();
     let mut owner = vector.owner();
     owner.state.active = Some(slot);
@@ -738,7 +746,14 @@ fn save(vector: &Vector, resumed: bool) -> Facts {
     let mut continuous = owner.clone();
     let (cut, run, live_map) = vector.live_run(vector.run.as_ref().expect("a save's run"));
     owner
-        .write_file(cut, &run, &live_map, WriteStage::PayloadWritten)
+        .write_file(
+            cut,
+            LiveRun {
+                snapshot: &run,
+                explored: &live_map,
+            },
+            WriteStage::PayloadWritten,
+        )
         .unwrap();
     let record = &owner.state.cartridge.slots[slot];
     let mut facts = Facts {
@@ -747,16 +762,30 @@ fn save(vector: &Vector, resumed: bool) -> Facts {
         pending_digest: Some(digest(&owner.state.cartridge)),
         ..Facts::default()
     };
-    if resumed {
+    if path == SavePath::Resume {
         owner = restored(&owner);
         let changed = vector.changed_after_checkpoint.clone().unwrap_or_default();
         let (later_cut, later, later_map) = vector.live_run(&changed);
-        let refused = owner.write_file(later_cut, &later, &later_map, WriteStage::ChecksWritten);
+        let refused = owner.write_file(
+            later_cut,
+            LiveRun {
+                snapshot: &later,
+                explored: &later_map,
+            },
+            WriteStage::ChecksWritten,
+        );
         assert_eq!(refused, Err(Refusal::ActionPending), "{}", vector.id);
     }
     owner.continue_write().unwrap();
     continuous
-        .write_file(cut, &run, &live_map, WriteStage::ChecksWritten)
+        .write_file(
+            cut,
+            LiveRun {
+                snapshot: &run,
+                explored: &live_map,
+            },
+            WriteStage::ChecksWritten,
+        )
         .unwrap();
     facts.same_as_continuous = Some(owner == continuous);
     observe_cartridge(&mut facts, &before, &owner.state.cartridge);
@@ -886,7 +915,14 @@ fn oracle_save(vector: &Vector, owner: &mut SaveFiles<Fixture>, run: &RunSnapsho
     };
     let blank_map = ExploredCells::zeroed();
     owner
-        .write_file(cut, run, &blank_map, WriteStage::ChecksWritten)
+        .write_file(
+            cut,
+            LiveRun {
+                snapshot: run,
+                explored: &blank_map,
+            },
+            WriteStage::ChecksWritten,
+        )
         .unwrap();
 }
 
@@ -1013,8 +1049,8 @@ fn run_vector(vector: &Vector) -> Facts {
         Some("menu") => menu(vector),
         Some("choose") => choose(vector),
         Some("choose_then_save") => choose_then_save(vector),
-        Some("save") => save(vector, false),
-        Some("resume_save") => save(vector, true),
+        Some("save") => save(vector, SavePath::Continuous),
+        Some("resume_save") => save(vector, SavePath::Resume),
         Some("resume_choice") => resume_choice(vector),
         Some("frames") => frames(vector),
         Some(other) => panic!("{}: unknown action {other}", vector.id),
