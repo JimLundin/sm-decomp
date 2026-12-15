@@ -762,12 +762,15 @@ fn clip(r: &ClipRecord) -> Result<Clip, String> {
     };
     Ok(Clip { frames, ending })
 }
+fn flying_clips(map: Option<&EnumMap<Heading, String>>) -> EnumMap<Heading, ClipId> {
+    let Some(m) = map else {
+        return EnumMap::from_fn(|_| ClipId("Power".into()));
+    };
+    m.clone().map(|_, c| ClipId(c))
+}
 fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
     let damage = Damage::try_from(r.damage).map_err(str::to_owned)?;
-    let mut flying_clips = EnumMap::from_fn(|_| ClipId("Power".into()));
-    if let Some(m) = &r.heading_clips {
-        flying_clips = m.clone().map(|_, c| ClipId(c));
-    }
+    let flying_clips = flying_clips(r.heading_clips.as_ref());
     let mut clips = BTreeMap::new();
     for (id, c) in &r.clips {
         clips.insert(ClipId(id.clone()), clip(c)?);
