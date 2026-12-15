@@ -79,7 +79,7 @@ fn a_chain_decodes_to_its_records() {
 fn changes_without_the_record_before_are_refused() {
     let encoded = chain(&[record(0, 0), record(1, 9)]);
     let mut memories = Memories::default();
-    let changes = encoded.get(1).map(Vec::as_slice).unwrap_or_default();
+    let changes = encoded.get(1).expect("encoded changes record");
     assert_eq!(
         decode(changes, &mut memories).map(|_| ()),
         Err(CodecError::NoBase)
@@ -89,10 +89,8 @@ fn changes_without_the_record_before_are_refused() {
 #[test]
 fn short_and_long_bytes_are_refused() {
     let encoded = chain(&[record(0, 0)]);
-    let mut bytes = encoded.into_iter().next().unwrap_or_default();
-    let short = bytes
-        .get(..bytes.len().saturating_sub(1))
-        .unwrap_or_default();
+    let mut bytes = encoded.into_iter().next().expect("encoded sample");
+    let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
     assert!(matches!(
         decode(short, &mut Memories::default()),
         Err(CodecError::Truncated(_))

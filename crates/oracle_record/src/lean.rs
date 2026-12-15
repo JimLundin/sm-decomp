@@ -55,7 +55,7 @@ pub fn encode(record: &FrameRecord, memories: &mut Memories, whole: bool, out: &
         for run in runs {
             push_len(out, run.start.saturating_sub(end));
             push_len(out, run.len());
-            out.extend_from_slice(image.get(run.clone()).unwrap_or_default());
+            out.extend(image.iter().copied().skip(run.start).take(run.len()));
             end = run.end;
         }
     } else {
