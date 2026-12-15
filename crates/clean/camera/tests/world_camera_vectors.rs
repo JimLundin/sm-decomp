@@ -202,10 +202,7 @@ impl State {
             RememberedPosition(pair(self.seen)),
             VerticalFraction(self.vertical_fraction),
             lead,
-            match self.last {
-                Some(last) => last.reading(),
-                None => Reading::default(),
-            },
+            self.last.map(Last::reading).unwrap_or_default(),
         )
     }
 }
@@ -295,14 +292,10 @@ impl TryFrom<String> for Ps {
     type Error = String;
 
     fn try_from(s: String) -> Result<Self, String> {
-        let part = |p: &str| {
-            if p.len() == 4 && p.chars().all(|c| c.is_ascii_hexdigit()) {
-                u16::from_str_radix(p, 16).ok()
-            } else {
-                None
-            }
-        };
+        let four_hex_digits = |p: &str| p.len() == 4 && p.chars().all(|c| c.is_ascii_hexdigit());
+        let part = |p: &str| u16::from_str_radix(p, 16).ok();
         s.split_once('.')
+            .filter(|&(p, sub)| four_hex_digits(p) && four_hex_digits(sub))
             .and_then(|(p, sub)| Some(fixed(num::Wrapping(part(p)?), part(sub)?)))
             .map(Self)
             .ok_or_else(|| format!("not a P.S quantity: {s}"))
@@ -315,9 +308,9 @@ const fn pair([x, y]: [Ps; 2]) -> Pair<Fixed> {
 
 impl RoomShape {
     fn room(self) -> Room {
-        let width = match self.screens.first() {
-            Some(row) => row.0.len(),
-            None => 0,
+        let width = match self.screens.as_slice() {
+            [first, ..] => first.0.len(),
+            [] => 0,
         };
         assert!(
             self.screens.iter().all(|row| row.0.len() == width),
@@ -381,9 +374,11 @@ fn run(v: Vector) -> (String, Result<(), String>) {
     let before = before.camera(lead.setting());
     let got = before.step(&rules.rules(), &frame);
     let lead_after = lead_set.unwrap_or(lead).setting();
-    let last_after = match after.last {
-        Some(last) => last.reading(),
-        None => samus.reading(before.last_read()),
+    let last_after = 'expected: {
+        let Some(last) = after.last else {
+            break 'expected samus.reading(before.last_read());
+        };
+        last.reading()
     };
     let mut wrong = Vec::new();
     if got.lead() != lead_after {
@@ -444,10 +439,7 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
     let view = ViewPosition(Pair { x: zero, y: zero });
     let remembered = RememberedPosition(Pair {
         x: zero,
-        y: match v.seen_y {
-            Some(p) => p.0,
-            None => zero,
-        },
+        y: v.seen_y.unwrap_or(Ps(zero)).0,
     });
     let camera = Camera::restore(
         view,
