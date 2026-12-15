@@ -1,6 +1,6 @@
 use crate::replay::played::rows::Playback;
 
-use super::{Run, Stop, appearance, ordinary, movement, open_rows, read_lock, seed_controller};
+use super::{Run, Stop, appearance, movement, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::landing_site;
 use game::state::video::Oam;
 
