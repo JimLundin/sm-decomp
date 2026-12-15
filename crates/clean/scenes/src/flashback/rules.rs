@@ -9,7 +9,7 @@ const LONGEST_TRAVEL: u16 = 16;
 const REFERENCE_SHAKE_HOLD: u16 = 128;
 const LONGEST_SHAKE_HOLD: u16 = u16::MAX;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactLine(pub u8);
 
 bounded_quantity! {
@@ -24,13 +24,13 @@ bounded_quantity! {
     pub struct ShakeHold(Bounded<u16, 1, LONGEST_SHAKE_HOLD>) as u16;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactRules {
     pub limit: ContactLine,
     pub hits: HitThreshold,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub contact: ContactRules,
     pub shake_travel: ShakeTravel,

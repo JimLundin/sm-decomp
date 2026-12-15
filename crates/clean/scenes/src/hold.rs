@@ -3,7 +3,7 @@ use types::program::Frames;
 const SPACE_HOLD_FRAMES: u16 = 192;
 const PLANET_HOLD_FRAMES: u16 = 64;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub hold_frames: Frames,
 }

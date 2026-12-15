@@ -4,7 +4,7 @@ use crate::progress::supply::Supply;
 use enum_map::{EnumMap, enum_map};
 use types::Beam;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub switches_off: EnumMap<Beam, Vec<Beam>>,
     pub divisors: EnumMap<Supply, num::NonZeroU16>,

@@ -10,7 +10,7 @@ use core::num::NonZeroU16;
 use key::{Dress, Pose, Worn, shown_as};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SpriteId(pub u16);
 
 #[derive(
@@ -18,7 +18,7 @@ pub struct SpriteId(pub u16);
 )]
 pub struct TilesId(pub u16);
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileUpload {
     pub first: Vec<u8>,
     pub second: Vec<u8>,
@@ -45,7 +45,7 @@ pub enum ChestLayer {
     Shown,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FrameNumber(pub u16);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,7 +68,7 @@ pub struct WallJumpDustArt {
     pub visits: [NonZeroU16; 4],
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SpriteSheet {
     pub sprites: Vec<Spritemap>,
     pub uploads: Vec<TileUpload>,

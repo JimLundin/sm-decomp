@@ -140,7 +140,7 @@ pub struct EachSuitColours {
     pub gravity: SeenColours,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct FlashbackRooms {
     pub fight: CollisionGrid,
     pub discovery: CollisionGrid,

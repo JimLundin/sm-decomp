@@ -9,7 +9,7 @@ pub use scenes::explosion::state::{
 };
 pub use types::Pair;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Station {
     pub scene: ExplosionScene,
     pub station_map: Vec<u8>,
