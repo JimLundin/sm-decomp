@@ -156,18 +156,20 @@ fn room_pass(
     timer_sprites: Vec<TimerSprite>,
 ) -> RoomPass {
     let timer_drawn = state.timer.activity == TimerActivity::Active;
-    let countdown = timer_drawn.then_some(PassSprite::Countdown);
-    let standing = matches!(work, RoomWork::Locked(_)).then_some(PassSprite::StandingPicture);
-    state.pass = WorkPass::Prepared(PreparedPicture {
-        timer_sprites: if timer_drawn {
-            timer_sprites
-        } else {
-            Vec::new()
-        },
-    });
+    let mut sprites = Vec::new();
+    let timer_sprites = if timer_drawn {
+        sprites.push(PassSprite::Countdown);
+        timer_sprites
+    } else {
+        Vec::new()
+    };
+    if matches!(work, RoomWork::Locked(_)) {
+        sprites.push(PassSprite::StandingPicture);
+    }
+    state.pass = WorkPass::Prepared(PreparedPicture { timer_sprites });
     RoomPass {
         work,
-        sprites: countdown.into_iter().chain(standing).collect(),
+        sprites,
         play_frames: PLAY_FRAMES_PER_PASS,
         random_draws: RANDOM_DRAWS_PER_PASS,
     }
@@ -199,9 +201,11 @@ fn locked_pass(state: &mut BlackoutState, surroundings: Surroundings) -> Vec<Req
     vec![Request::RoomPass(pass)]
 }
 
-fn waited(wait: WaitPasses) -> BlackoutPhase {
-    wait.counted_down()
-        .map_or(BlackoutPhase::Fade, BlackoutPhase::Hold)
+const fn waited(wait: WaitPasses) -> BlackoutPhase {
+    let Some(left) = wait.counted_down() else {
+        return BlackoutPhase::Fade;
+    };
+    BlackoutPhase::Hold(left)
 }
 
 pub const PLATFORM_DIMS: FadeRow = FadeRow {

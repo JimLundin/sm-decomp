@@ -95,10 +95,10 @@ impl Track {
     #[must_use]
     pub fn at(&self, step: u16) -> Option<Offset> {
         let step = usize::from(step);
-        self.leading
-            .get(step)
-            .copied()
-            .or_else(|| (step == self.leading.len()).then_some(self.last))
+        if step == self.leading.len() {
+            return Some(self.last);
+        }
+        self.leading.get(step).copied()
     }
 
     #[must_use]

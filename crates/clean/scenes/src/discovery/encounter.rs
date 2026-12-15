@@ -40,9 +40,12 @@ impl Encounter {
         request: Option<DiscoveryRequest>,
         cut: CutEnd,
     ) -> Result<DiscoveryReport<R::Figures>, R::Error> {
-        let placed = (request == Some(DiscoveryRequest::StartDiscovery)
-            && state.egg == Egg::Absent)
-            .then(|| self.placed());
+        let placed =
+            if request == Some(DiscoveryRequest::StartDiscovery) && state.egg == Egg::Absent {
+                Some(self.placed())
+            } else {
+                None
+            };
         let view = if cut == CutEnd::Finished
             && Self::room_turn_pending(placed.as_ref().unwrap_or(state))
         {

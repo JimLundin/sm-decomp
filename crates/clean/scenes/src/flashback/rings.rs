@@ -228,7 +228,7 @@ fn fate(
     shaking_at_start: bool,
     samus_x: Px,
 ) -> RingFate {
-    let moves = ring_clip.showing(ring.clip).is_some_and(|look| look.moves);
+    let moves = matches!(ring_clip.showing(ring.clip), Some(look) if look.moves);
     let clip = clip::advanced(ring.clip, ring_clip);
     if !moves {
         return RingFate::Stays(Ring { clip, ..ring });

@@ -58,8 +58,11 @@ fn preparing_frame(
         goal,
         rules,
     );
-    let goal_now = status_bar_up.as_ref().map_or(goal, |up| &up.goal);
-    let arrival = news[LoadingNews::StartReady]
-        .then(|| arrive::arrives_at_the_top(state, start, suit, goal_now, sets, rules));
-    (status_bar_up, arrival)
+    let goal_now = match (&status_bar_up, news[LoadingNews::StartReady]) {
+        (_, false) => return (status_bar_up, None),
+        (Some(up), true) => &up.goal,
+        (None, true) => goal,
+    };
+    let arrival = arrive::arrives_at_the_top(state, start, suit, goal_now, sets, rules);
+    (status_bar_up, Some(arrival))
 }
