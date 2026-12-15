@@ -57,9 +57,10 @@ pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
         if span % ENTRY != 0 {
             return Err(read.refused(Why::Layout));
         }
-        for number in 0..span / ENTRY {
-            places.push(place(read, StartKey { area, number }, first)?);
-        }
+        let area_places = (0..span / ENTRY)
+            .map(|number| place(read, StartKey { area, number }, first))
+            .collect::<Result<Vec<_>, _>>()?;
+        places.extend(area_places);
     }
     let starts = Starts {
         places,
