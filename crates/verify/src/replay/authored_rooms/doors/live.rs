@@ -1,6 +1,6 @@
 use super::{Approach, CheckpointStep, DoorCase, Motion, Transition, cell, position, replace};
 use crate::replay::authored_rooms::{load, loader};
-use game::production::{connected::inputs::Inputs, played};
+use game::production::played::{self, Inputs};
 use rooms::doors::{Doors, Passage, Phase};
 use types::{Heading, Pair, Parts, button};
 

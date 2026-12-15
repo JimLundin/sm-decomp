@@ -1,4 +1,4 @@
-use crate::production::connected::inputs::CameraFrame;
+use super::CameraFrame;
 use camera::{Camera, LeadChanges};
 use rooms::doors::Report;
 

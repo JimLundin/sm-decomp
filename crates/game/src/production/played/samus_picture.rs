@@ -10,7 +10,7 @@ use crate::samus_appearance_bridge::body::{HerBody, sprite_draw};
 use crate::state::video::NmiBatch;
 
 use super::{Content, Fault, State};
-use crate::production::connected::inputs::Inputs;
+use crate::production::played::Inputs;
 use player::PlayerReport;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

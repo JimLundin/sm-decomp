@@ -1,6 +1,6 @@
+use super::super::CameraFrame;
 use super::super::tests::{rules, state};
 use super::passage_lead;
-use crate::production::connected::inputs::CameraFrame;
 use camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
 
 fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
