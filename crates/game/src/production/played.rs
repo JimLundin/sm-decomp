@@ -262,6 +262,7 @@ pub enum Fault {
 }
 
 struct Work<'a> {
+    passing: &'a Passing,
     timer: rooms::doors::PassageTimer,
     content: &'a Content,
     rules: &'a Rules,
@@ -369,12 +370,12 @@ impl State {
         let doors = self.passage.in_play(
             &her,
             passage::scene(&samus, &camera, &palette),
-            Work {
+            &Work {
+                passing,
                 timer: hud::countdown_begun(&hud_state),
                 content,
                 rules,
             },
-            passing,
         )?;
 
         self.queue_ridley_ribs(&enemies, content)?;

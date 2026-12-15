@@ -204,8 +204,7 @@ impl State {
         &self,
         her: &PlayerReport,
         scene: Scene,
-        inputs: super::Work<'_>,
-        passing: &Passing,
+        inputs: &super::Work<'_>,
     ) -> Result<Exports, Fault> {
         let content = inputs.content;
         let world = &content.rooms.world;
@@ -227,7 +226,9 @@ impl State {
         };
         let exports = self.doors.clone().step(
             scene,
-            &passing.doors_inputs(play, inputs.timer, (&self.room.music, content)),
+            &inputs
+                .passing
+                .doors_inputs(play, inputs.timer, (&self.room.music, content)),
             &inputs.rules.doors,
         );
         if let Some(through) = exports.doors().doorway()
@@ -572,7 +573,7 @@ pub(super) fn scene(
 }
 
 impl Passing {
-    pub(super) fn doors_inputs<'a>(
+    pub(super) const fn doors_inputs<'a>(
         &'a self,
         play: FrameOfPlay<'a>,
         timer_running: PassageTimer,
