@@ -13,11 +13,17 @@ mod catalog;
 
 const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK (END may pass ROW into the rows that continue it)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Selection {
+    Filtered,
+    EntireIndex,
+}
+
 struct Options {
     ids: Vec<CaseId>,
     rule: Option<String>,
     kind: Option<CaseKind>,
-    all: bool,
+    selection: Selection,
     sources: Sources,
     write: Option<PathBuf>,
     baseline: Option<PathBuf>,
@@ -30,7 +36,7 @@ fn options(args: &[String]) -> Result<Options, String> {
         ids: Vec::new(),
         rule: None,
         kind: None,
-        all: false,
+        selection: Selection::Filtered,
         sources: Sources::default(),
         write: None,
         baseline: None,
@@ -40,67 +46,82 @@ fn options(args: &[String]) -> Result<Options, String> {
     let mut remaining = args;
     while let Some((flag, tail)) = remaining.split_first() {
         if flag == "--all" {
-            if options.all {
-                return Err("duplicate --all".to_owned());
-            }
-            options.all = true;
+            select_all(&mut options)?;
             remaining = tail;
             continue;
         }
         let Some((value, tail)) = tail.split_first() else {
             return Err(USAGE.to_owned());
         };
-        match flag.as_str() {
-            "--case" => options.ids.push(CaseId(value.clone())),
-            "--rule" if options.rule.is_none() => options.rule = Some(value.clone()),
-            "--scope" if options.kind.is_none() => {
-                options.kind = Some(match value.as_str() {
-                    "scoped" => CaseKind::Scoped,
-                    "integrated" => CaseKind::Integrated,
-                    _ => return Err("unknown scope".to_owned()),
-                });
-            }
-            "--cache" if options.sources.cache.as_os_str().is_empty() => {
-                options.sources.cache = PathBuf::from(value);
-            }
-            "--bundle" if options.sources.bundle.as_os_str().is_empty() => {
-                options.sources.bundle = PathBuf::from(value);
-            }
-            "--rom" if options.sources.rom.as_os_str().is_empty() => {
-                options.sources.rom = PathBuf::from(value);
-            }
-            "--native" if options.sources.native.as_os_str().is_empty() => {
-                options.sources.native = PathBuf::from(value);
-            }
-            "--receipt" => options.receipts.push(PathBuf::from(value)),
-            "--write" if options.write.is_none() => options.write = Some(PathBuf::from(value)),
-            "--baseline" if options.baseline.is_none() => {
-                options.baseline = Some(PathBuf::from(value));
-            }
-            "--shard" if options.shard.is_none() => {
-                let Some((index, count)) = value.split_once('/') else {
-                    return Err("shard requires I/N".to_owned());
-                };
-                let index = index
-                    .parse::<usize>()
-                    .map_err(|_| "shard index".to_owned())?;
-                let count = count
-                    .parse::<usize>()
-                    .map_err(|_| "shard count".to_owned())?;
-                if count == 0 || index >= count {
-                    return Err("shard outside partition".to_owned());
-                }
-                options.shard = Some((index, count));
-            }
-            _ => return Err(USAGE.to_owned()),
-        }
+        parse_flag(&mut options, flag, value)?;
         remaining = tail;
     }
-    if options.all && (!options.ids.is_empty() || options.rule.is_some() || options.kind.is_some())
+    if options.selection == Selection::EntireIndex
+        && (!options.ids.is_empty() || options.rule.is_some() || options.kind.is_some())
     {
         return Err("--all conflicts with filters".to_owned());
     }
     Ok(options)
+}
+
+fn select_all(options: &mut Options) -> Result<(), String> {
+    if options.selection == Selection::EntireIndex {
+        return Err("duplicate --all".to_owned());
+    }
+    options.selection = Selection::EntireIndex;
+    Ok(())
+}
+
+fn parse_flag(options: &mut Options, flag: &str, value: &str) -> Result<(), String> {
+    match flag {
+        "--case" => options.ids.push(CaseId(value.to_owned())),
+        "--rule" if options.rule.is_none() => options.rule = Some(value.to_owned()),
+        "--scope" if options.kind.is_none() => options.kind = Some(scope(value)?),
+        "--cache" if options.sources.cache.as_os_str().is_empty() => {
+            options.sources.cache = PathBuf::from(value);
+        }
+        "--bundle" if options.sources.bundle.as_os_str().is_empty() => {
+            options.sources.bundle = PathBuf::from(value);
+        }
+        "--rom" if options.sources.rom.as_os_str().is_empty() => {
+            options.sources.rom = PathBuf::from(value);
+        }
+        "--native" if options.sources.native.as_os_str().is_empty() => {
+            options.sources.native = PathBuf::from(value);
+        }
+        "--receipt" => options.receipts.push(PathBuf::from(value)),
+        "--write" if options.write.is_none() => options.write = Some(PathBuf::from(value)),
+        "--baseline" if options.baseline.is_none() => {
+            options.baseline = Some(PathBuf::from(value));
+        }
+        "--shard" if options.shard.is_none() => options.shard = Some(shard(value)?),
+        _ => return Err(USAGE.to_owned()),
+    }
+    Ok(())
+}
+
+fn scope(value: &str) -> Result<CaseKind, String> {
+    match value {
+        "scoped" => Ok(CaseKind::Scoped),
+        "integrated" => Ok(CaseKind::Integrated),
+        _ => Err("unknown scope".to_owned()),
+    }
+}
+
+fn shard(value: &str) -> Result<(usize, usize), String> {
+    let Some((index, count)) = value.split_once('/') else {
+        return Err("shard requires I/N".to_owned());
+    };
+    let index = index
+        .parse::<usize>()
+        .map_err(|_| "shard index".to_owned())?;
+    let count = count
+        .parse::<usize>()
+        .map_err(|_| "shard count".to_owned())?;
+    if count == 0 || index >= count {
+        return Err("shard outside partition".to_owned());
+    }
+    Ok((index, count))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -133,7 +154,7 @@ fn run(args: &[String]) -> Result<String, String> {
     };
     let mut options = options(rest)?;
     if command != Operation::List
-        && !options.all
+        && options.selection == Selection::Filtered
         && options.ids.is_empty()
         && options.rule.is_none()
     {
@@ -214,7 +235,7 @@ fn run(args: &[String]) -> Result<String, String> {
 }
 
 fn in_shard(ordinal: usize, shard: Option<(usize, usize)>) -> bool {
-    shard.is_none_or(|(shard, count)| ordinal.checked_rem(count) == Some(shard))
+    !matches!(shard, Some((shard, count)) if ordinal.checked_rem(count) != Some(shard))
 }
 
 fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, String> {
@@ -289,10 +310,7 @@ fn measure(
         results = run();
         elapsed.push(started.elapsed().as_micros());
         let measured = receipt(&results)?;
-        if frozen
-            .as_ref()
-            .is_some_and(|previous| previous != &measured)
-        {
+        if matches!(frozen.as_ref(), Some(previous) if previous != &measured) {
             return Err("benchmark exact receipt changed".to_owned());
         }
         frozen = Some(measured);

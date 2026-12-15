@@ -59,22 +59,7 @@ pub fn compare(expected: &[Observation], actual: &[Observation]) -> Result<(), C
             None => return Err(CompareFault::MissingActual(observed.field.clone())),
             Some(actual) if actual.bytes == observed.bytes => {}
             Some(actual) => {
-                let suffix = if observed.field == "save-files.battery" {
-                    let offset = observed
-                        .bytes
-                        .iter()
-                        .zip(&actual.bytes)
-                        .position(|(expected, actual)| expected != actual)
-                        .unwrap_or_else(|| observed.bytes.len().min(actual.bytes.len()));
-                    format!(".byte-{offset:04x}")
-                } else {
-                    super::touched_cells::difference(
-                        &observed.field,
-                        &observed.bytes,
-                        &actual.bytes,
-                    )
-                    .unwrap_or_default()
-                };
+                let suffix = difference_suffix(observed, actual);
                 return Err(CompareFault::Difference(format!(
                     "{}{suffix}",
                     observed.field
@@ -83,6 +68,21 @@ pub fn compare(expected: &[Observation], actual: &[Observation]) -> Result<(), C
         }
     }
     Ok(())
+}
+
+fn difference_suffix(expected: &Observation, actual: &Observation) -> String {
+    if expected.field != "save-files.battery" {
+        return super::touched_cells::difference(&expected.field, &expected.bytes, &actual.bytes)
+            .unwrap_or_default();
+    }
+    let shared_size = expected.bytes.len().min(actual.bytes.len());
+    let offset = expected
+        .bytes
+        .iter()
+        .zip(&actual.bytes)
+        .position(|(expected, actual)| expected != actual)
+        .unwrap_or(shared_size);
+    format!(".byte-{offset:04x}")
 }
 
 #[cfg(test)]
