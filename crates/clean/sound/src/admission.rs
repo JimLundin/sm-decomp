@@ -46,7 +46,9 @@ impl Admission {
         content: &Content,
         resident: Option<&ResidentMusicReply>,
     ) -> Result<(), Inadmissible> {
-        if resident.is_some_and(|reply| *reply != state.resident_music_reply) {
+        if let Some(reply) = resident
+            && *reply != state.resident_music_reply
+        {
             return Err(Inadmissible::ResidentReply);
         }
         self.content(content)?;
@@ -73,7 +75,7 @@ impl Admission {
                 sounds(event) || matches!(event, MusicEvent::Repeat { .. } | MusicEvent::Complete)
             })
         });
-        first_boundary.is_some_and(sounds)
+        matches!(first_boundary, Some(event) if sounds(event))
             && track
                 .phrases
                 .iter()
@@ -117,13 +119,11 @@ impl Admission {
     }
     fn admits_part(self, part: &EffectPartContent) -> bool {
         !part.spans.is_empty()
-            && part.loop_start.is_none_or(|start| start < part.spans.len())
+            && !matches!(part.loop_start, Some(start) if start >= part.spans.len())
             && part.spans.iter().all(|span| {
                 usize::from(span.timbre.0) < self.timbres
-                    && span
-                        .motion
-                        .as_ref()
-                        .is_none_or(|motion| motion.target.get() > span.pitch.get())
+                    && !matches!(&span.motion, Some(motion)
+                        if motion.target.get() <= span.pitch.get())
             })
     }
     fn admits_song(self, song: &SongState, content: &Content) -> bool {
@@ -159,7 +159,7 @@ fn is_placed(
     let next = cursor.saturating_add(1);
     match event {
         MusicEvent::Complete => next == events.len(),
-        MusicEvent::Timing { .. } => events.get(next).is_some_and(sounds),
+        MusicEvent::Timing { .. } => matches!(events.get(next), Some(after) if sounds(after)),
         MusicEvent::Repeat { phrase: target, .. } => {
             phrase == 0 && *target > 0 && *target < track.phrases.len()
         }
@@ -195,10 +195,8 @@ fn is_positioned(position: &TrackPosition, graph: &TrackContent) -> bool {
                 .and_then(|before| event(0, before));
             *phrase > 0
                 && event(*phrase, *cursor).is_some()
-                && entered.is_some_and(|entry| {
-                    matches!(entry, MusicEvent::Repeat { phrase: target, count }
-                        if target == phrase && remaining <= count)
-                })
+                && matches!(entered, Some(MusicEvent::Repeat { phrase: target, count })
+                    if target == phrase && remaining <= count)
                 && event(0, *continuation).is_some()
         }
     }
@@ -282,15 +280,14 @@ fn admit_live_parts(
         let PartState::Live(live) = state else {
             continue;
         };
-        if previous.is_some_and(|voice| voice >= live.voice) {
+        if let Some(voice) = previous
+            && voice >= live.voice
+        {
             return Err(Inadmissible::VoiceOrder);
         }
         previous = Some(live.voice);
         if live.cursor > part.spans.len()
-            || live
-                .motion
-                .as_ref()
-                .is_some_and(|motion| live.pitch.get() >= motion.target.get())
+            || matches!(&live.motion, Some(motion) if live.pitch.get() >= motion.target.get())
             || !voices.insert(live.voice)
             || reservations.contains(&live.voice)
         {
