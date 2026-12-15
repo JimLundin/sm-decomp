@@ -1,6 +1,7 @@
 use super::{
     Run, Stop, ceres_doors, compare, comparison_failure, finished, frame, played, quake, ridley,
-    rows::Rows, seed_controller,
+    rows::{Rows, Turn},
+    seed_controller,
 };
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use oracle_record::FrameRecord;
@@ -9,7 +10,7 @@ impl Run<'_> {
     pub(super) fn flyby_scope(
         &mut self,
         rows: &mut Rows<'_>,
-        mut previous: FrameRecord,
+        previous: FrameRecord,
         first: u64,
         end: u64,
         mut record: impl FnMut(u64, Vec<Observation>, &[Observation]) -> Result<(), Outcome>,
@@ -19,17 +20,7 @@ impl Run<'_> {
             .checked_sub(1)
             .filter(|&cut| cut >= start)
             .ok_or_else(|| data_failure(Some(start), "flyby origin"))?;
-        if start < ready {
-            let controller = seed_controller(&previous)?;
-            let (held, stop) =
-                self.through(rows, previous, controller, start.saturating_add(1)..=ready)?;
-            match stop {
-                Stop::End if held == ready.saturating_sub(start) => {}
-                Stop::At(outcome) => return Err(outcome),
-                Stop::End => return Err(data_failure(Some(start), "stopped flyby origin")),
-            }
-            previous = rows.record(ready)?;
-        }
+        let previous = self.prepare_flyby_origin(rows, previous, ready)?;
         let mut held = self.drawing.origin(&self.state)?;
         held.extend(ceres_doors::actual(&self.state.station));
         held.extend(ridley::actual(&self.state.station));
@@ -37,11 +28,7 @@ impl Run<'_> {
         hold_flyby_outputs(&self.state, &mut held);
         let controller = super::Controller::seeded(&previous.wram)?;
         rows.replay(previous, controller, first..=end, (), |(), turn, _| {
-            if !finished(turn.previous) || !finished(turn.current) {
-                return Err(data_failure(Some(turn.cut), "complete flyby turn"));
-            }
-            let (expected, actual) =
-                self.flyby_scoped_turn(turn.previous, turn.current, turn.cut)?;
+            let (expected, actual) = self.flyby_scoped_turn(turn)?;
             record(turn.cut, expected, &held)?;
             held = actual;
             hold_flyby_outputs(&self.state, &mut held);
@@ -49,12 +36,38 @@ impl Run<'_> {
         })
     }
 
+    fn prepare_flyby_origin(
+        &mut self,
+        rows: &mut Rows<'_>,
+        previous: FrameRecord,
+        ready: u64,
+    ) -> Result<FrameRecord, Outcome> {
+        let start = previous.index;
+        if start >= ready {
+            return Ok(previous);
+        }
+        let controller = seed_controller(&previous)?;
+        let (held, stop) =
+            self.through(rows, previous, controller, start.saturating_add(1)..=ready)?;
+        match stop {
+            Stop::End if held == ready.saturating_sub(start) => rows.record(ready),
+            Stop::At(outcome) => Err(outcome),
+            Stop::End => Err(data_failure(Some(start), "stopped flyby origin")),
+        }
+    }
+
     fn flyby_scoped_turn(
         &mut self,
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        cut: u64,
+        Turn {
+            previous,
+            current,
+            cut,
+            ..
+        }: Turn<'_>,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+        if !finished(previous) || !finished(current) {
+            return Err(data_failure(Some(cut), "complete flyby turn"));
+        }
         let passing = played::passage::Passing {
             work_begun: true,
             contents: rooms::doors::ContentsProgress::BeforeSet,

@@ -16,30 +16,13 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         let mut rows = super::super::open_rows(&sources, &lock, row).unwrap();
         let seed = rows.record(1156).unwrap();
         let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
-        let mut previous_tile = None;
-        let mut previous_turn = None;
-        let mut turns_changed = 0;
+        let mut history = HeldFlyby::default();
         run.flyby_scope(&mut rows, seed, 1158, 1270, |_, fields, held| {
-            let find = |name| {
-                fields
-                    .iter()
-                    .find(|item| item.field == name)
-                    .unwrap()
-                    .clone()
-            };
-            if let (Some(tile), Some(turn)) = (&previous_tile, &previous_turn) {
-                assert!(held.contains(tile));
-                assert!(held.contains(turn));
-                turns_changed += usize::from(*turn != find("ridley.flyby.turn"));
-            }
-            assert!(held.contains(&Observation::quantity("ridley.flyby.sound", 0)));
-            assert!(held.contains(&Observation::quantity("ridley.flyby.push", 0)));
-            previous_tile = Some(find("ridley.flyby.tiles.0"));
-            previous_turn = Some(find("ridley.flyby.turn"));
+            history.check(&fields, held);
             Ok(())
         })
         .unwrap();
-        assert!(turns_changed > 0);
+        assert!(history.turns_changed > 0);
         let settled = run.state.clone();
         let settled_drawing = run.drawing.retained().unwrap();
         assert_eq!(
@@ -94,6 +77,35 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
             restored.warning_picture == live.warning_picture,
             "{row} restored warning picture"
         );
+    }
+}
+
+#[derive(Default)]
+struct HeldFlyby {
+    previous: Option<(Observation, Observation)>,
+    turns_changed: usize,
+}
+
+impl HeldFlyby {
+    fn check(&mut self, fields: &[Observation], held: &[Observation]) {
+        let find = |name| {
+            fields
+                .iter()
+                .find(|item| item.field == name)
+                .unwrap()
+                .clone()
+        };
+        let turn = find("ridley.flyby.turn");
+        if let Some((previous_tile, previous_turn)) = &self.previous {
+            assert!(held.contains(previous_tile));
+            assert!(held.contains(previous_turn));
+            self.turns_changed = self
+                .turns_changed
+                .saturating_add(usize::from(*previous_turn != turn));
+        }
+        assert!(held.contains(&Observation::quantity("ridley.flyby.sound", 0)));
+        assert!(held.contains(&Observation::quantity("ridley.flyby.push", 0)));
+        self.previous = Some((find("ridley.flyby.tiles.0"), turn));
     }
 }
 

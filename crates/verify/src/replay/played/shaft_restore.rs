@@ -80,35 +80,41 @@ impl Checkpoint {
         restored.state.clock_picture = decode(&self.clock_picture)?;
         restored.state.station.escape_shaft =
             match (&self.actors, restored.state.station.escape_shaft.take()) {
-                (Some(bytes), Some(carried)) => {
-                    let owner: ShaftOwner = decode(bytes)?;
-                    if self.art.rotation.get(owner.rotation.next).is_none() {
-                        return Err(Refused::Cursor);
-                    }
-                    if owner.offsets.len() != carried.vents.len() {
-                        return Err(Refused::Encoding);
-                    }
-                    Some(shaft::EscapeShaft {
-                        overlay: owner.overlay,
-                        rotation: owner.rotation,
-                        locked: owner.locked,
-                        actor_clocks: carried.actor_clocks,
-                        effects: carried.effects,
-                        vents: carried
-                            .vents
-                            .into_iter()
-                            .zip(owner.offsets)
-                            .map(|(mounted, offset)| MountedVent {
-                                vent: mounted.vent,
-                                offset,
-                            })
-                            .collect(),
-                    })
-                }
+                (Some(bytes), Some(carried)) => Some(self.restore_shaft(bytes, carried)?),
                 (None, None) => None,
                 (Some(_), None) | (None, Some(_)) => return Err(Refused::Encoding),
             };
         Ok(restored)
+    }
+
+    fn restore_shaft(
+        &self,
+        bytes: &[u8],
+        carried: shaft::EscapeShaft,
+    ) -> Result<shaft::EscapeShaft, Refused> {
+        let owner: ShaftOwner = decode(bytes)?;
+        if self.art.rotation.get(owner.rotation.next).is_none() {
+            return Err(Refused::Cursor);
+        }
+        if owner.offsets.len() != carried.vents.len() {
+            return Err(Refused::Encoding);
+        }
+        Ok(shaft::EscapeShaft {
+            overlay: owner.overlay,
+            rotation: owner.rotation,
+            locked: owner.locked,
+            actor_clocks: carried.actor_clocks,
+            effects: carried.effects,
+            vents: carried
+                .vents
+                .into_iter()
+                .zip(owner.offsets)
+                .map(|(mounted, offset)| MountedVent {
+                    vent: mounted.vent,
+                    offset,
+                })
+                .collect(),
+        })
     }
 }
 
@@ -238,22 +244,14 @@ fn check_work_edge(place: (&str, u64), record: &oracle_record::FrameRecord, outp
     match place {
         (HALL, 239) => {
             assert!(!super::finished(record));
-            assert!(
-                outputs
-                    .shaft_actors
-                    .is_some_and(|turn| turn.figure.is_some())
-            );
+            assert!(matches!(outputs.shaft_actors, Some(turn) if turn.figure.is_some()));
         }
         (HALL, 240) => {
             assert!(super::finished(record));
             assert!(outputs.shaft_actors.is_none());
         }
         (HALL, 241) => {
-            assert!(
-                outputs
-                    .shaft_actors
-                    .is_some_and(|turn| turn.burst.is_some())
-            );
+            assert!(matches!(outputs.shaft_actors, Some(turn) if turn.burst.is_some()));
         }
         _ => {}
     }
