@@ -603,9 +603,9 @@ case = "played chain-any-0005-E06B 0 320"
 [[fault]]
 name = "played-ridley-waits-in-the-passage"
 responsibility = "played"
-file = "crates/game/src/production/played/ridley.rs"
-before = "station::Running::Passage => (true, None),"
-after = "station::Running::Passage => (false, None),"
+file = "crates/game/src/production/played/station.rs"
+before = "Self::Passage => actors::ceres::RidleyPassage::UnderWay,"
+after = "Self::Passage => actors::ceres::RidleyPassage::Clear,"
 case = "played chain-any-0005-E06B 0 320"
 
 [[fault]]
@@ -1165,8 +1165,8 @@ name = "played-steam-contact-disabled"
 rule = "boss-ceres-ridley/PuffTouches"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "            actors::ceres::run_vents(vent, camera, her.as_ref(), &self.rules.ceres)"
-after = "            actors::ceres::run_vents(vent, camera, her.as_ref().filter(|_| false), &self.rules.ceres)"
+before = "actors::ceres::run_vents(vent, camera, her, &self.rules.ceres)"
+after = "actors::ceres::run_vents(vent, camera, her.filter(|_| false), &self.rules.ceres)"
 case = "played chain-any-0009-DFD7 0 199"
 
 [[fault]]
