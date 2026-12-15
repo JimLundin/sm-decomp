@@ -18,21 +18,85 @@ pub struct Scene {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is one answer of its own domain, as the spec lists the inputs"
-)]
 pub struct Inputs<'a> {
     pub play: FrameOfPlay<'a>,
-    pub turn_ready: bool,
-    pub publishes: bool,
-    pub sounds_sent: bool,
-    pub timer_running: bool,
+    pub turn_ready: PassageWork,
+    pub publishes: PassagePublication,
+    pub sounds_sent: PassageSounds,
+    pub timer_running: PassageTimer,
     pub doorway: Option<Arrival>,
     pub groups: [ColourGroup; PALETTE_SLOTS],
     pub music_reply: &'a MusicReply,
     pub room_music: &'a RoomMusic,
     pub contents: ContentsProgress,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(from = "bool")]
+pub enum PassageWork {
+    Pending,
+    Ready,
+}
+
+impl From<bool> for PassageWork {
+    fn from(value: bool) -> Self {
+        if value { Self::Ready } else { Self::Pending }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(from = "bool")]
+pub enum PassagePublication {
+    Held,
+    Publishes,
+}
+
+impl From<bool> for PassagePublication {
+    fn from(value: bool) -> Self {
+        if value { Self::Publishes } else { Self::Held }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassageSounds {
+    Pending,
+    Sent,
+}
+
+impl From<bool> for PassageSounds {
+    fn from(value: bool) -> Self {
+        if value { Self::Sent } else { Self::Pending }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassageTimer {
+    Dormant,
+    Running,
+}
+
+impl From<bool> for PassageTimer {
+    fn from(value: bool) -> Self {
+        if value { Self::Running } else { Self::Dormant }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DoorActivity {
+    Play,
+    Passing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassageLineEffects {
+    Continue,
+    End,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassageMiniMap {
+    Unchanged,
+    TurnOn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -73,15 +137,15 @@ pub enum Finishing {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
-    pub passing: bool,
+    pub passing: DoorActivity,
     pub runs: Set<Activity>,
     pub load: Option<DoorwayId>,
-    pub lines_end: bool,
+    pub lines_end: PassageLineEffects,
     pub music: Vec<MusicRequest>,
     pub room_sounds: Set<RoomSound>,
     pub her_sound: Option<HerSound>,
     pub finishing: Finishing,
-    pub minimap_on: bool,
+    pub minimap_on: PassageMiniMap,
     pub layer_2: Option<Pair<Fixed>>,
     pub contents: &'static [ContentsOpportunity],
 }
@@ -89,24 +153,24 @@ pub struct Report {
 impl Report {
     #[must_use]
     pub fn play() -> Self {
-        Self::blank(false, Finishing::Finished)
+        Self::blank(DoorActivity::Play, Finishing::Finished)
     }
 
     pub(crate) fn of_passage() -> Self {
-        Self::blank(true, Finishing::Overrun)
+        Self::blank(DoorActivity::Passing, Finishing::Overrun)
     }
 
-    fn blank(passing: bool, finishing: Finishing) -> Self {
+    fn blank(passing: DoorActivity, finishing: Finishing) -> Self {
         Self {
             passing,
             runs: Set::default(),
             load: None,
-            lines_end: false,
+            lines_end: PassageLineEffects::Continue,
             music: Vec::new(),
             room_sounds: Set::default(),
             her_sound: None,
             finishing,
-            minimap_on: false,
+            minimap_on: PassageMiniMap::Unchanged,
             layer_2: None,
             contents: &[],
         }

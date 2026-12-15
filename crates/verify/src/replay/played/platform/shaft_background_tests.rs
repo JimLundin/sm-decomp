@@ -17,7 +17,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
             .unwrap();
     let fetching = Doors::Passing(Passage {
         phase: Phase::Arriving {
-            placed: true,
+            placed: rooms::doors::ArrivalPlacement::Placed,
             n: WorkFrames::HIGHEST,
         },
         door: Door {

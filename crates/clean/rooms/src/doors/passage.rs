@@ -51,7 +51,9 @@ impl Passage {
     #[must_use]
     pub const fn through(door: Door) -> Self {
         Self {
-            phase: Phase::Quieting { asked: false },
+            phase: Phase::Quieting {
+                asked: SilenceRequest::Unsent,
+            },
             door,
             arrival: None,
             slide_frames: 0,
@@ -103,7 +105,7 @@ pub enum DoorRule {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     Arriving {
-        placed: bool,
+        placed: ArrivalPlacement,
         n: WorkFrames<LAST_ARRIVING>,
     },
     BeforeTheSlide(WorkFrames<LAST_BEFORE_THE_SLIDE>),
@@ -111,12 +113,69 @@ pub enum Phase {
     Darkening(FadeTime),
     Landing(WorkFrames<LAST_LANDING>),
     Music {
-        started: bool,
+        started: ArrivalMusic,
     },
     Quieting {
-        asked: bool,
+        asked: SilenceRequest,
     },
     Squaring,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ArrivalPlacement {
+    Pending,
+    Placed,
+}
+
+impl From<bool> for ArrivalPlacement {
+    fn from(value: bool) -> Self {
+        if value { Self::Placed } else { Self::Pending }
+    }
+}
+
+impl From<ArrivalPlacement> for bool {
+    fn from(value: ArrivalPlacement) -> Self {
+        value == ArrivalPlacement::Placed
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum SilenceRequest {
+    Unsent,
+    Asked,
+}
+
+impl From<bool> for SilenceRequest {
+    fn from(value: bool) -> Self {
+        if value { Self::Asked } else { Self::Unsent }
+    }
+}
+
+impl From<SilenceRequest> for bool {
+    fn from(value: SilenceRequest) -> Self {
+        value == SilenceRequest::Asked
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ArrivalMusic {
+    Waiting,
+    Started,
+}
+
+impl From<bool> for ArrivalMusic {
+    fn from(value: bool) -> Self {
+        if value { Self::Started } else { Self::Waiting }
+    }
+}
+
+impl From<ArrivalMusic> for bool {
+    fn from(value: ArrivalMusic) -> Self {
+        value == ArrivalMusic::Started
+    }
 }
 
 pub const LAST_BEFORE_THE_SLIDE: u16 = 2;
@@ -128,7 +187,7 @@ pub const LAST_LANDING: u16 = 1;
 impl Phase {
     pub const BUILDING: Self = Self::BeforeTheSlide(WorkFrames::constant::<BUILDING_FRAME>());
     pub const CONTENTS_WORK: Self = Self::Arriving {
-        placed: true,
+        placed: ArrivalPlacement::Placed,
         n: WorkFrames::constant::<CONTENTS_WORK_FRAME>(),
     };
     pub const POPULATION_WORK_STARTS: PopulationWorkStarts = const {
@@ -143,7 +202,7 @@ impl Phase {
             Self::BeforeTheSlide(n) => Some(match n.successor() {
                 Some(next) => Self::BeforeTheSlide(next),
                 None => Self::Arriving {
-                    placed: true,
+                    placed: ArrivalPlacement::Placed,
                     n: WorkFrames::LOWEST,
                 },
             }),

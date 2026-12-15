@@ -237,7 +237,7 @@ fn file() -> File {
     toml::from_str(&text).expect("a vector file the test knows every key of")
 }
 
-fn passage_cut(lines_end: bool) -> Report {
+fn passage_cut(lines_end: rooms::doors::PassageLineEffects) -> Report {
     Report {
         lines_end,
         ..Report::play()
@@ -247,8 +247,13 @@ fn passage_cut(lines_end: bool) -> Report {
 fn view_after(setup: Setup, view: RoomView) -> RoomView {
     match setup {
         Setup::ShaftView => after_door_setup(view, DoorRule::ToCeresElevatorShaft),
-        Setup::LinesEnd => after_passage_cut(view, &passage_cut(true)),
-        Setup::LinesHeld => after_passage_cut(view, &passage_cut(false)),
+        Setup::LinesEnd => {
+            after_passage_cut(view, &passage_cut(rooms::doors::PassageLineEffects::End))
+        }
+        Setup::LinesHeld => after_passage_cut(
+            view,
+            &passage_cut(rooms::doors::PassageLineEffects::Continue),
+        ),
         Setup::StartLinesEnd => split_ended(view),
         Setup::RoomLoaded => affine_off(view),
         Setup::ShaftExit => after_door_setup(view, DoorRule::FromCeresElevatorShaft),

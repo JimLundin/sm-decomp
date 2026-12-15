@@ -95,7 +95,10 @@ impl Scenario {
             matches!(
                 state.passage.doors,
                 Doors::Passing(Passage {
-                    phase: Phase::Arriving { placed: false, .. },
+                    phase: Phase::Arriving {
+                        placed: rooms::doors::ArrivalPlacement::Pending,
+                        ..
+                    },
                     ..
                 })
             )

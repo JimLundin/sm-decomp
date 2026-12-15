@@ -150,10 +150,11 @@ impl LoadTurn<'_> {
     }
 
     fn drawn_from(&self, mut random: RandomSequence) -> RandomNumber {
-        if let RoomLoad::Passage { work_starts, .. } = self.load {
-            for _ in 0..work_starts.get() {
-                work_start_draw(&mut random);
-            }
+        let RoomLoad::Passage { work_starts, .. } = self.load else {
+            return random.number;
+        };
+        for _ in 0..work_starts.get() {
+            work_start_draw(&mut random);
         }
         random.number
     }

@@ -46,7 +46,7 @@ pub const fn split_ended(view: RoomView) -> RoomView {
 
 #[must_use]
 pub const fn after_passage_cut(view: RoomView, report: &Report) -> RoomView {
-    if report.lines_end {
+    if matches!(report.lines_end, crate::doors::PassageLineEffects::End) {
         split_ended(view)
     } else {
         view

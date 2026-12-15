@@ -53,11 +53,13 @@ impl FadeTime {
         let Some(before) = self.0.checked_sub(1) else {
             return FadeStage::Start;
         };
-        u16::from(steps)
-            .checked_sub(before)
-            .map_or(FadeStage::End, |left| {
-                NonZeroU16::new(left).map_or(FadeStage::Goal, FadeStage::Toward)
-            })
+        let Some(left) = u16::from(steps).checked_sub(before) else {
+            return FadeStage::End;
+        };
+        let Some(left) = NonZeroU16::new(left) else {
+            return FadeStage::Goal;
+        };
+        FadeStage::Toward(left)
     }
 
     #[must_use]
@@ -67,7 +69,11 @@ impl FadeTime {
 
     #[must_use]
     pub fn next(self, steps: u8) -> Option<Self> {
-        (!self.is_last(steps)).then(|| Self(self.0.saturating_add(1)))
+        if self.is_last(steps) {
+            None
+        } else {
+            Some(Self(self.0.saturating_add(1)))
+        }
     }
 }
 
