@@ -24,13 +24,13 @@ def declared(root: Path) -> FrozenOrderedSet[str]:
 
 
 def mechanisms(root: Path, base: str) -> FrozenList[str]:
-    base = merge_base(root, base)
+    common = merge_base(root, base)
     specs = FrozenOrderedDict(
         (path, (root / path).read_text(encoding="utf-8"))
-        for path in changed_paths(root, base, folder=SPECS)
+        for path in changed_paths(root, common, folder=SPECS)
         if is_spec(path)
     )
-    previous = file_at(root, base, path=LIST)
+    previous = file_at(root, common, path=LIST)
     return findings(
         declared(root),
         text=(root / LIST).read_text(encoding="utf-8"),

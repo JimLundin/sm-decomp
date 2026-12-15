@@ -3,7 +3,12 @@ from itertools import groupby
 from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, tally
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
 from std.record import record
 lazy from std.collections import OrderedSet
 

@@ -1,4 +1,3 @@
-import argparse
 import sys
 from argparse import ArgumentParser
 from functools import partial
@@ -40,7 +39,7 @@ def opened(root: Path) -> Result[Repository, Unrecorded]:
     match repository(str(root)):
         case Ok(repo):
             return Ok(repo)
-        case Err():
+        case _:
             return Err(unopened)
 
 
@@ -89,7 +88,7 @@ def record_figures(
     if appended.returncode != 0:
         step = f"append to {commit[:9]}'s note"
         return Err(Unrecorded(step=step, reason=appended.stderr))
-    if origin and (failed := push_figures(root, attempts=3)) is not None:
+    if origin and (failed := push_figures(root, attempts=3)):
         return Err(failed)
     return Ok(f"recorded {line} for {commit[:9]}")
 
@@ -103,17 +102,17 @@ def commit_of(root: Path, revision: str) -> Result[str, Unrecorded]:
 
 
 def recorded(root: Path, revision: str) -> Result[str, Unrecorded]:
-    match commit_of(root, revision):
+    match resolved := commit_of(root, revision):
         case Ok(commit):
             return opened(root) >> partial(
                 record_figures, commit=commit, measure=measured
             )
-        case Err(unrecorded):
-            return Err(unrecorded)
+        case _:
+            return Err(resolved.error)
 
 
 @final
-class Arguments(argparse.Namespace):
+class Arguments:
     revision: str = "HEAD"
 
 
@@ -130,14 +129,15 @@ def run(arguments: Sequence[str]) -> int:
     try:
         found = recorded(Path.cwd(), parsed.revision)
     except (OSError, RepositoryDataError) as error:
-        print(error, file=sys.stderr)
+        _ = sys.stderr.write(f"{error}\n")
         return 1
     match found:
         case Ok(line):
-            print(line, flush=True)
+            _ = sys.stdout.write(f"{line}\n")
+            _ = sys.stdout.flush()
             return 0
-        case Err(unrecorded):
-            print(unrecorded.message, file=sys.stderr)
+        case _:
+            _ = sys.stderr.write(f"{found.error.message}\n")
             return 1
 
 

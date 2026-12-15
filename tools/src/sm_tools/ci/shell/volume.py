@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -25,7 +26,7 @@ from sm_tools.shell.process import output
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
 type Counts = FrozenOrderedDict[str, int]
-EDGES: FrozenOrderedSet[str] = FrozenOrderedSet(("normal", "build"))
+EDGES: Final = FrozenOrderedSet[str](("normal", "build"))
 
 
 def binary(graph: Graph) -> FrozenList[str]:
@@ -77,12 +78,12 @@ def main() -> int:
         case [revision]:
             earlier = revision
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2
     root = Path(git(".", "rev-parse", "--show-toplevel").stdout.strip())
     scc = pinned_scc(root)
     before = (
         (earlier, at(earlier, root, scc=scc)) if earlier is not None else None
     )
-    print(report(counts(root, scc), before=before), end="")
+    _ = sys.stdout.write(report(counts(root, scc), before=before))
     return 0

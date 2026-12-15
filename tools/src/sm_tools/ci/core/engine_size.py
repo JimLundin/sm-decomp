@@ -3,7 +3,12 @@ from itertools import islice
 from typing import Final, final
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    grouped,
+)
 from std.record import record
 
 SECTION_HEADER_BYTES: Final = 64
@@ -129,13 +134,14 @@ def readelf_symtab_functions(listing: str) -> FrozenList[Function]:
 def with_rust_names(
     found: Sequence[Function], shown: Sequence[str]
 ) -> FrozenList[Function]:
-    return FrozenList(
-        Function(
-            name=item.name,
-            size=item.size,
-            rust=text if text != item.name else None,
-        )
-        for item, text in zip(found, shown, strict=True)
+    return FrozenList(map(demangled_function, found, shown, strict=True))
+
+
+def demangled_function(item: Function, text: str) -> Function:
+    return Function(
+        name=item.name,
+        size=item.size,
+        rust=text if text != item.name else None,
     )
 
 
@@ -146,8 +152,10 @@ def stripped_away(found: Section) -> bool:
 
 def sizes(elf: Elf) -> Sizes:
     removed = FrozenList(item for item in elf.sections if stripped_away(item))
-    dropped = sum(item.file_bytes() for item in removed)
-    dropped += len(removed) * SECTION_HEADER_BYTES
+    dropped = (
+        sum(item.file_bytes() for item in removed)
+        + len(removed) * SECTION_HEADER_BYTES
+    )
     return Sizes(
         file=elf.file_size,
         stripped=max(0, elf.file_size - dropped),
@@ -185,11 +193,11 @@ def by_size(row: tuple[str, int]) -> tuple[int, str]:
 
 
 def by_crate(found: Sequence[Function]) -> FrozenList[tuple[str, int]]:
-    sized: dict[str, int] = {}
-    for item in found:
-        owner = crate_of(item)
-        sized[owner] = sized.get(owner, 0) + item.size
-    return FrozenList(sorted(sized.items(), key=by_size))
+    sizes = (
+        (owner, sum(item.size for item in functions))
+        for owner, functions in grouped(found, by=crate_of).items()
+    )
+    return FrozenList(sorted(sizes, key=by_size))
 
 
 def largest(found: Sequence[Function]) -> FrozenList[Function]:
@@ -197,13 +205,15 @@ def largest(found: Sequence[Function]) -> FrozenList[Function]:
     return FrozenList(ranked[:LISTED])
 
 
+def size_row(name: str, *, before: int, after: int) -> str:
+    return f"| {name} | {before} | {after} | {change(before, after)} |\n"
+
+
 def report(baseline: Sizes, elf: Elf) -> str:
-    current = sizes(elf)
+    current = FrozenOrderedDict(sizes(elf).rows())
     rows = "".join(
-        f"| {name} | {before} | {after} | {change(before, after)} |\n"
-        for (name, before), (_, after) in zip(
-            baseline.rows(), current.rows(), strict=True
-        )
+        size_row(name, before=before, after=current[name])
+        for name, before in baseline.rows()
     )
     crates = "".join(
         f"| {name} | {size} |\n"

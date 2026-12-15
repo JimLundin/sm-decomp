@@ -1,10 +1,10 @@
 from typing import Final
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
-
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
 from sm_tools.repository.shell.cargo_graph import read_graph
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err
 
 GAME: Final = "crates/game/src/state.rs"
 REPLAY: Final = "crates/verify/src/replay.rs"
@@ -202,10 +202,10 @@ After.
 
 
 def inventory(readme: str) -> FrozenList[str]:
-    return FrozenList(
-        found.detail
-        for found in inventory_findings(read_graph(WORKSPACE), readme)
-    )
+    reported = inventory_findings(read_graph(WORKSPACE), readme=readme)
+    if isinstance(reported, Err):
+        raise ValueError(reported.error)
+    return FrozenList(found.detail for found in reported.value)
 
 
 def test_crate_inventory_matches_workspace_member_edges() -> None:
