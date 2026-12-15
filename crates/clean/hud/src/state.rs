@@ -19,6 +19,15 @@ pub enum Selection {
     OneShot(Selectable),
 }
 
+impl From<Option<Selectable>> for Selection {
+    fn from(item: Option<Selectable>) -> Self {
+        match item {
+            Some(item) => Self::Item(item),
+            None => Self::None,
+        }
+    }
+}
+
 impl Selection {
     #[must_use]
     pub const fn item(self) -> Option<Selectable> {

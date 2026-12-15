@@ -172,7 +172,14 @@ fn content() -> Content {
 }
 
 fn step(state: &mut State, frame: FrameInput) -> Result<Vec<Sound>, Fault> {
-    state.step(frame, &Rules::REFERENCE, &content(), &NewGame)
+    state.step(
+        frame,
+        &super::Session {
+            rules: &Rules::REFERENCE,
+            content: &content(),
+        },
+        &NewGame,
+    )
 }
 
 fn power_on(state: &State) -> scenes::boot::PowerOnState {
@@ -357,7 +364,14 @@ fn options_stage(state: &State) -> Option<scenes::options::OptionsStage> {
 }
 
 fn step_with(state: &mut State, frame: FrameInput, save: &Begins) -> Result<Vec<Sound>, Fault> {
-    state.step(frame, &Rules::REFERENCE, &content(), save)
+    state.step(
+        frame,
+        &super::Session {
+            rules: &Rules::REFERENCE,
+            content: &content(),
+        },
+        save,
+    )
 }
 
 #[test]
@@ -824,7 +838,7 @@ fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
     let before = cartridge.clone();
     let hands_on = FrameOfWork::Flight(FlightFrame::HandsOn);
     assert_eq!(
-        cartridge.frame_end(&format, hands_on, true),
+        cartridge.frame_end(&format, hands_on, scenes::cut::CutEnd::Finished),
         Err(Fault::Cartridge(SaveFault::Unencodable(Unencodable(
             ControllerButton::Start
         ))))
@@ -832,5 +846,8 @@ fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
     assert_eq!(cartridge, before, "a refused save changes nothing");
     run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::X);
     cartridge.state.run = Some(run);
-    assert_eq!(cartridge.frame_end(&format, hands_on, true), Ok(()));
+    assert_eq!(
+        cartridge.frame_end(&format, hands_on, scenes::cut::CutEnd::Finished),
+        Ok(())
+    );
 }

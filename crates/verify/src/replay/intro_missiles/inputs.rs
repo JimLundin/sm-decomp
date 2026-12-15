@@ -184,7 +184,7 @@ impl Inputs {
         };
         let turn = input.work.as_ref().map(|work| Turn {
             update: &work.update,
-            eligible: matches!(work.eligible, ShotPermission::Fire),
+            release: matches!(work.eligible, ShotPermission::Fire).into(),
             world: &self.grid,
             contact: &contact,
         });

@@ -183,31 +183,34 @@ impl State {
     pub fn step(
         &mut self,
         end: FrameInput,
-        rules: &Rules,
-        content: &Content,
+        context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Vec<Sound>, Fault> {
-        self.step_report(end, rules, content, answers)
+        self.step_report(end, context, answers)
             .map(|report| report.sounds)
     }
 
     fn step_report(
         &mut self,
         end: FrameInput,
-        rules: &Rules,
-        content: &Content,
+        context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<FrameReport, Fault> {
         let (next, report) = match self {
-            Self::PowerOn(power_on) => power_on::step(*power_on, end, rules, content, answers)?,
+            Self::PowerOn(power_on) => power_on::step(*power_on, end, context, answers)?,
             Self::Screens(screens) => {
-                let (screens, report) = screens.clone().step(end.work, rules, content, answers)?;
+                let (screens, report) = screens.clone().step(end.work, context, answers)?;
                 (Self::Screens(screens), report)
             }
         };
         *self = next;
         Ok(report)
     }
+}
+
+pub struct Session<'a> {
+    pub rules: &'a Rules,
+    pub content: &'a Content,
 }
 
 struct Stepped {

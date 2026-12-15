@@ -29,7 +29,7 @@ pub enum Presentation {
 
 pub struct Turn<'a> {
     pub update: &'a w1::UpdateInput,
-    pub eligible: bool,
+    pub release: w1::MissileRelease,
     pub world: &'a QuietBeamWorld,
     pub contact: &'a dyn Fn(&[w1::MissileCandidate]) -> Option<w1::ShotSlot>,
 }
@@ -91,13 +91,9 @@ pub(super) fn advance(
             point_contacts: 0,
         };
         let prepared = intro_missiles::prepare(
+            content.turn(turn.update, rules, &mut terrain),
             &state.weapons,
-            turn.update,
-            (state.stock, state.selection),
-            turn.eligible,
-            content,
-            rules,
-            &mut terrain,
+            intro_missiles::missile_supply(state.stock, state.selection, turn.release),
         );
         if let Some(fault) = terrain.fault {
             return Err(fault);

@@ -285,6 +285,7 @@ impl CannonInput {
             || matches!(self.previous_new_press, ShootPress::New)
     }
 }
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MissileRelease {
     Allowed,

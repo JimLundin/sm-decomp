@@ -111,17 +111,10 @@ impl SpacedRelease {
 
     pub(super) fn prepare(
         mut self,
-        input: &w1::UpdateInput,
-        (stock, selected): (Stock, Selection),
-        eligible: bool,
-        content: &Content,
-        world: &mut impl w1::World,
+        turn: w1::IntroFightTurn<'_, impl w1::World>,
+        supply: w1::MissileSupply,
     ) -> Prepared {
-        let output = self.turn.continue_release(
-            w1::IntroFightTurn::new(input, &content.model, w1::Rules::REFERENCE, world),
-            &mut self.state,
-            missile_supply(stock, selected, eligible),
-        );
+        let output = self.turn.continue_release(turn, &mut self.state, supply);
         Prepared {
             state: self.state,
             output,
@@ -129,26 +122,38 @@ impl SpacedRelease {
     }
 }
 
-fn missile_supply(stock: Stock, selection: Selection, eligible: bool) -> w1::MissileSupply {
+#[must_use]
+pub const fn missile_supply(
+    stock: Stock,
+    selection: Selection,
+    release: w1::MissileRelease,
+) -> w1::MissileSupply {
     w1::MissileSupply {
-        release: w1::MissileRelease::from(eligible),
+        release,
         selection: w1::MissileSelection::from_selection(selection.item(), selection.one_shot()),
         ammo: stock.count,
     }
 }
 
+impl Content {
+    pub const fn turn<'a, W: w1::World>(
+        &'a self,
+        input: &'a w1::UpdateInput,
+        rules: w1::Rules,
+        world: &'a mut W,
+    ) -> w1::IntroFightTurn<'a, W> {
+        w1::IntroFightTurn::new(input, &self.model, rules, world)
+    }
+}
+
+#[must_use]
 pub fn prepare(
+    turn: w1::IntroFightTurn<'_, impl w1::World>,
     state: &w1::State,
-    input: &w1::UpdateInput,
-    (stock, selection): (Stock, Selection),
-    eligible: bool,
-    content: &Content,
-    rules: w1::Rules,
-    world: &mut impl w1::World,
+    supply: w1::MissileSupply,
 ) -> Prepared {
     let mut state = state.clone();
-    let output = w1::IntroFightTurn::new(input, &content.model, rules, world)
-        .update(&mut state, missile_supply(stock, selection, eligible));
+    let output = turn.update(&mut state, supply);
     Prepared { state, output }
 }
 
@@ -162,18 +167,7 @@ impl Prepared {
         let mut selection = *owners.selection;
         let mut protection = *owners.protection;
         for report in &self.output.events {
-            match report {
-                w1::Event::MissileDebit => {
-                    stock = stock.spent_one().ok_or(Fault::Applicability)?;
-                }
-                w1::Event::ClearSelection => selection = Selection::None,
-                w1::Event::Protection(hold) => protection = hold.0,
-                w1::Event::PendingAimConsumed
-                | w1::Event::PuffRequest { .. }
-                | w1::Event::Trail { .. }
-                | w1::Event::FireSound(_)
-                | w1::Event::ImpactSound(_) => {}
-            }
+            apply_supply(report, &mut stock, &mut selection, &mut protection)?;
         }
         *owners.stock = stock;
         *owners.selection = selection;
@@ -181,6 +175,25 @@ impl Prepared {
         *state = self.state;
         Ok(self.output)
     }
+}
+
+fn apply_supply(
+    report: &w1::Event,
+    stock: &mut Stock,
+    selection: &mut Selection,
+    protection: &mut u16,
+) -> Result<(), Fault> {
+    match report {
+        w1::Event::MissileDebit => *stock = stock.spent_one().ok_or(Fault::Applicability)?,
+        w1::Event::ClearSelection => *selection = Selection::None,
+        w1::Event::Protection(hold) => *protection = hold.0,
+        w1::Event::PendingAimConsumed
+        | w1::Event::PuffRequest { .. }
+        | w1::Event::Trail { .. }
+        | w1::Event::FireSound(_)
+        | w1::Event::ImpactSound(_) => {}
+    }
+    Ok(())
 }
 
 pub fn hit(state: &mut w1::State, slot: w1::ShotSlot, content: &Content) -> bool {

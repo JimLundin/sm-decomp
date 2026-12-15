@@ -102,6 +102,16 @@ pub struct IntroReport {
 }
 
 impl IntroReport {
+    pub fn equipment_changes(&self) -> impl Iterator<Item = Equipment> + '_ {
+        self.events.iter().filter_map(|event| {
+            if let IntroEvent::EquipmentSet(equipment) = event {
+                Some(*equipment)
+            } else {
+                None
+            }
+        })
+    }
+
     #[must_use]
     pub const fn empty() -> Self {
         Self {

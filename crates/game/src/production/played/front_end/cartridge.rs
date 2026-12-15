@@ -1,11 +1,14 @@
-use super::{Answers, Content, Fault, FileStart, FrameInput, FrameReport, Rules, Screen, State};
+use super::{
+    Answers, Content, Fault, FileStart, FrameInput, FrameReport, Rules, Screen, Session, State,
+};
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
-use ::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
+use ::save_files::{BatteryImage, PendingAction, ReadReceipt, RunSnapshot, SaveFilesState};
 use player::appearance::{PulseObservations, SoundsWaiting};
 use save_files::{
     BootReport, ChoiceStage, FileSelectFrame, FrameOfWork, SaveFiles, SaveWork, file_begins,
 };
+use scenes::cut::CutEnd;
 use scenes::file_select::FileSelectStage;
 use scenes::file_select::MenuPhase;
 use shared_random::RandomSequence;
@@ -83,20 +86,11 @@ impl Cartridge {
         &mut self,
         format: &Format,
         frame: FrameOfWork,
-        finished: bool,
+        cut: CutEnd,
     ) -> Result<(), Fault> {
         let mut owner = SaveFiles::new(format.clone(), self.state.clone());
         if self.state.pending != PendingAction::Idle {
-            if finished {
-                if let PendingAction::Choice(_) = self.state.pending {
-                    owner.continue_choice().map(drop)
-                } else {
-                    owner.continue_write()
-                }
-                .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
-                self.state = owner.state;
-            }
-            return Ok(());
+            return self.continue_pending(owner, cut);
         }
         let work = owner
             .frame_of_work(frame)
@@ -104,23 +98,21 @@ impl Cartridge {
         if let (SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
             writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
         }
-        self.state = match (work, finished) {
+        self.state = match (work, cut) {
             (SaveWork::Nothing, _) => return Ok(()),
-            (SaveWork::Inspected(_) | SaveWork::SettingsFollowed, false) => {
+            (SaveWork::Inspected(_) | SaveWork::SettingsFollowed, CutEnd::Unfinished) => {
                 return Err(Fault::CartridgeReceipt);
             }
-            (SaveWork::Inspected(report), true) => {
-                self.files = Set::default();
-                for receipt in report.receipts {
-                    self.files[receipt.slot] = receipt.is_valid();
-                }
+            (SaveWork::Inspected(report), CutEnd::Finished) => {
+                self.files = inspected_files(report.receipts);
                 self.cursor = Some(report.cursor);
                 owner.state
             }
-            (SaveWork::Started(_) | SaveWork::Saved | SaveWork::SettingsFollowed, true) => {
-                owner.state
-            }
-            (SaveWork::Started(_), false) => {
+            (
+                SaveWork::Started(_) | SaveWork::Saved | SaveWork::SettingsFollowed,
+                CutEnd::Finished,
+            ) => owner.state,
+            (SaveWork::Started(_), CutEnd::Unfinished) => {
                 let slot = owner.state.active.ok_or(Fault::CartridgeReceipt)?;
                 let mut first = SaveFiles::new(format.clone(), self.state.clone());
                 first
@@ -128,8 +120,18 @@ impl Cartridge {
                     .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
                 first.state
             }
-            (SaveWork::Saved, false) => self.payload_only(owner.state)?,
+            (SaveWork::Saved, CutEnd::Unfinished) => self.payload_only(owner.state)?,
         };
+        Ok(())
+    }
+
+    fn continue_pending(&mut self, mut owner: SaveFiles<Format>, cut: CutEnd) -> Result<(), Fault> {
+        if !cut.is_unfinished() {
+            owner
+                .complete_pending()
+                .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
+            self.state = owner.state;
+        }
         Ok(())
     }
 
@@ -143,6 +145,14 @@ impl Cartridge {
         saved.pending = PendingAction::Write { slot, pair };
         Ok(saved)
     }
+}
+
+fn inspected_files(receipts: Vec<ReadReceipt>) -> Set<Slot> {
+    let mut files = Set::default();
+    for receipt in receipts {
+        files[receipt.slot] = receipt.is_valid();
+    }
+    files
 }
 
 const fn ahead_of_screen(before: &State) -> Option<FrameOfWork> {
@@ -277,17 +287,23 @@ impl State {
     ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
         let mut save = cartridge.clone();
-        let finished = !matches!(frame.end.work, scenes::menu::FrameEnd::NoneFinished);
-        if finished && let Some(work) = ahead_of_screen(self) {
-            save.frame_end(format, work, true)?;
+        let cut = frame.end.work.cut();
+        if cut == CutEnd::Finished
+            && let Some(work) = ahead_of_screen(self)
+        {
+            save.frame_end(format, work, CutEnd::Finished)?;
         }
         let answers = LiveAnswers {
             cartridge: &save,
             platform: frame.platform,
             pressed: frame.in_flight,
         };
-        let report = next.step_report(frame.end, frame.rules, frame.content, &answers)?;
-        let ran = if finished {
+        let session = Session {
+            rules: frame.rules,
+            content: frame.content,
+        };
+        let report = next.step_report(frame.end, &session, &answers)?;
+        let ran = if !cut.is_unfinished() {
             after_screen(self, &next)
         } else if reports_at_its_end(self) {
             let mut ahead = self.clone();
@@ -295,13 +311,13 @@ impl State {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
                 ..frame.end
             };
-            ahead.step(ending, frame.rules, frame.content, &answers)?;
+            ahead.step(ending, &session, &answers)?;
             after_screen(self, &ahead)
         } else {
             None
         };
         if let Some(work) = ran {
-            save.frame_end(format, work, finished)?;
+            save.frame_end(format, work, cut)?;
         }
         *self = next;
         *cartridge = save;
