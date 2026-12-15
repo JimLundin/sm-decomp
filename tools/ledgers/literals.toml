@@ -69,8 +69,7 @@
 
 ["crates/game/src/production/played/room_bg1.rs"]
 "const BLOCK_PIXEL_SHIFT" = { "4" = 1 }
-"impl super::State::fn prepare_bg1" = { "15" = 1, "16" = 1 }
-"impl super::State::fn start_horizontal_bg1" = { "16" = 1 }
+"fn edge" = { "15" = 1, "16" = 1 }
 
 ["crates/game/src/production/played/room_tiles.rs"]
 "impl ShaftBackground::fn install_background" = { "0x0338" = 1, "0x184e" = 1, "0x420" = 1, "0x4800" = 1, "0x5000" = 1, "0x5880" = 1, "0x5be0" = 1, "0x6000" = 2 }
