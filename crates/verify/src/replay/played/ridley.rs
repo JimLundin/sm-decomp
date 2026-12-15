@@ -46,7 +46,8 @@ pub(crate) fn expected_swish(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<Observation, Outcome> {
-    let added = super::screens::Queues::read(previous)?.added(current, false)?;
+    let added = super::screens::Queues::read(previous)?
+        .added(current, super::screens::SoundQueues::Common)?;
     Ok(swish_field(i64::from(added.contains(&[3, 0x21, 0]))))
 }
 

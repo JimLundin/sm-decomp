@@ -85,7 +85,7 @@ pub(crate) fn play(
     let mut run = Run::begin(rom, &previous, rows, row)?;
     run.compare_carried_hardware(&previous, 0)?;
     let mut held = 0;
-    let mut booting = true;
+    let mut previous_mode = front_end::ModeKind::PowerOn;
     let mut began = previous.clone();
     for cut in 1..=end {
         let current = rows.record(cut)?;
@@ -98,9 +98,9 @@ pub(crate) fn play(
             Err(outcome) => return Ok(report(held, Stop::At(outcome))),
         };
         rows.lag_work(cut, &current, work);
-        let expected = screens::expected_mode(&current.wram, booting)
+        let expected = screens::expected_mode(&current.wram, previous_mode)
             .map_err(|outcome| super::at(cut, outcome))?;
-        booting = expected == front_end::ModeKind::PowerOn;
+        previous_mode = expected;
         if expected != owner {
             return Ok(report(
                 held,
@@ -356,8 +356,11 @@ impl Run {
             front_end::State::Screens(_) => screens::finished_frames(
                 previous,
                 record,
-                finished,
-                self.extra_finished.binary_search(&cut).is_ok(),
+                if self.extra_finished.binary_search(&cut).is_ok() {
+                    screens::Completion::Extra
+                } else {
+                    screens::Completion::Native
+                },
             )
             .map_err(|outcome| super::at(cut, outcome))?,
         };
@@ -574,14 +577,19 @@ impl Run {
         {
             return Err(data_failure(Some(cut), "played pad alignment"));
         }
-        let discovery_selected = matches!(after.screen, front_end::Screen::Intro(_))
-            && super::intro::delivery::discovery_selected(&record.wram)?;
+        let sound_queues = if matches!(after.screen, front_end::Screen::Intro(_))
+            && super::intro::delivery::discovery_selected(&record.wram)?
+        {
+            screens::SoundQueues::Discovery
+        } else {
+            screens::SoundQueues::Common
+        };
         let asked = match (finished, &self.queues) {
             (true, Some(queues)) => {
                 let mut played = std::mem::take(&mut self.sounds);
                 played.sort_unstable();
                 let expected = queues
-                    .added(record, discovery_selected)
+                    .added(record, sound_queues)
                     .map_err(|outcome| super::at(cut, outcome))?;
                 self.queues =
                     Some(Queues::read(record).map_err(|outcome| super::at(cut, outcome))?);
@@ -589,8 +597,8 @@ impl Run {
             }
             (false, _) | (true, None) => None,
         };
-        let mut pairs = screens::compared(record, after, finished, asked)
-            .map_err(|outcome| super::at(cut, outcome))?;
+        let mut pairs =
+            screens::compared(record, after, asked).map_err(|outcome| super::at(cut, outcome))?;
         if let front_end::Screen::Intro(intro) = &after.screen {
             let scene = self.compare_intro(
                 IntroFrame {

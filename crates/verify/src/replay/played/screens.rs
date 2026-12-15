@@ -74,6 +74,7 @@ const RING: usize = 16;
 const MUSIC: u8 = 0;
 const SILENCE: u16 = 0;
 
+#[derive(Clone, Copy)]
 struct Library {
     tag: u8,
     end: usize,
@@ -86,19 +87,23 @@ pub(crate) fn pressed(controller: Controller) -> Set<ControllerButton> {
         .collect()
 }
 
+pub(crate) enum Completion {
+    Native,
+    Extra,
+}
+
 pub(crate) fn finished_frames(
     previous: &FrameRecord,
     current: &FrameRecord,
-    finished: bool,
-    extra_finished: bool,
+    completion: Completion,
 ) -> Result<u16, Outcome> {
     let interrupts = word(&current.wram, source::NMI_FRAME_COUNTER_INCLUDING_LAG)?.wrapping_sub(
         word(&previous.wram, source::NMI_FRAME_COUNTER_INCLUDING_LAG)?,
     );
-    match (finished, interrupts, extra_finished) {
-        (false, 0..=2, false) => Ok(0),
-        (true, 1 | 2, false) => Ok(1),
-        (true, 2, true) => Ok(2),
+    match (super::finished(current), interrupts, completion) {
+        (false, 0..=2, Completion::Native) => Ok(0),
+        (true, 1 | 2, Completion::Native) => Ok(1),
+        (true, 2, Completion::Extra) => Ok(2),
         _ => Err(data_failure(None, "played frames finished in the interval")),
     }
 }
@@ -174,7 +179,7 @@ impl Queues {
 
     pub(crate) fn effects_added(&self, record: &FrameRecord) -> Result<Vec<[u8; 3]>, Outcome> {
         Ok(self
-            .added(record, false)?
+            .added(record, SoundQueues::Common)?
             .into_iter()
             .filter(|sound| sound[0] != MUSIC)
             .collect())
@@ -183,39 +188,51 @@ impl Queues {
     pub(crate) fn added(
         &self,
         record: &FrameRecord,
-        discovery: bool,
+        queues: SoundQueues,
     ) -> Result<Vec<[u8; 3]>, Outcome> {
-        let bad = || data_failure(None, "played sound queues");
         let now = Self::read(record)?;
-        let mut added: Vec<[u8; 3]> = now
+        let music = now
             .music
             .iter()
             .zip(self.music)
             .filter(|&(&entry, before)| entry != 0 && entry != before)
-            .map(|(&entry, _)| code(MUSIC, entry))
-            .collect();
-        for ((library, before), after) in [LIBRARY_ONE, LIBRARY_TWO, LIBRARY_THREE]
-            .iter()
+            .map(|(&entry, _)| Ok(code(MUSIC, entry)));
+        let effects = [LIBRARY_ONE, LIBRARY_TWO, LIBRARY_THREE]
+            .into_iter()
             .zip(self.ends)
             .zip(now.ends)
-        {
-            if library.tag == LIBRARY_TWO.tag && !discovery {
-                continue;
-            }
-            let count = usize::from(after.wrapping_sub(before)) % RING;
-            for step in 0..count {
-                let slot = usize::from(before).wrapping_add(step) % RING;
-                let entry = record
-                    .wram
-                    .get(library.entries.wrapping_add(slot))
-                    .copied()
-                    .ok_or_else(bad)?;
-                added.push(code(library.tag, u16::from(entry)));
-            }
-        }
+            .filter(|((library, _), _)| {
+                library.tag != LIBRARY_TWO.tag || queues == SoundQueues::Discovery
+            })
+            .flat_map(|((library, before), after)| queue_entries(record, library, before, after));
+        let mut added = music.chain(effects).collect::<Result<Vec<_>, _>>()?;
         added.sort_unstable();
         Ok(added)
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SoundQueues {
+    Common,
+    Discovery,
+}
+
+fn queue_entries(
+    record: &FrameRecord,
+    library: Library,
+    before: u8,
+    after: u8,
+) -> impl Iterator<Item = Result<[u8; 3], Outcome>> {
+    let count = usize::from(after.wrapping_sub(before)) % RING;
+    (0..count).map(move |step| {
+        let slot = usize::from(before).wrapping_add(step) % RING;
+        let entry = record
+            .wram
+            .get(library.entries.wrapping_add(slot))
+            .copied()
+            .ok_or_else(|| data_failure(None, "played sound queues"))?;
+        Ok(code(library.tag, u16::from(entry)))
+    })
 }
 
 const fn code(queue: u8, number: u16) -> [u8; 3] {
@@ -290,14 +307,14 @@ pub(crate) struct Asked {
     pub(crate) played: Vec<[u8; 3]>,
 }
 
-pub(crate) fn expected_mode(wram: &[u8], before_title: bool) -> Result<ModeKind, Outcome> {
+pub(crate) fn expected_mode(wram: &[u8], previous: ModeKind) -> Result<ModeKind, Outcome> {
     let mode = match word(wram, GAME_STATE)? {
         TITLE => ModeKind::Title,
         FILE_SELECT => ModeKind::FileSelect,
         OPTIONS => ModeKind::Options,
         INTRO if super::flight::starts(wram)? => ModeKind::FlightToCeres,
         INTRO => ModeKind::Intro,
-        _ if before_title => ModeKind::PowerOn,
+        _ if previous == ModeKind::PowerOn => ModeKind::PowerOn,
         _ => return Err(data_failure(None, "recorded front-end mode")),
     };
     Ok(mode)
@@ -306,7 +323,6 @@ pub(crate) fn expected_mode(wram: &[u8], before_title: bool) -> Result<ModeKind,
 pub(crate) fn compared(
     record: &FrameRecord,
     screens: &Screens,
-    finished: bool,
     asked: Option<Asked>,
 ) -> Result<Pairs, Outcome> {
     let wram = &record.wram;
@@ -338,7 +354,7 @@ pub(crate) fn compared(
             i64::from(countdown.get()),
         );
     }
-    if !finished {
+    if !super::finished(record) {
         return Ok(pairs);
     }
     pairs.push(
