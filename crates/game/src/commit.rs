@@ -22,7 +22,7 @@ impl Video {
         self.upload_cgram();
     }
 
-    pub(crate) fn publish_oam(&mut self, publication: rooms::doors::PassagePublication) {
+    pub(crate) const fn publish_oam(&mut self, publication: rooms::doors::PassagePublication) {
         if publication.publishes() {
             self.upload_oam();
         }
