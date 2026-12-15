@@ -1,5 +1,5 @@
 use crate::discovery::state::{
-    BabyMotion, DiscoveryOrder, Hatchling, RoomPoint, RoomPointParts, Slime, Speed,
+    BabyMotion, DiscoveryOrder, DiscoveryState, Hatchling, RoomPoint, RoomPointParts, Slime, Speed,
 };
 use types::Pair;
 
@@ -12,43 +12,43 @@ pub enum BabyCall {
     Sheds(RoomPoint),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HatchRelease {
+    Inside,
+    Released,
+}
+
 pub fn turn(
-    baby: &mut Hatchling,
-    order: &mut DiscoveryOrder,
-    released: bool,
+    state: &mut DiscoveryState,
+    release: HatchRelease,
     samus: Pair<i32>,
     rules: &Rules,
 ) -> BabyCall {
+    let Some(baby) = &mut state.baby else {
+        return BabyCall::Silent;
+    };
     match baby.motion {
-        BabyMotion::Inside => {
-            emerge(baby, released);
+        BabyMotion::Inside if release == HatchRelease::Released => {
+            baby.motion = BabyMotion::Rising {
+                vertical: Speed::STILL,
+                slime: Slime::Clinging,
+            };
             BabyCall::Silent
         }
-        BabyMotion::Rising { vertical, slime } => rise(baby, vertical, slime, samus.y, rules),
+        BabyMotion::Inside => BabyCall::Silent,
+        BabyMotion::Rising { .. } => rise(baby, samus.y, rules),
         BabyMotion::Hovering { left } => {
-            hover(baby, left);
+            baby.motion = hover(left);
             BabyCall::Silent
         }
-        BabyMotion::Following { velocity, cry } => follow(baby, order, velocity, cry, samus, rules),
+        BabyMotion::Following { .. } => follow(baby, &mut state.order, samus, rules),
     }
 }
 
-const fn emerge(baby: &mut Hatchling, released: bool) {
-    if released {
-        baby.motion = BabyMotion::Rising {
-            vertical: Speed::STILL,
-            slime: Slime::Clinging,
-        };
-    }
-}
-
-fn rise(
-    baby: &mut Hatchling,
-    vertical: Speed,
-    slime: Slime,
-    samus_y: i32,
-    rules: &Rules,
-) -> BabyCall {
+fn rise(baby: &mut Hatchling, samus_y: i32, rules: &Rules) -> BabyCall {
+    let BabyMotion::Rising { vertical, slime } = baby.motion else {
+        return BabyCall::Silent;
+    };
     let sheds = slime == Slime::Clinging && baby.place.y.whole() == rules.shed_y;
     let call = if sheds {
         BabyCall::Sheds(baby.place.snapped())
@@ -71,9 +71,9 @@ fn rise(
     call
 }
 
-const fn hover(baby: &mut Hatchling, left: u8) {
+const fn hover(left: u8) -> BabyMotion {
     let left = left.saturating_sub(1);
-    baby.motion = if left == 0 {
+    if left == 0 {
         BabyMotion::Following {
             velocity: Pair {
                 x: Speed::STILL,
@@ -83,17 +83,18 @@ const fn hover(baby: &mut Hatchling, left: u8) {
         }
     } else {
         BabyMotion::Hovering { left }
-    };
+    }
 }
 
 fn follow(
     baby: &mut Hatchling,
     order: &mut DiscoveryOrder,
-    velocity: Pair<Speed>,
-    cry: u8,
     samus: Pair<i32>,
     rules: &Rules,
 ) -> BabyCall {
+    let BabyMotion::Following { velocity, cry } = baby.motion else {
+        return BabyCall::Silent;
+    };
     let goal_height = samus.y.saturating_sub(rules.follow_height);
     let (x, vx) = rules.follow.x.toward(samus.x, baby.place.x, velocity.x);
     let (y, vy) = rules.follow.y.toward(goal_height, baby.place.y, velocity.y);

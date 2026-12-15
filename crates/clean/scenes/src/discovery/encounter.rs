@@ -3,10 +3,10 @@ use crate::discovery::state::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, H
 use crate::intro::{DiscoveryReply, DiscoveryRequest};
 use types::Pair;
 
-use crate::discovery::baby::{self, BabyCall};
+use crate::discovery::baby::{self, BabyCall, HatchRelease};
 use crate::discovery::drawing::{self, DiscoveryDrawing, PictureGroup, Publication};
 use crate::discovery::egg::{self, EggTurn};
-use crate::discovery::room::DiscoveryRoom;
+use crate::discovery::room::{DiscoveryRoom, RoomView};
 use crate::discovery::rules::Rules;
 use crate::discovery::scene::{DiscoveryScene, SoundOffer};
 use crate::discovery::{pulse, shell, slime};
@@ -60,18 +60,20 @@ impl Encounter {
         let mut report = DiscoveryReport {
             sounds: Vec::new(),
             reply: DiscoveryReply::Playing,
-            picture: Publication::Unpublished,
+            picture: match cut {
+                CutEnd::Finished => Publication::Empty,
+                CutEnd::Unfinished => Publication::Unpublished,
+            },
         };
-        if let Some(view) = view {
-            if request == Some(DiscoveryRequest::FinishDiscovery) {
-                hide(state);
-            } else {
-                self.finished_frame(state, view.centre, &mut report);
-            }
-            report.picture = self.publish(state, room, view.scroll);
-        } else if cut == CutEnd::Finished {
-            report.picture = Publication::Empty;
+        let Some(RoomView { centre, scroll }) = view else {
+            return Ok(report);
+        };
+        if request == Some(DiscoveryRequest::FinishDiscovery) {
+            *state = DiscoveryState::dormant();
+        } else {
+            self.finished_frame(state, centre, &mut report);
         }
+        report.picture = self.publish(state, room, scroll);
         Ok(report)
     }
 
@@ -139,16 +141,21 @@ impl Encounter {
             report.sounds.push(scene.hatch_sound);
         }
         shell::fly(&mut state.fragments, &scene.fragments, rules.floor_y);
-        if let Some(hatchling) = &mut state.baby {
-            let released = shown == Some(scene.shell.release_at);
-            match baby::turn(hatchling, &mut state.order, released, samus, rules) {
-                BabyCall::Silent => {}
-                BabyCall::Cries => report.sounds.push(scene.cry_sound),
-                BabyCall::Sheds(anchor) => {
-                    state.droplets = slime::shed(&scene.droplets, anchor);
-                    report.sounds.push(scene.cry_sound);
-                }
+        let release = if shown == Some(scene.shell.release_at) {
+            HatchRelease::Released
+        } else {
+            HatchRelease::Inside
+        };
+        let call = baby::turn(state, release, samus, rules);
+        match call {
+            BabyCall::Silent => {}
+            BabyCall::Cries => report.sounds.push(scene.cry_sound),
+            BabyCall::Sheds(anchor) => {
+                state.droplets = slime::shed(&scene.droplets, anchor);
+                report.sounds.push(scene.cry_sound);
             }
+        }
+        if let Some(hatchling) = &mut state.baby {
             hatchling.pulse = pulse::advanced(hatchling.pulse, &scene.baby);
         }
         slime::fall(
@@ -161,8 +168,4 @@ impl Encounter {
             report.reply = DiscoveryReply::ReadyForPageThree;
         }
     }
-}
-
-fn hide(state: &mut DiscoveryState) {
-    *state = DiscoveryState::dormant();
 }
