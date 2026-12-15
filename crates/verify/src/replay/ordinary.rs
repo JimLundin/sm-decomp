@@ -54,7 +54,7 @@ pub(crate) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, O
     let time_stopped = word(after, 0x0a78)? != 0;
     let lead_set = if changed { Some(lead(after)?) } else { None };
     Ok(CameraFrame {
-        time_stopped,
+        time: time_stopped.into(),
         lead_set,
     })
 }

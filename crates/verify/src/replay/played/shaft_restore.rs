@@ -1,5 +1,5 @@
 use super::{Run, shaft_native::ElevatorLock};
-use super::{appearance, ordinary, movement, open_rows, read_lock, seed_controller};
+use super::{appearance, movement, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::result::Outcome;
 use actors::ceres::{MountedVent, ShaftOverlay, ShaftRotation, TiltTrack, VentDrawOffset};
 use canonical::{from_bytes, to_bytes};
