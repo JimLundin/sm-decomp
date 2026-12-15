@@ -521,7 +521,11 @@ fn run(sample: &SampleScene, vector: &Vector) {
         SubtitleChoice::EnglishOnly
     };
     let mut state = state(&vector.before);
-    let report = scenes::zebes::step(&mut state, &scene, rules, subtitles, FrameAdvance::Finished);
+    let report = scenes::zebes::step(
+        &mut state,
+        &scene,
+        FrameAdvance::Finished { rules, subtitles },
+    );
     check_state(&vector.id, &vector.after, &state);
     check_sprites(&vector.id, &report, &state, &scene);
     assert_eq!(
@@ -562,8 +566,11 @@ fn fly(subtitles: SubtitleChoice, rules: Rules) -> (Vec<String>, Vec<ZebesReport
     let mut stages = Vec::new();
     let mut reports = Vec::new();
     for _ in 0..20_000 {
-        let report =
-            scenes::zebes::step(&mut state, &scene, rules, subtitles, FrameAdvance::Finished);
+        let report = scenes::zebes::step(
+            &mut state,
+            &scene,
+            FrameAdvance::Finished { rules, subtitles },
+        );
         stages.push(stage_fields(state.stage).0);
         reports.push(report);
         if stages.iter().rev().take(3).all(|name| name == "Complete") {
@@ -655,16 +662,15 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
         let published = scenes::zebes::step(
             &mut state,
             &scene,
-            Rules::PLANET_REFERENCE,
-            subtitles,
-            FrameAdvance::Finished,
+            FrameAdvance::Finished {
+                rules: Rules::PLANET_REFERENCE,
+                subtitles,
+            },
         );
         let before = state;
         let lag = scenes::zebes::step(
             &mut state,
             &next_pack,
-            Rules::PLANET_REFERENCE,
-            subtitles,
             FrameAdvance::BorrowedLag(&published.picture),
         );
         assert_eq!(state, before);
@@ -675,9 +681,10 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
     let finished = scenes::zebes::step(
         &mut state,
         &next_pack,
-        Rules::PLANET_REFERENCE,
-        subtitles,
-        FrameAdvance::Finished,
+        FrameAdvance::Finished {
+            rules: Rules::PLANET_REFERENCE,
+            subtitles,
+        },
     );
     assert_eq!(finished.picture.origin, next_pack.pages.ship_origin);
     assert_eq!(

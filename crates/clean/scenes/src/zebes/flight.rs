@@ -7,20 +7,17 @@ use crate::zebes::{approach, caption, handoff, hold, reveal, slide};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameAdvance<'a> {
-    Finished,
+    Finished {
+        rules: Rules,
+        subtitles: SubtitleChoice,
+    },
     BorrowedLag(&'a ZebesPublication),
 }
 
 #[must_use]
-pub fn step(
-    state: &mut ZebesState,
-    scene: &ZebesScene,
-    rules: Rules,
-    subtitles: SubtitleChoice,
-    advance: FrameAdvance<'_>,
-) -> ZebesReport {
+pub fn step(state: &mut ZebesState, scene: &ZebesScene, advance: FrameAdvance<'_>) -> ZebesReport {
     match advance {
-        FrameAdvance::Finished => {
+        FrameAdvance::Finished { rules, subtitles } => {
             let requests = finish_frame(state, scene, rules, subtitles);
             ZebesReport {
                 picture: report::publish(state, scene),
