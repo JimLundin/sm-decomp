@@ -319,9 +319,7 @@ fn record_words(
             }
             WarningPalette::English => {
                 assert_eq!(write.palette.number(), 5);
-                let [letter] = write.cells else {
-                    panic!("expected one letter")
-                };
+                let [letter] = <&[_; 1]>::try_from(write.cells).expect("expected one letter");
                 let name = glyph_names[usize::from(letter.glyph.picture.index())];
                 assert_eq!(letter.glyph, Look::unflipped(letter.glyph.picture));
                 row.glyph = Some(GlyphRow(letter.cell.x, letter.cell.y, name.to_owned()));
@@ -489,7 +487,12 @@ impl ScheduleVector {
                 .map(|run| run.into_iter().cloned().collect())
                 .collect(),
         };
-        (actual != self.after)
-            .then(|| format!("{}: expected {:?}, got {actual:?}", self.id, self.after))
+        if actual == self.after {
+            return None;
+        }
+        Some(format!(
+            "{}: expected {:?}, got {actual:?}",
+            self.id, self.after
+        ))
     }
 }

@@ -58,7 +58,12 @@ impl FadeStepsVector {
         let actual = StepsRow {
             steps: FadeSteps::taken(fade).steps(),
         };
-        (actual != self.after)
-            .then(|| format!("{}: expected {:?}, got {actual:?}", self.id, self.after))
+        if actual == self.after {
+            return None;
+        }
+        Some(format!(
+            "{}: expected {:?}, got {actual:?}",
+            self.id, self.after
+        ))
     }
 }

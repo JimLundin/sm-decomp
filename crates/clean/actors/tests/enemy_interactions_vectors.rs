@@ -1,5 +1,7 @@
 use serde::Deserialize;
 
+mod flag;
+
 mod interactions {
     pub mod composition;
     pub mod shaft;
