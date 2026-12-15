@@ -35,4 +35,6 @@ runs:
           cargo-${{ inputs.cache }}-sccache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-
     - name: Start sccache with a job-wide temporary directory
       shell: bash
-      run: TMPDIR="$RUNNER_TEMP" sccache --start-server
+      env:
+        TMPDIR: ${{ runner.temp }}
+      run: sccache --start-server
