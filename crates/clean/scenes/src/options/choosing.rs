@@ -1,3 +1,4 @@
+use crate::options::OptionsState;
 use crate::options::stage::{DissolveCursor, OptionsItem, OptionsStage, WayOut};
 use types::options::{FileBegins, Language, Settings};
 
@@ -7,12 +8,14 @@ use crate::options::dissolve;
 use types::Set;
 
 pub fn choose(
-    cursor: OptionsItem,
+    state: &mut OptionsState,
     actions: Set<MenuAction>,
     begins: FileBegins,
-    settings: &mut Settings,
     sounds: &mut Vec<MenuSound>,
 ) -> OptionsStage {
+    let OptionsStage::Choosing(cursor) = state.stage else {
+        return state.stage;
+    };
     let cursor = cursor::moved(cursor, actions, sounds);
     if actions[MenuAction::Back] {
         return OptionsStage::Returning(cursor);
@@ -23,7 +26,9 @@ pub fn choose(
     sounds.push(MenuSound::Selected);
     match cursor {
         OptionsItem::StartGame => start_game(begins),
-        OptionsItem::EnglishText | OptionsItem::JapaneseText => switch_language(settings),
+        OptionsItem::EnglishText | OptionsItem::JapaneseText => {
+            switch_language(&mut state.settings)
+        }
         OptionsItem::ControllerSettings => dissolve::start(DissolveCursor::ControllerSettings),
         OptionsItem::SpecialSettings => dissolve::start(DissolveCursor::SpecialSettings),
     }
