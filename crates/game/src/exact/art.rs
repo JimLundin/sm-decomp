@@ -1,41 +1,8 @@
-use data::assets::art::{BackgroundPriority, Cell, TILE_SIDE, Tile, TileSheet};
-#[cfg(test)]
-use data::level::AxisFlip;
-
-#[cfg(test)]
-use data::assets::art::{PaletteRow, TileRef};
-
-const TILE_BITS: u16 = 0x03FF;
-const PALETTE_SHIFT: u16 = 10;
-const PALETTE_BITS: u16 = 0x07;
-const PRIORITY_BIT: u16 = 0x2000;
-const FLIP_X_BIT: u16 = 0x4000;
-const FLIP_Y_BIT: u16 = 0x8000;
+use data::assets::art::{Cell, TILE_SIDE, Tile, TileSheet};
 
 #[must_use]
 pub const fn cell_word(cell: Cell) -> u16 {
-    let palette = u16::from_le_bytes([cell.palette.0, 0]) & PALETTE_BITS;
-    let priority = matches!(cell.priority, BackgroundPriority::Front);
-    let flip_x = cell.flip_x.reversed();
-    let flip_y = cell.flip_y.reversed();
-    (cell.tile.0 & TILE_BITS)
-        | (palette << PALETTE_SHIFT)
-        | if priority { PRIORITY_BIT } else { 0 }
-        | if flip_x { FLIP_X_BIT } else { 0 }
-        | if flip_y { FLIP_Y_BIT } else { 0 }
-}
-
-#[cfg(test)]
-#[must_use]
-pub(super) const fn test_cell(word: u16) -> Cell {
-    let [palette, _] = ((word >> PALETTE_SHIFT) & PALETTE_BITS).to_le_bytes();
-    Cell {
-        tile: TileRef(word & TILE_BITS),
-        palette: PaletteRow(palette),
-        priority: BackgroundPriority::from_mask(word & PRIORITY_BIT),
-        flip_x: AxisFlip::from_mask(word & FLIP_X_BIT),
-        flip_y: AxisFlip::from_mask(word & FLIP_Y_BIT),
-    }
+    cell.tilemap_word()
 }
 
 const TILE_BYTES: usize = 32;

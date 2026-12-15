@@ -1,24 +1,7 @@
-use data::assets::art::{
-    BackgroundPriority, Cell, Colour, PaletteRow, TILE_SIDE, Tile, TileRef, TileSheet,
-};
-use data::level::AxisFlip;
-
-const TILE_BITS: u16 = 0x03FF;
-const PALETTE_SHIFT: u16 = 10;
-const PALETTE_BITS: u16 = 0x07;
-const PRIORITY_BIT: u16 = 0x2000;
-const FLIP_X_BIT: u16 = 0x4000;
-const FLIP_Y_BIT: u16 = 0x8000;
+use data::assets::art::{Cell, Colour, TILE_SIDE, Tile, TileSheet};
 
 pub const fn cell(word: u16) -> Cell {
-    let [palette, _] = ((word >> PALETTE_SHIFT) & PALETTE_BITS).to_le_bytes();
-    Cell {
-        tile: TileRef(word & TILE_BITS),
-        palette: PaletteRow(palette),
-        priority: BackgroundPriority::from_mask(word & PRIORITY_BIT),
-        flip_x: AxisFlip::from_mask(word & FLIP_X_BIT),
-        flip_y: AxisFlip::from_mask(word & FLIP_Y_BIT),
-    }
+    Cell::from_tilemap_word(word)
 }
 
 pub fn words<const N: usize>(bytes: &[u8]) -> Option<[u16; N]> {

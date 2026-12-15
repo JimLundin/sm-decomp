@@ -4,7 +4,7 @@ use crate::state::video::{BBusRegister, ColumnUpload, DmaControl, RowUpload};
 const RIGHT_HALF: u16 = 0x40;
 
 fn entry(word: u16) -> Cell {
-    crate::exact::art::test_cell(word)
+    data::assets::art::Cell::from_tilemap_word(word)
 }
 
 fn column(first: u16, wrapped: u16) -> ColumnUpload {

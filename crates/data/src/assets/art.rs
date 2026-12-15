@@ -101,7 +101,39 @@ impl BackgroundPriority {
 
 types::stored_choice!(BackgroundPriority, false => Behind, true => Front);
 
+const TILE_BITS: u16 = 0x03FF;
+const PALETTE_SHIFT: u16 = 10;
+const PALETTE_BITS: u16 = 0x07;
+const PRIORITY_BIT: u16 = 0x2000;
+const FLIP_X_BIT: u16 = 0x4000;
+const FLIP_Y_BIT: u16 = 0x8000;
+
 impl Cell {
+    #[must_use]
+    pub const fn from_tilemap_word(word: u16) -> Self {
+        let [palette, _] = ((word >> PALETTE_SHIFT) & PALETTE_BITS).to_le_bytes();
+        Self {
+            tile: TileRef(word & TILE_BITS),
+            palette: PaletteRow(palette),
+            priority: BackgroundPriority::from_mask(word & PRIORITY_BIT),
+            flip_x: AxisFlip::from_mask(word & FLIP_X_BIT),
+            flip_y: AxisFlip::from_mask(word & FLIP_Y_BIT),
+        }
+    }
+
+    #[must_use]
+    pub const fn tilemap_word(self) -> u16 {
+        let palette = u16::from_le_bytes([self.palette.0, 0]) & PALETTE_BITS;
+        let priority = matches!(self.priority, BackgroundPriority::Front);
+        let flip_x = self.flip_x.reversed();
+        let flip_y = self.flip_y.reversed();
+        (self.tile.0 & TILE_BITS)
+            | (palette << PALETTE_SHIFT)
+            | if priority { PRIORITY_BIT } else { 0 }
+            | if flip_x { FLIP_X_BIT } else { 0 }
+            | if flip_y { FLIP_Y_BIT } else { 0 }
+    }
+
     #[must_use]
     pub const fn from_look(
         look: types::Look,
