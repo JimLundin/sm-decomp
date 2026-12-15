@@ -322,7 +322,7 @@ pub(crate) fn through(
         if let Err(outcome) = compared {
             return Ok((held, Stop::At(super::at(cut, outcome))));
         }
-        controller = controller.read(current.pad.0, super::polled(&current));
+        controller = controller.read(&current);
         if let flight::Stage::Arrival(brightness) = run.journey.stage {
             let entry = ArrivalEntry {
                 brightness,

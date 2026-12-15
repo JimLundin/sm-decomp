@@ -32,8 +32,9 @@ impl Controller {
         Ok(())
     }
 
-    pub(crate) const fn read(self, pad: u16, polled: bool) -> Self {
-        if polled {
+    pub(crate) const fn read(self, record: &FrameRecord) -> Self {
+        if polled(record) {
+            let pad = record.pad.0;
             Self {
                 held: pad,
                 pressed: pad & !self.held,
@@ -119,9 +120,15 @@ pub(crate) fn door_enemy_tiles(
     use game::production::played::passage::EnemyTileTransfer;
     let ready = |record: &FrameRecord| {
         matches!(record.cut, Cut::NmiReturn(nmi) if matches!(nmi.interrupted_pc, 0x0082_e02c..=0x0082_e02f))
-            && word(&record.wram, source::ROOM_PTR).is_ok_and(|room| room == 0xe0b5)
-            && word(&record.wram, source::DOOR_VRAM_UPDATE_DEST).is_ok_and(|at| at == 0x6d00)
-            && word(&record.wram, source::DOOR_VRAM_UPDATE_SIZE).is_ok_and(|size| size == 0x0600)
+            && matches!(word(&record.wram, source::ROOM_PTR), Ok(0xe0b5))
+            && matches!(
+                word(&record.wram, source::DOOR_VRAM_UPDATE_DEST),
+                Ok(0x6d00)
+            )
+            && matches!(
+                word(&record.wram, source::DOOR_VRAM_UPDATE_SIZE),
+                Ok(0x0600)
+            )
     };
     if ready(current) && !ready(previous) {
         EnemyTileTransfer::Published
@@ -131,11 +138,11 @@ pub(crate) fn door_enemy_tiles(
 }
 
 pub(crate) fn fetching_contents(doors: &Doors) -> bool {
-    arriving(doors).is_some_and(|n| n.successor() == Some(WorkFrames::HIGHEST))
+    matches!(arriving(doors), Some(n) if n.successor() == Some(WorkFrames::HIGHEST))
 }
 
 pub(crate) fn fetch_under_way(doors: &Doors) -> bool {
-    arriving(doors).is_some_and(|n| n != WorkFrames::LOWEST)
+    matches!(arriving(doors), Some(n) if n != WorkFrames::LOWEST)
 }
 
 const fn arriving(doors: &Doors) -> Option<WorkFrames<{ rooms::doors::LAST_ARRIVING }>> {
@@ -249,9 +256,7 @@ pub(crate) fn room_hdma(
     if level_decode && finished(previous) && word(&previous.wram, HANDLER)? == BUILD_ROOM {
         return Ok(RoomHdma::Reset);
     }
-    let armed = source::REG_HDMAEN
-        .read(&previous.wram)
-        .is_ok_and(|mask| mask & 0x10 != 0);
+    let armed = matches!(source::REG_HDMAEN.read(&previous.wram), Ok(mask) if mask & 0x10 != 0);
     if finished(current)
         && armed
         && word(&previous.wram, CHANNEL_FOUR_TABLE)? == RIDLEY_MAIN_SCREEN_TABLE
@@ -271,7 +276,10 @@ pub(crate) fn shaft_background(
     }
     match record.nmi().map(|nmi| nmi.interrupted_pc) {
         Some(0x0082_e06b | 0x0082_e06e)
-            if word(&record.wram, source::DOOR_VRAM_UPDATE_DEST).is_ok_and(|at| at == 0x5880) =>
+            if matches!(
+                word(&record.wram, source::DOOR_VRAM_UPDATE_DEST),
+                Ok(0x5880)
+            ) =>
         {
             ShaftBackground::EffectsPrepared
         }
@@ -283,8 +291,10 @@ pub(crate) fn shaft_background(
 
 pub(crate) fn compare_shaft_background(
     trace: &super::witnesses::shaft::Background,
-    state: game::production::played::room_tiles::ShaftBackground,
-    video: &game::state::video::Video,
+    (state, video): (
+        game::production::played::room_tiles::ShaftBackground,
+        &game::state::video::Video,
+    ),
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
@@ -302,10 +312,10 @@ pub(crate) fn compare_shaft_background(
             .iter()
             .copied()
             .map(u16::from_le_bytes);
-        if state
-            .shadow_word()
-            .is_none_or(|value| words.into_iter().any(|word| word != value))
-        {
+        let Some(value) = state.shadow_word() else {
+            return Err(difference("bg1-shadow"));
+        };
+        if words.into_iter().any(|word| word != value) {
             return Err(difference("bg1-shadow"));
         }
     }

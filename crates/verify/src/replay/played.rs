@@ -634,7 +634,7 @@ impl<'a> Run<'a> {
                     Err(outcome) => return Ok((held, Stop::At(outcome))),
                 }
             }
-            controller = controller.read(current.pad.0, polled(&current));
+            controller = controller.read(&current);
             previous = current;
         }
         Ok((held, Stop::End))
@@ -1354,8 +1354,7 @@ impl<'a> Run<'a> {
         )?);
         platform::compare_shaft_background(
             &shaft.background,
-            self.state.room_tiles,
-            &self.state.room_video.video,
+            (self.state.room_tiles, &self.state.room_video.video),
             current,
             frame.place.1,
         )?;

@@ -144,7 +144,7 @@ impl<'a> Rows<'a> {
                 },
                 self,
             )?;
-            controller = controller.read(current.pad.0, super::polled(&current));
+            controller = controller.read(&current);
             previous = current;
         }
         Ok(state)

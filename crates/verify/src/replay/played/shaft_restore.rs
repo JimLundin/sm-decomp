@@ -1,5 +1,5 @@
 use super::{Run, shaft_native::ElevatorLock};
-use super::{appearance, connected, movement, open_rows, polled, read_lock, seed_controller};
+use super::{appearance, connected, movement, open_rows, read_lock, seed_controller};
 use crate::replay::result::Outcome;
 use actors::ceres::{MountedVent, ShaftOverlay, ShaftRotation, TiltTrack, VentDrawOffset};
 use canonical::{from_bytes, to_bytes};
@@ -214,7 +214,7 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
                 Checkpoint::capture(&live).unwrap().restore(&live).unwrap(),
             ));
         }
-        controller = controller.read(current.pad.0, polled(&current));
+        controller = controller.read(&current);
         previous = current;
     }
 

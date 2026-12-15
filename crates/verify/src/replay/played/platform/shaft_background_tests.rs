@@ -49,7 +49,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         if background != before {
             background.install_background(&mut video, effects).unwrap();
         }
-        compare_shaft_background(trace, background, &video, &current, cut).unwrap();
+        compare_shaft_background(trace, (background, &video), &current, cut).unwrap();
         if (225..=227).contains(&cut) {
             assert_eq!(
                 video.memory.vram.get(0x4800..0x5000),
