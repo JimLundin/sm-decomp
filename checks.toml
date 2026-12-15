@@ -4,6 +4,8 @@ specs = "docs"
 language = "rust"
 path = "."
 checks = ["rules", "format", "lint", "test", "workflows", "doc-links"]
+test-files = ["SM_ROM", "SM_LOCK"]
+test-trees = ["SM_CACHE", "SM_AUDIO_NATIVE", "SM_CONNECTED_SOURCE", "SM_SEARCH_PACKET", "SM_TOUCH_PACKET"]
 
 [[part]]
 language = "python"
@@ -30,8 +32,8 @@ checks = [
     "mutation",
 ]
 
-# Replay, content and faults run through ci-steps required. Their inputs come
-# from the installed replay data, outside Librarian's repository keys.
+# The Rust test keys read the leased installation and checkout lock. Replay,
+# content and faults also run through ci-steps required on each revision.
 
 [[check]]
 name = "rust-comments"

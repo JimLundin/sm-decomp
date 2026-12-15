@@ -5,17 +5,18 @@ from pathlib import Path
 from queue import SimpleQueue
 from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
-from typing import Annotated, NotRequired, TypedDict
+from typing import Annotated, Final, NotRequired, TypedDict
 from zipfile import ZipFile
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Callable, Mapping, Sequence
 
 from pydantic import Field
-from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decoded_json
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.decode import decoded_json, decoded_toml
 from std.result import Ok
-from std.schema import JsonValue
+from std.schema import JsonValue, TomlValue
+from tomli_w import dumps
 
-from sm_tools.ci.core.replay_data import PINS
+from sm_tools.ci.core.replay_data import LOCK, PINS, WITNESS
 from sm_tools.ci.core.steps import (
     GUARDS,
     NIGHTLY_TESTS,
@@ -140,9 +141,65 @@ def verified_checks(
     )
 
 
-def verify() -> int:
-    with build_lock(Path.cwd()):
-        missing = verified_checks(variable("STANDARDS"), check_environment())
+CHECK_OVERRIDES: Final = FrozenList((
+    "SM_BUNDLE",
+    "SM_ROM_KEY",
+    "SM_REPLAY_CASE",
+    "SM_SEARCH_EXPECT_FAULT",
+    "SM_FRAME_HUD_WRAM",
+    "SM_LSNES",
+    "SM_LSNES_KEEP",
+    "SM_PLAYED",
+    "SM_PLAYED_END",
+    "SM_VECTOR_FILE",
+))
+
+
+FORK_OMISSIONS: Final = FrozenOrderedSet((
+    *CHECK_OVERRIDES,
+    *WITNESS,
+    "SM_REPLAY_DATA",
+    "SM_LOCK",
+))
+
+
+def fixture_checks(
+    command: Callable[[Mapping[str, str]], int],
+    *,
+    checkout: Path,
+    environment: Mapping[str, str],
+    pins: Pins,
+) -> int:
+    clean = FrozenOrderedDict(
+        (name, value)
+        for name, value in environment.items()
+        if name not in CHECK_OVERRIDES
+    )
+
+    def run(leased: Mapping[str, str]) -> int:
+        return command(
+            FrozenOrderedDict.of({
+                **leased,
+                "SM_LOCK": str(checkout.resolve() / LOCK),
+            })
+        )
+
+    return supplied(run, pins, environment=clean, verify=True)
+
+
+def verify(*, pins: Pins = PINS) -> int:
+    checkout = Path.cwd()
+    with build_lock(checkout):
+        return fixture_checks(
+            publish_verification,
+            checkout=checkout,
+            environment=check_environment(),
+            pins=pins,
+        )
+
+
+def publish_verification(environment: Mapping[str, str]) -> int:
+    missing = verified_checks(variable("STANDARDS"), environment)
     if missing is None:
         _ = sys.stderr.write(f"{VERIFY_ERROR}\n")
         return 2
@@ -150,18 +207,34 @@ def verify() -> int:
     return 0
 
 
+def run_checks(
+    standards: str,
+    environment: Mapping[str, str],
+    *,
+    cwd: Path | None,
+) -> int:
+    status = stream_checks(
+        checks_command(standards, "run"), cwd=cwd, env=environment
+    )
+    return status or verified_status(standards, environment, cwd=cwd)
+
+
 def checks(
     standards: str,
     *,
     cwd: Path | None = None,
     env: Mapping[str, str] | None = None,
+    pins: Pins = PINS,
 ) -> int:
     environment = env if env is not None else check_environment()
-    with build_lock(cwd or Path.cwd()):
-        status = stream_checks(
-            checks_command(standards, "run"), cwd=cwd, env=environment
+    checkout = cwd or Path.cwd()
+    with build_lock(checkout):
+        return fixture_checks(
+            lambda leased: run_checks(standards, leased, cwd=cwd),
+            checkout=checkout,
+            environment=environment,
+            pins=pins,
         )
-        return status or verified_status(standards, environment, cwd=cwd)
 
 
 def verified_status(
@@ -174,15 +247,69 @@ def verified_status(
     return int(missing > 0)
 
 
-def check_part(standards: str, part: str) -> int:
+def check_part(standards: str, part: str, *, pins: Pins = PINS) -> int:
     environment = check_environment()
-    with build_lock(Path.cwd()):
-        return stream_checks(
-            checks_command(standards, "run", part), env=environment
-        )
+    checkout = Path.cwd()
+
+    def run(leased: Mapping[str, str]) -> int:
+        return stream_checks(checks_command(standards, "run", part), env=leased)
+
+    with build_lock(checkout):
+        if part == ".":
+            return fixture_checks(
+                run,
+                checkout=checkout,
+                environment=environment,
+                pins=pins,
+            )
+        return run(environment)
 
 
-def isolated_checks(standards: str) -> int:
+class SourcePart(TypedDict, extra_items=TomlValue):
+    language: str
+    checks: Sequence[str]
+
+
+class SourceConfig(TypedDict, extra_items=TomlValue):
+    part: Sequence[SourcePart]
+
+
+def fork_checks(
+    checkout: Path, standards: str, *, environment: Mapping[str, str]
+) -> int:
+    config = checkout / "checks.toml"
+    document = decoded(
+        decoded_toml(config.read_bytes(), SourceConfig),
+        "checks.toml",
+        refusal=SystemExit,
+    )
+    parts = FrozenList(
+        FrozenOrderedDict.of({
+            **part,
+            "checks": FrozenList(
+                check for check in part.get("checks") if check != "test"
+            ),
+        })
+        if part.get("language") == "rust"
+        else part
+        for part in document.get("part")
+    )
+    _ = config.write_text(
+        dumps(FrozenOrderedDict.of({**document, "part": parts})),
+        encoding="utf-8",
+    )
+    clean = FrozenOrderedDict(
+        (name, value)
+        for name, value in environment.items()
+        if name not in FORK_OMISSIONS
+    )
+    with build_lock(checkout):
+        return run_checks(standards, clean, cwd=checkout)
+
+
+def isolated_checks(
+    standards: str, *, source_only: bool = False, pins: Pins = PINS
+) -> int:
     with TemporaryDirectory(prefix="sm-checks.") as folder:
         origin = Path(folder) / "notes.git"
         checkout = Path(folder) / "checkout"
@@ -211,7 +338,9 @@ def isolated_checks(standards: str) -> int:
             for name, value in os.environ.items()
             if name not in {"GH_TOKEN", "GITHUB_TOKEN"}
         )
-        return checks(standards, cwd=checkout, env=environment)
+        if source_only:
+            return fork_checks(checkout, standards, environment=environment)
+        return checks(standards, cwd=checkout, env=environment, pins=pins)
 
 
 def pinned_tool(standards: str, name: str) -> str | None:
@@ -452,6 +581,8 @@ def configured_step(command: str, arguments: Sequence[str]) -> int:
             return checks(standards)
         case "checks", ["--isolated"]:
             return isolated_checks(standards)
+        case "checks", ["--isolated", "--source-only"]:
+            return isolated_checks(standards, source_only=True)
         case "required", []:
             return required(standards, nightly=False)
         case "required", ["--nightly"]:
