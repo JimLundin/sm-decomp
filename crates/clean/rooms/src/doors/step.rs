@@ -4,9 +4,9 @@ use types::{Heading, Position, Set, px, set_of};
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::io::{
-    Activity, Exports, Finishing, HerSound, Inputs, Report, RoomSound, Scene, SlideScreen,
+    Activity, AskedLoad, Exports, Finishing, HerSound, Inputs, Report, RoomSound, Scene,
+    SlideScreen,
 };
-use crate::doors::load::AskedLoad;
 use crate::doors::passage::{
     Arrival, Door, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase,
     WorkFrames,

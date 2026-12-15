@@ -1,6 +1,6 @@
 mod content;
 mod flashback;
-mod request;
+pub(crate) mod request;
 mod resolve;
 mod turn;
 
