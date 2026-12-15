@@ -46,8 +46,16 @@ impl State {
         (inputs, content): (&Inputs, &Content),
     ) -> Result<(Option<BodyDraws>, ShaftPictureOpportunity), Fault> {
         let opportunity = self.shaft_picture_opportunity(route, enemies);
-        let when = route.ordinary_draw(|| samus_picture::draw_facts(inputs));
-        let body = self.ordinary_fight_body((her, health), (view, opportunity, when), content)?;
+        let when = route.ordinary_draw(|| samus_picture::DrawFrame::new(view, inputs));
+        let body = self.ordinary_fight_body(
+            samus_picture::OrdinaryBodyFrame {
+                her,
+                health,
+                shaft_picture: opportunity,
+                draw: when,
+            },
+            content,
+        )?;
         Ok((body, opportunity))
     }
 
@@ -81,7 +89,7 @@ impl State {
             return Ok(());
         };
         let (body, held_body) =
-            self.passage_shaft_body(samus, (view, samus_picture::draw_facts(inputs)), content)?;
+            self.passage_shaft_body(samus, samus_picture::DrawFrame::new(view, inputs), content)?;
         let frame = PictureFrame {
             view,
             shake: effects::quake::drawn_offset(enemies.quake, effects::quake::Time::Running),
