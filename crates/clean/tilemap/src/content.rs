@@ -184,32 +184,28 @@ impl SlopeShape {
     pub fn oriented(self, flip: Flip) -> TerrainGeometry {
         let across = matches!(flip, Flip::Across | Flip::Both);
         let down = matches!(flip, Flip::Down | Flip::Both);
-        match self {
+        let (depths, factor) = match self {
             Self::Square(quarters) => {
-                TerrainGeometry::Quarters(mirrored(quarters, down).map(|row| mirrored(row, across)))
+                return TerrainGeometry::Quarters(
+                    mirrored(quarters, down).map(|row| mirrored(row, across)),
+                );
             }
-            Self::Surface { depths, factor } => TerrainGeometry::Surface(Slope {
-                faces: if down {
-                    SlopeFaces::Ceiling
-                } else {
-                    SlopeFaces::Floor
-                },
-                depth: surface_depth(depths, across),
-                factor,
-            }),
+            Self::Surface { depths, factor } => (depths, factor),
+        };
+        let mut depth = depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
+        if across {
+            depth.reverse();
         }
+        TerrainGeometry::Surface(Slope {
+            faces: if down {
+                SlopeFaces::Ceiling
+            } else {
+                SlopeFaces::Floor
+            },
+            depth,
+            factor,
+        })
     }
-}
-
-fn surface_depth<const COLUMNS: usize>(
-    depths: [SurfaceDepth; COLUMNS],
-    across: bool,
-) -> [num::Wrapping<u16>; COLUMNS] {
-    let mut depth = depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
-    if across {
-        depth.reverse();
-    }
-    depth
 }
 
 const fn mirrored<T: Copy>([first, second]: [T; 2], flipped: bool) -> [T; 2] {
