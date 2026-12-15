@@ -21,20 +21,20 @@ from standards_rust.rules.cargo import (
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
-from std.schema import JsonValue
+from std.schema import FrozenJsonValue, JsonValue
 lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
 from sm_tools.repository.core.files import (
     Counts,
     Repository,
-    pinned,
     tagged,
     wrong_scc,
 )
 from sm_tools.repository.shell.cargo_graph import read_graph
 from sm_tools.shell.decoding import command_text, decoded
 from sm_tools.shell.process import output
+from sm_tools.shell.tool_pins import standalone_version
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
 CARGO_LOCK: Final = "Cargo.lock"
@@ -173,7 +173,7 @@ def cargo_metadata(root: Path, *options: str) -> str:
 class CargoTargetRow(TypedDict, extra_items=JsonValue):
     name: NotRequired[str | None]
     src_path: PurePosixPath
-    kind: NotRequired[Sequence[str]]
+    kind: NotRequired[FrozenList[str]]
 
 
 class CargoDependencyRow(TypedDict, extra_items=JsonValue):
@@ -181,7 +181,7 @@ class CargoDependencyRow(TypedDict, extra_items=JsonValue):
 
 
 class StandardsRow(TypedDict, extra_items=JsonValue):
-    layer: NotRequired[JsonValue]
+    layer: NotRequired[FrozenJsonValue]
 
 
 class PackageMetadataRow(TypedDict, extra_items=JsonValue):
@@ -194,7 +194,7 @@ class CargoPackageRow(TypedDict, extra_items=JsonValue):
     targets: NotRequired[Sequence[CargoTargetRow]]
     dependencies: NotRequired[Sequence[CargoDependencyRow]]
     metadata: NotRequired[PackageMetadataRow | None]
-    publish: NotRequired[Sequence[str] | None]
+    publish: NotRequired[FrozenList[str] | None]
 
 
 class CargoMetadataRow(TypedDict, extra_items=JsonValue):
@@ -219,7 +219,7 @@ def package_payload(row: CargoPackageRow) -> PackagePayload:
             TargetPayload(
                 name=target.get("name"),
                 src_path=target.get("src_path"),
-                kind=target.get("kind", ()),
+                kind=target.get("kind", FrozenList[str]()),
             )
             for target in row.get("targets", ())
         ),
@@ -283,7 +283,7 @@ def pinned_scc(root: Path) -> str:
     place = standards(root)
     if place is None:
         raise SystemExit(1)
-    pin = pinned((place / "tools.env").read_text(encoding="utf-8"))
+    pin = standalone_version(place, "SCC")
     scc = which("scc")
     if scc is None:
         refusal = wrong_scc("", pin=pin)

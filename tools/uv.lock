@@ -3,6 +3,12 @@ revision = 5
 requires-python = ">=3.15"
 
 [[package]]
+name = "actionlint-py"
+version = "1.7.12.25"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/33/75/36ee89db39bb3620d1e46fe1f6ec77d6000d30ff45345699e51b4c850e83/actionlint_py-1.7.12.25.tar.gz", hash = "sha256:83f83be4cd317c79b15cbb7022787513a6994f00bfb2dd8da02fa4e62b4f640d", size = 12438, upload-time = "2026-09-22T16:24:42.477Z" }
+
+[[package]]
 name = "annotated-types"
 version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -21,6 +27,21 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a1/98/7e457a3b014976887a050561955c0b76e1e7e2d6e27b78ecef2ef80518f2/anyio-4.16.0.tar.gz", hash = "sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb", size = 310971, upload-time = "2026-11-01T11:20:07.282Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl", hash = "sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026", size = 134521, upload-time = "2026-11-01T11:20:05.59Z" },
+]
+
+[[package]]
+name = "ast-grep-cli"
+version = "0.51.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/5a/5f2261324cab95a3d04c93cde3b33dfb234475509ea8b98c717c681134a0/ast_grep_cli-0.51.4.tar.gz", hash = "sha256:2b45f5aee3da8ea7c7bac8e9660e2403adc96b0679c6490dd0852ac59cd15142", size = 306838, upload-time = "2026-12-12T20:47:22.185Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/50/c0/fcda5b59c8aa31f12c3530dadc9a91137de6da27231056ca693ed8c6ad8f/ast_grep_cli-0.51.4-py3-none-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl", hash = "sha256:098193446ef131615a59f08bdc1f354803785c6b1737f8c6c0fe90bf2e49a0e0", size = 17682430, upload-time = "2026-12-12T20:47:07.372Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/5b/9c92232de2c76a36048299242ded1900cbc1c833e3d57a574a788104baf9/ast_grep_cli-0.51.4-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:681c43ab912324cd964546e1d2a8700358161996113a7e99ecf45814d27a2602", size = 8869664, upload-time = "2026-12-12T20:47:10.121Z" },
+    { url = "https://files.pythonhosted.org/packages/01/48/8e275107cb56a9e9d5bef2f2e7186243c35b411abcd63124a64d7704024c/ast_grep_cli-0.51.4-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:1aca2612eab789613892e9c263457859c4881dc451fba570c2f1129dae019835", size = 8684982, upload-time = "2026-12-12T20:47:11.893Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/6a/79dba4cf1077989cf141d16e11380218379df7dc94069048c52af9f38f44/ast_grep_cli-0.51.4-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:1764ff4a19db1297a047b89c1718c993b2dd04e09b5502e618f886a77c36a50d", size = 9042937, upload-time = "2026-12-12T20:47:14.053Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/20/663b4966a5aef78b3d0fc6cbb46037b56d14c4fe0df1570b9ddd605e3aa1/ast_grep_cli-0.51.4-py3-none-win32.whl", hash = "sha256:2521f1abe99eebbaa1d424431b6b20d46e7cf29679cd19dde47ba11272472e72", size = 17057864, upload-time = "2026-12-12T20:47:15.881Z" },
+    { url = "https://files.pythonhosted.org/packages/a2/d0/e1ee856fc622d5a1c3e84b92ce3f67f3a5237ca5d8db160a1bdb4ff0c268/ast_grep_cli-0.51.4-py3-none-win_amd64.whl", hash = "sha256:375eae583598285cd102c6ccd61fe11515ffe148491c1e6eb98a1b4f17c77209", size = 18182398, upload-time = "2026-12-12T20:47:17.906Z" },
+    { url = "https://files.pythonhosted.org/packages/95/48/28d37481ed915d6be19c14ed76632d423b2c7cb63d8d80674cab0dee1eb0/ast_grep_cli-0.51.4-py3-none-win_arm64.whl", hash = "sha256:a08ebf5105ea4d86e90db0ad6ad11e4a325f2c2e7da4bd44c212809f36f7127d", size = 17417337, upload-time = "2026-12-12T20:47:20.344Z" },
 ]
 
 [[package]]
@@ -73,14 +94,17 @@ wheels = [
 [[package]]
 name = "checks"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=dd526ed6b24bfea6c02872b3219d5808cb25fb05#dd526ed6b24bfea6c02872b3219d5808cb25fb05" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=193fadc675481a90276f122aa65392e57edf1867#193fadc675481a90276f122aa65392e57edf1867" }
 dependencies = [
+    { name = "actionlint-py" },
+    { name = "ast-grep-cli" },
     { name = "defusedxml" },
     { name = "librarian" },
     { name = "markdown-it-py" },
     { name = "pydantic" },
     { name = "pygit2" },
     { name = "pyyaml" },
+    { name = "shellcheck-py" },
     { name = "std" },
     { name = "tomli-w" },
 ]
@@ -282,7 +306,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=0ffd667c3fe19b43384c4702a12abc442bcd44a3#0ffd667c3fe19b43384c4702a12abc442bcd44a3" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=de17e1a2a5a7e8006ec53a9eeb949e5c68ead1c1#de17e1a2a5a7e8006ec53a9eeb949e5c68ead1c1" }
 dependencies = [
     { name = "packaging" },
     { name = "pydantic" },
@@ -648,6 +672,18 @@ wheels = [
 ]
 
 [[package]]
+name = "shellcheck-py"
+version = "0.11.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/df/55/455b097417b3df3d330eff029c72c32f08b25739e3010acb30ad06d268ef/shellcheck_py-0.11.0.1.tar.gz", hash = "sha256:5c620c88901e8f1d3be5934b31ea99e3310065e1245253741eafd0a275c8c9cc", size = 3139, upload-time = "2025-08-09T17:53:42.492Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/54/27/d75b03e5458cefdb6d3b674566cd20476c3e4d3fe6cc9d68b7e3b854b296/shellcheck_py-0.11.0.1-py2.py3-none-macosx_10_9_x86_64.whl", hash = "sha256:b6a3fee28efda2e16e38d6e6d59faf7224300256456639727370d404730849e8", size = 6774472, upload-time = "2025-08-09T17:53:34.573Z" },
+    { url = "https://files.pythonhosted.org/packages/61/ac/2a84c37171c0cf5a10ea4b0a27d43eb0a1d29bd98b49c2c5ffe17ad24bbe/shellcheck_py-0.11.0.1-py2.py3-none-macosx_11_0_arm64.whl", hash = "sha256:6b88d0a244c82ed07e06a53e444da841f69330ca59ae15d4a66c391655dae7a0", size = 11381835, upload-time = "2025-08-09T17:53:36.852Z" },
+    { url = "https://files.pythonhosted.org/packages/96/55/250e0e3367613a5c22bd82e33b16b889287d81ab0f7dda67e6514a4cccf4/shellcheck_py-0.11.0.1-py2.py3-none-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:1b274df81de5b000ff78db433e7328b87e52e3c38481c60f8e488c3095beef05", size = 3800600, upload-time = "2025-08-09T17:53:38.643Z" },
+    { url = "https://files.pythonhosted.org/packages/15/5b/bb14c0a7474463b1aa3c09e866cb172dffc66ed2993b7ea8f1db581e86ee/shellcheck_py-0.11.0.1-py2.py3-none-win_amd64.whl", hash = "sha256:784156289ecb17e91c692cd783ab5152333309588cabb10032a047331c63e759", size = 8027541, upload-time = "2025-08-09T17:53:40.889Z" },
+]
+
+[[package]]
 name = "sm-tools"
 version = "0.1.0"
 source = { editable = "." }
@@ -679,14 +715,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "checks", git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=dd526ed6b24bfea6c02872b3219d5808cb25fb05" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=0ffd667c3fe19b43384c4702a12abc442bcd44a3" },
+    { name = "checks", git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=193fadc675481a90276f122aa65392e57edf1867" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=de17e1a2a5a7e8006ec53a9eeb949e5c68ead1c1" },
     { name = "markdown-it-py", specifier = "==4.3.0" },
     { name = "msgspec", specifier = "==0.23.0" },
     { name = "pydantic" },
-    { name = "standards-python", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=dd526ed6b24bfea6c02872b3219d5808cb25fb05" },
-    { name = "standards-rust", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=dd526ed6b24bfea6c02872b3219d5808cb25fb05" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
+    { name = "standards-python", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=193fadc675481a90276f122aa65392e57edf1867" },
+    { name = "standards-rust", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=193fadc675481a90276f122aa65392e57edf1867" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" },
     { name = "tomli-w" },
     { name = "tree-sitter", specifier = "==0.27.0" },
     { name = "tree-sitter-rust", specifier = "==0.24.2" },
@@ -716,7 +752,7 @@ wheels = [
 [[package]]
 name = "standards-python"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=dd526ed6b24bfea6c02872b3219d5808cb25fb05#dd526ed6b24bfea6c02872b3219d5808cb25fb05" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=193fadc675481a90276f122aa65392e57edf1867#193fadc675481a90276f122aa65392e57edf1867" }
 dependencies = [
     { name = "checks" },
     { name = "librarian" },
@@ -728,7 +764,7 @@ dependencies = [
 [[package]]
 name = "standards-rust"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=dd526ed6b24bfea6c02872b3219d5808cb25fb05#dd526ed6b24bfea6c02872b3219d5808cb25fb05" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=193fadc675481a90276f122aa65392e57edf1867#193fadc675481a90276f122aa65392e57edf1867" }
 dependencies = [
     { name = "checks" },
     { name = "librarian" },
@@ -741,7 +777,7 @@ dependencies = [
 [[package]]
 name = "std"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599#ed032cab787fa2300e2b072044a1f4db820f9599" }
+source = { git = "https://github.com/orchestra-dev/std.git?rev=43a209fc2bfe7894fc526e41e5bdace4b4fc40a3#43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" }
 dependencies = [
     { name = "anyio" },
 ]

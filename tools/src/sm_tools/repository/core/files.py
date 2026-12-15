@@ -1,4 +1,3 @@
-import re
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
 lazy from collections.abc import Mapping, Sequence
@@ -10,8 +9,6 @@ lazy from standards_rust.rules.cargo import Package
 lazy from std.collections import FrozenList
 
 from sm_tools.repository.core.rust import holds_tests
-
-PIN: Final = re.compile(r"(?m)^SCC=(\S+)$")
 
 type Role = Literal["src", "test", "doc", "data", "tooling"]
 
@@ -123,11 +120,6 @@ def file_of(
         language=language,
         counts=counts,
     )
-
-
-def pinned(tools_env: str) -> str | None:
-    found = PIN.search(tools_env)
-    return found.group(1) if found else None
 
 
 def wrong_scc(version: str, *, pin: str | None) -> str | None:
