@@ -1338,11 +1338,7 @@ mod convert {
     }
 
     fn doors_draw(sprites: Option<bool>, drawn: Option<bool>) -> PassageDraws {
-        match (drawn.unwrap_or(false), sprites.unwrap_or(true)) {
-            (true, _) => PassageDraws::Countdown,
-            (false, true) => PassageDraws::OtherSprites,
-            (false, false) => PassageDraws::Nothing,
-        }
+        PassageDraws::from_publications((drawn.unwrap_or(false), sprites.unwrap_or(true)))
     }
 
     const fn moved_by(given: Option<MovedByIn>) -> MovedBy {

@@ -29,9 +29,10 @@ pub(in crate::production) fn unproduced(
     stock_at_start: StockAtStart,
     outputs: &FrameOutputs,
 ) -> Option<UnproducedInput> {
+    let grapple_equipped = stock_at_start.has(hud::Selectable::GrappleBeam);
     if outputs.selection_after_controls != hud::Selection::None {
         Some(UnproducedInput::Drop)
-    } else if stock_at_start.has(hud::Selectable::GrappleBeam) {
+    } else if grapple_equipped {
         Some(UnproducedInput::GrappleBeam)
     } else {
         None
@@ -137,11 +138,10 @@ pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'sta
         mini_map_turned_on: report.minimap_on.turns_on().into(),
         new_area: NewArea::SameArea,
         dropped: Dropped::Nothing,
-        doors_draw: match (report.runs[Activity::Timer], report.runs[Activity::Drawn]) {
-            (true, _) => PassageDraws::Countdown,
-            (false, true) => PassageDraws::OtherSprites,
-            (false, false) => PassageDraws::Nothing,
-        },
+        doors_draw: PassageDraws::from_publications((
+            report.runs[Activity::Timer],
+            report.runs[Activity::Drawn],
+        )),
     }
 }
 

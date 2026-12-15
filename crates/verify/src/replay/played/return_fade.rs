@@ -269,12 +269,8 @@ fn bits(palette: &render::Palette) -> Vec<u16> {
 }
 
 fn doors_draw(report: &rooms::doors::Report) -> hud::PassageDraws {
-    match (
+    hud::PassageDraws::from_publications((
         report.runs[rooms::doors::Activity::Timer],
         report.runs[rooms::doors::Activity::Drawn],
-    ) {
-        (true, _) => hud::PassageDraws::Countdown,
-        (false, true) => hud::PassageDraws::OtherSprites,
-        (false, false) => hud::PassageDraws::Nothing,
-    }
+    ))
 }
