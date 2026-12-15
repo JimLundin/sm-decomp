@@ -46,8 +46,14 @@ enum Phase {
 impl Phase {
     fn observed(record: &FrameRecord, row: &str, frame: u64) -> Result<Self, Outcome> {
         use game::production::played::front_end::ModeKind;
-        if row == ROW || row.starts_with("any-intro-") || row == "any-fly-to-ceres" {
-            let phase = super::screens::expected_mode(&record.wram, row == ROW)?;
+        let front_end = match row {
+            ROW => Some(ModeKind::PowerOn),
+            "any-fly-to-ceres" => Some(ModeKind::FlightToCeres),
+            row if row.starts_with("any-intro-") => Some(ModeKind::Intro),
+            _ => None,
+        };
+        if let Some(mode) = front_end {
+            let phase = super::screens::expected_mode(&record.wram, mode)?;
             return match phase {
                 ModeKind::PowerOn => Ok(Self::PowerOn),
                 ModeKind::Title => Ok(Self::Title),
