@@ -1,9 +1,3 @@
-"""Checks out the standards revision tools/pyproject.toml pins into RUNNER_TEMP/standards.
-
-Appends the standards' tool pins (tools.env) and STANDARDS to GITHUB_ENV. It runs on the
-runner's own python3 before uv is installed, so it uses the standard library only.
-"""
-
 import os
 import subprocess
 import tomllib
@@ -27,10 +21,9 @@ def main() -> None:
     git("init", "-q", str(full))
     git("-C", str(full), "fetch", "-q", "--depth", "1", REPOSITORY, pinned())
     git("-C", str(full), "checkout", "-q", "FETCH_HEAD")
-    pins = (full / "tools.env").read_text(encoding="utf-8").splitlines()
-    kept = "".join(f"{line}\n" for line in pins if not line.startswith("#"))
+    python = (full / ".python-version").read_text(encoding="utf-8").strip()
     with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as env:
-        env.write(f"{kept}STANDARDS={full}\n")
+        env.write(f"STANDARDS={full}\nPYTHON={python}\n")
 
 
 main()

@@ -1,11 +1,12 @@
 import re
 import sys
 from dataclasses import replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from re import MULTILINE
 from typing import Final
 lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
+from checks.base.comments import ParseStatus
 from checks.base.exceptions import COMMENT, EXCEPTIONS, Issue
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, stale_exceptions
@@ -114,9 +115,9 @@ def source_issues(
 
 def fixture_count_issues(found: Sequence[Finding]) -> Iterator[Issue]:
     fixture_paths = FrozenList(
-        finding.path
+        finding.path.as_posix()
         for finding in found
-        if matches(finding.path, glob=RULE_FIXTURES)
+        if finding.path.full_match(RULE_FIXTURES)
     )
     for file in FrozenOrderedSet((*BOOL_FIXTURES, *fixture_paths)):
         wanted = int(file in BOOL_FIXTURES)
@@ -168,7 +169,9 @@ def lint_attribute(file: str, node: Node) -> Finding | Issue | None:
         case _:
             return None
     if keyword == "expect" and expects_bools(arguments):
-        return Finding(path=file, rule=EXCESSIVE_BOOLS, item=UNNAMED)
+        return Finding(
+            path=PurePosixPath(file), rule=EXCESSIVE_BOOLS, item=UNNAMED
+        )
     if keyword == "cfg_attr" and guarded_bools(arguments):
         return Issue(
             location=f"{file}:{node.start_point.row + 1}",
@@ -179,7 +182,9 @@ def lint_attribute(file: str, node: Node) -> Finding | Issue | None:
 
 def lint_attributes(file: str, source: Source) -> Iterator[Finding | Issue]:
     root = source.syntax
-    if not source.complete or not isinstance(root, Node):
+    if source.parse_status is not ParseStatus.COMPLETE or not isinstance(
+        root, Node
+    ):
         yield Issue(
             location=file, message="cannot parse Rust lint declarations"
         )
@@ -223,7 +228,7 @@ def lint_count_issues(
     source_findings = FrozenList(
         finding
         for finding in found
-        if not matches(finding.path, glob=RULE_FIXTURES)
+        if not finding.path.full_match(RULE_FIXTURES)
     )
     for finding in source_findings:
         if not any(
@@ -231,7 +236,7 @@ def lint_count_issues(
             for entry in entries
         ):
             yield Issue(
-                location=finding.path,
+                location=finding.path.as_posix(),
                 message=f"`#[expect({finding.rule})]` needs a counted exception",
             )
     yield from stale_exceptions(entries, found=source_findings)

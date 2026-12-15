@@ -11,7 +11,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.volume import change, counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts
-from sm_tools.repository.core.files import Counts, pinned, tagged, wrong_scc
+from sm_tools.repository.core.files import Counts, tagged, wrong_scc
 from sm_tools.repository.shell import inventory
 from sm_tools.repository.shell.cargo_graph import (
     IncompleteGraphError,
@@ -232,14 +232,10 @@ def test_a_set_without_the_app_refuses() -> None:
 
 
 def test_only_the_pinned_scc_runs() -> None:
-    pin = pinned("UV=0.13.8\nSCC=4.1.0\nRUFF=0.17.6\n")
-    assert pin == "4.1.0"
-    assert wrong_scc("scc version 4.1.0\n", pin=pin) is None
-    assert wrong_scc("scc version 3.5.0\n", pin=pin) is not None
-    assert wrong_scc("", pin=pin) is not None
-    assert (
-        wrong_scc("scc version 4.1.0\n", pin=pinned("UV=0.13.8\n")) is not None
-    )
+    assert wrong_scc("scc version 4.1.0\n", pin="4.1.0") is None
+    assert wrong_scc("scc version 3.5.0\n", pin="4.1.0") is not None
+    assert wrong_scc("", pin="4.1.0") is not None
+    assert wrong_scc("scc version 4.1.0\n", pin=None) is not None
 
 
 @pytest.mark.parametrize(

@@ -20,8 +20,9 @@ from sm_tools.ci.core.steps import (
     stale_caches,
 )
 from sm_tools.ci.shell.replay_data import FILE_DIGESTS, file_digests, sha256
-from sm_tools.ci.shell.steps import artifacts, caches, pinned_tool, unit_of
+from sm_tools.ci.shell.steps import artifacts, caches, unit_of
 from sm_tools.shell.process import timed
+from sm_tools.shell.tool_pins import standalone_version
 
 
 def line(check: str, status: str, *, language: str = "python") -> str:
@@ -256,7 +257,7 @@ def toy_install(install: Path) -> Pins:
 def test_required_checks_repeat_with_verified_inputs(tmp_path: Path) -> None:
     initialized = run("git", "init", "-q", cwd=str(tmp_path))
     assert initialized.returncode == 0, initialized.stderr
-    _ = (tmp_path / "tools.env").write_text("NEXTEST=1.2.3\n", encoding="utf-8")
+    write_nextest_pin(tmp_path, "1.2.3")
     write_executable(
         tmp_path / "cargo", "#!/bin/sh\necho 'cargo-nextest 1.2.3'\n"
     )
@@ -376,13 +377,19 @@ def test_malformed_github_listing_exits_cleanly(
         _ = decode(b"null")
 
 
+def write_nextest_pin(folder: Path, version: str) -> None:
+    _ = (folder / "checks.toml").write_text(
+        f'[tools.NEXTEST]\nversion = "{version}"\ninstall = "cargo install cargo-nextest"\n',
+        encoding="utf-8",
+    )
+
+
 def test_tool_pin_lookup_ignores_other_pins(tmp_path: Path) -> None:
-    pins = tmp_path / "tools.env"
-    _ = pins.write_text("UV=0.11.0\nNEXTEST=0.9.120\n", encoding="utf-8")
-    assert pinned_tool(str(tmp_path), "NEXTEST") == "0.9.120"
-    assert pinned_tool(str(tmp_path), "JSCPD") is None
-    _ = pins.write_bytes(b"\xff")
-    assert pinned_tool(str(tmp_path), "NEXTEST") is None
+    write_nextest_pin(tmp_path, "0.9.120")
+    assert standalone_version(tmp_path, "NEXTEST") == "0.9.120"
+    assert standalone_version(tmp_path, "SCC") is None
+    _ = (tmp_path / "checks.toml").write_bytes(b"\xff")
+    assert standalone_version(tmp_path, "NEXTEST") is None
 
 
 def test_gh_artifact_refuses_an_invalid_branch() -> None:

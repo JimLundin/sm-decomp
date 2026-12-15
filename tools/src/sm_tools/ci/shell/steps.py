@@ -9,6 +9,7 @@ from typing import Annotated, Final, NotRequired, TypedDict
 from zipfile import ZipFile
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from checks.runtime.installed_tools import read_pins
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json, decoded_toml
@@ -46,6 +47,7 @@ from sm_tools.ci.shell.replay_data import (
 from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.shell.decoding import decoded, json_bytes
 from sm_tools.shell.process import output, streamed, timed
+from sm_tools.shell.tool_pins import standalone_version
 from sm_tools.shell.worktree_lock import build_lock
 lazy from sm_tools.ci.core.replay_data import Pins
 
@@ -343,24 +345,8 @@ def isolated_checks(
         return checks(standards, cwd=checkout, env=environment, pins=pins)
 
 
-def pinned_tool(standards: str, name: str) -> str | None:
-    try:
-        pins = Path(standards, "tools.env").read_text(encoding="utf-8")
-    except OSError, UnicodeError:
-        return None
-    prefix = f"{name}="
-    return next(
-        (
-            line.removeprefix(prefix)
-            for line in pins.splitlines()
-            if line.startswith(prefix)
-        ),
-        None,
-    )
-
-
 def nextest_ready(standards: str, environment: Mapping[str, str]) -> bool:
-    if pin := pinned_tool(standards, "NEXTEST"):
+    if pin := standalone_version(Path(standards), "NEXTEST"):
         return nextest_matches(pin, environment)
     _ = sys.stderr.write("NEXTEST is missing from the standards' tool pins\n")
     return False
@@ -383,10 +369,12 @@ def nextest_matches(pin: str, environment: Mapping[str, str]) -> bool:
 def duplication(
     standards: str, base: str | None, *, language: str = "rust"
 ) -> int:
-    if pin := pinned_tool(standards, "JSCPD"):
+    if isinstance(pins := read_pins(Path(standards)), Ok):
         cwd = "tools" if language == "python" else None
         return streamed(
-            *duplication_command(standards, pin, base=base, language=language),
+            *duplication_command(
+                standards, pins.value.JSCPD, base=base, language=language
+            ),
             cwd=cwd,
         )
     _ = sys.stderr.write("JSCPD is missing from the standards' tool pins\n")
