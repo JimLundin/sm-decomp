@@ -100,8 +100,10 @@ pub(super) fn frame(
     };
     let outcome = super::movement::advance_scoped(
         movement,
-        content.movement.as_deref().ok_or(Fault::Movement)?,
-        &rules.movement,
+        (
+            content.movement.as_deref().ok_or(Fault::Movement)?,
+            &rules.movement,
+        ),
         &super::MovementInputs {
             sprite_before_movement: playing.sprite,
             cinematic: input.activities[player::appearance::Activity::Cinematic].into(),

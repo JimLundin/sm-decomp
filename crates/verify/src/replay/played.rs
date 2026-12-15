@@ -447,7 +447,11 @@ impl<'a> Run<'a> {
                 hud: hud.pictures,
                 map: hud.map_in(room.map.1)?.clone(),
                 language,
-                preparing: matches!(origin, Start::Preparing(..)),
+                opening_hud: if matches!(origin, Start::Preparing(..)) {
+                    game::content::OpeningHud::Load
+                } else {
+                    game::content::OpeningHud::Omit
+                },
                 room_of: import::world::id,
             },
         )

@@ -407,7 +407,10 @@ impl Production {
                 ProductionRules::MovementTouchdown(rules),
                 AdvanceInput::MovementTouchdown(input),
             ) => ProductionOutputs::MovementTouchdown(Box::new(movement_touchdown::advance(
-                state, content, audio, rules, &input,
+                state,
+                (content, rules),
+                audio,
+                &input,
             )?)),
             (
                 OwnedState::WeaponsContact(state),

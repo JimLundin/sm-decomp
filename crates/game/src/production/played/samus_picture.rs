@@ -1,6 +1,8 @@
 use actors::ceres::Stage;
 use actors::ceres::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
-use player::appearance::{BodyDraw, OrdinaryBodyDraw, PassageDrawing, RotatingView, ShaftView};
+use player::appearance::{
+    BodyDraw, OrdinaryBodyDraw, PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
+};
 use player::health::PlayedFrame;
 use render::budget::Placing;
 use types::{Pair, Parity, Position};
@@ -29,37 +31,39 @@ impl BodyDraws {
     }
 }
 
-pub(super) fn draw_facts(inputs: &Inputs) -> (Parity, bool) {
+pub(super) fn draw_facts(inputs: &Inputs) -> (Parity, TimedSpecialColour) {
     (
         inputs.parity,
-        inputs.activities[player::appearance::Activity::SpecialColourTime],
+        inputs.activities[player::appearance::Activity::SpecialColourTime].into(),
     )
 }
 
 impl State {
     fn rotating_view(&self) -> Option<RotatingView> {
         let view = self.passage.room.entry.view;
-        view.affine().then(|| {
-            let transform = view.transform();
-            let [diagonal, cross, ..] = transform.matrix;
-            let [x, y] = transform.centre;
-            RotatingView {
-                pivot: Pair {
-                    x: core::num::Wrapping(x.cast_unsigned()),
-                    y: core::num::Wrapping(y.cast_unsigned()),
-                },
-                view: ShaftView { diagonal, cross },
-            }
+        let true = view.affine() else {
+            return None;
+        };
+        let transform = view.transform();
+        let [diagonal, cross, ..] = transform.matrix;
+        let [x, y] = transform.centre;
+        Some(RotatingView {
+            pivot: Pair {
+                x: core::num::Wrapping(x.cast_unsigned()),
+                y: core::num::Wrapping(y.cast_unsigned()),
+            },
+            view: ShaftView { diagonal, cross },
         })
     }
 
     pub(super) fn ordinary_fight_body(
         &self,
-        her: &PlayerReport,
-        health: PlayedFrame,
-        camera: Position,
-        draw_at: Option<(Parity, bool)>,
-        shaft_picture: ShaftPictureOpportunity,
+        (her, health): (&PlayerReport, PlayedFrame),
+        (camera, shaft_picture, draw_at): (
+            Position,
+            ShaftPictureOpportunity,
+            Option<(Parity, TimedSpecialColour)>,
+        ),
         content: &Content,
     ) -> Result<Option<BodyDraws>, Fault> {
         let fight = self.station.stage == Stage::Calm && self.station.ridley.is_some();
@@ -75,7 +79,7 @@ impl State {
         let chance = OrdinaryBodyDraw {
             protection_while_drawn: health.protection_drawn,
             push_time: her.push_at_draw,
-            timed_special_colour: timed_special_colour.into(),
+            timed_special_colour,
             finished_frame_parity: parity,
         };
         if !chance.body_drawn() {
@@ -91,8 +95,7 @@ impl State {
     pub(super) fn passage_shaft_body(
         &self,
         samus: player::movement::Samus,
-        camera: Position,
-        (parity, timed_special_colour): (Parity, bool),
+        (camera, (parity, timed_special_colour)): (Position, (Parity, TimedSpecialColour)),
         content: &Content,
     ) -> Result<(Option<BodyDraws>, Option<BodyDraws>), Fault> {
         if content.samus_body_art.is_none() {
@@ -105,7 +108,7 @@ impl State {
             flicker: OrdinaryBodyDraw {
                 protection_while_drawn: self.health.protection,
                 push_time: samus.knockback.time_left,
-                timed_special_colour: timed_special_colour.into(),
+                timed_special_colour,
                 finished_frame_parity: parity,
             },
         };

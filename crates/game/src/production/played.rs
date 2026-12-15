@@ -550,8 +550,12 @@ impl State {
             Ok((self.samus.held(), played))
         } else {
             let energy = self.energy_the_hit_leaves(hit);
-            self.her_frame(inputs, content, rules, &blocking, (hit, energy))
-                .map(|her| (her, played))
+            self.her_frame(
+                (inputs, &blocking),
+                samus::content(content, rules),
+                (hit, energy),
+            )
+            .map(|her| (her, played))
         }
     }
 

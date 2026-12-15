@@ -255,7 +255,7 @@ fn room_plan(
     let area = types::Area::try_from(room.place.area).map_err(ContentFault::Area)?;
     let blocks = room_content(room);
     let version = |place: usize, version: &world::Version| {
-        version_plan(room, place, version, &blocks, rooms, shapes)
+        version_plan(room, (place, version), &blocks, (&rooms.reactions, shapes))
     };
     let versions = room
         .conditional
@@ -290,17 +290,15 @@ fn room_plan(
 
 fn version_plan(
     room: &world::Room,
-    place: usize,
-    version: &world::Version,
+    (place, version): (usize, &world::Version),
     blocks: &RoomContent,
-    rooms: &Rooms,
-    shapes: &SlopeShapes,
+    (reactions, shapes): (&data::blocks::Reactions, &SlopeShapes),
 ) -> Result<VersionPlan, ContentFault> {
     let level = room.level(place).ok_or(ContentFault::Geometry)?;
     let width = room.size.blocks_across();
     let across = room.size.width;
     Ok(VersionPlan {
-        cells: cells(&level, width, room.place.area, &rooms.reactions, shapes)?,
+        cells: cells(&level, width, room.place.area, (reactions, shapes))?,
         slopes: packed_slopes(&level, width)?,
         blocks: blocks.clone(),
         screens: screens(&version.scrolls)?,
@@ -323,7 +321,7 @@ fn version_plan(
             world::RoomSetup::CeresHaze
             | world::RoomSetup::CeresHazeDoorShut { .. }
             | world::RoomSetup::CeresRidleyHaze => HazePlacement::Ceres,
-            _ => HazePlacement::None,
+            world::RoomSetup::Nothing => HazePlacement::None,
         },
         setup: match version.setup.closing_anchor() {
             Some([x, y]) => VersionSetup::Shaft {
@@ -429,8 +427,7 @@ pub fn cells(
     level: &[data::level::Block],
     width: u16,
     area: data::room::Area,
-    reactions: &data::blocks::Reactions,
-    slopes: &SlopeShapes,
+    (reactions, slopes): (&data::blocks::Reactions, &SlopeShapes),
 ) -> Result<RoomCells, ContentFault> {
     let cells = level
         .iter()

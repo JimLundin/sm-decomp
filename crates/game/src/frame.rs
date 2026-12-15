@@ -179,8 +179,7 @@ fn step(
             bus.movement = Some(
                 movement::advance_scoped(
                     state,
-                    content,
-                    &work.rules.movement,
+                    (content, &work.rules.movement),
                     &frame.inputs,
                     &frame.world.room(),
                 )?
