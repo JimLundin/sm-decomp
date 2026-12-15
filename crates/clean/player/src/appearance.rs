@@ -43,7 +43,7 @@ pub use elevator::{
     ObjectStyle, ScreenPoint, ShaftView, StandingLook, StandingPoseArt, StandingStepArt,
     elevator_standing_picture,
 };
-pub use flicker::{OrdinaryBodyDraw, push_at_the_draw};
+pub use flicker::{OrdinaryBodyDraw, TimedSpecialColour, push_at_the_draw};
 pub use hurt::{PulseOutcome, Pulsed};
 pub use inputs::{
     Activity, AppearanceContent, ButtonHold, Charge, Dash, DashReport, DrawVerticalHeading, Figure,

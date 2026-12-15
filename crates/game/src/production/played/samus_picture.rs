@@ -75,7 +75,7 @@ impl State {
         let chance = OrdinaryBodyDraw {
             protection_while_drawn: health.protection_drawn,
             push_time: her.push_at_draw,
-            timed_special_colour,
+            timed_special_colour: timed_special_colour.into(),
             finished_frame_parity: parity,
         };
         if !chance.body_drawn() {
@@ -105,7 +105,7 @@ impl State {
             flicker: OrdinaryBodyDraw {
                 protection_while_drawn: self.health.protection,
                 push_time: samus.knockback.time_left,
-                timed_special_colour,
+                timed_special_colour: timed_special_colour.into(),
                 finished_frame_parity: parity,
             },
         };

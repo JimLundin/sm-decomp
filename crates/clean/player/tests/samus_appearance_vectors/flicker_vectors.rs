@@ -1,9 +1,18 @@
-use player::appearance::OrdinaryBodyDraw;
+use player::appearance::{OrdinaryBodyDraw, TimedSpecialColour};
 use player::health::ProtectionFrames;
 use serde::Deserialize;
 use types::{Parity, PushFrames};
 
 use super::read_file;
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(from = "bool")]
+enum ExpectedBody {
+    Hidden,
+    Drawn,
+}
+
+types::stored_choice!(ExpectedBody, false => Hidden, true => Drawn);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -14,9 +23,9 @@ pub struct FlickerVector {
     pub(super) _entries: Vec<String>,
     protection_while_drawn: ProtectionFrames,
     push_time: PushFrames,
-    timed_special_colour: bool,
+    timed_special_colour: TimedSpecialColour,
     parity: Parity,
-    body_drawn: bool,
+    body_drawn: ExpectedBody,
 }
 
 #[test]
@@ -31,7 +40,7 @@ fn protection_flicker_vectors() {
         };
         assert_eq!(
             drawing.body_drawn(),
-            vector.body_drawn,
+            matches!(vector.body_drawn, ExpectedBody::Drawn),
             "{} ({}): body_drawn for {drawing:?}",
             vector.id,
             vector.source

@@ -32,7 +32,7 @@ pub use knockback::{Knockback, Push};
 pub use pending::PendingProposal;
 pub use refused::{Question, Refused, Unmoved};
 pub use rows::{Effect, Met};
-pub use rules::{Bounces, MovementRules, SpeedCap, WithItem};
+pub use rules::{BoosterJumpLift, Bounces, MovementRules, SpeedCap, WithItem};
 pub use run::{Carry, Dashing, Run};
 pub use samus::{Choices, Outcome, Samus, Seat, StandingAnimation, WallTest};
 pub use situation::UnknownPose;

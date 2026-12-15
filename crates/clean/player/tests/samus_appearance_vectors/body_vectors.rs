@@ -317,7 +317,7 @@ fn passage_body_vectors() {
             flicker: OrdinaryBodyDraw {
                 protection_while_drawn: vector.protection,
                 push_time: vector.push,
-                timed_special_colour: false,
+                timed_special_colour: player::appearance::TimedSpecialColour::Inactive,
                 finished_frame_parity: vector.parity,
             },
         };
