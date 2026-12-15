@@ -463,7 +463,7 @@ pub fn packed_slopes(
             at,
             shape: ShapeNumber(mark.shape),
             flip: mark.flip(),
-            flag: mark.bit5.into(),
+            flag: mark.bit5,
         })
     });
     let slopes: Vec<_> = slopes.collect();

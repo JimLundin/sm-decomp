@@ -247,7 +247,7 @@ fn live_grid(
             .0
             .iter()
             .find(|slope| slope.at == at)
-            .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag.into()));
+            .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag));
         verify_slope(slopes, &cell.mark, source)?;
         let mark = cell::packed_mark(&cell.mark, source)
             .ok_or_else(|| data_failure(None, "shaft cell mark"))?;
@@ -355,7 +355,7 @@ mod tests {
                 at: types::Cell { x: 0, y: 0 },
                 shape: ShapeNumber(source.shape),
                 flip: source.flip(),
-                flag: source.bit5.into(),
+                flag: source.bit5,
             }])),
             ..State::default()
         };
