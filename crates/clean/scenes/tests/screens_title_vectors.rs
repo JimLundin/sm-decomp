@@ -147,10 +147,13 @@ fn button(name: &str) -> ControllerButton {
 
 fn frame_end(vector: &Vector) -> FrameEnd {
     let pressed = |frame: usize| -> types::Set<ControllerButton> {
-        match vector.pressed.get(frame) {
-            Some(names) => names.iter().map(|name| (button(name), true)).collect(),
-            None => types::Set::default(),
-        }
+        vector
+            .pressed
+            .get(frame)
+            .into_iter()
+            .flatten()
+            .map(|name| (button(name), true))
+            .collect()
     };
     assert!(
         vector.pressed.len() <= vector.finished,
