@@ -342,8 +342,9 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
       clean type into another.
     - **Names and ranges.** A public name is unique across `crates/clean` and carries its
       domain (`FlightReport`, not `Report`). A counted or ranged quantity uses
-      `bounded_quantity!`. A yes or no is a `bool`. An order or a priority is an explicit list,
-      never an enum's declaration order. Two types with one meaning keep one variant order.
+      `bounded_quantity!`. Decision 48 governs Boolean choices. Use an explicit list for
+      order or priority.
+      Two types with one meaning keep one variant order.
     - **Nothing domain-specific in `types`.** `types` holds what at least two area crates read.
       A domain's State, Rules and content types live with the domain.
     - **The root runs the clean crates' checks** on the implementer's branch: the code rules,
@@ -407,6 +408,11 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     - **`rooms` composes one room for now.** A later repair makes it describe the room and
       `play` build it, so one crate knows every room part.
     Game then holds the platform alone: the loader, the loop runner, the encoders and the outputs.
+48. **G5 uses the shared argument and Boolean limits** (Jim, 2026-12-15). A clean function
+    takes at most four arguments. Engine State and behaviour switches use enums whose variants
+    name their cases. Predicates and local control flow may use `bool`. Clean Clippy sets the
+    thresholds for direct Boolean parameters and struct fields to zero.
+    The clean-room capability bans and lint exception rules continue to apply.
 
 
 What this rules out: code whose structure is the original's routines. That means a function per
@@ -522,12 +528,13 @@ workspace = true` is present, without which clippy stops applying the workspace 
   call or an operator in any arm keeps a decision there, and the whole `match` stays logic.
   `cleanroom check`'s L2 exempts the same values.
 - **Gates** are hard ceilings on the clean crates.
-  - **G5, the clean room's clippy configuration** (`crates/clean/.clippy.toml`, which
-    the trunk's gate and CI's rust job run on its clean crates): at most one `bool` parameter
-    (`max-fn-params-bools = 1`), no block nested 5 deep (`excessive_nesting`, denied in
-    `[workspace.lints]` and off wherever no threshold is set), cognitive complexity at most 15.
-    `too-many-arguments-threshold` stays at 7: a lower one would make a struct of the arguments a
-    compliance tool.
+  - **G5, the clean room's Clippy configuration.** The native clean profile in
+    `crates/clean/.clippy.toml` and the shared CI profile both set
+    `too-many-arguments-threshold = 4`, `max-fn-params-bools = 0` and
+    `max-struct-bools = 0` (decision 48). The native clean profile also holds nesting at 5,
+    cognitive complexity at 15, and the clean-room capability bans. The shared runner builds
+    its effective profile from the repository root Clippy config and the pinned standards
+    config. The shared settings take precedence and the effective profile covers the workspace.
   - **G7, `layering`** (`cleanroom check`, over a crate's library sources together): a
     crate's modules name each other in one direction only. A file's module is its path; a
     reference is a path through `crate::`, `super::`, `self::` or a child module's name, `use`

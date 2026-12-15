@@ -221,7 +221,8 @@ Model the domain with types, not raw numbers:
   case can be named.
 - Give an enum variant the data it carries, rather than sibling fields that mean something in one state.
 - Use a newtype for an index or a quantity that must not mix with others: slot, room, pose, frame count.
-- Use a typed flag set, a struct of `bool`s or an enum set, instead of bit masks tested inline.
+- Use a typed flag set or enum set for independent choices. Name stored states and behaviour
+  switches with enum variants. Predicates and local control flow may use `bool`.
 - Keep behaviour tables as data: arrays of typed records or enums, plus a small interpreter.
 - Convert at the edges. Turn ROM bytes and record formats into the enum once, with `TryFrom`.
   Where the original treats an invalid value as an error, map it to `Fatal::unreachable`; where it
