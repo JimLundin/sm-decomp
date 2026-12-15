@@ -134,6 +134,27 @@ fn word(wram: &[u8], at: source::WramWord) -> Result<u16, Outcome> {
     at.read(wram).map_err(|_| data_failure(None, at.name))
 }
 
+fn seed_contents_failure(fault: played::Fault) -> Outcome {
+    if fault == played::Fault::FamiliesDrawAtSeed {
+        Outcome::Unsupported {
+            cut: None,
+            dependency: "played seed inside the contents work of a room whose families draw".into(),
+        }
+    } else {
+        data_failure(
+            None,
+            &format!("seeded contents {}", crate::replay::failure_text(&fault)),
+        )
+    }
+}
+
+fn warning_vram(seed: &FrameRecord) -> Result<Vec<u16>, Outcome> {
+    if seed.vram.len() != game::state::video::VRAM_WORDS {
+        return Err(data_failure(None, "warning admitted drawing"));
+    }
+    Ok(seed.vram.to_vec())
+}
+
 fn expected(
     frame: &Frame<'_>,
     content: &appearance::Content,
@@ -155,13 +176,13 @@ fn expected(
     }
     if finished {
         fields.extend(colours::observations(&colours::palette(wram)?, load, true));
-        if load.is_none() {
-            fields.extend(ceres_doors::expected(wram)?);
-            if !retiring_return {
-                fields.extend(ridley::expected(wram)?);
-            }
-            fields.push(steam::state(steam::decode_shaft(wram)?.iter()));
+    }
+    if finished && load.is_none() {
+        fields.extend(ceres_doors::expected(wram)?);
+        if !retiring_return {
+            fields.extend(ridley::expected(wram)?);
         }
+        fields.push(steam::state(steam::decode_shaft(wram)?.iter()));
     }
     fields.extend(shaft::expected(wram, shaft_elevator)?);
     fields.extend(health::parts(&health_tail::decode(wram, None)?));
@@ -194,13 +215,13 @@ fn actual(
     fields.push(frame::random_observation(state.frame.random));
     if finished(current) {
         fields.extend(colours::observations(&state.palette, load, true));
-        if load.is_none() {
-            fields.extend(ceres_doors::actual(&state.station));
-            if !retiring_return {
-                fields.extend(ridley::actual(&state.station));
-            }
-            fields.push(steam::station(&state.station));
+    }
+    if finished(current) && load.is_none() {
+        fields.extend(ceres_doors::actual(&state.station));
+        if !retiring_return {
+            fields.extend(ridley::actual(&state.station));
         }
+        fields.push(steam::station(&state.station));
     }
     fields.extend(shaft::actual(&state.station));
     fields.extend(health::parts(&state.health));
@@ -254,9 +275,8 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
     let lock = read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, row)?;
     let id = crate::lock::RowId(row.to_owned());
-    if lock
-        .row(&id)
-        .is_some_and(|listed| listed.start == crate::lock::Start::PowerOn)
+    if let Some(listed) = lock.row(&id)
+        && listed.start == crate::lock::Start::PowerOn
     {
         return power_on::play(&mut rows, &sources.rom, row, start..=end);
     }
@@ -302,22 +322,22 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         Ok(controller) => controller,
         Err(outcome) => return Ok(report(0, Stop::At(at(start, outcome)))),
     };
-    let mut battery = match (!run.state.arrival.preparing())
-        .then(|| seed::Battery::load(&seed, content.movement.assets.save.clone()))
-        .transpose()
-    {
-        Ok(battery) => battery,
-        Err(outcome) => return Ok(report(0, Stop::At(at(start, outcome)))),
+    let mut battery = if run.state.arrival.preparing() {
+        None
+    } else {
+        match seed::Battery::load(&seed, content.movement.assets.save.clone()) {
+            Ok(battery) => Some(battery),
+            Err(outcome) => return Ok(report(0, Stop::At(at(start, outcome)))),
+        }
     };
     let (held, stop) = run.through_observing(
         &mut rows,
         seed,
         controller,
         start.saturating_add(1)..=end,
-        |record, cut| {
-            battery
-                .as_mut()
-                .map_or(Ok(()), |battery| battery.held(record, cut))
+        |record, cut| match &mut battery {
+            Some(battery) => battery.held(record, cut),
+            None => Ok(()),
         },
     )?;
     Ok(report(held, stop))
@@ -438,10 +458,7 @@ impl<'a> Run<'a> {
             Start::Room(_) | Start::Preparing(..) => None,
         };
         if let Some(seed) = warning_seed {
-            if seed.vram.len() != game::state::video::VRAM_WORDS {
-                return Err(data_failure(None, "warning admitted drawing"));
-            }
-            state.room_video.video.memory.vram = seed.vram.to_vec();
+            state.room_video.video.memory.vram = warning_vram(seed)?;
         }
         let warning_picture =
             warning::Picture::new(timer, Some(warning_art), warning_seed.is_some());
@@ -466,22 +483,9 @@ impl<'a> Run<'a> {
         })?;
         let rules = reference_rules();
         if let Some(through) = room.seeded_inside_contents {
-            let taken = state.load_whole_at_seed(through, &played, &rules);
-            taken.map_err(|fault| {
-                if fault == played::Fault::FamiliesDrawAtSeed {
-                    Outcome::Unsupported {
-                        cut: None,
-                        dependency:
-                            "played seed inside the contents work of a room whose families draw"
-                                .into(),
-                    }
-                } else {
-                    data_failure(
-                        None,
-                        &format!("seeded contents {}", crate::replay::failure_text(&fault)),
-                    )
-                }
-            })?;
+            state
+                .load_whole_at_seed(through, &played, &rules)
+                .map_err(seed_contents_failure)?;
         }
         let slopes = game::content::loader::slope_shapes(&rooms.slopes)
             .map_err(|_| data_failure(None, "shaft slope catalog"))?;
@@ -534,7 +538,10 @@ impl<'a> Run<'a> {
             camera: camera::seed(&seed.wram, &camera::Content)?,
             progress,
             passage: played::passage::State {
-                doors: pending.map_or(Doors::Play, |seed| Doors::Passing(seed.passage)),
+                doors: match pending {
+                    Some(seed) => Doors::Passing(seed.passage),
+                    None => Doors::Play,
+                },
                 room: seeded,
                 station: seed::station_selector(&seed.wram)?,
                 map_room,
@@ -599,43 +606,29 @@ impl<'a> Run<'a> {
                 return Err(data_failure(Some(cut), "played rows join"));
             }
             let (row, local) = rows.place(cut)?;
-            let room_progress = match self.step_with_room_handoff(
+            let turn = rows::Turn {
                 controller,
-                &previous,
-                &current,
+                previous: &previous,
+                current: &current,
                 cut,
-                (&row, local),
-            ) {
-                Ok((fields, _, progress)) => {
-                    #[cfg(test)]
-                    if fields.iter().any(|field| field.field == play_time::FIELD) {
-                        rows.clock_cuts.push(cut);
-                    }
-                    if let Err(outcome) = self
-                        .compare_departure_room(&current, cut)
-                        .and_then(|()| {
-                            self.cartridge.as_mut().map_or(Ok(()), |cartridge| {
-                                cartridge.observe(
-                                    &current,
-                                    cut,
-                                    save_files::FrameOfWork::Arrival,
-                                )?;
-                                power_on::compare_oam_dma(
-                                    self.state.room_video.video.dma[0],
-                                    &current,
-                                    cut,
-                                )
-                            })
-                        })
-                        .and_then(|()| observe(&current, cut))
-                    {
-                        return Ok((held, Stop::At(at(cut, outcome))));
-                    }
-                    matched(self, cut, fields)?;
-                    progress
-                }
+                place: (&row, local),
+            };
+            let (fields, _, room_progress) = match self.step_with_room_handoff(&turn) {
+                Ok(compared) => compared,
                 Err(outcome) => return Ok((held, Stop::At(at(cut, outcome)))),
             };
+            #[cfg(test)]
+            if fields.iter().any(|field| field.field == play_time::FIELD) {
+                rows.clock_cuts.push(cut);
+            }
+            if let Err(outcome) = self
+                .compare_departure_room(&current, cut)
+                .and_then(|()| self.compare_cartridge(&current, cut))
+                .and_then(|()| observe(&current, cut))
+            {
+                return Ok((held, Stop::At(at(cut, outcome))));
+            }
+            matched(self, cut, fields)?;
             held = held.saturating_add(1);
             if cut < end && room_progress.is_some() {
                 let next = cut.saturating_add(1);
@@ -652,6 +645,14 @@ impl<'a> Run<'a> {
             previous = current;
         }
         Ok((held, Stop::End))
+    }
+
+    fn compare_cartridge(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        let Some(cartridge) = &mut self.cartridge else {
+            return Ok(());
+        };
+        cartridge.observe(record, cut, save_files::FrameOfWork::Arrival)?;
+        power_on::compare_oam_dma(self.state.room_video.video.dma[0], record, cut)
     }
 
     fn compare_departure_room(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
@@ -760,11 +761,15 @@ impl<'a> Run<'a> {
 
     fn room_work(
         &mut self,
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        place: (&str, u64),
+        turn: &rows::Turn<'_>,
         owns_vent_draws: bool,
     ) -> Result<played::passage::Passing, Outcome> {
+        let rows::Turn {
+            previous,
+            current,
+            place,
+            ..
+        } = *turn;
         let platform = self.passage_timing(current);
         let doors = &self.state.passage.doors;
         let fetching = fetching_contents(doors);
@@ -793,57 +798,50 @@ impl<'a> Run<'a> {
                 sounds_sent: sounds_sent(&previous.wram)?,
                 music: music_reply(&previous.wram)?,
             },
-            random: (matches!(doors, Doors::Passing(_))
+            random: if matches!(doors, Doors::Passing(_))
                 && !owns_vent_draws
-                && self.state.station.escape_shaft.is_none())
-            .then(|| frame::random(&previous.wram))
-            .transpose()?,
+                && self.state.station.escape_shaft.is_none()
+            {
+                Some(frame::random(&previous.wram)?)
+            } else {
+                None
+            },
             start: arrival::start(previous, current)?,
         })
     }
 
-    fn step(
-        &mut self,
-        controller: Controller,
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        cut: u64,
-        place: (&str, u64),
-    ) -> Result<Vec<Observation>, Outcome> {
-        self.step_with_outputs(controller, previous, current, cut, place)
-            .map(|(fields, _)| fields)
+    fn step(&mut self, turn: &rows::Turn<'_>) -> Result<Vec<Observation>, Outcome> {
+        self.step_with_outputs(turn).map(|(fields, _)| fields)
     }
 
     fn step_with_outputs(
         &mut self,
-        controller: Controller,
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        cut: u64,
-        place: (&str, u64),
+        turn: &rows::Turn<'_>,
     ) -> Result<(Vec<Observation>, played::Outputs), Outcome> {
-        self.step_with_room_handoff(controller, previous, current, cut, place)
+        self.step_with_room_handoff(turn)
             .map(|(fields, outputs, _)| (fields, outputs))
     }
 
     fn step_with_room_handoff(
         &mut self,
-        controller: Controller,
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        cut: u64,
-        place: (&str, u64),
+        turn: &rows::Turn<'_>,
     ) -> Result<(Vec<Observation>, played::Outputs, Option<ReadyForBlank>), Outcome> {
+        let rows::Turn {
+            controller,
+            previous,
+            current,
+            cut,
+            place,
+        } = *turn;
         let preparing = self.state.arrival.preparing();
         if !preparing && polled(previous) {
             controller.check_poll(&previous.wram, cut)?;
         }
         let doors = self.state.passage.doors.clone();
-        let final_room_work = self
-            .blackout
-            .as_ref()
-            .is_some_and(game::production::blackout::LiveRoom::needs_final_room_work)
-            && super::blackout::final_room_overrun(previous, current);
+        let final_room_work = matches!(
+            &self.blackout,
+            Some(scene) if scene.needs_final_room_work()
+        ) && super::blackout::final_room_overrun(previous, current);
         if !preparing && doors == Doors::Play && !finished(current) && !final_room_work {
             return Err(Outcome::Unsupported {
                 cut: None,
@@ -867,7 +865,7 @@ impl<'a> Run<'a> {
             && !fetching_contents(&doors)
             && (!self.state.station.vents.is_empty() || self.state.station.escape_shaft.is_some())
             && !finished(previous);
-        let passing = self.room_work(previous, current, place, owns_vent_draws)?;
+        let passing = self.room_work(turn, owns_vent_draws)?;
         let start = if warning::selected(&self.state.station) {
             None
         } else {
@@ -1066,6 +1064,17 @@ impl<'a> Run<'a> {
         Ok((expected, actual))
     }
 
+    fn retiring_return(&self) -> bool {
+        self.state.passage.held() == Some(data::assets::world::doorways::RIDLEY_TO_ESCAPE_58)
+            && matches!(
+                self.state.passage.doors,
+                Doors::Passing(rooms::doors::Passage {
+                    phase: rooms::doors::Phase::Arriving { .. },
+                    ..
+                })
+            )
+    }
+
     fn compared(
         &mut self,
         frame: &Frame<'_>,
@@ -1076,15 +1085,7 @@ impl<'a> Run<'a> {
         let Frame {
             previous, current, ..
         } = *frame;
-        let retiring_return = self.state.passage.held()
-            == Some(data::assets::world::doorways::RIDLEY_TO_ESCAPE_58)
-            && matches!(
-                self.state.passage.doors,
-                Doors::Passing(rooms::doors::Passage {
-                    phase: rooms::doors::Phase::Arriving { .. },
-                    ..
-                })
-            );
+        let retiring_return = self.retiring_return();
         let mut expected = expected(
             frame,
             &self.content.appearance,
@@ -1116,49 +1117,19 @@ impl<'a> Run<'a> {
         if let Some(hud) = &outputs.hud {
             expected.push(hud::expiry_expected(&current.wram)?);
             actual.push(hud::expiry_actual(hud.countdown.expiry));
-            if !self.state.station.vents.is_empty() || self.state.station.escape_shaft.is_some() {
-                expected.insert(0, steam::expected_hit(&previous.wram, &current.wram)?);
-                actual.push(steam::actual_hit(outputs.steam_hit));
-            }
+        }
+        if outputs.hud.is_some()
+            && (!self.state.station.vents.is_empty() || self.state.station.escape_shaft.is_some())
+        {
+            expected.insert(0, steam::expected_hit(&previous.wram, &current.wram)?);
+            actual.push(steam::actual_hit(outputs.steam_hit));
         }
         if finished(current) {
-            if expected
-                .iter()
-                .any(|field| field.field == "ridley.tail.pace")
-            {
-                expected.push(contact::expected(
-                    "ridley.tail.hit",
-                    &previous.wram,
-                    &current.wram,
-                )?);
-                expected.push(ridley::expected_swish(previous, current)?);
-            }
-            if !retiring_return {
-                expected.extend(ridley::retreat::expected(current)?);
-                expected.extend(ridley::flyby::expected(previous, current)?);
-            }
-            if self.state.station.warning.is_some() {
-                actual.push(contact::actual("ridley.tail.hit", None));
-                actual.push(ridley::swish(false));
-            }
-            if let Some(run) = &outputs.ridley {
-                actual.extend(ridley::retreat::actual(&self.state, Some(run)));
-                if let Some(effects) = run.getaway {
-                    actual.extend(self.drawing.actual(&self.state, effects)?);
-                }
-                actual.push(contact::actual("ridley.tail.hit", run.hit));
-                actual.push(ridley::swish(run.swish.is_some()));
-                if let Some(places) = &run.tail_places {
-                    actual.extend(ridley::places(places));
-                }
-            }
+            self.ridley_fields(frame, outputs, (&mut expected, &mut actual))?;
             expected.extend(quake::expected(
                 previous,
                 current,
-                outputs
-                    .ridley
-                    .as_ref()
-                    .is_some_and(|run| run.getaway.is_some()),
+                matches!(&outputs.ridley, Some(run) if run.getaway.is_some()),
             )?);
             actual.extend(quake::actual(&self.state, outputs.quake));
             if owns_vent_draws
@@ -1171,6 +1142,49 @@ impl<'a> Run<'a> {
         }
         self.warning_fields(frame, outputs, &mut expected, &mut actual)?;
         Ok((expected, actual))
+    }
+
+    fn ridley_fields(
+        &mut self,
+        frame: &Frame<'_>,
+        outputs: &played::Outputs,
+        (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+    ) -> Result<(), Outcome> {
+        let Frame {
+            previous, current, ..
+        } = *frame;
+        if expected
+            .iter()
+            .any(|field| field.field == "ridley.tail.pace")
+        {
+            expected.push(contact::expected(
+                "ridley.tail.hit",
+                &previous.wram,
+                &current.wram,
+            )?);
+            expected.push(ridley::expected_swish(previous, current)?);
+        }
+        if !self.retiring_return() {
+            expected.extend(ridley::retreat::expected(current)?);
+            expected.extend(ridley::flyby::expected(previous, current)?);
+        }
+        if self.state.station.warning.is_some() {
+            actual.push(contact::actual("ridley.tail.hit", None));
+            actual.push(ridley::swish(false));
+        }
+        let Some(run) = &outputs.ridley else {
+            return Ok(());
+        };
+        actual.extend(ridley::retreat::actual(&self.state, Some(run)));
+        if let Some(effects) = run.getaway {
+            actual.extend(self.drawing.actual(&self.state, effects)?);
+        }
+        actual.push(contact::actual("ridley.tail.hit", run.hit));
+        actual.push(ridley::swish(run.swish.is_some()));
+        if let Some(places) = &run.tail_places {
+            actual.extend(ridley::places(places));
+        }
+        Ok(())
     }
 
     fn population_fields(
