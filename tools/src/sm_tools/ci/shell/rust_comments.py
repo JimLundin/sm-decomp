@@ -46,7 +46,7 @@ MARKER_FILES: Final = FrozenOrderedSet((
 RULE_FIXTURES: Final = "tools/tests/data/cleanroom/rule_fixtures/**/*.rs"
 FIXTURES: Final = (
     RULE_FIXTURES,
-    "tools/cleanroom/scan_fixtures/*.rs",
+    "tools/tests/data/cleanroom/scan_fixtures/*.rs",
 )
 EXCESSIVE_BOOLS: Final = "clippy::struct_excessive_bools"
 BOOL_FIXTURES: Final = (
