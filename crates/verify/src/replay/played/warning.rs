@@ -193,22 +193,23 @@ fn held_clock(
 ) -> Result<Vec<Observation>, Outcome> {
     let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(timer, clock)
         .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
-    let mut fields = Vec::new();
     let expected = crate::replay::blackout::observe::oam_bytes(&batch.oam);
-    for (field, pieces) in [
+    Ok([
         ("clock.shadow", &room.clock_picture.prepared),
         ("clock.published", &room.clock_picture.published),
-    ] {
-        fields.push(named(
+    ]
+    .into_iter()
+    .map(|(field, pieces)| {
+        named(
             field,
             i64::from(
                 !pieces.is_empty()
                     && pieces.len() == pieces_drawn
                     && contains_clock(&expected, pieces),
             ),
-        ));
-    }
-    Ok(fields)
+        )
+    })
+    .collect())
 }
 
 fn admitted_state(

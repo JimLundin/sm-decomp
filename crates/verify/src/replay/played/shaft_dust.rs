@@ -131,7 +131,10 @@ pub(super) fn observations(
             .filter(|_| run.picture_scope != PictureScope::ShaftActors)
         {
             let video = &run.state.room_video.video;
-            let prepared = frame.current.wram.get(PREPARED_OAM).unwrap_or_default();
+            let prepared = match frame.current.wram.get(PREPARED_OAM) {
+                Some(bytes) => bytes,
+                None => &[],
+            };
             native.push(following_vent(slot, prepared, &frame.current.oam)?);
             written.push(following_vent(
                 slot,

@@ -110,10 +110,9 @@ pub(super) fn room(
     }
     let items = movement::items(word(seed, source::EQUIPPED_ITEMS)?);
     let inside_contents = return_fetch(record, world)?.filter(|seed| seed.awaiting_actors);
-    let geometry = if inside_contents.is_some() {
-        movement::level_world(seed, &content.movement, Vec::new())?
-    } else {
-        movement::borrowed(seed, seed, &content.movement)?.world
+    let geometry = match inside_contents {
+        Some(_) => movement::level_world(seed, &content.movement, Vec::new())?,
+        None => movement::borrowed(seed, seed, &content.movement)?.world,
     };
     let room = imported_room(seed, world)?;
     let geometry = game::production::world::MovementWorld::new(
