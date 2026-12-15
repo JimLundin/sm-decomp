@@ -216,7 +216,16 @@ fn final_music_wait(record: &FrameRecord) -> bool {
         && record.wram.get(address..address.saturating_add(2)) == Some(&MUSIC_CALLER.to_le_bytes())
 }
 
-pub(crate) fn expected(wram: &[u8], counted: bool) -> Result<Vec<Observation>, Outcome> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CountObservation {
+    Included,
+    Omitted,
+}
+
+pub(crate) fn expected(
+    wram: &[u8],
+    counted: CountObservation,
+) -> Result<Vec<Observation>, Outcome> {
     Ok(observations(arrival(wram)?, counted))
 }
 
@@ -224,11 +233,15 @@ pub(crate) fn actual(state: played::arrival::State) -> Vec<Observation> {
     observations(state.arrival, counted(state))
 }
 
-pub(crate) fn counted(state: played::arrival::State) -> bool {
-    !state.preparing()
+pub(crate) fn counted(state: played::arrival::State) -> CountObservation {
+    if state.preparing() {
+        CountObservation::Omitted
+    } else {
+        CountObservation::Included
+    }
 }
 
-fn observations(arrival: ArrivalState, counted: bool) -> Vec<Observation> {
+fn observations(arrival: ArrivalState, counted: CountObservation) -> Vec<Observation> {
     let part = |field: &str, value: String| Observation {
         field: field.into(),
         bytes: value.into_bytes(),
@@ -246,7 +259,7 @@ fn observations(arrival: ArrivalState, counted: bool) -> Vec<Observation> {
             i64::from(arrival.status_bar == StatusBarWait::Up),
         ),
     ]);
-    if counted {
+    if counted == CountObservation::Included {
         fields.push(Observation::quantity(
             "arrival.fade-count",
             i64::from(arrival.count.get()),

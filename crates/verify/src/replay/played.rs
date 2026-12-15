@@ -474,7 +474,7 @@ impl<'a> Run<'a> {
         let (map_room, _) = room.map;
         let pending = seed::return_fetch(seed, &rooms.world)?;
         let (ceres_doors, owns_roster) =
-            ceres_doors::seed_with_roster(&seed.wram, &seeded.enemies, pending.is_some())?;
+            ceres_doors::seed_with_roster(&seed.wram, &seeded.enemies, pending.as_ref())?;
         if owns_roster {
             seeded.enemies = Vec::new();
             room.inputs.geometry.set_enemies(Vec::new());
@@ -1045,7 +1045,7 @@ impl<'a> Run<'a> {
         current: &FrameRecord,
         place: (&str, u64),
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-        let mut expected = arrival::expected(&current.wram, false)?;
+        let mut expected = arrival::expected(&current.wram, arrival::CountObservation::Omitted)?;
         expected.push(frame::random_observation(frame::random(&current.wram)?));
         let mut actual = arrival::actual(self.state.arrival);
         actual.push(frame::random_observation(self.state.frame.random));
@@ -1075,7 +1075,11 @@ impl<'a> Run<'a> {
             fields.push(frame::random_observation(frame::random(wram)?));
         }
         if finished {
-            fields.extend(colours::observations(&colours::palette(wram)?, load, true));
+            fields.extend(colours::observations(
+                &colours::palette(wram)?,
+                load,
+                colours::Cut::Finished,
+            ));
         }
         if finished && load.is_none() {
             fields.extend(ceres_doors::expected(wram)?);
@@ -1112,7 +1116,11 @@ impl<'a> Run<'a> {
         )));
         fields.push(frame::random_observation(state.frame.random));
         if finished(current) {
-            fields.extend(colours::observations(&state.palette, load, true));
+            fields.extend(colours::observations(
+                &state.palette,
+                load,
+                colours::Cut::Finished,
+            ));
         }
         if finished(current) && load.is_none() {
             fields.extend(ceres_doors::actual(&state.station));
@@ -1286,8 +1294,12 @@ impl<'a> Run<'a> {
         )?;
 
         if !finished(current) {
-            let observed = colours::observations(&colours::palette(&current.wram)?, load, false);
-            let played = colours::observations(&self.state.palette, load, false);
+            let observed = colours::observations(
+                &colours::palette(&current.wram)?,
+                load,
+                colours::Cut::Partial,
+            );
+            let played = colours::observations(&self.state.palette, load, colours::Cut::Partial);
             if shaft_native::partial_palette(frame, self.rules.doors.fade_steps) {
                 let [_, observed_goal] = observed;
                 let [_, played_goal] = played;

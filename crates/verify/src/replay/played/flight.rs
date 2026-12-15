@@ -361,7 +361,7 @@ fn new_game(
     let start = super::Start::Preparing(entry.brightness, entry.frame, entry.carry, &current);
     let witnesses = rows.witnesses()?;
     let mut play = super::Run::load(start, &content, &witnesses)?;
-    let built = arrival::expected(&current.wram, false)
+    let built = arrival::expected(&current.wram, arrival::CountObservation::Omitted)
         .and_then(|expected| flight_compared(&expected, &arrival::actual(play.state.arrival), cut));
     if let Err(outcome) = built {
         return Ok((0, Stop::At(super::at(cut, outcome))));
