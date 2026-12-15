@@ -359,16 +359,22 @@ fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> Test
     Ok(())
 }
 
+fn check_losses(state: State) -> TestResult {
+    for (pending, fraction) in [(0, 0), (0, 65535), (1, 1), (32767, 65535)] {
+        check_independent_loss(state, pending, fraction)?;
+    }
+    Ok(())
+}
+
 #[test]
 fn independent_quantities_and_fresh_complete_restoration() -> TestResult {
-    for whole in [0, 1, 31, 32767] {
-        for fraction in [0, 1, 65535] {
-            for warning in [Warning::Off, Warning::On] {
-                let state = independent_state(whole, fraction, warning)?;
-                for (pending, pending_fraction) in [(0, 0), (0, 65535), (1, 1), (32767, 65535)] {
-                    check_independent_loss(state, pending, pending_fraction)?;
-                }
-            }
+    let amounts = [0, 1, 31, 32767]
+        .into_iter()
+        .flat_map(|whole| [0, 1, 65535].map(|fraction| (whole, fraction)));
+    for (whole, fraction) in amounts {
+        for warning in [Warning::Off, Warning::On] {
+            let state = independent_state(whole, fraction, warning)?;
+            check_losses(state)?;
         }
     }
     Ok(())

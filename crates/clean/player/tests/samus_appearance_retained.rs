@@ -159,6 +159,12 @@ fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
     outputs.sounds.iter().map(|offer| offer.sound).collect()
 }
 
+fn assert_saved_animation(text: &str) {
+    for part in ["step = 255", "time_left = 255", "stage =", "laps_left"] {
+        assert!(text.contains(part), "expected {part} in {text}");
+    }
+}
+
 #[test]
 fn her_animation_saves_every_quantity_and_restores_it() {
     for stage in BoostStage::ALL {
@@ -175,9 +181,7 @@ fn her_animation_saves_every_quantity_and_restores_it() {
                 laps_left,
             };
             let text = toml::to_string(&animation).expect("expected her animation to save");
-            for part in ["step = 255", "time_left = 255", "stage =", "laps_left"] {
-                assert!(text.contains(part), "expected {part} in {text}");
-            }
+            assert_saved_animation(&text);
             assert_eq!(
                 toml::from_str::<Animation>(&text).expect("expected her animation to restore"),
                 animation,
@@ -317,7 +321,7 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
         parity: types::Parity::Even,
         liquid: given.liquid,
         sounds_waiting: given.sounds_waiting,
-        activities: [(Activity::Boss, true)].into_iter().collect(),
+        activities: set_of([Activity::Boss]),
         charge: given.charge,
         hurt: PulseObservations {
             suit: Reading::Unreadable,

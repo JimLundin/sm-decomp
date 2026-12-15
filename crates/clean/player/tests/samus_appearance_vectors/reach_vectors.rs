@@ -1,3 +1,4 @@
+use super::Presence;
 use player::appearance::{
     AppearanceRules, AppearanceState, Clip, Control, Dash, DashReport, ElevatorReach, FramePart,
     Frames, Instruction, MoveEvent, Playhead, Sound, StandingClip, StandingPlacement, Step,
@@ -44,7 +45,7 @@ pub struct RecoilVector {
     hold: u8,
     start_slowdown: u8,
     after: RecoilState,
-    spin_ends: bool,
+    spin_ends: Presence,
 }
 
 impl RecoilVector {
@@ -53,7 +54,7 @@ impl RecoilVector {
             pose: self.figure.clone(),
             pose_after: Some(self.figure_after.clone()),
             start_slowdown: self.start_slowdown,
-            prepared: true,
+            prepared: super::Preparation::Prepared,
             ..VectorInputs::default()
         };
         let mut frame = frame(&given, set_of([FramePart::Movement, FramePart::Drawing]));
@@ -83,7 +84,8 @@ impl RecoilVector {
         assert_eq!(after, state(&self.after), "{id} ({source}): her State");
         let spin_ended = asked(&outputs) == [Sound::SpinEnded];
         assert_eq!(
-            spin_ended, self.spin_ends,
+            spin_ended,
+            bool::from(self.spin_ends),
             "{id} ({source}): the spin's end"
         );
     }

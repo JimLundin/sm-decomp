@@ -12,6 +12,8 @@ pub enum FrameBefore {
     Other,
 }
 
+types::stored_choice!(FrameBefore, false => Other, true => LandedOrEnded);
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct JumpHeld {
     pub frames: Wrapping<u16>,
@@ -67,6 +69,8 @@ pub enum JumpButton {
     Held,
     Up,
 }
+
+types::stored_choice!(JumpButton, false => Up, true => Held);
 
 impl JumpButton {
     #[must_use]

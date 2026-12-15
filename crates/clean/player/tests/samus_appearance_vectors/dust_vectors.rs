@@ -1,3 +1,4 @@
+use super::CheckpointRestore;
 use core::num;
 
 use enum_map::EnumMap;
@@ -24,7 +25,7 @@ pub struct DustVector {
     #[serde(default)]
     clip: ClipFixture,
     #[serde(default)]
-    restore: bool,
+    restore: CheckpointRestore,
 }
 
 #[derive(Deserialize, Default)]
@@ -147,7 +148,11 @@ impl DustVector {
             dust: self.before.state(),
             ..untouched()
         };
-        let mut state = if self.restore { kept(before) } else { before };
+        let mut state = if self.restore == CheckpointRestore::Restore {
+            kept(before)
+        } else {
+            before
+        };
         let placement = state.draw_wall_jump_dust(self.inputs.drawing(self.clip.content()));
         assert_eq!(
             state,

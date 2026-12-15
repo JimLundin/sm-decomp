@@ -20,22 +20,27 @@ enum Overread {
     Row(Span),
 }
 
+fn answer(span: Span, answered: &mut u16, whole_row_limit: Option<u16>) -> Result<Block, Overread> {
+    if *answered >= span.length.get() {
+        return Err(Overread::Span(span));
+    }
+    if matches!(whole_row_limit, Some(limit) if *answered >= limit) {
+        return Err(Overread::Row(span));
+    }
+    *answered = answered.wrapping_add(1);
+    Ok(Block::Solid)
+}
+
 impl World for SolidRoom {
     type Reason = Overread;
     fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Overread> {
-        let whole_row = span.length == SpanLength::new(WHOLE_ROW).unwrap();
-        let row_cells = u16::from(self.one_cell_row == Some(span));
-        let mut answered: u16 = 0;
-        move || {
-            if answered >= span.length.get() {
-                return Err(Overread::Span(span));
-            }
-            if whole_row && answered >= row_cells {
-                return Err(Overread::Row(span));
-            }
-            answered = answered.wrapping_add(1);
-            Ok(Block::Solid)
-        }
+        let whole_row_limit = if span.length == SpanLength::new(WHOLE_ROW).unwrap() {
+            Some(u16::from(self.one_cell_row == Some(span)))
+        } else {
+            None
+        };
+        let mut answered = 0;
+        move || answer(span, &mut answered, whole_row_limit)
     }
     fn lets_through(&self, _: Cell, _: Way) -> Result<bool, Overread> {
         Ok(false)

@@ -1,3 +1,4 @@
+use super::{DrawingPass, Presence, Submission};
 use std::collections::BTreeMap;
 
 use enum_map::{EnumMap, enum_map};
@@ -58,7 +59,16 @@ enum Size {
 }
 
 #[derive(Clone, Deserialize)]
-struct Piece(i32, i32, u16, u8, Size, u8, bool, bool);
+struct Piece(
+    i32,
+    i32,
+    u16,
+    u8,
+    Size,
+    u8,
+    super::SpriteFlip,
+    super::SpriteFlip,
+);
 
 impl Piece {
     fn object<P>(&self, position: P) -> BodyObject<P> {
@@ -73,8 +83,8 @@ impl Piece {
                 },
                 priority: self.5,
                 flips: Pair {
-                    x: self.6,
-                    y: self.7,
+                    x: self.6.into(),
+                    y: self.7.into(),
                 },
             },
         }
@@ -326,8 +336,8 @@ enum Opportunity {
 #[serde(deny_unknown_fields)]
 struct Cut {
     opportunity: Opportunity,
-    submitted: bool,
-    pending: bool,
+    submitted: Submission,
+    pending: Presence,
     live_picture: Vec<Piece>,
     live_rows: Rows,
 }
@@ -376,7 +386,7 @@ impl InterruptedCase {
             };
             assert_eq!(
                 submission.is_some(),
-                cut.submitted,
+                bool::from(cut.submitted),
                 "{id} cut {index}: submitted"
             );
             pending = submission.or(pending);
@@ -386,7 +396,11 @@ impl InterruptedCase {
                 &mut live_picture,
                 &mut live_rows,
             );
-            assert_eq!(pending.is_some(), cut.pending, "{id} cut {index}: pending");
+            assert_eq!(
+                pending.is_some(),
+                bool::from(cut.pending),
+                "{id} cut {index}: pending"
+            );
             assert_eq!(
                 live_picture,
                 picture(&cut.live_picture),
@@ -425,7 +439,7 @@ fn publish<'a>(
 #[serde(deny_unknown_fields)]
 struct RecordedCut {
     #[serde(default)]
-    suspended: bool,
+    suspended: DrawingPass,
     #[serde(rename = "look")]
     _look: (Facing, u8),
     #[serde(rename = "centre")]
@@ -458,7 +472,7 @@ fn elevator_body_vectors() {
             Case::OutsidePose(case) => case.check(&id, &art),
             Case::MissingStep(case) => case.check(&id, &art),
             Case::Interrupted(case) => case.check(&id),
-            Case::Recorded(case) if case.suspended => {
+            Case::Recorded(case) if case.suspended == DrawingPass::Suspended => {
                 assert_eq!(
                     elevator_standing_picture(ElevatorDrawing::NoNewDrawing, &art),
                     Ok(None),

@@ -31,17 +31,19 @@ impl Content {
         self.upright
     }
 }
+fn floor_row(row: &mut u16, way: SpanWay) -> Block {
+    let block = if *row >= 12 { Block::Solid } else { Block::Air };
+    if way == SpanWay::Down {
+        *row = row.wrapping_add(1);
+    }
+    block
+}
+
 impl World for Content {
     type Reason = Infallible;
     fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Infallible> {
         let mut row = span.first.y();
-        move || {
-            let block = if row >= 12 { Block::Solid } else { Block::Air };
-            if span.way == SpanWay::Down {
-                row = row.wrapping_add(1);
-            }
-            Ok(block)
-        }
+        move || Ok(floor_row(&mut row, span.way))
     }
     fn lets_through(&self, _at: Cell, _way: Way) -> Result<bool, Infallible> {
         Ok(false)
@@ -214,7 +216,12 @@ fn first_ordinary_cut_after_the_getaway_releases() {
     let prior = signal.travelled;
     assert_eq!(prior[Direction::Right], TravelDistance(Wrapping(0x3000)));
 
-    let start = continue_after_restore(&mut samus, prior, &frame, &mut body, &content, &rules);
+    let start = continue_after_restore(&mut samus, prior, |samus| {
+        let mut body = |pose| content.body(pose);
+        let turn = player::movement::MovementTurn::new(&frame, &mut body, &content, &rules);
+        let moves = samus.moves(turn).unwrap();
+        samus.react(moves, None).unwrap()
+    });
     assert_eq!(start.travelled, TravelledDistances::fresh().travels);
     assert_eq!(samus.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(start.pose_change, Some(samus.pose));
@@ -234,14 +241,12 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         }]),
         ..content
     };
-    let release = continue_after_restore(
-        &mut samus,
-        start.travelled,
-        &frame,
-        &mut body,
-        &wall,
-        &rules,
-    );
+    let release = continue_after_restore(&mut samus, start.travelled, |samus| {
+        let mut body = |pose| wall.body(pose);
+        let turn = player::movement::MovementTurn::new(&frame, &mut body, &wall, &rules);
+        let moves = samus.moves(turn).unwrap();
+        samus.react(moves, None).unwrap()
+    });
     assert_eq!(samus.getaway, Getaway::Idle);
     assert_eq!(samus.run.speed, types::ZERO);
     assert_eq!(samus.run.dash, types::ZERO);
@@ -276,10 +281,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
 fn continue_after_restore(
     samus: &mut Samus,
     preceding: player::movement::DirectionalTravels,
-    frame: &MovementFrame,
-    body: &mut dyn FnMut(Pose) -> Radius,
-    room: &Content,
-    rules: &MovementRules,
+    play: impl Fn(&mut Samus) -> player::movement::Outcome,
 ) -> player::movement::Outcome {
     let saved = Checkpoint {
         samus: *samus,
@@ -288,22 +290,17 @@ fn continue_after_restore(
     };
     let mut restored: Checkpoint = toml::from_str(&toml::to_string(&saved).unwrap()).unwrap();
     assert_eq!(restored.travels.travels, preceding);
-    let moves = restored
-        .samus
-        .moves(player::movement::MovementTurn::new(
-            frame, body, room, rules,
-        ))
-        .unwrap();
-    let resumed = restored.samus.react(moves, None).unwrap();
-    let moves = samus
-        .moves(player::movement::MovementTurn::new(
-            frame, body, room, rules,
-        ))
-        .unwrap();
-    let uninterrupted = samus.react(moves, None).unwrap();
+    let resumed = play(&mut restored.samus);
+    let uninterrupted = play(samus);
     assert_eq!(restored.samus, *samus);
     assert_eq!(resumed, uninterrupted);
     uninterrupted
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ExpectedTakeoff {
+    StaysDown,
+    TakesOff,
 }
 
 struct AfterPassage {
@@ -314,7 +311,7 @@ struct AfterPassage {
     last_draw: JumpButton,
     after_draw: u16,
     ordinary: u16,
-    takes_off: bool,
+    takes_off: ExpectedTakeoff,
 }
 
 const HELD_5: JumpHeld = JumpHeld {
@@ -335,7 +332,7 @@ const AFTER_PASSAGE: [AfterPassage; 7] = [
         last_draw: JumpButton::Up,
         after_draw: 0,
         ordinary: 6,
-        takes_off: false,
+        takes_off: ExpectedTakeoff::StaysDown,
     },
     AfterPassage {
         name: "held now and on the last draw, no press reported",
@@ -345,7 +342,7 @@ const AFTER_PASSAGE: [AfterPassage; 7] = [
         last_draw: JumpButton::Held,
         after_draw: 6,
         ordinary: 6,
-        takes_off: false,
+        takes_off: ExpectedTakeoff::StaysDown,
     },
     AfterPassage {
         name: "held now and on the last draw, a fresh press reported",
@@ -355,7 +352,7 @@ const AFTER_PASSAGE: [AfterPassage; 7] = [
         last_draw: JumpButton::Held,
         after_draw: 6,
         ordinary: 0,
-        takes_off: true,
+        takes_off: ExpectedTakeoff::TakesOff,
     },
     AfterPassage {
         name: "held now, released on the last draw, a fresh press reported",
@@ -365,7 +362,7 @@ const AFTER_PASSAGE: [AfterPassage; 7] = [
         last_draw: JumpButton::Up,
         after_draw: 0,
         ordinary: 0,
-        takes_off: true,
+        takes_off: ExpectedTakeoff::TakesOff,
     },
     AfterPassage {
         name: "up now, held on the last draw",
@@ -375,7 +372,7 @@ const AFTER_PASSAGE: [AfterPassage; 7] = [
         last_draw: JumpButton::Held,
         after_draw: 0,
         ordinary: 0,
-        takes_off: false,
+        takes_off: ExpectedTakeoff::StaysDown,
     },
     AfterPassage {
         name: "landed the frame before, held now and on the last draw",
@@ -385,7 +382,7 @@ const AFTER_PASSAGE: [AfterPassage; 7] = [
         last_draw: JumpButton::Held,
         after_draw: 1,
         ordinary: 1,
-        takes_off: true,
+        takes_off: ExpectedTakeoff::TakesOff,
     },
     AfterPassage {
         name: "landed the frame before, held now, released on the last draw",
@@ -395,7 +392,7 @@ const AFTER_PASSAGE: [AfterPassage; 7] = [
         last_draw: JumpButton::Up,
         after_draw: 0,
         ordinary: 1,
-        takes_off: true,
+        takes_off: ExpectedTakeoff::TakesOff,
     },
 ];
 
@@ -433,7 +430,11 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
         assert_eq!(drawn.jump_held.frames.0, case.after_draw, "{name}");
         assert_eq!(ordinary.jump_held.frames.0, case.ordinary, "{name}");
         let took_off = drawn.pose.action == player::pose::Action::TakingOff;
-        assert_eq!(took_off, case.takes_off, "{name}");
+        assert_eq!(
+            took_off,
+            case.takes_off == ExpectedTakeoff::TakesOff,
+            "{name}"
+        );
         drawn.jump_held.frames = ordinary.jump_held.frames;
         assert_eq!(drawn, ordinary, "{name}");
     }

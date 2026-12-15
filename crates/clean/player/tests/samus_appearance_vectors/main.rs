@@ -29,6 +29,121 @@ use serde::de::value::{Error, StrDeserializer};
 use types::{Fixed, Item, Set, WholeEnergy};
 use types::{fixed, set_of};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum Presence {
+    #[default]
+    Absent,
+    Present,
+}
+
+types::stored_choice!(Presence, false => Absent, true => Present);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum ActivityState {
+    #[default]
+    Inactive,
+    Active,
+}
+
+types::stored_choice!(ActivityState, false => Inactive, true => Active);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Drawn {
+    Hidden,
+    Visible,
+}
+
+types::stored_choice!(Drawn, false => Hidden, true => Visible);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum SpriteFlip {
+    Normal,
+    Mirrored,
+}
+
+types::stored_choice!(SpriteFlip, false => Normal, true => Mirrored);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum Preservation {
+    #[default]
+    AllowChange,
+    Preserve,
+}
+
+types::stored_choice!(Preservation, false => AllowChange, true => Preserve);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum CannonReadiness {
+    Waiting,
+    Ready,
+}
+
+types::stored_choice!(CannonReadiness, false => Waiting, true => Ready);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum CheckpointRestore {
+    #[default]
+    Keep,
+    Restore,
+}
+
+types::stored_choice!(CheckpointRestore, false => Keep, true => Restore);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum BodyLookup {
+    #[default]
+    Found,
+    Missing,
+}
+
+types::stored_choice!(BodyLookup, false => Found, true => Missing);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Submission {
+    Skipped,
+    Submitted,
+}
+
+types::stored_choice!(Submission, false => Skipped, true => Submitted);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum DrawingPass {
+    #[default]
+    Continues,
+    Suspended,
+}
+
+types::stored_choice!(DrawingPass, false => Continues, true => Suspended);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum Preparation {
+    #[default]
+    Waiting,
+    Prepared,
+}
+
+types::stored_choice!(Preparation, false => Waiting, true => Prepared);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum EnergyChange {
+    Kept,
+    Fell,
+}
+
+types::stored_choice!(EnergyChange, false => Kept, true => Fell);
+
 #[expect(
     clippy::print_stdout,
     reason = "report how many vectors each appearance test executed"
@@ -229,10 +344,6 @@ fn cannon_delay(frames: u8) -> CannonDelay {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, default)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "the vector file gives each of these inputs as a flag of its own"
-)]
 struct VectorInputs {
     pose: String,
     clip: Option<String>,
@@ -243,20 +354,20 @@ struct VectorInputs {
     dash: String,
     submerged: player::appearance::Submersion,
     run_held: player::appearance::ButtonHold,
-    handed_over: bool,
-    standing_restarts: bool,
-    wall_jump_readied: bool,
+    handed_over: player::movement::AnimationHandover,
+    standing_restarts: Presence,
+    wall_jump_readied: Presence,
     heading_down: player::appearance::DrawVerticalHeading,
     step_slowdown: u8,
     start_slowdown: u8,
     vertical_speed: String,
     sounds_waiting: u8,
-    cinematic: bool,
-    boss: bool,
-    special_colours: bool,
+    cinematic: player::movement::MovementCinematic,
+    boss: ActivityState,
+    special_colours: player::appearance::TimedSpecialColour,
     shoot_held: player::appearance::ButtonHold,
     charge: u16,
-    prepared: bool,
+    prepared: Preparation,
 }
 
 const DEFAULT_ENERGY: u16 = 99;
@@ -275,20 +386,20 @@ impl Default for VectorInputs {
             dash: DEFAULT_DASH.to_owned(),
             submerged: player::appearance::Submersion::AboveLiquid,
             run_held: player::appearance::ButtonHold::Released,
-            handed_over: false,
-            standing_restarts: false,
-            wall_jump_readied: false,
+            handed_over: player::movement::AnimationHandover::NoHandover,
+            standing_restarts: Presence::Absent,
+            wall_jump_readied: Presence::Absent,
             heading_down: player::appearance::DrawVerticalHeading::UpOrStill,
             step_slowdown: 0,
             start_slowdown: 0,
             vertical_speed: DEFAULT_VERTICAL_SPEED.to_owned(),
             sounds_waiting: 0,
-            cinematic: false,
-            boss: false,
-            special_colours: false,
+            cinematic: player::movement::MovementCinematic::Inactive,
+            boss: ActivityState::Inactive,
+            special_colours: player::appearance::TimedSpecialColour::Inactive,
             shoot_held: player::appearance::ButtonHold::Released,
             charge: 0,
-            prepared: false,
+            prepared: Preparation::Waiting,
         }
     }
 }
@@ -319,7 +430,7 @@ enum OpportunityKind {
 #[serde(deny_unknown_fields)]
 struct ExpectedOpportunity {
     sounds: Vec<String>,
-    contact: bool,
+    contact: Presence,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -342,7 +453,7 @@ struct AppearanceWork {
     before: Before,
     inputs: VectorInputs,
     sounds: Vec<String>,
-    contact: bool,
+    contact: Presence,
     after: After,
 }
 
@@ -600,7 +711,7 @@ fn after_state(given: &After, before: AppearanceState) -> AppearanceState {
 }
 
 fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> AppearanceFrame {
-    parts[FramePart::Preparation] |= given.prepared;
+    parts[FramePart::Preparation] |= bool::from(given.prepared);
     AppearanceFrame {
         inputs: inputs(given),
         parts,
@@ -709,17 +820,17 @@ const PARAMETERS: [&str; 5] = [
 fn inputs(given: &VectorInputs) -> Inputs {
     let start = figure(&given.pose);
     let mut moves = Set::<MoveEvent>::default();
-    moves[MoveEvent::StandingRestart] = given.standing_restarts;
-    moves[MoveEvent::WallJumpReadied] = given.wall_jump_readied;
-    moves[MoveEvent::HandedOver] = given.handed_over;
+    moves[MoveEvent::StandingRestart] = given.standing_restarts.into();
+    moves[MoveEvent::WallJumpReadied] = given.wall_jump_readied.into();
+    moves[MoveEvent::HandedOver] = given.handed_over.into();
     let mut items = Set::<Item>::default();
     for item in &given.items {
         items[named::<Item>(item)] = true;
     }
     let mut activities = Set::<Activity>::default();
-    activities[Activity::Cinematic] = given.cinematic;
-    activities[Activity::Boss] = given.boss;
-    activities[Activity::SpecialColourTime] = given.special_colours;
+    activities[Activity::Cinematic] = given.cinematic.into();
+    activities[Activity::Boss] = given.boss.into();
+    activities[Activity::SpecialColourTime] = given.special_colours.into();
     let pose_after = given.pose_after.as_deref().map(figure);
     Inputs {
         figure: start,
@@ -804,7 +915,7 @@ fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
 fn run(vector: &Vector, library: &Library) -> Option<String> {
     let given = &vector.inputs;
     assert!(
-        !given.prepared,
+        given.prepared == Preparation::Waiting,
         "{}: expected a vector to have her moves alone",
         vector.id
     );
@@ -962,7 +1073,7 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
     );
     assert_eq!(
         outputs.contact.is_some(),
-        vector.expected.contact,
+        bool::from(vector.expected.contact),
         "{id}: expected the graphical contact as `expected` gives it"
     );
     assert_eq!(
@@ -1033,7 +1144,7 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     );
     assert_eq!(
         outputs.contact.is_some(),
-        work.contact,
+        bool::from(work.contact),
         "{id}: expected the graphical contact `contact` gives"
     );
     check_contact(&outputs, &frame, before.animation, id);
