@@ -119,14 +119,7 @@ impl Reactions {
         }
         let mark = match kind {
             BlockKind::SpecialAir(_) | BlockKind::Special(_) => {
-                let special = by_area(&self.tables.special, area, bts).flatten();
-                let blast_holds_place = matches!(kind, BlockKind::Special(_))
-                    && by_area(&self.tables.special_bombed, area, bts).unwrap_or(false);
-                Some(special.unwrap_or(Mark::Other(if blast_holds_place {
-                    OtherMetAs::Crumble
-                } else {
-                    OtherMetAs::NoFamily
-                })))
+                Some(self.special_mark(kind, area, bts))
             }
             BlockKind::ShootableAir(PlmChoice::Common(_)) | BlockKind::Shootable(_) => Some(
                 by_area(&self.tables.shootable, area, bts)
@@ -161,6 +154,18 @@ impl Reactions {
             }
             Some(_) | None => Ok(mark),
         }
+    }
+
+    fn special_mark(&self, kind: BlockKind, area: Area, bts: u8) -> Mark {
+        let special = by_area(&self.tables.special, area, bts).flatten();
+        let blast_holds_place = matches!(kind, BlockKind::Special(_))
+            && by_area(&self.tables.special_bombed, area, bts).unwrap_or(false);
+        let fallback = if blast_holds_place {
+            OtherMetAs::Crumble
+        } else {
+            OtherMetAs::NoFamily
+        };
+        special.unwrap_or(Mark::Other(fallback))
     }
 
     #[must_use]

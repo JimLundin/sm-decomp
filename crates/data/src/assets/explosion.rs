@@ -1,7 +1,12 @@
 use render::colour_effects::EffectContent;
 pub use render::sprite::{SpriteColourRow, SpriteFigure};
 pub use render::{Colour, Palette};
-pub use scenes::explosion::state::*;
+pub use scenes::explosion::state::{
+    ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
+    BurstId, BurstShow, BurstTrack, DrawingReference, ExplosionScene, ExplosionStage,
+    ExplosionState, MapDrawing, PictureAge, PictureColours, PlaneView, SkyContent, SpacePalette,
+    SpriteDrawing, StationFlashStyle,
+};
 pub use types::Pair;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
