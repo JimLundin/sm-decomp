@@ -19,9 +19,7 @@ pub struct Discovery {
 
 impl Discovery {
     pub fn new(scene: assets::Scene) -> Result<Self, &'static str> {
-        if !scene.pictures_resolve() {
-            return Err("discovery picture");
-        }
+        scene.validate_pictures()?;
         Ok(Self {
             encounter: Encounter::new(scene.content),
             maps: scene.drawings,
