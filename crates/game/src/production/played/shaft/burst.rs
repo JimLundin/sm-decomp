@@ -68,9 +68,8 @@ impl BurstArt {
             BurstKind::Smoke => self.smoke.as_slice(),
             BurstKind::SmallExplosion => self.explosion.as_slice(),
         };
-        frames
-            .get(frame)
-            .is_some_and(|frame| remaining <= frame.duration)
+        let current = frames.get(frame);
+        current.iter().any(|frame| remaining <= frame.duration)
     }
 
     pub fn draw(&self, batch: &mut NmiBatch, figure: FigureRequest) -> Result<(), Fault> {

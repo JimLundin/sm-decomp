@@ -10,7 +10,8 @@ pub(super) fn turn(
     reply: Option<Request>,
 ) -> Result<Option<Offer>, super::Fault> {
     let burst = turn.and_then(|turn| turn.burst);
-    if burst.is_some_and(|burst| burst.sound_limit != RUMBLE_ALLOWANCE.cues()) {
+    let allowed = RUMBLE_ALLOWANCE.cues();
+    if burst.iter().any(|burst| burst.sound_limit != allowed) {
         return Err(super::Fault::ShaftSoundAllowance);
     }
     Ok(sender.turn(RumbleTurn {
