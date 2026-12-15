@@ -4,6 +4,9 @@ from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
+from std.collections import FrozenList
+from std.result import Err, Ok
+
 from sm_tools.ci.core.check_replay_transition import (
     Disposition,
     HistoricalClaim,
@@ -14,8 +17,6 @@ from sm_tools.ci.core.check_replay_transition import (
 )
 from sm_tools.ci.shell.check_replay_transition import checked, transition_ledger
 from sm_tools.repository.core.data import BaselineCase
-from std.collections import FrozenList
-from std.result import Err, Ok
 
 TEXT: Final = "movement first 4\nmovement second 0\n"
 DIGEST: Final = sha256(TEXT.encode()).hexdigest()

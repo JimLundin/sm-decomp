@@ -1,10 +1,11 @@
 from typing import Final
 
 import pytest
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
 from sm_tools.repository.shell.cargo_graph import read_graph
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err
 
 GAME: Final = "crates/game/src/state.rs"
 REPLAY: Final = "crates/verify/src/replay.rs"
@@ -203,8 +204,7 @@ After.
 
 def inventory(readme: str) -> FrozenList[str]:
     reported = inventory_findings(read_graph(WORKSPACE), readme=readme)
-    if isinstance(reported, Err):
-        raise ValueError(reported.error)
+    assert isinstance(reported, Ok)
     return FrozenList(found.detail for found in reported.value)
 
 
@@ -243,5 +243,6 @@ def test_crate_inventory_rejects_missing_and_stale_dependencies() -> None:
     )),
 )
 def test_an_unreadable_crate_table_is_an_error(readme: str) -> None:
-    with pytest.raises(ValueError, match=r"crates/README\.md"):
-        _ = inventory(readme)
+    reported = inventory_findings(read_graph(WORKSPACE), readme=readme)
+    assert isinstance(reported, Err)
+    assert "crates/README.md" in reported.error
