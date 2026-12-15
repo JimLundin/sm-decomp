@@ -12,14 +12,14 @@ use game::production::{
 
 use super::{
     Sources, connected, data_failure,
-    index::{Case, FixtureFile, Window},
+    index::{Case, Window},
     movement,
     result::Outcome,
 };
 use crate::lock::Sha256;
 use game::production::connected::inputs::{Activity, CameraInputs, Inputs};
 use serde::Deserialize;
-use std::{num::Wrapping, path::Path};
+use std::num::Wrapping;
 use types::{Buttons, Hitbox, Item, Pair, Parity, Parts};
 
 #[derive(Deserialize)]
@@ -32,6 +32,19 @@ struct Borrowed {
     terrain_source_cut: u64,
     initial_wram_sha256: String,
     opportunity: [Opportunity; 2],
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(from = "bool")]
+enum OrdinaryGuards {
+    Clear,
+    Suppressed,
+}
+
+impl From<bool> for OrdinaryGuards {
+    fn from(clear: bool) -> Self {
+        if clear { Self::Clear } else { Self::Suppressed }
+    }
 }
 
 #[derive(Deserialize)]
@@ -48,9 +61,9 @@ struct Opportunity {
     liquid: Dry,
     sounds_waiting: u8,
     contact_suppressors: Vec<ContactSuppressor>,
-    cinematic: bool,
-    elevator_moving: bool,
-    ordinary_guards_clear: bool,
+    cinematic: movement::Cinematic,
+    elevator_moving: movement::Elevator,
+    ordinary_guards_clear: OrdinaryGuards,
     solid_actor: Vec<Actor>,
     camera: CameraInputs,
     map: SourceMap,
@@ -102,20 +115,35 @@ struct SourceMap {
     mother_brain_falls: bool,
 }
 
+#[derive(Clone, Copy)]
+struct SeedContext<'a> {
+    record: &'a [u8],
+    content: &'a connected::Content,
+}
+
+#[derive(Clone, Copy)]
+struct ReviewedOrigin<'a> {
+    window: &'a Window<'a>,
+    repository: Option<&'a str>,
+    seed: SeedContext<'a>,
+}
+
 fn inputs(
     source: Borrowed,
-    window: &Window<'_>,
-    repository: Option<&str>,
-    seed: &[u8],
-    content: &connected::Content,
+    origin: ReviewedOrigin<'_>,
     [prior, first_pad, second_pad]: [u16; 3],
 ) -> Result<[Current; 2], Outcome> {
+    let ReviewedOrigin {
+        window,
+        repository,
+        seed,
+    } = origin;
     if source.format != "scoped-movement-map-input-v1"
         || Some(source.repository.as_str()) != repository
         || source.row != window.row
         || source.initial_cut != window.origin
         || source.terrain_source_cut != window.origin
-        || source.initial_wram_sha256 != Sha256::of(seed).to_string()
+        || source.initial_wram_sha256 != Sha256::of(seed.record).to_string()
     {
         return Err(data_failure(
             Some(window.origin),
@@ -124,8 +152,8 @@ fn inputs(
     }
     let [first, second] = source.opportunity;
     Ok([
-        first.inputs(*window.cuts.start(), seed, content, [prior, first_pad])?,
-        second.inputs(*window.cuts.end(), seed, content, [first_pad, second_pad])?,
+        first.inputs(*window.cuts.start(), seed, [prior, first_pad])?,
+        second.inputs(*window.cuts.end(), seed, [first_pad, second_pad])?,
     ])
 }
 
@@ -133,10 +161,13 @@ impl Opportunity {
     fn inputs(
         self,
         cut: u64,
-        seed: &[u8],
-        content: &connected::Content,
+        seed: SeedContext<'_>,
         [previous, held]: [u16; 2],
     ) -> Result<Current, Outcome> {
+        let SeedContext {
+            record: seed,
+            content,
+        } = seed;
         let pressed = held & !previous;
         if self.end_cut != cut
             || self.locked_held_index != cut.saturating_sub(1)
@@ -147,8 +178,8 @@ impl Opportunity {
             || pressed & 0x2000 != 0
             || self.map.turned_on
             || self.map.mother_brain_falls
-            || self.elevator_moving
-            || !self.ordinary_guards_clear
+            || self.elevator_moving == movement::Elevator::Moving
+            || !matches!(self.ordinary_guards_clear, OrdinaryGuards::Clear)
         {
             return Err(data_failure(Some(cut), "early Map ordinary ingress"));
         }
@@ -173,7 +204,9 @@ impl Opportunity {
         for suppressor in self.contact_suppressors {
             activities[suppressor.activity()] = true;
         }
-        if activities[player::appearance::Activity::Cinematic] != self.cinematic {
+        if activities[player::appearance::Activity::Cinematic]
+            != (self.cinematic == movement::Cinematic::Active)
+        {
             return Err(data_failure(Some(cut), "early Map cinematic lifetime"));
         }
         let (suit, grapple) = super::appearance::suit_and_grapple(seed)?;
@@ -318,10 +351,14 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let files = case.fixture_pair()?;
     let current = inputs(
         files.inputs.read(&sources.native)?,
-        &window,
-        files.repository.as_deref(),
-        &origin.wram,
-        &content,
+        ReviewedOrigin {
+            window: &window,
+            repository: files.repository.as_deref(),
+            seed: SeedContext {
+                record: &origin.wram,
+                content: &content,
+            },
+        },
         pads,
     )?;
     let neighbours = [
@@ -332,8 +369,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let seed_hud = hud::decode_state(&origin.wram)?;
     let expected = Expectations::load(
         &window,
-        &sources.native,
-        &files.expected,
+        files.expected.read(&sources.native)?,
         &mut cache,
         &content,
     )?;
@@ -437,12 +473,10 @@ impl InputTape {
 impl Expectations {
     fn load(
         window: &Window<'_>,
-        native: &Path,
-        file: &FixtureFile,
+        captured: Expected,
         cache: &mut Cache,
         content: &connected::Content,
     ) -> Result<Self, Outcome> {
-        let captured: Expected = file.read(native)?;
         let (carry_cut, map_cut) = (*window.cuts.start(), *window.cuts.end());
         let [first, second] = &captured.opportunity;
         let Some(carried) = &first.carried else {
@@ -588,10 +622,22 @@ fn carry(
     .collect()
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum CarryProjection {
+    Include,
+    Omit,
+}
+
+impl From<bool> for CarryProjection {
+    fn from(compare: bool) -> Self {
+        if compare { Self::Include } else { Self::Omit }
+    }
+}
+
 pub(super) fn actual(
     production: &Production,
     cut: Option<u64>,
-    compare_carry: bool,
+    compare_carry: CarryProjection,
 ) -> Result<Vec<Observation>, Outcome> {
     let Some(state) = production.world() else {
         return Err(data_failure(None, "early Map production world"));
@@ -623,7 +669,7 @@ pub(super) fn actual(
         hud::explored_bitmap(hud),
         window,
     ));
-    if compare_carry {
+    if matches!(compare_carry, CarryProjection::Include) {
         fields.extend(carry(CompletedOwners {
             movement,
             appearance: appearance.animation,
