@@ -172,8 +172,11 @@ pub fn serve(sender: &mut SenderState, line: &mut Request, reply: Request) {
             }
         }
         SenderProgress::ResetDelay(turns) => {
-            sender.progress =
-                count_down(turns).map_or(SenderProgress::Ready, SenderProgress::ResetDelay);
+            let Some(left) = count_down(turns) else {
+                sender.progress = SenderProgress::Ready;
+                return;
+            };
+            sender.progress = SenderProgress::ResetDelay(left);
         }
     }
 }
