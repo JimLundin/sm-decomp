@@ -44,11 +44,7 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     for cut in 165..=241 {
         let current = rows.record(cut)?;
         if cut <= 239 {
-            video.batch.sprites = SlotsUsed(PREFIX_SLOTS);
-            video.batch.clear_high_oam();
-            for (facing, figure, origin) in observed_draws(&previous, &current)? {
-                vent::append(&mut video.batch, art, facing, figure, origin).unwrap();
-            }
+            prepare_mounted_vents((&previous, &current), &mut video, art)?;
         }
         if matches!(current.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {
             video.batch.finalise_oam();
@@ -60,6 +56,20 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     super::super::tests::diagnostic(format_args!(
         "MOUNTED_VENT_OAM shaft=165..241 cuts=77 slots=24..127"
     ));
+    Ok(())
+}
+
+#[cfg(test)]
+fn prepare_mounted_vents(
+    (previous, current): (&FrameRecord, &FrameRecord),
+    video: &mut Video,
+    art: &data::assets::shaft::VentPictures,
+) -> Result<(), Outcome> {
+    video.batch.sprites = SlotsUsed(PREFIX_SLOTS);
+    video.batch.clear_high_oam();
+    for (facing, figure, origin) in observed_draws(previous, current)? {
+        vent::append(&mut video.batch, art, facing, figure, origin).unwrap();
+    }
     Ok(())
 }
 
@@ -161,8 +171,7 @@ fn compare_range(
 
 #[cfg(test)]
 pub(in crate::replay::played) fn compare_live_written(
-    previous: &FrameRecord,
-    current: &FrameRecord,
+    (previous, current): (&FrameRecord, &FrameRecord),
     video: &Video,
     art: &data::assets::shaft::VentPictures,
     retained: &mut usize,
