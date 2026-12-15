@@ -77,10 +77,15 @@ pub fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
     ))
 }
 
+enum Clock {
+    Running,
+    Stopped,
+}
+
 pub struct OwnedInput {
     room: Room,
     samus: Samus,
-    time_stopped: bool,
+    clock: Clock,
 }
 impl OwnedInput {
     pub const fn frame(&self) -> Frame<'_> {
@@ -88,7 +93,7 @@ impl OwnedInput {
             room: &self.room,
             samus: self.samus,
             lead: LeadChanges::NONE,
-            time_stopped: self.time_stopped,
+            time_stopped: matches!(self.clock, Clock::Stopped),
         }
     }
 }
@@ -160,7 +165,11 @@ pub fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
             facing,
             motion: Motion::Runs(outputs(prior)?),
         },
-        time_stopped: word(prior, 0x0a78)? != 0,
+        clock: if word(prior, 0x0a78)? == 0 {
+            Clock::Running
+        } else {
+            Clock::Stopped
+        },
     })
 }
 

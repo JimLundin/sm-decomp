@@ -60,7 +60,7 @@ impl Selection {
         match self {
             Self::All => true,
             Self::Movement => case.responsibilities == [Responsibility::Movement],
-            Self::Escape(origins) => origin.is_some_and(|actual| origins.contains(&actual)),
+            Self::Escape(origins) => matches!(origin, Some(actual) if origins.contains(&actual)),
             Self::NativeOffer => matches!(case.start, Start::NativeSenderOffer { .. }),
             Self::ConstructedOffer => matches!(case.start, Start::ConstructedSenderOffer { .. }),
             Self::IntroRoom(scene) => matches!(
@@ -173,11 +173,9 @@ impl Operation {
                     packet,
                     prefix,
                     suffix,
-                } => input
-                    .provider
-                    .strip_prefix(prefix)
-                    .and_then(|path| path.strip_suffix(suffix))
-                    .is_some_and(|path| packet.selected(case) == Some(path)),
+                } => {
+                    matches!(input.provider.strip_prefix(prefix).and_then(|path| path.strip_suffix(suffix)), Some(path) if packet.selected(case) == Some(path))
+                }
             }
     }
 }
