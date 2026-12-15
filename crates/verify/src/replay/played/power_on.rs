@@ -14,7 +14,7 @@ use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use render::light::ScreenLight;
 use scenes::boot::{DriverUpload, PowerOnStage, PowerOnState};
-use std::path::Path;
+use std::{ops::RangeInclusive, path::Path};
 use types::file_select::Slot;
 
 const HOLD_LEFT: source::WramWord = source::WramWord {
@@ -61,9 +61,9 @@ pub(super) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     row: &str,
-    start: u64,
-    end: u64,
+    cuts: RangeInclusive<u64>,
 ) -> Result<Report, Outcome> {
+    let (start, end) = cuts.into_inner();
     let report = |held, stop| Report {
         row: row.to_owned(),
         start,
@@ -91,7 +91,8 @@ pub(super) fn play(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "played rows join"));
         }
-        let (owner, journey) = match run.step(&began, &previous, &current, cut) {
+        let observed = ObservedCut::new(&previous, &current, cut);
+        let (owner, journey) = match run.step(&began, observed) {
             Ok(output) => output,
             Err(outcome) => return Ok(report(held, Stop::At(outcome))),
         };
@@ -112,21 +113,56 @@ pub(super) fn play(
             && let Some(journey) = journey
         {
             let continuation = run.flight(journey, &current, cut)?;
-            let (more, stop) = run.continue_flight(
-                continuation,
+            let live = LiveCartridge::new(run.cartridge, run.format)?;
+            let (more, stop) = continuation.through(
                 rows,
                 rom,
                 current,
                 cut.saturating_add(1)..=end,
+                Some(live),
             )?;
             return Ok(report(held.saturating_add(more), stop));
         }
-        if super::finished(&current) {
+        if observed.finished() {
             began = current.clone();
         }
         previous = current;
     }
     Ok(report(held, Stop::End))
+}
+
+#[derive(Clone, Copy)]
+struct ObservedCut<'a> {
+    previous: &'a FrameRecord,
+    record: &'a FrameRecord,
+    cut: u64,
+    ending: CutEnd,
+}
+
+impl<'a> ObservedCut<'a> {
+    const fn new(previous: &'a FrameRecord, record: &'a FrameRecord, cut: u64) -> Self {
+        let ending = if super::finished(record) {
+            CutEnd::Finished
+        } else {
+            CutEnd::Unfinished
+        };
+        Self {
+            previous,
+            record,
+            cut,
+            ending,
+        }
+    }
+
+    const fn finished(self) -> bool {
+        matches!(self.ending, CutEnd::Finished)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct IntroFrame<'a> {
+    intro: &'a front_end::PlayingIntro,
+    counts: game::production::played::frame::Counts,
 }
 
 #[derive(Clone)]
@@ -293,10 +329,14 @@ impl Run {
     fn step(
         &mut self,
         began: &FrameRecord,
-        previous: &FrameRecord,
-        record: &FrameRecord,
-        cut: u64,
+        observed: ObservedCut<'_>,
     ) -> Result<(front_end::ModeKind, Option<Journey>), Outcome> {
+        let ObservedCut {
+            previous,
+            record,
+            cut,
+            ..
+        } = observed;
         let before = self.state.clone();
         let ended = matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log);
         let loading = matches!(before, front_end::State::PowerOn(power_on) if power_on.model.stage == PowerOnStage::SoundLoading);
@@ -306,7 +346,7 @@ impl Run {
                 "power-on upload end outside the load",
             ));
         }
-        let finished = super::finished(record);
+        let finished = observed.finished();
         let pressed = screens::pressed(self.controller);
         let work = match before {
             front_end::State::PowerOn(_) => u16::from(finished),
@@ -353,22 +393,7 @@ impl Run {
         if matches!(before, front_end::State::PowerOn(_))
             && matches!(self.state, front_end::State::Screens(_))
         {
-            let report =
-                self.cartridge
-                    .boot(&self.format)
-                    .map_err(|fault| Outcome::Unsupported {
-                        cut: Some(cut),
-                        dependency: format!(
-                            "cartridge startup {}",
-                            crate::replay::failure_text(&fault)
-                        ),
-                    })?;
-            if NUM_DEMO_SETS.read(&record.wram).ok() != Some(report.demos.sets()) {
-                return Err(Outcome::Difference {
-                    cut,
-                    field: "save-files.demos".to_owned(),
-                });
-            }
+            self.boot_cartridge(observed)?;
         }
         self.compare_carried_hardware(record, cut)?;
         if !was_started {
@@ -379,22 +404,47 @@ impl Run {
         }
         match (&before, self.state.clone()) {
             (front_end::State::PowerOn(before), front_end::State::PowerOn(after)) => {
-                self.compare_power_on(before.model, after.model, record, finished, cut)
+                self.compare_power_on(before.model, after.model, observed)
             }
             (_, front_end::State::Screens(after)) => {
-                if self.queues.is_none() {
-                    self.queues =
-                        Some(Queues::read(previous).map_err(|outcome| super::at(cut, outcome))?);
-                }
+                self.admit_queues(observed)?;
                 self.sounds
                     .extend(report.sounds.into_iter().filter_map(screens::sound_code));
-                self.compare_screens(&after, previous, record, finished, cut)
+                self.compare_screens(&after, observed)
             }
             (front_end::State::Screens(_), front_end::State::PowerOn(_)) => {
                 Err(data_failure(Some(cut), "played front end back at power-on"))
             }
         }?;
         Ok((report.mode, report.ceres_flight))
+    }
+
+    fn boot_cartridge(&mut self, observed: ObservedCut<'_>) -> Result<(), Outcome> {
+        let ObservedCut { cut, record, .. } = observed;
+        let report = self
+            .cartridge
+            .boot(&self.format)
+            .map_err(|fault| Outcome::Unsupported {
+                cut: Some(cut),
+                dependency: format!("cartridge startup {}", crate::replay::failure_text(&fault)),
+            })?;
+        if NUM_DEMO_SETS.read(&record.wram).ok() != Some(report.demos.sets()) {
+            return Err(Outcome::Difference {
+                cut,
+                field: "save-files.demos".to_owned(),
+            });
+        }
+        Ok(())
+    }
+
+    fn admit_queues(&mut self, observed: ObservedCut<'_>) -> Result<(), Outcome> {
+        if self.queues.is_none() {
+            self.queues = Some(
+                Queues::read(observed.previous)
+                    .map_err(|outcome| super::at(observed.cut, outcome))?,
+            );
+        }
+        Ok(())
     }
 
     fn compare_working_profile(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
@@ -482,27 +532,20 @@ impl Run {
         Ok(continuation)
     }
 
-    fn continue_flight(
-        self,
-        continuation: super::flight::Continuation,
-        rows: &mut Rows<'_>,
-        rom: &Path,
-        previous: FrameRecord,
-        cuts: core::ops::RangeInclusive<u64>,
-    ) -> Result<(u64, Stop), Outcome> {
-        let live = LiveCartridge::new(self.cartridge, self.format)?;
-        continuation.through(rows, rom, previous, cuts, Some(live))
-    }
-
     fn compare_power_on(
         &self,
         before: PowerOnState,
         after: PowerOnState,
-        record: &FrameRecord,
-        finished: bool,
-        cut: u64,
+        observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
-        let compared = Compared::at(before, after, finished, self.ended, cut);
+        let ObservedCut {
+            record,
+            cut,
+            ending,
+            ..
+        } = observed;
+        let timing = UploadTiming::at(ending, self.ended, cut);
+        let compared = Compared::at(before, after, timing);
         let expected = compared.observations(&Fields::recorded(record)?);
         let actual = compared.observations(&Fields::played(after));
         differs(&expected, &actual, cut)
@@ -511,11 +554,10 @@ impl Run {
     fn compare_screens(
         &mut self,
         after: &front_end::Screens,
-        previous: &FrameRecord,
-        record: &FrameRecord,
-        finished: bool,
-        cut: u64,
+        observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
+        let ObservedCut { record, cut, .. } = observed;
+        let finished = observed.finished();
         self.controller = self.controller.read(record.pad.0, polled(record));
         if polled(record)
             && (
@@ -543,7 +585,13 @@ impl Run {
         let mut pairs = screens::compared(record, after, finished, asked)
             .map_err(|outcome| super::at(cut, outcome))?;
         if let front_end::Screen::Intro(intro) = &after.screen {
-            let scene = self.compare_intro(intro, after.counts, previous, record, finished, cut)?;
+            let scene = self.compare_intro(
+                IntroFrame {
+                    intro,
+                    counts: after.counts,
+                },
+                observed,
+            )?;
             pairs.expected.extend(scene.expected);
             pairs.actual.extend(scene.actual);
         }
@@ -551,16 +599,19 @@ impl Run {
     }
     fn compare_intro(
         &mut self,
-        intro: &front_end::PlayingIntro,
-        counts: game::production::played::frame::Counts,
-        previous: &FrameRecord,
-        record: &FrameRecord,
-        finished: bool,
-        cut: u64,
+        intro_frame: IntroFrame<'_>,
+        observed: ObservedCut<'_>,
     ) -> Result<screens::Pairs, Outcome> {
         use game::production::played::intro_rooms as rooms;
         use scenes::intro::state::FightVisibility;
 
+        let ObservedCut {
+            previous,
+            record,
+            cut,
+            ending,
+        } = observed;
+        let intro = intro_frame.intro;
         let mut pairs = screens::Pairs::default();
         let discovery_selected = super::intro::delivery::discovery_selected(&record.wram)?;
         let (expected, actual) = self
@@ -569,11 +620,8 @@ impl Run {
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
-        let fight_visible =
-            intro.scene.intro.fight == FightVisibility::InFront
-                || intro.actors.rooms.as_ref().is_some_and(|room| {
-                    room.pending() && room.active() == Some(rooms::Start::Fight)
-                });
+        let fight_visible = intro.scene.intro.fight == FightVisibility::InFront
+            || matches!(&intro.actors.rooms, Some(room) if room.pending() && room.active() == Some(rooms::Start::Fight));
         let room = intro
             .actors
             .rooms
@@ -581,9 +629,8 @@ impl Run {
             .and_then(rooms::State::active)
             .filter(|kind| match kind {
                 rooms::Start::Fight => fight_visible,
-                rooms::Start::Discovery => intro.actors.discovery.as_ref().is_some_and(|room| {
-                    room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden
-                }),
+                rooms::Start::Discovery => matches!(&intro.actors.discovery, Some(room)
+                    if room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden),
             });
         let content = self
             .content
@@ -630,39 +677,29 @@ impl Run {
                     .discovery
                     .as_ref()
                     .map(front_end::DiscoveryRoom::encounter),
-                if finished {
-                    CutEnd::Finished
-                } else {
-                    CutEnd::Unfinished
-                },
+                ending,
             )
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
-        self.compare_weapons(intro, counts, record, finished, cut, &mut pairs)?;
+        self.compare_weapons(intro_frame, observed, &mut pairs)?;
         Ok(pairs)
     }
 
     fn compare_weapons(
         &self,
-        intro: &front_end::PlayingIntro,
-        counts: game::production::played::frame::Counts,
-        record: &FrameRecord,
-        finished: bool,
-        cut: u64,
+        IntroFrame { intro, counts }: IntroFrame<'_>,
+        observed: ObservedCut<'_>,
         pairs: &mut screens::Pairs,
     ) -> Result<(), Outcome> {
+        let ObservedCut {
+            record,
+            cut,
+            ending,
+            ..
+        } = observed;
         if let Some(battle) = &intro.actors.battle {
-            if !finished && intro_timing(record)? != front_end::IntroTiming::Unspecified {
-                pairs.expected.push(Observation::quantity(
-                    "front-end.random",
-                    i64::from(word(&record.wram, source::RANDOM_NUMBER)?),
-                ));
-                pairs.actual.push(Observation::quantity(
-                    "front-end.random",
-                    i64::from(counts.random.number.0),
-                ));
-            }
+            observe_fight_random(observed, counts, pairs)?;
             let room = intro
                 .actors
                 .rooms
@@ -676,7 +713,10 @@ impl Run {
                     selection: room.actor.carry.selection,
                     protection: intro.actors.cannon_protection(),
                 },
-                finished.then_some(&battle.weapon_draws),
+                match ending {
+                    CutEnd::Finished => Some(&battle.weapon_draws),
+                    CutEnd::Unfinished => None,
+                },
             )?;
             pairs.expected.extend(expected);
             pairs.actual.extend(actual);
@@ -689,6 +729,25 @@ impl Run {
         }
         Ok(())
     }
+}
+
+fn observe_fight_random(
+    observed: ObservedCut<'_>,
+    counts: game::production::played::frame::Counts,
+    pairs: &mut screens::Pairs,
+) -> Result<(), Outcome> {
+    let record = observed.record;
+    if !observed.finished() && intro_timing(record)? != front_end::IntroTiming::Unspecified {
+        pairs.expected.push(Observation::quantity(
+            "front-end.random",
+            i64::from(word(&record.wram, source::RANDOM_NUMBER)?),
+        ));
+        pairs.actual.push(Observation::quantity(
+            "front-end.random",
+            i64::from(counts.random.number.0),
+        ));
+    }
+    Ok(())
 }
 
 pub(super) fn intro_timing(record: &FrameRecord) -> Result<front_end::IntroTiming, Outcome> {
@@ -762,8 +821,7 @@ fn upload_ended(log: &[ApuAccess]) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Compared {
     screen: Screen,
-    finished_frames: bool,
-    hold: bool,
+    counters: [Option<Counter>; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -772,33 +830,53 @@ enum Screen {
     Whole,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Counter {
+    FinishedFrames,
+    Hold,
+}
+
+#[derive(Clone, Copy)]
+struct UploadTiming {
+    ending: CutEnd,
+    elapsed: Option<u64>,
+}
+
+impl UploadTiming {
+    fn at(ending: CutEnd, ended: Option<u64>, cut: u64) -> Self {
+        Self {
+            ending,
+            elapsed: ended.map(|ended| cut.saturating_sub(ended)),
+        }
+    }
+}
+
 impl Compared {
-    fn at(
-        before: PowerOnState,
-        after: PowerOnState,
-        finished: bool,
-        ended: Option<u64>,
-        cut: u64,
-    ) -> Self {
+    fn at(before: PowerOnState, after: PowerOnState, timing: UploadTiming) -> Self {
         let quiet =
             before.stage == PowerOnStage::BeforeLogo && after.stage == PowerOnStage::BeforeLogo;
         let finished_frames = match after.stage {
             PowerOnStage::Settling => {
-                ended.is_some_and(|ended| cut.saturating_sub(ended) >= CLEARING)
+                matches!(timing.elapsed, Some(elapsed) if elapsed >= CLEARING)
             }
             PowerOnStage::SoundLoading => true,
             PowerOnStage::BeforeLogo
             | PowerOnStage::Brightening
             | PowerOnStage::Held(_)
-            | PowerOnStage::Dimming => finished,
+            | PowerOnStage::Dimming => matches!(timing.ending, CutEnd::Finished),
+        };
+        let finished_frames = if finished_frames {
+            Some(Counter::FinishedFrames)
+        } else {
+            None
+        };
+        let hold = match (before.stage, after.stage) {
+            (PowerOnStage::Held(_), PowerOnStage::Held(_)) => Some(Counter::Hold),
+            _ => None,
         };
         Self {
             screen: if quiet { Screen::Blank } else { Screen::Whole },
-            finished_frames,
-            hold: matches!(
-                (before.stage, after.stage),
-                (PowerOnStage::Held(_), PowerOnStage::Held(_))
-            ),
+            counters: [finished_frames, hold],
         }
     }
 
@@ -812,15 +890,17 @@ impl Compared {
                 i64::from(fields.screen & (BLANK | LEVEL)),
             ),
         }];
-        if self.finished_frames {
-            observed.push(Observation::quantity(
-                "power-on.finished-frames",
-                i64::from(fields.finished_frames),
-            ));
-        }
-        if let (true, Some(hold)) = (self.hold, fields.hold) {
-            observed.push(Observation::quantity("power-on.hold", i64::from(hold)));
-        }
+        observed.extend(self.counters.into_iter().flatten().filter_map(|counter| {
+            match counter {
+                Counter::FinishedFrames => Some(Observation::quantity(
+                    "power-on.finished-frames",
+                    i64::from(fields.finished_frames),
+                )),
+                Counter::Hold => fields
+                    .hold
+                    .map(|hold| Observation::quantity("power-on.hold", i64::from(hold))),
+            }
+        }));
         observed
     }
 }
