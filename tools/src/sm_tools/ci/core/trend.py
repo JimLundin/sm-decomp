@@ -2,6 +2,7 @@ import re
 from itertools import dropwhile, starmap
 from typing import Final, final
 lazy from collections.abc import Sequence
+lazy from re import Match
 
 from std.collections import FrozenList
 from std.record import record
@@ -41,7 +42,7 @@ def figures_line(figures: Figures) -> str:
     )
 
 
-def _figures(match: re.Match[str]) -> Figures:
+def _figures(match: Match[str]) -> Figures:
     held, alone, decisions = (int(value) for value in match.groups())
     return Figures(held=held, alone=alone, decisions=decisions)
 
