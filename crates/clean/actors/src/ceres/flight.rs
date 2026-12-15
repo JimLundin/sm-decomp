@@ -14,8 +14,6 @@ pub const STILL: Pair<Speed> = Pair {
     y: Wrapping(0),
 };
 
-const RISE_PULL: Speed = Wrapping(16);
-const SLOWS_ABOVE: Px = Wrapping(112);
 const SLOWING: Speed = Wrapping(20);
 const HOVERS_ABOVE: Px = Wrapping(80);
 
@@ -97,7 +95,7 @@ pub struct Fight {
 }
 
 impl Fight {
-    fn hover_rule(self, on_hover: impl FnOnce() -> Steered) -> Ruled {
+    pub(super) fn hover_rule(self, on_hover: impl FnOnce() -> Steered) -> Ruled {
         if self.hits_taken >= HIS_HITS_LIMIT {
             Ruled::FakeHandoff
         } else if self.her_energy < HER_ENERGY_LIMIT {
@@ -115,7 +113,11 @@ pub struct Steered {
 }
 
 impl Steered {
-    const fn flying(phase: FlightPhase, speed: Pair<Speed>, hover_runs: HoverRuns) -> Self {
+    pub(super) const fn flying(
+        phase: FlightPhase,
+        speed: Pair<Speed>,
+        hover_runs: HoverRuns,
+    ) -> Self {
         Self {
             phase: RidleyPhase::InFlight(phase),
             speed,
@@ -130,35 +132,7 @@ pub enum Ruled {
     FakeHandoff,
 }
 
-impl FlightPhase {
-    pub(crate) fn rule(
-        self,
-        position: Pair<Px>,
-        speed: Pair<Speed>,
-        hover_runs: HoverRuns,
-        fight: Fight,
-        random: u16,
-    ) -> Ruled {
-        match self {
-            Self::TakingOff => Ruled::FliesOn(Steered::flying(Self::TakingOff, STILL, hover_runs)),
-            Self::Rising => {
-                let speed = Pair {
-                    y: speed.y - RISE_PULL,
-                    ..speed
-                };
-                Ruled::FliesOn(if short_of(position.y, SLOWS_ABOVE) {
-                    slowed(position.y, speed, hover_runs)
-                } else {
-                    Steered::flying(Self::Rising, speed, hover_runs)
-                })
-            }
-            Self::Slowing => Ruled::FliesOn(slowed(position.y, speed, hover_runs)),
-            Self::Hovering => fight.hover_rule(|| hover(position, speed, hover_runs, random)),
-        }
-    }
-}
-
-fn slowed(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steered {
+pub(super) fn slowed(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steered {
     let speed = Pair {
         y: speed.y + SLOWING,
         ..speed
@@ -171,7 +145,12 @@ fn slowed(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steered {
     Steered::flying(phase, speed, hover_runs)
 }
 
-fn hover(position: Pair<Px>, speed: Pair<Speed>, hover_runs: HoverRuns, random: u16) -> Steered {
+pub(super) fn hover(
+    position: Pair<Px>,
+    speed: Pair<Speed>,
+    hover_runs: HoverRuns,
+    random: u16,
+) -> Steered {
     let speed = pulled_to(position, HIS_POINT, speed, PULL_DIVISOR);
     let hovers_on = if near_his_point(position) {
         None
@@ -316,7 +295,7 @@ fn pulled(p: Px, q: Px, v: Speed, divisor: u16) -> Speed {
     }
 }
 
-const fn short_of(at: Px, edge: Px) -> bool {
+pub(super) const fn short_of(at: Px, edge: Px) -> bool {
     at.0.wrapping_sub(edge.0).cast_signed() < 0
 }
 
