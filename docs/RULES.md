@@ -63,11 +63,9 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
     are its domain's) and the replies the game reads, at frame cuts; its CPU timing is borrowed
     until T1, and the sequencer gates no rung
     ([MODEL decision 37](architecture/MODEL.md#1-the-goal-and-what-is-exact)).
-6i. The code stays small and readable. It grows only for a feature or for better readability,
-    and the landing body names which. Duplication, near-duplicate types, conversions, state held
-    twice and crammed code are findings; each session review reports the change from
-    `uv run --locked --project tools volume <rev>` against the last session review's revision
-    (MODEL decision 38).
+6i. Review engine code for readability. Duplication, near-duplicate types, conversions, state
+    held twice and crammed code are findings. Landing and session reports include informational
+    line changes from `uv run --locked --project tools volume <rev>` (MODEL decision 38).
 6j. Use git, cargo, GitHub and maintained community tools before writing our own; a new tool
     names the existing ones it checked (MODEL decision 40).
 

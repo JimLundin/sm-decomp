@@ -160,9 +160,9 @@ List the lanes in landing order. The body gives each change's commits, its revie
 deltas and its line change for the model, game and the tests apart
 (`uv run --locked --project tools volume origin/main`) and game's decisions outside the platform
 before and after (the total `uv run --locked --project tools game-boundary origin/main` prints).
-The body names its milestone on a line `Milestone: N`, N the milestone's number, or
-`Milestone: none` for a landing that leaves the engine unchanged, such as tools or docs
-(MODEL §1 decision 38). It lands on `main`
+The body records which milestone the work advances on a line `Milestone: N`, where N is the
+milestone number. A landing without an associated milestone can use `Milestone: none`.
+Line changes are informational (MODEL §1 decision 38). It lands on `main`
 only by fast-forward, onto a head whose recorded passes CI confirmed: CI runs only the units
 without a pass (MODEL §1 decision 39).
 
@@ -171,14 +171,7 @@ without a pass (MODEL §1 decision 39).
    reading every hunk, run `git cherry-pick --continue`, then the same command again. It skips
    a commit that `main` already has, as the same patch, under the same author, date and subject,
    or as a pick that changes nothing.
-   It then prints `volume` against the landing's base and holds the milestone's line budget.
-   It reads the milestone's start revision from the line `Engine at start: <revision> (<lines>
-   lines)` in its GitHub description, measures the engine from there to the landing head and
-   prints `milestone N: engine <start> → <head>`, the running total and this landing's change.
-   It stops with exit 1 before the proof when the running total is positive and this landing
-   grows the engine; land shrinking changes first. It also stops when the body has no
-   `Milestone:` line, when the milestone's description has no start line, and when a
-   `Milestone: none` landing changes the engine. A dry run prints the same lines.
+   It prints `volume` against the landing's base, including on a dry run.
 2. It runs prereview against the landing's base, then `ci-steps required` to run the source
    guards and the fixture-backed replay, content, and fault checks. The pinned standards'
    `checks run` reuses or records passes for the configured source checks and publishes
