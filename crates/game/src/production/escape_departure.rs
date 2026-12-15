@@ -68,63 +68,42 @@ impl State {
         rules: departure::Rules,
         input: departure::Input,
     ) -> Result<ProductionOutputs, ProductionFault> {
-        match self {
-            Self::Shaft(shaft) => {
-                let departure::Input::Shaft { work, station } = input else {
-                    return Err(ProductionFault::WrongScope);
-                };
-                let out = shaft
-                    .blackout
-                    .step(work, &content.shaft, shaft.progress.inventory.supplies)
-                    .map_err(|f| ProductionFault::Unsupported(Unsupported::Blackout(f)))?;
-                if out
-                    .requests
-                    .contains(&blackout::Request::DisableShaftInterrupts)
-                {
-                    restart_indirect_hdma(&mut shaft.blackout.video, &content.raster_opening)
-                        .map_err(|why| ProductionFault::Unsupported(Unsupported::Blackout(why)))?;
-                }
-                let Some(dispatch) = out.dispatch else {
-                    return Ok(ProductionOutputs::Blackout(Box::new(out)));
-                };
-                scene_mode::require(
-                    ModeKind::Blackout,
-                    SceneEnd::StationDispatched,
-                    ModeKind::Station,
-                )
-                .ok_or(ProductionFault::Unsupported(Unsupported::Departure(
-                    departure::Fault::Timing,
-                )))?;
-                let mut cinematic = shaft
-                    .dispatch(&dispatch, rules.station.effects)
-                    .map_err(|why| ProductionFault::Unsupported(Unsupported::Departure(why)))?;
-                cinematic
+        let departure_fault = |fault| ProductionFault::Unsupported(Unsupported::Departure(fault));
+        let shaft = match self {
+            Self::Shaft(shaft) => shaft,
+            Self::Cinematics(cinematic) => {
+                return cinematic
                     .run
-                    .validate(&content.departure)
-                    .map_err(|why| ProductionFault::Unsupported(Unsupported::Departure(why)))?;
-                let out = cinematic.advance(
-                    &content.departure,
-                    rules,
-                    departure::Input::Scene(station),
-                )?;
-                *self = Self::Cinematics(Box::new(cinematic));
-                Ok(out)
+                    .advance(&content.departure, rules, input)
+                    .map_err(departure_fault);
             }
-            Self::Cinematics(c) => c.advance(&content.departure, rules, input),
+        };
+        let departure::Input::Shaft { work, station } = input else {
+            return Err(ProductionFault::WrongScope);
+        };
+        let out = shaft
+            .blackout
+            .step(work, &content.shaft, shaft.progress.inventory.supplies)
+            .map_err(|f| ProductionFault::Unsupported(Unsupported::Blackout(f)))?;
+        if out
+            .requests
+            .contains(&blackout::Request::DisableShaftInterrupts)
+        {
+            restart_indirect_hdma(&mut shaft.blackout.video, &content.raster_opening)
+                .map_err(|why| ProductionFault::Unsupported(Unsupported::Blackout(why)))?;
         }
-    }
-}
-
-impl Cinematics {
-    fn advance(
-        &mut self,
-        content: &departure::Content,
-        rules: departure::Rules,
-        input: departure::Input,
-    ) -> Result<ProductionOutputs, ProductionFault> {
-        self.run
-            .advance(content, rules, input)
-            .map_err(|f| ProductionFault::Unsupported(Unsupported::Departure(f)))
+        let Some(dispatch) = out.dispatch else {
+            return Ok(ProductionOutputs::Blackout(Box::new(out)));
+        };
+        let mut cinematic = shaft
+            .dispatch(&dispatch, &content.departure, rules.station.effects)
+            .map_err(departure_fault)?;
+        let out = cinematic
+            .run
+            .advance(&content.departure, rules, departure::Input::Scene(station))
+            .map_err(departure_fault)?;
+        *self = Self::Cinematics(Box::new(cinematic));
+        Ok(out)
     }
 }
 
@@ -132,8 +111,15 @@ impl Shaft {
     fn dispatch(
         &mut self,
         receipt: &blackout::Dispatch,
+        content: &departure::Content,
         effects: effects::palette::Rules,
     ) -> Result<Cinematics, departure::Fault> {
+        scene_mode::require(
+            ModeKind::Blackout,
+            SceneEnd::StationDispatched,
+            ModeKind::Station,
+        )
+        .ok_or(departure::Fault::Timing)?;
         let run = &receipt.run;
         if run.destination != NamedStart::LandingSite {
             return Err(departure::Fault::Station(explosion::Fault::State));
@@ -158,16 +144,14 @@ impl Shaft {
             video: *video,
             random: self.blackout.owners.random.number.0,
         };
-        Ok(Cinematics {
-            run: departure::Run::from_station(
-                station,
-                scenes::departure::DepartureState::dispatched(departure::entry_door(
-                    self.entry_door,
-                )),
-                carry,
-            ),
-            files: Box::new(self.blackout.owners.files.clone()),
-        })
+        let run = departure::Run::from_station(
+            station,
+            scenes::departure::DepartureState::dispatched(departure::entry_door(self.entry_door)),
+            carry,
+        );
+        let files = Box::new(self.blackout.owners.files.clone());
+        run.validate(content)?;
+        Ok(Cinematics { run, files })
     }
 }
 
