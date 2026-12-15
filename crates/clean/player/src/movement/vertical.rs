@@ -205,7 +205,7 @@ impl Vertical {
     ) -> Option<Met> {
         let shaping = footing == Footing::ChangingShape;
         if stopped && by.negative() {
-            return (!shaping).then_some(Met::Ceiling);
+            return if shaping { None } else { Some(Met::Ceiling) };
         }
         match (course, stopped) {
             (Course::InTheAir, true) if shaping => {
@@ -239,7 +239,7 @@ impl Vertical {
             (Met::Floor, Footing::OnHerFeet) => Some(Contact::Land),
             (Met::Floor, Footing::Ball) if springs => Some(Contact::Hop),
             (Met::Floor, Footing::Ball) => {
-                Some(self.bounce(r).map_or(Contact::Land, Contact::Bounce))
+                self.bounce(r).map(Contact::Bounce).or(Some(Contact::Land))
             }
             (Met::Floor, Footing::Turning | Footing::ChangingShape)
             | (Met::Wall | Met::NoFloor | Met::Ceiling, _) => None,

@@ -37,7 +37,8 @@ impl Choices {
     }
 
     pub(crate) fn carried_on(self, pose: Pose) -> bool {
-        pose.action == Action::Spinning && self.before.is_some_and(|older| older.action.spins())
+        pose.action == Action::Spinning
+            && matches!(self.before, Some(older) if older.action.spins())
     }
 }
 
