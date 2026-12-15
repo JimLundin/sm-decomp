@@ -1776,8 +1776,8 @@ name = "ridley-flyby-tile-low-bytes-withheld"
 rule = "boss-ceres-ridley/GetawayPicture"
 responsibility = "played"
 file = "crates/verify/src/replay/played/ridley/flyby.rs"
-before = "                        publish_tiles(&mut self.vram, uploads).ok_or_else(bad)?;"
-after = "                        publish_tiles(&mut self.vram, uploads.get(..0).unwrap_or_default()).ok_or_else(bad)?;"
+before = "        publish_tiles(vram, uploads).ok_or_else(bad)?;"
+after = "        publish_tiles(vram, uploads.get(..0).unwrap_or_default()).ok_or_else(bad)?;"
 case = "played chain-any-0006-E0B5 0 3149"
 
 [[fault]]
