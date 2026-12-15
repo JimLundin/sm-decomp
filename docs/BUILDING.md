@@ -13,6 +13,14 @@ uv run --locked --project tools ci-steps required
 uv run --locked --project tools volume [REV] # the code lines in the app binary, and their change
 ```
 
+## Reviewing design changes
+
+Open the `codebase-report` job summary on a pull request to see which design counts rose
+or fell. Run `uv run --locked --project tools design origin/main` to compare your working
+tree with its merge base. The report shows added sites and flags totals above the provisional
+thresholds in `tools/ledgers/design.toml`. Reviewers decide whether an increase is justified.
+Every measured increase passes CI.
+
 ## The checks
 
 The [standards](https://github.com/orchestra-dev/standards) runner reads the Rust and Python

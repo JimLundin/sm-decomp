@@ -1,0 +1,9 @@
+[thresholds]
+arithmetic = 563
+members = 99
+modules = 351
+
+# Both counts use room and actor names. The replay path count can include cut-scene
+# names once reviewers settle which names also belong to clean domains.
+[names]
+words = ["shaft", "ridley", "station", "ceres", "warning", "elevator", "arrival"]
