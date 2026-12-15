@@ -648,7 +648,7 @@ pub(crate) fn populated(
     Ok((expected, actual))
 }
 
-fn room_cut(record: &oracle_record::FrameRecord) -> scenes::cut::CutEnd {
+const fn room_cut(record: &oracle_record::FrameRecord) -> scenes::cut::CutEnd {
     if finished(record) {
         scenes::cut::CutEnd::Finished
     } else {

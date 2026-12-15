@@ -337,9 +337,10 @@ fn flyby(
     };
     room.run.flyby_scope(
         &mut room.rows,
-        room.seed,
-        first,
-        case.end.cut_inclusive,
+        super::rows::SeededCuts {
+            seed: room.seed,
+            cuts: first..=case.end.cut_inclusive,
+        },
         |cut, fields, held| {
             let observed = ExpectedCut::select(fields, flyby_selection);
             result.record(&observed, held, cut)

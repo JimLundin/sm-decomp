@@ -400,9 +400,9 @@ fn ordinary_running_carries_contact_and_first_wrap() {
         (),
         |(), turn, _| {
             let (_, output) = turn.advance(&mut run)?;
-            let expected_contact = (turn.cut == 10).then_some(contact);
+            let expected_contact = if turn.cut == 10 { Some(contact) } else { None };
             assert_eq!(output.contact, expected_contact);
-            let expected_sound = (turn.cut == 10).then_some(Sound::Footstep.offer());
+            let expected_sound = expected_contact.map(|_| Sound::Footstep.offer());
             assert!(output.sounds.into_iter().eq(expected_sound));
             let next = run.state.samus.appearance.animation.playhead;
             if next.step == contact.playhead.step {

@@ -219,7 +219,15 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
     }
     let seed = rows.record(start)?;
     if super::zebes::starts(&seed).map_err(|outcome| at(start, outcome))? {
-        return zebes::play(&mut rows, &sources.rom, seed, row, start, end);
+        return zebes::play(
+            &mut rows,
+            &sources.rom,
+            row,
+            rows::SeededCuts {
+                seed,
+                cuts: start..=end,
+            },
+        );
     }
     if explosion::shaft_starts(&seed)? {
         return explosion::play(&mut rows, &sources.rom, seed, (row, start, end));
@@ -1044,13 +1052,14 @@ impl<'a> Run<'a> {
             )?);
         }
         if let PictureScope::Fight(cursor) = self.picture_scope {
-            fight_picture::append_observations(
+            let (native, model) = fight_picture::observations(
                 frame.current,
                 cursor,
                 &self.state.room_video.video,
                 outputs.attached_ridley_door.as_ref(),
-                (expected, actual),
             )?;
+            expected.extend(native);
+            actual.extend(model);
         }
         room_video::compare(
             &self.state.room_video,

@@ -90,15 +90,19 @@ pub(crate) fn countdown(countdown: Countdown) -> Vec<Observation> {
 
 pub(crate) fn expiry_expected(wram: &[u8]) -> Result<Observation, Outcome> {
     let state = super::word(wram, source::GAME_STATE)?;
-    Ok(expiry(state == TIME_UP))
+    let answer = if state == TIME_UP {
+        CountdownExpiry::Expired
+    } else {
+        CountdownExpiry::NoExpiry
+    };
+    Ok(expiry_actual(answer))
 }
 
 pub(crate) fn expiry_actual(answer: CountdownExpiry) -> Observation {
-    expiry(answer == CountdownExpiry::Expired)
-}
-
-fn expiry(expired: bool) -> Observation {
-    Observation::quantity("hud.countdown.expiry", i64::from(expired))
+    Observation::quantity(
+        "hud.countdown.expiry",
+        i64::from(answer == CountdownExpiry::Expired),
+    )
 }
 
 const MAP: [&str; 2] = ["hud.map-window", "hud.map-off"];

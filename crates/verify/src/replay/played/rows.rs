@@ -71,6 +71,11 @@ pub(crate) struct Rows<'a> {
     pub(crate) clock_cuts: Vec<u64>,
 }
 
+pub(crate) struct SeededCuts {
+    pub(crate) seed: FrameRecord,
+    pub(crate) cuts: std::ops::RangeInclusive<u64>,
+}
+
 pub(crate) struct Playback {
     pub(crate) previous: FrameRecord,
     pub(crate) controller: super::Controller,

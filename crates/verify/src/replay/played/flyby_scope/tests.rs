@@ -19,10 +19,17 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         let seed = rows.record(1156).unwrap();
         let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
         let mut history = HeldFlyby::default();
-        run.flyby_scope(&mut rows, seed, 1158, 1270, |_, fields, held| {
-            history.check(&fields, held);
-            Ok(())
-        })
+        run.flyby_scope(
+            &mut rows,
+            super::SeededCuts {
+                seed,
+                cuts: 1158..=1270,
+            },
+            |_, fields, held| {
+                history.check(&fields, held);
+                Ok(())
+            },
+        )
         .unwrap();
         assert!(history.turns_changed > 0);
         let settled = run.state.clone();
@@ -36,11 +43,25 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
             let seed = rows.record(1156).unwrap();
             let mut resumed = Run::from_record(&seed, &content, &witnesses).unwrap();
             resumed
-                .flyby_scope(&mut rows, seed, 1158, cut, |_, _, _| Ok(()))
+                .flyby_scope(
+                    &mut rows,
+                    super::SeededCuts {
+                        seed,
+                        cuts: 1158..=cut,
+                    },
+                    |_, _, _| Ok(()),
+                )
                 .unwrap();
             resumed.restore_flyby(&record).unwrap();
             resumed
-                .flyby_scope(&mut rows, record, cut + 1, 1270, |_, _, _| Ok(()))
+                .flyby_scope(
+                    &mut rows,
+                    super::SeededCuts {
+                        seed: record,
+                        cuts: cut + 1..=1270,
+                    },
+                    |_, _, _| Ok(()),
+                )
                 .unwrap();
             assert!(
                 resumed.state == settled,
