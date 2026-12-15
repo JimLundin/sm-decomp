@@ -1059,7 +1059,13 @@ struct Sprites {
     drawn: Vec<[i64; 3]>,
 }
 
-fn sprite(wram: &[u8], at: usize) -> Result<Option<Sprite>, Outcome> {
+#[derive(Clone, Copy)]
+enum SpriteMotion {
+    Rushing,
+    Placed,
+}
+
+fn sprite(wram: &[u8], at: usize, motion: SpriteMotion) -> Result<Option<Sprite>, Outcome> {
     let slot = |table| slot_word(wram, table, at);
     if slot(SPRITE_LIST)? == 0 {
         return Ok(None);
@@ -1067,15 +1073,13 @@ fn sprite(wram: &[u8], at: usize) -> Result<Option<Sprite>, Outcome> {
     let part = |whole, fraction| -> Result<i64, Outcome> {
         Ok(fixed(types::fixed(Wrapping(slot(whole)?), slot(fraction)?)))
     };
-    let speed = if at == STARS_SLOT {
-        Some(i64::from(slot(SPRITE_SPEED)?.cast_signed()))
-    } else {
-        None
-    };
     Ok(Some(Sprite {
         x: part(SPRITE_X, SPRITE_X_FRACTION)?,
         y: part(SPRITE_Y, SPRITE_Y_FRACTION)?,
-        speed,
+        speed: match motion {
+            SpriteMotion::Rushing => Some(i64::from(slot(SPRITE_SPEED)?.cast_signed())),
+            SpriteMotion::Placed => None,
+        },
     }))
 }
 
@@ -1087,16 +1091,16 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
     let mut vortex = None;
     if phase == SpritePhase::Rushing {
         used.push(STARS_SLOT);
-        stars = sprite(wram, STARS_SLOT)?;
+        stars = sprite(wram, STARS_SLOT, SpriteMotion::Rushing)?;
     } else {
         for (kind, at) in DRIFTING_SLOTS {
             used.push(at);
-            drifting[kind] = sprite(wram, at)?;
+            drifting[kind] = sprite(wram, at, SpriteMotion::Placed)?;
         }
         used.push(VORTEX_SLOT);
     }
     if phase == SpritePhase::Turned
-        && let Some(placed) = sprite(wram, VORTEX_SLOT)?
+        && let Some(placed) = sprite(wram, VORTEX_SLOT, SpriteMotion::Placed)?
     {
         let list = slot(SPRITE_LIST, VORTEX_SLOT)?;
         let look = VORTEX_LOOKS
