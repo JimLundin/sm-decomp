@@ -314,9 +314,10 @@ impl Vector {
     }
 
     fn names_tail(&self) -> bool {
-        self.ridley_after
-            .as_ref()
-            .is_some_and(|after| after.curl.is_some())
+        let Some(after) = &self.ridley_after else {
+            return false;
+        };
+        after.curl.is_some()
     }
 
     const fn names_flight(&self) -> bool {
@@ -359,7 +360,7 @@ impl Vector {
     }
 
     fn random(&self) -> u16 {
-        self.random.as_deref().map_or(0, hex)
+        self.random.as_deref().map(hex).unwrap_or_default()
     }
 
     const fn names_pad(&self) -> bool {
@@ -573,8 +574,10 @@ enum ColoursName {
 }
 
 fn vector_file() -> VectorFile {
-    toml::from_str(&vector_file::read("boss-ceres-ridley").unwrap())
-        .unwrap_or_else(|error| panic!("the vector file must read: {}", error.message()))
+    match toml::from_str(&vector_file::read("boss-ceres-ridley").unwrap()) {
+        Ok(file) => file,
+        Err(error) => panic!("the vector file must read: {}", error.message()),
+    }
 }
 
 fn vectors() -> Vec<Vector> {
@@ -584,7 +587,10 @@ fn vectors() -> Vec<Vector> {
 const HEX: u32 = 16;
 
 fn hex(text: &str) -> u16 {
-    u16::from_str_radix(text, HEX).unwrap_or_else(|_| panic!("{text} is not 16-bit hex"))
+    let Ok(bits) = u16::from_str_radix(text, HEX) else {
+        panic!("{text} is not 16-bit hex");
+    };
+    bits
 }
 
 fn position([x, y]: &[String; 2]) -> Pair<Px> {
@@ -629,10 +635,10 @@ const QUARTERS: [Quarter; 4] = [
 
 fn quarter(n: Option<u8>) -> Quarter {
     let n = n.expect("an opening or a closing names its step");
-    QUARTERS
-        .into_iter()
-        .find(|&quarter| step(quarter) == n)
-        .unwrap_or_else(|| panic!("step {n} is not 1 to 4"))
+    let Some(quarter) = QUARTERS.into_iter().find(|&quarter| step(quarter) == n) else {
+        panic!("step {n} is not 1 to 4");
+    };
+    quarter
 }
 
 const fn step(quarter: Quarter) -> u8 {
@@ -750,30 +756,46 @@ const fn colours_name(colours: ColourSet) -> ColoursName {
 
 fn rules(row: &RulesRow) -> Rules {
     let reference = Rules::default();
-    Rules {
+    let mut rules = Rules {
         reach: row.reach.unwrap_or(reference.reach),
-        poll: row.poll.map_or(reference.poll, wait),
-        hold: row.hold.map_or(reference.hold, wait),
         strong_below: row.strong_below.unwrap_or(reference.strong_below),
-        small: row.small.map_or(reference.small, shake),
-        strong: row.strong.map_or(reference.strong, shake),
-        pad_wait: row.wait.map_or(reference.pad_wait, pad_wait),
-        floor: row.floor.map_or(reference.floor, Wrapping),
-        rhythm: row.rhythm.map_or(reference.rhythm, |frames| {
-            num::NonZeroU16::new(frames).expect("a rhythm is at least 1 frame")
-        }),
-        slam: row.slam.map_or(reference.slam, wait),
-        wake: row.wake.map_or(reference.wake, |frames| {
-            WakeWait::new(frames).expect("a wake is 1 to 32,768 frames")
-        }),
-        pace: row.pace.map_or(reference.pace, |runs| {
-            num::NonZeroU8::new(runs).expect("a pace is 1 to 255 runs")
-        }),
         tail_reach: row.tail_reach.unwrap_or(reference.tail_reach),
-        steam_rest: row.steam_rest.map_or(reference.steam_rest, |runs| {
-            num::NonZeroU8::new(runs).expect("a rest is 1 to 255 runs")
-        }),
+        ..reference
+    };
+    if let Some(frames) = row.poll {
+        rules.poll = wait(frames);
     }
+    if let Some(frames) = row.hold {
+        rules.hold = wait(frames);
+    }
+    if let Some(start) = row.small {
+        rules.small = shake(start);
+    }
+    if let Some(start) = row.strong {
+        rules.strong = shake(start);
+    }
+    if let Some(frames) = row.wait {
+        rules.pad_wait = pad_wait(frames);
+    }
+    if let Some(y) = row.floor {
+        rules.floor = Wrapping(y);
+    }
+    if let Some(frames) = row.rhythm {
+        rules.rhythm = num::NonZeroU16::new(frames).expect("a rhythm is at least 1 frame");
+    }
+    if let Some(frames) = row.slam {
+        rules.slam = wait(frames);
+    }
+    if let Some(frames) = row.wake {
+        rules.wake = WakeWait::new(frames).expect("a wake is 1 to 32,768 frames");
+    }
+    if let Some(runs) = row.pace {
+        rules.pace = num::NonZeroU8::new(runs).expect("a pace is 1 to 255 runs");
+    }
+    if let Some(runs) = row.steam_rest {
+        rules.steam_rest = num::NonZeroU8::new(runs).expect("a rest is 1 to 255 runs");
+    }
+    rules
 }
 
 fn door(row: &DoorRow, phase: Phase) -> CeresDoor {
@@ -859,7 +881,13 @@ fn check_door(vector: &Vector, expected: &After) -> Option<String> {
     } else {
         (run(vector), *expected)
     };
-    (actual != expected).then(|| format!("{}: expected {expected:?}, got {actual:?}", vector.id))
+    if actual == expected {
+        return None;
+    }
+    Some(format!(
+        "{}: expected {expected:?}, got {actual:?}",
+        vector.id
+    ))
 }
 
 const fn point([x, y]: [u16; 2]) -> Pair<Px> {
@@ -959,7 +987,13 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
             cover: step.figures.cover.map(point_row),
         }),
     };
-    (actual != *expected).then(|| format!("{}: expected {expected:?}, got {actual:?}", vector.id))
+    if actual == *expected {
+        return None;
+    }
+    Some(format!(
+        "{}: expected {expected:?}, got {actual:?}",
+        vector.id
+    ))
 }
 
 fn lights_inputs(row: &LightsRow) -> LightsInputs {
@@ -989,7 +1023,13 @@ fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
         step: lights.beacon.map(BeaconStep::place),
         platform: lights.platform.map(look_turn_name),
     };
-    (actual != *expected).then(|| format!("{}: expected {expected:?}, got {actual:?}", vector.id))
+    if actual == *expected {
+        return None;
+    }
+    Some(format!(
+        "{}: expected {expected:?}, got {actual:?}",
+        vector.id
+    ))
 }
 
 #[derive(Deserialize)]
@@ -1253,11 +1293,10 @@ fn figure_sequence<F: FigureLength + PartialEq>(
         assert!(runs.is_none(), "the fifth figure has no runs");
         return FigureSequence::Fifth;
     }
-    let figure = timed
-        .into_iter()
-        .zip(1..)
-        .find_map(|(figure, n)| (n == number).then_some(figure))
-        .unwrap_or_else(|| panic!("figure {number} is not 1 to 5"));
+    let figure = timed.into_iter().zip(1..).find(|(_, n)| *n == number);
+    let Some((figure, _)) = figure else {
+        panic!("figure {number} is not 1 to 5");
+    };
     FigureSequence::Timed(
         ShownFigure::new(figure, runs.expect("figures 1 to 4 name their runs"))
             .expect("runs are 1 to the figure's length"),
@@ -1273,7 +1312,8 @@ fn figure_sequence_cells<F: FigureLength + PartialEq>(
             timed
                 .into_iter()
                 .zip(1..)
-                .find_map(|(figure, n)| (figure == shown.figure()).then_some(n)),
+                .find(|(figure, _)| *figure == shown.figure())
+                .map(|(_, n)| n),
             Some(shown.runs()),
         ),
         FigureSequence::Fifth => (Some(FIFTH_FIGURE), None),
@@ -1589,7 +1629,11 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
         shake_stops: Some(true),
         stage_calm: Some(placing.stage == Stage::Calm),
         room_colours: Some(true),
-        curl: vector.names_tail().then_some(placing.ridley.curl.get()),
+        curl: if vector.names_tail() {
+            Some(placing.ridley.curl.get())
+        } else {
+            None
+        },
         ..ridley_after(placing.ridley)
     }
 }
@@ -1601,9 +1645,10 @@ fn curl(vector: &Vector, row: &RidleyRow) -> TailCurl {
         "{}: the part-4b and part-4c-1a vectors alone name the curl",
         vector.id
     );
-    row.curl.map_or(TailCurl::PLACED, |curl| {
-        TailCurl::new(curl).expect("a curl is 8 to 23")
-    })
+    let Some(curl) = row.curl else {
+        return TailCurl::PLACED;
+    };
+    TailCurl::new(curl).expect("a curl is 8 to 23")
 }
 
 fn baby(vector: &Vector) -> Baby {
@@ -1613,10 +1658,13 @@ fn baby(vector: &Vector) -> Baby {
         "{}: every form but the part-4c-1a one names the baby",
         vector.id
     );
-    vector.baby.as_ref().map_or(Baby::NEW, |row| Baby {
+    let Some(row) = &vector.baby else {
+        return Baby::NEW;
+    };
+    Baby {
         routine: routine(row),
         position: None,
-    })
+    }
 }
 
 fn ridley(vector: &Vector) -> CeresRidley {
@@ -1667,9 +1715,10 @@ fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
             ..RidleyAfter::default()
         };
     }
-    let (takeoff_figure, takeoff_runs) = ridley.takeoff.map_or((None, None), |figure| {
-        figure_sequence_cells(TIMED_TAKEOFF_FIGURES, figure)
-    });
+    let (takeoff_figure, takeoff_runs) = ridley
+        .takeoff
+        .map(|figure| figure_sequence_cells(TIMED_TAKEOFF_FIGURES, figure))
+        .unwrap_or_default();
     RidleyAfter {
         phase: Some(phase),
         wait: cells.wait,
@@ -1693,10 +1742,14 @@ fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
         shake: run.shake.map(flight_shake_row),
         whip: vector
             .flight_tail_after
-            .is_some()
-            .then_some(run.swish.is_some()),
+            .as_ref()
+            .map(|_| run.swish.is_some()),
         hit: run.hit.map(|hit| HitRow {
-            worth: retreat.then_some(actors::ceres::TAIL_DAMAGE),
+            worth: if retreat {
+                Some(actors::ceres::TAIL_DAMAGE)
+            } else {
+                None
+            },
             ..hit_row(hit)
         }),
         coast_runs: cells.coast_runs,
@@ -1735,7 +1788,8 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
         vector.beaten.is_none(),
         "a run reads nothing of his being beaten"
     );
-    let content = ridley_content(&vector.content.clone().unwrap_or_else(stand_in_content));
+    let stand_in = stand_in_content();
+    let content = ridley_content(vector.content.as_ref().unwrap_or(&stand_in));
     let run = ridley(vector).run(
         actors::ceres::RidleyFrame {
             passage_under_way: vector.passing.unwrap_or(false),
@@ -1807,7 +1861,13 @@ fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
     } else {
         ridley_run(vector)
     };
-    (actual != *expected).then(|| format!("{}: expected {expected:?}, got {actual:?}", vector.id))
+    if actual == *expected {
+        return None;
+    }
+    Some(format!(
+        "{}: expected {expected:?}, got {actual:?}",
+        vector.id
+    ))
 }
 
 #[derive(Deserialize)]
@@ -2084,12 +2144,13 @@ fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
     let (vents, hit) = steam_step(vector);
     let actual: Vec<VentAfter> = vents.into_iter().map(vent_after).collect();
     let actual_hit = hit.map(hit_row);
-    (actual != expected || actual_hit != vector.hit).then(|| {
-        format!(
-            "{}: expected {expected:?} and hit {:?}, got {actual:?} and hit {actual_hit:?}",
-            vector.id, vector.hit
-        )
-    })
+    if actual == expected && actual_hit == vector.hit {
+        return None;
+    }
+    Some(format!(
+        "{}: expected {expected:?} and hit {:?}, got {actual:?} and hit {actual_hit:?}",
+        vector.id, vector.hit
+    ))
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -2383,12 +2444,13 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
     let actual = getaway_row(state);
     let effects = effects_row(run.getaway.unwrap(), &content.flyby);
     let expected_effects = vector.effects.as_ref().unwrap();
-    (&actual != expected || &effects != expected_effects).then(|| {
-        format!(
-            "{}: expected {expected:?}, {expected_effects:?}; got {actual:?}, {effects:?}",
-            vector.id
-        )
-    })
+    if &actual == expected && &effects == expected_effects {
+        return None;
+    }
+    Some(format!(
+        "{}: expected {expected:?}, {expected_effects:?}; got {actual:?}, {effects:?}",
+        vector.id
+    ))
 }
 
 fn check_warning(vector: &Vector, expected: &WarningRow) -> Option<String> {
@@ -2408,12 +2470,13 @@ fn check_warning(vector: &Vector, expected: &WarningRow) -> Option<String> {
         vector.text.as_deref(),
     );
     let expected_effects = vector.warning_effects.as_ref().unwrap();
-    (&actual != expected || &effects != expected_effects).then(|| {
-        format!(
-            "{}: expected {expected:?}, {expected_effects:?}; got {actual:?}, {effects:?}",
-            vector.id
-        )
-    })
+    if &actual == expected && &effects == expected_effects {
+        return None;
+    }
+    Some(format!(
+        "{}: expected {expected:?}, {expected_effects:?}; got {actual:?}, {effects:?}",
+        vector.id
+    ))
 }
 
 fn check(vector: &Vector) -> Option<String> {
@@ -2737,15 +2800,13 @@ impl FightPictureVector {
             self.id
         );
         assert_eq!(refresh, self.refreshed, "{}: hurt refresh", self.id);
-        if let Some(bands) = &self.bands {
-            for &[x, y, pace] in bands {
-                assert_eq!(
-                    i16::from(FightWings::pace(picture_speed([x, y]))),
-                    pace,
-                    "{}: pace at ({x}, {y})",
-                    self.id
-                );
-            }
+        for &[x, y, pace] in self.bands.iter().flatten() {
+            assert_eq!(
+                i16::from(FightWings::pace(picture_speed([x, y]))),
+                pace,
+                "{}: pace at ({x}, {y})",
+                self.id
+            );
         }
         self.check_order(restored);
     }
@@ -2779,9 +2840,10 @@ impl FightPictureVector {
             assert!(self.before.is_none());
             return (restored.wings, None, None);
         }
-        let wings = self.speed.map_or(restored.wings, |speed| {
-            restored.wings.ran(picture_speed(speed))
-        });
+        if let Some(speed) = self.speed {
+            restored.wings = restored.wings.ran(picture_speed(speed));
+        }
+        let wings = restored.wings;
         let parts = self.looks.as_ref().map(|_| {
             FightParts::at_anchor(
                 wings,
@@ -2969,6 +3031,9 @@ impl FightRibsVector {
         assert_eq!(self.row.is_some(), oracle, "{}: source row", self.id);
         assert_eq!(self.frame.is_some(), oracle, "{}: source frame", self.id);
         let mut ridley = CeresRidley::place(false).unwrap().ridley;
+        if matches!(self.turn, RibTurn::Animate) {
+            ridley.phase = RidleyPhase::BodyFading { sets: 0, runs: 0 };
+        }
         let (ribs, reveal) = match self.turn {
             RibTurn::Placed => {
                 assert!(
@@ -2980,9 +3045,6 @@ impl FightRibsVector {
             }
             RibTurn::Hold | RibTurn::Animate => {
                 ridley.ribs = saved_ribs(self.before.unwrap());
-                if matches!(self.turn, RibTurn::Animate) {
-                    ridley.phase = RidleyPhase::BodyFading { sets: 0, runs: 0 };
-                }
                 let run = picture_turn(ridley, FightPictureInputs::LEFT_UNHURT);
                 (run.ridley.ribs, run.rib_reveal)
             }
@@ -3427,7 +3489,11 @@ const fn shake_start(row: ShakeStartRow) -> ShakeStart {
 
 fn flyby_requests(row: FlybyRow) -> FlybyRequests {
     FlybyRequests {
-        push: row.push.unwrap_or(false).then_some(OutOfTheWay),
+        push: if row.push == Some(true) {
+            Some(OutOfTheWay)
+        } else {
+            None
+        },
         shake: row.shake.map(|shake| QuakeRequest {
             kind: QuakeKind {
                 reach: match shake.layers {
@@ -3466,7 +3532,11 @@ fn ridley_turn(row: &OwnTurnRow) -> RidleyTurn {
         shake: row.shake.map(shake_start),
         touch: row.hit.as_ref().map(touch),
         stage: row.stage.map(stage),
-        walls: row.walls.unwrap_or(false).then(placed_walls),
+        walls: if row.walls == Some(true) {
+            Some(placed_walls())
+        } else {
+            None
+        },
         colours: ridley_colours(row.colours.as_deref().unwrap_or_default()),
         flyby: row.flyby.map(flyby_requests),
     }
@@ -3492,15 +3562,23 @@ fn overlay_turn(row: &OwnTurnRow) -> OverlayTurn {
     );
     OverlayTurn {
         figure: None,
-        lights: (!colours.is_empty()).then(|| Lights {
-            beacon: BeaconStep::new(0),
-            platform: None,
-        }),
-        burst: row.burst.unwrap_or(false).then_some(RumbleBurst {
-            particle: RumbleParticle::Smoke,
-            centre: point([0, 0]),
-            sound_limit: 6,
-        }),
+        lights: if colours.is_empty() {
+            None
+        } else {
+            Some(Lights {
+                beacon: BeaconStep::new(0),
+                platform: None,
+            })
+        },
+        burst: if row.burst == Some(true) {
+            Some(RumbleBurst {
+                particle: RumbleParticle::Smoke,
+                centre: point([0, 0]),
+                sound_limit: 6,
+            })
+        } else {
+            None
+        },
         start_rotation: None,
     }
 }
@@ -3612,10 +3690,14 @@ fn turn_row(turn: &TurnResult) -> TurnRow {
         shake: turn.shake.map(size_row),
         drew: turn.drew.map(|number| format!("{number:04X}")),
         stage: turn.stage.map(stage_name),
-        beaten: turn.beats_ridley.then_some(true),
-        hit: turn.hit.then_some(true),
+        beaten: if turn.beats_ridley { Some(true) } else { None },
+        hit: if turn.hit { Some(true) } else { None },
         placed: turn.placed.map(|_| 2),
-        colours: (!colours.is_empty()).then_some(colours),
+        colours: if colours.is_empty() {
+            None
+        } else {
+            Some(colours)
+        },
     }
 }
 
@@ -3645,24 +3727,25 @@ const fn stage_name(stage: Stage) -> StageName {
 
 impl StationVector {
     fn start(&self) -> FrameStart {
-        FrameStart {
-            her: self.her.as_ref().map_or(point([0, 0]), position),
-            presence: if self.her.is_some() {
-                HerPresence::InTheRoom
-            } else {
-                HerPresence::InPassage
-            },
+        let mut start = FrameStart {
+            her: point([0, 0]),
+            presence: HerPresence::InPassage,
             progress: StationProgress {
                 stage: stage(self.stage.unwrap_or_default()),
                 ridley_beaten: self.beaten.unwrap_or(false),
             },
             shake_frames_left: self.shaking.unwrap_or(0),
-            random: self.random.as_deref().map_or(0, hex),
+            random: self.random.as_deref().map(hex).unwrap_or_default(),
             warning_ready: self
                 .actors
                 .iter()
                 .any(|actor| actor.warning_ready == Some(true)),
+        };
+        if let Some(row) = &self.her {
+            start.her = position(row);
+            start.presence = HerPresence::InTheRoom;
         }
+        start
     }
 
     fn actors(&self) -> StationActors {
@@ -3694,7 +3777,10 @@ impl StationVector {
                 given, starting,
                 "{id}: the step is given the frame's starting random number"
             );
-            after_draw.unwrap_or_else(|| panic!("{id}: a burst states the number after"))
+            let Some(after) = after_draw else {
+                panic!("{id}: a burst states the number after");
+            };
+            after
         };
         Some(actors.take_turns(
             start,
@@ -3713,7 +3799,8 @@ impl StationVector {
         let frame = self.run(&mut actors, &start);
         let turns = frame
             .as_ref()
-            .map_or(&[][..], |frame| frame.turns.as_slice());
+            .map(|frame| frame.turns.as_slice())
+            .unwrap_or_default();
         let mut failures = Vec::new();
         let id = self.id.as_str();
         let after = &self.after;
@@ -3732,12 +3819,15 @@ impl StationVector {
         if let Some(expected) = &after.started {
             compare(&mut failures, id, "started", expected, &started);
         }
-        if let Some(expected) = &after.blocking {
-            let expected: Vec<Hitbox> = expected.iter().map(BoxRow::hitbox).collect();
-            compare(&mut failures, id, "blocking asked", &expected, &asked);
-            if let Some(frame) = &frame {
-                compare(&mut failures, id, "blocking", &expected, &frame.blocking);
-            }
+        let blocking: Option<Vec<Hitbox>> = after
+            .blocking
+            .as_ref()
+            .map(|rows| rows.iter().map(BoxRow::hitbox).collect());
+        if let Some(expected) = &blocking {
+            compare(&mut failures, id, "blocking asked", expected, &asked);
+        }
+        if let (Some(expected), Some(frame)) = (&blocking, &frame) {
+            compare(&mut failures, id, "blocking", expected, &frame.blocking);
         }
         self.check_frame(&mut failures, frame.as_ref(), &start);
         if let Some(expected) = &after.actors {
@@ -3776,14 +3866,27 @@ impl StationVector {
                 &(row.phase, row.step, row.wait),
                 &(phase, step, wait),
             );
-            if let Some(read) = row.read {
-                let actual = turn
-                    .and_then(|turn| turn.door)
-                    .map(|door| door.shake_frames_left);
-                compare(failures, id, &format!("{field} read"), &Some(read), &actual);
-            }
+            let read = row
+                .read
+                .and_then(|_| turn.and_then(|turn| turn.door))
+                .map(|door| door.shake_frames_left);
+            compare(failures, id, &format!("{field} read"), &row.read, &read);
             let shake = turn.and_then(|turn| turn.shake).map(size_row);
             compare(failures, id, &format!("{field} shake"), &row.shake, &shake);
+        }
+    }
+
+    fn check_progress(&self, failures: &mut Vec<String>, progress: StationProgress, random: u16) {
+        let id = self.id.as_str();
+        let after = &self.after;
+        if let Some(expected) = after.stage {
+            compare(failures, id, "stage", &stage(expected), &progress.stage);
+        }
+        if let Some(expected) = after.beaten {
+            compare(failures, id, "beaten", &expected, &progress.ridley_beaten);
+        }
+        if let Some(expected) = after.random.as_deref() {
+            compare(failures, id, "random", &hex(expected), &random);
         }
     }
 
@@ -3793,22 +3896,13 @@ impl StationVector {
         frame: Option<&ActorsFrame>,
         start: &FrameStart,
     ) {
-        let id = self.id.as_str();
-        let after = &self.after;
-        let progress = frame.map_or(start.progress, |frame| frame.progress);
-        if let Some(expected) = after.stage {
-            compare(failures, id, "stage", &stage(expected), &progress.stage);
-        }
-        if let Some(expected) = after.beaten {
-            compare(failures, id, "beaten", &expected, &progress.ridley_beaten);
-        }
-        if let Some(expected) = after.random.as_deref() {
-            let random = frame.map_or(start.random, |frame| frame.random);
-            compare(failures, id, "random", &hex(expected), &random);
-        }
         let Some(frame) = frame else {
+            self.check_progress(failures, start.progress, start.random);
             return;
         };
+        self.check_progress(failures, frame.progress, frame.random);
+        let id = self.id.as_str();
+        let after = &self.after;
         let shake = after.shake.map(|row| ShakeUnderWay {
             start: shake_start(row),
             by: ActorPosition(row.by.expect("the shake under way names who started it")),

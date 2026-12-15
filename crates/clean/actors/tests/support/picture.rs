@@ -6,9 +6,9 @@ use actors::ceres::ceres_fight::WingBeat;
 use actors::ceres::{
     ArtFigure, ArtPiece, BabyColours, BabyLook, BodyColours, BodyPart, BodyShake, BodyShakeFrames,
     CeresDoor, CeresRidley, DoorBeside, DoorKind, Drawn, EyeColours, FadeSets, FightColours,
-    FightParts, FightPictureInputs, FightPictureOrder, FlybyZoom, GetawayBackdrop, GetawayContent,
-    GetawayEffects, GetawayView, HisPicture, LinkFigure, PictureDraw, PictureFigure, PiecePalette,
-    PieceSize, PieceX, RidleyArt, RidleyColours, RidleyContent, RidleyLook, RidleyRun, RoomAsDrawn,
+    FightParts, FightPictureInputs, FightPictureOrder, FlybyZoom, GetawayBackdrop, GetawayEffects,
+    GetawayView, HisPicture, LinkFigure, PictureDraw, PictureFigure, PiecePalette, PieceSize,
+    PieceX, RidleyArt, RidleyColours, RidleyContent, RidleyLook, RidleyRun, RoomAsDrawn,
     RoomLayerOrder, Stage, TIP_LOOKS, TailIntent, TailTipLook, WING_BEATS, WingFigures, WingIntent,
     colours_where,
 };
@@ -306,8 +306,13 @@ impl PictureVector {
             return self.check_colours(shown);
         }
         let actual = self.picture();
-        (actual != self.after)
-            .then(|| format!("{}: expected {:?}, got {actual:?}", self.id, self.after))
+        if actual == self.after {
+            return None;
+        }
+        Some(format!(
+            "{}: expected {:?}, got {actual:?}",
+            self.id, self.after
+        ))
     }
 
     fn check_colours(&self, shown: &[RidleyColours]) -> Option<String> {
@@ -338,7 +343,13 @@ impl PictureVector {
                 (row.set, laid)
             })
             .collect();
-        (actual != expected).then(|| format!("{}: expected {expected:?}, got {actual:?}", self.id))
+        if actual == expected {
+            return None;
+        }
+        Some(format!(
+            "{}: expected {expected:?}, got {actual:?}",
+            self.id
+        ))
     }
 
     fn figure_pieces(&self) -> Vec<(PictureFigure, Vec<ArtPiece<&str>>)> {
@@ -435,24 +446,23 @@ impl PictureVector {
     fn draws(&self, art: &RidleyArt<'_, &str>) -> PictureAfter {
         let picture = self.his_picture();
         let view = point(self.view);
-        let early = picture.early_draws(
-            art,
-            RoomAsDrawn {
-                view: self.view_before.map_or(view, point),
-                door: self.door(false),
-                shaking: self.shaking,
-            },
-        );
-        let shake = self.body_shake.as_ref().map_or(
-            BodyShake {
-                frames_left: BodyShakeFrames::NONE,
-                runs: 0,
-            },
-            |row| BodyShake {
-                frames_left: BodyShakeFrames::new(row.frames).expect("his shake is 0 to 64"),
-                runs: row.runs,
-            },
-        );
+        let mut room_before = RoomAsDrawn {
+            view,
+            door: self.door(false),
+            shaking: self.shaking,
+        };
+        if let Some(before) = self.view_before {
+            room_before.view = point(before);
+        }
+        let early = picture.early_draws(art, room_before);
+        let mut shake = BodyShake {
+            frames_left: BodyShakeFrames::NONE,
+            runs: 0,
+        };
+        if let Some(row) = &self.body_shake {
+            shake.frames_left = BodyShakeFrames::new(row.frames).expect("his shake is 0 to 64");
+            shake.runs = row.runs;
+        }
         let body = picture.body_draw(art, view, shake);
         let late = picture.late_draws(
             art,
@@ -462,11 +472,16 @@ impl PictureVector {
                 shaking: self.shaking,
             },
         );
+        let body_shake = if shake.frames_left.get() > 0 {
+            Some(body.frames_left.get())
+        } else {
+            None
+        };
         PictureAfter {
             early: early.iter().map(draw_row).collect(),
             body: body.draw.as_ref().map(draw_row),
             late: late.iter().map(draw_row).collect(),
-            body_shake: (shake.frames_left.get() > 0).then_some(body.frames_left.get()),
+            body_shake,
             colours: None,
         }
     }
@@ -508,7 +523,8 @@ fn art<'a>(
         bodies
             .iter()
             .find(|(look, _)| *look == wanted)
-            .map_or(&[], |(_, parts)| parts.as_slice())
+            .map(|(_, parts)| parts.as_slice())
+            .unwrap_or_default()
     };
     let wings = |facing: Side| {
         core::array::from_fn(|beat| {
@@ -547,29 +563,31 @@ fn set<const LENGTH: usize>(row: &[u16]) -> [Colour; LENGTH] {
 
 fn ridley_content(sets: &SetsRow) -> RidleyContent {
     let stand_in = crate::ridley_content(&crate::stand_in_content());
-    let baby = sets
-        .baby
-        .as_deref()
-        .map_or(SeenColours::BLACK, |row| SeenColours(set(row)));
     let eye_steps = sets
         .eye_steps
         .iter()
         .map(|step| EyeColours(set(step)))
         .collect();
-    let getaway = stand_in.getaway;
+    let eye_steps = match FadeSets::new(eye_steps) {
+        Some(steps) => steps,
+        None => stand_in.eye_steps.clone(),
+    };
+    let mut getaway = stand_in.getaway;
+    if let Some(row) = sets.getaway_body.as_deref() {
+        getaway.body_colours = set(row);
+    }
+    if let Some(row) = sets.walls.as_deref() {
+        getaway.wall_colours = set(row);
+    }
     RidleyContent {
         baby_sets: enum_map! {
-            shown => if shown == BABY_SHOWN { baby } else { SeenColours::BLACK },
+            shown => match sets.baby.as_deref() {
+                Some(row) if shown == BABY_SHOWN => SeenColours(set(row)),
+                Some(_) | None => SeenColours::BLACK,
+            },
         },
-        eye_steps: FadeSets::new(eye_steps).unwrap_or_else(|| stand_in.eye_steps.clone()),
-        getaway: GetawayContent {
-            body_colours: sets
-                .getaway_body
-                .as_deref()
-                .map_or(getaway.body_colours, set),
-            wall_colours: sets.walls.as_deref().map_or(getaway.wall_colours, set),
-            ..getaway
-        },
+        eye_steps,
+        getaway,
         ..stand_in
     }
 }
@@ -578,10 +596,14 @@ fn shown_run(sets: &SetsRow, content: &RidleyContent) -> RidleyRun {
     let wall =
         |side, position| CeresDoor::place(DoorKind::GetawayWall, side, position, Stage::Calm);
     let getaway = &content.getaway;
-    let backdrop = (sets.getaway_body.is_some() || sets.walls.is_some()).then(|| GetawayBackdrop {
-        left_wall: wall(Side::Left, getaway.left_wall),
-        right_wall: wall(Side::Right, getaway.right_wall),
-    });
+    let backdrop = if sets.getaway_body.is_some() || sets.walls.is_some() {
+        Some(GetawayBackdrop {
+            left_wall: wall(Side::Left, getaway.left_wall),
+            right_wall: wall(Side::Right, getaway.right_wall),
+        })
+    } else {
+        None
+    };
     let flyby = sets.flyby_body.as_deref().map(|row| GetawayEffects {
         stage: None,
         sound: None,
