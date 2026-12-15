@@ -270,6 +270,85 @@ fn frames_shown_are_checked_and_counted_as_shown() {
     );
 }
 
+struct OpenFloor;
+
+impl player::HerPoses for OpenFloor {
+    fn radius(&self, _: Pose) -> Option<types::Radius> {
+        Some(types::Pair {
+            x: core::num::Wrapping(5),
+            y: core::num::Wrapping(21),
+        })
+    }
+
+    fn cannon_heading(&self, _: Pose) -> Option<player::pose::FiringDirection> {
+        None
+    }
+}
+
+impl types::World for OpenFloor {
+    type Reason = core::convert::Infallible;
+
+    fn span(&self, _: types::Span) -> impl FnMut() -> Result<types::Block, Self::Reason> {
+        || Ok(types::Block::Air)
+    }
+
+    fn lets_through(&self, _: types::Cell, _: types::Way) -> Result<bool, Self::Reason> {
+        Ok(false)
+    }
+
+    fn solid_enemies(&self) -> &[types::Hitbox] {
+        &[]
+    }
+}
+
+#[test]
+fn played_frame_reports_the_graphical_contact_from_its_start() {
+    let centre = types::Pair { x: ZERO, y: ZERO };
+    let mut state = player::State::appears(centre, Facing::Right, energy());
+    let running = upright(Action::Running);
+    state.figure = running;
+    state.movement.pose = running.pose;
+    state.appearance = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
+    let given = inputs(running, running);
+    let frame = player::PlayerFrame {
+        held: types::button::RIGHT,
+        pressed: types::Buttons::default(),
+        items: given.items,
+        parity: types::Parity::Even,
+        liquid: given.liquid,
+        sounds_waiting: given.sounds_waiting,
+        activities: [(Activity::Boss, true)].into_iter().collect(),
+        charge: given.charge,
+        hurt: PulseObservations {
+            suit: Reading::Unreadable,
+            grapple: Reading::Unreadable,
+        },
+        item_controls: ItemControlOutcome::Skipped,
+        view_left: core::num::Wrapping(0),
+        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
+        getaway_carry: ZERO,
+        hit: None,
+        energy: given.energy,
+    };
+    let clip = OneClip::of(stride_clip());
+    let rules = player::movement::MovementRules::default();
+    let content = player::PlayerContent {
+        movement: &OpenFloor,
+        appearance: &clip,
+        movement_rules: &rules,
+        appearance_rules: &AppearanceRules::VANILLA,
+    };
+    let expected = player::appearance::GraphicalContact {
+        figure: state.figure,
+        playhead: state.appearance.animation.playhead,
+    };
+    let played = state.frame(&frame, &OpenFloor, content).unwrap();
+
+    assert_eq!(played.contact, Some(expected));
+    assert!(!played.sounds.contains(&Sound::Footstep.offer()));
+    assert_eq!(state.held().contact, None);
+}
+
 #[test]
 fn contact_suppressor_combinations_keep_graphics() {
     let combinations = [false, true]
