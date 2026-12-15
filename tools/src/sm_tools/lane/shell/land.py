@@ -318,11 +318,10 @@ def engine_volume(revision: Revision) -> str:
 
 def report_volume(revision: Revision, *, volume: Volume) -> None:
     measured = catching(LandingError)(volume)(revision)
-    match measured:
-        case Ok(report):
-            say(report, end="")
-        case Err(error):
-            say(f"could not report engine volume: {error}")
+    if isinstance(measured, Err):
+        say(f"could not report engine volume: {measured.error}")
+        return
+    say(measured.value, end="")
 
 
 def open_pr(
