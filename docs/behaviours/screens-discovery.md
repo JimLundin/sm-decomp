@@ -1,23 +1,24 @@
 # The baby's discovery
 
-Mechanisms: none
+Mechanisms: types::program
 
 In the second played scene of the intro, Samus approaches an egg. It rocks, cracks and scatters
 shell fragments. The baby rises through the shell, sheds droplets and floats in place. Then it
 follows Samus, passes in front of her and behind her, and cries twice more. The spent shell
 cues page three. Samus and the baby are still visible in the return dissolve.
 
-## Scope
+## Header
 
 This F2 companion owns the placed egg and baby, their pictures and movement, the shell
 fragments and droplets, the hatch and cry requests, the relative sprite order, and the
 page-three cue. It owns when the demo takes a room turn and supplies its figures, and when
 the encounter publishes a picture. These rules replace the scheduling decisions in game's
-played discovery adapter and its live intro caller.
+played discovery adapter and its live intro caller. The owner is `scenes::discovery`.
 
-[The intro](screens-intro.md) sends `StartDiscovery` with the room setup and
-`FinishDiscovery` on the frame the return dissolve's remaining count reaches zero. Discovery
-returns `ReadyForPageThree` once. The intro prepares page three on its next finished frame.
+[The intro](screens-intro.md) sends `scenes::intro::DiscoveryRequest::StartDiscovery` alongside
+the room setup and `FinishDiscovery` when the return dissolve's remaining count reaches zero.
+Discovery returns `scenes::intro::DiscoveryReply::ReadyForPageThree` once. The intro prepares
+page three on its next finished frame.
 The demo supplies Samus's whole-pixel centre and camera scroll after her room turn.
 It owns her controls, movement, appearance and projectiles. E1 draws the screen pictures.
 The intro owns the dissolve, palette values, text and caret.
@@ -40,9 +41,9 @@ egg and baby have no picture until their first finished frame.
 | Egg | `Egg`: absent, waiting, hatching with an age in finished frames, or spent | `EggHatches`, `ShellScatters`, `PageThreeApproaches`; output |
 | Baby's place | `Position` in room pixels | `BabyEmerges`, `BabyFollows`, `SlimeFalls`; output |
 | Baby's motion | `BabyMotion`: absent, inside, rising with vertical speed and whether the baby has shed its droplets, hovering with frames left, or following with both speeds and a cry age | `BabyEmerges`, `BabyFollows`, `SlimeFalls` |
-| Baby's pulse | `PulseAge`: finished frames since the start of the current drawing cycle, or no picture yet | `BabyPulses`; output |
+| Baby's pulse | `PulseAge`: observed finished frames since the first show in the current cycle, or no picture yet | `BabyPulses`; output |
 | Pieces in flight | Up to six shell fragments and four droplets. Each has a `Position`, a content identity, and the number of finished frames of flight already applied | `ShellScatters`, `SlimeFalls`; output |
-| Splashes | Each has the stopped droplet's `Position` and the number of finished frames since impact | `SlimeFalls`; output |
+| Splashes | Each has the stopped droplet's `Position` and an observed age in finished frames since impact | `SlimeFalls`; output |
 | Relative sprite order | `DiscoveryOrder`: `SceneFirst`, `SamusFirst` or `Hidden` | Discovery uses the incoming order for the room turn and the resulting order for the picture |
 | Room work | Room turn and room figures, each requested at most once per cut | Demo and room picture producer |
 | Picture publication | No publication, empty picture, or figures with `DiscoveryOrder` | Intro and E1 |
@@ -50,17 +51,22 @@ egg and baby have no picture until their first finished frame.
 
 ## Discovery content
 
-The importer provides its own typed `DiscoveryScene`. A placed sprite supplies a drawing
+The importer provides the typed scene content. A placed sprite supplies a drawing
 reference and a palette reference. The sprite sheet and colours are installed by the intro
-with the room. The drawings refer to those resources. The rest of the model reads these
-content fields.
+with the room. The drawings refer to those resources. The hatch, pulse and splash use
+`scenes::clip::Clip` for their picture shows and `program::Frames` for their positive holds.
+The encounter owns their cursors. It keeps hatch age for scatter and release. The pulse
+and splashes keep their current program positions. For observation or restoration, the
+position in a show corresponds to the preceding picture holds plus the part of the
+current hold already spent. Pulse age starts again at zero on the first show of each
+cycle. Splash age is zero on the impact cut.
 
 - `Home` gives the egg and baby's shared starting anchor. The shipped anchor is (112, 155).
-- `ShellPictures` gives a closed picture, a finite hatch animation of pictures with positive
-  finished-frame holds, and a spent picture. It marks the displayed hatch frame on which
+- `ShellPictures` gives a closed picture, a finite hatch program and a spent picture.
+  It marks the displayed hatch frame on which
   the shell scatters and the baby comes free. Markers name ages relative to the first hatch
-  frame, which is age zero. Use the spent picture at the end of the hatch animation.
-- `BabyPictures` is a nonempty repeating sequence of pictures with positive holds, from
+  frame, which is age zero. Use the spent picture at the end of the hatch program.
+- `BabyPictures` is a nonempty looping picture program, from
   round through stretched, wide and stretched in the shipped scene.
 - `Fragments` has six placed pictures with anchors and individual horizontal drifts.
   `Droplets` has four pictures with individual horizontal drifts. All drifts are signed
@@ -69,11 +75,11 @@ content fields.
   directly to position. The track for each fragment ends at the latest frame on which it can
   still be drawn. A droplet uses its last descent speed until impact if it reaches the end
   of its series.
-- `SplashPictures` gives a nonempty sequence of impact pictures with positive holds.
+- `SplashPictures` gives a nonempty finite program of impact pictures.
   `HatchSound` and `CrySound` name the sound resources with a queue allowance of six each.
 
 The importer checks the references, that both hatch markers fall within the finite
-animation, that the summed holds fit in a frame count of at most 65,535, that the movement tracks are
+program, that the summed holds fit in a frame count of at most 65,535, that the movement tracks are
 nonempty, and that the final droplet displacement is positive. Positions and displacements
 are checked to keep the supported scene inside the signed room coordinate range. The
 shipped demo's movement yields one droplet release. A rising snapshot retains whether
@@ -85,15 +91,19 @@ the release has already happened.
 
 - kind: mechanic.
 - summary: the egg waits for Samus, then rocks and opens.
-- params: Samus's approach threshold is x 169 px.
+- params: Samus's approach threshold is x 169 px. The hatch program is an imported sequence
+  of picture shows with frame holds, followed by End. It uses the shared
+  [program rules](world-blocks.md#thescriptsrun).
 - switch: Fixed.
 - Absent, on `StartDiscovery` → place egg and baby at `Home`, set the egg waiting and the baby inside,
   clear the encounter's motion, and set `SceneFirst`. Pictures begin on the first finished
   frame after placement, which may be the completion of the same game frame [R-placement, C-start].
 - Waiting, Samus's x at least 169 → show the closed picture [R-first-draw, C-boundary].
-- Waiting, Samus's x below 169 → enter hatching at age zero and show its first picture [R-trigger, C-trigger].
-- Hatching, a further finished frame before the animation's end → advance one age and show the
-  picture whose hold includes it [C-next-picture].
+- Waiting, Samus's x below 169 → start the hatch program and show its first picture on this
+  cut. The first picture has age zero [R-trigger, C-trigger].
+- Hatching on a further finished frame → run the hatch program once. Include the active
+  picture for its whole hold [C-next-picture]. Scatter and release keep their own timing
+  relative to the first hatch picture [R-break, R-release].
 - checked: oracle; constructed.
 
 ### ShellScatters
@@ -143,20 +153,23 @@ the release has already happened.
   keeps flying and counts the applied step. At `y >= 168` it enters splash at the
   resulting position, drops its flight age and shows the first splash picture at age zero
   [R-slime-flight, R-impact, C-impact].
-- Splash at its stopped place → show its successive pictures for their imported holds.
-  Remove it before draw on the frame its final hold expires [R-splash, R-splash-end, C-splash-end].
+- Splash at its stopped place → run its imported picture program. Its rows are picture shows
+  with frame holds and End. Remove the droplet before draw on the cut when the program ends
+  [R-splash, R-splash-end, C-splash-end].
 - checked: oracle; constructed.
 
 ### BabyPulses
 
 - kind: mechanic.
 - summary: the baby's shape cycles through its pulse, even behind the egg.
-- params: the imported baby picture sequence and its holds.
+- params: the imported baby pulse program. Its picture shows hold for their frame counts.
+  After the final picture, the program goes back to its first show.
 - switch: Fixed.
 - Baby placed and taking its first finished frame → show the first picture at pulse age zero
   [R-first-draw, C-first-pulse].
-- Baby still present on a later finished frame → advance pulse age by one modulo the cycle
-  length and show the picture whose hold includes that age [R-pulse, C-pulse-advance, C-pulse-loop].
+- Baby still present on a later finished frame → run the pulse program once and keep its
+  current show. The wrap begins the first show on the same cut that the final hold expires
+  [R-pulse, C-pulse-advance, C-pulse-loop].
 - checked: oracle; constructed.
 
 ### BabyFollows
@@ -185,7 +198,7 @@ the release has already happened.
 - summary: the hatch calls for the next page, then the room's figures disappear into the dissolve.
 - params: the imported hatch duration and the intro's finish signal.
 - switch: Fixed.
-- Hatch animation's last hold ends → enter spent, show the spent picture and send
+- Hatch program ends → enter spent, show the spent picture and send
   `ReadyForPageThree` on that cut. The baby and room retain their normal turns [R-page-cue, C-page-cue].
 - Spent before `FinishDiscovery` → keep showing the spent picture without sending the cue
   again. The baby continues its pulse and movement [R-return-start, R-before-hide, C-spent].
@@ -250,7 +263,7 @@ clipping and the picture's own tile priorities.
   - `EggHatches` (`Encounter::place`)
   - `PageThreeApproaches` (`hide`)
 - [src/discovery/pulse.rs](../../crates/clean/scenes/src/discovery/pulse.rs)
-  - `BabyPulses` (module, `advanced`, `picture`)
+  - `BabyPulses` (module, `advanced`, `age`, `at_age`, `picture`)
 - [src/discovery/rules.rs](../../crates/clean/scenes/src/discovery/rules.rs)
   - `BabyEmerges` (`Rules::hover_frames`, `Rules::rise`, `Rules::rise_height`)
   - `BabyFollows` (`Rules::first_cry`, `Rules::follow`, `Rules::follow_height`, `Rules::last_cry`)
@@ -259,7 +272,7 @@ clipping and the picture's own tile priorities.
   - `SlimeFalls` (`Rules::floor_y`, `Rules::shed_y`)
 - [src/discovery/scene.rs](../../crates/clean/scenes/src/discovery/scene.rs)
   - `BabyEmerges` (`ShellPictures`)
-  - `EggHatches` (`ShellPictures`)
+  - `EggHatches` (`PictureShow`, `ShellPictures`)
   - `PageThreeApproaches` (`ShellPictures`)
   - `ShellScatters` (`FragmentContent`, `ShellPictures`)
   - `SlimeFalls` (`DropletContent`)

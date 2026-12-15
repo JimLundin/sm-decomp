@@ -2,7 +2,7 @@ mod baby;
 mod drawing;
 mod egg;
 mod encounter;
-mod pulse;
+pub mod pulse;
 mod room;
 mod rules;
 pub mod scene;

@@ -1,40 +1,32 @@
 use crate::spritemap::Spritemap;
-use core::num::NonZeroU16;
-pub use scenes::discovery::state::{Coord, Offset, RoomPoint};
-pub use types::Pair;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Frame {
-    pub picture: u16,
-    pub hold: NonZeroU16,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Clip {
-    pub first: Frame,
-    pub rest: Vec<Frame>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Flight {
-    pub picture: u16,
-    pub drift: Offset,
-    pub path: Vec<Offset>,
-}
+use scenes::discovery::scene::DiscoveryScene;
+use types::program::Step;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scene {
     pub drawings: Vec<Spritemap>,
-    pub home: RoomPoint,
-    pub closed: u16,
-    pub hatch: Clip,
-    pub release_at: u16,
-    pub spent: u16,
-    pub pulse: Clip,
-    pub fragments: Vec<(RoomPoint, Flight)>,
-    pub drops: Vec<Flight>,
-    pub splash: Clip,
-    pub palette: u8,
-    pub hatch_sound: u8,
-    pub cry: u8,
+    pub content: DiscoveryScene,
+}
+
+impl Scene {
+    #[must_use]
+    pub fn pictures_resolve(&self) -> bool {
+        let content = &self.content;
+        let shows = [&content.shell.hatch, &content.baby, &content.splash]
+            .into_iter()
+            .flat_map(|clip| &clip.0)
+            .filter_map(|step| {
+                if let Step::Show { shows, .. } = step {
+                    Some(*shows)
+                } else {
+                    None
+                }
+            });
+        [content.shell.closed, content.shell.spent]
+            .into_iter()
+            .chain(content.fragments.iter().map(|part| part.sprite))
+            .chain(content.droplets.iter().map(|part| part.sprite))
+            .chain(shows)
+            .all(|sprite| usize::from(sprite.drawing.0) < self.drawings.len())
+    }
 }

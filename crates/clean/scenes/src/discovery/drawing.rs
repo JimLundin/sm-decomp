@@ -85,7 +85,7 @@ pub fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Discovery
             DropletStage::Falling { .. } => {
                 scene.droplets.get(usize::from(droplet.identity.0))?.sprite
             }
-            DropletStage::Splashing { age } => scene.splash.picture_at(age)?,
+            DropletStage::Splashing { show } => *scene.splash.showing(show)?,
         };
         Some(DiscoveryDrawing {
             figure: Figure::Droplet(droplet.identity),

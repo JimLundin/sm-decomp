@@ -163,12 +163,7 @@ impl Encounter {
         if let Some(hatchling) = &mut state.baby {
             hatchling.pulse = pulse::advanced(hatchling.pulse, &scene.baby);
         }
-        slime::fall(
-            &mut state.droplets,
-            &scene.droplets,
-            &scene.splash,
-            rules.floor_y,
-        );
+        slime::fall(&mut state.droplets, scene, rules.floor_y);
         if turn == EggTurn::Opens {
             report.reply = DiscoveryReply::ReadyForPageThree;
         }

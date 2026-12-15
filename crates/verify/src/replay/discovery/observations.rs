@@ -1,10 +1,14 @@
 use super::{DiscoveryOrder, DiscoveryState, ExpectedCut, FrameRecord, Observation, Pair, word};
 use actors::actor::Participation;
 use game::{intent::SpriteDraw, state::video::NmiBatch};
-use scenes::discovery::DiscoveryReply;
-use scenes::discovery::state::{
-    BabyMotion, Coord, DropletStage, Droplets, Egg, FlyingFragment, Fragments, Hatchling, PieceId,
-    Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
+use scenes::clip;
+use scenes::discovery::{
+    DiscoveryReply,
+    scene::DiscoveryScene,
+    state::{
+        BabyMotion, Coord, DropletStage, Egg, MOST_DROPLETS, MOST_FRAGMENTS, Pulse, RoomPoint,
+        Slime, Speed,
+    },
 };
 
 #[derive(Clone)]
@@ -63,40 +67,37 @@ impl Native {
             self.slime = Slime::Shed;
         }
         let egg = if word(r, 0x1b39) == 0 {
-            Egg::Absent
+            Vec::from([0])
         } else {
             match word(r, 0x1b59) {
-                0xa8e8 => Egg::Waiting,
-                0x93d9 => Egg::Hatching {
-                    age: completed.wrapping_sub(*self.hatch_start.get_or_insert(completed)),
-                },
-                0xa903 => Egg::Spent,
+                0xa8e8 => Vec::from([1]),
+                0x93d9 => {
+                    hatching(completed.wrapping_sub(*self.hatch_start.get_or_insert(completed)))
+                }
+                0xa903 => Vec::from([3]),
                 _ => return None,
             }
         };
-        let baby = if word(r, 0x1b37) == 0 {
-            None
+        let [baby, pulse] = if word(r, 0x1b37) == 0 {
+            [Vec::new(), Vec::new()]
         } else {
-            Some(hatchling(r, self.slime)?)
+            hatchling(r, self.slime)?
         };
-        let (fragments, droplets) = particles(r)?;
+        let [fragments, droplets] = particles(r)?;
         let order = match word(r, 0x1a57) {
             0 => DiscoveryOrder::Hidden,
             1 => DiscoveryOrder::SceneFirst,
             0xffff => DiscoveryOrder::SamusFirst,
             _ => return None,
         };
-        Some(state(&DiscoveryState {
-            egg,
-            baby,
-            fragments,
-            droplets,
+        Some(semantic_fields(
+            [egg, baby, pulse, fragments, droplets],
             order,
-        }))
+        ))
     }
 }
 
-fn hatchling(r: &FrameRecord, slime: Slime) -> Option<Hatchling> {
+fn hatchling(r: &FrameRecord, slime: Slime) -> Option<[Vec<u8>; 2]> {
     let motion = match word(r, 0x1b57) {
         0xba5e => BabyMotion::Inside,
         0xba73 => BabyMotion::Rising {
@@ -116,19 +117,15 @@ fn hatchling(r: &FrameRecord, slime: Slime) -> Option<Hatchling> {
         _ => return None,
     };
     let pulse = match word(r, 0x1b37) {
-        0xcc2b => Pulse::Unseen,
-        ptr @ (0xcc2f | 0xcc33 | 0xcc37 | 0xcc3b) => Pulse::Age(
+        0xcc2b => None,
+        ptr @ (0xcc2f | 0xcc33 | 0xcc37 | 0xcc3b) => Some(
             ((ptr.checked_sub(0xcc2f)? / 4).checked_mul(10)?)
                 .checked_add(10)?
                 .checked_sub(word(r, 0x1b77))?,
         ),
         _ => return None,
     };
-    Some(Hatchling {
-        place: position(r, 13),
-        motion,
-        pulse,
-    })
+    Some([baby(position(r, 13), motion), age_bytes(pulse)])
 }
 
 fn speed(record: &FrameRecord, at: usize) -> Option<Speed> {
@@ -139,45 +136,37 @@ fn speed(record: &FrameRecord, at: usize) -> Option<Speed> {
     i8::try_from(value / 32).ok().map(Speed)
 }
 
-fn particles(r: &FrameRecord) -> Option<(Fragments, Droplets)> {
+fn particles(r: &FrameRecord) -> Option<[Vec<u8>; 2]> {
     let mut fragments = Vec::new();
     let mut drops = Vec::new();
     for slot in 0_usize..13 {
         let at = slot.saturating_mul(2);
         let tag = word(r, 0x1b7d_usize.saturating_add(at));
-        let identity = PieceId(tag.to_le_bytes()[0]);
+        let identity = tag.to_le_bytes()[0];
         let steps = tag >> 8;
         let place = position(r, slot);
         match word(r, 0x1a5d_usize.saturating_add(at)) {
             0x8f7e | 0x8f85 | 0x8f8c | 0x8f93 | 0x8f9a | 0x8fa1 if steps <= 38 => {
-                fragments.push(FlyingFragment {
-                    identity,
-                    place,
-                    steps,
-                });
+                fragments.push(particle(identity, place, None, steps));
             }
-            0x8fa8 => drops.push(SlimeDroplet {
-                identity,
-                place,
-                stage: DropletStage::Falling { steps },
-            }),
+            0x8fa8 => drops.push(particle(identity, place, Some(false), steps)),
             ptr @ (0x8faf | 0x8fb6 | 0x8fbd | 0x8fc4) => {
                 let step = (ptr.checked_sub(0x8faf)? / 7).checked_mul(10)?;
                 let age = step
                     .checked_add(10)?
                     .checked_sub(word(r, 0x1b5d_usize.saturating_add(at)))?;
-                drops.push(SlimeDroplet {
-                    identity,
-                    place,
-                    stage: DropletStage::Splashing { age },
-                });
+                drops.push(particle(identity, place, Some(true), age));
             }
             _ => {}
         }
     }
-    fragments.sort_by_key(|p| p.identity.0);
-    drops.sort_by_key(|p| p.identity.0);
-    Some((Fragments::new(fragments)?, Droplets::new(drops)?))
+    if fragments.len() > MOST_FRAGMENTS || drops.len() > MOST_DROPLETS {
+        return None;
+    }
+    Some([fragments, drops].map(|mut pieces| {
+        pieces.sort_by_key(|row| row.first().copied());
+        pieces.into_iter().flatten().collect()
+    }))
 }
 
 fn position(r: &FrameRecord, slot: usize) -> RoomPoint {
@@ -267,64 +256,90 @@ const fn rank(order: DiscoveryOrder) -> u8 {
     }
 }
 
-pub(crate) fn state(owner: &DiscoveryState) -> Vec<Observation> {
+fn hatching(age: u16) -> Vec<u8> {
+    let [lo, hi] = age.to_le_bytes();
+    Vec::from([2, lo, hi])
+}
+
+pub(crate) fn state(
+    owner: &DiscoveryState,
+    scene: Option<&DiscoveryScene>,
+) -> Option<Vec<Observation>> {
     let egg = match owner.egg {
         Egg::Absent => Vec::from([0]),
         Egg::Waiting => Vec::from([1]),
-        Egg::Hatching { age } => {
-            let [lo, hi] = age.to_le_bytes();
-            Vec::from([2, lo, hi])
-        }
+        Egg::Hatching { age, .. } => hatching(age),
         Egg::Spent => Vec::from([3]),
     };
-    let mut baby = Vec::new();
-    let mut pulse = Vec::new();
-    if let Some(h) = owner.baby {
-        point(h.place, &mut baby);
-        match h.motion {
-            BabyMotion::Inside => baby.push(0),
-            BabyMotion::Rising { vertical, slime } => baby.extend([
-                1,
-                vertical.0.cast_unsigned(),
-                u8::from(slime == Slime::Shed),
-            ]),
-            BabyMotion::Hovering { left } => baby.extend([2, left]),
-            BabyMotion::Following { velocity, cry } => baby.extend([
-                3,
-                velocity.x.0.cast_unsigned(),
-                velocity.y.0.cast_unsigned(),
-                cry,
-            ]),
-        }
-        if let Pulse::Age(age) = h.pulse {
-            pulse.extend(age.to_le_bytes());
-        }
-    }
-    let mut fragments = Vec::new();
-    for p in owner.fragments.as_slice() {
-        fragments.push(p.identity.0);
-        point(p.place, &mut fragments);
-        fragments.extend(p.steps.to_le_bytes());
-    }
-    let mut drops = Vec::new();
-    for p in owner.droplets.as_slice() {
-        drops.push(p.identity.0);
-        point(p.place, &mut drops);
-        let (phase, age) = match p.stage {
-            DropletStage::Falling { steps } => (0, steps),
-            DropletStage::Splashing { age } => (1, age),
+    let [baby, pulse] = if let Some(hatchling) = owner.baby {
+        let age = match hatchling.pulse {
+            Pulse::Unseen => None,
+            Pulse::Showing(cursor) => Some(clip::age(cursor, &scene?.baby)?),
         };
-        drops.push(phase);
-        drops.extend(age.to_le_bytes());
+        [baby(hatchling.place, hatchling.motion), age_bytes(age)]
+    } else {
+        [Vec::new(), Vec::new()]
+    };
+    let fragments = owner
+        .fragments
+        .as_slice()
+        .iter()
+        .flat_map(|part| particle(part.identity.0, part.place, None, part.steps))
+        .collect();
+    let mut droplets = Vec::new();
+    for drop in owner.droplets.as_slice() {
+        let (splashing, age) = match drop.stage {
+            DropletStage::Falling { steps } => (false, steps),
+            DropletStage::Splashing { show } => (true, clip::age(show, &scene?.splash)?),
+        };
+        droplets.extend(particle(drop.identity.0, drop.place, Some(splashing), age));
     }
-    Vec::from([
-        field("egg", egg),
-        field("baby", baby),
-        field("pulse", pulse),
-        field("fragments", fragments),
-        field("droplets", drops),
-        field("order", Vec::from([rank(owner.order)])),
-    ])
+    Some(semantic_fields(
+        [egg, baby, pulse, fragments, droplets],
+        owner.order,
+    ))
+}
+
+fn age_bytes(age: Option<u16>) -> Vec<u8> {
+    age.into_iter().flat_map(u16::to_le_bytes).collect()
+}
+
+fn particle(identity: u8, place: RoomPoint, splashing: Option<bool>, age: u16) -> Vec<u8> {
+    let mut bytes = Vec::from([identity]);
+    point(place, &mut bytes);
+    bytes.extend(splashing.map(u8::from));
+    bytes.extend(age.to_le_bytes());
+    bytes
+}
+
+fn baby(place: RoomPoint, motion: BabyMotion) -> Vec<u8> {
+    let mut baby = Vec::new();
+    point(place, &mut baby);
+    match motion {
+        BabyMotion::Inside => baby.push(0),
+        BabyMotion::Rising { vertical, slime } => baby.extend([
+            1,
+            vertical.0.cast_unsigned(),
+            u8::from(slime == Slime::Shed),
+        ]),
+        BabyMotion::Hovering { left } => baby.extend([2, left]),
+        BabyMotion::Following { velocity, cry } => baby.extend([
+            3,
+            velocity.x.0.cast_unsigned(),
+            velocity.y.0.cast_unsigned(),
+            cry,
+        ]),
+    }
+    baby
+}
+
+fn semantic_fields(bytes: [Vec<u8>; 5], order: DiscoveryOrder) -> Vec<Observation> {
+    ["egg", "baby", "pulse", "fragments", "droplets"]
+        .into_iter()
+        .zip(bytes)
+        .map(|(name, value)| field(name, value))
+        .chain(core::iter::once(field("order", Vec::from([rank(order)]))))
+        .collect()
 }
 
 pub(crate) fn effects(

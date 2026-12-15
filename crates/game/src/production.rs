@@ -344,6 +344,11 @@ impl Production {
     }
 
     #[must_use]
+    pub fn content(&self) -> &ProductionContent {
+        &self.context.content
+    }
+
+    #[must_use]
     pub const fn scope(&self) -> Scope {
         match self.state {
             OwnedState::Escape(_) => Scope::Escape,

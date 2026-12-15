@@ -704,6 +704,10 @@ impl Run {
                     .discovery
                     .as_ref()
                     .map(front_end::DiscoveryRoom::encounter),
+                self.content
+                    .actors
+                    .as_ref()
+                    .and_then(|actors| actors.discovery.as_ref()),
                 ending,
             )
             .map_err(|outcome| super::at(cut, outcome))?;

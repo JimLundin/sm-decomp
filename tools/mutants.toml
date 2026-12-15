@@ -2517,3 +2517,18 @@ file = "crates/game/src/production/played/arrival.rs"
 before = "&self.progress.inventory.supplies,"
 after = "&types::supplies::Supplies { energy_capacity: types::WholeEnergy::new(self.progress.inventory.supplies.energy_capacity.get().wrapping_add(1)).unwrap_or(types::WholeEnergy::MAX), ..self.progress.inventory.supplies },"
 case = "played any-power-on 0 9000"
+
+[[fault]]
+name = "discovery-hatch-repeats-after-end"
+rule = "screens-discovery/PageThreeApproaches"
+responsibility = "discovery"
+file = "crates/game/src/production/played/discovery.rs"
+before = "encounter: Encounter::new(scene.content),"
+after = """encounter: Encounter::new({
+                let mut content = scene.content;
+                if let Some(end) = content.shell.hatch.0.last_mut() {
+                    *end = types::program::Step::Goto(types::program::StepIndex(0));
+                }
+                content
+            }),"""
+case = "discovery/egg-to-page-three"

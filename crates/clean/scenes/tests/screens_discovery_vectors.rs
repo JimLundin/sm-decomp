@@ -1,11 +1,12 @@
 #![cfg(test)]
 
 use core::convert::Infallible;
-use core::num;
 
+use scenes::clip;
+use scenes::discovery::pulse;
 use scenes::discovery::scene::{
-    Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
-    ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
+    DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, PictureShow,
+    ShellPictures, SoundOffer, SoundRef, SpriteRef, Track,
 };
 use scenes::discovery::state::{
     BabyMotion, Coord, DiscoveryOrder, DiscoveryState, DropletStage, Droplets, Egg, FlyingFragment,
@@ -16,6 +17,7 @@ use scenes::discovery::{
     DiscoveryRoom, Encounter, Figure, PictureGroup, Publication, RoomView,
 };
 use serde::Deserialize;
+use types::program::{Cursor, Frames, Program, Step, StepIndex};
 use types::{Pair, QueueAllowance};
 
 const EIGHTH: i32 = 8_192;
@@ -259,16 +261,50 @@ fn in_eighths(at: Coord) -> i32 {
     at.0.checked_div(EIGHTH).unwrap()
 }
 
-fn animation(names: &mut Names, rows: &[(String, u16)]) -> Animation {
-    let mut shown: Vec<Shown> = rows
+fn picture_show(
+    names: &mut Names,
+    rows: &[(String, u16)],
+    close: Step<clip::Clip<SpriteRef>>,
+) -> PictureShow {
+    let shows = rows
         .iter()
-        .map(|(name, hold)| Shown {
-            sprite: names.sprite(name),
-            hold: num::NonZeroU16::new(*hold).unwrap(),
-        })
-        .collect();
-    let first = shown.remove(0);
-    Animation::new(first, shown)
+        .map(|(name, hold)| clip::show(names.sprite(name), Frames::new(*hold).unwrap()));
+    Program(shows.chain([close]).collect())
+}
+
+fn ending(names: &mut Names, rows: &[(String, u16)]) -> PictureShow {
+    picture_show(names, rows, Step::End)
+}
+
+fn looping(names: &mut Names, rows: &[(String, u16)]) -> PictureShow {
+    picture_show(names, rows, Step::Goto(StepIndex(0)))
+}
+
+fn cursor_at(show: &PictureShow, age: u16) -> Cursor {
+    clip::at_age(show, age).expect("the vector describes a showing picture")
+}
+
+fn age_of(show: &PictureShow, cursor: Cursor) -> u16 {
+    clip::age(cursor, show).expect("the cursor is on one of the show's pictures")
+}
+
+fn restored_pulse(cycle: &PictureShow, age: Option<i32>) -> Pulse {
+    match age {
+        None | Some(-1) => Pulse::Unseen,
+        Some(age) => u16::try_from(age)
+            .ok()
+            .and_then(|age| pulse::at_age(cycle, age))
+            .expect("a restored pulse age lies within the cycle"),
+    }
+}
+
+fn observed_pulse(cycle: &PictureShow, pulse: Pulse) -> i32 {
+    match pulse {
+        Pulse::Unseen => -1,
+        Pulse::Showing(_) => i32::from(
+            pulse::age(pulse, cycle).expect("the pulse is on one of the cycle's pictures"),
+        ),
+    }
 }
 
 fn track(steps: &[i32]) -> Track {
@@ -278,7 +314,7 @@ fn track(steps: &[i32]) -> Track {
 fn scene(rows: &SceneRows, names: &mut Names) -> DiscoveryScene {
     let shell = ShellPictures {
         closed: names.sprite(&rows.closed),
-        hatch: animation(names, &rows.hatch),
+        hatch: ending(names, &rows.hatch),
         spent: names.sprite(&rows.spent),
         scatter_at: rows.burst_at,
         release_at: rows.rise_at,
@@ -303,22 +339,27 @@ fn scene(rows: &SceneRows, names: &mut Names) -> DiscoveryScene {
     DiscoveryScene {
         home: point(rows.home[0], rows.home[1]),
         shell,
-        baby: animation(names, &rows.baby),
+        baby: looping(names, &rows.baby),
         fragments,
         droplets,
-        splash: animation(names, &rows.splash),
+        splash: ending(names, &rows.splash),
         hatch_sound: names.sound(&rows.shatter),
         cry_sound: names.sound(&rows.cry),
     }
 }
 
-fn restore(fields: &Fields, home: RoomPoint) -> DiscoveryState {
+fn restore(fields: &Fields, scene: &DiscoveryScene) -> DiscoveryState {
+    let home = scene.home;
     let egg = match fields.phase.as_deref() {
         None | Some("absent") => Egg::Absent,
         Some("closed") => Egg::Waiting,
-        Some("hatching") => Egg::Hatching {
-            age: fields.hatch_age.unwrap_or(0),
-        },
+        Some("hatching") => {
+            let age = fields.hatch_age.unwrap_or(0);
+            Egg::Hatching {
+                age,
+                show: cursor_at(&scene.shell.hatch, age),
+            }
+        }
         Some("spent") => Egg::Spent,
         Some(other) => panic!("unknown egg phase {other}"),
     };
@@ -346,22 +387,13 @@ fn restore(fields: &Fields, home: RoomPoint) -> DiscoveryState {
         }),
         Some(other) => panic!("unknown baby phase {other}"),
     };
-    let baby = motion.map(|motion| {
-        let mut place = home;
-        if let Some(x) = fields.x {
-            place.x = coord(x);
-        }
-        if let Some(y) = fields.y {
-            place.y = coord(y);
-        }
-        Hatchling {
-            place,
-            motion,
-            pulse: match fields.baby_age {
-                None | Some(-1) => Pulse::Unseen,
-                Some(age) => Pulse::Age(u16::try_from(age).unwrap()),
-            },
-        }
+    let baby = motion.map(|motion| Hatchling {
+        place: Pair {
+            x: fields.x.map_or(home.x, coord),
+            y: fields.y.map_or(home.y, coord),
+        },
+        motion,
+        pulse: restored_pulse(&scene.baby, fields.baby_age),
     });
     let fragments = fields
         .fragments
@@ -381,7 +413,7 @@ fn restore(fields: &Fields, home: RoomPoint) -> DiscoveryState {
             }
         } else {
             DropletStage::Splashing {
-                age: u16::try_from(piece.splash).unwrap(),
+                show: cursor_at(&scene.splash, u16::try_from(piece.splash).unwrap()),
             }
         },
     });
@@ -428,10 +460,11 @@ const fn speeds(motion: BabyMotion) -> (i8, i8) {
 
 fn observe(
     state: &DiscoveryState,
-    report: &DiscoveryReport<RoomFigure>,
-    drawings: &[DiscoveryDrawing],
+    observed: (&DiscoveryReport<RoomFigure>, &[DiscoveryDrawing]),
+    scene: &DiscoveryScene,
     names: &Names,
 ) -> Fields {
+    let (report, drawings) = observed;
     let motion = state.baby.map(|baby| baby.motion);
     let fragments = state.fragments.as_slice().iter().map(|fragment| Piece {
         bit: fragment.identity.0,
@@ -443,7 +476,7 @@ fn observe(
     let drops = state.droplets.as_slice().iter().map(|droplet| {
         let (age, splash) = match droplet.stage {
             DropletStage::Falling { steps } => (Some(steps), -1),
-            DropletStage::Splashing { age } => (None, i32::from(age)),
+            DropletStage::Splashing { show } => (None, i32::from(age_of(&scene.splash, show))),
         };
         Piece {
             bit: droplet.identity.0,
@@ -464,7 +497,7 @@ fn observe(
             .to_owned(),
         ),
         hatch_age: match state.egg {
-            Egg::Hatching { age } => Some(age),
+            Egg::Hatching { age, .. } => Some(age),
             Egg::Absent | Egg::Waiting | Egg::Spent => None,
         },
         baby_phase: Some(baby_phase(state.baby.as_ref()).to_owned()),
@@ -483,10 +516,9 @@ fn observe(
             Some(BabyMotion::Following { cry, .. }) => Some(cry),
             _ => None,
         },
-        baby_age: state.baby.map(|baby| match baby.pulse {
-            Pulse::Unseen => -1,
-            Pulse::Age(age) => i32::from(age),
-        }),
+        baby_age: state
+            .baby
+            .map(|baby| observed_pulse(&scene.baby, baby.pulse)),
         drops_shed: match motion {
             Some(BabyMotion::Rising { slime, .. }) => Some(slime == Slime::Shed),
             _ => None,
@@ -601,14 +633,14 @@ fn play_cut(
         .step(state, &mut room, Cut { request, end: cut })
         .unwrap();
     let drawings = encounter.drawings(state);
-    let mut fields = observe(state, &report, &drawings, names);
+    let mut fields = observe(state, (&report, &drawings), &encounter.scene, names);
     fields.picture = Some(picture_observation(&report.picture, &drawings));
     fields.room_work = Some(room.work);
     fields
 }
 
 fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<String> {
-    let mut state = restore(&vector.before, encounter.scene.home);
+    let mut state = restore(&vector.before, &encounter.scene);
     let mut found = Vec::new();
     if let Some(egg) = &vector.before.egg {
         let shown = picture_of(&encounter.drawings(&state), Figure::Shell, names);
@@ -643,12 +675,21 @@ fn room_replay(id: &str) -> &str {
     }
 }
 
+fn picture_at_age(rows: &[(String, u16)], age: u16) -> Option<&str> {
+    let mut before = 0_u16;
+    rows.iter().find_map(|(name, hold)| {
+        before = before.checked_add(*hold).unwrap();
+        (age < before).then_some(name.as_str())
+    })
+}
+
 fn run_recorded(
     vector: &Vector,
     encounter: &Encounter,
     names: &Names,
-    vectors: &[Vector],
+    file: &VectorFile,
 ) -> Vec<String> {
+    let (rows, vectors) = (&file.scene, file.vector.as_slice());
     assert!(
         vector.row.is_some() && vector.cut.is_some(),
         "a recorded vector names its cut"
@@ -666,21 +707,39 @@ fn run_recorded(
             .or_else(|| implied_baby_phase(&vector.after)),
         ..vector.after.clone()
     };
-    let state = restore(&observation, encounter.scene.home);
+    let state = restore(&observation, &encounter.scene);
     let saved = toml::to_string(&state).unwrap();
     let reloaded: DiscoveryState = toml::from_str(&saved).unwrap();
     let mut found = Vec::new();
     if reloaded != state {
         found.push("the saved snapshot reloads differently".to_owned());
     }
-    let mut observed = observe(&reloaded, &quiet(), &encounter.drawings(&reloaded), names);
+    let mut observed = observe(
+        &reloaded,
+        (&quiet(), &encounter.drawings(&reloaded)),
+        &encounter.scene,
+        names,
+    );
+    if let Some(age) = vector
+        .after
+        .baby_age
+        .and_then(|age| u16::try_from(age).ok())
+    {
+        let witnessed = picture_at_age(&rows.baby, age);
+        if observed.baby.as_deref() != witnessed {
+            found.push(format!(
+                "baby: pulse age {age} shows {:?}, the content gives {witnessed:?}",
+                observed.baby
+            ));
+        }
+    }
     let mut expected = vector.after.clone();
     if vector.after.room_work.is_some() || vector.after.picture.is_some() {
         let replay = vectors
             .iter()
             .find(|row| row.id == room_replay(&vector.id))
             .unwrap();
-        let mut before = restore(&replay.before, encounter.scene.home);
+        let mut before = restore(&replay.before, &encounter.scene);
         make_legacy_encounter_visible(replay, &mut before);
         let played = play_cut(replay, encounter, &mut before, names);
         observed.room_work = played.room_work;
@@ -723,7 +782,7 @@ fn every_vector_passes() {
     for vector in &file.vector {
         let found = match vector.source {
             Source::Constructed => run_constructed(vector, &encounter, &names),
-            Source::Recorded => run_recorded(vector, &encounter, &names, &file.vector),
+            Source::Recorded => run_recorded(vector, &encounter, &names, &file),
         };
         failures.extend(
             found
@@ -746,7 +805,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
         .iter()
         .find(|row| row.id == "C-unfinished-finish")
         .unwrap();
-    let mut state = restore(&vector.before, encounter.scene.home);
+    let mut state = restore(&vector.before, &encounter.scene);
     let before = state.clone();
     let (centre, request, cut) = inputs(&vector.inputs);
     let mut room = SampleRoom {
@@ -819,7 +878,7 @@ fn failed_finished_start_preserves_the_incoming_snapshot() {
 fn failed_last_room_turn_keeps_the_encounter_visible() {
     let (file, encounter, _) = load();
     let vector = file.vector.iter().find(|row| row.id == "C-hide").unwrap();
-    let before = restore(&vector.before, encounter.scene.home);
+    let before = restore(&vector.before, &encounter.scene);
     let mut state = before.clone();
     let mut room = FailingRoom::default();
 
@@ -874,6 +933,23 @@ fn interrupted_room_query_reads_carried_visibility() {
     assert_eq!(finished.picture, Publication::Empty);
     assert!(!Encounter::room_turn_pending(&state));
     assert_eq!(room.work, [RoomWork::Turn]);
+}
+
+#[test]
+fn a_restored_pulse_age_stays_within_the_cycle() {
+    let (file, encounter, names) = load();
+    let cycle = &encounter.scene.baby;
+    let length = file.scene.baby.iter().map(|(_, hold)| *hold).sum::<u16>();
+    for age in [0, 9, 10, 39] {
+        let restored = pulse::at_age(cycle, age).expect("an age within the cycle restores");
+        assert_eq!(pulse::age(restored, cycle), Some(age));
+        assert_eq!(
+            pulse::picture(restored, cycle).map(|sprite| names.sprite_name(sprite)),
+            picture_at_age(&file.scene.baby, age).map(str::to_owned)
+        );
+    }
+    assert_eq!(pulse::at_age(cycle, length), None);
+    assert_eq!(pulse::at_age(cycle, u16::MAX), None);
 }
 
 #[test]

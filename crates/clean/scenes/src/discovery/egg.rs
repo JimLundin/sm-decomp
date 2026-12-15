@@ -1,3 +1,4 @@
+use crate::clip;
 use crate::discovery::state::Egg;
 
 use crate::discovery::rules::Rules;
@@ -11,22 +12,22 @@ pub enum EggTurn {
 }
 
 pub fn advance(egg: &mut Egg, shell: &ShellPictures, rules: &Rules, samus_x: i32) -> EggTurn {
-    match *egg {
+    let hatched = match *egg {
         Egg::Waiting if samus_x < rules.approach_x => {
-            *egg = Egg::Hatching { age: 0 };
-            EggTurn::Hatches(0)
+            clip::begun(&shell.hatch).map(|show| Egg::Hatching { age: 0, show })
         }
-        Egg::Absent | Egg::Waiting | Egg::Spent => EggTurn::Unchanged,
-        Egg::Hatching { age } => {
-            let age = age.saturating_add(1);
-            if shell.hatch.holds(age) {
-                *egg = Egg::Hatching { age };
-                EggTurn::Hatches(age)
-            } else {
-                *egg = Egg::Spent;
-                EggTurn::Opens
-            }
+        Egg::Absent | Egg::Waiting | Egg::Spent => return EggTurn::Unchanged,
+        Egg::Hatching { age, show } => {
+            clip::stepped(show, &shell.hatch).map(|show| Egg::Hatching {
+                age: age.saturating_add(1),
+                show,
+            })
         }
+    };
+    *egg = hatched.unwrap_or(Egg::Spent);
+    match *egg {
+        Egg::Hatching { age, .. } => EggTurn::Hatches(age),
+        Egg::Absent | Egg::Waiting | Egg::Spent => EggTurn::Opens,
     }
 }
 
@@ -35,7 +36,7 @@ pub fn picture(egg: Egg, shell: &ShellPictures) -> Option<SpriteRef> {
     match egg {
         Egg::Absent => None,
         Egg::Waiting => Some(shell.closed),
-        Egg::Hatching { age } => shell.hatch.picture_at(age),
+        Egg::Hatching { show, .. } => shell.hatch.showing(show).copied(),
         Egg::Spent => Some(shell.spent),
     }
 }
