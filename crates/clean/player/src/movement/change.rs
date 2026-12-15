@@ -224,11 +224,11 @@ impl Samus {
     }
 
     fn apply_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &Tick<impl World>) {
-        let (start, moved) = (&moves.start, &moves.left);
+        let (start, after_moves) = (&moves.start, &moves.left);
         if accepted.effects.iter().any(|e| e.lets_go()) {
             self.run.dashing = Dashing::Off;
         }
-        if matches!(start.getaway, Getaway::Travelling(_)) && moved.getaway == Getaway::Idle {
+        if matches!(start.getaway, Getaway::Travelling(_)) && after_moves.getaway == Getaway::Idle {
             self.apply_release_effects(moves, accepted, t);
             return;
         }

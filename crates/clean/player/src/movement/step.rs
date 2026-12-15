@@ -7,7 +7,7 @@ use crate::movement::knockback::{Recoil, recoiling};
 use crate::movement::moves::MovesMade;
 use crate::movement::refused::{Refused, Unmoved};
 use crate::movement::rules::MovementRules;
-use crate::movement::run::Dashing;
+use crate::movement::run::{Dashing, RunButtonDash};
 use crate::movement::samus::{Outcome, Samus, StandingAnimation, sprite};
 use crate::movement::situation::classify;
 use crate::movement::tick::{MovementFrame, Tick};
@@ -148,7 +148,8 @@ impl Samus {
             start.pose.action,
             frame,
         );
-        let dashed = start.run.dashing == Dashing::On || made.ran;
+        let dashed =
+            start.run.dashing == Dashing::On || made.run_button_dash == RunButtonDash::Gained;
         Ok(Outcome {
             pose_change: change.pose,
             deferred_motion,
@@ -173,7 +174,8 @@ impl Samus {
             rising: self.vertical.rising(),
             dash: DashReport {
                 dashing_after_moves: made.left.run.dashing == Dashing::On,
-                began: start.run.dashing == Dashing::Off && made.ran,
+                began: start.run.dashing == Dashing::Off
+                    && made.run_button_dash == RunButtonDash::Gained,
                 lost: dashed && self.run.dashing == Dashing::Off,
             },
             handed_over: change.handed_over.into(),

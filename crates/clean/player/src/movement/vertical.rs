@@ -223,14 +223,11 @@ impl Vertical {
         footing: Footing,
     ) -> Option<Met> {
         let shaping = footing == Footing::ChangingShape;
-        if travel == VerticalTravel::AtCeiling {
-            return Some(Met::Ceiling).filter(|_| !shaping);
+        if course == Course::InTheAir && travel == VerticalTravel::AtFloor && shaping {
+            self.stand();
         }
         match (course, travel) {
-            (Course::InTheAir, VerticalTravel::AtFloor) if shaping => {
-                self.stand();
-                Some(Met::Floor)
-            }
+            (_, VerticalTravel::AtCeiling) if !shaping => Some(Met::Ceiling),
             (Course::InTheAir, VerticalTravel::AtFloor) => Some(Met::Floor),
             (Course::Pulled, VerticalTravel::Clear) if footing == Footing::Turning => None,
             (Course::Pulled | Course::BallMovesByIt, VerticalTravel::Clear) => Some(Met::NoFloor),

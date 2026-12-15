@@ -3,7 +3,7 @@ use crate::movement::getaway::{Getaway, displacement};
 use crate::movement::knockback::Push;
 use crate::movement::refused::Asked;
 use crate::movement::rows::{Doing, Footing, Met, Moves, Situation};
-use crate::movement::run::{Dashing, Stride, running_with_run_held};
+use crate::movement::run::{Dashing, RunButtonDash, Stride};
 use crate::movement::samus::{Samus, Seat, WallTest};
 use crate::movement::tick::Tick;
 use crate::movement::touchdown::FloorResponse;
@@ -19,7 +19,7 @@ pub struct MovesMade {
     pub floor_stop: Option<FloorResponse>,
     pub wall_test: WallTest,
     pub travelled: DirectionalTravels,
-    pub ran: bool,
+    pub run_button_dash: RunButtonDash,
     pub left: Samus,
 }
 
@@ -31,10 +31,25 @@ impl MovesMade {
             floor_stop: None,
             wall_test: WallTest::Neither,
             travelled: TravelledDistances::fresh().travels,
-            ran: false,
+            run_button_dash: RunButtonDash::Unchanged,
             left: her,
         }
     }
+}
+
+#[derive(Clone, Copy)]
+struct Walking {
+    stride: Stride,
+    doing: Doing,
+    to: Side,
+    speed: Fixed,
+}
+
+#[derive(Clone, Copy)]
+struct VerticalMove {
+    footing: Footing,
+    moves: Moves,
+    pull_speed: Fixed,
 }
 
 impl Samus {
@@ -84,7 +99,6 @@ impl Samus {
         situation: &Situation,
         t: &mut Tick<W>,
     ) -> Asked<MovesMade, W> {
-        let moves = self.motion(situation);
         let mut made = MovesMade::still(*self);
         self.vertical.end_rise(situation.doing, t.frame.pad);
         let walled = if self.rides_the_elevator(t.frame) {
@@ -93,7 +107,7 @@ impl Samus {
         } else if self.pose.facing == Facing::Screen {
             false
         } else {
-            self.move_as_posed(situation, moves, &mut made, t)?
+            self.move_as_posed(situation, &mut made, t)?
         };
         made.left = *self;
         self.vertical.meet_in_moves(made.met);
@@ -127,20 +141,21 @@ impl Samus {
     fn move_as_posed<W: World>(
         &mut self,
         s: &Situation,
-        moves: Moves,
         made: &mut MovesMade,
         t: &mut Tick<W>,
     ) -> Asked<bool, W> {
-        made.ran =
-            matches!(moves, Moves::Build(gait, _) if running_with_run_held(gait, t.frame.pad));
-        self.run.dash_for_moves(moves, t);
-        let stride = self
-            .run
-            .stride(moves, self.pose.facing, self.vertical.has_motion(), t);
-        let amount = self.run.speed + self.run.dash;
-        let to = self.moving_to(moves);
-        let walled = stride != Stride::Nothing
-            && self.walk(stride, s.doing, to, amount, &mut made.travelled, t)?;
+        let moves = self.motion(s);
+        made.run_button_dash = self.run.dash_for_moves(moves, t);
+        let before_stride = *self;
+        let stride = self.run.stride(moves, &before_stride, t);
+        let speed = self.run.speed + self.run.dash;
+        let walk = Walking {
+            stride,
+            doing: s.doing,
+            to: self.moving_to(moves),
+            speed,
+        };
+        let walled = stride != Stride::Nothing && self.walk(walk, &mut made.travelled, t)?;
         if matches!(
             s.doing,
             Doing::Standing | Doing::AgainstWall | Doing::Turning
@@ -152,8 +167,15 @@ impl Samus {
         if made.wall_test == WallTest::Kicked {
             made.met = Some(Met::WallKick);
         } else if s.doing != Doing::TakingOff {
-            let (met, floor_stop) =
-                self.vertical_move(s.footing, moves, amount, &mut made.travelled, t)?;
+            let (met, floor_stop) = self.vertical_move(
+                VerticalMove {
+                    footing: s.footing,
+                    moves,
+                    pull_speed: speed,
+                },
+                &mut made.travelled,
+                t,
+            )?;
             made.met = met;
             made.floor_stop = floor_stop;
         }
@@ -162,51 +184,48 @@ impl Samus {
 
     fn vertical_move<W: World>(
         &mut self,
-        footing: Footing,
-        moves: Moves,
-        amount: Fixed,
+        motion: VerticalMove,
         travelled: &mut DirectionalTravels,
         t: &mut Tick<W>,
     ) -> Asked<(Option<Met>, Option<FloorResponse>), W> {
-        match moves {
+        match motion.moves {
             Moves::Pushed(push) => {
-                self.thrown_clear(push, amount, travelled, t)?;
+                let by = match push {
+                    Push::Down => self.pull(motion.pull_speed, t),
+                    Push::Up => self.vertical.speed,
+                };
+                self.thrown_clear((push, by), travelled, t)?;
                 Ok((None, None))
             }
-            Moves::DropsInPlace => {
-                Ok((Some(self.drop_after_the_push(amount, travelled, t)?), None))
-            }
+            Moves::DropsInPlace => Ok((
+                Some(self.drop_after_the_push(motion.pull_speed, travelled, t)?),
+                None,
+            )),
             Moves::Leap => {
                 self.vertical.leap();
-                self.move_vertically(footing, amount, travelled, t)
+                self.move_vertically(motion, travelled, t)
             }
             Moves::Build(..)
             | Moves::HaltsAfterDash
             | Moves::Rest
             | Moves::TakeOff
-            | Moves::DashKeepingSpeeds => self.move_vertically(footing, amount, travelled, t),
+            | Moves::DashKeepingSpeeds => self.move_vertically(motion, travelled, t),
         }
     }
 
     fn thrown_clear<W: World>(
         &mut self,
-        push: Push,
-        amount: Fixed,
+        travelled_push: (Push, Fixed),
         travelled: &mut DirectionalTravels,
         t: &mut Tick<W>,
     ) -> Asked<(), W> {
-        match push {
-            Push::Down => {
-                let by = self.pull(amount, t);
-                if self.vertical_step(by, travelled, t)? {
-                    self.vertical.stand();
-                    self.run.stop();
-                }
-            }
-            Push::Up => {
-                self.vertical_step(self.vertical.speed, travelled, t)?;
-                self.vertical.grow(t.rules);
-            }
+        let (push, by) = travelled_push;
+        let stopped = self.vertical_step(by, travelled, t)?;
+        if push == Push::Up {
+            self.vertical.grow(t.rules);
+        } else if stopped {
+            self.vertical.stand();
+            self.run.stop();
         }
         Ok(())
     }
@@ -249,29 +268,26 @@ impl Samus {
 
     fn walk<W: World>(
         &mut self,
-        stride: Stride,
-        doing: Doing,
-        to: Side,
-        amount: Fixed,
+        walk: Walking,
         travelled: &mut DirectionalTravels,
         t: &mut Tick<W>,
     ) -> Asked<bool, W> {
-        let by = if stride == Stride::SpeedAndDash {
-            amount
+        let by = if walk.stride == Stride::SpeedAndDash {
+            walk.speed
         } else {
             self.run.dash
         };
-        let heading = to.heading();
+        let heading = walk.to.heading();
         let (from, probe) = (self.bounds(t), self.horizontal_probe());
         let moved = t.sideways(from.axis(heading, by, probe))?;
         self.position = moved.to;
         travelled[heading] = moved.accepted;
         let stopped = moved.stop.is_some();
-        let halted = stopped || stride == Stride::DashThenHalt;
+        let halted = stopped || walk.stride == Stride::DashThenHalt;
         if halted {
             self.run.halt();
         }
-        if stopped || doing == Doing::Ball && halted {
+        if stopped || walk.doing == Doing::Ball && halted {
             self.run.dashing = Dashing::Off;
         }
         self.slope_checks(t)?;
@@ -281,12 +297,16 @@ impl Samus {
     fn slope_checks<W: World>(&mut self, t: &mut Tick<W>) -> Asked<(), W> {
         for edge in [Heading::Down, Heading::Up] {
             let from = self.bounds(t);
-            if let Some(by) = t.slope_check(from, edge)? {
-                self.position.y += px(by);
-                self.seat = Seat::Seated;
-            }
+            self.seat_on_slope(t.slope_check(from, edge)?);
         }
         Ok(())
+    }
+
+    fn seat_on_slope(&mut self, by: Option<types::Px>) {
+        if let Some(by) = by {
+            self.position.y += px(by);
+            self.seat = Seat::Seated;
+        }
     }
 
     fn near_wall<W: World>(&mut self, t: &mut Tick<W>) -> Asked<WallTest, W> {
@@ -313,11 +333,11 @@ impl Samus {
 
     fn move_vertically<W: World>(
         &mut self,
-        footing: Footing,
-        amount: Fixed,
+        motion: VerticalMove,
         travelled: &mut DirectionalTravels,
         t: &mut Tick<W>,
     ) -> Asked<(Option<Met>, Option<FloorResponse>), W> {
+        let footing = motion.footing;
         if self.getaway_release_speed.is_some()
             && self.pose.body == types::Body::Upright
             && self.pose.action == Action::Falling
@@ -328,7 +348,7 @@ impl Samus {
         }
         let course = self.vertical.course(footing);
         let by = match course {
-            Course::Pulled => self.pull(amount, t),
+            Course::Pulled => self.pull(motion.pull_speed, t),
             Course::BallMovesByIt | Course::InTheAir => self.vertical.speed,
         };
         let moved = self.move_up_or_down(by, t)?;

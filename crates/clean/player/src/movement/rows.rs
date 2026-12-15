@@ -53,8 +53,14 @@ pub enum Drift {
 }
 
 #[derive(Clone, Copy)]
+pub struct BuildSpeed {
+    pub gait: Gait,
+    pub drift: Drift,
+}
+
+#[derive(Clone, Copy)]
 pub enum Moves {
-    Build(Gait, Drift),
+    Build(BuildSpeed),
     HaltsAfterDash,
     Rest,
     TakeOff,

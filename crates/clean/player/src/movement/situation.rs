@@ -1,3 +1,4 @@
+use crate::movement::rows::BuildSpeed;
 use crate::movement::rows::{
     AIM, AIM_UP_ELSE_DOWN, Aiming, BACK, Beat, Class, Doing, Drift, Effect, Entering, FORWARD,
     FORWARD_AIM, Footing, KEEP_POSE, LOWERS_NOTHING, Moves, NO_CHANGE, Next, NextFacing, Row,
@@ -551,7 +552,10 @@ static STANDING: Situation = Situation {
 
 static RUNNING: Situation = Situation {
     doing: Doing::Running,
-    moves: Moves::Build(Gait::Running, Drift::Ground),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::Running,
+        drift: Drift::Ground,
+    }),
     footing: Footing::OnHerFeet,
     rows: &[
         Row {
@@ -705,7 +709,10 @@ static TAKING_OFF: Situation = Situation {
 
 static STRAIGHT_JUMP: Situation = Situation {
     doing: Doing::StraightJump,
-    moves: Moves::Build(Gait::StraightJump, Drift::Air),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::StraightJump,
+        drift: Drift::Air,
+    }),
     footing: Footing::OnHerFeet,
     rows: &[
         Row {
@@ -831,7 +838,10 @@ static STRAIGHT_JUMP: Situation = Situation {
 
 static SPINNING: Situation = Situation {
     doing: Doing::Spinning,
-    moves: Moves::Build(Gait::SpinJump, Drift::Spin),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::SpinJump,
+        drift: Drift::Spin,
+    }),
     footing: Footing::OnHerFeet,
     rows: &[
         Row {
@@ -893,7 +903,10 @@ static SPINNING: Situation = Situation {
 
 static FALLING: Situation = Situation {
     doing: Doing::Falling,
-    moves: Moves::Build(Gait::Falling, Drift::Air),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::Falling,
+        drift: Drift::Air,
+    }),
     footing: Footing::OnHerFeet,
     rows: &[
         Row {
@@ -1205,7 +1218,10 @@ const SPRING_BALL_HALTS: Row = Row {
 
 static ROLLING: Situation = Situation {
     doing: Doing::Ball,
-    moves: Moves::Build(Gait::Rolling, Drift::Ground),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::Rolling,
+        drift: Drift::Ground,
+    }),
     footing: Footing::Ball,
     rows: BALL_ON_GROUND,
     last: BALL_COMES_TO_REST,
@@ -1221,7 +1237,10 @@ static RESTING: Situation = Situation {
 
 static BALL_IN_AIR: Situation = Situation {
     doing: Doing::Ball,
-    moves: Moves::Build(Gait::Falling, Drift::BallAir),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::Falling,
+        drift: Drift::BallAir,
+    }),
     footing: Footing::Ball,
     rows: BALL_IN_THE_AIR,
     last: BALL_KEEPS_ITS_POSE,
@@ -1229,7 +1248,10 @@ static BALL_IN_AIR: Situation = Situation {
 
 static HOP: Situation = Situation {
     doing: Doing::Hop,
-    moves: Moves::Build(Gait::StraightJump, Drift::BallAir),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::StraightJump,
+        drift: Drift::BallAir,
+    }),
     footing: Footing::Ball,
     rows: BALL_ON_THE_HOP,
     last: SPRING_BALL_HALTS,
@@ -1237,7 +1259,10 @@ static HOP: Situation = Situation {
 
 static TURNING: Situation = Situation {
     doing: Doing::Turning,
-    moves: Moves::Build(Gait::Turning, Drift::Ground),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::Turning,
+        drift: Drift::Ground,
+    }),
     footing: Footing::Turning,
     rows: &[
         Row {
@@ -1285,7 +1310,10 @@ static TURNING: Situation = Situation {
 
 static TURNING_ON: Situation = Situation {
     doing: Doing::Turning,
-    moves: Moves::Build(Gait::Turning, Drift::Ground),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::Turning,
+        drift: Drift::Ground,
+    }),
     footing: Footing::Turning,
     rows: &[
         Row {
@@ -1329,7 +1357,10 @@ static SHAPING: Situation = Situation {
 
 static MOONWALKING: Situation = Situation {
     doing: Doing::Moonwalking,
-    moves: Moves::Build(Gait::Moonwalking, Drift::Ground),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::Moonwalking,
+        drift: Drift::Ground,
+    }),
     footing: Footing::OnHerFeet,
     rows: &[
         Row {
@@ -1398,7 +1429,10 @@ static MOONWALKING: Situation = Situation {
 
 static WALL_JUMPING: Situation = Situation {
     doing: Doing::WallJumping,
-    moves: Moves::Build(Gait::SpinJump, Drift::WallJump),
+    moves: Moves::Build(BuildSpeed {
+        gait: Gait::SpinJump,
+        drift: Drift::WallJump,
+    }),
     footing: Footing::OnHerFeet,
     rows: &[
         Row {
