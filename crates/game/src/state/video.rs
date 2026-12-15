@@ -110,17 +110,7 @@ pub enum ForcedBlank {
     Active,
 }
 
-impl From<bool> for ForcedBlank {
-    fn from(value: bool) -> Self {
-        if value { Self::Active } else { Self::Inactive }
-    }
-}
-
-impl From<ForcedBlank> for bool {
-    fn from(value: ForcedBlank) -> Self {
-        matches!(value, ForcedBlank::Active)
-    }
-}
+types::stored_choice!(ForcedBlank, false => Inactive, true => Active);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Registers {
@@ -298,17 +288,7 @@ pub enum HdmaAddressing {
     Indirect,
 }
 
-impl From<bool> for HdmaAddressing {
-    fn from(value: bool) -> Self {
-        if value { Self::Indirect } else { Self::Direct }
-    }
-}
-
-impl From<HdmaAddressing> for bool {
-    fn from(value: HdmaAddressing) -> Self {
-        matches!(value, HdmaAddressing::Indirect)
-    }
-}
+types::stored_choice!(HdmaAddressing, false => Direct, true => Indirect);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(from = "bool", into = "bool")]
@@ -318,17 +298,7 @@ pub enum DmaUnusedBit {
     Set,
 }
 
-impl From<bool> for DmaUnusedBit {
-    fn from(value: bool) -> Self {
-        if value { Self::Set } else { Self::Clear }
-    }
-}
-
-impl From<DmaUnusedBit> for bool {
-    fn from(value: DmaUnusedBit) -> Self {
-        matches!(value, DmaUnusedBit::Set)
-    }
-}
+types::stored_choice!(DmaUnusedBit, false => Clear, true => Set);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DmaControl {
