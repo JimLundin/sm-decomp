@@ -172,10 +172,8 @@ pub fn serve(sender: &mut SenderState, line: &mut Request, reply: Request) {
             }
         }
         SenderProgress::ResetDelay(turns) => {
-            sender.progress = match count_down(turns) {
-                Some(left) => SenderProgress::ResetDelay(left),
-                None => SenderProgress::Ready,
-            };
+            sender.progress =
+                count_down(turns).map_or(SenderProgress::Ready, SenderProgress::ResetDelay);
         }
     }
 }
