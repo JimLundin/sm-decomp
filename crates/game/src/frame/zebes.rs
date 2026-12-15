@@ -22,11 +22,11 @@ pub fn step(
 ) -> ZebesReport {
     let held;
     let advance = match cut {
-        Cut::Finished => FrameAdvance::Finished,
+        Cut::Finished => FrameAdvance::Finished { rules, subtitles },
         Cut::BorrowedLag => {
             held = report::publish(state, scene);
             FrameAdvance::BorrowedLag(&held)
         }
     };
-    scenes::zebes::step(state, scene, rules, subtitles, advance)
+    scenes::zebes::step(state, scene, advance)
 }
