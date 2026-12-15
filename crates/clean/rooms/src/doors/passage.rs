@@ -6,7 +6,7 @@ use sound::MusicRequest;
 
 use crate::doors::colours::FadeTime;
 use crate::doors::contents::ContentsProgress;
-use crate::loader::PopulationWorkStarts;
+use crate::loader::request::PopulationWorkStarts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Doors {

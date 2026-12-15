@@ -2,7 +2,7 @@ use sound::MusicRequest;
 use types::DoorwayId;
 
 use crate::doors::contents::ContentsProgress;
-use crate::doors::io::Exports;
+use crate::doors::io::{AskedLoad, Exports};
 use crate::doors::passage::Passage;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,17 +18,6 @@ pub enum RoomLoadCompletionRefusal {
         asked: DoorwayId,
         completed: DoorwayId,
     },
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct AskedLoad {
-    doorway: DoorwayId,
-}
-
-impl AskedLoad {
-    pub const fn through(doorway: DoorwayId) -> Self {
-        Self { doorway }
-    }
 }
 
 #[derive(Debug)]
@@ -47,7 +36,7 @@ impl Exports {
 impl PendingRoomLoad<'_> {
     #[must_use]
     pub const fn doorway(&self) -> DoorwayId {
-        self.asked.doorway
+        self.asked.doorway()
     }
 
     pub fn loaded(
@@ -55,7 +44,7 @@ impl PendingRoomLoad<'_> {
         reply: Option<RoomLoadCompletion>,
     ) -> Result<(), RoomLoadCompletionRefusal> {
         let completion = reply.ok_or(RoomLoadCompletionRefusal::Missing)?;
-        let asked = self.asked.doorway;
+        let asked = self.asked.doorway();
         if completion.doorway != asked {
             return Err(RoomLoadCompletionRefusal::OtherDoorway {
                 asked,

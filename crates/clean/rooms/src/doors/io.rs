@@ -5,7 +5,6 @@ use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
 use crate::doors::colours::ColourGroup;
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
-use crate::doors::load::AskedLoad;
 use crate::doors::music::RoomMusic;
 use crate::doors::passage::{Arrival, Doors, Passage};
 use crate::doors::touch::FrameOfPlay;
@@ -111,6 +110,21 @@ impl Report {
             layer_2: None,
             contents: &[],
         }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct AskedLoad {
+    doorway: DoorwayId,
+}
+
+impl AskedLoad {
+    pub const fn through(doorway: DoorwayId) -> Self {
+        Self { doorway }
+    }
+
+    pub const fn doorway(&self) -> DoorwayId {
+        self.doorway
     }
 }
 
