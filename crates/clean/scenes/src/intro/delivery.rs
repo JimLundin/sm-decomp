@@ -1,11 +1,11 @@
 use core::num::Wrapping;
 
-use crate::intro::state::{Baby, BabyScript, IntroState, PageScript, Pan, ScriptPlace};
+use crate::intro::state::{Baby, BabyScript, IntroState, Pan, ScriptPlace};
 use types::{Pair, Px};
 
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::Crossing;
-use crate::intro::passage::{text_gives_way, text_returns};
+use crate::intro::passage::{ReturnPage, text_gives_way, text_returns};
 use crate::intro::report::{IntroEvent, IntroReport, ScenePicture};
 
 const DELIVERY_HEIGHT: i16 = 8;
@@ -30,13 +30,7 @@ pub fn delivery_begins(state: &mut IntroState, content: &IntroContent, report: &
 }
 
 pub fn page_four_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
-    text_returns(
-        state,
-        Crossing::OutOfDelivery,
-        PageScript::Four,
-        content,
-        report,
-    );
+    text_returns(state, ReturnPage::Four, content, report);
 }
 
 pub fn examination_begins(
