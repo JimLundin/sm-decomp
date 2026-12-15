@@ -72,16 +72,28 @@ pub enum FightColours {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TailPicture {
+    Shown,
+    Hidden,
+}
+
+impl From<bool> for TailPicture {
+    fn from(shown: bool) -> Self {
+        if shown { Self::Shown } else { Self::Hidden }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FightPictureInputs {
     pub facing: FightFacing,
-    pub tail_visible: bool,
+    pub tail: TailPicture,
     pub flash: FightFlash,
 }
 
 impl FightPictureInputs {
     pub const LEFT_UNHURT: Self = Self {
         facing: FightFacing::Left,
-        tail_visible: true,
+        tail: TailPicture::Shown,
         flash: FightFlash::UNHURT,
     };
 }
@@ -163,7 +175,7 @@ impl FightParts {
             FightFacing::Right => Some(Side::Right),
         };
         Self {
-            tail: tail.filter(|_| picture.tail_visible),
+            tail: tail.filter(|_| picture.tail == TailPicture::Shown),
             wing: side.map(|facing| WingIntent {
                 facing,
                 beat: wings.beat,
@@ -188,24 +200,35 @@ pub enum RoomLayerOrder {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BabyPicture {
+    WithRidley,
+    Separate,
+}
+
+impl From<bool> for BabyPicture {
+    fn from(with_ridley: bool) -> Self {
+        if with_ridley {
+            Self::WithRidley
+        } else {
+            Self::Separate
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FightPictureOrder {
     pub opportunity: RoomLayerOrder,
-    pub baby: bool,
-    pub door: bool,
+    pub baby: BabyPicture,
 }
 
 impl FightPictureStage {
     #[must_use]
-    pub const fn order(self, door_attached: bool) -> FightPictureOrder {
+    pub const fn order(self) -> FightPictureOrder {
         let (opportunity, baby) = match self {
-            Self::BeforeOrdinaryAnimation => (RoomLayerOrder::Before, true),
-            Self::Fighting => (RoomLayerOrder::After, true),
-            Self::Getaway => (RoomLayerOrder::After, false),
+            Self::BeforeOrdinaryAnimation => (RoomLayerOrder::Before, BabyPicture::WithRidley),
+            Self::Fighting => (RoomLayerOrder::After, BabyPicture::WithRidley),
+            Self::Getaway => (RoomLayerOrder::After, BabyPicture::Separate),
         };
-        FightPictureOrder {
-            opportunity,
-            baby,
-            door: door_attached,
-        }
+        FightPictureOrder { opportunity, baby }
     }
 }

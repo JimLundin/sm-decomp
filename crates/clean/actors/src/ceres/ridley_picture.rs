@@ -4,7 +4,9 @@ use types::bounded_quantity;
 use types::{Pair, Px};
 
 use crate::ceres::baby::BabyLook;
-use crate::ceres::fight_picture::{FightColours, FightParts, FightPictureOrder, RoomLayerOrder};
+use crate::ceres::fight_picture::{
+    BabyPicture, FightColours, FightParts, FightPictureOrder, RoomLayerOrder,
+};
 use crate::ceres::flight_tail::TAIL_SEGMENTS;
 use crate::ceres::ridley::Drawn;
 use crate::ceres::ridley_art::{
@@ -56,15 +58,9 @@ pub struct PictureDraw<L> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DoorBeside {
-    pub position: Pair<Px>,
-    pub drawn_with_him: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RoomAsDrawn {
     pub view: Pair<Px>,
-    pub door: Option<DoorBeside>,
+    pub door: Option<Pair<Px>>,
     pub shaking: u16,
 }
 
@@ -202,15 +198,17 @@ impl HisPicture {
         art: &RidleyArt<'_, L>,
         room: RoomAsDrawn,
     ) -> Vec<PictureDraw<L>> {
-        let baby = self.baby.filter(|_| self.order.baby).map(|baby| {
-            let figure = PictureFigure::Baby(baby.look);
-            let place = on_screen(baby.position, room.view);
-            clipped(figure, art.pieces(figure), place, DrawPalette::PiecesOwn)
-        });
+        let baby = self
+            .baby
+            .filter(|_| self.order.baby == BabyPicture::WithRidley)
+            .map(|baby| {
+                let figure = PictureFigure::Baby(baby.look);
+                let place = on_screen(baby.position, room.view);
+                clipped(figure, art.pieces(figure), place, DrawPalette::PiecesOwn)
+            });
         let door = room
             .door
-            .filter(|door| door.drawn_with_him)
-            .map(|door| door_draw(art.door, door.position, room.shaking));
+            .map(|position| door_draw(art.door, position, room.shaking));
         baby.into_iter().chain(door).collect()
     }
 }

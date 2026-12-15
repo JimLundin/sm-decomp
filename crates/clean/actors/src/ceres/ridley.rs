@@ -428,8 +428,8 @@ impl CeresRidley {
     }
 
     #[must_use]
-    pub const fn picture_order(&self, door_attached: bool) -> FightPictureOrder {
-        self.picture_stage().order(door_attached)
+    pub const fn picture_order(&self) -> FightPictureOrder {
+        self.picture_stage().order()
     }
 
     const fn picture_stage(&self) -> FightPictureStage {

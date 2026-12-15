@@ -2601,8 +2601,14 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     assert_eq!(run.ridley.ribs, ready.ribs);
     assert_eq!(run.rib_reveal, None);
     assert_eq!(run.parts, None);
-    assert!(ready.picture_order(true).baby);
-    assert!(!run.ridley.picture_order(true).baby);
+    assert_eq!(
+        ready.picture_order().baby,
+        actors::ceres::BabyPicture::WithRidley
+    );
+    assert_eq!(
+        run.ridley.picture_order().baby,
+        actors::ceres::BabyPicture::Separate
+    );
     assert_eq!(
         (run.hit, run.swish, run.tail_places, run.backdrop),
         (None, None, None, None)
@@ -2781,7 +2787,7 @@ impl FightPictureVector {
                 PictureFacing::Front => FightFacing::Front,
                 PictureFacing::Right => FightFacing::Right,
             },
-            tail_visible: !self.tail_hidden,
+            tail: (!self.tail_hidden).into(),
             flash: FightFlash {
                 remaining,
                 accepted_shots: self.hits.unwrap_or_default(),
@@ -2972,19 +2978,25 @@ impl FightPictureVector {
             PictureStage::Fighting => RidleyPhase::BodyFading { sets: 0, runs: 0 },
             PictureStage::Getaway => RidleyPhase::Getaway(GetawayState::WarningReady),
         };
-        let door = if self.attached.unwrap() {
+        let door_phase = if self.attached.unwrap() {
             Phase::Slammed { wait: Wait::ONE }
         } else {
             Phase::Standing { wait: Wait::ONE }
         };
-        let order = ridley.picture_order(door.drawn_with_ridley());
+        let door = CeresDoor {
+            kind: DoorKind::RidleyDoor,
+            facing: Side::Left,
+            position: point([0, 0]),
+            phase: door_phase,
+        };
+        let order = ridley.picture_order();
         let actual = PictureOrderRow {
             opportunity: match order.opportunity {
                 RoomLayerOrder::Before => OrderOpportunity::Before,
                 RoomLayerOrder::After => OrderOpportunity::After,
             },
-            baby: order.baby,
-            door: order.door,
+            baby: order.baby == actors::ceres::BabyPicture::WithRidley,
+            door: door.position_beside_ridley().is_some(),
         };
         assert_eq!(Some(actual), self.order, "{}: draw order", self.id);
     }
@@ -3089,7 +3101,7 @@ fn first_ordinary_picture_starts_with_body_fade() {
     assert_eq!(eye.ridley.ribs, FightRibs::PLACED);
     assert_eq!(eye.ridley.wings, FightWings::PLACED);
     assert_eq!(
-        eye.ridley.picture_order(true).opportunity,
+        eye.ridley.picture_order().opportunity,
         RoomLayerOrder::Before
     );
     let body = picture_turn(eye.ridley, FightPictureInputs::LEFT_UNHURT);
@@ -3100,7 +3112,7 @@ fn first_ordinary_picture_starts_with_body_fade() {
     assert_eq!(parts.wing.unwrap().anchor, ridley.position);
     assert_eq!(parts.tail, body.ridley.tail().map(TailIntent::resting));
     assert_eq!(
-        body.ridley.picture_order(true).opportunity,
+        body.ridley.picture_order().opportunity,
         RoomLayerOrder::After
     );
 }

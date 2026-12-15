@@ -90,7 +90,7 @@ fn without_ridley_only_her_picture_is_written() {
     };
     let picture = HisPicture {
         parts: None,
-        order: actors::ceres::FightPictureStage::Fighting.order(false),
+        order: actors::ceres::FightPictureStage::Fighting.order(),
         body: None,
         baby: Some(actors::ceres::Drawn {
             look: BabyLook::First,

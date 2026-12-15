@@ -1,9 +1,9 @@
 use core::ops::Range;
 
 use actors::ceres::{
-    ArtPiece, BabyLook, BodyPart, BodyShake, BodyShakeFrames, DoorBeside, HisPicture, LinkFigure,
-    PictureDraw, PictureFigure, PiecePalette, PieceSize, PieceX, RidleyArt, RidleyLook, RoomActor,
-    RoomAsDrawn, StationActors, TIP_LOOKS, WING_BEATS, WingFigures,
+    ArtPiece, BabyLook, BodyPart, BodyShake, BodyShakeFrames, HisPicture, LinkFigure, PictureDraw,
+    PictureFigure, PiecePalette, PieceSize, PieceX, RidleyArt, RidleyLook, RoomActor, RoomAsDrawn,
+    StationActors, TIP_LOOKS, WING_BEATS, WingFigures,
 };
 use data::assets::ridley_picture::Art;
 use data::spritemap::{ExtendedMap, SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
@@ -149,12 +149,9 @@ fn piece(entry: &SpritemapEntry, x_word: u16, own: bool) -> Result<ArtPiece<Look
     })
 }
 
-fn door_beside(actors: &StationActors) -> Option<DoorBeside> {
+fn door_beside(actors: &StationActors) -> Option<Pair<Px>> {
     match actors.rest.first()? {
-        RoomActor::Door(door) => Some(DoorBeside {
-            position: door.position,
-            drawn_with_him: door.phase.drawn_with_ridley(),
-        }),
+        RoomActor::Door(door) => door.position_beside_ridley(),
         RoomActor::Vent => None,
     }
 }
@@ -236,9 +233,7 @@ impl State {
         let drawing = run.ridley.drawing();
         let picture = HisPicture {
             parts: run.parts,
-            order: run
-                .ridley
-                .picture_order(after.is_some_and(|door| door.drawn_with_him)),
+            order: run.ridley.picture_order(),
             body: drawing.ridley,
             baby: drawing.baby,
         };
