@@ -69,7 +69,7 @@ impl Journey {
         rules: Rules,
         sprite_budget: budget::Rules,
     ) -> Result<Option<FlightReport>, Fault> {
-        let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)));
+        let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)).into());
         let (report, drew) = match &mut self.stage {
             Stage::Flight(_) if self.arrival_on_next_work.is_some() => {
                 self.stage =

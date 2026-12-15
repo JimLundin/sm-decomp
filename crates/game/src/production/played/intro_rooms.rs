@@ -475,7 +475,7 @@ impl Scoped {
             },
         )?;
         self.finished_frames =
-            super::frame::finished(self.finished_frames, super::frame::finishing(true));
+            super::frame::finished(self.finished_frames, rooms::doors::Finishing::Finished);
         Ok(Some(turn))
     }
 }

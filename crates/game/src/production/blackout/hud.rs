@@ -44,7 +44,7 @@ impl LockedHud {
                 pictures,
                 map,
                 room,
-                map_collected: frame.map_collected.into(),
+                map_collected: frame.map_collected,
                 stock: frame.stock_at_start,
             },
         )

@@ -343,8 +343,11 @@ impl State {
         }
         let o = &mut self.owners;
         for _ in 0..pass.play_frames {
-            o.run.profile.play_time =
-                super::played::play_time::after_work(o.run.profile.play_time, o.health, true);
+            o.run.profile.play_time = super::played::play_time::after_work(
+                o.run.profile.play_time,
+                o.health,
+                super::played::passage::WorkStart::Began,
+            );
         }
         for _ in 0..pass.random_draws {
             shared_random::advance_random(&mut o.random);

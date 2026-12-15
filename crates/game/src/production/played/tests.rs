@@ -182,7 +182,7 @@ pub(super) fn hud_frame() -> HudFrame {
             counts: enum_map::EnumMap::from_fn(|_| 0),
             equipped: types::Set::default(),
         },
-        map_collected: false,
+        map_collected: false.into(),
         countdown: CountdownRuns::MaintainCountdown,
         countdown_starts: None,
     }
@@ -472,13 +472,13 @@ pub(super) fn passing() -> Passing {
         shaft_background: super::room_tiles::ShaftBackground::Pending,
         shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
         room_hdma: crate::production::played::passage::RoomHdma::Hold,
-        work_begun: true,
+        work_begun: true.into(),
         contents: rooms::doors::ContentsProgress::BeforeSet,
-        work_done: true,
-        publishes: true,
+        work_done: true.into(),
+        publishes: true.into(),
         audio: passage::PassageAudio {
             shaft_reply: None,
-            sounds_sent: true,
+            sounds_sent: true.into(),
             music: MUSIC_READY,
         },
         random: None,
@@ -544,8 +544,8 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     let rules = rules();
     let mut passing = passing();
 
-    passing.work_done = false;
-    passing.publishes = false;
+    passing.work_done = false.into();
+    passing.publishes = false.into();
     state
         .step(
             &inputs(Buttons::default()),
@@ -558,9 +558,9 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert!(matches!(state.passage.doors, Doors::Passing(_)));
     assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
 
-    passing.work_done = true;
-    passing.publishes = true;
-    passing.work_begun = false;
+    passing.work_done = true.into();
+    passing.publishes = true.into();
+    passing.work_begun = false.into();
     state
         .step(&inputs(JUMP), &passing, &hud_frame(), &content, &rules)
         .unwrap();
@@ -568,7 +568,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
     assert_eq!(state.samus.movement.jump_held.frames.0, 0);
 
-    passing.work_begun = true;
+    passing.work_begun = true.into();
     let mut input = inputs(JUMP);
     input.pressed = Buttons::default();
     state

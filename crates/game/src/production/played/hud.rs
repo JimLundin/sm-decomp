@@ -14,7 +14,7 @@ use types::{Pair, Parts};
 pub struct HudFrame {
     pub buttons: (SelectButton, CancelButton),
     pub stock_at_start: StockAtStart,
-    pub map_collected: bool,
+    pub map_collected: hud::AreaMap,
     pub countdown: CountdownRuns,
     pub countdown_starts: Option<StartTime>,
 }
@@ -41,31 +41,25 @@ pub(in crate::production) fn unproduced(
 
 const MINI_MAP_RUNS: bool = true;
 
-pub(super) const fn countdown_begun(hud: &hud::HudState) -> bool {
-    matches!(hud.countdown, Countdown::Begun(_))
+pub(super) const fn countdown_begun(hud: &hud::HudState) -> rooms::doors::PassageTimer {
+    match hud.countdown {
+        Countdown::Begun(_) => rooms::doors::PassageTimer::Running,
+        Countdown::Dormant => rooms::doors::PassageTimer::Dormant,
+    }
 }
 
 impl super::State {
     pub(super) fn hud_frame(
         &self,
         hud: &HudFrame,
-        samus: &player::movement::Samus,
-        after_moves: types::Position,
-        health: player::health::State,
-        content: &Content,
-        rules: &Rules,
+        (samus, after_moves, energy): (player::pose::Pose, types::Position, types::WholeEnergy),
+        hud_content: hud::HudContent<'_>,
     ) -> Result<(hud::HudState, FrameOutputs), Fault> {
         let mut hud_state = self.hud.clone();
         let outputs = hud_state
             .frame_of_play(
-                hud::HudContent {
-                    look: hud::HudLook {
-                        rules: &rules.hud,
-                        pictures: &content.hud,
-                    },
-                    map: &content.map,
-                },
-                &hud_inputs(hud, self, samus, after_moves, health.energy.whole),
+                hud_content,
+                &hud_inputs(hud, self, (samus, after_moves), energy),
             )
             .map_err(|_| Fault::Hud)?;
         if let Some(input) = unproduced(hud.stock_at_start, &outputs) {
@@ -148,12 +142,10 @@ pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'sta
 fn hud_inputs(
     hud: &HudFrame,
     state: &super::State,
-    samus: &player::movement::Samus,
-    after_moves: types::Position,
+    (pose, after_moves): (player::pose::Pose, types::Position),
     energy: types::WholeEnergy,
 ) -> FrameInputs {
     let (select, cancel) = hud.buttons;
-    let pose = samus.pose;
     FrameInputs {
         frame: state.frame.count,
         stock_at_start: hud.stock_at_start,
@@ -175,7 +167,7 @@ fn hud_inputs(
                 y: after_moves.y.pixel().0,
             },
             room: state.passage.map_room,
-            map_collected: hud.map_collected.into(),
+            map_collected: hud.map_collected,
         },
         mother_brain_falls: hud::MotherBrainFall::NoFall,
         energy,

@@ -253,6 +253,12 @@ pub enum Fault {
     FamiliesDrawAtSeed,
 }
 
+struct Work<'a> {
+    timer: rooms::doors::PassageTimer,
+    content: &'a Content,
+    rules: &'a Rules,
+}
+
 impl State {
     pub fn step(
         &mut self,
@@ -286,7 +292,7 @@ impl State {
                     .prepare_shaft_bg2_scroll(self.camera.position(), quake.back);
             }
         }
-        if passing.publishes {
+        if passing.publishes() {
             self.room_video.publish_sprites();
             if let Some(art) = &content.samus_body_art {
                 art.publish_tiles(&mut self.room_video.video);
@@ -323,25 +329,28 @@ impl State {
             health,
             camera.position(),
             &enemies,
-            (inputs, passing.work_begun),
+            (inputs, passing.work_begun.began()),
             content,
         )?;
         let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
         let early_map_position = her.after_moves();
         let (hud_state, hud_outputs) = self.hud_frame(
             &hud,
-            &samus,
-            early_map_position,
-            health.state,
-            content,
-            rules,
+            (samus.pose, early_map_position, health.state.energy.whole),
+            ::hud::HudContent {
+                look: ::hud::HudLook {
+                    rules: &rules.hud,
+                    pictures: &content.hud,
+                },
+                map: &content.map,
+            },
         )?;
         let clock_picture = self
             .clock_picture
             .play(
                 &content.clock_figures,
                 hud_outputs.countdown.picture,
-                passing.publishes.into(),
+                passing.publishes,
             )
             .ok_or(Fault::Hud)?;
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
@@ -351,11 +360,13 @@ impl State {
         let shaken = quake::update(&mut quake)?;
         let doors = self.passage.in_play(
             &her,
-            hud::countdown_begun(&hud_state),
-            &passage::scene(&samus, &camera, &palette),
+            passage::scene(&samus, &camera, &palette),
+            Work {
+                timer: hud::countdown_begun(&hud_state),
+                content,
+                rules,
+            },
             passing,
-            content,
-            rules,
         )?;
 
         self.queue_ridley_ribs(&enemies, content)?;
@@ -384,9 +395,9 @@ impl State {
         self.record_warning_progress(enemies.warning.as_ref());
         self.hud = hud_state;
         self.clock_picture = clock_picture;
-        self.finish_room_actors(&mut enemies, passing.publishes);
+        self.finish_room_actors(&mut enemies, passing.publishes());
         self.quake = quake;
-        self.finish_room_frame(report.finishing, passing.publishes, random);
+        self.finish_room_frame(report.finishing, passing.publishes(), random);
         self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
         let next_mode = self
             .after_play(content, rules)?
@@ -596,7 +607,7 @@ impl State {
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = self
             .clock_picture
-            .play(&content.clock_figures, countdown, passing.publishes.into())
+            .play(&content.clock_figures, countdown, passing.publishes)
             .ok_or(Fault::Hud)?;
         self.prepare_passage_shaft_picture(&mut enemies, view, moved, inputs, content)?;
         let shaft_sound_offer =
@@ -606,7 +617,7 @@ impl State {
         self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(content, &exports.scene, exports.report.layer_2);
         let taken =
-            self.load_passage_room(exports.room_load(), content, &mut palette, &mut random)?;
+            self.load_passage_room(exports.room_load(), content, (&mut palette, &mut random))?;
         self.passage_video(taken.as_ref(), passing, content)?;
         self.queue_ridley_ribs(&enemies, content)?;
         let ridley_placed = taken
@@ -615,10 +626,9 @@ impl State {
             .and_then(|placed| placed.ridley.clone());
         self.quake = self.passage_quake(
             enemies.quake,
-            taken.is_some(),
+            taken.as_ref(),
             ridley_placed.as_ref(),
-            content,
-            rules,
+            (content, rules),
         );
         let shaft_overlay_placement = taken
             .as_ref()
@@ -675,13 +685,14 @@ impl State {
             .map_err(Fault::Load)?;
         Ok(self.passage.doors.clone().step(
             passage::scene(&self.samus.movement, &self.camera, before),
-            &passage::doors_inputs(
-                passage::OUT_OF_PLAY,
-                hud::countdown_begun(&self.hud),
-                arrival,
-                (passing, &self.passage.room.music),
-                content,
-            ),
+            &rooms::doors::Inputs {
+                doorway: arrival,
+                ..passing.doors_inputs(
+                    passage::OUT_OF_PLAY,
+                    hud::countdown_begun(&self.hud),
+                    (&self.passage.room.music, content),
+                )
+            },
             &rules.doors,
         ))
     }
@@ -689,12 +700,11 @@ impl State {
     fn passage_quake(
         &mut self,
         mut quake: effects::quake::State,
-        loaded: bool,
+        loaded: Option<&passage::Taken>,
         ridley: Option<&RidleyPlacing>,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
     ) -> effects::quake::State {
-        if loaded {
+        if loaded.is_some() {
             quake::stop(&mut quake);
         }
         if let Some(placing) = ridley {
@@ -715,7 +725,7 @@ impl State {
         palette: &mut Palettes,
     ) -> Result<Option<station::Enemies>, Fault> {
         let runs = if shaft_brightening {
-            passing.work_begun
+            passing.work_begun.began()
         } else {
             passage::enemies_run_before_fade(&self.passage.doors, passing)
         };
