@@ -197,12 +197,12 @@ impl State {
         let heading = |pose| content.movement.cannon_heading(pose);
         let frame = MovementFrame {
             sprite_before_movement: start.sprite,
-            cinematic_active: inputs.activities[Activity::Cinematic],
+            cinematic: inputs.activities[Activity::Cinematic].into(),
             pad: inputs.held,
             pressed: inputs.pressed,
             items: inputs.items,
-            spin_turned_far: ahead.turned_far,
-            elevator_moving: false,
+            spin_turn: ahead.spin_turn,
+            elevator: crate::movement::ElevatorMotion::Held,
             parity: inputs.parity,
             animation_ends: ahead.end,
             view_left: inputs.view_left,

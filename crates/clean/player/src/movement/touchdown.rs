@@ -65,7 +65,7 @@ pub fn opportunities(
         None
     };
     let graphics = cue.is_some();
-    if frame.cinematic_active {
+    if frame.cinematic == crate::movement::MovementCinematic::Active {
         return (Vec::new(), graphics);
     }
     let mut requests = Vec::new();

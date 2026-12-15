@@ -60,12 +60,12 @@ pub(super) fn movement_frame(
 pub(super) fn stimuli() -> MovementInputs {
     MovementInputs {
         sprite_before_movement: Sprite::Plain,
-        cinematic_active: false,
+        cinematic: player::movement::MovementCinematic::Inactive,
         pad: types::Buttons::default(),
         pressed: types::Buttons::default(),
         items: Set::default(),
-        spin_turned_far: false,
-        elevator_moving: false,
+        spin_turn: player::appearance::SpinTurn::NotFarEnough,
+        elevator: player::movement::ElevatorMotion::Held,
         parity: types::Parity::Even,
         animation_ends: None,
     }
@@ -166,11 +166,14 @@ fn unknown_movement_pose_refuses_without_committing() {
     assert!(content.movement.as_ref().unwrap().radius(missing).is_none());
     let before = production.clone();
     let saved = production.save().unwrap();
-    for elevator_moving in [false, true] {
+    for elevator in [
+        player::movement::ElevatorMotion::Held,
+        player::movement::ElevatorMotion::Moving,
+    ] {
         assert_eq!(
             production.advance(movement_frame(
                 MovementInputs {
-                    elevator_moving,
+                    elevator,
                     ..stimuli()
                 },
                 &empty_world()
@@ -198,7 +201,7 @@ fn admitted_screen_pose_still_refuses_a_moving_elevator() {
     assert_eq!(
         production.advance(movement_frame(
             MovementInputs {
-                elevator_moving: true,
+                elevator: player::movement::ElevatorMotion::Moving,
                 ..stimuli()
             },
             &empty_world()

@@ -1,4 +1,6 @@
 use super::{MovementContent, ProductionFault, Unsupported};
+use player::appearance::SpinTurn;
+use player::movement::{ElevatorMotion, MovementCinematic};
 use player::pose::{ClipEnd, FiringDirection, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use types::{Buttons, Item, Parity, Radius, Set};
@@ -6,12 +8,15 @@ use types::{Buttons, Item, Parity, Radius, Set};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MovementInputs {
     pub sprite_before_movement: Sprite,
-    pub cinematic_active: bool,
+    #[serde(rename = "cinematic_active")]
+    pub cinematic: MovementCinematic,
     pub pad: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
-    pub spin_turned_far: bool,
-    pub elevator_moving: bool,
+    #[serde(rename = "spin_turned_far")]
+    pub spin_turn: SpinTurn,
+    #[serde(rename = "elevator_moving")]
+    pub elevator: ElevatorMotion,
     pub parity: Parity,
     pub animation_ends: Option<ClipEnd>,
 }
@@ -24,12 +29,12 @@ impl MovementInputs {
     ) -> player::movement::MovementFrame<'a> {
         player::movement::MovementFrame {
             sprite_before_movement: self.sprite_before_movement,
-            cinematic_active: self.cinematic_active,
+            cinematic: self.cinematic,
             pad: self.pad,
             pressed: self.pressed,
             items: self.items,
-            spin_turned_far: self.spin_turned_far,
-            elevator_moving: self.elevator_moving,
+            spin_turn: self.spin_turn,
+            elevator: self.elevator,
             parity: self.parity,
             animation_ends: self.animation_ends,
             view_left: core::num::Wrapping(0),
@@ -40,8 +45,8 @@ impl MovementInputs {
     }
 }
 
-fn check_elevator(pose: Pose, elevator_moving: bool) -> Result<(), ProductionFault> {
-    if elevator_moving && pose.facing == types::Facing::Screen {
+fn check_elevator(pose: Pose, elevator: ElevatorMotion) -> Result<(), ProductionFault> {
+    if elevator == ElevatorMotion::Moving && pose.facing == types::Facing::Screen {
         return Err(ProductionFault::Unsupported(Unsupported::ElevatorBody));
     }
     Ok(())
@@ -88,7 +93,7 @@ pub(super) fn advance_scoped<W: types::World>(
 {
     let pose = samus.pose;
     with_pose_content(pose, content, |body, heading| {
-        check_elevator(pose, inputs.elevator_moving)?;
+        check_elevator(pose, inputs.elevator)?;
         Ok(step(samus, &inputs.frame(heading), body, world, rules))
     })
 }

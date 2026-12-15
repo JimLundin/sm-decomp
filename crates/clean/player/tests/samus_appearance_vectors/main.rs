@@ -134,14 +134,14 @@ struct RulesTable {
 #[serde(deny_unknown_fields, default)]
 struct AheadTable {
     end: String,
-    turned_far: bool,
+    turned_far: player::appearance::SpinTurn,
 }
 
 impl Default for AheadTable {
     fn default() -> Self {
         Self {
             end: "None".to_owned(),
-            turned_far: false,
+            turned_far: player::appearance::SpinTurn::NotFarEnough,
         }
     }
 }
@@ -813,7 +813,7 @@ fn run(vector: &Vector, library: &Library) -> Option<String> {
     let frame = frame(given, set_of([FramePart::Movement]));
     let ahead = Ahead {
         end: end(&vector.ahead.end),
-        turned_far: vector.ahead.turned_far,
+        spin_turn: vector.ahead.turned_far,
     };
     assert_eq!(
         Ahead::of(&kept(before), frame.inputs.figure, &content),

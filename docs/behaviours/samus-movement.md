@@ -177,14 +177,14 @@ or falling at 0.
 | Input | Type | Read by |
 | --- | --- | --- |
 | prior selected sprite | shared `Sprite` (`Plain`, `ScrewAttack`, `SpaceJump`, `OtherSuit`) from the actual figure selected before movement; independent of current items and the figure newly selected this frame | `TouchdownRequests` |
-| cinematic active | `bool` | `TouchdownRequests` |
+| cinematic | `MovementCinematic`, active or inactive | `TouchdownRequests` |
 | cannon headings | imported named `FiringDirection` for each ordinary straight-jump and moonwalking pose; the gun direction, independent of walking-facing | `TransitionFiringAim` |
 | pad | held: run, jump, shoot, left, right, up, down, aim up, aim down; just pressed: each of them, held this frame and not the frame before | most behaviours |
 | items switched on | the `Item`s switched on: progress's own output (progress §1.1), never the ones merely hers | below |
 | world | the shared `types::World` (the header): the answers to the spans of her body she asks, cell by cell (`HerMotionAsksSpans`), and to each touch of a cell answered per touch (`OtherBlockKinds`), each of which the room may refuse (`TheRoomRefuses`); and the solid enemies, in the room's order, which it never refuses (`SolidEnemies`) | §8 |
-| spin turned far | `bool`: the spin's sprite has turned far enough to kick off a wall | `WallJump` |
+| spin turned far | `SpinTurn`, `FarEnough` or `NotFarEnough` | `WallJump` |
 | her animation's end | none, an end, or an end unless a jump: the end her animation reaches this frame, known from the frame's start (samus-appearance's `ClipEnds`) | `PoseFollows`, `AnimationEnds` |
-| elevator moving | `bool` | `RidingTheElevator` |
+| elevator | `ElevatorMotion`, moving or held | `RidingTheElevator` |
 | the frame's hit | none, or a hit with its side and push time (§12), known before her moves and read by the frame's second step (§12, the frame's two steps) | `PushTime` |
 | frame parity | `Even` or `Odd`: the game's frame count, alternating every frame | `BlocksStopFlush` |
 | body size | each pose's half-width and half-height in px (`radius`): the game's data, for any pose, the one the step chooses included. A frame's moves use the body of the pose she starts it in; the chosen pose's body is read within the frame only where it grows (`PoseFitAfterMoves`) or a change of shape lowers her (`ShrinkingLowersHer`), and otherwise first holds on the next frame, so a record's body at a frame's end can still be the body she started it in (J1's spin start shows 21 px). While a moving elevator carries her facing the screen (`RidingTheElevator`), the caller gives, as the body of the pose she starts the frame in, the body she had as the ride began, which the ride keeps, not the body of facing the screen (her y there is the elevator's). After a creation (§1.5) her body is 0 px by 0 px until a frame's start gives her pose's: in the intro, its room's first turn gives the standing body, 5 px by 21 px, before her moves (any-intro-2219:1); after the new game's start it stays 0 by 0 through every recorded cut of the elevator's ride that follows (any-ceres-arrival:3 to :4996), the body she had as the ride began. The intro's stand (§1.6) leaves her body as it was | §8, `PoseFitAfterMoves` |
@@ -2902,7 +2902,7 @@ collision body and speed content come from the existing pose and room inputs.
 - [src/movement/step.rs](../../crates/clean/player/src/movement/step.rs)
   - `GetawayTravels` (`Samus::react_after_draw`)
 - [src/movement/tick.rs](../../crates/clean/player/src/movement/tick.rs)
-  - `TouchdownRequests` (`MovementFrame::cinematic_active`,
+  - `TouchdownRequests` (`MovementFrame::cinematic`,
     `MovementFrame::sprite_before_movement`)
   - `TransitionFiringAim` (`MovementFrame::cannon_heading`)
 - [src/movement/touchdown.rs](../../crates/clean/player/src/movement/touchdown.rs)

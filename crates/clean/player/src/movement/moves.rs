@@ -299,7 +299,9 @@ impl Samus {
         let tested = t.sideways(from, heading, reach, Probe::NearWall)?;
         self.take_result(&tested);
         Ok(match tested.stop {
-            Some(_) if !frame.spin_turned_far => WallTest::Readied,
+            Some(_) if frame.spin_turn == crate::appearance::SpinTurn::NotFarEnough => {
+                WallTest::Readied
+            }
             Some(_) if frame.pressed.any(JUMP) => WallTest::Kicked,
             Some(_) | None => WallTest::Neither,
         })

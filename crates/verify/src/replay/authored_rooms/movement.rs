@@ -111,12 +111,12 @@ pub(crate) fn advance(
     }
     let inputs = MovementInputs {
         sprite_before_movement: player::pose::Sprite::Plain,
-        cinematic_active: false,
+        cinematic: player::movement::MovementCinematic::Inactive,
         pad: buttons(&pad.held),
         pressed,
         items: types::Set::default(),
-        spin_turned_far: false,
-        elevator_moving: false,
+        spin_turn: player::appearance::SpinTurn::NotFarEnough,
+        elevator: player::movement::ElevatorMotion::Held,
         parity: types::Parity::Even,
         animation_ends: None,
     };

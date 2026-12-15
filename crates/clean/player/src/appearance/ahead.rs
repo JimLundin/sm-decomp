@@ -4,10 +4,35 @@ use crate::appearance::clip::Instruction;
 use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip, clip_of};
 use crate::appearance::state::{AppearanceState, RunDown};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum SpinTurn {
+    #[default]
+    NotFarEnough,
+    FarEnough,
+}
+
+impl From<bool> for SpinTurn {
+    fn from(turned_far: bool) -> Self {
+        if turned_far {
+            Self::FarEnough
+        } else {
+            Self::NotFarEnough
+        }
+    }
+}
+
+impl From<SpinTurn> for bool {
+    fn from(turn: SpinTurn) -> Self {
+        turn == SpinTurn::FarEnough
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Ahead {
     pub end: Option<ClipEnd>,
-    pub turned_far: bool,
+    #[serde(rename = "turned_far")]
+    pub spin_turn: SpinTurn,
 }
 
 impl Ahead {
@@ -24,7 +49,7 @@ impl Ahead {
         };
         Ok(Self {
             end,
-            turned_far: matches!(clip.kick, Some(kick) if playhead.step >= kick),
+            spin_turn: SpinTurn::from(matches!(clip.kick, Some(kick) if playhead.step >= kick)),
         })
     }
 }

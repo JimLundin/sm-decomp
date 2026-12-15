@@ -133,7 +133,7 @@ fn graphics_and_contact_obey_separate_permissions() {
 
         let mut owner = admitted.production.clone();
         let mut cinematic = opportunity(&inputs, asking);
-        cinematic.movement.cinematic_active = true;
+        cinematic.movement.cinematic = player::movement::MovementCinematic::Active;
         let silent = advance_without_enqueue(&mut owner, cinematic);
         assert!(silent.movement.floor_response.is_some());
         assert_eq!(silent.movement.touchdown_requests.len(), 0);
