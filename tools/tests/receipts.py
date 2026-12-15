@@ -1,7 +1,7 @@
 from typing import TypedDict, final
-lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
+from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_toml
 from std.record import record
 from std.schema import TomlValue
@@ -14,7 +14,7 @@ from sm_tools.shell.decoding import decoded
 class SavedResult:
     name: str
     outcome: str
-    receipts: Sequence[str]
+    receipts: FrozenList[str]
 
 
 @final
@@ -23,9 +23,9 @@ class SavedReceipt:
     revision: str
     selection: str
     passed: bool
-    inputs: Mapping[str, str]
-    build: Sequence[SavedResult] = ()
-    job: Sequence[SavedResult] = ()
+    inputs: FrozenOrderedDict[str, str]
+    build: FrozenList[SavedResult] = FrozenList()
+    job: FrozenList[SavedResult] = FrozenList()
 
 
 class WitnessRow(TypedDict, extra_items=TomlValue):
@@ -33,7 +33,7 @@ class WitnessRow(TypedDict, extra_items=TomlValue):
 
 
 class WitnessDetail(TypedDict, extra_items=TomlValue):
-    witness: Sequence[WitnessRow]
+    witness: FrozenList[WitnessRow]
 
 
 def saved_receipt(path: Path) -> SavedReceipt:

@@ -1,12 +1,19 @@
 import sys
-from itertools import accumulate, islice
-from pathlib import Path
+from itertools import chain
+from pathlib import Path, PurePosixPath
 from subprocess import CalledProcessError
-from typing import Final, final
-lazy from collections.abc import Callable, Sequence
+from typing import Final, assert_never, final
+lazy from collections.abc import Callable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableSequence,
+)
 from std.record import record
+from std.result import Err, Ok, catching
 
 from sm_tools.lane.core.prereview import Added, added_lines
 from sm_tools.shell.git import git
@@ -23,16 +30,14 @@ def merge_base(root: Path, base: str) -> str:
     return base_commit.stdout.strip()
 
 
-def untracked(root: Path, folders: Sequence[str]) -> FrozenList[str]:
+def untracked(root: Path, folders: ReadableSequence[str]) -> Iterator[str]:
     listed = output("git", *UNTRACKED, *folders, cwd=str(root), check=True)
-    return FrozenList(
-        path for path in listed.stdout.decode().split("\0") if path
-    )
+    return (path for path in listed.stdout.decode().split("\0") if path)
 
 
 def added(
-    root: Path, *, base: str, folders: Sequence[str]
-) -> FrozenList[Added]:
+    root: Path, *, base: str, folders: ReadableSequence[str]
+) -> Iterator[Added]:
     diff = output(
         "git",
         "-c",
@@ -47,16 +52,16 @@ def added(
         check=True,
     )
     new = (
-        Added(path=path, number=number, line=line)
+        Added(path=PurePosixPath(path), number=number, line=line)
         for path in untracked(root, folders)
         for number, line in enumerate(
             (root / path).read_text(encoding="utf-8").splitlines(), start=1
         )
     )
-    return FrozenList(
+    return (
         line
-        for line in (*added_lines(diff.stdout.decode()), *new)
-        if line.path.endswith(RUST)
+        for line in chain(added_lines(diff.stdout.decode()), new)
+        if str(line.path).endswith(RUST)
     )
 
 
@@ -82,36 +87,32 @@ def changed_paths(
 @final
 @record
 class BatchEntry:
-    path: str
     text: str
     rest: bytes
 
 
-def next_entry(previous: BatchEntry, path: str) -> BatchEntry:
+def next_entry(previous: BatchEntry) -> BatchEntry:
     header, _, body = previous.rest.partition(b"\n")
     *_, length = header.rpartition(b" ")
     size = int(length)
     return BatchEntry(
-        path=path,
         text=body[:size].decode("utf-8", errors="replace"),
         rest=body[size + 1 :],
     )
 
 
 def batch(
-    output: bytes, *, paths: Sequence[str]
-) -> FrozenOrderedDict[str, str]:
-    entries = accumulate(
-        paths, next_entry, initial=BatchEntry(path="", text="", rest=output)
-    )
+    output: bytes, *, paths: ReadableSequence[str]
+) -> OrderedMapping[str, str]:
+    entry = BatchEntry(text="", rest=output)
     return FrozenOrderedDict(
-        (entry.path, entry.text) for entry in islice(entries, 1, None)
+        (path, (entry := next_entry(entry)).text) for path in paths
     )
 
 
 def files_at(
-    root: Path, *, commit: str, folders: Sequence[str]
-) -> FrozenOrderedDict[str, str]:
+    root: Path, *, commit: str, folders: ReadableSequence[str]
+) -> OrderedMapping[str, str]:
     listed = output(
         "git",
         "ls-tree",
@@ -162,15 +163,21 @@ def base_argument() -> str | None:
             return None
 
 
-def run_check(name: str, check: Callable[[Path, str], FrozenList[str]]) -> int:
+def run_check(
+    name: str, check: Callable[[Path, str], ReadableSequence[str]]
+) -> int:
     base = base_argument()
     if base is None:
         _ = sys.stderr.write(f"usage: {name} BASE\n")
         return 2
-    try:
-        found = check(Path(), base)
-    except (OSError, UnicodeDecodeError, CalledProcessError) as error:
-        _ = sys.stderr.write(f"{name}: {error}\n")
-        return 2
-    _ = sys.stdout.writelines(f"{line}\n" for line in found)
-    return int(bool(found))
+    match result := catching(OSError, UnicodeDecodeError, CalledProcessError)(
+        check
+    )(Path(), base):
+        case Ok(found):
+            _ = sys.stdout.writelines(f"{line}\n" for line in found)
+            return int(bool(found))
+        case Err(error):
+            _ = sys.stderr.write(f"{name}: {error}\n")
+            return 2
+        case _:
+            assert_never(result)

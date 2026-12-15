@@ -7,15 +7,20 @@ from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
 from typing import Annotated, Final, NotRequired, TypedDict
 from zipfile import ZipFile
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterator
 
 from checks.runtime.installed_tools import read_pins
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json, decoded_toml
-from std.result import Ok
+from std.result import Ok, catching
 from std.schema import JsonValue, TomlValue
 from tomli_w import dumps
+lazy from std.collections import (
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.ci.core.replay_data import LOCK, PINS, WITNESS
 from sm_tools.ci.core.steps import (
@@ -69,7 +74,7 @@ class ArtifactRecord(TypedDict, extra_items=JsonValue):
 
 
 class ArtifactListing(TypedDict, extra_items=JsonValue):
-    artifacts: NotRequired[Sequence[ArtifactRecord]]
+    artifacts: NotRequired[FrozenList[ArtifactRecord]]
 
 
 class UnitRecord(TypedDict, extra_items=JsonValue):
@@ -77,7 +82,7 @@ class UnitRecord(TypedDict, extra_items=JsonValue):
     status: str
     language: NotRequired[str]
     check: NotRequired[str]
-    errors: NotRequired[Sequence[str] | None]
+    errors: NotRequired[FrozenList[str] | None]
 
 
 def variable(name: str) -> str:
@@ -113,17 +118,23 @@ def check_environment(
     environment = FrozenOrderedDict.of(os.environ)
     if any(environment.get(name) for name in ("GH_TOKEN", "GITHUB_TOKEN")):
         return environment
-    try:
-        found = timed("gh", "auth", "token", timeout=token_timeout)
-    except OSError, TimeoutExpired, UnicodeError:
-        return environment
-    if found.returncode == 0 and (token := found.stdout.strip()):
+    found = catching(OSError, TimeoutExpired, UnicodeError)(timed)(
+        "gh", "auth", "token", timeout=token_timeout
+    )
+    if (
+        isinstance(found, Ok)
+        and found.value.returncode == 0
+        and (token := found.value.stdout.strip())
+    ):
         return FrozenOrderedDict.of({**environment, "GH_TOKEN": token})
     return environment
 
 
 def verified_checks(
-    standards: str, environment: Mapping[str, str], *, cwd: Path | None = None
+    standards: str,
+    environment: ReadableMapping[str, str],
+    *,
+    cwd: Path | None = None,
 ) -> int | None:
     units = SimpleQueue[Unit | None]()
 
@@ -166,10 +177,10 @@ FORK_OMISSIONS: Final = FrozenOrderedSet((
 
 
 def fixture_checks(
-    command: Callable[[Mapping[str, str]], int],
+    command: Callable[[ReadableMapping[str, str]], int],
     *,
     checkout: Path,
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
     pins: Pins,
 ) -> int:
     clean = FrozenOrderedDict(
@@ -178,7 +189,7 @@ def fixture_checks(
         if name not in CHECK_OVERRIDES
     )
 
-    def run(leased: Mapping[str, str]) -> int:
+    def run(leased: ReadableMapping[str, str]) -> int:
         return command(
             FrozenOrderedDict.of({
                 **leased,
@@ -200,7 +211,7 @@ def verify(*, pins: Pins = PINS) -> int:
         )
 
 
-def publish_verification(environment: Mapping[str, str]) -> int:
+def publish_verification(environment: ReadableMapping[str, str]) -> int:
     missing = verified_checks(variable("STANDARDS"), environment)
     if missing is None:
         _ = sys.stderr.write(f"{VERIFY_ERROR}\n")
@@ -211,7 +222,7 @@ def publish_verification(environment: Mapping[str, str]) -> int:
 
 def run_checks(
     standards: str,
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
     *,
     cwd: Path | None,
 ) -> int:
@@ -225,14 +236,18 @@ def checks(
     standards: str,
     *,
     cwd: Path | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
     pins: Pins = PINS,
 ) -> int:
     environment = env if env is not None else check_environment()
     checkout = cwd or Path.cwd()
+
+    def run_leased_checks(leased: ReadableMapping[str, str]) -> int:
+        return run_checks(standards, leased, cwd=cwd)
+
     with build_lock(checkout):
         return fixture_checks(
-            lambda leased: run_checks(standards, leased, cwd=cwd),
+            run_leased_checks,
             checkout=checkout,
             environment=environment,
             pins=pins,
@@ -240,7 +255,7 @@ def checks(
 
 
 def verified_status(
-    standards: str, environment: Mapping[str, str], *, cwd: Path | None
+    standards: str, environment: ReadableMapping[str, str], *, cwd: Path | None
 ) -> int:
     missing = verified_checks(standards, environment, cwd=cwd)
     if missing is None:
@@ -253,7 +268,7 @@ def check_part(standards: str, part: str, *, pins: Pins = PINS) -> int:
     environment = check_environment()
     checkout = Path.cwd()
 
-    def run(leased: Mapping[str, str]) -> int:
+    def run(leased: ReadableMapping[str, str]) -> int:
         return stream_checks(checks_command(standards, "run", part), env=leased)
 
     with build_lock(checkout):
@@ -269,15 +284,15 @@ def check_part(standards: str, part: str, *, pins: Pins = PINS) -> int:
 
 class SourcePart(TypedDict, extra_items=TomlValue):
     language: str
-    checks: Sequence[str]
+    checks: FrozenList[str]
 
 
 class SourceConfig(TypedDict, extra_items=TomlValue):
-    part: Sequence[SourcePart]
+    part: FrozenList[SourcePart]
 
 
 def fork_checks(
-    checkout: Path, standards: str, *, environment: Mapping[str, str]
+    checkout: Path, standards: str, *, environment: ReadableMapping[str, str]
 ) -> int:
     config = checkout / "checks.toml"
     document = decoded(
@@ -345,14 +360,16 @@ def isolated_checks(
         return checks(standards, cwd=checkout, env=environment, pins=pins)
 
 
-def nextest_ready(standards: str, environment: Mapping[str, str]) -> bool:
+def nextest_ready(
+    standards: str, environment: ReadableMapping[str, str]
+) -> bool:
     if pin := standalone_version(Path(standards), "NEXTEST"):
         return nextest_matches(pin, environment)
     _ = sys.stderr.write("NEXTEST is missing from the standards' tool pins\n")
     return False
 
 
-def nextest_matches(pin: str, environment: Mapping[str, str]) -> bool:
+def nextest_matches(pin: str, environment: ReadableMapping[str, str]) -> bool:
     found = output("cargo", "nextest", "--version", env=environment)
     match found.stdout.decode(errors="replace").split():
         case ["cargo-nextest", version, *_] if (
@@ -384,7 +401,7 @@ def duplication(
 def proof_environment(
     destination: Path,
     *,
-    environment: Mapping[str, str] = os.environ,
+    environment: ReadableMapping[str, str] = os.environ,
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict((
         *(
@@ -397,16 +414,16 @@ def proof_environment(
 
 
 def nightly_checks(standards: str, base: str, *, destination: Path) -> int:
-    status = supplied(
-        lambda leased: streamed(
+    def run_nightly_tests(leased: ReadableMapping[str, str]) -> int:
+        return streamed(
             *NIGHTLY_TESTS,
             env=FrozenOrderedDict.of({
                 **proof_environment(destination, environment=leased),
                 "PROPTEST_CASES": "1024",
             }),
-        ),
-        destination=destination,
-    )
+        )
+
+    status = supplied(run_nightly_tests, destination=destination)
     return (
         status
         or duplication(standards, base)
@@ -485,12 +502,12 @@ def branch(run: RunRecord | None) -> str | None:
     return run.get("head_branch") if run is not None else None
 
 
-def artifacts(listing: bytes) -> FrozenList[Artifact]:
+def artifacts(listing: bytes) -> Iterator[Artifact]:
     found = json_bytes(listing, ArtifactListing)
     entries = decoded(
         found, "ci-steps: the artifact listing", refusal=SystemExit
     )
-    return FrozenList(
+    return (
         Artifact(
             id=found.get("id"),
             expired=found.get("expired", False),
@@ -520,8 +537,8 @@ def current() -> int:
     return 0
 
 
-def caches(listing: bytes) -> FrozenList[Cache]:
-    listed = json_bytes(listing, Sequence[CacheRecord])
+def caches(listing: bytes) -> OrderedSequence[Cache]:
+    listed = json_bytes(listing, FrozenList[CacheRecord])
     entries = decoded(listed, "ci-steps: the cache listing", refusal=SystemExit)
     return FrozenList(
         Cache(
@@ -558,7 +575,7 @@ def usage() -> int:
     return 2
 
 
-def configured_step(command: str, arguments: Sequence[str]) -> int:
+def configured_step(command: str, arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
         case [first, *rest] if not first.startswith("--"):
             standards, flags = first, rest
@@ -597,15 +614,16 @@ def main() -> int:
             return usage()
 
 
-def simple_step(command: str) -> int:
+def simple_step(command: object) -> int:
+    handlers = FrozenOrderedDict.of({
+        "verify": verify,
+        "summary": summary,
+        "receipts": receipts,
+        "current": current,
+    })
     match command:
-        case "verify":
-            return verify()
-        case "summary":
-            return summary()
-        case "receipts":
-            return receipts()
-        case "current":
-            return current()
+        case str():
+            handler = handlers.get(command)
+            return handler() if handler is not None else usage()
         case _:
             return usage()

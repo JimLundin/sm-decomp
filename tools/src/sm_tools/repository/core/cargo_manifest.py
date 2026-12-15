@@ -1,21 +1,24 @@
 from dataclasses import field, replace
+from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from std.collections import ReadableSequence
+lazy from std.schema import FrozenTomlValue
 
 
 @final
 @record
 class DependencyTable:
     version: str | None = None
-    features: Sequence[str] | None = None
+    features: FrozenList[str] | None = None
     package: str | None = None
-    path: str | None = None
-    git: object = None
-    registry: object = None
-    registry_index: object = None
+    path: PurePosixPath | None = None
+    git: FrozenTomlValue | None = None
+    registry: FrozenTomlValue | None = None
+    registry_index: FrozenTomlValue | None = None
     workspace: bool | None = None
 
 
@@ -26,14 +29,14 @@ class Dependency:
     extra: FrozenList[str]
 
 
-type Dependencies = Mapping[str, Dependency]
+type Dependencies = FrozenOrderedDict[str, Dependency]
 
 
 def no_dependencies() -> Dependencies:
     return FrozenOrderedDict[str, Dependency]()
 
 
-def no_levels() -> Mapping[str, str]:
+def no_levels() -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict[str, str]()
 
 
@@ -58,7 +61,7 @@ class Lints:
     workspace: bool | None
 
 
-def no_targets() -> Mapping[str, Scope]:
+def no_targets() -> FrozenOrderedDict[str, Scope]:
     return FrozenOrderedDict[str, Scope]()
 
 
@@ -67,7 +70,7 @@ def no_targets() -> Mapping[str, Scope]:
 class Manifest:
     scope: Scope = field(default_factory=Scope)
     lints: Lints | None = None
-    target: Mapping[str, Scope] = field(default_factory=no_targets)
+    target: FrozenOrderedDict[str, Scope] = field(default_factory=no_targets)
 
     def scopes(self) -> Iterator[tuple[Dependencies, str]]:
         yield from self.scope.kinds()
@@ -78,8 +81,8 @@ class Manifest:
 @final
 @record
 class LintTables:
-    rust: Mapping[str, str] = field(default_factory=no_levels)
-    clippy: Mapping[str, str] = field(default_factory=no_levels)
+    rust: FrozenOrderedDict[str, str] = field(default_factory=no_levels)
+    clippy: FrozenOrderedDict[str, str] = field(default_factory=no_levels)
 
 
 def no_lints() -> LintTables:
@@ -93,7 +96,10 @@ class WorkspaceTable:
     lints: LintTables = field(default_factory=no_lints)
 
 
-def with_features(found: Dependency, *, features: Sequence[str]) -> Dependency:
+def with_features(
+    found: Dependency, *, features: ReadableSequence[str]
+) -> Dependency:
     return Dependency(
-        table=replace(found.table, features=features), extra=found.extra
+        table=replace(found.table, features=FrozenList(features)),
+        extra=found.extra,
     )

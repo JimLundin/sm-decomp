@@ -1,10 +1,11 @@
 from functools import reduce
 from itertools import pairwise
 from typing import final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedSequence, ReadableSequence
 
 lazy from .data import (
     Admitted,
@@ -54,9 +55,9 @@ class Progress:
     total: int
     consecutive_frames: int
     passing: int
-    stretches: Sequence[StretchProgress]
-    runs: Sequence[RunProgress]
-    held: Sequence[FrameSpan] = ()
+    stretches: FrozenList[StretchProgress]
+    runs: FrozenList[RunProgress]
+    held: FrozenList[FrameSpan] = FrozenList()
     stop: Stop | None = None
 
     @property
@@ -81,17 +82,17 @@ def _run_progress(run: PlayedRun) -> RunProgress:
 
 
 def _merged(
-    spans: Sequence[FrameSpan], span: FrameSpan
+    spans: ReadableSequence[FrameSpan], span: FrameSpan
 ) -> FrozenList[FrameSpan]:
     first, last = span
-    match spans:
-        case [*earlier, (start, end)] if first <= end + 1:
-            return FrozenList((*earlier, (start, max(end, last))))
-        case _:
-            return FrozenList((*spans, span))
+    if spans:
+        ((start, end),) = spans[-1:]
+        if first <= end + 1:
+            return FrozenList((*spans[:-1], (start, max(end, last))))
+    return FrozenList((*spans, span))
 
 
-def _union(runs: Sequence[RunProgress]) -> FrozenList[FrameSpan]:
+def _union(runs: ReadableSequence[RunProgress]) -> FrozenList[FrameSpan]:
     return reduce(
         _merged,
         sorted(run.frames for run in runs if run.frames is not None),
@@ -99,14 +100,17 @@ def _union(runs: Sequence[RunProgress]) -> FrozenList[FrameSpan]:
     )
 
 
-def count(spans: Sequence[FrameSpan], *, first: int, last: int) -> int:
+def count(spans: ReadableSequence[FrameSpan], *, first: int, last: int) -> int:
     return sum(
         max(0, min(end, last) - max(start, first) + 1) for start, end in spans
     )
 
 
 def _stretch_progress(
-    stretch: Stretch, *, from_power_on: int, passing: Sequence[FrameSpan]
+    stretch: Stretch,
+    *,
+    from_power_on: int,
+    passing: ReadableSequence[FrameSpan],
 ) -> StretchProgress:
     first, last = stretch.frames
     return StretchProgress(
@@ -116,12 +120,16 @@ def _stretch_progress(
     )
 
 
+def _held(run: PlayedRun) -> int:
+    return run.held
+
+
 def _stop(
-    runs: Sequence[PlayedRun], *, stretches: Sequence[Stretch]
+    runs: ReadableSequence[PlayedRun], *, stretches: ReadableSequence[Stretch]
 ) -> Stop | None:
     furthest = max(
         (run for run in runs if run.power_on),
-        key=lambda run: run.held,
+        key=_held,
         default=None,
     )
     if furthest is None or furthest.outcome.status == "pass":
@@ -149,8 +157,8 @@ def measure(
     milestone: Milestone,
     *,
     total: int,
-    stretches: Sequence[Stretch],
-    runs: Sequence[PlayedRun],
+    stretches: ReadableSequence[Stretch],
+    runs: ReadableSequence[PlayedRun],
 ) -> Progress:
     consecutive = max((run.held for run in runs if run.power_on), default=0)
     run_progress = FrozenList(_run_progress(run) for run in runs)
@@ -190,7 +198,9 @@ def stretch_out_of_line(stretch: Stretch, *, following: int) -> str | None:
     return None
 
 
-def stretch_gap(stretches: Sequence[Stretch], *, total: int) -> str | None:
+def stretch_gap(
+    stretches: ReadableSequence[Stretch], *, total: int
+) -> str | None:
     out_of_line = next(
         (
             why
@@ -217,16 +227,16 @@ def stretch_gap(stretches: Sequence[Stretch], *, total: int) -> str | None:
 @record
 class Owned:
     issue: int
-    borrowed: Sequence[str]
-    seed_held: Sequence[str]
-    masked: Sequence[str] = ()
+    borrowed: FrozenList[str]
+    seed_held: FrozenList[str]
+    masked: FrozenList[str] = FrozenList()
 
 
 @final
 @record
 class Tagged:
     tag: str
-    masked: Sequence[str]
+    masked: FrozenList[str]
 
 
 def unowned(entry: Admitted) -> str | None:
@@ -242,31 +252,33 @@ def unowned(entry: Admitted) -> str | None:
 
 
 def _items(
-    admitted: Sequence[Admitted], *, issue: int, kind: str
-) -> FrozenList[str]:
-    return FrozenList(
+    admitted: ReadableSequence[Admitted], *, issue: int, kind: str
+) -> Iterator[str]:
+    return (
         entry.item
         for entry in admitted
         if entry.kind == kind and issue in entry.issues
     )
 
 
-def owned(admitted: Sequence[Admitted]) -> FrozenList[Owned]:
+def owned(admitted: ReadableSequence[Admitted]) -> OrderedSequence[Owned]:
     issues = sorted(
         FrozenOrderedSet(issue for entry in admitted for issue in entry.issues)
     )
     return FrozenList(
         Owned(
             issue=issue,
-            borrowed=_items(admitted, issue=issue, kind="borrowed"),
-            seed_held=_items(admitted, issue=issue, kind="seed-held"),
-            masked=_items(admitted, issue=issue, kind="masked"),
+            borrowed=FrozenList(_items(admitted, issue=issue, kind="borrowed")),
+            seed_held=FrozenList(
+                _items(admitted, issue=issue, kind="seed-held")
+            ),
+            masked=FrozenList(_items(admitted, issue=issue, kind="masked")),
         )
         for issue in issues
     )
 
 
-def by_tag(admitted: Sequence[Admitted]) -> FrozenList[Tagged]:
+def by_tag(admitted: ReadableSequence[Admitted]) -> OrderedSequence[Tagged]:
     tags = sorted(
         FrozenOrderedSet(
             tag

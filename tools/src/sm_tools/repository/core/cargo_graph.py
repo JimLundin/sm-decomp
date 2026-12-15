@@ -1,32 +1,38 @@
-from typing import final
-lazy from collections.abc import Mapping
+from typing import NewType, final
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import OrderedSet
+lazy from std.collections import OrderedSet, ReadableMapping
+
+lazy from sm_tools.core.engine_runner import CargoPackageId
+
+CargoPath = NewType("CargoPath", str)
 
 
 @final
 @record
 class Resolved:
-    id: str
+    id: CargoPackageId
     name: str
     version: str
-    path: str | None
+    path: CargoPath | None
     features: FrozenList[str]
-    edges: FrozenOrderedDict[str, FrozenOrderedSet[str]]
+    edges: FrozenOrderedDict[CargoPackageId, FrozenOrderedSet[str]]
 
 
 @final
 @record
 class Graph:
-    members: FrozenOrderedSet[str]
-    nodes: FrozenOrderedDict[str, Resolved]
+    members: FrozenOrderedSet[CargoPackageId]
+    nodes: FrozenOrderedDict[CargoPackageId, Resolved]
 
 
 def reach(
-    found: OrderedSet[str], *, edges: Mapping[str, FrozenList[str]]
-) -> FrozenOrderedSet[str]:
+    found: OrderedSet[CargoPackageId],
+    *,
+    edges: ReadableMapping[CargoPackageId, FrozenList[CargoPackageId]],
+) -> FrozenOrderedSet[CargoPackageId]:
     more = FrozenOrderedSet(
         other
         for identity in found
@@ -42,7 +48,7 @@ def reach(
 
 def closure(
     graph: Graph, *, names: OrderedSet[str], kinds: OrderedSet[str]
-) -> FrozenList[Resolved]:
+) -> Iterator[Resolved]:
     roots = FrozenOrderedSet(
         node.id
         for node in graph.nodes.values()
@@ -57,7 +63,7 @@ def closure(
         )
         for node in graph.nodes.values()
     )
-    return FrozenList(
+    return (
         node
         for identity in reach(roots, edges=edges)
         if (node := graph.nodes.get(identity)) is not None

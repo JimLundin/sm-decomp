@@ -3,9 +3,11 @@ from argparse import ArgumentParser
 from pathlib import Path
 from typing import final
 from zipfile import ZipFile
-lazy from collections.abc import Sequence
 
 from std.collections import FrozenList
+from std.result import do, raised
+lazy from std.collections import ReadableSequence
+lazy from std.result import Steps
 
 from sm_tools.oracle.core.movie_inputs import (
     BK2_INPUT,
@@ -22,7 +24,6 @@ from sm_tools.oracle.core.movie_inputs import (
     parse_bk2,
     parse_lsmv,
 )
-from sm_tools.oracle.shell.settled import settled
 
 
 @final
@@ -32,27 +33,35 @@ class Arguments:
     rom: Path = Path()
 
 
+@do
+def movie_text(
+    movie: ZipFile,
+    *,
+    names: ReadableSequence[str],
+    lsmv: bool,
+    rom: Path,
+) -> Steps[str, ValueError]:
+    if lsmv:
+        _ = yield from check_lsmv_members(names)
+        _ = yield from check_lsmv_game(
+            movie.read("gametype"), controls=movie.read("controlsversion")
+        )
+        _ = yield from check_rom(movie.read("rom.sha256"), rom=rom.read_bytes())
+        return movie.read(LSMV_INPUT).decode()
+    _ = yield from check_bk2_members(names)
+    return movie.read(BK2_INPUT).decode()
+
+
 def load(path: Path, *, rom: Path) -> FrozenList[int]:
     with ZipFile(path) as movie:
         names = FrozenList(movie.namelist())
-        if is_lsmv(names):
-            settled(check_lsmv_members(names))
-            settled(
-                check_lsmv_game(
-                    movie.read("gametype"),
-                    controls=movie.read("controlsversion"),
-                )
-            )
-            settled(check_rom(movie.read("rom.sha256"), rom=rom.read_bytes()))
-            frames = settled(parse_lsmv(movie.read(LSMV_INPUT).decode()))
-        else:
-            settled(check_bk2_members(names))
-            frames = settled(parse_bk2(movie.read(BK2_INPUT).decode()))
-    settled(check_frames(frames))
-    return frames
+        lsmv = is_lsmv(names)
+        parser = parse_lsmv if lsmv else parse_bk2
+        frames = movie_text(movie, names=names, lsmv=lsmv, rom=rom) >> parser
+    return raised(frames.on_success(check_frames))
 
 
-def run(argv: Sequence[str]) -> int:
+def run(argv: ReadableSequence[str]) -> int:
     parser = ArgumentParser(prog="oracle movie-inputs", description=DESCRIPTION)
     _ = parser.add_argument("movie", type=Path)
     _ = parser.add_argument("output", type=Path)

@@ -3,6 +3,9 @@ from pathlib import Path
 from subprocess import CalledProcessError
 from typing import Final
 
+from std.collections import FrozenList
+from std.result import Err, catching
+
 from sm_tools.ci.core.engine_size import (
     Elf,
     Sizes,
@@ -34,7 +37,9 @@ def read_elf(binary: Path) -> Elf:
     shown = demangled.stdout.decode("utf-8", errors="replace")
     return Elf(
         file_size=binary.stat().st_size,
-        sections=readelf_sections(listed("--section-headers", binary)),
+        sections=FrozenList(
+            readelf_sections(listed("--section-headers", binary))
+        ),
         functions=with_rust_names(found, shown.splitlines()),
     )
 
@@ -57,11 +62,15 @@ def build_report(*, write: bool) -> int:
     return built.returncode or printed(write=write)
 
 
+@catching(OSError, ValueError, CalledProcessError)
+def write_report(*, write: bool) -> None:
+    _ = sys.stdout.write(engine_report(BINARY, BASELINE, write=write))
+
+
 def printed(*, write: bool) -> int:
-    try:
-        _ = sys.stdout.write(engine_report(BINARY, BASELINE, write=write))
-    except (OSError, ValueError, CalledProcessError) as error:
-        _ = sys.stderr.write(f"engine-size: {error}\n")
+    result = write_report(write=write)
+    if isinstance(result, Err):
+        _ = sys.stderr.write(f"engine-size: {result.error}\n")
         return 1
     return 0
 

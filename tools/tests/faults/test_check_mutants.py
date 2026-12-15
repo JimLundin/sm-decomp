@@ -4,10 +4,16 @@ from os import fsdecode, utime
 from pathlib import Path, PurePosixPath
 from sys import executable
 from typing import Final
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableSequence,
+)
 from std.result import Err, Ok
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
@@ -20,6 +26,7 @@ from sm_tools.faults.core.check_mutants import (
     Fault,
     Manifest,
     Replay,
+    SourceKey,
     catalogue_rules,
     detected,
     rule_coverage,
@@ -110,7 +117,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
     fault = Fault(
         name="contact",
         responsibility="played",
-        file=PLAYED_RUNNER,
+        file=SourceKey(PLAYED_RUNNER),
         before="old",
         after="new",
         case="played steam 0 200",
@@ -119,7 +126,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
     placement = replace(fault, name="placement", rule="VentPlaced")
     unassigned = replace(fault, name="unassigned", rule=None)
 
-    def report(logs: Sequence[str]) -> FrozenList[str]:
+    def report(logs: ReadableSequence[str]) -> FrozenList[str]:
         return rule_coverage(
             ("PuffTouches", "PuffReach", "VentPlaced"),
             faults=(fault, placement, unassigned),
@@ -225,7 +232,7 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
     fault = Fault(
         name="zero",
         responsibility="audio",
-        file="source.rs",
+        file=SourceKey("source.rs"),
         before="before",
         after="after",
         case="audio/example",
@@ -249,7 +256,9 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
             "1": (1, outcome("difference", fault.case))
         }),
     )
-    build = Build(tree=tree, executable=binary, environment=FrozenOrderedDict())
+    build = Build(
+        tree=tree, executable=binary, environment=FrozenOrderedDict[str, str]()
+    )
     selectable = SelectableTree(
         build=build, frozen=capture(tree, listing=scratch_files)
     )
@@ -344,7 +353,7 @@ sys.exit(status)
 
 
 def finishing(
-    root: Path, status: int, rows: Sequence[object]
+    root: Path, status: int, rows: ReadableSequence[object]
 ) -> FrozenOrderedDict[str, str]:
     package = root / "crates/verify"
     metadata = FrozenOrderedDict.of({
@@ -433,7 +442,7 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
     fault = Fault(
         name="sample",
         responsibility="audio",
-        file="src/lib.rs",
+        file=SourceKey("src/lib.rs"),
         before="y",
         after="x",
         case="audio/case",
@@ -524,7 +533,7 @@ def test_synced_tree_rewrites_only_changed_files_and_drops_the_rest(
         tree=tree,
         files=FrozenOrderedDict.of({kept: b"kept\n", patched: b"fault 2\n"}),
     )
-    assert scratch_files(tree) == FrozenOrderedSet((
+    assert FrozenOrderedSet(scratch_files(tree)) == FrozenOrderedSet((
         tree / kept,
         tree / patched,
     ))
@@ -543,11 +552,11 @@ def failures(
     result: tuple[int, str],
     restored: tuple[int, str] | None = None,
     baseline: tuple[int, str] | None = None,
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     fault = Fault(
         name="zero",
         responsibility="audio",
-        file="source.rs",
+        file=SourceKey("source.rs"),
         before="before",
         after="after",
         case="audio/example",
@@ -561,11 +570,19 @@ def failures(
         tmp_path / "replay",
         calls=calls,
         fixture=ReplayFixture(
-            by_call=(baseline or healthy, result, restored or healthy)
+            by_call=FrozenList((
+                baseline or healthy,
+                result,
+                restored or healthy,
+            ))
         ),
     )
     return replay_selectable(
-        Build(tree=tree, executable=binary, environment=FrozenOrderedDict()),
+        Build(
+            tree=tree,
+            executable=binary,
+            environment=FrozenOrderedDict[str, str](),
+        ),
         faults=(fault,),
         frozen=capture(tree, listing=scratch_files),
         workers=1,
@@ -604,7 +621,7 @@ def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
             Fault(
                 name=f"fault{index}",
                 responsibility="audio",
-                file="source.rs",
+                file=SourceKey("source.rs"),
                 before="old",
                 after="new",
                 case="case",
@@ -628,13 +645,15 @@ def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
         *,
         inputs: FrozenInputs,
         loaded: Manifest,
-        use: Callable[[SelectableTree], FrozenList[str]],
-    ) -> FrozenList[str]:
+        use: Callable[[SelectableTree], OrderedSequence[str]],
+    ) -> OrderedSequence[str]:
         assert root == ROOT
         assert inputs == empty
         assert len(loaded.faults) == 7
         build = Build(
-            tree=tree, executable=binary, environment=FrozenOrderedDict()
+            tree=tree,
+            executable=binary,
+            environment=FrozenOrderedDict[str, str](),
         )
         return use(
             SelectableTree(
@@ -833,6 +852,27 @@ def test_manifest_validation_checks_anchors_without_building(
                 _ = check_mutants.run(("validate",), root=tmp_path)
 
 
+def test_manifest_keeps_each_spelling_of_the_same_source(
+    tmp_path: Path,
+) -> None:
+    fabricated_repository(tmp_path)
+    source = "crates/game/src/production.rs"
+    alternate = f"./{source}"
+    raw = (tmp_path / MANIFEST).read_text()
+    runtime_callers = f'[runtime_callers]\n"{alternate}" = ["first"]\n"{source}" = ["second"]\n'
+    original = fault_manifest(raw + runtime_callers)
+    aliased = fault_manifest(raw.replace(source, alternate) + runtime_callers)
+    assert FrozenList(original.callers.items()) == (
+        (alternate, FrozenList(("first",))),
+        (source, FrozenList(("second",))),
+    )
+    assert aliased.callers == original.callers
+    original_fault, *_ = original.faults
+    aliased_fault, *_ = aliased.faults
+    assert original_fault.file == source
+    assert aliased_fault.file == alternate
+
+
 def test_a_source_that_resolves_outside_its_owners_is_refused(
     tmp_path: Path,
 ) -> None:
@@ -925,7 +965,7 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     fault = Fault(
         name="stale",
         responsibility="played",
-        file=PLAYED_RUNNER,
+        file=SourceKey(PLAYED_RUNNER),
         before="controller.held",
         after="stale.held",
         case=case,
@@ -973,7 +1013,7 @@ def test_a_played_startup_result_other_than_a_data_failure_is_invalid() -> None:
     fault = Fault(
         name="stale",
         responsibility="played",
-        file=PLAYED_RUNNER,
+        file=SourceKey(PLAYED_RUNNER),
         before="controller.held",
         after="stale.held",
         case="played row-1 0 9",

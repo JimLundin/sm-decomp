@@ -1,9 +1,10 @@
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import ReadableSequence
 
 SEED_SOURCE_DATE: Final = 946684800
 BUILD_CONFIG: Final = FrozenOrderedSet((
@@ -79,7 +80,7 @@ SEED_BUILD: Final = FrozenList((
 ))
 
 
-def rewritten_in_place(parts: Sequence[str], *, suffix: str) -> bool:
+def rewritten_in_place(parts: ReadableSequence[str], *, suffix: str) -> bool:
     return FINGERPRINTS in parts or suffix == DEP_INFO
 
 
@@ -114,7 +115,7 @@ ISSUE: Final = "--issue"
 @final
 @record
 class Checkout:
-    path: str
+    path: Path
     branch: str | None
     head: str
 
@@ -130,15 +131,15 @@ class Lane:
     issues: FrozenList[int]
 
 
-def checkouts(listing: str) -> FrozenList[Checkout]:
-    return FrozenList(
+def checkouts(listing: str) -> Iterator[Checkout]:
+    return (
         checkout
         for record in listing.split("\0\0")[:-1]
         if (checkout := listed_checkout(record.split("\0"))) is not None
     )
 
 
-def field_value(fields: Sequence[str], *, prefix: str) -> str | None:
+def field_value(fields: ReadableSequence[str], *, prefix: str) -> str | None:
     return next(
         (
             field.removeprefix(prefix)
@@ -149,18 +150,18 @@ def field_value(fields: Sequence[str], *, prefix: str) -> str | None:
     )
 
 
-def listed_checkout(fields: Sequence[str]) -> Checkout | None:
+def listed_checkout(fields: ReadableSequence[str]) -> Checkout | None:
     path = field_value(fields, prefix="worktree ")
     if not path:
         return None
     return Checkout(
-        path=path,
+        path=Path(path),
         branch=field_value(fields, prefix="branch refs/heads/"),
         head=field_value(fields, prefix="HEAD ") or "",
     )
 
 
-def issue_number(pair: Sequence[str]) -> int | None:
+def issue_number(pair: ReadableSequence[str]) -> int | None:
     match pair:
         case [flag, value] if (
             flag == ISSUE and value.isascii() and value.isdecimal()
@@ -170,7 +171,7 @@ def issue_number(pair: Sequence[str]) -> int | None:
             return None
 
 
-def claims_of(flags: Sequence[str]) -> FrozenList[int] | None:
+def claims_of(flags: ReadableSequence[str]) -> FrozenList[int] | None:
     if FrozenList(flags) == (NO_ISSUE,):
         return FrozenList()
     if not flags or len(flags) % 2:
@@ -188,8 +189,8 @@ def claims_of(flags: Sequence[str]) -> FrozenList[int] | None:
     return FrozenList(FrozenOrderedSet(numbers))
 
 
-def recorded(text: str) -> FrozenList[int]:
-    return FrozenList(int(line) for line in text.split() if line.isdigit())
+def recorded(text: str) -> Iterator[int]:
+    return (int(line) for line in text.split() if line.isdigit())
 
 
 def claim_commands(number: int) -> FrozenList[FrozenList[str]]:
@@ -271,7 +272,7 @@ def short_of(free: int, *, builds: int, limits: Limits) -> str | None:
     return None
 
 
-def refusal(reason: str, *, builds: Sequence[BuildUsage]) -> str:
+def refusal(reason: str, *, builds: ReadableSequence[BuildUsage]) -> str:
     candidates = sorted(
         (build for build in builds if build.reclaimable is not None),
         key=reclaimable,
@@ -305,7 +306,7 @@ def status_row(lane: Lane, *, now: float, check_in: int) -> str:
         f"DIRTY: {lane.unpushed} commits origin lacks" if lane.unpushed else "",
     )
     owned = " ".join(f"#{number}" for number in lane.issues) or "no issue"
-    parts = (branch, owned, seen, *marks, lane.checkout.path)
+    parts = (branch, owned, seen, *marks, str(lane.checkout.path))
     return "  ".join(part for part in parts if part)
 
 

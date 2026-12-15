@@ -1,12 +1,11 @@
 import re
 from re import MULTILINE
 from typing import Final, final
-lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok
-lazy from std.collections import OrderedSet
+lazy from std.collections import OrderedSequence, OrderedSet, ReadableSequence
 
 DESCRIPTION: Final = (
     "Run the required ignored witnesses or one exact verification library test."
@@ -61,7 +60,7 @@ class Completion:
     lines: FrozenList[str]
 
 
-def required(names: Sequence[str]) -> Ok[FrozenList[str]] | Err[str]:
+def required(names: ReadableSequence[str]) -> Ok[FrozenList[str]] | Err[str]:
     if len(names) != len(FrozenOrderedSet(names)):
         return Err("duplicate required witness")
     return Ok(FrozenList(names))
@@ -89,8 +88,8 @@ def available(listing: str) -> Ok[FrozenOrderedSet[str]] | Err[str]:
 
 
 def missing(
-    names: Sequence[str], tests: OrderedSet[str], *, selected: bool
-) -> FrozenList[str]:
+    names: ReadableSequence[str], tests: OrderedSet[str], *, selected: bool
+) -> OrderedSequence[str]:
     label = "MISSING TEST" if selected else "MISSING REQUIRED WITNESS"
     return FrozenList(f"{label} {name}" for name in names if name not in tests)
 
@@ -138,12 +137,12 @@ def verdict_without_output(
     )
 
 
-def passed(results: Sequence[bool], *, selected: bool) -> str:
+def passed(results: ReadableSequence[bool], *, selected: bool) -> str:
     label = "Selected tests" if selected else "Required witnesses"
     return f"{label} passed: {sum(results)}/{len(results)}"
 
 
-def failures(log: Sequence[str]) -> FrozenList[str]:
+def failures(log: ReadableSequence[str]) -> OrderedSequence[str]:
     return FrozenList(
         line
         for line in log

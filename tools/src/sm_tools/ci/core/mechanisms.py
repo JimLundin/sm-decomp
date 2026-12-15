@@ -1,11 +1,16 @@
 import re
 from itertools import accumulate, islice, takewhile
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import OrderedSet
+lazy from std.collections import (
+    OrderedSequence,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 LIST: Final = "docs/cleanroom/MECHANISMS.md"
 SPECS: Final = "docs/behaviours/"
@@ -51,7 +56,7 @@ class Fenced:
     outside: bool
 
 
-def row_module(line: str, *, crates: Sequence[str]) -> str | None:
+def row_module(line: str, *, crates: ReadableSequence[str]) -> str | None:
     if not line.startswith("|"):
         return None
     first, _, _ = line.removeprefix("|").partition("|")
@@ -63,7 +68,7 @@ def row_module(line: str, *, crates: Sequence[str]) -> str | None:
     return None
 
 
-def _sectioned(line: str, *, previous: Sectioned) -> Sectioned:
+def _sectioned(previous: Sectioned, line: str) -> Sectioned:
     if line.startswith("## "):
         return Sectioned(heading=line.rstrip(), line=line)
     return Sectioned(heading=previous.heading, line=line)
@@ -72,7 +77,7 @@ def _sectioned(line: str, *, previous: Sectioned) -> Sectioned:
 def sectioned(text: str) -> Iterator[Sectioned]:
     placed = accumulate(
         text.splitlines(),
-        lambda previous, line: _sectioned(line, previous=previous),
+        _sectioned,
         initial=Sectioned(heading=None, line=""),
     )
     return (
@@ -82,9 +87,9 @@ def sectioned(text: str) -> Iterator[Sectioned]:
     )
 
 
-def rows(text: str, *, heading: str) -> FrozenList[str]:
+def rows(text: str, *, heading: str) -> Iterator[str]:
     crates = AREA_CRATES if heading == AREA else CRATES
-    return FrozenList(
+    return (
         name
         for placed in sectioned(text)
         if placed.heading == heading
@@ -94,9 +99,9 @@ def rows(text: str, *, heading: str) -> FrozenList[str]:
 
 def listed(text: str) -> Listed:
     return Listed(
-        shared=rows(text, heading=SHARED),
-        domain=rows(text, heading=DOMAIN),
-        area=rows(text, heading=AREA),
+        shared=FrozenList(rows(text, heading=SHARED)),
+        domain=FrozenList(rows(text, heading=DOMAIN)),
+        area=FrozenList(rows(text, heading=AREA)),
     )
 
 
@@ -128,7 +133,7 @@ def closes(fence: Fence, *, marker: Fence | None, trimmed: str) -> bool:
     )
 
 
-def _fenced(line: str, *, previous: Fenced) -> Fenced:
+def _fenced(previous: Fenced, line: str) -> Fenced:
     trimmed = line.strip()
     marker = fence_marker(trimmed)
     match previous.fence:
@@ -143,7 +148,7 @@ def _fenced(line: str, *, previous: Fenced) -> Fenced:
 def outside_fences(spec: str) -> Iterator[str]:
     fenced = accumulate(
         spec.splitlines(),
-        lambda previous, line: _fenced(line, previous=previous),
+        _fenced,
         initial=Fenced(fence=None, line="", outside=False),
     )
     return (placed.line for placed in fenced if placed.outside)
@@ -153,7 +158,7 @@ def _in_header(line: str) -> bool:
     return not line.startswith("##") or line.rstrip() == HEADER
 
 
-def declarations(spec: str) -> FrozenList[str]:
+def declarations(spec: str) -> OrderedSequence[str]:
     return FrozenList(
         line.removeprefix(LABEL).strip()
         for line in takewhile(_in_header, outside_fences(spec))
@@ -173,19 +178,19 @@ def unquoted(token: str) -> str:
 
 def spec_findings(
     path: str, *, spec: str, shared: OrderedSet[str]
-) -> FrozenList[str]:
+) -> Iterator[str]:
     values = declarations(spec)
     if not values:
-        return FrozenList((
+        return iter((
             f"mechanisms: {path}: add a `{LABEL}` line to the header with the shared mechanisms from {LIST}, or write `{LABEL} none`",
         ))
     value, *more = values
     if more:
-        return FrozenList((
+        return iter((
             f"mechanisms: {path}: use one `{LABEL}` line with the shared mechanisms from {LIST}",
         ))
     tokens = () if value == "none" else value.split(",")
-    return FrozenList(
+    return (
         f"mechanisms: {path}: `{LABEL}` item {quoted(token)} must name a shared mechanism from {LIST}"
         for token in (item.strip() for item in tokens)
         if unquoted(token) not in shared
@@ -197,7 +202,7 @@ def findings(
     *,
     text: str,
     at_base: str | None,
-    specs: Mapping[str, str],
+    specs: ReadableMapping[str, str],
 ) -> FrozenList[str]:
     rows = listed(text)
     modules = FrozenOrderedSet(sorted(declared))

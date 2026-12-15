@@ -5,12 +5,12 @@ from os import environ, getpid, link, pathsep
 from shutil import which
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import ReadableMapping, ReadableSequence
 
 from sm_tools.lane.core.worktree import ADD_LOCK
 from sm_tools.lane.shell import worktree
@@ -121,7 +121,7 @@ class Fixture:
         return done.stdout.decode().strip()
 
     def run(
-        self, *arguments: str, environment: Mapping[str, str] = NOTHING
+        self, *arguments: str, environment: ReadableMapping[str, str] = NOTHING
     ) -> Ran:
         done = output(
             executable,
@@ -129,7 +129,7 @@ class Fixture:
             WORKTREE,
             *arguments,
             cwd=self.repo,
-            env=self.environment | FrozenOrderedDict.of(environment),
+            env=self.environment | FrozenOrderedDict(environment.items()),
         )
         return Ran(
             status=done.returncode,
@@ -149,8 +149,8 @@ class Fixture:
         self,
         lane: str,
         base: str,
-        environment: Mapping[str, str] = NOTHING,
-        flags: Sequence[str] = NO_ISSUE,
+        environment: ReadableMapping[str, str] = NOTHING,
+        flags: ReadableSequence[str] = NO_ISSUE,
     ) -> str:
         ran = self.run(
             "add",
@@ -255,7 +255,7 @@ def fixture(tmp_path: Path) -> Fixture:
 
 
 def check_lane(
-    fixture: Fixture, lane: str, environment: Mapping[str, str]
+    fixture: Fixture, lane: str, environment: ReadableMapping[str, str]
 ) -> None:
     (fixture.seed / "target/.seeded").touch()
     assert f"{lane} the build" in fixture.add(lane, "main", environment)
@@ -694,7 +694,7 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
     )),
 )
 def test_add_takes_its_issues_or_no_issue(
-    fixture: Fixture, flags: Sequence[str]
+    fixture: Fixture, flags: ReadableSequence[str]
 ) -> None:
     ran = fixture.run("add", "bad", str(fixture.tmp / "bad"), "main", *flags)
     assert ran.status == 2, ran.text
@@ -852,7 +852,9 @@ def test_an_unowned_python_add_still_checks_the_cap(fixture: Fixture) -> None:
     assert not fixture.gh_calls
 
 
-def pinned_checkout(full: Path, *, environment: Mapping[str, str]) -> str:
+def pinned_checkout(
+    full: Path, *, environment: ReadableMapping[str, str]
+) -> str:
     full.mkdir()
     _ = output("git", "init", "-q", cwd=full, env=environment, check=True)
     (full / "checks").mkdir()

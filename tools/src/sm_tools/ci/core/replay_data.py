@@ -1,11 +1,11 @@
 from hashlib import sha256
 from pathlib import PurePath, PurePosixPath
-from typing import Final, final
-lazy from collections.abc import Sequence
+from typing import Final, NewType, final
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result
+lazy from std.collections import ReadableSequence
 
 ASSET: Final = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
 ASSET_SHA256: Final = (
@@ -74,16 +74,19 @@ RECEIPTS: Final = FrozenList((
 ROW_INDEX: Final = "lean.txt"
 
 
+ManifestDigest = NewType("ManifestDigest", str)
+
+
 @final
 @record
 class Pins:
     rom: str = ROM_SHA256
     asset: str = ASSET_SHA256
     cache: str = CACHE_FORMAT
-    files: str | None = None
+    files: ManifestDigest | None = None
 
 
-PINS: Final = Pins(files=FILE_MANIFEST_SHA256)
+PINS: Final = Pins(files=ManifestDigest(FILE_MANIFEST_SHA256))
 
 
 def passphrase(image: bytes, pin: str) -> Result[str, None]:
@@ -132,7 +135,7 @@ def asset_name(plain_digest: str) -> str:
     return f"replay-data-{plain_digest[:16]}.tar.xz.enc"
 
 
-def manifest(entries: Sequence[tuple[PurePosixPath, str]]) -> str:
+def manifest(entries: ReadableSequence[tuple[PurePosixPath, str]]) -> str:
     return "".join(
         f"{digest}  {path.as_posix()}\n" for path, digest in sorted(entries)
     )
@@ -167,7 +170,7 @@ def asset_refusal(asset: str, digest: str, *, pin: str) -> str | None:
     return None
 
 
-def other_format(heads: Sequence[str], pin: str) -> str | None:
+def other_format(heads: ReadableSequence[str], pin: str) -> str | None:
     if any(head != pin for head in heads):
         return f"the replay data's record cache is not in the format {pin!r}"
     return None

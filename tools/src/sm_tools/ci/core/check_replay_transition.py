@@ -1,12 +1,18 @@
 from itertools import chain
-from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+from pathlib import PurePosixPath
+from typing import Final, NewType, final
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
+lazy from std.collections import (
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 
-lazy from sm_tools.repository.core.data import BaselineCase
+lazy from sm_tools.repository.core.data import BaselineCase, ReplayCaseId
 
 DESCRIPTION: Final = (
     "Check the historical claim ledger, without executing any game or replay."
@@ -21,7 +27,9 @@ DISPOSITIONS: Final = FrozenOrderedSet((
 WITNESSED: Final = FrozenOrderedSet(("preserved", "replaced"))
 LOSSY: Final = FrozenOrderedSet(("retired", "unsupported"))
 
-type Key = tuple[str, str]
+DevelopmentCheckId = NewType("DevelopmentCheckId", str)
+
+type Key = tuple[PurePosixPath, str]
 type Atom = tuple[str, FrozenList[int]]
 type Entry = tuple[str, FrozenList[int]]
 type Position = tuple[int, int]
@@ -38,7 +46,7 @@ class Outcome:
 @final
 @record
 class Snapshot:
-    path: str
+    path: PurePosixPath
     digest: str
     actual_digest: str
     noncomment_lines: int
@@ -75,15 +83,15 @@ class Disposition:
     claim: HistoricalClaim
     kind: str
     reason: str
-    witnesses: FrozenList[str]
+    witnesses: FrozenList[ReplayCaseId]
     losses: FrozenList[str]
-    checks: FrozenList[str]
+    checks: FrozenList[DevelopmentCheckId]
 
 
 @final
 @record
 class DevelopmentCheck:
-    id: str
+    id: DevelopmentCheckId
     status: str
 
 
@@ -106,7 +114,7 @@ def held(identity: str, *, holds: bool) -> Check:
 
 
 def first_positions[K, P](
-    positioned: Sequence[tuple[K, P]],
+    positioned: OrderedSequence[tuple[K, P]],
 ) -> FrozenOrderedDict[K, P]:
     return FrozenOrderedDict(reversed(positioned))
 
@@ -121,7 +129,7 @@ def positioned_keys(prior: PriorClaims) -> Iterator[tuple[Key, Position]]:
 
 
 def snapshot_checks(
-    snapshot: Snapshot, *, number: int, first: Mapping[Key, Position]
+    snapshot: Snapshot, *, number: int, first: ReadableMapping[Key, Position]
 ) -> Iterator[Check]:
     path = snapshot.path
     yield held(
@@ -146,7 +154,7 @@ def prior_checks(prior: PriorClaims) -> Iterator[Check]:
     for order, requirement in enumerate(prior.requirements):
         key = requirement.claim.key
         yield held(
-            f"duplicate explicit requirement: {'/'.join(key)}",
+            f"duplicate explicit requirement: {'/'.join(map(str, key))}",
             holds=first.get(key) == (after, order),
         )
         yield held(
@@ -176,8 +184,8 @@ def claim_checks(
     claim: Disposition,
     *,
     label: str,
-    floors: Mapping[str, BaselineCase],
-    internal: Mapping[str, DevelopmentCheck],
+    floors: ReadableMapping[ReplayCaseId, BaselineCase],
+    internal: ReadableMapping[DevelopmentCheckId, DevelopmentCheck],
 ) -> Iterator[Check]:
     disposition = claim.kind
     yield held(
@@ -212,7 +220,10 @@ def passing_behaviour(case: BaselineCase | None) -> bool:
 
 
 def witnessed_checks(
-    witnesses: Sequence[str], *, label: str, floors: Mapping[str, BaselineCase]
+    witnesses: ReadableSequence[ReplayCaseId],
+    *,
+    label: str,
+    floors: ReadableMapping[ReplayCaseId, BaselineCase],
 ) -> Iterator[Check]:
     yield held(f"replacement without witness: {label}", holds=bool(witnesses))
     yield held(
@@ -224,7 +235,10 @@ def witnessed_checks(
 
 
 def internal_checks(
-    claim: Disposition, *, label: str, internal: Mapping[str, DevelopmentCheck]
+    claim: Disposition,
+    *,
+    label: str,
+    internal: ReadableMapping[DevelopmentCheckId, DevelopmentCheck],
 ) -> Iterator[Check]:
     _, identity = claim.claim.key
     yield held(
@@ -248,7 +262,7 @@ def transition_checks(
     prior: PriorClaims,
     *,
     transition: Transition,
-    baseline: Sequence[BaselineCase],
+    baseline: ReadableSequence[BaselineCase],
 ) -> Iterator[Check]:
     yield held("historical source", holds=transition.source == prior.source)
     yield from prior_checks(prior)
@@ -267,7 +281,7 @@ def transition_checks(
     )
     for number, claim in enumerate(transition.claims):
         key = claim.claim.key
-        label = "/".join(key)
+        label = "/".join(map(str, key))
         yield held(
             f"unknown or duplicate claim: {label}",
             holds=key in atoms and first.get(key) == number,
@@ -286,7 +300,7 @@ def validate(
     prior: PriorClaims,
     transition: Transition,
     *,
-    baseline: Sequence[BaselineCase],
+    baseline: ReadableSequence[BaselineCase],
 ) -> Result[int, InvalidTransition]:
     failure = next(
         (

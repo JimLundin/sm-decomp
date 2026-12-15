@@ -1,8 +1,9 @@
 import re
 from itertools import accumulate
+from pathlib import PurePosixPath
 from re import MULTILINE
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import (
     FrozenList,
@@ -11,6 +12,11 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import record
+lazy from std.collections import (
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+)
 
 from sm_tools.repository.core.markdown import link_only, parse
 
@@ -23,7 +29,7 @@ SECTION: Final = re.compile(r"^diff --git ", MULTILINE)
 @final
 @record
 class Added:
-    path: str
+    path: PurePosixPath
     number: int
     line: str
 
@@ -67,9 +73,9 @@ def numbered(previous: Numbered, line: str) -> Numbered:
     return Numbered(line=line, number=following(previous))
 
 
-def file_lines(section: str) -> FrozenList[Added]:
+def file_lines(section: str) -> Iterator[Added]:
     header, _, body = section.partition("\n@@")
-    path = next(
+    name = next(
         (
             line.removeprefix("+++ b/")
             for line in header.splitlines()
@@ -77,7 +83,8 @@ def file_lines(section: str) -> FrozenList[Added]:
         ),
         "",
     )
-    return FrozenList(
+    path = PurePosixPath(name)
+    return (
         Added(path=path, number=found.number, line=found.line[1:])
         for found in accumulate(
             f"@@{body}".splitlines(),
@@ -88,14 +95,16 @@ def file_lines(section: str) -> FrozenList[Added]:
     )
 
 
-def added_lines(diff: str) -> FrozenList[Added]:
-    return FrozenList(
+def added_lines(diff: str) -> Iterator[Added]:
+    return (
         line for section in SECTION.split(diff) for line in file_lines(section)
     )
 
 
-def changed_numbers(diff: str) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
-    added = added_lines(diff)
+def changed_numbers(
+    diff: str,
+) -> OrderedMapping[PurePosixPath, FrozenOrderedSet[int]]:
+    added = FrozenList(added_lines(diff))
     return FrozenOrderedDict(
         (
             path,
@@ -108,11 +117,11 @@ def changed_numbers(diff: str) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
 
 
 def doc_findings(
-    text: str, *, path: str, numbers: OrderedSet[int]
-) -> FrozenList[str]:
+    text: str, *, path: PurePosixPath, numbers: OrderedSet[int]
+) -> Iterator[str]:
     document = parse(text)
     non_prose = document.non_prose_lines()
-    return FrozenList(
+    return (
         finding
         for number, line in enumerate(document.lines, 1)
         if number in numbers
@@ -126,17 +135,17 @@ def all_lines(text: str) -> FrozenOrderedSet[int]:
     return FrozenOrderedSet(range(1, len(text.splitlines()) + 1))
 
 
-def reported(found: Sequence[str]) -> FrozenList[str]:
-    return FrozenList(f"prereview: {finding}" for finding in found)
+def reported(found: Iterable[str]) -> Iterator[str]:
+    return (f"prereview: {finding}" for finding in found)
 
 
-def finding_status(found: Sequence[str]) -> int:
+def finding_status(found: OrderedSequence[str]) -> int:
     return 1 if found else 0
 
 
 def changed_docs(
-    diff: str, *, untracked: Mapping[str, str]
-) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
+    diff: str, *, untracked: ReadableMapping[PurePosixPath, str]
+) -> OrderedMapping[PurePosixPath, FrozenOrderedSet[int]]:
     return FrozenOrderedDict.of({
         **changed_numbers(diff),
         **{path: all_lines(text) for path, text in untracked.items()},

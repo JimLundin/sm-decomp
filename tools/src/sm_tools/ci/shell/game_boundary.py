@@ -4,7 +4,7 @@ lazy from pathlib import Path
 
 from std.collections import FrozenOrderedDict
 from std.record import record
-lazy from std.collections import FrozenList
+lazy from std.collections import FrozenList, OrderedMapping
 
 from sm_tools.ci.core import game_boundary
 from sm_tools.ci.shell.game_source import added, command, printed, working_files
@@ -20,13 +20,13 @@ class Module:
 
 def parsed(
     text: str | bytes, *, source: str = game_boundary.LEDGER
-) -> FrozenOrderedDict[str, int]:
+) -> OrderedMapping[str, int]:
     found = toml_bytes(text, schema=dict[str, Module])
     modules = decoded(found, source, refusal=SystemExit)
     return FrozenOrderedDict((p, m.decisions) for p, m in modules.items())
 
 
-def found(root: Path) -> FrozenOrderedDict[str, FrozenList[int]]:
+def found(root: Path) -> OrderedMapping[str, FrozenList[int]]:
     return FrozenOrderedDict(
         (path, game_boundary.decisions(text))
         for path, text in working_files(root).items()

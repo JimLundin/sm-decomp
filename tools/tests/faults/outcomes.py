@@ -1,9 +1,12 @@
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+)
 from std.record import record
 
 
@@ -38,7 +41,7 @@ def bare_refusal(error: ValueError) -> bool:
 @final
 @record
 class ReplayFixture:
-    by_call: Sequence[tuple[int, str]] = ()
+    by_call: FrozenList[tuple[int, str]] = FrozenList()
     wait_for_last: bool = False
     edit: tuple[int, Path] | None = None
 
@@ -52,7 +55,7 @@ def replay_bin(
     *,
     calls: Path,
     default: tuple[int, str] = (0, ""),
-    by_selector: Mapping[str, tuple[int, str]] = NO_SELECTORS,
+    by_selector: ReadableMapping[str, tuple[int, str]] = NO_SELECTORS,
     fixture: ReplayFixture = DEFAULT_FIXTURE,
 ) -> Path:
     change_at, changed = fixture.edit or (0, Path())

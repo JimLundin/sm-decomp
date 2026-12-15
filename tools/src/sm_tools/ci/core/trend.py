@@ -1,11 +1,11 @@
 import re
 from itertools import dropwhile, starmap
 from typing import Final, final
-lazy from collections.abc import Sequence
 lazy from re import Match
 
 from std.collections import FrozenList
 from std.record import record
+lazy from std.collections import ReadableSequence
 
 FIGURES: Final = "figures"
 LINE: Final = re.compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")
@@ -67,7 +67,7 @@ def _unmeasured(point: Point) -> bool:
     return point.figures is None
 
 
-def since_first_measured(points: Sequence[Point]) -> FrozenList[Point]:
+def since_first_measured(points: ReadableSequence[Point]) -> FrozenList[Point]:
     return FrozenList(dropwhile(_unmeasured, points))
 
 
@@ -77,7 +77,7 @@ def _level(value: int, low: int, *, high: int) -> str:
     return LEVELS[step : step + 1]
 
 
-def sparkline(values: Sequence[int | None]) -> str:
+def sparkline(values: ReadableSequence[int | None]) -> str:
     known = FrozenList(value for value in values if value is not None)
     if not known:
         return GAP * len(values)
@@ -100,7 +100,7 @@ def _decisions(figures: Figures | None) -> int | None:
     return figures.decisions if figures is not None else None
 
 
-def _row(name: str, values: Sequence[int | None]) -> str:
+def _row(name: str, values: ReadableSequence[int | None]) -> str:
     known = FrozenList(value for value in values if value is not None)
     first = next(iter(known))
     latest = next(reversed(known))
@@ -110,7 +110,7 @@ def _row(name: str, values: Sequence[int | None]) -> str:
     )
 
 
-def trend_markdown(points: Sequence[Point]) -> str:
+def trend_markdown(points: ReadableSequence[Point]) -> str:
     shown = since_first_measured(points)[-TREND_COMMITS:]
     if not shown:
         return NO_FIGURES

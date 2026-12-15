@@ -1,8 +1,9 @@
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterator
 
 import pytest
 from std.collections import FrozenList
+lazy from std.collections import OrderedSequence, ReadableSequence
 
 from sm_tools.ci.core.codebase import (
     MOVIE_CELLS,
@@ -34,7 +35,7 @@ from sm_tools.shell.checkout import ROOT
 lazy from sm_tools.repository.core.data import FrameSpan
 
 
-def held(*runs: tuple[int, int]) -> FrozenList[FrameSpan]:
+def held(*runs: tuple[int, int]) -> OrderedSequence[FrameSpan]:
     return FrozenList(
         (seed + 1, seed + frames) for seed, frames in runs if frames
     )
@@ -128,7 +129,9 @@ def from_power_on(frames: int) -> PlayedRun:
     )
 
 
-def table(runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()) -> str:
+def table(
+    runs: ReadableSequence[PlayedRun], admitted: ReadableSequence[Admitted] = ()
+) -> str:
     return stretch_table(
         measure(
             Milestone(name="M", movie="any", ends="any:1"),
@@ -181,7 +184,7 @@ def test_a_stretch_is_drawn_where_it_lies_in_the_movie() -> None:
     )
 
 
-def _counted(cells: Sequence[str]) -> FrozenList[str]:
+def _counted(cells: ReadableSequence[str]) -> FrozenList[str]:
     match FrozenList(cell.strip() for cell in cells):
         case [_, _, _, power_on, *held, _, _]:
             _, _, frames = power_on.rpartition("<br>")
@@ -191,9 +194,9 @@ def _counted(cells: Sequence[str]) -> FrozenList[str]:
 
 
 def counts(
-    runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()
-) -> FrozenList[FrozenList[str]]:
-    return FrozenList(
+    runs: ReadableSequence[PlayedRun], admitted: ReadableSequence[Admitted] = ()
+) -> Iterator[FrozenList[str]]:
+    return (
         _counted(row.split("|"))
         for row in table(runs, admitted).splitlines()
         if "/issues/" in row
@@ -222,7 +225,7 @@ def test_each_stretch_counts_overlapping_runs_once_from_any_seed() -> None:
             power_on=False,
         ),
     ))
-    assert counts(runs) == (
+    assert FrozenList(counts(runs)) == (
         (*("50 / 100 (50.0%)",) * 3, "0 / 100 (0.0%)"),
         ("0 / 200 (0.0%)", *("180 / 200 (90.0%)",) * 2, "0 / 200 (0.0%)"),
         ("0 / 100 (0.0%)", *("20 / 100 (20.0%)",) * 2, "0 / 100 (0.0%)"),
@@ -255,7 +258,7 @@ def test_a_stretch_held_with_borrowed_inputs_is_counted_apart() -> None:
     )),
 )
 def test_the_stretches_cover_the_milestone_back_to_back(
-    stretches: Sequence[Stretch], total: int, why: str
+    stretches: ReadableSequence[Stretch], total: int, why: str
 ) -> None:
     assert why in (stretch_gap(stretches, total=total) or "")
 
@@ -269,7 +272,9 @@ def test_the_committed_stretches_render_without_cargo() -> None:
     assert table.count("/issues/") == len(progress.stretches)
 
 
-def frontier(runs: Sequence[PlayedRun], admitted: Sequence[Admitted]) -> str:
+def frontier(
+    runs: ReadableSequence[PlayedRun], admitted: ReadableSequence[Admitted]
+) -> str:
     progress = measure(
         Milestone(name="Through Ceres", movie="any", ends="any:1"),
         total=400,
@@ -380,7 +385,7 @@ def test_the_committed_headline_names_the_milestone_and_its_borrowing() -> None:
 
 
 def timeline(
-    runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()
+    runs: ReadableSequence[PlayedRun], admitted: ReadableSequence[Admitted] = ()
 ) -> str:
     progress = measure(
         Milestone(name="M", movie="any", ends="any:1"),
@@ -403,8 +408,8 @@ def seeded(seed: int, frames: int) -> PlayedRun:
     )
 
 
-def spans(page: str) -> FrozenList[str]:
-    return FrozenList(
+def spans(page: str) -> Iterator[str]:
+    return (
         span
         for _, span, *_ in (
             row.split("`") for row in page.splitlines() if "/issues/" in row
@@ -414,7 +419,7 @@ def spans(page: str) -> FrozenList[str]:
 
 def test_each_run_is_a_span_from_its_seed_with_its_stop_marked() -> None:
     page = timeline(FrozenList((seeded(300, 50), stopped(151))))
-    assert spans(page) == (
+    assert FrozenList(spans(page)) == (
         "█" * 15 + "┃" + "·" * 24,
         "·" * 30 + "█" * 5 + "·" * 5,
     )
@@ -438,7 +443,7 @@ def test_a_span_held_with_borrowed_inputs_is_drawn_apart_and_lists_them() -> (
     page = timeline(
         FrozenList((seeded(300, 50),)), FrozenList((LAG, quoted, MASKED))
     )
-    assert spans(page) == ("·" * 30 + "▒" * 5 + "·" * 5,)
+    assert FrozenList(spans(page)) == ("·" * 30 + "▒" * 5 + "·" * 5,)
     issues = "https://github.com/JimLundin/sm-decomp/issues"
     hover = (
         "chain from the seed at frame 300: frames 301 to 350, holds every "

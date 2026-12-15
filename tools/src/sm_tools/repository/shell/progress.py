@@ -2,6 +2,7 @@ from typing import Final
 lazy from pathlib import Path
 
 from std.collections import FrozenList
+lazy from std.collections import OrderedSequence
 
 from sm_tools.repository.core.progress import (
     by_tag,
@@ -105,9 +106,9 @@ def read_admitted(root: Path) -> FrozenList[Admitted]:
     return admitted
 
 
-def read_owned(root: Path) -> FrozenList[Owned]:
+def read_owned(root: Path) -> OrderedSequence[Owned]:
     return owned(read_admitted(root))
 
 
-def read_by_tag(root: Path) -> FrozenList[Tagged]:
+def read_by_tag(root: Path) -> OrderedSequence[Tagged]:
     return by_tag(read_admitted(root))

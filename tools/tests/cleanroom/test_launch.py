@@ -1,8 +1,8 @@
 from pathlib import Path
 from sys import executable
 from typing import Final, TypedDict
-lazy from collections.abc import Mapping, Sequence
 
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.decode import decoded_json, decoded_toml
 from std.schema import JsonValue
 
@@ -15,11 +15,11 @@ from sm_tools.shell.process import output
 
 WORKTREE: Final = Path("/lanes/world-doors-r2")
 
-type Section = Mapping[str, JsonValue]
+type Section = FrozenOrderedDict[str, JsonValue]
 
 
 class Permissions(TypedDict, extra_items=JsonValue):
-    deny: Sequence[str]
+    deny: FrozenList[str]
 
 
 class Written(TypedDict, extra_items=JsonValue):
@@ -33,7 +33,7 @@ def written(role: Role) -> bytes:
     return settings(confined, role, worktree=WORKTREE)
 
 
-def denied(role: Role) -> Sequence[str]:
+def denied(role: Role) -> ReadableSequence[str]:
     match found := decoded(
         decoded_json(written(role).decode(), Written), "settings"
     ):
@@ -77,7 +77,7 @@ def test_both_roles_lose_the_web_and_the_git_history() -> None:
 def test_the_sandbox_holds_the_denies_for_every_command() -> None:
     text = written(Role.IMPLEMENTER).decode()
     match found := decoded(
-        decoded_json(text, Mapping[str, Section]), "settings"
+        decoded_json(text, FrozenOrderedDict[str, Section]), "settings"
     ):
         case {
             "permissions": {

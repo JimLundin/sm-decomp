@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from sys import executable
 from typing import Final
 lazy from pathlib import Path
@@ -55,10 +56,10 @@ def test_only_added_lines_are_read_with_their_new_numbers() -> None:
         "diff --git a/d.md b/d.md\n--- a/d.md\n+++ b/d.md\n@@ -3,0 +4,2 @@\n"
         "+four\n+five\n@@ -9 +11 @@\n-old\n+eleven\n"
     )
-    assert added_lines(diff) == (
-        Added(path="d.md", number=4, line="four"),
-        Added(path="d.md", number=5, line="five"),
-        Added(path="d.md", number=11, line="eleven"),
+    assert FrozenList(added_lines(diff)) == (
+        Added(path=PurePosixPath("d.md"), number=4, line="four"),
+        Added(path=PurePosixPath("d.md"), number=5, line="five"),
+        Added(path=PurePosixPath("d.md"), number=11, line="eleven"),
     )
 
 
@@ -68,9 +69,11 @@ def test_an_added_line_that_looks_like_a_header_is_an_added_line() -> None:
         "-old\n+new\n++++ looks like a header\ndiff --git a/gone.rs b/gone.rs\n"
         "--- a/gone.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n"
     )
-    assert added_lines(diff) == (
-        Added(path="a.rs", number=3, line="new"),
-        Added(path="a.rs", number=4, line="+++ looks like a header"),
+    assert FrozenList(added_lines(diff)) == (
+        Added(path=PurePosixPath("a.rs"), number=3, line="new"),
+        Added(
+            path=PurePosixPath("a.rs"), number=4, line="+++ looks like a header"
+        ),
     )
 
 

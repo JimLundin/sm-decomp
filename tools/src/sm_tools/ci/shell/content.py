@@ -2,10 +2,10 @@ import sys
 from argparse import ArgumentParser
 from os import environ
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import ReadableMapping, ReadableSequence
 
 from sm_tools.ci.core.replay_data import no_rom
 from sm_tools.ci.shell.replay_data import check_cache
@@ -35,8 +35,10 @@ NEXTEST: Final = (
 )
 
 
-def content_job(root: Path, environment: Mapping[str, str]) -> Job:
-    def tests(_built: Mapping[BuildRequest, Path], _scratch: Path) -> JobResult:
+def content_job(root: Path, environment: ReadableMapping[str, str]) -> Job:
+    def tests(
+        _built: ReadableMapping[BuildRequest, Path], _scratch: Path
+    ) -> JobResult:
         done = output(
             *NEXTEST, cwd=str(root), env=environment, capture_stderr=False
         )
@@ -46,14 +48,16 @@ def content_job(root: Path, environment: Mapping[str, str]) -> Job:
 
 
 def run(
-    args: Sequence[str], *, environment: Mapping[str, str] = environ
+    args: ReadableSequence[str],
+    *,
+    environment: ReadableMapping[str, str] = environ,
 ) -> int:
     parser = ArgumentParser(
         prog="run content",
         description="Run the content tests with pinned replay data.",
     )
     _ = parser.parse_args(args)
-    settings = FrozenOrderedDict.of(environment)
+    settings = FrozenOrderedDict(environment.items())
     cache = settings.get("SM_CACHE")
     if status := check_cache(cache, ROOT):
         return status

@@ -2,11 +2,18 @@ from hashlib import sha256
 from json import dumps
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable
 lazy from pathlib import Path
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.decode import decoded_json
 from std.record import record
 from std.result import Err, Ok
@@ -15,6 +22,7 @@ from sm_tools.core import engine_runner
 from sm_tools.core.engine_runner import (
     BuildContext,
     BuildRequest,
+    CargoPackageId,
     CargoTarget,
     Result,
     Unselected,
@@ -32,7 +40,7 @@ from sm_tools.shell.engine_runner import (
 )
 from tests.receipts import saved_receipt
 
-type JobRun = Callable[[Mapping[BuildRequest, Path], Path], JobResult]
+type JobRun = Callable[[ReadableMapping[BuildRequest, Path], Path], JobResult]
 
 CARGO_PRELUDE: Final = f"""#!{executable}
 import json, os, sys
@@ -52,9 +60,13 @@ with Path(__file__).with_name("calls.jsonl").open("a") as calls:
 @final
 @record
 class CargoCall:
-    command: Sequence[str]
+    command: FrozenList[str]
     cwd: str
-    environment: Mapping[str, str]
+    environment: FrozenOrderedDict[str, str]
+
+
+def quiet(_message: str) -> None:
+    pass
 
 
 def fake_cargo(
@@ -74,7 +86,7 @@ def cargo_call(line: str) -> CargoCall:
     return decoded(decoded_json(line, CargoCall), "cargo call")
 
 
-def cargo_calls(cargo: Path) -> FrozenList[CargoCall]:
+def cargo_calls(cargo: Path) -> OrderedSequence[CargoCall]:
     log = cargo.with_name("calls.jsonl")
     return FrozenList(
         cargo_call(line)
@@ -135,7 +147,10 @@ def written_lines(path: Path) -> FrozenList[str]:
 
 def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
     wanted = CargoTarget(
-        package_id="example#1", name="vectors", kind="test", test=True
+        package_id=CargoPackageId("example#1"),
+        name="vectors",
+        kind="test",
+        test=True,
     )
     report = messages(
         "\n".join((
@@ -155,14 +170,19 @@ def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
     assert engine_runner.executable(
         report,
         CargoTarget(
-            package_id="absent", name="vectors", kind="test", test=True
+            package_id=CargoPackageId("absent"),
+            name="vectors",
+            kind="test",
+            test=True,
         ),
     ) == Err(Unselected(target="vectors", found=0))
 
 
 def pinned_job(built: Path, scratches: Path) -> JobRun:
 
-    def run(paths: Mapping[BuildRequest, Path], scratch: Path) -> JobResult:
+    def run(
+        paths: ReadableMapping[BuildRequest, Path], scratch: Path
+    ) -> JobResult:
         (saved,) = paths.values()
         assert saved != built
         assert saved.read_bytes() == b"executable"
@@ -200,7 +220,10 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
         BuildRequest(
             context=context,
             target=CargoTarget(
-                package_id=package, name="vectors", kind="test", test=True
+                package_id=CargoPackageId(package),
+                name="vectors",
+                kind="test",
+                test=True,
             ),
         )
         for package in packages
@@ -220,8 +243,8 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
     receipt = run_selection(
         choice,
         output=output,
-        log=lambda _: None,
-        environment=FrozenOrderedDict(),
+        log=quiet,
+        environment=FrozenOrderedDict[str, str](),
     )
     assert receipt.passed
     assert_built_together(cargo, tmp_path)
@@ -240,7 +263,7 @@ def assert_built_together(cargo: Path, tmp_path: Path) -> None:
 
 
 def assert_published(
-    tmp_path: Path, builds: Sequence[Result], output: Path
+    tmp_path: Path, builds: ReadableSequence[Result], output: Path
 ) -> None:
     digest = sha256(b"passed = true\n").hexdigest()
     detail = tmp_path / "aggregate.toml.details" / f"{digest}.toml"
@@ -267,12 +290,14 @@ def assert_published(
     )
 
 
-def dependent(_paths: Mapping[BuildRequest, Path], _scratch: Path) -> JobResult:
+def dependent(
+    _paths: ReadableMapping[BuildRequest, Path], _scratch: Path
+) -> JobResult:
     pytest.fail("failed builds must prevent their jobs")
 
 
 def independent(
-    _paths: Mapping[BuildRequest, Path], scratch: Path
+    _paths: ReadableMapping[BuildRequest, Path], scratch: Path
 ) -> JobResult:
     detail = scratch / "observed.toml"
     detail.touch()
@@ -280,7 +305,7 @@ def independent(
 
 
 def interrupted(
-    _paths: Mapping[BuildRequest, Path], _scratch: Path
+    _paths: ReadableMapping[BuildRequest, Path], _scratch: Path
 ) -> JobResult:
     message = "raw test output"
     raise RuntimeError(message)
@@ -310,13 +335,16 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
     request = BuildRequest(
         context=context,
         target=CargoTarget(
-            package_id="mock#1", name="vectors", kind="test", test=True
+            package_id=CargoPackageId("mock#1"),
+            name="vectors",
+            kind="test",
+            test=True,
         ),
     )
     selection = Selection(
         revision="revision",
         name="vectors",
-        inputs=FrozenOrderedDict(),
+        inputs=FrozenOrderedDict[str, str](),
         jobs=FrozenList((
             Job(name="blocked", builds=FrozenList((request,)), run=dependent),
             Job(name="interrupted", builds=FrozenList(), run=interrupted),
@@ -325,7 +353,10 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
     )
     output = tmp_path / "aggregate.toml"
     receipt = run_selection(
-        selection, output=output, log=print, environment=FrozenOrderedDict()
+        selection,
+        output=output,
+        log=print,
+        environment=FrozenOrderedDict[str, str](),
     )
     log = capsys.readouterr().out.splitlines()
     (call,) = cargo_calls(cargo)
@@ -352,7 +383,7 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
 
 
 def feature_job(
-    paths: Mapping[BuildRequest, Path], _scratch: Path
+    paths: ReadableMapping[BuildRequest, Path], _scratch: Path
 ) -> JobResult:
     for request, path in paths.items():
         feature, *_ = request.context.features
@@ -377,7 +408,10 @@ def overwriting_cargo(tmp_path: Path, binary: Path) -> Path:
 
 def test_isolates_builds_that_write_the_same_executable(tmp_path: Path) -> None:
     target = CargoTarget(
-        package_id="mock#1", name="vectors", kind="test", test=True
+        package_id=CargoPackageId("mock#1"),
+        name="vectors",
+        kind="test",
+        test=True,
     )
     cargo = overwriting_cargo(tmp_path, tmp_path / "original")
     requests = FrozenList(
@@ -396,14 +430,14 @@ def test_isolates_builds_that_write_the_same_executable(tmp_path: Path) -> None:
     selection = Selection(
         revision="revision",
         name="vectors",
-        inputs=FrozenOrderedDict(),
+        inputs=FrozenOrderedDict[str, str](),
         jobs=FrozenList((Job(name="both", builds=requests, run=feature_job),)),
     )
     receipt = run_selection(
         selection,
         output=tmp_path / "receipt.toml",
-        log=lambda _: None,
-        environment=FrozenOrderedDict(),
+        log=quiet,
+        environment=FrozenOrderedDict[str, str](),
     )
     assert receipt.passed
     assert len(FrozenOrderedSet(row.name for row in receipt.builds)) == len(
@@ -422,16 +456,23 @@ def test_build_identity_distinguishes_cargo_flag_sources(
         checkout=tmp_path, target_dir=tmp_path / "target", profile="verify"
     )
     target = CargoTarget(
-        package_id="mock#1", name="replay", kind="bin", test=False
+        package_id=CargoPackageId("mock#1"),
+        name="replay",
+        kind="bin",
+        test=False,
     )
     (group,) = build_groups((BuildRequest(context=context, target=target),))
     value = "--cfg custom"
-    plain = inherited_flags(FrozenOrderedDict((("RUSTFLAGS", value),)))
-    encoded = inherited_flags(
-        FrozenOrderedDict((("CARGO_ENCODED_RUSTFLAGS", value),))
+    plain = FrozenList(
+        inherited_flags(FrozenOrderedDict((("RUSTFLAGS", value),)))
+    )
+    encoded = FrozenList(
+        inherited_flags(
+            FrozenOrderedDict((("CARGO_ENCODED_RUSTFLAGS", value),))
+        )
     )
     assert group.identity(plain) != group.identity(encoded)
-    both = inherited_flags(FrozenOrderedDict((*plain, *encoded)))
+    both = FrozenList(inherited_flags(FrozenOrderedDict((*plain, *encoded))))
     assert group.identity(both) == group.identity(encoded)
 
 
@@ -460,8 +501,13 @@ def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
     context = BuildContext(
         checkout=tmp_path, target_dir=tmp_path / "target", profile="verify"
     )
+    match packages.get(package):
+        case None:
+            pytest.fail("Cargo metadata omitted the workspace package")
+        case package_id:
+            pass
     target = CargoTarget(
-        package_id=packages.get(package, ""),
+        package_id=package_id,
         name="different_name",
         kind="lib",
         test=True,

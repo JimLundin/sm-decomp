@@ -2,16 +2,21 @@ import re
 from enum import Enum, auto
 from functools import partial
 from itertools import takewhile
-from operator import attrgetter
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 lazy from re import Pattern
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, collected
 from tree_sitter import Node, Parser
+lazy from std.collections import (
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 lazy from std.result import Result
 
 from sm_tools.repository.core.rust import (
@@ -23,8 +28,8 @@ from sm_tools.repository.core.rust import (
 )
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
-ENGINE: Final = FrozenOrderedSet(("data", "game", "app"))
-ADDRESSED: Final = FrozenOrderedSet(("game", "app"))
+ENGINE: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("data", "game", "app"))
+ADDRESSED: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("game", "app"))
 COLOUR_OWNERS: Final = FrozenOrderedSet[str]((
     "crates/clean/render/src/palette.rs",
     "crates/game/src/state/video.rs",
@@ -67,13 +72,13 @@ HEX: Final = re.compile(r"0x(?P<digits>[0-9A-Fa-f_]*)")
 @final
 @record
 class Finding:
-    path: str
+    path: PurePosixPath
     line: int
     rule: str
     detail: str
 
     def text(self) -> str:
-        place = f"{self.path}:{self.line}" if self.line else self.path
+        place = f"{self.path}:{self.line}" if self.line else str(self.path)
         return f"{self.rule}: {place}: {self.detail}"
 
 
@@ -85,7 +90,7 @@ def descendants(node: Node) -> Iterator[Node]:
         yield from descendants(child)
 
 
-def code(node: Node) -> FrozenList[Node]:
+def code(node: Node) -> OrderedSequence[Node]:
     return FrozenList(
         child for child in node.children if child.type not in COMMENTS
     )
@@ -115,7 +120,7 @@ def hex_width(node: Node) -> int | None:
     return len(found.group("digits").replace("_", "")) if found else None
 
 
-def bank_and_offset(window: Sequence[Node]) -> bool:
+def bank_and_offset(window: ReadableSequence[Node]) -> bool:
     match window:
         case [bank, comma, offset]:
             return (
@@ -228,10 +233,8 @@ class Kind(Enum):
     COLOUR = auto()
 
 
-@final
-class EveryCrate:
-    def __contains__(self, _crate: object) -> bool:
-        return True
+class CrateScope(Enum):
+    ALL = auto()
 
 
 @final
@@ -239,11 +242,13 @@ class EveryCrate:
 class Rule:
     name: str
     kind: Kind
-    crates: Container[str]
+    crates: FrozenOrderedSet[str] | CrateScope
     owners: FrozenOrderedSet[str]
 
     def covers(self, path: str) -> bool:
-        return path not in self.owners and crate_of(path) in self.crates
+        return path not in self.owners and (
+            self.crates is CrateScope.ALL or crate_of(path) in self.crates
+        )
 
 
 NONE: Final = FrozenOrderedSet[str]()
@@ -282,7 +287,7 @@ RULES: Final = FrozenList((
     Rule(
         name="Colour",
         kind=Kind.COLOUR,
-        crates=EveryCrate(),
+        crates=CrateScope.ALL,
         owners=COLOUR_OWNERS,
     ),
 ))
@@ -313,7 +318,7 @@ def rust_findings(path: str, *, root: Node) -> Iterator[Finding]:
     rules = FrozenList(rule for rule in RULES if rule.covers(path))
     return (
         Finding(
-            path=path,
+            path=PurePosixPath(path),
             line=node.start_point.row + 1,
             rule=rule.name,
             detail=found,
@@ -348,9 +353,9 @@ def out_of_line_test_module(node: Node) -> bool:
     )
 
 
-def test_modules(path: str, *, root: Node) -> FrozenList[str]:
+def test_modules(path: str, *, root: Node) -> Iterator[str]:
     directory = path.removesuffix(".rs")
-    return FrozenList(
+    return (
         f"{directory}/{spelling(node.child_by_field_name('name'))}"
         for node in root.named_children
         if out_of_line_test_module(node)
@@ -374,7 +379,7 @@ def debug_text(path: str, *, node: Node) -> Iterator[Finding]:
             f" fault with `{FAILURE_TEXT}`"
         )
         yield Finding(
-            path=path,
+            path=PurePosixPath(path),
             line=node.start_point.row + 1,
             rule="replay Debug text",
             detail=detail,
@@ -383,7 +388,7 @@ def debug_text(path: str, *, node: Node) -> Iterator[Finding]:
         yield from debug_text(path, node=child)
 
 
-def replay_findings(trees: Mapping[str, Node]) -> Iterator[Finding]:
+def replay_findings(trees: ReadableMapping[str, Node]) -> Iterator[Finding]:
     replay = FrozenOrderedDict(
         (path, root)
         for path, root in trees.items()
@@ -403,7 +408,11 @@ def replay_findings(trees: Mapping[str, Node]) -> Iterator[Finding]:
         yield from debug_text(path, node=root)
 
 
-def source_findings(texts: Mapping[str, str]) -> FrozenList[Finding]:
+def _finding_order(found: Finding) -> tuple[tuple[str, int], tuple[str, str]]:
+    return (str(found.path), found.line), (found.rule, found.detail)
+
+
+def source_findings(texts: ReadableMapping[str, str]) -> FrozenList[Finding]:
     parser = Parser(RUST)
     trees = FrozenOrderedDict(
         (path, parser.parse(text.encode()).root_node)
@@ -419,7 +428,7 @@ def source_findings(texts: Mapping[str, str]) -> FrozenList[Finding]:
                 ),
                 *replay_findings(trees),
             ),
-            key=attrgetter("path", "line", "rule", "detail"),
+            key=_finding_order,
         )
     )
 
@@ -441,11 +450,13 @@ def _listed(dependencies: str) -> Result[FrozenList[str], str]:
     return collected(map(table_name, dependencies.split(",")))
 
 
-def _named_row(crate: str, *, listed: Sequence[str]) -> CrateRow:
+def _named_row(crate: str, *, listed: ReadableSequence[str]) -> CrateRow:
     return crate, FrozenOrderedSet(listed)
 
 
-def _crate_row(listed: Sequence[str], *, name: str) -> Result[CrateRow, str]:
+def _crate_row(
+    listed: ReadableSequence[str], *, name: str
+) -> Result[CrateRow, str]:
     if len(FrozenOrderedSet(listed)) != len(listed):
         return Err(f"{README}: {name.strip()} lists a dependency twice")
     return table_name(name) >> partial(_named_row, listed=listed)
@@ -463,7 +474,7 @@ def _in_table(line: str) -> bool:
     return line.startswith("|")
 
 
-def _table(rows: Sequence[CrateRow]) -> Result[CrateTable, str]:
+def _table(rows: ReadableSequence[CrateRow]) -> Result[CrateTable, str]:
     table = FrozenOrderedDict(rows)
     if len(table) != len(rows):
         return Err(f"{README}: duplicate crate row")
@@ -481,7 +492,7 @@ def documented(readme: str) -> Result[CrateTable, str]:
     return rows >> _table
 
 
-def workspace(graph: Graph) -> FrozenOrderedDict[str, FrozenOrderedSet[str]]:
+def workspace(graph: Graph) -> OrderedMapping[str, FrozenOrderedSet[str]]:
     members = FrozenOrderedDict(
         (node.id, node.name)
         for node in graph.nodes.values()
@@ -509,20 +520,23 @@ def inventory_findings(
 
 
 def _inventory(
-    table: CrateTable, *, expected: CrateTable
+    table: CrateTable, *, expected: OrderedMapping[str, FrozenOrderedSet[str]]
 ) -> FrozenList[Finding]:
     path, rule = README, "crate inventory"
     return FrozenList((
         *(
             Finding(
-                path=path, line=0, rule=rule, detail=f"missing row for {name}"
+                path=PurePosixPath(path),
+                line=0,
+                rule=rule,
+                detail=f"missing row for {name}",
             )
             for name in expected
             if name not in table
         ),
         *(
             Finding(
-                path=path,
+                path=PurePosixPath(path),
                 line=0,
                 rule=rule,
                 detail=f"{name} is missing {dependency}",
@@ -532,7 +546,7 @@ def _inventory(
         ),
         *(
             Finding(
-                path=path,
+                path=PurePosixPath(path),
                 line=0,
                 rule=rule,
                 detail=f"{name} has stale dependency {dependency}",
@@ -542,7 +556,10 @@ def _inventory(
         ),
         *(
             Finding(
-                path=path, line=0, rule=rule, detail=f"stale row for {name}"
+                path=PurePosixPath(path),
+                line=0,
+                rule=rule,
+                detail=f"stale row for {name}",
             )
             for name in table
             if name not in expected

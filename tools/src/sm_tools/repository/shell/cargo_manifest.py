@@ -1,10 +1,16 @@
-from collections.abc import Mapping, Sequence
+from pathlib import PurePosixPath
 from typing import Annotated, Final, TypedDict
+lazy from collections.abc import Iterator
 
 from pydantic import Field
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 from std.decode import decoded_toml
-from std.schema import TomlValue
+from std.schema import FrozenTomlValue
 lazy from std.result import Result
 lazy from std.schema import Malformed
 
@@ -20,13 +26,13 @@ from sm_tools.repository.core.cargo_manifest import (
 )
 
 
-class TableRow(TypedDict, total=False, extra_items=TomlValue):
+class TableRow(TypedDict, total=False, extra_items=FrozenTomlValue):
     version: str
-    features: Sequence[str]
+    features: FrozenList[str]
     package: str
-    path: str
-    git: TomlValue
-    registry: TomlValue
+    path: PurePosixPath
+    git: FrozenTomlValue
+    registry: FrozenTomlValue
     workspace: bool
 
 
@@ -41,42 +47,42 @@ TABLE_KEYS: Final = FrozenOrderedSet((
     "workspace",
     "default-features",
 ))
-type DependencyRows = Mapping[str, str | TableRow]
+type DependencyRows = FrozenOrderedDict[str, str | TableRow]
 
 
-class ScopeRow(TypedDict, total=False, extra_items=TomlValue):
+class ScopeRow(TypedDict, total=False, extra_items=FrozenTomlValue):
     dependencies: DependencyRows
     dev: Annotated[DependencyRows, Field(alias="dev-dependencies")]
     dev_dependencies: DependencyRows
 
 
-class LintActivationRow(TypedDict, total=False, extra_items=TomlValue):
+class LintActivationRow(TypedDict, total=False, extra_items=FrozenTomlValue):
     workspace: bool | None
 
 
-class ManifestRow(TypedDict, total=False, extra_items=TomlValue):
+class ManifestRow(TypedDict, total=False, extra_items=FrozenTomlValue):
     dependencies: DependencyRows
     dev: Annotated[DependencyRows, Field(alias="dev-dependencies")]
     dev_dependencies: DependencyRows
     lints: LintActivationRow
-    target: Mapping[str, ScopeRow]
+    target: FrozenOrderedDict[str, ScopeRow]
 
 
-class LintLevelRow(TypedDict, extra_items=TomlValue):
+class LintLevelRow(TypedDict, extra_items=FrozenTomlValue):
     level: str
 
 
-class LintTableRow(TypedDict, total=False, extra_items=TomlValue):
-    rust: Mapping[str, str | LintLevelRow]
-    clippy: Mapping[str, str | LintLevelRow]
+class LintTableRow(TypedDict, total=False, extra_items=FrozenTomlValue):
+    rust: FrozenOrderedDict[str, str | LintLevelRow]
+    clippy: FrozenOrderedDict[str, str | LintLevelRow]
 
 
-class WorkspaceRow(TypedDict, total=False, extra_items=TomlValue):
+class WorkspaceRow(TypedDict, total=False, extra_items=FrozenTomlValue):
     dependencies: DependencyRows
     lints: LintTableRow
 
 
-class WorkspaceManifestRow(TypedDict, total=False, extra_items=TomlValue):
+class WorkspaceManifestRow(TypedDict, total=False, extra_items=FrozenTomlValue):
     workspace: WorkspaceRow
 
 
@@ -155,14 +161,16 @@ def manifest_of(row: ManifestRow) -> Manifest:
 
 
 def lint_levels(
-    rows: Mapping[str, str | LintLevelRow] | None,
-) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict(
+    rows: ReadableMapping[str, str | LintLevelRow] | None,
+) -> Iterator[tuple[str, str]]:
+    return (
         (
             name,
             found if isinstance(found, str) else found.get("level"),
         )
-        for name, found in (rows or FrozenOrderedDict()).items()
+        for name, found in (
+            rows or FrozenOrderedDict[str, str | LintLevelRow]()
+        ).items()
     )
 
 
@@ -176,8 +184,8 @@ def workspace_of(row: WorkspaceManifestRow) -> WorkspaceTable:
     return WorkspaceTable(
         dependencies=dependencies(table.get("dependencies")),
         lints=LintTables(
-            rust=lint_levels(lints.get("rust")),
-            clippy=lint_levels(lints.get("clippy")),
+            rust=FrozenOrderedDict(lint_levels(lints.get("rust"))),
+            clippy=FrozenOrderedDict(lint_levels(lints.get("clippy"))),
         ),
     )
 

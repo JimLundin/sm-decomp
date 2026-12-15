@@ -1,9 +1,14 @@
+from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import (
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+)
 
 from sm_tools.ci.core import design
 from sm_tools.ci.core.design import (
@@ -12,7 +17,6 @@ from sm_tools.ci.core.design import (
     MEMBERS,
     MODULES,
     NAMES,
-    PLAYED,
     RATIO,
     REPLAY,
     REPLAY_LINES,
@@ -20,12 +24,16 @@ from sm_tools.ci.core.design import (
     Change,
     Tree,
 )
+from sm_tools.ci.core.design import (
+    PLAYED as PLAYED_PATH,
+)
 from sm_tools.ci.shell.design import run
 from sm_tools.shell.git import git
 
 CAMERA: Final = "crates/clean/camera/src/lib.rs"
 MODEL: Final = "crates/clean/projectiles/src/lib.rs"
 SCENES: Final = "crates/clean/scenes/src/"
+PLAYED: Final = PLAYED_PATH.as_posix()
 WORDS: Final = FrozenList(("ridley", "shaft"))
 LEDGER: Final = (
     '[thresholds]\nmembers = 6\n\n[names]\nwords = ["ridley", "shaft"]\n'
@@ -65,26 +73,29 @@ BASE: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
     (f"{SCENES}title/state.rs", "fn a() {}\n"),
     (f"{REPLAY}played/intro.rs", "fn a() {}\n"),
 ))
-NO_EXCEPTIONS: Final[FrozenOrderedDict[str, FrozenList[str]]] = (
+NO_EXCEPTIONS: Final[FrozenOrderedDict[PurePosixPath, FrozenList[str]]] = (
     FrozenOrderedDict()
 )
 
 
 def measured(
-    files: Mapping[str, str],
-    excepted: Mapping[str, Sequence[str]] = NO_EXCEPTIONS,
+    files: FrozenOrderedDict[str, str],
+    excepted: FrozenOrderedDict[PurePosixPath, FrozenList[str]] = NO_EXCEPTIONS,
 ) -> design.Measured:
-    return design.measured(Tree(files=files, excepted=excepted), WORDS)
+    paths = FrozenOrderedDict(
+        (PurePosixPath(path), text) for path, text in files.items()
+    )
+    return design.measured(Tree(files=paths, excepted=excepted), WORDS)
 
 
-def counts(held: design.Measured, measure: str) -> FrozenOrderedDict[str, int]:
+def counts(held: design.Measured, measure: str) -> OrderedMapping[str, int]:
     subjects = held.get(measure, design.NO_SUBJECTS)
     return FrozenOrderedDict(
         (subject, found.count) for subject, found in subjects.items()
     )
 
 
-def found(planted: Mapping[str, str]) -> FrozenList[Change]:
+def found(planted: ReadableMapping[str, str]) -> OrderedSequence[Change]:
     head = FrozenOrderedDict((*BASE.items(), *planted.items()))
     return design.changes(measured(BASE), measured(head))
 
@@ -115,7 +126,8 @@ def test_members_are_the_fields_and_variants_of_the_central_types() -> None:
         f"{PLAYED} Fault": 3,
     })
     assert (
-        sum(counts(measured(FrozenOrderedDict.of({})), MEMBERS).values()) == 0
+        sum(counts(measured(FrozenOrderedDict[str, str]()), MEMBERS).values())
+        == 0
     )
 
 
@@ -133,7 +145,10 @@ def test_the_other_measures_count_modules_names_exceptions_and_proof_lines() -> 
     held = measured(
         files,
         FrozenOrderedDict.of({
-            "exceptions.toml": ("comment a.rs", "print b.py")
+            PurePosixPath("exceptions.toml"): FrozenList((
+                "comment a.rs",
+                "print b.py",
+            ))
         }),
     )
     assert counts(held, MODULES) == FrozenOrderedDict.of({

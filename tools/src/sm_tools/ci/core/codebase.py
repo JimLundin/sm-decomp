@@ -1,11 +1,13 @@
 from json import dumps
+from operator import attrgetter
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok
+lazy from std.collections import ReadableMapping, ReadableSequence
 lazy from std.result import Result
 
 from sm_tools.repository.core.progress import count
@@ -35,7 +37,7 @@ type Tree = FrozenOrderedDict[str, Tree | Row]
 @final
 @record
 class _Placed:
-    parts: Sequence[str]
+    parts: FrozenList[str]
     row: Row
 
 
@@ -55,7 +57,7 @@ def _folder(entry: _Placed) -> str | None:
             return None
 
 
-def _branch(placed: Sequence[_Placed]) -> Tree:
+def _branch(placed: ReadableSequence[_Placed]) -> Tree:
     leaves = (leaf for entry in placed if (leaf := _leaf(entry)))
     folders = FrozenOrderedSet(
         folder for entry in placed if (folder := _folder(entry))
@@ -63,7 +65,7 @@ def _branch(placed: Sequence[_Placed]) -> Tree:
     return FrozenOrderedDict((
         *leaves,
         *(
-            (folder, _branch(_inside(placed, folder=folder)))
+            (folder, _branch(FrozenList(_inside(placed, folder=folder))))
             for folder in folders
         ),
     ))
@@ -77,15 +79,17 @@ def _within(entry: _Placed, *, folder: str) -> _Placed | None:
             return None
 
 
-def _inside(placed: Sequence[_Placed], *, folder: str) -> FrozenList[_Placed]:
-    return FrozenList(
+def _inside(
+    placed: ReadableSequence[_Placed], *, folder: str
+) -> Iterator[_Placed]:
+    return (
         inner
         for entry in placed
         if (inner := _within(entry, folder=folder)) is not None
     )
 
 
-def _file_as_folder(placed: Sequence[_Placed]) -> str | None:
+def _file_as_folder(placed: ReadableSequence[_Placed]) -> str | None:
     files = FrozenOrderedSet(PurePosixPath(*entry.parts) for entry in placed)
     return next(
         (
@@ -102,7 +106,7 @@ def _counted(files: Iterable[File]) -> Iterator[_Placed]:
         counts = file.counts
         if counts is not None and file.language is not None:
             yield _Placed(
-                parts=PurePosixPath(file.path).parts,
+                parts=FrozenList(file.path.parts),
                 row=FrozenList((
                     file.language,
                     counts.lines,
@@ -118,7 +122,7 @@ def embedded_tree(repository: Repository) -> Result[str, str]:
 
 
 def _embedded(
-    revision: str | None, *, files: Mapping[str, File]
+    revision: str | None, *, files: ReadableMapping[PurePosixPath, File]
 ) -> Result[str, str]:
     placed = FrozenList(_counted(files.values()))
     if clash := _file_as_folder(placed):
@@ -149,7 +153,7 @@ ADMITTED_HEADING: Final = (
 )
 
 
-def _listed(label: str, *, items: Sequence[str]) -> str:
+def _listed(label: str, *, items: ReadableSequence[str]) -> str:
     if not items:
         return ""
     lines = "".join(f"  - {item}\n" for item in items)
@@ -157,7 +161,7 @@ def _listed(label: str, *, items: Sequence[str]) -> str:
 
 
 def admitted_markdown(
-    owners: Sequence[Owned], *, tags: Sequence[Tagged] = ()
+    owners: ReadableSequence[Owned], *, tags: ReadableSequence[Tagged] = ()
 ) -> str:
     sections = (
         f"\n#### [#{owner.issue}]({ISSUES}/{owner.issue})\n\n"
@@ -211,7 +215,7 @@ class _CellCount:
 
 
 def _cell_count(
-    span: FrameSpan, *, held: Sequence[FrameSpan], from_power_on: int
+    span: FrameSpan, *, held: ReadableSequence[FrameSpan], from_power_on: int
 ) -> _CellCount:
     first, last = span
     return _CellCount(
@@ -230,7 +234,7 @@ def _cell(counted: _CellCount) -> str:
 
 
 def headline(
-    held: Sequence[FrameSpan], *, total: int, from_power_on: int
+    held: ReadableSequence[FrameSpan], *, total: int, from_power_on: int
 ) -> str:
     counted = FrozenList(
         _cell_count(
@@ -306,7 +310,9 @@ def _stretch_row(
     )
 
 
-def stretch_table(progress: Progress, *, admitted: Sequence[Admitted]) -> str:
+def stretch_table(
+    progress: Progress, *, admitted: ReadableSequence[Admitted]
+) -> str:
     borrowing = any(entry.kind == "borrowed" for entry in admitted)
     bolded = next(
         (
@@ -327,7 +333,7 @@ def stretch_table(progress: Progress, *, admitted: Sequence[Admitted]) -> str:
     )
 
 
-def _issue_links(issues: Sequence[int]) -> str:
+def _issue_links(issues: ReadableSequence[int]) -> str:
     return ", ".join(f"[#{issue}]({ISSUES}/{issue})" for issue in issues)
 
 
@@ -349,7 +355,7 @@ def _stop_text(stop: Stop | None, *, total: int, held: int) -> str:
 
 
 def held_alone(
-    progress: Progress, *, admitted: Sequence[Admitted]
+    progress: Progress, *, admitted: ReadableSequence[Admitted]
 ) -> tuple[int, int]:
     borrowed = any(entry.kind == "borrowed" for entry in admitted)
     held = progress.from_power_on
@@ -359,7 +365,7 @@ def held_alone(
 def frontier_markdown(
     progress: Progress,
     *,
-    admitted: Sequence[Admitted],
+    admitted: ReadableSequence[Admitted],
     movie_frames: int,
     category: str,
 ) -> str:
@@ -407,7 +413,7 @@ BAND: Final = "▀"
 NEXT_BAND: Final = "▄"
 
 
-def _band(stretches: Sequence[Stretch], *, total: int) -> str:
+def _band(stretches: ReadableSequence[Stretch], *, total: int) -> str:
     def glyph(cell: int) -> str:
         frame, _ = cell_frames(cell, total=total)
         at = next(
@@ -477,7 +483,7 @@ def _title(text: str) -> str:
     )
 
 
-def _hover(run: RunProgress, *, borrowed: Sequence[str]) -> str:
+def _hover(run: RunProgress, *, borrowed: ReadableSequence[str]) -> str:
     stop = stopped_frame(run)
     stops = (
         f"stops at frame {stop:,}"
@@ -492,7 +498,7 @@ def _hover(run: RunProgress, *, borrowed: Sequence[str]) -> str:
     return f"{run.row} {_start_text(run)}: frames {_frames_text(run)}, {stops}; {lends}"
 
 
-def _work(run: RunProgress, *, stretches: Sequence[Stretch]) -> str:
+def _work(run: RunProgress, *, stretches: ReadableSequence[Stretch]) -> str:
     frame = run.seed_frame + 1
     return next(
         (
@@ -514,14 +520,16 @@ def _last_frame(run: RunProgress) -> int:
             return run.seed_frame
 
 
-def _timeline_sorted(runs: Sequence[RunProgress]) -> FrozenList[RunProgress]:
+def _timeline_sorted(
+    runs: ReadableSequence[RunProgress],
+) -> FrozenList[RunProgress]:
     latest_first = sorted(runs, key=_last_frame, reverse=True)
-    by_seed = sorted(latest_first, key=lambda run: run.seed_frame)
-    return FrozenList(sorted(by_seed, key=lambda run: not run.power_on))
+    by_seed = sorted(latest_first, key=attrgetter("seed_frame"))
+    return FrozenList(sorted(by_seed, key=attrgetter("power_on"), reverse=True))
 
 
 def timeline_markdown(
-    progress: Progress, *, admitted: Sequence[Admitted]
+    progress: Progress, *, admitted: ReadableSequence[Admitted]
 ) -> str:
     borrowed = FrozenList(
         entry.item for entry in admitted if entry.kind == "borrowed"
@@ -580,7 +588,7 @@ def _cell_text(text: str) -> str:
     return text.replace("\\", "\\\\").replace("|", "\\|")
 
 
-def _passed(results: Sequence[ReceiptResult]) -> str:
+def _passed(results: ReadableSequence[ReceiptResult]) -> str:
     passed = sum(result.outcome == "passed" for result in results)
     return f"{passed} of {len(results)}"
 
@@ -606,10 +614,10 @@ def _receipt_row(receipt: RunnerReceipt) -> str:
     )
 
 
-def receipts_markdown(receipts: Sequence[RunnerReceipt]) -> str:
+def receipts_markdown(receipts: ReadableSequence[RunnerReceipt]) -> str:
     if not receipts:
         return RECEIPTS_HEADING + NO_RECEIPTS
     rows = "".join(
-        map(_receipt_row, sorted(receipts, key=lambda row: row.selection))
+        map(_receipt_row, sorted(receipts, key=attrgetter("selection")))
     )
     return RECEIPTS_HEADING + RECEIPTS_TABLE + rows

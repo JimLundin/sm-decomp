@@ -3,7 +3,8 @@ from stat import S_ISDIR
 from typing import Final
 lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.result import Err, catching
 
 from sm_tools.cleanroom.core import rules
 from sm_tools.cleanroom.core.lexicon import Lexicon, parse_lexicon
@@ -26,11 +27,11 @@ class UnreadableError(ValueError):
 
 
 def read_bytes(path: Path) -> bytes:
-    try:
-        return path.read_bytes()
-    except OSError as error:
-        message = f"{path}: {error}"
-        raise UnreadableError(message) from error
+    found = catching(OSError)(path.read_bytes)()
+    if isinstance(found, Err):
+        message = f"{path}: {found.error}"
+        raise UnreadableError(message) from found.error
+    return found.value
 
 
 def read(path: Path) -> str:
@@ -54,30 +55,27 @@ def workspace(path: Path) -> WorkspaceTable:
 
 
 def load_policy(trusted: Path) -> rules.Policy:
-    try:
-        crates = model_crates(trusted / PLAN)
-    except RepositoryDataError as error:
-        raise UnreadableError(str(error)) from error
+    crates = catching(RepositoryDataError)(model_crates)(trusted / PLAN)
+    if isinstance(crates, Err):
+        raise UnreadableError(str(crates.error)) from crates.error
     found = rules.policy(
         workspace(trusted / "Cargo.toml"),
         allowed=read(trusted / rules.ALLOWED_DEPS),
-        model_crates=crates,
+        model_crates=crates.value,
     )
     if isinstance(found, str):
         raise UnreadableError(found)
     return found
 
 
-def tree(directory: Path) -> FrozenList[tuple[str, Path]]:
+def tree(directory: Path) -> Iterator[tuple[str, Path]]:
     found = (
         path
         for path in directory.rglob("*")
         if path.is_file() and not path.is_symlink()
     )
-    ordered = sorted(found, key=lambda path: path.relative_to(directory).parts)
-    return FrozenList(
-        (path.relative_to(directory).as_posix(), path) for path in ordered
-    )
+    ordered = sorted(found)
+    return ((path.relative_to(directory).as_posix(), path) for path in ordered)
 
 
 def crate(directory: Path) -> rules.Crate:
@@ -94,17 +92,19 @@ def crate(directory: Path) -> rules.Crate:
     )
 
 
-def clean_crates(root: Path) -> FrozenList[Path]:
+def clean_crates(root: Path) -> Iterator[Path]:
     clean = root / rules.CLEAN
     entries = sorted(clean.iterdir()) if clean.is_dir() else ()
-    return FrozenList(entry for entry in entries if entry.is_dir())
+    return (entry for entry in entries if entry.is_dir())
 
 
-def check(root: Path, policy: rules.Policy) -> FrozenList[rules.Finding]:
-    return rules.check(
-        FrozenList(crate(directory) for directory in clean_crates(root)),
-        workspace=workspace(root / "Cargo.toml"),
-        policy=policy,
+def check(root: Path, policy: rules.Policy) -> OrderedSequence[rules.Finding]:
+    return FrozenList(
+        rules.check(
+            (crate(directory) for directory in clean_crates(root)),
+            workspace=workspace(root / "Cargo.toml"),
+            policy=policy,
+        )
     )
 
 
@@ -135,12 +135,17 @@ def scan_text(path: Path, *, explicit: bool) -> str | None:
     return text
 
 
+@catching(OSError)
+def collected_files(path: Path) -> FrozenList[Path]:
+    return FrozenList(files(path))
+
+
 def listed(path: Path) -> FrozenList[Path]:
-    try:
-        return FrozenList(files(path))
-    except OSError as error:
-        message = f"{path}: {error}"
-        raise UnreadableError(message) from error
+    found = collected_files(path)
+    if isinstance(found, Err):
+        message = f"{path}: {found.error}"
+        raise UnreadableError(message) from found.error
+    return found.value
 
 
 def scan_path(lexicon: Lexicon, path: Path) -> Iterator[Finding]:

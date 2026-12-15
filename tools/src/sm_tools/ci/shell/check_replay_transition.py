@@ -1,23 +1,31 @@
 import hashlib
 import sys
 from argparse import ArgumentParser
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal, NotRequired, TypedDict, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_toml, validated
 from std.record import record
-from std.result import Err
+from std.result import Err, Ok, catching
 from std.schema import TomlValue
+lazy from std.collections import (
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
+lazy from std.result import Result
 
 from sm_tools.ci.core.check_replay_transition import (
     DESCRIPTION,
     DevelopmentCheck,
+    DevelopmentCheckId,
     Disposition,
     Entry,
     HistoricalClaim,
+    InvalidTransition,
     Outcome,
     PriorClaims,
     Requirement,
@@ -25,6 +33,7 @@ from sm_tools.ci.core.check_replay_transition import (
     Transition,
     validate,
 )
+from sm_tools.repository.core.data import ReplayCaseId
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.repository_data import baseline
@@ -41,40 +50,40 @@ class Arguments:
 @final
 @record
 class SnapshotRow:
-    path: str
+    path: PurePosixPath
     text: str
     sha256: Sha256
     noncomment_lines: int
 
 
 class RequirementRow(TypedDict, closed=True):
-    source_path: str
+    source_path: PurePosixPath
     identity: str
     source_sha256: Sha256
-    before_values: Sequence[int]
+    before_values: FrozenList[int]
     meaning: str
 
 
 class PriorDocument(TypedDict, extra_items=TomlValue):
     source: str
-    snapshot: Sequence[SnapshotRow]
-    requirement: NotRequired[Sequence[RequirementRow]]
+    snapshot: FrozenList[SnapshotRow]
+    requirement: NotRequired[FrozenList[RequirementRow]]
 
 
 class ClaimRow(TypedDict, extra_items=TomlValue):
-    source_path: str
+    source_path: PurePosixPath
     identity: str
     source_sha256: Sha256
-    before_values: Sequence[int]
+    before_values: FrozenList[int]
     disposition: str
     reason: str
-    witness_case_ids: Sequence[str]
-    lost_observations: Sequence[str]
-    test_ids: NotRequired[Sequence[str]]
+    witness_case_ids: FrozenList[ReplayCaseId]
+    lost_observations: FrozenList[str]
+    test_ids: NotRequired[FrozenList[DevelopmentCheckId]]
 
 
 class CheckRow(TypedDict, extra_items=TomlValue):
-    id: str
+    id: DevelopmentCheckId
     status: str
     receipt_sha256: Sha256
 
@@ -84,8 +93,8 @@ class TransitionDocument(TypedDict, extra_items=TomlValue):
     source: str
     status: Literal["reviewed"]
     review_sha256: Sha256
-    claim: Sequence[ClaimRow]
-    development_check: NotRequired[Sequence[CheckRow]]
+    claim: FrozenList[ClaimRow]
+    development_check: NotRequired[FrozenList[CheckRow]]
 
 
 def document[T](path: str, source: str, *, schema: type[T]) -> T:
@@ -93,49 +102,54 @@ def document[T](path: str, source: str, *, schema: type[T]) -> T:
 
 
 def snapshot_entries(
-    fields: Mapping[str, TomlValue], prefix: str
+    fields: ReadableMapping[str, TomlValue], prefix: str
 ) -> Iterator[Entry]:
     for name, value in fields.items():
         identity = f"{prefix}{name}"
-        if isinstance(value, Mapping):
+        if isinstance(value, dict):
             yield from snapshot_entries(value, f"{identity}.")
             continue
         count = decoded(validated(value, int), identity)
         yield identity, FrozenList((count,))
 
 
-def toml_entries(path: str, source: str) -> FrozenList[Entry]:
-    values = document(path, source, schema=dict[str, TomlValue])
-    try:
-        listed = values.get("row")
-        if listed is not None:
-            rows = decoded(validated(listed, list[dict[str, TomlValue]]), "row")
-            return FrozenList(
-                entry
-                for row in rows
-                for entry in snapshot_entries(
-                    FrozenOrderedDict(
-                        (key, value)
-                        for key, value in row.items()
-                        if key != "row"
-                    ),
-                    f"{decoded(validated(row.get('row'), str), 'row')}/",
-                )
-            )
-        tables = decoded(
-            validated(values, dict[str, dict[str, TomlValue]]), "table"
-        )
+@catching(ValueError, KeyError)
+def parsed_toml_entries(
+    values: ReadableMapping[str, TomlValue],
+) -> OrderedSequence[Entry]:
+    listed = values.get("row")
+    if listed is not None:
+        rows = decoded(validated(listed, list[dict[str, TomlValue]]), "row")
         return FrozenList(
             entry
-            for name, fields in tables.items()
-            for entry in snapshot_entries(fields, f"{name}/")
+            for row in rows
+            for entry in snapshot_entries(
+                FrozenOrderedDict(
+                    (key, value) for key, value in row.items() if key != "row"
+                ),
+                f"{decoded(validated(row.get('row'), str), 'row')}/",
+            )
         )
-    except (ValueError, KeyError) as error:
-        message = f"{path}: {error}"
-        raise ValueError(message) from error
+    tables = decoded(
+        validated(values, dict[str, dict[str, TomlValue]]), "table"
+    )
+    return FrozenList(
+        entry
+        for name, fields in tables.items()
+        for entry in snapshot_entries(fields, f"{name}/")
+    )
 
 
-def coverage_identity(parts: Sequence[str]) -> str | None:
+def toml_entries(path: str, source: str) -> OrderedSequence[Entry]:
+    values = document(path, source, schema=dict[str, TomlValue])
+    entries = parsed_toml_entries(values)
+    if isinstance(entries, Ok):
+        return entries.value
+    message = f"{path}: {entries.error}"
+    raise ValueError(message) from entries.error
+
+
+def coverage_identity(parts: ReadableSequence[str]) -> str | None:
     match parts:
         case (_, "entry", *rest):
             suffix = FrozenList(rest[:1])
@@ -148,7 +162,7 @@ def coverage_identity(parts: Sequence[str]) -> str | None:
     return "/".join((*parts[:2], *suffix))
 
 
-def line_identity(path: str, parts: Sequence[str]) -> str | None:
+def line_identity(path: str, parts: ReadableSequence[str]) -> str | None:
     if path.endswith("coverage.txt"):
         return coverage_identity(parts)
     if path.endswith("lockstep.ratchet.txt"):
@@ -171,7 +185,7 @@ def line_entry(path: str, number: int, *, line: str) -> Entry:
 
 
 def snapshot(row: SnapshotRow) -> Snapshot:
-    path, source = row.path, row.text
+    path, source = str(row.path), row.text
     lines = FrozenList(
         (number, line)
         for number, line in enumerate(source.splitlines(), start=1)
@@ -185,12 +199,12 @@ def snapshot(row: SnapshotRow) -> Snapshot:
         )
     )
     return Snapshot(
-        path=path,
+        path=row.path,
         digest=row.sha256,
         actual_digest=hashlib.sha256(source.encode("utf-8")).hexdigest(),
         noncomment_lines=row.noncomment_lines,
         actual_lines=len(lines),
-        entries=entries,
+        entries=FrozenList(entries),
     )
 
 
@@ -236,24 +250,42 @@ def transition_ledger(path: str, source: str) -> Transition:
     )
 
 
+@catching(ValueError, KeyError, TypeError, IndexError)
+def validated_transition(
+    prior: str,
+    transition: str,
+    *,
+    cases: ReadableSequence[BaselineCase],
+    prior_path: str,
+    transition_path: str,
+) -> Result[int, InvalidTransition]:
+    return validate(
+        prior_claims(prior_path, prior),
+        transition_ledger(transition_path, transition),
+        baseline=cases,
+    )
+
+
 def checked(
     prior: str,
     transition: str,
     *,
-    cases: Sequence[BaselineCase],
+    cases: ReadableSequence[BaselineCase],
     prior_path: str = "prior-claims.toml",
     transition_path: str = "transition.toml",
 ) -> Outcome:
-    try:
-        count = validate(
-            prior_claims(prior_path, prior),
-            transition_ledger(transition_path, transition),
-            baseline=cases,
-        )
-    except (ValueError, KeyError, TypeError, IndexError) as error:
-        return failed(error)
+    count = validated_transition(
+        prior,
+        transition,
+        cases=cases,
+        prior_path=prior_path,
+        transition_path=transition_path,
+    )
     if isinstance(count, Err):
-        return failed(count.error.reason)
+        error = count.error
+        return failed(
+            error.reason if isinstance(error, InvalidTransition) else error
+        )
     return Outcome(
         status=0,
         line=f"REPLAY TRANSITION OK: {count.value} historical claims accounted for",
@@ -264,20 +296,40 @@ def failed(error: Exception | str) -> Outcome:
     return Outcome(status=1, line=f"REPLAY TRANSITION FAIL: {error}")
 
 
+@final
+@record
+class TransitionInputs:
+    prior: str
+    transition: str
+    cases: FrozenList[BaselineCase]
+
+
+@catching(OSError, ValueError, KeyError, TypeError)
+def transition_inputs(
+    prior_path: Path, transition_path: Path, *, baseline_path: Path
+) -> TransitionInputs:
+    prior = prior_path.read_bytes().decode()
+    transition = transition_path.read_bytes().decode()
+    return TransitionInputs(
+        prior=prior,
+        transition=transition,
+        cases=FrozenList(baseline(baseline_path)),
+    )
+
+
 def outcome(root: Path) -> Outcome:
     directory = root / "scenarios/replay"
     prior_path = directory / "prior-claims.toml"
     transition_path = directory / "transition.toml"
-    try:
-        prior = prior_path.read_bytes().decode()
-        transition = transition_path.read_bytes().decode()
-        cases = baseline(directory / "baseline.toml")
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        return failed(error)
+    inputs = transition_inputs(
+        prior_path, transition_path, baseline_path=directory / "baseline.toml"
+    )
+    if isinstance(inputs, Err):
+        return failed(inputs.error)
     return checked(
-        prior,
-        transition,
-        cases=cases,
+        inputs.value.prior,
+        inputs.value.transition,
+        cases=inputs.value.cases,
         prior_path=str(prior_path),
         transition_path=str(transition_path),
     )

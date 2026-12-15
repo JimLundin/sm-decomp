@@ -7,10 +7,16 @@ from queue import SimpleQueue
 from shlex import join
 from subprocess import CompletedProcess
 from typing import final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.result import Err, catching
+lazy from std.collections import (
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.ci.core.replay_selection import (
     INDEX,
@@ -33,10 +39,14 @@ from sm_tools.shell.git import git
 from sm_tools.shell.replay_binary import replay_build, verify_package
 
 
-def extract_write(extra: Sequence[str]) -> tuple[Path | None, FrozenList[str]]:
+def extract_write(
+    extra: ReadableSequence[str],
+) -> tuple[Path | None, FrozenList[str]]:
     if "--write" not in extra:
         return None, FrozenList(extra)
-    index = extra.index("--write")
+    index = next(
+        index for index, option in enumerate(extra) if option == "--write"
+    )
     match extra[index + 1 :]:
         case (path, *rest) if "--write" not in rest:
             return Path(path), FrozenList((*extra[:index], *rest))
@@ -46,7 +56,8 @@ def extract_write(extra: Sequence[str]) -> tuple[Path | None, FrozenList[str]]:
 
 
 def built_binary(
-    artifacts: Mapping[BuildRequest, Path], builds: Sequence[BuildRequest]
+    artifacts: ReadableMapping[BuildRequest, Path],
+    builds: ReadableSequence[BuildRequest],
 ) -> str:
     match FrozenList(artifacts.get(request) for request in builds):
         case (Path() as path, *_):
@@ -55,7 +66,9 @@ def built_binary(
             raise KeyError(builds)
 
 
-def preflight(extra: Sequence[str], *, raw: bool, checkout: Path) -> int:
+def preflight(
+    extra: ReadableSequence[str], *, raw: bool, checkout: Path
+) -> int:
     if not raw:
         return check(checkout)
     if "--baseline" in extra:
@@ -64,7 +77,7 @@ def preflight(extra: Sequence[str], *, raw: bool, checkout: Path) -> int:
     return 0
 
 
-def reproduction(name: str, extra: Sequence[str], *, raw: bool) -> str:
+def reproduction(name: str, extra: ReadableSequence[str], *, raw: bool) -> str:
     return join((
         "uv",
         "run",
@@ -86,7 +99,7 @@ def output(result: CompletedProcess[bytes]) -> int:
 
 
 def announced(
-    checkout: Path, name: str, *, arguments: Sequence[str], raw: bool
+    checkout: Path, name: str, *, arguments: ReadableSequence[str], raw: bool
 ) -> None:
     head = git(str(checkout), "rev-parse", "HEAD")
     head.check_returncode()
@@ -102,8 +115,8 @@ class Case:
     options: FrozenList[str]
     observed: Path | None
     raw: bool
-    environment: Mapping[str, str]
-    builds: Sequence[BuildRequest]
+    environment: FrozenOrderedDict[str, str]
+    builds: FrozenList[BuildRequest]
 
     def run(
         self, binary: str, *, scratch: Path, statuses: SimpleQueue[int]
@@ -131,7 +144,7 @@ class Case:
         statuses = SimpleQueue[int]()
 
         def observe(
-            artifacts: Mapping[BuildRequest, Path], scratch: Path
+            artifacts: ReadableMapping[BuildRequest, Path], scratch: Path
         ) -> JobResult:
             binary = self.environment.get("SM_REPLAY_BIN") or built_binary(
                 artifacts, self.builds
@@ -140,14 +153,10 @@ class Case:
 
         receipt = run_context.execute(
             "case-raw" if self.raw else "case",
-            jobs=(
-                Job(
-                    name=self.name, builds=FrozenList(self.builds), run=observe
-                ),
-            ),
+            jobs=(Job(name=self.name, builds=self.builds, run=observe),),
             root=checkout,
             environment=self.environment,
-            inputs=FrozenOrderedDict() if self.raw else None,
+            inputs=FrozenOrderedDict[str, str]() if self.raw else None,
         )
         return 0 if receipt.passed else exit_code(statuses)
 
@@ -158,10 +167,10 @@ def exit_code(statuses: SimpleQueue[int]) -> int:
 
 def run_case(
     name: str,
-    extra: Sequence[str],
+    extra: ReadableSequence[str],
     *,
     raw: bool = False,
-    environment: Mapping[str, str] | None = None,
+    environment: ReadableMapping[str, str] | None = None,
 ) -> int:
     checkout = Path.cwd()
     if status := preflight(extra, raw=raw, checkout=checkout):
@@ -173,19 +182,21 @@ def run_case(
     )
     announced(checkout, name, arguments=extra, raw=raw)
     observed, options = extract_write(extra)
-    builds = replay_build(
-        checkout,
-        package=""
+    builds = (
+        FrozenList[BuildRequest]()
         if settings.get("SM_REPLAY_BIN")
-        else verify_package(checkout, settings),
-        environment=settings,
+        else replay_build(
+            checkout,
+            package=verify_package(checkout, settings),
+            environment=settings,
+        )
     )
     return Case(
         name=name,
         options=options,
         observed=observed,
         raw=raw,
-        environment=settings,
+        environment=FrozenOrderedDict(settings.items()),
         builds=builds,
     ).execute(checkout)
 
@@ -194,7 +205,7 @@ def baseline_parts(
     binary: str,
     scratch: Path,
     *,
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
     count: int,
     witness: Callable[[], JobResult],
 ) -> tuple[JobResult, FrozenList[str]]:
@@ -250,7 +261,9 @@ def shard_failure(shard: int, result: CompletedProcess[bytes]) -> str | None:
     return last_line(label, log=log) if result.returncode else None
 
 
-def baseline_preflight(checkout: Path, environment: Mapping[str, str]) -> int:
+def baseline_preflight(
+    checkout: Path, environment: ReadableMapping[str, str]
+) -> int:
     if status := check_cache(environment.get("SM_CACHE"), checkout):
         return status
     if missing := missing_input(environment):
@@ -260,18 +273,26 @@ def baseline_preflight(checkout: Path, environment: Mapping[str, str]) -> int:
 
 
 @final
-@record
 class Baseline:
-    observed: Path
-    environment: Mapping[str, str]
-    builds: FrozenList[BuildRequest]
-    witness: Job
-    witness_log: SimpleQueue[str]
-    statuses: SimpleQueue[int]
-    shard_failures: SimpleQueue[FrozenList[str]]
+    def __init__(
+        self,
+        *,
+        observed: Path,
+        environment: ReadableMapping[str, str],
+        builds: ReadableSequence[BuildRequest],
+        witness: Job,
+        witness_log: SimpleQueue[str],
+    ) -> None:
+        self.observed = observed
+        self.environment = environment
+        self.builds = FrozenList(builds)
+        self.witness = witness
+        self.witness_log = witness_log
+        self.statuses = SimpleQueue[int]()
+        self.shard_failures = SimpleQueue[OrderedSequence[str]]()
 
     def run_witnesses(
-        self, artifacts: Mapping[BuildRequest, Path], scratch: Path
+        self, artifacts: ReadableMapping[BuildRequest, Path], scratch: Path
     ) -> JobResult:
         location = scratch / "witnesses"
         location.mkdir()
@@ -311,7 +332,7 @@ class Baseline:
         )
 
     def run(
-        self, artifacts: Mapping[BuildRequest, Path], scratch: Path
+        self, artifacts: ReadableMapping[BuildRequest, Path], scratch: Path
     ) -> JobResult:
         binary = self.environment.get("SM_REPLAY_BIN") or built_binary(
             artifacts, self.builds
@@ -321,12 +342,16 @@ class Baseline:
             self.statuses.put(output(listed))
             return JobResult(outcome="failed")
         count = shards(self.environment, cases=len(listed.stdout.splitlines()))
+
+        def run_witnesses() -> JobResult:
+            return self.run_witnesses(artifacts, scratch)
+
         parts, failed = baseline_parts(
             binary,
             scratch,
             environment=self.environment,
             count=count,
-            witness=lambda: self.run_witnesses(artifacts, scratch),
+            witness=run_witnesses,
         )
         self.shard_failures.put(failed)
         if parts.outcome != "passed":
@@ -368,7 +393,7 @@ class Baseline:
 
 
 def run_baseline(
-    receipt: str, *, environment: Mapping[str, str] | None = None
+    receipt: str, *, environment: ReadableMapping[str, str] | None = None
 ) -> int:
     checkout = Path.cwd()
     settings = (
@@ -390,8 +415,6 @@ def run_baseline(
         builds=builds,
         witness=witness,
         witness_log=log,
-        statuses=SimpleQueue(),
-        shard_failures=SimpleQueue(),
     ).execute(checkout)
 
 
@@ -407,7 +430,9 @@ class CaseArguments:
 
 
 def baseline(
-    args: Sequence[str], *, environment: Mapping[str, str] | None = None
+    args: ReadableSequence[str],
+    *,
+    environment: ReadableMapping[str, str] | None = None,
 ) -> int:
     parser = ArgumentParser(prog="run baseline")
     _ = parser.add_argument("receipt", metavar="RECEIPT")
@@ -416,7 +441,9 @@ def baseline(
 
 
 def case(
-    args: Sequence[str], *, environment: Mapping[str, str] | None = None
+    args: ReadableSequence[str],
+    *,
+    environment: ReadableMapping[str, str] | None = None,
 ) -> int:
     parser = ArgumentParser(prog="run case", allow_abbrev=False)
     _ = parser.add_argument("name", metavar="ID")
@@ -426,12 +453,12 @@ def case(
         help="report observations from explicit --cache, --rom, --native and --bundle",
     )
     parsed, extra = parser.parse_known_args(args, namespace=CaseArguments())
-    try:
-        return run_case(
-            parsed.name,
-            FrozenList(extra),
-            raw=parsed.raw,
-            environment=environment,
-        )
-    except ValueError as error:
-        parser.error(str(error))
+    result = catching(ValueError)(run_case)(
+        parsed.name,
+        FrozenList(extra),
+        raw=parsed.raw,
+        environment=environment,
+    )
+    if isinstance(result, Err):
+        parser.error(str(result.error))
+    return result.value

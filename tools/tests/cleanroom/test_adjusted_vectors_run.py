@@ -3,12 +3,19 @@ from os import pathsep
 from shutil import which
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable
 lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.decode import decoded_json
 from std.result import Err, Ok
 lazy from checks.runtime.process import ProcessResult
@@ -37,7 +44,7 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     rules_of,
     vectors,
 )
-from sm_tools.core.engine_runner import CargoTarget
+from sm_tools.core.engine_runner import CargoPackageId, CargoTarget
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.process import output
@@ -78,18 +85,20 @@ def vector(body: str) -> str:
     return REFERENCE + "\n[[vector]]\n" + body
 
 
-def integer(row: Mapping[str, object], key: str, default: int = 0) -> int:
+def integer(
+    row: ReadableMapping[str, object], key: str, default: int = 0
+) -> int:
     value = row.get(key, default)
     assert isinstance(value, int)
     return value
 
 
-def rules(row: TomlTable) -> Mapping[str, object]:
+def rules(row: TomlTable) -> ReadableMapping[str, object]:
     match row.get("rules"):
         case dict() as found:
             return found
         case _:
-            return FrozenOrderedDict()
+            return FrozenOrderedDict[str, object]()
 
 
 @final
@@ -104,21 +113,21 @@ class Log[T]:
         return self._entries
 
 
-def ids(text: str) -> FrozenList[str]:
+def ids(text: str) -> OrderedSequence[str]:
     return FrozenList(str(row.get("id")) for row in vectors(text))
 
 
-def first[T](items: Sequence[T]) -> T:
+def first[T](items: ReadableSequence[T]) -> T:
     item, *_ = items
     return item
 
 
-def second[T](items: Sequence[T]) -> T:
+def second[T](items: ReadableSequence[T]) -> T:
     _, item, *_ = items
     return item
 
 
-def last[T](items: Sequence[T]) -> T:
+def last[T](items: ReadableSequence[T]) -> T:
     *_, item = items
     return item
 
@@ -172,12 +181,12 @@ def fake_test(
 
 def receipt_row(line: str) -> tuple[FrozenList[str], str]:
     arguments, text = decoded(
-        decoded_json(line, tuple[Sequence[str], str]), "probe receipt"
+        decoded_json(line, tuple[FrozenList[str], str]), "probe receipt"
     )
-    return FrozenList(arguments), text
+    return arguments, text
 
 
-def receipts(receipt: Path) -> FrozenList[tuple[FrozenList[str], str]]:
+def receipts(receipt: Path) -> OrderedSequence[tuple[FrozenList[str], str]]:
     return FrozenList(
         receipt_row(line)
         for line in receipt.read_text(encoding="utf-8").splitlines()
@@ -186,7 +195,7 @@ def receipts(receipt: Path) -> FrozenList[tuple[FrozenList[str], str]]:
 
 def proof_of(
     text: str, step_rule: str = "step", id_ends: str = ""
-) -> Mapping[str, Verdict]:
+) -> ReadableMapping[str, Verdict]:
     return prove(
         text,
         entries=parameter_entries(SPEC),
@@ -303,7 +312,7 @@ def test_a_fixed_count_adapter_accepts_control_and_refutes_reference() -> None:
         'id = "adjusted"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
     )
     run_model = model()
-    observed = Log[tuple[FrozenList[str], bool]]()
+    observed = Log[tuple[OrderedSequence[str], bool]]()
 
     def fixed_count_adapter(probed: str) -> bool:
         passed = len(vectors(probed)) == 2 and run_model(probed)
@@ -605,8 +614,8 @@ def test_linked_files_require_valid_reviewed_test_selection() -> None:
 
 
 def expected_row(
-    row: TomlTable, without: Sequence[str] | None
-) -> Mapping[str, object]:
+    row: TomlTable, without: ReadableSequence[str] | None
+) -> ReadableMapping[str, object]:
     renamed = FrozenOrderedDict.of({**row, "id": "adjusted-probe"})
     if without is None:
         return renamed
@@ -623,7 +632,7 @@ def expected_row(
 
 
 def expected_file(
-    text: str, *, without: Sequence[str] | None
+    text: str, *, without: ReadableSequence[str] | None
 ) -> FrozenOrderedDict[str, object]:
     before, row, *after = vectors(text)
     return FrozenOrderedDict.of({
@@ -682,7 +691,7 @@ def test_shared_vector_proves_each_executed_parameter_separately() -> None:
     text = vector(
         'id = "shared"\nentries = ["Step", "Margin"]\nrules = { step = 3, margin = 9 }\nbefore = 2\nafter = 14\n'
     )
-    probes = Log[Mapping[str, object]]()
+    probes = Log[ReadableMapping[str, object]]()
 
     def answer(probed: str) -> bool:
         rows = vectors(probed)
@@ -713,7 +722,7 @@ def test_missing_unknown_or_ambiguous_ownership_refuses() -> None:
     unknown = FrozenOrderedSet[str](("Unknown",))
     both = FrozenOrderedSet[str](("Step", "Margin"))
     owners = FrozenList[Owners]((
-        FrozenOrderedDict(),
+        FrozenOrderedDict[str, FrozenOrderedSet[str]](),
         FrozenOrderedDict.of({"step": STEP, "margin": unknown}),
         FrozenOrderedDict.of({"step": STEP, "margin": both}),
     ))
@@ -760,7 +769,7 @@ def test_a_shared_rule_owner_is_proven_only_by_separate_entry_witnesses() -> (
         'id = "step"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n\n[[vector]]\nid = "margin"\nentries = ["Margin"]\nrules = { step = 4 }\nbefore = 2\nafter = 6\n'
     )
     owners: Owners = FrozenOrderedDict.of({
-        "step": FrozenOrderedSet(("Step", "Margin"))
+        "step": FrozenOrderedSet[str](("Step", "Margin"))
     })
     assert prove(
         text, entries=("Step", "Margin"), owners=owners, run=model()
@@ -898,21 +907,28 @@ def test_linux_selects_dedicated_vectors_or_library_adapter(
     tests = tmp_path / "crates/clean/demo/tests"
     tests.mkdir(parents=True)
     assert adjusted_vectors_run.test_target(
-        "demo", crate="demo", root=tmp_path, package="demo-id"
-    ) == CargoTarget(package_id="demo-id", name="demo", kind="lib", test=True)
+        "demo", crate="demo", root=tmp_path, package=CargoPackageId("demo-id")
+    ) == CargoTarget(
+        package_id=CargoPackageId("demo-id"), name="demo", kind="lib", test=True
+    )
     _ = (tests / "other.rs").write_text(
         "// Invented target.\n", encoding="utf-8"
     )
     assert adjusted_vectors_run.test_target(
-        "demo", crate="demo", root=tmp_path, package="demo-id"
-    ) == CargoTarget(package_id="demo-id", name="demo", kind="lib", test=True)
+        "demo", crate="demo", root=tmp_path, package=CargoPackageId("demo-id")
+    ) == CargoTarget(
+        package_id=CargoPackageId("demo-id"), name="demo", kind="lib", test=True
+    )
     _ = (tests / "vectors.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
     assert adjusted_vectors_run.test_target(
-        "demo", crate="demo", root=tmp_path, package="demo-id"
+        "demo", crate="demo", root=tmp_path, package=CargoPackageId("demo-id")
     ) == CargoTarget(
-        package_id="demo-id", name="vectors", kind="test", test=True
+        package_id=CargoPackageId("demo-id"),
+        name="vectors",
+        kind="test",
+        test=True,
     )
 
 
@@ -923,9 +939,12 @@ def test_nested_vectors_select_the_integration_target(tmp_path: Path) -> None:
         "// Invented vector adapter.\n", encoding="utf-8"
     )
     assert adjusted_vectors_run.test_target(
-        "demo", crate="demo", root=tmp_path, package="demo-id"
+        "demo", crate="demo", root=tmp_path, package=CargoPackageId("demo-id")
     ) == CargoTarget(
-        package_id="demo-id", name="vectors", kind="test", test=True
+        package_id=CargoPackageId("demo-id"),
+        name="vectors",
+        kind="test",
+        test=True,
     )
 
 
@@ -938,24 +957,41 @@ def test_a_domain_in_another_crate_selects_its_own_vector_target(
         "// Invented vector adapter of another domain.\n", encoding="utf-8"
     )
     assert adjusted_vectors_run.test_target(
-        "demo-one", crate="area", root=tmp_path, package="area-id"
-    ) == CargoTarget(package_id="area-id", name="area", kind="lib", test=True)
+        "demo-one",
+        crate="area",
+        root=tmp_path,
+        package=CargoPackageId("area-id"),
+    ) == CargoTarget(
+        package_id=CargoPackageId("area-id"), name="area", kind="lib", test=True
+    )
     _ = (tests / "demo_one_vectors.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
     assert adjusted_vectors_run.test_target(
-        "demo-one", crate="area", root=tmp_path, package="area-id"
+        "demo-one",
+        crate="area",
+        root=tmp_path,
+        package=CargoPackageId("area-id"),
     ) == CargoTarget(
-        package_id="area-id", name="demo_one_vectors", kind="test", test=True
+        package_id=CargoPackageId("area-id"),
+        name="demo_one_vectors",
+        kind="test",
+        test=True,
     )
     (tests / "demo_two_vectors").mkdir()
     _ = (tests / "demo_two_vectors/main.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
     assert adjusted_vectors_run.test_target(
-        "demo-two", crate="area", root=tmp_path, package="area-id"
+        "demo-two",
+        crate="area",
+        root=tmp_path,
+        package=CargoPackageId("area-id"),
     ) == CargoTarget(
-        package_id="area-id", name="demo_two_vectors", kind="test", test=True
+        package_id=CargoPackageId("area-id"),
+        name="demo_two_vectors",
+        kind="test",
+        test=True,
     )
 
 

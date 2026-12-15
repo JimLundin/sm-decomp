@@ -1,12 +1,13 @@
 from json import dumps
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.result import Err, catching
+lazy from std.collections import ReadableSequence
 
 from sm_tools.lane.core.land import (
     PR_TRIES,
@@ -145,7 +146,7 @@ class FakeGitHub:
 class Options:
     after: str | None = None
     dry_run: bool = False
-    checks: Sequence[Sequence[str]] = RECORDING
+    checks: FrozenList[FrozenList[str]] = RECORDING
     volume: str = SHRINKS
     running: str = SHRINKS
     body: str = "The body.\n\nMilestone: 5\n"
@@ -159,12 +160,19 @@ def commit(path: Path, name: str) -> str:
 
 
 @final
-@record
 class Fixture:
-    root: Path
-    origin: Path
-    repo: Path
-    capsys: pytest.CaptureFixture[str]
+    def __init__(
+        self,
+        *,
+        root: Path,
+        origin: Path,
+        repo: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        self.root: Final = root
+        self.origin: Final = origin
+        self.repo: Final = repo
+        self.capsys: Final = capsys
 
     def lane(self, branch: str, start: str, *files: str) -> Path:
         path = self.root / branch.replace("/", "-")
@@ -179,7 +187,7 @@ class Fixture:
     def run_land(
         self,
         name: str,
-        lanes: Sequence[str],
+        lanes: ReadableSequence[str],
         github: FakeGitHub,
         options: Options | None = None,
     ) -> tuple[int, str]:
@@ -206,15 +214,18 @@ class Fixture:
         def volume(revision: Revision) -> str:
             return chosen.running if revision.base == START else chosen.volume
 
-        try:
-            land(
-                landing,
-                github=github,
-                checks=checks,
-                wait=lambda: None,
-                volume=volume,
-            )
-        except LandingError as error:
+        def wait() -> None:
+            pass
+
+        completed = catching(LandingError)(land)(
+            landing,
+            github=github,
+            checks=checks,
+            wait=wait,
+            volume=volume,
+        )
+        if isinstance(completed, Err):
+            error = completed.error
             return error.code, f"{self.capsys.readouterr().out}{error}\n"
         return 0, self.capsys.readouterr().out
 
@@ -752,7 +763,10 @@ def test_failed_note_publication_stops_before_pushing_landing_branch(
     _ = fixture.lane("lane/a", "main", "a.txt")
     github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land(
-        "unpushed", ("lane/a",), github, Options(checks=(RECORD, FAIL))
+        "unpushed",
+        ("lane/a",),
+        github,
+        Options(checks=FrozenList((RECORD, FAIL))),
     )
     assert code == 1, out
     assert "failed with status 3; no landing branch was pushed" in out

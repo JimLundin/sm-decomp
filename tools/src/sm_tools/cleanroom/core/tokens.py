@@ -1,8 +1,11 @@
 from itertools import accumulate
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+)
 from std.record import record
 
 from sm_tools.repository.core.rust import Kind, Token, typed_tokens
@@ -14,14 +17,14 @@ QUOTED: Final = 2
 @final
 @record
 class Jump[T]:
-    found: Sequence[T]
+    found: FrozenList[T] = FrozenList()
     resume: int
 
     def held(self, at: int) -> bool:
         return at < self.resume
 
     def skipped(self) -> Jump[T]:
-        return Jump[T](found=(), resume=self.resume)
+        return Jump[T](resume=self.resume)
 
 
 @final
@@ -35,7 +38,7 @@ class Level:
 @final
 @record
 class Toks:
-    by_index: Mapping[int, Token]
+    by_index: FrozenOrderedDict[int, Token]
 
     @property
     def size(self) -> int:
@@ -80,7 +83,7 @@ class Toks:
             case _:
                 return depth
 
-    def level_after(self, level: Level, *, index: int) -> Level:
+    def level_after(self, level: Level, index: int) -> Level:
         depth = self.depth_after(level.index, depth=level.depth)
         opened = depth == 0 and self.is_kind(index, kind=Kind.OPEN)
         return Level(
@@ -97,7 +100,7 @@ class Toks:
         )
         steps = accumulate(
             self.indices(start + 1, end=end),
-            lambda level, index: self.level_after(level, index=index),
+            self.level_after,
             initial=first,
         )
         return (

@@ -1,15 +1,15 @@
 from typing import Final, assert_never
-lazy from collections.abc import Sequence
-lazy from pathlib import Path
+lazy from pathlib import Path, PurePosixPath
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.result import Err, Ok
 lazy from std.result import Result
 
 from sm_tools.core.engine_runner import BuildError
 from sm_tools.faults.core.check_mutants import (
     Fault,
+    SourceKey,
     crash_receipt,
     require_unique_anchor,
     rule_coverage,
@@ -52,7 +52,7 @@ def change(source: bytes, ordinal: int, before: str, after: str) -> Replacement:
     fault = Fault(
         name=str(ordinal),
         responsibility="test",
-        file="test.rs",
+        file=SourceKey("test.rs"),
         before=before,
         after=after,
         case="case",
@@ -68,7 +68,9 @@ def change(source: bytes, ordinal: int, before: str, after: str) -> Replacement:
 
 
 def instrument(
-    source: bytes, variants: Sequence[Replacement], callers: Sequence[str]
+    source: bytes,
+    variants: ReadableSequence[Replacement],
+    callers: ReadableSequence[str],
 ) -> Result[bytes, ValueError]:
     return instrument_file(
         source, syntax=parse(source), replacements=variants, callers=callers
@@ -148,7 +150,7 @@ def launches_until_refused(root: Path, edit_at: int) -> int:
     fault = Fault(
         name="sample",
         responsibility="audio",
-        file="source.rs",
+        file=SourceKey("source.rs"),
         before="old",
         after="new",
         case=CASE,
@@ -164,14 +166,16 @@ def launches_until_refused(root: Path, edit_at: int) -> int:
         root / "tools",
         calls=calls,
         fixture=ReplayFixture(
-            by_call=(healthy, (1, outcome("difference")), healthy),
+            by_call=FrozenList((healthy, (1, outcome("difference")), healthy)),
             edit=(edit_at, scenario),
         ),
     )
     with pytest.raises(ValueError, check=bare_refusal):
         _ = replay_selectable(
             Build(
-                tree=tree, executable=binary, environment=FrozenOrderedDict()
+                tree=tree,
+                executable=binary,
+                environment=FrozenOrderedDict[str, str](),
             ),
             faults=(fault,),
             frozen=frozen,
@@ -195,7 +199,7 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
         Fault(
             name=name,
             responsibility="audio",
-            file="source.rs",
+            file=SourceKey("source.rs"),
             before="old",
             after="new",
             case=CASE,
@@ -214,7 +218,11 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
         by_selector=FrozenOrderedDict.of({"1": failure, "2": failure}),
     )
     assert not replay_selectable(
-        Build(tree=tree, executable=binary, environment=FrozenOrderedDict()),
+        Build(
+            tree=tree,
+            executable=binary,
+            environment=FrozenOrderedDict[str, str](),
+        ),
         faults=faults,
         frozen=capture(tree, listing=scratch_files),
         workers=1,
@@ -274,7 +282,7 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
         Fault(
             name=name,
             responsibility="audio",
-            file="source.rs",
+            file=SourceKey("source.rs"),
             before="old",
             after="new",
             case=CASE,
@@ -297,7 +305,11 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
         fixture=ReplayFixture(wait_for_last=True),
     )
     assert replay_selectable(
-        Build(tree=tree, executable=binary, environment=FrozenOrderedDict()),
+        Build(
+            tree=tree,
+            executable=binary,
+            environment=FrozenOrderedDict[str, str](),
+        ),
         faults=faults,
         frozen=capture(tree, listing=scratch_files),
         workers=4,
@@ -328,7 +340,7 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
         Fault(
             name="first",
             responsibility="test",
-            file="test.rs",
+            file=SourceKey("test.rs"),
             before="2 + 3",
             after="2 - 3",
             case="case",
@@ -336,17 +348,20 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
         Fault(
             name="second",
             responsibility="test",
-            file="test.rs",
+            file=SourceKey("test.rs"),
             before="2 + 3",
             after="2 * 3",
             case="case",
         ),
     )
-    sources = FrozenOrderedDict.of({"test.rs": built})
+    sources = FrozenOrderedDict.of({PurePosixPath("test.rs"): built})
 
     def named(at: bytes) -> str:
         error = BuildError(
-            message="invented", file="test.rs", start=built.index(at), line=2
+            message="invented",
+            file=PurePosixPath("test.rs"),
+            start=built.index(at),
+            line=2,
         )
         return named_error(error, sources=sources, faults=faults)
 

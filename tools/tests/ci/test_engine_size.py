@@ -58,7 +58,7 @@ def elf() -> Elf:
     found = readelf_symtab_functions(SYMBOLS)
     return Elf(
         file_size=FILE,
-        sections=readelf_sections(SECTIONS),
+        sections=FrozenList(readelf_sections(SECTIONS)),
         functions=with_rust_names(found, SHOWN),
     )
 

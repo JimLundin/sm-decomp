@@ -1,13 +1,14 @@
 from hashlib import sha256
 from json import dumps
-from typing import Final, Literal, TypeIs, assert_never, final
-lazy from collections.abc import Iterator, Sequence
-lazy from pathlib import PurePath
+from typing import Final, Literal, NewType, TypeIs, assert_never, final
+lazy from collections.abc import Iterator
+lazy from pathlib import PurePath, PurePosixPath
 
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    ReadableSequence,
     grouped,
 )
 from std.record import record
@@ -16,6 +17,8 @@ lazy import std.result
 
 SHOWN_FAILURES: Final = 5
 FAILURE_WIDTH: Final = 1200
+
+CargoPackageId = NewType("CargoPackageId", str)
 
 type CargoKind = Literal["lib", "bin", "test", "example", "bench"]
 CARGO_KINDS: Final = FrozenOrderedSet[CargoKind]((
@@ -30,7 +33,7 @@ CARGO_KINDS: Final = FrozenOrderedSet[CargoKind]((
 @final
 @record
 class CargoTarget:
-    package_id: str
+    package_id: CargoPackageId
     name: str
     kind: CargoKind
     test: bool
@@ -47,7 +50,7 @@ class Artifact:
 @record
 class BuildError:
     message: str
-    file: str | None = None
+    file: PurePosixPath | None = None
     start: int | None = None
     line: int | None = None
 
@@ -60,7 +63,7 @@ class Unselected:
 
 
 def executable(
-    report: Sequence[Artifact | BuildError], target: CargoTarget
+    report: ReadableSequence[Artifact | BuildError], target: CargoTarget
 ) -> std.result.Result[str, Unselected]:
     match matches := FrozenList(
         row.executable
@@ -126,7 +129,9 @@ class BuildGroup:
             ),
         ))
 
-    def identity(self, inherited_flags: Sequence[tuple[str, str]]) -> str:
+    def identity(
+        self, inherited_flags: ReadableSequence[tuple[str, str]]
+    ) -> str:
         context = self.context
         fingerprint = dumps((
             str(context.checkout),
@@ -161,17 +166,21 @@ def selector(target: CargoTarget) -> FrozenList[str]:
             assert_never(target.kind)
 
 
-def build_groups(requests: Sequence[BuildRequest]) -> FrozenList[BuildGroup]:
-    groups = grouped(requests, by=lambda row: (row.context, row.target.test))
-    return FrozenList(
-        BuildGroup(
+def group_key(row: BuildRequest) -> tuple[BuildContext, bool]:
+    return row.context, row.target.test
+
+
+def build_groups(
+    requests: ReadableSequence[BuildRequest],
+) -> Iterator[BuildGroup]:
+    groups = grouped(requests, by=group_key)
+    for (context, _), found in groups.items():
+        yield BuildGroup(
             context=context,
             targets=FrozenList(
                 FrozenOrderedSet(request.target for request in found)
             ),
         )
-        for (context, _), found in groups.items()
-    )
 
 
 type Outcome = Literal["passed", "failed", "incomplete"]
@@ -228,7 +237,7 @@ class Receipt:
                 )
 
 
-def failed_line(failures: Sequence[str]) -> str:
+def failed_line(failures: ReadableSequence[str]) -> str:
     shown = FrozenList(
         failure
         if len(failure) <= FAILURE_WIDTH

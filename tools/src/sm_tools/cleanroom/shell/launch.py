@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from pathlib import Path
 from shlex import join, quote
 from typing import Final, TypedDict, assert_never, final
@@ -18,14 +17,14 @@ TOOLCHAIN: Final = FrozenList(("~/.cargo", "~/.rustup"))
 @final
 @record
 class RoleDenial:
-    deny: Sequence[str]
+    deny: FrozenList[str]
 
 
 @final
 @record
 class Confined:
-    shared: Sequence[str]
-    commands: Sequence[str]
+    shared: FrozenList[str]
+    commands: FrozenList[str]
     implementer: RoleDenial
     reviewer: RoleDenial
 
@@ -33,7 +32,7 @@ class Confined:
 Permissions: Final = TypedDict(
     "Permissions",
     {
-        "deny": Sequence[str],
+        "deny": FrozenList[str],
         "defaultMode": str,
         "blockReadsOutsideWorkingDirectories": bool,
         "blockWritesOutsideWorkingDirectories": bool,
@@ -43,7 +42,7 @@ Permissions: Final = TypedDict(
 
 Filesystem: Final = TypedDict(
     "Filesystem",
-    {"allowRead": Sequence[str]},
+    {"allowRead": FrozenList[str]},
     closed=True,
 )
 

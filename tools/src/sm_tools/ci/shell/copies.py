@@ -1,7 +1,9 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from pathlib import Path
 
 from std.collections import FrozenList
+lazy from std.collections import OrderedSequence
 
 from sm_tools.ci.core.copies import Source, findings, origins
 from sm_tools.shell import changes
@@ -12,26 +14,27 @@ GAME: Final = "crates/game"
 ORIGINAL: Final = FrozenList(("crates/verify", "crates/import"))
 
 
-def copies(root: Path, base: str) -> FrozenList[str]:
+def copies(root: Path, base: str) -> OrderedSequence[str]:
     merged = merge_base(root, base=base)
     added = changes.added(root, base=merged, folders=(GAME,))
-    if not added:
+    added_lines = FrozenList(added)
+    if not added_lines:
         return FrozenList()
     learned = FrozenList((
         *(
-            Source(path=path, text=text, commit=None)
+            Source(path=PurePosixPath(path), text=text, commit=None)
             for folder in ORIGINAL
             for path, text in rust_sources(root, folders=(folder,)).items()
         ),
         *(
-            Source(path=path, text=text, commit=merged)
+            Source(path=PurePosixPath(path), text=text, commit=merged)
             for path, text in files_at(
                 root, commit=merged, folders=ORIGINAL
             ).items()
         ),
     ))
     game = files_at(root, commit=merged, folders=(GAME,))
-    return findings(added, known=origins(learned, forgotten=game))
+    return findings(added_lines, known=origins(learned, forgotten=game))
 
 
 def main() -> int:

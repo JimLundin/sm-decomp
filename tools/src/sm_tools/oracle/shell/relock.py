@@ -11,11 +11,18 @@ from tarfile import GNU_FORMAT
 from time import monotonic, sleep
 from typing import Final, final
 from zipfile import ZipFile
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import OrderedSet
+from std.result import Ok, catching, raised
+lazy from std.collections import (
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.ci.core.replay_data import CIPHER
 from sm_tools.ci.shell.replay_data import cipher_env, normalized, sha256
@@ -70,7 +77,6 @@ from sm_tools.oracle.core.relock import (
     window_order,
     window_tables,
 )
-from sm_tools.oracle.shell.settled import settled
 from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import output, streamed
@@ -80,7 +86,7 @@ LOCK: Final = ROOT / "scenarios/locks/lsnes.toml"
 MOVIE_TABLES: Final = ROOT / "movies"
 TABLE_PREFIX: Final = "room-seeds-"
 
-type Tables = Mapping[str, Mapping[int, TableSeed]]
+type Tables = FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]
 
 
 def seed_path(directory: Path, *, capture: str, index: int) -> Path:
@@ -95,7 +101,7 @@ def is_seed_state(state: Path) -> bool:
     )
 
 
-def held_seeds(directory: Path) -> FrozenOrderedSet[Seed]:
+def held_seeds(directory: Path) -> OrderedSet[Seed]:
     return FrozenOrderedSet(
         (state.parent.name, int(state.stem))
         for state in sorted(directory.glob("*/*.lss"))
@@ -105,9 +111,9 @@ def held_seeds(directory: Path) -> FrozenOrderedSet[Seed]:
 
 def table_seeds(
     path: Path,
-) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
+) -> OrderedMapping[str, FrozenOrderedDict[int, TableSeed]]:
     rows = repository_data.read(path, schema=MovieSeeds).get("seed")
-    return settled(
+    return raised(
         indexed_seeds(
             FrozenList(
                 IndexedSeed(
@@ -126,15 +132,17 @@ def table_seeds(
     )
 
 
-def room_tables() -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
-    return FrozenOrderedDict(
+def room_table_entries() -> Iterator[
+    tuple[str, FrozenOrderedDict[int, TableSeed]]
+]:
+    return (
         (capture, seeds)
         for path in sorted(MOVIE_TABLES.glob(f"{TABLE_PREFIX}*.toml"))
         for capture, seeds in table_seeds(path).items()
     )
 
 
-def ladder_texts(ladders: Path) -> FrozenOrderedDict[str, str]:
+def ladder_texts(ladders: Path) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (movie, (ladders / movie / "ladder.txt").read_text())
         for movie in MOVIES.values()
@@ -143,27 +151,32 @@ def ladder_texts(ladders: Path) -> FrozenOrderedDict[str, str]:
 
 
 def plan_seeds(native: Path, *, ladders: Path) -> FrozenList[str]:
-    return settled(
+    return raised(
         plan(
             repository_data.seed_starts(ROOT / LOCK),
             held=held_seeds(native),
-            seeds=room_tables(),
+            seeds=FrozenOrderedDict(room_table_entries()),
             ladders=ladder_texts(ladders),
         )
     )
 
 
 @final
-@record
 class Staggered:
-    started: FrozenList[Future[None]] = FrozenList()
-    last: float | None = None
+    def __init__(
+        self,
+        *,
+        started: OrderedSequence[Future[None]],
+        last: float | None,
+    ) -> None:
+        self.started: Final = started
+        self.last: Final = last
 
 
 def submitted(
     schedule: Staggered,
-    *,
     task: Callable[[], None],
+    *,
     pool: ThreadPoolExecutor,
     jobs: int,
     stagger: float,
@@ -180,21 +193,21 @@ def submitted(
 
 
 def run_staggered(
-    jobs: int, *, stagger: float, tasks: Sequence[Callable[[], None]]
+    jobs: int, *, stagger: float, tasks: ReadableSequence[Callable[[], None]]
 ) -> None:
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         schedule = reduce(
-            lambda schedule, task: submitted(
-                schedule, task=task, pool=pool, jobs=jobs, stagger=stagger
-            ),
+            partial(submitted, pool=pool, jobs=jobs, stagger=stagger),
             tasks,
-            Staggered(),
+            Staggered(started=FrozenList(), last=None),
         )
     for job in schedule.started:
         job.result()
 
 
-def logged(command: Sequence[str], *, log: Path, check: bool = False) -> int:
+def logged(
+    command: OrderedSequence[str], *, log: Path, check: bool = False
+) -> int:
     with log.open("w", encoding="utf-8") as output:
         return subprocess.run(
             command, stdin=DEVNULL, stdout=output, stderr=STDOUT, check=check
@@ -212,8 +225,8 @@ class Relock:
     plan: Path
     out: Path
     logs: Path
-    windows: OrderedSet[str]
-    environment: Mapping[str, str]
+    windows: FrozenOrderedSet[str]
+    environment: FrozenOrderedDict[str, str]
     tables: Tables
 
     def setting(self, name: str) -> str:
@@ -223,21 +236,25 @@ class Relock:
             raise ValueError(message)
         return value
 
-    def staggered(self, tasks: Sequence[Callable[[], None]]) -> None:
+    def staggered(self, tasks: ReadableSequence[Callable[[], None]]) -> None:
         run_staggered(
             int(self.environment.get("JOBS") or 8),
             stagger=float(self.environment.get("STAGGER") or 4),
             tasks=tasks,
         )
 
-    def cuts(self) -> FrozenList[Cut]:
-        return cuts(self.plan.read_text(encoding="utf-8"), windows=self.windows)
+    def cuts(self) -> OrderedSequence[Cut]:
+        return FrozenList(
+            cuts(self.plan.read_text(encoding="utf-8"), windows=self.windows)
+        )
 
-    def derivations(self) -> FrozenList[Derivation]:
-        return derivations(
-            self.plan.read_text(encoding="utf-8"),
-            windows=self.windows,
-            out_held=held_seeds(self.out),
+    def derivations(self) -> OrderedSequence[Derivation]:
+        return FrozenList(
+            derivations(
+                self.plan.read_text(encoding="utf-8"),
+                windows=self.windows,
+                out_held=held_seeds(self.out),
+            )
         )
 
     def player(self, movie: str) -> Player:
@@ -429,7 +446,7 @@ class Relock:
     def run(self, phase: str) -> bool:
         (self.logs / "tables").mkdir(parents=True, exist_ok=True)
         self.out.mkdir(parents=True, exist_ok=True)
-        steps = settled(phase_steps(phase))
+        steps = raised(phase_steps(phase))
         if "cut" in steps:
             self.cut_phase()
         if "realign" in steps:
@@ -440,7 +457,7 @@ class Relock:
 
 
 def captured_wram(
-    environment: Mapping[str, str], *, capture: str, index: int
+    environment: ReadableMapping[str, str], *, capture: str, index: int
 ) -> Captured | None:
     found = next(
         (
@@ -454,7 +471,7 @@ def captured_wram(
         ),
         None,
     )
-    return Captured(path=str(found), wram=found.read_bytes()) if found else None
+    return Captured(path=found, wram=found.read_bytes()) if found else None
 
 
 def members(path: Path) -> FrozenList[tuple[str, bytes]]:
@@ -521,15 +538,15 @@ def compared(old: Path, *, work: Path, capture: str, index: str) -> str:
 
 
 def recut_targets_of(
-    old: Path, *, rows: Sequence[str]
-) -> FrozenList[tuple[str, str]]:
+    old: Path, *, rows: ReadableSequence[str]
+) -> OrderedSequence[tuple[str, str]]:
     records = FrozenList(
         (path.parent.name, path.stem)
         for path in (old / "seeds").rglob("*.record")
     )
     lock = repository_data.seed_starts(ROOT / LOCK)
     wanted = FrozenOrderedSet(
-        settled(lock_start(lock, row=row, lock_path=str(LOCK))) for row in rows
+        raised(lock_start(lock, row=row, lock_path=str(LOCK))) for row in rows
     )
     return recut_targets(records, wanted=wanted)
 
@@ -538,14 +555,14 @@ def recut_seeds(
     plan_path: Path,
     *,
     work: Path,
-    targets: Sequence[tuple[str, str]],
-    environment: Mapping[str, str],
+    targets: ReadableSequence[tuple[str, str]],
+    environment: ReadableMapping[str, str],
 ) -> Relock:
     logs = work / "logs"
     lines = recut_lines(plan_path.read_text(encoding="utf-8"))
     recut = logs / "plan.txt"
     _ = recut.write_text(
-        settled(recut_plan(targets, lines=lines, plan_path=str(plan_path)))
+        raised(recut_plan(targets, lines=lines, plan_path=str(plan_path)))
     )
     begun = monotonic()
     relock = Relock(
@@ -553,8 +570,8 @@ def recut_seeds(
         out=work / "seeds",
         logs=logs,
         windows=FrozenOrderedSet[str](),
-        environment=environment,
-        tables=room_tables(),
+        environment=FrozenOrderedDict(environment.items()),
+        tables=FrozenOrderedDict(room_table_entries()),
     )
     _ = relock.run("cut")
     _ = relock.run("realign")
@@ -563,7 +580,7 @@ def recut_seeds(
 
 
 def recut_failures(
-    old: Path, *, work: Path, targets: Sequence[tuple[str, str]]
+    old: Path, *, work: Path, targets: ReadableSequence[tuple[str, str]]
 ) -> FrozenList[str]:
     report = FrozenList(
         compared(old, work=work, capture=capture, index=index)
@@ -579,7 +596,11 @@ def recut_failures(
 
 
 def repacked(
-    old: Path, *, work: Path, targets: Sequence[tuple[str, str]], relock: Relock
+    old: Path,
+    *,
+    work: Path,
+    targets: ReadableSequence[tuple[str, str]],
+    relock: Relock,
 ) -> None:
     tree = work / BUNDLE
     rmtree(tree, ignore_errors=True)
@@ -597,8 +618,8 @@ def ppu_recut(
     *,
     plan_path: Path,
     work: Path,
-    rows: Sequence[str],
-    environment: Mapping[str, str],
+    rows: ReadableSequence[str],
+    environment: ReadableMapping[str, str],
 ) -> bool:
     (work / "logs").mkdir(parents=True, exist_ok=True)
     targets = recut_targets_of(old, rows=rows)
@@ -613,8 +634,9 @@ def ppu_recut(
     return True
 
 
+@catching(ValueError)
 def dispatch(
-    arguments: Sequence[str], *, environment: Mapping[str, str]
+    arguments: ReadableSequence[str], *, environment: ReadableMapping[str, str]
 ) -> int:
     match arguments:
         case ["plan", native, ladders]:
@@ -628,8 +650,8 @@ def dispatch(
                 out=Path(out),
                 logs=Path(logs),
                 windows=FrozenOrderedSet(windows),
-                environment=environment,
-                tables=room_tables(),
+                environment=FrozenOrderedDict(environment.items()),
+                tables=FrozenOrderedDict(room_table_entries()),
             )
             return 0 if relock.run(phase) else 1
         case ["ppu-recut", old, plan_path, work, *rows]:
@@ -646,9 +668,12 @@ def dispatch(
             return 2
 
 
-def run(arguments: Sequence[str], *, environment: Mapping[str, str]) -> int:
-    try:
-        return dispatch(arguments, environment=environment)
-    except ValueError as error:
-        _ = sys.stderr.write(f"relock: {error}\n")
-        return 2
+def run(
+    arguments: ReadableSequence[str], *, environment: ReadableMapping[str, str]
+) -> int:
+    match result := dispatch(arguments, environment=environment):
+        case Ok(status):
+            return status
+        case _:
+            _ = sys.stderr.write(f"relock: {result.error}\n")
+            return 2

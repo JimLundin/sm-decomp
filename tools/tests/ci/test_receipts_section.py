@@ -1,8 +1,8 @@
 from typing import Final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import ReadableSequence
 
 from sm_tools.ci.core.codebase import NO_RECEIPTS, receipts_markdown
 from sm_tools.ci.shell.codebase import (
@@ -22,8 +22,8 @@ PASSED: Final = FrozenList((ReceiptResult(name="all", outcome="passed"),))
 
 def receipt(
     selection: str,
-    jobs: Sequence[ReceiptResult] = PASSED,
-    builds: Sequence[ReceiptResult] = PASSED,
+    jobs: ReadableSequence[ReceiptResult] = PASSED,
+    builds: ReadableSequence[ReceiptResult] = PASSED,
 ) -> RunnerReceipt:
     passed = bool(jobs) and all(
         result.outcome == "passed" for result in (*builds, *jobs)
@@ -32,9 +32,9 @@ def receipt(
         revision=REVISION,
         selection=selection,
         passed=passed,
-        inputs=FrozenOrderedDict(),
-        build=builds,
-        job=jobs,
+        inputs=FrozenOrderedDict[str, str](),
+        build=FrozenList(builds),
+        job=FrozenList(jobs),
     )
 
 

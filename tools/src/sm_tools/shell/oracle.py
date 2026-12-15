@@ -1,15 +1,16 @@
 from os import environ
 from sys import argv, stderr, stdin, stdout
 from typing import Final
-lazy from collections.abc import Sequence
+
+from std.collections import FrozenList, ReadableSequence
 
 lazy from sm_tools.oracle.shell import movie_inputs, record_caches, relock
 
 USAGE: Final = "usage: oracle {relock,record-caches,movie-inputs} [ARG ...]"
 
 
-def dispatch(arguments: Sequence[str]) -> int:
-    match arguments:
+def dispatch(arguments: ReadableSequence[str]) -> int:
+    match FrozenList(arguments):
         case ["relock", *args]:
             return relock.run(args, environment=environ)
         case ["record-caches", *args]:

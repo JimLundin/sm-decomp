@@ -1,9 +1,16 @@
 from functools import reduce
+from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import (
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.repository.core.rust import holds_tests
 lazy from sm_tools.lane.core.prereview import Added
@@ -18,7 +25,7 @@ TAIL: Final = "production behaviour comes from a clean round through the observe
 @final
 @record
 class Origin:
-    path: str
+    path: PurePosixPath
     line: int
     commit: str | None
 
@@ -26,21 +33,19 @@ class Origin:
 @final
 @record
 class Source:
-    path: str
+    path: PurePosixPath
     text: str
     commit: str | None
 
 
-def _without(text: str, *, prefix: str) -> str:
+def _without(text: str, prefix: str) -> str:
     if not text.startswith(prefix):
         return text
     return _without(text.removeprefix(prefix), prefix=prefix)
 
 
 def unexported(text: str) -> str:
-    return reduce(
-        lambda left, prefix: _without(left, prefix=prefix), VISIBILITY, text
-    )
+    return reduce(_without, VISIBILITY, text)
 
 
 def normal(line: str) -> str | None:
@@ -63,8 +68,8 @@ def keyed(source: Source) -> Iterator[tuple[str, Origin]]:
 
 
 def origins(
-    learned: Sequence[Source], *, forgotten: Mapping[str, str]
-) -> FrozenOrderedDict[str, Origin]:
+    learned: ReadableSequence[Source], *, forgotten: ReadableMapping[str, str]
+) -> OrderedMapping[str, Origin]:
     gone = FrozenOrderedSet(
         key
         for path, text in forgotten.items()
@@ -83,21 +88,25 @@ def origins(
 
 
 def finding(added: Added, *, origin: Origin) -> str:
-    owner = "import" if origin.path.startswith("crates/import") else "verify"
+    owner = (
+        "import" if origin.path.parts[:2] == ("crates", "import") else "verify"
+    )
     at = f" at {origin.commit:.9}" if origin.commit is not None else ""
     return f"copy: {added.path}:{added.number}: this is {owner}'s code ({origin.path}:{origin.line}{at}); {TAIL}"
 
 
-def _origin(line: Added, *, known: Mapping[str, Origin]) -> Origin | None:
-    if holds_tests(line.path):
+def _origin(
+    line: Added, *, known: ReadableMapping[str, Origin]
+) -> Origin | None:
+    if holds_tests(str(line.path)):
         return None
     key = normal(line.line)
     return known.get(key) if key is not None else None
 
 
 def findings(
-    added: Sequence[Added], *, known: Mapping[str, Origin]
-) -> FrozenList[str]:
+    added: ReadableSequence[Added], *, known: ReadableMapping[str, Origin]
+) -> OrderedSequence[str]:
     matched = FrozenList(
         (line, origin)
         for line in added

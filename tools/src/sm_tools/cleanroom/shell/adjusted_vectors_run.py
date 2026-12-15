@@ -2,11 +2,11 @@ import os
 import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from datetime import date, datetime, time
 from functools import lru_cache
 from itertools import accumulate, islice
 from json import dumps
 from pathlib import Path
+from re import Match
 from subprocess import CalledProcessError
 from tomllib import TOMLDecodeError, loads
 from typing import (
@@ -18,13 +18,7 @@ from typing import (
     cast,
     final,
 )
-lazy from collections.abc import (
-    Callable,
-    Generator,
-    Iterator,
-    Mapping,
-    Sequence,
-)
+lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
 from pydantic import Field
 from std.collections import (
@@ -32,10 +26,15 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedCollection,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
 )
 from std.decode import validated
 from std.record import record
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, catching
+from std.schema import TomlValue
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CLEAN_CRATES,
@@ -56,6 +55,7 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     Owners,
     Report,
     RunProbe,
+    VectorId,
     Verdict,
     Verdicts,
     check_owners,
@@ -68,7 +68,12 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     test_command,
     without_vector_file,
 )
-from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
+from sm_tools.core.engine_runner import (
+    BuildContext,
+    BuildRequest,
+    CargoPackageId,
+    CargoTarget,
+)
 from sm_tools.shell import engine_runner, repository_data, run_context
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import Job, JobResult
@@ -80,37 +85,26 @@ INLINE_RULES: Final = re.compile(r"rules\s*=")
 VECTOR_ID: Final = re.compile(r'^(id\s*=\s*)"[^"]*"')
 SELECTION: Final = r"\A[A-Za-z_][A-Za-z_0-9]*(?:::[A-Za-z_][A-Za-z_0-9]*)*\z"
 
-type TomlValue = (
-    str
-    | bool
-    | int
-    | float
-    | datetime
-    | date
-    | time
-    | TomlTable
-    | Sequence[TomlValue]
-)
-type TomlTable = Mapping[str, TomlValue]
+type TomlTable = ReadableMapping[str, TomlValue]
 
 
 @lru_cache(maxsize=2)
 def parsed(text: str, *, what: str) -> TomlTable:
-    try:
-        return cast("TomlTable", loads(text))
-    except TOMLDecodeError as error:
-        message = f"{what} is not TOML: {error}"
+    found = catching(TOMLDecodeError)(loads)(text)
+    if isinstance(found, Err):
+        message = f"{what} is not TOML: {found.error}"
         raise CannotProbeError(message) from None
+    return cast("TomlTable", found.value)
 
 
 class VectorRow(TypedDict, total=False, extra_items=TomlValue):
-    id: str
-    entries: Sequence[str]
-    rules: Mapping[str, TomlValue]
+    id: VectorId
+    entries: FrozenList[str]
+    rules: FrozenOrderedDict[str, TomlValue]
 
 
 class VectorDocument(TypedDict, extra_items=TomlValue):
-    vector: NotRequired[Sequence[VectorRow]]
+    vector: NotRequired[FrozenList[VectorRow]]
 
 
 def converted[T](value: object, schema: type[T], *, origin: str) -> T:
@@ -119,12 +113,14 @@ def converted[T](value: object, schema: type[T], *, origin: str) -> T:
 
 def vectors(text: str) -> FrozenList[TomlTable]:
     rows = parsed(text, what="the vector file").get("vector", ())
-    return FrozenList(
-        converted(rows, list[TomlTable], origin="the vector file")
+    return converted(
+        rows,
+        FrozenList[FrozenOrderedDict[str, TomlValue]],
+        origin="the vector file",
     )
 
 
-def candidates(text: str) -> FrozenList[Candidate]:
+def candidates(text: str) -> OrderedSequence[Candidate]:
     document = converted(
         parsed(text, what="the vector file"),
         VectorDocument,
@@ -133,7 +129,7 @@ def candidates(text: str) -> FrozenList[Candidate]:
     return FrozenList(
         Candidate(
             index=index,
-            id=row.get("id", ""),
+            id=row.get("id", VectorId("")),
             entries=FrozenOrderedSet(row.get("entries", ())),
             rules=FrozenOrderedSet(
                 row.get("rules", FrozenOrderedDict[str, object]())
@@ -173,12 +169,12 @@ def with_table(seen: tuple[str, str], line: str) -> tuple[str, str]:
     return line, line.strip() if line.startswith("[") else table
 
 
-def tabled(lines: Sequence[str]) -> Iterator[tuple[str, str]]:
+def tabled(lines: ReadableSequence[str]) -> Iterator[tuple[str, str]]:
     return islice(accumulate(lines, with_table, initial=("", "")), 1, None)
 
 
-def without_rules(lines: Sequence[str]) -> FrozenList[str]:
-    return FrozenList(
+def without_rules(lines: ReadableSequence[str]) -> Iterator[str]:
+    return (
         line
         for line, table in tabled(lines)
         if not in_rules_table(table)
@@ -194,32 +190,33 @@ def inline_toml(value: TomlValue) -> str:
             return "true" if value else "false"
         case int() | float():
             return repr(value)
-        case Mapping():
+        case dict() | FrozenOrderedDict():
             members = ", ".join(
                 dumps(key) + " = " + inline_toml(item)
                 for key, item in value.items()
             )
             return "{ " + members + " }"
-        case Sequence():
+        case list() | tuple():
             return "[" + ", ".join(inline_toml(item) for item in value) + "]"
         case _:
             message = "unsupported rule value"
             raise CannotProbeError(message)
 
 
-def renamed(lines: Sequence[str], *, probe_id: str) -> FrozenList[str]:
-    return FrozenList(
-        VECTOR_ID.sub(lambda m: f'{m.group(1)}"{probe_id}"', line)
-        if table == VECTOR_TABLE
-        else line
+def renamed(lines: ReadableSequence[str], *, probe_id: str) -> Iterator[str]:
+    def probed_id(match: Match[str]) -> str:
+        return f'{match.group(1)}"{probe_id}"'
+
+    return (
+        VECTOR_ID.sub(probed_id, line) if table == VECTOR_TABLE else line
         for line, table in tabled(lines)
     )
 
 
-def rules_of(row: TomlTable) -> TomlTable:
+def rules_of(row: TomlTable) -> FrozenOrderedDict[str, TomlValue]:
     return converted(
         row.get("rules", FrozenOrderedDict[str, TomlValue]()),
-        dict[str, TomlValue],
+        FrozenOrderedDict[str, TomlValue],
         origin="the vector rules",
     )
 
@@ -229,7 +226,7 @@ def remaining_rules(
     *,
     row: TomlTable,
     removed: OrderedCollection[str] | None,
-) -> TomlTable:
+) -> OrderedMapping[str, TomlValue]:
     rules = rules_of(row)
     dropped = removed if removed is not None else FrozenOrderedSet(rules)
     unknown = next((rule for rule in dropped if rule not in rules), None)
@@ -242,7 +239,7 @@ def remaining_rules(
 
 
 def probed_row(
-    rows: Sequence[TomlTable], *, candidate: Candidate, probe_id: str
+    rows: ReadableSequence[TomlTable], *, candidate: Candidate, probe_id: str
 ) -> TomlTable:
     ids = FrozenList(row.get("id") for row in rows)
     if len(FrozenOrderedSet(ids)) != len(ids) or probe_id in ids:
@@ -256,7 +253,9 @@ def probed_row(
             raise CannotProbeError(message)
 
 
-def with_rules(lines: Sequence[str], *, rules: TomlTable) -> FrozenList[str]:
+def with_rules(
+    lines: Iterable[str], *, rules: OrderedMapping[str, TomlValue]
+) -> FrozenList[str]:
     if not rules:
         return FrozenList(lines)
     head, *tail = lines
@@ -264,7 +263,11 @@ def with_rules(lines: Sequence[str], *, rules: TomlTable) -> FrozenList[str]:
 
 
 def expected_row(
-    row: TomlTable, *, probe_id: str, rules: TomlTable, keep_rules: bool
+    row: TomlTable,
+    *,
+    probe_id: str,
+    rules: OrderedMapping[str, TomlValue],
+    keep_rules: bool,
 ) -> TomlTable:
     renamed_row = FrozenOrderedDict.of({**row, "id": probe_id})
     if keep_rules:
@@ -276,11 +279,11 @@ def expected_row(
 
 
 def same_but_rows(
-    loaded: TomlTable, *, original: TomlTable, rows: Sequence[TomlTable]
+    loaded: TomlTable, *, original: TomlTable, rows: ReadableSequence[TomlTable]
 ) -> bool:
     found = loaded.get("vector")
     return (
-        FrozenOrderedDict.of(loaded)
+        FrozenOrderedDict(loaded.items())
         == FrozenOrderedDict.of({**original, "vector": found})
         and isinstance(found, list)
         and FrozenList(cast("list[TomlTable]", found)) == FrozenList(rows)
@@ -341,7 +344,7 @@ class ProbeSelection(TypedDict, extra_items=TomlValue):
 
 
 class Reviewed(TypedDict, extra_items=TomlValue):
-    owners: Mapping[str, Sequence[str]]
+    owners: FrozenOrderedDict[str, FrozenList[str]]
     probe: NotRequired[ProbeSelection]
 
 
@@ -359,15 +362,15 @@ def reviewed(text: str | None, *, domain: str) -> Reviewed | None:
 
 def rule_owners(
     document: Reviewed | None, *, domain: str, required: bool
-) -> Owners:
+) -> OrderedMapping[str, FrozenOrderedSet[str]]:
     if document is None:
         if not required:
-            return FrozenOrderedDict()
+            return FrozenOrderedDict[str, FrozenOrderedSet[str]]()
         message = f"{domain}: missing reviewed rule ownership"
         raise CannotProbeError(message)
+    owners = document.get("owners", FrozenOrderedDict[str, FrozenList[str]]())
     return FrozenOrderedDict(
-        (rule, FrozenOrderedSet(names))
-        for rule, names in document.get("owners", FrozenOrderedDict()).items()
+        (rule, FrozenOrderedSet(names)) for rule, names in owners.items()
     )
 
 
@@ -429,7 +432,7 @@ def settled(
 def prove(
     text: str,
     *,
-    entries: Sequence[str],
+    entries: ReadableSequence[str],
     owners: Owners,
     run: Callable[[str], bool],
 ) -> Verdicts:
@@ -438,15 +441,16 @@ def prove(
 
 
 def crate_of(root: Path, *, domain: str) -> str:
-    try:
-        crates = repository_data.model_crates(root / DOMAINS)
-    except repository_data.RepositoryDataError as error:
-        raise CannotProbeError(str(error)) from error
-    return crates.get(domain, repository_data.own_crate(domain))
+    crates = catching(repository_data.RepositoryDataError)(
+        repository_data.model_crates
+    )(root / DOMAINS)
+    if isinstance(crates, Err):
+        raise CannotProbeError(str(crates.error)) from crates.error
+    return crates.value.get(domain, repository_data.own_crate(domain))
 
 
 def test_target(
-    domain: str, *, crate: str, root: Path, package: str
+    domain: str, *, crate: str, root: Path, package: CargoPackageId
 ) -> CargoTarget:
     tests = root / CLEAN_CRATES / crate / "tests"
     own = repository_data.own_crate(domain)
@@ -484,15 +488,15 @@ def passes(
         ((VECTOR_FILE, str(vector_file)),) if vector_file is not None else ()
     )
     env = FrozenOrderedDict.of({**without_vector_file(os.environ), **chosen})
-    try:
-        result = output(
-            *test_command(str(executable), selection=selection),
-            cwd=str(cwd),
-            env=env,
-        )
-    except OSError as error:
+    found = catching(OSError)(output)(
+        *test_command(str(executable), selection=selection),
+        cwd=str(cwd),
+        env=env,
+    )
+    if isinstance(found, Err):
         message = "the test runner could not be launched"
-        raise CannotProbeError(message) from error
+        raise CannotProbeError(message) from found.error
+    result = found.value
     return accepted(
         completed_test(
             result.stdout,
@@ -525,12 +529,12 @@ def reviewed_text(root: Path, *, name: str) -> str | None:
     return text_if_file(root / OWNERS_FOLDER / f"{name}.toml")
 
 
-def vector_candidates(text: str, *, path: Path) -> FrozenList[Candidate]:
-    try:
-        return candidates(text)
-    except CannotProbeError as error:
-        message = f"{path}: {error}"
-        raise CannotProbeError(message) from error
+def vector_candidates(text: str, *, path: Path) -> OrderedSequence[Candidate]:
+    found = catching(CannotProbeError)(candidates)(text)
+    if isinstance(found, Err):
+        message = f"{path}: {found.error}"
+        raise CannotProbeError(message) from found.error
+    return found.value
 
 
 def load(root: Path, *, name: str) -> Domain:
@@ -543,11 +547,11 @@ def load(root: Path, *, name: str) -> Domain:
     owners = rule_owners(document, domain=name, required=bool(found))
     return Domain(
         name=name,
-        entries=parameter_entries(spec),
+        entries=FrozenList(parameter_entries(spec)),
         text=text,
-        owners=owners,
+        owners=FrozenOrderedDict(owners.items()),
         selected=selected,
-        candidates=found,
+        candidates=FrozenList(found),
         crate=crate_of(root, domain=name),
     )
 
@@ -570,14 +574,13 @@ def verdicts_of(
     run = file_runs(
         executable, cwd=cwd, selection=loaded.selected, scratch=scratch
     )
-    try:
-        found = prove(
-            loaded.text, entries=loaded.entries, owners=loaded.owners, run=run
-        )
-    except CannotProbeError as error:
-        message = f"{loaded.name}: {error}"
+    found = catching(CannotProbeError)(prove)(
+        loaded.text, entries=loaded.entries, owners=loaded.owners, run=run
+    )
+    if isinstance(found, Err):
+        message = f"{loaded.name}: {found.error}"
         raise CannotProbeError(message) from None
-    return FrozenList(found.items())
+    return FrozenList(found.value.items())
 
 
 @final
@@ -602,7 +605,7 @@ def shown(done: Report) -> int:
 
 
 def run_domains(
-    prepared: Sequence[Prepared], *, root: Path, scratch: Path
+    prepared: ReadableSequence[Prepared], *, root: Path, scratch: Path
 ) -> int:
     with ProcessPoolExecutor() as pool:
         baselines = FrozenList(
@@ -642,7 +645,9 @@ def run_domains(
         )
 
 
-def package_of(packages: Mapping[Path, str], *, crate_dir: Path) -> str:
+def package_of(
+    packages: ReadableMapping[Path, CargoPackageId], *, crate_dir: Path
+) -> CargoPackageId:
     match packages.get(crate_dir):
         case str() as package:
             return package
@@ -659,47 +664,53 @@ def target_dir() -> Path:
     )
 
 
+@catching(OSError, TypeError, ValueError, CalledProcessError)
+def planned_builds(
+    root: Path, *, loaded: ReadableSequence[Domain], context: BuildContext
+) -> OrderedSequence[Planned]:
+    packages = engine_runner.workspace_packages(root)
+    return FrozenList(
+        Planned(
+            domain=found,
+            request=BuildRequest(
+                context=context,
+                target=test_target(
+                    found.name,
+                    crate=found.crate,
+                    root=root,
+                    package=package_of(
+                        packages,
+                        crate_dir=root / CLEAN_CRATES / found.crate,
+                    ),
+                ),
+            ),
+        )
+        for found in loaded
+    )
+
+
 def build_requests(
-    root: Path, *, loaded: Sequence[Domain]
-) -> FrozenList[Planned]:
+    root: Path, *, loaded: ReadableSequence[Domain]
+) -> OrderedSequence[Planned]:
     context = BuildContext(
         checkout=root, target_dir=target_dir(), profile="test"
     )
-    try:
-        packages = engine_runner.workspace_packages(root)
-        planned = FrozenList(
-            Planned(
-                domain=found,
-                request=BuildRequest(
-                    context=context,
-                    target=test_target(
-                        found.name,
-                        crate=found.crate,
-                        root=root,
-                        package=package_of(
-                            packages,
-                            crate_dir=root / CLEAN_CRATES / found.crate,
-                        ),
-                    ),
-                ),
-            )
-            for found in loaded
-        )
-    except (OSError, TypeError, ValueError, CalledProcessError) as error:
-        raise CannotProbeError(str(error)) from error
-    requests = FrozenList(plan.request for plan in planned)
-    for plan in planned:
+    planned = planned_builds(root, loaded=loaded, context=context)
+    if isinstance(planned, Err):
+        raise CannotProbeError(str(planned.error)) from planned.error
+    requests = FrozenList(plan.request for plan in planned.value)
+    for plan in planned.value:
         if requests.count(plan.request) > 1:
             message = (
                 f"{plan.domain.name}: its vector test shares the target "
                 f"{plan.request.target.name} of {plan.domain.crate} with another domain"
             )
             raise CannotProbeError(message)
-    return planned
+    return planned.value
 
 
 def prepared_of(
-    plan: Planned, *, available: Mapping[BuildRequest, Path], root: Path
+    plan: Planned, *, available: ReadableMapping[BuildRequest, Path], root: Path
 ) -> Prepared | None:
     match available.get(plan.request):
         case None:
@@ -713,9 +724,9 @@ def prepared_of(
 
 
 def built(
-    available: Mapping[BuildRequest, Path],
+    available: ReadableMapping[BuildRequest, Path],
     *,
-    planned: Sequence[Planned],
+    planned: ReadableSequence[Planned],
     root: Path,
 ) -> FrozenList[Prepared]:
     present = FrozenList(
@@ -733,75 +744,78 @@ def built(
     return present
 
 
+@catching(CannotProbeError)
 def probed_outcome(
-    planned: Sequence[Planned],
+    planned: ReadableSequence[Planned],
     *,
-    available: Mapping[BuildRequest, Path],
+    available: ReadableMapping[BuildRequest, Path],
     root: Path,
     scratch: Path,
-) -> int | CannotProbeError:
-    try:
-        return run_domains(
-            built(available, planned=planned, root=root),
-            root=root,
-            scratch=scratch,
-        )
-    except CannotProbeError as error:
-        return error
+) -> int:
+    return run_domains(
+        built(available, planned=planned, root=root),
+        root=root,
+        scratch=scratch,
+    )
 
 
 @final
 class Verification:
-    def __init__(self, planned: Sequence[Planned], *, root: Path) -> None:
+    def __init__(
+        self, planned: ReadableSequence[Planned], *, root: Path
+    ) -> None:
         self._planned: Final = FrozenList(planned)
         self._root: Final = root
-        self._found: int | CannotProbeError = 0
+        self._found: Result[int, CannotProbeError] = Ok(0)
 
     def __call__(
-        self, available: Mapping[BuildRequest, Path], scratch: Path
+        self, available: ReadableMapping[BuildRequest, Path], scratch: Path
     ) -> JobResult:
         found = probed_outcome(
             self._planned, available=available, root=self._root, scratch=scratch
         )
         self._found = found
-        failed = isinstance(found, CannotProbeError) or found
+        failed = isinstance(found, Err) or found.value
         return JobResult(outcome="failed" if failed else "passed")
 
     def unproven(self, *, passed: bool) -> int:
-        match self._found:
-            case CannotProbeError() as error:
+        match found := self._found:
+            case Err(error):
                 raise error
-            case 0 if not passed:
+            case Ok(0) if not passed:
                 message = "the vector tests could not complete"
                 raise CannotProbeError(message)
-            case found:
-                return found
+            case Ok(count):
+                return count
+            case _:
+                assert_never(found)
 
 
-def check_domains(root: Path, *, names: Sequence[str]) -> int:
+def check_domains(root: Path, *, names: ReadableSequence[str]) -> int:
     if not names:
         return 0
     resolved = root.resolve()
     loaded = FrozenList(load(resolved, name=name) for name in names)
     planned = build_requests(resolved, loaded=loaded)
     verification = Verification(planned, root=resolved)
-    try:
-        receipt = run_context.execute(
-            "vectors",
-            jobs=FrozenList((
-                Job(
-                    name=NAME,
-                    builds=FrozenList(plan.request for plan in planned),
-                    run=verification,
-                ),
-            )),
-            root=resolved,
-            environment=os.environ,
-            inputs=FrozenOrderedDict((("domains", ",".join(names)),)),
-        )
-    except (OSError, ValueError, CalledProcessError) as error:
-        raise CannotProbeError(str(error)) from error
-    return verification.unproven(passed=receipt.passed)
+    receipt = catching(OSError, ValueError, CalledProcessError)(
+        run_context.execute
+    )(
+        "vectors",
+        jobs=FrozenList((
+            Job(
+                name=NAME,
+                builds=FrozenList(plan.request for plan in planned),
+                run=verification,
+            ),
+        )),
+        root=resolved,
+        environment=os.environ,
+        inputs=FrozenOrderedDict((("domains", ",".join(names)),)),
+    )
+    if isinstance(receipt, Err):
+        raise CannotProbeError(str(receipt.error)) from receipt.error
+    return verification.unproven(passed=receipt.value.passed)
 
 
 def domains(root: Path) -> FrozenList[str]:
@@ -824,10 +838,9 @@ def probed_domain(root: Path, *, name: str) -> bool:
 
 def check_domain_owners(root: Path, *, name: str) -> None:
     found = load(root, name=name)
-    try:
-        owners_checked(found)
-    except CannotProbeError as error:
-        message = f"{name}: {error}"
+    checked = catching(CannotProbeError)(owners_checked)(found)
+    if isinstance(checked, Err):
+        message = f"{name}: {checked.error}"
         raise CannotProbeError(message) from None
     _ = sys.stdout.write(f"{owners_line(name)}\n")
 
@@ -852,7 +865,7 @@ def refuse(error: str) -> int:
     return 2
 
 
-def checked(root: Path, *, mode: str, named: Sequence[str]) -> int:
+def checked(root: Path, *, mode: str, named: ReadableSequence[str]) -> int:
     chosen = named or domains(root)
     match mode:
         case "--missing":
@@ -865,20 +878,20 @@ def checked(root: Path, *, mode: str, named: Sequence[str]) -> int:
             return check_domains(root, names=chosen)
 
 
-def run(arguments: Sequence[str], *, root: Path) -> int:
+def run(arguments: ReadableSequence[str], *, root: Path) -> int:
     if FrozenList(arguments) in HELP:
         _ = sys.stdout.write(f"{USAGE}\n")
         return 0
     first, *rest = arguments or ("",)
     mode = first if first in {"--missing", "--owners"} else ""
     named = rest if mode else arguments
-    try:
-        return 1 if checked(root, mode=mode, named=named) else 0
-    except CannotProbeError as error:
-        return refuse(str(error))
+    found = catching(CannotProbeError)(checked)(root, mode=mode, named=named)
+    if isinstance(found, Err):
+        return refuse(str(found.error))
+    return int(bool(found.value))
 
 
-def run_vectors(arguments: Sequence[str]) -> int:
+def run_vectors(arguments: ReadableSequence[str]) -> int:
     return run(arguments, root=Path.cwd())
 
 

@@ -1,10 +1,12 @@
+from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable, Iterator
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedMapping, ReadableSequence
 
 import sm_tools.ci.shell.game_boundary
 import sm_tools.ci.shell.literals
@@ -99,19 +101,21 @@ def test_the_platform_is_the_loader_the_loop_the_encoders_and_the_outputs() -> (
     assert not any(map(game_boundary.platform, outside.split()))
 
 
-def found(**modules: Sequence[int]) -> FrozenOrderedDict[str, Sequence[int]]:
+def found(
+    **modules: ReadableSequence[int],
+) -> OrderedMapping[str, ReadableSequence[int]]:
     return FrozenOrderedDict(
         (f"{PRODUCTION}{n}.rs", v) for n, v in modules.items()
     )
 
 
-def ledger(**modules: int) -> FrozenOrderedDict[str, int]:
+def ledger(**modules: int) -> OrderedMapping[str, int]:
     return FrozenOrderedDict(
         (f"{PRODUCTION}{n}.rs", v) for n, v in modules.items()
     )
 
 
-def every(findings: Sequence[str], text: str) -> bool:
+def every(findings: ReadableSequence[str], text: str) -> bool:
     return bool(findings) and all(text in finding for finding in findings)
 
 
@@ -146,7 +150,12 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
         == ()
     )
     assert every(
-        check(FrozenOrderedDict(), added=NONE, ledger=base, at_base=base),
+        check(
+            FrozenOrderedDict[str, ReadableSequence[int]](),
+            added=NONE,
+            ledger=base,
+            at_base=base,
+        ),
         "remove it",
     )
     raised = check(
@@ -203,14 +212,18 @@ def test_the_literal_scope_includes_outer_bridges_and_leaves_out_encoding_and_st
     assert not any(literals.covered(game + path) for path in outside.split())
 
 
-def seen(item: str, spelling: str, *lines: int) -> FrozenList[Sighting]:
-    return FrozenList(
-        Sighting(key=Key("a.rs", item, spelling), line=n) for n in lines
+def seen(item: str, spelling: str, *lines: int) -> Iterator[Sighting]:
+    return (
+        Sighting(
+            key=Key(path=PurePosixPath("a.rs"), item=item, spelling=spelling),
+            line=n,
+        )
+        for n in lines
     )
 
 
 def counted(item: str, spelling: str, count: int) -> tuple[Key, int]:
-    return Key("a.rs", item, spelling), count
+    return Key(path=PurePosixPath("a.rs"), item=item, spelling=spelling), count
 
 
 def listed(*rows: tuple[Key, int]) -> FrozenOrderedDict[Key, int]:
@@ -231,7 +244,7 @@ def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -
 
 
 def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
-    now = seen("fn a", "20", 3)
+    now = FrozenList(seen("fn a", "20", 3))
     grown = listed(counted("fn a", "20", 1), counted("fn c", "5", 1))
     at_base = listed(counted("fn a", "20", 1))
     lower = f"literal ledger: a.rs: `fn c` holds 0 `5` and the ledger lists 1: lower it; {REWRITE}"
@@ -305,7 +318,7 @@ def test_an_added_bridge_literal_fails_even_after_rewriting_the_ledger(
 @final
 @record
 class Plant:
-    path: str
+    path: PurePosixPath
     text: str
     first: str
     after_write: str
@@ -313,13 +326,13 @@ class Plant:
 
 PLANTS: Final = (
     Plant(
-        path=BRIDGE,
+        path=PurePosixPath(BRIDGE),
         text="fn spin(x: u8) -> bool { x == 0 }\n",
         first="lines 1.",
         after_write="only shrinks",
     ),
     Plant(
-        path=NEW,
+        path=PurePosixPath(NEW),
         text="pub fn fade() {}\n",
         first="outside game's platform",
         after_write="ledger adds",

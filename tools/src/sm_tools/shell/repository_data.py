@@ -2,17 +2,26 @@ from typing import (
     Annotated,
     Final,
     Literal,
+    NewType,
     NotRequired,
     TypedDict,
+    assert_never,
     final,
     override,
 )
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator
 lazy from pathlib import Path
 
 from pydantic import Field
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableSequence,
+)
 from std.record import error, record
+from std.result import Err, Ok, catching
 from std.schema import TomlValue
 
 from sm_tools.core.collections import first_duplicate
@@ -23,6 +32,7 @@ from sm_tools.repository.core.data import (
     Milestone,
     PlayedRun,
     ReceiptResult,
+    ReplayCaseId,
     RunDetails,
     RunnerReceipt,
     RunOutcome,
@@ -44,14 +54,14 @@ class OutcomeRow(TypedDict, extra_items=TomlValue):
 
 
 class BaselineRow(TypedDict, extra_items=TomlValue):
-    id: str
+    id: ReplayCaseId
     claim: Claim
     expected: OutcomeRow
 
 
 class ReplayBaseline(TypedDict, extra_items=TomlValue):
     format: Annotated[int, Field(ge=0, le=(1 << 16) - 1)]
-    case: Sequence[BaselineRow]
+    case: FrozenList[BaselineRow]
 
 
 type Frame = Annotated[int, Field(ge=0)]
@@ -63,15 +73,15 @@ type Named = Annotated[str, Field(min_length=1)]
 class IndexRow(TypedDict, extra_items=TomlValue):
     id: Named
     inputs: str
-    responsibilities: Annotated[Sequence[Responsibility], Field(min_length=1)]
-    rules: Sequence[str]
+    responsibilities: Annotated[FrozenList[Responsibility], Field(min_length=1)]
+    rules: FrozenList[str]
 
 
 class ReplayIndex(TypedDict, extra_items=TomlValue):
     format: Annotated[int, Field(ge=2, le=2)]
     engine_api: str
     observation_schema: str
-    case: Annotated[Sequence[IndexRow], Field(min_length=1)]
+    case: Annotated[FrozenList[IndexRow], Field(min_length=1)]
 
 
 class Model(TypedDict, extra_items=TomlValue):
@@ -86,7 +96,7 @@ class MilestoneRow(TypedDict, extra_items=TomlValue):
 
 
 class Domains(TypedDict, extra_items=TomlValue):
-    model: NotRequired[Sequence[Model]]
+    model: NotRequired[FrozenList[Model]]
     milestone: NotRequired[MilestoneRow]
 
 
@@ -120,8 +130,8 @@ class RunRow(TypedDict, extra_items=TomlValue):
 class AdmittedRow:
     kind: Literal["borrowed", "seed-held", "masked"]
     item: Named
-    issues: Sequence[Issue] = ()
-    tags: Sequence[DomainTag] = ()
+    issues: FrozenList[Issue] = FrozenList()
+    tags: FrozenList[DomainTag] = FrozenList()
 
 
 class MovieRow(TypedDict, extra_items=TomlValue):
@@ -131,13 +141,13 @@ class MovieRow(TypedDict, extra_items=TomlValue):
 
 
 class MovieManifest(TypedDict, extra_items=TomlValue):
-    movies: Sequence[MovieRow]
+    movies: FrozenList[MovieRow]
 
 
 class MovieProgress(TypedDict, extra_items=TomlValue):
-    run: Sequence[RunRow]
-    stretch: Sequence[StretchRow]
-    admitted: NotRequired[Sequence[AdmittedRow]]
+    run: FrozenList[RunRow]
+    stretch: FrozenList[StretchRow]
+    admitted: NotRequired[FrozenList[AdmittedRow]]
 
 
 @final
@@ -145,7 +155,7 @@ class MovieProgress(TypedDict, extra_items=TomlValue):
 class ResultRow:
     name: str
     outcome: Literal["passed", "failed", "incomplete"]
-    receipts: Sequence[str] = ()
+    receipts: FrozenList[str] = FrozenList()
 
 
 @final
@@ -154,9 +164,9 @@ class ReceiptRow:
     revision: Annotated[str, Field(pattern=r"^[0-9a-f]{40}\z")]
     selection: str
     passed: bool
-    inputs: Mapping[str, str]
-    build: Sequence[ResultRow] = ()
-    job: Sequence[ResultRow] = ()
+    inputs: FrozenOrderedDict[str, str]
+    build: FrozenList[ResultRow] = FrozenList()
+    job: FrozenList[ResultRow] = FrozenList()
 
 
 def receipt_result(row: ResultRow) -> ReceiptResult:
@@ -221,21 +231,24 @@ class CaptureSeedRow(TypedDict, extra_items=TomlValue):
 class RoomSeedRow(TypedDict, extra_items=TomlValue):
     room: str
     movie_frame: int
-    capture: Mapping[str, CaptureSeedRow]
+    capture: FrozenOrderedDict[str, CaptureSeedRow]
 
 
 class MovieSeeds(TypedDict, extra_items=TomlValue):
-    seed: Sequence[RoomSeedRow]
+    seed: FrozenList[RoomSeedRow]
+
+
+LockRowId = NewType("LockRowId", str)
 
 
 class LockRow(TypedDict, extra_items=TomlValue):
-    id: str
+    id: LockRowId
     start: Annotated[str, Field(pattern=r"^(?:power-on|[^:]+:[0-9]+)\z")]
 
 
 class ReplayLock(TypedDict, extra_items=TomlValue):
     format: Annotated[int, Field(ge=2, le=2)]
-    row: NotRequired[Sequence[LockRow]]
+    row: NotRequired[FrozenList[LockRow]]
 
 
 @final
@@ -248,6 +261,10 @@ class RepositoryDataError(ValueError):
         return self.message
 
 
+def refusal(message: str) -> RepositoryDataError:
+    return RepositoryDataError(message=message)
+
+
 def decoded[Document](
     name: object, *, data: bytes, schema: type[Document]
 ) -> Document:
@@ -255,7 +272,7 @@ def decoded[Document](
     return decoding.decoded(
         found,
         str(name),
-        refusal=lambda message: RepositoryDataError(message=message),
+        refusal=refusal,
     )
 
 
@@ -263,16 +280,16 @@ def read[Document](path: Path, *, schema: type[Document]) -> Document:
     return decoded(path, data=path.read_bytes(), schema=schema)
 
 
-def unique_ids(path: Path, *, ids: Sequence[str]) -> None:
+def unique_ids(path: Path, *, ids: ReadableSequence[str]) -> None:
     repeated = first_duplicate(ids)
     if repeated is not None:
         message = f"{path}: duplicate id {repeated}"
         raise RepositoryDataError(message=message)
 
 
-def baseline(path: Path) -> FrozenList[BaselineCase]:
+def baseline(path: Path) -> Iterator[BaselineCase]:
     document = read(path, schema=ReplayBaseline)
-    return FrozenList(
+    return (
         BaselineCase(
             id=row.get("id"),
             claim=row.get("claim"),
@@ -304,7 +321,7 @@ def index(path: Path) -> FrozenList[IndexCase]:
 
 def index_case(row: IndexRow) -> IndexCase:
     return IndexCase(
-        id=row.get("id"),
+        id=ReplayCaseId(row.get("id")),
         inputs=row.get("inputs"),
         responsibilities=row.get("responsibilities"),
         rules=row.get("rules"),
@@ -321,8 +338,8 @@ def check_case(path: Path, *, case: IndexCase) -> None:
         raise RepositoryDataError(message=message)
 
 
-def domains(path: Path) -> FrozenList[str]:
-    return FrozenList(
+def domains(path: Path) -> Iterator[str]:
+    return (
         model_name(model)
         for model in read(path, schema=Domains).get("model", FrozenList())
     )
@@ -348,13 +365,13 @@ def model_crate(model: Model) -> str:
             return own_crate(model_name(model))
 
 
-def model_crates(path: Path) -> FrozenOrderedDict[str, str]:
+def model_crates(path: Path) -> OrderedMapping[str, str]:
     if not path.is_file():
         return FrozenOrderedDict()
     return plan_crates(path, data=path.read_bytes())
 
 
-def plan_crates(name: object, *, data: bytes) -> FrozenOrderedDict[str, str]:
+def plan_crates(name: object, *, data: bytes) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (model_name(model), model_crate(model))
         for model in decoded(name, data=data, schema=Domains).get(
@@ -378,7 +395,7 @@ def lock_start(row: LockRow) -> tuple[str, str]:
             raise KeyError(row)
 
 
-def seed_starts(path: Path) -> FrozenOrderedDict[str, tuple[str, int]]:
+def seed_starts(path: Path) -> OrderedMapping[str, tuple[str, int]]:
     rows = FrozenList(
         map(lock_start, read(path, schema=ReplayLock).get("row", FrozenList()))
     )
@@ -393,10 +410,13 @@ def seed_starts(path: Path) -> FrozenOrderedDict[str, tuple[str, int]]:
 def seed_start(path: Path, *, identity: str, start: str) -> tuple[str, int]:
     capture, number = start.split(":")
     message = f"{path}: start index out of range for {identity}"
-    try:
-        index = int(number.lstrip("0") or "0")
-    except ValueError as error:
-        raise RepositoryDataError(message=message) from error
+    match parsed := catching(ValueError)(int)(number.lstrip("0") or "0"):
+        case Ok(index):
+            pass
+        case Err(error):
+            raise RepositoryDataError(message=message) from error
+        case _:
+            assert_never(parsed)
     if index > MAX_SEED_INDEX:
         raise RepositoryDataError(message=message)
     return (capture, index)

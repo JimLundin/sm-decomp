@@ -1,11 +1,12 @@
 from hashlib import sha256
 from itertools import starmap
+from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pytest
 from std.collections import FrozenList
-from std.result import Err, Ok
+from std.result import Err, Ok, catching
+lazy from std.collections import ReadableSequence
 
 from sm_tools.ci.core.check_replay_transition import (
     Disposition,
@@ -16,10 +17,11 @@ from sm_tools.ci.core.check_replay_transition import (
     validate,
 )
 from sm_tools.ci.shell.check_replay_transition import checked, transition_ledger
-from sm_tools.repository.core.data import BaselineCase
+from sm_tools.repository.core.data import BaselineCase, ReplayCaseId
 
 TEXT: Final = "movement first 4\nmovement second 0\n"
 DIGEST: Final = sha256(TEXT.encode()).hexdigest()
+FLOOR_PATH: Final = PurePosixPath("floors.txt")
 FLOORS: Final = (("first", 4), ("second", 0))
 
 
@@ -28,7 +30,7 @@ def prior() -> PriorClaims:
         source="fixed",
         snapshots=FrozenList((
             Snapshot(
-                path="floors.txt",
+                path=FLOOR_PATH,
                 digest=DIGEST,
                 actual_digest=DIGEST,
                 noncomment_lines=2,
@@ -47,17 +49,17 @@ def claim(
     name: str,
     count: int,
     disposition: str = "replaced",
-    lost: Sequence[str] = (),
+    lost: ReadableSequence[str] = (),
 ) -> Disposition:
     return Disposition(
         claim=HistoricalClaim(
-            key=("floors.txt", f"movement/{name}"),
+            key=(FLOOR_PATH, f"movement/{name}"),
             digest=DIGEST,
             counts=FrozenList((count,)),
         ),
         kind=disposition,
         reason="Independent scoped witness.",
-        witnesses=FrozenList(("movement/case",)),
+        witnesses=FrozenList((ReplayCaseId("movement/case"),)),
         losses=FrozenList(lost),
         checks=FrozenList(),
     )
@@ -67,7 +69,7 @@ def claims() -> FrozenList[Disposition]:
     return FrozenList(starmap(claim, FLOORS))
 
 
-def transition(entries: Sequence[Disposition]) -> Transition:
+def transition(entries: ReadableSequence[Disposition]) -> Transition:
     return Transition(
         source="fixed", claims=FrozenList(entries), checks=FrozenList()
     )
@@ -76,7 +78,7 @@ def transition(entries: Sequence[Disposition]) -> Transition:
 def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
     return FrozenList((
         BaselineCase(
-            id="movement/case",
+            id=ReplayCaseId("movement/case"),
             claim="boundary" if boundary else "behaviour",
             status="unsupported" if boundary else "pass",
         ),
@@ -135,14 +137,11 @@ review_sha256 = "{"a" * 64}"
 claim = []
 """
     assert transition_ledger("transition.toml", text).source == "fixed"
-    try:
-        _ = transition_ledger(
-            "transition.toml",
-            text.replace("format = 1", f"format = {format_number}"),
-        )
-    except ValueError:
-        return
-    pytest.fail("accepted a noninteger transition format")
+    rejected = catching(ValueError)(transition_ledger)(
+        "transition.toml",
+        text.replace("format = 1", f"format = {format_number}"),
+    )
+    assert isinstance(rejected, Err)
 
 
 def test_ledger_rejects_boolean_as_historical_count() -> None:

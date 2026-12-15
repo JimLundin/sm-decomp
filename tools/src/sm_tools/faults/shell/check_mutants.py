@@ -6,8 +6,6 @@ from collections.abc import (
     Generator,
     Iterable,
     Iterator,
-    Mapping,
-    Sequence,
 )
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -21,10 +19,18 @@ from time import perf_counter
 from typing import Annotated, Final, Protocol, TypedDict, final
 
 from pydantic import Field
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.decode import decoded_toml
-from std.record import record
-from std.result import Ok, Result
+from std.record import record, stateful
+from std.result import Ok, Result, catching
 from std.schema import TomlValue
 
 from sm_tools.ci.shell.replay_data import check_cache, supplied
@@ -46,6 +52,7 @@ from sm_tools.faults.core.check_mutants import (
     Manifest,
     Receipt,
     Replay,
+    SourceKey,
     baseline_verdict,
     catalogue_rules,
     check_inputs,
@@ -69,6 +76,7 @@ from sm_tools.faults.core.selectable_faults import (
 )
 from sm_tools.repository.core import rust
 from sm_tools.repository.core.cargo_graph import closure
+from sm_tools.repository.core.data import ReplayCaseId
 from sm_tools.repository.shell.inventory import graph
 from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
@@ -94,7 +102,7 @@ REPLAY_SOURCES: Final = ("SM_ROM", "SM_CACHE", "SM_AUDIO_NATIVE")
 RECEIPT_PREFIXES: Final = ("format = 1", "replay: format = 1")
 PASSED: Final = FrozenOrderedDict.of({"status": "pass"})
 
-type Listing = Callable[[Path], FrozenOrderedSet[Path]]
+type Listing = Callable[[Path], Iterator[Path]]
 
 
 type Named = Annotated[str, Field(min_length=1)]
@@ -105,7 +113,7 @@ type Named = Annotated[str, Field(min_length=1)]
 class FaultRow:
     name: Named
     responsibility: str
-    file: str
+    file: SourceKey
     before: str
     after: str
     case: str
@@ -115,10 +123,10 @@ class FaultRow:
 @final
 @record
 class FaultDocument:
-    fault: Annotated[Sequence[FaultRow], Field(min_length=1)]
-    runtime_callers: Mapping[
-        str, Annotated[Sequence[Named], Field(min_length=1)]
-    ] = FrozenOrderedDict[str, Sequence[str]]()
+    fault: Annotated[FrozenList[FaultRow], Field(min_length=1)]
+    runtime_callers: FrozenOrderedDict[
+        SourceKey, Annotated[FrozenList[Named], Field(min_length=1)]
+    ] = FrozenOrderedDict[SourceKey, FrozenList[str]]()
 
 
 class ReplayOutcome(TypedDict, extra_items=TomlValue):
@@ -126,25 +134,31 @@ class ReplayOutcome(TypedDict, extra_items=TomlValue):
 
 
 class ReplayCaseRow(TypedDict, extra_items=TomlValue):
-    id: str
+    id: ReplayCaseId
     outcome: ReplayOutcome
 
 
 class ReplayReceipt(TypedDict, extra_items=TomlValue):
     format: int
-    cases: Annotated[Sequence[ReplayCaseRow], Field(min_length=1, max_length=1)]
+    cases: Annotated[
+        FrozenList[ReplayCaseRow], Field(min_length=1, max_length=1)
+    ]
 
 
 PLAYED_STATUS: Final = re.compile(r"(?: stop=At\(|^replay: played: )(\w+) ")
 WORD_START: Final = re.compile(r"(?<!^)(?=[A-Z])")
 
 
-def settled[T](found: Result[T, ValueError]) -> T:
+def settled[T](found: Result[T, ValueError], *, origin: str = "") -> T:
     match found:
         case Ok(value):
             return value
         case _:
-            raise found.error
+            error = found.error
+            if origin:
+                message = f"{origin}: {error}"
+                raise ValueError(message) from error
+            raise error
 
 
 def shown(line: str) -> None:
@@ -153,31 +167,30 @@ def shown(line: str) -> None:
 
 
 def fault_manifest(source: str) -> Manifest:
-    try:
-        data = decoded(decoded_toml(source, FaultDocument), MANIFEST)
-        roster = FrozenList(
-            Fault(
-                name=row.name,
-                responsibility=row.responsibility,
-                file=row.file,
-                before=row.before,
-                after=row.after,
-                case=row.case,
-                rule=row.rule,
-            )
-            for row in data.fault
-        )
-        callers = FrozenOrderedDict(
-            (path, FrozenList(names))
-            for path, names in data.runtime_callers.items()
-        )
-        return settled(manifest(roster, callers=callers))
-    except ValueError as error:
-        message = f"{MANIFEST}: {error}"
-        raise ValueError(message) from error
+    return settled(decoded_manifest(source), origin=MANIFEST)
 
 
-def receipt_of(observed: Mapping[str, object], *, status: str) -> Receipt:
+@catching(ValueError)
+def decoded_manifest(source: str) -> Manifest:
+    data = decoded(decoded_toml(source, FaultDocument), MANIFEST)
+    roster = FrozenList(
+        Fault(
+            name=row.name,
+            responsibility=row.responsibility,
+            file=row.file,
+            before=row.before,
+            after=row.after,
+            case=row.case,
+            rule=row.rule,
+        )
+        for row in data.fault
+    )
+    return settled(manifest(roster, callers=data.runtime_callers))
+
+
+def receipt_of(
+    observed: ReadableMapping[str, object], *, status: str
+) -> Receipt:
     return Receipt(
         canonical=dumps(
             observed, sort_keys=True, separators=(",", ":"), default=dict
@@ -254,10 +267,10 @@ def receipt(output: str, *, case: str) -> Receipt | None:
 @final
 class Arguments:
     command: str | None = None
-    logs: Sequence[Path] = ()
+    logs: ReadableSequence[Path] = ()
 
 
-def tracked_inputs(root: Path) -> FrozenOrderedSet[Path]:
+def tracked_inputs(root: Path) -> Iterator[Path]:
     listed = output(
         "git",
         "-C",
@@ -269,13 +282,13 @@ def tracked_inputs(root: Path) -> FrozenOrderedSet[Path]:
         "-z",
     )
     listed.check_returncode()
-    return FrozenOrderedSet(
+    return (
         root / fsdecode(name) for name in listed.stdout.split(b"\0") if name
     )
 
 
-def scratch_files(tree: Path) -> FrozenOrderedSet[Path]:
-    return FrozenOrderedSet(
+def scratch_files(tree: Path) -> Iterator[Path]:
+    return (
         Path(directory, name)
         for directory, _, names in walk(tree)
         for name in names
@@ -287,7 +300,7 @@ def file_bytes(path: Path) -> bytes | None:
 
 
 @final
-@record
+@stateful
 class FrozenInputs:
     files: FrozenOrderedDict[Path, bytes | None]
     listing: Listing = tracked_inputs
@@ -298,7 +311,11 @@ class FrozenInputs:
             (path, file_bytes(path)) for path in self.files
         )
         settled(
-            check_inputs(self.files, listed=self.listing(root), current=current)
+            check_inputs(
+                self.files,
+                listed=FrozenOrderedSet(self.listing(root)),
+                current=current,
+            )
         )
         return timing("input-check", seconds=perf_counter() - started)
 
@@ -312,7 +329,9 @@ def capture(root: Path, *, listing: Listing = tracked_inputs) -> FrozenInputs:
     )
 
 
-def inherited(environment: Mapping[str, str] | None) -> Mapping[str, str]:
+def inherited(
+    environment: ReadableMapping[str, str] | None,
+) -> ReadableMapping[str, str]:
     if environment is None:
         return environ
     return environment
@@ -322,8 +341,8 @@ def build_executable(
     root: Path,
     *,
     target: Path,
-    faults: Sequence[Fault] = (),
-    environment: Mapping[str, str] | None = None,
+    faults: ReadableSequence[Fault] = (),
+    environment: ReadableMapping[str, str] | None = None,
 ) -> Path:
     cargo = inherited(environment).get("CARGO", "cargo")
     started = perf_counter()
@@ -382,7 +401,11 @@ def replay_result(
 
 
 def run_case(
-    root: Path, *, case: str, executable: Path, environment: Mapping[str, str]
+    root: Path,
+    *,
+    case: str,
+    executable: Path,
+    environment: ReadableMapping[str, str],
 ) -> Replay:
     command = replay_command(
         case, executable=str(executable), environment=environment
@@ -425,15 +448,15 @@ def coverage_inputs(root: Path) -> Coverage:
     )
 
 
-def catalogue_specs(root: Path) -> FrozenOrderedDict[str, str]:
+def catalogue_specs(root: Path) -> Iterator[tuple[Path, str]]:
     domains = repository_data.domains(root / DOMAINS)
-    specs = (root / BEHAVIOURS / f"{domain}.md" for domain in domains)
-    return FrozenOrderedDict(
-        (str(spec), spec.read_text(encoding="utf-8")) for spec in specs
+    specs = FrozenOrderedSet(
+        root / BEHAVIOURS / f"{domain}.md" for domain in domains
     )
+    return ((spec, spec.read_text(encoding="utf-8")) for spec in specs)
 
 
-def resolved_source(root: Path, *, source: str) -> Path:
+def resolved_source(root: Path, *, source: SourceKey) -> Path:
     return settled(
         owned_source(
             (root / settled(source_path(source))).resolve(),
@@ -448,7 +471,9 @@ def resolved_source(root: Path, *, source: str) -> Path:
     )
 
 
-def sources(root: Path, *, loaded: Manifest) -> FrozenOrderedDict[str, bytes]:
+def sources(
+    root: Path, *, loaded: Manifest
+) -> OrderedMapping[SourceKey, bytes]:
     for file in loaded.callers:
         _ = resolved_source(root, source=file)
     return FrozenOrderedDict(
@@ -477,7 +502,9 @@ def selectable_files(
     return settled(selectable_sources(files, syntax=syntax, loaded=loaded))
 
 
-def remove_stale(tree: Path, *, files: Mapping[PurePosixPath, bytes]) -> None:
+def remove_stale(
+    tree: Path, *, files: ReadableMapping[PurePosixPath, bytes]
+) -> None:
     for directory, _, names in walk(tree, topdown=False):
         folder = Path(directory)
         for name in names:
@@ -488,7 +515,7 @@ def remove_stale(tree: Path, *, files: Mapping[PurePosixPath, bytes]) -> None:
 
 
 def sync_tree(
-    root: Path, *, tree: Path, files: Mapping[PurePosixPath, bytes]
+    root: Path, *, tree: Path, files: ReadableMapping[PurePosixPath, bytes]
 ) -> None:
     remove_stale(tree, files=files)
     for relative, data in files.items():
@@ -518,18 +545,18 @@ def check_dependencies(root: Path, *, tree: Path) -> None:
 class Build:
     tree: Path
     executable: Path
-    environment: Mapping[str, str]
+    environment: FrozenOrderedDict[str, str]
 
 
 @final
-@record
+@stateful
 class SelectableTree:
     build: Build
     frozen: FrozenInputs
 
 
 def in_order[V](
-    jobs: Sequence[Callable[[], Logged[V]]], *, workers: int
+    jobs: ReadableSequence[Callable[[], Logged[V]]], *, workers: int
 ) -> Generator[V]:
     with ThreadPoolExecutor(workers) as pool:
         futures = FrozenList(pool.submit(job) for job in jobs)
@@ -582,11 +609,12 @@ def check_fault(
 
 
 def check_phase(tree: Path, *, frozen: FrozenInputs, phase: str) -> None:
-    try:
-        shown(frozen.check(tree))
-    except ValueError as error:
-        message = f"{phase}: {error}"
-        raise ValueError(message) from error
+    settled(shown_input_check(tree, frozen=frozen), origin=phase)
+
+
+@catching(ValueError)
+def shown_input_check(tree: Path, *, frozen: FrozenInputs) -> None:
+    shown(frozen.check(tree))
 
 
 def until_missing(
@@ -601,8 +629,12 @@ def until_missing(
 
 
 def replay_selectable(
-    build: Build, *, faults: Sequence[Fault], frozen: FrozenInputs, workers: int
-) -> FrozenList[str]:
+    build: Build,
+    *,
+    faults: ReadableSequence[Fault],
+    frozen: FrozenInputs,
+    workers: int,
+) -> OrderedSequence[str]:
     cases = FrozenList(FrozenOrderedSet(entry.case for entry in faults))
     baseline_jobs = FrozenList(
         partial(check_baseline, build, case=case) for case in cases
@@ -628,19 +660,18 @@ def replay_selectable(
 def replay_environment(
     root: Path,
     *,
-    environment: Mapping[str, str] | None = None,
-) -> FrozenOrderedDict[str, str]:
-    active = FrozenOrderedDict(
-        (name, value)
+    environment: ReadableMapping[str, str] | None = None,
+) -> Iterator[tuple[str, str]]:
+    return (
+        (
+            name,
+            str((root / value).resolve())
+            if value and name in REPLAY_SOURCES
+            else value,
+        )
         for name, value in inherited(environment).items()
         if name not in SELECTOR_VARIABLES
     )
-    resolved = FrozenOrderedDict(
-        (name, str((root / value).resolve()))
-        for name in REPLAY_SOURCES
-        if (value := active.get(name))
-    )
-    return active | resolved
 
 
 def selectable_build[V](
@@ -649,9 +680,11 @@ def selectable_build[V](
     inputs: FrozenInputs,
     loaded: Manifest,
     use: Callable[[SelectableTree], V],
-    environment: Mapping[str, str] | None = None,
+    environment: ReadableMapping[str, str] | None = None,
 ) -> V:
-    settings = replay_environment(root, environment=environment)
+    settings = FrozenOrderedDict(
+        replay_environment(root, environment=environment)
+    )
     scratch = root / SELECTABLE
     scratch.mkdir(parents=True, exist_ok=True)
     with (scratch / "lock").open("w") as lock:
@@ -700,12 +733,12 @@ def run_selectable(
     *,
     inputs: FrozenInputs,
     loaded: Manifest,
-    builder: SelectableBuilder[FrozenList[str]] | None = None,
-    environment: Mapping[str, str] | None = None,
+    builder: SelectableBuilder[OrderedSequence[str]] | None = None,
+    environment: ReadableMapping[str, str] | None = None,
 ) -> int:
     started = perf_counter()
 
-    def replay(selectable: SelectableTree) -> FrozenList[str]:
+    def replay(selectable: SelectableTree) -> OrderedSequence[str]:
         return replay_selectable(
             selectable.build,
             faults=loaded.faults,
@@ -784,7 +817,7 @@ def validated(root: Path, *, raw: bytes) -> tuple[Manifest, Coverage]:
     return loaded, known
 
 
-def run(arguments: Sequence[str], *, root: Path) -> int:
+def run(arguments: ReadableSequence[str], *, root: Path) -> int:
     parsed = parser().parse_args(arguments, namespace=Arguments())
     raw = (root / MANIFEST).read_bytes()
     loaded, known = validated(root, raw=raw)
@@ -818,7 +851,7 @@ class SelectableRun(Protocol):
 def replay_faults(
     root: Path,
     *,
-    environment: Mapping[str, str] | None = None,
+    environment: ReadableMapping[str, str] | None = None,
     select: SelectableRun | None = None,
 ) -> int:
     settings = inherited(environment)
@@ -833,14 +866,16 @@ def replay_faults(
     return selected(root, inputs=inputs, loaded=loaded)
 
 
-def faults(arguments: Sequence[str], *, root: Path = ROOT) -> int:
+def faults(arguments: ReadableSequence[str], *, root: Path = ROOT) -> int:
     parsed = faults_parser().parse_args(arguments, namespace=Arguments())
     if parsed.command == "build":
         inputs, loaded = prepared(root)
         return build_selectable(root, inputs=inputs, loaded=loaded)
-    return supplied(
-        lambda environment: replay_faults(root, environment=environment)
-    )
+
+    def replay(environment: ReadableMapping[str, str]) -> int:
+        return replay_faults(root, environment=environment)
+
+    return supplied(replay)
 
 
 def main() -> int:

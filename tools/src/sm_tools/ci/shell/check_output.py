@@ -1,21 +1,22 @@
 import sys
 from functools import reduce
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from subprocess import PIPE, STDOUT, Popen
 from typing import NotRequired, TypedDict, final
-lazy from collections.abc import Callable, Iterator, Mapping, Sequence
+lazy from collections.abc import Callable, Iterator
 
-from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
 from std.result import Ok
 from std.schema import JsonValue
+lazy from std.collections import ReadableMapping, ReadableSequence
 
 
 class Finding(TypedDict, extra_items=JsonValue):
     rule: str
     message: str
-    path: NotRequired[str | None]
+    path: NotRequired[PurePosixPath | None]
     line: NotRequired[int | None]
 
 
@@ -42,8 +43,8 @@ class Record(TypedDict, extra_items=JsonValue):
     status: NotRequired[str]
     logged: NotRequired[Log | None]
     reason: NotRequired[Reason | None]
-    findings: NotRequired[Sequence[Finding]]
-    errors: NotRequired[Sequence[str]]
+    findings: NotRequired[FrozenList[Finding]]
+    errors: NotRequired[FrozenList[str]]
 
 
 def diagnostics(found: Record) -> Iterator[str]:
@@ -117,10 +118,10 @@ def counts(key: Check) -> tuple[tuple[str, str], str]:
 
 
 def stream_checks(
-    command: Sequence[str],
+    command: ReadableSequence[str],
     *,
     cwd: Path | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
     on_line: Callable[[str], None] | None = None,
 ) -> int:
     def consume(report: Report, line: str) -> Report:
@@ -132,9 +133,9 @@ def stream_checks(
         return reduce(Report.emit, diagnostics(found), report.measured(found))
 
     with Popen(
-        command,
+        FrozenList(command),
         cwd=cwd,
-        env=env,
+        env=FrozenOrderedDict(env.items()) if env is not None else None,
         stdout=PIPE,
         stderr=STDOUT,
         encoding="utf-8",

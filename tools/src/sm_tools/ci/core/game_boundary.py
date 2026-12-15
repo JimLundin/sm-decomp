@@ -1,9 +1,13 @@
 from itertools import pairwise
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
-lazy from std.collections import OrderedSet
+lazy from std.collections import (
+    OrderedSequence,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.ci.core.game_source import GAME, Place, quoted
 from sm_tools.repository.core import rust
@@ -57,8 +61,8 @@ END: Final = Leaf(
     kind="", text="", parent="", item="", line=0, span=Span(start=0, end=0)
 )
 
-type Ledger = Mapping[str, int]
-type Found = Mapping[str, Sequence[int]]
+type Ledger = ReadableMapping[str, int]
+type Found = ReadableMapping[str, ReadableSequence[int]]
 
 
 def platform(path: str) -> bool:
@@ -118,14 +122,18 @@ def summary(found: Found) -> str:
 
 
 def new_lines(
-    path: str, *, lines: Sequence[int], added: OrderedSet[Place]
+    path: str, *, lines: ReadableSequence[int], added: OrderedSet[Place]
 ) -> str:
     new = sorted(FrozenOrderedSet(n for n in lines if (path, n) in added))
     return ", ".join(map(str, new)) if new else "it moved here"
 
 
 def against_ledger(
-    path: str, *, lines: Sequence[int], added: OrderedSet[Place], ledger: Ledger
+    path: str,
+    *,
+    lines: ReadableSequence[int],
+    added: OrderedSet[Place],
+    ledger: Ledger,
 ) -> str | None:
     held = f"game boundary: {path} holds {len(lines)} decisions"
     match ledger.get(path):
@@ -156,7 +164,7 @@ def findings(
     added: OrderedSet[Place],
     ledger: Ledger,
     at_base: Ledger | None,
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     held = (
         against_ledger(path, lines=lines, added=added, ledger=ledger)
         for path, lines in sorted(found.items())

@@ -7,14 +7,15 @@ from shutil import rmtree
 from subprocess import CalledProcessError, TimeoutExpired
 from time import sleep
 from typing import Protocol, final
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable
 
 from checks.runtime import process
 from checks.runtime.git import resolved
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
-from std.result import Ok
+from std.result import Err, Ok, catching
 lazy from checks.runtime.process import ProcessResult
+lazy from std.collections import ReadableSequence
 
 from sm_tools.ci.core.volume import change
 from sm_tools.lane.core.land import (
@@ -92,11 +93,11 @@ def say(text: str, *, end: str = "\n") -> None:
 
 
 def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
-    try:
-        done = timed("gh", *arguments, timeout=timeout)
-    except TimeoutExpired as error:
+    spoken = catching(TimeoutExpired)(timed)("gh", *arguments, timeout=timeout)
+    if isinstance(spoken, Err):
         message = f"gh {' '.join(arguments[:2])} timed out"
-        raise LandingError(message) from error
+        raise LandingError(message) from spoken.error
+    done = spoken.value
     if done.returncode != 0:
         message = f"gh {' '.join(arguments[:2])}: {done.stderr.strip()}"
         raise LandingError(message)
@@ -121,21 +122,20 @@ class Gh:
 
     @staticmethod
     def create_pr(branch: str, *, title: str, body_file: Path) -> None:
-        try:
-            _ = gh(
-                "pr",
-                "create",
-                "--base",
-                "main",
-                "--head",
-                branch,
-                "--title",
-                title,
-                "--body-file",
-                str(body_file),
-            )
-        except LandingError as error:
-            say(str(error))
+        created = catching(LandingError)(gh)(
+            "pr",
+            "create",
+            "--base",
+            "main",
+            "--head",
+            branch,
+            "--title",
+            title,
+            "--body-file",
+            str(body_file),
+        )
+        if isinstance(created, Err):
+            say(str(created.error))
 
     @staticmethod
     def pr_head(pr: int) -> str:
@@ -172,11 +172,10 @@ class Gh:
 
 
 def required(result: ProcessResult) -> str:
-    try:
-        result.check_returncode()
-    except CalledProcessError as error:
-        message = f"{error}: {result.stderr.strip()}"
-        raise LandingError(message) from error
+    checked = catching(CalledProcessError)(result.check_returncode)()
+    if isinstance(checked, Err):
+        message = f"{checked.error}: {result.stderr.strip()}"
+        raise LandingError(message) from checked.error
     return result.stdout.strip()
 
 
@@ -226,21 +225,27 @@ def base(landing: Landing) -> str:
     return required(revision)
 
 
+@catching(OSError, CalledProcessError)
+def add_landing_worktree(landing: Landing) -> int:
+    return add(
+        landing.branch,
+        path=landing.worktree,
+        base=base(landing),
+        resources=landing.resources or build_resources(),
+        repo=landing.repo,
+    )
+
+
 def start(landing: Landing) -> None:
     worktree = landing.worktree
     if not worktree.exists():
-        try:
-            status = add(
-                landing.branch,
-                path=worktree,
-                base=base(landing),
-                resources=landing.resources or build_resources(),
-                repo=landing.repo,
+        added = add_landing_worktree(landing)
+        if isinstance(added, Err):
+            message = (
+                f"could not add the landing worktree {worktree}: {added.error}"
             )
-        except (OSError, CalledProcessError) as error:
-            message = f"could not add the landing worktree {worktree}: {error}"
-            raise LandingError(message) from error
-        if status:
+            raise LandingError(message) from added.error
+        if added.value:
             message = f"could not add the landing worktree {worktree}"
             raise LandingError(message)
     elif resolved(str(worktree), revision="CHERRY_PICK_HEAD"):
@@ -312,7 +317,9 @@ def pick_lane(worktree: Path, *, step: Picking) -> None:
         pick_one(worktree, commit=commit, lane=step.lane)
 
 
-def prove(landing: Landing, *, commands: Sequence[Sequence[str]]) -> str:
+def prove(
+    landing: Landing, *, commands: ReadableSequence[ReadableSequence[str]]
+) -> str:
     for command in commands:
         status = streamed(*command, cwd=str(landing.worktree))
         if status != 0:
@@ -329,11 +336,11 @@ def engine_volume(revision: Revision) -> str:
 
 
 def body_text(body_file: Path) -> str:
-    try:
-        return body_file.read_text(encoding="utf-8")
-    except OSError as error:
-        message = f"could not read the body {body_file}: {error}"
-        raise LandingError(message) from error
+    found = catching(OSError)(body_file.read_text)(encoding="utf-8")
+    if isinstance(found, Err):
+        message = f"could not read the body {body_file}: {found.error}"
+        raise LandingError(message) from found.error
+    return found.value
 
 
 def engine_change(
@@ -398,10 +405,11 @@ def measure(landing: Landing, *, github: GitHub, volume: Volume) -> None:
         landing, volume=volume, revision=base(landing)
     )
     say(measured, end="")
-    try:
-        hold_budget(landing, github=github, volume=volume, own=own)
-    except LandingError as refused:
-        return dry_run_refusal(landing, refused=refused)
+    reserved = catching(LandingError)(hold_budget)(
+        landing, github=github, volume=volume, own=own
+    )
+    if isinstance(reserved, Err):
+        dry_run_refusal(landing, refused=reserved.error)
 
 
 def open_pr(
@@ -451,13 +459,16 @@ def ci_now(
 def polled_ci(
     landing: Landing, *, github: GitHub, pr: int, head: str
 ) -> WorkflowRun | None:
-    try:
-        return ci_now(landing, github=github, pr=pr, head=head)
-    except RunListingError:
-        raise
-    except LandingError as error:
-        say(f"#{pr} is not ready: {error}")
-        return None
+    status = catching(LandingError)(ci_now)(
+        landing, github=github, pr=pr, head=head
+    )
+    if isinstance(status, Ok):
+        return status.value
+    error = status.error
+    if isinstance(error, RunListingError):
+        raise error
+    say(f"#{pr} is not ready: {error}")
+    return None
 
 
 def finished(run: WorkflowRun, *, head: str) -> None:
@@ -593,10 +604,11 @@ def merge(
         raise LandingError(message, 3)
     _ = output(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
     say(f"landed #{pr} at {head[:9]}")
-    try:
-        github.comment(pr, body=landed_comment(LIBRARIAN_OUTCOMES, head=head))
-    except LandingError as error:
-        say(f"could not comment on #{pr}: {error}")
+    comment = catching(LandingError)(github.comment)(
+        pr, body=landed_comment(LIBRARIAN_OUTCOMES, head=head)
+    )
+    if isinstance(comment, Err):
+        say(f"could not comment on #{pr}: {comment.error}")
 
 
 def land(
@@ -677,14 +689,14 @@ def wait_a_poll() -> None:
 @final
 class Arguments:
     name: str = ""
-    lanes: Sequence[str] = ()
+    lanes: ReadableSequence[str] = ()
     after: str | None = None
     title: str | None = None
     body_file: Path | None = None
     dry_run: bool = False
 
 
-def run(arguments: Sequence[str]) -> int:
+def run(arguments: ReadableSequence[str]) -> int:
     parsing = parser()
     parsed = parsing.parse_args(arguments, namespace=Arguments())
     if not parsed.dry_run and not (parsed.title and parsed.body_file):
@@ -705,16 +717,15 @@ def run(arguments: Sequence[str]) -> int:
         title=title,
         body_file=parsed.body_file,
     )
-    try:
-        checking = partial(checks_in, dry_run=parsed.dry_run)
-        land(
-            landing,
-            github=Gh(),
-            checks=checking,
-            wait=wait_a_poll,
-            volume=engine_volume,
-        )
-    except LandingError as error:
-        _ = sys.stderr.write(f"{error}\n")
-        return error.code
+    checking = partial(checks_in, dry_run=parsed.dry_run)
+    completed = catching(LandingError)(land)(
+        landing,
+        github=Gh(),
+        checks=checking,
+        wait=wait_a_poll,
+        volume=engine_volume,
+    )
+    if isinstance(completed, Err):
+        _ = sys.stderr.write(f"{completed.error}\n")
+        return completed.error.code
     return 0

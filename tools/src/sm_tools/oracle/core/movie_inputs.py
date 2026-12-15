@@ -1,10 +1,10 @@
 from hashlib import sha256
 from typing import Final, final
-lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
+lazy from std.collections import ReadableSequence
 
 DESCRIPTION: Final = (
     "Import a clean-start LSMV or BK2 movie as hexadecimal SNES controller"
@@ -46,7 +46,11 @@ class Slot:
     name: str
 
 
-def is_lsmv(names: Sequence[str]) -> bool:
+def slot(value: str, name: str) -> Slot:
+    return Slot(value=value, name=name)
+
+
+def is_lsmv(names: ReadableSequence[str]) -> bool:
     return LSMV_INPUT in names
 
 
@@ -58,7 +62,9 @@ def is_lsmv_state(name: str) -> bool:
     )
 
 
-def check_lsmv_members(names: Sequence[str]) -> Result[None, ValueError]:
+def check_lsmv_members(
+    names: ReadableSequence[str],
+) -> Result[None, ValueError]:
     match next((name for name in names if is_lsmv_state(name)), None):
         case None:
             return Ok(None)
@@ -80,13 +86,13 @@ def check_rom(expected: bytes, *, rom: bytes) -> Result[None, ValueError]:
     return Ok(None)
 
 
-def check_bk2_members(names: Sequence[str]) -> Result[None, ValueError]:
+def check_bk2_members(names: ReadableSequence[str]) -> Result[None, ValueError]:
     if BK2_STATE_MEMBERS & FrozenOrderedSet(names):
         return Err(ValueError("stateful BK2 initialization is unsupported"))
     return Ok(None)
 
 
-def check_frames(frames: Sequence[int]) -> Result[None, ValueError]:
+def check_frames(frames: ReadableSequence[int]) -> Result[None, ValueError]:
     if not frames:
         return Err(ValueError("empty movie"))
     return Ok(None)
@@ -113,7 +119,7 @@ def lsmv_word(line: str, *, number: int) -> Result[int, ValueError]:
         )
     slots = FrozenList(
         map(
-            lambda value, name: Slot(value=value, name=name),
+            slot,
             pad,
             LSMV_BUTTONS,
             strict=True,
@@ -142,17 +148,19 @@ def lsmv_word(line: str, *, number: int) -> Result[int, ValueError]:
     )
 
 
-def combined(bits: Sequence[int]) -> int:
+def combined(bits: ReadableSequence[int]) -> int:
     return sum(FrozenOrderedSet(bits))
 
 
 def bk2_word(
-    groups: Sequence[Sequence[str]], *, fields: Sequence[str]
+    groups: ReadableSequence[ReadableSequence[str]],
+    *,
+    fields: ReadableSequence[str],
 ) -> Result[int, ValueError]:
     return (
         collected(
             map(
-                lambda group, field: bk2_group(group, field=field),
+                bk2_group,
                 groups,
                 fields,
                 strict=True,
@@ -162,14 +170,16 @@ def bk2_word(
     )
 
 
-def bk2_group(group: Sequence[str], *, field: str) -> Result[int, ValueError]:
+def bk2_group(
+    group: ReadableSequence[str], field: str
+) -> Result[int, ValueError]:
     if len(group) != len(field):
         return Err(ValueError("invalid BK2 button group"))
     return (
         collected(
             pressed_bit(each.name)
             for each in map(
-                lambda value, name: Slot(value=value, name=name),
+                slot,
                 field,
                 group,
                 strict=True,
@@ -216,7 +226,7 @@ def parse_bk2(text: str) -> Result[FrozenList[int], ValueError]:
 
 
 def bk2_frame(
-    line: str, *, groups: Sequence[Sequence[str]]
+    line: str, *, groups: ReadableSequence[ReadableSequence[str]]
 ) -> Result[int, ValueError]:
     fields = line[1:-1].split("|")
     if not line.endswith("|") or len(fields) != len(groups):
@@ -224,9 +234,9 @@ def bk2_frame(
     return bk2_word(groups, fields=fields)
 
 
-def inputs_text(frames: Sequence[int]) -> str:
+def inputs_text(frames: ReadableSequence[int]) -> str:
     return "".join(f"{word:04X}\n" for word in frames)
 
 
-def imported(frames: Sequence[int]) -> str:
+def imported(frames: ReadableSequence[int]) -> str:
     return f"Imported {len(frames)} controller frames"

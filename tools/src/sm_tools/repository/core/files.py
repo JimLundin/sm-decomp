@@ -1,14 +1,16 @@
 from pathlib import PurePosixPath
-from typing import Final, Literal, final
-lazy from collections.abc import Mapping, Sequence
+from typing import Final, Literal, NewType, final
+lazy from collections.abc import Iterator
 
 from standards_rust.rules.cargo import owner
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 lazy from standards_rust.rules.cargo import Package
-lazy from std.collections import FrozenList
+lazy from std.collections import FrozenList, ReadableMapping, ReadableSequence
 
 from sm_tools.repository.core.rust import holds_tests
+
+GitRevision = NewType("GitRevision", str)
 
 type Role = Literal["src", "test", "doc", "data", "tooling"]
 
@@ -25,7 +27,7 @@ class Counts:
 @final
 @record
 class File:
-    path: str
+    path: PurePosixPath
     crate: Package | None
     role: Role
     language: str | None
@@ -35,8 +37,8 @@ class File:
 @final
 @record
 class Repository:
-    revision: str | None
-    files: FrozenOrderedDict[str, File]
+    revision: GitRevision | None
+    files: FrozenOrderedDict[PurePosixPath, File]
     packages: FrozenList[Package]
 
 
@@ -50,7 +52,7 @@ TOOLING_ROOTS: Final = FrozenOrderedSet((
 DATA_ROOTS: Final = FrozenOrderedSet(("movies", "scenarios"))
 
 
-def is_test(path: str, *, test_targets: Sequence[str]) -> bool:
+def is_test(path: str, *, test_targets: ReadableSequence[str]) -> bool:
     return path in test_targets or holds_tests(PurePosixPath(path).as_posix())
 
 
@@ -67,7 +69,7 @@ def is_source(file: PurePosixPath, *, crate: Package | None) -> bool:
 
 
 def role(
-    path: str, *, crate: Package | None, test_targets: Sequence[str]
+    path: str, *, crate: Package | None, test_targets: ReadableSequence[str]
 ) -> Role:
     file = PurePosixPath(path)
     top = next(iter(file.parts), "")
@@ -85,15 +87,15 @@ def role(
 
 
 def tagged(
-    paths: Sequence[str],
+    paths: ReadableSequence[str],
     *,
-    measurements: Mapping[str, tuple[str, Counts]],
-    packages: Sequence[Package],
-    test_targets: Sequence[str],
-) -> FrozenOrderedDict[str, File]:
-    return FrozenOrderedDict(
+    measurements: ReadableMapping[str, tuple[str, Counts]],
+    packages: ReadableSequence[Package],
+    test_targets: ReadableSequence[str],
+) -> Iterator[tuple[PurePosixPath, File]]:
+    return (
         (
-            path,
+            PurePosixPath(path),
             file_of(
                 path,
                 crate=owner(path, packages=packages),
@@ -110,11 +112,11 @@ def file_of(
     *,
     crate: Package | None,
     measurement: tuple[str, Counts] | None,
-    test_targets: Sequence[str],
+    test_targets: ReadableSequence[str],
 ) -> File:
     language, counts = measurement if measurement is not None else (None, None)
     return File(
-        path=path,
+        path=PurePosixPath(path),
         crate=crate,
         role=role(path, crate=crate, test_targets=test_targets),
         language=language,

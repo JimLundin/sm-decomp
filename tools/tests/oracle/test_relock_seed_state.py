@@ -1,10 +1,10 @@
 from typing import Final
 from zipfile import ZipFile
-lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenOrderedDict
+lazy from std.collections import ReadableMapping
 
 from sm_tools.oracle.shell.relock import same_native_state
 
@@ -17,7 +17,9 @@ MEMBERS: Final = FrozenOrderedDict.of({
 })
 
 
-def write(tmp_path: Path, name: str, members: Mapping[str, bytes]) -> Path:
+def write(
+    tmp_path: Path, name: str, members: ReadableMapping[str, bytes]
+) -> Path:
     path = tmp_path / name
     with ZipFile(path, "w") as archive:
         for member, content in members.items():

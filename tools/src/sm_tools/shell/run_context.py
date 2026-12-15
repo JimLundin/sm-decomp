@@ -1,7 +1,11 @@
-lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.ci.core.replay_data import PINS, ROM_LINK
 from sm_tools.ci.shell.replay_data import current
@@ -11,8 +15,8 @@ lazy from sm_tools.core.engine_runner import Receipt
 
 
 def installed_inputs(
-    root: Path, environment: Mapping[str, str]
-) -> FrozenOrderedDict[str, str]:
+    root: Path, environment: ReadableMapping[str, str]
+) -> OrderedMapping[str, str]:
     cache = environment.get("SM_CACHE")
     if not cache:
         return FrozenOrderedDict()
@@ -42,11 +46,11 @@ def installed_inputs(
 
 def execute(
     name: str,
-    jobs: Sequence[Job],
+    jobs: ReadableSequence[Job],
     *,
     root: Path,
-    environment: Mapping[str, str],
-    inputs: Mapping[str, str] | None = None,
+    environment: ReadableMapping[str, str],
+    inputs: ReadableMapping[str, str] | None = None,
 ) -> Receipt:
     receipt = environment.get("SM_RUN_RECEIPT")
     folder = root / (environment.get("SM_RUN_RECEIPTS") or "target/engine-runs")
@@ -54,13 +58,16 @@ def execute(
     output.parent.mkdir(parents=True, exist_ok=True)
     head = git(str(root), "rev-parse", "HEAD")
     head.check_returncode()
+    pins = (
+        inputs
+        if inputs is not None
+        else installed_inputs(root, environment=environment)
+    )
     selection = Selection(
         revision=head.stdout.strip(),
         name=name,
-        inputs=FrozenOrderedDict.of(inputs)
-        if inputs is not None
-        else installed_inputs(root, environment=environment),
-        jobs=FrozenList(jobs),
+        inputs=pins,
+        jobs=jobs,
     )
     return run_selection(
         selection, output=output, log=print, environment=environment
