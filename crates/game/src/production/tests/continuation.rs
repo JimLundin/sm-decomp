@@ -30,7 +30,6 @@ fn camera_seed() -> camera::Camera {
         camera::RememberedPosition(position),
         camera::VerticalFraction(0xBEEF),
         camera::LeadSetting::Ahead,
-        camera::Reading::default(),
     )
 }
 
@@ -56,18 +55,14 @@ fn stopped_camera<'a>(camera: &camera::Camera, room: &'a camera::Room) -> camera
             facing: types::Facing::Right,
             motion: camera::Motion::Runs(camera::MotionOutputs {
                 placed: None,
-                turns: camera::TurnsRound {
-                    skid: false,
-                    moonwalk: false,
-                    push: false,
-                },
-                leap: false,
-                rising: false,
+                turns: camera::TurnsRound::default(),
+                leap: camera::Travel::WithFacing,
+                ascent: camera::Ascent::NotRising,
             }),
         },
         room,
         lead: camera::LeadChanges::NONE,
-        time_stopped: true,
+        time: camera::CameraTime::Stopped,
     }
 }
 

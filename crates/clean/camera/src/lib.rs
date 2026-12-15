@@ -11,12 +11,13 @@ mod room;
 mod rules;
 
 pub use input::{
-    Frame, LeadChanges, LeadSetting, Motion, MotionOutputs, PlacementY, Reading, Samus, TurnsRound,
+    Ascent, CameraTime, Frame, LeadChanges, LeadSetting, Motion, MotionOutputs, PlacementY,
+    Reading, RoomBuild, Samus, Travel, TurnsRound,
 };
 pub use room::{Heights, Room, RoomError};
 pub use rules::{Leads, Rules};
 
-use axis::{Axis, Line};
+use axis::{Line, ViewLine};
 use core::num;
 use follow::{aim, distance};
 use types::{Fixed, Pair, Parts, Position, Px, fixed};
@@ -45,19 +46,18 @@ pub struct Camera {
 
 impl Camera {
     #[must_use]
-    pub const fn restore(
+    pub fn restore(
         view: ViewPosition,
         remembered: RememberedPosition,
         vertical_fraction: VerticalFraction,
         lead: LeadSetting,
-        last_read: Reading,
     ) -> Self {
         Self {
             position: view.0,
             seen: remembered.0,
             vertical_fraction,
             lead,
-            last_read,
+            last_read: Reading::default(),
         }
     }
 
@@ -68,8 +68,13 @@ impl Camera {
             remembered,
             VerticalFraction::ZERO,
             LeadSetting::default(),
-            Reading::default(),
         )
+    }
+
+    #[must_use]
+    pub const fn with_reading(mut self, reading: Reading) -> Self {
+        self.last_read = reading;
+        self
     }
 
     #[must_use]
@@ -128,27 +133,21 @@ impl Camera {
     #[must_use]
     pub fn step(self, rules: &Rules, frame: &Frame) -> Self {
         // Spec: TheLeadSetting.
-        let camera = self.change_lead(frame.lead);
+        let mut camera = self.change_lead(frame.lead);
         let her = frame.samus.position;
         let motion = frame.samus.motion;
         let reading = motion.reading(camera.last_read);
-        let mut seen = camera.seen;
         if let Some(placed) = motion.placed() {
-            seen.y = fixed(num::Wrapping(placed.0), camera.seen.y.sub());
+            camera.seen.y = fixed(num::Wrapping(placed.0), camera.seen.y.sub());
         }
         let aim = aim(rules, frame, camera.lead, reading);
-        let x = Line::new(frame, rules, Axis::Across, seen, camera.position).follow(aim.x);
-        let across = Pair {
-            x,
-            ..camera.position
-        };
-        let y = Line::new(frame, rules, Axis::Down, seen, across).follow(aim.y);
-        Self {
-            position: Pair { x, y },
-            seen: her,
-            vertical_fraction: VerticalFraction(distance(her.y, seen.y).sub()),
-            lead: camera.lead,
-            last_read: reading,
-        }
+        let across = ViewLine::across(camera.position);
+        camera.position.x = Line::new(frame, rules, camera.seen, across).follow(aim.x);
+        let down = ViewLine::down(camera.position);
+        camera.position.y = Line::new(frame, rules, camera.seen, down).follow(aim.y);
+        camera.vertical_fraction = VerticalFraction(distance(her.y, camera.seen.y).sub());
+        camera.seen = her;
+        camera.last_read = reading;
+        camera
     }
 }

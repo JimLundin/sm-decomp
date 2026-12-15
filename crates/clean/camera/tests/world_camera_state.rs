@@ -1,4 +1,4 @@
-use camera::VerticalFraction;
+use camera::{Ascent, Travel, VerticalFraction};
 use camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
 use core::num;
 use types::{Pair, fixed};
@@ -14,13 +14,7 @@ fn every_receipt_can_be_restored_and_survives_position_placement() {
         y: num::Wrapping(321),
     });
     for count in 0..=u16::MAX {
-        let camera = Camera::restore(
-            view,
-            seen,
-            VerticalFraction(count),
-            LeadSetting::Near,
-            Reading::default(),
-        );
+        let camera = Camera::restore(view, seen, VerticalFraction(count), LeadSetting::Near);
         let placed = camera
             .with_view(ViewPosition(seen.0))
             .with_remembered(RememberedPosition(view.0));
@@ -44,12 +38,13 @@ fn checkpoint_preserves_all_five_quantities() {
         }),
         VerticalFraction(u16::MAX),
         LeadSetting::KeepRight,
-        Reading {
-            backwards: true,
-            rising: false,
-        },
-    );
+    )
+    .with_reading(Reading {
+        travel: Travel::Backwards,
+        ascent: Ascent::NotRising,
+    });
     let checkpoint = toml::to_string(&camera).unwrap();
+    assert!(checkpoint.contains("[last_read]\nbackwards = true\nrising = false\n"));
     let resumed: Camera = toml::from_str(&checkpoint).unwrap();
     assert_eq!(camera, resumed);
     assert_eq!(resumed.vertical_fraction(), VerticalFraction(u16::MAX));
@@ -75,15 +70,20 @@ fn every_lead_setting_and_reading_can_be_restored() {
         LeadSetting::Near,
     ];
     for lead in leads {
-        for (backwards, rising) in [(false, false), (false, true), (true, false), (true, true)] {
-            let reading = Reading { backwards, rising };
+        for (travel, ascent) in [
+            (Travel::WithFacing, Ascent::NotRising),
+            (Travel::WithFacing, Ascent::Rising),
+            (Travel::Backwards, Ascent::NotRising),
+            (Travel::Backwards, Ascent::Rising),
+        ] {
+            let reading = Reading { travel, ascent };
             let camera = Camera::restore(
                 ViewPosition(origin),
                 RememberedPosition(origin),
                 VerticalFraction::ZERO,
                 lead,
-                reading,
-            );
+            )
+            .with_reading(reading);
             assert_eq!(camera.lead(), lead);
             assert_eq!(camera.last_read(), reading);
         }
@@ -103,11 +103,11 @@ fn a_passage_places_the_view_and_her_pixel_and_keeps_the_subpixel_it_saw() {
         }),
         VerticalFraction(555),
         LeadSetting::KeepLeft,
-        Reading {
-            backwards: true,
-            rising: true,
-        },
-    );
+    )
+    .with_reading(Reading {
+        travel: Travel::Backwards,
+        ascent: Ascent::Rising,
+    });
     let view = ViewPosition(Pair {
         x: fixed(num::Wrapping(1000), 666),
         y: fixed(num::Wrapping(2000), 777),

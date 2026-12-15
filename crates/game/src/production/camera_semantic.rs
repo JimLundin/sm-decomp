@@ -41,10 +41,10 @@ pub(super) fn frame<'a>(
         },
         room,
         lead: camera::LeadChanges {
-            room_built: false,
+            room_build: camera::RoomBuild::Unchanged,
             boss_sets: inputs.lead_set,
         },
-        time_stopped: inputs.time_stopped,
+        time: inputs.time_stopped.into(),
     }
 }
 
@@ -57,11 +57,11 @@ fn completed_motion(
             .placed
             .map(|placed| camera::PlacementY(placed.pixel().0)),
         turns: camera::TurnsRound {
-            skid: outputs.skidding,
-            moonwalk: current.pose.action == player::pose::Action::Moonwalking,
-            push: current.knockback.push.is_some(),
+            skid: outputs.skidding.into(),
+            moonwalk: (current.pose.action == player::pose::Action::Moonwalking).into(),
+            push: current.knockback.push.is_some().into(),
         },
-        leap: current.pose.action == player::pose::Action::Leaping,
-        rising: outputs.rising,
+        leap: (current.pose.action == player::pose::Action::Leaping).into(),
+        ascent: outputs.rising.into(),
     })
 }
