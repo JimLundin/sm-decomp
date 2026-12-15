@@ -364,3 +364,62 @@ fn every_masked_field_names_its_owner() {
     .concat();
     assert_eq!(listed.unowned(Admits::Masked, &masked), Vec::<&str>::new());
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn ordinary_running_carries_contact_and_first_wrap() {
+    use player::appearance::{GraphicalContact, Sound};
+    let sources = sources();
+    let lock = super::read_lock(&sources).unwrap();
+    let mut rows = super::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
+    let seed = rows.record(6).unwrap();
+    let content = super::connected::Content {
+        movement: super::movement::Content::load(&sources.rom).unwrap(),
+        appearance: super::appearance::Content::load(&sources.rom).unwrap(),
+    };
+    let witnesses = rows.witnesses().unwrap();
+    let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
+    let controller = super::seed_controller(&seed).unwrap();
+    let mut contact = GraphicalContact {
+        figure: run.state.samus.figure,
+        playhead: run.state.samus.appearance.animation.playhead,
+    };
+    let mut holds = 0;
+    let mut advances = 0;
+    let mut wraps = Vec::new();
+    rows.replay(seed, controller, 7..=15, (), |(), turn, _| {
+        let (_, output) = turn.advance(&mut run)?;
+        let expected_contact = (turn.cut == 10).then_some(contact);
+        assert_eq!(output.contact, expected_contact);
+        let expected_sound = (turn.cut == 10).then_some(Sound::Footstep.offer());
+        assert!(output.sounds.into_iter().eq(expected_sound));
+        let next = run.state.samus.appearance.animation.playhead;
+        if next.step == contact.playhead.step {
+            holds += 1;
+        } else {
+            advances += 1;
+        }
+        if next.step < contact.playhead.step {
+            wraps.push(turn.cut);
+        }
+        contact = GraphicalContact {
+            figure: run.state.samus.figure,
+            playhead: next,
+        };
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!((holds, advances), (5, 4));
+    assert_eq!(wraps, [14]);
+}
+
+#[test]
+#[ignore = "pinned record cache, native early Map and player ROM"]
+fn early_map_reads_after_movement_in_both_consecutive_frames() {
+    let sources = sources();
+    for start in [0, 78, 79] {
+        let report = super::play(&sources, "chain-any-0003-DFD7", start, 80).unwrap();
+        assert_eq!(report.stop, super::Stop::End);
+        assert_eq!(report.held, 80_u64.saturating_sub(start));
+    }
+}
