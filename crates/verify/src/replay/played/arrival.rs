@@ -135,34 +135,30 @@ fn standard_objects_started(record: &FrameRecord) -> Option<u16> {
     let source = u16::from_le_bytes([from_lo, from_hi]);
     let remaining = u16::from_le_bytes([left_lo, left_hi]);
     let accepted = 0x4000_u16.checked_sub(remaining)?;
-    (matches!(record.cut, Cut::VblankWithoutNmi)
+    let started = matches!(record.cut, Cut::VblankWithoutNmi)
         && record.cpu.k == 0x82
         && record.cpu.pc == 0x8327
         && bus == 0x18
         && bank == 0x9a
         && remaining != 0
-        && source == 0xd200_u16.checked_add(accepted)?.checked_add(1)?)
-    .then_some(accepted)
+        && source == 0xd200_u16.checked_add(accepted)?.checked_add(1)?;
+    if started { Some(accepted) } else { None }
 }
 
 fn standard_objects_finished(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::VblankWithoutNmi)
-        && record
-            .ppu
-            .dma
-            .get(1)
-            .is_some_and(|channel| matches!(channel, [1, 0x18, 0, 0x48, 0x7e, 0, 0, ..]))
+        && matches!(
+            record.ppu.dma.get(1),
+            Some([1, 0x18, 0, 0x48, 0x7e, 0, 0, ..])
+        )
 }
 
 fn startup_beam_published(previous: &FrameRecord, current: &FrameRecord) -> bool {
     super::finished(current)
         && source::VRAM_WRITE_QUEUE_TAIL.read(&previous.wram) == Ok(7)
-        && source::VRAM_WRITE_QUEUE
-            .read(&previous.wram)
-            .is_ok_and(|queue| {
-                queue.get(..2) == Some(&0x100_u16.to_le_bytes())
-                    && queue.get(5..7) == Some(&0x6300_u16.to_le_bytes())
-            })
+        && matches!(source::VRAM_WRITE_QUEUE.read(&previous.wram), Ok(queue)
+            if queue.get(..2) == Some(&0x100_u16.to_le_bytes())
+                && queue.get(5..7) == Some(&0x6300_u16.to_le_bytes()))
 }
 
 fn room_effects_initialized(record: &FrameRecord) -> bool {
@@ -204,7 +200,7 @@ pub(crate) fn enemy_tiles_written(
     let to = word(&current.wram, DESTINATION)?;
     let reached = to == 0x6c00_u16.saturating_add(u16::try_from(words).unwrap_or_default())
         && word(&previous.wram, SOURCE)? == prior;
-    Ok(reached.then_some(words))
+    Ok(if reached { Some(words) } else { None })
 }
 
 fn final_music_wait(record: &FrameRecord) -> bool {
