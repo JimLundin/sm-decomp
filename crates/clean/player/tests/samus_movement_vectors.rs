@@ -129,6 +129,73 @@ fn push_started_is_reported_where_a_push_starts() {
     assert!(started > 0, "no vector starts a push");
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum DrawFrame {
+    Skipped,
+    Drawn,
+}
+
+types::stored_choice!(DrawFrame, false => Skipped, true => Drawn);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum JumpPress {
+    NotPressed,
+    Pressed,
+}
+
+types::stored_choice!(JumpPress, false => NotPressed, true => Pressed);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum VerticalFall {
+    #[default]
+    Steady,
+    Falling,
+}
+
+types::stored_choice!(VerticalFall, false => Steady, true => Falling);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum VerticalPermission {
+    #[default]
+    MayMove,
+    NoMotion,
+}
+
+types::stored_choice!(VerticalPermission, false => MayMove, true => NoMotion);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum TravelRefresh {
+    Kept,
+    Refreshed,
+}
+
+types::stored_choice!(TravelRefresh, false => Kept, true => Refreshed);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum GetawayRequest {
+    #[default]
+    Idle,
+    Requested,
+}
+
+types::stored_choice!(GetawayRequest, false => Idle, true => Requested);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(from = "bool")]
+enum GetawayPose {
+    #[default]
+    Ordinary,
+    Recoil,
+}
+
+types::stored_choice!(GetawayPose, false => Ordinary, true => Recoil);
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
@@ -184,8 +251,10 @@ struct JumpHistory {
 #[serde(deny_unknown_fields)]
 struct HistoryTable {
     frames: u16,
-    last_draw_held: bool,
-    landed_or_ended: bool,
+    #[serde(deserialize_with = "stored")]
+    last_draw_held: JumpButton,
+    #[serde(deserialize_with = "stored")]
+    landed_or_ended: FrameBefore,
 }
 
 impl HistoryTable {
@@ -193,30 +262,27 @@ impl HistoryTable {
         DrawnJumpHistory {
             jump_held: JumpHeld {
                 frames: Wrapping(self.frames),
-                before: if self.landed_or_ended {
-                    FrameBefore::LandedOrEnded
-                } else {
-                    FrameBefore::Other
-                },
+                before: self.landed_or_ended,
             },
-            last_draw: jump_button(self.last_draw_held),
+            last_draw: self.last_draw_held,
         }
     }
 }
 
-const fn jump_button(held: bool) -> JumpButton {
-    if held {
-        JumpButton::Held
-    } else {
-        JumpButton::Up
-    }
+fn stored<'de, D: serde::Deserializer<'de>, T: From<bool>>(deserializer: D) -> Result<T, D::Error> {
+    bool::deserialize(deserializer).map(T::from)
+}
+
+const fn no_handover() -> FrameBefore {
+    FrameBefore::Other
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawInput {
-    drawn: bool,
-    held: bool,
+    drawn: DrawFrame,
+    #[serde(deserialize_with = "stored")]
+    held: JumpButton,
     pressed: Option<bool>,
 }
 
@@ -242,7 +308,7 @@ struct Vector {
     #[serde(default)]
     frame: ParityName,
     pad: Vec<ButtonName>,
-    jump_pressed: bool,
+    jump_pressed: JumpPress,
     #[serde(default)]
     pressed: Vec<ButtonName>,
     animation_ends: Option<EndName>,
@@ -331,7 +397,7 @@ struct AfterKnockback {
 struct FrameTable {
     pose: PoseTable,
     pad: Vec<ButtonName>,
-    jump_pressed: bool,
+    jump_pressed: JumpPress,
     #[serde(default)]
     pressed: Vec<ButtonName>,
     animation_ends: Option<EndName>,
@@ -353,7 +419,7 @@ struct PoseStep {
     items: Vec<ItemName>,
     pose: PoseTable,
     pad: Vec<ButtonName>,
-    jump_pressed: bool,
+    jump_pressed: JumpPress,
     #[serde(default)]
     pressed: Vec<ButtonName>,
     speed_x: Option<Signed>,
@@ -567,10 +633,6 @@ struct CellTable {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is one yes-or-no key of the header's `before`, read apart"
-)]
 struct Before {
     position: [Quantity; 2],
     speed_x: Option<Signed>,
@@ -579,17 +641,29 @@ struct Before {
     #[serde(default)]
     bounces: u8,
     #[serde(default)]
-    falling: bool,
+    falling: VerticalFall,
     #[serde(default)]
     jump_held: u16,
-    #[serde(default)]
-    landed_or_ended: bool,
-    #[serde(default)]
-    dashing: bool,
+    #[serde(default = "no_handover", deserialize_with = "stored")]
+    landed_or_ended: FrameBefore,
+    #[serde(default = "dash_off", deserialize_with = "read_dash")]
+    dashing: Dashing,
     knockback: Option<KnockbackTable>,
     motion: Option<MotionName>,
     #[serde(default)]
-    no_vertical_motion: bool,
+    no_vertical_motion: VerticalPermission,
+}
+
+const fn dash_off() -> Dashing {
+    Dashing::Off
+}
+
+fn read_dash<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Dashing, D::Error> {
+    bool::deserialize(deserializer).map(|on| if on { Dashing::On } else { Dashing::Off })
+}
+
+fn read_seat<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Seat, D::Error> {
+    bool::deserialize(deserializer).map(|seated| if seated { Seat::Seated } else { Seat::Unseated })
 }
 
 impl Before {
@@ -883,7 +957,7 @@ struct DistanceHistory {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: DistanceMap,
-    refresh: bool,
+    refresh: TravelRefresh,
     travels: Vec<MeasuredTravel>,
     after: DistanceMap,
 }
@@ -967,15 +1041,21 @@ impl TryFrom<String> for GravityQuantity {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sign {
+    Positive,
+    Negative,
+}
+
 #[derive(Deserialize, Clone, Copy)]
 #[serde(try_from = "String")]
 struct Signed {
-    negative: bool,
+    sign: Sign,
     size: Fixed,
 }
 
 const STILL: Signed = Signed {
-    negative: false,
+    sign: Sign::Positive,
     size: ZERO,
 };
 
@@ -983,23 +1063,27 @@ impl TryFrom<String> for Signed {
     type Error = String;
 
     fn try_from(text: String) -> Result<Self, String> {
-        let (negative, size) = match text.split_at_checked(1) {
-            Some(("+", size)) => (false, size),
-            Some(("-", size)) => (true, size),
+        let (sign, size) = match text.split_at_checked(1) {
+            Some(("+", size)) => (Sign::Positive, size),
+            Some(("-", size)) => (Sign::Negative, size),
             _ => return Err(format!("{text:?} has no sign")),
         };
         let size = Quantity::try_from(size.to_owned())?.0;
-        Ok(Self { negative, size })
+        Ok(Self { sign, size })
     }
 }
 
 impl Signed {
     fn value(self) -> Fixed {
-        if self.negative { -self.size } else { self.size }
+        if self.sign == Sign::Negative {
+            -self.size
+        } else {
+            self.size
+        }
     }
 
     fn show(self) -> String {
-        let sign = if self.negative && self.size != ZERO {
+        let sign = if self.sign == Sign::Negative && self.size != ZERO {
             '-'
         } else {
             '+'
@@ -1753,7 +1837,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
     let pushed = pushes(pose, knockback);
     if let Some(points) = pushed.filter(|_| speed_x.size != ZERO) {
         assert_eq!(
-            speed_x.negative,
+            speed_x.sign == Sign::Negative,
             points == Side::Left,
             "a push's pose: speed_x points its side"
         );
@@ -1764,7 +1848,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
         (None, None) => {
             let way = if speed_x.size == ZERO {
                 facing
-            } else if speed_x.negative {
+            } else if speed_x.sign == Sign::Negative {
                 Side::Left
             } else {
                 Side::Right
@@ -1787,24 +1871,21 @@ fn start(before: &Before, pose: Pose) -> Samus {
             | Action::Leaping
             | Action::Turning(Turn::Jump | Turn::Fall)
     );
-    let phase = if speed_y.negative && (airborne || pose.action == Action::Recoiling) {
+    let phase = if speed_y.sign == Sign::Negative && (airborne || pose.action == Action::Recoiling)
+    {
         Phase::Rising
-    } else if before.no_vertical_motion {
+    } else if before.no_vertical_motion == VerticalPermission::NoMotion {
         Phase::Ground
     } else if airborne {
         Phase::Falling
-    } else if before.falling {
+    } else if before.falling == VerticalFall::Falling {
         Phase::GroundFalling
     } else {
         Phase::Ground
     };
     let jump_held = JumpHeld {
         frames: Wrapping(before.jump_held),
-        before: if before.landed_or_ended {
-            FrameBefore::LandedOrEnded
-        } else {
-            FrameBefore::Other
-        },
+        before: before.landed_or_ended,
     };
     Samus {
         position: Position { x: x.0, y: y.0 },
@@ -1813,11 +1894,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
             way,
             carry,
             dash,
-            dashing: if before.dashing {
-                Dashing::On
-            } else {
-                Dashing::Off
-            },
+            dashing: before.dashing,
         },
         vertical: Vertical {
             speed: speed_y.value(),
@@ -1867,7 +1944,7 @@ struct Step {
 
 fn step_of(f: &FrameTable) -> Step {
     let (pose, radius) = f.pose.sized();
-    let jump = if f.jump_pressed {
+    let jump = if f.jump_pressed == JumpPress::Pressed {
         button::JUMP
     } else {
         Buttons::default()
@@ -2089,7 +2166,7 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
     }
     let start = step.pose.pose();
     let held = buttons(&step.pad);
-    let jump = if step.jump_pressed {
+    let jump = if step.jump_pressed == JumpPress::Pressed {
         button::JUMP
     } else {
         Buttons::default()
@@ -2147,7 +2224,9 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
         .find(|s| s.id == "R-discovery-ordinary-pose")
         .expect("the discovery release's pose step");
     assert!(
-        step.pad.is_empty() && step.pressed.is_empty() && !step.jump_pressed,
+        step.pad.is_empty()
+            && step.pressed.is_empty()
+            && step.jump_pressed == JumpPress::NotPressed,
         "the release reads a neutral pad"
     );
     let (met, _) = step.met.model();
@@ -2164,7 +2243,7 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
         pose,
         run: Run {
             speed: speed.size,
-            way: if speed.negative {
+            way: if speed.sign == Sign::Negative {
                 Side::Left
             } else {
                 Side::Right
@@ -2247,14 +2326,22 @@ fn show_placed(placed: Option<Fixed>) -> String {
 fn speed_x(samus: &Samus) -> Signed {
     let way = pushes(samus.pose, samus.knockback).unwrap_or(samus.run.way);
     Signed {
-        negative: way == Side::Left,
+        sign: if way == Side::Left {
+            Sign::Negative
+        } else {
+            Sign::Positive
+        },
         size: samus.run.speed,
     }
 }
 
 fn speed_y(speed: Fixed) -> Signed {
     Signed {
-        negative: speed.negative(),
+        sign: if speed.negative() {
+            Sign::Negative
+        } else {
+            Sign::Positive
+        },
         size: speed.size(),
     }
 }
@@ -2513,7 +2600,7 @@ fn every_distance_history() {
         let mut memory = TravelledDistances {
             travels: history.before.model(),
         };
-        if history.refresh {
+        if history.refresh == TravelRefresh::Refreshed {
             memory.refresh();
         }
         for travel in &history.travels {
@@ -2550,8 +2637,8 @@ fn every_jump_history() {
     let mut misses = Vec::new();
     for history in &histories {
         let mut memory = history.before.model();
-        if history.input.drawn {
-            memory.draw(jump_button(history.input.held));
+        if history.input.drawn == DrawFrame::Drawn {
+            memory.draw(history.input.held);
         }
         let expected = history.after.model();
         if memory != expected {
@@ -3197,7 +3284,7 @@ struct GetawayVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     #[serde(default)]
-    request: bool,
+    request: GetawayRequest,
     #[serde(default)]
     view_left: u16,
     #[serde(default)]
@@ -3242,7 +3329,7 @@ struct GetawayTable {
     facing: FacingName,
     radius: u16,
     #[serde(default)]
-    recoil: bool,
+    recoil: GetawayPose,
     choice: Option<DeferredChoice>,
     dash: Option<Quantity>,
     vertical_phase: Option<Phase>,
@@ -3280,7 +3367,7 @@ impl GetawayTable {
     fn pose(&self) -> Pose {
         Pose {
             body: Body::Upright,
-            action: if self.recoil {
+            action: if self.recoil == GetawayPose::Recoil {
                 Action::Recoiling
             } else {
                 Action::Still
@@ -3330,7 +3417,11 @@ impl GetawayTable {
                 dashing: Dashing::Off,
             },
             vertical: Vertical {
-                speed: if self.recoil { ZERO } else { self.down.0 },
+                speed: if self.recoil == GetawayPose::Recoil {
+                    ZERO
+                } else {
+                    self.down.0
+                },
                 phase: self.vertical_phase.unwrap_or(Phase::Ground),
                 bounces: Bounces::None,
             },
@@ -3529,7 +3620,7 @@ fn check_getaway(vector: &GetawayVector) {
     } else {
         vector.before.radius
     };
-    if vector.request {
+    if vector.request == GetawayRequest::Requested {
         samus.request_getaway();
     } else {
         let mut body = |pose| {
@@ -3788,23 +3879,14 @@ struct WithoutHandoff {
 }
 
 impl WithoutHandoff {
-    fn check(
-        &self,
-        mut start: Samus,
-        turn: &HistoryTurn,
-        frame: &MovementFrame<'_>,
-        body: &mut dyn FnMut(Pose) -> Radius,
-        world: &Room,
-        name: &str,
-    ) {
-        assert_eq!(turn.turn, GetawayTurn::Ordinary, "{name}: comparison cut");
+    fn check(&self, mut start: Samus, play: impl FnOnce(&mut Samus) -> Outcome, name: &str) {
         assert!(
             start.getaway_release_speed.is_some(),
             "{name}: release handoff"
         );
         start.getaway_release_speed = None;
         let mut samus = start;
-        let out = turn.play(&mut samus, frame, body, world);
+        let out = play(&mut samus);
         let mut travelled = TravelledDistances::fresh().travels;
         travelled[Direction::Down] = TravelDistance(self.down_travel.value());
         assert_eq!(out.travelled, travelled, "{name}: without handoff travel");
@@ -3920,16 +4002,9 @@ impl HistoryTurn {
     fn play(
         &self,
         samus: &mut Samus,
-        frame: &MovementFrame<'_>,
-        body: &mut dyn FnMut(Pose) -> Radius,
-        world: &Room,
+        movement: player::movement::MovementTurn<'_, Room>,
     ) -> Outcome {
-        let rules = MovementRules::default();
-        let mut moves = samus
-            .moves(player::movement::MovementTurn::new(
-                frame, body, world, &rules,
-            ))
-            .unwrap();
+        let mut moves = samus.moves(movement).unwrap();
         if matches!(self.turn, GetawayTurn::Travel | GetawayTurn::Release) {
             moves.supply_getaway_candidate(self.candidate());
         }
@@ -4025,7 +4100,11 @@ radius = 21
             frame.getaway_slowdown = player::movement::GetawaySlowdown::new(base.slowdown).unwrap();
             frame.getaway_carry = base.carry.unwrap_or(STILL).value();
         }
-        let out = turn.play(&mut samus, &frame, &mut body, &world);
+        let rules = MovementRules::default();
+        let out = turn.play(
+            &mut samus,
+            player::movement::MovementTurn::new(&frame, &mut body, &world, &rules),
+        );
         turn.check_motion(&samus, &out, &format!("{name}: {label:?}"));
         if let Some(base) = stop {
             check_release_motion(&samus, &out, base, &name);
@@ -4046,14 +4125,20 @@ radius = 21
             "{name}: {label:?} older pose"
         );
         let restored = checkpoint.take();
+        let mut play = |samus: &mut Samus| {
+            turn.play(
+                samus,
+                player::movement::MovementTurn::new(&frame, &mut body, &world, &rules),
+            )
+        };
         if let Some(restored) = restored
             && label == GetawayTurn::Ordinary
             && let Some(expected) = comparison.take()
         {
-            expected.check(restored, turn, &frame, &mut body, &world, &name);
+            expected.check(restored, &mut play, &name);
         }
         if let Some(mut restored) = restored {
-            let resumed = turn.play(&mut restored, &frame, &mut body, &world);
+            let resumed = play(&mut restored);
             assert_eq!(
                 (restored, resumed),
                 (samus, out),
@@ -4213,10 +4298,6 @@ impl TryFrom<PoseTable> for BodilessPose {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is one yes-or-no part of her State, compared apart"
-)]
 struct WholeState {
     position: [Quantity; 2],
     pose: BodilessPose,
@@ -4224,13 +4305,17 @@ struct WholeState {
     dash: Quantity,
     speed_y: Signed,
     bounces: u8,
-    dashing: bool,
-    falling: bool,
+    #[serde(deserialize_with = "read_dash")]
+    dashing: Dashing,
+    falling: VerticalFall,
     motion: MotionName,
-    seated: bool,
+    #[serde(deserialize_with = "read_seat")]
+    seated: Seat,
     jump_held: u16,
-    landed_or_ended: bool,
-    last_draw_held: bool,
+    #[serde(deserialize_with = "stored")]
+    landed_or_ended: FrameBefore,
+    #[serde(deserialize_with = "stored")]
+    last_draw_held: JumpButton,
     knockback: KnockbackTable,
     getaway: GetawaySide,
     release_speed: Placed,
@@ -4249,12 +4334,12 @@ impl WholeState {
             dash: Some(self.dash),
             speed_y: Some(self.speed_y),
             bounces: Some(self.bounces),
-            dashing: Some(self.dashing),
-            falling: Some(self.falling),
+            dashing: Some(self.dashing == Dashing::On),
+            falling: Some(self.falling.into()),
             motion: Some(self.motion),
-            seated: Some(self.seated),
+            seated: Some(self.seated == Seat::Seated),
             jump_held: Some(self.jump_held),
-            landed_or_ended: Some(self.landed_or_ended),
+            landed_or_ended: Some(self.landed_or_ended.into()),
             knockback_time: Some(self.knockback.time),
             knockback_side: Some(self.knockback.side),
             knockback_push: Some(self.knockback.push),
@@ -4278,14 +4363,10 @@ impl WholeState {
             dashing: self.dashing,
             knockback: Some(self.knockback),
             motion: Some(self.motion),
-            no_vertical_motion: false,
+            no_vertical_motion: VerticalPermission::MayMove,
         };
         Samus {
-            seat: if self.seated {
-                Seat::Seated
-            } else {
-                Seat::Unseated
-            },
+            seat: self.seated,
             getaway: self.getaway.model(),
             getaway_release_speed: self.release_speed.0,
             pending_proposal: None,
@@ -4298,7 +4379,7 @@ impl WholeState {
     }
 
     const fn last_draw(&self) -> JumpButton {
-        jump_button(self.last_draw_held)
+        self.last_draw_held
     }
 
     fn travels(&self) -> TravelledDistances {
@@ -4316,7 +4397,7 @@ impl WholeState {
         let mut fields = state_fields(&self.expected(), samus);
         fields.push((
             "last_draw_held",
-            Some(self.last_draw_held.to_string()),
+            Some(bool::from(self.last_draw_held).to_string()),
             (last_draw == JumpButton::Held).to_string(),
         ));
         fields.extend(compared_travels(Some(&self.travelled), &travels.travels));

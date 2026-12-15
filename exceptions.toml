@@ -32,12 +32,6 @@ rule = "clippy::print_stdout"
 reason = "report how many vectors each appearance test executed"
 
 [[exception]]
-path = "crates/clean/player/tests/samus_movement_vectors.rs"
-rule = "clippy::struct_excessive_bools"
-count = 2
-reason = "each is one yes-or-no part of her State, compared apart"
-
-[[exception]]
 path = "crates/clean/projectiles/src/lib.rs"
 rule = "clippy::similar_names"
 reason = "shot state and its stable slot are distinct spec concepts consistently named shot and slot"
