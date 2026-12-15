@@ -1,4 +1,4 @@
-use canonical::{DecodeError, from_bytes, to_bytes};
+use canonical::{DecodeError, from_bytes, to_bytes, try_to_bytes};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,7 +70,9 @@ fn sample() -> State {
 #[test]
 fn round_trip_is_identity() {
     let state = sample();
-    assert_eq!(from_bytes::<State>(&to_bytes(&state)), Ok(state));
+    let encoded = try_to_bytes(&state).unwrap();
+    assert_eq!(encoded, to_bytes(&state));
+    assert_eq!(from_bytes::<State>(&encoded), Ok(state));
 }
 
 #[test]
@@ -113,6 +115,7 @@ fn encoding_is_byte_exact() {
         [2, 0, 0, 0, 1, 1, 0]
     );
     assert_eq!(to_bytes(&Marker), [0u8; 0]);
+    assert_eq!(try_to_bytes(&Marker).unwrap(), [0u8; 0]);
     assert_eq!(to_bytes(&std::marker::PhantomData::<u16>), [0u8; 0]);
 }
 
@@ -248,14 +251,19 @@ fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
 }
 
 #[test]
-fn a_state_the_codec_cant_place_is_written_as_no_bytes() {
-    #[derive(Serialize, Deserialize, Default)]
+fn a_skipped_field_is_refused_by_the_fallible_encoder() {
+    #[derive(Serialize, Deserialize)]
     struct Skips {
+        before: u16,
         #[serde(skip_serializing_if = "Option::is_none")]
         note: Option<u8>,
-        after: u16,
     }
-    let encoding = to_bytes(&Skips::default());
+    let skipped = Skips {
+        before: 7,
+        note: None,
+    };
+    assert!(try_to_bytes(&skipped).is_err());
+    let encoding = to_bytes(&skipped);
     assert_eq!(encoding, [0u8; 0]);
     assert!(matches!(
         from_bytes::<Skips>(&encoding),
