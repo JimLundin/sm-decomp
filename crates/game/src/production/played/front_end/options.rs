@@ -10,7 +10,7 @@ pub(super) fn begin(
     answers: &impl Answers,
 ) -> Result<Option<Stepped>, Fault> {
     let file = answers.file();
-    let start = FileStart::from(file.map(|file| file.settings));
+    let start = FileStart::of(file.map(|file| file.settings));
     match scenes::options::begin(file_select.menu.stage, start, work) {
         MenuBegins::NotYet => Ok(None),
         MenuBegins::NoWayToStart => Err(Fault::FileUnstarted),

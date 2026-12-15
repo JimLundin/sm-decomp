@@ -103,13 +103,7 @@ pub struct IntroReport {
 
 impl IntroReport {
     pub fn equipment_changes(&self) -> impl Iterator<Item = Equipment> + '_ {
-        self.events.iter().filter_map(|event| {
-            if let IntroEvent::EquipmentSet(equipment) = event {
-                Some(*equipment)
-            } else {
-                None
-            }
-        })
+        self.events.iter().filter_map(equipment_change)
     }
 
     #[must_use]
@@ -125,4 +119,11 @@ impl IntroReport {
             music: Vec::new(),
         }
     }
+}
+
+fn equipment_change(event: &IntroEvent) -> Option<Equipment> {
+    let IntroEvent::EquipmentSet(equipment) = event else {
+        return None;
+    };
+    Some(*equipment)
 }
