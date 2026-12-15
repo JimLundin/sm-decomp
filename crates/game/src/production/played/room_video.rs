@@ -11,6 +11,7 @@ use crate::state::video::{
     BBusRegister, DmaChannel, DmaControl, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep,
     VramTransfer, VramWord,
 };
+use crate::state::video::{RoomEffects, ShaftRaster, Sprites};
 use ::hud::HudState;
 use actors::ceres::{AlternatingLook, OverlayTurn};
 use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
@@ -111,13 +112,13 @@ pub struct RoomVideo {
     pub video: Box<Video>,
     standard_objects: Option<Transfer>,
     pending_platform: Option<Platform>,
-    sprite_pending: bool,
+    sprite_pending: Sprites,
     pub bg1_offset: crate::state::video::Scroll,
     shaft_bg2_offset: Option<crate::state::video::Scroll>,
-    shaft_raster_finished: bool,
+    shaft_raster: ShaftRaster,
     shaft_bg2: Option<Box<[u16]>>,
     enemy_uploads: Option<EnemyUploads>,
-    effects_initialized: bool,
+    effects: RoomEffects,
     door_enemy_tiles: Vec<DoorEnemyTiles>,
 }
 
@@ -125,7 +126,7 @@ pub struct RoomVideo {
 struct SavedRoomPicture {
     video: Box<Video>,
     pending_platform: Option<Platform>,
-    sprite_pending: bool,
+    sprite_pending: Sprites,
 }
 
 impl Default for RoomVideo {
@@ -138,11 +139,11 @@ impl Default for RoomVideo {
             shaft_bg2_offset: None,
             standard_objects: None,
             pending_platform: None,
-            sprite_pending: false,
-            shaft_raster_finished: false,
+            sprite_pending: Sprites::Published,
+            shaft_raster: ShaftRaster::Pending,
             shaft_bg2: None,
             enemy_uploads: None,
-            effects_initialized: false,
+            effects: RoomEffects::Uninitialized,
             door_enemy_tiles: Vec::new(),
         }
     }
@@ -223,7 +224,7 @@ impl RoomVideo {
             }
         });
         self.video.batch = batch;
-        self.sprite_pending = true;
+        self.sprite_pending = Sprites::Pending;
         Ok(())
     }
 
@@ -232,22 +233,22 @@ impl RoomVideo {
         programs: &[data::assets::countdown::IndirectHdmaProgram; 3],
     ) {
         self.video.finish_shaft_hdma(programs);
-        self.shaft_raster_finished = true;
+        self.shaft_raster = ShaftRaster::Installed;
     }
 
     #[must_use]
     pub const fn shaft_raster_finished(&self) -> bool {
-        self.shaft_raster_finished
+        self.shaft_raster.installed()
     }
 
     pub(super) fn initialize_effects(&mut self) {
         self.video.reset_room_hdma();
-        self.effects_initialized = true;
+        self.effects = RoomEffects::Initialized;
     }
 
     #[must_use]
     pub const fn idle_hdma(&self) -> Option<[DmaChannel; 2]> {
-        if self.effects_initialized {
+        if self.effects.initialized() {
             Some([self.video.dma[5], self.video.dma[6]])
         } else {
             None
@@ -445,7 +446,7 @@ impl RoomVideo {
     pub(super) fn begin_ordinary_sprites(&mut self) {
         self.video.batch.restart_sprites();
         self.video.batch.clear_high_oam();
-        self.sprite_pending = true;
+        self.sprite_pending = Sprites::Pending;
     }
 
     pub(super) fn append_ordinary_body(
@@ -458,7 +459,7 @@ impl RoomVideo {
     }
 
     pub(super) fn publish_sprites(&mut self) {
-        if std::mem::take(&mut self.sprite_pending) {
+        if bool::from(std::mem::take(&mut self.sprite_pending)) {
             self.video.batch.finalise_oam();
             self.video.upload_oam();
         }
