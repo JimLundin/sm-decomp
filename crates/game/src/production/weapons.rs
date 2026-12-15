@@ -91,7 +91,7 @@ impl QuietBeamWorld {
 
     pub fn missile_point(
         &self,
-        centre: beam::Axes<u16>,
+        centre: types::Pair<u16>,
     ) -> Result<beam::ContactResponse, ProductionFault> {
         let row = centre.y / BLOCK_PIXELS;
         let column = centre.x / BLOCK_PIXELS;
@@ -140,9 +140,9 @@ impl QuietBeamWorld {
 
     fn envelope(
         &self,
-        centre: beam::Axes<u16>,
-        radius: beam::Axes<beam::Radius>,
-        speed: beam::Axes<beam::BeamSpeed>,
+        centre: types::Pair<u16>,
+        radius: types::Pair<beam::Radius>,
+        speed: types::Pair<beam::BeamSpeed>,
         rules: beam::Rules,
     ) -> Result<(), ProductionFault> {
         if radius.x.0 > MAX_SAFE_RADIUS || radius.y.0 > MAX_SAFE_RADIUS {
@@ -177,18 +177,18 @@ const fn unsupported(reason: Unsupported) -> ProductionFault {
     ProductionFault::Unsupported(reason)
 }
 
-fn largest_radius(content: &PowerContent) -> beam::Axes<beam::Radius> {
+fn largest_radius(content: &PowerContent) -> types::Pair<beam::Radius> {
     content
         .model()
         .clips
         .values()
         .flat_map(|clip| &clip.frames)
         .fold(
-            beam::Axes {
+            types::Pair {
                 x: beam::Radius(0),
                 y: beam::Radius(0),
             },
-            |largest, frame| beam::Axes {
+            |largest, frame| types::Pair {
                 x: beam::Radius(largest.x.0.max(frame.radius.x.0)),
                 y: beam::Radius(largest.y.0.max(frame.radius.y.0)),
             },
@@ -206,12 +206,12 @@ fn validate_geometry(
     let largest = largest_radius(content);
     for shot in state.slots.values() {
         if let Some(body) = shot.body() {
-            let radius = beam::Axes {
+            let radius = types::Pair {
                 x: beam::Radius(largest.x.0.max(body.radius.x.0)),
                 y: beam::Radius(largest.y.0.max(body.radius.y.0)),
             };
             world.envelope(
-                beam::Axes {
+                types::Pair {
                     x: body.position.x.integer(),
                     y: body.position.y.integer(),
                 },
@@ -245,7 +245,7 @@ impl beam::World for CandidateWorld<'_> {
     fn contact_point(
         &mut self,
         _slot: beam::ShotSlot,
-        _centre: beam::Axes<u16>,
+        _centre: types::Pair<u16>,
     ) -> beam::ContactResponse {
         self.fault
             .get_or_insert_with(|| unsupported(Unsupported::BeamContinuation));

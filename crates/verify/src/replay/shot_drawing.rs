@@ -208,7 +208,7 @@ impl InputCut {
                     } else {
                         beam::FlickerPhase::Even
                     },
-                    view: &beam::DrawView::Normal(beam::ScreenOrigin(beam::Axes { x, y })),
+                    view: &beam::DrawView::Normal(beam::ScreenOrigin(types::Pair { x, y })),
                     batch: &batch,
                 },
             })

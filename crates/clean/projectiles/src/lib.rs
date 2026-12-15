@@ -5,7 +5,7 @@
 )]
 mod domain;
 pub use domain::{
-    Axes, Axis, BeamSpeed, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary, Contact,
+    Axis, BeamSpeed, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary, Contact,
     ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event, ExhaustAppearance, ExhaustFrame,
     ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition, FlickerPhase, Frame, FrameHold,
     FrameWord, Heading, Inheritance, IntroFightUpdate, IntroPictures, MissileCandidate,
@@ -14,6 +14,7 @@ pub use domain::{
     SamusCentre, ScreenCentre, ScreenOrigin, ShotBody, ShotCount, ShotKind, ShotSlot, ShotState,
     State, TrailAppearanceId, UpdateInput, WeaponContent, World,
 };
+use types::Pair;
 use types::weapons::UpdateMode;
 
 const BYTE_BITS: u32 = 8;
@@ -85,8 +86,8 @@ impl FixedPosition {
 }
 impl ShotBody {
     #[must_use]
-    pub const fn centre(&self) -> Axes<u16> {
-        Axes {
+    pub const fn centre(&self) -> Pair<u16> {
+        Pair {
             x: self.position.x.integer(),
             y: self.position.y.integer(),
         }
@@ -119,7 +120,7 @@ pub fn cannon_origin(input: &CannonInput) -> Option<(Heading, SamusCentre)> {
     };
     Some((
         heading,
-        SamusCentre(Axes {
+        SamusCentre(Pair {
             x: input
                 .centre
                 .0
@@ -139,7 +140,7 @@ const fn offset_word(value: u64) -> u16 {
     u16::from_be_bytes([high, low])
 }
 #[must_use]
-pub fn inherited_motion(heading: Heading, movement: Inheritance) -> Axes<BeamSpeed> {
+pub fn inherited_motion(heading: Heading, movement: Inheritance) -> Pair<BeamSpeed> {
     let axes = heading.axes();
     let base = if axes.x != 0 && axes.y != 0 {
         DIAGONAL_BASE
@@ -157,7 +158,7 @@ pub fn inherited_motion(heading: Heading, movement: Inheritance) -> Axes<BeamSpe
         std::cmp::Ordering::Equal => 0,
     };
     let y = inherited_vertical(axes.y, base, movement);
-    Axes {
+    Pair {
         x: BeamSpeed(x.cast_signed()),
         y: BeamSpeed(y.cast_signed()),
     }
@@ -224,7 +225,7 @@ fn prepared_body(
         ShotState::Free {
             retained_fraction, ..
         } => *retained_fraction,
-        ShotState::Flying { body, .. } | ShotState::Impact { body } => Axes {
+        ShotState::Flying { body, .. } | ShotState::Impact { body } => Pair {
             x: body.position.x.fraction(),
             y: body.position.y.fraction(),
         },
@@ -232,12 +233,12 @@ fn prepared_body(
     let clip = content.flying_clips[heading].clone();
     ShotBody {
         kind: ShotKind::Beam,
-        position: Axes {
+        position: Pair {
             x: FixedPosition::from_parts(centre.0.x, fractions.x),
             y: FixedPosition::from_parts(centre.0.y, fractions.y),
         },
         heading,
-        speed: Axes {
+        speed: Pair {
             x: BeamSpeed(0),
             y: BeamSpeed(0),
         },
@@ -251,9 +252,9 @@ fn prepared_body(
         trail_appearance: old.body().and_then(|body| body.trail_appearance.clone()),
     }
 }
-fn first_radius(clips: &ClipLibrary, clip: &ClipId) -> Axes<Radius> {
+fn first_radius(clips: &ClipLibrary, clip: &ClipId) -> Pair<Radius> {
     let Some(frame) = clips.get(clip).and_then(|clip| clip.frames.first()) else {
-        return Axes {
+        return Pair {
             x: Radius(0),
             y: Radius(0),
         };
@@ -300,8 +301,8 @@ pub struct EdgeGeometry {
 }
 #[must_use]
 pub fn edge_geometry(
-    centre: Axes<u16>,
-    radius: Axes<Radius>,
+    centre: Pair<u16>,
+    radius: Pair<Radius>,
     speed: BeamSpeed,
     axis: Axis,
     screens: u16,
@@ -341,10 +342,7 @@ pub fn contact_edge(
     room: RoomScreens,
     world: &mut impl World,
 ) -> bool {
-    let centre = Axes {
-        x: body.position.x.integer(),
-        y: body.position.y.integer(),
-    };
+    let centre = body.centre();
     let (speed, screens) = match axis {
         Axis::Horizontal => (body.speed.x, room.0.x),
         Axis::Vertical => (body.speed.y, room.0.y),
@@ -419,7 +417,7 @@ pub fn muzzle_contact(
     events: &mut Vec<Event>,
 ) {
     if let ShotState::Flying { body, .. } = shot {
-        body.speed = Axes {
+        body.speed = Pair {
             x: BeamSpeed(if body.heading == Heading::Left { -1 } else { 0 }),
             y: BeamSpeed(0),
         };
@@ -462,13 +460,13 @@ pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &
     });
 }
 #[must_use]
-pub fn within_lifetime_view(centre: Axes<u16>, camera: ScreenOrigin) -> bool {
+pub fn within_lifetime_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
     let x = centre.x.wrapping_sub(camera.0.x).cast_signed();
     let y = centre.y.wrapping_sub(camera.0.y).cast_signed();
     (VIEW_LOW..VIEW_HIGH).contains(&x) && (VIEW_LOW..VIEW_HIGH).contains(&y)
 }
 #[must_use]
-pub fn inside_view(centre: Axes<u16>, camera: ScreenOrigin) -> bool {
+pub fn inside_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
     within_lifetime_view(centre, camera)
 }
 pub fn remove_shot(shot: &mut ShotState, count: &mut ShotCount) {
@@ -477,7 +475,7 @@ pub fn remove_shot(shot: &mut ShotState, count: &mut ShotCount) {
     };
     *shot = ShotState::Free {
         trail: body.trail,
-        retained_fraction: Axes {
+        retained_fraction: Pair {
             x: PixelFraction(0),
             y: PixelFraction(0),
         },
@@ -686,12 +684,12 @@ impl<'a, W: World> UpdatePass<'a, W> {
 fn missile_body(heading: Heading, origin: SamusCentre, missile: &MissileContent) -> ShotBody {
     ShotBody {
         kind: ShotKind::Missile(MissileLaunch::Pending),
-        position: Axes {
+        position: Pair {
             x: FixedPosition::from_parts(origin.0.x, PixelFraction(0)),
             y: FixedPosition::from_parts(origin.0.y, PixelFraction(0)),
         },
         heading,
-        speed: Axes {
+        speed: Pair {
             x: BeamSpeed(0),
             y: BeamSpeed(0),
         },
@@ -779,7 +777,7 @@ pub fn missile_exhaust(
 }
 fn place_puff(
     exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
-    centre: Axes<u16>,
+    centre: Pair<u16>,
     appearance: &TrailAppearanceId,
     missile: &MissileContent,
 ) {
@@ -794,7 +792,7 @@ fn place_puff(
         return;
     };
     *free = ExhaustSlot::Puff(ExhaustPuff {
-        position: Axes {
+        position: Pair {
             x: centre.x.wrapping_add(offset_word(offset.x.cast_unsigned())),
             y: centre.y.wrapping_add(offset_word(offset.y.cast_unsigned())),
         },
@@ -826,13 +824,7 @@ fn remove_outside_lifetime_view(
     let Some(body) = shot.body() else {
         return false;
     };
-    let outside = !within_lifetime_view(
-        Axes {
-            x: body.position.x.integer(),
-            y: body.position.y.integer(),
-        },
-        camera,
-    );
+    let outside = !within_lifetime_view(body.centre(), camera);
     if outside {
         remove_shot(shot, count);
     }
@@ -1001,8 +993,8 @@ fn age_puff(puff: &mut ExhaustPuff, missile: &MissileContent) -> bool {
     puff.next_frame = ClipFrame::at(puff.next_frame.index().wrapping_add(1));
     false
 }
-const fn screen_centre(centre: Axes<u16>, view: ScreenOrigin) -> ScreenCentre {
-    ScreenCentre(Axes {
+const fn screen_centre(centre: Pair<u16>, view: ScreenOrigin) -> ScreenCentre {
+    ScreenCentre(Pair {
         x: centre.x.wrapping_sub(view.0.x),
         y: centre.y.wrapping_sub(view.0.y),
     })

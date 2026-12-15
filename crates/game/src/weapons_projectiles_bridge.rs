@@ -199,7 +199,7 @@ pub(crate) fn projectile_clip(
             Ok(beam::Frame {
                 hold: beam::FrameHold::new(frame.hold.updates()).ok_or(Fault::Content)?,
                 picture: picture(frame.picture.0),
-                radius: beam::Axes {
+                radius: Pair {
                     x: beam::Radius(frame.radius.x),
                     y: beam::Radius(frame.radius.y),
                 },

@@ -446,6 +446,8 @@ encounter's burst request.
 
 ## Source references
 
+- [clean/types/src/lib.rs](../../crates/clean/types/src/lib.rs)
+  - `FlyingBeam` (`Pair`)
 - [clean/types/src/weapons.rs](../../crates/clean/types/src/weapons.rs)
   - `ShotSpacing` (`UpdateMode`)
 - [src/domain.rs](../../crates/clean/projectiles/src/domain.rs)
@@ -457,7 +459,7 @@ encounter's burst request.
   - `CannonOrigin` (`CannonInput`, `Muzzle`, `MuzzleAim`, `Offset`, `SamusCentre`)
   - `CinematicMissilePictures` (`ExhaustIntent`, `ExhaustPuff`, `IntroPictures`)
   - `EndingShot` (`ShotState`, `State`, `State::consume`)
-  - `FlyingBeam` (`Axes`, `BeamSpeed`, `FixedPosition`, `Heading::axes`)
+  - `FlyingBeam` (`BeamSpeed`, `FixedPosition`, `Heading::axes`)
   - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `PowerBeam`, `ShotBody`, `ShotCount`,
     `ShotSlot`, `State`)
   - `InheritedMotion` (`Heading`, `Inheritance`, `MovementDistance`)

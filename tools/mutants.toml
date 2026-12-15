@@ -1338,7 +1338,7 @@ after = '''Box::new({
                 let mut made = projectiles::State::newly_created();
                 made.slots[projectiles::ShotSlot::Slot0] = projectiles::ShotState::Free {
                     trail: projectiles::FrameWord(0),
-                    retained_fraction: projectiles::Axes { x: projectiles::PixelFraction(0x8000), y: projectiles::PixelFraction(0) },
+                    retained_fraction: types::Pair { x: projectiles::PixelFraction(0x8000), y: projectiles::PixelFraction(0) },
                 };
                 made
             })'''

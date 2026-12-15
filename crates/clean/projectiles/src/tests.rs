@@ -641,10 +641,10 @@ struct CreatedAfter {
 fn roundtrip(s: &State) -> Result<State, String> {
     toml::from_str(&toml::to_string(s).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
-fn axes<T>([x, y]: [T; 2]) -> Axes<T> {
-    Axes { x, y }
+fn axes<T>([x, y]: [T; 2]) -> Pair<T> {
+    Pair { x, y }
 }
-fn pair<T>(a: Axes<T>) -> [T; 2] {
+fn pair<T>(a: Pair<T>) -> [T; 2] {
     [a.x, a.y]
 }
 fn slot(index: usize) -> Result<ShotSlot, String> {
@@ -683,7 +683,7 @@ fn optional_appearance(name: String) -> Option<TrailAppearanceId> {
         Some(TrailAppearanceId(name))
     }
 }
-fn radius(v: [u8; 2]) -> Axes<Radius> {
+fn radius(v: [u8; 2]) -> Pair<Radius> {
     axes(v.map(Radius))
 }
 fn offset([x, y]: [i64; 2]) -> Offset {
@@ -807,7 +807,7 @@ fn validate_content(content: &PowerBeam) -> Result<(), String> {
     }
     Ok(())
 }
-fn invented_content(r: Axes<Radius>) -> PowerBeam {
+fn invented_content(r: Pair<Radius>) -> PowerBeam {
     let frame = Frame {
         hold: FrameHold(1),
         picture: PictureId("Spark".into()),
@@ -927,12 +927,12 @@ fn intro_shot(r: &IntroShotRecord) -> Result<(ShotSlot, ShotState), String> {
     let [x, y] = MISSILE_AT;
     let body = ShotBody {
         kind,
-        position: Axes {
+        position: Pair {
             x: FixedPosition(r.x.unwrap_or(x)),
             y: FixedPosition(r.y.unwrap_or(y)),
         },
         heading: Heading::Left,
-        speed: Axes {
+        speed: Pair {
             x: BeamSpeed(r.speed.unwrap_or(MISSILE_SPEED)),
             y: BeamSpeed(0),
         },
@@ -1021,7 +1021,7 @@ fn intro_puff(r: &PuffRecord, frames: &[ExhaustFrame]) -> Result<(usize, Exhaust
     Ok((
         r.slot,
         ExhaustSlot::Puff(ExhaustPuff {
-            position: Axes { x: r.x, y: r.y },
+            position: Pair { x: r.x, y: r.y },
             appearance: TrailAppearanceId(PLUME.into()),
             picture,
             next_frame: ClipFrame::at(next),
@@ -1080,7 +1080,7 @@ fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
         previous_muzzle: MuzzleAim::Forbidden,
         moving_muzzle: false,
         pending_aim: None,
-        centre: SamusCentre(Axes {
+        centre: SamusCentre(Pair {
             x: r.x.unwrap_or(SAMUS_X),
             y: r.y.unwrap_or(SAMUS_Y),
         }),
@@ -1466,7 +1466,7 @@ struct ScriptedWorld {
     responses: Vec<Vec<bool>>,
     visits: Vec<(Contact, Vec<u16>)>,
     point_blocks: bool,
-    points: Vec<(ShotSlot, Axes<u16>)>,
+    points: Vec<(ShotSlot, Pair<u16>)>,
 }
 impl ScriptedWorld {
     fn new(responses: Vec<Vec<bool>>) -> Self {
@@ -1479,7 +1479,7 @@ impl ScriptedWorld {
     }
 }
 impl World for ScriptedWorld {
-    fn contact_point(&mut self, slot: ShotSlot, centre: Axes<u16>) -> ContactResponse {
+    fn contact_point(&mut self, slot: ShotSlot, centre: Pair<u16>) -> ContactResponse {
         self.points.push((slot, centre));
         if self.point_blocks {
             ContactResponse::Blocks
@@ -1695,28 +1695,28 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
     let screens = r.screens;
     let (centre, radius) = match axis {
         Axis::Horizontal => (
-            Axes {
+            Pair {
                 x: along,
                 y: perpendicular,
             },
-            Axes { x: rad, y: across },
+            Pair { x: rad, y: across },
         ),
         Axis::Vertical => (
-            Axes {
+            Pair {
                 x: perpendicular,
                 y: along,
             },
-            Axes { x: across, y: rad },
+            Pair { x: across, y: rad },
         ),
     };
     let edge = edge_geometry(centre, radius, speed, axis, screens);
     let mut b = body(&BodyRecord::default())?;
-    b.position = Axes {
+    b.position = Pair {
         x: FixedPosition::from_parts(centre.x, PixelFraction(0)),
         y: FixedPosition::from_parts(centre.y, PixelFraction(0)),
     };
     b.radius = radius;
-    b.speed = Axes { x: speed, y: speed };
+    b.speed = Pair { x: speed, y: speed };
     let mut world = ScriptedWorld::new(Vec::from([r.responses.clone().unwrap_or_default()]));
     let blocked = contact_edge(
         &b,
@@ -2616,7 +2616,7 @@ const DISCOVERY: WeaponsRoute = WeaponsRoute::Discovery { spacings: 1 };
 struct RouteOutcome {
     state: State,
     update: IntroFightUpdate,
-    contacts: Vec<(ShotSlot, Axes<u16>)>,
+    contacts: Vec<(ShotSlot, Pair<u16>)>,
     observed: IntroUpdateAfter,
     cooldown_after_spacing: Option<FrameWord>,
 }
