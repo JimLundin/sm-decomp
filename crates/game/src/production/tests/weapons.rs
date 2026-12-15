@@ -221,7 +221,7 @@ fn admit(state: beam::State) -> (Production, ProductionContent, ProductionRules)
     )
 }
 
-fn opportunity(occurrence: usize, x: Option<u16>) -> DoorOpportunity {
+fn opportunity(occurrence: usize, door: collision::DoorContact) -> DoorOpportunity {
     DoorOpportunity {
         occurrence: ActorOccurrence(occurrence),
         actor: ActorSlotIdentity(u8::try_from(occurrence).unwrap()),
@@ -233,19 +233,21 @@ fn opportunity(occurrence: usize, x: Option<u16>) -> DoorOpportunity {
             processing_membership: true,
             protection_remaining: collision::ProtectionFrames(0),
         },
-        door: x.map_or(collision::DoorContact::Passable, |x| {
-            collision::DoorContact::Box(types::Hitbox {
-                centre: types::Pair {
-                    x: Wrapping(x),
-                    y: Wrapping(128),
-                },
-                radius: types::Pair {
-                    x: Wrapping(16),
-                    y: Wrapping(16),
-                },
-            })
-        }),
+        door,
     }
+}
+
+fn door(x: u16) -> collision::DoorContact {
+    collision::DoorContact::Box(types::Hitbox {
+        centre: types::Pair {
+            x: Wrapping(x),
+            y: Wrapping(128),
+        },
+        radius: types::Pair {
+            x: Wrapping(16),
+            y: Wrapping(16),
+        },
+    })
 }
 
 #[test]
@@ -254,10 +256,10 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
     let input = input();
     let world = world();
     let contacts = [
-        opportunity(0, None),
-        opportunity(1, Some(132)),
-        opportunity(2, Some(200)),
-        opportunity(3, Some(132)),
+        opportunity(0, collision::DoorContact::Passable),
+        opportunity(1, door(132)),
+        opportunity(2, door(200)),
+        opportunity(3, door(132)),
     ];
     let ProductionOutputs::WeaponsContact(output) = production
         .advance(AdvanceInput::WeaponsContact {
@@ -437,7 +439,7 @@ fn wrapping_flying_picture_refuses_the_entire_opportunity() {
         shot: Opportunity {
             input: &input(),
             world: &world(),
-            contacts: &[opportunity(0, Some(132))],
+            contacts: &[opportunity(0, door(132))],
         },
         drawing: FlyingDraw {
             phase: beam::FlickerPhase::Odd,

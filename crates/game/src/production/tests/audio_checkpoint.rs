@@ -53,12 +53,9 @@ fn admit(state: State, content: ProductionContent) -> Production {
 }
 
 fn check_rejected_pitch(
-    state: State,
-    alternate: State,
+    [state, alternate]: [State; 2],
     content: ProductionContent,
-    boundary: u8,
-    neighbour: u8,
-    invalid: u8,
+    [boundary, neighbour, invalid]: [u8; 3],
 ) {
     let mut saved = admit(state, content.clone()).save().unwrap();
     let alternate = admit(alternate, content.clone()).save().unwrap();
@@ -68,7 +65,8 @@ fn check_rejected_pitch(
         .iter()
         .zip(&alternate.state)
         .enumerate()
-        .filter_map(|(index, (&left, &right))| (left != right).then_some((index, left, right)))
+        .filter(|(_, (left, right))| left != right)
+        .map(|(index, (&left, &right))| (index, left, right))
         .collect();
     let [(offset, old, new)] = changes.as_slice() else {
         panic!("expected one saved pitch byte to differ");
@@ -85,24 +83,18 @@ fn check_rejected_pitch(
 #[test]
 fn restore_refuses_music_pitch_below_minimum() {
     check_rejected_pitch(
-        music_history(19),
-        music_history(20),
+        [music_history(19), music_history(20)],
         music_content(),
-        19,
-        20,
-        18,
+        [19, 20, 18],
     );
 }
 
 #[test]
 fn restore_refuses_music_pitch_above_maximum() {
     check_rejected_pitch(
-        music_history(51),
-        music_history(50),
+        [music_history(51), music_history(50)],
         music_content(),
-        51,
-        50,
-        52,
+        [51, 50, 52],
     );
 }
 
@@ -110,7 +102,7 @@ fn restore_refuses_music_pitch_above_maximum() {
 fn restore_refuses_effect_pitch_above_maximum() {
     let (state, content) = effect_history(71);
     let (alternate, _) = effect_history(70);
-    check_rejected_pitch(state, alternate, content, 71, 70, 72);
+    check_rejected_pitch([state, alternate], content, [71, 70, 72]);
 }
 
 #[test]
