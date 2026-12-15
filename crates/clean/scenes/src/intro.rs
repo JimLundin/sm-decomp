@@ -21,7 +21,8 @@ pub use content::{Dissolve, DissolveSets, IndexedColour, IntroContent};
 pub use discovery::DiscoveryReply;
 pub use flashback::FightReply;
 pub use frame::{
-    AdvancePress, FrameAwaitingReply, FrameInputs, RoomTurnAwaited, begin_frame, step,
+    AdvancePress, EncounterReplies, FrameAwaitingReply, FrameInputs, RoomTurnAwaited,
+    ScriptContext, begin_frame, step,
 };
 pub use language::{UnsupportedLanguage, plays};
 pub use report::{

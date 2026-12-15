@@ -32,10 +32,28 @@ use crate::intro::script::{IntroPictures, Letter, PictureName, Shows, walk};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameInputs {
-    pub pressed: bool,
+    pub pressed: AdvancePress,
     pub music: MusicReply,
+    pub encounters: EncounterReplies,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EncounterReplies {
     pub fight: FightReply,
     pub discovery: DiscoveryReply,
+}
+
+impl EncounterReplies {
+    pub const QUIET: Self = Self {
+        fight: FightReply::Fighting,
+        discovery: DiscoveryReply::Playing,
+    };
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ScriptContext<'a> {
+    pub content: &'a IntroContent,
+    pub rules: Rules,
 }
 
 pub fn step(
@@ -44,8 +62,13 @@ pub fn step(
     content: &IntroContent,
     rules: Rules,
 ) -> IntroReport {
-    begin_frame(state, inputs.pressed, &inputs.music, content, rules)
-        .finish(inputs.fight, inputs.discovery)
+    begin_frame(
+        state,
+        inputs.pressed,
+        &inputs.music,
+        ScriptContext { content, rules },
+    )
+    .finish(inputs.encounters)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,27 +92,24 @@ impl AdvancePress {
 
 pub fn begin_frame<'frame>(
     state: &'frame mut IntroState,
-    pressed: bool,
+    pressed: AdvancePress,
     music: &MusicReply,
-    content: &'frame IntroContent,
-    rules: Rules,
+    script: ScriptContext<'frame>,
 ) -> FrameAwaitingReply<'frame> {
-    let mut report = IntroReport::empty();
-    stage_step(state, pressed, music, content, rules, &mut report);
-    FrameAwaitingReply {
+    let mut frame = FrameAwaitingReply {
         state,
-        content,
-        rules,
-        report,
-    }
+        script,
+        report: IntroReport::empty(),
+    };
+    frame.advance_stage(pressed, music);
+    frame
 }
 
 #[must_use = "a frame ends only when it is finished with the encounters' replies"]
 #[derive(Debug)]
 pub struct FrameAwaitingReply<'frame> {
     state: &'frame mut IntroState,
-    content: &'frame IntroContent,
-    rules: Rules,
+    script: ScriptContext<'frame>,
     report: IntroReport,
 }
 
@@ -100,29 +120,25 @@ impl FrameAwaitingReply<'_> {
     }
 
     pub fn requests(&self) -> impl Iterator<Item = FlashbackRequest> {
-        self.report.events.iter().filter_map(|event| {
-            if let IntroEvent::Flashback(request) = event {
-                Some(*request)
-            } else {
-                None
-            }
-        })
+        self.report
+            .events
+            .iter()
+            .copied()
+            .filter_map(flashback_request)
     }
 
     pub fn discovery_requests(&self) -> impl Iterator<Item = DiscoveryRequest> {
-        self.report.events.iter().filter_map(|event| {
-            if let IntroEvent::Discovery(request) = event {
-                Some(*request)
-            } else {
-                None
-            }
-        })
+        self.report
+            .events
+            .iter()
+            .copied()
+            .filter_map(discovery_request)
     }
 
     #[must_use]
-    pub fn finish(self, fight: FightReply, discovery: DiscoveryReply) -> IntroReport {
+    pub fn finish(self, replies: EncounterReplies) -> IntroReport {
         let saved = RoomTurnAwaited::after(&self.report).saved;
-        self.complete(saved, fight, discovery)
+        self.complete(saved, replies)
     }
 
     pub fn interrupt(self) -> (IntroReport, RoomTurnAwaited) {
@@ -130,21 +146,15 @@ impl FrameAwaitingReply<'_> {
         (self.report, turn)
     }
 
-    fn complete(
-        self,
-        saved: RoomTurnCheckpoint,
-        fight: FightReply,
-        discovery: DiscoveryReply,
-    ) -> IntroReport {
+    fn complete(self, saved: RoomTurnCheckpoint, replies: EncounterReplies) -> IntroReport {
         let Self {
             state,
-            content,
-            rules,
+            script: ScriptContext { content, rules },
             mut report,
         } = self;
         saved.hide.takes_effect(state);
-        fight_signals(state, fight, &mut report);
-        discovery_signals(state, discovery, &mut report);
+        fight_signals(state, replies.fight, &mut report);
+        discovery_signals(state, replies.discovery, &mut report);
         baby_frame(state, content, rules, &mut report);
         caret_frame(state, content, rules, &mut report);
         page_frame(state, content, rules, &mut report);
@@ -181,97 +191,104 @@ impl RoomTurnAwaited {
     pub fn resume(
         self,
         state: &mut IntroState,
-        content: &IntroContent,
-        rules: Rules,
-        fight: FightReply,
-        discovery: DiscoveryReply,
+        script: ScriptContext<'_>,
+        replies: EncounterReplies,
     ) -> IntroReport {
         FrameAwaitingReply {
             state,
-            content,
-            rules,
+            script,
             report: IntroReport::empty(),
         }
-        .complete(self.saved, fight, discovery)
+        .complete(self.saved, replies)
     }
 }
 
-fn stage_step(
-    state: &mut IntroState,
-    pressed: bool,
-    music: &MusicReply,
-    content: &IntroContent,
-    rules: Rules,
-    report: &mut IntroReport,
-) {
-    match state.stage {
-        IntroStage::Begins => intro_begins(state, report),
-        IntroStage::OpeningLoads => opening_loads(state, music),
-        IntroStage::OpeningBrightens => opening_brightens(state),
-        IntroStage::OpeningPause => opening_pause(state, report),
-        IntroStage::FirstTune => first_tune(state, report),
-        IntroStage::SecondTuneLoads => second_tune_loads(state, music),
-        IntroStage::SecondTune => second_tune(state),
-        IntroStage::OpeningDarkens => opening_darkens(state),
-        IntroStage::PageOneMadeReady => page_one_is_made_ready(state, content, report),
-        IntroStage::PageOneLoads => page_one_loads(state, music),
-        IntroStage::PageOneBrightens => page_one_brightens(state),
-        IntroStage::PageOneWaits => {
-            if pressed {
-                battle_begins(state, content, report);
-            }
-        }
-        IntroStage::IntoFight => dissolve_frame(state, Crossing::IntoFight, content, report),
-        IntroStage::PageTwoPending => page_two_begins(state, content, report),
-        IntroStage::OutOfFight => dissolve_frame(state, Crossing::OutOfFight, content, report),
-        IntroStage::PageTwoWaits => {
-            if pressed {
+const fn flashback_request(event: IntroEvent) -> Option<FlashbackRequest> {
+    let IntroEvent::Flashback(request) = event else {
+        return None;
+    };
+    Some(request)
+}
+
+const fn discovery_request(event: IntroEvent) -> Option<DiscoveryRequest> {
+    let IntroEvent::Discovery(request) = event else {
+        return None;
+    };
+    Some(request)
+}
+
+impl FrameAwaitingReply<'_> {
+    fn advance_stage(&mut self, pressed: AdvancePress, music: &MusicReply) {
+        let Self {
+            state,
+            script: ScriptContext { content, rules },
+            report,
+        } = self;
+        let rules = *rules;
+        match state.stage {
+            IntroStage::Begins => intro_begins(state, report),
+            IntroStage::OpeningLoads => opening_loads(state, music),
+            IntroStage::OpeningBrightens => opening_brightens(state),
+            IntroStage::OpeningPause => opening_pause(state, report),
+            IntroStage::FirstTune => first_tune(state, report),
+            IntroStage::SecondTuneLoads => second_tune_loads(state, music),
+            IntroStage::SecondTune => second_tune(state),
+            IntroStage::OpeningDarkens => opening_darkens(state),
+            IntroStage::PageOneMadeReady => page_one_is_made_ready(state, content, report),
+            IntroStage::PageOneLoads => page_one_loads(state, music),
+            IntroStage::PageOneBrightens => page_one_brightens(state),
+            IntroStage::PageOneWaits if pressed.pressed() => battle_begins(state, content, report),
+            IntroStage::IntoFight => dissolve_frame(state, Crossing::IntoFight, content, report),
+            IntroStage::PageTwoPending => page_two_begins(state, content, report),
+            IntroStage::OutOfFight => dissolve_frame(state, Crossing::OutOfFight, content, report),
+            IntroStage::PageTwoWaits if pressed.pressed() => {
                 discovery_begins(state, content, report);
             }
-        }
-        IntroStage::IntoDiscovery => {
-            dissolve_frame(state, Crossing::IntoDiscovery, content, report);
-        }
-        IntroStage::PageThreePending => page_three_begins(state, content, report),
-        IntroStage::OutOfDiscovery => {
-            dissolve_frame(state, Crossing::OutOfDiscovery, content, report);
-        }
-        IntroStage::PageThreeWaits => {
-            if pressed {
+            IntroStage::IntoDiscovery => {
+                dissolve_frame(state, Crossing::IntoDiscovery, content, report);
+            }
+            IntroStage::PageThreePending => page_three_begins(state, content, report),
+            IntroStage::OutOfDiscovery => {
+                dissolve_frame(state, Crossing::OutOfDiscovery, content, report);
+            }
+            IntroStage::PageThreeWaits if pressed.pressed() => {
                 delivery_begins(state, content, report);
             }
-        }
-        IntroStage::IntoDelivery => {
-            dissolve_frame(state, Crossing::IntoDelivery, content, report);
-        }
-        IntroStage::PageFourPending => page_four_begins(state, content, report),
-        IntroStage::OutOfDelivery => {
-            dissolve_frame(state, Crossing::OutOfDelivery, content, report);
-        }
-        IntroStage::PageFourWaits => {
-            if pressed {
+            IntroStage::IntoDelivery => {
+                dissolve_frame(state, Crossing::IntoDelivery, content, report);
+            }
+            IntroStage::PageFourPending => page_four_begins(state, content, report),
+            IntroStage::OutOfDelivery => {
+                dissolve_frame(state, Crossing::OutOfDelivery, content, report);
+            }
+            IntroStage::PageFourWaits if pressed.pressed() => {
                 examination_begins(state, content, report);
             }
-        }
-        IntroStage::ToScene => dissolve_frame(state, Crossing::ToScene, content, report),
-        IntroStage::ToText => dissolve_frame(state, Crossing::ToText, content, report),
-        IntroStage::ToPageFive => page_five_begins(state, content, report),
-        IntroStage::WaitingForPress => {
-            if pressed {
+            IntroStage::ToScene => dissolve_frame(state, Crossing::ToScene, content, report),
+            IntroStage::ToText => dissolve_frame(state, Crossing::ToText, content, report),
+            IntroStage::ToPageFive => page_five_begins(state, content, report),
+            IntroStage::WaitingForPress if pressed.pressed() => {
                 press_turns_the_page(state, content, report);
             }
+            IntroStage::FadingOut => fade_out(state, rules, report),
+            IntroStage::PageOneWaits
+            | IntroStage::PageTwoWaits
+            | IntroStage::PageThreeWaits
+            | IntroStage::PageFourWaits
+            | IntroStage::WaitingForPress
+            | IntroStage::Fight
+            | IntroStage::Discovery
+            | IntroStage::Delivery
+            | IntroStage::Scene
+            | IntroStage::Text
+            | IntroStage::Done => {}
         }
-        IntroStage::FadingOut => {
-            if light_fades(state, rules.picture_darkens()) == Progress::Done {
-                intro_ends(state, report);
-            }
-        }
-        IntroStage::Fight
-        | IntroStage::Discovery
-        | IntroStage::Delivery
-        | IntroStage::Scene
-        | IntroStage::Text
-        | IntroStage::Done => {}
+    }
+}
+
+fn fade_out(state: &mut IntroState, rules: Rules, report: &mut IntroReport) {
+    if light_fades(state, rules.picture_darkens()) == Progress::Done {
+        intro_ends(state, report);
     }
 }
 
