@@ -102,26 +102,37 @@ impl FrameAwaitingReply<'_> {
 
     #[must_use]
     pub fn finish(self, fight: FightReply, discovery: DiscoveryReply) -> IntroReport {
+        let saved = RoomTurnAwaited::after(&self.report).saved;
+        self.complete(saved, fight, discovery)
+    }
+
+    pub fn interrupt(self) -> (IntroReport, RoomTurnAwaited) {
+        let turn = RoomTurnAwaited::after(&self.report);
+        (self.report, turn)
+    }
+
+    fn complete(
+        self,
+        saved: RoomTurnCheckpoint,
+        fight: FightReply,
+        discovery: DiscoveryReply,
+    ) -> IntroReport {
         let Self {
             state,
             content,
             rules,
             mut report,
         } = self;
-        RoomTurnAwaited::after(&report).complete(
-            state,
-            content,
-            rules,
-            fight,
-            discovery,
-            &mut report,
-        );
+        saved.hide.takes_effect(state);
+        fight_signals(state, fight, &mut report);
+        discovery_signals(state, discovery, &mut report);
+        baby_frame(state, content, rules, &mut report);
+        caret_frame(state, content, rules, &mut report);
+        page_frame(state, content, rules, &mut report);
+        eyes_frame(state, content, rules, &mut report);
+        letters_glow(state, &mut report);
+        show_pictures(state, content, &mut report);
         report
-    }
-
-    pub fn interrupt(self) -> (IntroReport, RoomTurnAwaited) {
-        let turn = RoomTurnAwaited::after(&self.report);
-        (self.report, turn)
     }
 }
 
@@ -156,29 +167,13 @@ impl RoomTurnAwaited {
         fight: FightReply,
         discovery: DiscoveryReply,
     ) -> IntroReport {
-        let mut report = IntroReport::empty();
-        self.complete(state, content, rules, fight, discovery, &mut report);
-        report
-    }
-
-    fn complete(
-        self,
-        state: &mut IntroState,
-        content: &IntroContent,
-        rules: Rules,
-        fight: FightReply,
-        discovery: DiscoveryReply,
-        report: &mut IntroReport,
-    ) {
-        self.saved.hide.takes_effect(state);
-        fight_signals(state, fight, report);
-        discovery_signals(state, discovery, report);
-        baby_frame(state, content, rules, report);
-        caret_frame(state, content, rules, report);
-        page_frame(state, content, rules, report);
-        eyes_frame(state, content, rules, report);
-        letters_glow(state, report);
-        show_pictures(state, content, report);
+        FrameAwaitingReply {
+            state,
+            content,
+            rules,
+            report: IntroReport::empty(),
+        }
+        .complete(self.saved, fight, discovery)
     }
 }
 
