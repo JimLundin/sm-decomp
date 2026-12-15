@@ -15,7 +15,6 @@ from sm_tools.repository.core.cargo_manifest import (
     Dependency,
     Manifest,
     WorkspaceTable,
-    lint_level,
     with_features,
 )
 from sm_tools.repository.core.rust import in_tests
@@ -121,7 +120,7 @@ def denied_lints(workspace: WorkspaceTable) -> FrozenOrderedSet[str]:
             f"{prefix}{name}"
             for prefix, lints in tables
             for name, value in lints.items()
-            if lint_level(value) in DENIED_LEVELS
+            if value in DENIED_LEVELS
         ),
     ))
 
@@ -256,7 +255,7 @@ def manifest_findings(
     workspace: WorkspaceTable,
     approved: Mapping[str, Approval],
 ) -> Iterator[Finding]:
-    if manifest.lints is None or manifest.lints.get("workspace") is not True:
+    if manifest.lints is None or manifest.lints.workspace is not True:
         yield Finding(
             path="", tag="lints-key", detail="no `[lints] workspace = true`"
         )
