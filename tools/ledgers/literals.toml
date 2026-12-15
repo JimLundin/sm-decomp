@@ -25,11 +25,6 @@
 "impl Platform::fn publish" = { "0xff00" = 1, "4" = 1 }
 "struct Platform" = { "4" = 1 }
 
-["crates/game/src/production/health_tail.rs"]
-"impl State::fn new" = { "32" = 1 }
-"struct Content" = { "32" = 1 }
-"struct State" = { "32" = 1 }
-
 ["crates/game/src/production/hud.rs"]
 "fn entries" = { "3" = 1, "32" = 1 }
 

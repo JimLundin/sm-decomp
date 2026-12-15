@@ -1,10 +1,12 @@
-use game::production::{Production, health_tail::Output};
 use player::health::{State, Warning, WarningSound};
 use serde::Deserialize;
 
-use super::owner;
 use crate::replay::{
-    compare::Observation, data_failure, hud::tilemap, readers::ExpectedCut, result::Outcome,
+    compare::Observation,
+    data_failure,
+    hud::tilemap,
+    index::{FixtureFile, Window},
+    result::Outcome,
 };
 
 const GAUGE_WORDS: usize = 16;
@@ -71,34 +73,23 @@ struct Status {
 }
 
 #[derive(Deserialize)]
-struct AcceptedHit {
-    #[serde(flatten)]
-    _fields: serde::de::IgnoredAny,
-}
-
-#[derive(Deserialize)]
 pub(crate) struct Expected {
     pub(crate) end_cut: u64,
     protection_after_impact: u8,
     protection_after_late_tick: u8,
-    accepted_hit: Option<AcceptedHit>,
     after_maintenance: Maintenance,
     drawing: Drawing,
     status: Status,
 }
 
 impl Expected {
-    pub(crate) const fn observed_impact(&self) -> bool {
-        self.accepted_hit.is_some()
-    }
-
     pub(crate) fn played(
         &self,
         state: &game::production::played::State,
         health: player::health::PlayedFrame,
         previous_shown: u16,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-        let expected = self.project().fields;
+        let expected = self.project();
         let actual = project(&Cut {
             health: &state.health.into(),
             protection: state.health.protection.get(),
@@ -108,30 +99,11 @@ impl Expected {
             gauge_redrawn: GaugePublication::from(previous_shown != state.hud.shown.energy),
             warning: health.warning_sound,
             gauge_words: gauge_words(&state.hud)?,
-        })
-        .fields;
-        let added = |field: &Observation| {
-            !field.field.starts_with("health.")
-                || matches!(
-                    field.field.as_str(),
-                    "health.protection_drawn" | "health.warning.request"
-                )
-        };
-        Ok((
-            expected.into_iter().filter(added).collect(),
-            actual.into_iter().filter(added).collect(),
-        ))
+        });
+        Ok((expected, actual))
     }
 
-    pub(crate) fn read(tape: &[Self], cut: u64) -> Result<ExpectedCut, Outcome> {
-        let entry = tape
-            .iter()
-            .find(|entry| entry.end_cut == cut)
-            .ok_or_else(|| data_failure(Some(cut), "Health tail comparison cut"))?;
-        Ok(entry.project())
-    }
-
-    fn project(&self) -> ExpectedCut {
+    fn project(&self) -> Vec<Observation> {
         project(&Cut {
             health: &self.after_maintenance.health,
             protection: self.protection_after_late_tick,
@@ -156,9 +128,9 @@ struct Cut<'a> {
     gauge_words: [u16; GAUGE_WORDS],
 }
 
-fn project(cut: &Cut<'_>) -> ExpectedCut {
+fn project(cut: &Cut<'_>) -> Vec<Observation> {
     let health = cut.health;
-    let semantics = Vec::from([
+    let mut fields = Vec::from([
         Observation::quantity("health.protection", i64::from(cut.protection)),
         Observation::quantity("health.energy.whole", i64::from(health.energy_whole)),
         Observation::quantity("health.energy.fraction", i64::from(health.energy_fraction)),
@@ -175,8 +147,6 @@ fn project(cut: &Cut<'_>) -> ExpectedCut {
             i64::from(cut.gauge_redrawn == GaugePublication::Redrawn),
         ),
     ]);
-    let semantic_count = semantics.len();
-    let mut fields = semantics.clone();
     fields.push(Observation::quantity(
         "health.warning.request",
         match cut.warning {
@@ -192,45 +162,17 @@ fn project(cut: &Cut<'_>) -> ExpectedCut {
     fields.extend(cut.gauge_words.iter().enumerate().map(|(index, word)| {
         Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(*word))
     }));
-    ExpectedCut {
-        output_count: fields.len().saturating_sub(semantic_count),
-        semantic_count,
-        semantics,
-        fields,
-        replies: 0,
+    fields
+}
+
+#[cfg(test)]
+impl Expected {
+    pub(super) const fn gauge_words(&self) -> [u16; GAUGE_WORDS] {
+        self.status.gauge_words
     }
 }
 
-pub(crate) fn actual(production: &Production, output: Output) -> Result<Vec<Observation>, Outcome> {
-    let owner = owner(production)?;
-    let health = owner.health();
-    let hud = owner.hud();
-    Ok(project(&Cut {
-        health: &health.into(),
-        protection: health.protection.get(),
-        protection_drawn: output.protection_drawn.get(),
-        drawn_energy: owner.drawn_energy(),
-        shown_energy: hud.shown.energy,
-        gauge_redrawn: GaugePublication::from(output.gauge_redrawn),
-        warning: output.warning_sound,
-        gauge_words: gauge_words(hud)?,
-    })
-    .fields)
-}
-
-pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
-    let protection_drawn = owner(production)?.health().protection;
-    actual(
-        production,
-        Output {
-            warning_sound: WarningSound::None,
-            protection_drawn,
-            gauge_redrawn: false,
-        },
-    )
-}
-
-pub(crate) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
+pub(super) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
     let encoded = tilemap(hud).map_err(|_| data_failure(None, "Health tail HUD tile encoding"))?;
     let mut gauge = [0; GAUGE_WORDS];
     for (slot, cell) in gauge
@@ -245,4 +187,28 @@ pub(crate) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Out
             .ok_or_else(|| data_failure(None, "Health tail gauge cell"))?;
     }
     Ok(gauge)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ObservedTape {
+    row: String,
+    pub(super) opportunity: Vec<Expected>,
+}
+
+pub(crate) fn load(
+    file: &FixtureFile,
+    native: &std::path::Path,
+    window: &Window<'_>,
+) -> Result<Vec<Expected>, Outcome> {
+    let tape: ObservedTape = file.read(native)?;
+    if tape.row != window.row
+        || tape
+            .opportunity
+            .iter()
+            .map(|entry| entry.end_cut)
+            .ne(window.cuts.clone())
+    {
+        return Err(data_failure(None, "played Health tail observation window"));
+    }
+    Ok(tape.opportunity)
 }

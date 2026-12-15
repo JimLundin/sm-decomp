@@ -2,7 +2,7 @@
 # `game-boundary --write` rewrites it from the working tree.
 
 ["crates/game/src/production.rs"]
-decisions = 54
+decisions = 53
 
 ["crates/game/src/production/animation.rs"]
 decisions = 7
@@ -41,13 +41,10 @@ decisions = 5
 decisions = 6
 
 ["crates/game/src/production/entries.rs"]
-decisions = 27
+decisions = 25
 
 ["crates/game/src/production/escape_departure.rs"]
 decisions = 14
-
-["crates/game/src/production/health_tail.rs"]
-decisions = 11
 
 ["crates/game/src/production/hud.rs"]
 decisions = 7

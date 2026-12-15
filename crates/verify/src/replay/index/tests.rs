@@ -79,13 +79,12 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
 
 #[test]
 fn current_indexes_require_each_consumed_native_declaration() {
-    for kind in ["sender", "health", "audio"] {
+    for kind in ["sender", "audio"] {
         let mut doc: super::IndexDocument = toml::from_str(INDEX).unwrap();
         doc.native_packet.as_mut().unwrap().retain(|packet| {
             !matches!(
                 (kind, packet),
                 ("sender", super::NativePacket::Sender(_))
-                    | ("health", super::NativePacket::Health(_))
                     | ("audio", super::NativePacket::Audio(_))
             )
         });

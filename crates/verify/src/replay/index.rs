@@ -70,11 +70,6 @@ pub enum Start {
     ConstructedSenderOffer {
         control: SenderOfferControl,
     },
-    NativeRecord {
-        path: PathBuf,
-        sha256: String,
-        frame: u64,
-    },
     CacheCut {
         frame: u64,
     },
@@ -151,7 +146,6 @@ pub enum InputProvider {
     StationFinishedFrames,
     DepartureCuts,
     EarlyMapInputs,
-    NativeHealthTailInputs,
     ConnectedOrdinaryInputs,
     NativeSearchInputs,
     NativeTouchdownInputs,
@@ -180,7 +174,6 @@ pub enum ContentProvider {
 #[serde(rename_all = "kebab-case")]
 pub enum ExpectedProvider {
     NativeEarlyMap,
-    NativeHealthTailObservations,
     NativeCompleteMovementWork,
     NativeTouchdownObservations,
     WitnessedRecordCache,
@@ -681,17 +674,6 @@ fn start_valid(case: &Case) -> bool {
             *frame < case.end.cut_inclusive
                 || (*frame == case.end.cut_inclusive && case.first_cut() == Some(*frame))
         }
-        Start::NativeRecord {
-            path,
-            sha256,
-            frame,
-        } => {
-            case.inputs == InputProvider::NativeHealthTailInputs
-                && case.health_packet().is_ok()
-                && !path.as_os_str().is_empty()
-                && valid_hash(sha256)
-                && *frame < case.end.cut_inclusive
-        }
         Start::NativeSeed { path, sha256 } => !path.as_os_str().is_empty() && valid_hash(sha256),
         Start::NativeSenderOffer { source_id } => matches!(
             case.sender_packet(),
@@ -843,9 +825,9 @@ impl Case {
                     _ => None,
                 }
             }
-            Start::CacheCut { frame }
-            | Start::NativeRecord { frame, .. }
-            | Start::PlayedContinuation { frame, .. } => frame.checked_add(1),
+            Start::CacheCut { frame } | Start::PlayedContinuation { frame, .. } => {
+                frame.checked_add(1)
+            }
             Start::NativeOpportunity { video_frame, .. } => Some(video_frame),
             Start::NativeSenderOffer { .. } | Start::ConstructedSenderOffer { .. } => {
                 Some(self.end.cut_inclusive)

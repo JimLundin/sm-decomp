@@ -58,10 +58,9 @@ touchdown = [
 early_map = ["replay::early_map::tests::early_map_restores_between_frames_and_refuses_a_missing_map"]
 
 health_tail = [
-    "replay::health_tail::tests::every_health_tail_frame_restores_exactly",
-    "replay::health_tail::tests::constructed_protected_duplicate_preserves_complete_carried_health",
-    "replay::health_tail::tests::dormant_off_map_inputs_preserve_the_native_gauge_and_map",
-    "replay::health_tail::tests::equal_energy_preserves_the_stale_gauge",
+    "replay::health_tail::tests::carried_protection_blocks_the_repeated_tail_offer",
+    "replay::health_tail::tests::dormant_off_map_operands_leave_gauge_and_map_unchanged",
+    "replay::health_tail::tests::equal_energy_does_not_refresh_stale_gauge_words",
 ]
 
 # The continuous clock fixture holds through the supported hall prefix.

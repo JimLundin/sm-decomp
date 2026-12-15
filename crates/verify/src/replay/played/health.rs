@@ -1,6 +1,9 @@
 use super::witnesses::RowWindow;
 use crate::replay::{
-    compare::Observation, data_failure, health_tail::Expected, index::FixtureFile, result::Outcome,
+    compare::Observation,
+    health_tail::{self, Expected},
+    index::FixtureFile,
+    result::Outcome,
 };
 use serde::{Deserialize, Serialize};
 
@@ -9,12 +12,6 @@ use serde::{Deserialize, Serialize};
 pub(super) struct TailWitness {
     window: RowWindow,
     expected: FixtureFile,
-}
-
-#[derive(Deserialize)]
-struct TailTape {
-    row: String,
-    opportunity: Vec<Expected>,
 }
 
 impl TailWitness {
@@ -26,17 +23,12 @@ impl TailWitness {
         &self,
         native: &std::path::Path,
     ) -> Result<std::rc::Rc<[Expected]>, Outcome> {
-        let tape: TailTape = self.expected.read(native)?;
-        if tape.row != self.window.row
-            || tape
-                .opportunity
-                .iter()
-                .map(|entry| entry.end_cut)
-                .ne(self.window.first..=self.window.last)
-        {
-            return Err(data_failure(None, "played Health tail observation window"));
-        }
-        Ok(tape.opportunity.into())
+        let window = crate::replay::index::Window {
+            row: &self.window.row,
+            origin: self.window.first.saturating_sub(1),
+            cuts: self.window.first..=self.window.last,
+        };
+        Ok(health_tail::load(&self.expected, native, &window)?.into())
     }
 
     pub(super) fn intersects(&self, row: &str, start: u64, end: u64) -> bool {

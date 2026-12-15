@@ -560,7 +560,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         }
         Start::ConstructedSenderOffer { ref control } => constructed(control),
         Start::NativeOpportunity { .. }
-        | Start::NativeRecord { .. }
         | Start::PlayedContinuation { .. }
         | Start::CacheCut { .. }
         | Start::NativeSeed { .. } => {
