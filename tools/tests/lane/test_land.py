@@ -51,11 +51,6 @@ NO_NOTES: Final = FrozenList((FrozenList((executable, "-c", "pass")),))
 STALE_HEAD: Final = "0" * 40
 SHRINKS: Final = "engine change -2 since 0123456789\n"
 GROWS: Final = "engine change +2 since 0123456789\n"
-START: Final = "2efa8c8c6"
-DESCRIPTION: Final = (
-    f"Shared mechanisms.\n\nEngine at start: {START} (60282 lines). Closes only"
-    " below that (MODEL §1 decision 38).\n"
-)
 
 
 @final
@@ -65,7 +60,6 @@ class Behaviour:
     state: str = "success"
     stale: int = 0
     failures: int = 0
-    description: str = DESCRIPTION
     listing: str | None = None
     interrupts: bool = False
 
@@ -81,10 +75,8 @@ class FakeGitHub:
         self.state: str = behaviour.state
         self.stale: int = behaviour.stale
         self.failures: int = behaviour.failures
-        self.description: str = behaviour.description
         self.listing: str | None = behaviour.listing
         self.interrupts: bool = behaviour.interrupts
-        self.milestones: FrozenList[int] = FrozenList()
         self.prs: FrozenOrderedDict[str, int] = FrozenOrderedDict()
         self.comments: FrozenList[int] = FrozenList()
         self.noted_before_pr: FrozenList[bool] = FrozenList()
@@ -130,10 +122,6 @@ class FakeGitHub:
             else None
         )
 
-    def milestone(self, number: int) -> str:
-        self.milestones = FrozenList((*self.milestones, number))
-        return self.description
-
     def comment(self, pr: int, *, body: str) -> None:
         assert body
         if self.interrupts:
@@ -147,9 +135,7 @@ class Options:
     after: str | None = None
     dry_run: bool = False
     checks: FrozenList[FrozenList[str]] = RECORDING
-    volume: str = SHRINKS
-    running: str = SHRINKS
-    body: str = "The body.\n\nMilestone: 5\n"
+    volume: str | LandingError = SHRINKS
 
 
 def commit(path: Path, name: str) -> str:
@@ -193,7 +179,7 @@ class Fixture:
     ) -> tuple[int, str]:
         chosen = options or Options()
         title = None if chosen.dry_run else "Title"
-        _ = (self.root / "body.md").write_text(chosen.body, encoding="utf-8")
+        _ = (self.root / "body.md").write_text("The body.\n", encoding="utf-8")
         landing = Landing(
             repo=self.repo,
             name=name,
@@ -212,7 +198,10 @@ class Fixture:
             return Proof(commands=NO_NOTES if chosen.dry_run else chosen.checks)
 
         def volume(revision: Revision) -> str:
-            return chosen.running if revision.base == START else chosen.volume
+            assert revision.base
+            if isinstance(chosen.volume, LandingError):
+                raise chosen.volume
+            return chosen.volume
 
         def wait() -> None:
             pass
@@ -467,127 +456,31 @@ def test_a_dry_run_pushes_nothing_and_names_what_landing_would_remove(
     assert (fixture.root / "lane-a").exists()
 
 
-def test_a_landing_prints_its_milestone_running_total(fixture: Fixture) -> None:
+def test_a_growing_landing_prints_its_volume_and_reaches_main(
+    fixture: Fixture,
+) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
-    github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land(
-        "budget", ("lane/a",), github, Options(volume=GROWS)
+        "growth", ("lane/a",), FakeGitHub(fixture.repo), Options(volume=GROWS)
     )
     assert code == 0, out
-    assert github.milestones == (5,)
-    assert (
-        f"milestone 5: engine 60282 → 60280 since {START}, running -2; this landing +2"
-    ) in out
+    assert GROWS in out
+    assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
 
 
-def test_a_growing_landing_over_its_milestone_start_is_refused_before_the_proof(
+def test_a_landing_reaches_main_when_volume_reporting_fails(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
-    before = output(fixture.origin, "for-each-ref")
+    measurement_error = LandingError("measurement failed")
     code, out = fixture.run_land(
-        "over",
+        "report-error",
         ("lane/a",),
         FakeGitHub(fixture.repo),
-        Options(volume=GROWS, running=GROWS, checks=FAILING),
-    )
-    assert code == 1, out
-    assert "running +2; this landing +2" in out
-    assert "milestone 5 runs +2 lines over its start" in out
-    assert "grows the engine by +2" in out
-    assert "failed with status" not in out
-    assert output(fixture.origin, "for-each-ref") == before
-
-
-def test_a_shrinking_landing_lands_while_its_milestone_is_over(
-    fixture: Fixture,
-) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    code, out = fixture.run_land(
-        "down", ("lane/a",), FakeGitHub(fixture.repo), Options(running=GROWS)
+        Options(volume=measurement_error),
     )
     assert code == 0, out
-    assert "running +2; this landing -2" in out
-
-
-@pytest.mark.parametrize(
-    "body",
-    FrozenList((
-        "No milestone.\n",
-        "Milestone: five\n",
-        "Milestone: 5\nMilestone: 4\n",
-    )),
-)
-def test_a_body_without_one_milestone_line_is_refused(
-    fixture: Fixture, body: str
-) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    code, out = fixture.run_land(
-        "nameless", ("lane/a",), FakeGitHub(fixture.repo), Options(body=body)
-    )
-    assert code == 1, out
-    assert "the body needs one line 'Milestone: N'" in out
-
-
-def test_milestone_none_lands_only_an_unchanged_engine(
-    fixture: Fixture,
-) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    github = FakeGitHub(fixture.repo)
-    unchanged = "engine change +0 since 0123456789\n"
-    none = "Milestone: none\n"
-    code, out = fixture.run_land(
-        "docs", ("lane/a",), github, Options(volume=GROWS, body=none)
-    )
-    assert code == 1, out
-    assert "the engine changes by +2 lines under 'Milestone: none'" in out
-    same, same_out = fixture.run_land(
-        "docs", ("lane/a",), github, Options(volume=unchanged, body=none)
-    )
-    assert same == 0, same_out
-    assert github.milestones == ()
-
-
-def test_a_milestone_without_its_start_line_is_refused(
-    fixture: Fixture,
-) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    github = FakeGitHub(
-        fixture.repo, behaviour=Behaviour(description="No budget yet.\n")
-    )
-    code, out = fixture.run_land("startless", ("lane/a",), github)
-    assert code == 1, out
-    assert (
-        "milestone 5's description has no start line; add 'Engine at start: "
-        in out
-    )
-
-
-def test_a_dry_run_prints_the_budget_and_its_refusal(fixture: Fixture) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    code, out = fixture.run_land(
-        "dry",
-        ("lane/a",),
-        FakeGitHub(fixture.repo),
-        Options(dry_run=True, volume=GROWS, running=GROWS),
-    )
-    assert code == 0, out
-    assert "running +2; this landing +2" in out
-    assert "dry run: milestone 5 runs +2 lines over its start" in out
-
-
-def test_a_volume_without_its_change_line_stops_the_landing(
-    fixture: Fixture,
-) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    code, out = fixture.run_land(
-        "blind",
-        ("lane/a",),
-        FakeGitHub(fixture.repo),
-        Options(volume="no total\n"),
-    )
-    assert code == 1, out
-    assert "volume named no engine change" in out
+    assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
 
 
 def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:

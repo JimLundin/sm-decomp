@@ -1,13 +1,9 @@
-import re
 from itertools import accumulate
 from pathlib import PurePath
-from re import MULTILINE
 from typing import Final, final
-lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-from std.result import Err, Ok, Result
 lazy from std.collections import OrderedMapping, ReadableSequence
 
 from sm_tools.ci.core.steps import REQUIRED, TOOLS
@@ -45,14 +41,6 @@ VOLUME: Final = FrozenList((
     "tools",
     "volume",
 ))
-MILESTONE: Final = "Milestone: "
-START_LINE: Final = (
-    "Engine at start: <revision> (<lines> lines). Closes only below that"
-    " (MODEL §1 decision 38)."
-)
-ENGINE_AT_START: Final = re.compile(
-    r"^Engine at start: (\S+) \((\d+) lines\)", MULTILINE
-)
 
 
 class LandingError(Exception):
@@ -158,82 +146,4 @@ def landed_comment(notes: str, *, head: str) -> str:
     return (
         f"Landed on main as a fast-forward to `{head[:9]}`, its checks recorded"
         f" in `{notes}`."
-    )
-
-
-@final
-@record
-class Budget:
-    milestone: int
-    start: str
-    lines: int
-
-
-def milestone_lines(body: str) -> Iterator[str]:
-    return (
-        line.removeprefix(MILESTONE).strip()
-        for line in body.splitlines()
-        if line.startswith(MILESTONE)
-    )
-
-
-def named_milestone(body: str) -> Result[int | None, LandingError]:
-    match FrozenList(milestone_lines(body)):
-        case ["none"]:
-            return Ok(None)
-        case [number] if number.isdigit():
-            return Ok(int(number))
-        case _:
-            message = (
-                f"the body needs one line '{MILESTONE}N', N the number of the milestone it"
-                f" lands in, or '{MILESTONE}none' for a landing that leaves the engine alone"
-            )
-            return Err(LandingError(message))
-
-
-def budget(milestone: int, *, description: str) -> Result[Budget, LandingError]:
-    found = ENGINE_AT_START.search(description)
-    if found is None:
-        message = (
-            f"milestone {milestone}'s description has no start line; add"
-            f" '{START_LINE}' and run this again"
-        )
-        return Err(LandingError(message))
-    return Ok(
-        Budget(
-            milestone=milestone, start=found.group(1), lines=int(found.group(2))
-        )
-    )
-
-
-def standing(plan: Budget, *, running: int, own: int) -> str:
-    return (
-        f"milestone {plan.milestone}: engine {plan.lines} → {plan.lines + running}"
-        f" since {plan.start[:9]}, running {running:+d}; this landing {own:+d}"
-    )
-
-
-def over_budget(plan: Budget, *, running: int, own: int) -> LandingError | None:
-    if running <= 0 or own <= 0:
-        return None
-    message = (
-        f"milestone {plan.milestone} runs {running:+d} lines over its start and this"
-        f" landing grows the engine by {own:+d}: land shrinking changes first"
-    )
-    return LandingError(message)
-
-
-def unbudgeted(own: int) -> LandingError | None:
-    if own == 0:
-        return None
-    message = (
-        f"the engine changes by {own:+d} lines under '{MILESTONE}none'; name the"
-        " milestone it lands in"
-    )
-    return LandingError(message)
-
-
-def unmeasured(revision: str) -> LandingError:
-    return LandingError(
-        f"volume named no engine change since {revision[:9]}; read its output above"
     )

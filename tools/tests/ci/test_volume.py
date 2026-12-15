@@ -9,7 +9,7 @@ from checks.runtime.process import run
 from standards_rust.rules.cargo import Package
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.core.volume import change, counted, no_app, report
+from sm_tools.ci.core.volume import counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts
 from sm_tools.repository.core.files import Counts, tagged, wrong_scc
 from sm_tools.repository.shell import inventory
@@ -142,29 +142,6 @@ def test_the_report_sums_the_binary_and_names_the_change() -> None:
         line.startswith("crates/game") and line.endswith("-5") for line in lines
     )
     assert any(line.startswith("crates/clean (1 crates)") for line in lines)
-
-
-def test_the_change_is_read_back_from_the_report() -> None:
-    now = FrozenOrderedDict.of({"crates/game": 35})
-    assert (
-        change(
-            report(
-                now,
-                before=("e439baad5", FrozenOrderedDict.of({"crates/game": 30})),
-            )
-        )
-        == 5
-    )
-    assert (
-        change(
-            report(
-                now,
-                before=("e439baad5", FrozenOrderedDict.of({"crates/game": 40})),
-            )
-        )
-        == -5
-    )
-    assert change(report(now, before=None)) is None
 
 
 def test_without_a_revision_it_names_the_total_alone() -> None:
