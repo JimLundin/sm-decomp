@@ -26,8 +26,16 @@ fn flyby_selection(field: &str) -> Option<FieldRole> {
     })
 }
 
-fn selection(field: &str, retreat: bool) -> Option<FieldRole> {
-    if retreat && (field == "ridley.retreat.bound" || field.starts_with("ridley.backdrop.")) {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TailCoverage {
+    Retreat,
+    TailOnly,
+}
+
+fn selection(field: &str, retreat: TailCoverage) -> Option<FieldRole> {
+    if retreat == TailCoverage::Retreat
+        && (field == "ridley.retreat.bound" || field.starts_with("ridley.backdrop."))
+    {
         return Some(FieldRole::Output);
     }
     if matches!(field, "ridley.tail.hit" | "ridley.tail.swish-request")
@@ -39,7 +47,9 @@ fn selection(field: &str, retreat: bool) -> Option<FieldRole> {
         || field.starts_with("health.")
         || field == "movement.pose"
         || field == "movement.knockback"
-        || (retreat && field.starts_with("ridley.") && !field.starts_with("ridley.ribs."))
+        || (retreat == TailCoverage::Retreat
+            && field.starts_with("ridley.")
+            && !field.starts_with("ridley.ribs."))
     {
         return Some(FieldRole::Semantic);
     }
@@ -211,17 +221,7 @@ fn room_outputs(
         let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
         result.record(&expected, &quiet, cut)?;
         if case.checkpoints == Checkpoints::Required && cut == first {
-            if live.state.passage.held().is_none() {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
-            let saved = live.state.passage_checkpoint();
-            let mut restored = live.clone();
-            restored.state.passage.doors = rooms::doors::Doors::Play;
-            restored
-                .state
-                .restore_passage(&saved)
-                .map_err(|_| Outcome::CheckpointFailure { cut })?;
-            continuation = Some(restored);
+            continuation = Some(restore_passage(live, cut)?);
             result.pending()?;
             result.restored(1)?;
         }
@@ -230,6 +230,20 @@ fn room_outputs(
         }
         Ok(())
     })
+}
+
+fn restore_passage<'a>(live: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
+    if live.state.passage.held().is_none() {
+        return Err(Outcome::CheckpointFailure { cut });
+    }
+    let saved = live.state.passage_checkpoint();
+    let mut restored = live.clone();
+    restored.state.passage.doors = rooms::doors::Doors::Play;
+    restored
+        .state
+        .restore_passage(&saved)
+        .map_err(|_| Outcome::CheckpointFailure { cut })?;
+    Ok(restored)
 }
 
 pub(crate) const RETREAT_BODY: &str = "ridley.retreat.body";
@@ -252,7 +266,11 @@ fn tail(
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
     let start = room.origin;
-    let retreat = case.declares(&TAIL_NAMES, RETREAT_BODY)?;
+    let retreat = if case.declares(&TAIL_NAMES, RETREAT_BODY)? {
+        TailCoverage::Retreat
+    } else {
+        TailCoverage::TailOnly
+    };
     let mut held = tail_held(&room.run, retreat);
     let played = room.run.witness_through(
         &mut room.rows,
@@ -279,7 +297,7 @@ fn tail(
     }
 }
 
-fn tail_held(run: &Run<'_>, retreat: bool) -> Vec<Observation> {
+fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Vec<Observation> {
     let mut held = super::samus::actual(&run.state.samus, &run.content.appearance);
     held.extend(super::health::parts(&run.state.health));
     held.extend(ridley::actual(&run.state.station));
@@ -293,7 +311,7 @@ fn tail_held(run: &Run<'_>, retreat: bool) -> Vec<Observation> {
     {
         held.extend(ridley::places(&tail.places()));
     }
-    if retreat {
+    if retreat == TailCoverage::Retreat {
         held.extend(ridley::retreat::actual(&run.state, None));
     }
     held
@@ -371,18 +389,22 @@ fn warning(
         {
             return Err(data_failure(Some(cut), "warning comparison opportunity"));
         }
-        let observed = ExpectedCut::select(fields, |field| {
-            if warning_semantic(field) {
-                Some(FieldRole::Semantic)
-            } else {
-                warning_field(field).then_some(FieldRole::Output)
-            }
-        });
+        let observed = ExpectedCut::select(fields, warning_role);
         result.record(&observed, &held, cut)?;
         Ok(())
     })?;
 
     Ok(())
+}
+
+fn warning_role(field: &str) -> Option<FieldRole> {
+    if warning_semantic(field) {
+        Some(FieldRole::Semantic)
+    } else if warning_field(field) {
+        Some(FieldRole::Output)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
