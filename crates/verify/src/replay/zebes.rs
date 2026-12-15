@@ -402,10 +402,15 @@ pub(super) fn expected(
 ) -> Result<ExpectedCut, Outcome> {
     let w = |at| word(current, at);
     let b = |at| byte(current, at);
-    let loading = w(GAME_FLOW)? == LOADING_FLOW;
-    let held = cadence(current) == Cut::BorrowedLag;
-    let setup = !held && word(previous, SCENE)? == 0xc699;
-    let stage = stage(current, loading)?;
+    let flow = w(GAME_FLOW)?;
+    let turn = if cadence(current) == Cut::BorrowedLag {
+        FlightTurn::Held
+    } else if word(previous, SCENE)? == 0xc699 {
+        FlightTurn::Setup
+    } else {
+        FlightTurn::Advance
+    };
+    let stage = stage(current, flow)?;
     let raw_light = b(0x0051)?;
     let mut semantics = vec![quantity(
         "light",
@@ -422,10 +427,10 @@ pub(super) fn expected(
         quantity("flow", w(GAME_FLOW)?),
         quantity("destination", w(DESTINATION)?),
     ]);
-    if !held {
+    if !matches!(turn, FlightTurn::Held) {
         semantics.extend(expected_picture(current, stage)?);
     }
-    let outputs = expected_outputs(previous, current, held, setup)?;
+    let outputs = expected_outputs(previous, current, turn)?;
     let semantic_count = semantics.len();
     let output_count = outputs.len();
     let fields = semantics.iter().chain(&outputs).cloned().collect();
@@ -438,8 +443,8 @@ pub(super) fn expected(
     })
 }
 
-fn stage(current: &FrameRecord, loading: bool) -> Result<i32, Outcome> {
-    Ok(if loading {
+fn stage(current: &FrameRecord, flow: u16) -> Result<i32, Outcome> {
+    Ok(if flow == LOADING_FLOW {
         9
     } else {
         match word(current, SCENE)? {
@@ -529,12 +534,19 @@ fn expected_picture(current: &FrameRecord, stage: i32) -> Result<Vec<Observation
     Ok(semantics)
 }
 
+#[derive(Clone, Copy)]
+enum FlightTurn {
+    Held,
+    Setup,
+    Advance,
+}
+
 fn expected_outputs(
     previous: &FrameRecord,
     current: &FrameRecord,
-    held: bool,
-    setup: bool,
+    turn: FlightTurn,
 ) -> Result<Vec<Observation>, Outcome> {
+    let setup = matches!(turn, FlightTurn::Setup);
     let active = |name| has_effect(current, name);
     let incoming = |name| has_effect(previous, name);
     let request = if setup && active(0xe1a8)? && incoming(0xe1b8)? {
@@ -575,7 +587,7 @@ fn expected_outputs(
             packed("palette.setup", previous.cgram.iter().copied()),
         ]);
     }
-    if !held {
+    if !matches!(turn, FlightTurn::Held) {
         let low = current
             .oam
             .get(..512)

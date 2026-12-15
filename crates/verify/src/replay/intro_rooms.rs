@@ -602,16 +602,21 @@ pub(super) fn populated(
     room: Option<rooms::Start>,
     content: &rooms::Content,
     wram: &[u8],
-    shown: bool,
-    discovery_selected: bool,
+    native_room: Option<rooms::Start>,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let quantity = Observation::quantity;
-    let mut expected = vec![quantity("intro-actor.shown", i64::from(shown))];
+    let mut expected = vec![quantity(
+        "intro-actor.shown",
+        i64::from(native_room.is_some()),
+    )];
     let mut actual = vec![quantity("intro-actor.shown", i64::from(room.is_some()))];
-    if shown {
+    if let Some(native_room) = native_room {
         let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
         let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
-        let populated_rows = if discovery_selected { 12 } else { 14 };
+        let populated_rows = match native_room {
+            rooms::Start::Discovery => 12,
+            rooms::Start::Fight => 14,
+        };
         let length = usize::from(width)
             .saturating_mul(populated_rows)
             .saturating_mul(2);

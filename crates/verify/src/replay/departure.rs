@@ -4,18 +4,24 @@ pub(super) use observations::actual;
 
 use super::played::rows::Rows;
 use super::result::Outcome;
+use oracle_record::FrameRecord;
+
+#[derive(Clone, Copy)]
+pub(super) struct ReceivingCut<'a> {
+    pub(super) previous: &'a FrameRecord,
+    pub(super) current: &'a FrameRecord,
+    pub(super) cut: u64,
+}
 
 pub(super) fn check_receiving(
     production: &game::production::Production,
-    previous: &oracle_record::FrameRecord,
-    current: &oracle_record::FrameRecord,
+    receiving: ReceivingCut<'_>,
     graphics: &data::assets::landing_site::Graphics,
     rows: &mut Rows<'_>,
-    cut: u64,
 ) -> Result<(), Outcome> {
     super::compared(
-        cut,
-        &observations::native(previous, current, graphics, rows, cut)?.fields,
-        &actual(production, cut)?,
+        receiving.cut,
+        &observations::native(receiving, graphics, rows)?.fields,
+        &actual(production, receiving.cut)?,
     )
 }

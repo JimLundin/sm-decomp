@@ -95,9 +95,9 @@ pub(super) fn actual(station: &played::station::State) -> Vec<Observation> {
             .doors()
             .map(|door| {
                 let mut parts = ceres::initial(door);
-                parts.push(ceres::drawn_with_ridley_observation(
+                parts.push(ceres::drawn_with_ridley_observation(i64::from(
                     ceres::drawn_with_ridley_of(door),
-                ));
+                )));
                 parts
             })
             .collect(),
