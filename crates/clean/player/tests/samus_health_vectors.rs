@@ -132,20 +132,21 @@ fn restored(state: State) -> Result<State, Box<dyn std::error::Error>> {
 
 impl Vector {
     fn rules(&self) -> HealthRules {
-        self.rules
-            .as_ref()
-            .map_or(HealthRules::REFERENCE, |rules| HealthRules {
+        match &self.rules {
+            Some(rules) => HealthRules {
                 warning_threshold: rules.warning_threshold,
-            })
+            },
+            None => HealthRules::REFERENCE,
+        }
     }
 }
 
 impl Vector {
     fn impact(&self) -> Impact {
-        self.inputs
-            .as_ref()
-            .and_then(|inputs| inputs.impact_worth)
-            .map_or(Impact::Absent, |worth| Impact::EligibleHit { worth })
+        match self.inputs.as_ref().and_then(|inputs| inputs.impact_worth) {
+            Some(worth) => Impact::EligibleHit { worth },
+            None => Impact::Absent,
+        }
     }
 
     fn play(&self, start: State) -> PlayedFrame {
@@ -210,9 +211,9 @@ fn verify(vector: &Vector, start: State) -> Result<State, Box<dyn std::error::Er
         (None, Some(play_start), None) => {
             verify_owner_update(vector, start, |_| State::start_of_play(play_start.energy))
         }
-        (None, None, Some(ring)) => verify_owner_update(vector, start, |state| {
-            ring.frames
-                .map_or(state, |frames| state.apply_ring_protection(frames))
+        (None, None, Some(ring)) => verify_owner_update(vector, start, |state| match ring.frames {
+            Some(frames) => state.apply_ring_protection(frames),
+            None => state,
         }),
         _ => Err(format!("{} has multiple owner updates", vector.id).into()),
     }

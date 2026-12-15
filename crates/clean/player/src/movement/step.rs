@@ -22,9 +22,10 @@ const VIEW_CENTRE: Px = num::Wrapping(128);
 const FIT_HEIGHT: Px = num::Wrapping(21);
 
 fn getaway_choice(had: Pose, candidate: Option<Choice>) -> Choice {
-    candidate
-        .filter(|choice| choice.pose.action != Action::Leaping)
-        .unwrap_or_else(|| Choice::instead(had))
+    match candidate {
+        Some(choice) if choice.pose.action != Action::Leaping => choice,
+        _ => Choice::instead(had),
+    }
 }
 
 pub struct MovementMoves<'a, W> {
@@ -204,7 +205,11 @@ impl Samus {
         PoseChange {
             pose: Some(pose),
             handed_over: false,
-            placed: (lift.0 != 0).then_some(self.position.y),
+            placed: if lift.0 == 0 {
+                None
+            } else {
+                Some(self.position.y)
+            },
             pending_aim: None,
             floor_response: None,
             contact: None,

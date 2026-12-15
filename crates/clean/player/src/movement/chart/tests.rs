@@ -110,7 +110,7 @@ fn poses(s: &'static Situation) -> Vec<Pose> {
     poses
         .into_iter()
         .flat_map(|p| [Gun::Drawn, Gun::Stowed].map(|gun| Pose { gun, ..p }))
-        .filter(|p| classify(*p).is_ok_and(|c| ::core::ptr::eq(c, s)))
+        .filter(|p| matches!(classify(*p), Ok(c) if ::core::ptr::eq(c, s)))
         .collect()
 }
 
@@ -272,15 +272,18 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<(Vec<RowId>
         fit.iter()
             .any(|b| reading.beats(a, b) && reading.beats(b, a))
     });
-    let tied: Vec<RowId> =
-        mutual.map_or_else(|| won.iter().map(|r| r.id).collect(), |a| Vec::from([a.id]));
-    (won.len() > 1 || mutual.is_some()).then(|| {
-        let line = format!(
-            "{:?} rows {tied:?} are left, e.g. {pose:?} {moment:?}",
-            pose.action
-        );
-        (tied, line)
-    })
+    if won.len() <= 1 && mutual.is_none() {
+        return None;
+    }
+    let tied: Vec<RowId> = match mutual {
+        Some(row) => Vec::from([row.id]),
+        None => won.iter().map(|r| r.id).collect(),
+    };
+    let line = format!(
+        "{:?} rows {tied:?} are left, e.g. {pose:?} {moment:?}",
+        pose.action
+    );
+    Some((tied, line))
 }
 
 fn ties(s: &'static Situation) -> Vec<(Vec<RowId>, String)> {

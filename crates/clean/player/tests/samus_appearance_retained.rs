@@ -294,7 +294,7 @@ fn contact_suppressor_combinations_keep_graphics() {
             "expected the contact's playhead as she starts the frame"
         );
         let quiet = cinematic || boss || colours;
-        let footstep = (!quiet).then_some(Sound::Footstep);
+        let footstep = if quiet { None } else { Some(Sound::Footstep) };
         assert_eq!(
             asked(&outputs),
             footstep.into_iter().collect::<Vec<_>>(),
