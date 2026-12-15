@@ -99,11 +99,11 @@ pub(super) fn queued_room_changes(
         .collect()
 }
 
-pub(super) fn reply(waiting: bool, wram: &[u8]) -> Result<MusicReply, Outcome> {
+pub(super) fn reply(wram: &[u8]) -> Result<MusicReply, Outcome> {
     let set = set_at(word(wram, CURRENT_SET)?);
     let track = active_track_at(set.as_ref(), word(wram, CURRENT_TRACK)?);
     Ok(MusicReply {
-        waiting,
+        waiting: false,
         set,
         track,
     })
@@ -124,8 +124,8 @@ mod tests {
     fn the_bank_reads_back_the_numbers_it_writes() {
         let mut wram = vec![0_u8; 0x0800];
         wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x07, 0]);
-        let reply = super::reply(true, &wram).unwrap();
-        assert!(reply.waiting);
+        let reply = super::reply(&wram).unwrap();
+        assert!(!reply.waiting);
         assert_eq!(reply.set, Some(MusicSet::CERES));
         assert_eq!(reply.track, MusicHeard::Track(MusicTrack::ESCAPE));
         assert_eq!(
@@ -143,13 +143,13 @@ mod tests {
     fn a_shared_track_is_named_in_any_set() {
         let mut wram = vec![0_u8; 0x0800];
         wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x03, 0]);
-        let reply = super::reply(false, &wram).unwrap();
+        let reply = super::reply(&wram).unwrap();
         assert_eq!(
             reply.track,
             MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("elevator")))
         );
         wram.splice(0x07f5..0x07f7, [0x08, 0]);
-        let reply = super::reply(false, &wram).unwrap();
+        let reply = super::reply(&wram).unwrap();
         assert_eq!(
             reply.track,
             MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("time_up")))
@@ -187,7 +187,7 @@ mod tests {
     fn the_active_track_keeps_an_unknown_number() {
         let mut wram = vec![0_u8; 0x0800];
         wram[super::CURRENT_TRACK] = 0x80;
-        let reply = super::reply(false, &wram).unwrap();
+        let reply = super::reply(&wram).unwrap();
         assert_eq!(
             reply.track,
             MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("track 0x0080")))
@@ -198,7 +198,7 @@ mod tests {
     fn a_number_the_bank_does_not_name_keeps_its_number() {
         let mut wram = vec![0_u8; 0x0800];
         wram.splice(0x07f3..0x07f7, [0x2e, 0, 0x09, 0]);
-        let reply = super::reply(false, &wram).unwrap();
+        let reply = super::reply(&wram).unwrap();
         assert_eq!(
             reply.set,
             Some(MusicSet::new(std::borrow::Cow::Borrowed("set 0x002e")))
