@@ -57,6 +57,19 @@ impl Source<'_> {
         self.length.wrapping_sub(self.bytes.len())
     }
 
+    fn copy_to(&mut self, length: usize, output: &mut Vec<u8>) -> Result<(), DecompressError> {
+        let (copied, rest) =
+            self.bytes
+                .as_slice()
+                .split_at_checked(length)
+                .ok_or(DecompressError::Truncated {
+                    consumed: self.length,
+                })?;
+        output.extend_from_slice(copied);
+        self.bytes = rest.iter();
+        Ok(())
+    }
+
     fn byte(&mut self) -> Result<u8, DecompressError> {
         let consumed = self.consumed();
         self.bytes
@@ -106,11 +119,7 @@ fn run(
     output: &mut Vec<u8>,
 ) -> Result<(), DecompressError> {
     match command {
-        Command::DirectCopy => {
-            for _ in 0..length {
-                output.push(input.byte()?);
-            }
-        }
+        Command::DirectCopy => input.copy_to(length, output)?,
         Command::ByteFill => {
             let value = input.byte()?;
             output.extend(core::iter::repeat_n(value, length));
