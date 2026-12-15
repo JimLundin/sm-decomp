@@ -1,7 +1,9 @@
 use super::played::{departure, explosion};
 use super::{ProductionSeed, escape_departure};
 use crate::state::video::Oam;
+use actors::ceres::ElevatorLock;
 use render::light::ScreenLight;
+use scenes::arrival::state::ArrivalStage;
 use scenes::departure::{DepartureScene, LoadAsk, SceneReport, StationStage};
 use scenes::explosion::SceneEvent;
 use scenes::explosion::state::ExplosionStage;
@@ -64,8 +66,8 @@ pub(super) fn after_flight(report: Option<&FlightReport>) -> Result<Option<Scree
     .ok_or(Refused)
 }
 
-pub(super) fn arrival_mode(play_begins: bool) -> Result<Option<ModeKind>, Refused> {
-    if play_begins {
+pub(super) fn arrival_mode(stage: ArrivalStage) -> Result<Option<ModeKind>, Refused> {
+    if matches!(stage, ArrivalStage::Playing) {
         require(
             ModeKind::Arrival,
             SceneEnd::ArrivalFinished,
@@ -78,12 +80,8 @@ pub(super) fn arrival_mode(play_begins: bool) -> Result<Option<ModeKind>, Refuse
     }
 }
 
-pub(super) const fn rooms_mode(locked: bool) -> Option<ModeKind> {
-    let end = if locked {
-        Some(SceneEnd::ElevatorLocked)
-    } else {
-        None
-    };
+pub(super) fn rooms_mode(lock: Option<ElevatorLock>) -> Option<ModeKind> {
+    let end = lock.map(|_| SceneEnd::ElevatorLocked);
     hand_on(ModeKind::Rooms, end)
 }
 
