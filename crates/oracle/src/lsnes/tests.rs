@@ -64,10 +64,10 @@ fn the_trace_splits_its_hits_at_each_cut() {
     assert_eq!(
         steps,
         [
-            Some(vec![0x90_0001]),
-            Some(vec![0x90_0002]),
-            Some(vec![0x90_0003]),
-            Some(vec![0x90_0004, 0x90_0005]),
+            Some(Vec::from([0x90_0001])),
+            Some(Vec::from([0x90_0002])),
+            Some(Vec::from([0x90_0003])),
+            Some(Vec::from([0x90_0004, 0x90_0005])),
         ]
     );
     let cursor = resumed.read;

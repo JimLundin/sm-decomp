@@ -91,8 +91,11 @@ fn a_pointer_below_8000_generates_the_areas() {
     let generated = |offset| scroll_areas(rom, RomAddress::new(0x8f, offset), size);
     let green = ScrollArea::Green;
     let blue = ScrollArea::Blue;
-    assert_eq!(generated(0), Ok(vec![green, green, blue, blue]));
+    assert_eq!(generated(0), Ok(Vec::from([green, green, blue, blue])));
     assert_eq!(generated(1), Ok(vec![green; 4]));
     let unknown = ScrollArea::Unknown(3);
-    assert_eq!(generated(2), Ok(vec![green, green, unknown, unknown]));
+    assert_eq!(
+        generated(2),
+        Ok(Vec::from([green, green, unknown, unknown]))
+    );
 }

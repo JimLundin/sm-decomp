@@ -47,11 +47,11 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
     let (steps, positions) =
         script(Reader::new(Lorom::new(&image), "test block script"), 0x9000).unwrap();
     let picture = |index| Picture::new(index).unwrap();
-    let pattern = vec![
+    let pattern = Vec::from([
         PatternLine {
             offset: Pair { x: 0, y: 0 },
             direction: Direction::Across,
-            cells: vec![
+            cells: Vec::from([
                 PatternCell {
                     becomes: Becomes::Air,
                     look: Look {
@@ -63,12 +63,12 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
                     becomes: Becomes::Block(ReactsTo::Touches),
                     look: Look::unflipped(picture(0x13)),
                 },
-            ],
+            ]),
         },
         PatternLine {
             offset: Pair { x: 0, y: -1 },
             direction: Direction::Down,
-            cells: vec![
+            cells: Vec::from([
                 PatternCell {
                     becomes: Becomes::StandIn(StandInWay::Down),
                     look: Look::unflipped(picture(0x14)),
@@ -80,9 +80,9 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
                         flip: Flip::Both,
                     },
                 },
-            ],
+            ]),
         },
-    ];
+    ]);
     assert_eq!(
         steps.0,
         [
@@ -101,10 +101,10 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
     assert_eq!(
         positions,
         [
-            vec![0x9000],
-            vec![0x9003, 0x9100],
-            vec![0x9104],
-            vec![0x9106]
+            Vec::from([0x9000]),
+            Vec::from([0x9003, 0x9100]),
+            Vec::from([0x9104]),
+            Vec::from([0x9106])
         ]
     );
 }

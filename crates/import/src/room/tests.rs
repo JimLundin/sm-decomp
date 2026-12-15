@@ -12,7 +12,7 @@ fn put(image: &mut [u8], at: usize, bytes: &[u8]) {
 
 fn state_bytes(level: u16, tileset: u8) -> Vec<u8> {
     let [low, high] = level.to_le_bytes();
-    let mut bytes = vec![low, high, 0x8f, tileset, 0x06, 0x07];
+    let mut bytes = Vec::from([low, high, 0x8f, tileset, 0x06, 0x07]);
     for pointer in [0x8290_u16, 0x93ac, 0x8b9e] {
         bytes.extend(pointer.to_le_bytes());
     }
@@ -116,7 +116,7 @@ fn a_header_and_its_states_decode() {
     assert_eq!(default.layers.layer2, None);
     assert_eq!(
         default.scroll_areas,
-        vec![ScrollArea::Red; data::level::SCROLL_TABLE_BYTES]
+        [ScrollArea::Red; data::level::SCROLL_TABLE_BYTES]
     );
 }
 
@@ -186,12 +186,12 @@ fn unknown_areas_conditions_and_events_are_errors() {
 #[test]
 fn the_room_map_gives_dense_ids_in_load_order() {
     let other = RoomKey::from_room_pointer(0x91f8);
-    let map = RoomMap::new(vec![RoomKey::MORPH_BALL_ROOM, other]).unwrap();
+    let map = RoomMap::new(Vec::from([RoomKey::MORPH_BALL_ROOM, other])).unwrap();
     assert_eq!(map.id(RoomKey::MORPH_BALL_ROOM), Some(RoomId(0)));
     assert_eq!(map.id(other), Some(RoomId(1)));
     assert_eq!(map.key(RoomId(1)), Some(other));
     assert_eq!(map.id(RoomKey::from_room_pointer(0x92fd)), None);
-    assert_eq!(RoomMap::new(vec![other, other]), None);
+    assert_eq!(RoomMap::new(Vec::from([other, other])), None);
     assert_eq!(RoomKey::MORPH_BALL_ROOM.room_pointer(), Some(0x9e9f));
 }
 

@@ -20,7 +20,7 @@ fn tilesets() -> Tilesets {
         shared: SharedElements {
             looks: (0..SHARED_BLOCKS).map(|block| look(1, block)).collect(),
         },
-        sets: vec![own(BRINSTAR, true), own(CERES, false)],
+        sets: Vec::from([own(BRINSTAR, true), own(CERES, false)]),
     }
 }
 

@@ -12,18 +12,18 @@ fn place(area: Area, number: u16, room: u16) -> StartPlace {
 
 fn starts() -> Starts {
     Starts {
-        places: vec![
+        places: Vec::from([
             place(Area::Crateria, 0, 0x91f8),
             place(Area::Crateria, 0x12, 0x91f8),
             place(Area::Ceres, 0, 0xdf45),
-        ],
-        named: vec![(
+        ]),
+        named: Vec::from([(
             NamedStart::LandingSite,
             StartKey {
                 area: Area::Crateria,
                 number: 0x12,
             },
-        )],
+        )]),
     }
 }
 

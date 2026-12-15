@@ -20,7 +20,7 @@ fn a_spritemap_entry_is_a_figure_piece() {
         attributes: SpriteAttributes::from_word(0x5D21),
     };
     let figure = Spritemap {
-        entries: vec![entry],
+        entries: Vec::from([entry]),
     }
     .figure()
     .unwrap();
