@@ -25,6 +25,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Node
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
+lazy from std.collections import OrderedSet
 
 from sm_tools.repository.core import rust
 from sm_tools.shell.git import git
@@ -34,14 +35,14 @@ CLEAN: Final = Path("crates/clean")
 DOMAINS: Final = Path("docs/architecture/domains.toml")
 ENTRY: Final = re.compile(r"^### ([A-Za-z0-9]+)\s*$", MULTILINE)
 MARKER: Final = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
-MARKER_FILES: Final = (
+MARKER_FILES: Final = FrozenOrderedSet((
     "crates/clean/actors/src/ceres/flight_tail.rs",
     "crates/clean/hud/src/status_bar.rs",
     "crates/clean/session/src/progress/inventory.rs",
     "crates/clean/player/src/movement/change.rs",
     "crates/clean/player/src/movement/step.rs",
     "crates/clean/camera/src/lib.rs",
-)
+))
 RULE_FIXTURES: Final = "tools/cleanroom/rule_fixtures/**/*.rs"
 FIXTURES: Final = (
     RULE_FIXTURES,
@@ -235,7 +236,7 @@ def lint_count_issues(
 
 def main(
     *,
-    markers: Container[str] | None = None,
+    markers: OrderedSet[str] | None = None,
     fixtures: Sequence[str] | None = None,
 ) -> int:
     marker_files = markers if markers is not None else MARKER_FILES
