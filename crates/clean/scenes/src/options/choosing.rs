@@ -1,5 +1,5 @@
-use crate::options::OptionsState;
 use crate::options::stage::{DissolveCursor, OptionsItem, OptionsStage, WayOut};
+use crate::options::state::OptionsState;
 use types::options::{FileBegins, Language, Settings};
 
 use crate::menu::{MenuAction, MenuSound};
