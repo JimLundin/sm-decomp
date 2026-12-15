@@ -64,8 +64,7 @@ fn later_beat(
 ) -> Effects {
     let phase_at_start = state.brain.map(|brain| brain.phase);
     let brain_beat = brain::step(&mut state.brain, rules, dissolve, play, normal_palette);
-    let shaking_at_start = matches!(phase_at_start, Some(BrainPhase::Shaking { .. }));
-    let ring_knockback = rings::advance(state, shaking_at_start, play.samus_x);
+    let ring_knockback = rings::advance(state, phase_at_start, play);
     bursts::pulse(&mut state.bursts);
     if brain_beat.intro == Some(FightCue::HideSamus) {
         state.bursts = EnumMap::<BurstPlace, _>::default();
