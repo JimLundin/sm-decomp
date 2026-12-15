@@ -34,8 +34,13 @@ def written(role: Role) -> bytes:
 
 
 def denied(role: Role) -> Sequence[str]:
-    found = decoded(decoded_json(written(role).decode(), Written), "settings")
-    return found.get("permissions").get("deny")
+    match found := decoded(
+        decoded_json(written(role).decode(), Written), "settings"
+    ):
+        case {"permissions": {"deny": deny}}:
+            return deny
+        case _:
+            raise AssertionError(found)
 
 
 def read_rule(path: str) -> str:

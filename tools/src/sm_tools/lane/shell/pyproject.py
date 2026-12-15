@@ -1,6 +1,9 @@
+from pathlib import Path
 from typing import TypedDict
 
 from std.schema import TomlValue
+
+from sm_tools.shell.repository_data import RepositoryDataError, read
 
 
 class DependencyPin(TypedDict, extra_items=TomlValue):
@@ -21,3 +24,12 @@ class ToolConfig(TypedDict, extra_items=TomlValue):
 
 class Pyproject(TypedDict, extra_items=TomlValue):
     tool: ToolConfig
+
+
+def standards_revision(path: Path) -> str:
+    match read(path, schema=Pyproject):
+        case {"tool": {"uv": {"sources": {"checks": {"rev": revision}}}}}:
+            return revision
+        case _:
+            message = f"{path}: no standards revision"
+            raise RepositoryDataError(message=message)

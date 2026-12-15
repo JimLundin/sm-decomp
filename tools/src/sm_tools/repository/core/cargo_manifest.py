@@ -1,14 +1,9 @@
 from dataclasses import field, replace
-from typing import TypedDict, final
+from typing import final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-from std.schema import TomlValue
-
-
-class LintLevel(TypedDict, extra_items=TomlValue):
-    level: str
 
 
 @final
@@ -38,8 +33,8 @@ def no_dependencies() -> Dependencies:
     return FrozenOrderedDict[str, Dependency]()
 
 
-def no_levels() -> Mapping[str, str | LintLevel]:
-    return FrozenOrderedDict[str, str | LintLevel]()
+def no_levels() -> Mapping[str, str]:
+    return FrozenOrderedDict[str, str]()
 
 
 @final
@@ -57,7 +52,9 @@ class Scope:
         yield self.dev_dependencies_underscore, "dev"
 
 
-class Lints(TypedDict, total=False, extra_items=TomlValue):
+@final
+@record
+class Lints:
     workspace: bool | None
 
 
@@ -81,8 +78,8 @@ class Manifest:
 @final
 @record
 class LintTables:
-    rust: Mapping[str, str | LintLevel] = field(default_factory=no_levels)
-    clippy: Mapping[str, str | LintLevel] = field(default_factory=no_levels)
+    rust: Mapping[str, str] = field(default_factory=no_levels)
+    clippy: Mapping[str, str] = field(default_factory=no_levels)
 
 
 def no_lints() -> LintTables:
@@ -100,7 +97,3 @@ def with_features(found: Dependency, *, features: Sequence[str]) -> Dependency:
     return Dependency(
         table=replace(found.table, features=features), extra=found.extra
     )
-
-
-def lint_level(value: str | LintLevel) -> str:
-    return value if isinstance(value, str) else value.get("level")
