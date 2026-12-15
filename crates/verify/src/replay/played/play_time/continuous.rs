@@ -139,7 +139,7 @@ fn check(end: End) {
         End::FirstCarry => carry_cut,
     };
     let mut rows = open_rows(&sources, &lock, BOOT).unwrap();
-    let report = power_on::play(&mut rows, &sources.rom, BOOT, 0, last).unwrap();
+    let report = power_on::play(&mut rows, &sources.rom, BOOT, 0..=last).unwrap();
     assert_eq!(
         rows.place(FINAL_ROOM_CUT).unwrap(),
         ("chain-any-0011-DF45".into(), 239)
