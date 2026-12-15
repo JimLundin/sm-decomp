@@ -48,7 +48,13 @@ from sm_tools.lane.core.land import (
 from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.scratch import scratch
-from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
+from sm_tools.lane.shell.worktree import (
+    BuildResources,
+    add,
+    build_resources,
+    identity,
+    standards,
+)
 from sm_tools.shell.git import git
 from sm_tools.shell.process import streamed, timed
 
@@ -196,6 +202,7 @@ class Landing:
     title: str | None = None
     body_file: Path | None = None
     scratch_root: Path | None = None
+    resources: BuildResources | None = None
 
     @property
     def branch(self) -> str:
@@ -227,7 +234,7 @@ def start(landing: Landing) -> None:
                 landing.branch,
                 path=worktree,
                 base=base(landing),
-                seed=seed_dir(),
+                resources=landing.resources or build_resources(),
                 repo=landing.repo,
             )
         except (OSError, CalledProcessError) as error:

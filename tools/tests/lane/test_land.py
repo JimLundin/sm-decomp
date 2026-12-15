@@ -16,8 +16,10 @@ from sm_tools.lane.core.land import (
     WorkflowRun,
     proving,
 )
+from sm_tools.lane.core.worktree import LANE_MAX, Limits
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.land import Landing, Revision, land, pick
+from sm_tools.lane.shell.worktree import BuildResources
 from sm_tools.shell.git import git
 
 
@@ -27,6 +29,7 @@ def output(repo: Path, *arguments: str) -> str:
     return done.stdout.strip()
 
 
+FIXTURE_LIMITS: Final = Limits(reserve=0, lane=0, most=LANE_MAX)
 NOTE: Final = "refs/notes/librarian-outcomes"
 RECORD: Final = FrozenList((
     "git",
@@ -191,6 +194,9 @@ class Fixture:
             title=title,
             body_file=self.root / "body.md",
             scratch_root=self.root,
+            resources=BuildResources(
+                seed=self.root / "seed", limits=FIXTURE_LIMITS
+            ),
         )
 
         def checks(revision: Revision) -> Proof:
@@ -404,6 +410,9 @@ def test_a_red_run_or_a_moved_main_lands_nothing(fixture: Fixture) -> None:
             lanes=FrozenList(("lane/b",)),
             after=None,
             scratch_root=fixture.root,
+            resources=BuildResources(
+                seed=fixture.root / "seed", limits=FIXTURE_LIMITS
+            ),
         )
     )
     moved = fixture.lane("lane/other", "main", "other.txt")
