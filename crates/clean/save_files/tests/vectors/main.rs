@@ -364,7 +364,7 @@ fn run_words(run: &RunFields) -> EncodedRun {
         !run.gives_unencoded_words(),
         "only a working profile gives unencoded words"
     );
-    let mut words = vec![0; PAYLOAD_WORDS];
+    let mut words = Vec::from_iter(std::iter::repeat_n(0, PAYLOAD_WORDS));
     let fields = [
         (fixture::ENERGY, run.energy),
         (fixture::CAPACITY, run.capacity),
@@ -443,7 +443,11 @@ impl Vector {
             },
             mark: mark_of(mark_named(self.mark.as_deref().unwrap_or(DEFAULT_MARK))),
             retained: RetainedCartridgeData {
-                bytes: RetainedBytes::new(vec![fill; RETAINED_BYTES]).unwrap(),
+                bytes: RetainedBytes::new(Vec::from_iter(std::iter::repeat_n(
+                    fill,
+                    RETAINED_BYTES,
+                )))
+                .unwrap(),
                 spare_words: [self.spare_word.unwrap_or(0); SPARE_WORDS],
             },
         }
@@ -807,7 +811,7 @@ fn oracle_stop(entry: &str) -> OracleStop {
 }
 
 fn blank_owner() -> SaveFiles<Fixture> {
-    let blank = BatteryImage::new(vec![0; IMAGE_BYTES]).unwrap();
+    let blank = BatteryImage::new(Vec::from_iter(std::iter::repeat_n(0, IMAGE_BYTES))).unwrap();
     let cartridge = Fixture.cartridge(&blank);
     let working = Fixture.decode(&EncodedRun::zeroed());
     SaveFiles::new(

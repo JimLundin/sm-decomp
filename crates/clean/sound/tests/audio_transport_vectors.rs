@@ -243,7 +243,7 @@ fn music_reply(identity: &str, original_byte: u8) -> ResidentMusicReply {
 }
 fn idle_group(parts: usize) -> GroupState {
     GroupState {
-        history: vec![ReleaseMemory::Inactive; parts],
+        history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, parts)),
         handled: Request::Absent,
         staged: Request::Absent,
         reply: Request::Absent,

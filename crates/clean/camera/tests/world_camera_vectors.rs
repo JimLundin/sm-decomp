@@ -451,7 +451,7 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
     let got = match v.operation {
         Operation::Follow => {
             let room = Room::new(
-                vec![ScreenKind::Open],
+                Vec::from([ScreenKind::Open]),
                 Pair { x: 1, y: 1 },
                 Heights {
                     while_not_rising: num::Wrapping(0),

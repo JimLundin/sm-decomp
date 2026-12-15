@@ -12,10 +12,10 @@ use super::{
 
 fn held_clip(frames: u8) -> Clip {
     Clip {
-        instructions: vec![
+        instructions: Vec::from([
             Instruction::Show(hold(frames)),
             Instruction::Control(Control::Again(Step::FIRST)),
-        ],
+        ]),
         kick: None,
         fast_fall: None,
         rising: None,
@@ -60,10 +60,10 @@ impl RecoilVector {
         frame.inputs.moves[MoveEvent::ForcedRecoil] = true;
         let clip = held_clip(self.hold);
         let content = VectorContent {
-            clips: vec![
+            clips: Vec::from([
                 (frame.inputs.figure, &clip),
                 (frame.inputs.figure_after, &clip),
-            ],
+            ]),
             library,
         };
         let state = |given: &RecoilState| AppearanceState {

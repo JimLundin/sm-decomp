@@ -175,7 +175,7 @@ fn mismatches(vector: &Vector) -> Vec<String> {
     let report = match (outcome, after.unsupported) {
         (Err(UnsupportedStage), true) => return Vec::new(),
         (Ok(report), false) => report,
-        (outcome, _) => return vec![format!("outcome {outcome:?}")],
+        (outcome, _) => return Vec::from([format!("outcome {outcome:?}")]),
     };
     let state = report.state;
     let mut found = Vec::new();

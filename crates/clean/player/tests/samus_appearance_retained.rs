@@ -34,10 +34,10 @@ fn hold(frames: u8) -> Hold {
 
 fn stride_clip() -> Clip {
     Clip {
-        instructions: vec![
+        instructions: Vec::from([
             Instruction::Show(hold(3)),
             Instruction::Control(Control::Again(Step::FIRST)),
-        ],
+        ]),
         kick: None,
         fast_fall: None,
         rising: None,
@@ -53,7 +53,7 @@ struct OneClip {
 
 impl OneClip {
     fn of(clip: Clip) -> Self {
-        let pace = || Pace(vec![hold(3), hold(3)]);
+        let pace = || Pace(Vec::from([hold(3), hold(3)]));
         let black = RowColours([Colour::BLACK; 16]);
         Self {
             clip,
@@ -336,7 +336,7 @@ fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
                 inputs(spinning, upright(Action::Unmorphing)),
                 [FramePart::Drawing],
             ),
-            vec![Sound::SpinEnded],
+            Vec::from([Sound::SpinEnded]),
         ),
         (
             frame(
@@ -347,7 +347,7 @@ fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
                 },
                 [FramePart::PassageEntry],
             ),
-            vec![Sound::SpinEnded],
+            Vec::from([Sound::SpinEnded]),
         ),
         (
             frame(

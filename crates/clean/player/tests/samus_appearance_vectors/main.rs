@@ -909,7 +909,7 @@ fn a_figure_with_no_clip_is_given_back() {
         "expected the read-ahead's figure missing"
     );
     let only_start = VectorContent {
-        clips: vec![(frame.inputs.figure, library.clip("stand"))],
+        clips: Vec::from([(frame.inputs.figure, library.clip("stand"))]),
         library: &library,
     };
     assert_eq!(

@@ -28,7 +28,7 @@ const DISSOLVE_FROM: u16 = 127;
 
 fn scene() -> IntroContent {
     let mut pages = EnumMap::from_fn(|_| Program(Vec::new()));
-    pages[PageScript::Two] = Program(vec![
+    pages[PageScript::Two] = Program(Vec::from([
         Step::Show {
             shows: Shows::Nothing,
             hold: Frames::ONE,
@@ -41,19 +41,19 @@ fn scene() -> IntroContent {
             hold: Frames::new(4).unwrap(),
         },
         Step::End,
-    ]);
-    pages[PageScript::Three] = Program(vec![Step::Show {
+    ]));
+    pages[PageScript::Three] = Program(Vec::from([Step::Show {
         shows: Shows::Nothing,
         hold: Frames::ONE,
-    }]);
+    }]));
     let mut caret = EnumMap::from_fn(|_| Program(Vec::new()));
-    caret[CaretScript::Steady] = Program(vec![
+    caret[CaretScript::Steady] = Program(Vec::from([
         Step::Show {
             shows: Shows::Nothing,
             hold: Frames::new(5).unwrap(),
         },
         Step::Goto(StepIndex(0)),
-    ]);
+    ]));
     IntroContent {
         pages,
         eyes: EnumMap::from_fn(|_| Program(Vec::new())),

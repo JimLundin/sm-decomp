@@ -299,7 +299,7 @@ fn every_vector_passes() {
 #[test]
 fn an_order_naming_a_layer_twice_cannot_be_built() {
     assert!(SpriteFrameOrder::new(vec![SpriteLayer::Samus, SpriteLayer::Samus]).is_none());
-    let samus_first = vec![SpriteLayer::Samus, SpriteLayer::SceneObjects];
+    let samus_first = Vec::from([SpriteLayer::Samus, SpriteLayer::SceneObjects]);
     assert_eq!(
         SpriteFrameOrder::new(samus_first.clone()).map(|order| order.layers().to_vec()),
         Some(samus_first)

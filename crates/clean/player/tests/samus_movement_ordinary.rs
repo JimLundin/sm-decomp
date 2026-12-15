@@ -24,7 +24,7 @@ impl Content {
         assert!(upright.x.0 > 0 && upright.y.0 > 0);
         Self {
             upright,
-            eligible: vec![],
+            eligible: Vec::new(),
         }
     }
     fn body(&self, _pose: Pose) -> Radius {
@@ -216,7 +216,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
     assert_eq!(samus.pose.facing, types::Facing::Right);
 
     let wall = Content {
-        eligible: vec![Hitbox {
+        eligible: Vec::from([Hitbox {
             centre: Pair {
                 x: Wrapping(24),
                 y: Wrapping(171),
@@ -225,7 +225,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
                 x: Wrapping(8),
                 y: Wrapping(20),
             },
-        }],
+        }]),
         ..content
     };
     let release = continue_after_restore(

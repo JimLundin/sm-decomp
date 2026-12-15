@@ -322,12 +322,12 @@ fn base_display() -> DisplayRecord {
         bg3_priority: false,
         tiles: "Large".to_owned(),
         object_sizes: [16, 32],
-        primary: vec!["BG1".to_owned(), "Objects".to_owned()],
-        secondary: vec!["BG1".to_owned()],
+        primary: Vec::from(["BG1".to_owned(), "Objects".to_owned()]),
+        secondary: Vec::from(["BG1".to_owned()]),
         windows: true,
         blending: true,
         interlace: true,
-        mosaic: (3, vec!["BG1".to_owned()]),
+        mosaic: (3, Vec::from(["BG1".to_owned()])),
     }
 }
 
@@ -391,9 +391,9 @@ impl Run {
                 samus: [100, 200],
                 affine: "Cleared".to_owned(),
                 published: "Prior".to_owned(),
-                objects: vec![[61, 62], [63, 64]],
+                objects: Vec::from([[61, 62], [63, 64]]),
                 queued_sprites: 5,
-                palette: vec![51, 52, 53, 54],
+                palette: Vec::from([51, 52, 53, 54]),
                 refused: 0,
                 hud_uploads_carried_out: 0,
             },

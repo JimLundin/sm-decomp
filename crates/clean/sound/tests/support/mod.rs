@@ -37,15 +37,15 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
         (None, SoundGroup::Contact) => CueId::Footstep,
     };
     let part = EffectPartContent {
-        spans: vec![
+        spans: Vec::from_iter(std::iter::repeat_n(
             EffectSpan {
                 duration: EffectTurns(nz(row.duration)),
                 pitch: ep(row.pitch),
                 timbre: TimbreId(0),
                 motion: motion.clone(),
-            };
-            row.intro_parts.saturating_add(row.loop_parts).max(1)
-        ],
+            },
+            row.intro_parts.saturating_add(row.loop_parts).max(1),
+        )),
         loop_start: (row.loop_parts > 0).then_some(row.intro_parts),
     };
     let parts = if motion.is_some() || row.first_finished {
@@ -60,16 +60,16 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
     let playback = match row.prepared_remaining {
         Some(remaining) => Playback::Active {
             cue,
-            parts: vec![
+            parts: Vec::from([
                 fixture_part(0, remaining, EffectVoiceId::V7),
                 fixture_part(0, remaining, EffectVoiceId::V6),
-            ],
+            ]),
         },
         None if row.first_finished => {
             history[1] = ReleaseMemory::Active(nz(1));
             Playback::Active {
                 cue,
-                parts: vec![PartState::Finished, fixture_part(0, 1, EffectVoiceId::V6)],
+                parts: Vec::from([PartState::Finished, fixture_part(0, 1, EffectVoiceId::V6)]),
             }
         }
         None => Playback::Prepared { cue },
@@ -88,7 +88,7 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
             BTreeMap::from([(
                 cue,
                 EffectClip {
-                    parts: vec![part; parts],
+                    parts: Vec::from_iter(std::iter::repeat_n(part, parts)),
                 },
             )]),
             Vec::new(),
@@ -178,15 +178,15 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
     let mut state = fresh_state(silent_song(&vectors().fixture_mix));
     let cue = CueId::ShaftExplosion;
     let clip = EffectClip {
-        parts: vec![EffectPartContent {
-            spans: vec![EffectSpan {
+        parts: Vec::from([EffectPartContent {
+            spans: Vec::from([EffectSpan {
                 duration: EffectTurns(nz(1)),
                 pitch: ep(24),
                 timbre: TimbreId(0),
                 motion: None,
-            }],
+            }]),
             loop_start: None,
-        }],
+        }]),
     };
     let content = content(BTreeMap::from([(cue, clip)]), Vec::new());
     let offer = Offer {
@@ -224,15 +224,15 @@ pub fn staged_vector(row: &StagedRow, mix: &MixFixture) {
         CueId::Footstep
     };
     let clip = EffectClip {
-        parts: vec![EffectPartContent {
-            spans: vec![EffectSpan {
+        parts: Vec::from([EffectPartContent {
+            spans: Vec::from([EffectSpan {
                 duration: EffectTurns(nz(10)),
                 pitch: ep(24),
                 timbre: TimbreId(0),
                 motion: None,
-            }],
+            }]),
             loop_start: None,
-        }],
+        }]),
     };
     let content = content(
         BTreeMap::from([(CueId::Footstep, clip.clone()), (CueId::Door, clip)]),
@@ -241,20 +241,20 @@ pub fn staged_vector(row: &StagedRow, mix: &MixFixture) {
     let staged = request_named(&row.staged);
     let mut state = fresh_state(silent_song(mix));
     state.groups[group] = GroupState {
-        history: vec![ReleaseMemory::Inactive; 2],
+        history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, 2)),
         handled: request_named(&row.handled),
         staged,
         reply: Request::Absent,
         playback: Playback::Active {
             cue: playing,
-            parts: vec![PartState::Live(LivePart {
+            parts: Vec::from([PartState::Live(LivePart {
                 voice: EffectVoiceId::V7,
                 cursor: 1,
                 instruction: 10,
                 pitch: ep(24),
                 fraction: 0,
                 motion: None,
-            })],
+            })]),
         },
     };
     state.request_lines[group] = staged;

@@ -936,7 +936,7 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
     let mut scene = shipped_scene(None);
     scene.pivot = Pair { x: 30, y: 60 };
     let blank_hold = program::Frames::new(2).unwrap();
-    scene.tracks[BurstGroup::First].program = program::Program(vec![
+    scene.tracks[BurstGroup::First].program = program::Program(Vec::from([
         program::Step::Show {
             hold: blank_hold,
             shows: BurstShow::Blank,
@@ -947,7 +947,7 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
             shows: BurstShow::Drawing(sprite("skipped")),
         },
         program::Step::End,
-    ]);
+    ]));
     let mut state = ExplosionState::begun();
     state.stage = ExplosionStage::Station;
     state.age = PictureAge(128);
