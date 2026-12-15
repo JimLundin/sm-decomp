@@ -3,7 +3,7 @@ specs = "docs"
 [[part]]
 language = "rust"
 path = "."
-checks = ["format", "lint", "test", "workflows", "doc-links"]
+checks = ["rules", "format", "lint", "test", "workflows", "doc-links"]
 
 [[part]]
 language = "python"
