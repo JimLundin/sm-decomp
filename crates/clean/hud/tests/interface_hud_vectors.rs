@@ -601,7 +601,9 @@ mod shape {
             let split = text
                 .find(|c: char| !c.is_ascii_hexdigit())
                 .unwrap_or(text.len());
-            let (number, flips) = text.split_at(split);
+            let (number, flips) = text
+                .split_at_checked(split)
+                .ok_or_else(|| format!("no picture {text}"))?;
             Ok(Self(look(number, flips)?))
         }
     }
@@ -747,25 +749,25 @@ mod convert {
             pictures: &HudPictures,
             map: &HerMap,
         ) -> Result<(Vec<HudEvent>, Option<Selection>), String> {
+            let mut blank_the_map =
+                |boss, room| state.boss_blanks_the_map(rules, pictures, boss, room);
+            let mut frame = None;
             match self {
-                Self::FrameOfPlay(inputs) => {
-                    let FrameOutputs {
-                        selection_after_controls,
-                        events,
-                        ..
-                    } = state
-                        .frame_of_play(rules, pictures, map, inputs)
-                        .map_err(|refused| format!("frame refused: {refused:?}"))?;
-                    Ok((events, Some(selection_after_controls)))
-                }
-                Self::OutOfPlay(inputs) => {
-                    let _picture = state.out_of_play(inputs);
-                    Ok((Vec::new(), None))
-                }
-                &Self::BossEncountered(boss, room) => {
-                    state.boss_blanks_the_map(rules, pictures, boss, room);
-                    Ok((Vec::new(), None))
-                }
+                Self::FrameOfPlay(inputs) => frame = Some(inputs),
+                Self::OutOfPlay(inputs) => _ = state.out_of_play(inputs),
+                &Self::BossEncountered(boss, room) => blank_the_map(boss, room),
+            }
+            let played = frame
+                .map(|inputs| state.frame_of_play(rules, pictures, map, inputs))
+                .transpose()
+                .map_err(|refused| format!("frame refused: {refused:?}"))?;
+            match played {
+                Some(FrameOutputs {
+                    selection_after_controls,
+                    events,
+                    ..
+                }) => Ok((events, Some(selection_after_controls))),
+                None => Ok((Vec::new(), None)),
             }
         }
     }
@@ -843,7 +845,7 @@ mod convert {
             pictures: &HudPictures,
         ) -> Result<Vec<String>, String> {
             let before = state(&self.before, pictures)?;
-            let rules = self.rules.as_ref().map_or_else(Rules::reference, rules);
+            let rules = rules(self.rules.as_ref());
             let map = her_map(self.inputs.mini_map.as_ref(), pictures)?;
             let new_area = self
                 .inputs
@@ -947,7 +949,7 @@ mod convert {
 
     impl StartupIn {
         pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
-            let rules = self.rules.as_ref().map_or_else(Rules::reference, rules);
+            let rules = rules(self.rules.as_ref());
             let opening = opening_frame(self.opening_fill.0, &self.opening)?;
             let preview = opening_preview(&self.preview)?;
             let [now, capacity] = self.energy;
@@ -988,7 +990,7 @@ mod convert {
         let opening = opening_frame(case.opening_fill.0, &case.opening)?;
         let preview = opening_preview(&case.preview)?;
         let [now, capacity] = case.energy;
-        let rules = case.rules.as_ref().map_or_else(Rules::reference, rules);
+        let rules = rules(case.rules.as_ref());
         let setup = HudState::new_file(
             &rules,
             pictures,
@@ -1341,10 +1343,10 @@ mod convert {
 
     impl LayoutIn {
         pub fn run(&self, file_pieces: &FigurePieces) -> Result<Vec<String>, String> {
-            let pieces = self
-                .figure_pieces
-                .as_ref()
-                .map_or(*file_pieces, figure_pieces);
+            let pieces = match (&self.figure_pieces, file_pieces) {
+                (Some(given), _) => figure_pieces(given),
+                (None, &file_pieces) => file_pieces,
+            };
             let expected = self.expected_layout()?;
             let refusal_expected = self.expected == Some(CountdownExpected::Unsupported);
             let picture = picture_if_placed(&self.picture)?;
@@ -1456,8 +1458,11 @@ mod convert {
         Ok(hud)
     }
 
-    fn rules(given: &RulesIn) -> Rules {
+    fn rules(given: Option<&RulesIn>) -> Rules {
         let mut rules = Rules::reference();
+        let Some(given) = given else {
+            return rules;
+        };
         if let Some(frames_each_way) = given.one_shot_flash {
             rules.one_shot_flash = Alternation { frames_each_way };
         }
@@ -1590,10 +1595,17 @@ mod convert {
         };
         Ok(OutOfPlayInputs {
             mini_map_turned_on,
-            new_area: new_area.map_or(NewArea::SameArea, NewArea::Entered),
+            new_area: new_area_of(new_area),
             dropped,
             doors_draw: doors_draw(None, None),
         })
+    }
+
+    fn new_area_of(explored: Option<&MapCellSet>) -> NewArea<'_> {
+        let Some(explored) = explored else {
+            return NewArea::SameArea;
+        };
+        NewArea::Entered(explored)
     }
 
     const fn drop_of(what: DropWhatIn) -> Dropped {
@@ -1689,8 +1701,9 @@ mod convert {
             power_bombs: None,
         };
         let given = inputs.at_start.as_ref().unwrap_or(&unchanged);
-        let count = |ammo: Ammo, at_start: Option<[u16; 2]>| {
-            at_start.map_or(at_end[ammo].count, |[count, _capacity]| count)
+        let count = |ammo: Ammo, at_start: Option<[u16; 2]>| match at_start {
+            Some([count, _capacity]) => count,
+            None => at_end[ammo].count,
         };
         let mut equipped = Equipped::default();
         for equipment in inputs.equipped.iter().flatten() {
@@ -1850,24 +1863,24 @@ mod convert {
 
     fn expected_state(after: &AfterIn, before: &HudState) -> Result<HudState, String> {
         let grid = with_cells(before.grid, &after.changed);
-        let item = after
-            .selection
-            .map_or_else(|| before.selection.item(), ItemName::item);
-        let one_shot = after
-            .one_shot
-            .unwrap_or_else(|| before.selection.one_shot().is_some());
+        let item = item_after(after.selection, before.selection.item());
+        let one_shot_before = before.selection.one_shot().is_some();
+        let one_shot = after.one_shot.unwrap_or(one_shot_before);
+        let shown = shown_after(after.shown.as_ref(), before.shown);
+        let selection = selection(item, one_shot)?;
+        let explored = match &after.explored {
+            Some(cells) => cell_set(cells)?,
+            None => before.explored,
+        };
+        let mini_map_off = after
+            .mini_map_off
+            .unwrap_or(before.mini_map == MiniMapPower::Off);
         Ok(HudState {
             grid,
-            shown: after
-                .shown
-                .as_ref()
-                .map_or(before.shown, |given| shown_after(given, before.shown)),
-            selection: selection(item, one_shot)?,
-            explored: after
-                .explored
-                .as_ref()
-                .map_or(Ok(before.explored), |cells| cell_set(cells))?,
-            mini_map: after.mini_map_off.map_or(before.mini_map, power),
+            shown,
+            selection,
+            explored,
+            mini_map: power(mini_map_off),
             countdown: before.countdown,
         })
     }
@@ -1969,7 +1982,10 @@ mod convert {
         }
     }
 
-    fn shown_after(given: &super::shape::ShownAfterIn, before: Shown) -> Shown {
+    fn shown_after(given: Option<&super::shape::ShownAfterIn>, before: Shown) -> Shown {
+        let Some(given) = given else {
+            return before;
+        };
         Shown {
             energy: given.energy.unwrap_or(before.energy),
             ammo: enum_map! {
@@ -1978,8 +1994,15 @@ mod convert {
                     given.super_missiles.unwrap_or(before.ammo[Ammo::SuperMissiles]),
                 Ammo::PowerBombs => given.power_bombs.unwrap_or(before.ammo[Ammo::PowerBombs]),
             },
-            highlighted: given.selection.map_or(before.highlighted, ItemName::item),
+            highlighted: item_after(given.selection, before.highlighted),
         }
+    }
+
+    fn item_after(given: Option<ItemName>, before: Option<Selectable>) -> Option<Selectable> {
+        let Some(name) = given else {
+            return before;
+        };
+        name.item()
     }
 
     fn cell_set(cells: &[[i32; 2]]) -> Result<MapCellSet, String> {
