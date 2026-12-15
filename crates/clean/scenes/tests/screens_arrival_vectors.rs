@@ -111,13 +111,26 @@ struct BeginsRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputsRow {
-    start_ready: bool,
+    start_ready: StartLoading,
     arrival_x: String,
     suit: Option<Vec<String>>,
     colours: Option<GoalColoursRow>,
     pause_begins: Option<bool>,
     own: Option<Vec<String>>,
     start: Option<StartRow>,
+}
+
+#[derive(Deserialize, PartialEq, Eq)]
+#[serde(from = "bool")]
+enum StartLoading {
+    Pending,
+    Ready,
+}
+
+impl From<bool> for StartLoading {
+    fn from(ready: bool) -> Self {
+        if ready { Self::Ready } else { Self::Pending }
+    }
 }
 
 #[derive(Deserialize)]
@@ -288,7 +301,7 @@ fn news(inputs: Option<&InputsRow>) -> Set<LoadingNews> {
     let mut news = Set::default();
     if let Some(row) = inputs {
         news[LoadingNews::MusicPauseBegins] = row.pause_begins.unwrap_or(false);
-        news[LoadingNews::StartReady] = row.start_ready;
+        news[LoadingNews::StartReady] = row.start_ready == StartLoading::Ready;
     }
     news
 }
