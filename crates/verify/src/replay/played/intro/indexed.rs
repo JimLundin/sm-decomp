@@ -18,7 +18,7 @@ pub(in crate::replay) struct Inputs {
 }
 
 impl Inputs {
-    pub(in crate::replay) fn advance(
+    pub(crate) fn advance(
         &self,
         production: &mut Production,
         cut: u64,
@@ -36,7 +36,7 @@ pub(in crate::replay) struct Expected {
 }
 
 impl Expected {
-    pub(in crate::replay) fn read(&self, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub(crate) fn read(&self, cut: u64) -> Result<ExpectedCut, Outcome> {
         lookup(&self.cuts, self.first, cut).cloned()
     }
 }

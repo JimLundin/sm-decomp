@@ -32,7 +32,7 @@ pub(in crate::replay) struct Expected {
 }
 
 impl Expected {
-    pub(in crate::replay) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
+    pub(crate) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
         let flight = rom_word(rom, SPRITES, FLIGHT.wrapping_add(2))?;
         let shot_pictures = impact_pictures(rom, flight)?;
         let shot_maps = shot_pictures
@@ -74,7 +74,7 @@ impl Expected {
         })
     }
 
-    pub(in crate::replay) fn played(
+    pub(crate) fn played(
         &self,
         frame: &FrameRecord,
         weapons: WeaponState<'_>,
@@ -98,7 +98,7 @@ impl Expected {
         Ok((expected, actual))
     }
 
-    pub(in crate::replay) fn made(
+    pub(crate) fn made(
         &self,
         frame: &FrameRecord,
         shots: &projectiles::State,
@@ -112,7 +112,7 @@ impl Expected {
         Ok((self.shots(frame)?, super::observe::shots(shots).into()))
     }
 
-    pub(super) fn read(
+    pub(crate) fn read(
         &self,
         prior: Option<&FrameRecord>,
         frame: &FrameRecord,

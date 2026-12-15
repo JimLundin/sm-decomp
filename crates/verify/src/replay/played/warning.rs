@@ -26,7 +26,7 @@ pub(super) struct Picture {
 }
 
 impl Picture {
-    pub(super) fn new(
+    pub(crate) fn new(
         timer: data::assets::countdown::Figures,
         art: Option<&Art>,
         admitted_warning_plane: bool,
@@ -44,7 +44,7 @@ impl Picture {
         }
     }
 
-    pub(super) fn checked(
+    pub(crate) fn checked(
         &mut self,
         frame: &Frame<'_>,
         room: &played::State,
@@ -129,7 +129,7 @@ impl Picture {
         ])
     }
 
-    pub(super) fn held(&self, room: &played::State) -> Result<Vec<Observation>, Outcome> {
+    pub(crate) fn held(&self, room: &played::State) -> Result<Vec<Observation>, Outcome> {
         let state = admitted_state(&room.station)
             .ok_or_else(|| data_failure(None, "held warning state"))?;
         let mut fields = self.produced(room, state, None)?;
@@ -144,7 +144,7 @@ impl Picture {
         Ok(fields)
     }
 
-    pub(super) fn clock(
+    pub(crate) fn clock(
         &self,
         frame: &Frame<'_>,
         room: &played::State,

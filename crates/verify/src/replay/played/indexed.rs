@@ -47,15 +47,15 @@ fn selection(field: &str, retreat: bool) -> Option<FieldRole> {
 }
 
 pub(super) struct AdmittedRoom<'content, 'sources> {
-    pub(super) run: Run<'content>,
-    pub(super) rows: super::rows::Rows<'sources>,
-    pub(super) seed: oracle_record::FrameRecord,
+    pub(crate) run: Run<'content>,
+    pub(crate) rows: super::rows::Rows<'sources>,
+    pub(crate) seed: oracle_record::FrameRecord,
     controller: super::Controller,
     origin: u64,
 }
 
 impl<'content> AdmittedRoom<'content, '_> {
-    pub(super) fn replay(
+    pub(crate) fn replay(
         mut self,
         case: &Case,
         mut step: impl FnMut(

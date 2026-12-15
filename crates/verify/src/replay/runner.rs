@@ -31,13 +31,13 @@ fn count(counter: &mut usize, amount: usize) -> Result<(), Outcome> {
 }
 
 pub(super) struct CutReader<'a> {
-    pub(super) case: &'a Case,
-    pub(super) inputs: &'a mut InputReader,
-    pub(super) expected: &'a mut ExpectedReader,
+    pub(crate) case: &'a Case,
+    pub(crate) inputs: &'a mut InputReader,
+    pub(crate) expected: &'a mut ExpectedReader,
 }
 
 impl CutReader<'_> {
-    pub(super) fn execute(
+    pub(crate) fn execute(
         &mut self,
         production: &mut Production,
         actual: &mut ActualReader,
@@ -82,18 +82,18 @@ fn at_cut(outcome: Outcome, current: u64) -> Outcome {
 
 #[derive(Default)]
 pub(super) struct Receipt {
-    pub(super) counts: super::result::Counts,
+    pub(crate) counts: super::result::Counts,
     digest: Vec<u8>,
 }
 
 pub(super) struct Continuations<S>(Vec<(u64, S)>);
 
 impl<S> Continuations<S> {
-    pub(super) const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self(Vec::new())
     }
 
-    pub(super) fn check(
+    pub(crate) fn check(
         &mut self,
         origin: u64,
         restored: S,
@@ -106,29 +106,29 @@ impl<S> Continuations<S> {
         Ok(())
     }
 
-    pub(super) fn finish(self, result: &mut Receipt) -> Result<(), Outcome> {
+    pub(crate) fn finish(self, result: &mut Receipt) -> Result<(), Outcome> {
         result.restored(self.0.len())
     }
 }
 
 impl Receipt {
-    pub(super) fn restored(&mut self, amount: usize) -> Result<(), Outcome> {
+    pub(crate) fn restored(&mut self, amount: usize) -> Result<(), Outcome> {
         count(&mut self.counts.restorations, amount)
     }
 
-    pub(super) fn pending(&mut self) -> Result<(), Outcome> {
+    pub(crate) fn pending(&mut self) -> Result<(), Outcome> {
         count(&mut self.counts.pending_boundaries, 1)
     }
 
-    pub(super) fn resumed(&mut self) -> Result<(), Outcome> {
+    pub(crate) fn resumed(&mut self) -> Result<(), Outcome> {
         count(&mut self.counts.pending_restorations, 1)
     }
 
-    pub(super) fn published(&mut self) -> Result<(), Outcome> {
+    pub(crate) fn published(&mut self) -> Result<(), Outcome> {
         count(&mut self.counts.publications, 1)
     }
 
-    pub(super) fn digest(&self) -> String {
+    pub(crate) fn digest(&self) -> String {
         if self.digest.is_empty() {
             String::new()
         } else {
@@ -136,7 +136,7 @@ impl Receipt {
         }
     }
 
-    pub(super) fn record(
+    pub(crate) fn record(
         &mut self,
         expected: &ExpectedCut,
         null: &[Observation],

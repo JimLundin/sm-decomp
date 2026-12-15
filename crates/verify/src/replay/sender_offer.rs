@@ -23,9 +23,9 @@ use super::{Sources, data_failure, production_failure};
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SenderPacket {
-    pub(super) row: String,
+    pub(crate) row: String,
     capture_sha256: String,
-    pub(super) windows: usize,
+    pub(crate) windows: usize,
     inputs: FixtureFile,
     expected: FixtureFile,
     simultaneous: Vec<OfferOrder>,
@@ -39,11 +39,11 @@ struct OfferOrder {
 }
 
 impl SenderPacket {
-    pub(super) fn input_path(&self) -> &str {
+    pub(crate) fn input_path(&self) -> &str {
         &self.inputs.path
     }
 
-    pub(super) fn valid(&self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         !self.row.is_empty()
             && valid_hash(&self.capture_sha256)
             && self.windows > 0
@@ -624,7 +624,7 @@ pub(super) const fn cue_tag(cue: CueId) -> u8 {
     }
 }
 
-pub(super) fn progress_bytes(progress: &SenderProgress) -> Vec<u8> {
+fn progress_bytes(progress: &SenderProgress) -> Vec<u8> {
     match *progress {
         SenderProgress::Ready => vec![0],
         SenderProgress::AwaitCue(cue) => vec![1, cue_tag(cue)],

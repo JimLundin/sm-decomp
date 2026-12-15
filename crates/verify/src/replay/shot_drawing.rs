@@ -128,7 +128,7 @@ pub(super) fn valid_slots(slots: &[u8]) -> bool {
 }
 
 impl InputCut {
-    pub(super) fn load(
+    pub(crate) fn load(
         case: &Case,
         root: &Path,
         file: &FixtureFile,
@@ -156,7 +156,7 @@ impl InputCut {
         ))
     }
 
-    pub(super) fn ordinary(
+    pub(crate) fn ordinary(
         &self,
         wram: &[u8],
         content: &weapons::Content,
@@ -179,7 +179,7 @@ impl InputCut {
         Ok(input)
     }
 
-    pub(super) fn advance(
+    pub(crate) fn advance(
         &self,
         wram: &[u8],
         content: &weapons::Content,
@@ -218,7 +218,7 @@ impl InputCut {
 
 #[derive(Deserialize)]
 pub(super) struct ExpectedCut {
-    pub(super) number: u64,
+    pub(crate) number: u64,
     events: Vec<Event>,
     hit_actor_and_shot: Vec<[u8; 2]>,
     sprite: Option<Sprite>,
@@ -266,7 +266,7 @@ fn entry(index: u16, low: [u8; 4], high_pair: u8) -> Vec<u8> {
 }
 
 impl ExpectedCut {
-    pub(super) fn load(
+    pub(crate) fn load(
         case: &Case,
         root: &Path,
         file: &FixtureFile,
@@ -274,7 +274,7 @@ impl ExpectedCut {
         load(case, root, file, |record: &Self| record.number)
     }
 
-    pub(super) fn read(
+    pub(crate) fn read(
         tape: &Tape<Self>,
         wram: &[u8],
         content: &weapons::Content,
@@ -285,7 +285,7 @@ impl ExpectedCut {
         Ok(fields)
     }
 
-    pub(super) fn outputs(&self, content: &weapons::Content) -> Result<Vec<Observation>, Outcome> {
+    pub(crate) fn outputs(&self, content: &weapons::Content) -> Result<Vec<Observation>, Outcome> {
         let (intent, sprite) = if let Some(sprite) = &self.sprite {
             (
                 picture(

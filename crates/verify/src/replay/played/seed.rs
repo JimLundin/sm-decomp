@@ -14,7 +14,7 @@ pub(super) struct Battery {
 }
 
 impl Battery {
-    pub(super) fn load(
+    pub(crate) fn load(
         record: &oracle_record::FrameRecord,
         layout: data::save_files::Layout,
     ) -> Result<Self, Outcome> {
@@ -25,7 +25,7 @@ impl Battery {
         Ok(Self { format, state })
     }
 
-    pub(super) fn held(
+    pub(crate) fn held(
         &mut self,
         record: &oracle_record::FrameRecord,
         cut: u64,
@@ -86,11 +86,11 @@ pub(super) fn station_selector(wram: &[u8]) -> Result<types::StationId, Outcome>
 
 #[derive(Clone)]
 pub(super) struct Room {
-    pub(super) inputs: Inputs,
-    pub(super) ceres: actors::ceres::Stage,
-    pub(super) hud: super::hud::Held,
-    pub(super) map: (hud::Room, types::Area),
-    pub(super) seeded_inside_contents: Option<types::DoorwayId>,
+    pub(crate) inputs: Inputs,
+    pub(crate) ceres: actors::ceres::Stage,
+    pub(crate) hud: super::hud::Held,
+    pub(crate) map: (hud::Room, types::Area),
+    pub(crate) seeded_inside_contents: Option<types::DoorwayId>,
 }
 
 pub(super) fn room(
@@ -207,8 +207,8 @@ pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcom
 
 #[derive(Clone)]
 pub(super) struct ReturnFetch {
-    pub(super) passage: rooms::doors::Passage,
-    pub(super) awaiting_actors: bool,
+    pub(crate) passage: rooms::doors::Passage,
+    awaiting_actors: bool,
 }
 
 pub(super) fn return_fetch(

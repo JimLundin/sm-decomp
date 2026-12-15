@@ -11,7 +11,7 @@ pub(super) struct Coordinates {
 }
 
 impl super::index::Start {
-    pub(super) fn native_opportunity(&self) -> Option<(&Path, &str, Coordinates)> {
+    fn native_opportunity(&self) -> Option<(&Path, &str, Coordinates)> {
         let Self::NativeOpportunity {
             path,
             sha256,

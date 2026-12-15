@@ -87,7 +87,7 @@ impl Observed {
         Ok(words("bursts", out))
     }
 
-    pub(in crate::replay) fn read(
+    pub(crate) fn read(
         &mut self,
         prior: &FrameRecord,
         now: &FrameRecord,

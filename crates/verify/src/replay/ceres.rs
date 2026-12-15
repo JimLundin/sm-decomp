@@ -5,10 +5,10 @@ use core::num::Wrapping;
 use types::{Pair, Side};
 
 #[derive(Clone, Copy)]
-pub(super) struct Slot(pub(super) u16);
+pub(super) struct Slot(pub(crate) u16);
 
 impl Slot {
-    pub(super) const fn index(self) -> u16 {
+    pub(crate) const fn index(self) -> u16 {
         self.0
     }
 }

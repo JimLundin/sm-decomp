@@ -14,7 +14,7 @@ pub enum NativePacket {
 }
 
 impl NativePacket {
-    pub(super) fn valid(&self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         match self {
             Self::Sender(packet) => packet.valid(),
             Self::Audio(packet) => packet.valid(),
@@ -22,7 +22,7 @@ impl NativePacket {
         }
     }
 
-    pub(super) fn applies_to(&self, case: &Case) -> bool {
+    pub(crate) fn applies_to(&self, case: &Case) -> bool {
         match self {
             Self::Audio(_) => case.inputs == InputProvider::NativeFrameInputs,
             Self::Health(_) => case.inputs == InputProvider::NativeHealthTailInputs,
@@ -42,20 +42,20 @@ impl Case {
             .ok_or_else(|| super::data_failure(None, "native packet declaration"))
     }
 
-    pub(super) fn sender_packet(&self) -> Result<&SenderPacket, Outcome> {
+    pub(crate) fn sender_packet(&self) -> Result<&SenderPacket, Outcome> {
         let NativePacket::Sender(packet) = self.native_packet()? else {
             return Err(super::data_failure(None, "native sender packet"));
         };
         Ok(packet)
     }
 
-    pub(super) fn health_packet(&self) -> Result<&HealthPacket, Outcome> {
+    pub(crate) fn health_packet(&self) -> Result<&HealthPacket, Outcome> {
         let NativePacket::Health(packet) = self.native_packet()? else {
             return Err(super::data_failure(None, "native health packet"));
         };
         Ok(packet)
     }
-    pub(super) fn audio_packet(&self) -> Result<&AudioPacket, Outcome> {
+    pub(crate) fn audio_packet(&self) -> Result<&AudioPacket, Outcome> {
         let NativePacket::Audio(packet) = self.native_packet()? else {
             return Err(super::data_failure(None, "native audio packet"));
         };

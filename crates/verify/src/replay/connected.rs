@@ -248,14 +248,14 @@ pub(super) struct HeldTurn {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct AppearanceInputs {
-    pub(super) waiting: player::appearance::SoundsWaiting,
-    pub(super) charge: player::appearance::Charge,
-    pub(super) suit: player::appearance::Suit,
-    pub(super) grapple: player::appearance::GrappleActivity,
+    pub(crate) waiting: player::appearance::SoundsWaiting,
+    pub(crate) charge: player::appearance::Charge,
+    pub(crate) suit: player::appearance::Suit,
+    pub(crate) grapple: player::appearance::GrappleActivity,
 }
 
 impl AppearanceInputs {
-    pub(super) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
+    pub(crate) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
         let (suit, grapple) = appearance::suit_and_grapple(wram)?;
         Ok(Self {
             waiting: appearance::sounds_waiting(wram)?,
@@ -265,7 +265,7 @@ impl AppearanceInputs {
         })
     }
 
-    pub(super) fn inputs(self, held: HeldTurn) -> connected::inputs::Inputs {
+    pub(crate) fn inputs(self, held: HeldTurn) -> connected::inputs::Inputs {
         let HeldTurn {
             energy,
             items,
@@ -402,7 +402,7 @@ fn opportunities(
 }
 
 #[derive(Debug, Deserialize, serde::Serialize)]
-pub(super) enum Chosen {
+enum Chosen {
     Spin,
     Other,
 }

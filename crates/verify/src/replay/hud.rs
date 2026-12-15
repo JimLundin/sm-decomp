@@ -21,7 +21,7 @@ impl Content {
         Self::from_screens(&super::cartridge::load(path)?.screens)
     }
 
-    pub(super) fn from_screens(screens: &data::assets::Screens) -> Result<Self, Outcome> {
+    pub(crate) fn from_screens(screens: &data::assets::Screens) -> Result<Self, Outcome> {
         let p = screens.hud;
         let [super_missiles, power_bombs, grapple_beam, x_ray_scope] = p.icons.other;
         let pictures = HudPictures {
@@ -48,17 +48,17 @@ impl Content {
             .collect::<Result<_, Outcome>>()?;
         Ok(Self { pictures, maps })
     }
-    pub(super) fn map(&self, wram: &[u8]) -> Result<&HerMap, Outcome> {
+    pub(crate) fn map(&self, wram: &[u8]) -> Result<&HerMap, Outcome> {
         let area =
             u8::try_from(word(wram, 0x079f)?).map_err(|_| data_failure(None, "HUD area width"))?;
         self.map_area(area)
     }
 
-    pub(super) fn map_area(&self, area: u8) -> Result<&HerMap, Outcome> {
+    pub(crate) fn map_area(&self, area: u8) -> Result<&HerMap, Outcome> {
         self.map_of(data::room::Area::try_from(area).map_err(|_| data_failure(None, "HUD area"))?)
     }
 
-    pub(super) fn map_of(&self, area: data::room::Area) -> Result<&HerMap, Outcome> {
+    fn map_of(&self, area: data::room::Area) -> Result<&HerMap, Outcome> {
         self.maps
             .iter()
             .find(|(each, _)| *each == area)
@@ -66,7 +66,7 @@ impl Content {
             .ok_or_else(|| data_failure(None, "HUD mapped area"))
     }
 
-    pub(super) fn map_in(&self, area: types::Area) -> Result<&HerMap, Outcome> {
+    pub(crate) fn map_in(&self, area: types::Area) -> Result<&HerMap, Outcome> {
         self.maps
             .iter()
             .find(|(each, _)| types::Area::try_from(*each) == Ok(area))
@@ -417,11 +417,11 @@ pub(super) struct Bindings {
 }
 
 impl Bindings {
-    pub(super) const fn new(select: u16, cancel: u16) -> Self {
+    pub(crate) const fn new(select: u16, cancel: u16) -> Self {
         Self { select, cancel }
     }
 
-    pub(super) const fn buttons(self, pressed: u16, held: u16) -> (SelectButton, CancelButton) {
+    pub(crate) const fn buttons(self, pressed: u16, held: u16) -> (SelectButton, CancelButton) {
         let select = if pressed & self.select != 0 {
             SelectButton::Pressed
         } else {

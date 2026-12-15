@@ -14,16 +14,16 @@ const AREAS: [Area; 7] = [
 ];
 
 pub(super) struct Capture {
-    pub(super) profile: PlayerProfile,
-    pub(super) progress: Progress,
-    pub(super) maps: RememberedMaps,
-    pub(super) live_map: ExploredCells,
-    pub(super) area: Area,
-    pub(super) station: StationId,
+    pub(crate) profile: PlayerProfile,
+    pub(crate) progress: Progress,
+    pub(crate) maps: RememberedMaps,
+    pub(crate) live_map: ExploredCells,
+    pub(crate) area: Area,
+    pub(crate) station: StationId,
 }
 
 impl Capture {
-    pub(super) fn from_record(record: &oracle_record::FrameRecord) -> Option<Self> {
+    pub(crate) fn from_record(record: &oracle_record::FrameRecord) -> Option<Self> {
         let read = |at: usize| {
             record
                 .wram

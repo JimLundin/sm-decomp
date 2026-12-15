@@ -38,7 +38,7 @@ impl From<bool> for Graphics {
 
 #[derive(Deserialize)]
 pub(super) struct Captured {
-    pub(super) cut: u64,
+    pub(crate) cut: u64,
     selected_action: String,
     movement_floor_clipped_down_fp16: i64,
     body_before_fit_x_fp16: i64,
@@ -74,7 +74,7 @@ struct Marker {
 }
 
 impl Captured {
-    pub(super) fn compare_with(
+    pub(crate) fn compare_with(
         self,
         fifo: &sender_offer::ContactFifo,
     ) -> Result<ExpectedCut, Outcome> {

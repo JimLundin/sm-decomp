@@ -22,7 +22,7 @@ impl Default for Native {
 }
 
 impl Native {
-    pub(super) fn compared_state(
+    pub(crate) fn compared_state(
         &mut self,
         previous: &FrameRecord,
         current: &FrameRecord,
@@ -30,7 +30,7 @@ impl Native {
         self.semantic(current, &sounds(previous, current)?)
     }
 
-    pub(super) fn at(&mut self, prev: &FrameRecord, r: &FrameRecord) -> Option<ExpectedCut> {
+    pub(crate) fn at(&mut self, prev: &FrameRecord, r: &FrameRecord) -> Option<ExpectedCut> {
         let finished = crate::replay::played::platform::finished(r);
         let offers = sounds(prev, r)?;
         let semantics = self.semantic(r, &offers)?;

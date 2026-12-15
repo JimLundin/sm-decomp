@@ -141,7 +141,7 @@ fn compare_live_overlay(
     record_pair(cut, field, (bytes(expected), bytes(actual)), observed)
 }
 
-pub(super) fn compare_door_enemy_tiles(
+fn compare_door_enemy_tiles(
     video: &RoomVideo,
     record: &FrameRecord,
     expected: &mut Vec<Observation>,
@@ -164,7 +164,7 @@ pub(super) fn compare_door_enemy_tiles(
     Ok(())
 }
 
-pub(super) fn compare_ridley_hdma(
+fn compare_ridley_hdma(
     video: &RoomVideo,
     record: &FrameRecord,
     scope: &str,
@@ -181,7 +181,7 @@ pub(super) fn compare_ridley_hdma(
     Ok(())
 }
 
-pub(super) fn compare_gameplay_tile_layout(
+fn compare_gameplay_tile_layout(
     room: &RoomVideo,
     record: &FrameRecord,
     cut: u64,
@@ -239,11 +239,7 @@ pub(super) fn compare_gameplay_tile_layout(
     Ok(())
 }
 
-pub(super) fn compare_shaft_affine(
-    room: &RoomVideo,
-    record: &FrameRecord,
-    cut: u64,
-) -> Result<(), Outcome> {
+fn compare_shaft_affine(room: &RoomVideo, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let [aa, ab, ba, bb, x, y] = record.ppu.m7;
     let live = room.video.committed.mode7;
     if live.matrix != [aa, ab, ba, bb] || live.centre != [x, y] {
@@ -397,7 +393,7 @@ fn compare_idle_hdma(
     }
 }
 
-pub(super) fn compare_background(
+fn compare_background(
     video: &RoomVideo,
     record: &oracle_record::FrameRecord,
     expected: &mut Vec<super::Observation>,
@@ -513,7 +509,7 @@ fn arrival_produces_standard_background_before_hud() {
     assert!(matches, "standard BG3 retained");
 }
 
-pub(super) fn compare_shaft_sheet(
+fn compare_shaft_sheet(
     room: &RoomVideo,
     frame: &super::Frame<'_>,
     trace: &RoomVideoWitnesses,
@@ -580,7 +576,7 @@ fn return_hall_publishes_the_complete_shaft_sheet() {
     );
 }
 
-pub(super) fn compare_shaft_raster(
+fn compare_shaft_raster(
     video: &RoomVideo,
     record: &oracle_record::FrameRecord,
     expected: &mut Vec<super::Observation>,

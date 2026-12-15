@@ -9,18 +9,18 @@ pub(super) struct ReturnTiming {
 }
 
 pub(super) struct CutTiming {
-    pub(super) ready: bool,
-    pub(super) publishes: bool,
+    pub(crate) ready: bool,
+    pub(crate) publishes: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct ContentsWork {
-    pub(super) progress: ContentsProgress,
-    pub(super) ready: bool,
+    pub(crate) progress: ContentsProgress,
+    pub(crate) ready: bool,
 }
 
 impl CutTiming {
-    pub(super) fn contents_work(
+    pub(crate) fn contents_work(
         &self,
         fetching: bool,
         native: Option<ContentsWork>,
@@ -32,7 +32,7 @@ impl CutTiming {
     }
 }
 
-pub(super) const CONTENTS_ROW: &str = "chain-any-0005-E06B";
+const CONTENTS_ROW: &str = "chain-any-0005-E06B";
 
 pub(super) fn contents(row: &str, record: &FrameRecord) -> Option<ContentsWork> {
     if row != CONTENTS_ROW {
@@ -53,7 +53,7 @@ pub(super) fn contents(row: &str, record: &FrameRecord) -> Option<ContentsWork> 
 }
 
 impl ReturnTiming {
-    pub(super) fn cut(
+    pub(crate) fn cut(
         &mut self,
         door: Option<DoorwayId>,
         doors: &Doors,
@@ -69,7 +69,7 @@ impl ReturnTiming {
         CutTiming { ready, publishes }
     }
 
-    pub(super) fn ready(
+    pub(crate) fn ready(
         &mut self,
         door: Option<DoorwayId>,
         doors: &Doors,

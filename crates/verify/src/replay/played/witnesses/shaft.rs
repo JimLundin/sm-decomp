@@ -5,13 +5,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::replay) struct Shaft {
-    pub(in crate::replay) entry: RowWindow,
+    pub(crate) entry: RowWindow,
     pub(in crate::replay::played) background: Background,
     hall: RowWindow,
-    pub(in crate::replay::played) elevator: RowWindow,
+    pub(crate) elevator: RowWindow,
     following_vent: Vent,
-    pub(in crate::replay::played) prepared_prefix: u8,
-    pub(in crate::replay::played) locked_prefix: u8,
+    pub(crate) prepared_prefix: u8,
+    pub(crate) locked_prefix: u8,
     sound: Vec<Sound>,
     pub(in crate::replay::played) return_fade: Fade,
 }
@@ -19,9 +19,9 @@ pub(in crate::replay) struct Shaft {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::replay::played) struct Background {
-    pub(in crate::replay::played) effects_from: u64,
-    pub(in crate::replay::played) tiles_from: u64,
-    pub(in crate::replay::played) interrupted_shadow: Vec<u64>,
+    pub(crate) effects_from: u64,
+    pub(crate) tiles_from: u64,
+    pub(crate) interrupted_shadow: Vec<u64>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -39,7 +39,7 @@ pub(in crate::replay::played) struct Sound {
 }
 
 impl Sound {
-    pub(in crate::replay::played) fn cue(&self, cut: u64) -> bool {
+    pub(crate) fn cue(&self, cut: u64) -> bool {
         self.cue
             .iter()
             .any(|&[first, last]| (first..=last).contains(&cut))
@@ -49,15 +49,15 @@ impl Sound {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::replay::played) struct Fade {
-    pub(in crate::replay::played) window: RowWindow,
-    pub(in crate::replay::played) timer_draw: u64,
-    pub(in crate::replay::played) first_palette: u64,
-    pub(in crate::replay::played) interrupted: usize,
-    pub(in crate::replay::played) prepared: usize,
+    pub(crate) window: RowWindow,
+    pub(crate) timer_draw: u64,
+    pub(crate) first_palette: u64,
+    pub(crate) interrupted: usize,
+    pub(crate) prepared: usize,
 }
 
 impl Shaft {
-    pub(super) fn valid(&self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         let fade = &self.return_fade;
         self.entry.valid()
             && self.entry.covers(
@@ -115,11 +115,11 @@ impl Shaft {
             && fade.prepared > 0
     }
 
-    pub(in crate::replay::played) fn actors(&self, place: (&str, u64)) -> bool {
+    pub(crate) fn actors(&self, place: (&str, u64)) -> bool {
         self.hall.contains(place) || self.elevator.contains(place)
     }
 
-    pub(in crate::replay::played) fn following_vent(&self, place: (&str, u64)) -> Option<usize> {
+    pub(crate) fn following_vent(&self, place: (&str, u64)) -> Option<usize> {
         (self.elevator.contains(place) && self.following_vent.cut == place.1)
             .then(|| usize::from(self.following_vent.slot))
     }

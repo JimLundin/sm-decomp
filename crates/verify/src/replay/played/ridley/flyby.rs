@@ -12,13 +12,13 @@ pub(in crate::replay::played) use self::native::expected;
 
 #[derive(Clone)]
 pub(in crate::replay::played) struct Drawing {
-    pub(in crate::replay::played) art: Flyby,
+    pub(crate) art: Flyby,
     plane: Plane,
     vram: Vec<u16>,
 }
 
 impl Drawing {
-    pub(in crate::replay::played) fn unpublished(art: Flyby) -> Self {
+    pub(crate) fn unpublished(art: Flyby) -> Self {
         Self {
             art,
             plane: Plane::default(),
@@ -26,7 +26,7 @@ impl Drawing {
         }
     }
 
-    pub(in crate::replay::played) fn new(art: Flyby, seed: &FrameRecord) -> Self {
+    pub(crate) fn new(art: Flyby, seed: &FrameRecord) -> Self {
         use game::state::video::{Mode7, Mode7Select, Scroll};
         let [aa, bb, cc, dd, pivot_x, pivot_y] = seed.ppu.m7;
         let [scroll_x, scroll_y] = seed.ppu.bg_scroll.first().copied().unwrap_or_default();
@@ -48,11 +48,11 @@ impl Drawing {
     }
 
     #[cfg(test)]
-    pub(in crate::replay::played) fn retained(&self) -> Result<(Plane, Vec<Observation>), Outcome> {
+    pub(crate) fn retained(&self) -> Result<(Plane, Vec<Observation>), Outcome> {
         Ok((self.plane, native::tile_fields(&self.vram)?))
     }
 
-    pub(in crate::replay::played) fn actual(
+    pub(crate) fn actual(
         &mut self,
         room: &played::State,
         effects: GetawayEffects,
@@ -103,10 +103,7 @@ impl Drawing {
         Ok(fields)
     }
 
-    pub(in crate::replay::played) fn origin(
-        &self,
-        room: &played::State,
-    ) -> Result<Vec<Observation>, Outcome> {
+    pub(crate) fn origin(&self, room: &played::State) -> Result<Vec<Observation>, Outcome> {
         let mut fields = self.published()?;
         if let Some(RidleyPhase::Getaway(state)) = room.station.ridley.map(|ridley| ridley.phase) {
             fields.extend(native::owned(owned(state)));
