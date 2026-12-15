@@ -17,7 +17,11 @@ impl PassageDrawing {
     pub fn bodies(&self, content: &impl BodyContent) -> Result<PassageBodies, MissingLook> {
         let pieces = self.body.picture(content)?;
         Ok(PassageBodies {
-            ordinary: self.flicker.body_drawn().then(|| pieces.clone()),
+            ordinary: if self.flicker.body_drawn() {
+                Some(pieces.clone())
+            } else {
+                None
+            },
             held: pieces,
         })
     }

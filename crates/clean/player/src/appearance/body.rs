@@ -103,7 +103,7 @@ impl BodyDrawing {
             .step_picture(&self.look)
             .ok_or(MissingLook(self.look))?;
         let centre = less(self.centre, self.layer_origin);
-        let drawn_centre = self.rotating.map_or(centre, |rotating| {
+        let drawn_centre = if let Some(rotating) = self.rotating {
             let projected = rotating
                 .view
                 .project(widened(self.centre), widened(rotating.pivot));
@@ -112,7 +112,9 @@ impl BodyDrawing {
                 y: room_pixels(projected.y),
             };
             less(projected, self.layer_origin)
-        });
+        } else {
+            centre
+        };
         let art_origin = Pair {
             y: drawn_centre.y + room_pixels(i64::from(picture.displacement.0)),
             ..drawn_centre

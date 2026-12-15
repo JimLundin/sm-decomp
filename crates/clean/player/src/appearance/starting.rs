@@ -25,8 +25,8 @@ impl Poses {
             Actions::AnyButATurn => !matches!(pose.action, Action::Turning(_)),
         };
         action
-            && self.body.is_none_or(|body| body == pose.body)
-            && self.aim.is_none_or(|aim| aim == pose.aim)
+            && (self.body.is_none() || self.body == Some(pose.body))
+            && (self.aim.is_none() || self.aim == Some(pose.aim))
     }
 }
 
@@ -145,7 +145,11 @@ pub fn start(played: Playhead, from: Figure, inputs: &Inputs, clip_after: &Clip)
     let row = TABLE
         .iter()
         .find(|row| row.takes.names(takes.pose) && row.from.names(from.pose));
-    let Start::At(step) = row.map_or(Start::At(Step::FIRST), |row| row.starts) else {
+    let start = match row {
+        Some(row) => row.starts,
+        None => Start::At(Step::FIRST),
+    };
+    let Start::At(step) = start else {
         return played;
     };
     let slowdowns = [inputs.liquid.start_slowdown, hand_over_slowdown(inputs)];

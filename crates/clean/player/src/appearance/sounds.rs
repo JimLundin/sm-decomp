@@ -107,14 +107,22 @@ pub fn foot_contact(
     clip: &Clip,
 ) -> (Option<GraphicalContact>, Option<Sound>) {
     let (figure, playhead) = (inputs.figure, at_start.playhead);
-    let contact = (figure.pose.action == Action::Running
+    let contact = if figure.pose.action == Action::Running
         && playhead.time_left == Frames::LAST
         && clip.contacts.contains(&playhead.step)
-        && clip.hold(playhead.step).is_some())
-    .then_some(GraphicalContact { figure, playhead });
+        && clip.hold(playhead.step).is_some()
+    {
+        Some(GraphicalContact { figure, playhead })
+    } else {
+        None
+    };
     let quiet =
         at_start.stage == BoostStage::Boosting || inputs.activities.values().any(|&active| active);
-    let sound = (contact.is_some() && !quiet).then_some(Sound::Footstep);
+    let sound = if contact.is_some() && !quiet {
+        Some(Sound::Footstep)
+    } else {
+        None
+    };
     (contact, sound)
 }
 
@@ -131,7 +139,7 @@ pub fn spin_start(inputs: &Inputs) -> Option<Sound> {
         Spin::ScrewAttack => already_spinning,
         Spin::Plain => already_spinning || inputs.activities[Activity::Cinematic],
     };
-    (!quiet).then_some(spin.sound())
+    if quiet { None } else { Some(spin.sound()) }
 }
 
 #[must_use]
@@ -139,11 +147,18 @@ pub fn at_the_door(inputs: &Inputs) -> Option<Sound> {
     if inputs.figure_after.pose.action.spins() {
         return Some(Sound::SpinEnded);
     }
-    (!inputs.shoot_held && inputs.charge.frames() < Charge::QUIET_BELOW)
-        .then_some(Sound::SamusSilence)
+    if !inputs.shoot_held && inputs.charge.frames() < Charge::QUIET_BELOW {
+        Some(Sound::SamusSilence)
+    } else {
+        None
+    }
 }
 
 #[must_use]
 pub fn spin_end(kept: Action, inputs: &Inputs) -> Option<Sound> {
-    (kept.spins() && !inputs.figure_after.pose.action.spins()).then_some(Sound::SpinEnded)
+    if kept.spins() && !inputs.figure_after.pose.action.spins() {
+        Some(Sound::SpinEnded)
+    } else {
+        None
+    }
 }

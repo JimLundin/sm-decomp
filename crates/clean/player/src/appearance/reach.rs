@@ -58,8 +58,9 @@ impl AppearanceState {
         figure: Figure,
         content: &impl AppearanceContent,
     ) -> Result<Figure, MissingClip> {
-        reach.map_or(Ok(figure), |reach| {
-            self.stand(reach.figure(), reach.clip, content)
-        })
+        match reach {
+            Some(reach) => self.stand(reach.figure(), reach.clip, content),
+            None => Ok(figure),
+        }
     }
 }

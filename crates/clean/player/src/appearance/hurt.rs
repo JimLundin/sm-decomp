@@ -58,7 +58,7 @@ pub fn pulse(
     };
     let next = count.next();
     let sound = if count.frames() == HURT_SOUND_COUNT {
-        (!cinematic).then_some(Sound::Hurt)
+        if cinematic { None } else { Some(Sound::Hurt) }
     } else {
         spin_again(next, observed.grapple, inputs)?
     };
@@ -90,5 +90,9 @@ fn spin_again(
     }
     let again =
         grapple.read()? == GrappleActivity::Dormant && inputs.figure_after.pose.action.spins();
-    Ok(again.then(|| Spin::of(&inputs.items).sound()))
+    Ok(if again {
+        Some(Spin::of(&inputs.items).sound())
+    } else {
+        None
+    })
 }

@@ -96,7 +96,10 @@ impl DustDrawing {
             return (before, DustPlacement::None);
         };
         let after = Dust::visit(before, arrival, clip);
-        let placement = after.map_or(DustPlacement::None, |dust| dust.placement(view));
+        let placement = match after {
+            Some(dust) => dust.placement(view),
+            None => DustPlacement::None,
+        };
         (after, placement)
     }
 }
