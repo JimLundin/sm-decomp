@@ -8,13 +8,30 @@ use player::pose::Pose;
 use serde::Deserialize;
 use types::{Buttons, Fixed, Radius, Touch, ZERO, button, fixed};
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(from = "bool")]
+enum JumpPress {
+    Released,
+    Pressed,
+}
+
+impl From<bool> for JumpPress {
+    fn from(pressed: bool) -> Self {
+        if pressed {
+            Self::Pressed
+        } else {
+            Self::Released
+        }
+    }
+}
+
 #[derive(Deserialize)]
 pub(super) struct Pad {
     #[serde(rename = "pad")]
     held: Vec<Button>,
     #[serde(default)]
     pressed: Vec<Button>,
-    jump_pressed: bool,
+    jump_pressed: JumpPress,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -54,13 +71,26 @@ pub(super) fn fixed_value(encoded: &str) -> Fixed {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct PoseChange {
+    pub radius: Radius,
+    pub next: Option<(Pose, Radius)>,
+}
+
+fn next_radius(pose: Pose, change: PoseChange) -> Radius {
+    match change.next {
+        Some((next, radius)) if next == pose => radius,
+        Some(_) | None => change.radius,
+    }
+}
+
 pub(super) fn advance(
     samus: Samus,
-    radius: Radius,
-    next: Option<(Pose, Radius)>,
+    change: PoseChange,
     pad: &Pad,
     world: &MovementWorld,
 ) -> (Samus, Vec<Touch>) {
+    let next = change.next;
     let poses = data::assets::samus::map::MAP
         .iter()
         .map(|entry| entry.key)
@@ -68,7 +98,7 @@ pub(super) fn advance(
         .chain(next.map(|(pose, _)| pose))
         .map(|pose| PoseContent {
             pose,
-            radius: next.filter(|(p, _)| *p == pose).map_or(radius, |(_, r)| r),
+            radius: next_radius(pose, change),
             cannon_heading: None,
         })
         .collect();
@@ -76,7 +106,7 @@ pub(super) fn advance(
         super::super::admission::admit_movement(samus, MovementContent::new(poses).unwrap())
             .unwrap();
     let mut pressed = buttons(&pad.pressed);
-    if pad.jump_pressed {
+    if matches!(pad.jump_pressed, JumpPress::Pressed) {
         pressed.0 |= button::JUMP.0;
     }
     let inputs = MovementInputs {
