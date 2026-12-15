@@ -60,9 +60,7 @@ fn finished_frame(
     match *stage {
         OptionsStage::Loading(load_step) => load::load(load_step),
         OptionsStage::Brightening(cursor) => load::brighten(screen, cursor),
-        OptionsStage::Choosing(cursor) => {
-            choosing::choose(cursor, actions, begins, settings, sounds)
-        }
+        OptionsStage::Choosing(_) => choosing::choose(state, actions, begins, sounds),
         OptionsStage::Special(cursor) => {
             special::special_settings(cursor, actions, settings, sounds)
         }
