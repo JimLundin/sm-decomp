@@ -8,14 +8,32 @@ use player::movement::{Choices, Phase, Samus};
 use player::pose::{Action, Pose};
 use serde::Deserialize;
 use types::{
-    Block, Body, Facing, GridCell, LandedFrom, Pair, Position, Radius, Side, Slope, SlopeFaces,
-    SlopeFactor, Span, Turn, World, ZERO,
+    Block, Body, Facing, Fixed, GridCell, LandedFrom, Pair, Position, Radius, Side, Slope,
+    SlopeFaces, SlopeFactor, Span, Turn, World, ZERO,
 };
 
 use tilemap::{SlopeShape, SlopeShapes};
 use types::room_cell::ShapeNumber;
 
-use super::movement::{Pad, advance, fixed_value};
+use super::movement::{Pad, PoseChange, advance, fixed_value};
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(from = "bool")]
+enum LoadExpectation {
+    #[default]
+    Admitted,
+    Refused,
+}
+
+impl From<bool> for LoadExpectation {
+    fn from(refused: bool) -> Self {
+        if refused {
+            Self::Refused
+        } else {
+            Self::Admitted
+        }
+    }
+}
 
 #[derive(Deserialize)]
 pub(super) struct Terrain {
@@ -34,7 +52,7 @@ pub(super) struct Terrain {
     #[serde(default)]
     stage: Vec<Stage>,
     #[serde(default)]
-    refused: bool,
+    refused: LoadExpectation,
 }
 
 #[derive(Deserialize)]
@@ -98,12 +116,25 @@ fn slope(faces: SlopeFaces, depth: [u16; 16], factor: u16) -> Block {
     })
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(from = "bool")]
+enum MovementCheck {
+    Compare,
+    Skip,
+}
+
+impl From<bool> for MovementCheck {
+    fn from(compared: bool) -> Self {
+        if compared { Self::Compare } else { Self::Skip }
+    }
+}
+
 #[derive(Deserialize)]
 struct Stage {
     #[serde(flatten)]
     action: StageAction,
     meets: Geometry,
-    movement: bool,
+    movement: MovementCheck,
 }
 
 #[derive(Deserialize)]
@@ -111,13 +142,9 @@ struct Stage {
 enum StageAction {
     Replace {
         replace: Replacement,
-        save: bool,
+        save: SaveCheck,
     },
-    Restore {
-        fresh: Fresh,
-        restore: bool,
-        at: [u16; 2],
-    },
+    Restore(RestoreStage),
 }
 
 #[derive(Deserialize)]
@@ -204,6 +231,13 @@ fn position([x, y]: &[String; 2]) -> Position {
     }
 }
 
+fn speed_y(encoded: Option<&str>) -> Fixed {
+    let Some(encoded) = encoded else {
+        return ZERO;
+    };
+    fixed_value(encoded)
+}
+
 fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
     let mut samus = Samus::appears(position(&frame.before.position), frame.pose.facing).samus;
     samus.pose = frame.pose.pose(samus.pose);
@@ -216,7 +250,7 @@ fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
             Side::Right
         };
     }
-    samus.vertical.speed = frame.before.speed_y.as_deref().map_or(ZERO, fixed_value);
+    samus.vertical.speed = speed_y(frame.before.speed_y.as_deref());
     if matches!(samus.pose.action, Action::Falling | Action::Spinning) {
         samus.vertical.phase = Phase::Falling;
     }
@@ -224,7 +258,15 @@ fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
         .next_pose
         .as_ref()
         .map(|pose| (pose.pose(samus.pose), pose.radius()));
-    let (samus, _) = advance(samus, frame.pose.radius(), next, &frame.pad, world);
+    let (samus, _) = advance(
+        samus,
+        PoseChange {
+            radius: frame.pose.radius(),
+            next,
+        },
+        &frame.pad,
+        world,
+    );
     if let Some((pose, _)) = next {
         assert_eq!(samus.pose, pose);
     }
@@ -324,7 +366,7 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
 
 pub(super) fn run(case: &Terrain) {
     let loaded = load(case);
-    if case.refused {
+    if matches!(case.refused, LoadExpectation::Refused) {
         assert!(matches!(
             loaded,
             Err(game::production::played::Fault::Load(LoadFault::Content(
@@ -334,7 +376,7 @@ pub(super) fn run(case: &Terrain) {
         return;
     }
 
-    let mut room = loaded.unwrap();
+    let room = loaded.unwrap();
     assert_eq!(case.asks.len(), case.geometry.len());
     for (&at, geometry) in case.asks.iter().zip(&case.geometry) {
         assert_eq!(
@@ -351,47 +393,106 @@ pub(super) fn run(case: &Terrain) {
         movement(probe, &super::geometry(&room));
     }
 
-    let mut checkpoint = None;
-    let mut live_cut = None;
+    let mut replay = TerrainReplay {
+        room,
+        checkpoint: None,
+        live_cut: None,
+    };
     for stage in &case.stage {
+        let rule = TerrainRule {
+            movement: stage.movement,
+            meets: &stage.meets,
+            frame: case.movement.as_ref(),
+        };
         match &stage.action {
-            StageAction::Replace { replace, save } => {
-                room.blocks.cells = replace_terrain(&super::geometry(&room), replace)
-                    .cells()
-                    .clone();
-                assert_eq!(
-                    block_at(&super::geometry(&room), replace.at),
-                    stage.meets.block()
-                );
-                if stage.movement {
-                    live_cut = Some(movement(
-                        case.movement.as_ref().unwrap(),
-                        &super::geometry(&room),
-                    ));
-                }
-                if *save {
-                    checkpoint = Some(room.checkpoint());
-                }
-            }
-            StageAction::Restore { fresh, restore, at } => {
-                let mut target = load(case).unwrap();
-                assert_eq!(
-                    block_at(&super::geometry(&target), *at),
-                    fresh.meets.block()
-                );
-                assert!(*restore);
-                target.restore(checkpoint.as_ref().unwrap()).unwrap();
-                assert_eq!(
-                    block_at(&super::geometry(&target), *at),
-                    stage.meets.block()
-                );
-                assert_eq!(target, room);
-                if stage.movement {
-                    let restored =
-                        movement(case.movement.as_ref().unwrap(), &super::geometry(&target));
-                    assert_eq!(Some(restored), live_cut);
-                }
-            }
+            StageAction::Replace { replace, save } => replay.replace(replace, *save, rule),
+            StageAction::Restore(stage) => replay.restore(load(case).unwrap(), stage, rule),
+        }
+    }
+}
+
+struct TerrainReplay {
+    room: passage::Room,
+    checkpoint: Option<passage::RoomCheckpoint>,
+    live_cut: Option<Samus>,
+}
+
+#[derive(Clone, Copy)]
+struct TerrainRule<'a> {
+    movement: MovementCheck,
+    meets: &'a Geometry,
+    frame: Option<&'a Movement>,
+}
+
+#[derive(Deserialize)]
+struct RestoreStage {
+    fresh: Fresh,
+    restore: RestoreCheck,
+    at: [u16; 2],
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(from = "bool")]
+enum SaveCheck {
+    Saved,
+    Omitted,
+}
+
+impl From<bool> for SaveCheck {
+    fn from(saved: bool) -> Self {
+        if saved { Self::Saved } else { Self::Omitted }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(from = "bool")]
+enum RestoreCheck {
+    Requested,
+    Omitted,
+}
+
+impl From<bool> for RestoreCheck {
+    fn from(restore: bool) -> Self {
+        if restore {
+            Self::Requested
+        } else {
+            Self::Omitted
+        }
+    }
+}
+
+impl TerrainReplay {
+    fn replace(&mut self, replacement: &Replacement, save: SaveCheck, rule: TerrainRule<'_>) {
+        self.room.blocks.cells = replace_terrain(&super::geometry(&self.room), replacement)
+            .cells()
+            .clone();
+        assert_eq!(
+            block_at(&super::geometry(&self.room), replacement.at),
+            rule.meets.block()
+        );
+        if matches!(rule.movement, MovementCheck::Compare) {
+            self.live_cut = Some(movement(rule.frame.unwrap(), &super::geometry(&self.room)));
+        }
+        if matches!(save, SaveCheck::Saved) {
+            self.checkpoint = Some(self.room.checkpoint());
+        }
+    }
+
+    fn restore(&self, mut target: passage::Room, stage: &RestoreStage, rule: TerrainRule<'_>) {
+        assert_eq!(
+            block_at(&super::geometry(&target), stage.at),
+            stage.fresh.meets.block()
+        );
+        assert!(matches!(stage.restore, RestoreCheck::Requested));
+        target.restore(self.checkpoint.as_ref().unwrap()).unwrap();
+        assert_eq!(
+            block_at(&super::geometry(&target), stage.at),
+            rule.meets.block()
+        );
+        assert_eq!(target, self.room);
+        if matches!(rule.movement, MovementCheck::Compare) {
+            let restored = movement(rule.frame.unwrap(), &super::geometry(&target));
+            assert_eq!(Some(restored), self.live_cut);
         }
     }
 }

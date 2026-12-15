@@ -47,6 +47,18 @@ enum Exit {
     NoPassage(String),
 }
 
+impl Exit {
+    fn door(&self) -> world::Door {
+        match self {
+            Self::To(id) => world::Door::To(DoorwayId(*id)),
+            Self::NoPassage(name) => {
+                assert_eq!(name, "NoPassage");
+                world::Door::Nowhere
+            }
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct Arrival {
     doorway: u16,
@@ -64,14 +76,32 @@ struct Approach {
     radius: [u16; 2],
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum CheckpointStep {
+    Requested,
+    #[default]
+    Skipped,
+}
+
+impl From<bool> for CheckpointStep {
+    fn from(requested: bool) -> Self {
+        if requested {
+            Self::Requested
+        } else {
+            Self::Skipped
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct Stage {
     redirect: Option<Redirect>,
     seal: Option<[u16; 2]>,
     #[serde(default)]
-    save: bool,
+    save: CheckpointStep,
     #[serde(default)]
-    restore: bool,
+    restore: CheckpointStep,
     unseal: Option<[u16; 2]>,
     fresh: Option<Fresh>,
     contacts: Option<Vec<Contact>>,
@@ -169,13 +199,7 @@ impl DoorCase {
         ];
         for p in &self.placements {
             let placed = &mut source.doors[p.key];
-            placed.exit = match &p.exit {
-                Exit::To(id) => world::Door::To(DoorwayId(*id)),
-                Exit::NoPassage(name) => {
-                    assert_eq!(name, "NoPassage");
-                    world::Door::Nowhere
-                }
-            };
+            placed.exit = p.exit.door();
             placed
                 .footprint
                 .extend(p.footprint.iter().map(|&at| world::DoorCellPlacement {
@@ -397,7 +421,15 @@ impl Approach {
         let [x, y] = self.radius.map(Wrapping);
         let mut grounded = world.clone();
         grounded.set_enemies(vec![self.support()]);
-        movement::advance(samus, Pair { x, y }, None, &motion.pad, &grounded)
+        movement::advance(
+            samus,
+            movement::PoseChange {
+                radius: Pair { x, y },
+                next: None,
+            },
+            &motion.pad,
+            &grounded,
+        )
     }
 
     fn samus(&self, motion: &Motion) -> player::movement::Samus {
@@ -454,10 +486,10 @@ pub(super) fn run(case: &DoorCase) {
                 types::room_cell::CellKind::Solid,
             );
         }
-        if stage.save {
+        if stage.save == CheckpointStep::Requested {
             checkpoint = Some(live.checkpoint());
         }
-        if stage.restore {
+        if stage.restore == CheckpointStep::Requested {
             let mut fresh = super::load(&rooms).unwrap();
             case.check_contacts(&rooms, &fresh, &stage.fresh.as_ref().unwrap().contacts);
             assert_ne!(fresh.blocks.cells, live.blocks.cells);
@@ -480,10 +512,10 @@ pub(super) fn run(case: &DoorCase) {
             .iter()
             .map(|expected| case.observe(&rooms, &live, expected))
             .collect();
-        if stage.restore {
+        if stage.restore == CheckpointStep::Requested {
             assert_eq!(saved_cuts.as_ref(), Some(&cuts));
         }
-        if stage.save {
+        if stage.save == CheckpointStep::Requested {
             saved_cuts = Some(cuts);
         }
     }

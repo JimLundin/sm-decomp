@@ -1,4 +1,4 @@
-use super::{Approach, DoorCase, Motion, Transition, cell, position, replace};
+use super::{Approach, CheckpointStep, DoorCase, Motion, Transition, cell, position, replace};
 use crate::replay::authored_rooms::{load, loader};
 use game::production::{connected::inputs::Inputs, played};
 use rooms::doors::{Doors, Passage, Phase};
@@ -77,15 +77,8 @@ impl Scenario {
             .reached
             .iter()
             .filter(|touch| touch.way == types::Way::Move(Heading::Right))
-            .filter_map(|touch| {
-                let point = [touch.cell.x, touch.cell.y];
-                case.placements
-                    .iter()
-                    .any(|placement| {
-                        placement.version == case.version && placement.footprint.contains(&point)
-                    })
-                    .then_some(point)
-            })
+            .map(|touch| [touch.cell.x, touch.cell.y])
+            .filter(|point| watched_footprint(case, *point))
             .collect();
         assert_eq!(
             reached, expected.reached,
@@ -107,14 +100,13 @@ impl Scenario {
                 })
             )
         };
-        for _ in 0..1024 {
-            if scope(state) {
-                self.placement(case, state, expected);
-                return;
-            }
+        let mut turns = 0_u16;
+        while turns < 1024 && !scope(state) {
             self.step(state);
+            turns = turns.saturating_add(1);
         }
-        panic!("played passage did not offer placement");
+        assert_ne!(turns, 1024, "played passage did not offer placement");
+        self.placement(case, state, expected);
     }
 
     fn placement(&self, case: &DoorCase, live: &mut played::State, expected: &Transition) {
@@ -190,6 +182,12 @@ impl Scenario {
     }
 }
 
+fn watched_footprint(case: &DoorCase, point: [u16; 2]) -> bool {
+    case.placements
+        .iter()
+        .any(|placement| placement.version == case.version && placement.footprint.contains(&point))
+}
+
 fn passing() -> played::passage::Passing {
     use played::{arrival, passage, room_tiles};
     passage::Passing {
@@ -248,10 +246,10 @@ pub(super) fn run(case: &DoorCase) {
                 types::room_cell::CellKind::Solid,
             );
         }
-        if stage.save {
+        if stage.save == CheckpointStep::Requested {
             saved = Some(origin.passage_checkpoint());
         }
-        if stage.restore {
+        if stage.restore == CheckpointStep::Requested {
             let mut fresh = scenario.fresh();
             check(
                 case,
