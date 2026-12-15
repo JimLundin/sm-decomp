@@ -179,7 +179,7 @@ fn music_ready(wram: &[u8]) -> Result<bool, Outcome> {
 
 pub(crate) fn music_reply(wram: &[u8]) -> Result<sound::MusicReply, Outcome> {
     Ok(sound::MusicReply {
-        waiting: !music_ready(wram)?,
+        waiting: sound::MusicWaiting::from(!music_ready(wram)?),
         ..crate::replay::music_request::reply(wram)?
     })
 }

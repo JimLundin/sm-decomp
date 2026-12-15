@@ -640,9 +640,9 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-const fn queue_status(track_waits: bool) -> MusicReply {
+fn queue_status(track_waits: bool) -> MusicReply {
     MusicReply {
-        waiting: track_waits,
+        waiting: sound::MusicWaiting::from(track_waits),
         set: None,
         track: MusicHeard::Silence,
     }

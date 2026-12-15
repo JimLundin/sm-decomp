@@ -3,10 +3,11 @@
 use std::borrow::Cow;
 use std::collections::VecDeque;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use sound::{
-    DemoPlayback, MusicChange, MusicCountdown, MusicDelay, MusicEffectHold, MusicHeard, MusicPass,
-    MusicPasses, MusicPassesLeft, MusicRequest, MusicRequestState, MusicSet, MusicTrack,
+    DemoPlayback, MusicChange, MusicCountdown, MusicDelay, MusicEffectHold, MusicEffectStep,
+    MusicEffects, MusicHeard, MusicPass, MusicPasses, MusicPassesLeft, MusicRequest,
+    MusicRequestState, MusicService, MusicSet, MusicTrack,
 };
 
 #[derive(Deserialize)]
@@ -75,18 +76,16 @@ enum DelayRow {
 struct AskRow {
     pass: usize,
     requests: Vec<RequestRow>,
-    #[serde(default)]
-    demo: bool,
+    #[serde(default = "inactive_demo", deserialize_with = "demo_playback")]
+    demo: DemoPlayback,
 }
 
-impl AskRow {
-    const fn playback(&self) -> DemoPlayback {
-        if self.demo {
-            DemoPlayback::Active
-        } else {
-            DemoPlayback::Inactive
-        }
-    }
+const fn inactive_demo() -> DemoPlayback {
+    DemoPlayback::Inactive
+}
+
+fn demo_playback<'de, D: Deserializer<'de>>(value: D) -> Result<DemoPlayback, D::Error> {
+    bool::deserialize(value).map(DemoPlayback::from)
 }
 
 #[derive(Deserialize)]
@@ -187,7 +186,7 @@ fn ask_all(music: &mut MusicRequestState, asked: Vec<(MusicRequest, DemoPlayback
     for (asked_request, demo) in asked {
         music.ask(asked_request, demo);
     }
-    music.reply().waiting
+    music.reply().waiting.is_waiting()
 }
 
 fn run(vector: &Vector) -> Run {
@@ -204,17 +203,21 @@ fn run(vector: &Vector) -> Run {
             .asks
             .iter()
             .filter(|ask| ask.pass == pass)
-            .flat_map(|ask| {
-                ask.requests
-                    .iter()
-                    .map(move |row| (request(row), ask.playback()))
-            })
+            .flat_map(|ask| ask.requests.iter().map(move |row| (request(row), ask.demo)))
             .collect();
         let mut waits = false;
         let report = music.pass(
             MusicPass {
-                service: !vector.no_service.contains(&pass),
-                effect_step: !vector.no_effect_step.contains(&pass),
+                service: if vector.no_service.contains(&pass) {
+                    MusicService::Skip
+                } else {
+                    MusicService::Run
+                },
+                effect_step: if vector.no_effect_step.contains(&pass) {
+                    MusicEffectStep::Skip
+                } else {
+                    MusicEffectStep::Run
+                },
             },
             |work| waits = ask_all(work, asked),
         );
@@ -224,7 +227,7 @@ fn run(vector: &Vector) -> Run {
         if waits {
             outcome.waiting.push(pass);
         }
-        if report.effects_held {
+        if report.effects_held == MusicEffects::Held {
             outcome.held.push(pass);
         }
     }

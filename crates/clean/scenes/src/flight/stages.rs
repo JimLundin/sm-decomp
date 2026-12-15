@@ -114,7 +114,7 @@ fn make_ready(state: &mut State, setup: &SceneSetup) -> StageEvents {
 }
 
 const fn appear(state: &mut State, music: &MusicReply) {
-    if !music.waiting {
+    if !music.waiting.is_waiting() {
         state.stage = FlightStage::RushingIn;
         state.brightness = ScreenLight::FULL;
     }

@@ -69,7 +69,7 @@ fn fading() -> State {
 }
 
 const NONE_WAITS: MusicReply = MusicReply {
-    waiting: false,
+    waiting: sound::MusicWaiting::Ready,
     set: None,
     track: MusicHeard::Silence,
 };

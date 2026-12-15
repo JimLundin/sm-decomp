@@ -77,7 +77,7 @@ const fn start_navigation_light(scene: &ExplosionScene) -> [SceneEvent; 2] {
 }
 
 pub const fn await_music(state: &mut ExplosionState, music: &MusicReply) {
-    if !music.waiting {
+    if !music.waiting.is_waiting() {
         state.stage = ExplosionStage::Revealing;
     }
 }

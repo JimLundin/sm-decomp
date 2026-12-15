@@ -54,7 +54,7 @@ fn scene() -> Scene {
 }
 
 const CLEAR: FrameEnd = FrameEnd::Finished(MusicReply {
-    waiting: false,
+    waiting: sound::MusicWaiting::Ready,
     set: None,
     track: MusicHeard::Silence,
 });

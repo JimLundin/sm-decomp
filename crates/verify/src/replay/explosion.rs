@@ -116,7 +116,7 @@ pub(crate) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut
         busy |= word(record, timer)? != 0;
     }
     let music = sound::MusicReply {
-        waiting: busy,
+        waiting: sound::MusicWaiting::from(busy),
         ..super::music_request::reply(&record.wram)?
     };
     if !finished(record) {

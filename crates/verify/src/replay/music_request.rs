@@ -4,7 +4,7 @@ use data::assets::music::{BEFORE_THE_FIRST_PLACE, SETS, active_track_at, rows, s
 use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest};
 
 pub(crate) const READY_IN_SILENCE: MusicReply = MusicReply {
-    waiting: false,
+    waiting: sound::MusicWaiting::Ready,
     set: None,
     track: MusicHeard::Silence,
 };
@@ -103,7 +103,7 @@ pub(crate) fn reply(wram: &[u8]) -> Result<MusicReply, Outcome> {
     let set = set_at(word(wram, CURRENT_SET)?);
     let track = active_track_at(set.as_ref(), word(wram, CURRENT_TRACK)?);
     Ok(MusicReply {
-        waiting: false,
+        waiting: sound::MusicWaiting::Ready,
         set,
         track,
     })
@@ -125,7 +125,7 @@ mod tests {
         let mut wram = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
         wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x07, 0]);
         let reply = super::reply(&wram).unwrap();
-        assert!(!reply.waiting);
+        assert!(!reply.waiting.is_waiting());
         assert_eq!(reply.set, Some(MusicSet::CERES));
         assert_eq!(reply.track, MusicHeard::Track(MusicTrack::ESCAPE));
         assert_eq!(

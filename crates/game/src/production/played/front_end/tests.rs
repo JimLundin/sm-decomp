@@ -12,7 +12,7 @@ use types::options::{FileBegins, Settings, SpecialSetting};
 use types::{ControllerButton, Set};
 
 const NONE_WAITS: sound::MusicReply = sound::MusicReply {
-    waiting: false,
+    waiting: sound::MusicWaiting::Ready,
     set: None,
     track: sound::MusicHeard::Silence,
 };

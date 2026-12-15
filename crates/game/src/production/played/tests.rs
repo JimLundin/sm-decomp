@@ -17,7 +17,7 @@ use hud::{
 use types::{Pair, Set};
 
 pub(super) const MUSIC_READY: sound::MusicReply = sound::MusicReply {
-    waiting: false,
+    waiting: sound::MusicWaiting::Ready,
     set: None,
     track: sound::MusicHeard::Silence,
 };
