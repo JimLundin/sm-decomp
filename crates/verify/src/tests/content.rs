@@ -157,11 +157,7 @@ fn collect_pickup(image: Lorom<'_>, entry: PlmEntry, items: &mut BTreeMap<Locati
 
 fn collect_destinations(image: Lorom<'_>, door_list: u16, todo: &mut Vec<u16>) {
     for place in 0_u16..64 {
-        let door = word(
-            image,
-            0x8F,
-            door_list.wrapping_add(place.wrapping_mul(2)),
-        );
+        let door = word(image, 0x8F, door_list.wrapping_add(place.wrapping_mul(2)));
         if !(0x88FC..0xAC00).contains(&door) {
             break;
         }
