@@ -391,6 +391,22 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     passage's waits, must still match. A run counts as independent only when the engine supplies
     the timing and every other required input beyond the movie's pads. The lag model (T1) is
     work of its own, added whole or for selected cases as play advances.
+47. **Two clean crates sit above the area crates: `flow` over `play`** (Jim, 2026-12-15). The
+    decisions that span area crates belong to a clean crate that can see them, not to game.
+    - **`play` is a frame of room gameplay.** It owns the order of turns in a frame and steps a
+      room's population through one interface, without asking what kind of thing an actor is. It
+      names no scene and no video, register or transfer type, and returns game facts.
+    - **`flow` decides what runs next.** It steps the running scene or `play`, takes each one's
+      end report and picks the next mode, the cuts inside a scene included. A state that stops
+      play is a mode laid over `play`, which is left unstepped.
+    - **`session` holds what lasts the run**, the run's progress and its play time, below
+      `rooms`. The mode is not among them.
+    - **The top crates name no member of what they step.** Their order and their mode table are
+      rows, and they build and pass their tests with a fixture in place of the game's actors
+      and scenes.
+    - **`rooms` composes one room for now.** A later repair makes it describe the room and
+      `play` build it, so one crate knows every room part.
+    Game then holds the platform alone: the loader, the loop runner, the encoders and the outputs.
 
 
 What this rules out: code whose structure is the original's routines. That means a function per
