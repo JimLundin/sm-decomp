@@ -12,7 +12,12 @@ fn cut(cache: &mut Cache, number: u64) -> FrameRecord {
     super::readers::record(cache, number).unwrap()
 }
 
-fn check_batch(drawing: &mut [u16], cache: &mut Cache, row: &str, number: u64, patch: &SheetPatch) {
+fn check_batch(
+    drawing: &mut [u16],
+    cache: &mut Cache,
+    (row, number): (&str, u64),
+    patch: &SheetPatch,
+) {
     let before = cut(cache, number.wrapping_sub(1));
     let after = cut(cache, number);
     let span = ridley_warning::sheet(drawing, patch).unwrap();
@@ -60,10 +65,10 @@ fn imported_warning_art_matches_native_transfers() {
         let mut cache = super::row_cache(&sources, row, TYPING_DONE).unwrap();
         let mut drawing = cut(&mut cache, ART_BEGIN).vram;
         for (number, batch) in ((ART_BEGIN + 1)..).zip(&art.sprites) {
-            check_batch(&mut drawing, &mut cache, row, number, batch);
+            check_batch(&mut drawing, &mut cache, (row, number), batch);
         }
         for (number, batch) in ((HEADING - 7)..).zip(&art.foreground) {
-            check_batch(&mut drawing, &mut cache, row, number, &batch.patch);
+            check_batch(&mut drawing, &mut cache, (row, number), &batch.patch);
         }
         check_text(&mut drawing, &mut cache, row, art);
     }
