@@ -28,6 +28,12 @@ fn args(values: &[&str]) -> Vec<String> {
 }
 
 #[test]
+fn malformed_trace_bounds_fall_back_to_the_first_frame() {
+    assert_eq!(super::trace_frame("17"), 17);
+    assert_eq!(super::trace_frame("NaN"), super::FIRST_TRACE_FRAME);
+}
+
+#[test]
 fn movie_options_parse_without_opening_paths() {
     let request = MovieRequest::parse(&args(&[
         "missing.rom",

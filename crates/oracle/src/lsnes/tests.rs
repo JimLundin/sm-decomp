@@ -70,5 +70,12 @@ fn the_trace_splits_its_hits_at_each_cut() {
             Some(vec![0x90_0004, 0x90_0005]),
         ]
     );
+    let cursor = resumed.read;
+    std::fs::write(&log, "").unwrap();
+    assert!(matches!(
+        resumed.take(nmi_return()),
+        Err(Cause::Record(reason)) if reason == "trace: no cut line"
+    ));
+    assert_eq!(resumed.read, cursor);
     let _ = std::fs::remove_dir_all(&directory);
 }

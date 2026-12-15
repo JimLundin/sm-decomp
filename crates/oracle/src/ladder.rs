@@ -103,7 +103,10 @@ pub fn differences(left: &[u8], right: &[u8]) -> Vec<(&'static str, usize)> {
         .iter()
         .filter_map(|&(name, start, end)| {
             fn part(bytes: &[u8], start: usize, end: usize) -> &[u8] {
-                bytes.get(start..end.min(bytes.len())).unwrap_or_default()
+                match bytes.get(start..end.min(bytes.len())) {
+                    Some(part) => part,
+                    None => &[],
+                }
             }
             let (a, b) = (part(left, start, end), part(right, start, end));
             let differing =
