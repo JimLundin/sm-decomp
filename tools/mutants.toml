@@ -467,8 +467,11 @@ after = '''            let her = self.her_frame((inputs, &blocking), samus::cont
             let mut random = self.frame.drawn(passing);
             let mut palette = self.palette.clone();
             let mut played = played;
-            played.0.actors =
-                moved.enemies(running, &mut random, passing, content, rules, &mut palette)?.actors;
+            played.0.actors = moved.enemies(
+                (running, passing),
+                (content, rules),
+                (&mut random, &mut palette),
+            )?.actors;
             Ok((her, played))'''
 case = "played chain-any-0003-DFD7 0 41"
 
