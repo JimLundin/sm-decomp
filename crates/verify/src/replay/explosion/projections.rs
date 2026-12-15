@@ -54,8 +54,11 @@ pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<(usize, i32)
         _ => return None,
     };
     let index = pointer.checked_sub(first)?.checked_div(4)?;
-    let elapsed = passes
-        .map_or(Some(0), |count| count.checked_sub(loops))?
+    let completed_passes = match passes {
+        Some(count) => count.checked_sub(loops)?,
+        None => 0,
+    };
+    let elapsed = completed_passes
         .checked_mul(pass_frames)?
         .checked_add(frames.checked_mul(index.min(pictures))?)?
         .checked_add(if index == pictures { blank } else { frames })?;
@@ -75,41 +78,11 @@ impl Observed {
     fn bursts(&mut self, record: &FrameRecord) -> Result<Observation, Outcome> {
         let mut out = Vec::new();
         for (rank, slot) in self.slots.iter_mut().enumerate() {
-            let offset = 14usize.saturating_sub(rank).saturating_mul(2);
-            let pointer = word(record, 0x1b1dusize.saturating_add(offset))?;
-            if matches!(pointer, 0 | 0xce39 | 0xce3f | 0xce47) {
-                *slot = None;
-                continue;
-            }
-            let (group, age) = track(
-                pointer,
-                word(record, 0x1b5dusize.saturating_add(offset))?,
-                word(record, 0x1b7dusize.saturating_add(offset))?,
-            )
-            .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
-            let occurrence = if let Some((previous, id)) = *slot
-                && group == previous
-            {
-                id
-            } else {
-                let count = self
-                    .launched
-                    .get_mut(group)
-                    .ok_or_else(|| data_failure(Some(record.index), "native burst group"))?;
-                *count = count.saturating_add(1);
-                *slot = Some((group, *count));
-                *count
-            };
-            out.extend([
-                u16::try_from(group.saturating_add(1)).unwrap_or_default(),
-                occurrence,
-                i16::try_from(age)
-                    .map_err(|_| data_failure(Some(record.index), "native burst age"))?
-                    .cast_unsigned(),
-                sample(group, word(record, 0x1a5dusize.saturating_add(offset))?)
-                    .ok_or_else(|| data_failure(Some(record.index), "native burst picture"))?,
-            ]);
-            out.extend(native_point(record, offset)?);
+            out.extend(
+                burst_words(record, rank, slot, &mut self.launched)?
+                    .into_iter()
+                    .flatten(),
+            );
         }
         Ok(words("bursts", out))
     }
@@ -128,11 +101,11 @@ impl Observed {
             ));
         }
         if stage == 0 && (began != 0 || self.requested.is_none()) {
-            self.requested = Some(if began == 0 {
-                word(prior, FINISHED)?
-            } else {
-                word(now, FINISHED)?
-            });
+            let request = match began {
+                0 => prior,
+                _ => now,
+            };
+            self.requested = Some(word(request, FINISHED)?);
         }
         let mut fields = vec![
             quantity("stage", stage),
@@ -156,56 +129,9 @@ impl Observed {
             ),
         ];
         if stage == 0 {
-            let requested = match self.requested {
-                Some(at) => at,
-                None => word(now, FINISHED)?,
-            };
-            fields.push(quantity("dark", super::dark_left(now, requested)?));
+            fields.push(self.dark(now)?);
         } else {
-            fields.push(words(
-                "pose",
-                [
-                    word(now, 0x198d)?,
-                    word(now, 0x198f)?,
-                    word(now, 0x1993)?,
-                    word(now, 0x1991)?,
-                    word(now, 0x1997)?,
-                    word(now, 0x1995)?,
-                ],
-            ));
-            fields.push(words(
-                "transform",
-                [
-                    word(now, 0x78)?,
-                    word(now, 0x7a)?,
-                    word(now, 0x7c)?,
-                    word(now, 0x7e)?,
-                    word(now, 0xb1)?,
-                    word(now, 0xb3)?,
-                    word(now, 0x80)?,
-                    word(now, 0x82)?,
-                ],
-            ));
-            fields.push(words(
-                "timers",
-                [
-                    word(now, 0x1a51)?,
-                    if matches!(stage, 1 | 2 | 6) {
-                        word(now, 0x0725)?
-                    } else {
-                        0
-                    },
-                    if stage == 5 { word(now, 0x1a49)? } else { 0 },
-                ],
-            ));
-            let mut sky = Vec::from(native_point(now, 30)?);
-            sky.extend(native_point(now, 2)?);
-            sky.push(match word(now, 0x1a5d)? {
-                0x8fe7 => 1,
-                0x93d1 => 0,
-                _ => return Err(data_failure(Some(now.index), "native station backdrop")),
-            });
-            fields.push(words("sky", sky));
+            fields.extend(scene(now, stage)?);
             fields.push(self.bursts(now)?);
         }
         let semantics = fields.clone();
@@ -218,6 +144,117 @@ impl Observed {
             replies: 0,
         })
     }
+
+    fn dark(&self, now: &FrameRecord) -> Result<Observation, Outcome> {
+        let requested = match self.requested {
+            Some(at) => at,
+            None => word(now, FINISHED)?,
+        };
+        Ok(quantity("dark", super::dark_left(now, requested)?))
+    }
+}
+
+fn burst_words(
+    record: &FrameRecord,
+    rank: usize,
+    slot: &mut Option<(usize, u16)>,
+    launched: &mut [u16; 4],
+) -> Result<Option<[u16; 8]>, Outcome> {
+    let offset = 14usize.saturating_sub(rank).saturating_mul(2);
+    let pointer = word(record, 0x1b1dusize.saturating_add(offset))?;
+    if matches!(pointer, 0 | 0xce39 | 0xce3f | 0xce47) {
+        *slot = None;
+        return Ok(None);
+    }
+    let (group, age) = track(
+        pointer,
+        word(record, 0x1b5dusize.saturating_add(offset))?,
+        word(record, 0x1b7dusize.saturating_add(offset))?,
+    )
+    .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
+    let occurrence = burst_identity(slot, launched, group, record.index)?;
+    let age = i16::try_from(age)
+        .map_err(|_| data_failure(Some(record.index), "native burst age"))?
+        .cast_unsigned();
+    let picture = sample(group, word(record, 0x1a5dusize.saturating_add(offset))?)
+        .ok_or_else(|| data_failure(Some(record.index), "native burst picture"))?;
+    let [x, fine_x, y, fine_y] = native_point(record, offset)?;
+    Ok(Some([
+        u16::try_from(group.saturating_add(1)).unwrap_or_default(),
+        occurrence,
+        age,
+        picture,
+        x,
+        fine_x,
+        y,
+        fine_y,
+    ]))
+}
+
+fn burst_identity(
+    slot: &mut Option<(usize, u16)>,
+    launched: &mut [u16; 4],
+    group: usize,
+    cut: u64,
+) -> Result<u16, Outcome> {
+    if let Some((previous, id)) = *slot
+        && group == previous
+    {
+        return Ok(id);
+    }
+    let count = launched
+        .get_mut(group)
+        .ok_or_else(|| data_failure(Some(cut), "native burst group"))?;
+    *count = count.saturating_add(1);
+    *slot = Some((group, *count));
+    Ok(*count)
+}
+
+fn scene(record: &FrameRecord, stage: u8) -> Result<[Observation; 4], Outcome> {
+    let pose = words(
+        "pose",
+        [
+            word(record, 0x198d)?,
+            word(record, 0x198f)?,
+            word(record, 0x1993)?,
+            word(record, 0x1991)?,
+            word(record, 0x1997)?,
+            word(record, 0x1995)?,
+        ],
+    );
+    let transform = words(
+        "transform",
+        [
+            word(record, 0x78)?,
+            word(record, 0x7a)?,
+            word(record, 0x7c)?,
+            word(record, 0x7e)?,
+            word(record, 0xb1)?,
+            word(record, 0xb3)?,
+            word(record, 0x80)?,
+            word(record, 0x82)?,
+        ],
+    );
+    let timers = words(
+        "timers",
+        [
+            word(record, 0x1a51)?,
+            if matches!(stage, 1 | 2 | 6) {
+                word(record, 0x0725)?
+            } else {
+                0
+            },
+            if stage == 5 { word(record, 0x1a49)? } else { 0 },
+        ],
+    );
+    let mut sky = Vec::from(native_point(record, 30)?);
+    sky.extend(native_point(record, 2)?);
+    sky.push(match word(record, 0x1a5d)? {
+        0x8fe7 => 1,
+        0x93d1 => 0,
+        _ => return Err(data_failure(Some(record.index), "native station backdrop")),
+    });
+    Ok([pose, transform, timers, words("sky", sky)])
 }
 
 fn outputs(

@@ -47,62 +47,89 @@ pub(in crate::replay) fn expected(
     } else {
         Vec::new()
     };
-    let mut drawn = Vec::new();
-    if stage != 0 {
-        for slot in (0..16_usize).rev() {
-            let at = |base: usize| word(now, base.saturating_add(slot.saturating_mul(2)));
-            let picture = at(PICTURES)?;
-            if picture == 0 {
-                continue;
-            }
-            let (kind, group, shown) = match slot {
-                15 => (LARGE, 0, 0),
-                1 => (SMALL, 0, 0),
-                0 => (
-                    BACKDROP,
-                    0,
-                    match picture {
-                        BACKDROP_FIRST => 0,
-                        BACKDROP_SECOND => 1,
-                        _ => return Err(data_failure(Some(now.index), "native station backdrop")),
-                    },
-                ),
-                _ => {
-                    let pointer = at(TRACKS)?;
-                    if SPAWNER.contains(&pointer) {
-                        continue;
-                    }
-                    let (group, _) = track(pointer, at(TIMERS)?, at(PASSES)?).ok_or_else(|| {
-                        data_failure(Some(now.index), "native station burst track")
-                    })?;
-                    let shown = sample(group, picture).ok_or_else(|| {
-                        data_failure(Some(now.index), "native station burst picture")
-                    })?;
-                    (
-                        BURST,
-                        u16::try_from(group.saturating_add(1)).unwrap_or_default(),
-                        shown,
-                    )
-                }
-            };
-            drawn.extend([kind, group, shown, at(XS)?, at(YS)?]);
-        }
-    }
+    let drawn = if stage == 0 {
+        Vec::new()
+    } else {
+        native_draws(now)?
+    };
     Ok(vec![
         quantity("stage", stage),
         quantity("dark", dark),
         words("colour-requests", requests),
         draws(drawn),
-        picture(low_table(prior)? != low_table(now)?),
+        {
+            let published = Publication::from(low_table(prior)? != low_table(now)?);
+            picture_of(published, published)
+        },
     ])
 }
 
-fn picture(published: bool) -> Observation {
-    picture_of(published, published)
+fn native_draws(record: &FrameRecord) -> Result<Vec<u16>, Outcome> {
+    let mut drawn = Vec::new();
+    for slot in (0..16_usize).rev() {
+        drawn.extend(native_draw(record, slot)?.into_iter().flatten());
+    }
+    Ok(drawn)
 }
 
-fn picture_of(draws: bool, plane: bool) -> Observation {
-    words("picture", [u16::from(draws), u16::from(plane)])
+fn native_draw(record: &FrameRecord, slot: usize) -> Result<Option<[u16; 5]>, Outcome> {
+    let at = |base: usize| word(record, base.saturating_add(slot.saturating_mul(2)));
+    let picture = at(PICTURES)?;
+    if picture == 0 {
+        return Ok(None);
+    }
+    let (kind, group, shown) = match slot {
+        15 => (LARGE, 0, 0),
+        1 => (SMALL, 0, 0),
+        0 => (
+            BACKDROP,
+            0,
+            match picture {
+                BACKDROP_FIRST => 0,
+                BACKDROP_SECOND => 1,
+                _ => return Err(data_failure(Some(record.index), "native station backdrop")),
+            },
+        ),
+        _ => {
+            let pointer = at(TRACKS)?;
+            if SPAWNER.contains(&pointer) {
+                return Ok(None);
+            }
+            let (group, _) = track(pointer, at(TIMERS)?, at(PASSES)?)
+                .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
+            let shown = sample(group, picture)
+                .ok_or_else(|| data_failure(Some(record.index), "native station burst picture"))?;
+            (
+                BURST,
+                u16::try_from(group.saturating_add(1)).unwrap_or_default(),
+                shown,
+            )
+        }
+    };
+    Ok(Some([kind, group, shown, at(XS)?, at(YS)?]))
+}
+
+#[derive(Clone, Copy)]
+enum Publication {
+    Held,
+    HandedOver,
+}
+
+impl From<bool> for Publication {
+    fn from(published: bool) -> Self {
+        if published {
+            Self::HandedOver
+        } else {
+            Self::Held
+        }
+    }
+}
+
+fn picture_of(draws: Publication, plane: Publication) -> Observation {
+    words(
+        "picture",
+        [draws, plane].map(|publication| u16::from(matches!(publication, Publication::HandedOver))),
+    )
 }
 
 fn low_table(record: &FrameRecord) -> Result<&[u8], Outcome> {
@@ -147,7 +174,7 @@ pub(in crate::replay) fn actual(
     let mut drawn = Vec::new();
     let listed = scenes::explosion::draws(scene, &content.scene)
         .map_err(|_| data_failure(None, "station scoped draws"))?;
-    for event in output.map_or(&[][..], |output| &output.events) {
+    for event in output.into_iter().flat_map(|output| &output.events) {
         if matches!(event, SceneEvent::StopColourEffects) {
             requests.push(8);
         } else if matches!(event, SceneEvent::StartColourEffect(_)) {
@@ -180,8 +207,10 @@ pub(in crate::replay) fn actual(
             draw.place.y.cast_unsigned(),
         ]);
     }
-    let draws_published = output.is_some_and(|output| output.picture.is_some());
-    let plane_handed_over = output.is_some_and(|output| output.plane.is_some());
+    let draws_published =
+        Publication::from(matches!(output, Some(output) if output.picture.is_some()));
+    let plane_handed_over =
+        Publication::from(matches!(output, Some(output) if output.plane.is_some()));
     Ok(vec![
         quantity("stage", stage),
         quantity("dark", dark),
