@@ -67,10 +67,13 @@ pub fn loader_content(
             room: RoomId(room.0),
             place: StartPlace(number),
         };
-        for (name, key) in &rooms.starts.named {
-            if *key == place.key {
-                named_starts[*name] = Some(named);
-            }
+        for (name, _) in rooms
+            .starts
+            .named
+            .iter()
+            .filter(|(_, key)| *key == place.key)
+        {
+            named_starts[*name] = Some(named);
         }
     }
     Ok(LoaderContent {
@@ -183,13 +186,11 @@ fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
     world
         .doorways()
         .map(|doorway| {
-            let items_dark = world
-                .room(doorway.room)
-                .is_some_and(|room| room.item_lighting == world::ItemLighting::Dark);
+            let lighting = world.room(doorway.room).map(|room| room.item_lighting);
             let plan = DoorwayPlan {
                 room: RoomId(doorway.room.0),
                 rule: doorway.rule,
-                items_dark,
+                items_dark: lighting == Some(world::ItemLighting::Dark),
             };
             (doorway.id, plan)
         })
@@ -305,13 +306,11 @@ fn version_plan(
         species: version
             .enemies
             .iter()
-            .map(|loaded| {
-                Ok(SpeciesRow {
-                    species: Species(loaded.species.0),
-                    owner: actor_owner(loaded.row),
-                })
+            .map(|loaded| SpeciesRow {
+                species: Species(loaded.species.0),
+                owner: actor_owner(loaded.row),
             })
-            .collect::<Result<_, ContentFault>>()?,
+            .collect(),
         population: population(version),
         places_ceres_haze: matches!(
             version.setup,
@@ -319,13 +318,13 @@ fn version_plan(
                 | world::RoomSetup::CeresHazeDoorShut { .. }
                 | world::RoomSetup::CeresRidleyHaze
         ),
-        setup: version
-            .setup
-            .closing_anchor()
-            .map_or(VersionSetup::Nothing, |[x, y]| VersionSetup::Shaft {
+        setup: match version.setup.closing_anchor() {
+            Some([x, y]) => VersionSetup::Shaft {
                 version: ShaftVersion::Escape,
                 door_top: Cell { x, y },
-            }),
+            },
+            None => VersionSetup::Nothing,
+        },
         music: version.music.clone(),
     })
 }
@@ -363,24 +362,22 @@ fn placements(plms: &PlmPopulation, across: u8) -> Result<Vec<Placement>, Conten
                         })
                         .collect(),
                 },
-                PlmKind::Extension(extension) => {
-                    let kind = BlockKind::from(extension);
-                    let (
-                        types::room_cell::CellKind::StandIn(way),
-                        Some(types::room_cell::Mark::Reach(reach)),
-                    ) = (
-                        data::level::cell::cell_kind(kind),
-                        data::level::cell::layout_mark(kind),
-                    )
-                    else {
-                        return Err(ContentFault::Geometry);
-                    };
-                    Placement::StandIn { cell, way, reach }
-                }
+                PlmKind::Extension(extension) => stand_in(cell, BlockKind::from(extension))?,
                 PlmKind::Item(..) | PlmKind::Unmodelled { .. } => Placement::OtherPart,
             })
         })
         .collect()
+}
+
+fn stand_in(cell: Cell, kind: BlockKind) -> Result<Placement, ContentFault> {
+    use types::room_cell::{CellKind, Mark};
+    let (CellKind::StandIn(way), Some(Mark::Reach(reach))) = (
+        data::level::cell::cell_kind(kind),
+        data::level::cell::layout_mark(kind),
+    ) else {
+        return Err(ContentFault::Geometry);
+    };
+    Ok(Placement::StandIn { cell, way, reach })
 }
 
 #[must_use]
