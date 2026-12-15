@@ -75,6 +75,15 @@ pub struct Bounce {
     pub then: Bounces,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum BoosterJumpLift {
+    Unchanged,
+    Lifts,
+}
+
+types::stored_choice!(BoosterJumpLift, false => Unchanged, true => Lifts);
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MovementRules {
     pub speed_cap: SpeedCap,
@@ -84,7 +93,7 @@ pub struct MovementRules {
     pub dash_cap: WithItem,
     pub jump: WithItem,
     pub wall_jump: WithItem,
-    pub booster_lifts_jumps: bool,
+    pub booster_lifts_jumps: BoosterJumpLift,
     pub bounce: Fixed,
     pub bounce_threshold: Px,
     pub bounces: [Bounce; 2],
@@ -158,7 +167,7 @@ const VANILLA: MovementRules = MovementRules {
         without: Wrapping(0x4_A000),
         with: Wrapping(0x5_8000),
     },
-    booster_lifts_jumps: true,
+    booster_lifts_jumps: BoosterJumpLift::Lifts,
     bounce: Wrapping(0x1_0000),
     bounce_threshold: Wrapping(3),
     bounces: [
@@ -243,7 +252,7 @@ impl MovementRules {
     #[must_use]
     pub fn rise_speed(&self, base: WithItem, items: &Set<Item>, dash: Fixed) -> Fixed {
         let speed = base.of(items);
-        if !(self.booster_lifts_jumps && items[Item::SpeedBooster]) {
+        if !(self.booster_lifts_jumps == BoosterJumpLift::Lifts && items[Item::SpeedBooster]) {
             return speed;
         }
         let ((p, s), (d, e)) = (speed.words(), dash.words());
