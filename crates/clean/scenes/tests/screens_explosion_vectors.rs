@@ -1,8 +1,5 @@
 #![cfg(test)]
 
-#[path = "support/music.rs"]
-mod music;
-
 use core::fmt::Debug;
 use core::num;
 use std::collections::BTreeMap;
@@ -28,7 +25,7 @@ use scenes::explosion::{
     CutEnd, DrawSubject, FrameAdvance, MapRegion, PublishedPicture, Rules, SceneDraw, SceneEvent,
     backdrop_frame, draws, sprite_frame, step,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use sound::{
     MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
     MusicTrack, MusicWaiting,
@@ -51,7 +48,7 @@ struct Vector {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    #[serde(default, deserialize_with = "music::waiting")]
+    #[serde(default, deserialize_with = "waiting")]
     music_busy: Option<MusicWaiting>,
     advance: Option<bool>,
     begin: Option<bool>,
@@ -651,6 +648,10 @@ fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReadin
 }
 
 const USUAL_PASSES: u16 = 8;
+
+fn waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<MusicWaiting>, D::Error> {
+    bool::deserialize(deserializer).map(|waiting| Some(waiting.into()))
+}
 
 const fn music_reply(waiting: MusicWaiting) -> MusicReply {
     MusicReply {

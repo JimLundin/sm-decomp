@@ -1,8 +1,5 @@
 #![cfg(test)]
 
-#[path = "support/music.rs"]
-mod music;
-
 use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
@@ -146,7 +143,7 @@ struct LabelRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputsRow {
-    #[serde(default, deserialize_with = "music::waiting")]
+    #[serde(default, deserialize_with = "waiting")]
     track_waits: Option<MusicWaiting>,
     scene: Option<SceneRow>,
 }
@@ -656,6 +653,10 @@ fn vectors() -> Vec<Vector> {
     toml::from_str::<VectorFile>(&vector_file::read("screens-flight").unwrap())
         .expect("the vector file reads in its format")
         .vector
+}
+
+fn waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<MusicWaiting>, D::Error> {
+    bool::deserialize(deserializer).map(|waiting| Some(waiting.into()))
 }
 
 const fn queue_status(waiting: MusicWaiting) -> MusicReply {
