@@ -4,7 +4,8 @@ use core::num::Wrapping;
 use game::production::{
     AdvanceInput, Production, ProductionOutputs,
     played::flashback::{
-        Cut, Phase, ReturnDissolve, RoomBackgroundY, RoomPlay, ShotCandidate, ShotId, ShotKind,
+        Cut, EncounterTurn, Phase, ReturnDissolve, RoomBackgroundY, RoomPlay, ShotCandidate,
+        ShotId, ShotKind,
     },
 };
 use oracle_record::FrameRecord;
@@ -187,11 +188,11 @@ impl Inputs {
                 parity,
                 dissolve,
                 play,
-            } => Phase::Turn {
+            } => Phase::Turn(EncounterTurn {
                 parity: *parity,
                 dissolve: *dissolve,
                 play,
-            },
+            }),
         };
         production
             .advance(AdvanceInput::Flashback(Cut {

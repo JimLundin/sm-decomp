@@ -1,4 +1,4 @@
-use types::Px;
+use types::{Parity, Px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReturnDissolve {
@@ -36,4 +36,11 @@ impl RoomPlay {
             .iter()
             .find(|shot| shot.kind == ShotKind::Missile)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EncounterTurn<'a> {
+    pub parity: Parity,
+    pub dissolve: ReturnDissolve,
+    pub play: &'a RoomPlay,
 }

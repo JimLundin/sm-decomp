@@ -198,19 +198,20 @@ impl Battle {
         flashback::turn(
             &mut self.encounter,
             flashback::Rules::REFERENCE,
-            match parity {
-                Parity::Even => Parity::Odd,
-                Parity::Odd => Parity::Even,
+            flashback::EncounterTurn {
+                parity: match parity {
+                    Parity::Even => Parity::Odd,
+                    Parity::Odd => Parity::Even,
+                },
+                dissolve: if frame.requests().any(|request| {
+                    request == scenes::intro::FlashbackRequest::HideFightSamusAndShots
+                }) {
+                    flashback::ReturnDissolve::ReachesZero
+                } else {
+                    flashback::ReturnDissolve::Continuing
+                },
+                play,
             },
-            if frame
-                .requests()
-                .any(|request| request == scenes::intro::FlashbackRequest::HideFightSamusAndShots)
-            {
-                flashback::ReturnDissolve::ReachesZero
-            } else {
-                flashback::ReturnDissolve::Continuing
-            },
-            play,
             normal,
         )
     }

@@ -3,10 +3,10 @@ use data::assets::flashback::Scene;
 use render::{Palette, ROW_COLOURS, RowColours};
 use scenes::flashback::{Art, BurstSize};
 pub use scenes::flashback::{
-    Effects, EncounterState, FightCue, FlashRow, ReturnDissolve, RingKnockback, RoomBackgroundY,
-    RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
+    Effects, EncounterState, EncounterTurn, FightCue, FlashRow, ReturnDissolve, RingKnockback,
+    RoomBackgroundY, RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
 };
-use types::{Pair, Parity, Px};
+use types::{Pair, Px};
 
 pub const fn start(state: &mut EncounterState, background_y: RoomBackgroundY) {
     scenes::flashback::admit_start(state, background_y);
@@ -15,12 +15,10 @@ pub const fn start(state: &mut EncounterState, background_y: RoomBackgroundY) {
 pub fn turn(
     state: &mut EncounterState,
     rules: Rules,
-    parity: Parity,
-    dissolve: ReturnDissolve,
-    play: &RoomPlay,
+    turn: EncounterTurn<'_>,
     normal: RowColours,
 ) -> Effects {
-    scenes::flashback::beat(state, rules, parity, dissolve, play, normal)
+    scenes::flashback::beat(state, rules, turn, normal)
 }
 
 #[must_use]
@@ -65,11 +63,7 @@ pub fn publish_flash(palette: &mut Palette, flash: FlashRow) {
 #[derive(Clone, Copy)]
 pub enum Phase<'a> {
     Start(RoomBackgroundY),
-    Turn {
-        parity: Parity,
-        dissolve: ReturnDissolve,
-        play: &'a RoomPlay,
-    },
+    Turn(EncounterTurn<'a>),
     Held,
 }
 
@@ -97,11 +91,7 @@ pub(in crate::production) fn advance(
             start(state, y);
             None
         }
-        Phase::Turn {
-            parity,
-            dissolve,
-            play,
-        } => Some(turn(state, rules, parity, dissolve, play, art.normal_boss)),
+        Phase::Turn(cut) => Some(turn(state, rules, cut, art.normal_boss)),
         Phase::Held => None,
     };
     Publication {

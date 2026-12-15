@@ -4,7 +4,7 @@ use types::Parity;
 
 use crate::flashback::brain::{self, FightCue, MissileImpact, Toll};
 use crate::flashback::bursts;
-use crate::flashback::contacts::{ReturnDissolve, RoomPlay, ShotId};
+use crate::flashback::contacts::{EncounterTurn, RoomPlay, ShotId};
 use crate::flashback::palette::FlashRow;
 use crate::flashback::rings::{self, RingKnockback};
 use crate::flashback::rules::{Rules, ShakeTravel};
@@ -28,14 +28,12 @@ pub const fn admit_start(state: &mut EncounterState, background_y: RoomBackgroun
 pub fn beat(
     state: &mut EncounterState,
     rules: Rules,
-    parity: Parity,
-    dissolve: ReturnDissolve,
-    play: &RoomPlay,
+    turn: EncounterTurn<'_>,
     normal_palette: RowColours,
 ) -> Effects {
     match state.start {
-        PendingStart::Pending => first_beat(state, rules, play),
-        PendingStart::Clear => later_beat(state, rules, parity, dissolve, play, normal_palette),
+        PendingStart::Pending => first_beat(state, rules, turn.play),
+        PendingStart::Clear => later_beat(state, rules, turn, normal_palette),
     }
 }
 
@@ -57,21 +55,19 @@ fn first_beat(state: &mut EncounterState, rules: Rules, play: &RoomPlay) -> Effe
 fn later_beat(
     state: &mut EncounterState,
     rules: Rules,
-    parity: Parity,
-    dissolve: ReturnDissolve,
-    play: &RoomPlay,
+    turn: EncounterTurn<'_>,
     normal_palette: RowColours,
 ) -> Effects {
     let phase_at_start = state.brain.map(|brain| brain.phase);
-    let brain_beat = brain::step(&mut state.brain, rules, dissolve, play, normal_palette);
-    let ring_knockback = rings::advance(state, phase_at_start, play);
+    let brain_beat = brain::step(&mut state.brain, rules, turn, normal_palette);
+    let ring_knockback = rings::advance(state, phase_at_start, turn.play);
     bursts::pulse(&mut state.bursts);
     if brain_beat.intro == Some(FightCue::HideSamus) {
         state.bursts = EnumMap::<BurstPlace, _>::default();
     }
     land(state, brain_beat.impact);
     if let Some(BrainPhase::Shaking { .. } | BrainPhase::Returning) = phase_at_start {
-        state.background_y = bobbed(state.background_y, parity, rules.shake_travel);
+        state.background_y = bobbed(state.background_y, turn.parity, rules.shake_travel);
     }
     Effects {
         missile_impact: brain_beat.impact.map(|impact| impact.shot),

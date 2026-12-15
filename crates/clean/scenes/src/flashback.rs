@@ -11,7 +11,7 @@ mod state;
 
 pub use brain::FightCue;
 pub use bursts::BurstSize;
-pub use contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId, ShotKind};
+pub use contacts::{EncounterTurn, ReturnDissolve, RoomPlay, ShotCandidate, ShotId, ShotKind};
 pub use encounter::{Effects, admit_start, beat};
 pub use palette::{FlashContents, FlashRow, ImagePalette};
 pub use pictures::{Art, FightDrawing, pictures};

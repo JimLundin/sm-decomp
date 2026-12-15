@@ -5,7 +5,7 @@ use render::{Colour, RowColours};
 use types::{Pair, Parity, Px};
 
 use crate::clip::{self, Clip, show};
-use crate::flashback::contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
+use crate::flashback::contacts::{EncounterTurn, ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
 use crate::flashback::palette::{BOSS_PALETTE, FlashContents, FlashRow};
 use crate::flashback::rules::Rules;
 use crate::flashback::state::{Brain, BrainPhase, ClipImage, FlashBeats, PriorHits, ShakeBeats};
@@ -72,8 +72,7 @@ impl BrainBeat {
 pub fn step(
     slot: &mut Option<Brain>,
     rules: Rules,
-    dissolve: ReturnDissolve,
-    play: &RoomPlay,
+    turn: EncounterTurn<'_>,
     normal_palette: RowColours,
 ) -> BrainBeat {
     let Some(brain) = slot else {
@@ -85,7 +84,7 @@ pub fn step(
             breathe(brain);
             BrainBeat {
                 palette,
-                impact: endure(brain, hits, rules, play),
+                impact: endure(brain, hits, rules, turn.play),
                 intro: None,
             }
         }
@@ -94,7 +93,7 @@ pub fn step(
             impact: None,
             intro: shake(brain, elapsed, rules),
         },
-        BrainPhase::Returning => match dissolve {
+        BrainPhase::Returning => match turn.dissolve {
             ReturnDissolve::Continuing => {
                 breathe(brain);
                 BrainBeat::QUIET
