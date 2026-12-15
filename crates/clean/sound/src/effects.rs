@@ -112,18 +112,21 @@ fn advance_part(part: &mut PartState, release: &mut ReleaseMemory, graph: &Effec
         None => *part = PartState::Finished,
     }
 }
-fn hold_release(live: &mut LivePart, release: &mut ReleaseMemory) -> bool {
-    match *release {
+const fn hold_release(live: &mut LivePart, release: &mut ReleaseMemory) -> bool {
+    let left = match *release {
         ReleaseMemory::Inactive => {
-            *release = ReleaseMemory::Active(NonZeroU8::MIN);
             live.instruction = 1;
-            true
+            NonZeroU8::MIN
         }
-        ReleaseMemory::Active(count) => count_down(count).is_some_and(|left| {
-            *release = ReleaseMemory::Active(left);
-            true
-        }),
-    }
+        ReleaseMemory::Active(count) => {
+            let Some(left) = count_down(count) else {
+                return false;
+            };
+            left
+        }
+    };
+    *release = ReleaseMemory::Active(left);
+    true
 }
 fn next_span<'a>(live: &LivePart, graph: &'a EffectPartContent) -> Option<(usize, &'a EffectSpan)> {
     let index = if live.cursor < graph.spans.len() {
