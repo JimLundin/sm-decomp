@@ -21,13 +21,43 @@ struct Opportunity {
     status: TapeStatus,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Switching {
+    Available,
+    Unavailable,
+}
+
+impl From<bool> for Switching {
+    fn from(allowed: bool) -> Self {
+        if allowed {
+            Self::Available
+        } else {
+            Self::Unavailable
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Possession {
+    Owned,
+    Missing,
+}
+
+impl From<bool> for Possession {
+    fn from(owned: bool) -> Self {
+        if owned { Self::Owned } else { Self::Missing }
+    }
+}
+
 #[derive(Deserialize)]
 struct TapeControls {
     select: Select,
     cancel: Cancel,
-    can_switch: bool,
-    grapple_beam: bool,
-    x_ray_scope: bool,
+    can_switch: Switching,
+    grapple_beam: Possession,
+    x_ray_scope: Possession,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -43,22 +73,52 @@ enum Cancel {
     Held,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum MiniMapRefresh {
+    Enabled,
+    Held,
+}
+
+impl From<bool> for MiniMapRefresh {
+    fn from(enabled: bool) -> Self {
+        if enabled { Self::Enabled } else { Self::Held }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Event {
+    Occurred,
+    Quiet,
+}
+
+impl From<bool> for Event {
+    fn from(occurred: bool) -> Self {
+        if occurred {
+            Self::Occurred
+        } else {
+            Self::Quiet
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct MapPremises {
-    runs: bool,
+    runs: MiniMapRefresh,
     #[serde(flatten)]
     events: MapEvents,
     room_cell: [i32; 2],
     room_blocks: [u16; 2],
     area: u8,
     position: [u16; 2],
-    map_collected: bool,
+    map_collected: Possession,
 }
 
 #[derive(Deserialize)]
 struct MapEvents {
-    turned_on: bool,
-    mother_brain_falls: bool,
+    turned_on: Event,
+    mother_brain_falls: Event,
 }
 
 #[derive(Deserialize)]
@@ -93,13 +153,22 @@ enum Absent {
     None,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Origin<'a> {
+    pub pin: &'a str,
+    pub wram: &'a [u8],
+}
+
 pub(super) fn load(
     file: &FixtureFile,
     native: &Path,
     window: &Window<'_>,
-    origin_pin: &str,
-    origin_wram: &[u8],
+    origin: Origin<'_>,
 ) -> Result<Vec<FrameInputs>, Outcome> {
+    let Origin {
+        pin: origin_pin,
+        wram: origin_wram,
+    } = origin;
     let source: WramTape<Opportunity> = file.read(native)?;
     let opportunities = source.frames(window, origin_pin, |entry| entry.end_cut)?;
     let mut countdown = CountdownInputs {
@@ -150,7 +219,7 @@ fn inputs(
             "Health tail HUD frame premises",
         ));
     }
-    if !controls.can_switch {
+    if controls.can_switch != Switching::Available {
         return Err(data_failure(Some(end_cut), "Health tail HUD who moves her"));
     }
     let stock = |[count, capacity]: [u16; 2]| Stock { count, capacity };
@@ -164,8 +233,8 @@ fn inputs(
         stock_at_start: StockAtStart {
             counts: counts_at_start,
             equipped: Equipped {
-                grapple_beam: controls.grapple_beam,
-                x_ray_scope: controls.x_ray_scope,
+                grapple_beam: controls.grapple_beam == Possession::Owned,
+                x_ray_scope: controls.x_ray_scope == Possession::Owned,
             },
         },
         moved_by: MovedBy::Player,
@@ -182,14 +251,14 @@ fn inputs(
             facing: Facing::Left,
         },
         mini_map: MiniMapInputs {
-            runs: map.runs,
-            turned_on: map.events.turned_on,
+            runs: map.runs == MiniMapRefresh::Enabled,
+            turned_on: map.events.turned_on == Event::Occurred,
             position: pair(map.position),
             room: Room {
                 cell: Pair { x, y },
                 blocks: pair(map.room_blocks),
             },
-            map_collected: map.map_collected,
+            map_collected: map.map_collected == Possession::Owned,
         },
         energy,
         supplies: Supplies {
@@ -208,7 +277,7 @@ fn inputs(
                 Ammo::PowerBombs => stock(power_bombs),
             },
         },
-        mother_brain_falls: map.events.mother_brain_falls,
+        mother_brain_falls: map.events.mother_brain_falls == Event::Occurred,
         collected: None,
         muted_by: None,
         dropped_before_status_bar: dropped(dropped_before),

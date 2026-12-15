@@ -33,7 +33,29 @@ impl From<State> for Health {
 struct Maintenance {
     #[serde(flatten)]
     health: Health,
-    warning_enqueued: bool,
+    #[serde(rename = "warning_enqueued", deserialize_with = "warning_sound")]
+    warning: WarningSound,
+}
+
+fn warning_sound<'de, D: serde::Deserializer<'de>>(value: D) -> Result<WarningSound, D::Error> {
+    Ok(if bool::deserialize(value)? {
+        WarningSound::Start
+    } else {
+        WarningSound::None
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum GaugePublication {
+    Redrawn,
+    Held,
+}
+
+impl From<bool> for GaugePublication {
+    fn from(redrawn: bool) -> Self {
+        if redrawn { Self::Redrawn } else { Self::Held }
+    }
 }
 
 #[derive(Deserialize)]
@@ -44,7 +66,7 @@ struct Drawing {
 #[derive(Deserialize)]
 struct Status {
     shown_after: u16,
-    gauge_redrawn: bool,
+    gauge_redrawn: GaugePublication,
     gauge_words: [u16; GAUGE_WORDS],
 }
 
@@ -82,11 +104,7 @@ impl Expected {
             drawn_energy: entry.drawing.previous_energy_after,
             shown_energy: entry.status.shown_after,
             gauge_redrawn: entry.status.gauge_redrawn,
-            warning: if entry.after_maintenance.warning_enqueued {
-                WarningSound::Start
-            } else {
-                WarningSound::None
-            },
+            warning: entry.after_maintenance.warning,
             gauge_words: entry.status.gauge_words,
         }))
     }
@@ -98,7 +116,7 @@ struct Cut<'a> {
     protection_drawn: u8,
     drawn_energy: u16,
     shown_energy: u16,
-    gauge_redrawn: bool,
+    gauge_redrawn: GaugePublication,
     warning: WarningSound,
     gauge_words: [u16; GAUGE_WORDS],
 }
@@ -117,7 +135,10 @@ fn project(cut: &Cut<'_>) -> ExpectedCut {
         Observation::quantity("health.warning", i64::from(health.warning)),
         Observation::quantity("appearance.drawing.energy", i64::from(cut.drawn_energy)),
         Observation::quantity("hud.gauge.shown", i64::from(cut.shown_energy)),
-        Observation::quantity("hud.gauge.redrawn", i64::from(cut.gauge_redrawn)),
+        Observation::quantity(
+            "hud.gauge.redrawn",
+            i64::from(cut.gauge_redrawn == GaugePublication::Redrawn),
+        ),
     ];
     let semantic_count = semantics.len();
     let mut fields = semantics.clone();
@@ -158,7 +179,7 @@ pub(in crate::replay) fn actual(
         protection_drawn: output.protection_drawn.get(),
         drawn_energy: owner.drawn_energy(),
         shown_energy: hud.shown.energy,
-        gauge_redrawn: output.gauge_redrawn,
+        gauge_redrawn: GaugePublication::from(output.gauge_redrawn),
         warning: output.warning_sound,
         gauge_words: gauge_words(hud)?,
     })
