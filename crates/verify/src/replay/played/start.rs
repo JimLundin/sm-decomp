@@ -1,5 +1,5 @@
 use super::seed;
-use crate::replay::{ordinary, data_failure, result::Outcome};
+use crate::replay::{data_failure, ordinary, result::Outcome};
 use game::production::played::{self, room_video::EnemyStaging};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

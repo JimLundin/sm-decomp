@@ -2,10 +2,10 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::enum_map;
 use game::production::hud::TilemapFault;
 use hud::{
-    Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, 
-    CountdownPlace, CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudPictures, HudState, Icons,
-    Look, MapCellSet, MapPictures, MiniMapPower,  Pair, Picture, Place, Room,
-    SelectButton, Selectable, Selection, Shown, StockAtStart, Tile,
+    Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, CountdownPlace,
+    CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudPictures, HudState, Icons, Look,
+    MapCellSet, MapPictures, MiniMapPower, Pair, Picture, Place, Room, SelectButton, Selectable,
+    Selection, Shown, StockAtStart, Tile,
 };
 #[cfg(test)]
 use std::path::Path;

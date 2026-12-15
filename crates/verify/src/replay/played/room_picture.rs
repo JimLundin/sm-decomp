@@ -1,4 +1,4 @@
-use super::{Run, appearance, colours, ordinary, movement, open_rows, read_lock, seed_controller};
+use super::{Run, appearance, colours, movement, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::landing_site;
 
 #[test]
