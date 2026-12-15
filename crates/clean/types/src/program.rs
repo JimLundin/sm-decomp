@@ -222,10 +222,9 @@ impl<'p, F: Family> Walk<'p, F> {
 
     fn repeat(&mut self, from: StepIndex, times: Times, at: StepIndex) -> Went {
         self.counter = self.counter.unwrap_or(times).less_one();
-        if self.counter.is_some() {
-            Went::To(from)
-        } else {
-            Went::To(at.next())
+        match self.counter {
+            Some(_) => Went::To(from),
+            None => Went::To(at.next()),
         }
     }
 }

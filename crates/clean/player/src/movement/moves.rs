@@ -298,14 +298,10 @@ impl Samus {
         let (from, reach) = (self.bounds(t), t.rules.wall_reach);
         let tested = t.sideways(from, heading, reach, Probe::NearWall)?;
         self.take_result(&tested);
-        Ok(if tested.stop.is_none() {
-            WallTest::Neither
-        } else if !frame.spin_turned_far {
-            WallTest::Readied
-        } else if frame.pressed.any(JUMP) {
-            WallTest::Kicked
-        } else {
-            WallTest::Neither
+        Ok(match tested.stop {
+            Some(_) if !frame.spin_turned_far => WallTest::Readied,
+            Some(_) if frame.pressed.any(JUMP) => WallTest::Kicked,
+            Some(_) | None => WallTest::Neither,
         })
     }
 

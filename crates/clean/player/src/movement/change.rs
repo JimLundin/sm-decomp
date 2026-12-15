@@ -150,10 +150,9 @@ impl Samus {
         if moved.stop == Some(Stop::Enemy) {
             self.position.x = before.x;
         }
-        Ok(if moved.stop.is_some() {
-            chosen.blocked()
-        } else {
-            chosen
+        Ok(match moved.stop {
+            Some(_) => chosen.blocked(),
+            None => chosen,
         })
     }
 
