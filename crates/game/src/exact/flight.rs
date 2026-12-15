@@ -1,5 +1,5 @@
 use super::plane;
-use crate::state::video::{BgMode, Layer, Layers, Mode7Select, Registers, TileBases, TilemapBase};
+use crate::state::video::{BgMode, Layer, Mode7Select, Registers, TileBases, TilemapBase};
 use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
 
 pub fn write(registers: &mut Registers, report: &FlightReport) {
@@ -18,10 +18,7 @@ pub fn write(registers: &mut Registers, report: &FlightReport) {
     if let Some(bg12) = registers.tile_bases.first_mut() {
         *bg12 = tiles;
     }
-    let mut main = Layers::default();
-    main.insert(Layer::Bg1);
-    main.insert(Layer::Objects);
-    registers.main_screen = main;
+    registers.main_screen = [Layer::Bg1, Layer::Objects].into_iter().collect();
     super::light::write(registers, report.brightness);
     plane::write(registers, report.plane, report.origin);
 }

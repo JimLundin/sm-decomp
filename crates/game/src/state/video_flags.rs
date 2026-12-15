@@ -35,6 +35,17 @@ impl<E> FlagSet<E> {
     }
 }
 
+impl<E: Flag> FromIterator<E> for FlagSet<E> {
+    fn from_iter<T: IntoIterator<Item = E>>(members: T) -> Self {
+        members
+            .into_iter()
+            .fold(Self::default(), |mut flags, member| {
+                flags.insert(member);
+                flags
+            })
+    }
+}
+
 impl<E: Flag> FlagSet<E> {
     #[must_use]
     pub fn contains(&self, member: E) -> bool {
