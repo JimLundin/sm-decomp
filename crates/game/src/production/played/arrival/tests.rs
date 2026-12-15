@@ -33,9 +33,11 @@ fn frame(
     };
     state
         .step(
-            &inputs(types::Buttons::default()),
-            &passing,
-            &hud_frame(),
+            crate::production::played::Frame {
+                inputs: &inputs(types::Buttons::default()),
+                passing: &passing,
+                hud: &hud_frame(),
+            },
             &content(),
             &rules(),
         )
@@ -143,9 +145,11 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     };
     arriving
         .step(
-            &inputs(types::Buttons::default()),
-            &passing,
-            &hud_frame(),
+            crate::production::played::Frame {
+                inputs: &inputs(types::Buttons::default()),
+                passing: &passing,
+                hud: &hud_frame(),
+            },
             &content,
             &rules(),
         )
@@ -201,9 +205,11 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     };
     let step = |state: &mut crate::production::played::State, passing: &Passing| {
         state.step(
-            &inputs(types::Buttons::default()),
-            passing,
-            &hud_frame(),
+            crate::production::played::Frame {
+                inputs: &inputs(types::Buttons::default()),
+                passing,
+                hud: &hud_frame(),
+            },
             &content,
             &rules(),
         )

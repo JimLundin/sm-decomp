@@ -139,8 +139,8 @@ pub struct Samus {
     pub motion: Motion,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Deserialize)]
-#[serde(from = "bool")]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
 pub enum CameraTime {
     #[default]
     Running,
@@ -154,6 +154,12 @@ impl From<bool> for CameraTime {
         } else {
             Self::Running
         }
+    }
+}
+
+impl From<CameraTime> for bool {
+    fn from(time: CameraTime) -> Self {
+        time == CameraTime::Stopped
     }
 }
 

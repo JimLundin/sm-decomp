@@ -9,9 +9,11 @@ use types::Pair;
 fn frame_of_play(state: &mut State, hud: &HudFrame) -> FrameOutputs {
     let outputs = state
         .step(
-            &inputs(types::Buttons::default()),
-            &passing(),
-            hud,
+            crate::production::played::Frame {
+                inputs: &inputs(types::Buttons::default()),
+                passing: &passing(),
+                hud,
+            },
             &content(),
             &rules(),
         )
