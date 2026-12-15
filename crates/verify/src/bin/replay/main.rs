@@ -6,12 +6,13 @@ use std::time::Instant;
 use verify::replay::{
     self, Sources,
     index::{Case, CaseId, CaseKind},
+    played::{Report, Stop, lag_schedule},
     result::CaseResult,
 };
 
 mod catalog;
 
-const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK (END may pass ROW into the rows that continue it)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
+const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK [--lag-schedule TOML | --write-lag-schedule TOML] (END may pass ROW into its continuation rows)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Selection {
@@ -350,6 +351,8 @@ fn played(args: &[String]) -> Result<String, String> {
     let cut = |text: &String| text.parse::<u64>().map_err(|_| USAGE.to_owned());
     let (start, end) = (cut(start)?, cut(end)?);
     let mut sources = Sources::default();
+    let mut schedule = None;
+    let mut census = None;
     let mut remaining = rest;
     while let [flag, value, tail @ ..] = remaining {
         let path = PathBuf::from(value);
@@ -357,6 +360,8 @@ fn played(args: &[String]) -> Result<String, String> {
             "--cache" => sources.cache = path,
             "--rom" => sources.rom = path,
             "--lock" => sources.lock = path,
+            "--lag-schedule" if schedule.is_none() => schedule = Some(path),
+            "--write-lag-schedule" if census.is_none() => census = Some(path),
             _ => return Err(USAGE.to_owned()),
         }
         remaining = tail;
@@ -368,9 +373,52 @@ fn played(args: &[String]) -> Result<String, String> {
     {
         return Err(USAGE.to_owned());
     }
+    if (schedule.is_some() || census.is_some())
+        && (row != lag_schedule::ROW
+            || start != 0
+            || end != lag_schedule::LAST
+            || (schedule.is_some() && census.is_some()))
+    {
+        return Err(USAGE.to_owned());
+    }
+    if let Some(path) = census {
+        let schedule =
+            lag_schedule::census(&sources).map_err(|outcome| format!("lag census: {outcome:?}"))?;
+        let text = schedule
+            .to_toml()
+            .map_err(|outcome| format!("{outcome:?}"))?;
+        std::fs::write(path, &text).map_err(|_| "lag schedule write failed".to_owned())?;
+        return wait_receipt(&schedule, &text);
+    }
+    if let Some(path) = schedule {
+        let text =
+            std::fs::read_to_string(path).map_err(|_| "lag schedule read failed".to_owned())?;
+        let schedule =
+            lag_schedule::Schedule::parse(&text).map_err(|outcome| format!("{outcome:?}"))?;
+        let report = replay::played::play_scheduled(&sources, &schedule)
+            .map_err(|outcome| format!("played: {outcome:?}"))?;
+        let output = played_receipt(&report);
+        if report.stop != Stop::End || report.held != lag_schedule::LAST {
+            return Err(output);
+        }
+        return Ok(format!("{output}{}", wait_receipt(&schedule, &text)?));
+    }
     let report = replay::played::play(&sources, row, start, end)
         .map_err(|outcome| format!("played: {outcome:?}"))?;
+    Ok(played_receipt(&report))
+}
+
+fn wait_receipt(schedule: &lag_schedule::Schedule, text: &str) -> Result<String, String> {
+    let sha256 = verify::lock::Sha256::of(text.as_bytes());
+    let counts = toml::to_string(&schedule.counts())
+        .map_err(|_| "lag schedule receipt encoding failed".to_owned())?;
     Ok(format!(
+        "[declared_recorded_waits]\nschedule_sha256 = \"{sha256}\"\n{counts}"
+    ))
+}
+
+fn played_receipt(report: &Report) -> String {
+    format!(
         "PLAYED_ALONE row={} start={} held={} stop={:?} seed_held={:?} borrowed={:?} masked={:?}\n",
         report.row,
         report.start,
@@ -379,7 +427,7 @@ fn played(args: &[String]) -> Result<String, String> {
         report.seed_held,
         report.borrowed,
         report.masked,
-    ))
+    )
 }
 
 fn main() -> ExitCode {

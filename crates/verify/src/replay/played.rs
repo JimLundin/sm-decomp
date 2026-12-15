@@ -14,6 +14,7 @@ mod health;
 pub(crate) mod hud;
 pub(crate) mod indexed;
 pub(crate) mod intro;
+pub mod lag_schedule;
 mod passage;
 pub(crate) mod platform;
 mod play_time;
@@ -190,6 +191,21 @@ fn lock_root(sources: &Sources) -> Result<&Path, Outcome> {
         .ancestors()
         .nth(3)
         .ok_or_else(|| data_failure(None, "played lock path"))
+}
+
+pub fn play_scheduled(
+    sources: &Sources,
+    schedule: &lag_schedule::Schedule,
+) -> Result<Report, Outcome> {
+    let lock = read_lock(sources)?;
+    let mut rows = open_rows(sources, &lock, lag_schedule::ROW)?;
+    rows.use_lag_schedule(schedule);
+    power_on::play(
+        &mut rows,
+        &sources.rom,
+        lag_schedule::ROW,
+        0..=lag_schedule::LAST,
+    )
 }
 
 pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report, Outcome> {
@@ -549,7 +565,7 @@ impl<'a> Run<'a> {
                 cut,
                 place: (&row, local),
             };
-            let (fields, _, room_progress) = match self.step_with_room_handoff(&turn) {
+            let (fields, outputs, room_progress) = match self.step_with_room_handoff(&turn) {
                 Ok(compared) => compared,
                 Err(outcome) => return Ok((held, Stop::At(at(cut, outcome)))),
             };
@@ -564,6 +580,17 @@ impl<'a> Run<'a> {
             {
                 return Ok((held, Stop::At(at(cut, outcome))));
             }
+            rows.lag_work(
+                cut,
+                &current,
+                lag_schedule::ModelWork::CeresRoom {
+                    vram_transfers_serviced: outputs.serviced_vram.len(),
+                    room_load_requested: outputs.doors.load.is_some(),
+                    contents_steps: outputs.doors.contents.len(),
+                    doors_stepped: outputs.ceres_doors.len(),
+                    vents_live: self.state.station.vents.len(),
+                },
+            );
             matched(self, cut, fields)?;
             held = held.saturating_add(1);
             if cut < end && room_progress.is_some() {
