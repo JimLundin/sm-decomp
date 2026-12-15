@@ -1,7 +1,7 @@
 use super::{Content, Fault, Rules, station};
+use actors::ColourRun;
 use actors::ceres::{
-    CeresRidley, Fight, FlybyRequests, GetawayView, RidleyColours, RidleyPhase, RidleyRun,
-    RidleyTurn,
+    CeresRidley, Fight, FlybyRequests, GetawayView, RidleyPhase, RidleyRun, RidleyTurn,
 };
 use render::Palettes;
 
@@ -56,13 +56,13 @@ pub(super) fn run(
     Ok(run)
 }
 
-pub(super) fn turn(run: &RidleyRun) -> RidleyTurn {
+pub(super) fn turn(run: &RidleyRun, content: &Content) -> RidleyTurn {
     RidleyTurn {
         shake: run.shake,
         touch: run.hit,
         stage: run.getaway.and_then(|getaway| getaway.stage),
         walls: run.backdrop.as_ref().map(station::placed_walls),
-        colours: station::ridley_colours(run),
+        colours: run.colour_runs(&content.ridley, content.ceres_colours.owners),
         flyby: run.getaway.map(|getaway| FlybyRequests {
             push: getaway.push,
             shake: getaway.quake,
@@ -72,19 +72,14 @@ pub(super) fn turn(run: &RidleyRun) -> RidleyTurn {
 }
 
 pub(super) fn show(
-    colours: RidleyColours,
-    run: &RidleyRun,
+    run: &ColourRun,
     content: &Content,
     palette: &mut Palettes,
 ) -> Result<(), Fault> {
-    let owners = content.ceres_colours.owners;
-    for laid in actors::ceres::colours_where(colours, run, &content.ridley, owners) {
-        palette
-            .current
-            .lay(&content.owner_sets, laid.over, &laid.colours)
-            .map_err(|_| Fault::StationActor)?;
-    }
-    Ok(())
+    palette
+        .current
+        .lay(&content.owner_sets, run.over, &run.colours)
+        .map_err(|_| Fault::StationActor)
 }
 
 pub(super) fn flyby_effects(
@@ -119,8 +114,8 @@ pub(super) fn flyby_after_moves(
             },
         );
     }
-    if requests.body_colours {
-        show(RidleyColours::FlybyBody, run, content, palette)?;
+    if let Some(run) = run.flyby_colours(content.ceres_colours.owners) {
+        show(&run, content, palette)?;
     }
     Ok(())
 }

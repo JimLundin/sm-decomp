@@ -7,41 +7,49 @@ use crate::ceres::ridley::RidleyRun;
 use crate::ceres::waking::{BodyColours, EyeColours, RidleyContent};
 use crate::population::exchange::ColourRun;
 
-#[must_use]
-pub fn colours_where(
-    shown: RidleyColours,
-    run: &RidleyRun,
-    content: &RidleyContent,
-    owners: CeresOwners,
-) -> Vec<ColourRun> {
-    let getaway = &content.getaway;
-    let with_backdrop =
-        |owner, colours: &[Colour]| run.backdrop.map(|_| vec![over(owner, colours)]);
-    match shown {
-        RidleyColours::Baby => run
-            .colours
-            .map(|set| vec![over(owners.baby, &content.baby_sets[set].0)]),
-        RidleyColours::Eye => run
-            .eye_colours
-            .map(|eye| vec![over(owners.ridley, &his_colours(BodyColours::BLACK, eye))]),
-        RidleyColours::Body => run.body_colours.map(|body| {
-            let eye = content.eye_steps.last();
-            vec![
-                over(owners.ridley, &his_colours(body, eye)),
-                over(owners.ridley_species, &body.0),
-            ]
-        }),
-        RidleyColours::GetawayBody => with_backdrop(owners.flyby, &getaway.body_colours),
-        RidleyColours::GetawayWalls => with_backdrop(owners.wall_tiles, &getaway.wall_colours),
-        RidleyColours::GetawaySpriteWalls => with_backdrop(owners.doors, &getaway.wall_colours),
-        RidleyColours::FlybyBody => match run.getaway.map(|effects| effects.view) {
-            Some(GetawayView::Flyby { body_colours, .. }) => {
-                Some(vec![over(owners.flyby, &body_colours)])
-            }
-            Some(GetawayView::Room) | None => None,
-        },
+impl RidleyRun {
+    #[must_use]
+    pub fn colour_runs(
+        &self,
+        content: &RidleyContent,
+        owners: CeresOwners,
+    ) -> Vec<(RidleyColours, ColourRun)> {
+        let laid = |set, owner, shades: &[Colour]| (set, over(owner, shades));
+        let mut runs = Vec::new();
+        if let Some(set) = self.colours {
+            let shades = &content.baby_sets[set].0;
+            runs.push(laid(RidleyColours::Baby, owners.baby, shades));
+        }
+        if let Some(eye) = self.eye_colours {
+            let shades = his_colours(BodyColours::BLACK, eye);
+            runs.push(laid(RidleyColours::Eye, owners.ridley, &shades));
+        }
+        if let Some(body) = self.body_colours {
+            let shades = his_colours(body, content.eye_steps.last());
+            runs.extend([
+                laid(RidleyColours::Body, owners.ridley, &shades),
+                laid(RidleyColours::Body, owners.ridley_species, &body.0),
+            ]);
+        }
+        if self.backdrop.is_some() {
+            let body = &content.getaway.body_colours;
+            let walls = &content.getaway.wall_colours;
+            runs.extend([
+                laid(RidleyColours::GetawayBody, owners.flyby, body),
+                laid(RidleyColours::GetawayWalls, owners.wall_tiles, walls),
+                laid(RidleyColours::GetawaySpriteWalls, owners.doors, walls),
+            ]);
+        }
+        runs
     }
-    .unwrap_or_default()
+
+    #[must_use]
+    pub fn flyby_colours(&self, owners: CeresOwners) -> Option<ColourRun> {
+        let GetawayView::Flyby { body_colours, .. } = self.getaway?.view else {
+            return None;
+        };
+        Some(over(owners.flyby, &body_colours))
+    }
 }
 
 fn over(owner: ActorOwner, colours: &[Colour]) -> ColourRun {

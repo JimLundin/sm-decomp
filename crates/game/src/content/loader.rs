@@ -11,7 +11,7 @@ use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::{PlmKind, PlmPopulation};
 use data::room::RoomKey;
-use enum_map::EnumMap;
+use enum_map::{Enum, EnumMap, enum_map};
 use render::{
     ActorOwner, ActorSet, ColourOwner, OwnerSets, RowColours, SeenColours, SpriteSet, TileColours,
     TileSet,
@@ -93,14 +93,29 @@ pub fn loader_content(
     })
 }
 
+#[derive(Clone, Copy, Enum)]
+enum CeresExtraOwner {
+    Ridley,
+    Flyby,
+    WallTiles,
+}
+
+impl CeresExtraOwner {
+    fn number(self) -> ActorOwner {
+        ActorOwner(
+            u16::from(SpriteRow::ROWS)
+                .saturating_add(u16::try_from(self.into_usize()).unwrap_or(u16::MAX)),
+        )
+    }
+}
+
 pub fn owner_sets() -> Result<OwnerSets, ContentFault> {
     let set = |row: SpriteRow| SpriteSet::new(row.get()).ok_or(ContentFault::SpriteRow);
-    let tiles = |row| TileSet::new(row).map(ActorSet::Tile);
-    let past_rows = [
-        Some(ActorSet::Sprite(set(SpriteRow::CERES_DOORS)?)),
-        tiles(FLYBY_TILE_ROW),
-        tiles(GETAWAY_WALLS_TILE_ROW),
-    ];
+    let extra = enum_map! {
+        CeresExtraOwner::Ridley => Some(ActorSet::Sprite(set(SpriteRow::CERES_DOORS)?)),
+        CeresExtraOwner::Flyby => TileSet::new(FLYBY_TILE_ROW).map(ActorSet::Tile),
+        CeresExtraOwner::WallTiles => TileSet::new(GETAWAY_WALLS_TILE_ROW).map(ActorSet::Tile),
+    };
     Ok(OwnerSets {
         beam: set(SpriteRow::BEAM)?,
         suit: set(SpriteRow::SUIT)?,
@@ -108,16 +123,9 @@ pub fn owner_sets() -> Result<OwnerSets, ContentFault> {
         common: set(SpriteRow::COMMON)?,
         actors_by_number: (0..SpriteRow::ROWS)
             .map(|row| SpriteSet::new(row).map(ActorSet::Sprite))
-            .chain(past_rows)
+            .chain(extra.into_array())
             .collect::<Option<_>>()
             .ok_or(ContentFault::SpriteRow)?,
-    })
-}
-
-fn owners_past_rows<const N: usize>() -> [ActorOwner; N] {
-    let first = u16::from(SpriteRow::ROWS);
-    core::array::from_fn(|at| {
-        ActorOwner(first.saturating_add(u16::try_from(at).unwrap_or(u16::MAX)))
     })
 }
 
@@ -130,7 +138,6 @@ fn actor_number(row: SpriteRow) -> ActorOwner {
 }
 
 pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFault> {
-    let [ridley, flyby, wall_tiles] = owners_past_rows();
     Ok(PopulationColourSets {
         doors: EnumMap::from_array([
             SeenColours(actors.ceres_doors.calm),
@@ -144,10 +151,10 @@ pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFau
             doors: actor_number(SpriteRow::CERES_DOORS),
             his_door: actor_number(SpriteRow::RIDLEY_DOOR),
             baby: actor_number(SpriteRow::BABY),
-            ridley,
+            ridley: CeresExtraOwner::Ridley.number(),
             ridley_species: actor_number(SpriteRow::RIDLEY_SECOND),
-            flyby,
-            wall_tiles,
+            flyby: CeresExtraOwner::Flyby.number(),
+            wall_tiles: CeresExtraOwner::WallTiles.number(),
         },
     })
 }

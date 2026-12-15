@@ -161,7 +161,7 @@ decisions = 1
 decisions = 2
 
 ["crates/game/src/production/played/ridley.rs"]
-decisions = 14
+decisions = 13
 
 ["crates/game/src/production/played/ridley_picture.rs"]
 decisions = 23
@@ -215,7 +215,7 @@ decisions = 2
 decisions = 0
 
 ["crates/game/src/production/played/station.rs"]
-decisions = 49
+decisions = 45
 
 ["crates/game/src/production/played/warning.rs"]
 decisions = 12
