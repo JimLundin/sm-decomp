@@ -17,7 +17,7 @@ pub struct LockedHud {
     pub model: hud::HudState,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct HudContent {
     pub rules: Rules,
     pub pictures: HudPictures,

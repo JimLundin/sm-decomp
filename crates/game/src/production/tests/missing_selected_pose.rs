@@ -2,11 +2,12 @@ use super::super::{
     ProductionContent, ProductionFault, Unsupported,
     tests::{empty_world, movement, movement_frame, stimuli},
 };
+use super::{Context, Identity};
 use std::sync::Arc;
 
 #[test]
 fn missing_selected_body_refuses_after_an_actual_pose_transition() {
-    let (mut production, _, _) = movement();
+    let (mut production, mut candidate, rules) = movement();
     let mut control = production.clone();
     let world = empty_world();
     let world = &world;
@@ -32,14 +33,19 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
         }
     );
 
-    let ProductionContent::Systems(content) = &mut Arc::make_mut(&mut production.context).content
-    else {
+    let ProductionContent::Systems(content) = &mut candidate else {
         panic!("movement content");
     };
     let content = content.movement.as_mut().unwrap();
     content.poses.retain(|entry| entry.pose != selected);
     assert!(content.pose(initial).is_some());
     assert!(content.pose(selected).is_none());
+    let identity = Identity::new(&candidate, &rules).unwrap();
+    production.context = Arc::new(Context {
+        content: candidate,
+        rules,
+        identity,
+    });
 
     let before = production.clone();
     let checkpoint = production.save().unwrap();

@@ -3,6 +3,8 @@ use self::played::explosion;
 use self::played::flashback;
 use self::played::intro_rooms;
 use self::played::zebes;
+use crate::exact::checkpoint;
+use crate::exact::checkpoint_identity::{ContentDigest, Identity, RulesDigest};
 use crate::{State, state::owned::OwnedState};
 use std::sync::Arc;
 
@@ -143,6 +145,8 @@ pub enum AdmissionFault {
     Appearance(ClipFault),
     ContentChanged,
     RulesChanged,
+    ContentEncoding,
+    RulesEncoding,
     Checkpoint(canonical::DecodeError),
 }
 
@@ -189,7 +193,7 @@ pub enum SaveFault {
 pub struct SavedProduction {
     state: Vec<u8>,
     selection: Option<Selection>,
-    context: Arc<Context>,
+    identity: Identity,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -214,7 +218,24 @@ impl Production {
         content: ProductionContent,
         rules: ProductionRules,
     ) -> Result<Self, AdmissionFault> {
-        let state = match (seed, &content, &rules) {
+        let state = Self::admit_state(seed, &content, &rules)?;
+        let identity = Identity::new(&content, &rules)?;
+        Ok(Self {
+            state,
+            context: Arc::new(Context {
+                content,
+                rules,
+                identity,
+            }),
+        })
+    }
+
+    fn admit_state(
+        seed: ProductionSeed,
+        content: &ProductionContent,
+        rules: &ProductionRules,
+    ) -> Result<OwnedState, AdmissionFault> {
+        Ok(match (seed, content, rules) {
             (
                 ProductionSeed::Systems(world, selection),
                 ProductionContent::Systems(content),
@@ -257,10 +278,6 @@ impl Production {
                 OwnedState::WeaponsContact(state)
             }
             (seed, content, rules) => entries::admit(seed, content, rules)?,
-        };
-        Ok(Self {
-            state,
-            context: Arc::new(Context { content, rules }),
         })
     }
 
@@ -359,7 +376,7 @@ impl Production {
         mut state: OwnedState,
         input: AdvanceInput<'_>,
     ) -> Result<(OwnedState, ProductionOutputs), ProductionFault> {
-        let Context { content, rules } = self.context.as_ref();
+        let Context { content, rules, .. } = self.context.as_ref();
         let outputs = match (&mut state, content, rules, input) {
             (
                 OwnedState::Systems { world, selection },
@@ -458,12 +475,13 @@ impl Production {
     }
 
     pub fn save(&self) -> Result<SavedProduction, SaveFault> {
-        let (state, selection) = crate::exact::checkpoint::save_state(&self.state)
-            .ok_or_else(|| SaveFault::Unsupported(self.scope()))?;
+        let unsupported = || SaveFault::Unsupported(self.scope());
+        let identity = self.context.identity.ok_or_else(unsupported)?;
+        let (state, selection) = checkpoint::save_state(&self.state).ok_or_else(unsupported)?;
         Ok(SavedProduction {
             state,
             selection,
-            context: Arc::clone(&self.context),
+            identity,
         })
     }
 
@@ -472,15 +490,40 @@ impl Production {
         content: ProductionContent,
         rules: ProductionRules,
     ) -> Result<Self, AdmissionFault> {
-        if saved.context.content != content {
-            return Err(AdmissionFault::ContentChanged);
-        }
-        if saved.context.rules != rules {
-            return Err(AdmissionFault::RulesChanged);
-        }
-        let mut seed =
-            crate::exact::checkpoint::restore_seed(&content, &saved.state, saved.selection)?;
+        saved.identity.check_content(ContentDigest::of(&content)?)?;
+        saved.identity.check_rules(RulesDigest::of(&rules)?)?;
+        let state = Self::restore_state(saved, &content, &rules)?;
+        Ok(Self {
+            state,
+            context: Arc::new(Context {
+                content,
+                rules,
+                identity: Some(saved.identity),
+            }),
+        })
+    }
+
+    pub fn restore_from(&self, saved: &SavedProduction) -> Result<Self, AdmissionFault> {
+        let identity = self
+            .context
+            .identity
+            .ok_or(AdmissionFault::ContentChanged)?;
+        saved.identity.check_content(Some(identity.content))?;
+        saved.identity.check_rules(Some(identity.rules))?;
+        let state = Self::restore_state(saved, &self.context.content, &self.context.rules)?;
+        Ok(Self {
+            state,
+            context: Arc::clone(&self.context),
+        })
+    }
+
+    fn restore_state(
+        saved: &SavedProduction,
+        content: &ProductionContent,
+        rules: &ProductionRules,
+    ) -> Result<OwnedState, AdmissionFault> {
+        let mut seed = checkpoint::restore_seed(content, &saved.state, saved.selection)?;
         scene_mode::restore_owner(&mut seed);
-        Self::admit(seed, content, rules)
+        Self::admit_state(seed, content, rules)
     }
 }

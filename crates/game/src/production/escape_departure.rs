@@ -9,7 +9,7 @@ use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
 use session::mode::{ModeKind, SceneEnd};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     pub shaft: blackout::Content,
     pub raster_opening: [Option<IndirectHdmaStart>; DMA_CHANNELS],

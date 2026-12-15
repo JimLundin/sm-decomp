@@ -5,13 +5,13 @@ use player::appearance::{
     Paces, PulseColours, Suit,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct FigureClip {
     pub figure: Figure,
     pub clip: Clip,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct AppearanceContent {
     figures: Vec<FigureClip>,
     paces: Paces,

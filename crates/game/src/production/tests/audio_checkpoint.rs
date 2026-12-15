@@ -52,6 +52,19 @@ fn admit(state: State, content: ProductionContent) -> Production {
     .unwrap()
 }
 
+#[test]
+fn audio_checkpoint_refuses_playback_rules() {
+    let content = music_content();
+    let saved = admit(fixtures::transport(), content.clone())
+        .save()
+        .unwrap();
+
+    assert_eq!(
+        Production::restore(&saved, content, ProductionRules::Playback),
+        Err(AdmissionFault::RulesChanged)
+    );
+}
+
 fn check_rejected_pitch(
     [state, alternate]: [State; 2],
     content: ProductionContent,

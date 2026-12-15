@@ -12,7 +12,7 @@ pub enum Fault {
     Refused(Inadmissible),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     graph: sound::Content,
     admission: Admission,

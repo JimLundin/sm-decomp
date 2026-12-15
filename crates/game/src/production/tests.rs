@@ -8,26 +8,12 @@ mod audio_checkpoint;
 mod continuation;
 mod entries;
 pub(super) mod fixtures;
+mod intro_checkpoint;
 mod weapons;
 
 pub(super) fn movement() -> (Production, ProductionContent, ProductionRules) {
     let content = ProductionContent::Systems(Box::new(Content {
-        movement: Some(Box::new(
-            MovementContent::new(
-                data::assets::samus::map::MAP
-                    .iter()
-                    .map(|entry| PoseContent {
-                        pose: entry.key,
-                        radius: Pair {
-                            x: Wrapping(5),
-                            y: Wrapping(21),
-                        },
-                        cannon_heading: None,
-                    })
-                    .collect(),
-            )
-            .unwrap(),
-        )),
+        movement: Some(Box::new(movement_content(Wrapping(5)))),
         ..Content::default()
     }));
     let rules = ProductionRules::Systems(Box::default());
@@ -38,6 +24,23 @@ pub(super) fn movement() -> (Production, ProductionContent, ProductionRules) {
     )
     .unwrap();
     (production, content, rules)
+}
+
+fn movement_content(width: types::Px) -> MovementContent {
+    MovementContent::new(
+        data::assets::samus::map::MAP
+            .iter()
+            .map(|entry| PoseContent {
+                pose: entry.key,
+                radius: Pair {
+                    x: width,
+                    y: Wrapping(21),
+                },
+                cannon_heading: None,
+            })
+            .collect(),
+    )
+    .unwrap()
 }
 
 fn movement_seed(samus: player::movement::Samus) -> ProductionSeed {
@@ -256,11 +259,21 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
     let ProductionContent::Systems(content_values) = &mut changed_content else {
         panic!("movement content is a systems context");
     };
-    content_values.movement = None;
+    content_values.movement = Some(Box::new(movement_content(Wrapping(6))));
     let ProductionRules::Systems(rule_values) = &mut changed_rules else {
         panic!("movement rules are a systems context");
     };
     rule_values.camera.extra += Wrapping(1);
+    let different = Production::admit(
+        movement_seed(fixtures::samus()),
+        changed_content.clone(),
+        changed_rules.clone(),
+    )
+    .unwrap();
+    assert_eq!(
+        different.restore_from(&corrupted),
+        Err(AdmissionFault::ContentChanged)
+    );
     assert_eq!(
         Production::restore(&corrupted, changed_content, changed_rules.clone()),
         Err(AdmissionFault::ContentChanged)
@@ -281,10 +294,25 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
 fn restore_accepts_independently_admitted_equal_contexts() {
     let (production, _, _) = movement();
     let (independent, content, rules) = movement();
+    let released = Arc::downgrade(&production.context);
     let saved = production.save().unwrap();
     drop(production);
 
+    assert!(released.upgrade().is_none());
+    assert_eq!(independent.restore_from(&saved), Ok(independent.clone()));
     assert_eq!(Production::restore(&saved, content, rules), Ok(independent));
+}
+
+#[test]
+fn systems_checkpoint_keeps_owner_bytes_and_selection() {
+    let (production, _, _) = movement();
+    let OwnedState::Systems { world, selection } = production.state() else {
+        panic!("movement scope");
+    };
+    let saved = production.save().unwrap();
+
+    assert_eq!(saved.state, canonical::to_bytes(world));
+    assert_eq!(saved.selection, Some(*selection));
 }
 
 #[test]
