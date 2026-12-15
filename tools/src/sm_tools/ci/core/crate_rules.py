@@ -5,7 +5,7 @@ from itertools import takewhile
 from operator import attrgetter
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Container, Iterator, Mapping, Sequence
 lazy from re import Pattern
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -229,17 +229,21 @@ class Kind(Enum):
 
 
 @final
+class EveryCrate:
+    def __contains__(self, _crate: object) -> bool:
+        return True
+
+
+@final
 @record
 class Rule:
     name: str
     kind: Kind
-    crates: FrozenOrderedSet[str] | None
+    crates: Container[str]
     owners: FrozenOrderedSet[str]
 
     def covers(self, path: str) -> bool:
-        return path not in self.owners and (
-            self.crates is None or crate_of(path) in self.crates
-        )
+        return path not in self.owners and crate_of(path) in self.crates
 
 
 NONE: Final = FrozenOrderedSet[str]()
@@ -275,7 +279,12 @@ RULES: Final = FrozenList((
         crates=ADDRESSED,
         owners=NONE,
     ),
-    Rule(name="Colour", kind=Kind.COLOUR, crates=None, owners=COLOUR_OWNERS),
+    Rule(
+        name="Colour",
+        kind=Kind.COLOUR,
+        crates=EveryCrate(),
+        owners=COLOUR_OWNERS,
+    ),
 ))
 
 

@@ -145,6 +145,6 @@ def stream_checks(
         report = reduce(consume, child.stdout or (), Report())
     for key in sorted(report.totals, key=counts):
         _ = sys.stdout.write(
-            f"{key.language} {key.name}: {report.totals[key]} {key.outcome}\n"
+            f"{key.language} {key.name}: {report.totals.get(key, 0)} {key.outcome}\n"
         )
     return child.returncode
