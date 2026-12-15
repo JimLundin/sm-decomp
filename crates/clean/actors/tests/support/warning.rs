@@ -438,10 +438,9 @@ pub fn escape_activation_survives_restore() {
         glow_palettes: &glow_palettes(),
     };
     let mut inputs = WarningInputs {
-        ordinary: true,
+        mode: actors::ceres::WarningTurnMode::Playing,
         finished: actors::ceres::GameFrames(0),
         fade_steps: actors::ceres::FadeSteps::NONE,
-        passage: false,
         language: Language::English,
         foreground: foreground(),
     };

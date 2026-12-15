@@ -138,7 +138,8 @@ pub use waking::{
     RoarWait,
 };
 pub use warning::{
-    CountdownStart, EscapeActivation, WarningEffects, WarningInputs, WarningStroke, step_warning,
+    CountdownStart, EscapeActivation, WarningEffects, WarningInputs, WarningStroke,
+    WarningTurnMode, step_warning,
 };
 pub use warning_picture::{
     PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningColourWrite, WarningContent,
