@@ -93,10 +93,13 @@ impl Tracks<'_> {
     ) -> Result<TrackContent, Refused> {
         let mut targets = Vec::new();
         let first = self.phrase(root, Some(&mut targets), resources)?;
-        let mut phrases = vec![first];
-        for target in targets {
-            phrases.push(self.phrase(target, None, resources)?);
-        }
+        let phrases = core::iter::once(Ok(first))
+            .chain(
+                targets
+                    .into_iter()
+                    .map(|target| self.phrase(target, None, resources)),
+            )
+            .collect::<Result<_, _>>()?;
         Ok(TrackContent { phrases })
     }
 

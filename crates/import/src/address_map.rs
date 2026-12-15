@@ -31,6 +31,10 @@ impl AddressMap {
         self.entries.push((location, address));
     }
 
+    pub(crate) fn extend(&mut self, entries: impl IntoIterator<Item = (Location, RomAddress)>) {
+        self.entries.extend(entries);
+    }
+
     #[must_use]
     pub fn get(&self, location: Location) -> Option<RomAddress> {
         self.entries
