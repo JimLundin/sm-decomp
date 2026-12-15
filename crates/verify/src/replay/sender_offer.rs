@@ -323,7 +323,7 @@ pub(super) fn silent_transport(group: SoundGroup, sender: SenderState) -> State 
         }),
         request_lines: enum_map::EnumMap::from_fn(|_| Request::Absent),
         groups: enum_map::EnumMap::from_fn(|line| GroupState {
-            history: vec![ReleaseMemory::Inactive; parts(line)],
+            history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, parts(line))),
             handled: Request::Absent,
             staged: Request::Absent,
             reply: Request::Absent,
@@ -438,7 +438,7 @@ fn native(
     };
     Ok(Window {
         group: offer.group,
-        offers: vec![request],
+        offers: Vec::from([request]),
         seed: offer.seed.decode(cut)?,
         expected: observations(&fifo.queue, &fifo.progress.decode()?),
     })
@@ -582,7 +582,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         inputs: InputReader::SenderOffer(offers),
         expected: ExpectedReader::SenderOffer(expected),
         actual: ActualReader::SenderOffer(group),
-        schedule: vec![cut],
+        schedule: Vec::from([cut]),
     })
 }
 
@@ -626,16 +626,16 @@ pub(super) const fn cue_tag(cue: CueId) -> u8 {
 
 fn progress_bytes(progress: &SenderProgress) -> Vec<u8> {
     match *progress {
-        SenderProgress::Ready => vec![0],
-        SenderProgress::AwaitCue(cue) => vec![1, cue_tag(cue)],
-        SenderProgress::ClearDelay(turns) => vec![2, turns.get()],
-        SenderProgress::AwaitClear => vec![3],
-        SenderProgress::ResetDelay(turns) => vec![4, turns.get()],
+        SenderProgress::Ready => Vec::from([0]),
+        SenderProgress::AwaitCue(cue) => Vec::from([1, cue_tag(cue)]),
+        SenderProgress::ClearDelay(turns) => Vec::from([2, turns.get()]),
+        SenderProgress::AwaitClear => Vec::from([3]),
+        SenderProgress::ResetDelay(turns) => Vec::from([4, turns.get()]),
     }
 }
 
 pub(super) fn observations(queue: &VecDeque<CueId>, progress: &SenderProgress) -> Vec<Observation> {
-    vec![
+    Vec::from([
         Observation {
             field: "sender.queue".to_owned(),
             bytes: queue.iter().copied().map(cue_tag).collect(),
@@ -644,5 +644,5 @@ pub(super) fn observations(queue: &VecDeque<CueId>, progress: &SenderProgress) -
             field: "sender.progress".to_owned(),
             bytes: progress_bytes(progress),
         },
-    ]
+    ])
 }

@@ -12,7 +12,7 @@ fn write(wram: &mut [u8], at: usize, value: u16) {
 
 #[test]
 fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
-    let mut wram = vec![0; 0x10000];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
     let slot = 0x0F78 + 2 * 0x40;
     for (at, value) in [
         (slot, 0xE13F),
@@ -59,7 +59,7 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
 
 #[test]
 fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
-    let mut wram = vec![0; 0x10000];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
     let slot = 0x0F78 + 2 * 0x40;
     for (at, value) in [
         (slot, 0xE13F),

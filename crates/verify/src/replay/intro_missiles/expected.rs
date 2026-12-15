@@ -144,7 +144,7 @@ impl Expected {
         frame: &FrameRecord,
     ) -> Result<Vec<crate::replay::compare::Observation>, Outcome> {
         let w = |at| word(frame, at);
-        let mut fields = vec![field(
+        let mut fields = Vec::from([field(
             STOCK,
             [
                 w(0x09c6)?,
@@ -152,7 +152,7 @@ impl Expected {
                 u16::from(w(0x0a04)? != 0),
                 w(0x18ac)?,
             ],
-        )];
+        )]);
         fields.extend(self.shots(frame)?);
         Ok(fields)
     }
@@ -170,11 +170,11 @@ impl Expected {
         for offset in (0..36_usize).step_by(2) {
             exhaust.extend(self.puff(frame, offset)?);
         }
-        Ok(vec![
+        Ok(Vec::from([
             field(CLOCK, [w(0x0ccc)?, w(0x0cce)?]),
             field(SLOTS, slots),
             field(EXHAUST, exhaust),
-        ])
+        ]))
     }
 
     fn slot(&self, frame: &FrameRecord, offset: usize) -> Result<Vec<u16>, Outcome> {
@@ -184,7 +184,7 @@ impl Expected {
         let fraction_y = w(0x0ba0)?;
         let at = w(0x0c40)?;
         if at == 0 {
-            return Ok(vec![0, trail, fraction_x, fraction_y]);
+            return Ok(Vec::from([0, trail, fraction_x, fraction_y]));
         }
         let bad = || data_failure(Some(frame.index), "cinematic missile body record");
         let (phase, base) = match w(0x0c18)? {
@@ -201,7 +201,7 @@ impl Expected {
         if w(0x0c04)? != 7 || w(0x0c7c)? != 0x0100 {
             return Err(bad());
         }
-        Ok(vec![
+        Ok(Vec::from([
             phase,
             trail,
             fraction_x,
@@ -221,7 +221,7 @@ impl Expected {
             2,
             0,
             1,
-        ])
+        ]))
     }
 
     fn puff(&self, frame: &FrameRecord, offset: usize) -> Result<Vec<u16>, Outcome> {
@@ -232,7 +232,7 @@ impl Expected {
             return Err(bad());
         }
         if hold == 0 {
-            return Ok(vec![0]);
+            return Ok(Vec::from([0]));
         }
         let x = w(0xd730)?;
         let y = w(0xd778)?;
@@ -244,7 +244,7 @@ impl Expected {
         {
             return Err(bad());
         }
-        Ok(vec![1, x, y, next, hold, art])
+        Ok(Vec::from([1, x, y, next, hold, art]))
     }
 
     fn oam(&self, frame: &FrameRecord) -> Result<Vec<[u16; 4]>, Outcome> {
@@ -331,7 +331,7 @@ fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<[u16; 4]>,
 }
 
 fn impact_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<u16>, Outcome> {
-    let mut pictures = vec![flight];
+    let mut pictures = Vec::from([flight]);
     for number in 0..6_u16 {
         let address = IMPACT.wrapping_add(number.wrapping_mul(8)).wrapping_add(2);
         let picture = rom_word(rom, SPRITES, address)?;

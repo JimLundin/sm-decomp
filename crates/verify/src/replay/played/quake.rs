@@ -103,10 +103,10 @@ pub(super) fn expected(
 ) -> Result<Vec<Observation>, Outcome> {
     let wram = &current.wram;
     let remaining = word(wram, REMAINING)?;
-    let mut fields = vec![
+    let mut fields = Vec::from([
         remaining_observation(remaining),
         phase_observation(word(wram, PHASE)?),
-    ];
+    ]);
     if remaining != 0 {
         fields.push(kind_observation(Some(kind(word(wram, KIND)?)?)));
     }
@@ -197,14 +197,14 @@ fn every_door_asked(wram: &[u8]) -> Result<bool, Outcome> {
 
 pub(super) fn actual(state: &played::State, update: Option<Effects>) -> Vec<Observation> {
     let quake = state.quake;
-    vec![
+    Vec::from([
         remaining_observation(quake.remaining().0),
         phase_observation(quake.phase.0),
         kind_observation(quake.shake.map(|shake| shake.kind)),
         offset_observation("quake.front", update.map(|effects| effects.front)),
         offset_observation("quake.back", update.map(|effects| effects.back)),
         actors_observation(update.map(|effects| effects.actors_asked)),
-    ]
+    ])
 }
 
 fn remaining_observation(remaining: u16) -> Observation {
@@ -229,7 +229,7 @@ fn kind_observation(kind: Option<QuakeKind>) -> Observation {
                 QuakeDirection::Sideways => 1,
                 QuakeDirection::UpAndDown => 2,
             };
-            vec![reach, kind.size.pixels(), direction]
+            Vec::from([reach, kind.size.pixels(), direction])
         })
         .unwrap_or_default();
     Observation {

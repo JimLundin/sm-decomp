@@ -152,7 +152,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         content: production_content,
         rules,
         actual: ActualReader::IntroRooms { missiles },
-        schedule: vec![first, last],
+        schedule: Vec::from([first, last]),
         inputs: InputReader::IntroRooms(Inputs {
             first,
             setup,
@@ -160,7 +160,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         }),
         expected: ExpectedReader::RecordedCuts(CutTape {
             first,
-            values: vec![expected(&pending)?, expected(&done)?],
+            values: Vec::from([expected(&pending)?, expected(&done)?]),
         }),
     })
 }
@@ -323,10 +323,10 @@ fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
 }
 
 fn grid_fields(size: GridSize, cells: impl IntoIterator<Item = (u16, u8)>) -> Vec<Observation> {
-    let mut fields = vec![
+    let mut fields = Vec::from([
         Observation::quantity("intro-room.width", i64::from(size.columns)),
         Observation::quantity("intro-room.height", i64::from(size.rows)),
-    ];
+    ]);
     for (index, (word, mark)) in cells.into_iter().enumerate() {
         fields.push(Observation::quantity(
             format!("intro-room.cell.{index}"),
@@ -482,11 +482,11 @@ pub(super) fn opening_fields(
     let raw = |address| raw_word(wram, address, "intro actor entry");
     let quantity = Observation::quantity;
     let started = raw(0x0a44)? != 0;
-    let mut expected = vec![quantity("intro-actor.started", i64::from(started))];
-    let mut actual = vec![quantity(
+    let mut expected = Vec::from([quantity("intro-actor.started", i64::from(started))]);
+    let mut actual = Vec::from([quantity(
         "intro-actor.started",
         i64::from(actors.rooms.is_some()),
-    )];
+    )]);
     if started {
         expected.push(quantity("intro-actor.protection", i64::from(raw(0x18a8)?)));
         expected.push(quantity("intro-actor.push-hold", i64::from(raw(0x18aa)?)));
@@ -605,11 +605,11 @@ pub(super) fn populated(
     native_room: Option<rooms::Start>,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let quantity = Observation::quantity;
-    let mut expected = vec![quantity(
+    let mut expected = Vec::from([quantity(
         "intro-actor.shown",
         i64::from(native_room.is_some()),
-    )];
-    let mut actual = vec![quantity("intro-actor.shown", i64::from(room.is_some()))];
+    )]);
+    let mut actual = Vec::from([quantity("intro-actor.shown", i64::from(room.is_some()))]);
     if let Some(native_room) = native_room {
         let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
         let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;

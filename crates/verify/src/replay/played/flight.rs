@@ -625,23 +625,24 @@ impl Fields {
     }
 
     fn brightness(&self) -> Vec<Observation> {
-        vec![
+        Vec::from([
             Observation::quantity("flight.brightness.level", self.level),
             Observation::quantity("flight.brightness.blanked", i64::from(self.blanked)),
-        ]
+        ])
     }
 
     fn observations(&self) -> Vec<Observation> {
         fn quantity(field: impl Into<String>, value: i64) -> Observation {
             Observation::quantity(field, value)
         }
-        let mut fields = vec![
+        let [x, y] = self.position;
+        let mut fields = Vec::from([
             quantity("flight.stage", self.stage.map_or(-1, Stage::code)),
             quantity("flight.angle", self.angle),
             quantity("flight.zoom", self.zoom),
-            quantity("flight.position.x", self.position[0]),
-            quantity("flight.position.y", self.position[1]),
-        ];
+            quantity("flight.position.x", x),
+            quantity("flight.position.y", y),
+        ]);
         fields.extend(
             ["a", "b", "c", "d"]
                 .into_iter()
@@ -936,7 +937,7 @@ fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
             },
         }))
     };
-    let mut used = vec![];
+    let mut used = Vec::new();
     let stars = if turned {
         None
     } else {

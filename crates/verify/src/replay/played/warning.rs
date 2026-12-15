@@ -59,7 +59,7 @@ impl Picture {
         let bad = || data_failure(Some(cut), "Ceres warning picture");
         let state = room.station.warning.ok_or_else(bad)?;
         let expected = native::state(current)?;
-        let mut fields = vec![
+        let mut fields = Vec::from([
             phase(expected.phase),
             named("glow", i64::from(expected.glow)),
             named("stage", i64::from(expected.station)),
@@ -70,7 +70,7 @@ impl Picture {
             ),
             named("music", native_music(native::music(previous, current)?)),
             named("stroke", i64::from(native::strokes(previous, current)?)),
-        ];
+        ]);
         self.colours
             .advance(&room.palette, frame.passing.publishes)
             .map_err(|_| bad())?;
@@ -243,7 +243,7 @@ fn warning_activity(
     state: actors::ceres::ceres_warning::WarningState,
     warning: Option<&played::warning::Output>,
 ) -> Result<Vec<Observation>, Outcome> {
-    Ok(vec![
+    Ok(Vec::from([
         phase(model_phase(state.phase)?),
         named("glow", i64::from(state.glow.get())),
         named(
@@ -271,7 +271,7 @@ fn warning_activity(
             "stroke",
             i64::from(matches!(warning, Some(warning) if warning.stroke.is_some())),
         ),
-    ])
+    ]))
 }
 
 fn clock_pieces(image: &[u8], pieces: &[[u8; 5]], count: usize) -> i64 {

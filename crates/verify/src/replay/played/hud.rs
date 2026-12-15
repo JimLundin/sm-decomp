@@ -79,13 +79,13 @@ pub(super) fn countdown(countdown: Countdown) -> Vec<Observation> {
             begun.place.subpixels(),
         ),
     };
-    vec![
+    Vec::from([
         Observation::quantity("hud.countdown.begun", i64::from(begun)),
         Observation::quantity("hud.countdown.time", i64::from(time)),
         Observation::quantity("hud.countdown.age", i64::from(age)),
         Observation::quantity("hud.countdown.x", i64::from(place.x)),
         Observation::quantity("hud.countdown.y", i64::from(place.y)),
-    ]
+    ])
 }
 
 pub(super) fn expiry_expected(wram: &[u8]) -> Result<Observation, Outcome> {

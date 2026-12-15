@@ -123,7 +123,7 @@ struct Cut<'a> {
 
 fn project(cut: &Cut<'_>) -> ExpectedCut {
     let health = cut.health;
-    let semantics = vec![
+    let semantics = Vec::from([
         Observation::quantity("health.protection", i64::from(cut.protection)),
         Observation::quantity("health.energy.whole", i64::from(health.energy_whole)),
         Observation::quantity("health.energy.fraction", i64::from(health.energy_fraction)),
@@ -139,7 +139,7 @@ fn project(cut: &Cut<'_>) -> ExpectedCut {
             "hud.gauge.redrawn",
             i64::from(cut.gauge_redrawn == GaugePublication::Redrawn),
         ),
-    ];
+    ]);
     let semantic_count = semantics.len();
     let mut fields = semantics.clone();
     fields.push(Observation::quantity(

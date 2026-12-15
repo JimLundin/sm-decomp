@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn the_bank_reads_back_the_numbers_it_writes() {
-        let mut wram = vec![0_u8; 0x0800];
+        let mut wram = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
         wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x07, 0]);
         let reply = super::reply(&wram).unwrap();
         assert!(!reply.waiting);
@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn a_shared_track_is_named_in_any_set() {
-        let mut wram = vec![0_u8; 0x0800];
+        let mut wram = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
         wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x03, 0]);
         let reply = super::reply(&wram).unwrap();
         assert_eq!(
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn queued_room_changes_keep_write_order_across_the_ring() {
-        let mut previous = vec![0_u8; 0x0800];
+        let mut previous = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
         previous[0x0639] = 14;
         let mut current = previous.clone();
         current[0x0639] = 6;
@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn the_active_track_keeps_an_unknown_number() {
-        let mut wram = vec![0_u8; 0x0800];
+        let mut wram = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
         wram[super::CURRENT_TRACK] = 0x80;
         let reply = super::reply(&wram).unwrap();
         assert_eq!(
@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn a_number_the_bank_does_not_name_keeps_its_number() {
-        let mut wram = vec![0_u8; 0x0800];
+        let mut wram = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
         wram.splice(0x07f3..0x07f7, [0x2e, 0, 0x09, 0]);
         let reply = super::reply(&wram).unwrap();
         assert_eq!(

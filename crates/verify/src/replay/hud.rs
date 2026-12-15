@@ -460,7 +460,7 @@ pub fn expected(wram: &[u8], _content: &Content) -> Result<Vec<Observation>, Out
 }
 
 pub(super) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = vec![
+    let mut fields = Vec::from([
         Observation {
             field: "hud.grid".to_owned(),
             bytes: crate::source::HUD_TILEMAP
@@ -475,7 +475,7 @@ pub(super) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
                 .map_err(|_| data_failure(None, "HUD raw explored"))?
                 .to_vec(),
         },
-    ];
+    ]);
     let counters = [
         ("energy", 0x0a06),
         ("missiles", 0x0a08),
@@ -545,7 +545,7 @@ pub(super) fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
 
 pub(super) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome> {
     let tiles = tilemap(state).map_err(|_| data_failure(None, "HUD complete tilemap"))?;
-    let mut fields = vec![
+    let mut fields = Vec::from([
         Observation {
             field: "hud.grid".to_owned(),
             bytes: tiles,
@@ -554,7 +554,7 @@ pub(super) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
             field: "hud.explored".to_owned(),
             bytes: explored_bitmap(state),
         },
-    ];
+    ]);
     fields.extend(
         [
             ("energy", state.shown.energy),

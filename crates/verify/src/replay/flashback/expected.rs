@@ -467,7 +467,7 @@ pub(super) fn state(state: &EncounterState) -> Vec<Observation> {
             .values()
             .flat_map(|burst| burst_words(burst.as_ref())),
     );
-    vec![
+    Vec::from([
         Observation::quantity(
             "flashback.pending-start",
             i64::from(state.start == PendingStart::Pending),
@@ -477,7 +477,7 @@ pub(super) fn state(state: &EncounterState) -> Vec<Observation> {
         field("flashback.pair-schedule", pair),
         field("flashback.rings", rings),
         field("flashback.bursts", bursts),
-    ]
+    ])
 }
 
 fn ring_words(ring: Option<&Ring>) -> [u16; 8] {
@@ -538,7 +538,7 @@ pub(super) fn effects(events: Option<Effects>) -> Vec<Observation> {
         Some(FlashContents::Normal(_)) => 2,
     };
     let intro = events.and_then(|event| event.intro);
-    vec![
+    Vec::from([
         Observation::quantity("flashback.turn", i64::from(events.is_some())),
         field("flashback.missile-impact", shot),
         field("flashback.ring-knockback", push),
@@ -551,7 +551,7 @@ pub(super) fn effects(events: Option<Effects>) -> Vec<Observation> {
             "flashback.hide",
             i64::from(intro == Some(FightCue::HideSamus)),
         ),
-    ]
+    ])
 }
 
 pub(super) fn palette(row: Option<[u16; 16]>) -> [Observation; 2] {

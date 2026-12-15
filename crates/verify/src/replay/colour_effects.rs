@@ -137,7 +137,7 @@ pub(super) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, 
 }
 
 fn observations(state: &ColourEffectsState, palette: Vec<u8>) -> Vec<Observation> {
-    vec![
+    Vec::from([
         Observation {
             field: "colour-effects.places".to_owned(),
             bytes: place_words(state),
@@ -146,7 +146,7 @@ fn observations(state: &ColourEffectsState, palette: Vec<u8>) -> Vec<Observation
             field: "colour-effects.palette".to_owned(),
             bytes: palette,
         },
-    ]
+    ])
 }
 
 pub(super) fn expected(wram: &[u8], content: &Zebes) -> Result<Vec<Observation>, Outcome> {

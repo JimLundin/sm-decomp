@@ -104,7 +104,7 @@ fn body_fields(x: u16, y: u16) -> [Observation; 2] {
 }
 
 fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, Outcome> {
-    let mut semantics = vec![phase(movement::getaway(wram)?)];
+    let mut semantics = Vec::from([phase(movement::getaway(wram)?)]);
     semantics.extend(movement::expected(
         wram,
         &[
@@ -164,14 +164,14 @@ fn actual(
     let her = &state.movement;
     let falling = her.vertical.speed.size();
     let speed = her.getaway.downward_speed().unwrap_or(falling);
-    let mut fields = vec![
+    let mut fields = Vec::from([
         phase(her.getaway),
         movement::movement_pose(her.pose),
         Observation::quantity("movement.position.x", i64::from(her.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(her.position.y.0)),
         Observation::quantity("movement.base-speed", i64::from(her.run.speed.0)),
         Observation::quantity("movement.vertical_speed", i64::from(speed.0)),
-    ];
+    ]);
     fields.push(movement::pose_observation(LATEST, her.choices.latest));
     fields.push(older_pose(her.choices.before));
     fields.extend(body_fields(radius.x.0, radius.y.0));

@@ -165,7 +165,7 @@ fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
             content,
             rules,
             actual: ActualReader::NativeSearch(None),
-            schedule: vec![case.end.cut_inclusive],
+            schedule: Vec::from([case.end.cut_inclusive]),
             inputs: InputReader::NativeSearch(Box::new(inputs)),
             expected: ExpectedReader::NativeSearch(expected),
         });

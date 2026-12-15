@@ -588,7 +588,7 @@ fn actual(
     let Some(report) = report else {
         let semantics = brightness(state.intro.brightness);
         let outputs = if part == Part::Flashback {
-            vec![Observation::quantity("intro.frame-finished", 0)]
+            Vec::from([Observation::quantity("intro.frame-finished", 0)])
         } else {
             Vec::new()
         };
@@ -686,7 +686,7 @@ fn count(report: &Frame, event: IntroEvent) -> i64 {
 
 fn lag_observations(part: Part) -> Vec<Observation> {
     if part == Part::Flashback {
-        vec![Observation::quantity("intro.frame-finished", 0)]
+        Vec::from([Observation::quantity("intro.frame-finished", 0)])
     } else {
         Vec::new()
     }
@@ -1115,7 +1115,7 @@ struct Reported {
 
 impl Reported {
     fn observations(self) -> Vec<Observation> {
-        vec![
+        Vec::from([
             Observation::quantity("intro.caret.shown", i64::from(self.caret_shown)),
             Observation::quantity("intro.clicks", self.clicks),
             Observation {
@@ -1123,7 +1123,7 @@ impl Reported {
                 bytes: self.music.into_iter().flat_map(u16::to_le_bytes).collect(),
             },
             Observation::quantity("intro.equipment-returned", i64::from(self.returned)),
-        ]
+        ])
     }
 }
 
@@ -1163,11 +1163,11 @@ fn flashback_outputs(
         (before, state.stage),
         (PageOneWaits, IntoFight) | (PageTwoPending, OutOfFight)
     ) || matches!(before, IntoFight | OutOfFight) && count % 4 == 0;
-    let mut outputs = vec![
+    let mut outputs = Vec::from([
         Observation::quantity("intro.frame-finished", 1),
         event_observation(events),
         Observation::quantity("intro.palette-published", i64::from(publishes)),
-    ];
+    ]);
     if publishes {
         outputs.push(published_palette(colours, PaletteRows::Main));
         if before != IntoFight || word(&began.wram, BOSS_FLASH_TIMER)? == 0 {
@@ -1232,7 +1232,7 @@ const fn dissolve_compared(part: Part, stage: IntroStage) -> bool {
 }
 
 fn brightness(brightness: ScreenLight) -> Vec<Observation> {
-    vec![
+    Vec::from([
         Observation::quantity(
             "intro.brightness.level",
             i64::from(brightness.level().get()),
@@ -1241,7 +1241,7 @@ fn brightness(brightness: ScreenLight) -> Vec<Observation> {
             "intro.brightness.blanked",
             i64::from(matches!(brightness, ScreenLight::Blank(_))),
         ),
-    ]
+    ])
 }
 
 fn place(name: &str, script: Option<(i64, Cursor)>) -> [Observation; 4] {
@@ -1397,7 +1397,7 @@ fn position(place: Option<Pair<Px>>) -> [i64; 2] {
 fn observations(view: &View<'_>) -> Vec<Observation> {
     let state = view.state;
     let quantity = Observation::quantity;
-    let mut fields = vec![
+    let mut fields = Vec::from([
         quantity("intro.stage", stage_code(state.stage)),
         quantity(
             "intro.wait",
@@ -1415,7 +1415,7 @@ fn observations(view: &View<'_>) -> Vec<Observation> {
                 -1
             },
         ),
-    ];
+    ]);
     if view.part != Part::Opening
         && !(view.part == Part::Flashback && state.stage == IntroStage::PageOneWaits)
     {

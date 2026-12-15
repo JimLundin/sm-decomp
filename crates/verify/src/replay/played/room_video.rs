@@ -800,8 +800,8 @@ fn compare_shaft_picture(
                 cut,
                 "room-video.shaft-platform-pending",
                 (
-                    vec![u8::from(matches!(picture, Picture::Prepare))],
-                    vec![u8::from(room.pending_platform().is_some())],
+                    Vec::from([u8::from(matches!(picture, Picture::Prepare))]),
+                    Vec::from([u8::from(room.pending_platform().is_some())]),
                 ),
                 (expected, actual),
             )?;

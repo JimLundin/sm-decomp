@@ -419,7 +419,7 @@ fn project(state: &beam::State) -> Vec<Observation> {
             }
         }
     }
-    vec![
+    Vec::from([
         Observation {
             field: "weapons.state".to_owned(),
             bytes,
@@ -428,5 +428,5 @@ fn project(state: &beam::State) -> Vec<Observation> {
             field: "contact.consumed-markers".to_owned(),
             bytes: markers,
         },
-    ]
+    ])
 }

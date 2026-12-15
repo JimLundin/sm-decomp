@@ -97,10 +97,10 @@ fn observation<T: Serialize>(field: &str, value: &T) -> Result<Observation, Outc
 }
 impl Body {
     fn observations(&self) -> Result<Vec<Observation>, Outcome> {
-        Ok(vec![
+        Ok(Vec::from([
             observation(REACHED, &self.reached)?,
             observation(INSIDE, &self.inside)?,
-        ])
+        ]))
     }
 }
 pub(super) fn actual(value: &player::movement::Outcome) -> Result<Vec<Observation>, Outcome> {

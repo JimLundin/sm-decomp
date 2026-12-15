@@ -615,10 +615,10 @@ const fn roar_figure_code(phase: RidleyPhase) -> (i64, u8) {
 }
 
 pub(super) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Vec<Observation> {
-    let mut fields = vec![Observation::quantity(
+    let mut fields = Vec::from([Observation::quantity(
         "ridley.placed",
         i64::from(ridley.is_some()),
-    )];
+    )]);
     let Some((ridley, seen, tail)) = ridley else {
         return fields;
     };

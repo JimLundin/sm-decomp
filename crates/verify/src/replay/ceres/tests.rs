@@ -6,7 +6,7 @@ fn write(wram: &mut [u8], at: usize, value: u16) {
 }
 
 fn captured_door() -> Vec<u8> {
-    let mut wram = vec![0; 0x20000];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x20000));
     for (at, value) in [
         (0x0F78, 0xE23F),
         (0x0F92, 0xF57C),

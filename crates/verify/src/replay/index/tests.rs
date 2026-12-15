@@ -209,7 +209,7 @@ fn public_recipe_cannot_borrow_undeclared_inputs_or_start_at_its_end() {
     boundary.borrowed.push(super::Borrowed {
         dependency: "control".into(),
         provider: "missing-provider".into(),
-        fields: vec!["invented-input".into()],
+        fields: Vec::from(["invented-input".into()]),
         phase: "before".into(),
         claim: "observed".into(),
     });

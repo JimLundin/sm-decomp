@@ -152,7 +152,7 @@ fn fields(
         field: format!("shaft-actors.{name}"),
         bytes,
     };
-    let mut rotation_bytes = vec![u8::from(rotation.turning), u8::from(rotation.forward)];
+    let mut rotation_bytes = Vec::from([u8::from(rotation.turning), u8::from(rotation.forward)]);
     rotation_bytes.extend(rotation.sample.to_le_bytes());
     rotation_bytes.extend(rotation.hold.to_le_bytes());
     rotation_bytes.extend(rotation.matrix.into_iter().flat_map(i16::to_le_bytes));
@@ -165,16 +165,16 @@ fn fields(
                 .chain(y.to_le_bytes())
         })
         .collect();
-    let mut reach_bytes = vec![u8::from(reach.is_some())];
+    let mut reach_bytes = Vec::from([u8::from(reach.is_some())]);
     reach_bytes.extend(reach.into_iter().flatten().flat_map(u16::to_le_bytes));
-    vec![
-        part(PLACED_PART, vec![u8::from(placement)]),
+    Vec::from([
+        part(PLACED_PART, Vec::from([u8::from(placement)])),
         part("overlay", crate::replay::compare::framed(&overlay)),
         part("mounted-offsets", offsets),
         part("rotation", rotation_bytes),
         part("reach", reach_bytes),
-        part("locked", vec![u8::from(locked)]),
-    ]
+        part("locked", Vec::from([u8::from(locked)])),
+    ])
 }
 
 pub(super) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
