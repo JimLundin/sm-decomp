@@ -33,18 +33,19 @@ pub fn draw(state: &EncounterState, art: &Scene, camera: Pair<Px>) -> SpriteDraw
                 BurstSize::Large => art.large_burst.as_slice(),
             },
         };
-        if let Some(map) = clip.get(usize::from(picture.image.0).wrapping_sub(1)) {
-            let next = draw.pieces.len();
-            draw.place(
-                map,
-                Pair {
-                    x: on_screen(picture.at.x.0, camera.x.0),
-                    y: on_screen(picture.at.y.0, camera.y.0),
-                },
-            );
-            for piece in draw.pieces.iter_mut().skip(next) {
-                piece.look.palette |= picture.palette.0;
-            }
+        let Some(map) = clip.get(usize::from(picture.image.0).wrapping_sub(1)) else {
+            continue;
+        };
+        let next = draw.pieces.len();
+        draw.place(
+            map,
+            Pair {
+                x: on_screen(picture.at.x.0, camera.x.0),
+                y: on_screen(picture.at.y.0, camera.y.0),
+            },
+        );
+        for piece in draw.pieces.iter_mut().skip(next) {
+            piece.look.palette |= picture.palette.0;
         }
     }
     draw

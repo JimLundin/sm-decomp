@@ -10,7 +10,8 @@ impl Screens {
         answers: &impl Answers,
     ) -> Result<(Self, FrameReport), Fault> {
         let rules = context.rules;
-        let active = self.next_owner.unwrap_or_else(|| self.screen.kind());
+        let screen_mode = self.screen.kind();
+        let active = self.next_owner.unwrap_or(screen_mode);
         let stepped = match (self.screen, active) {
             (Screen::Title(state), ModeKind::Title) => title::step(state, work, rules.title)?,
             (Screen::Title(state), ModeKind::FileSelect) => {
@@ -31,10 +32,23 @@ impl Screens {
         };
         let counts = self.counts.after(stepped.finished, stepped.drawn);
         let mode = hand_on(active, stepped.end).unwrap_or(active);
-        let ceres_flight = (mode == ModeKind::FlightToCeres)
-            .then(|| crate::production::played::flight::Journey::start(counts.before_room()));
+        let ceres_flight;
+        let next_owner;
+        if mode == ModeKind::FlightToCeres {
+            ceres_flight = Some(crate::production::played::flight::Journey::start(
+                counts.before_room(),
+            ));
+            next_owner = None;
+        } else {
+            ceres_flight = None;
+            next_owner = if mode == stepped.screen.kind() {
+                None
+            } else {
+                Some(mode)
+            };
+        }
         let screens = Self {
-            next_owner: (mode != stepped.screen.kind() && ceres_flight.is_none()).then_some(mode),
+            next_owner,
             screen: stepped.screen,
             counts,
             oam_dma: self.oam_dma,
