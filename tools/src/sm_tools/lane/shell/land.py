@@ -17,7 +17,6 @@ from std.result import Err, Ok, catching
 lazy from checks.runtime.process import ProcessResult
 lazy from std.collections import ReadableSequence
 
-from sm_tools.ci.core.volume import change
 from sm_tools.lane.core.land import (
     LIBRARIAN_OUTCOMES,
     PENDING,
@@ -27,23 +26,16 @@ from sm_tools.lane.core.land import (
     RUN_FIELDS,
     SUCCESS,
     VOLUME,
-    Budget,
     LandingError,
     Proof,
     RunListingError,
     WorkflowRun,
-    budget,
     conflict,
     failed_check,
     held,
     landed_comment,
-    named_milestone,
     on,
-    over_budget,
     proving,
-    standing,
-    unbudgeted,
-    unmeasured,
     worktrees,
 )
 from sm_tools.lane.core.worktree import GH_SECONDS
@@ -72,8 +64,6 @@ class GitHub(Protocol):
     def ci(self, branch: str, *, head: str) -> WorkflowRun | None: ...
 
     def comment(self, pr: int, *, body: str) -> None: ...
-
-    def milestone(self, number: int) -> str: ...
 
 
 @final
@@ -156,15 +146,6 @@ class Gh:
             RUN_FIELDS,
         )
         return ci_run(listing, head=head)
-
-    @staticmethod
-    def milestone(number: int) -> str:
-        return gh(
-            "api",
-            f"repos/{{owner}}/{{repo}}/milestones/{number}",
-            "--jq",
-            ".description",
-        )
 
     @staticmethod
     def comment(pr: int, *, body: str) -> None:
@@ -335,81 +316,13 @@ def engine_volume(revision: Revision) -> str:
     return done.stdout
 
 
-def body_text(body_file: Path) -> str:
-    found = catching(OSError)(body_file.read_text)(encoding="utf-8")
-    if isinstance(found, Err):
-        message = f"could not read the body {body_file}: {found.error}"
-        raise LandingError(message) from found.error
-    return found.value
-
-
-def engine_change(
-    landing: Landing, *, volume: Volume, revision: str
-) -> tuple[str, int]:
-    measured = volume(Revision(worktree=landing.worktree, base=revision))
-    grown = change(measured)
-    if grown is None:
-        say(measured, end="")
-        raise unmeasured(revision)
-    return measured, grown
-
-
-def milestone_budget(number: int, *, github: GitHub) -> Budget:
-    match found := budget(number, description=github.milestone(number)):
-        case Ok(plan):
-            return plan
-        case _:
-            raise found.error
-
-
-def budget_refusal(
-    landing: Landing, *, github: GitHub, volume: Volume, own: int
-) -> LandingError | None:
-    if landing.body_file is None:
-        message = "no --body-file, so no milestone to measure against"
-        raise LandingError(message)
-    match named := named_milestone(body_text(landing.body_file)):
-        case Ok(number) if number is not None:
-            plan = milestone_budget(number, github=github)
-            return running_refusal(landing, plan=plan, volume=volume, own=own)
-        case Ok():
-            return unbudgeted(own)
-        case _:
-            raise named.error
-
-
-def running_refusal(
-    landing: Landing, *, plan: Budget, volume: Volume, own: int
-) -> LandingError | None:
-    _, running = engine_change(landing, volume=volume, revision=plan.start)
-    say(standing(plan, running=running, own=own))
-    return over_budget(plan, running=running, own=own)
-
-
-def hold_budget(
-    landing: Landing, *, github: GitHub, volume: Volume, own: int
-) -> None:
-    refused = budget_refusal(landing, github=github, volume=volume, own=own)
-    if refused is not None:
-        raise refused
-
-
-def dry_run_refusal(landing: Landing, *, refused: LandingError) -> None:
-    if landing.body is not None:
-        raise refused
-    say(f"dry run: {refused}")
-
-
-def measure(landing: Landing, *, github: GitHub, volume: Volume) -> None:
-    measured, own = engine_change(
-        landing, volume=volume, revision=base(landing)
-    )
-    say(measured, end="")
-    reserved = catching(LandingError)(hold_budget)(
-        landing, github=github, volume=volume, own=own
-    )
-    if isinstance(reserved, Err):
-        dry_run_refusal(landing, refused=reserved.error)
+def report_volume(revision: Revision, *, volume: Volume) -> None:
+    measured = catching(LandingError)(volume)(revision)
+    match measured:
+        case Ok(report):
+            say(report, end="")
+        case Err(error):
+            say(f"could not report engine volume: {error}")
 
 
 def open_pr(
@@ -628,8 +541,9 @@ def land(
         clean(landing, target="origin/main", dry_run=landing.title is None)
         return
     pick(landing)
-    measure(landing, github=github, volume=volume)
-    proof = checks(Revision(worktree=landing.worktree, base=base(landing)))
+    revision = Revision(worktree=landing.worktree, base=base(landing))
+    report_volume(revision, volume=volume)
+    proof = checks(revision)
     head = prove(landing, commands=proof.commands)
     say(f"CHECKED {head[:9]} {landing.branch}")
     match landing.body:

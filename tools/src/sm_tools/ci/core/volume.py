@@ -1,6 +1,4 @@
-import re
 from pathlib import PurePosixPath
-from re import MULTILINE
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -22,7 +20,6 @@ too, in a temporary worktree, and prints each crate's change and the engine's. A
 exits 0 whatever the change. It refuses an scc other than the standards' SCC pin, a set
 without crates/app and a failed command, naming the cause, and exits 1."""
 APP: Final = "crates/app"
-CHANGE: Final = re.compile(r"^engine change ([+-]\d+) since \S+$", MULTILINE)
 CLEAN: Final = "crates/clean/"
 WORKTREE: Final = FrozenList(("git", "worktree", "add", "-q", "--detach"))
 
@@ -137,8 +134,3 @@ def report(
         ))
         + "\n"
     )
-
-
-def change(text: str) -> int | None:
-    found = CHANGE.search(text)
-    return int(found.group(1)) if found else None
