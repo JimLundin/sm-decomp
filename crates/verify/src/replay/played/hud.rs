@@ -26,7 +26,7 @@ pub(crate) fn fresh(bindings: hud::Bindings) -> Held {
         bindings,
         stock_at_start: ::hud::StockAtStart {
             counts: enum_map::EnumMap::default(),
-            equipped: ::hud::Equipped::default(),
+            equipped: types::Set::default(),
         },
         map_collected: false,
     }

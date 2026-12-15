@@ -29,7 +29,7 @@ pub(crate) fn admit(
             [word(ram, 0x07a1)?, word(ram, 0x07a3)?],
             [word(ram, 0x07a5)?, word(ram, 0x07a7)?],
         ),
-        map_collected: hud::map_collected(ram)?,
+        map_collected: hud::map_collected(ram)?.into(),
         stock: hud::stock_at_start(ram)?,
     })
 }

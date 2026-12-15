@@ -112,12 +112,14 @@ impl Actor {
             .selection
             .run_item_controls(
                 decision,
-                Controls {
-                    select: SelectButton::NotPressed,
-                    cancel: CancelButton::NotPressed,
-                    facing: self.samus.movement.pose.facing,
-                },
-                MovedBy::Demo,
+                (
+                    Controls {
+                        select: SelectButton::NotPressed,
+                        cancel: CancelButton::NotPressed,
+                        facing: self.samus.movement.pose.facing,
+                    },
+                    MovedBy::Demo,
+                ),
                 stock,
             )
             .0

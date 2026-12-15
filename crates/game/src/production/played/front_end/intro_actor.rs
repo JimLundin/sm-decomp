@@ -12,10 +12,7 @@ impl TurnOwners<'_> {
     pub(super) fn stock_at_start(&self, items: Set<types::Item>) -> hud::StockAtStart {
         hud::StockAtStart {
             counts: EnumMap::from_fn(|ammo| self.entry.supplies.ammunition[ammo].count),
-            equipped: hud::Equipped {
-                grapple_beam: items[types::Item::GrappleBeam],
-                x_ray_scope: items[types::Item::XRayScope],
-            },
+            equipped: items,
         }
     }
 }

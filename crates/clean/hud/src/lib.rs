@@ -30,17 +30,17 @@ pub use figures::{
 pub use grid::{Grid, Place};
 pub use her_control::MovedBy;
 pub use inputs::{
-    CancelButton, Controls, Dropped, Equipped, FrameCount, FrameInputs, MiniMapInputs, Mute,
-    NewArea, OutOfPlayInputs, Room, SelectButton, StockAtStart,
+    AreaMap, CancelButton, Controls, Dropped, FrameCount, FrameInputs, MiniMapInputs, MiniMapTurn,
+    MiniMapWake, MotherBrainFall, Mute, NewArea, OutOfPlayInputs, Room, SelectButton, StockAtStart,
 };
 pub use map::{HerMap, MapCellSet, MapPictures};
 pub use mini_map::{OpeningPreview, PreviewCell};
-pub use new_file::{NewFileHud, OpeningFrame, UpperRow};
+pub use new_file::{NewFileHud, OpeningFrame, OpeningHud, UpperRow};
 pub use pictures::{HudPictures, Icons};
 pub use render::budget::{Draw, Pieces};
 pub use rules::{Alternation, Boss, Rules};
 pub use state::{HudState, MiniMapPower, Selection, Shown};
-pub use step::FrameOutputs;
+pub use step::{FrameOutputs, HudContent, HudLook};
 pub use tile::{ColourSet, HudGrid, Tile};
 pub use types::item_controls::{
     ItemControlAnswer, ItemControlOutcome, ItemControls, ItemSwitchEligibility,

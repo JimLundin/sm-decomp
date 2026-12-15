@@ -8,6 +8,18 @@ use crate::pictures::HudPictures;
 use crate::rules::Rules;
 use crate::state::{HudState, Selection};
 
+#[derive(Clone, Copy)]
+pub struct HudLook<'a> {
+    pub rules: &'a Rules,
+    pub pictures: &'a HudPictures,
+}
+
+#[derive(Clone, Copy)]
+pub struct HudContent<'a> {
+    pub look: HudLook<'a>,
+    pub map: &'a HerMap,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameOutputs {
     pub selection_after_controls: Selection,
@@ -19,22 +31,19 @@ pub struct FrameOutputs {
 impl HudState {
     pub fn frame_of_play(
         &mut self,
-        rules: &Rules,
-        pictures: &HudPictures,
-        map: &HerMap,
+        content: HudContent<'_>,
         inputs: &FrameInputs,
     ) -> Result<FrameOutputs, UnsupportedFrame> {
         let countdown = self.countdown.play(inputs.countdown, inputs.moved_by)?;
         let (item_control_outcome, switched) = self.selection.run_item_controls(
             ItemControls::Ran,
-            inputs.controls,
-            inputs.moved_by,
+            (inputs.controls, inputs.moved_by),
             inputs.stock_at_start,
         );
         let selection_after_controls = self.selection;
-        self.mini_map_turn(rules, pictures, map, inputs);
+        self.mini_map_turn(content, inputs);
         self.selection.apply_drop(inputs.dropped_before_status_bar);
-        let click = self.draw_status_bar(rules, pictures, inputs);
+        let click = self.draw_status_bar(content.look.rules, content.look.pictures, inputs);
         self.selection.apply_drop(inputs.dropped_after_status_bar);
         Ok(FrameOutputs {
             selection_after_controls,

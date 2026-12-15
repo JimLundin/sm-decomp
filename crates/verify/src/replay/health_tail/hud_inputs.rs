@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use ::hud::{
-    Ammo, CancelButton, Controls, CountdownInputs, Dropped, Equipped, FrameCount, FrameInputs,
-    MiniMapInputs, MovedBy, Room, SelectButton, StockAtStart,
+    Ammo, CancelButton, Controls, CountdownInputs, Dropped, FrameCount, FrameInputs, MiniMapInputs,
+    MovedBy, Room, SelectButton, StockAtStart,
 };
 use enum_map::EnumMap;
 use serde::Deserialize;
@@ -232,10 +232,7 @@ fn inputs(
         frame: FrameCount(frame_count),
         stock_at_start: StockAtStart {
             counts: counts_at_start,
-            equipped: Equipped {
-                grapple_beam: controls.grapple_beam == Possession::Owned,
-                x_ray_scope: controls.x_ray_scope == Possession::Owned,
-            },
+            equipped: enum_map::enum_map! { types::Item::GrappleBeam => controls.grapple_beam == Possession::Owned, types::Item::XRayScope => controls.x_ray_scope == Possession::Owned, _ => false },
         },
         moved_by: MovedBy::Player,
         controls: Controls {
@@ -251,14 +248,14 @@ fn inputs(
             facing: Facing::Left,
         },
         mini_map: MiniMapInputs {
-            runs: map.runs == MiniMapRefresh::Enabled,
-            turned_on: map.events.turned_on == Event::Occurred,
+            runs: (map.runs == MiniMapRefresh::Enabled).into(),
+            turned_on: (map.events.turned_on == Event::Occurred).into(),
             position: pair(map.position),
             room: Room {
                 cell: Pair { x, y },
                 blocks: pair(map.room_blocks),
             },
-            map_collected: map.map_collected == Possession::Owned,
+            map_collected: (map.map_collected == Possession::Owned).into(),
         },
         energy,
         supplies: Supplies {
@@ -277,7 +274,7 @@ fn inputs(
                 Ammo::PowerBombs => stock(power_bombs),
             },
         },
-        mother_brain_falls: map.events.mother_brain_falls == Event::Occurred,
+        mother_brain_falls: (map.events.mother_brain_falls == Event::Occurred).into(),
         collected: None,
         muted_by: None,
         dropped_before_status_bar: dropped(dropped_before),

@@ -31,7 +31,7 @@ pub(in crate::production) fn unproduced(
 ) -> Option<UnproducedInput> {
     if outputs.selection_after_controls != hud::Selection::None {
         Some(UnproducedInput::Drop)
-    } else if stock_at_start.equipped.grapple_beam {
+    } else if stock_at_start.has(hud::Selectable::GrappleBeam) {
         Some(UnproducedInput::GrappleBeam)
     } else {
         None
@@ -57,9 +57,13 @@ impl super::State {
         let mut hud_state = self.hud.clone();
         let outputs = hud_state
             .frame_of_play(
-                &rules.hud,
-                &content.hud,
-                &content.map,
+                hud::HudContent {
+                    look: hud::HudLook {
+                        rules: &rules.hud,
+                        pictures: &content.hud,
+                    },
+                    map: &content.map,
+                },
                 &hud_inputs(hud, self, samus, after_moves, health.energy.whole),
             )
             .map_err(|_| Fault::Hud)?;
@@ -118,8 +122,10 @@ impl super::State {
         rules: &Rules,
     ) {
         self.hud.boss_blanks_the_map(
-            &rules.hud,
-            &content.hud,
+            hud::HudLook {
+                rules: &rules.hud,
+                pictures: &content.hud,
+            },
             ridley::encountered(placing.boss),
             self.passage.map_room.cell,
         );
@@ -128,12 +134,13 @@ impl super::State {
 
 pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'static> {
     OutOfPlayInputs {
-        mini_map_turned_on: report.minimap_on.turns_on(),
+        mini_map_turned_on: report.minimap_on.turns_on().into(),
         new_area: NewArea::SameArea,
         dropped: Dropped::Nothing,
-        doors_draw: PassageDraws {
-            sprites: report.runs[Activity::Drawn],
-            countdown: report.runs[Activity::Timer],
+        doors_draw: match (report.runs[Activity::Timer], report.runs[Activity::Drawn]) {
+            (true, _) => PassageDraws::Countdown,
+            (false, true) => PassageDraws::OtherSprites,
+            (false, false) => PassageDraws::Nothing,
         },
     }
 }
@@ -161,16 +168,16 @@ fn hud_inputs(
             facing: state.samus.movement.pose.facing,
         },
         mini_map: MiniMapInputs {
-            runs: MINI_MAP_RUNS,
-            turned_on: false,
+            runs: hud::MiniMapTurn::Runs,
+            turned_on: hud::MiniMapWake::Unchanged,
             position: Pair {
                 x: after_moves.x.pixel().0,
                 y: after_moves.y.pixel().0,
             },
             room: state.passage.map_room,
-            map_collected: hud.map_collected,
+            map_collected: hud.map_collected.into(),
         },
-        mother_brain_falls: false,
+        mother_brain_falls: hud::MotherBrainFall::NoFall,
         energy,
         supplies: state.progress.inventory.supplies,
         collected: None,

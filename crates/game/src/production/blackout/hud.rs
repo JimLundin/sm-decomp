@@ -23,7 +23,7 @@ pub struct HudContent {
     pub pictures: HudPictures,
     pub map: HerMap,
     pub room: Room,
-    pub map_collected: bool,
+    pub map_collected: hud::AreaMap,
     pub stock: StockAtStart,
 }
 
@@ -44,7 +44,7 @@ impl LockedHud {
                 pictures,
                 map,
                 room,
-                map_collected: frame.map_collected,
+                map_collected: frame.map_collected.into(),
                 stock: frame.stock_at_start,
             },
         )
@@ -70,8 +70,8 @@ impl LockedHud {
                 facing: ordinary.facing,
             },
             mini_map: MiniMapInputs {
-                runs: ordinary.mini_map_runs,
-                turned_on: false,
+                runs: ordinary.mini_map_runs.into(),
+                turned_on: hud::MiniMapWake::Unchanged,
                 position: Pair {
                     x: ordinary.position.x.0,
                     y: ordinary.position.y.0,
@@ -79,7 +79,7 @@ impl LockedHud {
                 room: content.room,
                 map_collected: content.map_collected,
             },
-            mother_brain_falls: false,
+            mother_brain_falls: hud::MotherBrainFall::NoFall,
             energy: bar.energy,
             supplies: bar.supplies,
             collected: None,
@@ -94,7 +94,16 @@ impl LockedHud {
         };
         let out = self
             .model
-            .frame_of_play(&content.rules, &content.pictures, &content.map, &frame)
+            .frame_of_play(
+                hud::HudContent {
+                    look: hud::HudLook {
+                        rules: &content.rules,
+                        pictures: &content.pictures,
+                    },
+                    map: &content.map,
+                },
+                &frame,
+            )
             .map_err(|_| Fault::Timer)?;
         if let Some(input) = crate::production::played::hud::unproduced(content.stock, &out) {
             return Err(Fault::HudInput(input));

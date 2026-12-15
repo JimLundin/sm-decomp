@@ -7,10 +7,10 @@
 use enum_map::enum_map;
 use hud::{
     Ammo, BegunCountdown, CancelButton, ColourSet, Controls, Countdown, CountdownAge,
-    CountdownInputs, CountdownPlace, CountdownRuns, Dropped, Equipped, FinishedFrames, Flip,
-    FrameCount, FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look,
-    MapCellSet, MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, Room, Rules, SelectButton,
-    Selectable, Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft, UnsupportedFrame,
+    CountdownInputs, CountdownPlace, CountdownRuns, Dropped, FinishedFrames, Flip, FrameCount,
+    FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
+    MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, Room, Rules, SelectButton, Selectable,
+    Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft, UnsupportedFrame,
 };
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 use types::{Facing, WholeEnergy};
@@ -160,10 +160,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         frame: FrameCount(17),
         stock_at_start: StockAtStart {
             counts: enum_map! { Ammo::Missiles => 999, Ammo::SuperMissiles => 99, Ammo::PowerBombs => 0 },
-            equipped: Equipped {
-                grapple_beam: true,
-                x_ray_scope: true,
-            },
+            equipped: enum_map::enum_map! { types::Item::GrappleBeam => true, types::Item::XRayScope => true, _ => false },
         },
         moved_by: MovedBy::Player,
         controls: Controls {
@@ -172,16 +169,16 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
             facing: Facing::Left,
         },
         mini_map: MiniMapInputs {
-            runs: true,
-            turned_on: true,
+            runs: hud::MiniMapTurn::Runs,
+            turned_on: hud::MiniMapWake::TurnOn,
             position: Pair { x: 0, y: 0 },
             room: Room {
                 cell: at(32, 30),
                 blocks: Pair { x: 16, y: 16 },
             },
-            map_collected: true,
+            map_collected: hud::AreaMap::Collected,
         },
-        mother_brain_falls: false,
+        mother_brain_falls: hud::MotherBrainFall::NoFall,
         energy: WholeEnergy::new(349).unwrap(),
         supplies: Supplies {
             energy_capacity: WholeEnergy::new(1499).unwrap(),
@@ -207,11 +204,16 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         },
     };
     let rules = Rules::reference();
-    let outputs = control
-        .frame_of_play(&rules, &pictures, &map, &inputs)
-        .unwrap();
+    let content = hud::HudContent {
+        look: hud::HudLook {
+            rules: &rules,
+            pictures: &pictures,
+        },
+        map: &map,
+    };
+    let outputs = control.frame_of_play(content, &inputs).unwrap();
     assert_eq!(
-        restored.frame_of_play(&rules, &pictures, &map, &inputs),
+        restored.frame_of_play(content, &inputs),
         Ok(outputs.clone())
     );
     let super_missiles = Selectable::Ammo(Ammo::SuperMissiles);
@@ -236,8 +238,8 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     inputs.mini_map.room.cell = at(63, 30);
     let restored = &mut restore(restored);
     assert_eq!(
-        restored.frame_of_play(&rules, &pictures, &map, &inputs),
-        control.frame_of_play(&rules, &pictures, &map, &inputs)
+        restored.frame_of_play(content, &inputs),
+        control.frame_of_play(content, &inputs)
     );
     assert_eq!(*restored, control);
 }
@@ -263,7 +265,7 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
         frame: FrameCount(0),
         stock_at_start: StockAtStart {
             counts: enum_map! { Ammo::Missiles => 5, Ammo::SuperMissiles => 5, Ammo::PowerBombs => 5 },
-            equipped: Equipped::default(),
+            equipped: types::Set::default(),
         },
         moved_by: MovedBy::Player,
         controls: Controls {
@@ -272,16 +274,16 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
             facing: Facing::Left,
         },
         mini_map: MiniMapInputs {
-            runs: true,
-            turned_on: true,
+            runs: hud::MiniMapTurn::Runs,
+            turned_on: hud::MiniMapWake::TurnOn,
             position: Pair { x: 0, y: 0 },
             room: Room {
                 cell: at(10, 10),
                 blocks: Pair { x: 16, y: 16 },
             },
-            map_collected: false,
+            map_collected: hud::AreaMap::Uncollected,
         },
-        mother_brain_falls: false,
+        mother_brain_falls: hud::MotherBrainFall::NoFall,
         energy: WholeEnergy::new(7).unwrap(),
         supplies: Supplies {
             energy_capacity: WholeEnergy::new(99).unwrap(),
@@ -307,7 +309,16 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
         },
     };
     assert_eq!(
-        hud.frame_of_play(&Rules::reference(), &pictures(), &map, &inputs),
+        hud.frame_of_play(
+            hud::HudContent {
+                look: hud::HudLook {
+                    rules: &Rules::reference(),
+                    pictures: &pictures()
+                },
+                map: &map
+            },
+            &inputs
+        ),
         Err(UnsupportedFrame::StartWhileOnlyShown)
     );
     assert_eq!(hud, before);

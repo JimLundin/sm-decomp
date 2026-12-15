@@ -55,7 +55,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         scene = exports.scene.clone();
         doors = exports.doors().clone();
         hud.out_of_play(&OutOfPlayInputs {
-            mini_map_turned_on: exports.report.minimap_on.turns_on(),
+            mini_map_turned_on: exports.report.minimap_on.turns_on().into(),
             new_area: NewArea::SameArea,
             dropped: Dropped::Nothing,
             doors_draw: doors_draw(&exports.report),
@@ -269,8 +269,12 @@ fn bits(palette: &render::Palette) -> Vec<u16> {
 }
 
 fn doors_draw(report: &rooms::doors::Report) -> hud::PassageDraws {
-    hud::PassageDraws {
-        sprites: report.runs[rooms::doors::Activity::Drawn],
-        countdown: report.runs[rooms::doors::Activity::Timer],
+    match (
+        report.runs[rooms::doors::Activity::Timer],
+        report.runs[rooms::doors::Activity::Drawn],
+    ) {
+        (true, _) => hud::PassageDraws::Countdown,
+        (false, true) => hud::PassageDraws::OtherSprites,
+        (false, false) => hud::PassageDraws::Nothing,
     }
 }
