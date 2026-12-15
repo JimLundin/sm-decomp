@@ -79,7 +79,10 @@ fn movie_options_parse_without_opening_paths() {
         }
     );
     assert_eq!(request.watch, Some((10, 5)));
-    assert_eq!(request.trace, Some((20, 25, vec![0x808000, 0x818001])));
+    assert_eq!(
+        request.trace,
+        Some((20, 25, Vec::from([0x808000, 0x818001])))
+    );
     assert_eq!(request.cutting, Some((30, PathBuf::from("ladder"))));
     assert_eq!(request.native.len(), 1);
     assert!(!request.memories);
@@ -146,7 +149,7 @@ fn superseded_missing_input_is_replaced_by_the_effective_input() {
         "[[seed]]\nroom_index = 1\nroom = \"1234\"\nmovie_frame = 40\n",
     )
     .unwrap();
-    let values = vec![
+    let values = [
         "rom".to_owned(),
         "pads".to_owned(),
         "--seeds".to_owned(),
@@ -168,24 +171,25 @@ fn superseded_missing_input_is_replaced_by_the_effective_input() {
 
 #[test]
 fn movie_missing_and_malformed_operands_return_errors() {
-    for tail in [
-        vec!["--frames"],
-        vec!["--frames", "no"],
-        vec!["--seeds", "table"],
-        vec!["--native-seeds", "table"],
-        vec!["--from", "state"],
-        vec!["--from", "state", "no"],
-        vec!["--ladder", "0", "dir"],
-        vec!["--ladder", "1"],
-        vec!["--from-ladder"],
-        vec!["--watch", "1"],
-        vec!["--trace", "1", "2"],
-        vec!["--trace", "1", "2", "no"],
-        vec!["--lag-log"],
-        vec!["--unknown"],
-    ] {
-        let mut values = vec!["rom", "pads"];
-        values.extend(tail);
+    let tail_cases: &[&[&str]] = &[
+        &["--frames"],
+        &["--frames", "no"],
+        &["--seeds", "table"],
+        &["--native-seeds", "table"],
+        &["--from", "state"],
+        &["--from", "state", "no"],
+        &["--ladder", "0", "dir"],
+        &["--ladder", "1"],
+        &["--from-ladder"],
+        &["--watch", "1"],
+        &["--trace", "1", "2"],
+        &["--trace", "1", "2", "no"],
+        &["--lag-log"],
+        &["--unknown"],
+    ];
+    for tail in tail_cases {
+        let mut values = Vec::from(["rom", "pads"]);
+        values.extend_from_slice(tail);
         assert!(matches!(
             MovieRequest::parse(&args(&values)),
             Err(RequestError::Invalid(_))
@@ -290,13 +294,14 @@ fn corpus_missing_operands_and_compatibility_are_rejected() {
     ] {
         assert!(CorpusRequest::parse(&args(&["rom", "lock", "data", option])).is_err());
     }
-    for tail in [
-        vec!["--watch-words", "$1ffff"],
-        vec!["--watch-pcs", "$1000000"],
-        vec!["--cache", "dir", "--no-memories"],
-    ] {
-        let mut values = vec!["rom", "lock", "data"];
-        values.extend(tail);
+    let tail_cases: &[&[&str]] = &[
+        &["--watch-words", "$1ffff"],
+        &["--watch-pcs", "$1000000"],
+        &["--cache", "dir", "--no-memories"],
+    ];
+    for tail in tail_cases {
+        let mut values = Vec::from(["rom", "lock", "data"]);
+        values.extend_from_slice(tail);
         assert!(CorpusRequest::parse(&args(&values)).is_err());
     }
 }
@@ -357,7 +362,7 @@ fn a_lag_log_of_another_version_order_or_length_is_refused_without_its_contents(
 
 #[test]
 fn native_save_uses_absolute_movie_step_when_resumed() {
-    let lists = vec![(vec![room_seed(1, 1, 41)], PathBuf::from("native"))];
+    let lists = Vec::from([(Vec::from([room_seed(1, 1, 41)]), PathBuf::from("native"))]);
     assert!(save_due(&lists, None, (40, 100)));
     assert!(!save_due(&lists, None, (0, 100)));
     assert!(!save_due(&lists, None, (41, 100)));

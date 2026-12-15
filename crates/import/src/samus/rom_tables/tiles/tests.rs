@@ -34,7 +34,7 @@ fn a_definition_is_a_long_source_and_two_sizes() {
 
 #[test]
 fn graphics_resolve_within_a_loaded_bank() {
-    let graphics = Graphics::new(vec![(0x9E, vec![1, 2, 3, 4])]);
+    let graphics = Graphics::new(Vec::from([(0x9E, Vec::from([1, 2, 3, 4]))]));
     let at = |offset| GraphicsRef { bank: 0x9E, offset };
     assert_eq!(graphics.bytes(at(0x8001), 2), Some(&[2, 3][..]));
     assert_eq!(graphics.bytes(at(0x8003), 2), None);
@@ -54,10 +54,10 @@ fn graphics_resolve_within_a_loaded_bank() {
 #[test]
 fn the_parts_constructor_keeps_definitions_seven_bytes_apart() {
     let tiles = SamusTiles::new(
-        vec![vec![FrameTiles {
+        Vec::from([Vec::from([FrameTiles {
             top: TileDefinitionId(1),
             bottom: None,
-        }]],
+        }])]),
         vec![TileDefinition::default(); 2],
     );
     assert_eq!(

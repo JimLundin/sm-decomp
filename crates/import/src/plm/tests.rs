@@ -130,7 +130,7 @@ fn the_morph_ball_rooms_plms_decode_as_the_bank_log_says() {
         })
         .collect();
     assert_eq!(decoded.scroll_changes.len(), lists.len());
-    let change = |screen, area| vec![ScrollChange { screen, area }];
+    let change = |screen, area| Vec::from([ScrollChange { screen, area }]);
     assert_eq!(
         lists,
         [

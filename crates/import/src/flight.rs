@@ -245,7 +245,7 @@ fn vortex(read: Reader<'_>) -> Result<VortexProgram, Refused> {
         }
         Frames::new(word).ok_or_else(|| read.refused(Why::Range))
     };
-    Ok(Program(vec![
+    Ok(Program(Vec::from([
         Step::Show {
             shows: VortexLook::First,
             hold: hold(first)?,
@@ -255,7 +255,7 @@ fn vortex(read: Reader<'_>) -> Result<VortexProgram, Refused> {
             hold: hold(second)?,
         },
         Step::Goto(StepIndex(0)),
-    ]))
+    ])))
 }
 
 fn label(read: Reader<'_>) -> Result<LabelProgram, Refused> {

@@ -426,14 +426,14 @@ fn vented(mount: world::VentMount) -> Version {
         door_enemy_tiles: Vec::new(),
         ceres_doors: Vec::new(),
         ceres_ridley: None,
-        ceres_vents: vec![world::CeresVentPlacement {
+        ceres_vents: Vec::from([world::CeresVentPlacement {
             slot: 0,
             mount,
             position: Pair {
                 x: core::num::Wrapping(0),
                 y: core::num::Wrapping(0),
             },
-        }],
+        }]),
         other_actors: Vec::new(),
         setup: RoomSetup::Nothing,
     }
@@ -454,10 +454,10 @@ fn shaft(escape: world::VentMount, ways_in: &[(DoorwayId, DoorRule)]) -> World {
         scrollers: data::room::Scrollers { up: 0, down: 0 },
         item_lighting: world::ItemLighting::Lit,
         doors: Vec::new(),
-        conditional: vec![Conditional {
+        conditional: Vec::from([Conditional {
             condition: world::Condition::PowerBombs,
             version: vented(escape),
-        }],
+        }]),
         default: vented(world::VentMount::Facing(world::VentFacing::Up)),
     };
     let doorway = |&(id, rule): &(DoorwayId, DoorRule)| Doorway {
@@ -474,7 +474,7 @@ fn shaft(escape: world::VentMount, ways_in: &[(DoorwayId, DoorRule)]) -> World {
         },
         rule,
     };
-    World::new(vec![room], ways_in.iter().map(doorway).collect()).unwrap()
+    World::new(Vec::from([room]), ways_in.iter().map(doorway).collect()).unwrap()
 }
 
 fn starts_by(door: Option<u16>) -> data::assets::start::Starts {
@@ -483,13 +483,13 @@ fn starts_by(door: Option<u16>) -> data::assets::start::Starts {
         number: 0,
     };
     data::assets::start::Starts {
-        places: vec![data::assets::start::StartPlace {
+        places: Vec::from([data::assets::start::StartPlace {
             key,
             room: RoomKey::from_room_pointer(0xdf45),
             doorway: door.map(data::room::DoorKey::from_door_pointer),
             view: (0, 0),
             her: (0x80, 0x48),
-        }],
+        }]),
         named: Vec::new(),
     }
 }

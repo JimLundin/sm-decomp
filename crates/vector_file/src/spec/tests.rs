@@ -41,29 +41,29 @@ A section: its heading has no kind line.
 
 #[test]
 fn an_entry_is_a_heading_with_a_kind_line() {
-    let expected = vec![
+    let expected = Vec::from([
         Entry {
             id: "DoorOpens".into(),
             summary: "The door opens when she shoots it, and stays open.".into(),
-            kinds: vec![Kind::Mechanic],
+            kinds: Vec::from([Kind::Mechanic]),
             switch: Switch::Fixed,
             checked: Checked::ByVectors,
         },
         Entry {
             id: "LateFrame".into(),
             summary: "The frame after a load is late.".into(),
-            kinds: vec![Kind::Mechanic, Kind::Quirk],
+            kinds: Vec::from([Kind::Mechanic, Kind::Quirk]),
             switch: Switch::Parameter,
             checked: Checked::OriginalOnly,
         },
         Entry {
             id: "SoundCue".into(),
             summary: "A cue plays.".into(),
-            kinds: vec![Kind::Timing, Kind::Output],
+            kinds: Vec::from([Kind::Timing, Kind::Output]),
             switch: Switch::Fixed,
             checked: Checked::ByVectors,
         },
-    ];
+    ]);
     assert_eq!(entries(SPEC), Ok(expected));
 }
 
@@ -144,11 +144,11 @@ fn the_entries_of_every_array_of_tables_are_cited() {
     "#;
     assert_eq!(
         cited(vectors),
-        Ok(vec![
+        Ok(Vec::from([
             "DoorOpens".into(),
             "LateFrame".into(),
             "SoundCue".into()
-        ])
+        ]))
     );
 }
 

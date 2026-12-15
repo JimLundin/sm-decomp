@@ -43,10 +43,10 @@ const PLAIN: Dress = Dress {
 fn a_turn_without_a_sprite_of_its_own_shows_its_nearest() {
     let air = Action::Turning(Turn::Fall);
     let ground = Action::Turning(Turn::Ground);
-    let assets = assets(vec![
+    let assets = assets(Vec::from([
         asset(key(Body::Upright, air, Aim::Down), Worn::Always),
         asset(key(Body::Crouched, ground, Aim::DownForward), Worn::Always),
-    ]);
+    ]));
     let shown = |key| assets.clip(key, PLAIN).map(|asset| asset.key);
     assert_eq!(
         shown(key(Body::Upright, air, Aim::DownForward)),
@@ -62,10 +62,10 @@ fn a_turn_without_a_sprite_of_its_own_shows_its_nearest() {
 #[test]
 fn the_dress_picks_between_the_sprites_of_one_pose() {
     let spin = key(Body::Upright, Action::Spinning, Aim::Forward);
-    let assets = assets(vec![
+    let assets = assets(Vec::from([
         asset(spin, Worn::Spin(SpinSprite::Plain)),
         asset(spin, Worn::Spin(SpinSprite::ScrewAttack)),
-    ]);
+    ]));
     let screw = Dress {
         spin: SpinSprite::ScrewAttack,
         ..PLAIN

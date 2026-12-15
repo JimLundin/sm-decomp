@@ -105,10 +105,10 @@ fn the_species_map_gives_dense_ids_in_load_order() {
         Some((SpeciesId(1), Behaviour::Elevator))
     );
     assert_eq!(map.get(SpeciesKey(0x1234)), None);
-    let repeated = vec![
+    let repeated = Vec::from([
         (SpeciesKey::ELEVATOR, Behaviour::Elevator),
         (SpeciesKey::ELEVATOR, Behaviour::Elevator),
-    ];
+    ]);
     assert_eq!(SpeciesMap::new(repeated), None);
 }
 

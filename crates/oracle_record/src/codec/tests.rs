@@ -33,16 +33,16 @@ fn sample() -> FrameRecord {
             dma: [[9; 11]; 8],
             ..PpuRegisters::default()
         },
-        apu_log: vec![ApuAccess {
+        apu_log: Vec::from([ApuAccess {
             kind: ApuAccessKind::CpuWrite,
             port: 1,
             value: 0x2A,
-        }],
-        hits: vec![Hit {
+        }]),
+        hits: Vec::from([Hit {
             pc: 0x84_88F3,
             beam: Beam { v: 1, h: 2 },
             peek: [1, 2, 3, 4],
-        }],
+        }]),
     }
 }
 
