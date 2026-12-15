@@ -13,11 +13,7 @@ pub struct Digit(u8);
 impl Digit {
     #[must_use]
     pub fn new(value: u8) -> Option<Self> {
-        if usize::from(value) < DIGITS {
-            Some(Self(value))
-        } else {
-            None
-        }
+        (usize::from(value) < DIGITS).then_some(Self(value))
     }
 
     #[must_use]
