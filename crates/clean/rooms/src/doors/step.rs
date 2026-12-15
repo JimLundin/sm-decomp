@@ -21,15 +21,16 @@ impl Doors {
     #[must_use]
     pub fn step(self, scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
         match self {
-            Self::Play => {
-                let mut doors = Self::Play;
-                if let Some(door) = inputs.play.door_gone_through() {
-                    doors = Self::Passing(Passage::through(door));
-                }
-                Exports::of_step(doors, scene, Report::play(), None)
-            }
+            Self::Play => Exports::of_step(Self::from_play(inputs), scene, Report::play(), None),
             Self::Passing(passage) => passage.step(scene, inputs, rules),
         }
+    }
+
+    fn from_play(inputs: &Inputs) -> Self {
+        let Some(door) = inputs.play.door_gone_through() else {
+            return Self::Play;
+        };
+        Self::Passing(Passage::through(door))
     }
 }
 
@@ -126,11 +127,7 @@ impl Passage {
             }),
             Phase::Darkening(t) => {
                 fade(&mut scene.palettes, t, steps);
-                Some(
-                    t.next(steps)
-                        .map(Phase::Darkening)
-                        .unwrap_or(Phase::Squaring),
-                )
+                Some(darkened_phase(t, steps))
             }
             Phase::Squaring => Some(self.square(&mut scene.camera, inputs.doorway, report)),
             Phase::BeforeTheSlide(n) => Some(self.before_the_slide(n, (scene, report), rules)),
@@ -287,6 +284,13 @@ fn music(started: ArrivalMusic, her: &mut Position, inputs: &Inputs, report: &mu
             started: ArrivalMusic::Started,
         }
     }
+}
+
+fn darkened_phase(t: FadeTime, steps: u8) -> Phase {
+    let Some(next) = t.next(steps) else {
+        return Phase::Squaring;
+    };
+    Phase::Darkening(next)
 }
 
 fn brighten(t: FadeTime, palettes: &mut Palettes, report: &mut Report, steps: u8) -> Option<Phase> {

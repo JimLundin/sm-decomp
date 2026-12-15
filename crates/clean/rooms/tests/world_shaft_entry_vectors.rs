@@ -104,7 +104,7 @@ impl Lines {
 #[serde(deny_unknown_fields)]
 struct ViewRecord {
     hud_lines: Lines,
-    enabled: bool,
+    enabled: rooms::shaft_entry::state::AffineView,
     room_mode: ScreenMode,
     hud_mode: ScreenMode,
     matrix: [i16; 4],
@@ -204,9 +204,22 @@ impl CellRecord {
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 struct DoorRecord {
-    placement: bool,
+    placement: PlacementPresence,
     haze: Option<HazeRecord>,
     cells: Vec<CellRecord>,
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(from = "bool")]
+enum PlacementPresence {
+    Absent,
+    Present,
+}
+
+impl From<bool> for PlacementPresence {
+    fn from(placed: bool) -> Self {
+        if placed { Self::Present } else { Self::Absent }
+    }
 }
 
 const COLUMNS: u8 = 16;
@@ -274,7 +287,7 @@ fn run_view(vector: &Vector) {
 fn run_door(vector: &Vector) {
     let (before, after) = (vector.before.as_door(), vector.after.as_door());
     let mut grid = grid_of(&before.cells);
-    let mut placement = if before.placement {
+    let mut placement = if before.placement == PlacementPresence::Present {
         DoorPlacement::Pending(cell(before.cells[0].at))
     } else {
         DoorPlacement::Absent
@@ -311,7 +324,7 @@ fn run_door(vector: &Vector) {
     assert_eq!(grid, grid_of(&after.cells), "{} cells", vector.id);
     assert_eq!(
         matches!(placement, DoorPlacement::Pending(_)),
-        after.placement,
+        after.placement == PlacementPresence::Present,
         "{} placement",
         vector.id
     );
@@ -352,7 +365,7 @@ struct Observation {
     room_mode: Option<ScreenMode>,
     #[serde(rename = "ppu_mode")]
     _ppu_mode: ScreenMode,
-    enabled: bool,
+    enabled: rooms::shaft_entry::state::AffineView,
     hud_lines: Lines,
     requested_matrix: [i16; 4],
     requested_pivot: [u16; 2],
@@ -398,13 +411,25 @@ impl ShaftInTheGetaway {
     }
 }
 
+fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> (RoomView, DoorPlacement) {
+    let view = after_door_setup(
+        affine_off(split_ended(view)),
+        DoorRule::ToCeresElevatorShaft,
+    );
+    let setup = start_room_setup(ShaftVersion::Escape, CLOSING_PLACEMENT_TOP, grid);
+    let Some(RoomSetup::Sealed(placement)) = setup else {
+        panic!("the escape version seals the door");
+    };
+    (view, placement)
+}
+
 #[test]
 fn every_observation_holds() {
     let file = file();
     let mut shaft = ShaftInTheGetaway::new();
     let mut view = RoomView {
         mode: ScreenMode::Tiled,
-        affine: false,
+        affine: rooms::shaft_entry::state::AffineView::Off,
         transform: ShaftView {
             pivot: pivot([0, 0]),
             matrix: [7, 7, 7, 7],
@@ -422,14 +447,7 @@ fn every_observation_holds() {
     for record in &file.observation {
         match record.id.as_str() {
             "R-entry-setup" => {
-                view = affine_off(split_ended(view));
-                view = after_door_setup(view, DoorRule::ToCeresElevatorShaft);
-                let setup =
-                    start_room_setup(ShaftVersion::Escape, CLOSING_PLACEMENT_TOP, &mut shaft.grid);
-                let Some(RoomSetup::Sealed(next)) = setup else {
-                    panic!("the escape version seals the door");
-                };
-                placement = next;
+                (view, placement) = enter_shaft(view, &mut shaft.grid);
                 haze = HazeRecord::Placed;
             }
             "R-placement-retired" => placement = block_script_turn(placement),

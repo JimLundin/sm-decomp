@@ -153,7 +153,7 @@ impl HazeRecord {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ViewRecord {
-    affine: bool,
+    affine: rooms::shaft_entry::state::AffineView,
     split: String,
 }
 
@@ -170,7 +170,20 @@ enum ScreensRecord {
 struct CameraRecord {
     size: [usize; 2],
     heights: [u16; 2],
-    built: bool,
+    built: ExpectedCameraBuild,
+}
+
+#[derive(Deserialize, PartialEq, Eq)]
+#[serde(from = "bool")]
+enum ExpectedCameraBuild {
+    Prior,
+    Built,
+}
+
+impl From<bool> for ExpectedCameraBuild {
+    fn from(built: bool) -> Self {
+        if built { Self::Built } else { Self::Prior }
+    }
 }
 
 #[derive(Deserialize)]
@@ -1573,8 +1586,12 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
     if let Some(view) = &after.view {
         found.check(
             "view",
-            format!("{} {}", view.affine, view.split),
-            format!("{} {}", play.view.affine, split_name(play.view.split)),
+            format!("{} {}", bool::from(view.affine), view.split),
+            format!(
+                "{} {}",
+                bool::from(play.view.affine),
+                split_name(play.view.split)
+            ),
         );
     }
     if let Some(expected) = &after.cells {
@@ -1621,7 +1638,11 @@ fn check_layout(after: &After, outcome: &Outcome, content: &LoaderContent, found
             },
         );
         let built = destination(outcome).is_some();
-        found.check("camera built", camera.built.to_string(), built.to_string());
+        found.check(
+            "camera built",
+            (camera.built == ExpectedCameraBuild::Built).to_string(),
+            built.to_string(),
+        );
     }
 }
 

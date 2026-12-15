@@ -49,7 +49,7 @@ fn each_cell(grid: &RoomCells) -> impl Iterator<Item = (Cell, &RoomCell)> {
 
 fn is_door_cell(Pair { x, y }: Cell) -> bool {
     let top = CLOSING_PLACEMENT_TOP;
-    x == top.x && y.checked_sub(top.y).is_some_and(|down| down < DOOR_CELLS)
+    x == top.x && matches!(y.checked_sub(top.y), Some(down) if down < DOOR_CELLS)
 }
 
 #[test]

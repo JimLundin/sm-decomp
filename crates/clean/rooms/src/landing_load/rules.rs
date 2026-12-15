@@ -69,8 +69,8 @@ impl Rules {
                 object_sizes: LANDED_OBJECTS,
                 primary: set_of([Layer::Bg1, Layer::Bg2, Layer::Bg3, Layer::Objects]),
                 secondary: set_of([]),
-                windows: false,
-                blending: false,
+                windows: crate::landing_load::WindowMask::Clear,
+                blending: crate::landing_load::ColourBlending::Off,
                 scanning: Scanning::Noninterlaced,
                 mosaic: Mosaic {
                     size: MosaicSize::NONE,

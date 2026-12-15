@@ -1,9 +1,9 @@
 use std::num::Wrapping;
 
-use crate::doors::{DoorRule, Report};
+use crate::doors::{DoorRule, PassageLineEffects, Report};
 use crate::shaft_entry::state::{
-    HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed, ScreenLines, ScreenMode,
-    ViewSplit,
+    AffineView, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed, ScreenLines,
+    ScreenMode, ViewSplit,
 };
 use types::ceres_shaft::ShaftView;
 use types::{Pair, Px};
@@ -23,7 +23,7 @@ pub const IDENTITY: [i16; 4] = [UNIT, 0, 0, UNIT];
 
 pub const SHAFT_ENTRY_VIEW: RoomView = RoomView {
     mode: ScreenMode::Affine,
-    affine: true,
+    affine: AffineView::On,
     transform: ShaftView {
         pivot: SHAFT_PIVOT,
         matrix: IDENTITY,
@@ -46,7 +46,7 @@ pub const fn split_ended(view: RoomView) -> RoomView {
 
 #[must_use]
 pub const fn after_passage_cut(view: RoomView, report: &Report) -> RoomView {
-    if matches!(report.lines_end, crate::doors::PassageLineEffects::End) {
+    if matches!(report.lines_end, PassageLineEffects::End) {
         split_ended(view)
     } else {
         view
@@ -56,7 +56,7 @@ pub const fn after_passage_cut(view: RoomView, report: &Report) -> RoomView {
 #[must_use]
 pub const fn affine_off(view: RoomView) -> RoomView {
     RoomView {
-        affine: false,
+        affine: AffineView::Off,
         ..view
     }
 }
@@ -66,7 +66,7 @@ pub const fn after_door_setup(view: RoomView, rule: DoorRule) -> RoomView {
     match rule {
         DoorRule::ToCeresElevatorShaft => SHAFT_ENTRY_VIEW,
         DoorRule::FromCeresElevatorShaft => RoomView {
-            affine: false,
+            affine: AffineView::Off,
             mode: ScreenMode::Tiled,
             ..view
         },

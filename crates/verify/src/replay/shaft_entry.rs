@@ -113,7 +113,7 @@ pub(crate) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
                 } else {
                     ScreenMode::Tiled
                 },
-                affine: view.affine != 0,
+                affine: (view.affine != 0).into(),
                 transform: ShaftView {
                     pivot: Pair {
                         x: Wrapping(view.transform.centre[0].cast_unsigned()),

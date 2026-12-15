@@ -252,7 +252,7 @@ impl State {
                 Some(AreaMaps {
                     active: ExploredMap {
                         cells: landing_load::cells(&explored.explored)?,
-                        available: explored.available,
+                        available: explored.available.into(),
                     },
                     crateria: begun.crateria,
                 })
@@ -378,7 +378,7 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
         } else {
             ModelMap {
                 explored: BTreeSet::new(),
-                available: false,
+                available: rooms::landing_load::MapAvailability::Unmapped,
             }
         }
     })
@@ -387,7 +387,7 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
 fn explored(map: &ExploredMap) -> ModelMap {
     ModelMap {
         explored: landing_load::squares(&map.cells),
-        available: map.available,
+        available: map.available.into(),
     }
 }
 
