@@ -179,11 +179,16 @@ pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
         },
         room,
         map: capture.live_map,
-        mini_map_runs: matches!(
+        mini_map_turn: matches!(
             word(ram, 0x0a44)?,
             0xe725 | 0xe7f5 | 0xe86a | 0xe8dc | 0xe8ec | 0xe8aa
-        ),
-        mini_map_off: word(ram, 0x05f7)? != 0,
+        )
+        .into(),
+        mini_map_power: if word(ram, 0x05f7)? == 0 {
+            ::hud::MiniMapPower::On
+        } else {
+            ::hud::MiniMapPower::Off
+        },
     })
 }
 

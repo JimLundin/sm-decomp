@@ -343,6 +343,7 @@ name = "scenes"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "hud",
  "render",
  "rooms",
  "serde",

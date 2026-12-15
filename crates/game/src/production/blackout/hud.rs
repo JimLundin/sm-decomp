@@ -70,7 +70,7 @@ impl LockedHud {
                 facing: ordinary.facing,
             },
             mini_map: MiniMapInputs {
-                runs: ordinary.mini_map_runs.into(),
+                runs: ordinary.mini_map_turn,
                 turned_on: hud::MiniMapWake::Unchanged,
                 position: Pair {
                     x: ordinary.position.x.0,

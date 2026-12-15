@@ -216,8 +216,8 @@ fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
         },
         room: RoomName(given.room.as_deref().unwrap_or("Invented").to_owned()),
         map: ExploredCells::zeroed(),
-        mini_map_runs: false,
-        mini_map_off: false,
+        mini_map_turn: hud::MiniMapTurn::Held,
+        mini_map_power: hud::MiniMapPower::On,
     }
 }
 
