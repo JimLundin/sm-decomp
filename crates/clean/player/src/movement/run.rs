@@ -25,6 +25,18 @@ pub enum Stride {
     SpeedAndDash,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RunButtonDash {
+    Unchanged,
+    Gained,
+}
+
+#[derive(Clone, Copy)]
+enum SpeedGain {
+    WithinLimit,
+    Capped,
+}
+
 pub fn running_with_run_held(gait: Gait, pad: Buttons) -> bool {
     gait == Gait::Running && pad.any(RUN)
 }
@@ -104,11 +116,12 @@ impl Run {
         }
     }
 
-    pub(crate) fn dash_for_moves(&mut self, moves: Moves, t: &Tick<impl World>) {
+    pub(crate) fn dash_for_moves(&mut self, moves: Moves, t: &Tick<impl World>) -> RunButtonDash {
         match moves {
-            Moves::Build(gait, _) if running_with_run_held(gait, t.frame.pad) => {
+            Moves::Build(run) if running_with_run_held(run.gait, t.frame.pad) => {
                 self.dashing = Dashing::On;
                 self.grow_dash(t.rules.dash_cap.of(&t.frame.items), t.rules);
+                return RunButtonDash::Gained;
             }
             Moves::Build(..) | Moves::Leap => self.lose_dash(),
             Moves::HaltsAfterDash
@@ -118,19 +131,20 @@ impl Run {
             | Moves::Pushed(_)
             | Moves::DropsInPlace => {}
         }
+        RunButtonDash::Unchanged
     }
 
     pub(crate) fn stride(
         &mut self,
         moves: Moves,
-        facing: Facing,
-        falls: bool,
+        here: &super::samus::Samus,
         t: &Tick<impl World>,
     ) -> Stride {
+        let facing = here.pose.facing;
         match moves {
-            Moves::Build(gait, drift) => self.drift(gait, drift, facing, t),
+            Moves::Build(run) => self.drift(run, facing, t),
             Moves::Rest if self.carry == Carry::CarriesOn => self.brake(Drift::Ground, facing, t),
-            Moves::Rest if falls => Stride::DashAlone,
+            Moves::Rest if here.vertical.has_motion() => Stride::DashAlone,
             Moves::Rest | Moves::HaltsAfterDash => Stride::DashThenHalt,
             Moves::TakeOff => {
                 self.lose_dash();
@@ -165,7 +179,13 @@ impl Run {
         }
     }
 
-    fn drift(&mut self, gait: Gait, drift: Drift, facing: Facing, t: &Tick<impl World>) -> Stride {
+    fn drift(
+        &mut self,
+        running: super::rows::BuildSpeed,
+        facing: Facing,
+        t: &Tick<impl World>,
+    ) -> Stride {
+        let super::rows::BuildSpeed { gait, drift } = running;
         let (r, pad) = (t.rules, t.frame.pad);
         let (ahead, carries) = (Side::of(facing), self.carry == Carry::CarriesOn);
         if carries && (drift == Drift::Ground || self.way != ahead && drift != Drift::WallJump) {
@@ -189,8 +209,13 @@ impl Run {
         Stride::SpeedAndDash
     }
 
-    const fn spin_drift(&mut self, topped: bool, facing: Facing, t: &Tick<impl World>) -> Stride {
-        if topped || seen(t.frame.pad, facing).any(FORWARD) {
+    const fn spin_drift(
+        &mut self,
+        topped: SpeedGain,
+        facing: Facing,
+        t: &Tick<impl World>,
+    ) -> Stride {
+        if matches!(topped, SpeedGain::Capped) || seen(t.frame.pad, facing).any(FORWARD) {
             self.way = Side::of(facing);
             self.carry = Carry::CarriesOn;
             Stride::SpeedAndDash
@@ -200,10 +225,14 @@ impl Run {
         }
     }
 
-    fn gain(&mut self, limits: Limits, r: &MovementRules) -> bool {
+    fn gain(&mut self, limits: Limits, r: &MovementRules) -> SpeedGain {
         let sum = self.speed + limits.step;
         self.speed = r.cap(sum, limits.top);
-        self.speed != sum
+        if self.speed == sum {
+            SpeedGain::WithinLimit
+        } else {
+            SpeedGain::Capped
+        }
     }
 
     fn brake(&mut self, drift: Drift, facing: Facing, t: &Tick<impl World>) -> Stride {
@@ -213,7 +242,7 @@ impl Run {
         }
         self.speed = ZERO;
         if drift == Drift::Spin {
-            return self.spin_drift(false, facing, t);
+            return self.spin_drift(SpeedGain::WithinLimit, facing, t);
         }
         self.carry = Carry::FollowsPad;
         Stride::SpeedAndDash
