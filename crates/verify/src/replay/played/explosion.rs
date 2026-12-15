@@ -4,6 +4,7 @@ pub(crate) mod carry;
 mod shaft;
 
 use super::{Report, Stop, rows::Rows};
+use crate::replay::index::Checkpoints;
 use crate::replay::{compared, data_failure, explosion, result::Outcome, zebes};
 use game::exact::direct_dma::TransferPosition;
 use game::production::played::departure::{Content, Fault, Input, Rules, Run};
@@ -40,7 +41,7 @@ pub(crate) fn play(
             production,
             rows,
             (previous, start.saturating_add(1)..=end),
-            (&assets, false),
+            (&assets, Checkpoints::Omitted),
         )?;
         (held, stop, STATION_SEED)
     };
@@ -69,14 +70,19 @@ pub(crate) fn through_shaft(
 ) -> Result<(u64, Stop), Outcome> {
     let departure = assets.departure.clone();
     let production = shaft::admit_owned(shaft, assets, window.1.start().saturating_sub(1))?;
-    through(production, rows, window, (&departure, true))
+    through(
+        production,
+        rows,
+        window,
+        (&departure, Checkpoints::Required),
+    )
 }
 
 fn through(
     mut production: Production,
     rows: &mut Rows<'_>,
     (mut previous, cuts): (FrameRecord, core::ops::RangeInclusive<u64>),
-    (assets, check_shaft): (&Content, bool),
+    (assets, checkpoints): (&Content, Checkpoints),
 ) -> Result<(u64, Stop), Outcome> {
     let mut station = StationWitness::default();
     let mut held = 0_u64;
@@ -100,7 +106,7 @@ fn through(
                 station: timing.clone(),
             },
         };
-        let restored = shaft_checkpoint(&production, check_shaft, &input, cut)?;
+        let restored = shaft_checkpoint(&production, checkpoints, &input, cut)?;
         let output = match production.advance(AdvanceInput::Departure(input.clone())) {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::Landing(
@@ -194,12 +200,12 @@ fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
 
 fn shaft_checkpoint(
     production: &Production,
-    check_shaft: bool,
+    checkpoints: Checkpoints,
     input: &Input,
     cut: u64,
 ) -> Result<Option<Production>, Outcome> {
     use game::production::blackout::{Cut, Work};
-    if !check_shaft
+    if checkpoints == Checkpoints::Omitted
         || !matches!(
             input,
             Input::Shaft {
