@@ -530,7 +530,7 @@ impl OwnTurns for Turns<'_> {
         let her = self.her().copied();
         if let Some(shaft) = &mut self.shaft {
             return shaft
-                .run_vent(index, camera, her.as_ref(), self.rules)
+                .run_vent(index, (camera, her.as_ref()), self.rules)
                 .map_or_else(
                     || {
                         self.refuse(Fault::StationActor);

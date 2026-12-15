@@ -84,16 +84,49 @@ pub enum BodyChoice {
     Standing,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
 pub enum ElevatorAtStart {
     Unlocked,
     Locked,
+}
+
+types::stored_choice!(ElevatorAtStart, false => Unlocked, true => Locked);
+
+impl ElevatorAtStart {
+    #[must_use]
+    pub const fn is_locked(self) -> bool {
+        matches!(self, Self::Locked)
+    }
+
+    #[must_use]
+    pub fn before_reach<T>(self, visit: impl FnOnce() -> T) -> Option<T> {
+        match self {
+            Self::Unlocked => Some(visit()),
+            Self::Locked => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn reached(self, reach: Option<super::shaft_rotation::ElevatorLock>) -> Self {
+        if reach.is_some() { Self::Locked } else { self }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaftRoute {
     Play(ShaftRoomWork),
     Passage,
+}
+
+impl ShaftRoute {
+    #[must_use]
+    pub fn ordinary_draw<T>(self, visit: impl FnOnce() -> T) -> Option<T> {
+        match self {
+            Self::Play(ShaftRoomWork::Continued) => Some(visit()),
+            Self::Play(ShaftRoomWork::Held) | Self::Passage => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,6 +175,14 @@ pub enum ShaftPreparation {
 
 impl ShaftPictureOpportunity {
     #[must_use]
+    pub const fn preparation(self) -> Option<ShaftPreparation> {
+        match self {
+            Self::Hold => None,
+            Self::Prepare(preparation) => Some(preparation),
+        }
+    }
+
+    #[must_use]
     pub const fn for_turn(
         route: ShaftRoute,
         overlay: OverlayVisit,
@@ -170,16 +211,33 @@ impl ShaftPictureOpportunity {
         let Self::Prepare(preparation) = self else {
             return ShaftPicture::Hold;
         };
-        let mut ordered: Vec<_> = contributions
-            .into_iter()
-            .filter(|contribution| preparation.includes(contribution.order()))
-            .collect();
-        ordered.sort_by_key(ShaftContribution::order);
-        ShaftPicture::Prepare(ordered)
+        ShaftPicture::Prepare(preparation.compose(contributions))
     }
 }
 
 impl ShaftPreparation {
+    #[must_use]
+    pub fn compose<T, H>(
+        self,
+        contributions: impl IntoIterator<Item = ShaftContribution<T, H>>,
+    ) -> Vec<ShaftContribution<T, H>> {
+        let mut ordered: Vec<_> = contributions
+            .into_iter()
+            .filter(|contribution| self.includes(contribution.order()))
+            .collect();
+        ordered.sort_by_key(ShaftContribution::order);
+        ordered
+    }
+
+    #[must_use]
+    pub fn visit<T>(self, order: ShaftPictureOrder, draw: impl FnOnce() -> T) -> Option<T> {
+        if self.includes(order) {
+            Some(draw())
+        } else {
+            None
+        }
+    }
+
     #[must_use]
     pub const fn dust_visit(self) -> bool {
         matches!(self, Self::Ordinary(_))

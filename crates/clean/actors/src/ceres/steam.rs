@@ -159,6 +159,14 @@ pub enum VentTurn {
 
 impl VentTurn {
     #[must_use]
+    pub const fn mounted(self) -> Option<MountedVentParticipation> {
+        match self {
+            Self::Mounted(result) => Some(result),
+            Self::Unmounted { .. } => None,
+        }
+    }
+
+    #[must_use]
     pub const fn touch(self) -> Option<Hit> {
         match self {
             Self::Unmounted { touch } | Self::Mounted(MountedVentParticipation::Ran { touch }) => {

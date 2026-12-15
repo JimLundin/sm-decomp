@@ -70,7 +70,11 @@ fn recorded(record: &FrameRecord) -> Result<Recorded, Outcome> {
             sample: (sample & 0x7fff)
                 .cast_signed()
                 .saturating_sub(CENTRE_SAMPLE),
-            reverse: sample & 0x8000 != 0,
+            reverse: if sample & 0x8000 != 0 {
+                RotationDirection::Counterclockwise
+            } else {
+                RotationDirection::Clockwise
+            },
             hold: get(0x7e3)?,
         },
     })
@@ -128,11 +132,7 @@ pub(crate) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
                     } else {
                         RotationSample::OffCentre
                     },
-                    next: if view.rotation.reverse {
-                        RotationDirection::Counterclockwise
-                    } else {
-                        RotationDirection::Clockwise
-                    },
+                    next: view.rotation.reverse,
                     hold: HoldTurns(view.rotation.hold),
                 },
             },

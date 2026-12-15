@@ -116,7 +116,11 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
         vents: Vec::new(),
         actor_clocks: crate::production::played::shaft::actor_picture::Clocks::placed(0),
         effects: crate::production::played::shaft::ShaftEffects::default(),
-        locked,
+        locked: if locked {
+            actors::ceres::picture::ElevatorAtStart::Locked
+        } else {
+            actors::ceres::picture::ElevatorAtStart::Unlocked
+        },
     };
     for (locked, moved_by) in [
         (false, hud::MovedBy::Player),

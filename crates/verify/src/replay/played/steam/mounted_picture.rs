@@ -74,7 +74,7 @@ fn prepare_mounted_vents(
     video.batch.sprites = SlotsUsed(PREFIX_SLOTS);
     video.batch.clear_high_oam();
     for (facing, figure, origin) in observed_draws(previous, current)? {
-        vent::append(&mut video.batch, art, facing, figure, origin).unwrap();
+        vent::append(&mut video.batch, art, (facing, figure), origin).unwrap();
     }
     Ok(())
 }
