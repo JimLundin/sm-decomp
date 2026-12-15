@@ -97,9 +97,6 @@
 ["crates/game/src/production/played/shaft.rs"]
 "impl EscapeShaft::const CENTRE_SAMPLE" = { "2" = 1 }
 
-["crates/game/src/production/played/shaft/burst.rs"]
-"struct BurstArt" = { "4" = 1, "6" = 1 }
-
 ["crates/game/src/production/played/shaft/vent.rs"]
 "fn append" = { "256" = 1 }
 
