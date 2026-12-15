@@ -1,14 +1,15 @@
 import re
-from collections import Counter
 from pathlib import PurePosixPath
+from re import IGNORECASE, escape
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     grouped,
+    tally,
 )
 from std.record import record
 from tree_sitter import Node, Parser
@@ -120,12 +121,13 @@ def called_name(node: Node) -> Node | None:
                 return node
             case _:
                 return None
-    target = node.child_by_field_name("function")
-    if target is not None and target.type == "generic_function":
-        target = target.child_by_field_name("function")
-    if target is None:
-        return None
-    return (
+    function = node.child_by_field_name("function")
+    target = (
+        function.child_by_field_name("function")
+        if function is not None and function.type == "generic_function"
+        else function
+    )
+    return target and (
         target.child_by_field_name("field")
         or target.child_by_field_name("name")
         or target
@@ -149,26 +151,25 @@ def machine_site(
     return None
 
 
-def machine(path: str, text: str) -> FrozenList[tuple[str, Site]]:
+def machine(path: str, text: str) -> Iterator[tuple[str, Site]]:
     if not any(word in text for word in ("wrapping_", WRAPPING, *CASTS)):
-        return FrozenList()
+        return
     crate = "/".join(PurePosixPath(path).parts[:3])
     source = text.encode()
     root = Parser(RUST).parse(source).root_node
-    return FrozenList(
-        (
-            f"{crate} {site[0]}",
-            Site(
-                path=path,
-                line=site[1].start_point.row + 1,
-                text=f"{'::'.join(item)} {rust.text_of(site[1], source=source)}",
-            ),
-        )
-        for node, item in rust.descendants(
-            root, mode=rust.Walk.PRODUCTION, source=source
-        )
-        if (site := machine_site(node, source=source, crate=crate)) is not None
-    )
+    for node, item in rust.descendants(
+        root, mode=rust.Walk.PRODUCTION, source=source
+    ):
+        if found := machine_site(node, source=source, crate=crate):
+            kind, at = found
+            yield (
+                f"{crate} {kind}",
+                Site(
+                    path=path,
+                    line=at.start_point.row + 1,
+                    text=f"{'::'.join(item)} {rust.text_of(at, source=source)}",
+                ),
+            )
 
 
 def arithmetic(production: Mapping[str, str]) -> Subjects:
@@ -187,32 +188,39 @@ def arithmetic(production: Mapping[str, str]) -> Subjects:
     )
 
 
-def members(path: str, text: str) -> FrozenOrderedDict[str, FrozenList[Site]]:
+def member_sites(
+    item: Node, *, source: bytes
+) -> tuple[str, FrozenList[Site]] | None:
+    name = item.child_by_field_name("name")
+    body = item.child_by_field_name("body")
+    member = BODIES.get(item.type)
+    if name is None or body is None or member is None:
+        return None
+    sites = FrozenList(
+        Site(
+            path=PLAYED,
+            line=part.start_point.row + 1,
+            text=rust.text_of(held, source=source),
+        )
+        for part in body.children
+        if part.type == member
+        and (held := part.child_by_field_name("name")) is not None
+    )
+    return rust.text_of(name, source=source), sites
+
+
+def members(text: str) -> FrozenOrderedDict[str, FrozenList[Site]]:
     source = text.encode()
     items = Parser(RUST).parse(source).root_node.children
     return FrozenOrderedDict(
-        (
-            rust.text_of(name, source=source),
-            FrozenList(
-                Site(
-                    path=path,
-                    line=part.start_point.row + 1,
-                    text=rust.text_of(held, source=source),
-                )
-                for part in body.children
-                if part.type == member
-                and (held := part.child_by_field_name("name")) is not None
-            ),
-        )
+        entry
         for item in items
-        if (member := BODIES.get(item.type)) is not None
-        and (name := item.child_by_field_name("name")) is not None
-        and (body := item.child_by_field_name("body")) is not None
+        if (entry := member_sites(item, source=source)) is not None
     )
 
 
 def central(files: Mapping[str, str]) -> Subjects:
-    held = members(PLAYED, files.get(PLAYED, ""))
+    held = members(files.get(PLAYED, ""))
     return FrozenOrderedDict(
         (f"{PLAYED} {name}", sited(held.get(name, FrozenList())))
         for name in CENTRAL
@@ -236,7 +244,7 @@ def modules(production: Mapping[str, str]) -> Subjects:
 
 
 def spoken(path: str, text: str, *, word: str) -> FrozenList[Site]:
-    said = re.compile(re.escape(word), re.IGNORECASE)
+    said = re.compile(escape(word), IGNORECASE)
     return FrozenList(
         Site(path=path, line=number, text=line.strip())
         for number, line in enumerate(text.splitlines(), start=1)
@@ -311,11 +319,6 @@ def ratio(files: Mapping[str, str]) -> Subjects:
 
 
 def measured(tree: Tree, lexicon: Sequence[str]) -> Measured:
-    parser = Parser(RUST)
-    for path, text in tree.files.items():
-        if parser.parse(text.encode()).root_node.has_error:
-            message = f"invalid Rust syntax in {path}"
-            raise ValueError(message)
     production = FrozenOrderedDict(
         (path, text)
         for path, text in tree.files.items()
@@ -342,7 +345,7 @@ def same(site: Site) -> tuple[str, str]:
 
 
 def added(before: Held, after: Held) -> FrozenList[str]:
-    held = Counter(same(site) for site in before.sites)
+    held = tally(same(site) for site in before.sites)
     new = (
         site
         for key, sites in grouped(after.sites, by=same).items()

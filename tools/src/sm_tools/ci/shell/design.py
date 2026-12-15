@@ -1,8 +1,10 @@
 import os
 import sys
+from itertools import starmap
 from pathlib import Path
 from subprocess import CalledProcessError
 from typing import Final, final
+lazy from collections.abc import Sequence
 
 from checks.base.exceptions import parse_entry
 from checks.runtime.schemas import decode_exceptions
@@ -10,8 +12,11 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_toml
 from std.record import record
 from std.result import Err
+from tree_sitter import Parser
+lazy from checks.base.exceptions import ExceptionTable
 
-from sm_tools.ci.core import design as core
+from sm_tools.ci.core import design
+from sm_tools.repository.core.rust import RUST
 from sm_tools.shell import changes
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.process import output
@@ -34,8 +39,10 @@ class Ledger:
 
 
 def ledger(root: Path) -> Ledger:
-    text = (root / core.LEDGER).read_bytes()
-    return decoded(decoded_toml(text, Ledger), core.LEDGER, refusal=SystemExit)
+    text = (root / design.LEDGER).read_bytes()
+    return decoded(
+        decoded_toml(text, Ledger), design.LEDGER, refusal=SystemExit
+    )
 
 
 def excepted(origin: str, text: str | None) -> FrozenList[str]:
@@ -43,19 +50,19 @@ def excepted(origin: str, text: str | None) -> FrozenList[str]:
         return FrozenList()
     tables = decoded(decode_exceptions(text), origin, refusal=SystemExit).tables
 
-    def label(index: int) -> str:
-        entry = parse_entry(index, entry=tables[index])
+    def label(index: int, table: ExceptionTable | None) -> str:
+        entry = parse_entry(index, entry=table)
         if isinstance(entry, Err):
             message = f"{origin}: {entry.error.message}"
             raise SystemExit(message)
         return f"{entry.value.rule} {entry.value.path}"
 
-    return FrozenList(label(index) for index in range(len(tables)))
+    return FrozenList(starmap(label, enumerate(tables)))
 
 
-def working_tree(root: Path) -> core.Tree:
-    return core.Tree(
-        files=rust_sources(root, core.SCANNED),
+def working_tree(root: Path) -> design.Tree:
+    return design.Tree(
+        files=rust_sources(root, design.SCANNED),
         excepted=FrozenOrderedDict(
             (
                 path,
@@ -66,14 +73,14 @@ def working_tree(root: Path) -> core.Tree:
                     else None,
                 ),
             )
-            for path in core.EXCEPTION_FILES
+            for path in design.EXCEPTION_FILES
         ),
     )
 
 
-def tree_at(root: Path, commit: str) -> core.Tree:
-    return core.Tree(
-        files=changes.files_at(root, commit=commit, folders=core.SCANNED),
+def tree_at(root: Path, commit: str) -> design.Tree:
+    return design.Tree(
+        files=changes.files_at(root, commit=commit, folders=design.SCANNED),
         excepted=FrozenOrderedDict(
             (
                 path,
@@ -85,51 +92,60 @@ def tree_at(root: Path, commit: str) -> core.Tree:
                     else None,
                 ),
             )
-            for path in core.EXCEPTION_FILES
+            for path in design.EXCEPTION_FILES
         ),
     )
 
 
-def printed(text: str) -> int:
+def measure(tree: design.Tree, names: Names) -> design.Measured:
+    parser = Parser(RUST)
+    for path, text in tree.files.items():
+        if parser.parse(text.encode()).root_node.has_error:
+            message = f"invalid Rust syntax in {path}"
+            raise ValueError(message)
+    return design.measured(tree, names.words)
+
+
+def rendered(root: Path, base: str | None) -> str:
+    held = ledger(root)
+    head = measure(working_tree(root), held.names)
+    if base is None:
+        return design.absolute(head, held.thresholds)
+    commit = changes.merge_base(root, base)
+    before = measure(tree_at(root, commit), held.names)
+    return design.report(
+        design.changes(before, head),
+        head,
+        thresholds=held.thresholds,
+        base=commit,
+    )
+
+
+def run(
+    root: Path, arguments: Sequence[str], *, summary: Path | None = None
+) -> int:
+    match arguments:
+        case []:
+            base = None
+        case [revision] if not revision.startswith("-"):
+            base = revision
+        case _:
+            _ = sys.stderr.write(design.USAGE)
+            return 2
+    try:
+        text = rendered(root, base)
+    except (CalledProcessError, OSError, ValueError) as error:
+        _ = sys.stderr.write(f"design: {error}\n")
+        return 2
     _ = sys.stdout.write(text)
-    if summary := os.environ.get(SUMMARY):
-        with Path(summary).open("a", encoding="utf-8") as file:
+    if summary is not None:
+        with summary.open("a", encoding="utf-8") as file:
             _ = file.write(text)
     return 0
 
 
-def check(root: Path, commit: str) -> int:
-    held = ledger(root)
-    head = core.measured(working_tree(root), held.names.words)
-    base = core.measured(tree_at(root, commit), held.names.words)
-    found = core.changes(base, head)
-    return printed(
-        core.report(found, head, thresholds=held.thresholds, base=commit)
-    )
-
-
-def absolute(root: Path) -> int:
-    held = ledger(root)
-    now = core.measured(working_tree(root), held.names.words)
-    return printed(core.absolute(now, held.thresholds))
-
-
-def run() -> int:
+def main() -> int:
     toplevel = output("git", "rev-parse", "--show-toplevel", check=True)
     root = Path(toplevel.stdout.decode().strip())
-    match sys.argv[1:]:
-        case []:
-            return absolute(root)
-        case [base] if not base.startswith("-"):
-            return check(root, changes.merge_base(root, base))
-        case _:
-            _ = sys.stderr.write(core.USAGE)
-            return 2
-
-
-def main() -> int:
-    try:
-        return run()
-    except (CalledProcessError, OSError, ValueError) as error:
-        _ = sys.stderr.write(f"design: {error}\n")
-        return 2
+    summary = os.environ.get(SUMMARY)
+    return run(root, sys.argv[1:], summary=Path(summary) if summary else None)
