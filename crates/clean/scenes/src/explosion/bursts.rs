@@ -105,22 +105,31 @@ const WAVES: [Wave; 3] = [
 ];
 
 impl Wave {
-    fn due_at(&self, age: PictureAge) -> Vec<(usize, Placement)> {
+    fn due_at(&self, age: PictureAge) -> Vec<(BurstId, Placement)> {
         let indexed = self.placements.iter().copied().enumerate();
-        match self.cadence {
-            Cadence::Together => indexed.filter(|_| age == self.starts).collect(),
-            Cadence::Every { frames, until } => {
-                let launch = age
-                    .0
-                    .checked_sub(self.starts.0)
-                    .filter(|since| age < until && since.checked_rem(frames) == Some(0))
-                    .and_then(|since| since.checked_div(frames))
-                    .and_then(|index| usize::try_from(index).ok());
-                indexed
-                    .filter(|&(index, _)| Some(index) == launch)
-                    .collect()
-            }
-        }
+        let launch = match self.cadence {
+            Cadence::Together => None,
+            Cadence::Every { frames, until } => age
+                .0
+                .checked_sub(self.starts.0)
+                .filter(|since| age < until && since.checked_rem(frames) == Some(0))
+                .and_then(|since| since.checked_div(frames))
+                .and_then(|index| usize::try_from(index).ok()),
+        };
+        indexed
+            .filter(|&(index, _)| match self.cadence {
+                Cadence::Together => age == self.starts,
+                Cadence::Every { .. } => Some(index) == launch,
+            })
+            .filter_map(|(index, placement)| {
+                let occurrence = num::NonZeroU8::MIN.checked_add(u8::try_from(index).ok()?)?;
+                let id = BurstId {
+                    group: self.group,
+                    occurrence,
+                };
+                Some((id, placement))
+            })
+            .collect()
     }
 }
 
@@ -132,41 +141,34 @@ pub const fn screen_anchor(pivot: Pair<i16>, scroll: Pair<i16>) -> Pair<Fixed> {
     }
 }
 
-fn launch(
-    bursts: &mut Vec<Burst>,
-    group: BurstGroup,
-    index: usize,
-    placement: Placement,
-    anchor: Pair<Fixed>,
-) {
-    let occurrence = u8::try_from(index)
-        .ok()
-        .and_then(|index| num::NonZeroU8::MIN.checked_add(index));
-    if let Some(occurrence) = occurrence {
-        bursts.push(Burst {
-            id: BurstId { group, occurrence },
-            cursor: program::Cursor {
-                at: program::At::Before(PROGRAM_START),
-                hold: placement.first_picture_delay,
-                counter: None,
-            },
-            position: Pair {
-                x: anchor.x + placement.offset.x,
-                y: anchor.y + placement.offset.y,
-            },
-        });
-    }
+fn launch(bursts: &mut Vec<Burst>, id: BurstId, placement: Placement, anchor: Pair<Fixed>) {
+    bursts.push(Burst {
+        id,
+        cursor: program::Cursor {
+            at: program::At::Before(PROGRAM_START),
+            hold: placement.first_picture_delay,
+            counter: None,
+        },
+        position: Pair {
+            x: anchor.x + placement.offset.x,
+            y: anchor.y + placement.offset.y,
+        },
+    });
 }
 
 pub fn launch_final(bursts: &mut Vec<Burst>, center: Pair<Fixed>) {
-    launch(bursts, BurstGroup::Final, 0, FINAL_BURST, center);
+    let id = BurstId {
+        group: BurstGroup::Final,
+        occurrence: num::NonZeroU8::MIN,
+    };
+    launch(bursts, id, FINAL_BURST, center);
 }
 
 pub fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
     let anchor = screen_anchor(pivot, state.pose.whole_pixels());
     for wave in &WAVES {
-        for (index, placement) in wave.due_at(state.age) {
-            launch(&mut state.bursts, wave.group, index, placement, anchor);
+        for (id, placement) in wave.due_at(state.age) {
+            launch(&mut state.bursts, id, placement, anchor);
         }
     }
 }
