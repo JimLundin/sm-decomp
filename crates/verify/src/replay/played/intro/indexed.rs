@@ -106,8 +106,16 @@ pub(in crate::replay) fn admit(case: &Case, sources: &Sources) -> Result<Admitte
             return Err(data_failure(Some(cut), "indexed intro rows join"));
         }
         inputs.frames.push(
-            frame_input(Part::Flashback, controller, &began, &previous, &current)
-                .map_err(|outcome| at(cut, outcome))?,
+            frame_input(
+                Part::Flashback,
+                super::InputCut {
+                    controller,
+                    began: &began,
+                    previous: &previous,
+                    current: &current,
+                },
+            )
+            .map_err(|outcome| at(cut, outcome))?,
         );
         expected.cuts.push(
             reading

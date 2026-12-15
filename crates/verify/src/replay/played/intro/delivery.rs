@@ -112,8 +112,8 @@ pub(super) fn baby(
 }
 
 use super::{
-    Controller, FrameEnd, Part, Scenes, View, brightness, brightness_of, event_observation,
-    finished, frame_input, intro, observations, published_palette, shown,
+    FrameEnd, Part, Scenes, View, brightness, brightness_of, event_observation, finished,
+    frame_input, intro, observations, published_palette, shown,
 };
 use crate::replay::compare::Observation;
 use crate::replay::index::{Case, Start};
@@ -250,8 +250,8 @@ fn publications(events: &[IntroEvent], palette: Option<&render::Palette>) -> Vec
     ];
     if let Some(palette) = palette {
         result.extend([
-            published_palette(palette, false),
-            published_palette(palette, true),
+            published_palette(palette, super::PaletteRows::Main),
+            published_palette(palette, super::PaletteRows::SpriteSeven),
         ]);
     }
     result
@@ -276,7 +276,7 @@ pub(in crate::replay) fn run(
         .page_seed(&previous, IntroStage::PageTwoWaits)
         .map_err(|outcome| crate::replay::played::at(start, outcome))?;
     let runner = SceneRun::Opening(state);
-    let controller = Controller::seeded(&previous.wram)?;
+    let controller = super::Controller::seeded(&previous.wram)?;
     let mut began = previous.clone();
     rows.replay(
         previous,
@@ -288,8 +288,13 @@ pub(in crate::replay) fn run(
             let current = turn.current;
             let previous = turn.previous;
             let controller = turn.controller;
-            let partial = matches!(runner, SceneRun::Opening(_));
-            let resumed = matches!(runner, SceneRun::Pending(..));
+            let admission = runner.admission();
+            let input = super::InputCut {
+                controller,
+                began: &began,
+                previous,
+                current,
+            };
             let mut null = observations(&View {
                 part: Part::Delivery,
                 state: &runner.state().intro,
@@ -297,25 +302,22 @@ pub(in crate::replay) fn run(
             });
             null.extend(publications(&[], None));
             let (next, output) = runner
-                .advance(&content, &began, previous, current, controller, cut)
+                .advance(&content, input, cut)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
 
-            let (expected, actual) = project(
-                &mut reading,
-                &began,
-                current,
-                next.state(),
-                output.as_ref(),
-                partial,
-                resumed,
-            )
-            .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
+            let produced = Projection {
+                state: next.state(),
+                report: output.as_ref(),
+                admission,
+            };
+            let (expected, actual) = project(&mut reading, input, produced)
+                .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
             compared(cut, &expected.fields, &actual)?;
             result.record(&expected, &null, cut)?;
-            if partial {
+            if admission == Admission::Opening {
                 result.pending()?;
             }
-            if resumed {
+            if admission == Admission::Restoring {
                 result.resumed()?;
             }
 
@@ -326,6 +328,13 @@ pub(in crate::replay) fn run(
         },
     )
     .map(|_| ())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Admission {
+    Opening,
+    Running,
+    Restoring,
 }
 
 enum SceneRun {
@@ -342,81 +351,113 @@ impl SceneRun {
         }
     }
 
+    const fn admission(&self) -> Admission {
+        match self {
+            Self::Opening(_) => Admission::Opening,
+            Self::Ready(_) => Admission::Running,
+            Self::Pending(..) => Admission::Restoring,
+        }
+    }
+
     fn advance(
         self,
         content: &scenes::intro::IntroContent,
-        began: &FrameRecord,
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        controller: Controller,
+        input: super::InputCut<'_>,
         cut: u64,
     ) -> Result<(Self, Option<IntroReport>), Outcome> {
-        let fault = |fault| Outcome::Unsupported {
-            cut: None,
-            dependency: format!("intro frame {}", crate::replay::failure_text(&fault)),
-        };
         match self {
-            Self::Opening(state) => {
-                if finished(current) {
-                    return Err(data_failure(None, "discovery start interruption"));
-                }
-                let (pending, report) = intro::interrupt_work_frame(
-                    state,
-                    controller.pressed != 0,
-                    &super::super::music_reply(&began.wram)?,
-                    content,
-                    super::RULES,
-                )
-                .map_err(fault)?;
-                Ok((Self::Pending(pending, cut), Some(report)))
-            }
-            Self::Pending(room, saved_cut) => {
-                if !finished(current) {
-                    return Err(data_failure(None, "discovery room turn completion"));
-                }
-                let saved = toml::to_string(&room.checkpoint())
-                    .map_err(|_| data_failure(None, "discovery checkpoint encoding"))?;
-                let decoded = toml::from_str(&saved)
-                    .map_err(|_| data_failure(None, "discovery checkpoint decoding"))?;
-                let replies = reply(began, current)?;
-                let moved = room.resume(content, super::RULES, replies);
-                let restored =
-                    intro::PendingRoom::restore(decoded).resume(content, super::RULES, replies);
-                if restored != moved {
-                    return Err(Outcome::CheckpointFailure { cut: saved_cut });
-                }
-                let (next, report) = restored;
-                Ok((Self::Ready(next), Some(report)))
-            }
-            Self::Ready(mut state) => {
-                let frame = frame_input(Part::Delivery, controller, began, previous, current)?;
-                let frame = if let FrameEnd::Finished { pressed, music, .. } = frame {
-                    FrameEnd::Finished {
-                        pressed,
-                        music,
-                        fight: FightInput::ScopedScene(reply(began, current)?),
-                    }
-                } else {
-                    frame
-                };
-                let output =
-                    intro::played(&mut state, frame, content, super::RULES).map_err(fault)?;
-                Ok((Self::Ready(state), output))
-            }
+            Self::Opening(state) => interrupt(state, content, input, cut),
+            Self::Pending(room, saved_cut) => resume(room, content, input, saved_cut),
+            Self::Ready(state) => ready(state, content, input),
         }
     }
 }
 
+fn interrupt(
+    state: intro::State,
+    content: &scenes::intro::IntroContent,
+    input: super::InputCut<'_>,
+    cut: u64,
+) -> Result<(SceneRun, Option<IntroReport>), Outcome> {
+    if finished(input.current) {
+        return Err(data_failure(None, "discovery start interruption"));
+    }
+    let (pending, report) = intro::interrupt_work_frame(
+        state,
+        input.controller.pressed != 0,
+        &super::super::music_reply(&input.began.wram)?,
+        content,
+        super::RULES,
+    )
+    .map_err(frame_fault)?;
+    Ok((SceneRun::Pending(pending, cut), Some(report)))
+}
+
+fn resume(
+    room: intro::PendingRoom,
+    content: &scenes::intro::IntroContent,
+    input: super::InputCut<'_>,
+    saved_cut: u64,
+) -> Result<(SceneRun, Option<IntroReport>), Outcome> {
+    if !finished(input.current) {
+        return Err(data_failure(None, "discovery room turn completion"));
+    }
+    let saved = toml::to_string(&room.checkpoint())
+        .map_err(|_| data_failure(None, "discovery checkpoint encoding"))?;
+    let decoded =
+        toml::from_str(&saved).map_err(|_| data_failure(None, "discovery checkpoint decoding"))?;
+    let replies = reply(input.began, input.current)?;
+    let moved = room.resume(content, super::RULES, replies);
+    let restored = intro::PendingRoom::restore(decoded).resume(content, super::RULES, replies);
+    if restored != moved {
+        return Err(Outcome::CheckpointFailure { cut: saved_cut });
+    }
+    let (next, report) = restored;
+    Ok((SceneRun::Ready(next), Some(report)))
+}
+
+fn ready(
+    mut state: intro::State,
+    content: &scenes::intro::IntroContent,
+    input: super::InputCut<'_>,
+) -> Result<(SceneRun, Option<IntroReport>), Outcome> {
+    let frame = frame_input(Part::Delivery, input)?;
+    let frame = if let FrameEnd::Finished { pressed, music, .. } = frame {
+        FrameEnd::Finished {
+            pressed,
+            music,
+            fight: FightInput::ScopedScene(reply(input.began, input.current)?),
+        }
+    } else {
+        frame
+    };
+    let output = intro::played(&mut state, frame, content, super::RULES).map_err(frame_fault)?;
+    Ok((SceneRun::Ready(state), output))
+}
+
+fn frame_fault(fault: intro::Fault) -> Outcome {
+    Outcome::Unsupported {
+        cut: None,
+        dependency: format!("intro frame {}", crate::replay::failure_text(&fault)),
+    }
+}
+
+struct Projection<'a> {
+    state: &'a intro::State,
+    report: Option<&'a IntroReport>,
+    admission: Admission,
+}
+
 fn project(
     reading: &mut Reading,
-    began: &FrameRecord,
-    current: &FrameRecord,
-    actual: &intro::State,
-    report: Option<&IntroReport>,
-    partial: bool,
-    resumed: bool,
+    super::InputCut { began, current, .. }: super::InputCut<'_>,
+    Projection {
+        state: actual,
+        report,
+        admission,
+    }: Projection<'_>,
 ) -> Result<(ExpectedCut, Vec<Observation>), Outcome> {
-    if !partial && !finished(current) {
+    if admission != Admission::Opening && !finished(current) {
         return Ok((
             expected_cut(brightness(brightness_of(&current.wram)?), Vec::new()),
             brightness(actual.intro.brightness),
@@ -438,13 +479,18 @@ fn project(
         colours: &actual.colours,
     });
     let report = report.ok_or_else(|| data_failure(None, "delivery frame report"))?;
-    let (events, palette_published) = if resumed {
+    let (events, palette_published) = if admission == Admission::Restoring {
         (Vec::new(), false)
     } else {
         events(prior, expected.stage)
     };
     confirm_publications(&events, &current.wram)?;
-    let mut expected_outputs = publications(&events, palette_published.then_some(&palette));
+    let published = if palette_published {
+        Some(&palette)
+    } else {
+        None
+    };
+    let mut expected_outputs = publications(&events, published);
     let mut actual_outputs = publications(&report.events, report.colours.as_ref());
     if matches!(
         expected.stage,
