@@ -359,12 +359,7 @@ enum PictureScope {
 #[derive(Clone, Copy)]
 enum Start<'a> {
     Room(&'a FrameRecord),
-    Preparing(
-        render::light::ScreenLight,
-        played::frame::State,
-        start::Carried,
-        &'a FrameRecord,
-    ),
+    Preparing(start::Preparing<'a>),
 }
 
 impl<'a> Run<'a> {
@@ -383,12 +378,12 @@ impl<'a> Run<'a> {
     ) -> Result<Self, Outcome> {
         let arrival = arrival::seed(&seed.wram)?;
         let origin = if arrival.preparing() {
-            Start::Preparing(
-                arrival.arrival.brightness,
-                frame::seed(&seed.wram)?,
-                start::Carried::seed(&seed.wram)?,
-                seed,
-            )
+            Start::Preparing(start::Preparing {
+                brightness: arrival.arrival.brightness,
+                frame: frame::seed(&seed.wram)?,
+                carried: start::Carried::seed(&seed.wram)?,
+                record: seed,
+            })
         } else {
             Start::Room(seed)
         };
@@ -401,18 +396,15 @@ impl<'a> Run<'a> {
         witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let assets = &content.movement.assets;
-        let start = &assets.start;
         let rooms = &assets.rooms;
         let flyby = assets.ceres.flyby.clone();
         let (room, mut state) = match origin {
-            Start::Preparing(brightness, frame, carried, admitting) => {
-                start::admit(carried, admitting, start, assets, brightness, frame)?
-            }
+            Start::Preparing(preparing) => start::admit(preparing, assets)?,
             Start::Room(seed) => Self::seeded(seed, content, rooms)?,
         };
         let hud = super::hud::Content::from_screens(&assets.screens)?;
         let language = match origin {
-            Start::Preparing(_, _, carried, _) => carried.language,
+            Start::Preparing(preparing) => preparing.carried.language,
             Start::Room(seed) => seed::language(&seed.wram)?,
         };
         let warning_art = &assets.ceres.warning;

@@ -1,6 +1,5 @@
 use super::seed;
 use crate::replay::{connected, data_failure, result::Outcome};
-use data::assets::start::NewGame;
 use game::production::played::{self, room_video::EnemyStaging};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -55,13 +54,22 @@ impl Carried {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Preparing<'a> {
+    pub(crate) brightness: render::light::ScreenLight,
+    pub(crate) frame: played::frame::State,
+    pub(crate) carried: Carried,
+    pub(crate) record: &'a oracle_record::FrameRecord,
+}
+
 pub(crate) fn admit(
-    carried: Carried,
-    admitting: &oracle_record::FrameRecord,
-    start: &NewGame,
+    Preparing {
+        brightness,
+        frame,
+        carried,
+        record: admitting,
+    }: Preparing<'_>,
     assets: &data::assets::Content,
-    brightness: render::light::ScreenLight,
-    frame: played::frame::State,
 ) -> Result<(seed::Room, played::State), Outcome> {
     let bad = || data_failure(None, "played new game's start");
     let progress = session::progress::Progress::default();
@@ -77,7 +85,7 @@ pub(crate) fn admit(
     let ceres_colours = game::content::loader::ceres_colours(&rooms.actors).map_err(|_| bad())?;
     let (mut state, map) = played::State::new_game(
         played::NewGameBegins {
-            start,
+            start: &assets.start,
             loader: played::StartContent {
                 content: &loader,
                 owner_sets: &owner_sets,
