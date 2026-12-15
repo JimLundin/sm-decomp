@@ -63,7 +63,7 @@ pub(super) enum ExpectedReader {
 
 #[derive(Clone, PartialEq, Eq)]
 pub(super) enum ActualReader {
-    Blackout(bool),
+    Blackout(super::blackout::Entry),
     StandingBody,
     Intro,
     IntroRooms { missiles: u16 },
@@ -297,8 +297,8 @@ impl ActualReader {
             (Self::StandingBody, InputReader::Blackout(_), ProductionOutputs::Blackout(out)) => {
                 super::blackout::standing::actual(production, &out)
             }
-            (Self::Blackout(late), InputReader::Blackout(_), ProductionOutputs::Blackout(out)) => {
-                super::blackout::actual(production, &out, *late)
+            (Self::Blackout(entry), InputReader::Blackout(_), ProductionOutputs::Blackout(out)) => {
+                super::blackout::actual(production, &out, *entry)
             }
             (Self::LandingSite, InputReader::LandingSite(_), ProductionOutputs::LandingSite) => {
                 super::landing_site::actual(production)
@@ -372,10 +372,10 @@ impl ActualReader {
                 production,
                 &game::production::blackout::Output::default(),
             ),
-            Self::Blackout(late) => super::blackout::actual(
+            Self::Blackout(entry) => super::blackout::actual(
                 production,
                 &game::production::blackout::Output::default(),
-                *late,
+                *entry,
             ),
             Self::LandingSite => super::landing_site::actual(production),
             Self::EarlyMap { carry_cut } => super::early_map::actual(

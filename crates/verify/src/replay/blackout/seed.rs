@@ -39,14 +39,15 @@ pub(in crate::replay) fn read(
     r: &FrameRecord,
     rom: Lorom<'_>,
     format: &Format,
-    late: bool,
+    entry: super::Entry,
 ) -> Result<State, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout start owners");
     let ram = &r.wram;
     let light = |n| {
-        Level::new(n)
-            .filter(|level| *level != Level::BLACK)
-            .map_or(ScreenLight::BLACK, ScreenLight::Lit)
+        let Some(level) = Level::new(n).filter(|level| *level != Level::BLACK) else {
+            return ScreenLight::BLACK;
+        };
+        ScreenLight::Lit(level)
     };
     let timer_sprites = |o: &Oam| {
         o.low
@@ -73,7 +74,7 @@ pub(in crate::replay) fn read(
     files.working.profile = run.profile.clone();
     files.working.maps = run.maps.clone();
     let mut video = display(r)?;
-    let platform = if late {
+    let platform = if entry == super::Entry::Suspended {
         video.batch.vram = uploads(r)?;
         if word(ram, 0x334)? != 9 || word(ram, 0x2d4)? != 4 || super::byte(ram, 0x2d0)? != 128 {
             return Err(bad());
@@ -87,7 +88,7 @@ pub(in crate::replay) fn read(
         None
     };
     let scene = BlackoutState {
-        phase: if late {
+        phase: if entry == super::Entry::Suspended {
             BlackoutPhase::AwaitBlank
         } else {
             match word(ram, 0x998)? {
@@ -108,7 +109,7 @@ pub(in crate::replay) fn read(
             timer_sprites: timer_sprites(&video.memory.oam),
             colours: colours(r)?,
         },
-        pass: if late {
+        pass: if entry == super::Entry::Suspended {
             WorkPass::Prepared(PreparedPicture {
                 timer_sprites: timer_sprites(&video.batch.oam),
             })

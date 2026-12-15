@@ -40,7 +40,13 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     let art = &assets.looks.shaft_vents;
     let format = game::exact::save_files::Format(assets.save.clone());
     let mut previous = rows.record(164)?;
-    let mut video = seed::read(&previous, rom, &format, false)?.video;
+    let mut video = seed::read(
+        &previous,
+        rom,
+        &format,
+        crate::replay::blackout::Entry::Ordinary,
+    )?
+    .video;
     for cut in 165..=241 {
         let current = rows.record(cut)?;
         if cut <= 239 {
