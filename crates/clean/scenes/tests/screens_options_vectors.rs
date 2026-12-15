@@ -492,9 +492,11 @@ fn every_vector_passes() {
             vector.id,
             vector.source
         );
-        for difference in differences(vector) {
-            failures.push(format!("{}: {difference}", vector.id));
-        }
+        failures.extend(
+            differences(vector)
+                .into_iter()
+                .map(|difference| format!("{}: {difference}", vector.id)),
+        );
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

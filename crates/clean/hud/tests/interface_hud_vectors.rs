@@ -1451,9 +1451,13 @@ mod convert {
             enum_map! { Ammo::Missiles => 5, Ammo::SuperMissiles => 99, Ammo::PowerBombs => 7 };
         hud.shown.highlighted = Some(Selectable::XRayScope);
         hud.selection = Selection::OneShot(Selectable::GrappleBeam);
-        hud.explored.insert(Pair { x: 31, y: 30 });
-        hud.explored.insert(Pair { x: 32, y: 31 });
-        hud.explored.insert(Pair { x: 63, y: 31 });
+        for cell in [
+            Pair { x: 31, y: 30 },
+            Pair { x: 32, y: 31 },
+            Pair { x: 63, y: 31 },
+        ] {
+            hud.explored.set(cell, true);
+        }
         hud.mini_map = MiniMapPower::Off;
         Ok(hud)
     }
@@ -1768,7 +1772,7 @@ mod convert {
         };
         let room = mini_map.room.as_ref();
         let &RoomIn { cell, blocks } = room.unwrap_or(&no_room);
-        if runs && (mini_map.position.is_none() || blocks.is_none()) {
+        if runs && (!matches!((mini_map.position, blocks), (Some(_), Some(_)))) {
             return Err("a running mini-map has a position and a room's blocks".to_owned());
         }
         if falls && room.is_none() {
@@ -1889,7 +1893,10 @@ mod convert {
         pub fn check(&self) -> Result<(), String> {
             let mut selected = self.before.selection()?;
             let stock = StockAtStart {
-                counts: EnumMap::from_fn(|ammo| self.stock.get(&ammo).copied().unwrap_or_default()),
+                counts: EnumMap::from_fn(|ammo| match self.stock.get(&ammo) {
+                    Some(&count) => count,
+                    None => 0,
+                }),
                 equipped: Equipped::default(),
             };
             let (outcome, event) = selected.run_item_controls(
