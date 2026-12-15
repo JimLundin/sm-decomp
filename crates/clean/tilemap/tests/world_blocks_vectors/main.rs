@@ -1663,11 +1663,12 @@ fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
     }
     for draw in frame.draws_by_place.iter().flatten() {
         let rows = draw.lines.as_deref().unwrap_or_default();
-        if draw.other.is_some() {
-            run.other_at(labels, draw.place, draw.transfers.unwrap_or(0), rows);
-        } else {
-            assert!(draw.transfers.is_none(), "transfers are another part's");
-            run.step_at(labels, draw.place, rows);
+        match draw.other {
+            Some(_) => run.other_at(labels, draw.place, draw.transfers.unwrap_or(0), rows),
+            None => {
+                assert!(draw.transfers.is_none(), "transfers are another part's");
+                run.step_at(labels, draw.place, rows);
+            }
         }
     }
     run

@@ -566,12 +566,8 @@ fn fly(subtitles: SubtitleChoice, rules: Rules) -> (Vec<String>, Vec<ZebesReport
 }
 
 fn seen_in_order(stages: &[String]) -> Vec<String> {
-    let mut seen: Vec<String> = Vec::new();
-    for name in stages {
-        if seen.last() != Some(name) {
-            seen.push(name.clone());
-        }
-    }
+    let mut seen = stages.to_vec();
+    seen.dedup();
     seen
 }
 

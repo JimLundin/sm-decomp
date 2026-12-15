@@ -30,14 +30,11 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
         speed: nz(speed),
         target: ep(row.slide_target.expect("slide target")),
     });
-    let cue = if motion.is_some() {
-        CueId::Door
-    } else {
-        match group {
-            SoundGroup::Action => CueId::Spin,
-            SoundGroup::Ambient => CueId::BackgroundSilence,
-            SoundGroup::Contact => CueId::Footstep,
-        }
+    let cue = match (&motion, group) {
+        (Some(_), _) => CueId::Door,
+        (None, SoundGroup::Action) => CueId::Spin,
+        (None, SoundGroup::Ambient) => CueId::BackgroundSilence,
+        (None, SoundGroup::Contact) => CueId::Footstep,
     };
     let part = EffectPartContent {
         spans: vec![

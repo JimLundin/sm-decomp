@@ -771,10 +771,11 @@ fn flying_clips(map: Option<&EnumMap<Heading, String>>) -> EnumMap<Heading, Clip
 fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
     let damage = Damage::try_from(r.damage).map_err(str::to_owned)?;
     let flying_clips = flying_clips(r.heading_clips.as_ref());
-    let mut clips = BTreeMap::new();
-    for (id, c) in &r.clips {
-        clips.insert(ClipId(id.clone()), clip(c)?);
-    }
+    let clips = r
+        .clips
+        .iter()
+        .map(|(id, c)| Ok((ClipId(id.clone()), clip(c)?)))
+        .collect::<Result<BTreeMap<_, _>, String>>()?;
     let result = PowerBeam {
         damage,
         flying_clips,

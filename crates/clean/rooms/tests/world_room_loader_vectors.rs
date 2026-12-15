@@ -1265,11 +1265,10 @@ fn families_answer(population: &Population, music: Vec<MusicRequest>) -> Familie
     let mut colours = Vec::new();
     for entry in &population.entries {
         let name = family_name(entry.family);
-        if name == "Wisp" {
-            return FamiliesAnswer::Unsupported;
-        }
-        if name == "Vent" {
-            draws = u16::saturating_add(draws, 1);
+        match name {
+            "Wisp" => return FamiliesAnswer::Unsupported,
+            "Vent" => draws = u16::saturating_add(draws, 1),
+            _ => {}
         }
         colours.extend(glow_run(name));
     }
@@ -1331,10 +1330,9 @@ const ALL_PARTS: [&str; 10] = [
 ];
 
 fn done(outcome: &Outcome) -> Vec<String> {
-    let parts: &[&str] = if destination(outcome).is_some() {
-        &ALL_PARTS
-    } else {
-        &[]
+    let parts: &[&str] = match destination(outcome) {
+        Some(_) => &ALL_PARTS,
+        None => &[],
     };
     parts.iter().map(|&part| part.to_owned()).collect()
 }
@@ -1789,10 +1787,9 @@ fn check_music(vector: &Vector, outcome: &Outcome, found: &mut Found) {
     found.check(
         "completion",
         if completes { "given" } else { "none" },
-        if outcome.seen.completion.is_some() {
-            "given"
-        } else {
-            "none"
+        match outcome.seen.completion {
+            Some(_) => "given",
+            None => "none",
         },
     );
 }

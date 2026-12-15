@@ -364,12 +364,17 @@ impl Vector {
     }
 
     const fn names_pad(&self) -> bool {
-        self.arrival.is_some()
-            || self.pad.is_some()
-            || self.cover.is_some()
-            || self.her_y.is_some()
-            || self.her_fraction.is_some()
-            || self.shaft_after.is_some()
+        !matches!(
+            (
+                &self.arrival,
+                &self.pad,
+                &self.cover,
+                &self.her_y,
+                &self.her_fraction,
+                &self.shaft_after
+            ),
+            (None, None, None, None, None, None)
+        )
     }
 
     const fn names_lights(&self) -> bool {
