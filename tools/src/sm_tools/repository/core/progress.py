@@ -52,12 +52,16 @@ class Progress:
     name: str
     movie: str
     total: int
-    from_power_on: int
+    consecutive_frames: int
     passing: int
     stretches: Sequence[StretchProgress]
     runs: Sequence[RunProgress]
     held: Sequence[FrameSpan] = ()
     stop: Stop | None = None
+
+    @property
+    def from_power_on(self) -> int:
+        return min(self.total, self.consecutive_frames)
 
 
 def _run_progress(run: PlayedRun) -> RunProgress:
@@ -148,20 +152,18 @@ def measure(
     stretches: Sequence[Stretch],
     runs: Sequence[PlayedRun],
 ) -> Progress:
-    from_power_on = min(
-        total, max((run.held for run in runs if run.power_on), default=0)
-    )
+    consecutive = max((run.held for run in runs if run.power_on), default=0)
     run_progress = FrozenList(_run_progress(run) for run in runs)
     passing = _union(run_progress)
     return Progress(
         name=milestone.name,
         movie=milestone.movie,
         total=total,
-        from_power_on=from_power_on,
+        consecutive_frames=consecutive,
         passing=count(passing, first=1, last=total),
         stretches=FrozenList(
             _stretch_progress(
-                stretch, from_power_on=from_power_on, passing=passing
+                stretch, from_power_on=consecutive, passing=passing
             )
             for stretch in stretches
         ),

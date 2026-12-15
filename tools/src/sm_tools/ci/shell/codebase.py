@@ -26,6 +26,7 @@ from sm_tools.repository.shell.inventory import inventory, pinned_scc
 from sm_tools.repository.shell.progress import (
     read_admitted,
     read_by_tag,
+    read_movie,
     read_owned,
     read_progress,
 )
@@ -55,8 +56,14 @@ def sections(
 ) -> str:
     progress = read_progress(source)
     admitted = read_admitted(source)
+    movie = read_movie(source, progress.movie)
     return "\n".join((
-        frontier_markdown(progress, admitted=admitted),
+        frontier_markdown(
+            progress,
+            admitted=admitted,
+            movie_frames=movie.get("frames"),
+            category=movie.get("category"),
+        ),
         trend_markdown(trend),
         progress_markdown(progress),
         timeline_markdown(progress, admitted=admitted),
