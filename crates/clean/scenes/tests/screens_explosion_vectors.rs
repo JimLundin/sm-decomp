@@ -1,5 +1,8 @@
 #![cfg(test)]
 
+#[path = "support/music.rs"]
+mod music;
+
 use core::fmt::Debug;
 use core::num;
 use std::collections::BTreeMap;
@@ -28,7 +31,7 @@ use scenes::explosion::{
 use serde::Deserialize;
 use sound::{
     MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
-    MusicTrack,
+    MusicTrack, MusicWaiting,
 };
 use std::borrow::Cow;
 use types::{Fixed, Pair, program};
@@ -48,7 +51,8 @@ struct Vector {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    music_busy: Option<bool>,
+    #[serde(default, deserialize_with = "music::waiting")]
+    music_busy: Option<MusicWaiting>,
     advance: Option<bool>,
     begin: Option<bool>,
     rules: Option<RulesRow>,
@@ -138,7 +142,7 @@ impl Vector {
 
 impl Vector {
     fn music(&self) -> MusicReply {
-        music_reply(self.music_busy.unwrap_or(true))
+        music_reply(self.music_busy.unwrap_or(MusicWaiting::Pending))
     }
 }
 
@@ -604,42 +608,36 @@ fn unshown(request: usize, frame: &SpriteFrame) -> usize {
         .sum()
 }
 
-fn check_draws(
-    gaps: &mut Vec<String>,
+fn check_draws<'scene>(
+    gaps: &mut Mismatches<'_>,
     vector: &Vector,
     state: &ExplosionState,
-    scene: &ExplosionScene,
-    draws: &[SceneDraw],
-) {
-    let id = vector.id.as_str();
+    scene: &'scene ExplosionScene,
+) -> Vec<SceneDraw<'scene>> {
+    let drawn = draws(state, scene).unwrap();
     if let Some(rows) = &vector.after.draws {
-        let actual: Vec<DrawRow> = draws.iter().map(draw_row).collect();
-        check(gaps, id, "draws", rows, &actual);
+        let actual: Vec<DrawRow> = drawn.iter().map(draw_row).collect();
+        gaps.check("draws", rows, &actual);
     }
-    let frame = sprite_frame(draws, budget::Rules::REFERENCE);
+    let frame = sprite_frame(&drawn, budget::Rules::REFERENCE);
     if let Some(rows) = &vector.after.pieces {
-        let actual: Vec<(String, Vec<PlaceRow>)> = draws
+        let actual: Vec<(String, Vec<PlaceRow>)> = drawn
             .iter()
             .enumerate()
             .map(|(request, draw)| (subject_name(draw.subject), place_rows(request, &frame)))
             .filter(|(_, places)| !places.is_empty())
             .collect();
-        check(gaps, id, "pieces", rows, &actual);
+        gaps.check("pieces", rows, &actual);
     }
-    for (request, draw) in draws.iter().enumerate() {
+    for (request, draw) in drawn.iter().enumerate() {
         let expected = subject_drawing(draw.subject, state, scene);
-        check(gaps, id, "draw drawing", &expected, &draw.drawing.reference);
+        gaps.check("draw drawing", &expected, &draw.drawing.reference);
         let counted = place_rows(request, &frame)
             .len()
             .strict_add(unshown(request, &frame));
-        check(
-            gaps,
-            id,
-            "draw budget",
-            &draw.drawing.figure.pieces().len(),
-            &counted,
-        );
+        gaps.check("draw budget", &draw.drawing.figure.pieces().len(), &counted);
     }
+    drawn
 }
 
 fn expected_sky((large, small, frame): (f64, f64, u8)) -> (Fixed, Fixed, u8) {
@@ -654,9 +652,9 @@ fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReadin
 
 const USUAL_PASSES: u16 = 8;
 
-fn music_reply(waiting: bool) -> MusicReply {
+const fn music_reply(waiting: MusicWaiting) -> MusicReply {
     MusicReply {
-        waiting: sound::MusicWaiting::from(waiting),
+        waiting,
         set: None,
         track: MusicHeard::Silence,
     }
@@ -758,86 +756,81 @@ fn expected_picture<'scene>(
     }
 }
 
-fn check<T: PartialEq + Debug>(
-    gaps: &mut Vec<String>,
-    id: &str,
-    field: &str,
-    expected: &T,
-    actual: &T,
-) {
-    if expected != actual {
-        gaps.push(format!(
-            "{id} {field}: expected {expected:?}, got {actual:?}"
-        ));
+struct Mismatches<'a> {
+    id: &'a str,
+    found: &'a mut Vec<String>,
+}
+
+impl Mismatches<'_> {
+    fn check<T: PartialEq + Debug>(&mut self, field: &str, expected: &T, actual: &T) {
+        if expected != actual {
+            self.found.push(format!(
+                "{} {field}: expected {expected:?}, got {actual:?}",
+                self.id
+            ));
+        }
     }
 }
 
 fn check_before(
-    gaps: &mut Vec<String>,
+    gaps: &mut Mismatches<'_>,
     vector: &Vector,
     state: &ExplosionState,
     scene: &ExplosionScene,
 ) {
     let (sky, bursts) = picture_readings(state, scene);
     if let Some(row) = vector.before.sky {
-        check(gaps, &vector.id, "before sky", &expected_sky(row), &sky);
+        gaps.check("before sky", &expected_sky(row), &sky);
     }
     if let Some(rows) = &vector.before.bursts {
-        check(
-            gaps,
-            &vector.id,
-            "before bursts",
-            &expected_bursts(rows, scene),
-            &bursts,
-        );
+        gaps.check("before bursts", &expected_bursts(rows, scene), &bursts);
     }
 }
 
 fn check_after(
-    gaps: &mut Vec<String>,
+    gaps: &mut Mismatches<'_>,
     vector: &Vector,
     state: &ExplosionState,
     scene: &ExplosionScene,
 ) {
     let after = &vector.after;
-    let id = vector.id.as_str();
     if let Some(stage) = &after.stage {
-        check(gaps, id, "stage", &stage.as_str(), &stage_name(state.stage));
+        gaps.check("stage", &stage.as_str(), &stage_name(state.stage));
     }
     if let Some(dark) = after.dark {
-        check(gaps, id, "dark", &Some(dark), &dark_of(state.stage));
+        gaps.check("dark", &Some(dark), &dark_of(state.stage));
     }
     if let Some(pose) = after.pose {
-        check(gaps, id, "pose", &pose_of(pose), &state.pose);
+        gaps.check("pose", &pose_of(pose), &state.pose);
     }
     if let Some(level) = after.level {
-        check(gaps, id, "level", &light_of(level), &state.light);
+        gaps.check("level", &light_of(level), &state.light);
     }
     if let Some(fade) = after.fade {
-        check(gaps, id, "fade", &fade_of(fade), &state.fade);
+        gaps.check("fade", &fade_of(fade), &state.fade);
     }
     if let Some(age) = after.age {
-        check(gaps, id, "age", &PictureAge(age), &state.age);
+        gaps.check("age", &PictureAge(age), &state.age);
     }
     if let Some(view) = &after.view {
-        check(gaps, id, "view", &view_of(view), &state.view);
+        gaps.check("view", &view_of(view), &state.view);
     }
     if let Some(hold) = after.hold {
-        check(gaps, id, "hold", &hold, &hold_of(state.stage));
+        gaps.check("hold", &hold, &hold_of(state.stage));
     }
     let (sky, bursts) = picture_readings(state, scene);
     if let Some(row) = after.sky {
-        check(gaps, id, "sky", &expected_sky(row), &sky);
+        gaps.check("sky", &expected_sky(row), &sky);
     }
     if let Some(rows) = &after.bursts {
-        check(gaps, id, "bursts", &expected_bursts(rows, scene), &bursts);
+        gaps.check("bursts", &expected_bursts(rows, scene), &bursts);
     }
 }
 
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    let mut gaps = Vec::new();
+    let mut found = Vec::new();
     for vector in &vectors {
         assert!(
             ["recorded", "constructed"].contains(&vector.source.as_str()),
@@ -845,6 +838,10 @@ fn every_vector_passes() {
             vector.id,
             vector.source
         );
+        let mut gaps = Mismatches {
+            id: &vector.id,
+            found: &mut found,
+        };
         let scene = scene_for(vector.scene.as_ref());
         let rules = rules_for(vector.rules.as_ref());
         let mut state = start_of(vector, &scene);
@@ -856,49 +853,30 @@ fn every_vector_passes() {
         let result = step(&mut state, &scene, advance);
         check_after(&mut gaps, vector, &state, &scene);
         let refused = vector.output.refused.unwrap_or(false);
-        check(&mut gaps, &vector.id, "refused", &refused, &result.is_err());
+        gaps.check("refused", &refused, &result.is_err());
         let events = if let Ok(report) = result {
-            let state_draws = draws(&state, &scene).unwrap();
-            check_draws(&mut gaps, vector, &state, &scene, &state_draws);
+            let state_draws = check_draws(&mut gaps, vector, &state, &scene);
             let expected = expected_picture(vector, state_draws);
-            check(&mut gaps, &vector.id, "picture", &expected, &report.picture);
+            gaps.check("picture", &expected, &report.picture);
             let expected_plane = match expected {
                 PublishedPicture::Draws { .. } => Some(transform(state.pose)),
                 PublishedPicture::None => None,
             };
-            check(
-                &mut gaps,
-                &vector.id,
-                "plane",
-                &expected_plane,
-                &report.plane,
-            );
+            gaps.check("plane", &expected_plane, &report.plane);
             report.events
         } else {
-            check(&mut gaps, &vector.id, "refused state", &before, &state);
-            check(
-                &mut gaps,
-                &vector.id,
-                "refused picture",
-                &None,
-                &vector.output.picture,
-            );
+            gaps.check("refused state", &before, &state);
+            gaps.check("refused picture", &None, &vector.output.picture);
             Vec::new()
         };
-        check(
-            &mut gaps,
-            &vector.id,
-            "output",
-            &expected_events(&vector.output),
-            &events,
-        );
+        gaps.check("output", &expected_events(&vector.output), &events);
     }
     assert!(
-        gaps.is_empty(),
+        found.is_empty(),
         "{} mismatches over {} vectors:\n{}",
-        gaps.len(),
+        found.len(),
         vectors.len(),
-        gaps.join("\n")
+        found.join("\n")
     );
 }
 
@@ -910,7 +888,7 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     state.stage = ExplosionStage::WaitingForMusic;
     state.asteroids[AsteroidField::Large] = subpixels(0.125);
 
-    let music = music_reply(true);
+    let music = music_reply(MusicWaiting::Pending);
     let advance = FrameAdvance::Finished {
         music: &music,
         rules: Rules::SPACE_REFERENCE,
@@ -946,7 +924,7 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
     state.stage = ExplosionStage::Station;
     state.age = PictureAge(128);
     let advance = |state: &mut ExplosionState| {
-        let music = music_reply(true);
+        let music = music_reply(MusicWaiting::Pending);
         let advance = FrameAdvance::Finished {
             music: &music,
             rules: Rules::SPACE_REFERENCE,

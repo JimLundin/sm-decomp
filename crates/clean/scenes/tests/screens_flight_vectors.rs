@@ -1,5 +1,8 @@
 #![cfg(test)]
 
+#[path = "support/music.rs"]
+mod music;
+
 use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
@@ -22,10 +25,10 @@ use scenes::flight::{
     Appearance, DrawnSprite, Flight, FlightReport, FlightView, PlaneOverflow, RandomDraws, Rules,
     State, hands_on,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use sound::{
     MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
-    MusicTrack,
+    MusicTrack, MusicWaiting,
 };
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, fixed};
@@ -106,7 +109,15 @@ struct StateRow {
     vortex_hold: Option<Frames>,
 }
 
-type DrifterRow = (i16, String, i16, String, i32, bool);
+#[derive(Deserialize)]
+struct DrifterRow(
+    i16,
+    String,
+    i16,
+    String,
+    i32,
+    #[serde(deserialize_with = "sprite_wrap")] SpriteWrap,
+);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -135,7 +146,8 @@ struct LabelRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputsRow {
-    track_waits: Option<bool>,
+    #[serde(default, deserialize_with = "music::waiting")]
+    track_waits: Option<MusicWaiting>,
     scene: Option<SceneRow>,
 }
 
@@ -193,7 +205,13 @@ struct TurnRow {
     sprites: TurnSpritesRow,
 }
 
-type PlacementRow = (i16, i16, i32, bool);
+#[derive(Deserialize)]
+struct PlacementRow(
+    i16,
+    i16,
+    i32,
+    #[serde(deserialize_with = "sprite_wrap")] SpriteWrap,
+);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -356,22 +374,22 @@ fn whole(row: [i16; 2]) -> Pair<i16> {
     }
 }
 
-fn wrap(wraps: bool) -> SpriteWrap {
-    if wraps {
+fn sprite_wrap<'de, D: Deserializer<'de>>(deserializer: D) -> Result<SpriteWrap, D::Error> {
+    Ok(if bool::deserialize(deserializer)? {
         SpriteWrap::Wraps
     } else {
         SpriteWrap::RunsOn
-    }
+    })
 }
 
-fn drifting((x, xf, y, yf, drift, wraps): &DrifterRow) -> DriftingSprite {
+fn drifting(DrifterRow(x, xf, y, yf, drift, wrap): &DrifterRow) -> DriftingSprite {
     DriftingSprite {
         place: Pair {
             x: part(*x, xf),
             y: part(*y, yf),
         },
         drift: Drift(*drift),
-        wrap: wrap(*wraps),
+        wrap: *wrap,
     }
 }
 
@@ -473,11 +491,11 @@ fn state(row: &StateRow) -> State {
     }
 }
 
-fn placement(&(x, y, drift, wraps): &PlacementRow) -> SpritePlacement {
+fn placement(&PlacementRow(x, y, drift, wrap): &PlacementRow) -> SpritePlacement {
     SpritePlacement {
         place: Pair { x, y },
         drift: Drift(drift),
-        wrap: wrap(wraps),
+        wrap,
     }
 }
 
@@ -640,9 +658,9 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-fn queue_status(track_waits: bool) -> MusicReply {
+const fn queue_status(waiting: MusicWaiting) -> MusicReply {
     MusicReply {
-        waiting: sound::MusicWaiting::from(track_waits),
+        waiting,
         set: None,
         track: MusicHeard::Silence,
     }
@@ -666,7 +684,11 @@ fn run(vector: &Vector) -> Vec<String> {
         rules.rhythm = adjusted.rhythm;
     }
     let inputs = vector.inputs.as_ref();
-    let music = queue_status(inputs.and_then(|inputs| inputs.track_waits) == Some(true));
+    let music = queue_status(
+        inputs
+            .and_then(|inputs| inputs.track_waits)
+            .unwrap_or(MusicWaiting::Ready),
+    );
     let scene = scene(inputs.and_then(|inputs| inputs.scene.as_ref()));
     let mut actual = state(
         vector
@@ -902,13 +924,11 @@ fn every_vector_passes() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-fn check_picture(
-    report: &FlightReport,
-    view: FlightView,
-    origin: Pair<i16>,
-    overflow: PlaneOverflow,
-    blanking: ScreenRow,
-) {
+fn check_picture(report: &FlightReport, view: FlightView, origin: Pair<i16>, blanking: ScreenRow) {
+    let overflow = match view {
+        FlightView::GunshipPlane => PlaneOverflow::Transparent,
+        FlightView::StationTiles => PlaneOverflow::Cleared,
+    };
     assert_eq!(
         (
             report.view,
@@ -933,7 +953,8 @@ fn flight_display_selects_picture() {
     let mut scene = scene(None);
     scene.setup.zoom = PlaneZoom::held(16);
     scene.turn.angle = PlaneAngle(0x20);
-    scene.turn.sprites[Drifter::Station] = Some(placement(&(60, 140, 4096, true)));
+    scene.turn.sprites[Drifter::Station] =
+        Some(placement(&PlacementRow(60, 140, 4096, SpriteWrap::Wraps)));
     scene.label.0.push(Step::Show {
         shows: Keystroke::Pause,
         hold: Frames::ONE,
@@ -942,15 +963,14 @@ fn flight_display_selects_picture() {
     let origin = whole([56, 24]);
     let scene = reference_flight(scene);
     let mut finish = |queue: &MusicReply| scene.step(&mut state, queue);
-    let waiting = queue_status(true);
-    let ready = queue_status(false);
+    let waiting = queue_status(MusicWaiting::Pending);
+    let ready = queue_status(MusicWaiting::Ready);
     for _ in 0..2 {
         let report = finish(&waiting);
         check_picture(
             &report,
             FlightView::GunshipPlane,
             origin,
-            PlaneOverflow::Transparent,
             ScreenRow::Blanked,
         );
     }
@@ -959,56 +979,25 @@ fn flight_display_selects_picture() {
         &first_visible,
         FlightView::GunshipPlane,
         origin,
-        PlaneOverflow::Transparent,
         ScreenRow::Shown,
     );
     let turned = finish(&ready);
-    check_picture(
-        &turned,
-        FlightView::GunshipPlane,
-        origin,
-        PlaneOverflow::Transparent,
-        ScreenRow::Shown,
-    );
+    check_picture(&turned, FlightView::GunshipPlane, origin, ScreenRow::Shown);
     assert_ne!(first_visible.plane.matrix, turned.plane.matrix);
 
     for _ in 0..351 {
         let flying = finish(&ready);
-        check_picture(
-            &flying,
-            FlightView::GunshipPlane,
-            origin,
-            PlaneOverflow::Transparent,
-            ScreenRow::Shown,
-        );
+        check_picture(&flying, FlightView::GunshipPlane, origin, ScreenRow::Shown);
     }
     let station = finish(&ready);
-    check_picture(
-        &station,
-        FlightView::StationTiles,
-        origin,
-        PlaneOverflow::Cleared,
-        ScreenRow::Shown,
-    );
+    check_picture(&station, FlightView::StationTiles, origin, ScreenRow::Shown);
     assert_eq!(station.sprites.len(), 1);
     for _ in 0..30 {
         let fading = finish(&ready);
-        check_picture(
-            &fading,
-            FlightView::StationTiles,
-            origin,
-            PlaneOverflow::Cleared,
-            ScreenRow::Shown,
-        );
+        check_picture(&fading, FlightView::StationTiles, origin, ScreenRow::Shown);
     }
     let last = finish(&ready);
-    check_picture(
-        &last,
-        FlightView::StationTiles,
-        origin,
-        PlaneOverflow::Cleared,
-        ScreenRow::Blanked,
-    );
+    check_picture(&last, FlightView::StationTiles, origin, ScreenRow::Blanked);
     assert!(last.arrived());
     assert_eq!(last.plane, transform(PlanePose::CLEARED));
 }
@@ -1023,7 +1012,7 @@ fn vortex_spends_its_hold_outside_the_view() {
         shows: VortexLook::First,
         hold,
     };
-    scene.turn.vortex = Some(placement(&(10, 383, 65536, false)));
+    scene.turn.vortex = Some(placement(&PlacementRow(10, 383, 65536, SpriteWrap::RunsOn)));
     let mut state = State::begins();
     state.stage = FlightStage::RushingIn;
     let scene = reference_flight(scene);
@@ -1033,7 +1022,7 @@ fn vortex_spends_its_hold_outside_the_view() {
         (first, Frames::ONE, 12),
         (second, Frames::ONE, 13),
     ] {
-        let picture = scene.step(&mut state, &queue_status(false));
+        let picture = scene.step(&mut state, &queue_status(MusicWaiting::Ready));
         let vortex = state.sprites.vortex.unwrap();
         assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
         assert_eq!(vortex.motion.place.x, part(x, "0000"));
@@ -1051,23 +1040,11 @@ fn station_keeps_the_imported_origin() {
     state.stage = FlightStage::FlyingAway;
     state.brightness = ScreenLight::FULL;
     state.pose.zoom = PlaneZoom::held(8160);
-    let ready = queue_status(false);
+    let ready = queue_status(MusicWaiting::Ready);
     let scene = reference_flight(scene);
     let flying = scene.step(&mut state, &ready);
-    check_picture(
-        &flying,
-        FlightView::GunshipPlane,
-        origin,
-        PlaneOverflow::Transparent,
-        ScreenRow::Shown,
-    );
+    check_picture(&flying, FlightView::GunshipPlane, origin, ScreenRow::Shown);
     let station = scene.step(&mut state, &ready);
-    check_picture(
-        &station,
-        FlightView::StationTiles,
-        origin,
-        PlaneOverflow::Cleared,
-        ScreenRow::Shown,
-    );
+    check_picture(&station, FlightView::StationTiles, origin, ScreenRow::Shown);
     assert_eq!(station.plane.scroll, whole([0, 0]));
 }
