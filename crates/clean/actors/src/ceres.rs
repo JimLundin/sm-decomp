@@ -106,7 +106,7 @@ pub use ridley_art::{
     ArtFigure, ArtPiece, BodyPart, LinkFigure, PictureFigure, PiecePalette, PieceSize, PieceX,
     RidleyArt, TIP_LOOKS, WING_BEATS, WingFigures,
 };
-pub use ridley_phase::{Attack, CoastRuns, FlightPhase, RidleyPhase, RoarSound};
+pub use ridley_phase::{Attack, CoastRuns, FlightPhase, RidleyPassage, RidleyPhase, RoarSound};
 pub use ridley_picture::{
     BodyDraw, BodyShake, BodyShakeFrames, DrawnPiece, HisPicture, PictureDraw, RoomAsDrawn,
 };

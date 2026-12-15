@@ -616,7 +616,9 @@ fn shown_run(sets: &SetsRow, content: &RidleyContent) -> RidleyRun {
             wing_look: None,
         },
     });
-    let placed = CeresRidley::place(false).expect("placed").ridley;
+    let placed = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+        .expect("placed")
+        .ridley;
     RidleyRun {
         colours: sets.baby.as_ref().map(|_| BABY_SHOWN),
         eye_colours: sets.eye.as_deref().map(set).map(EyeColours),

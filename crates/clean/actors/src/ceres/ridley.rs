@@ -2,6 +2,7 @@ use core::num::Wrapping;
 
 use crate::ceres::ceres_fight::RibLook;
 use crate::ceres::ceres_getaway::GetawayState;
+use crate::ceres::ceres_progress::RidleyOutcome;
 use crate::ceres::inputs::GameFrames;
 use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::{Hit, Pair, Px};
@@ -17,9 +18,11 @@ use crate::ceres::flight::{
 };
 use crate::ceres::flight_tail::{FlightTail, TAIL_SEGMENTS, TailSwish};
 use crate::ceres::flyby::{self, GetawayEffects};
-use crate::ceres::getaway::GetawayBackdrop;
+use crate::ceres::getaway::{GetawayBackdrop, GetawayContent};
 use crate::ceres::her::Her;
-use crate::ceres::ridley_phase::{FlightPhase, PhaseRun, PhaseStep, RidleyPhase, RoarSound};
+use crate::ceres::ridley_phase::{
+    FlightPhase, PhaseRun, PhaseStep, RidleyPassage, RidleyPhase, RoarSound,
+};
 use crate::ceres::roar::RidleyLook;
 use crate::ceres::rules::Rules;
 use crate::ceres::station::{ShakeStart, Stage};
@@ -77,7 +80,7 @@ pub struct RidleyPlacing {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RidleyFrame {
-    pub passage_under_way: bool,
+    pub passage: RidleyPassage,
     pub finished: GameFrames,
     pub picture: FightPictureInputs,
 }
@@ -177,8 +180,8 @@ impl CeresRidley {
     pub const SOLID: bool = false;
 
     #[must_use]
-    pub const fn place(ridley_beaten: bool) -> Option<RidleyPlacing> {
-        if ridley_beaten {
+    pub const fn place(outcome: RidleyOutcome) -> Option<RidleyPlacing> {
+        if matches!(outcome, RidleyOutcome::Defeated) {
             return None;
         }
         Some(RidleyPlacing {
@@ -207,49 +210,75 @@ impl CeresRidley {
     pub fn run(
         self,
         frame: RidleyFrame,
-        random: u16,
-        her: Option<&Her>,
-        fight: Fight,
-        content: &RidleyContent,
-        rules: &Rules,
+        (random, her, fight): (u16, Option<&Her>, Fight),
+        (content, rules): (&RidleyContent, &Rules),
     ) -> RidleyRun {
-        match self.phase.run(frame.passage_under_way, content, rules) {
+        match self.phase.run(frame.passage, content, rules) {
             PhaseStep::Waking(phase) => self
-                .waking(phase, random, her, rules)
+                .waking(phase, (random, her), rules)
                 .ordinary_picture(frame.picture),
             PhaseStep::TakesOff => self
                 .took_off(random, her, rules)
                 .ordinary_picture(frame.picture),
-            PhaseStep::Flies(phase) => self.flying(phase, fight, random, her, rules, frame.picture),
+            PhaseStep::Flies(phase) => {
+                self.flying((phase, fight), (random, her, rules), frame.picture)
+            }
             PhaseStep::PullsAway => self
                 .pulls_away(random, her, rules)
                 .ordinary_picture(frame.picture),
-            PhaseStep::Coasts(runs) => {
-                let steered = Steered::coasts(runs, self.speed, self.hover_runs);
-                RidleyRun {
-                    backdrop: (steered.phase == RidleyPhase::GETAWAY_START)
-                        .then(|| content.getaway.prepare()),
-                    ..self
-                        .moved(&steered, random, her, rules)
-                        .ordinary_picture(frame.picture)
-                }
-            }
-            PhaseStep::Flyby(state) => flyby::step(state, frame.finished, &content.flyby)
-                .map_or_else(
-                    || RidleyRun::handoff(self),
-                    |(state, effects)| RidleyRun {
-                        getaway: Some(effects),
-                        ..RidleyRun::handoff(Self {
-                            phase: RidleyPhase::Getaway(state),
-                            ..self
-                        })
-                    },
-                ),
+            PhaseStep::Coasts(runs) => self.coasting(
+                &Steered::coasts(runs, self.speed, self.hover_runs),
+                (random, her, rules),
+                (frame.picture, &content.getaway),
+            ),
+            PhaseStep::Flyby(state) => self.flyby(state, frame.finished, &content.flyby),
             PhaseStep::HandedOver => RidleyRun::handoff(self),
         }
     }
 
-    fn waking(self, phase: PhaseRun, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
+    fn coasting(
+        self,
+        steered: &Steered,
+        (random, her, rules): (u16, Option<&Her>, &Rules),
+        (picture, content): (FightPictureInputs, &GetawayContent),
+    ) -> RidleyRun {
+        let backdrop = if steered.phase == RidleyPhase::GETAWAY_START {
+            Some(content.prepare())
+        } else {
+            None
+        };
+        RidleyRun {
+            backdrop,
+            ..self
+                .moved(steered, (random, her), rules)
+                .ordinary_picture(picture)
+        }
+    }
+
+    fn flyby(
+        self,
+        state: GetawayState,
+        finished: GameFrames,
+        content: &flyby::FlybyContent,
+    ) -> RidleyRun {
+        let Some((state, effects)) = flyby::step(state, finished, content) else {
+            return RidleyRun::handoff(self);
+        };
+        RidleyRun {
+            getaway: Some(effects),
+            ..RidleyRun::handoff(Self {
+                phase: RidleyPhase::Getaway(state),
+                ..self
+            })
+        }
+    }
+
+    fn waking(
+        self,
+        phase: PhaseRun,
+        (random, her): (u16, Option<&Her>),
+        rules: &Rules,
+    ) -> RidleyRun {
         let tail_runs = phase.phase.tail_at_rest();
         let ridley = Self {
             phase: phase.phase,
@@ -286,19 +315,15 @@ impl CeresRidley {
                 speed: STILL,
                 hover_runs: self.hover_runs,
             },
-            random,
-            her,
+            (random, her),
             rules,
         )
     }
 
     fn flying(
         self,
-        phase: FlightPhase,
-        fight: Fight,
-        random: u16,
-        her: Option<&Her>,
-        rules: &Rules,
+        (phase, fight): (FlightPhase, Fight),
+        (random, her, rules): (u16, Option<&Her>, &Rules),
         picture: FightPictureInputs,
     ) -> RidleyRun {
         match self.flight_rule(phase, fight, random) {
@@ -314,7 +339,7 @@ impl CeresRidley {
             },
             Ruled::FliesOn(steered) => {
                 let run = self
-                    .moved(&steered, random, her, rules)
+                    .moved(&steered, (random, her), rules)
                     .ordinary_picture(picture);
                 RidleyRun {
                     ridley: run.ridley.figure_stepped(),
@@ -328,17 +353,7 @@ impl CeresRidley {
         let (position, speed, hover_runs) = (self.position, self.speed, self.hover_runs);
         match phase {
             FlightPhase::TakingOff => Ruled::FliesOn(Steered::flying(phase, STILL, hover_runs)),
-            FlightPhase::Rising => {
-                let speed = Pair {
-                    y: speed.y - RISE_PULL,
-                    ..speed
-                };
-                Ruled::FliesOn(if short_of(position.y, SLOWS_ABOVE) {
-                    slowed(position.y, speed, hover_runs)
-                } else {
-                    Steered::flying(phase, speed, hover_runs)
-                })
-            }
+            FlightPhase::Rising => Ruled::FliesOn(rising(position.y, speed, hover_runs)),
             FlightPhase::Slowing => Ruled::FliesOn(slowed(position.y, speed, hover_runs)),
             FlightPhase::Hovering => {
                 fight.hover_rule(|| hover(position, speed, hover_runs, random))
@@ -348,15 +363,18 @@ impl CeresRidley {
 
     fn pulls_away(self, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
         let steered = Steered::pulls_away(self.position, self.speed, self.hover_runs);
-        self.moved(&steered, random, her, rules)
+        self.moved(&steered, (random, her), rules)
     }
 
-    fn moved(self, steered: &Steered, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
+    fn moved(
+        self,
+        steered: &Steered,
+        (random, her): (u16, Option<&Her>),
+        rules: &Rules,
+    ) -> RidleyRun {
         let moved = flown(self.position, self.fraction, steered);
         let curl = self.curl.curled(random);
-        let mut tail = self
-            .flight_tail
-            .unwrap_or_else(|| FlightTail::comes_loose(self.position));
+        let mut tail = self.flight_tail();
         let swish = tail.run(
             (moved.position, curl),
             CeresAim {
@@ -392,6 +410,13 @@ impl CeresRidley {
         }
     }
 
+    fn flight_tail(&self) -> FlightTail {
+        let Some(tail) = self.flight_tail else {
+            return FlightTail::comes_loose(self.position);
+        };
+        tail
+    }
+
     fn figure_stepped(self) -> Self {
         let Some(figure) = self.takeoff.map(TakeOffFigure::ran) else {
             return self;
@@ -417,9 +442,10 @@ impl CeresRidley {
 
     #[must_use]
     pub fn tail(&self) -> Option<Pair<Px>> {
-        self.phase
-            .tail_at_rest()
-            .then(|| place_at_rest(self.position))
+        if !self.phase.tail_at_rest() {
+            return None;
+        }
+        Some(place_at_rest(self.position))
     }
 
     fn tail_hit(&self, her: Option<&Her>, rules: &Rules) -> Option<Hit> {
@@ -467,4 +493,15 @@ impl CeresRidley {
             tail: self.tail(),
         }
     }
+}
+
+fn rising(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steered {
+    let speed = Pair {
+        y: speed.y - RISE_PULL,
+        ..speed
+    };
+    if short_of(y, SLOWS_ABOVE) {
+        return slowed(y, speed, hover_runs);
+    }
+    Steered::flying(FlightPhase::Rising, speed, hover_runs)
 }

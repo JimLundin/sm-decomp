@@ -21,7 +21,9 @@ fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRid
             x: Wrapping(speed.x),
             y: Wrapping(speed.y),
         },
-        ..CeresRidley::place(false).unwrap().ridley
+        ..CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+            .unwrap()
+            .ridley
     }
 }
 

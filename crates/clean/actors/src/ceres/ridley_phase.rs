@@ -11,6 +11,22 @@ use crate::ceres::waking::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RidleyPassage {
+    Clear,
+    UnderWay,
+}
+
+impl From<bool> for RidleyPassage {
+    fn from(under_way: bool) -> Self {
+        if under_way {
+            Self::UnderWay
+        } else {
+            Self::Clear
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FlightPhase {
     Hovering,
     Rising,
@@ -138,29 +154,20 @@ impl RidleyPhase {
 
     pub(crate) fn run(
         self,
-        passage_under_way: bool,
+        passage: RidleyPassage,
         content: &RidleyContent,
         rules: &Rules,
     ) -> PhaseStep {
         let waking = match self {
-            Self::Holding if passage_under_way => PhaseRun::at_rest(Self::Holding),
+            Self::Holding if passage == RidleyPassage::UnderWay => PhaseRun::at_rest(Self::Holding),
             Self::Holding => PhaseRun::at_rest(Self::Waiting {
                 wait: rules.wake.first_count(),
             }),
-            Self::Waiting { wait } => PhaseRun::at_rest(
-                wait.counted_down()
-                    .map_or(Self::Awake, |wait| Self::Waiting { wait }),
-            ),
+            Self::Waiting { wait } => PhaseRun::at_rest(wait_for_wake(wait)),
             Self::Awake => eye_step(0, content),
             Self::EyeFading { steps } => eye_step(steps.get(), content),
             Self::BodyFading { sets, runs } => body_step(sets, runs, content, rules),
-            Self::ReadyToRoar { wait } => PhaseRun::at_rest(wait.counted_down().map_or(
-                Self::Roaring {
-                    wait: RoarWait::FULL,
-                    figure: RoarFigure::START,
-                },
-                |wait| Self::ReadyToRoar { wait },
-            )),
+            Self::ReadyToRoar { wait } => PhaseRun::at_rest(wait_for_roar(wait)),
             Self::Roaring { wait, figure } => return roar_step(wait, figure),
             Self::InFlight(flight) => return PhaseStep::Flies(flight),
             Self::Retreating => return PhaseStep::PullsAway,
@@ -172,16 +179,33 @@ impl RidleyPhase {
     }
 }
 
+const fn wait_for_wake(wait: RidleyWait) -> RidleyPhase {
+    let Some(wait) = wait.counted_down() else {
+        return RidleyPhase::Awake;
+    };
+    RidleyPhase::Waiting { wait }
+}
+
+const fn wait_for_roar(wait: ReadyWait) -> RidleyPhase {
+    let Some(wait) = wait.counted_down() else {
+        return RidleyPhase::Roaring {
+            wait: RoarWait::FULL,
+            figure: RoarFigure::START,
+        };
+    };
+    RidleyPhase::ReadyToRoar { wait }
+}
+
 fn eye_step(shown: u16, content: &RidleyContent) -> PhaseRun {
-    content.eye_steps.get(shown).map_or(
-        PhaseRun::at_rest(RidleyPhase::BodyFading { sets: 0, runs: 0 }),
-        |colours| PhaseRun {
-            eye: Some(colours),
-            ..PhaseRun::at_rest(RidleyPhase::EyeFading {
-                steps: num::NonZeroU16::MIN.saturating_add(shown),
-            })
-        },
-    )
+    let Some(colours) = content.eye_steps.get(shown) else {
+        return PhaseRun::at_rest(RidleyPhase::BodyFading { sets: 0, runs: 0 });
+    };
+    PhaseRun {
+        eye: Some(colours),
+        ..PhaseRun::at_rest(RidleyPhase::EyeFading {
+            steps: num::NonZeroU16::MIN.saturating_add(shown),
+        })
+    }
 }
 
 fn body_step(sets: u16, runs: u8, content: &RidleyContent, rules: &Rules) -> PhaseRun {
@@ -210,12 +234,18 @@ fn body_step(sets: u16, runs: u8, content: &RidleyContent, rules: &Rules) -> Pha
 }
 
 fn roar_step(wait: RoarWait, figure: RoarFigure) -> PhaseStep {
-    wait.counted_down().map_or(PhaseStep::TakesOff, |wait| {
-        let figure = figure.ran();
-        PhaseStep::Waking(PhaseRun {
-            look: figure.look(),
-            roar: figure.heard().then_some(RoarSound),
-            ..PhaseRun::at_rest(RidleyPhase::Roaring { wait, figure })
-        })
+    let Some(wait) = wait.counted_down() else {
+        return PhaseStep::TakesOff;
+    };
+    let figure = figure.ran();
+    let roar = if figure.heard() {
+        Some(RoarSound)
+    } else {
+        None
+    };
+    PhaseStep::Waking(PhaseRun {
+        look: figure.look(),
+        roar,
+        ..PhaseRun::at_rest(RidleyPhase::Roaring { wait, figure })
     })
 }
