@@ -42,10 +42,10 @@ fn room(id: RoomId) -> Room {
                 footprint: Vec::new(),
             })
             .to_vec(),
-        conditional: vec![Conditional {
+        conditional: Vec::from([Conditional {
             condition: Condition::PowerBombs,
             version: version(),
-        }],
+        }]),
         default: version(),
     }
 }
@@ -89,10 +89,10 @@ fn destination_lighting_is_independent_of_source_and_import_order() {
 
 fn assert_destination_lighting(source: &Room, destination: &Room) {
     for records in [
-        vec![source.clone(), destination.clone()],
-        vec![destination.clone(), source.clone()],
+        Vec::from([source.clone(), destination.clone()]),
+        Vec::from([destination.clone(), source.clone()]),
     ] {
-        let world = World::new(records, vec![INTO_FALLING_TILE]).unwrap();
+        let world = World::new(records, Vec::from([INTO_FALLING_TILE])).unwrap();
         let leaving = world.room(source.id).unwrap();
         let arriving = world
             .room(world.leads_to(leaving.doors[1].exit).unwrap())
@@ -105,7 +105,7 @@ fn assert_destination_lighting(source: &Room, destination: &Room) {
 #[test]
 fn a_world_holds_each_room_once_by_its_id() {
     let ceres = [rooms::CERES_ELEVATOR_ROOM, rooms::FALLING_TILE_ROOM];
-    let world = World::new(ceres.map(room).to_vec(), vec![INTO_FALLING_TILE]).unwrap();
+    let world = World::new(ceres.map(room).to_vec(), Vec::from([INTO_FALLING_TILE])).unwrap();
     assert_eq!(
         world.room(rooms::FALLING_TILE_ROOM).map(|room| room.id),
         Some(rooms::FALLING_TILE_ROOM)
@@ -113,8 +113,8 @@ fn a_world_holds_each_room_once_by_its_id() {
     assert_eq!(world.room(rooms::MORPH_BALL_ROOM), None);
     assert_eq!(
         World::new(
-            vec![room(rooms::MORPH_BALL_ROOM), room(rooms::MORPH_BALL_ROOM)],
-            vec![INTO_FALLING_TILE]
+            Vec::from([room(rooms::MORPH_BALL_ROOM), room(rooms::MORPH_BALL_ROOM)]),
+            Vec::from([INTO_FALLING_TILE])
         ),
         Err(Inconsistent::RepeatedRoom(rooms::MORPH_BALL_ROOM))
     );
@@ -122,7 +122,11 @@ fn a_world_holds_each_room_once_by_its_id() {
 
 #[test]
 fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
-    let world = World::new(vec![room(rooms::MORPH_BALL_ROOM)], vec![INTO_FALLING_TILE]).unwrap();
+    let world = World::new(
+        Vec::from([room(rooms::MORPH_BALL_ROOM)]),
+        Vec::from([INTO_FALLING_TILE]),
+    )
+    .unwrap();
     let doors = &world.room(rooms::MORPH_BALL_ROOM).unwrap().doors;
     assert_eq!(
         doors
@@ -132,11 +136,14 @@ fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
         [None, Some(rooms::FALLING_TILE_ROOM)]
     );
     assert_eq!(
-        World::new(vec![room(rooms::MORPH_BALL_ROOM)], Vec::new()),
+        World::new(Vec::from([room(rooms::MORPH_BALL_ROOM)]), Vec::new()),
         Err(Inconsistent::MissingDoorway(rooms::MORPH_BALL_ROOM))
     );
     assert_eq!(
-        World::new(Vec::new(), vec![INTO_FALLING_TILE, INTO_FALLING_TILE]),
+        World::new(
+            Vec::new(),
+            Vec::from([INTO_FALLING_TILE, INTO_FALLING_TILE])
+        ),
         Err(Inconsistent::RepeatedDoorway(INTO_FALLING_TILE.id))
     );
 }
@@ -159,12 +166,15 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
     let second = &source.level(1).unwrap()[0];
     assert_eq!(first.kind, BlockKind::new(9, 128));
     assert_eq!(second.kind, BlockKind::new(9, 129));
-    assert!(World::new(vec![source.clone()], vec![INTO_FALLING_TILE]).is_ok());
+    assert!(World::new(Vec::from([source.clone()]), Vec::from([INTO_FALLING_TILE])).is_ok());
 
     let refused = Err(Inconsistent::DoorFootprint(source.id));
     let mut bypass = source.clone();
     bypass.default.level[1].kind = BlockKind::new(9, 0);
-    assert_eq!(World::new(vec![bypass], vec![INTO_FALLING_TILE]), refused);
+    assert_eq!(
+        World::new(Vec::from([bypass]), Vec::from([INTO_FALLING_TILE])),
+        refused
+    );
     for malformed in [
         at,
         DoorCellPlacement { version: 2, ..at },
@@ -175,7 +185,10 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
     ] {
         let mut source = source.clone();
         source.doors[1].footprint.push(malformed);
-        assert_eq!(World::new(vec![source], vec![INTO_FALLING_TILE]), refused);
+        assert_eq!(
+            World::new(Vec::from([source]), Vec::from([INTO_FALLING_TILE])),
+            refused
+        );
     }
 }
 
@@ -189,11 +202,11 @@ fn door_lists_admit_every_word_key_and_refuse_the_next() {
         };
         usize::from(u16::MAX) + 1
     ];
-    assert!(World::new(vec![source.clone()], Vec::new()).is_ok());
+    assert!(World::new(Vec::from([source.clone()]), Vec::new()).is_ok());
     source.doors.push(source.doors[0].clone());
     let id = source.id;
     assert_eq!(
-        World::new(vec![source], Vec::new()),
+        World::new(Vec::from([source]), Vec::new()),
         Err(Inconsistent::DoorCapacity(id))
     );
 }

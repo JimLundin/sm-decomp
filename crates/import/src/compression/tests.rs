@@ -67,7 +67,7 @@ fn inverted_sliding_copy_inverts_from_a_distance() {
 #[test]
 fn the_extended_header_has_a_ten_bit_length() {
     let bytes = decoded(&[0xe5, 0x00, 0x55, 0xff]);
-    assert_eq!(bytes, vec![0x55; 0x101]);
+    assert_eq!(bytes, [0x55; 0x101]);
 }
 
 #[test]

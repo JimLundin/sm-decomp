@@ -93,17 +93,19 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
     let mut palette = [0; ROW_COLOURS];
     palette[ROW_COLOURS - 1] = 0x801f;
     let tilesets = Tilesets {
-        shared: SharedElements { looks: vec![look] },
-        sets: vec![
+        shared: SharedElements {
+            looks: Vec::from([look]),
+        },
+        sets: Vec::from([
             Tileset::default(),
             Tileset {
                 id: CERES,
-                sheet: TileSheet(vec![tile, Tile::default()]),
-                looks: vec![BlockLook::default(), look],
-                palettes: PaletteSet::from(vec![palette]),
+                sheet: TileSheet(Vec::from([tile, Tile::default()])),
+                looks: Vec::from([BlockLook::default(), look]),
+                palettes: PaletteSet::from(Vec::from([palette])),
                 uses_shared: true,
             },
-        ],
+        ]),
     };
     let encoding = canonical::to_bytes(&tilesets);
     assert_eq!(canonical::from_bytes(&encoding), Ok(tilesets));
@@ -120,7 +122,7 @@ fn a_tileset_palette_keeps_the_ignored_bits_in_its_exact_words_and_codec() {
     expected[2] = Colour::new(0x5a93).unwrap();
     assert_eq!(palette.rows().next().unwrap().0, expected);
     assert_eq!(palette.words().collect::<Vec<_>>(), [words]);
-    let legacy_encoding = canonical::to_bytes(&vec![words]);
+    let legacy_encoding = canonical::to_bytes(&Vec::from([words]));
     assert_eq!(canonical::to_bytes(&palette), legacy_encoding);
     let restored: PaletteSet = canonical::from_bytes(&legacy_encoding).unwrap();
     assert_eq!(restored.words().collect::<Vec<_>>(), [words]);

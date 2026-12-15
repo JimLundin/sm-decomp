@@ -15,11 +15,11 @@ fn rom() -> Option<Rom> {
 fn a_half_adds_the_frame_to_its_poses_first_index() {
     let maps = SamusSpritemaps::new(
         PoseHalves {
-            top: vec![SpritemapIndex(1)],
-            bottom: vec![SpritemapIndex(0)],
+            top: Vec::from([SpritemapIndex(1)]),
+            bottom: Vec::from([SpritemapIndex(0)]),
         },
-        vec![None, Some(0), None],
-        vec![Spritemap::default()],
+        Vec::from([None, Some(0), None]),
+        Vec::from([Spritemap::default()]),
         PositionOffsets::default(),
     );
     let top = maps.index(Half::Top, PoseId(0), AnimationFrame(1));

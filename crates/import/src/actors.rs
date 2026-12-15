@@ -265,10 +265,10 @@ pub fn starting_enemy_tiles(
 ) -> Result<Vec<EnemyTilePatch>, Refused> {
     let read = Reader::new(rom, "starting enemy tile set");
     let common = read.bytes(RomAddress::new(0x9a, 0xea00), 0x200)?;
-    let mut patches = vec![EnemyTilePatch {
+    let mut patches = Vec::from([EnemyTilePatch {
         offset: 0,
         bytes: common.to_vec(),
-    }];
+    }]);
     let mut next = 0x800_u16;
     let mut place = at;
     loop {

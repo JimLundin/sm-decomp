@@ -34,7 +34,7 @@ fn a_graphics_set_names_each_species_with_the_low_byte_of_its_palette_word_as_it
     let row = |row| SpriteRow::new(row).unwrap();
     assert_eq!(
         graphics_set(Lorom::new(&image), at),
-        Ok(vec![
+        Ok(Vec::from([
             EnemyGraphics {
                 species: CERES_DOOR,
                 row: row(2),
@@ -43,7 +43,7 @@ fn a_graphics_set_names_each_species_with_the_low_byte_of_its_palette_word_as_it
                 species: CERES_RIDLEY,
                 row: row(1),
             },
-        ])
+        ]))
     );
 }
 
@@ -171,7 +171,7 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
 
 #[test]
 fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
-    let mut code = vec![LOAD, 0x34, 0x12];
+    let mut code = Vec::from([LOAD, 0x34, 0x12]);
     code.extend_from_slice(&TAIL_WORTH_STORE);
     let rom = image(TAIL_WORTH_LOAD, &code);
     assert_eq!(ceres_tail_worth(Lorom::new(&rom)), Ok(0x1234));

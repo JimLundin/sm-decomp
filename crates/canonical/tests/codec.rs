@@ -58,11 +58,11 @@ fn sample() -> State {
                 frozen: None,
             },
         ],
-        frames: vec![
+        frames: Vec::from([
             Vertical::Grounded,
             Vertical::Rising(Speed(5)),
             Vertical::Knocked(Speed(9), true),
-        ],
+        ]),
         marker: Marker,
     }
 }
@@ -108,7 +108,10 @@ fn encoding_is_byte_exact() {
         },
     };
     assert_eq!(to_bytes(&samus), [0xfe, 0xff, 2, 0x23, 0x01, 4]);
-    assert_eq!(to_bytes(&vec![Some(true), None]), [2, 0, 0, 0, 1, 1, 0]);
+    assert_eq!(
+        to_bytes(&Vec::from([Some(true), None])),
+        [2, 0, 0, 0, 1, 1, 0]
+    );
     assert_eq!(to_bytes(&Marker), [0u8; 0]);
     assert_eq!(to_bytes(&std::marker::PhantomData::<u16>), [0u8; 0]);
 }
@@ -185,7 +188,7 @@ fn busy() -> Lift {
             open: true,
             wait: 0x1234,
         },
-        riders: vec![7, 0xbeef],
+        riders: Vec::from([7, 0xbeef]),
         waiting: Some(Call {
             from: Floor(1),
             to: Floor(9),
@@ -199,15 +202,15 @@ fn busy() -> Lift {
 #[test]
 fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
     let encoding = to_bytes(&busy());
-    let expected = [
-        vec![3],
-        vec![2, 1, 0x34, 0x12],
-        vec![2, 0, 0, 0, 7, 0, 0xef, 0xbe],
-        vec![1, 1, 9, 1],
-        vec![1, 0, 1],
-        vec![0xfe, 4, 3, 2, 1],
-    ]
-    .concat();
+    let fields: &[&[u8]] = &[
+        &[3],
+        &[2, 1, 0x34, 0x12],
+        &[2, 0, 0, 0, 7, 0, 0xef, 0xbe],
+        &[1, 1, 9, 1],
+        &[1, 0, 1],
+        &[0xfe, 4, 3, 2, 1],
+    ];
+    let expected = fields.concat();
     assert_eq!(encoding, expected);
     assert_eq!(from_bytes::<Lift>(&encoding), Ok(busy()));
     let parked = Lift::default();
