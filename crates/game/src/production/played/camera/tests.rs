@@ -14,7 +14,7 @@ fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
 }
 
 const NO_BOSS: CameraFrame = CameraFrame {
-    time_stopped: false,
+    time: ::camera::CameraTime::Running,
     lead_set: None,
 };
 

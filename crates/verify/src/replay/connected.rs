@@ -117,12 +117,9 @@ fn lead(bytes: &[u8]) -> Result<::camera::LeadSetting, Outcome> {
 
 pub(crate) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
     let changed = word(before, 0x0941)? != word(after, 0x0941)?;
-    let time_stopped = word(after, 0x0a78)? != 0;
+    let time = (word(after, 0x0a78)? != 0).into();
     let lead_set = if changed { Some(lead(after)?) } else { None };
-    Ok(CameraFrame {
-        time_stopped,
-        lead_set,
-    })
+    Ok(CameraFrame { time, lead_set })
 }
 
 fn dry_and_bound(controller: &[u8], animation: &[u8], late: &[u8]) -> Result<(), Outcome> {

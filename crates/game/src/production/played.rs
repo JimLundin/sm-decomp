@@ -65,8 +65,16 @@ pub struct CameraInputs {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CameraFrame {
-    pub time_stopped: bool,
+    #[serde(rename = "time_stopped", serialize_with = "save_camera_time")]
+    pub time: ::camera::CameraTime,
     pub lead_set: Option<::camera::LeadSetting>,
+}
+
+fn save_camera_time<S: serde::Serializer>(
+    time: &::camera::CameraTime,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_bool(*time == ::camera::CameraTime::Stopped)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
