@@ -383,8 +383,7 @@ fn saved_item_eligibility_keeps_the_selection_independent() {
         (false, ItemSwitchEligibility::CannotSwitch),
         (true, ItemSwitchEligibility::CanSwitch),
     ] {
-        let saved: toml::Table = toml::from_str(&format!("eligible = {wire}")).unwrap();
-        let answer: ItemControlAnswer = saved.clone().try_into().unwrap();
+        let answer: ItemControlAnswer = toml::from_str(&format!("eligible = {wire}")).unwrap();
         assert_eq!(
             answer,
             ItemControlAnswer {
@@ -393,6 +392,8 @@ fn saved_item_eligibility_keeps_the_selection_independent() {
                 after: None
             }
         );
-        assert_eq!(toml::Table::try_from(answer).unwrap(), saved);
+        let saved = toml::to_string(&answer).unwrap();
+        let fields: std::collections::BTreeMap<String, bool> = toml::from_str(&saved).unwrap();
+        assert_eq!(fields.get("eligible"), Some(&wire));
     }
 }

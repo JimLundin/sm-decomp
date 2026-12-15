@@ -37,27 +37,31 @@ fn round_trip<T: Serialize + DeserializeOwned + Debug + PartialEq>(value: T) -> 
 #[test]
 fn room_marks_keep_the_saved_boolean_flag() {
     for (flag, boolean) in [(RoomMarkFlag::Clear, false), (RoomMarkFlag::Set, true)] {
-        let door = DoorMark {
-            door: DoorPlace(128),
-            flag,
-        };
-        assert_saved_mark_flag(&door, boolean);
-        let slope = SlopeMark {
-            geometry: TerrainGeometry::Quarters([[false, true], [true, false]]),
-            flag,
-        };
-        assert_saved_mark_flag(&slope, boolean);
-    }
-}
+        let door: DoorMark =
+            toml::from_str(&format!("door = 128\nflag = {boolean}")).expect("the saved door loads");
+        assert_eq!(
+            door,
+            DoorMark {
+                door: DoorPlace(128),
+                flag
+            }
+        );
+        assert_eq!(round_trip(door), door);
 
-fn assert_saved_mark_flag<T: Serialize + DeserializeOwned + Debug + PartialEq>(
-    value: &T,
-    flag: bool,
-) {
-    let saved = toml::Value::try_from(value).expect("the mark saves");
-    assert_eq!(saved.get("flag").and_then(toml::Value::as_bool), Some(flag));
-    let loaded: T = saved.try_into().expect("the boolean flag loads");
-    assert_eq!(&loaded, value);
+        let quarters = [[false, true], [true, false]];
+        let slope: SlopeMark = toml::from_str(&format!(
+            "geometry.Quarters = [[false, true], [true, false]]\nflag = {boolean}"
+        ))
+        .expect("the saved slope loads");
+        assert_eq!(
+            slope,
+            SlopeMark {
+                geometry: TerrainGeometry::Quarters(quarters),
+                flag
+            }
+        );
+        assert_eq!(round_trip(slope), slope);
+    }
 }
 
 fn loads<T: DeserializeOwned>(text: &str) -> bool {

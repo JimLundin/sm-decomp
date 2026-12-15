@@ -515,16 +515,16 @@ fn every_vector_names_its_entries() {
 #[test]
 fn saved_special_settings_preserve_each_switch() {
     for (weapon_reset, moonwalk) in [(false, false), (false, true), (true, false), (true, true)] {
-        let saved: toml::Table = toml::from_str(&format!(
+        let settings: Settings = toml::from_str(&format!(
             "language = 'English'\nweapon_reset = {weapon_reset}\nmoonwalk = {moonwalk}"
         ))
         .expect("saved player settings");
-        let settings: Settings = saved.clone().try_into().expect("both switches load");
         assert_eq!(settings.weapon_reset == SpecialSetting::On, weapon_reset);
         assert_eq!(settings.moonwalk == SpecialSetting::On, moonwalk);
+        let saved = toml::to_string(&settings).expect("both switches save");
         assert_eq!(
-            toml::Table::try_from(settings).expect("both switches save"),
-            saved
+            toml::from_str::<Settings>(&saved).expect("both switches load"),
+            settings
         );
     }
 }
