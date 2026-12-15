@@ -70,10 +70,8 @@ impl Admission {
         Ok(())
     }
     fn admits_track(self, track: &TrackContent) -> bool {
-        let first_boundary = track.phrases.first().and_then(|root| {
-            root.iter().find(|event| {
-                sounds(event) || matches!(event, MusicEvent::Repeat { .. } | MusicEvent::Complete)
-            })
+        let first_boundary = track.phrases.first().into_iter().flatten().find(|event| {
+            sounds(event) || matches!(event, MusicEvent::Repeat { .. } | MusicEvent::Complete)
         });
         matches!(first_boundary, Some(event) if sounds(event))
             && track
