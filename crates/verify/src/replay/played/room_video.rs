@@ -1,3 +1,6 @@
+#[cfg(test)]
+use crate::replay::played::rows::Playback;
+
 mod witnesses;
 use crate::replay::blackout::{observe::oam_bytes, standing::packed_oam};
 pub(crate) use witnesses::{Lane, Picture, RoomVideoWitnesses};
@@ -458,14 +461,16 @@ fn arrival_produces_standard_background_before_hud() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
-        run.through(&mut rows, seed, controller, 1..=1).unwrap(),
+        run.through(&mut rows, Playback::new(seed, controller, 1..=1))
+            .unwrap(),
         (1, Stop::End)
     );
     assert!(run.state.room_video.standard_bg3().is_none());
     let prior = rows.record(1).unwrap();
     let controller = seed_controller(&prior).unwrap();
     assert_eq!(
-        run.through(&mut rows, prior, controller, 2..=2).unwrap(),
+        run.through(&mut rows, Playback::new(prior, controller, 2..=2))
+            .unwrap(),
         (1, Stop::End)
     );
     let written = run.state.room_video.standard_bg3().unwrap().to_vec();
@@ -484,7 +489,8 @@ fn arrival_produces_standard_background_before_hud() {
 
     let controller = seed_controller(&sampled).unwrap();
     assert_eq!(
-        run.through(&mut rows, sampled, controller, 3..=85).unwrap(),
+        run.through(&mut rows, Playback::new(sampled, controller, 3..=85))
+            .unwrap(),
         (83, Stop::End)
     );
     let video = &run.state.room_video;
@@ -500,7 +506,7 @@ fn arrival_produces_standard_background_before_hud() {
     );
     let controller = seed_controller(&retained).unwrap();
     assert_eq!(
-        run.through(&mut rows, retained, controller, 86..=222)
+        run.through(&mut rows, Playback::new(retained, controller, 86..=222))
             .unwrap(),
         (137, Stop::End)
     );
@@ -570,7 +576,8 @@ fn return_hall_publishes_the_complete_shaft_sheet() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
-        run.through(&mut rows, seed, controller, 1..=224).unwrap(),
+        run.through(&mut rows, Playback::new(seed, controller, 1..=224))
+            .unwrap(),
         (224, Stop::End)
     );
 }
@@ -670,7 +677,8 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
-        run.through(&mut rows, seed, controller, 1..=105).unwrap(),
+        run.through(&mut rows, Playback::new(seed, controller, 1..=105))
+            .unwrap(),
         (105, Stop::End)
     );
     assert!(run.state.room_video.idle_hdma().is_none());
@@ -679,7 +687,7 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     let prior = rows.record(105).unwrap();
     let controller = seed_controller(&prior).unwrap();
     assert_eq!(
-        run.through(&mut rows, prior, controller, 106..=106)
+        run.through(&mut rows, Playback::new(prior, controller, 106..=106))
             .unwrap(),
         (1, Stop::End)
     );
@@ -688,7 +696,7 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     let prior = rows.record(106).unwrap();
     let controller = seed_controller(&prior).unwrap();
     assert_eq!(
-        run.through(&mut rows, prior, controller, 107..=183)
+        run.through(&mut rows, Playback::new(prior, controller, 107..=183))
             .unwrap(),
         (77, Stop::End)
     );
@@ -703,7 +711,10 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     for candidate in [&mut run, &mut occupied] {
         assert_eq!(
             candidate
-                .through(&mut rows, prior.clone(), controller, 184..=188)
+                .through(
+                    &mut rows,
+                    Playback::new(prior.clone(), controller, 184..=188)
+                )
                 .unwrap(),
             (5, Stop::End)
         );
@@ -890,14 +901,15 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
-        run.through(&mut rows, seed, controller, 1..=238).unwrap(),
+        run.through(&mut rows, Playback::new(seed, controller, 1..=238))
+            .unwrap(),
         (238, Stop::End)
     );
     let prior = rows.record(238).unwrap();
     let controller = seed_controller(&prior).unwrap();
     let before = run.state.room_video.video.memory.clone();
     assert_eq!(
-        run.through(&mut rows, prior, controller, 239..=239)
+        run.through(&mut rows, Playback::new(prior, controller, 239..=239))
             .unwrap(),
         (1, Stop::End)
     );
@@ -932,13 +944,16 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
 
     let controller = seed_controller(&interrupted).unwrap();
     assert_eq!(
-        run.through(&mut rows, interrupted.clone(), controller, 240..=240)
-            .unwrap(),
+        run.through(
+            &mut rows,
+            Playback::new(interrupted.clone(), controller, 240..=240)
+        )
+        .unwrap(),
         (1, Stop::End)
     );
     assert_eq!(
         restored
-            .through(&mut rows, interrupted, controller, 240..=240)
+            .through(&mut rows, Playback::new(interrupted, controller, 240..=240))
             .unwrap(),
         (1, Stop::End)
     );
@@ -972,9 +987,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let passage = rows.record(278).unwrap();
     let reached = run.witness_through(
         &mut rows,
-        completed,
-        controller,
-        241..=440,
+        Playback::new(completed, controller, 241..=440),
         |run, cut, _| compare_published_passage_prefix(&run.state.room_video, &passage, cut),
     );
     assert_eq!(reached.unwrap(), (200, Stop::End));
@@ -1098,7 +1111,8 @@ fn fresh_arrival_produces_retained_bg1() {
     let controller = seed_controller(&seed).unwrap();
     let end = 4702;
     assert_eq!(
-        run.through(&mut rows, seed, controller, 1..=end).unwrap(),
+        run.through(&mut rows, Playback::new(seed, controller, 1..=end))
+            .unwrap(),
         (end, Stop::End)
     );
     let actual = &run.state.room_video.video.memory.vram[0x5000..0x5800];
@@ -1124,7 +1138,7 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
-        run.through(&mut rows, seed, controller, 1..=origin)
+        run.through(&mut rows, Playback::new(seed, controller, 1..=origin))
             .unwrap(),
         (origin, Stop::End)
     );
@@ -1137,7 +1151,7 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
         let current = rows.record(cut).unwrap();
         let controller = seed_controller(&previous).unwrap();
         assert_eq!(
-            run.through(&mut rows, previous, controller, cut..=cut)
+            run.through(&mut rows, Playback::new(previous, controller, cut..=cut))
                 .unwrap(),
             (1, Stop::End)
         );
@@ -1194,7 +1208,8 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
-        run.through(&mut rows, seed, controller, 1..=177).unwrap(),
+        run.through(&mut rows, Playback::new(seed, controller, 1..=177))
+            .unwrap(),
         (177, Stop::End)
     );
     let before = run.state.room_video.video.memory.vram.clone();
@@ -1207,7 +1222,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
     );
     let controller = seed_controller(&prior).unwrap();
     assert_eq!(
-        run.through(&mut rows, prior, controller, 178..=178)
+        run.through(&mut rows, Playback::new(prior, controller, 178..=178))
             .unwrap(),
         (1, Stop::End)
     );
@@ -1223,7 +1238,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
     run.state.room_video.video = restored;
     let controller = seed_controller(&current).unwrap();
     assert_eq!(
-        run.through(&mut rows, current, controller, 179..=181)
+        run.through(&mut rows, Playback::new(current, controller, 179..=181))
             .unwrap(),
         (3, Stop::End)
     );
@@ -1250,7 +1265,7 @@ fn warning_object_upload_restores_the_live_video() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
-        run.through(&mut rows, seed, controller, 1271..=1271)
+        run.through(&mut rows, Playback::new(seed, controller, 1271..=1271))
             .unwrap(),
         (1, Stop::End)
     );
@@ -1264,8 +1279,11 @@ fn warning_object_upload_restores_the_live_video() {
     let controller = seed_controller(&previous).unwrap();
     for run in [&mut run, &mut restored] {
         assert_eq!(
-            run.through(&mut rows, previous.clone(), controller, 1272..=1277)
-                .unwrap(),
+            run.through(
+                &mut rows,
+                Playback::new(previous.clone(), controller, 1272..=1277)
+            )
+            .unwrap(),
             (6, Stop::End)
         );
     }

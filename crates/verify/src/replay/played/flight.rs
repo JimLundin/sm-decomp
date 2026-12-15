@@ -1,3 +1,5 @@
+use crate::replay::played::rows::Playback;
+
 use super::{Report, Stop, arrival, frame, lag_schedule::ModelWork, rows::Rows, word};
 use crate::replay::compare::{CompareFault, Observation, compare};
 use crate::replay::{data_failure, result::Outcome};
@@ -392,8 +394,10 @@ fn new_game(
     }
     play.state.room_video.video = restored_video(video, cut)?;
     play.cartridge = cartridge;
-    let (more, stop) =
-        play.through(rows, current, entry.controller, cut.saturating_add(1)..=end)?;
+    let (more, stop) = play.through(
+        rows,
+        Playback::new(current, entry.controller, cut.saturating_add(1)..=end),
+    )?;
     Ok((more.saturating_add(1), stop))
 }
 

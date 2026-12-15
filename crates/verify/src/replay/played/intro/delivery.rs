@@ -1,3 +1,5 @@
+use crate::replay::played::rows::Playback;
+
 use super::{
     BABY_COUNT, BABY_LIST, BABY_TIMER, BABY_X, BABY_Y, Baby, BabyScript, Cursor, IntroStage,
     Outcome, Pair, Pan, Reading, ScriptPlace, Times, Wrapping, data_failure, hold, source, step_at,
@@ -279,9 +281,11 @@ pub(crate) fn run(
     let controller = super::Controller::seeded(&previous.wram)?;
     let mut began = previous.clone();
     rows.replay(
-        previous,
-        controller,
-        start.saturating_add(1)..=case.end.cut_inclusive,
+        Playback::new(
+            previous,
+            controller,
+            start.saturating_add(1)..=case.end.cut_inclusive,
+        ),
         runner,
         |runner, turn, _| {
             let cut = turn.cut;

@@ -1,3 +1,5 @@
+use crate::replay::played::rows::Playback;
+
 const LAST_FIGHT_CUT: u64 = 1614;
 const FIGHT: &str = "chain-any-0006-E0B5";
 const FIRST_REVEAL: u64 = 577;
@@ -33,9 +35,7 @@ fn production_ribs_advance_all_thirty_reveals() {
     let (held, stop) = run
         .witness_through(
             &mut rows,
-            seed,
-            controller,
-            1..=LAST_FIGHT_CUT,
+            Playback::new(seed, controller, 1..=LAST_FIGHT_CUT),
             |_, _, fields| {
                 if fields
                     .iter()

@@ -1,3 +1,5 @@
+use crate::replay::played::rows::Playback;
+
 use super::*;
 use PassagePublication::{Held, Publishes};
 use data::assets::world::doorways::ESCAPE_58_TO_RIDLEY;
@@ -126,50 +128,54 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
     };
     let witnesses = rows.witnesses().unwrap();
     let mut live = super::super::Run::from_record(&seed, &content, &witnesses).unwrap();
-    rows.replay(seed, controller, 1..=279, None, |mut restored, turn, _| {
-        let live_output = turn.advance(&mut live)?;
-        if let Some(replayed) = restored.as_mut() {
-            turn.check_continuation(replayed, &live, &live_output)?;
-        }
-        if (178..=186).contains(&turn.cut) {
-            let expected = match turn.cut {
-                179 => &[RoomSet][..],
-                184 => &[Population][..],
-                _ => &[],
-            };
-            assert_eq!(live_output.1.doors.contents, expected, "cut {}", turn.cut);
-        }
-        match turn.cut {
-            179 => {
-                let checkpoint = live.state.passage_checkpoint();
-                let mut replayed = live.clone();
-                replayed.state.passage.doors = Doors::Play;
-                replayed.state.restore_passage(&checkpoint).unwrap();
-                assert!(matches!(
-                    replayed.state.passage.doors,
-                    Doors::Passing(Passage {
-                        contents: ContentsProgress::RoomSet,
-                        ..
-                    })
-                ));
-                restored = Some(replayed);
+    rows.replay(
+        Playback::new(seed, controller, 1..=279),
+        None,
+        |mut restored, turn, _| {
+            let live_output = turn.advance(&mut live)?;
+            if let Some(replayed) = restored.as_mut() {
+                turn.check_continuation(replayed, &live, &live_output)?;
             }
-            186 => {
-                assert!(matches!(
-                    live.state.passage.doors,
-                    Doors::Passing(Passage {
-                        phase: Phase::Arriving {
-                            n: rooms::doors::WorkFrames::HIGHEST,
+            if (178..=186).contains(&turn.cut) {
+                let expected = match turn.cut {
+                    179 => &[RoomSet][..],
+                    184 => &[Population][..],
+                    _ => &[],
+                };
+                assert_eq!(live_output.1.doors.contents, expected, "cut {}", turn.cut);
+            }
+            match turn.cut {
+                179 => {
+                    let checkpoint = live.state.passage_checkpoint();
+                    let mut replayed = live.clone();
+                    replayed.state.passage.doors = Doors::Play;
+                    replayed.state.restore_passage(&checkpoint).unwrap();
+                    assert!(matches!(
+                        replayed.state.passage.doors,
+                        Doors::Passing(Passage {
+                            contents: ContentsProgress::RoomSet,
                             ..
-                        },
-                        contents: ContentsProgress::Population,
-                        ..
-                    })
-                ));
+                        })
+                    ));
+                    restored = Some(replayed);
+                }
+                186 => {
+                    assert!(matches!(
+                        live.state.passage.doors,
+                        Doors::Passing(Passage {
+                            phase: Phase::Arriving {
+                                n: rooms::doors::WorkFrames::HIGHEST,
+                                ..
+                            },
+                            contents: ContentsProgress::Population,
+                            ..
+                        })
+                    ));
+                }
+                _ => {}
             }
-            _ => {}
-        }
-        Ok(restored)
-    })
+            Ok(restored)
+        },
+    )
     .unwrap();
 }

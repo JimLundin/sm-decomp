@@ -1,3 +1,5 @@
+use crate::replay::played::rows::Playback;
+
 use super::*;
 use crate::replay::{appearance, movement, ordinary};
 use actors::ceres::ceres_getaway::GetawayState;
@@ -54,7 +56,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         let mut live = Run::from_record(&seed, &content, &witnesses).unwrap();
         let controller = seed_controller(&seed).unwrap();
         assert_eq!(
-            live.through(&mut rows, seed, controller, 1157..=1270)
+            live.through(&mut rows, Playback::new(seed, controller, 1157..=1270))
                 .unwrap(),
             (114, Stop::End),
             "{row} live flyby"
@@ -66,7 +68,10 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         for candidate in [&mut live, &mut restored] {
             assert_eq!(
                 candidate
-                    .through(&mut rows, passed.clone(), controller, 1271..=1271)
+                    .through(
+                        &mut rows,
+                        Playback::new(passed.clone(), controller, 1271..=1271)
+                    )
                     .unwrap(),
                 (1, Stop::End),
                 "{row} first warning turn"
