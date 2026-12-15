@@ -1,7 +1,10 @@
 #![cfg(test)]
 
+mod support;
+
 use serde::Deserialize;
 use sound::{MusicChange, MusicDelay, MusicRequest, MusicSet, MusicTrack};
+use support::Support;
 
 use scenes::title::{
     ControllerButton, DemoCountdown, DemoWait, FadeCount, FrameEnd, LeavePace, Level, Levels,
@@ -57,7 +60,7 @@ struct After {
     #[serde(default)]
     requests: Vec<String>,
     #[serde(default)]
-    unsupported: bool,
+    unsupported: Support,
 }
 
 fn vectors() -> Vec<Vector> {
@@ -176,8 +179,8 @@ fn mismatches(vector: &Vector) -> Vec<String> {
     let outcome = end_frame(before, rules(&vector.rules), &frame_end(vector));
     let after = &vector.after;
     let report = match (outcome, after.unsupported) {
-        (Err(UnsupportedStage), true) => return Vec::new(),
-        (Ok(report), false) => report,
+        (Err(UnsupportedStage), Support::Unsupported) => return Vec::new(),
+        (Ok(report), Support::Supported) => report,
         (outcome, _) => return Vec::from([format!("outcome {outcome:?}")]),
     };
     let state = report.state;
