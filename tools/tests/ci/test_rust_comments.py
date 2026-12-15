@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from sys import executable
 lazy from pathlib import Path
 
@@ -5,6 +6,7 @@ from checks.base.exceptions import load
 from checks.runtime.process import ProcessResult, run
 from standards_rust.rules.sources import rust_source
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.comments import Source
 
 from sm_tools.ci.shell.rust_comments import BOOL_FIXTURES, lint_count_issues
 
@@ -113,14 +115,16 @@ def test_fixture_boolean_expectations_stay_counted() -> None:
         "#[expect(clippy::struct_excessive_bools)] struct Flags { set: bool }"
     )
     expected = rust_source(declaration)
-    fixtures = FrozenOrderedDict((file, expected) for file in BOOL_FIXTURES)
+    fixtures = FrozenOrderedDict[str, Source](
+        (file, expected) for file in BOOL_FIXTURES
+    )
     exceptions = load(None)
     assert not FrozenList(lint_count_issues(fixtures, exceptions=exceptions))
 
     fixture, _ = BOOL_FIXTURES
     missing = rust_source("struct Flags { set: bool }")
     extra = rust_source(f"{declaration} {declaration}")
-    other = f"{fixture.rpartition('/')[0]}/other.rs"
+    other = PurePosixPath(fixture).with_name("other.rs").as_posix()
     source = "crates/clean/demo/src/lib.rs"
     for path, changed in (
         (fixture, missing),
@@ -129,6 +133,7 @@ def test_fixture_boolean_expectations_stay_counted() -> None:
         (source, expected),
     ):
         findings = lint_count_issues(
-            fixtures | FrozenOrderedDict({path: changed}), exceptions=exceptions
+            fixtures | FrozenOrderedDict(((path, changed),)),
+            exceptions=exceptions,
         )
         assert FrozenList(issue.location for issue in findings) == (path,)
