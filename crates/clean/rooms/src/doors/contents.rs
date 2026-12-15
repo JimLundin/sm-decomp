@@ -41,9 +41,9 @@ impl ContentsProgress {
     #[must_use]
     pub fn advance(self, observed: Self) -> (Self, &'static [ContentsOpportunity]) {
         let held = self.max(observed);
-        match OPPORTUNITIES.get(self.reached()..held.reached()) {
-            Some(newly) => (held, newly),
-            None => (held, &[]),
-        }
+        let Some(newly) = OPPORTUNITIES.get(self.reached()..held.reached()) else {
+            return (held, &[]);
+        };
+        (held, newly)
     }
 }

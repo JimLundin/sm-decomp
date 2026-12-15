@@ -13,22 +13,12 @@ use types::{Body, Buttons, Facing, Item, LandedFrom, Side, Turn};
 pub struct UnknownPose(pub Pose);
 
 pub fn classify(pose: Pose) -> Result<&'static Situation, UnknownPose> {
-    let fits = |class: &&Class| {
-        let Class {
-            body,
-            action,
-            aim,
-            facing,
-            ..
-        } = class;
-        body.contains(&pose.body)
-            && action.contains(&pose.action)
-            && aim.contains(&pose.aim)
-            && facing.contains(&pose.facing)
-    };
     CLASSES
         .iter()
-        .find(fits)
+        .filter(|class| class.body.contains(&pose.body))
+        .filter(|class| class.action.contains(&pose.action))
+        .filter(|class| class.aim.contains(&pose.aim))
+        .find(|class| class.facing.contains(&pose.facing))
         .map(|c| c.is)
         .ok_or(UnknownPose(pose))
 }
