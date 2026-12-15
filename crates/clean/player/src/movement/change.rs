@@ -151,7 +151,7 @@ impl Samus {
         let before = self.position;
         let heading = Side::of(start.pose.facing).heading();
         let (from, by, probe) = (self.bounds(t), t.rules.aim_step, self.horizontal_probe());
-        let moved = t.sideways(from, heading, by, probe)?;
+        let moved = t.sideways(from.axis(heading, by, probe))?;
         self.position = moved.to;
         if moved.stop == Some(Stop::Enemy) {
             self.position.x = before.x;
@@ -185,7 +185,7 @@ impl Samus {
 
     fn lower<W: World>(&mut self, lower: Lowers, t: &mut Tick<W>) -> Asked<(), W> {
         let (from, by) = (self.bounds(t), t.rules.lowers(lower));
-        let looked = t.up_or_down(from, by, Probe::Blocks)?;
+        let looked = t.up_or_down(from.vertical(by, Probe::Blocks))?;
         self.take_result(&looked);
         self.position.y += px(looked.gone);
         Ok(())

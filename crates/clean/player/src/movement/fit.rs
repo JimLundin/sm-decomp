@@ -1,10 +1,10 @@
-use crate::movement::collide::{Bounds, Probe};
+use crate::movement::collide::{Axis, Bounds, Probe};
 use crate::movement::refused::Asked;
 use crate::movement::samus::Samus;
 use crate::movement::tick::Tick;
 use crate::pose::{Action, Aim, Gun, Legs, Pose};
 use core::num::Wrapping;
-use types::{Body, Facing, Px, Radius, World, px};
+use types::{Body, Facing, Px, World, px};
 
 pub const fn crouched(facing: Facing) -> Pose {
     Pose {
@@ -55,13 +55,21 @@ impl Rooms {
         }
     }
 
-    fn one_sided(self, growth: Px) -> Option<Px> {
+    fn clearance(self, growth: Px) -> Clearance {
         match (self.above, self.below) {
-            (Some(room), None) => Some(growth - room),
-            (None, Some(room)) => Some(room - growth),
-            (Some(_), Some(_)) | (None, None) => None,
+            (Some(room), None) => Clearance::Shifts(growth - room),
+            (None, Some(room)) => Clearance::Shifts(room - growth),
+            (Some(_), Some(_)) => Clearance::Blocked,
+            (None, None) => Clearance::Clear,
         }
     }
+}
+
+#[derive(Clone, Copy)]
+enum Clearance {
+    Clear,
+    Shifts(Px),
+    Blocked,
 }
 
 impl Samus {
@@ -72,71 +80,57 @@ impl Samus {
         }
         let growth = new.y - old.y;
         let enemies = self.rooms(growth, Probe::Enemies, t)?;
-        if self.far_side_blocked(enemies, growth, chosen, Probe::Enemies, t)? {
+        if let Clearance::Shifts(far) = enemies.clearance(growth)
+            && self
+                .look(
+                    Bounds {
+                        at: self.position,
+                        r: t.radius(chosen),
+                    }
+                    .vertical(px(far), Probe::Enemies),
+                    t,
+                )?
+                .is_some()
+        {
             return Ok(Fitted::Refused);
         }
         let blocks = self.rooms(growth, Probe::Blocks, t)?;
-        if self.far_side_blocked(blocks, growth, self.pose, Probe::Blocks, t)? {
+        if let Clearance::Shifts(far) = blocks.clearance(growth)
+            && self
+                .look(self.bounds(t).vertical(px(far), Probe::Blocks), t)?
+                .is_some()
+        {
             return Ok(Fitted::Refused);
         }
-        Ok(self.settle(blocks.or(enemies), growth, old, t))
+        Ok(self.settle(blocks.or(enemies).clearance(growth), old.y, t))
     }
 
     fn rooms<W: World>(&mut self, growth: Px, probe: Probe, t: &mut Tick<W>) -> Asked<Rooms, W> {
-        let above = self.look(-growth, self.pose, probe, t)?;
-        let below = self.look(growth, self.pose, probe, t)?;
+        let above = self.look(self.bounds(t).vertical(px(-growth), probe), t)?;
+        let below = self.look(self.bounds(t).vertical(px(growth), probe), t)?;
         Ok(Rooms { above, below })
     }
 
-    fn far_side_blocked<W: World>(
-        &mut self,
-        rooms: Rooms,
-        growth: Px,
-        pose: Pose,
-        probe: Probe,
-        t: &mut Tick<W>,
-    ) -> Asked<bool, W> {
-        let Some(far) = rooms.one_sided(growth) else {
-            return Ok(false);
-        };
-        Ok(self.look(far, pose, probe, t)?.is_some())
-    }
-
-    fn look<W: World>(
-        &mut self,
-        by: Px,
-        pose: Pose,
-        probe: Probe,
-        t: &mut Tick<W>,
-    ) -> Asked<Option<Px>, W> {
-        let from = Bounds {
-            at: self.position,
-            r: t.radius(pose),
-        };
-        let looked = t.up_or_down(from, px(by), probe)?;
+    fn look<W: World>(&mut self, axis: Axis, t: &mut Tick<W>) -> Asked<Option<Px>, W> {
+        let looked = t.up_or_down(axis)?;
         self.take_result(&looked);
         Ok(looked.stop.map(|_| looked.gone))
     }
 
-    fn settle(
-        &mut self,
-        found: Rooms,
-        growth: Px,
-        old: Radius,
-        t: &mut Tick<impl World>,
-    ) -> Fitted {
-        if let Some(push) = found.one_sided(growth) {
-            self.position.y += px(push);
-            return Fitted::Pushed;
+    fn settle(&mut self, clearance: Clearance, old_height: Px, t: &mut Tick<impl World>) -> Fitted {
+        match clearance {
+            Clearance::Clear => return Fitted::Taken,
+            Clearance::Shifts(push) => {
+                self.position.y += px(push);
+                return Fitted::Pushed;
+            }
+            Clearance::Blocked => {}
         }
-        if matches!((found.above, found.below), (None, _) | (_, None)) {
-            return Fitted::Taken;
-        }
-        if old.y < t.rules.small_body {
+        if old_height < t.rules.small_body {
             return Fitted::Refused;
         }
         let crouch = t.radius(crouched(self.pose.facing));
-        let rise = crouch.y.max(old.y) - old.y;
+        let rise = crouch.y.max(old_height) - old_height;
         self.position.y -= px(rise);
         Fitted::Crouched { rise }
     }

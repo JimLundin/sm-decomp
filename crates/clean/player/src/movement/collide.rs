@@ -108,6 +108,10 @@ pub struct Axis {
 }
 
 impl Bounds {
+    pub fn vertical(self, by: Fixed, probe: Probe) -> Axis {
+        self.axis(vertical_heading(by), by.size(), probe)
+    }
+
     pub const fn axis(self, heading: Heading, dist: Fixed, probe: Probe) -> Axis {
         let ((from, across), (ra, rc)) = (self.at.along(heading), self.r.along(heading));
         let way = if matches!(probe, Probe::Walk | Probe::Move) {
@@ -230,8 +234,7 @@ impl Axis {
             .filter(|&q| overlaps(q))
             .any(|q| {
                 let at = Pair::from_along(self.heading, half, q & 1 != 0);
-                let [l, r] = if at.y { lower } else { upper };
-                if at.x { r } else { l }
+                filled_quarter([upper, lower], at)
             })
     }
 
@@ -275,6 +278,11 @@ impl Line {
     }
 }
 
+const fn filled_quarter([upper, lower]: [[bool; 2]; 2], at: Pair<bool>) -> bool {
+    let [left, right] = if at.y { lower } else { upper };
+    if at.x { right } else { left }
+}
+
 fn refusing<R>(span: Span, cell: GridCell) -> impl FnOnce(R) -> Refused<R> {
     move |reason| Refused {
         question: Question::Span { span, cell },
@@ -290,12 +298,12 @@ impl<W: World> Tick<'_, W> {
 
     fn follow(&self, block: Block, cell: GridCell) -> Asked<(Block, GridCell), W> {
         let (mut block, mut at) = (block, cell);
-        while let Block::StandsFor(names) = block {
-            let Some(next) = names else {
-                return Ok((Block::Air, at));
-            };
+        while let Block::StandsFor(Some(next)) = block {
             at = next;
             block = self.ask_one(at)?;
+        }
+        if block == Block::StandsFor(None) {
+            return Ok((Block::Air, at));
         }
         Ok((block, at))
     }
@@ -370,17 +378,18 @@ impl<W: World> Tick<'_, W> {
     }
 
     fn shorten(a: &mut Axis, block: Block) {
-        if a.probe == Probe::Walk
-            && let Block::Slope(s) = block
-            && s.faces == SlopeFaces::Floor
-        {
-            let cut = if grows(a.heading) {
-                a.dist.to_8_8()
-            } else {
-                -(-a.dist).to_8_8()
-            };
-            a.dist = Wrapping(u32::from(cut.0)) * Wrapping(u32::from(s.factor.0));
+        let Block::Slope(slope) = block else {
+            return;
+        };
+        if a.probe != Probe::Walk || slope.faces != SlopeFaces::Floor {
+            return;
         }
+        let cut = if grows(a.heading) {
+            a.dist.to_8_8()
+        } else {
+            -(-a.dist).to_8_8()
+        };
+        a.dist = Wrapping(u32::from(cut.0)) * Wrapping(u32::from(slope.factor.0));
     }
 
     fn enemies(&self, a: &Axis) -> Option<Moved> {
@@ -398,21 +407,14 @@ impl<W: World> Tick<'_, W> {
         self.terrain_move(a)
     }
 
-    pub(crate) fn shove_sideways(
-        &mut self,
-        b: Bounds,
-        stored: Heading,
-        actual: Heading,
-        magnitude: Fixed,
-    ) -> Asked<Moved, W> {
-        let terrain = b.axis(actual, magnitude, Probe::Move);
-        if stored == actual {
+    pub(crate) fn shove_sideways(&mut self, terrain: Axis, enemy: Axis) -> Asked<Moved, W> {
+        if enemy.heading == terrain.heading {
             return self.go(terrain);
         }
-        let Some(enemy) = self.enemies(&b.axis(stored, magnitude, Probe::Move)) else {
+        let Some(enemy) = self.enemies(&enemy) else {
             return self.terrain_move(terrain);
         };
-        let mut moved = terrain.put(enemy.gone, b.at.x.sub(), enemy.stop);
+        let mut moved = terrain.put(enemy.gone, terrain.from.sub(), enemy.stop);
         moved.to.y = enemy.to.y;
         Ok(moved)
     }
@@ -438,43 +440,49 @@ impl<W: World> Tick<'_, W> {
         }
         let (line, world) = (self.line(a), self.world);
         let mut answers = world.span(line.span);
-        for (k, cell) in line.cells() {
-            let answer = answers().map_err(refusing(line.span, cell))?;
-            let (block, at) = self.follow(answer, cell)?;
-            let touch = Touch {
-                cell: at.into(),
-                way: a.way,
-            };
-            self.reached.push(touch);
-            Self::shorten(a, block);
-            let through = matches!(block, Block::Answered) && self.touch(touch)?;
-            if let Some(stop) = a.stop(block, k).filter(|_| !through) {
-                return Ok(Some(stop));
-            }
-        }
-        Ok(None)
+        line.cells()
+            .find_map(|slot| {
+                answers()
+                    .map_err(refusing(line.span, slot.1))
+                    .and_then(|answer| self.block_stop(a, slot, answer))
+                    .transpose()
+            })
+            .transpose()
     }
 
-    pub(crate) fn sideways(
+    fn block_stop(
         &mut self,
-        b: Bounds,
-        heading: Heading,
-        dist: Fixed,
-        probe: Probe,
-    ) -> Asked<Moved, W> {
-        let limit = fixed(self.rules.move_limit, dist.sub());
-        self.go(b.axis(heading, dist.min(limit), probe))
+        axis: &mut Axis,
+        (index, cell): (u16, GridCell),
+        answer: Block,
+    ) -> Asked<Option<Moved>, W> {
+        let (block, at) = self.follow(answer, cell)?;
+        let touch = Touch {
+            cell: at.into(),
+            way: axis.way,
+        };
+        self.reached.push(touch);
+        Self::shorten(axis, block);
+        let through = matches!(block, Block::Answered) && self.touch(touch)?;
+        Ok(axis.stop(block, index).filter(|_| !through))
     }
 
-    pub(crate) fn up_or_down(&mut self, b: Bounds, by: Fixed, probe: Probe) -> Asked<Moved, W> {
-        let (heading, dist, long) = (vertical_heading(by), by.size(), self.rules.long_look);
-        if probe == Probe::Blocks && dist >= long {
-            let first = self.go(b.axis(heading, long, probe))?;
-            if first.stop.is_some() {
-                return Ok(first);
-            }
+    pub(crate) fn sideways(&mut self, mut axis: Axis) -> Asked<Moved, W> {
+        let limit = fixed(self.rules.move_limit, axis.dist.sub());
+        axis.dist = axis.dist.min(limit);
+        self.go(axis)
+    }
+
+    pub(crate) fn up_or_down(&mut self, axis: Axis) -> Asked<Moved, W> {
+        let long = self.rules.long_look;
+        if axis.probe != Probe::Blocks || axis.dist < long {
+            return self.go(axis);
         }
-        self.go(b.axis(heading, dist, probe))
+        let first = self.go(Axis { dist: long, ..axis })?;
+        if first.stop.is_some() {
+            return Ok(first);
+        }
+        self.go(axis)
     }
 
     pub(crate) fn slope_check(&self, b: Bounds, h: Heading) -> Asked<Option<Px>, W> {
