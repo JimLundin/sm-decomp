@@ -109,5 +109,9 @@ fn random_draws(stage: FlightStage) -> RandomDraws {
 
 #[must_use]
 pub fn hands_on(state: &State) -> Option<ScreenLight> {
-    (state.stage == FlightStage::Done).then_some(state.brightness)
+    if state.stage == FlightStage::Done {
+        Some(state.brightness)
+    } else {
+        None
+    }
 }
