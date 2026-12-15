@@ -55,23 +55,26 @@ impl AppearanceFrame {
             inputs,
             parts,
             item_controls: ItemControlOutcome::Skipped,
-            palette: match hurt {
-                Some(pulse) => PaletteOpportunity::Observed(PaletteObservations {
-                    pulse,
-                    room_colours: Reading::Unreadable,
-                    levels: Reading::Unreadable,
-                    effects: Reading::Unreadable,
-                }),
-                None => PaletteOpportunity::Absent,
-            },
+            palette: played_palette(hurt),
         }
     }
+}
+
+const fn played_palette(hurt: Option<PulseObservations>) -> PaletteOpportunity {
+    let Some(pulse) = hurt else {
+        return PaletteOpportunity::Absent;
+    };
+    PaletteOpportunity::Observed(PaletteObservations {
+        pulse,
+        room_colours: Reading::Unreadable,
+        levels: Reading::Unreadable,
+        effects: Reading::Unreadable,
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameOutputs {
     pub contact: Option<GraphicalContact>,
-    pub cannon_may_follow: bool,
     pub dry_colours: Option<DryColourOutcome>,
     pub her_colours: Option<RowColours>,
     pub hurt_colours: Option<PulseOutcome>,
@@ -99,8 +102,13 @@ pub fn update(
     };
     let mut sounds = Vec::new();
     let (animation, contact, hurt_count) = if parts[FramePart::Movement] {
-        let (animation, contact) = move_her(state.animation, inputs, content, rules, &mut sounds)?;
-        (animation, contact, pushed(state.hurt_count, inputs))
+        let moved = move_her(state.animation, inputs, content, rules)?;
+        sounds.extend(moved.sounds.into_iter().flatten());
+        (
+            moved.animation,
+            moved.contact,
+            pushed(state.hurt_count, inputs),
+        )
     } else {
         (state.animation, None, state.hurt_count)
     };
@@ -129,7 +137,6 @@ pub fn update(
     };
     let outputs = FrameOutputs {
         contact,
-        cannon_may_follow: cannon.may_follow(),
         dry_colours,
         her_colours,
         hurt_colours,
@@ -154,17 +161,21 @@ fn palette_pulse(
     }
 }
 
+struct MovedAppearance {
+    animation: Animation,
+    contact: Option<GraphicalContact>,
+    sounds: [Option<Sound>; 3],
+}
+
 fn move_her(
     at_start: Animation,
     inputs: &Inputs,
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
-    sounds: &mut Vec<Sound>,
-) -> Result<(Animation, Option<GraphicalContact>), MissingClip> {
+) -> Result<MovedAppearance, MissingClip> {
     let clip_at_start = clip_of(content, inputs.figure)?;
     let clip_after = clip_of(content, inputs.figure_after)?;
     let (contact, footstep) = foot_contact(at_start, inputs, clip_at_start);
-    sounds.extend(footstep);
     let (from, clip, at_start) = if inputs.moves[MoveEvent::ForcedRecoil] {
         let restarted = at_start.with_playhead(recoil_restart(inputs, clip_after));
         (inputs.figure_after, clip_after, restarted)
@@ -178,10 +189,13 @@ fn move_her(
         rules,
     };
     let (played, sound) = play_her_clip(at_start, &playing);
-    sounds.extend(sound);
-    sounds.extend(spin_start(inputs));
+    let spin = spin_start(inputs);
     let started = played.with_playhead(start(played.playhead, from, inputs, clip_after));
-    Ok((dash_lost(started, inputs), contact))
+    Ok(MovedAppearance {
+        animation: dash_lost(started, inputs),
+        contact,
+        sounds: [footstep, sound, spin],
+    })
 }
 
 fn play_her_clip(animation: Animation, playing: &ClipPlay<'_>) -> (Animation, Option<Sound>) {

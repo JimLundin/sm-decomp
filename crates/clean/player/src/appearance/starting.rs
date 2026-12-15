@@ -142,18 +142,21 @@ pub fn start(played: Playhead, from: Figure, inputs: &Inputs, clip_after: &Clip)
     if from == *takes {
         return played;
     }
-    let row = TABLE
-        .iter()
-        .find(|row| row.takes.names(takes.pose) && row.from.names(from.pose));
-    let start = match row {
-        Some(row) => row.starts,
-        None => Start::At(Step::FIRST),
-    };
-    let Start::At(step) = start else {
+    let Start::At(step) = start_of(from.pose, takes.pose) else {
         return played;
     };
     let slowdowns = [inputs.liquid.start_slowdown, hand_over_slowdown(inputs)];
     Playhead::on(step, clip_after.hold(step), &slowdowns)
+}
+
+fn start_of(from: Pose, takes: Pose) -> Start {
+    let Some(row) = TABLE
+        .iter()
+        .find(|row| row.takes.names(takes) && row.from.names(from))
+    else {
+        return Start::At(Step::FIRST);
+    };
+    row.starts
 }
 
 fn hand_over_slowdown(inputs: &Inputs) -> ClipSlowdown {

@@ -58,9 +58,9 @@ impl AppearanceState {
         figure: Figure,
         content: &impl AppearanceContent,
     ) -> Result<Figure, MissingClip> {
-        match reach {
-            Some(reach) => self.stand(reach.figure(), reach.clip, content),
-            None => Ok(figure),
-        }
+        let Some(reach) = reach else {
+            return Ok(figure);
+        };
+        self.stand(reach.figure(), reach.clip, content)
     }
 }

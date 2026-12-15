@@ -281,7 +281,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
                 outputs.sounds.len() <= 1,
                 "{id} step {at}: expected a passage's sound at most"
             );
-            drawn = outputs.cannon_may_follow;
+            drawn = after.cannon.may_follow();
             appearance = after;
         } else {
             appearance = kept(appearance);

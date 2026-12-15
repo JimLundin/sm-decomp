@@ -405,7 +405,7 @@ fn a_frame_plays_on_from_her_initialization() {
     );
     assert_eq!(asked(&outputs), [], "expected no spin's end");
     assert!(
-        !outputs.cannon_may_follow,
+        !after.cannon.may_follow(),
         "expected the cannon waiting after initialization"
     );
 }

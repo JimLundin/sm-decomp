@@ -275,10 +275,12 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<(Vec<RowId>
     if won.len() <= 1 && mutual.is_none() {
         return None;
     }
-    let tied: Vec<RowId> = match mutual {
-        Some(row) => Vec::from([row.id]),
-        None => won.iter().map(|r| r.id).collect(),
-    };
+    let mut tied = Vec::new();
+    if let Some(row) = mutual {
+        tied.push(row.id);
+    } else {
+        tied.extend(won.iter().map(|r| r.id));
+    }
     let line = format!(
         "{:?} rows {tied:?} are left, e.g. {pose:?} {moment:?}",
         pose.action

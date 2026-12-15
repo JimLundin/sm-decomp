@@ -140,12 +140,12 @@ impl Reading<'_> {
 
     fn beats(&self, a: &Row, b: &Row) -> bool {
         if let Some(a_wins) = self.says(a, b) {
-            a_wins
-        } else if let Some(b_wins) = self.says(b, a) {
-            !b_wins
-        } else {
-            rank(a) > rank(b)
+            return a_wins;
         }
+        if let Some(b_wins) = self.says(b, a) {
+            return !b_wins;
+        }
+        rank(a) > rank(b)
     }
 
     fn passes(&self, test: &Test) -> bool {
@@ -201,12 +201,16 @@ impl Reading<'_> {
         rows.iter().find(|r| self.fits(r.needs))
     }
 
+    fn moves_choice(&self, pad_chart: Choice) -> Choice {
+        let Some(row) = self.first(table::MOVES_MET) else {
+            return pad_chart;
+        };
+        self.choice(row, Decider::MovesMet)
+    }
+
     fn choose(&self) -> Choice {
         let pad_chart = self.pad_chart();
-        let by_moves = match self.first(table::MOVES_MET) {
-            Some(row) => self.choice(row, Decider::MovesMet),
-            None => pad_chart,
-        };
+        let by_moves = self.moves_choice(pad_chart);
         if let Some(end) = self.moment.animation_ends
             && !gives_way(end, pad_chart.pose)
             && let Some(row) = self.first(table::ANIMATION_ENDS)
