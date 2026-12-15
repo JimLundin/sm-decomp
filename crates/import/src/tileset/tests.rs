@@ -1,8 +1,9 @@
 use super::*;
 use crate::rom::Rom;
-use data::assets::art::{Colour, PaletteRow, TileRef};
+use data::assets::art::{BackgroundPriority, Colour, PaletteRow, TileRef};
 use data::assets::art::{Tile, TileSheet};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
+use data::level::AxisFlip;
 
 fn rom() -> Option<Rom> {
     let path = crate::rom::test_rom_path();
@@ -12,12 +13,12 @@ fn rom() -> Option<Rom> {
 #[test]
 fn an_entry_is_four_little_endian_words_in_reading_order_each_a_cell() {
     let looks = looks(&[1, 0x20, 2, 0x44, 3, 0x88, 4, 0xdc, 9]);
-    let cell = |tile, palette, priority, flip_x, flip_y| Cell {
+    let cell = |tile, palette, priority: bool, flip_x: bool, flip_y: bool| Cell {
         tile: TileRef(tile),
         palette: PaletteRow(palette),
-        priority,
-        flip_x,
-        flip_y,
+        priority: priority.into(),
+        flip_x: flip_x.into(),
+        flip_y: flip_y.into(),
     };
     assert_eq!(
         looks,
@@ -67,7 +68,11 @@ fn every_registered_tileset_imports_from_the_rom() {
         assert_eq!(tileset.id, id);
         assert!(!tileset.sheet.0.is_empty(), "{id:?}");
         assert!(tileset.palettes.rows().next().is_some(), "{id:?}");
-        assert_eq!(tileset.uses_shared, id == BRINSTAR, "{id:?}");
+        assert_eq!(
+            tileset.block_source,
+            BlockSource::from(id == BRINSTAR),
+            "{id:?}"
+        );
     }
     for number in 0..0x400 {
         assert!(tilesets.block(BRINSTAR, number).is_some());
@@ -85,9 +90,9 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
         [Cell {
             tile: TileRef(0x3ff),
             palette: PaletteRow(7),
-            priority: true,
-            flip_x: false,
-            flip_y: true,
+            priority: BackgroundPriority::Front,
+            flip_x: AxisFlip::Normal,
+            flip_y: AxisFlip::Reversed,
         }; 4],
     );
     let mut palette = [0; ROW_COLOURS];
@@ -103,7 +108,7 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
                 sheet: TileSheet(Vec::from([tile, Tile::default()])),
                 looks: Vec::from([BlockLook::default(), look]),
                 palettes: PaletteSet::from(Vec::from([palette])),
-                uses_shared: true,
+                block_source: BlockSource::SharedThenOwn,
             },
         ]),
     };

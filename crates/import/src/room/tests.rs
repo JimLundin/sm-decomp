@@ -112,7 +112,7 @@ fn a_header_and_its_states_decode() {
         air.kind,
         data::level::BlockKind::Air(data::level::Bts(0x0a))
     );
-    assert!(air.tile.y_flip && !air.tile.x_flip);
+    assert!(air.tile.y_flip.reversed() && !air.tile.x_flip.reversed());
     assert_eq!(default.layers.layer1, [air, air]);
     assert_eq!(default.layers.layer2, None);
     assert_eq!(

@@ -206,7 +206,7 @@ fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Lin
         .collect();
     if !cells
         .iter()
-        .all(|cell| cell.priority && cell.palette.0 == palette)
+        .all(|cell| bool::from(cell.priority) && cell.palette.0 == palette)
     {
         return Err(read.refused(Why::Layout));
     }

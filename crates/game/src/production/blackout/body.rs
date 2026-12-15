@@ -81,8 +81,7 @@ pub fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Art) -> Result<
                         tile: style.tile,
                         palette: style.palette,
                         priority: style.priority,
-                        flip_x: style.flips.x,
-                        flip_y: style.flips.y,
+                        flip: types::Flip::from_axes(style.flips),
                     },
                     placing: Placing::Mapped(match style.size {
                         ObjectSize::Small => SpriteSize::Small,

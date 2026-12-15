@@ -739,13 +739,35 @@ impl Picture {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Default, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum Flip {
     #[default]
     None,
     Across,
     Down,
     Both,
+}
+
+impl Flip {
+    #[must_use]
+    pub const fn from_axes(axes: Pair<bool>) -> Self {
+        match (axes.x, axes.y) {
+            (false, false) => Self::None,
+            (true, false) => Self::Across,
+            (false, true) => Self::Down,
+            (true, true) => Self::Both,
+        }
+    }
+
+    #[must_use]
+    pub const fn axes(self) -> Pair<bool> {
+        Pair {
+            x: matches!(self, Self::Across | Self::Both),
+            y: matches!(self, Self::Down | Self::Both),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]

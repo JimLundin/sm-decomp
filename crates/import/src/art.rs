@@ -1,4 +1,7 @@
-use data::assets::art::{Cell, Colour, PaletteRow, TILE_SIDE, Tile, TileRef, TileSheet};
+use data::assets::art::{
+    BackgroundPriority, Cell, Colour, PaletteRow, TILE_SIDE, Tile, TileRef, TileSheet,
+};
+use data::level::AxisFlip;
 
 const TILE_BITS: u16 = 0x03FF;
 const PALETTE_SHIFT: u16 = 10;
@@ -12,9 +15,9 @@ pub const fn cell(word: u16) -> Cell {
     Cell {
         tile: TileRef(word & TILE_BITS),
         palette: PaletteRow(palette),
-        priority: word & PRIORITY_BIT != 0,
-        flip_x: word & FLIP_X_BIT != 0,
-        flip_y: word & FLIP_Y_BIT != 0,
+        priority: BackgroundPriority::from_mask(word & PRIORITY_BIT),
+        flip_x: AxisFlip::from_mask(word & FLIP_X_BIT),
+        flip_y: AxisFlip::from_mask(word & FLIP_Y_BIT),
     }
 }
 

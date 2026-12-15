@@ -7,13 +7,13 @@ use actors::ceres::{
     WarningContent, WarningEnglishCell, WarningForeground, WarningInputs, WarningSheet,
     WarningStroke, step_warning, warning_schedule,
 };
-use data::assets::art::{Cell, PaletteRow, Tile, TileRef, TileSheet};
+use data::assets::art::{BackgroundPriority, Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
 use render::Colour;
 use render::Palettes;
 use rooms::doors::Doors;
 use types::options::Language;
-use types::{Area, BossKind, Flip, Look, Pair};
+use types::{Area, BossKind, Look, Pair};
 
 use crate::production::shaft::passage_fade;
 
@@ -260,13 +260,7 @@ fn positioned_line(line: &Line) -> Option<Vec<PositionedGlyph>> {
 }
 
 const fn cell(look: Look, palette: u8) -> Cell {
-    Cell {
-        tile: TileRef(look.picture.index()),
-        palette: PaletteRow(palette),
-        priority: true,
-        flip_x: matches!(look.flip, Flip::Across | Flip::Both),
-        flip_y: matches!(look.flip, Flip::Down | Flip::Both),
-    }
+    Cell::from_look(look, PaletteRow(palette), BackgroundPriority::Front)
 }
 
 fn position(place: Place) -> Pair<u16> {

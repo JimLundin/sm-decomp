@@ -9,11 +9,11 @@ fn the_tables_decode_shape_by_shape() {
     let Some(Shape::Square(half)) = slopes.shape(0) else {
         panic!("shape 0 is square");
     };
-    assert!(!half.solid_at(false, false) && half.solid_at(true, true));
+    assert_eq!(half.quarters(), [[false, false], [true, true]]);
     let Some(Shape::Square(width)) = slopes.shape(1) else {
         panic!("shape 1 is square");
     };
-    assert!(width.solid_at(true, false) && !width.solid_at(false, true));
+    assert_eq!(width.quarters(), [[false, true], [false, true]]);
     assert_eq!(slopes.shape(5), None, "the surface table is short");
     let mut surfaces = [0; 8 * COLUMNS];
     surfaces[7 * COLUMNS..7 * COLUMNS + 2].copy_from_slice(&[0x30, 0x0f]);

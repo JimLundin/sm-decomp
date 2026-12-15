@@ -463,7 +463,7 @@ pub fn packed_slopes(
             at,
             shape: ShapeNumber(mark.shape),
             flip: mark.flip(),
-            flag: mark.bit5,
+            flag: mark.bit5.into(),
         })
     });
     let slopes: Vec<_> = slopes.collect();
@@ -505,10 +505,7 @@ pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
     let shapes = slopes.shapes().enumerate().map(|(number, shape)| {
         let number = u16::try_from(number).map_err(|_| ContentFault::Slope)?;
         let resolved = match shape {
-            Shape::Square(square) => SlopeShape::Square(
-                [false, true]
-                    .map(|bottom| [false, true].map(|right| square.solid_at(right, bottom))),
-            ),
+            Shape::Square(square) => SlopeShape::Square(square.quarters()),
             Shape::Surface(surface) => SlopeShape::Surface {
                 depths: surface
                     .tops
@@ -534,7 +531,7 @@ pub fn resolved_slope(
         return Ok(None);
     };
     slopes
-        .resolve(ShapeNumber(mark.shape), mark.flip(), mark.bit5.into())
+        .resolve(ShapeNumber(mark.shape), mark.flip(), mark.bit5)
         .map(Some)
         .map_err(|_| ContentFault::Slope)
 }

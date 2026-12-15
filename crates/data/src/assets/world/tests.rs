@@ -156,7 +156,7 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
     let at = DoorCellPlacement {
         version: 0,
         cell: types::Cell { x: 0, y: 0 },
-        flag: true,
+        flag: RoomMarkFlag::Set,
     };
     source.doors[0].footprint.push(at);
     source.doors[1]

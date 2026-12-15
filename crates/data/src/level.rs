@@ -14,10 +14,59 @@ const DOOR_FLAG: u8 = 0x80;
 pub struct TileNumber(pub u16);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[serde(from = "bool", into = "bool")]
+pub enum AxisFlip {
+    #[default]
+    Normal,
+    Reversed,
+}
+
+impl AxisFlip {
+    #[must_use]
+    pub const fn from_mask(masked: u16) -> Self {
+        if masked == 0 {
+            Self::Normal
+        } else {
+            Self::Reversed
+        }
+    }
+
+    #[must_use]
+    pub const fn reversed(self) -> bool {
+        matches!(self, Self::Reversed)
+    }
+
+    #[must_use]
+    pub const fn combined(self, other: Self) -> Self {
+        if self.reversed() ^ other.reversed() {
+            Self::Reversed
+        } else {
+            Self::Normal
+        }
+    }
+}
+
+impl From<bool> for AxisFlip {
+    fn from(reversed: bool) -> Self {
+        if reversed {
+            Self::Reversed
+        } else {
+            Self::Normal
+        }
+    }
+}
+
+impl From<AxisFlip> for bool {
+    fn from(flip: AxisFlip) -> Self {
+        flip.reversed()
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Tile {
     pub number: TileNumber,
-    pub x_flip: bool,
-    pub y_flip: bool,
+    pub x_flip: AxisFlip,
+    pub y_flip: AxisFlip,
 }
 
 impl Tile {
@@ -25,15 +74,15 @@ impl Tile {
     pub const fn from_word(word: u16) -> Self {
         Self {
             number: TileNumber(word & TILE_NUMBER),
-            x_flip: word & X_FLIP != 0,
-            y_flip: word & Y_FLIP != 0,
+            x_flip: AxisFlip::from_mask(word & X_FLIP),
+            y_flip: AxisFlip::from_mask(word & Y_FLIP),
         }
     }
 
     #[must_use]
     pub const fn word(self) -> u16 {
-        let x_flip = if self.x_flip { X_FLIP } else { 0 };
-        let y_flip = if self.y_flip { Y_FLIP } else { 0 };
+        let x_flip = if self.x_flip.reversed() { X_FLIP } else { 0 };
+        let y_flip = if self.y_flip.reversed() { Y_FLIP } else { 0 };
         (self.number.0 & TILE_NUMBER) | x_flip | y_flip
     }
 }
@@ -44,9 +93,9 @@ pub struct Bts(pub u8);
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Slope {
     pub shape: u16,
-    pub bit5: bool,
-    pub x_flip: bool,
-    pub y_flip: bool,
+    pub bit5: RoomMarkFlag,
+    pub x_flip: AxisFlip,
+    pub y_flip: AxisFlip,
 }
 
 impl Slope {
@@ -58,14 +107,18 @@ impl Slope {
     const fn from_bts(bts: u8) -> Self {
         Self {
             shape: u16::from_le_bytes([bts & Self::SHAPE, 0]),
-            bit5: bts & Self::BIT5 != 0,
-            x_flip: bts & Self::X_FLIP != 0,
-            y_flip: bts & Self::Y_FLIP != 0,
+            bit5: if bts & Self::BIT5 != 0 {
+                RoomMarkFlag::Set
+            } else {
+                RoomMarkFlag::Clear
+            },
+            x_flip: AxisFlip::from_mask(u16::from_le_bytes([bts & Self::X_FLIP, 0])),
+            y_flip: AxisFlip::from_mask(u16::from_le_bytes([bts & Self::Y_FLIP, 0])),
         }
     }
 
     #[must_use]
-    pub const fn packed(shape: u16, flip: types::Flip, bit5: bool) -> Self {
+    pub const fn packed(shape: u16, flip: types::Flip, bit5: RoomMarkFlag) -> Self {
         let (x_flip, y_flip) = cell::flips(flip);
         Self {
             shape,
@@ -87,9 +140,9 @@ impl Slope {
         let flag = |set: bool, bit: u8| if set { bit } else { 0 };
         Some(
             shape
-                | flag(self.bit5, Self::BIT5)
-                | flag(self.x_flip, Self::X_FLIP)
-                | flag(self.y_flip, Self::Y_FLIP),
+                | flag(self.bit5.into(), Self::BIT5)
+                | flag(self.x_flip.reversed(), Self::X_FLIP)
+                | flag(self.y_flip.reversed(), Self::Y_FLIP),
         )
     }
 }

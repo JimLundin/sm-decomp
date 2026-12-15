@@ -2,7 +2,7 @@ use crate::art::{Depth, cell, sheet, words};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::art::{BlockLook, Cell, PaletteSet, ROW_COLOURS};
-use data::assets::tilesets::{SharedElements, TILESETS, Tileset, Tilesets};
+use data::assets::tilesets::{BlockSource, SharedElements, TILESETS, Tileset, Tilesets};
 use data::assets::world::World;
 use data::id::TilesetId;
 use data::room::Area;
@@ -63,20 +63,20 @@ pub fn import(rom: Lorom<'_>, world: &World) -> Result<Tilesets, Refused> {
                 looks: looks(&raw.tile_table),
                 palettes: palettes(&raw.palette)
                     .ok_or_else(|| tileset_fault(id, "palette", Why::Layout))?,
-                uses_shared: uses_shared(world, id)?,
+                block_source: block_source(world, id)?,
             })
         })
         .collect::<Result<_, _>>()?;
     Ok(Tilesets { shared, sets })
 }
 
-fn uses_shared(world: &World, id: TilesetId) -> Result<bool, Refused> {
+fn block_source(world: &World, id: TilesetId) -> Result<BlockSource, Refused> {
     let mut areas = world.rooms().filter_map(|room| {
         let drawn = (0..=room.conditional.len())
             .filter_map(|place| room.version(place))
             .any(|version| version.tileset == id);
         if drawn {
-            Some(room.place.area != Area::Ceres)
+            Some(BlockSource::from(room.place.area != Area::Ceres))
         } else {
             None
         }
@@ -84,7 +84,7 @@ fn uses_shared(world: &World, id: TilesetId) -> Result<bool, Refused> {
     let first = areas
         .next()
         .ok_or_else(|| tileset_fault(id, "room use", Why::Unknown))?;
-    if areas.all(|outside| outside == first) {
+    if areas.all(|source| source == first) {
         Ok(first)
     } else {
         Err(tileset_fault(id, "mixed shared elements", Why::Layout))

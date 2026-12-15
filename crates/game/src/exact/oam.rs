@@ -7,7 +7,7 @@ use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap};
 use render::budget::Placing as Budget;
 use render::budget::{Placement, SettingIndex, SlotIndex, SlotsUsed};
 use render::sprite::{self, SpriteFrame, SpritePlacedPiece};
-use types::{Flip, Pair};
+use types::Pair;
 
 pub const HIDDEN_Y: u8 = 240;
 
@@ -58,12 +58,6 @@ impl NmiBatch {
 }
 
 fn placed_piece(piece: &SpritePlacedPiece) -> SpritePiece {
-    let (flip_x, flip_y) = match piece.flip {
-        Flip::None => (false, false),
-        Flip::Across => (true, false),
-        Flip::Down => (false, true),
-        Flip::Both => (true, true),
-    };
     SpritePiece {
         at: Pair {
             x: i32::from(piece.column),
@@ -73,8 +67,7 @@ fn placed_piece(piece: &SpritePlacedPiece) -> SpritePiece {
             tile: piece.picture.get(),
             palette: piece.colour_row.get(),
             priority: piece.priority.get(),
-            flip_x,
-            flip_y,
+            flip: piece.flip,
         },
         placing: Placing::Mapped(match piece.size {
             sprite::SpriteSize::Small => SpriteSize::Small,

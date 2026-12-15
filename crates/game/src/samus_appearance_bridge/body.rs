@@ -75,8 +75,7 @@ pub fn sprite_draw(draw: &BodyDraw) -> (Placing, SpriteDraw) {
                 tile: style.tile,
                 palette: style.palette,
                 priority: style.priority,
-                flip_x: style.flips.x,
-                flip_y: style.flips.y,
+                flip: types::Flip::from_axes(style.flips),
             },
             placing: match (draw.placing, style.size) {
                 (Placing::Lone, _) => intent::Placing::Lone,
