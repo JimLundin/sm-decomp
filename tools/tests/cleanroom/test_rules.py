@@ -16,7 +16,7 @@ from sm_tools.repository.core.rust import Kind, Token, typed_tokens
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import output
 
-FIXTURES: Final = ROOT / "tools/cleanroom/rule_fixtures"
+FIXTURES: Final = ROOT / "tools/tests/data/cleanroom/rule_fixtures"
 PACKAGE: Final = '[package]\nname = "demo"\nedition.workspace = true\n\n'
 LINTS: Final = "[lints]\nworkspace = true\n\n"
 MIN_FIXTURES: Final = 70
