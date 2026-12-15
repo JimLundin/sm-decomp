@@ -145,7 +145,7 @@ pub(super) struct NativeCut<'a> {
 pub(super) struct Played(observations::Native);
 
 impl Played {
-    pub(super) fn compared(
+    pub(crate) fn compared(
         &mut self,
         records: NativeCut<'_>,
         state: Option<&DiscoveryState>,
@@ -227,7 +227,7 @@ pub(super) struct PlayedWitness(observations::Native);
 
 #[cfg(test)]
 impl PlayedWitness {
-    pub(super) fn check(
+    pub(crate) fn check(
         &mut self,
         records: NativeCut<'_>,
         frame: WitnessFrame<'_>,

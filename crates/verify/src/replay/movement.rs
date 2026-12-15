@@ -36,8 +36,8 @@ pub struct Content {
     pub movement: MovementContent,
     pub clips: import::samus::clips::Clips,
     appearance: game::production::AppearanceContent,
-    pub(super) assets: data::assets::Content,
-    pub(super) rom: Rom,
+    pub(crate) assets: data::assets::Content,
+    pub(crate) rom: Rom,
 }
 
 impl Content {
@@ -256,7 +256,7 @@ impl From<bool> for Elevator {
 
 pub struct Input {
     pub sprite: player::pose::Sprite,
-    pub(super) cinematic: Cinematic,
+    pub(crate) cinematic: Cinematic,
     pub pad: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
@@ -267,7 +267,7 @@ pub struct Input {
 }
 
 impl Input {
-    pub(super) const fn stimuli(&self) -> game::production::MovementInputs {
+    pub(crate) const fn stimuli(&self) -> game::production::MovementInputs {
         game::production::MovementInputs {
             sprite_before_movement: self.sprite,
             cinematic_active: matches!(self.cinematic, Cinematic::Active),
@@ -343,11 +343,11 @@ pub(super) struct Borrowed {
 }
 
 impl Borrowed {
-    pub(super) const fn in_cinematic(&self) -> bool {
+    pub(crate) const fn in_cinematic(&self) -> bool {
         matches!(self.cinematic, Cinematic::Active)
     }
 
-    pub(super) const fn riding_elevator(&self) -> bool {
+    pub(crate) const fn riding_elevator(&self) -> bool {
         matches!(self.elevator, Elevator::Moving)
     }
 }
@@ -528,7 +528,7 @@ pub(super) fn level_world(
         .map_err(|_| data_failure(None, "admitted movement world relation"))
 }
 
-pub(super) fn level_cells(
+fn level_cells(
     wram: &[u8],
     content: &Content,
 ) -> Result<(tilemap::RoomCells, tilemap::RoomContent), Outcome> {

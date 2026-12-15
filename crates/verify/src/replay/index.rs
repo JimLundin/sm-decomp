@@ -7,7 +7,7 @@ use super::borrowed::{Declaration, Operations};
 pub use super::native_packets::NativePacket;
 use super::played::witnesses::Witnesses;
 
-pub(super) const CURRENT_FORMAT: u16 = 2;
+pub(crate) const CURRENT_FORMAT: u16 = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(transparent)]
@@ -87,18 +87,18 @@ pub enum Start {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SenderOfferControl {
-    pub(super) group: sound::SoundGroup,
-    pub(super) seed: sound::CueQueue,
-    pub(super) cues: Vec<sound::CueId>,
-    pub(super) allowance: sound::QueueAllowance,
+    pub(crate) group: sound::SoundGroup,
+    pub(crate) seed: sound::CueQueue,
+    pub(crate) cues: Vec<sound::CueId>,
+    pub(crate) allowance: sound::QueueAllowance,
     #[serde(with = "Permission")]
-    pub(super) permission: sound::OfferPermission,
-    pub(super) expected: sound::CueQueue,
+    pub(crate) permission: sound::OfferPermission,
+    pub(crate) expected: sound::CueQueue,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(remote = "sound::OfferPermission")]
-pub(super) enum Permission {
+pub(crate) enum Permission {
     Enabled,
     Disabled,
     Demo,
@@ -198,11 +198,11 @@ pub struct NativeProjection {
     pub member: String,
 }
 
-pub(super) fn fixture_component(name: &str) -> bool {
+pub(crate) fn fixture_component(name: &str) -> bool {
     Path::new(name).file_name() == Some(std::ffi::OsStr::new(name))
 }
 
-pub(super) fn pinned_directory(directory: &str, sha256: &str) -> bool {
+pub(crate) fn pinned_directory(directory: &str, sha256: &str) -> bool {
     fixture_component(directory) && valid_hash(sha256)
 }
 
@@ -213,7 +213,7 @@ pub struct Expectations {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub projection: Option<NativeProjection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) played: Option<PlayedWindow>,
+    pub(crate) played: Option<PlayedWindow>,
     pub fields: Vec<String>,
     pub outputs: Vec<String>,
     #[serde(default)]
@@ -222,14 +222,14 @@ pub struct Expectations {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub(super) enum PlayedWindow {
+pub(crate) enum PlayedWindow {
     FightPicture { appends: [DoorAppend; 2] },
     Flyby { first: u64, output_fields: usize },
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct DoorAppend {
+pub(crate) struct DoorAppend {
     pub cut: u64,
     pub cursor: u8,
 }
@@ -277,13 +277,13 @@ pub struct FixtureFile {
 }
 
 impl FixtureFile {
-    pub(super) fn valid(&self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         let component = |part: &str| fixture_component(part) && !part.contains('\0');
         matches!(self.path.split_once('/'), Some((directory, name)) if component(directory) && component(name))
             && valid_hash(&self.sha256)
     }
 
-    pub(super) fn read<T: serde::de::DeserializeOwned>(
+    pub(crate) fn read<T: serde::de::DeserializeOwned>(
         &self,
         root: &Path,
     ) -> Result<T, super::result::Outcome> {
@@ -313,7 +313,7 @@ pub struct FixturePair {
 }
 
 impl FixturePair {
-    pub(super) fn door_slots(&self) -> Option<&[u8]> {
+    pub(crate) fn door_slots(&self) -> Option<&[u8]> {
         self.door_slots.as_deref()
     }
 
@@ -392,7 +392,7 @@ pub struct Case<Input = Borrowed> {
     #[serde(default)]
     pub borrowed: Vec<Input>,
     #[serde(skip)]
-    pub(super) operations: Operations,
+    pub(crate) operations: Operations,
     #[serde(default)]
     pub checkpoints: Checkpoints,
 }
@@ -703,14 +703,14 @@ fn start_valid(case: &Case) -> bool {
     }
 }
 
-pub(super) struct Window<'a> {
+pub(crate) struct Window<'a> {
     pub row: &'a str,
     pub origin: u64,
     pub cuts: std::ops::RangeInclusive<u64>,
 }
 
 impl<'a> Window<'a> {
-    pub(super) fn after(case: &'a Case, origin: u64) -> Result<Self, super::result::Outcome> {
+    pub(crate) fn after(case: &'a Case, origin: u64) -> Result<Self, super::result::Outcome> {
         let first = origin
             .checked_add(1)
             .filter(|cut| *cut <= case.end.cut_inclusive)
@@ -724,7 +724,7 @@ impl<'a> Window<'a> {
 }
 
 impl Case {
-    pub(super) fn cache_window(&self) -> Result<Window<'_>, super::result::Outcome> {
+    pub(crate) fn cache_window(&self) -> Result<Window<'_>, super::result::Outcome> {
         let Start::CacheCut { frame } = self.start else {
             return Err(super::data_failure(None, "cache window origin"));
         };
@@ -739,7 +739,7 @@ impl Case {
         }
     }
 
-    pub(super) fn declares(
+    pub(crate) fn declares(
         &self,
         known: &[&str],
         flag: &str,
@@ -761,7 +761,7 @@ impl Case {
         Ok(declared.any(|name| name == flag))
     }
 
-    pub(super) fn fixture_pair(&self) -> Result<&FixturePair, super::result::Outcome> {
+    pub(crate) fn fixture_pair(&self) -> Result<&FixturePair, super::result::Outcome> {
         self.fixture
             .as_ref()
             .filter(|pair| pair.provider == self.inputs && pair.valid())

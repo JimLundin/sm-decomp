@@ -16,7 +16,7 @@ pub(in crate::replay) enum Origin {
 }
 
 impl Origin {
-    pub(super) fn candidates(case: &Case) -> &'static [Self] {
+    pub(crate) fn candidates(case: &Case) -> &'static [Self] {
         use Origin::{Locked, Reach, Standing, Suspended, SuspendedStanding};
         if case.inputs != InputProvider::Blackout {
             &[]
@@ -27,7 +27,7 @@ impl Origin {
         }
     }
 
-    pub(in crate::replay) fn check(self, case: &Case, cut: u64) -> Result<(), Outcome> {
+    pub(crate) fn check(self, case: &Case, cut: u64) -> Result<(), Outcome> {
         if super::valid_for(case, Some(self)) {
             Ok(())
         } else {

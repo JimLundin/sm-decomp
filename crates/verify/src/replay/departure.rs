@@ -8,9 +8,9 @@ use oracle_record::FrameRecord;
 
 #[derive(Clone, Copy)]
 pub(super) struct ReceivingCut<'a> {
-    pub(super) previous: &'a FrameRecord,
-    pub(super) current: &'a FrameRecord,
-    pub(super) cut: u64,
+    pub(crate) previous: &'a FrameRecord,
+    pub(crate) current: &'a FrameRecord,
+    pub(crate) cut: u64,
 }
 
 pub(super) fn check_receiving(

@@ -4,18 +4,18 @@ mod colours;
 mod contact;
 #[cfg(test)]
 mod declarations;
-pub(super) mod explosion;
+pub(crate) mod explosion;
 mod fight_picture;
 mod flight;
-pub(super) mod flyby_scope;
+mod flyby_scope;
 mod frame;
-pub(super) mod getaway;
+pub(crate) mod getaway;
 mod health;
-pub(super) mod hud;
-pub(super) mod indexed;
-pub(super) mod intro;
+pub(crate) mod hud;
+pub(crate) mod indexed;
+pub(crate) mod intro;
 mod passage;
-pub(super) mod platform;
+pub(crate) mod platform;
 mod play_time;
 mod power_on;
 mod quake;
@@ -25,26 +25,26 @@ mod return_timing;
 mod ridley;
 #[cfg(test)]
 mod ridley_picture_slots;
-pub(super) mod ridley_ribs;
+pub(crate) mod ridley_ribs;
 #[cfg(test)]
 mod room_picture;
 mod room_video;
-pub(super) mod rows;
-pub(super) mod samus;
-pub(super) mod samus_picture;
+pub(crate) mod rows;
+pub(crate) mod samus;
+mod samus_picture;
 mod screens;
-pub(super) mod seed;
+pub(crate) mod seed;
 mod shaft;
-pub(super) mod shaft_dust;
-pub(super) mod shaft_native;
+mod shaft_dust;
+mod shaft_native;
 #[cfg(test)]
 mod shaft_restore;
-pub(super) mod shaft_sound;
+mod shaft_sound;
 mod start;
 mod station;
 mod steam;
 mod warning;
-pub(super) mod witnesses;
+pub(crate) mod witnesses;
 mod zebes;
 
 use super::compare::{CompareFault, Observation, compare};
@@ -1301,10 +1301,10 @@ fn comparison_failure(cut: u64, fault: CompareFault) -> Outcome {
 }
 
 #[cfg(test)]
-pub(super) mod tests;
+pub(crate) mod tests;
 
 #[cfg(test)]
-pub(super) fn authored_play() -> (
+pub(crate) fn authored_play() -> (
     played::State,
     played::Content,
     played::Rules,

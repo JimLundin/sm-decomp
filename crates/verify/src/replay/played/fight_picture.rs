@@ -6,9 +6,9 @@ use oracle_record::FrameRecord;
 use crate::replay::index::PlayedWindow;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 
-pub(super) const DOOR_CURSOR: &str = "ridley.ordinary.door-cursor";
+const DOOR_CURSOR: &str = "ridley.ordinary.door-cursor";
 pub(super) const PREPARED: &str = "ridley.ordinary.prepared-oam";
-pub(super) const PHYSICAL: &str = "ridley.ordinary.physical-oam";
+const PHYSICAL: &str = "ridley.ordinary.physical-oam";
 const SHADOW: Range<usize> = 0x0370..0x0590;
 const LOW_BYTES: usize = 512;
 

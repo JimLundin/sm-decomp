@@ -40,7 +40,7 @@ pub(super) struct Timing {
 }
 
 impl Timing {
-    pub(super) const fn takes_turn(self) -> bool {
+    pub(crate) const fn takes_turn(self) -> bool {
         matches!(self.permission, Permission::Actor)
     }
 }
@@ -117,7 +117,7 @@ pub(in crate::replay) struct Inputs {
 }
 
 impl Inputs {
-    pub(super) fn new(handoff: &FrameRecord, first: u64) -> Result<Self, Outcome> {
+    pub(crate) fn new(handoff: &FrameRecord, first: u64) -> Result<Self, Outcome> {
         if handoff.wram.len() != 0x2_0000
             || !super::super::played::intro::waiting_for_room(
                 &handoff.wram,
@@ -174,7 +174,7 @@ impl Inputs {
         Ok(())
     }
 
-    pub(in crate::replay) fn advance(
+    pub(crate) fn advance(
         &self,
         production: &mut Production,
         cut: u64,

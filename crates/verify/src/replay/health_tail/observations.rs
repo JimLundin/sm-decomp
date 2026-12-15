@@ -78,7 +78,7 @@ struct AcceptedHit {
 
 #[derive(Deserialize)]
 pub(in crate::replay) struct Expected {
-    pub(super) end_cut: u64,
+    pub(crate) end_cut: u64,
     protection_after_impact: u8,
     protection_after_late_tick: u8,
     accepted_hit: Option<AcceptedHit>,
@@ -88,11 +88,11 @@ pub(in crate::replay) struct Expected {
 }
 
 impl Expected {
-    pub(super) const fn observed_impact(&self) -> bool {
+    pub(crate) const fn observed_impact(&self) -> bool {
         self.accepted_hit.is_some()
     }
 
-    pub(in crate::replay) fn read(tape: &[Self], cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub(crate) fn read(tape: &[Self], cut: u64) -> Result<ExpectedCut, Outcome> {
         let entry = tape
             .iter()
             .find(|entry| entry.end_cut == cut)

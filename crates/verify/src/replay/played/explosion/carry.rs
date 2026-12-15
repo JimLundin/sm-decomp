@@ -38,7 +38,7 @@ pub(in crate::replay) fn room(
     ))
 }
 
-pub(in crate::replay) fn placement_and_maps(
+fn placement_and_maps(
     record: &FrameRecord,
 ) -> Result<(Room, Option<DoorwayId>, Area, AreaMaps), Outcome> {
     let w = |at| word(record, at);

@@ -3,12 +3,12 @@ use game::state::video::{Mode7, Mode7Select, Scroll};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::replay::played) struct Plane {
-    pub(in crate::replay::played) transform: Mode7,
-    pub(in crate::replay::played) scroll: Scroll,
+    pub(crate) transform: Mode7,
+    pub(crate) scroll: Scroll,
 }
 
 impl Plane {
-    pub(super) fn publish(&mut self, picture: Option<([i16; 4], [i16; 2], [i16; 2])>) {
+    pub(crate) fn publish(&mut self, picture: Option<([i16; 4], [i16; 2], [i16; 2])>) {
         if let Some((matrix, centre, [x, y])) = picture {
             self.transform = Mode7 {
                 matrix,

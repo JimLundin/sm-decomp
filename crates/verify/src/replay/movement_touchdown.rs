@@ -161,7 +161,7 @@ pub(super) struct Inputs {
 }
 
 impl Inputs {
-    pub(super) fn advance(
+    pub(crate) fn advance(
         &self,
         owner: &mut Production,
         cut: u64,
@@ -190,7 +190,7 @@ pub(super) struct Expected {
 }
 
 impl Expected {
-    pub(super) fn read(&self, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub(crate) fn read(&self, cut: u64) -> Result<ExpectedCut, Outcome> {
         if cut != self.cut {
             return Err(data_failure(Some(cut), "touchdown comparison schedule"));
         }

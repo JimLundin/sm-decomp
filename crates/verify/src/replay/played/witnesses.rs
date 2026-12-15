@@ -11,23 +11,23 @@ pub(in crate::replay) struct Witnesses {
     shaft: Option<shaft::Shaft>,
     front_end: Option<FrontEnd>,
     samus_body: Vec<BodyTrace>,
-    pub(super) ribs: Vec<RowWindow>,
+    pub(crate) ribs: Vec<RowWindow>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::replay) struct RowWindow {
-    pub(in crate::replay::played) row: String,
-    pub(in crate::replay::played) first: u64,
-    pub(in crate::replay::played) last: u64,
+    pub(crate) row: String,
+    pub(crate) first: u64,
+    pub(crate) last: u64,
 }
 
 impl RowWindow {
-    pub(in crate::replay) fn covers(&self, row: &str, first: u64, last: u64) -> bool {
+    pub(crate) fn covers(&self, row: &str, first: u64, last: u64) -> bool {
         self.row == row && self.first <= first && first <= last && last <= self.last
     }
 
-    pub(super) fn contains(&self, (row, cut): (&str, u64)) -> bool {
+    pub(crate) fn contains(&self, (row, cut): (&str, u64)) -> bool {
         self.covers(row, cut, cut)
     }
 
@@ -35,7 +35,7 @@ impl RowWindow {
         self.row == other.row && self.first.max(other.first) <= self.last.min(other.last)
     }
 
-    pub(super) const fn valid(&self) -> bool {
+    pub(crate) const fn valid(&self) -> bool {
         !self.row.is_empty() && self.first <= self.last
     }
 }
@@ -57,15 +57,15 @@ impl FrontEnd {
             })
     }
 
-    pub(super) fn extra_finished(&self, row: &str) -> &[u64] {
+    pub(crate) fn extra_finished(&self, row: &str) -> &[u64] {
         self.extra_finished.get(row).map_or(&[], Vec::as_slice)
     }
 
-    pub(super) fn hud_publication(&self, (row, cut): (&str, u64)) -> Option<bool> {
+    pub(crate) fn hud_publication(&self, (row, cut): (&str, u64)) -> Option<bool> {
         (row == self.opening_hud.row).then_some(cut == self.opening_hud.first)
     }
 
-    pub(super) fn hud_visible(&self, place: (&str, u64)) -> bool {
+    pub(crate) fn hud_visible(&self, place: (&str, u64)) -> bool {
         self.opening_hud.contains(place)
     }
 }
@@ -90,7 +90,7 @@ impl BodyTrace {
         self.pieces.get(offset(first)?..=offset(last)?)
     }
 
-    pub(super) fn slots(&self, cut: u64) -> Option<core::ops::Range<usize>> {
+    pub(crate) fn slots(&self, cut: u64) -> Option<core::ops::Range<usize>> {
         let count = usize::from(*self.counts(cut, cut)?.first()?);
         let slot = usize::from(self.slot);
         Some(slot..slot.checked_add(count)?)
@@ -98,13 +98,13 @@ impl BodyTrace {
 }
 
 impl Witnesses {
-    pub(in crate::replay) fn resolve(declared: Option<Self>) -> Result<Self, &'static str> {
+    pub(crate) fn resolve(declared: Option<Self>) -> Result<Self, &'static str> {
         declared
             .filter(Self::valid)
             .ok_or("missing or invalid played witnesses")
     }
 
-    pub(in crate::replay) fn valid(&self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         self.room_video
             .as_ref()
             .is_some_and(super::room_video::RoomVideoWitnesses::valid)
@@ -132,7 +132,7 @@ impl Witnesses {
             .ok_or_else(|| data_failure(None, "room video witnesses"))
     }
 
-    pub(in crate::replay) fn shaft(&self) -> Result<&shaft::Shaft, Outcome> {
+    pub(crate) fn shaft(&self) -> Result<&shaft::Shaft, Outcome> {
         self.shaft
             .as_ref()
             .ok_or_else(|| data_failure(None, "shaft witnesses"))

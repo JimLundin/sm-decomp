@@ -28,7 +28,7 @@ pub(in crate::replay) fn seed(
     })
 }
 
-pub(in crate::replay) fn last_draw(wram: &[u8]) -> Result<player::movement::JumpButton, Outcome> {
+fn last_draw(wram: &[u8]) -> Result<player::movement::JumpButton, Outcome> {
     let field = |name, offset| super::word(wram, crate::source::WramWord { name, offset });
     let buttons = field("Samus previous draw pad", 0x0dfe)?;
     let bound = field("jump binding", 0x09b4)?;
@@ -39,7 +39,7 @@ pub(in crate::replay) fn last_draw(wram: &[u8]) -> Result<player::movement::Jump
     })
 }
 
-pub(in crate::replay) fn last_draw_observation(jump: player::movement::JumpButton) -> Observation {
+fn last_draw_observation(jump: player::movement::JumpButton) -> Observation {
     Observation::quantity(
         "movement.last-draw-jump",
         i64::from(jump == player::movement::JumpButton::Held),
