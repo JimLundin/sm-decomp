@@ -3,7 +3,7 @@ use crate::replay::{
     Sources, appearance,
     compare::{Observation, compare},
     connected, data_failure,
-    index::{Case, ExpectedProvider, InputProvider, Start},
+    index::{Case, Checkpoints, ExpectedProvider, InputProvider, Start},
     movement, music_request,
     readers::{ExpectedCut, FieldRole},
     result::Outcome,
@@ -171,7 +171,7 @@ fn room_outputs(
     if case.expectations.provider != ExpectedProvider::PinnedRecordCache
         || !case.expectations.fields.is_empty()
         || case.expectations.output_cut.is_some()
-        || (case.checkpoints && first == case.end.cut_inclusive)
+        || (case.checkpoints == Checkpoints::Required && first == case.end.cut_inclusive)
         || outputs.is_empty()
     {
         return Err(data_failure(None, "played-room output declaration"));
@@ -210,7 +210,7 @@ fn room_outputs(
         compare(&recorded, &actual).map_err(|fault| super::comparison_failure(cut, fault))?;
         let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
         result.record(&expected, &quiet, cut)?;
-        if case.checkpoints && cut == first {
+        if case.checkpoints == Checkpoints::Required && cut == first {
             if live.state.passage.held().is_none() {
                 return Err(Outcome::CheckpointFailure { cut });
             }
