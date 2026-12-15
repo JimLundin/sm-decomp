@@ -75,7 +75,8 @@ impl Journey {
         end: &FrameEnd,
         scene: &Flight,
     ) -> Result<Option<FlightReport>, Fault> {
-        let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)).into());
+        let finishing =
+            rooms::doors::PassageWork::from(matches!(end, FrameEnd::Finished(_))).finishing();
         let mut random = self.frame.random;
         let report = match &mut self.stage {
             Stage::Flight(_) if self.arrival_on_next_work.is_some() => {

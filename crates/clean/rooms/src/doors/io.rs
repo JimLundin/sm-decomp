@@ -38,6 +38,21 @@ pub enum PassageWork {
     Ready,
 }
 
+impl PassageWork {
+    #[must_use]
+    pub const fn is_ready(self) -> bool {
+        matches!(self, Self::Ready)
+    }
+
+    #[must_use]
+    pub const fn finishing(self) -> Finishing {
+        match self {
+            Self::Ready => Finishing::Finished,
+            Self::Pending => Finishing::Overrun,
+        }
+    }
+}
+
 impl From<bool> for PassageWork {
     fn from(value: bool) -> Self {
         if value { Self::Ready } else { Self::Pending }
@@ -49,6 +64,13 @@ impl From<bool> for PassageWork {
 pub enum PassagePublication {
     Held,
     Publishes,
+}
+
+impl PassagePublication {
+    #[must_use]
+    pub const fn publishes(self) -> bool {
+        matches!(self, Self::Publishes)
+    }
 }
 
 impl From<bool> for PassagePublication {

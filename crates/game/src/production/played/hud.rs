@@ -2,9 +2,9 @@ use super::{Content, Fault, Rules};
 use crate::production::ridley;
 use actors::ceres::RidleyPlacing;
 use hud::{
-    CancelButton, Controls, Countdown, CountdownInputs, CountdownRuns, Dropped, FinishedFrames,
-    FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea, OutOfPlayInputs,
-    PassageDraws, SelectButton, StartTime, StockAtStart,
+    CancelButton, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames, FrameInputs,
+    FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea, OutOfPlayInputs, PassageDraws,
+    SelectButton, StartTime, StockAtStart,
 };
 use player::pose::Action;
 use rooms::doors::Activity;
@@ -41,26 +41,27 @@ pub(in crate::production) fn unproduced(
 
 const MINI_MAP_RUNS: bool = true;
 
-pub(super) const fn countdown_begun(hud: &hud::HudState) -> rooms::doors::PassageTimer {
-    match hud.countdown {
-        Countdown::Begun(_) => rooms::doors::PassageTimer::Running,
-        Countdown::Dormant => rooms::doors::PassageTimer::Dormant,
-    }
+pub(super) fn countdown_begun(hud: &hud::HudState) -> rooms::doors::PassageTimer {
+    hud.countdown.begun().into()
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct PostMoveHud {
+    pub(super) pose: player::pose::Pose,
+    pub(super) position_before_pose_fit: types::Position,
+    pub(super) energy: types::WholeEnergy,
 }
 
 impl super::State {
     pub(super) fn hud_frame(
         &self,
         hud: &HudFrame,
-        (samus, after_moves, energy): (player::pose::Pose, types::Position, types::WholeEnergy),
+        after: PostMoveHud,
         hud_content: hud::HudContent<'_>,
     ) -> Result<(hud::HudState, FrameOutputs), Fault> {
         let mut hud_state = self.hud.clone();
         let outputs = hud_state
-            .frame_of_play(
-                hud_content,
-                &hud_inputs(hud, self, (samus, after_moves), energy),
-            )
+            .frame_of_play(hud_content, &hud_inputs(hud, self, after))
             .map_err(|_| Fault::Hud)?;
         if let Some(input) = unproduced(hud.stock_at_start, &outputs) {
             return Err(Fault::HudInput(input));
@@ -142,8 +143,11 @@ pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'sta
 fn hud_inputs(
     hud: &HudFrame,
     state: &super::State,
-    (pose, after_moves): (player::pose::Pose, types::Position),
-    energy: types::WholeEnergy,
+    PostMoveHud {
+        pose,
+        position_before_pose_fit: after_moves,
+        energy,
+    }: PostMoveHud,
 ) -> FrameInputs {
     let (select, cancel) = hud.buttons;
     FrameInputs {

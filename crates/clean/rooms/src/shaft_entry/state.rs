@@ -65,6 +65,13 @@ pub struct RoomView {
     pub rotation: RotationSeed,
 }
 
+impl RoomView {
+    #[must_use]
+    pub const fn has_split(self) -> bool {
+        matches!(self.split, ViewSplit::HudAbove(_))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DoorPlacement {
     Absent,

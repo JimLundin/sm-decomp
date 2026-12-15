@@ -562,7 +562,7 @@ impl super::State {
         rules: &Rules,
     ) -> Result<FlybyOutput, Fault> {
         if !passing.work_begun.began()
-            || passing.work_done != rooms::doors::PassageWork::Ready
+            || !passing.work_done.is_ready()
             || self.passage.doors != rooms::doors::Doors::Play
         {
             return Err(Fault::RidleyGetawayPush);
