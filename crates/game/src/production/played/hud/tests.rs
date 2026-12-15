@@ -155,7 +155,7 @@ fn a_frame_with_a_selection_a_drop_could_clear_is_refused() {
 fn a_frame_with_the_grapple_beam_on_is_refused() {
     let played = state(Vec::new());
     let mut hud = hud_frame();
-    hud.stock_at_start.equipped.grapple_beam = true;
+    hud.stock_at_start.equipped[types::Item::GrappleBeam] = true;
     assert_eq!(
         hud_frame_of(&played, &hud),
         Err(super::super::Fault::HudInput(UnproducedInput::GrappleBeam))
