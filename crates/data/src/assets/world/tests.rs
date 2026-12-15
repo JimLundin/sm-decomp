@@ -52,10 +52,7 @@ fn room(id: RoomId) -> Room {
 #[test]
 fn a_room_lists_its_conditional_versions_then_its_default() {
     let room = room(rooms::CERES_RIDLEY_ROOM);
-    let is = |place: usize, version: &Version| {
-        room.version(place)
-            .is_some_and(|found| core::ptr::eq(found, version))
-    };
+    let is = |place: usize, version: &Version| matches!(room.version(place), Some(found) if core::ptr::eq(found, version));
     assert!(is(0, &room.conditional[0].version));
     assert!(is(1, &room.default));
     assert_eq!(room.version(2), None);
@@ -84,19 +81,23 @@ fn destination_lighting_is_independent_of_source_and_import_order() {
             source.item_lighting = source_policy;
             let mut destination = room(rooms::FALLING_TILE_ROOM);
             destination.item_lighting = destination_policy;
-            for records in [
-                vec![source.clone(), destination.clone()],
-                vec![destination.clone(), source.clone()],
-            ] {
-                let world = World::new(records, vec![INTO_FALLING_TILE]).unwrap();
-                let leaving = world.room(source.id).unwrap();
-                let arriving = world
-                    .room(world.leads_to(leaving.doors[1].exit).unwrap())
-                    .unwrap();
-                assert_eq!(leaving.item_lighting, source_policy);
-                assert_eq!(arriving.item_lighting, destination_policy);
-            }
+            assert_destination_lighting(&source, &destination);
         }
+    }
+}
+
+fn assert_destination_lighting(source: &Room, destination: &Room) {
+    for records in [
+        vec![source.clone(), destination.clone()],
+        vec![destination.clone(), source.clone()],
+    ] {
+        let world = World::new(records, vec![INTO_FALLING_TILE]).unwrap();
+        let leaving = world.room(source.id).unwrap();
+        let arriving = world
+            .room(world.leads_to(leaving.doors[1].exit).unwrap())
+            .unwrap();
+        assert_eq!(leaving.item_lighting, source.item_lighting);
+        assert_eq!(arriving.item_lighting, destination.item_lighting);
     }
 }
 
