@@ -168,7 +168,7 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
             heights: [112, 128],
         },
         camera_frame: CameraFrame {
-            time_stopped: false,
+            time: ::camera::CameraTime::Running,
             lead_set: None,
         },
         activity: crate::production::played::FrameActivity::Inactive,

@@ -44,7 +44,7 @@ pub(super) fn frame<'a>(
             room_build: camera::RoomBuild::Unchanged,
             boss_sets: inputs.lead_set,
         },
-        time: inputs.time_stopped.into(),
+        time: inputs.time,
     }
 }
 
