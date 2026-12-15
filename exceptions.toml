@@ -44,12 +44,6 @@ count = 1
 reason = "the vector file gives each of these inputs as a flag of its own"
 
 [[exception]]
-path = "crates/clean/player/src/movement/samus.rs"
-rule = "clippy::struct_excessive_bools"
-count = 1
-reason = "each is one of the spec's yes-or-no outputs (§1, §1.4), read apart by other domains"
-
-[[exception]]
 path = "crates/clean/player/tests/samus_movement_vectors.rs"
 rule = "clippy::struct_excessive_bools"
 count = 2

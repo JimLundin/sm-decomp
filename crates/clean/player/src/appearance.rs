@@ -46,9 +46,9 @@ pub use elevator::{
 pub use flicker::{OrdinaryBodyDraw, TimedSpecialColour, push_at_the_draw};
 pub use hurt::{PulseOutcome, Pulsed};
 pub use inputs::{
-    Activity, AppearanceContent, ButtonHold, Charge, Dash, DashReport, DrawVerticalHeading, Figure,
-    GrappleActivity, Inputs, Liquid, MissingClip, MoveEvent, PulseColours, SoundsWaiting,
-    Submersion, Suit,
+    Activity, AppearanceContent, ButtonHold, Charge, Dash, DashDuringMoves, DashEnd, DashReport,
+    DashStart, DrawVerticalHeading, Figure, GrappleActivity, Inputs, Liquid, MissingClip,
+    MoveEvent, PulseColours, SoundsWaiting, Submersion, Suit,
 };
 pub use passage::{PassageBodies, PassageDrawing};
 pub use placement::StandingPlacement;
@@ -57,6 +57,7 @@ pub use rules::AppearanceRules;
 pub use sounds::{GraphicalContact, Sound, SoundOffer, SoundQueue};
 pub use state::{Animation, AppearanceState, Laps, LapsLeft, Playhead};
 pub use touchdown::{
-    Air, AppearanceMoves, LandingAtmosphereCleared, MissingHalfHeight, UnsupportedAir,
+    Air, AppearanceMoves, LandingAtmosphereCleared, MissingHalfHeight, TouchdownGraphics,
+    UnsupportedAir,
 };
 pub use update::{AppearanceFrame, FrameOutputs, FramePart, update};

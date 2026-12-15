@@ -262,7 +262,7 @@ pub fn appearance_inputs(
         moves: outcome.appearance_moves(),
         dash: outcome.dash.dash(),
         run_held: inputs.held.any(types::button::RUN).into(),
-        heading_down: outcome.heading_down.into(),
+        heading_down: outcome.heading_down,
         vertical_speed: outcome.vertical_speed_after_moves,
         energy: inputs.energy,
         items: inputs.items,

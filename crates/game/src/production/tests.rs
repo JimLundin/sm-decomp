@@ -304,7 +304,10 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
         assert_eq!(after.pose, player::pose::Pose { aim, ..seed.pose });
         assert_eq!(after.run.dash, dash);
         assert_eq!(after.run.dashing, dashing);
-        assert_eq!(outputs.dash.lost, dashing == player::movement::Dashing::Off);
+        assert_eq!(
+            bool::from(outputs.dash.lost),
+            dashing == player::movement::Dashing::Off
+        );
     }
 }
 

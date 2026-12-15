@@ -57,12 +57,12 @@ fn completed_motion(
             .placed
             .map(|placed| camera::PlacementY(placed.pixel().0)),
         turns: camera::TurnsRound {
-            skid: outputs.skidding.into(),
+            skid: outputs.is_skidding().into(),
             moonwalk: (current.pose.action == player::pose::Action::Moonwalking).into(),
             push: current.knockback.push.is_some().into(),
         },
         leap: (current.pose.action == player::pose::Action::Leaping).into(),
-        ascent: outputs.rising.into(),
+        ascent: outputs.is_rising().into(),
     })
 }
 
