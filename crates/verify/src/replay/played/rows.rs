@@ -57,20 +57,20 @@ pub(in crate::replay) struct Rows<'a> {
     opened: Vec<Cache>,
     required_watch: Option<u32>,
     #[cfg(test)]
-    pub(super) clock_cuts: Vec<u64>,
+    pub(crate) clock_cuts: Vec<u64>,
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Turn<'a> {
-    pub(super) controller: super::Controller,
-    pub(super) previous: &'a FrameRecord,
-    pub(super) current: &'a FrameRecord,
-    pub(super) cut: u64,
-    pub(super) place: (&'a str, u64),
+    pub(crate) controller: super::Controller,
+    pub(crate) previous: &'a FrameRecord,
+    pub(crate) current: &'a FrameRecord,
+    pub(crate) cut: u64,
+    pub(crate) place: (&'a str, u64),
 }
 
 impl Turn<'_> {
-    pub(super) fn advance(
+    pub(crate) fn advance(
         &self,
         run: &mut super::Run<'_>,
     ) -> Result<
@@ -83,7 +83,7 @@ impl Turn<'_> {
         run.step_with_outputs(self)
     }
 
-    pub(super) fn check_continuation(
+    pub(crate) fn check_continuation(
         &self,
         restored: &mut super::Run<'_>,
         live: &super::Run<'_>,
@@ -100,13 +100,13 @@ impl Turn<'_> {
         }
     }
 
-    pub(super) fn same_room(restored: &super::Run<'_>, live: &super::Run<'_>) -> bool {
+    pub(crate) fn same_room(restored: &super::Run<'_>, live: &super::Run<'_>) -> bool {
         restored.state == live.state
             && restored.return_timing == live.return_timing
             && restored.warning_picture == live.warning_picture
     }
 
-    pub(super) fn fields(
+    pub(crate) fn fields(
         &self,
         run: &mut super::Run<'_>,
     ) -> Result<Vec<crate::replay::compare::Observation>, Outcome> {
@@ -146,7 +146,7 @@ impl<'a> Rows<'a> {
         Ok(state)
     }
 
-    pub(in crate::replay) fn open(
+    pub(crate) fn open(
         lock: &'a Lock,
         root: &'a Path,
         cache: &'a Path,
@@ -162,15 +162,15 @@ impl<'a> Rows<'a> {
         })
     }
 
-    pub(super) fn witnesses(&self) -> Result<super::witnesses::Witnesses, Outcome> {
+    pub(crate) fn witnesses(&self) -> Result<super::witnesses::Witnesses, Outcome> {
         super::witnesses::read(self.chain.root)
     }
 
-    pub(in crate::replay) const fn require_watch(&mut self, pc: u32) {
+    pub(crate) const fn require_watch(&mut self, pc: u32) {
         self.required_watch = Some(pc);
     }
 
-    pub(in crate::replay) fn place(&mut self, cut: u64) -> Result<(String, u64), Outcome> {
+    pub(crate) fn place(&mut self, cut: u64) -> Result<(String, u64), Outcome> {
         let (place, own) = self.chain.place(cut)?;
         let (_, row) = self
             .chain
@@ -180,7 +180,7 @@ impl<'a> Rows<'a> {
         Ok((row.id.0.clone(), own))
     }
 
-    pub(in crate::replay) fn successor(
+    pub(crate) fn successor(
         &mut self,
         cut: u64,
         previous: &FrameRecord,
@@ -192,7 +192,7 @@ impl<'a> Rows<'a> {
         Ok(current)
     }
 
-    pub(in crate::replay) fn record(&mut self, cut: u64) -> Result<FrameRecord, Outcome> {
+    pub(crate) fn record(&mut self, cut: u64) -> Result<FrameRecord, Outcome> {
         let (place, own) = self.chain.place(cut)?;
         while self.opened.len() <= place {
             let (_, row) = self

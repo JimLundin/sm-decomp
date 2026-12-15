@@ -5,15 +5,15 @@ use game::production::played::{self, room_video::EnemyStaging};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Carried {
-    pub(super) screens: [[types::ScreenKind; 25]; 2],
-    pub(super) play_time: types::PlayTime,
-    pub(super) language: types::options::Language,
-    pub(super) health: player::health::State,
-    pub(super) bindings: crate::replay::hud::Bindings,
-    pub(super) appearance: connected::AppearanceInputs,
-    pub(super) quake: effects::quake::State,
-    pub(super) enemy_staging: Option<EnemyStaging>,
-    pub(super) camera_frame: game::production::connected::inputs::CameraFrame,
+    pub(crate) screens: [[types::ScreenKind; 25]; 2],
+    pub(crate) play_time: types::PlayTime,
+    pub(crate) language: types::options::Language,
+    pub(crate) health: player::health::State,
+    pub(crate) bindings: crate::replay::hud::Bindings,
+    pub(crate) appearance: connected::AppearanceInputs,
+    pub(crate) quake: effects::quake::State,
+    pub(crate) enemy_staging: Option<EnemyStaging>,
+    pub(crate) camera_frame: game::production::connected::inputs::CameraFrame,
 }
 
 pub(super) fn screens_before(wram: &[u8]) -> Result<[[types::ScreenKind; 25]; 2], Outcome> {
@@ -27,7 +27,7 @@ pub(super) fn screens_before(wram: &[u8]) -> Result<[[types::ScreenKind; 25]; 2]
 }
 
 impl Carried {
-    pub(super) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
+    pub(crate) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
         Ok(Self {
             screens: screens_before(wram)?,
             play_time: super::play_time::read(wram)?,
@@ -41,7 +41,7 @@ impl Carried {
         })
     }
 
-    pub(super) fn last_pages(wram: &[u8]) -> Result<Self, Outcome> {
+    pub(crate) fn last_pages(wram: &[u8]) -> Result<Self, Outcome> {
         let saved = |offset: usize| {
             wram.get(offset..offset.wrapping_add(2))
                 .and_then(|bytes| bytes.try_into().ok())

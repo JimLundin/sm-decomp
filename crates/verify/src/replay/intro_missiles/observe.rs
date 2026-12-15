@@ -17,13 +17,13 @@ pub(super) const STOCK: &str = "weapons.intro-stock";
 pub(super) const CLOCK: &str = "weapons.intro-spacing";
 pub(super) const SLOTS: &str = "weapons.intro-slots";
 pub(super) const EXHAUST: &str = "weapons.intro-exhaust";
-pub(super) const DEBIT: &str = "weapons.intro-release";
+const DEBIT: &str = "weapons.intro-release";
 pub(super) const IMPACT: &str = "weapons.intro-impact";
-pub(super) const PUFFS: &str = "weapons.intro-puffs";
-pub(super) const CANDIDATES: &str = "weapons.intro-candidates";
-pub(super) const WORLD: &str = "weapons.intro-point-reads";
+const PUFFS: &str = "weapons.intro-puffs";
+const CANDIDATES: &str = "weapons.intro-candidates";
+const WORLD: &str = "weapons.intro-point-reads";
 pub(super) const OAM: &str = "weapons.intro-oam";
-pub(super) const SOUND: &str = "weapons.intro-sound";
+const SOUND: &str = "weapons.intro-sound";
 
 pub(super) fn field(name: &str, values: impl IntoIterator<Item = u16>) -> Observation {
     Observation {

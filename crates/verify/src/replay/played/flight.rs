@@ -254,10 +254,10 @@ const fn save_frame(in_flight: bool, entered: bool) -> save_files::FrameOfWork {
 }
 
 pub(super) struct Continuation {
-    pub(super) journey: flight::Journey,
-    pub(super) controller: super::Controller,
-    pub(super) carry: super::start::Carried,
-    pub(super) video: Option<Box<Video>>,
+    pub(crate) journey: flight::Journey,
+    pub(crate) controller: super::Controller,
+    pub(crate) carry: super::start::Carried,
+    pub(crate) video: Option<Box<Video>>,
 }
 
 pub(super) fn through(

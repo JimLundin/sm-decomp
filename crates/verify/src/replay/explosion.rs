@@ -24,11 +24,11 @@ const NAVIGATION_LIGHT: u16 = 0xe1b8;
 const STOP_CODE: u16 = 8;
 const START_CODE: u16 = 9;
 
-pub(super) fn dark_left(now: &FrameRecord, requested: u16) -> Result<u16, Outcome> {
+fn dark_left(now: &FrameRecord, requested: u16) -> Result<u16, Outcome> {
     Ok(DARK_FRAMES.saturating_sub(word(now, FINISHED)?.wrapping_sub(requested)))
 }
 
-pub(super) fn colour_requests(prior: &FrameRecord, now: &FrameRecord) -> Result<Vec<u16>, Outcome> {
+fn colour_requests(prior: &FrameRecord, now: &FrameRecord) -> Result<Vec<u16>, Outcome> {
     let mut requests = Vec::new();
     let mut others = false;
     for slot in (0..16).step_by(2) {

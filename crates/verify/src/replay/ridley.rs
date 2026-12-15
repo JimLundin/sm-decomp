@@ -120,7 +120,7 @@ pub(super) struct Shows {
 }
 
 impl Shows {
-    pub(super) fn of(phase: RidleyPhase) -> Self {
+    pub(crate) fn of(phase: RidleyPhase) -> Self {
         Self {
             tangible: u8::from(phase.tangible() || flyby_holds_body(phase)),
             moving: u8::from(phase.moving() || flyby_holds_body(phase)),
@@ -265,7 +265,7 @@ pub(super) fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>
         .collect()
 }
 
-pub(super) type Tail = Option<Pair<Px>>;
+type Tail = Option<Pair<Px>>;
 
 pub(super) fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
     if let Some(tail) = ridley.flight_tail {

@@ -54,7 +54,7 @@ fn standing_body(case: &Case) -> bool {
 }
 
 impl Tape<blackout::Cut> {
-    pub(super) fn advance(
+    pub(crate) fn advance(
         &self,
         production: &mut Production,
         cut: u64,

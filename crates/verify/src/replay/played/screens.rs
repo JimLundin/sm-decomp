@@ -112,7 +112,7 @@ pub(super) struct Borrowed {
 }
 
 impl Borrowed {
-    pub(super) fn read(
+    pub(crate) fn read(
         began: &FrameRecord,
         previous: &FrameRecord,
         current: &FrameRecord,
@@ -153,7 +153,7 @@ pub(super) struct Queues {
 }
 
 impl Queues {
-    pub(super) fn read(record: &FrameRecord) -> Result<Self, Outcome> {
+    pub(crate) fn read(record: &FrameRecord) -> Result<Self, Outcome> {
         let bad = || data_failure(None, "played sound queues");
         let wram = &record.wram;
         let mut music = [0; MUSIC_ENTRIES];
@@ -172,7 +172,7 @@ impl Queues {
         })
     }
 
-    pub(super) fn effects_added(&self, record: &FrameRecord) -> Result<Vec<[u8; 3]>, Outcome> {
+    pub(crate) fn effects_added(&self, record: &FrameRecord) -> Result<Vec<[u8; 3]>, Outcome> {
         Ok(self
             .added(record, false)?
             .into_iter()
@@ -180,7 +180,7 @@ impl Queues {
             .collect())
     }
 
-    pub(super) fn added(
+    pub(crate) fn added(
         &self,
         record: &FrameRecord,
         discovery: bool,
@@ -263,8 +263,8 @@ pub(super) fn sound_code(sound: Sound) -> Option<[u8; 3]> {
 
 #[derive(Default)]
 pub(super) struct Pairs {
-    pub(super) expected: Vec<Observation>,
-    pub(super) actual: Vec<Observation>,
+    pub(crate) expected: Vec<Observation>,
+    pub(crate) actual: Vec<Observation>,
 }
 
 impl Pairs {
@@ -286,8 +286,8 @@ impl Pairs {
 }
 
 pub(super) struct Asked {
-    pub(super) expected: Vec<[u8; 3]>,
-    pub(super) played: Vec<[u8; 3]>,
+    pub(crate) expected: Vec<[u8; 3]>,
+    pub(crate) played: Vec<[u8; 3]>,
 }
 
 pub(super) fn expected_mode(wram: &[u8], before_title: bool) -> Result<ModeKind, Outcome> {

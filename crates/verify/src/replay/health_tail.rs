@@ -37,7 +37,7 @@ pub struct HealthPacket {
 }
 
 impl HealthPacket {
-    pub(super) fn valid(&self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         let files = [
             &self.contexts,
             &self.offers,
@@ -238,7 +238,7 @@ impl Inputs {
         })
     }
 
-    pub(super) fn advance(&self, production: &mut Production, cut: u64) -> Result<Output, Outcome> {
+    pub(crate) fn advance(&self, production: &mut Production, cut: u64) -> Result<Output, Outcome> {
         let frame = cut
             .checked_sub(self.first)
             .and_then(|offset| usize::try_from(offset).ok())

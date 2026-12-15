@@ -66,7 +66,7 @@ pub struct Content {
 }
 
 impl Content {
-    pub(super) fn picture(&self, pointer: u16) -> Result<beam::PictureId, Outcome> {
+    pub(crate) fn picture(&self, pointer: u16) -> Result<beam::PictureId, Outcome> {
         self.places
             .pictures
             .iter()

@@ -50,7 +50,7 @@ pub(super) enum Witness {
 }
 
 impl Witness {
-    pub(super) fn valid_for(case: &Case) -> bool {
+    pub(crate) fn valid_for(case: &Case) -> bool {
         let declared = case.expectations.provider == ExpectedProvider::WitnessedRecordCache;
         declared == case.ordinary_witness.is_some()
             && !matches!(case.ordinary_witness.as_ref(), Some(witness) if !witness.binds(case))
@@ -77,7 +77,7 @@ impl Witness {
         }
     }
 
-    pub(super) fn qualify_origin(&self, cache: &mut Cache) -> Result<(), Outcome> {
+    pub(crate) fn qualify_origin(&self, cache: &mut Cache) -> Result<(), Outcome> {
         let (Self::CameraFollow { source } | Self::WallCells { source, .. }) = self else {
             return Ok(());
         };

@@ -18,7 +18,7 @@ const DEMO_ENTRIES: u16 = 17;
 pub(super) struct Demo(Vec<[u16; 2]>);
 
 impl Demo {
-    pub(super) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
+    pub(crate) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
         let mut controls = Vec::new();
         for entry in 0..DEMO_ENTRIES {
             let address = RomAddress::new(0x91, DEMO_FIRST.wrapping_add(entry.wrapping_mul(6)));
@@ -126,7 +126,7 @@ impl Inputs {
         }
     }
 
-    pub(super) fn read(
+    pub(crate) fn read(
         &mut self,
         prior: Option<&FrameRecord>,
         frame: &FrameRecord,
@@ -168,7 +168,7 @@ impl Inputs {
         })
     }
 
-    pub(in crate::replay) fn advance(
+    pub(crate) fn advance(
         &self,
         production: &mut Production,
         cut: u64,

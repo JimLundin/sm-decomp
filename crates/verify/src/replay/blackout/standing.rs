@@ -31,7 +31,7 @@ pub(super) struct LockedLook {
 }
 
 impl LockedLook {
-    pub(super) fn read(record: &FrameRecord, clips: &Clips) -> Result<Self, Outcome> {
+    pub(crate) fn read(record: &FrameRecord, clips: &Clips) -> Result<Self, Outcome> {
         let r = &record.wram;
         let bad = || data_failure(Some(record.index), "shaft standing clip");
         let id = PoseId(word(r, 0xa1c)?);
@@ -65,7 +65,7 @@ impl LockedLook {
         })
     }
 
-    pub(super) fn drawing(&self, early: &FrameRecord) -> Result<StandingFrame, Outcome> {
+    pub(crate) fn drawing(&self, early: &FrameRecord) -> Result<StandingFrame, Outcome> {
         let ram = &early.wram;
         Ok(StandingFrame {
             pose: self.pose,

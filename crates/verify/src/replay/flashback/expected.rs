@@ -61,7 +61,7 @@ pub(in crate::replay) struct Expectations {
 }
 
 impl Expectations {
-    pub(super) fn new(rom: Lorom<'_>) -> Result<Self, Outcome> {
+    pub(crate) fn new(rom: Lorom<'_>) -> Result<Self, Outcome> {
         let mut encounter_tiles = BTreeSet::new();
         let pictures = [
             (BRAIN_IMAGES.as_slice(), 7),
@@ -83,7 +83,7 @@ impl Expectations {
         Ok(Self { encounter_tiles })
     }
 
-    pub(super) fn read_record(
+    pub(crate) fn read_record(
         &self,
         previous: &FrameRecord,
         current: &FrameRecord,

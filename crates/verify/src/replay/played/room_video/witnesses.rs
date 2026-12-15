@@ -5,15 +5,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::replay::played) struct RoomVideoWitnesses {
-    pub(super) ridley_dma: Vec<RowWindow>,
-    pub(super) ridley_reset: RowWindow,
-    pub(super) departure_layout: RowWindow,
-    pub(super) shaft_transform: RowWindow,
-    pub(super) overlay_placement: RowWindow,
-    pub(super) shaft_sheet: RowWindow,
-    pub(super) bg2_shadow: RowWindow,
-    pub(super) platform: Vec<RowWindow>,
-    pub(in crate::replay::played) overlay_pieces: u8,
+    pub(crate) ridley_dma: Vec<RowWindow>,
+    pub(crate) ridley_reset: RowWindow,
+    pub(crate) departure_layout: RowWindow,
+    pub(crate) shaft_transform: RowWindow,
+    pub(crate) overlay_placement: RowWindow,
+    pub(crate) shaft_sheet: RowWindow,
+    pub(crate) bg2_shadow: RowWindow,
+    pub(crate) platform: Vec<RowWindow>,
+    pub(crate) overlay_pieces: u8,
     pictures: Vec<Point>,
 }
 
@@ -42,14 +42,14 @@ pub(in crate::replay::played) enum Lane {
 }
 
 impl RoomVideoWitnesses {
-    pub(in crate::replay::played) fn picture(&self, (row, cut): (&str, u64)) -> Option<&Picture> {
+    pub(crate) fn picture(&self, (row, cut): (&str, u64)) -> Option<&Picture> {
         self.pictures
             .iter()
             .find(|point| point.row == row && point.cut == cut)
             .map(|point| &point.picture)
     }
 
-    pub(in crate::replay::played) fn valid(&self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         let count = usize::from(self.overlay_pieces);
         let mut positions = std::collections::BTreeSet::new();
         (1..=OAM_SPRITES).contains(&count)

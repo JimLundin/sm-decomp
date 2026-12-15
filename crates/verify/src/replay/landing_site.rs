@@ -371,7 +371,7 @@ pub(in crate::replay) const fn channel(
     }
 }
 
-pub(super) const fn receiving_phase(record: &FrameRecord) -> bool {
+const fn receiving_phase(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::VblankWithoutNmi) && record.cpu.k == 0x82 && record.cpu.pc == 0x8327
 }
 

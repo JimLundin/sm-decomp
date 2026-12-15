@@ -13,11 +13,11 @@ pub(super) struct Tape<T> {
     values: Vec<T>,
 }
 impl<T> Tape<T> {
-    pub(super) const fn new(first: u64, values: Vec<T>) -> Self {
+    pub(crate) const fn new(first: u64, values: Vec<T>) -> Self {
         Self { first, values }
     }
 
-    pub(super) fn at(&self, cut: u64) -> Result<&T, Outcome> {
+    pub(crate) fn at(&self, cut: u64) -> Result<&T, Outcome> {
         cut.checked_sub(self.first)
             .and_then(|n| usize::try_from(n).ok())
             .and_then(|n| self.values.get(n))
@@ -97,7 +97,7 @@ pub(super) enum FieldRole {
 }
 
 impl ExpectedCut {
-    pub(super) fn select(
+    pub(crate) fn select(
         mut fields: Vec<Observation>,
         role: impl Fn(&str) -> Option<FieldRole>,
     ) -> Self {
@@ -126,7 +126,7 @@ pub(super) struct CutTape<T> {
 }
 
 impl<T> CutTape<T> {
-    pub(super) fn at(&self, cut: u64) -> Result<&T, Outcome> {
+    pub(crate) fn at(&self, cut: u64) -> Result<&T, Outcome> {
         cut.checked_sub(self.first)
             .and_then(|offset| usize::try_from(offset).ok())
             .and_then(|index| self.values.get(index))

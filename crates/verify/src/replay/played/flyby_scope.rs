@@ -7,7 +7,7 @@ use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use oracle_record::FrameRecord;
 
 impl Run<'_> {
-    pub(super) fn flyby_scope(
+    pub(crate) fn flyby_scope(
         &mut self,
         rows: &mut Rows<'_>,
         previous: FrameRecord,

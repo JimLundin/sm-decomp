@@ -7,19 +7,19 @@ use types::Parity;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(in crate::replay) struct Controller {
-    pub(in crate::replay) held: u16,
-    pub(in crate::replay) pressed: u16,
+    pub(crate) held: u16,
+    pub(crate) pressed: u16,
 }
 
 impl Controller {
-    pub(in crate::replay) fn seeded(wram: &[u8]) -> Result<Self, Outcome> {
+    pub(crate) fn seeded(wram: &[u8]) -> Result<Self, Outcome> {
         Ok(Self {
             held: word(wram, source::JOYPAD1_LASTKEYS)?,
             pressed: word(wram, source::JOYPAD1_NEWKEYS)?,
         })
     }
 
-    pub(super) fn check_poll(self, wram: &[u8], cut: u64) -> Result<(), Outcome> {
+    pub(crate) fn check_poll(self, wram: &[u8], cut: u64) -> Result<(), Outcome> {
         if word(wram, source::JOYPAD1_LASTKEYS)? != self.held {
             return Err(data_failure(None, "played pad alignment"));
         }
@@ -32,7 +32,7 @@ impl Controller {
         Ok(())
     }
 
-    pub(super) const fn read(self, pad: u16, polled: bool) -> Self {
+    pub(crate) const fn read(self, pad: u16, polled: bool) -> Self {
         if polled {
             Self {
                 held: pad,
@@ -159,7 +159,7 @@ const MUSIC_TIMER: source::WramWord = source::WramWord {
 };
 const MUSIC_ENTRIES: usize = 8;
 
-pub(super) fn music_ready(wram: &[u8]) -> Result<bool, Outcome> {
+fn music_ready(wram: &[u8]) -> Result<bool, Outcome> {
     let bad = || data_failure(None, "played music queue");
     let mut timers = wram
         .get(MUSIC_TIMERS..)

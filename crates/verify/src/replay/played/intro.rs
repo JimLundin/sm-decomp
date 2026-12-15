@@ -215,17 +215,17 @@ pub(super) fn starts(wram: &[u8]) -> Result<Option<Part>, Outcome> {
 
 #[derive(Clone)]
 pub(super) struct Scenes {
-    pub(super) content: IntroContent,
+    pub(crate) content: IntroContent,
     reading: Reading,
 }
 
 impl Scenes {
-    pub(super) fn import(rom: &Path, part: Part) -> Result<Self, Outcome> {
+    pub(crate) fn import(rom: &Path, part: Part) -> Result<Self, Outcome> {
         let image = crate::replay::cartridge::open(rom)?;
         Self::from_rom(&image, part)
     }
 
-    pub(super) fn from_rom(image: &Rom, part: Part) -> Result<Self, Outcome> {
+    pub(crate) fn from_rom(image: &Rom, part: Part) -> Result<Self, Outcome> {
         let (assets, places) = crate::replay::cartridge::with_places(image)?;
         let places = places.intro;
         let content = intro::content(&assets.scenes.intro);
@@ -243,11 +243,11 @@ impl Scenes {
     }
 
     #[cfg(test)]
-    pub(super) fn page_two_seed(&mut self, record: &FrameRecord) -> Result<intro::State, Outcome> {
+    pub(crate) fn page_two_seed(&mut self, record: &FrameRecord) -> Result<intro::State, Outcome> {
         self.reading.page_seed(record, IntroStage::PageTwoWaits)
     }
 
-    pub(super) fn compared(
+    pub(crate) fn compared(
         &mut self,
         current: &FrameRecord,
         state: &intro::State,
@@ -493,14 +493,14 @@ fn advance_last_pages(
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Departure {
-    pub(super) intro: intro::State,
-    pub(super) frame: game::production::played::frame::State,
-    pub(super) controller: Controller,
-    pub(super) carry: super::start::Carried,
+    pub(crate) intro: intro::State,
+    pub(crate) frame: game::production::played::frame::State,
+    pub(crate) controller: Controller,
+    pub(crate) carry: super::start::Carried,
 }
 
 impl Departure {
-    pub(super) fn continue_flight(
+    pub(crate) fn continue_flight(
         self,
         journey: game::production::played::flight::Journey,
         cut: u64,

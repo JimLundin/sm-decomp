@@ -185,8 +185,8 @@ struct Run {
 
 #[derive(Clone)]
 pub(super) struct LiveCartridge {
-    pub(super) cartridge: Cartridge,
-    pub(super) format: Format,
+    pub(crate) cartridge: Cartridge,
+    pub(crate) format: Format,
     selected: Option<Slot>,
     started: RunSnapshot,
 }
@@ -206,7 +206,7 @@ impl LiveCartridge {
         })
     }
 
-    pub(super) fn observe(
+    pub(crate) fn observe(
         &mut self,
         record: &FrameRecord,
         cut: u64,

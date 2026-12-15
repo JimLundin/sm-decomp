@@ -28,7 +28,7 @@ use player::pose::Pose;
 use projectiles as beam;
 use types::{Pair, Position};
 
-pub(super) const ACTOR_FIELDS: usize = 18;
+const ACTOR_FIELDS: usize = 18;
 
 pub(super) struct Inputs {
     first: u64,
@@ -37,7 +37,7 @@ pub(super) struct Inputs {
 }
 
 impl Inputs {
-    pub(super) fn advance(
+    pub(crate) fn advance(
         &self,
         production: &mut Production,
         cut: u64,

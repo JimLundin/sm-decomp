@@ -16,7 +16,7 @@ use types::{Item, Set, WholeEnergy};
 
 pub struct Content {
     pub appearance: AppearanceContent,
-    pub(super) clips: Clips,
+    pub(crate) clips: Clips,
     poses: Poses,
 }
 
@@ -26,7 +26,7 @@ impl Content {
         Self::from_rom(&rom)
     }
 
-    pub(super) fn from_rom(rom: &Rom) -> Result<Self, Outcome> {
+    pub(crate) fn from_rom(rom: &Rom) -> Result<Self, Outcome> {
         let (assets, places) = super::cartridge::with_places(rom)?;
         let palettes = &assets.rooms.samus;
         let poses = places.samus_poses.clone();

@@ -40,13 +40,13 @@ pub(super) enum Phase {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Cut {
-    pub(super) phase: Phase,
-    pub(super) glow: u16,
-    pub(super) station: u16,
+    pub(crate) phase: Phase,
+    pub(crate) glow: u16,
+    pub(crate) station: u16,
     defeated: Boss,
     door: Door,
-    pub(super) walls_hidden: [bool; 2],
-    pub(super) countdown: hud::Countdown,
+    walls_hidden: [bool; 2],
+    pub(crate) countdown: hud::Countdown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +62,7 @@ enum Door {
 }
 
 impl Cut {
-    pub(super) const fn main_boss(&self) -> bool {
+    pub(crate) const fn main_boss(&self) -> bool {
         matches!(self.defeated, Boss::Defeated)
     }
 

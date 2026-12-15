@@ -152,7 +152,7 @@ impl Operations {
 }
 
 impl Borrowed {
-    pub(super) fn describes(&self, dependency: &str, fields: &[String], phase: &str) -> bool {
+    fn describes(&self, dependency: &str, fields: &[String], phase: &str) -> bool {
         self.dependency == dependency
             && self.phase == phase
             && fields.len() == self.fields.len()

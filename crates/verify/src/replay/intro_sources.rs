@@ -23,7 +23,7 @@ impl Segment {
         self.last.checked_sub(self.first)?.checked_add(1)
     }
 
-    pub(super) fn qualify(&self, rows: &mut Rows<'_>, first: u64) -> Result<u64, Outcome> {
+    pub(crate) fn qualify(&self, rows: &mut Rows<'_>, first: u64) -> Result<u64, Outcome> {
         let last = self
             .last
             .checked_sub(self.first)
@@ -71,7 +71,7 @@ pub(super) enum Join {
 }
 
 impl Join {
-    pub(super) fn valid(&self, case: &Case) -> bool {
+    pub(crate) fn valid(&self, case: &Case) -> bool {
         let Some(first) = case.first_cut() else {
             return false;
         };
@@ -144,7 +144,7 @@ pub(super) struct RecordCut {
 }
 
 impl RecordCut {
-    pub(super) fn before<'a>(
+    pub(crate) fn before<'a>(
         &self,
         first: SegmentStart<'_>,
         sources: &'a Sources,
