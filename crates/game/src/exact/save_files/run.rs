@@ -216,7 +216,10 @@ pub fn writable(profile: &PlayerProfile) -> Result<(), Unencodable> {
 }
 
 fn read<T: Copy + Default>(raw: &[T], index: usize) -> T {
-    raw.get(index).copied().unwrap_or_default()
+    match raw.get(index) {
+        Some(&value) => value,
+        None => T::default(),
+    }
 }
 
 fn write<T>(raw: &mut [T], index: usize, value: T) {
@@ -378,6 +381,13 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     Ok(())
 }
 
+fn window<T>(raw: &[T], range: std::ops::Range<usize>) -> &[T] {
+    match raw.get(range) {
+        Some(values) => values,
+        None => &[],
+    }
+}
+
 fn content(bytes: &[u8]) -> ContentFlags {
     ContentFlags(
         bytes
@@ -420,9 +430,9 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
         events,
         bosses,
         item_count,
-        items: content(raw.get(80..144).unwrap_or_default()),
-        changed_locations: content(raw.get(16..80).unwrap_or_default()),
-        doors: content(raw.get(144..208).unwrap_or_default()),
+        items: content(window(raw, 80..144)),
+        changed_locations: content(window(raw, 16..80)),
+        doors: content(window(raw, 144..208)),
         stations: content(&stations),
         elevators: content(&elevators),
         maps_collected,
@@ -532,17 +542,14 @@ impl Format {
         let words = payload.as_slice();
         let bytes: Vec<_> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         let mut maps = blank_maps();
-        let mut packed = bytes.get(MAP).unwrap_or_default().iter().copied();
+        let map = window(&bytes, MAP);
+        let mut packed = map.iter().copied();
         for (area, indices) in AREAS.into_iter().zip(&self.0.projection) {
             unpack_map(maps[area].as_mut_slice(), indices, &mut packed);
         }
         RunSnapshot {
-            profile: decode_profile(words.get(..PROFILE).unwrap_or_default()),
-            progress: decode_progress(
-                bytes.get(PROGRESS).unwrap_or_default(),
-                read(words, 173),
-                bytes.get(MAP).unwrap_or_default(),
-            ),
+            profile: decode_profile(window(words, 0..PROFILE)),
+            progress: decode_progress(window(&bytes, PROGRESS), read(words, 173), map),
             maps,
             restart: RestartPoint {
                 destination: restart_destination(read(words, 170)),
@@ -558,8 +565,8 @@ impl Format {
             tail: RetainedWords(
                 bytes
                     .get(TAIL..)
-                    .unwrap_or_default()
-                    .chunks(2)
+                    .into_iter()
+                    .flat_map(|tail| tail.chunks(2))
                     .map(|bytes| u16::from_le_bytes([read(bytes, 0), read(bytes, 1)]))
                     .collect(),
             ),
@@ -569,7 +576,9 @@ impl Format {
     pub(super) fn encode_run(&self, run: &RunSnapshot) -> EncodedRun {
         let mut payload = EncodedRun::zeroed();
         let words = payload.as_mut_slice();
-        encode_profile(&run.profile, words.get_mut(..PROFILE).unwrap_or_default()).ok();
+        if let Some(profile) = words.first_chunk_mut::<PROFILE>() {
+            encode_profile(&run.profile, profile).ok();
+        }
         let known = run.restart.destination;
         let destination = if let Destination::Unrecognized(value) = known {
             word(value)
