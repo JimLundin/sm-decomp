@@ -102,18 +102,17 @@ landing.
    null evidence and continuations with `main`. A supported case becoming Unsupported or an
    earlier divergence is a regression. Review any explicit transition atom by atom; a held
    Unsupported boundary never earns behaviour acceptance.
-6. **Shape and size** (MODEL §1 decisions 19 and 38). Judge size by how the code reads, against
-   this code base alone. In the model and in the integration diff, give concrete findings
+6. **Shape and size** (MODEL §1 decisions 19 and 38). Review the code for readability.
+   In the model and in the integration diff, give concrete findings
    for a type or step that mirrors a machine resource or a routine's steps (decision 44),
    duplication, a function doing two jobs, near-duplicate types and the conversions between
    them, state held twice, an adapter working around an interface that can't say what the model
    needs, and code larger than an explicit form needs; code crammed to save lines is a finding
-   too. Run `uv run --locked --project tools volume origin/main` on the landing branch and report
-   `crates/game`'s net change and the engine's: a net gain the integration doesn't explain is a
-   finding for the integrator, and each piece of wiring a shared type or a model output would
-   remove is named. Report the round's net engine change against the brief's estimate of what it
-   deletes, and name the milestone for the landing body's `Milestone:` line. Run the Rust runner's
-   duplication unit against origin/main as described in [BUILDING](../../../docs/BUILDING.md).
+   too. Run `uv run --locked --project tools volume origin/main` on the landing branch.
+   Report `crates/game`'s net change and the round's net engine change against the brief's
+   estimate of what it deletes. Name each piece of wiring a shared type or a model output
+   would remove. Run the Rust runner's duplication unit against origin/main as described in
+   [BUILDING](../../../docs/BUILDING.md).
    Each new clone it reports is a finding for the change that adds it. Read the round's whole
    diff, the neighbouring crates' edits included, and measure its duplication as
    [PROCESS](../../../docs/cleanroom/PROCESS.md#a-round) step 10 sets out: the round may not

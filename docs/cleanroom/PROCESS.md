@@ -327,7 +327,7 @@ Each step names its owner, what it waits for, and its done-condition.
     3. Together the two parts read the leaks, the spec delta when step 3 didn't gate it, replay
        provider independence, carried production State, case outcomes and first differences
        against `main`, and the blind review.
-    4. Both parts judge size by readability (decision 38). The model part reads each new type and
+    4. Both parts review code for readability (decision 38). The model part reads each new type and
        step for a game concept or a rule, and gives a finding for one that mirrors a machine
        resource or a routine's steps (decision 44). It reads the model for
        duplication, near-duplicate types and code larger than an explicit form needs, and for a
@@ -335,8 +335,7 @@ Each step names its owner, what it waits for, and its done-condition.
        part reports `crates/game`'s net change and names each piece of wiring that a shared type
        or a model output would remove. The gate reports the round's net engine change from
        `uv run --locked --project tools volume origin/main` against the brief's estimate of what
-       the round deletes, and names the milestone the round lands in. A net gain over that
-       estimate is a finding for the integrator, and so is code crammed to save lines.
+       the round deletes. Code crammed to save lines is a readability finding.
     5. Duplication is measured on the round's whole diff against its base, and the round may
        not raise it (decision 43). The gate runs the Rust duplication check
        (`uv run --locked --project tools ci-steps duplication origin/main`,
