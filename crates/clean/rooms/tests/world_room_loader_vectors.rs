@@ -254,10 +254,9 @@ const GLOW_LENGTH: usize = 3;
 const GLOWS: [&str; 3] = ["VentGlow", "LampGlow", "FlareGlow"];
 
 fn named_colours(name: &str) -> impl Iterator<Item = Colour> {
-    let index = NAMED_COLOURS
-        .iter()
-        .position(|&named| named == name)
-        .unwrap_or_else(|| panic!("unknown colours {name}"));
+    let Some(index) = NAMED_COLOURS.iter().position(|&named| named == name) else {
+        panic!("unknown colours {name}")
+    };
     let base = index.strict_add(1).strict_mul(ROW_COLOURS);
     (base..base.strict_add(ROW_COLOURS))
         .map(|bits| Colour::new(u16::try_from(bits).unwrap()).unwrap())
@@ -322,11 +321,10 @@ const CELL_SETS: [(&str, u16); 5] = [
 ];
 
 fn picture_of(name: &str) -> u16 {
-    CELL_SETS
-        .iter()
-        .find(|(named, _)| *named == name)
-        .unwrap_or_else(|| panic!("unknown cells {name}"))
-        .1
+    let Some(&(_, picture)) = CELL_SETS.iter().find(|(named, _)| *named == name) else {
+        panic!("unknown cells {name}")
+    };
+    picture
 }
 
 fn cells(name: &str) -> RoomCells {
@@ -406,11 +404,11 @@ const COMMON_SET: u8 = 5;
 const BEAM_SET: u8 = 6;
 
 fn owner(name: &str) -> ColourOwner {
-    let number = ACTOR_OWNERS
-        .iter()
-        .position(|(listed, _)| *listed == name)
-        .or_else(|| (name == STRAY_OWNER).then_some(ACTOR_OWNERS.len()))
-        .unwrap_or_else(|| panic!("unknown owner {name}"));
+    let number = match ACTOR_OWNERS.iter().position(|(listed, _)| *listed == name) {
+        Some(number) => number,
+        None if name == STRAY_OWNER => ACTOR_OWNERS.len(),
+        None => panic!("unknown owner {name}"),
+    };
     ColourOwner::Actor(ActorOwner(u16::try_from(number).unwrap()))
 }
 
@@ -435,11 +433,10 @@ const USUAL: &str = "Calm";
 const DOOR_TOP: [u16; 2] = [31, 8];
 
 fn named(table: &[(&str, u16)], name: &str) -> u16 {
-    table
-        .iter()
-        .find(|(listed, _)| *listed == name)
-        .unwrap_or_else(|| panic!("unknown name {name}"))
-        .1
+    let Some(&(_, number)) = table.iter().find(|(listed, _)| *listed == name) else {
+        panic!("unknown name {name}")
+    };
+    number
 }
 
 fn room_id(name: &str) -> RoomId {
@@ -528,7 +525,9 @@ const SILENCE: &str = "Silence";
 
 fn room_music(set: &str, track: &str) -> RoomMusic {
     RoomMusic {
-        set: (set != NONE).then(|| MusicSet::new(Cow::Owned(set.to_owned()))),
+        set: Some(set)
+            .filter(|&set| set != NONE)
+            .map(|set| MusicSet::new(Cow::Owned(set.to_owned()))),
         track: match track {
             NONE => None,
             SILENCE => Some(MusicHeard::Silence),
@@ -982,15 +981,20 @@ fn content() -> LoaderContent {
     }
 }
 
+fn sealed_setup(seal_top: Option<[u16; 2]>) -> VersionSetup {
+    let Some(top) = seal_top else {
+        return VersionSetup::Nothing;
+    };
+    VersionSetup::Shaft {
+        version: ShaftVersion::Escape,
+        door_top: cell(top),
+    }
+}
+
 fn with_hazy(content: &LoaderContent, setup: &HazeSetupRecord) -> LoaderContent {
     let mut content = content.clone();
     let hazy = faulty(VersionPlan {
-        setup: setup
-            .seal_top
-            .map_or(VersionSetup::Nothing, |top| VersionSetup::Shaft {
-                version: ShaftVersion::Escape,
-                door_top: cell(top),
-            }),
+        setup: sealed_setup(setup.seal_top),
         places_ceres_haze: setup.places_haze,
         ..calm("CalmCells")
     });
@@ -1097,12 +1101,16 @@ fn owners() -> Owners {
     }
 }
 
+fn beams_of(beams: Option<&[Beam]>) -> Set<Beam> {
+    let Some(beams) = beams else {
+        return set_of([Beam::Wave]);
+    };
+    members(beams.iter().copied())
+}
+
 fn run_of(before: &Before) -> Progress {
     let mut run = Progress::default();
-    run.inventory.beams_switched_on = before.beams.as_ref().map_or_else(
-        || set_of([Beam::Wave]),
-        |beams| members(beams.iter().copied()),
-    );
+    run.inventory.beams_switched_on = beams_of(before.beams.as_deref());
     for item in before.suit.iter().flatten() {
         run.inventory.items_switched_on[*item] = true;
     }
@@ -1144,27 +1152,34 @@ struct Outcome {
     seen: Seen,
 }
 
+fn work_starts(starts: Option<u16>) -> PopulationWorkStarts {
+    let Some(starts) = starts else {
+        return Phase::POPULATION_WORK_STARTS;
+    };
+    PopulationWorkStarts::new(starts).expect("1 to 65,535 work starts")
+}
+
+fn start_request(before: &Before) -> RoomLoadRequest {
+    if let Some(start) = before.start {
+        return RoomLoadRequest::Named(start);
+    }
+    RoomLoadRequest::Into {
+        room: room_id(before.room.as_deref().unwrap()),
+        entrance: match before.entrance.clone().unwrap() {
+            EntranceRecord::Doorway(name) => Entrance::Doorway(doorway(&name)),
+            EntranceRecord::Place { place } => Entrance::Place(StartPlace(place)),
+        },
+    }
+}
+
 fn load_of(before: &Before) -> RoomLoad {
     match before.kind {
         KindName::Passage => RoomLoad::Passage {
             doorway: doorway(before.doorway.as_deref().unwrap()),
-            work_starts: before
-                .population_work_starts
-                .map_or(Phase::POPULATION_WORK_STARTS, |starts| {
-                    PopulationWorkStarts::new(starts).expect("1 to 65,535 work starts")
-                }),
+            work_starts: work_starts(before.population_work_starts),
         },
         KindName::Start => RoomLoad::Start {
-            request: before.start.map_or_else(
-                || RoomLoadRequest::Into {
-                    room: room_id(before.room.as_deref().unwrap()),
-                    entrance: match before.entrance.clone().unwrap() {
-                        EntranceRecord::Doorway(name) => Entrance::Doorway(doorway(&name)),
-                        EntranceRecord::Place { place } => Entrance::Place(StartPlace(place)),
-                    },
-                },
-                RoomLoadRequest::Named,
-            ),
+            request: start_request(before),
             preface: preface(before.preface.as_deref().unwrap()),
         },
         KindName::Flashback => panic!("a flashback is a load of its own"),
@@ -1188,9 +1203,9 @@ fn plan_of(content: &LoaderContent, destination: Option<RoomVersion>) -> &Versio
 }
 
 fn placement_request(text: &str) -> MusicRequest {
-    let (change, delay) = text
-        .split_once(' ')
-        .unwrap_or_else(|| panic!("a request is its change and its delay: {text}"));
+    let Some((change, delay)) = text.split_once(' ') else {
+        panic!("a request is its change and its delay: {text}")
+    };
     let named = |kind: &str| {
         change
             .strip_prefix(kind)
@@ -1229,6 +1244,22 @@ fn placement_requests(texts: Option<&[String]>) -> Vec<MusicRequest> {
         .collect()
 }
 
+fn glow_run(name: &str) -> Option<ColourRun> {
+    let glow_name = format!("{name}Glow");
+    if !GLOWS.contains(&glow_name.as_str()) {
+        return None;
+    }
+    let over = if name == "Flare" {
+        owner(STRAY_OWNER)
+    } else {
+        owner(&format!("{name}Owner"))
+    };
+    Some(ColourRun {
+        over,
+        colours: glow(&glow_name),
+    })
+}
+
 fn families_answer(population: &Population, music: Vec<MusicRequest>) -> FamiliesAnswer {
     let mut draws = 0;
     let mut colours = Vec::new();
@@ -1240,18 +1271,7 @@ fn families_answer(population: &Population, music: Vec<MusicRequest>) -> Familie
         if name == "Vent" {
             draws = u16::saturating_add(draws, 1);
         }
-        let glow_name = format!("{name}Glow");
-        if GLOWS.contains(&glow_name.as_str()) {
-            let over = if name == "Flare" {
-                owner(STRAY_OWNER)
-            } else {
-                owner(&format!("{name}Owner"))
-            };
-            colours.push(ColourRun {
-                over,
-                colours: glow(&glow_name),
-            });
-        }
+        colours.extend(glow_run(name));
     }
     FamiliesAnswer::Reply(PopulationReply {
         colours,
@@ -1343,10 +1363,13 @@ fn looks_name(outcome: &Outcome) -> String {
         .iter()
         .map(|cell| cell.look.picture.index())
         .collect();
-    CELL_SETS
+    let Some((name, _)) = CELL_SETS
         .iter()
         .find(|(_, picture)| looks.iter().all(|look| look == picture))
-        .map_or_else(|| format!("{looks:?}"), |(name, _)| (*name).to_owned())
+    else {
+        return format!("{looks:?}");
+    };
+    (*name).to_owned()
 }
 
 fn hall_screens_size() -> ScreensSize {
@@ -1455,12 +1478,15 @@ fn tiles_expected(name: &str) -> Vec<Colour> {
 }
 
 fn species_owner(plan: Option<&VersionPlan>, name: &str) -> ColourOwner {
-    plan.expect("a chosen version names its species")
+    let Some(listed) = plan
+        .expect("a chosen version names its species")
         .species
         .iter()
         .find(|listed| listed.species == species(name))
-        .unwrap_or_else(|| panic!("{name} is not in the version's species list"))
-        .owner
+    else {
+        panic!("{name} is not in the version's species list")
+    };
+    listed.owner
 }
 
 fn members<K: enum_map::Enum>(listed: impl Iterator<Item = K>) -> Set<K> {
@@ -1503,15 +1529,28 @@ fn name_of(debug: &str) -> String {
     debug.split('(').next().unwrap_or_default().to_owned()
 }
 
+fn refused_name(refused: Option<RoomLoadRefusal>) -> String {
+    let Some(refusal) = refused else {
+        return "None".to_owned();
+    };
+    name_of(&format!("{refusal:?}"))
+}
+
+fn let_go_now(outcome: &Outcome) -> impl Iterator<Item = Belonging> + '_ {
+    outcome.seen.events.iter().filter_map(|event| {
+        let RoomLoadEvent::LetGo(belonging) = event else {
+            return None;
+        };
+        Some(*belonging)
+    })
+}
+
 fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
     let play = &outcome.owners;
     found.check(
         "refused",
         after.refused.as_deref().unwrap_or("None"),
-        outcome.seen.refused.map_or_else(
-            || "None".to_owned(),
-            |refusal| name_of(&format!("{refusal:?}")),
-        ),
+        refused_name(outcome.seen.refused),
     );
     if let Some(version) = &after.version {
         found.check("version", version, version_name(outcome));
@@ -1524,16 +1563,10 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
         );
     }
     if let Some(expected) = &after.let_go {
-        let gone = outcome.seen.events.iter().filter_map(|event| {
-            let RoomLoadEvent::LetGo(belonging) = event else {
-                return None;
-            };
-            Some(*belonging)
-        });
         found.check(
             "let_go",
             format!("{:?}", members(expected.iter().copied())),
-            format!("{:?}", members(gone)),
+            format!("{:?}", members(let_go_now(outcome))),
         );
     }
     if let Some(view) = &after.view {
@@ -1672,32 +1705,39 @@ fn givings_now(outcome: &Outcome) -> Vec<&Population> {
         .collect()
 }
 
+fn old_actors(givings: &[&Population]) -> &'static str {
+    if givings.is_empty() { "Kept" } else { "Gone" }
+}
+
+fn check_given_actors(actors: &ActorsRecord, outcome: &Outcome, found: &mut Found) {
+    let givings = givings_now(outcome);
+    if let Some(old) = &actors.old {
+        found.check("actors old", old, old_actors(&givings));
+    }
+    if let Some(placed) = &actors.placed {
+        let actual: Vec<&str> = givings
+            .iter()
+            .flat_map(|population| &population.entries)
+            .map(|entry| family_name(entry.family))
+            .collect();
+        found.check(
+            "actors placed",
+            format!("{placed:?}"),
+            format!("{actual:?}"),
+        );
+    }
+    if let Some(given) = actors.given {
+        found.check(
+            "actors given",
+            given.to_string(),
+            (!givings.is_empty()).to_string(),
+        );
+    }
+}
+
 fn check_actors(after: &After, outcome: &Outcome, found: &mut Found) {
     if let Some(actors) = &after.actors {
-        let givings = givings_now(outcome);
-        if let Some(old) = &actors.old {
-            let gone = !givings.is_empty();
-            found.check("actors old", old, if gone { "Gone" } else { "Kept" });
-        }
-        if let Some(placed) = &actors.placed {
-            let actual: Vec<&str> = givings
-                .iter()
-                .flat_map(|population| &population.entries)
-                .map(|entry| family_name(entry.family))
-                .collect();
-            found.check(
-                "actors placed",
-                format!("{placed:?}"),
-                format!("{actual:?}"),
-            );
-        }
-        if let Some(given) = actors.given {
-            found.check(
-                "actors given",
-                given.to_string(),
-                (!givings.is_empty()).to_string(),
-            );
-        }
+        check_given_actors(actors, outcome, found);
     }
     if let Some(drawn_from) = after.drawn_from {
         let given: Vec<u16> = givings_now(outcome)
@@ -1771,22 +1811,33 @@ fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, foun
     }
 }
 
+fn haze_now(outcome: &Outcome) -> Vec<HazeColour> {
+    outcome
+        .seen
+        .events
+        .iter()
+        .filter_map(|event| {
+            let RoomLoadEvent::Haze(colour) = event else {
+                return None;
+            };
+            Some(*colour)
+        })
+        .collect()
+}
+
 fn check_haze(after: &After, outcome: &Outcome, found: &mut Found) {
     if let Some(record) = &after.haze {
-        let placed: Vec<HazeColour> = outcome
-            .seen
-            .events
-            .iter()
-            .filter_map(|event| {
-                let RoomLoadEvent::Haze(colour) = event else {
-                    return None;
-                };
-                Some(*colour)
-            })
-            .collect();
+        let placed = haze_now(outcome);
         let expected: Vec<HazeColour> = record.expected().into_iter().collect();
         found.check("haze", format!("{expected:?}"), format!("{placed:?}"));
     }
+}
+
+fn vector_content<'c>(vector: &Vector, content: &'c LoaderContent) -> Cow<'c, LoaderContent> {
+    let Some(setup) = &vector.before.haze_setup else {
+        return Cow::Borrowed(content);
+    };
+    Cow::Owned(with_hazy(content, setup))
 }
 
 fn vectors() -> Vec<Vector> {
@@ -1809,10 +1860,7 @@ fn every_vector_passes() {
             vector.id
         );
         assert!(!vector.entries.is_empty(), "{}", vector.id);
-        let content = vector.before.haze_setup.as_ref().map_or_else(
-            || Cow::Borrowed(&content),
-            |setup| Cow::Owned(with_hazy(&content, setup)),
-        );
+        let content = vector_content(vector, &content);
         let outcome = run(vector, &content);
         let found = differences(vector, &outcome, &content);
         if !found.is_empty() {
