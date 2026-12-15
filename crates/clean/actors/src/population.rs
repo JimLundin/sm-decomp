@@ -1,8 +1,7 @@
 pub mod exchange;
 
 pub use exchange::{
-    ActorFamily, ColourRun, FamiliesAnswer, FamilyEntry, Population, PopulationEntry,
-    PopulationReply, Species,
+    ActorFamily, FamiliesAnswer, FamilyEntry, Population, PopulationEntry, PopulationReply, Species,
 };
 
 use crate::ceres::actors::StationActors;

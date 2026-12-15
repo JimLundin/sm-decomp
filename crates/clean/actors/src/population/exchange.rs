@@ -1,4 +1,3 @@
-use render::{Colour, ColourOwner};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
 use sound::MusicRequest;
@@ -6,6 +5,7 @@ use types::{Pair, Px};
 
 use crate::ceres::actors::StationProgress;
 use crate::ceres::entry::CeresEntry;
+use crate::colour::ColourRun;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Species(pub u16);
@@ -58,12 +58,6 @@ impl Population {
             })
             .collect()
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ColourRun {
-    pub over: ColourOwner,
-    pub colours: Vec<Colour>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -2,10 +2,13 @@
 
 pub mod actor;
 pub mod ceres;
+mod colour;
 pub mod effect;
 mod population;
 
+pub use colour::ColourRun;
+
 pub use population::{
-    ActorFamily, ColourRun, FamiliesAnswer, FamilyEntry, Population, PopulationEntry,
-    PopulationReply, Species, answer_population,
+    ActorFamily, FamiliesAnswer, FamilyEntry, Population, PopulationEntry, PopulationReply,
+    Species, answer_population,
 };

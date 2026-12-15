@@ -10,7 +10,7 @@ use crate::ceres::shaft_overlay::OverlayTurn;
 use crate::ceres::station::{DoorColours, ShakeStart, Stage};
 use crate::ceres::steam::VentTurn;
 use crate::ceres::tail::TAIL_DAMAGE;
-use crate::population::exchange::ColourRun;
+use crate::colour::ColourRun;
 
 const PUFF_WORTH: u16 = 0;
 

@@ -12,7 +12,8 @@ use crate::ceres::ridley::{CeresRidley, RidleyPlacing};
 use crate::ceres::shaft_overlay::{OverlayPlacement, place_shaft_overlay};
 use crate::ceres::station::{ColourSet, DoorColours, DoorOwner, Stage};
 use crate::ceres::steam::{MountedVent, Vent};
-use crate::population::exchange::{ColourRun, FamiliesAnswer, FamilyEntry, PopulationReply};
+use crate::colour::ColourRun;
+use crate::population::exchange::{FamiliesAnswer, FamilyEntry, PopulationReply};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PopulationColourSets {
