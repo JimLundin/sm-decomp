@@ -77,7 +77,7 @@ decisions = 0
 decisions = 4
 
 ["crates/game/src/production/played/clock_picture.rs"]
-decisions = 6
+decisions = 4
 
 ["crates/game/src/production/played/departure.rs"]
 decisions = 52
