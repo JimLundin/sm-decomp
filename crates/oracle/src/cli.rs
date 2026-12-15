@@ -584,11 +584,7 @@ fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
         )
     });
     let observing = crate::corpus::Observe {
-        streams: if cache.is_some() {
-            Some(Streams::PpuAndApuLog)
-        } else {
-            None
-        },
+        streams: cache.as_ref().map(|_| Streams::PpuAndApuLog),
         watch: &watched_pcs,
         lean,
         ..Default::default()
@@ -674,6 +670,15 @@ fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
     Ok(())
 }
 
+const FIRST_TRACE_FRAME: usize = 0;
+
+fn trace_frame(value: &str) -> usize {
+    match value.parse() {
+        Ok(frame) => frame,
+        Err(_invalid_frame) => FIRST_TRACE_FRAME,
+    }
+}
+
 fn trace(arguments: &[String]) {
     let [rom, lock, bundle, id, from, to] = arguments else {
         fail("trace ROM LOCK BUNDLE ID FROM TO")
@@ -685,8 +690,8 @@ fn trace(arguments: &[String]) {
             .ok_or_else(|| format!("{id}: no such row in the lock")),
     );
     let sources = or_exit(crate::corpus::Sources::read(Path::new(bundle), row));
-    let range = from.parse().unwrap_or(0)..=to.parse().unwrap_or(0);
-    let mut frame = 0usize;
+    let range = trace_frame(from)..=trace_frame(to);
+    let mut frame = FIRST_TRACE_FRAME;
     let result = crate::corpus::run_row_with(
         &rom,
         sources,
