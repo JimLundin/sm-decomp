@@ -8,53 +8,62 @@ use game::production::{
 };
 
 pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
-    if case.inputs == InputProvider::Blackout {
-        return super::blackout::admit(case, sources);
-    }
-    if case.inputs == InputProvider::ScopedIntroInputs {
-        return super::played::intro::indexed::admit(case, sources);
-    }
-    if case.inputs == InputProvider::IntroRoomJoinInputs {
-        return super::intro_rooms::admit(case, sources);
-    }
-    if case.inputs == InputProvider::FlashbackInputs {
-        return super::flashback::admit(case, sources);
-    }
-    if case.inputs == InputProvider::IntroMissileInputs {
-        return super::intro_missiles::admit(case, sources);
-    }
-    if case.inputs == InputProvider::DiscoveryInputs {
-        return super::discovery::admit(case, sources);
-    }
-    if case.inputs == InputProvider::LandingSiteTiming {
-        return super::landing_site::admit(case, sources);
-    }
-    if case.inputs == InputProvider::EarlyMapInputs {
-        return super::early_map::admit(case, sources);
-    }
-    if case.inputs == InputProvider::NativeHealthTailInputs {
-        return super::health_tail::admit(case, sources);
-    }
-    if case.inputs == InputProvider::NativeTouchdownInputs {
-        return super::movement_touchdown::admit(case, sources);
-    }
-    if case.inputs == InputProvider::Unavailable {
-        let dependency = match case.responsibilities.as_slice() {
-            [Responsibility::Blocks] => {
-                "independent complete block seed and ordered reaction requests"
-            }
-            [Responsibility::AudioSender] => {
-                "independent CPU sender seed and ordered queue/service inputs"
-            }
-            [Responsibility::Appearance] => {
-                "actual palette opportunities past the admitted opening returns"
-            }
-            _ => return Err(data_failure(None, "unavailable provider scope")),
-        };
-        return Err(Outcome::Unsupported {
-            cut: None,
-            dependency: dependency.to_owned(),
-        });
+    match case.inputs {
+        InputProvider::Blackout => return super::blackout::admit(case, sources),
+        InputProvider::ScopedIntroInputs => {
+            return super::played::intro::indexed::admit(case, sources);
+        }
+        InputProvider::IntroRoomJoinInputs => return super::intro_rooms::admit(case, sources),
+        InputProvider::FlashbackInputs => return super::flashback::admit(case, sources),
+        InputProvider::IntroMissileInputs => return super::intro_missiles::admit(case, sources),
+        InputProvider::DiscoveryInputs => return super::discovery::admit(case, sources),
+        InputProvider::LandingSiteTiming => return super::landing_site::admit(case, sources),
+        InputProvider::EarlyMapInputs => return super::early_map::admit(case, sources),
+        InputProvider::NativeHealthTailInputs => return super::health_tail::admit(case, sources),
+        InputProvider::NativeTouchdownInputs => {
+            return super::movement_touchdown::admit(case, sources);
+        }
+        InputProvider::Unavailable => {
+            let dependency = match case.responsibilities.as_slice() {
+                [Responsibility::Blocks] => {
+                    "independent complete block seed and ordered reaction requests"
+                }
+                [Responsibility::AudioSender] => {
+                    "independent CPU sender seed and ordered queue/service inputs"
+                }
+                [Responsibility::Appearance] => {
+                    "actual palette opportunities past the admitted opening returns"
+                }
+                _ => return Err(data_failure(None, "unavailable provider scope")),
+            };
+            return Err(Outcome::Unsupported {
+                cut: None,
+                dependency: dependency.to_owned(),
+            });
+        }
+        InputProvider::PlayedCeresInputs
+        | InputProvider::ScopedCeresFlyby
+        | InputProvider::ScopedCeresWarning
+        | InputProvider::PlayedShaftSound
+        | InputProvider::PlayedRoomOutputs
+        | InputProvider::ScopedCeresFightPicture
+        | InputProvider::ShaftPictures
+        | InputProvider::ScopedGetawayInputs
+        | InputProvider::CinematicActorOpportunities
+        | InputProvider::ScopedIntroDeliveryInputs
+        | InputProvider::FlightFinishedFrames
+        | InputProvider::StationFinishedFrames
+        | InputProvider::DepartureCuts
+        | InputProvider::ConnectedOrdinaryInputs
+        | InputProvider::NativeSearchInputs
+        | InputProvider::PrecedingCutMovementInputs
+        | InputProvider::PrecedingCutCameraInputs
+        | InputProvider::PrecedingCutWeaponsContactInputs
+        | InputProvider::ScopedShotDrawingInputs
+        | InputProvider::PrecedingCutAppearanceInputs
+        | InputProvider::ObservedFixedProgressEvents
+        | InputProvider::SenderOffers
+        | InputProvider::NativeFrameInputs => {}
     }
     match case.responsibilities.as_slice() {
         [Responsibility::Audio] => audio(case, sources),

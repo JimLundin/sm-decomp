@@ -38,8 +38,10 @@ pub(in crate::replay) fn visible(
         if y == game::exact::oam::HIDDEN_Y {
             continue;
         }
-        let bits =
-            high.get(index / 4).copied().unwrap_or_default() >> ((index % 4).saturating_mul(2));
+        let bits = match high.get(index / 4) {
+            Some(&byte) => byte,
+            None => 0,
+        } >> ((index % 4).saturating_mul(2));
         out.extend([
             u8::try_from(index).unwrap_or_default(),
             x,

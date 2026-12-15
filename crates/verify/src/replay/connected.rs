@@ -510,17 +510,20 @@ pub(super) fn actual(
     fields.extend(appearance::actual(appearance, content));
     fields.push(playing_observation(playing));
     fields.extend(camera::initial(camera));
-    for direction in [
-        player::movement::Direction::Left,
-        player::movement::Direction::Right,
-        player::movement::Direction::Up,
-        player::movement::Direction::Down,
-    ] {
-        fields.push(Observation::quantity(
-            movement::travel_field(direction),
-            travelled(movement, direction),
-        ));
-    }
+    fields.extend(
+        [
+            player::movement::Direction::Left,
+            player::movement::Direction::Right,
+            player::movement::Direction::Up,
+            player::movement::Direction::Down,
+        ]
+        .map(|direction| {
+            Observation::quantity(
+                movement::travel_field(direction),
+                travelled(movement, direction),
+            )
+        }),
+    );
     Ok(fields)
 }
 

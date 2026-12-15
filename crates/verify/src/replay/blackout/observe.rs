@@ -176,12 +176,14 @@ const fn register_bytes(r: &game::state::video::Registers) -> [u8; 7] {
 }
 
 fn recorded_setup(phase: u16, r: &FrameRecord) -> Result<Vec<u8>, Outcome> {
-    let mut bytes = Vec::new();
-    if phase >= 4 {
-        for at in [0x55, 0x69, 0x6b, 0x6d, 0x6e, 0x70, 0x71] {
-            bytes.push(super::byte(&r.wram, at)?);
-        }
-    }
+    let mut bytes = if phase >= 4 {
+        [0x55, 0x69, 0x6b, 0x6d, 0x6e, 0x70, 0x71]
+            .into_iter()
+            .map(|at| super::byte(&r.wram, at))
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        Vec::new()
+    };
     if phase >= 5 {
         bytes.push(r.ppu.bgmode);
         bytes.extend(r.ppu.screens);

@@ -330,16 +330,12 @@ fn native_search_production_fault_receipt() {
         toml::to_string(&result).unwrap(),
     )
     .unwrap();
-    if std::env::var_os("SM_SEARCH_EXPECT_FAULT").is_some() {
-        assert!(matches!(
+    match std::env::var_os("SM_SEARCH_EXPECT_FAULT") {
+        Some(_) => assert!(matches!(
             result.outcome,
-            Outcome::Difference {
-                cut,
-                ..
-            } if cut == case.end.cut_inclusive
-        ));
-    } else {
-        assert_eq!(result.outcome, Outcome::Pass);
+            Outcome::Difference { cut, .. } if cut == case.end.cut_inclusive
+        )),
+        None => assert_eq!(result.outcome, Outcome::Pass),
     }
 }
 
