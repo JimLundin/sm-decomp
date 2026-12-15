@@ -3,7 +3,6 @@ use crate::rom::{Lorom, RomAddress};
 use data::id::SpeciesId;
 
 const SPECIES_BANK: u8 = 0xa0;
-const HEADER_BYTES: usize = 0x40;
 const PLACEMENT_BYTES: usize = 0x10;
 const END_OF_POPULATION: u16 = 0xffff;
 
@@ -138,20 +137,6 @@ pub struct Population {
     pub kill_quota: u8,
 }
 
-fn words<const N: usize, const W: usize>(bytes: [u8; N]) -> [u16; W] {
-    std::array::from_fn(|index| {
-        let low = bytes
-            .get(index.wrapping_mul(2))
-            .copied()
-            .unwrap_or_default();
-        let high = bytes
-            .get(index.wrapping_mul(2).wrapping_add(1))
-            .copied()
-            .unwrap_or_default();
-        u16::from_le_bytes([low, high])
-    })
-}
-
 pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, Refused> {
     let read = Reader::new(rom, "enemy population");
     let mut placements = Vec::new();
@@ -176,7 +161,7 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, Refused>
             extra_properties,
             parameter_1,
             parameter_2,
-        ] = words::<PLACEMENT_BYTES, 8>(read.array(cursor)?);
+        ] = read.word_array(cursor)?;
         placements.push(Placement {
             species: SpeciesKey(species),
             x,
@@ -193,42 +178,74 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, Refused>
 
 pub fn species(rom: Lorom<'_>, key: SpeciesKey) -> Result<Species, Refused> {
     let read = Reader::new(rom, "enemy species header");
-    let bytes: [u8; HEADER_BYTES] = read.array(key.address())?;
-    let word: [u16; 32] = words(bytes);
-    let at = |index: usize| word.get(index).copied().unwrap_or_default();
-    let byte = |offset: usize| bytes.get(offset).copied().unwrap_or_default();
-    let ai_bank = byte(0x0c);
-    let routine = |index: usize| Routine(RomAddress::new(ai_bank, at(index)));
+    let [
+        tile_bytes,
+        palette,
+        health,
+        damage,
+        radius_x,
+        radius_y,
+        bank_and_flash,
+        cry,
+        boss,
+        init,
+        parts,
+        _,
+        main,
+        grapple,
+        hurt,
+        frozen,
+        time_frozen,
+        death_animation,
+        _,
+        _,
+        power_bomb,
+        _,
+        _,
+        _,
+        touch,
+        shot,
+        _,
+        tiles_offset,
+        tiles_bank_and_layer,
+        drops,
+        vulnerabilities,
+        name,
+    ] = read.word_array(key.address())?;
+    let [ai_bank, hurt_flash] = bank_and_flash.to_le_bytes();
+    let [tiles_low, tiles_high] = tiles_offset.to_le_bytes();
+    let [tiles_bank, layer] = tiles_bank_and_layer.to_le_bytes();
+    let routine = |pointer| Routine(RomAddress::new(ai_bank, pointer));
     Ok(Species {
         key,
-        tile_bytes: at(0x00),
-        palette: RomAddress::new(ai_bank, at(0x01)),
-        health: at(0x02),
-        damage: at(0x03),
-        radius_x: at(0x04),
-        radius_y: at(0x05),
+        tile_bytes,
+        palette: RomAddress::new(ai_bank, palette),
+        health,
+        damage,
+        radius_x,
+        radius_y,
         ai_bank,
-        hurt_flash: byte(0x0d),
-        cry: at(0x07),
-        boss: at(0x08),
-        parts: at(0x0a),
+        hurt_flash,
+        cry,
+        boss,
+        parts,
         routines: Routines {
-            init: routine(0x09),
-            main: routine(0x0c),
-            grapple: routine(0x0d),
-            hurt: routine(0x0e),
-            frozen: routine(0x0f),
-            time_frozen: routine(0x10),
-            power_bomb: routine(0x14),
-            touch: routine(0x18),
-            shot: routine(0x19),
+            init: routine(init),
+            main: routine(main),
+            grapple: routine(grapple),
+            hurt: routine(hurt),
+            frozen: routine(frozen),
+            time_frozen: routine(time_frozen),
+            power_bomb: routine(power_bomb),
+            touch: routine(touch),
+            shot: routine(shot),
         },
-        death_animation: at(0x11),
-        tiles: crate::rom::address_from_long([byte(0x36), byte(0x37), byte(0x38)]),
-        layer: byte(0x39),
-        drops: at(0x1d),
-        vulnerabilities: at(0x1e),
-        name: at(0x1f),
+        death_animation,
+        tiles: crate::rom::address_from_long([tiles_low, tiles_high, tiles_bank]),
+        layer,
+        drops,
+        vulnerabilities,
+        name,
     })
 }
 
