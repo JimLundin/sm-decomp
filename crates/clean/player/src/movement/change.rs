@@ -4,7 +4,7 @@ use crate::movement::fit::{Fitted, crouched};
 use crate::movement::getaway::Getaway;
 use crate::movement::moves::MovesMade;
 use crate::movement::refused::Asked;
-use crate::movement::rows::{Effect, Met, Situation};
+use crate::movement::rows::{Effect, Footing, Met, Situation};
 use crate::movement::rules::Lowers;
 use crate::movement::run::Dashing;
 use crate::movement::samus::Samus;
@@ -13,7 +13,6 @@ use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use crate::movement::vertical::Contact;
 use crate::pose::{Action, Aim, FiringDirection};
-use types::button::JUMP;
 use types::{Body, Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, ZERO, px};
 
 pub struct PoseChange {
@@ -44,29 +43,59 @@ impl Selection {
 impl Samus {
     pub(crate) fn choose_pose(
         &self,
-        start: &Self,
         situation: &'static Situation,
         moves: &MovesMade,
         t: &Tick<impl World>,
     ) -> Selection {
-        let springs = start.pose.body == Body::SpringBall && t.frame.pad.any(JUMP);
-        let contact = self
-            .vertical
-            .contact(moves.met, situation.footing, springs, t.rules);
+        let start = &moves.start;
+        let frame = t.frame;
+        let contact = self.contact(moves, situation, t);
+        if start.rides_the_elevator(frame) {
+            return Selection {
+                choice: Choice::instead(start.pose),
+                contact,
+            };
+        }
+        let moment = Moment {
+            pad: frame.pad,
+            pressed: start.jump_held.pressed(frame.pressed, t.rules),
+            items: frame.items,
+            animation_ends: frame.animation_ends,
+            speed: start.run.speed,
+            support: self.airborne_after(contact).into(),
+            met: moves.met,
+        };
         Selection {
-            choice: self.choose(start, situation, moves.met, contact, t),
+            choice: moment.choose(start.pose, situation),
             contact,
         }
     }
 
+    fn contact(
+        &self,
+        moves: &MovesMade,
+        situation: &Situation,
+        t: &Tick<impl World>,
+    ) -> Option<Contact> {
+        let met = moves.met?;
+        if met == Met::Floor
+            && situation.footing == Footing::Ball
+            && moves.start.pose.body == Body::SpringBall
+            && t.frame.pad.any(types::button::JUMP)
+        {
+            return Some(Contact::Hop);
+        }
+        self.vertical.contact(met, situation.footing, t)
+    }
+
     pub(crate) fn take_pose<W: World>(
         &mut self,
-        start: &Self,
         moves: &MovesMade,
         selection: Selection,
         t: &mut Tick<W>,
     ) -> Asked<PoseChange, W> {
         // Spec: WallJump.
+        let start = &moves.start;
         let Selection {
             choice: chosen,
             contact,
@@ -95,7 +124,7 @@ impl Samus {
             None
         };
         let response = contact.and_then(|c| self.respond(c, start, t));
-        self.apply_effects(start, &moves.left, accepted, t);
+        self.apply_effects(moves, accepted, t);
         Ok(PoseChange {
             pose: if self.pose == start.pose {
                 None
@@ -109,30 +138,6 @@ impl Samus {
             contact,
             recorded,
         })
-    }
-
-    fn choose(
-        &self,
-        start: &Self,
-        situation: &'static Situation,
-        met: Option<Met>,
-        contact: Option<Contact>,
-        t: &Tick<impl World>,
-    ) -> Choice {
-        let frame = t.frame;
-        if start.rides_the_elevator(frame) {
-            return Choice::instead(start.pose);
-        }
-        let moment = Moment {
-            pad: frame.pad,
-            pressed: start.jump_held.pressed(frame.pressed, t.rules),
-            items: frame.items,
-            animation_ends: frame.animation_ends,
-            speed: start.run.speed,
-            support: self.airborne_after(contact).into(),
-            met,
-        };
-        moment.choose(start.pose, situation)
     }
 
     const fn airborne_after(&self, contact: Option<Contact>) -> bool {
@@ -203,7 +208,7 @@ impl Samus {
         let kind = match contact {
             Contact::WallKick => None,
             Contact::Hop => Some(FloorResponseKind::SpringHop),
-            Contact::Bounce(bounce) => Some(FloorResponseKind::Rebound(bounce.then)),
+            Contact::Bounce(rebound) => Some(FloorResponseKind::Rebound(rebound.then)),
             Contact::Land if start.pose.body == Body::Upright => {
                 Some(FloorResponseKind::UprightTouchdown)
             }
@@ -218,38 +223,41 @@ impl Samus {
         response
     }
 
-    fn apply_effects(
-        &mut self,
-        start: &Self,
-        moved: &Self,
-        accepted: Choice,
-        t: &Tick<impl World>,
-    ) {
-        let released =
-            matches!(start.getaway, Getaway::Travelling(_)) && moved.getaway == Getaway::Idle;
+    fn apply_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &Tick<impl World>) {
+        let (start, moved) = (&moves.start, &moves.left);
         if accepted.effects.iter().any(|e| e.lets_go()) {
             self.run.dashing = Dashing::Off;
+        }
+        if matches!(start.getaway, Getaway::Travelling(_)) && moved.getaway == Getaway::Idle {
+            self.apply_release_effects(moves, accepted, t);
+            return;
         }
         let entered = ENTERING
             .iter()
             .filter(|e| e.on(start.pose.action, accepted.pose))
             .map(|e| e.effect);
         let effects = accepted.effects.iter().copied();
-        if released {
-            for effect in entered {
-                self.apply(effect, moved, t);
-            }
-            for effect in effects {
-                self.apply_release_command(effect, moved, t);
-            }
-            return;
-        }
         let before = effects
             .clone()
             .filter(|e| !e.follows_the_change_of_action());
         let after = effects.filter(|e| e.follows_the_change_of_action());
         for effect in before.chain(entered).chain(after) {
             self.apply(effect, start, t);
+        }
+    }
+
+    fn apply_release_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &Tick<impl World>) {
+        let was = moves.start.pose.action;
+        let stopped = &moves.left;
+        let entered = ENTERING
+            .iter()
+            .filter(|e| e.on(was, accepted.pose))
+            .map(|e| e.effect);
+        for effect in entered {
+            self.apply(effect, stopped, t);
+        }
+        for &effect in accepted.effects {
+            self.apply_release_command(effect, stopped, t);
         }
     }
 
