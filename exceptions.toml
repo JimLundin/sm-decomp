@@ -1,10 +1,4 @@
 [[exception]]
-path = "crates/clean/actors/tests/boss_ceres_ridley_vectors.rs"
-rule = "clippy::struct_excessive_bools"
-count = 1
-reason = "the vector file's after holds shown, solid, sound and drawn_with_ridley as bools"
-
-[[exception]]
 path = "crates/clean/collision/src/lib.rs"
 rule = "clippy::struct_excessive_bools"
 count = 1
