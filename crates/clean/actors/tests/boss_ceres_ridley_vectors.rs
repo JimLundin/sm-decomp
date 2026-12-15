@@ -3725,6 +3725,17 @@ const fn stage_name(stage: Stage) -> StageName {
     }
 }
 
+fn drawn_random(id: &str, starting: u16, given: u16, after_draw: Option<u16>) -> u16 {
+    assert_eq!(
+        given, starting,
+        "{id}: the step is given the frame's starting random number"
+    );
+    let Some(after) = after_draw else {
+        panic!("{id}: a burst states the number after");
+    };
+    after
+}
+
 impl StationVector {
     fn start(&self) -> FrameStart {
         let mut start = FrameStart {
@@ -3772,16 +3783,7 @@ impl StationVector {
         let after_draw = self.after.random.as_deref().map(hex);
         let id = &self.id;
         let starting = start.random;
-        let next_random = |given: u16| {
-            assert_eq!(
-                given, starting,
-                "{id}: the step is given the frame's starting random number"
-            );
-            let Some(after) = after_draw else {
-                panic!("{id}: a burst states the number after");
-            };
-            after
-        };
+        let next_random = |given: u16| drawn_random(id, starting, given, after_draw);
         Some(actors.take_turns(
             start,
             &mut VectorTurns {
