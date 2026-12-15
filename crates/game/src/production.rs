@@ -3,7 +3,7 @@ use self::played::explosion;
 use self::played::flashback;
 use self::played::intro_rooms;
 use self::played::zebes;
-use crate::{World, state::owned::OwnedState};
+use crate::{State, state::owned::OwnedState};
 use std::sync::Arc;
 
 mod animation;
@@ -16,7 +16,6 @@ mod entries;
 pub mod escape_departure;
 pub mod health_tail;
 pub mod hud;
-mod immutable;
 pub mod intro_missile_scope;
 mod movement;
 pub mod movement_touchdown;
@@ -39,7 +38,6 @@ pub mod world;
 pub use animation::{AppearanceContent, ClipFault, FigureClip, pulse_colours};
 use content::Context;
 pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRules};
-pub use immutable::CameraRules;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{Borrowed, Bus, Content, FrameInput, MovementFrame, Rules, Selection, System};
@@ -82,7 +80,7 @@ pub enum ProductionSeed {
     Audio(Box<sound::State>),
     WeaponsContact(Box<projectiles::State>),
     IntroMissiles(Box<intro_missile_scope::State>),
-    Systems(Box<World>, Selection),
+    Systems(Box<State>, Selection),
     Progress(Box<session::progress::Progress>),
 }
 

@@ -16,7 +16,7 @@ pub enum OwnedState {
     WeaponsContact(Box<projectiles::State>),
     IntroMissiles(Box<crate::production::intro_missile_scope::State>),
     Systems {
-        world: Box<crate::World>,
+        world: Box<crate::State>,
         selection: crate::production::Selection,
     },
     Progress(Box<session::progress::Progress>),

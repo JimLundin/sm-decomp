@@ -8,7 +8,7 @@ fn selected_camera_requires_state_at_admission() {
     let rules = Rules::default();
     assert_eq!(
         Production::admit_world(
-            World::default(),
+            State::default(),
             Selection::from_fn(|system| system == System::Camera),
             Content::default(),
             rules,
@@ -72,9 +72,9 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     let content = Content::default();
     let rules = Rules::default();
     let mut production = Production::admit_world(
-        World {
+        State {
             camera: Some(camera),
-            ..World::default()
+            ..State::default()
         },
         Selection::from_fn(|system| system == System::Camera),
         content.clone(),
@@ -182,9 +182,9 @@ fn animation() -> (
     };
     let production = Production::admit(
         ProductionSeed::Systems(
-            Box::new(World {
+            Box::new(State {
                 appearance: Some(state),
-                ..World::default()
+                ..State::default()
             }),
             Selection::from_fn(|system| system == System::Appearance),
         ),
@@ -267,7 +267,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     };
     let camera = camera_seed();
     let mut production = Production::admit_world(
-        World {
+        State {
             camera: Some(camera),
             ..appearance.world().unwrap().clone()
         },

@@ -69,7 +69,7 @@ fn reference_rules() -> played::Rules {
     played::Rules {
         movement: player::movement::MovementRules::default(),
         appearance: player::appearance::AppearanceRules::VANILLA,
-        camera: game::production::CameraRules::new(::camera::Rules::REFERENCE),
+        camera: ::camera::Rules::REFERENCE,
         doors: rooms::doors::Rules::default(),
         health: player::health::HealthRules::REFERENCE,
         hud: ::hud::Rules::reference(),

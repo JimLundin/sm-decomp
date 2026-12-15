@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct World {
+pub struct State {
     pub movement: Option<player::movement::Samus>,
     pub playing: Option<player::appearance::Figure>,
     pub hud: Option<hud::HudState>,
