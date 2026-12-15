@@ -49,9 +49,10 @@ impl Alternation {
     #[must_use]
     pub fn first_half(self, frame: FrameCount) -> bool {
         let each_way = u16::from(self.frames_each_way);
-        u16::from(frame.0)
-            .checked_rem(each_way.saturating_add(each_way))
-            .is_some_and(|phase| phase < each_way)
+        matches!(
+            u16::from(frame.0).checked_rem(each_way.saturating_add(each_way)),
+            Some(phase) if phase < each_way
+        )
     }
 }
 
