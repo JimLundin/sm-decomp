@@ -581,7 +581,7 @@ fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
         ) => (*first, *second),
         Some(_) => panic!("a vortex shows First, then Second, then jumps to First"),
     };
-    Program(vec![
+    Program(Vec::from([
         Step::Show {
             shows: VortexLook::First,
             hold: first,
@@ -591,7 +591,7 @@ fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
             hold: second,
         },
         Step::Goto(vortex_show(VortexLook::First)),
-    ])
+    ]))
 }
 
 const STAND_IN_SETUP: SceneSetup = SceneSetup {
@@ -659,7 +659,7 @@ fn run(vector: &Vector) -> Vec<String> {
         if begun == expected {
             return Vec::new();
         }
-        return vec![format!("begins: expected {expected:?}, got {begun:?}")];
+        return Vec::from([format!("begins: expected {expected:?}, got {begun:?}")]);
     }
     let mut rules = Rules::REFERENCE;
     if let Some(adjusted) = vector.rules.as_ref() {

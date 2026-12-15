@@ -508,7 +508,7 @@ fn calm(cells_name: &str) -> VersionPlan {
         cells: cells(cells_name),
         slopes: PackedSlopes(Vec::new()),
         blocks: no_blocks(),
-        screens: ScreensAtStart::Preset(vec![ScreenKind::Open, ScreenKind::Closed]),
+        screens: ScreensAtStart::Preset(Vec::from([ScreenKind::Open, ScreenKind::Closed])),
         placements: Vec::new(),
         tileset: STEEL,
         patches: Vec::new(),
@@ -551,7 +551,7 @@ fn escape_screens() -> [ScreenKind; SCREEN_COUNT] {
 fn escape() -> VersionPlan {
     VersionPlan {
         screens: ScreensAtStart::Table(escape_screens()),
-        placements: vec![
+        placements: Vec::from([
             Placement::Scroll {
                 cell: cell([3, 4]),
                 changes: Vec::new(),
@@ -561,7 +561,7 @@ fn escape() -> VersionPlan {
                 way: StandInWay::Across,
                 reach: -1,
             },
-        ],
+        ]),
         tileset: RUST,
         species: species_rows(&[
             ("Drone", "DroneOwner"),
@@ -623,7 +623,7 @@ fn hall() -> RoomPlan {
         map_place: Pair { x: 3, y: 4 },
         size: HALL_SIZE,
         heights: heights([40, 64]),
-        versions: vec![
+        versions: Vec::from([
             ConditionalVersion {
                 condition: defeated_condition(),
                 plan: escape(),
@@ -639,14 +639,14 @@ fn hall() -> RoomPlan {
                 condition: Condition::Has(Item::MorphBall),
                 plan: mixed(),
             },
-        ],
+        ]),
         usual: calm("CalmCells"),
-        start_places: vec![
+        start_places: Vec::from([
             place(Some("FromVault")),
             place(None),
             place(Some("IntoShaft")),
             place(Some("IntoCellar")),
-        ],
+        ]),
     }
 }
 
@@ -654,7 +654,7 @@ fn faulty(usual: VersionPlan) -> RoomPlan {
     RoomPlan {
         versions: Vec::new(),
         usual,
-        start_places: vec![place(None)],
+        start_places: Vec::from([place(None)]),
         ..hall()
     }
 }
@@ -692,31 +692,31 @@ fn door_cells(marks: &[([u16; 2], Mark)], exits: Vec<DoorExit>) -> VersionPlan {
 }
 
 fn exit_nowhere() -> Vec<DoorExit> {
-    vec![DoorExit {
+    Vec::from([DoorExit {
         key: DoorPlace(0),
         exit: DoorLeads::ToAnotherRoom(doorway("IntoCellar")),
-    }]
+    }])
 }
 
 fn slope(at: [u16; 2], shape: u16) -> PackedSlopes {
-    PackedSlopes(vec![PackedSlope {
+    PackedSlopes(Vec::from([PackedSlope {
         at: cell(at),
         shape: ShapeNumber(shape),
         flip: Flip::None,
         flag: false,
-    }])
+    }]))
 }
 
 fn stand_in(at: [u16; 2]) -> Vec<Placement> {
-    vec![Placement::StandIn {
+    Vec::from([Placement::StandIn {
         cell: cell(at),
         way: StandInWay::Across,
         reach: -1,
-    }]
+    }])
 }
 
 fn door_faults() -> Vec<(&'static str, RoomPlan)> {
-    vec![
+    Vec::from([
         (
             "MarklessDoor",
             faulty(door_cells(&[(DOOR_CELL, Mark::Number(0))], Vec::new())),
@@ -739,11 +739,11 @@ fn door_faults() -> Vec<(&'static str, RoomPlan)> {
                 exit_nowhere(),
             )),
         ),
-    ]
+    ])
 }
 
 fn slope_faults() -> Vec<(&'static str, RoomPlan)> {
-    vec![
+    Vec::from([
         (
             "BadSlope",
             faulty(VersionPlan {
@@ -799,12 +799,12 @@ fn slope_faults() -> Vec<(&'static str, RoomPlan)> {
                 ..calm("CalmCells")
             }),
         ),
-    ]
+    ])
 }
 
 fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
-    let vast_screens = vec![ScreenKind::Open; 56];
-    vec![
+    let vast_screens = Vec::from_iter(std::iter::repeat_n(ScreenKind::Open, 56));
+    Vec::from([
         (
             "BadTiles",
             faulty(VersionPlan {
@@ -822,7 +822,7 @@ fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
         (
             "BadScreens",
             faulty(VersionPlan {
-                screens: ScreensAtStart::Preset(vec![ScreenKind::Open]),
+                screens: ScreensAtStart::Preset(Vec::from([ScreenKind::Open])),
                 ..calm("CalmCells")
             }),
         ),
@@ -838,10 +838,10 @@ fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
             faulty(VersionPlan {
                 blocks: RoomContent {
                     reactions: BTreeMap::new(),
-                    doors: vec![DoorExit {
+                    doors: Vec::from([DoorExit {
                         key: DoorPlace(1),
                         exit: DoorLeads::ToAnotherRoom(doorway("FromVault")),
-                    }],
+                    }]),
                 },
                 ..calm("CalmCells")
             }),
@@ -859,7 +859,7 @@ fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
         (
             "BadPart",
             faulty(VersionPlan {
-                placements: vec![Placement::OtherPart],
+                placements: Vec::from([Placement::OtherPart]),
                 ..calm("CalmCells")
             }),
         ),
@@ -871,7 +871,7 @@ fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
                 ..calm("CalmCells")
             }),
         ),
-    ]
+    ])
 }
 
 fn intro_grid(picture: u16, mark: u8) -> CollisionGrid {
@@ -958,10 +958,10 @@ fn content() -> LoaderContent {
             .map(|&(name, id)| (Species(id), colours(&format!("{name}Colours"))))
             .collect(),
         her: HerColours {
-            beams: vec![BeamColours {
+            beams: Vec::from([BeamColours {
                 switched_on: set_of([Beam::Wave]),
                 colours: colours("WaveBeam"),
-            }],
+            }]),
             suits: EachSuitColours {
                 power: colours("PowerSuit"),
                 varia: colours("VariaSuit"),
@@ -1072,7 +1072,7 @@ fn owners() -> Owners {
             ..SHAFT_ENTRY_VIEW
         },
         camera: camera::Room::new(
-            vec![ScreenKind::Short; SCREEN_COUNT],
+            Vec::from_iter(std::iter::repeat_n(ScreenKind::Short, SCREEN_COUNT)),
             Pair { x: 1, y: 1 },
             heights([0, 0]),
         )
@@ -1432,11 +1432,11 @@ fn colours_now(
         ColoursRecord::Listed(owners) => owners,
         ColoursRecord::Named(name) => {
             assert_eq!(name, OLD);
-            return vec![(
+            return Vec::from([(
                 "every set".to_owned(),
                 format!("{:?}", old_palette().0),
                 format!("{:?}", palette.0),
-            )];
+            )]);
         }
     };
     owners

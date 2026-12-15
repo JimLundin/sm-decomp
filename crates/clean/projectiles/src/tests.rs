@@ -815,7 +815,7 @@ fn invented_content(r: Axes<Radius>) -> PowerBeam {
         trail_appearance: None,
     };
     let clip = Clip {
-        frames: vec![frame],
+        frames: Vec::from([frame]),
         ending: ClipEnding::Remove,
     };
     PowerBeam {
@@ -867,14 +867,14 @@ fn exhaust_frame(hold: u16, picture: &str) -> ExhaustFrame {
 }
 fn missile_content() -> MissileContent {
     let flight = Clip {
-        frames: vec![missile_frame(DART_HOLD, "Dart", TEST_RADIUS, Some(PLUME))],
+        frames: Vec::from([missile_frame(DART_HOLD, "Dart", TEST_RADIUS, Some(PLUME))]),
         ending: ClipEnding::RepeatFrom(ClipFrame::at(0)),
     };
     let impact = Clip {
-        frames: vec![
+        frames: Vec::from([
             missile_frame(STAR_HOLD, "Star", STAR_RADIUS, None),
             missile_frame(FADE_HOLD, "Fade", FADE_RADIUS, None),
-        ],
+        ]),
         ending: ClipEnding::Remove,
     };
     MissileContent {
@@ -891,10 +891,10 @@ fn missile_content() -> MissileContent {
             TrailAppearanceId(PLUME.into()),
             ExhaustAppearance {
                 offset: offset(EXHAUST_OFFSET),
-                frames: vec![
+                frames: Vec::from([
                     exhaust_frame(AIR1_HOLD, "Air1"),
                     exhaust_frame(AIR2_HOLD, "Air2"),
-                ],
+                ]),
             },
         ))
         .collect(),
@@ -1113,7 +1113,7 @@ fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
         ammo: r.ammo.unwrap_or(MISSILE_AMMO),
         cancel_after_shot: r.cancel_on_fire.unwrap_or(false),
     };
-    let mut world = ScriptedWorld::new(vec![]);
+    let mut world = ScriptedWorld::new(Vec::new());
     world.point_blocks = r.block.unwrap_or(false);
     let outcome = match mode {
         Some(_) => update_intro_fight(
@@ -1125,8 +1125,8 @@ fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
             &mut world,
         ),
         None => IntroFightUpdate {
-            events: vec![],
-            candidates: vec![],
+            events: Vec::new(),
+            candidates: Vec::new(),
         },
     };
     let hit = match r.hit_slot {
@@ -1226,7 +1226,7 @@ fn intro_draw(r: &IntroDrawBefore) -> Result<IntroDrawAfter, String> {
     let missile = missile_content();
     let mut s = intro_state(&r.state, &missile)?;
     let view = ScreenOrigin(axes(r.view.unwrap_or([0, 0])));
-    let mut drawn = vec![];
+    let mut drawn = Vec::new();
     for _ in 0..r.visits {
         let p = intro_pictures(&mut s, view, &missile);
         let missiles = p.missiles.into_iter().map(|i| (i.picture, i.screen));
@@ -1328,7 +1328,7 @@ fn creation(r: &CreatedBefore) -> Result<CreatedAfter, String> {
     Ok(CreatedAfter {
         state: state_value(&made),
         puffs: puffs_value(&made, plume_frames(&missile)),
-        events: vec![],
+        events: Vec::new(),
     })
 }
 fn validate_state(s: &State, content: &PowerBeam) -> Result<(), String> {
@@ -1472,9 +1472,9 @@ impl ScriptedWorld {
     fn new(responses: Vec<Vec<bool>>) -> Self {
         Self {
             responses,
-            visits: vec![],
+            visits: Vec::new(),
             point_blocks: false,
-            points: vec![],
+            points: Vec::new(),
         }
     }
 }
@@ -1489,7 +1489,7 @@ impl World for ScriptedWorld {
     }
     fn contact_cell(&mut self, contact: &Contact, cell: u16) -> ContactResponse {
         if cell == 0 {
-            self.visits.push((contact.clone(), vec![]));
+            self.visits.push((contact.clone(), Vec::new()));
         }
         let index = self.visits.len().saturating_sub(1);
         if let Some((_, visited)) = self.visits.last_mut() {
@@ -1572,7 +1572,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         }
     }
     update_spacing(&mut state.cooldown, UpdateMode::CannonAndShots, false);
-    let mut events = vec![];
+    let mut events = Vec::new();
     let spawned = prepare_shot(&mut state, &cinput, &content, &mut events);
     let out = SpawnAfter {
         spawned: Some(spawned.is_some()),
@@ -1655,7 +1655,10 @@ fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
         consumed: false,
     };
     let input = input(&InputRecord::default())?;
-    let mut world = ScriptedWorld::new(vec![vec![blocked; 16], vec![blocked; 16]]);
+    let mut world = ScriptedWorld::new(Vec::from([
+        Vec::from_iter(std::iter::repeat_n(blocked, 16)),
+        Vec::from_iter(std::iter::repeat_n(blocked, 16)),
+    ]));
     let content = invented_content(radius([0, 0]));
     muzzle_contact(
         &mut shot,
@@ -1663,7 +1666,7 @@ fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
         &input,
         &content,
         &mut world,
-        &mut vec![],
+        &mut Vec::new(),
     );
     let b = shot.body().ok_or("probe lost body")?;
     Ok(MotionAfter {
@@ -1714,7 +1717,7 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
     };
     b.radius = radius;
     b.speed = Axes { x: speed, y: speed };
-    let mut world = ScriptedWorld::new(vec![r.responses.clone().unwrap_or_default()]);
+    let mut world = ScriptedWorld::new(Vec::from([r.responses.clone().unwrap_or_default()]));
     let blocked = contact_edge(
         &b,
         ShotSlot::Slot0,
@@ -1739,7 +1742,7 @@ fn bursting(r: &BodyRecord) -> Result<BodyAfter, String> {
         body: body(r)?,
         consumed: false,
     };
-    let mut events = vec![];
+    let mut events = Vec::new();
     burst(
         &mut shot,
         ShotSlot::Slot0,
@@ -1759,9 +1762,12 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
         body: b,
         consumed: false,
     };
-    let mut world = ScriptedWorld::new(vec![vec![blocked; 16], vec![false; 16]]);
+    let mut world = ScriptedWorld::new(Vec::from([
+        Vec::from_iter(std::iter::repeat_n(blocked, 16)),
+        Vec::from_iter(std::iter::repeat_n(false, 16)),
+    ]));
     let c = invented_content(radius(TEST_RADIUS));
-    let mut events = vec![];
+    let mut events = Vec::new();
     motion_axis(
         &mut shot,
         ShotSlot::Slot0,
@@ -1788,7 +1794,7 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
 }
 fn trail(r: &BodyRecord, rules: Rules) -> Result<TrailAfter, String> {
     let mut b = body(r)?;
-    let mut events = vec![];
+    let mut events = Vec::new();
     update_trail(&mut b, ShotSlot::Slot0, rules, &mut events);
     Ok(TrailAfter {
         trail: Some(b.trail.0),
@@ -1824,7 +1830,7 @@ fn ending(r: &EndBefore, consume: bool) -> Result<EndAfter, String> {
             &input,
             &invented_content(radius(TEST_RADIUS)),
             Rules::REFERENCE,
-            &mut ScriptedWorld::new(vec![]),
+            &mut ScriptedWorld::new(Vec::new()),
         );
     }
     let current = &s.slots[ShotSlot::Slot0];
@@ -1884,7 +1890,7 @@ fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String
         },
         ..InputRecord::default()
     })?;
-    let mut world = ScriptedWorld::new(vec![]);
+    let mut world = ScriptedWorld::new(Vec::new());
     let events = update(
         &mut s,
         &i,
@@ -1910,7 +1916,7 @@ fn spacing(r: &SpacingBefore, rules: Rules) -> Result<SpacingAfter, String> {
         &i,
         &invented_content(radius(TEST_RADIUS)),
         rules,
-        &mut ScriptedWorld::new(vec![]),
+        &mut ScriptedWorld::new(Vec::new()),
     );
     Ok(SpacingAfter {
         cooldown: Some(s.cooldown.0),
@@ -2020,7 +2026,7 @@ fn supplied_vectors() -> Result<(), String> {
     let suite: Suite =
         toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
     assert_eq!(suite.vector.len(), SUPPLIED_CASES);
-    let mut failures = vec![];
+    let mut failures = Vec::new();
     let mut scenarios = BTreeMap::<String, (u16, StateRecord)>::new();
     for case in &suite.vector {
         if let Source::Recorded { row, cut } = Source::read(&case.source)?
@@ -2100,7 +2106,7 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     };
     let lock = intro_input(&pressed, UpdateMode::CannonAndShots);
     let shots_only = intro_input(&pressed, UpdateMode::ShotsOnly);
-    let mut world = ScriptedWorld::new(vec![]);
+    let mut world = ScriptedWorld::new(Vec::new());
     let mut s = empty_state();
     let mut turn = |s: &mut State, input: &UpdateInput| {
         update_intro_fight(s, input, supply, &content, Rules::REFERENCE, &mut world)
@@ -2144,7 +2150,7 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
         return Err("the same missile becomes the impact".into());
     };
     assert_eq!(body.picture, Some(PictureId("Dart".into())));
-    let mut exhaust_pictures = vec![];
+    let mut exhaust_pictures = Vec::new();
     for _ in 0..2 {
         let drawn = intro_pictures(&mut s, view, &content.missile);
         assert!(drawn.missiles.is_empty(), "impacts are omitted");
@@ -2180,7 +2186,7 @@ fn fresh_muzzle_impact_outside_view() -> Result<(), String> {
     })?;
     let content = invented_content(radius(TEST_RADIUS));
     let mut state = empty_state();
-    let mut world = ScriptedWorld::new(vec![vec![true]]);
+    let mut world = ScriptedWorld::new(Vec::from([Vec::from([true])]));
     let events = update(&mut state, &input, &content, Rules::REFERENCE, &mut world);
     let mut expected = empty_state();
     expected.cooldown = FrameWord(HELD_SPACING);
@@ -2240,7 +2246,7 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
         .ok_or("missing invented clip")?
         .frames[0]
         .hold = FrameHold(0);
-    let mut events = vec![];
+    let mut events = Vec::new();
     let first = prepare_shot(&mut state, &cannon, &content, &mut events);
     assert_eq!(first, Some(ShotSlot::Slot0));
     state.cooldown = FrameWord(0);
@@ -2275,10 +2281,10 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
     );
     let made = creation(&CreatedBefore {
         state: state_value(&empty_state()),
-        puffs: vec![],
+        puffs: Vec::new(),
     })?;
     let with_event = CreatedAfter {
-        events: vec![EventRecord::MissileDebit],
+        events: Vec::from([EventRecord::MissileDebit]),
         ..made.clone()
     };
     assert!(same(&made, &with_event, "complete").is_err());
@@ -2315,7 +2321,7 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
         acceleration: BeamSpeed(0),
         trail_interval: Rules::REFERENCE.trail_interval,
     };
-    let mut world = ScriptedWorld::new(vec![]);
+    let mut world = ScriptedWorld::new(Vec::new());
     let mut expected = s.clone();
     let events = update(&mut s, &i, &c, rules, &mut world);
     let mut expected_body = initial.clone();
@@ -2404,7 +2410,7 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
     let mut retained = initial;
     retained.remaining_hold = FrameWord(1);
     expected.slots[ShotSlot::Slot0] = ShotState::Impact { body: retained };
-    let mut world = ScriptedWorld::new(vec![]);
+    let mut world = ScriptedWorld::new(Vec::new());
     let events = update(
         &mut s,
         &i,
@@ -2458,7 +2464,7 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
             b.trail = FrameWord(u16::MAX);
             b.remaining_hold = FrameWord(u16::MAX);
         }
-        let mut world = ScriptedWorld::new(vec![]);
+        let mut world = ScriptedWorld::new(Vec::new());
         let events = update(
             &mut s,
             &i,
@@ -2509,7 +2515,7 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
     b.remaining_hold = FrameWord(0);
     b.next_frame = ClipFrame::at(1);
     b.picture = Some(PictureId("Spark".into()));
-    let mut world = ScriptedWorld::new(vec![]);
+    let mut world = ScriptedWorld::new(Vec::new());
     let events = update(&mut s, &i, &c, rules, &mut world);
     assert_eq!(s, expected);
     assert_eq!(
@@ -2557,7 +2563,7 @@ fn beam_only_update_holds_a_missile() -> Result<(), String> {
         room_screens: Some([0, 0]),
         ..InputRecord::default()
     })?;
-    let mut world = ScriptedWorld::new(vec![]);
+    let mut world = ScriptedWorld::new(Vec::new());
     let events = update(
         &mut s,
         &i,
@@ -2626,7 +2632,7 @@ fn cinematic_turn(
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
     let mut state = intro_state(&r.state, &content.missile)?;
     let input = intro_input(&r.input, UpdateMode::CannonAndShots);
-    let mut world = ScriptedWorld::new(vec![]);
+    let mut world = ScriptedWorld::new(Vec::new());
     world.point_blocks = r.block.unwrap_or(false);
     let mut cooldown_after_spacing = None;
     let update = match route {
@@ -2819,10 +2825,10 @@ fn discovery_release_moves_shots_like_the_complete_turn() -> Result<(), String> 
         "two existing shots"
     );
     let (complete, discovery) = both_routes(&r, &after, case)?;
-    let expected = vec![
+    let expected = Vec::from([
         (ShotSlot::Slot4, axes([33, 27])),
         (ShotSlot::Slot0, axes([18, 27])),
-    ];
+    ]);
     assert_eq!(complete.contacts, expected, "complete contact sequence");
     assert_eq!(discovery.contacts, expected, "discovery contact sequence");
     Ok(())

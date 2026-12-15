@@ -71,16 +71,17 @@ fn room_cells() -> RoomCells {
         mark: Mark::Reach(-1),
         look: Look::default(),
     };
-    RoomCells::new(2, vec![solid(0x312), bomb_block, door, stand_in]).expect("two whole rows")
+    RoomCells::new(2, Vec::from([solid(0x312), bomb_block, door, stand_in]))
+        .expect("two whole rows")
 }
 
 fn reaction() -> Reaction {
     let frames = |count| Frames::new(count).expect("frames the spec allows");
     let show: Step<Blocks> = Step::Show {
-        shows: vec![PatternLine {
+        shows: Vec::from([PatternLine {
             offset: Pair { x: -1, y: 0 },
             direction: Direction::Across,
-            cells: vec![
+            cells: Vec::from([
                 PatternCell {
                     becomes: Becomes::Air,
                     look: Look::default(),
@@ -93,8 +94,8 @@ fn reaction() -> Reaction {
                     becomes: Becomes::StandIn(StandInWay::Across),
                     look: Look::default(),
                 },
-            ],
-        }],
+            ]),
+        }]),
         hold: frames(u16::MAX),
     };
     let sound = Step::Signal(SoundRequest {
@@ -121,10 +122,10 @@ fn reaction() -> Reaction {
 fn room_content() -> RoomContent {
     RoomContent {
         reactions: BTreeMap::from([(ReactionName("bomb".into()), reaction())]),
-        doors: vec![DoorExit {
+        doors: Vec::from([DoorExit {
             key: DoorPlace(128),
             exit: DoorLeads::ToAnotherRoom(DoorwayId(3)),
-        }],
+        }]),
     }
 }
 
@@ -143,7 +144,7 @@ fn room_content_round_trips() {
 fn saved_room(width: u8, count: usize) -> String {
     let cell =
         r#"{ kind = "Solid", mark = { Number = 0 }, look = { picture = 0, flip = "None" } }"#;
-    let cells = vec![cell; count].join(", ");
+    let cells = Vec::from_iter(std::iter::repeat_n(cell, count)).join(", ");
     format!("value = {{ width = {width}, cells = [{cells}] }}")
 }
 
@@ -214,10 +215,10 @@ fn places() -> Places {
     });
     places.0[38] = Place::Scroll(ScrollReaction {
         cell: Cell { x: 1, y: 1 },
-        changes: vec![ScreenChange {
+        changes: Vec::from([ScreenChange {
             screen: Pair { x: 1, y: 0 },
             becomes: ScreenKind::Open,
-        }],
+        }]),
         touched: Touched::Yes,
     });
     places.0[37] = Place::OtherPart;
@@ -289,7 +290,7 @@ fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() 
     let mut ended_cell = solid(0x052);
     ended_cell.mark = block.mark.clone();
     let mut live = State {
-        cells: RoomCells::new(2, vec![ended_cell, block]).expect("a whole row"),
+        cells: RoomCells::new(2, Vec::from([ended_cell, block])).expect("a whole row"),
         places: Places(core::array::from_fn(|_| Place::OtherPart)),
         screens: screens(),
     };
@@ -394,7 +395,7 @@ fn the_places_load_only_as_40() {
 }
 
 fn saved_screens(count: usize) -> String {
-    let kinds = vec![r#""Closed""#; count].join(", ");
+    let kinds = Vec::from_iter(std::iter::repeat_n(r#""Closed""#, count)).join(", ");
     format!("value = {{ size = {{ across = 1, down = 1 }}, kinds = [{kinds}] }}")
 }
 

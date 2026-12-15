@@ -204,12 +204,12 @@ struct Reach {
 fn empty(size: (u8, u16)) -> RoomCells {
     RoomCells::new(
         size.0,
-        vec![
-            plain();
+        Vec::from_iter(std::iter::repeat_n(
+            plain(),
             usize::from(size.0)
                 .checked_mul(usize::from(size.1))
-                .unwrap()
-        ],
+                .unwrap(),
+        )),
     )
     .unwrap()
 }

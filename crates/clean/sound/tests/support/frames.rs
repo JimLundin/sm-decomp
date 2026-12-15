@@ -38,15 +38,15 @@ fn frame_cadence(step: &FrameStep) -> FrameCadence {
 }
 fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
     let clip = EffectClip {
-        parts: vec![EffectPartContent {
-            spans: vec![EffectSpan {
+        parts: Vec::from([EffectPartContent {
+            spans: Vec::from([EffectSpan {
                 duration: EffectTurns(nz(20)),
                 pitch: ep(24),
                 timbre: TimbreId(0),
                 motion: None,
-            }],
+            }]),
             loop_start: None,
-        }],
+        }]),
     };
     [
         CueId::Footstep,

@@ -244,7 +244,7 @@ fn hurt_frame(
 
 fn hurt_content(figure: Figure, library: &Library) -> VectorContent<'_> {
     VectorContent {
-        clips: vec![(figure, library.clip(MOVING_CLIP))],
+        clips: Vec::from([(figure, library.clip(MOVING_CLIP))]),
         library,
     }
 }

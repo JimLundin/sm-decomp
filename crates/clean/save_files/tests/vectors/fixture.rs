@@ -197,7 +197,7 @@ fn profile_of(words: &[u16]) -> PlayerProfile {
         play_time: NO_PLAY_TIME,
         placement_disabled: words[PLACEMENT_DISABLED],
         startup_word: words[STARTUP_WORD],
-        retained: RetainedWords(vec![words[KEPT_PROFILE]]),
+        retained: RetainedWords(Vec::from([words[KEPT_PROFILE]])),
     }
 }
 
@@ -268,7 +268,7 @@ impl SaveFormat for Fixture {
                 area: area_of(words[AREA]),
                 station: StationId(words[STATION]),
             },
-            tail: RetainedWords(vec![words[TAIL]]),
+            tail: RetainedWords(Vec::from([words[TAIL]])),
         }
     }
 
@@ -297,10 +297,10 @@ impl SaveFormat for Fixture {
 
     fn image(&self, cartridge: &Cartridge) -> BatteryImage {
         let mut bytes = cartridge.mark.0.to_vec();
-        let mut words = vec![
+        let mut words = Vec::from([
             cartridge.selection.slot_word,
             cartridge.selection.check_word,
-        ];
+        ]);
         push_words(&mut bytes, &words);
         bytes.extend(cartridge.retained.bytes.as_slice());
         push_words(&mut bytes, &cartridge.retained.spare_words);

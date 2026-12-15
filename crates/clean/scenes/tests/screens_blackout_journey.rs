@@ -23,7 +23,7 @@ use types::{Facing, Pair, WholeEnergy};
 const NOTHING: [Request; 0] = [];
 
 fn timer_sprites() -> Vec<TimerSprite> {
-    vec![TimerSprite(7), TimerSprite(3), TimerSprite(9)]
+    Vec::from([TimerSprite(7), TimerSprite(3), TimerSprite(9)])
 }
 
 fn colours(bits: u16) -> Palette {
@@ -39,7 +39,7 @@ fn ordinary_hud() -> OrdinaryHudInputs {
             y: Wrapping(180),
         },
         room: RoomName("Invented shaft".to_owned()),
-        map: ExploredCells::new(vec![3; 256]).unwrap(),
+        map: ExploredCells::new(Vec::from_iter(std::iter::repeat_n(3, 256))).unwrap(),
         mini_map_runs: true,
         mini_map_off: false,
     }

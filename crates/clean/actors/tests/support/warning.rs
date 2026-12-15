@@ -379,7 +379,7 @@ pub fn run(
     art: Option<&[Vec<String>]>,
     text: Option<&[EnglishCellRow]>,
 ) -> (WarningRow, WarningEffectsRow) {
-    let fallback = [vec!["SpriteA".to_owned()]];
+    let fallback = [Vec::from(["SpriteA".to_owned()])];
     let art: Vec<_> = art
         .unwrap_or(&fallback)
         .iter()

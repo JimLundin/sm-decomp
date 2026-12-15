@@ -97,7 +97,7 @@ fn expected_placements(runs: &[Run]) -> Vec<Placed> {
     runs.iter()
         .flat_map(|run| match (run.at, run.count, run.beyond) {
             (Some(at), Some(count), None) => (at..at.strict_add(count)).map(Placed::Slot).collect(),
-            (None, None, Some(beyond)) => vec![Placed::Beyond(beyond)],
+            (None, None, Some(beyond)) => Vec::from([Placed::Beyond(beyond)]),
             _ => panic!("a run is `at` with `count`, or `beyond`"),
         })
         .collect()

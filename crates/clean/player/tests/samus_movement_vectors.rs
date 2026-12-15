@@ -19,7 +19,7 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
     assert!(vector.lead_in.is_empty());
     let step = step_of(&vector.checked());
     let end = vector.next_pose.as_ref().map(PoseTable::sized);
-    let mut known = vec![vector.pose.sized()];
+    let mut known = Vec::from([vector.pose.sized()]);
     known.extend(end);
     known.extend(ending(vector));
     let mut body = |pose| body_size(pose, step, end, &known).unwrap();
@@ -817,7 +817,7 @@ fn expected_sound(identity: types::SoundIdentity) -> types::SoundRequest {
 }
 
 fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
-    vec![
+    Vec::from([
         (
             "floor_response",
             after.floor_response.as_ref().map(ExpectedFloor::show),
@@ -838,7 +838,7 @@ fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
             after.touchdown_graphics.map(|b| b.to_string()),
             outcome.touchdown_graphics.to_string(),
         ),
-    ]
+    ])
 }
 
 #[derive(Deserialize)]
@@ -1692,7 +1692,7 @@ fn room(world: &WorldTable) -> Room {
         (corner(c.block), c.kind.model(names))
     });
     let floors: Vec<&SlopeTable> = match &world.slope_floor {
-        Some(OneOrMore::One(one)) => vec![one],
+        Some(OneOrMore::One(one)) => Vec::from([one]),
         Some(OneOrMore::More(more)) => more.iter().collect(),
         None => Vec::new(),
     };
@@ -2304,7 +2304,7 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     let motion = MotionName::of(&samus.run, Side::of(samus.pose.facing));
     let debug = |v: &dyn core::fmt::Debug| format!("{v:?}");
     let text = |b: bool| b.to_string();
-    vec![
+    Vec::from([
         part("position.x", e.x.map(|q| q.0), samus.position.x, show),
         part("position.y", e.y.map(|q| q.0), samus.position.y, show),
         part("pose", e.pose, samus.pose, |p| debug(&p)),
@@ -2323,13 +2323,13 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
         part("falling", e.falling, falling, text),
         part("motion", e.motion, motion, |m| debug(&m)),
         part("seated", e.seated, samus.seat == Seat::Seated, text),
-    ]
+    ])
 }
 
 fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     let debug = |v: &dyn core::fmt::Debug| format!("{v:?}");
     let k = samus.knockback;
-    vec![
+    Vec::from([
         part("jump_held", e.jump_held, samus.jump_held.frames.0, |n| {
             n.to_string()
         }),
@@ -2381,14 +2381,14 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             samus.choices.before,
             |p| debug(&p),
         ),
-    ]
+    ])
 }
 
 fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
     let cell = |[x, y]: &[u16; 2]| format!("[{x}, {y}]");
     let touch = |t: &TouchTable| format!("{} {:?}", cell(&t.cell), t.way);
     let moved_to = outcome.position_after_moves;
-    vec![
+    Vec::from([
         (
             "placed",
             after.placed.as_ref().map(|p| show_placed(p.0)),
@@ -2426,14 +2426,14 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
             after.wall_test.map(|w| format!("{w:?}")),
             format!("{:?}", WallTestName::of(outcome.wall_test)),
         ),
-    ]
+    ])
 }
 
 fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
     let flag = |name, expected: Option<bool>, actual: bool| {
         (name, expected.map(|b| b.to_string()), actual.to_string())
     };
-    vec![
+    Vec::from([
         flag(
             "dashing_after_moves",
             after.dashing_after_moves,
@@ -2448,15 +2448,15 @@ fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
             after.speed_y_after_moves.map(Signed::show),
             speed_y(outcome.vertical_speed_after_moves).show(),
         ),
-    ]
+    ])
 }
 
 fn frame_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
-    let mut fields = vec![(
+    let mut fields = Vec::from([(
         "pending_aim",
         after.pending_aim.as_ref().map(|aim| show_aim(aim.0)),
         show_aim(outcome.pending_aim),
-    )];
+    )]);
     fields.extend(compared_new_outputs(after, outcome));
     fields.extend(outputs(after, outcome));
     fields.extend(for_her_animation(after, outcome));
