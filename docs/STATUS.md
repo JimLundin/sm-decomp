@@ -220,7 +220,7 @@ previous snapshot) and the work runs on into the next frame. In a passage this i
 entry also borrows contents progress and readiness from its interrupted work sites. On that
 row the room set and population placement opportunities precede readiness. The passage saves
 its progress so restoring between the opportunities preserves the pending placement.
-`doors/placement-music` compares ordered music changes on cuts 179 through 279 and restores after
+The placement music witness compares ordered changes on cuts 179 through 279 and restores after
 the room-set offer. Vectors check the request delays. Other rows still use the completion-only
 contents input. The original's
 contents work waits on its own uploads, so every NMI through it is a lag NMI, and none says when
