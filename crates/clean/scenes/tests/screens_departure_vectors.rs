@@ -11,7 +11,7 @@ use scenes::departure::{
     StationCuts, StationHandsOn, StationStage, take_cut,
 };
 use scenes::zebes::content::SubtitleChoice;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use types::{DoorwayId, WholeEnergy};
 
 type Health = WholeEnergy;
@@ -88,7 +88,8 @@ enum PlacesName {
 struct Before {
     scene: SceneName,
     first: Option<bool>,
-    new_work: Option<bool>,
+    #[serde(default, rename = "new_work", deserialize_with = "next_cut")]
+    next_cut: Option<NextCut>,
     door: Option<DoorName>,
     destination: Option<NamedStart>,
     load_opened: Option<bool>,
@@ -138,7 +139,8 @@ struct OpenedFor {
 struct After {
     scene: Option<SceneName>,
     first: Option<bool>,
-    new_work: Option<bool>,
+    #[serde(default, rename = "new_work", deserialize_with = "next_cut")]
+    next_cut: Option<NextCut>,
     door: Option<DoorName>,
     destination: Option<NamedStart>,
     load_opened: Option<bool>,
@@ -169,12 +171,12 @@ fn door_name(door: EntryDoor) -> DoorName {
     }
 }
 
-const fn next_cut(new_work: bool) -> NextCut {
-    if new_work {
+fn next_cut<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<NextCut>, D::Error> {
+    Ok(Some(if bool::deserialize(deserializer)? {
         NextCut::BeginsNewWork
     } else {
         NextCut::ContinuesWork
-    }
+    }))
 }
 
 fn before_state(before: &Before) -> DepartureState {
@@ -197,7 +199,7 @@ fn before_state(before: &Before) -> DepartureState {
     };
     DepartureState {
         scene,
-        next_cut: next_cut(before.new_work.unwrap_or(true)),
+        next_cut: before.next_cut.unwrap_or(NextCut::BeginsNewWork),
         entry_door: door(before.door.unwrap_or(DoorName::Entered)),
     }
 }
@@ -328,8 +330,8 @@ fn check_state(id: &str, after: &After, state: DepartureState) {
         };
         assert_eq!(cuts == StationCuts::FirstToCome, first, "{id}: first");
     }
-    if let Some(new_work) = after.new_work {
-        assert_eq!(state.next_cut, next_cut(new_work), "{id}: new_work");
+    if let Some(next_cut) = after.next_cut {
+        assert_eq!(state.next_cut, next_cut, "{id}: new_work");
     }
     if let Some(door) = after.door {
         assert_eq!(door_name(state.entry_door), door, "{id}: door");

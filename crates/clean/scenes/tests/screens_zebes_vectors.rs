@@ -16,7 +16,7 @@ use scenes::zebes::{
     QuarterBeat, Rules, StartingPalette, UpwardSpeed, ZebesPicture, ZebesReport, ZebesStage,
     ZebesState, ZebesView,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use types::program::Frames;
 use types::{Fixed, Pair, Parts};
 
@@ -136,7 +136,19 @@ struct Output {
 #[serde(deny_unknown_fields)]
 struct PaletteReplace {
     effect: String,
-    retain_colours: bool,
+    #[serde(rename = "retain_colours", deserialize_with = "starting_palette")]
+    starting_palette: StartingPalette,
+}
+
+fn starting_palette<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<StartingPalette, D::Error> {
+    if bool::deserialize(deserializer)? {
+        return Ok(StartingPalette::ColoursOnScreen);
+    }
+    Err(serde::de::Error::custom(
+        "only carried colours are modelled",
+    ))
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -406,13 +418,9 @@ fn check_requests(id: &str, output: &Output, report: &ZebesReport, scene: &Zebes
         assert_eq!(report.requests.pages, Some(expected), "{id}: install");
     }
     if let Some(replace) = &output.palette_replace {
-        assert!(
-            replace.retain_colours,
-            "{id}: only carried colours are modelled"
-        );
         let expected = ColourEffectRequest::ReplaceActive {
             accent: ColourEffectRef(content_id(&replace.effect)),
-            starting_palette: StartingPalette::ColoursOnScreen,
+            starting_palette: replace.starting_palette,
         };
         assert_eq!(
             report.requests.colour_effect,
