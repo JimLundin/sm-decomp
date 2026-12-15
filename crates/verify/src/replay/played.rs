@@ -863,7 +863,15 @@ impl<'a> Run<'a> {
         let previous_shown = self.state.hud.shown.energy;
         let outputs = self
             .state
-            .step(&inputs, &passing, &hud_frame, &self.played, &self.rules)
+            .step(
+                played::Frame {
+                    inputs: &inputs,
+                    passing: &passing,
+                    hud: &hud_frame,
+                },
+                &self.played,
+                &self.rules,
+            )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),

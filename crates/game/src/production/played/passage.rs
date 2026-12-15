@@ -339,7 +339,7 @@ impl super::State {
             .placed
             .as_ref()
             .and_then(|placed| placed.ridley.clone());
-        self.quake = self.passage_quake(enemies.quake, None, ridley.as_ref(), (content, rules));
+        self.quake = self.passage_quake(enemies.quake, (None, ridley.as_ref()), (content, rules));
         self.station.passed(&mut enemies, Some(taken));
         self.palette = palette;
         Ok(())

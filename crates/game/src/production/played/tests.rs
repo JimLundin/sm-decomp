@@ -1,7 +1,7 @@
 use super::*;
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
-use crate::production::played::{CameraFrame, CameraInputs};
+use crate::production::played::{CameraFrame, CameraInputs, Frame};
 use crate::production::room_loading::Rooms;
 use crate::production::tests::{empty_world, fixtures};
 use crate::production::{FigureClip, PoseContent};
@@ -463,7 +463,15 @@ pub(super) fn play_with(
     ceres: Stage,
 ) -> Result<Outputs, Fault> {
     state.station.stage = ceres;
-    state.step(&inputs(held), &passing(), &hud_frame(), content, &rules())
+    state.step(
+        Frame {
+            inputs: &inputs(held),
+            passing: &passing(),
+            hud: &hud_frame(),
+        },
+        content,
+        &rules(),
+    )
 }
 
 pub(super) fn passing() -> Passing {
@@ -496,7 +504,15 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
         let before = state.samus.movement.position;
         assert_eq!(state.camera.seen(), before);
         state
-            .step(&input, &passing(), &hud_frame(), &content, &rules())
+            .step(
+                Frame {
+                    inputs: &input,
+                    passing: &passing(),
+                    hud: &hud_frame(),
+                },
+                &content,
+                &rules(),
+            )
             .unwrap();
         let after = state.samus.movement.position;
         assert!(after.y > before.y);
@@ -515,7 +531,15 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
     for (hud_count, finished) in [(255, 0), (0, 1)] {
         shared_random::advance_random(&mut sequence);
         state
-            .step(&input, &passing(), &hud_frame(), &content, &rules())
+            .step(
+                Frame {
+                    inputs: &input,
+                    passing: &passing(),
+                    hud: &hud_frame(),
+                },
+                &content,
+                &rules(),
+            )
             .unwrap();
         assert_eq!(state.frame.count.0, hud_count);
         assert_eq!(state.frame.finished_frames, finished);
@@ -548,9 +572,11 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.publishes = false.into();
     state
         .step(
-            &inputs(Buttons::default()),
-            &passing,
-            &hud_frame(),
+            Frame {
+                inputs: &inputs(Buttons::default()),
+                passing: &passing,
+                hud: &hud_frame(),
+            },
             &content,
             &rules,
         )
@@ -562,7 +588,15 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.publishes = true.into();
     passing.work_begun = false.into();
     state
-        .step(&inputs(JUMP), &passing, &hud_frame(), &content, &rules)
+        .step(
+            Frame {
+                inputs: &inputs(JUMP),
+                passing: &passing,
+                hud: &hud_frame(),
+            },
+            &content,
+            &rules,
+        )
         .unwrap();
     assert_eq!(state.passage.doors, Doors::Play);
     assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
@@ -572,7 +606,15 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     let mut input = inputs(JUMP);
     input.pressed = Buttons::default();
     state
-        .step(&input, &passing, &hud_frame(), &content, &rules)
+        .step(
+            Frame {
+                inputs: &input,
+                passing: &passing,
+                hud: &hud_frame(),
+            },
+            &content,
+            &rules,
+        )
         .unwrap();
     assert_eq!(state.samus.last_draw_jump, JumpButton::Held);
     assert_eq!(state.samus.movement.jump_held.frames.0, 0);
@@ -613,9 +655,11 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
     let mut state = grounded();
     state
         .step(
-            &inputs(JUMP),
-            &passing(),
-            &hud_frame(),
+            Frame {
+                inputs: &inputs(JUMP),
+                passing: &passing(),
+                hud: &hud_frame(),
+            },
             &content(),
             &rules(),
         )
@@ -639,7 +683,15 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
     let mut input = inputs(JUMP);
     input.pressed = Buttons::default();
     state
-        .step(&input, &passing(), &hud_frame(), &content(), &rules())
+        .step(
+            Frame {
+                inputs: &input,
+                passing: &passing(),
+                hud: &hud_frame(),
+            },
+            &content(),
+            &rules(),
+        )
         .unwrap();
 
     let samus = &state.samus.movement;

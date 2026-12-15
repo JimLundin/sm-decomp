@@ -65,16 +65,9 @@ pub struct CameraInputs {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CameraFrame {
-    #[serde(rename = "time_stopped", serialize_with = "save_camera_time")]
+    #[serde(rename = "time_stopped")]
     pub time: ::camera::CameraTime,
     pub lead_set: Option<::camera::LeadSetting>,
-}
-
-fn save_camera_time<S: serde::Serializer>(
-    time: &::camera::CameraTime,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    serializer.serialize_bool(*time == ::camera::CameraTime::Stopped)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,6 +182,18 @@ pub struct Outputs {
 }
 
 impl Outputs {
+    fn from_enemies(doors: rooms::doors::Report, enemies: station::Enemies) -> Self {
+        Self {
+            ceres_doors: enemies.doors,
+            lights: enemies.lights,
+            shaft_actors: enemies.shaft_actors,
+            ridley: enemies.ridley,
+            warning: enemies.warning,
+            steam_hit: enemies.steam_hit,
+            ..Self::quiet(doors)
+        }
+    }
+
     const fn quiet(doors: rooms::doors::Report) -> Self {
         Self {
             serviced_vram: Vec::new(),
@@ -261,6 +266,13 @@ pub enum Fault {
     FamiliesDrawAtSeed,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Frame<'a> {
+    pub inputs: &'a Inputs,
+    pub passing: &'a Passing,
+    pub hud: &'a HudFrame,
+}
+
 struct Work<'a> {
     passing: &'a Passing,
     timer: rooms::doors::PassageTimer,
@@ -271,61 +283,73 @@ struct Work<'a> {
 impl State {
     pub fn step(
         &mut self,
-        inputs: &Inputs,
-        passing: &Passing,
-        hud: &HudFrame,
+        frame: Frame<'_>,
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
+        let passing = frame.passing;
         let mut output = if self.arrival.preparing() {
             self.prepare(passing, content, rules)
         } else if matches!(self.passage.doors, Doors::Passing(_)) {
-            self.pass(inputs, passing, content, rules)
+            self.pass(frame, content, rules)
         } else {
-            self.play(inputs, passing, hud, content, rules)
+            self.play(frame, content, rules)
         }?;
         warning_drawing::publish(
             &mut self.room_video.video.memory.vram,
             output.warning.as_ref(),
         )?;
-        let entry = &self.passage.room.entry;
-        if entry.view.affine() {
-            let transform = entry.view.transform();
-            let video = &mut self.room_video.video;
-            video.batch.registers.mode7.matrix = transform.matrix;
-            video.batch.registers.mode7.centre = transform.centre;
-            video.committed.mode7.matrix = entry.displayed.matrix;
-            video.committed.mode7.centre = entry.displayed.centre;
-            if let Some(quake) = output.quake {
-                self.room_video
-                    .prepare_shaft_bg2_scroll(self.camera.position(), quake.back);
-            }
-        }
+        self.prepare_affine(output.quake);
         if passing.publishes() {
-            self.room_video.publish_sprites();
-            if let Some(art) = &content.samus_body_art {
-                art.publish_tiles(&mut self.room_video.video);
-                self.room_video.video.batch.samus_tiles =
-                    crate::state::video::SamusTileUploads::default();
-            }
+            self.publish_sprites(content);
             output.serviced_vram = self.room_video.publish(content.standing.as_ref())?;
         }
         Ok(output)
     }
 
+    fn prepare_affine(&mut self, quake: Option<effects::quake::Effects>) {
+        let entry = &self.passage.room.entry;
+        if !entry.view.affine() {
+            return;
+        }
+        let transform = entry.view.transform();
+        let video = &mut self.room_video.video;
+        video.batch.registers.mode7.matrix = transform.matrix;
+        video.batch.registers.mode7.centre = transform.centre;
+        video.committed.mode7.matrix = entry.displayed.matrix;
+        video.committed.mode7.centre = entry.displayed.centre;
+        let Some(quake) = quake else {
+            return;
+        };
+        self.room_video
+            .prepare_shaft_bg2_scroll(self.camera.position(), quake.back);
+    }
+
+    fn publish_sprites(&mut self, content: &Content) {
+        self.room_video.publish_sprites();
+        let Some(art) = &content.samus_body_art else {
+            return;
+        };
+        art.publish_tiles(&mut self.room_video.video);
+        self.room_video.video.batch.samus_tiles = crate::state::video::SamusTileUploads::default();
+    }
+
     fn play(
         &mut self,
-        inputs: &Inputs,
-        passing: &Passing,
-        hud: &HudFrame,
+        turn: Frame<'_>,
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
+        let Frame {
+            inputs,
+            passing,
+            hud,
+        } = turn;
         let room = self.ordinary_room(inputs)?;
         let mut random = self.frame.drawn(passing);
         let mut palette = self.palette.clone();
         let (mut her, (mut enemies, health)) =
-            self.play_actors_and_samus(inputs, passing, content, rules, &mut random, &mut palette)?;
+            self.play_actors_and_samus(turn, (content, rules), (&mut random, &mut palette))?;
         let uploads = samus::tiles(&her, content)?;
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
         let mut samus = her.samus;
@@ -358,17 +382,10 @@ impl State {
                 map: &content.map,
             },
         )?;
-        let clock_picture = self
-            .clock_picture
-            .play(
-                &content.clock_figures,
-                hud_outputs.countdown.picture,
-                passing.publishes,
-            )
-            .ok_or(Fault::Hud)?;
+        let clock_picture = self.draw_clock(content, hud_outputs.countdown.picture, passing)?;
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
         let elevator_reach =
-            self.late_shaft_turn(&mut enemies, &mut her, &mut samus, inputs, content)?;
+            self.late_shaft_turn(&mut enemies, (&mut her, &mut samus), (inputs, content))?;
         let draw_shake = effects::quake::drawn_offset(quake, effects::quake::Time::Running);
         let shaken = quake::update(&mut quake)?;
         let doors = self.passage.in_play(
@@ -417,9 +434,9 @@ impl State {
         self.record_warning_progress(enemies.warning.as_ref());
         self.hud = hud_state;
         self.clock_picture = clock_picture;
-        self.finish_room_actors(&mut enemies, passing.publishes());
+        self.finish_room_actors(&mut enemies, passing);
         self.quake = quake;
-        self.finish_room_frame(report.finishing, passing.publishes(), random);
+        self.finish_room_frame(report.finishing, passing, random);
         self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
         let next_mode = self
             .after_play(content, rules)?
@@ -433,18 +450,23 @@ impl State {
             health: Some(health),
             hud: Some(hud_outputs),
             early_map_position: Some(early_map_position),
-            ceres_doors: enemies.doors,
-            lights: enemies.lights,
-            shaft_actors: enemies.shaft_actors,
             shaft_sound_offer,
             elevator_reach,
             next_mode,
-            ridley: enemies.ridley,
-            warning: enemies.warning,
-            steam_hit: enemies.steam_hit,
             quake: Some(shaken),
-            ..Outputs::quiet(report)
+            ..Outputs::from_enemies(report, enemies)
         })
+    }
+
+    fn draw_clock(
+        &self,
+        content: &Content,
+        countdown: ::hud::CountdownPicture,
+        passing: &Passing,
+    ) -> Result<clock_picture::ClockPicture, Fault> {
+        self.clock_picture
+            .play(&content.clock_figures, countdown, passing.publishes)
+            .ok_or(Fault::Hud)
     }
 
     fn queue_ridley_ribs(
@@ -471,9 +493,9 @@ impl State {
         self.prepare_bg1(content, view);
     }
 
-    fn finish_room_actors(&mut self, enemies: &mut station::Enemies, publishes: bool) {
+    fn finish_room_actors(&mut self, enemies: &mut station::Enemies, passing: &Passing) {
         if let Some(shaft) = &enemies.shaft {
-            shaft.update_entry(&mut self.passage.room.entry, publishes.into());
+            shaft.update_entry(&mut self.passage.room.entry, passing.publishes);
         }
         self.station.ran(enemies);
     }
@@ -481,10 +503,10 @@ impl State {
     const fn finish_room_frame(
         &mut self,
         finishing: rooms::doors::Finishing,
-        publishes: bool,
+        passing: &Passing,
         random: shared_random::RandomSequence,
     ) {
-        let finishing = if self.station.escape_shaft.is_some() && !publishes {
+        let finishing = if self.station.escape_shaft.is_some() && !passing.publishes() {
             rooms::doors::Finishing::Overrun
         } else {
             finishing
@@ -506,12 +528,11 @@ impl State {
 
     fn play_actors_and_samus(
         &self,
-        inputs: &Inputs,
-        passing: &Passing,
-        content: &Content,
-        rules: &Rules,
-        random: &mut shared_random::RandomSequence,
-        palette: &mut Palettes,
+        Frame {
+            inputs, passing, ..
+        }: Frame<'_>,
+        (content, rules): (&Content, &Rules),
+        (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<(PlayerReport, (station::Enemies, PlayedFrame)), Fault> {
         let locked = self.elevator_locked();
         let at_start = if locked {
@@ -546,36 +567,34 @@ impl State {
     fn late_shaft_turn(
         &self,
         enemies: &mut station::Enemies,
-        her: &mut PlayerReport,
-        samus: &mut player::movement::Samus,
-        inputs: &Inputs,
-        content: &Content,
+        (her, samus): (&mut PlayerReport, &mut player::movement::Samus),
+        (inputs, content): (&Inputs, &Content),
     ) -> Result<Option<actors::ceres::ElevatorLock>, Fault> {
         let Some(shaft) = &mut enemies.shaft else {
             return Ok(None);
         };
         let track = content.shaft_track.as_ref().ok_or(Fault::Escape)?;
         let start = enemies.shaft_actors.and_then(|turn| turn.start_rotation);
-        let reach = shaft.late_turn(start, track, (samus, self.samus.movement.choices.latest))?;
-        if let Some(reach) = reach {
-            let clip = match reach.animation {
-                actors::ceres::ElevatorAnimation::StartStanding => {
-                    player::appearance::StandingClip::Starts {
-                        start_slowdown: inputs.liquid.start_slowdown,
-                    }
+        let Some(lock) =
+            shaft.late_turn(start, track, (samus, self.samus.movement.choices.latest))?
+        else {
+            return Ok(None);
+        };
+        let clip = match lock.animation {
+            actors::ceres::ElevatorAnimation::StartStanding => {
+                player::appearance::StandingClip::Starts {
+                    start_slowdown: inputs.liquid.start_slowdown,
                 }
-                actors::ceres::ElevatorAnimation::Preserve => {
-                    player::appearance::StandingClip::Keeps
-                }
-            };
-            let reach = player::appearance::ElevatorReach {
-                side: reach.standing,
-                clip,
-            };
-            her.reach_elevator(samus, reach, &content.appearance)
-                .map_err(|player::appearance::MissingClip(figure)| Fault::Clip(figure))?;
-        }
-        Ok(reach)
+            }
+            actors::ceres::ElevatorAnimation::Preserve => player::appearance::StandingClip::Keeps,
+        };
+        let reach = player::appearance::ElevatorReach {
+            side: lock.standing,
+            clip,
+        };
+        her.reach_elevator(samus, reach, &content.appearance)
+            .map_err(|player::appearance::MissingClip(figure)| Fault::Clip(figure))?;
+        Ok(Some(lock))
     }
 
     fn ordinary_room(&self, inputs: &Inputs) -> Result<::camera::Room, Fault> {
@@ -587,24 +606,17 @@ impl State {
 
     fn pass(
         &mut self,
-        inputs: &Inputs,
-        passing: &Passing,
+        Frame {
+            inputs, passing, ..
+        }: Frame<'_>,
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
         let mut random = self.frame.drawn(passing);
         let mut before = self.palette.clone();
-        let shaft_brightening =
-            self.station.escape_shaft.is_some() && self.passage.doors.brightening();
-        let early = self.brightening_actors(
-            shaft_brightening,
-            passing,
-            content,
-            rules,
-            &mut random,
-            &mut before,
-        )?;
-        let mut exports = self.passage_export(&before, passing, content, rules)?;
+        let early =
+            self.brightening_actors(passing, (content, rules), (&mut random, &mut before))?;
+        let mut exports = self.passage_export(&before, passing, (content, rules))?;
         let Scene {
             her,
             camera: view,
@@ -613,14 +625,15 @@ impl State {
         } = exports.scene.clone();
         let mut enemies = match early {
             Some(enemies) => enemies,
-            None if !shaft_brightening && exports.report.runs[Activity::Enemies] => self.enemies(
-                station::Running::Passage,
-                &mut random,
-                passing,
-                content,
-                rules,
-                &mut palette,
-            )?,
+            None if !self.shaft_brightening() && exports.report.runs[Activity::Enemies] => self
+                .enemies(
+                    station::Running::Passage,
+                    &mut random,
+                    passing,
+                    content,
+                    rules,
+                    &mut palette,
+                )?,
             None => station::Enemies::none(self.quake),
         };
         let mut drawn = self.samus.clone();
@@ -632,10 +645,7 @@ impl State {
         let pad_and_cover = self.passage_pad(&mut moved, &exports.report, rules);
         let out_of_play = hud::out_of_play(&exports.report);
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
-        let clock_picture = self
-            .clock_picture
-            .play(&content.clock_figures, countdown, passing.publishes)
-            .ok_or(Fault::Hud)?;
+        let clock_picture = self.draw_clock(content, countdown, passing)?;
         self.prepare_passage_shaft_picture(&mut enemies, (view, moved, inputs), content)?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;
@@ -653,8 +663,7 @@ impl State {
             .and_then(|placed| placed.ridley.clone());
         self.quake = self.passage_quake(
             enemies.quake,
-            taken.as_ref(),
-            ridley_placed.as_ref(),
+            (taken.as_ref(), ridley_placed.as_ref()),
             (content, rules),
         );
         let shaft_overlay_placement = taken
@@ -671,16 +680,10 @@ impl State {
         self.hud.out_of_play(&out_of_play);
         self.finish_passage(doors, &report);
         Ok(Outputs {
-            ceres_doors: enemies.doors,
-            lights: enemies.lights,
             shaft_overlay_placement,
-            shaft_actors: enemies.shaft_actors,
             shaft_sound_offer,
-            ridley: enemies.ridley,
-            warning: enemies.warning,
-            steam_hit: enemies.steam_hit,
             ridley_placed,
-            ..Outputs::quiet(report)
+            ..Outputs::from_enemies(report, enemies)
         })
     }
     fn shaft_outputs(
@@ -701,8 +704,7 @@ impl State {
         &self,
         before: &Palettes,
         passing: &Passing,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
     ) -> Result<rooms::doors::Exports, Fault> {
         let arrival = self
             .passage
@@ -727,8 +729,7 @@ impl State {
     fn passage_quake(
         &mut self,
         mut quake: effects::quake::State,
-        loaded: Option<&passage::Taken>,
-        ridley: Option<&RidleyPlacing>,
+        (loaded, ridley): (Option<&passage::Taken>, Option<&RidleyPlacing>),
         (content, rules): (&Content, &Rules),
     ) -> effects::quake::State {
         if loaded.is_some() {
@@ -744,29 +745,31 @@ impl State {
 
     fn brightening_actors(
         &self,
-        shaft_brightening: bool,
         passing: &Passing,
-        content: &Content,
-        rules: &Rules,
-        random: &mut shared_random::RandomSequence,
-        palette: &mut Palettes,
+        (content, rules): (&Content, &Rules),
+        (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<Option<station::Enemies>, Fault> {
-        let runs = if shaft_brightening {
+        let runs = if self.shaft_brightening() {
             passing.work_begun.began()
         } else {
             passage::enemies_run_before_fade(&self.passage.doors, passing)
         };
-        runs.then(|| {
-            self.enemies(
-                station::Running::Passage,
-                random,
-                passing,
-                content,
-                rules,
-                palette,
-            )
-        })
-        .transpose()
+        if !runs {
+            return Ok(None);
+        }
+        self.enemies(
+            station::Running::Passage,
+            random,
+            passing,
+            content,
+            rules,
+            palette,
+        )
+        .map(Some)
+    }
+
+    const fn shaft_brightening(&self) -> bool {
+        self.station.escape_shaft.is_some() && self.passage.doors.brightening()
     }
 
     fn passage_pad(

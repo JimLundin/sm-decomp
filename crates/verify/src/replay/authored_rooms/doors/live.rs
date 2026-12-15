@@ -43,9 +43,11 @@ impl Scenario {
     fn step(&self, state: &mut played::State) -> played::Outputs {
         state
             .step(
-                &self.input,
-                &passing(),
-                &self.hud,
+                played::Frame {
+                    inputs: &self.input,
+                    passing: &passing(),
+                    hud: &self.hud,
+                },
                 &self.content,
                 &self.rules,
             )
