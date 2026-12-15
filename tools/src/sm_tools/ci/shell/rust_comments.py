@@ -4,7 +4,7 @@ from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from re import MULTILINE
 from typing import Final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from checks.base.comments import ParseStatus
 from checks.base.exceptions import COMMENT, EXCEPTIONS, Issue
@@ -26,7 +26,12 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Node
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
-lazy from std.collections import OrderedSet
+lazy from std.collections import (
+    Membership,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.repository.core import rust
 from sm_tools.shell.git import git
@@ -56,7 +61,7 @@ BOOL_FIXTURES: Final = (
 )
 
 
-def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
+def permitted_marker_lines(path: Path, source: Source) -> OrderedSet[int]:
     if not path.is_relative_to(CLEAN):
         return FrozenOrderedSet()
     crate, *_ = path.relative_to(CLEAN).parts
@@ -83,7 +88,7 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
 
 
 def source_issues(
-    file: str, *, source: Source, marker_files: Container[str]
+    file: str, *, source: Source, marker_files: Membership[str]
 ) -> Iterator[Issue]:
     markers = (
         permitted_marker_lines(Path(file), source)
@@ -113,7 +118,7 @@ def source_issues(
     )
 
 
-def fixture_count_issues(found: Sequence[Finding]) -> Iterator[Issue]:
+def fixture_count_issues(found: ReadableSequence[Finding]) -> Iterator[Issue]:
     fixture_paths = FrozenList(
         finding.path.as_posix()
         for finding in found
@@ -150,7 +155,7 @@ def guarded_bools(arguments: Node) -> bool:
     )
 
 
-def guarded_group(group: Sequence[Node]) -> bool:
+def guarded_group(group: ReadableSequence[Node]) -> bool:
     match FrozenList(token for token in group if not token.is_extra):
         case [keyword, nested]:
             return (
@@ -208,7 +213,7 @@ def lint_entry_issues(entry: ExceptionEntry) -> Iterator[Issue]:
 
 
 def lint_count_issues(
-    sources: Mapping[str, Source], *, exceptions: Exceptions
+    sources: ReadableMapping[str, Source], *, exceptions: Exceptions
 ) -> Iterator[Issue]:
     entries = FrozenList(
         entry for entry in exceptions.entries if entry.rule == EXCESSIVE_BOOLS
@@ -247,7 +252,7 @@ def lint_count_issues(
 def main(
     *,
     markers: OrderedSet[str] | None = None,
-    fixtures: Sequence[str] | None = None,
+    fixtures: ReadableSequence[str] | None = None,
 ) -> int:
     marker_files = markers if markers is not None else MARKER_FILES
     fixture_globs = fixtures if fixtures is not None else FIXTURES

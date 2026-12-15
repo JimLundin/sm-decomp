@@ -1,5 +1,6 @@
 from typing import Final
-lazy from collections.abc import Sequence
+
+lazy from std.collections import ReadableSequence
 
 GAME: Final = "crates/game/src/"
 
@@ -11,5 +12,5 @@ def quoted(text: str) -> str:
     return f'"{escaped}"'
 
 
-def report(findings: Sequence[str]) -> tuple[str, int]:
+def report(findings: ReadableSequence[str]) -> tuple[str, int]:
     return "".join(f"{finding}\n" for finding in findings), int(bool(findings))

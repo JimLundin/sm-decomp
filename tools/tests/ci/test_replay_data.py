@@ -10,19 +10,21 @@ from re import search
 from sys import executable
 from tarfile import TarInfo
 from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator
 
 import pytest
 from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok
+lazy from std.collections import ReadableMapping, ReadableSequence
 
 from sm_tools.ci.core.replay_data import (
     CACHE_FORMAT,
     INSTALLED,
     ROM_CIPHER,
     ROW_INDEX,
+    ManifestDigest,
     Pins,
     encrypting,
 )
@@ -56,7 +58,7 @@ class Layout:
         [asset] = out.iterdir()
         return asset
 
-    def encrypted(self, members: Sequence[TarInfo]) -> Path:
+    def encrypted(self, members: ReadableSequence[TarInfo]) -> Path:
         plain = self.root / "plain.tar.xz"
         with (
             lzma.open(plain, "wb") as xz,
@@ -77,8 +79,8 @@ class Layout:
         pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
         fetch(self.rom, self.destination, local=asset, sealed=sealed, pins=pins)
 
-    def installs(self) -> FrozenList[Path]:
-        return FrozenList(
+    def installs(self) -> Iterator[Path]:
+        return (
             path
             for path in self.destination.parent.iterdir()
             if path.is_dir() and not path.is_symlink()
@@ -108,7 +110,7 @@ rom, destination, asset, sealed, rom_pin, asset_pin = argv[1:]
 class Fetch:
     pins: Pins | None = None
     sealed: Path | None = None
-    variables: Mapping[str, str] | None = None
+    variables: FrozenOrderedDict[str, str] | None = None
     before: str = ""
 
 
@@ -161,7 +163,7 @@ def test_good_asset_installs_its_trees(tmp_path: Path) -> None:
     assert (installed / "cache/nested/file.txt").read_text() == "a record"
     assert (installed / "native/nested/file.txt").read_text() == "a fixture"
     assert installed.is_symlink()
-    assert files.installs() == (installed.resolve(),)
+    assert FrozenList(files.installs()) == (installed.resolve(),)
 
 
 @pytest.mark.parametrize(
@@ -182,7 +184,7 @@ def test_verified_inputs_reject_a_changed_install(
     pins = Pins(
         rom=PINS.rom,
         asset=replay_data.sha256(asset),
-        files=replay_data.sha256(manifest),
+        files=ManifestDigest(replay_data.sha256(manifest)),
     )
     assert replay_data.verified_inputs(installed, pins) is None
 
@@ -229,7 +231,11 @@ def test_pack_reports_the_canonical_manifest_pin(
     )
     digest = reported.get("files")
     assert digest is not None
-    pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset), files=digest)
+    pins = Pins(
+        rom=PINS.rom,
+        asset=replay_data.sha256(asset),
+        files=ManifestDigest(digest),
+    )
     fetch(files.rom, files.destination, local=asset, sealed=None, pins=pins)
     assert replay_data.verified_inputs(files.destination, pins) is None
 
@@ -300,7 +306,7 @@ def test_unsafe_members_are_refused(tmp_path: Path) -> None:
         with pytest.raises(SystemExit):
             files.fetch(asset)
         assert not files.destination.exists()
-        assert not files.installs()
+        assert not FrozenList(files.installs())
 
 
 def test_failed_extract_leaves_no_destination(tmp_path: Path) -> None:
@@ -314,7 +320,7 @@ def test_failed_extract_leaves_no_destination(tmp_path: Path) -> None:
     with pytest.raises(NotADirectoryError):
         files.fetch(asset)
     assert not files.destination.exists()
-    assert not files.installs()
+    assert not FrozenList(files.installs())
 
 
 def test_check_reads_the_install_through_the_symlink(tmp_path: Path) -> None:
@@ -348,7 +354,7 @@ addaudithook(observe)
     assert (old / "cache/nested/file.txt").read_text() == "a record"
     files.fetch(files.packed("a third record"))
     assert not old.exists()
-    assert len(files.installs()) == 2
+    assert len(FrozenList(files.installs())) == 2
 
 
 def test_two_fetches_at_once_both_end_with_a_valid_install(
@@ -526,7 +532,7 @@ def test_an_asset_in_another_cache_format_is_not_installed(
     installed = files.destination.resolve()
     with pytest.raises(SystemExit):
         files.fetch(files.packed("an old record", "# an old cache format"))
-    assert files.installs() == (installed,)
+    assert FrozenList(files.installs()) == (installed,)
 
 
 def test_the_cache_format_pin_is_the_record_cache_format() -> None:
@@ -583,7 +589,7 @@ def read_install(
     pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
     install = files.destination.resolve()
 
-    def command(environment: Mapping[str, str]) -> int:
+    def command(environment: ReadableMapping[str, str]) -> int:
         started.put(None)
         released.get(timeout=5)
         assert environment.get("SM_ROM") == str(install / "sm.smc")
@@ -625,7 +631,7 @@ def test_the_runner_refuses_a_stale_install_without_running(
     files = layout(tmp_path)
     files.fetch(files.packed())
 
-    def command(_environment: Mapping[str, str]) -> int:
+    def command(_environment: ReadableMapping[str, str]) -> int:
         message = "the runner ran its command"
         raise AssertionError(message)
 

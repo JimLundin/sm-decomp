@@ -1,29 +1,27 @@
-from typing import Annotated, Final, NamedTuple, final
-lazy from collections.abc import Mapping, Sequence
+from typing import Annotated, Final, final
 
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.record import record
 from std.result import Ok
+lazy from std.collections import ReadableMapping
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
 from sm_tools.repository.core.data import Admitted
-from sm_tools.repository.core.files import Counts, Repository, tagged
+from sm_tools.repository.core.files import (
+    Counts,
+    GitRevision,
+    Repository,
+    tagged,
+)
 from sm_tools.repository.core.progress import by_tag, owned
 from sm_tools.shell import decoding
 
-
-@final
-class File(NamedTuple):
-    language: str
-    lines: int
-    code: int
-    comments: int
-    blanks: int
+type File = tuple[str, int, int, int, int]
 
 
-type Directory = Mapping[str, Mapping[str, File] | File]
+type Directory = FrozenOrderedDict[str, FrozenOrderedDict[str, File] | File]
 FIELDS: Final = FrozenList(("language", "lines", "code", "comments", "blanks"))
 
 
@@ -31,22 +29,27 @@ FIELDS: Final = FrozenList(("language", "lines", "code", "comments", "blanks"))
 @record
 class Report:
     revision: str
-    file_fields: Annotated[Sequence[str], Field(alias="fileFields")]
-    tree: Mapping[str, Directory | File]
+    file_fields: Annotated[FrozenList[str], Field(alias="fileFields")]
+    tree: FrozenOrderedDict[str, Directory | File]
 
 
 def decoded(encoded: str) -> Report:
     return decoding.decoded(decoded_json(encoded, Report), "report")
 
 
-def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:
+def tree(measurements: ReadableMapping[str, tuple[str, Counts]]) -> str:
     paths = (*measurements, "uncounted")
     built = embedded_tree(
         Repository(
-            files=tagged(
-                paths, measurements=measurements, packages=(), test_targets=()
+            files=FrozenOrderedDict(
+                tagged(
+                    paths,
+                    measurements=measurements,
+                    packages=(),
+                    test_targets=(),
+                )
             ),
-            revision="abc",
+            revision=GitRevision("abc"),
             packages=FrozenList(),
         )
     )

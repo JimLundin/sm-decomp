@@ -1,6 +1,7 @@
 import sys
-from typing import Final
-lazy from collections.abc import Sequence
+from typing import Final, Protocol
+
+from std.collections import FrozenList, ReadableMapping, ReadableSequence
 
 lazy from sm_tools.ci.shell import (
     content,
@@ -17,8 +18,25 @@ USAGE: Final = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW 
            | content"""
 
 
-def dispatch(arguments: Sequence[str]) -> int:
-    match arguments:
+class Command(Protocol):
+    def __call__(
+        self,
+        args: ReadableSequence[str],
+        /,
+        *,
+        environment: ReadableMapping[str, str],
+    ) -> int: ...
+
+
+def supplied(command: Command, args: ReadableSequence[str]) -> int:
+    def invoke(environment: ReadableMapping[str, str]) -> int:
+        return command(args, environment=environment)
+
+    return replay_data.supplied(invoke)
+
+
+def dispatch(arguments: ReadableSequence[str]) -> int:
+    match FrozenList(arguments):
         case ["baseline", *args]:
             command = replay_selection.baseline
         case ["case", *args] if "--raw" in args:
@@ -41,9 +59,8 @@ def dispatch(arguments: Sequence[str]) -> int:
         case _:
             _ = sys.stderr.write(f"{USAGE}\n")
             return 2
-    return replay_data.supplied(
-        lambda environment: command(args, environment=environment)
-    )
+
+    return supplied(command, args)
 
 
 def main() -> int:

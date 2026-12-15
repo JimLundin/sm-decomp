@@ -2,9 +2,9 @@ import sys
 from pathlib import Path
 from random import SystemRandom
 from typing import Final
-lazy from collections.abc import Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableSequence
+from std.result import Err, catching
 
 from sm_tools.cleanroom.core.confine import Role
 from sm_tools.cleanroom.core.lexicon import Plain, lines
@@ -12,7 +12,6 @@ from sm_tools.cleanroom.core.scan import report, scan
 from sm_tools.cleanroom.shell.launch import launch
 from sm_tools.cleanroom.shell.rules import (
     LEXICON,
-    UnreadableError,
     check,
     files,
     load_lexicon,
@@ -40,7 +39,7 @@ def add_routes(plain: Plain, routes: str) -> None:
     plain.routed(FrozenList(line.lower() for line in lines(routes) if line))
 
 
-def bank_logs(plain: Plain, logs: Sequence[str]) -> None:
+def bank_logs(plain: Plain, logs: ReadableSequence[str]) -> None:
     for directory in logs:
         for log in sorted(files(Path(directory))):
             if log.suffix == ".txt":
@@ -55,7 +54,9 @@ def observe_sources(plain: Plain) -> None:
         plain.observer_rust(FrozenList(token.text for token in tokens))
 
 
-def build_lexicon(logs: Sequence[str], *, routes: Path, salt: str) -> str:
+def build_lexicon(
+    logs: ReadableSequence[str], *, routes: Path, salt: str
+) -> str:
     plain = Plain()
     bank_logs(plain, logs)
     observe_sources(plain)
@@ -75,7 +76,7 @@ def run_check(root: Path) -> tuple[str, bool]:
     return f"{listed}rules: {len(found)} findings\n", bool(found)
 
 
-def run_scan(lexicon: Path, paths: Sequence[str]) -> tuple[str, bool]:
+def run_scan(lexicon: Path, paths: ReadableSequence[str]) -> tuple[str, bool]:
     vocabulary = load_lexicon(lexicon)
     found = FrozenList(
         finding
@@ -89,7 +90,9 @@ def run_scan(lexicon: Path, paths: Sequence[str]) -> tuple[str, bool]:
     return report(found), bool(found)
 
 
-def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
+def run(
+    args: ReadableSequence[str], *, salt: str | None = None
+) -> tuple[str, bool]:
     match args:
         case ["launch", role, branch, path, base, brief]:
             return launch(
@@ -126,11 +129,11 @@ def main() -> int:
     if args in {("--help",), ("-h",)}:
         _ = sys.stdout.write(f"{USAGE}\n")
         return 0
-    try:
-        output, failed = run(args)
-    except (OSError, ValueError, UnreadableError) as error:
-        _ = sys.stderr.write(f"{error}\n")
+    found = catching(OSError, ValueError)(run)(args)
+    if isinstance(found, Err):
+        _ = sys.stderr.write(f"{found.error}\n")
         return 2
+    output, failed = found.value
     _ = sys.stdout.write(output)
     return int(failed)
 

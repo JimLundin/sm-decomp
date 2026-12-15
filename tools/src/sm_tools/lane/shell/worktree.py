@@ -5,24 +5,24 @@ import time
 from contextlib import suppress
 from fcntl import LOCK_EX, flock
 from functools import partial
-from itertools import groupby
+from itertools import groupby, islice
 from os import link, stat_result, utime, walk
 from pathlib import Path
 from shutil import copy2, copytree, disk_usage, rmtree
-from subprocess import CalledProcessError, TimeoutExpired
+from subprocess import CalledProcessError, CompletedProcess, TimeoutExpired
 from tempfile import mkdtemp
 from typing import Final, final
-lazy from collections.abc import (
-    Iterable,
-    Iterator,
-    Mapping,
-    Sequence,
-)
+lazy from collections.abc import Iterable, Iterator
 
 from checks.runtime import process
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-from std.result import Err, Ok, each, partitioned
+from std.result import Err, Ok, catching, each, partitioned
+lazy from std.collections import (
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 lazy from std.result import Result
 
 from sm_tools.ci.core.steps import checks_command
@@ -87,9 +87,10 @@ def complain(text: str) -> None:
 
 def link_debug(seed: Path, *, target: Path) -> bool:
     built = seed / "target/debug"
-    try:
-        _ = copytree(built, target / "debug", symlinks=True, copy_function=link)
-    except OSError:
+    copied = catching(OSError)(copytree)(
+        built, target / "debug", symlinks=True, copy_function=link
+    )
+    if isinstance(copied, Err):
         rmtree(target / "debug", ignore_errors=True)
         return False
     for source in built.rglob("*"):
@@ -125,7 +126,7 @@ def file_stats(target: Path) -> Iterator[stat_result]:
                 yield (Path(folder) / name).lstat()
 
 
-def counted[T](keys: Iterable[T]) -> FrozenOrderedDict[T, int]:
+def counted[T](keys: Iterable[T]) -> OrderedMapping[T, int]:
     return FrozenOrderedDict(
         (key, sum(1 for _ in group)) for key, group in groupby(keys)
     )
@@ -156,7 +157,7 @@ def target_sizes(target: Path) -> tuple[int, int]:
     )
 
 
-def uncommitted(path: Path) -> FrozenList[str]:
+def uncommitted(path: Path) -> Iterator[str]:
     status = git(
         str(path),
         "--no-optional-locks",
@@ -167,9 +168,7 @@ def uncommitted(path: Path) -> FrozenList[str]:
     if status.returncode:
         message = f"git status in {path}: {status.stderr.strip()}"
         raise LandingError(message)
-    return FrozenList(
-        line[3:] for line in status.stdout.splitlines() if line[3:]
-    )
+    return (line[3:] for line in status.stdout.splitlines() if line[3:])
 
 
 def unpushed(path: Path, *, checkout: Checkout) -> int:
@@ -189,13 +188,13 @@ def unpushed(path: Path, *, checkout: Checkout) -> int:
 
 
 def modified(path: Path) -> float | None:
-    try:
-        return path.lstat().st_mtime
-    except OSError:
-        return None
+    found = catching(OSError)(path.lstat)()
+    return found.value.st_mtime if isinstance(found, Ok) else None
 
 
-def last_activity(path: Path, *, changed: Sequence[str]) -> float | None:
+def last_activity(
+    path: Path, *, changed: ReadableSequence[str]
+) -> float | None:
     committed = git(str(path), "log", "-1", "--format=%ct").stdout.strip()
     times = FrozenList((
         *((float(committed),) if committed.isdigit() else ()),
@@ -232,13 +231,12 @@ def landed(checkout: Checkout, *, repo: Path) -> bool:
             f"refs/heads/{checkout.branch}",
         ).stdout.split()
         *_, base = created or ("origin/main",)
-        try:
-            mine = identity(repo, revisions=f"{base}..{checkout.branch}")
-            return bool(mine) and mine <= identity(
-                repo, revisions=f"{base}..origin/main"
-            )
-        except LandingError:
+        commits = catching(LandingError)(identity)
+        mine = commits(repo, revisions=f"{base}..{checkout.branch}")
+        if isinstance(mine, Err) or not mine.value:
             return False
+        main = commits(repo, revisions=f"{base}..origin/main")
+        return isinstance(main, Ok) and mine.value <= main.value
     return head_on_main(checkout, repo=repo)
 
 
@@ -254,16 +252,19 @@ def issues_path(path: Path) -> Path:
     return Path(found) / ISSUES_FILE
 
 
+@catching(OSError)
+def read_issues(path: Path) -> FrozenList[int]:
+    return FrozenList(recorded(issues_path(path).read_text("utf-8")))
+
+
 def lane_issues(path: Path) -> FrozenList[int]:
-    try:
-        return recorded(issues_path(path).read_text("utf-8"))
-    except OSError:
-        return FrozenList()
+    issues = read_issues(path)
+    return issues.value if isinstance(issues, Ok) else FrozenList()
 
 
 def lane_of(checkout: Checkout, *, repo: Path) -> Lane:
-    path = Path(checkout.path)
-    changed = uncommitted(path)
+    path = checkout.path
+    changed = FrozenList(uncommitted(path))
     return Lane(
         checkout=checkout,
         landed=landed(checkout, repo=repo),
@@ -274,14 +275,14 @@ def lane_of(checkout: Checkout, *, repo: Path) -> Lane:
     )
 
 
-def worktrees(repo: Path) -> FrozenList[Checkout]:
+def worktrees(repo: Path) -> Iterator[Checkout]:
     listed = git(str(repo), "worktree", "list", "--porcelain", "-z")
     listed.check_returncode()
     return checkouts(listed.stdout)
 
 
 def is_lane(checkout: Checkout, *, seed: Path) -> bool:
-    path = Path(checkout.path)
+    path = checkout.path
     return (
         path.is_dir()
         and path.resolve() != seed
@@ -289,17 +290,17 @@ def is_lane(checkout: Checkout, *, seed: Path) -> bool:
     )
 
 
-def lane_checkouts(repo: Path, *, seed: Path) -> FrozenList[Checkout]:
+def lane_checkouts(repo: Path, *, seed: Path) -> Iterator[Checkout]:
     resolved = seed.resolve()
-    return FrozenList(
+    return (
         checkout
-        for checkout in worktrees(repo)[1:]
+        for checkout in islice(worktrees(repo), 1, None)
         if is_lane(checkout, seed=resolved)
     )
 
 
-def lanes(repo: Path, *, seed: Path) -> FrozenList[Lane]:
-    return FrozenList(
+def lanes(repo: Path, *, seed: Path) -> Iterator[Lane]:
+    return (
         lane_of(checkout, repo=repo)
         for checkout in lane_checkouts(repo, seed=seed)
     )
@@ -329,8 +330,8 @@ def origin_branch_gone(repo: Path, *, branch: str | None) -> bool:
 def prune_blocker(
     checkout: Checkout, *, repo: Path, on_main: bool
 ) -> str | None:
-    path = Path(checkout.path)
-    if uncommitted(path):
+    path = checkout.path
+    if next(uncommitted(path), None) is not None:
         return "it has uncommitted changes"
     if not on_main and not origin_branch_gone(repo, branch=checkout.branch):
         return "it has not landed"
@@ -338,7 +339,7 @@ def prune_blocker(
 
 
 def target_of(checkout: Checkout) -> Path | None:
-    target = Path(checkout.path) / "target"
+    target = checkout.path / "target"
     return target if not target.is_symlink() and target.is_dir() else None
 
 
@@ -355,7 +356,7 @@ def build_usage(checkout: Checkout, *, repo: Path, lane: bool) -> BuildUsage:
         )
     size, unique = target_sizes(target)
     if lane and prune_blocker(checkout, repo=repo, on_main=on_main) is None:
-        with gate_available(Path(checkout.path), create=False) as available:
+        with gate_available(checkout.path, create=False) as available:
             if available:
                 return BuildUsage(
                     checkout=checkout,
@@ -394,7 +395,7 @@ def free_bytes(path: Path) -> int:
 
 
 def inspected(
-    targets: Sequence[Checkout], *, repo: Path
+    targets: ReadableSequence[Checkout], *, repo: Path
 ) -> Iterator[BuildUsage]:
     for checkout in targets:
         with suppress(OSError, CalledProcessError, LandingError):
@@ -437,9 +438,10 @@ def capped(path: Path, *, repo: Path, resources: BuildResources) -> str | None:
 
 
 def prune(repo: Path, *, seed: Path, dry_run: bool) -> int:
+    checkouts = FrozenList(lane_checkouts(repo, seed=seed))
     for checkout, target in (
         (checkout, target)
-        for checkout in lane_checkouts(repo, seed=seed)
+        for checkout in checkouts
         if (target := target_of(checkout)) is not None
     ):
         prune_target(
@@ -455,7 +457,7 @@ def prune_target(
     if blocker := prune_blocker(checkout, repo=repo, on_main=on_main):
         say(f"kept {target}: {blocker}")
         return
-    with gate_available(Path(checkout.path), create=not dry_run) as available:
+    with gate_available(checkout.path, create=not dry_run) as available:
         if not available:
             say(f"kept {target}: a gate holds its lock")
         elif target_of(checkout) is not None:
@@ -469,7 +471,7 @@ def prune_target(
 def removed(
     checkout: Checkout, *, target: Path, repo: Path, seed: Path, on_main: bool
 ) -> bool:
-    path = Path(checkout.path)
+    path = checkout.path
     head = git(str(path), "rev-parse", "HEAD")
     head.check_returncode()
     if head.stdout.strip() != checkout.head:
@@ -487,7 +489,7 @@ def removed(
 def status(repo: Path, *, seed: Path) -> int:
     now = time.time()
     check_in = limit("SM_LANE_CHECK_IN", default=CHECK_IN)
-    for lane in lanes(repo, seed=seed):
+    for lane in FrozenList(lanes(repo, seed=seed)):
         say(status_row(lane, now=now, check_in=check_in))
     return 0
 
@@ -507,14 +509,17 @@ def add(
         )
 
 
-def tracked(root: Path, *arguments: str) -> FrozenList[str]:
+def tracked(root: Path, *arguments: str) -> Iterator[str]:
     done = git(str(root), *arguments[:1], "-z", *arguments[1:])
     done.check_returncode()
-    return FrozenList(name for name in done.stdout.split("\0") if name)
+    return (name for name in done.stdout.split("\0") if name)
 
 
 def date_sources(
-    root: Path, names: Sequence[str], *, date: tuple[int, int] | None = None
+    root: Path,
+    names: Iterable[str],
+    *,
+    date: tuple[int, int] | None = None,
 ) -> None:
     for name in names:
         with suppress(FileNotFoundError):
@@ -522,7 +527,9 @@ def date_sources(
 
 
 def date_since(root: Path, seed: str) -> str:
-    changed = tracked(root, "diff", "--name-only", seed, "HEAD", "--")
+    changed = FrozenList(
+        tracked(root, "diff", "--name-only", seed, "HEAD", "--")
+    )
     sources = tracked(root, "ls-files")
     config = next(filter(configures_build, changed), None)
     if config is not None:
@@ -614,19 +621,18 @@ def fetch_standards(rev: str, *, place: Path) -> None:
         if git(str(building), *arguments).returncode != 0:
             rmtree(building)
             return
-    try:
-        _ = building.rename(place)
-    except OSError:
+    moved = catching(OSError)(building.rename)(place)
+    if isinstance(moved, Err):
         rmtree(building)
 
 
 def standards(top: Path) -> Path | None:
     config = top / "tools/pyproject.toml"
-    try:
-        revision = standards_revision(config)
-    except (OSError, RepositoryDataError) as error:
-        say(f"could not read the standards pin: {error}")
+    pinned = catching(OSError, RepositoryDataError)(standards_revision)(config)
+    if isinstance(pinned, Err):
+        say(f"could not read the standards pin: {pinned.error}")
         return None
+    revision = pinned.value
     chosen = os.environ.get(STANDARDS)
     place = Path(chosen) if chosen else scratch() / "sm-standards" / revision
     if not chosen and not place.exists():
@@ -647,14 +653,15 @@ def show_standards(top: Path) -> int:
     return 0
 
 
-def home_environment() -> Mapping[str, str] | None:
+def home_environment() -> ReadableMapping[str, str] | None:
     if os.environ.get("GH_TOKEN"):
         return None
-    try:
-        done = timed(GH, "auth", "token", timeout=GH_SECONDS)
-    except OSError, TimeoutExpired:
+    auth = catching(OSError, TimeoutExpired)(timed)(
+        GH, "auth", "token", timeout=GH_SECONDS
+    )
+    if isinstance(auth, Err):
         return None
-    token = done.stdout.strip()
+    token = auth.value.stdout.strip()
     return (
         FrozenOrderedDict.of({**os.environ, "GH_TOKEN": token})
         if token
@@ -662,24 +669,35 @@ def home_environment() -> Mapping[str, str] | None:
     )
 
 
-def home(
-    command: Sequence[str],
+@catching(OSError, TimeoutExpired)
+def run_home(
+    command: ReadableSequence[str],
     *,
-    environment: Mapping[str, str] | None,
+    environment: ReadableMapping[str, str] | None,
+    timeout: float,
+) -> CompletedProcess[str]:
+    return timed(
+        *command,
+        cwd=Path.home() / "projects",
+        env=environment,
+        timeout=timeout,
+    )
+
+
+def home(
+    command: ReadableSequence[str],
+    *,
+    environment: ReadableMapping[str, str] | None,
     timeout: float = GH_SECONDS,
 ) -> Result[None, str]:
     named = " ".join(command[:3])
-    try:
-        done = timed(
-            *command,
-            cwd=Path.home() / "projects",
-            env=environment,
-            timeout=timeout,
-        )
-    except TimeoutExpired:
-        return Err(f"{named} timed out after {timeout:g} s")
-    except OSError as error:
+    completed = run_home(command, environment=environment, timeout=timeout)
+    if isinstance(completed, Err):
+        error = completed.error
+        if isinstance(error, TimeoutExpired):
+            return Err(f"{named} timed out after {timeout:g} s")
         return Err(f"{named} could not start: {error}")
+    done = completed.value
     if done.returncode:
         said = done.stderr + done.stdout
         return Err(f"{named}: {' '.join(said.split())}")
@@ -687,7 +705,7 @@ def home(
 
 
 def claim(
-    number: int, environment: Mapping[str, str] | None
+    number: int, environment: ReadableMapping[str, str] | None
 ) -> Result[int, str]:
     match ran := each(partial(home, environment=environment))(
         claim_commands(number)
@@ -700,7 +718,7 @@ def claim(
             return Err(ran.error)
 
 
-def claim_all(issues: Sequence[int]) -> bool:
+def claim_all(issues: ReadableSequence[int]) -> bool:
     environment = home_environment()
     claims = FrozenList(claim(number, environment) for number in issues)
     return not partitioned(claims).errors
@@ -714,7 +732,7 @@ def seed_dir() -> Path:
 
 
 def add_lane(
-    branch: str, *, path: Path, base: str, issues: Sequence[int]
+    branch: str, *, path: Path, base: str, issues: ReadableSequence[int]
 ) -> int:
     repo = Path.cwd()
     resources = build_resources()
@@ -735,7 +753,7 @@ def add_lane(
     return 0
 
 
-def run(arguments: Sequence[str]) -> int:
+def run(arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
         case ("add", branch, path, base, *flags) if (
             issues := claims_of(flags)

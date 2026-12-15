@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import OrderedSet
 
 from sm_tools.ci.core.mechanisms import CRATES, LIST, SPECS, findings, is_spec
 from sm_tools.repository.core.rust import top_level_modules
@@ -12,7 +13,7 @@ LIB: Final = Path("src/lib.rs")
 TESTS: Final = "tests"
 
 
-def declared(root: Path) -> FrozenOrderedSet[str]:
+def declared(root: Path) -> OrderedSet[str]:
     return FrozenOrderedSet(
         f"{crate}::{name}"
         for crate in CRATES

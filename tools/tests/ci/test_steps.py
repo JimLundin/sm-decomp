@@ -3,13 +3,14 @@ from os import environ, pathsep
 from pathlib import Path
 from sys import executable
 from typing import Final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable
 
 import pytest
 from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import ReadableMapping, ReadableSequence
 
-from sm_tools.ci.core.replay_data import INSTALLED, Pins, stamp
+from sm_tools.ci.core.replay_data import INSTALLED, ManifestDigest, Pins, stamp
 from sm_tools.ci.core.steps import (
     GUARDS,
     REPLAY,
@@ -87,7 +88,7 @@ UNPROVEN: Final = (
     )),
 )
 def test_verify_requires_complete_results_from_both_parts(
-    records: Sequence[str], status: int, expected: int | None
+    records: ReadableSequence[str], status: int, expected: int | None
 ) -> None:
     assert (
         missing_checks(FrozenList(map(unit_of, records)), status=status)
@@ -96,7 +97,7 @@ def test_verify_requires_complete_results_from_both_parts(
 
 
 def command(
-    root: Path, instruction: str, variables: Mapping[str, str]
+    root: Path, instruction: str, variables: ReadableMapping[str, str]
 ) -> ProcessResult:
     return run(
         executable,
@@ -249,7 +250,9 @@ def toy_install(install: Path) -> Pins:
     _ = rom.write_bytes(b"fixture ROM")
     manifest = install / FILE_DIGESTS
     _ = manifest.write_text(file_digests(install), encoding="utf-8")
-    pins = Pins(rom=sha256(rom), asset="f" * 64, files=sha256(manifest))
+    pins = Pins(
+        rom=sha256(rom), asset="f" * 64, files=ManifestDigest(sha256(manifest))
+    )
     _ = (install / INSTALLED).write_text(stamp(pins), encoding="utf-8")
     return pins
 

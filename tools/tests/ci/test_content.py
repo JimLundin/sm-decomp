@@ -25,6 +25,10 @@ exit {status}
     return cargo
 
 
+def ignore_log(_message: str) -> None:
+    pass
+
+
 @pytest.mark.parametrize("status", FrozenList((0, 100)))
 def test_content_records_the_locked_nextest_selection(
     tmp_path: Path, status: int
@@ -42,11 +46,11 @@ def test_content_records_the_locked_nextest_selection(
         Selection(
             revision="revision",
             name="content",
-            inputs=FrozenOrderedDict(),
+            inputs=FrozenOrderedDict[str, str](),
             jobs=FrozenList((content.content_job(tmp_path, fixtures),)),
         ),
         output=output,
-        log=lambda _: None,
+        log=ignore_log,
         environment=fixtures,
     )
     logged = cargo.with_name("cargo.log").read_text(encoding="utf-8")

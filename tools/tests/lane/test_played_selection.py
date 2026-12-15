@@ -1,11 +1,11 @@
 from json import dumps
 from typing import Final, final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from std.collections import ReadableSequence
 
 from sm_tools.lane.shell.played_selection import played_jobs
 from sm_tools.shell.engine_runner import Selection, run_selection
@@ -108,7 +108,7 @@ printf "%s\\n" "PLAYED_ALONE row=row-a start=$3 held=113 stop=End"
 def run(
     root: Path,
     binary: Path,
-    selectors: Sequence[str],
+    selectors: ReadableSequence[str],
     *,
     diagnostic: bool,
 ) -> Receipt:
@@ -163,8 +163,8 @@ def run(
         Selection(
             revision="revision",
             name="played",
-            inputs=FrozenOrderedDict(),
-            jobs=jobs,
+            inputs=FrozenOrderedDict[str, str](),
+            jobs=FrozenList(jobs),
         ),
         output=output,
         log=ignore,

@@ -1,11 +1,14 @@
-from typing import Literal, final
-lazy from collections.abc import Mapping, Sequence
+from typing import Literal, NewType, final
 
+from std.collections import FrozenList
 from std.record import record
+lazy from std.collections import FrozenOrderedDict
 
 type Status = Literal[
     "pass", "difference", "unsupported", "data-failure", "checkpoint-failure"
 ]
+ReplayCaseId = NewType("ReplayCaseId", str)
+
 type Claim = Literal["behaviour", "boundary"]
 
 type Responsibility = Literal[
@@ -40,7 +43,7 @@ type Responsibility = Literal[
 @final
 @record
 class BaselineCase:
-    id: str
+    id: ReplayCaseId
     claim: Claim
     status: Status
 
@@ -48,10 +51,10 @@ class BaselineCase:
 @final
 @record
 class IndexCase:
-    id: str
+    id: ReplayCaseId
     inputs: str
-    responsibilities: Sequence[Responsibility]
-    rules: Sequence[str]
+    responsibilities: FrozenList[Responsibility]
+    rules: FrozenList[str]
 
 
 type FrameSpan = tuple[int, int]
@@ -108,8 +111,8 @@ class PlayedRun:
 class Admitted:
     kind: Literal["borrowed", "seed-held", "masked"]
     item: str
-    issues: Sequence[int] = ()
-    tags: Sequence[str] = ()
+    issues: FrozenList[int] = FrozenList()
+    tags: FrozenList[str] = FrozenList()
 
 
 @final
@@ -117,7 +120,7 @@ class Admitted:
 class ReceiptResult:
     name: str
     outcome: Literal["passed", "failed", "incomplete"]
-    receipts: Sequence[str] = ()
+    receipts: FrozenList[str] = FrozenList()
 
 
 @final
@@ -126,6 +129,6 @@ class RunnerReceipt:
     revision: str
     selection: str
     passed: bool
-    inputs: Mapping[str, str]
-    build: Sequence[ReceiptResult] = ()
-    job: Sequence[ReceiptResult] = ()
+    inputs: FrozenOrderedDict[str, str]
+    build: FrozenList[ReceiptResult] = FrozenList()
+    job: FrozenList[ReceiptResult] = FrozenList()

@@ -1,9 +1,9 @@
 import re
 from typing import Final, final
-lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import ReadableSequence
 
 USAGE: Final = """usage: oracle record-caches ROWS BUNDLE ROM CACHE [JOBS]
 
@@ -37,11 +37,11 @@ def rows_of(text: str) -> FrozenList[str]:
     return FrozenList(FrozenOrderedSet(row for row in rows if row))
 
 
-def jobs_of(arguments: Sequence[str]) -> str:
+def jobs_of(arguments: ReadableSequence[str]) -> str:
     return next(iter(arguments[JOBS_ARGUMENT:]), DEFAULT_JOBS)
 
 
-def usable_arguments(arguments: Sequence[str]) -> bool:
+def usable_arguments(arguments: ReadableSequence[str]) -> bool:
     return JOBS_ARGUMENT <= len(arguments) <= JOBS_ARGUMENT + 1
 
 
@@ -86,7 +86,9 @@ def no_lock_rows(checker: str) -> str:
     return f"cache reader returned no lock rows: {checker}"
 
 
-def lock_rows_command(checker: Sequence[str], *, lock: str) -> FrozenList[str]:
+def lock_rows_command(
+    checker: ReadableSequence[str], *, lock: str
+) -> FrozenList[str]:
     return FrozenList((*checker, lock))
 
 
@@ -99,12 +101,12 @@ class Recording:
 
 
 def cache_check_command(
-    checker: Sequence[str],
+    checker: ReadableSequence[str],
     *,
     recording: Recording,
     cache: str,
     row: str,
-    watches: Sequence[str],
+    watches: ReadableSequence[str],
 ) -> FrozenList[str]:
     return FrozenList((
         *checker,
@@ -117,7 +119,7 @@ def cache_check_command(
 
 
 def corpus_command(
-    oracle: Sequence[str],
+    oracle: ReadableSequence[str],
     *,
     recording: Recording,
     cache: str,

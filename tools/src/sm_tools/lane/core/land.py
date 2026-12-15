@@ -3,11 +3,12 @@ from itertools import accumulate
 from pathlib import PurePath
 from re import MULTILINE
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
+lazy from std.collections import OrderedMapping, ReadableSequence
 
 from sm_tools.ci.core.steps import REQUIRED, TOOLS
 
@@ -98,7 +99,7 @@ class Listed:
     path: PurePath | None
 
 
-def worktrees(listing: str) -> FrozenOrderedDict[str, PurePath]:
+def worktrees(listing: str) -> OrderedMapping[str, PurePath]:
     return FrozenOrderedDict(
         (listed.line.removeprefix(HEAD_PREFIX), listed.path)
         for listed in accumulate(
@@ -123,7 +124,7 @@ def on(cherry: str) -> bool:
 
 
 def conflict(
-    commit: str, *, lane: str, files: Sequence[str], worktree: PurePath
+    commit: str, *, lane: str, files: ReadableSequence[str], worktree: PurePath
 ) -> LandingError:
     return LandingError(
         f"CONFLICT {commit[:9]} from {lane}: {' '.join(files)}; resolve it in {worktree}, run git cherry-pick --continue, then run this again",
@@ -134,7 +135,7 @@ def conflict(
 @final
 @record
 class Proof:
-    commands: Sequence[Sequence[str]]
+    commands: FrozenList[FrozenList[str]]
 
 
 def proving(standards: str, base: str, *, dry_run: bool) -> Proof:
@@ -149,7 +150,7 @@ def proving(standards: str, base: str, *, dry_run: bool) -> Proof:
     )
 
 
-def failed_check(command: Sequence[str], status: int) -> str:
+def failed_check(command: ReadableSequence[str], status: int) -> str:
     return f"{' '.join(command)} failed with status {status}; no landing branch was pushed"
 
 
@@ -168,8 +169,8 @@ class Budget:
     lines: int
 
 
-def milestone_lines(body: str) -> FrozenList[str]:
-    return FrozenList(
+def milestone_lines(body: str) -> Iterator[str]:
+    return (
         line.removeprefix(MILESTONE).strip()
         for line in body.splitlines()
         if line.startswith(MILESTONE)
@@ -177,7 +178,7 @@ def milestone_lines(body: str) -> FrozenList[str]:
 
 
 def named_milestone(body: str) -> Result[int | None, LandingError]:
-    match milestone_lines(body):
+    match FrozenList(milestone_lines(body)):
         case ["none"]:
             return Ok(None)
         case [number] if number.isdigit():

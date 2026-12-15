@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -30,9 +31,13 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
     start = f"fn a() {{\n    {SCREEN}\n    let samus = Samus::fresh(FACING_THE_SCREEN);\n}}\n"
     known = origins(
         FrozenList((
-            Source(path="crates/verify/src/start.rs", text=start, commit=None),
             Source(
-                path="crates/import/src/doors.rs",
+                path=PurePosixPath("crates/verify/src/start.rs"),
+                text=start,
+                commit=None,
+            ),
+            Source(
+                path=PurePosixPath("crates/import/src/doors.rs"),
                 text=f"{BLOCKS}\n{DOORS}\n{STEP}\n",
                 commit="0123456789abcdef",
             ),
@@ -43,21 +48,41 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
         }),
     )
     added = FrozenList((
-        Added(path="crates/game/src/a.rs", number=7, line=SCREEN),
-        Added(path="crates/game/src/a.rs", number=8, line="}"),
         Added(
-            path="crates/game/src/a.rs",
+            path=PurePosixPath("crates/game/src/a.rs"), number=7, line=SCREEN
+        ),
+        Added(path=PurePosixPath("crates/game/src/a.rs"), number=8, line="}"),
+        Added(
+            path=PurePosixPath("crates/game/src/a.rs"),
             number=10,
             line="  let samus  = Samus::fresh(FACING_THE_SCREEN);",
         ),
-        Added(path="crates/game/src/b.rs", number=2, line=BLOCKS),
-        Added(path="crates/game/src/b.rs", number=3, line=DOORS),
-        Added(path="crates/game/src/c.rs", number=1, line=DOORS),
-        Added(path="crates/game/src/c.rs", number=2, line=STEP),
-        Added(path="crates/game/src/c/tests.rs", number=1, line=DOORS),
-        Added(path="crates/game/src/c/tests.rs", number=2, line=STEP),
-        Added(path="crates/game/src/c_tests.rs", number=1, line=DOORS),
-        Added(path="crates/game/src/c_tests.rs", number=2, line=STEP),
+        Added(
+            path=PurePosixPath("crates/game/src/b.rs"), number=2, line=BLOCKS
+        ),
+        Added(path=PurePosixPath("crates/game/src/b.rs"), number=3, line=DOORS),
+        Added(path=PurePosixPath("crates/game/src/c.rs"), number=1, line=DOORS),
+        Added(path=PurePosixPath("crates/game/src/c.rs"), number=2, line=STEP),
+        Added(
+            path=PurePosixPath("crates/game/src/c/tests.rs"),
+            number=1,
+            line=DOORS,
+        ),
+        Added(
+            path=PurePosixPath("crates/game/src/c/tests.rs"),
+            number=2,
+            line=STEP,
+        ),
+        Added(
+            path=PurePosixPath("crates/game/src/c_tests.rs"),
+            number=1,
+            line=DOORS,
+        ),
+        Added(
+            path=PurePosixPath("crates/game/src/c_tests.rs"),
+            number=2,
+            line=STEP,
+        ),
     ))
     assert FrozenList(findings(added, known=known)) == (
         f"copy: crates/game/src/a.rs:7: this is verify's code (crates/verify/src/start.rs:2); {TAIL}",

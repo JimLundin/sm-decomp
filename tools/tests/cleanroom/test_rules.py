@@ -1,11 +1,15 @@
 from shutil import copytree
 from sys import executable
 from typing import Final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedSequence,
+    ReadableSequence,
+)
 
 from sm_tools.cleanroom.core.layering import module_of
 from sm_tools.cleanroom.core.rules import Policy
@@ -23,12 +27,12 @@ MIN_FIXTURES: Final = 70
 CLEANROOM: Final = "from sm_tools.cleanroom.shell.cleanroom import main; raise SystemExit(main())"
 
 
-def tags(root: Path, policy: Policy | None = None) -> FrozenList[str]:
+def tags(root: Path, policy: Policy | None = None) -> OrderedSequence[str]:
     found = check(root, policy or load_policy(ROOT))
     return FrozenList(finding.text() for finding in found)
 
 
-def refused(found: Sequence[str], tag: str) -> bool:
+def refused(found: ReadableSequence[str], tag: str) -> bool:
     return any(f": {tag}: " in finding for finding in found)
 
 
@@ -154,7 +158,7 @@ def test_a_file_is_its_module() -> None:
     )
 
 
-def kinds(src: str) -> FrozenList[tuple[Kind, str]]:
+def kinds(src: str) -> OrderedSequence[tuple[Kind, str]]:
     return FrozenList((token.kind, token.text) for token in typed_tokens(src))
 
 

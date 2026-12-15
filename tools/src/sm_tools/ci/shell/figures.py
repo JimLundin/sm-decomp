@@ -4,13 +4,14 @@ from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import final
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable
 
 from checks.runtime.git import has_remote, repository, top
 from checks.runtime.notes import redacted
 from std.record import record
-from std.result import Err, Ok
+from std.result import Err, Ok, catching
 lazy from checks.runtime.git import Repository
+lazy from std.collections import ReadableSequence
 lazy from std.result import Result
 
 from sm_tools.ci.core.trend import FIGURES_REF, Figures, figures_line, noted
@@ -226,7 +227,12 @@ class Arguments:
     revision: str = "HEAD"
 
 
-def run(arguments: Sequence[str]) -> int:
+@catching(OSError, RepositoryDataError)
+def record_for_cli(revision: str) -> Result[str, Unrecorded]:
+    return recorded(Path.cwd(), revision)
+
+
+def run(arguments: ReadableSequence[str]) -> int:
     parsing = ArgumentParser(
         prog="figures",
         description=(
@@ -236,19 +242,15 @@ def run(arguments: Sequence[str]) -> int:
     )
     _ = parsing.add_argument("revision", nargs="?", default="HEAD")
     parsed = parsing.parse_args(arguments, namespace=Arguments())
-    try:
-        found = recorded(Path.cwd(), parsed.revision)
-    except (OSError, RepositoryDataError) as error:
-        _ = sys.stderr.write(f"{error}\n")
+    found = record_for_cli(parsed.revision)
+    if isinstance(found, Err):
+        error = found.error
+        message = error.message if isinstance(error, Unrecorded) else str(error)
+        _ = sys.stderr.write(f"{message}\n")
         return 1
-    match found:
-        case Ok(line):
-            _ = sys.stdout.write(f"{line}\n")
-            _ = sys.stdout.flush()
-            return 0
-        case _:
-            _ = sys.stderr.write(f"{found.error.message}\n")
-            return 1
+    _ = sys.stdout.write(f"{found.value}\n")
+    _ = sys.stdout.flush()
+    return 0
 
 
 def main() -> int:

@@ -1,10 +1,11 @@
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 lazy from pathlib import Path
 
-from std.collections import FrozenList
-lazy import pytest
+import pytest
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import ReadableMapping
 
-from sm_tools.oracle.core.movie_inputs import BK2_INPUT, BUTTON_BITS
+from sm_tools.oracle.core.movie_inputs import BK2_INPUT, BUTTON_BITS, LSMV_INPUT
 from sm_tools.shell import oracle
 
 
@@ -33,3 +34,38 @@ def test_import_keeps_crlf_hex_bytes(
     assert oracle.dispatch(arguments) == 0
     _ = capsys.readouterr()
     assert output.read_bytes() == b"0000\r\n0100\r\nFFF0\r\n"
+
+
+@pytest.mark.parametrize(
+    ("members", "failure"),
+    FrozenList((
+        (None, BadZipFile),
+        (FrozenOrderedDict.of({"Core.bin": ""}), ValueError),
+        (FrozenOrderedDict.of({LSMV_INPUT: "", "savestate": ""}), ValueError),
+        (FrozenOrderedDict.of({BK2_INPUT: "[Input]"}), StopIteration),
+        (FrozenOrderedDict.of({BK2_INPUT: "LogKey:#P1 B|"}), ValueError),
+    )),
+)
+def test_invalid_movie_fails_before_writing(
+    tmp_path: Path,
+    members: ReadableMapping[str, str] | None,
+    failure: type[Exception],
+) -> None:
+    movie = tmp_path / "movie"
+    if members is None:
+        _ = movie.write_text("not an archive", encoding="utf-8")
+    else:
+        with ZipFile(movie, "w") as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+    output = tmp_path / "inputs"
+    arguments = FrozenList((
+        "movie-inputs",
+        str(movie),
+        str(output),
+        "--rom",
+        str(tmp_path / "rom"),
+    ))
+    with pytest.raises(failure):
+        _ = oracle.dispatch(arguments)
+    assert not output.exists()

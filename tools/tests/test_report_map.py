@@ -1,7 +1,6 @@
 from pathlib import Path
 from sys import executable
 from typing import Annotated, Final, NotRequired, TypedDict, final
-lazy from collections.abc import Sequence
 
 import pytest
 from checks.runtime.process import run
@@ -9,6 +8,7 @@ from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from checks.runtime.process import ProcessResult
+lazy from std.collections import OrderedSequence, ReadableSequence
 
 from sm_tools.repository.shell.report import CatalogRow
 from sm_tools.shell.checkout import ROOT
@@ -22,14 +22,14 @@ class CaseViewRow(TypedDict, closed=True):
     first_compared_cut: NotRequired[int]
     declaration: CaseRow
     reviewed_requirement: FloorRow
-    declared_relevance: Sequence[RuleRow]
+    declared_relevance: FrozenList[RuleRow]
 
 
 class ReportRow(TypedDict, closed=True):
     format: Annotated[int, Field(ge=1, le=1)]
     purpose: str
     index_lock: str
-    case: Sequence[CaseViewRow]
+    case: FrozenList[CaseViewRow]
 
 
 FIRST_RULE: Final = """
@@ -140,7 +140,7 @@ def inventory(tmp_path: Path) -> Inventory:
     return Inventory(root=tmp_path, binary=binary)
 
 
-def case_ids(rows: Sequence[CaseViewRow]) -> FrozenList[str]:
+def case_ids(rows: ReadableSequence[CaseViewRow]) -> OrderedSequence[str]:
     declarations = (row.get("declaration") for row in rows)
     return FrozenList(declaration.get("id") for declaration in declarations)
 
@@ -290,7 +290,7 @@ def test_explicit_paths_resolve_from_working_directory(
     )),
 )
 def test_invalid_filters_emit_no_report(
-    inventory: Inventory, flags: Sequence[str]
+    inventory: Inventory, flags: ReadableSequence[str]
 ) -> None:
     inventory.refused(*flags)
 

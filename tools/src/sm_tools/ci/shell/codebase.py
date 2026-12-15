@@ -1,15 +1,14 @@
 import tarfile
 from argparse import ArgumentParser
-from collections import ChainMap
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Final, final
-lazy from collections.abc import Sequence
 
 from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
+lazy from std.collections import OrderedSequence, ReadableSequence
 
 from sm_tools.ci.core.codebase import (
     admitted_markdown,
@@ -43,7 +42,7 @@ class Arguments:
     receipts: Path | None = None
 
 
-def read_receipts(folder: Path | None) -> FrozenList[RunnerReceipt]:
+def read_receipts(folder: Path | None) -> OrderedSequence[RunnerReceipt]:
     if folder is None:
         return FrozenList()
     return FrozenList(
@@ -52,7 +51,7 @@ def read_receipts(folder: Path | None) -> FrozenList[RunnerReceipt]:
 
 
 def sections(
-    source: Path, receipts: Path | None, *, trend: Sequence[Point]
+    source: Path, receipts: Path | None, *, trend: ReadableSequence[Point]
 ) -> str:
     progress = read_progress(source)
     admitted = read_admitted(source)
@@ -105,7 +104,7 @@ def rendered(markdown: str) -> str:
     if not isinstance(html, RendererHTML):
         message = "Markdown renderer is not configured for HTML"
         raise TypeError(message)
-    environment = ChainMap[str, object]()
+    environment = dict[str, object]()
     return html.render(
         renderer.parse(markdown, environment), renderer.options, environment
     )
@@ -128,7 +127,7 @@ def written(destination: Path, markdown: str, *, tree: str) -> None:
     )
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: ReadableSequence[str] | None = None) -> int:
     parser = ArgumentParser(
         description="Count the files at HEAD and render the codebase report."
     )

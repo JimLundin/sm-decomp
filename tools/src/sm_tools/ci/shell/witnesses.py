@@ -7,11 +7,12 @@ from pathlib import Path
 from subprocess import CalledProcessError, CompletedProcess
 from threading import Event
 from typing import Final, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
-from std.result import Ok
+from std.result import Err, Ok, catching
+lazy from std.collections import ReadableMapping, ReadableSequence
 
 from sm_tools.ci.core.witnesses import (
     DESCRIPTION,
@@ -31,6 +32,7 @@ from sm_tools.ci.core.witnesses import (
 from sm_tools.core.engine_runner import (
     BuildContext,
     BuildRequest,
+    CargoPackageId,
     CargoTarget,
     Outcome,
     Receipt,
@@ -69,7 +71,7 @@ def witness_names(path: Path) -> FrozenList[str]:
 
 
 def libtest(
-    binary: Path, cwd: Path, *args: str, environment: Mapping[str, str]
+    binary: Path, cwd: Path, *args: str, environment: ReadableMapping[str, str]
 ) -> CompletedProcess[bytes]:
     return process.output(str(binary), *args, cwd=str(cwd), env=environment)
 
@@ -89,13 +91,24 @@ class WitnessResult:
     lines: FrozenList[str] = FrozenList()
 
 
+def ignore_missing() -> None:
+    return None
+
+
 @final
-@record
 class Witnesses:
-    target: str
-    log: Callable[[str], None]
-    environment: Mapping[str, str]
-    on_missing: Callable[[], None] = lambda: None
+    def __init__(
+        self,
+        *,
+        target: str,
+        log: Callable[[str], None],
+        environment: ReadableMapping[str, str],
+        on_missing: Callable[[], None] = ignore_missing,
+    ) -> None:
+        self.target = target
+        self.log = log
+        self.environment = environment
+        self.on_missing = on_missing
 
     def discover(self, binary: Path, verify: Path) -> FrozenOrderedSet[str]:
         listing = libtest(
@@ -112,41 +125,53 @@ class Witnesses:
             return found.value
         raise ValueError(found.error)
 
+    @catching(OSError, ValueError)
+    def complete_one(
+        self, name: str, *, binary: Path, verify: Path
+    ) -> Completion:
+        finished = libtest(
+            binary,
+            verify,
+            *single_test(name, inclusion(selected=bool(self.target))),
+            environment=self.environment,
+        )
+        return witness_completion(
+            name,
+            finished.returncode,
+            stdout=finished.stdout.decode("utf-8", errors="replace"),
+        )
+
     def run_one(
         self, name: str, *, binary: Path, verify: Path
     ) -> WitnessResult:
-        try:
-            finished = libtest(
-                binary,
-                verify,
-                *single_test(name, inclusion(selected=bool(self.target))),
-                environment=self.environment,
-            )
-            done = witness_completion(
-                name,
-                finished.returncode,
-                stdout=finished.stdout.decode("utf-8", errors="replace"),
-            )
-        except (OSError, ValueError) as error:
+        completed = self.complete_one(name, binary=binary, verify=verify)
+        if isinstance(completed, Err):
             return WitnessResult(
                 name=name,
                 outcome="incomplete",
-                lines=FrozenList((f"INFRASTRUCTURE FAILURE: {error}",)),
+                lines=FrozenList((
+                    f"INFRASTRUCTURE FAILURE: {completed.error}",
+                )),
             )
         return WitnessResult(
             name=name,
-            outcome="passed" if done.passed else "failed",
-            lines=done.lines,
+            outcome="passed" if completed.value.passed else "failed",
+            lines=completed.value.lines,
         )
 
     def execute(
-        self, binary: Path, verify: Path, *, scratch: Path, names: Sequence[str]
+        self,
+        binary: Path,
+        verify: Path,
+        *,
+        scratch: Path,
+        names: ReadableSequence[str],
     ) -> JobResult:
-        try:
-            listed = self.discover(binary, verify)
-        except (OSError, ValueError) as error:
-            self.log(f"INFRASTRUCTURE FAILURE: {error}")
+        discovery = catching(OSError, ValueError)(self.discover)(binary, verify)
+        if isinstance(discovery, Err):
+            self.log(f"INFRASTRUCTURE FAILURE: {discovery.error}")
             return JobResult(outcome="incomplete")
+        listed = discovery.value
 
         absent = missing(names, listed, selected=bool(self.target))
         if absent:
@@ -180,7 +205,7 @@ class Witnesses:
         return result
 
     def run_all(
-        self, binary: Path, verify: Path, *, names: Sequence[str]
+        self, binary: Path, verify: Path, *, names: ReadableSequence[str]
     ) -> FrozenList[WitnessResult]:
         with ThreadPoolExecutor(process_cpu_count()) as pool:
             results = FrozenList(
@@ -204,7 +229,7 @@ class Witnesses:
             )
         return results
 
-    def job(self, checkout: Path, package: str) -> Job:
+    def job(self, checkout: Path, package: CargoPackageId) -> Job:
         verify = checkout / "crates/verify"
         names = (
             FrozenList((self.target,))
@@ -226,7 +251,7 @@ class Witnesses:
         )
 
         def selected(
-            paths: Mapping[BuildRequest, Path], scratch: Path
+            paths: ReadableMapping[BuildRequest, Path], scratch: Path
         ) -> JobResult:
             match paths.get(request):
                 case Path() as built:
@@ -241,7 +266,7 @@ class Witnesses:
         )
 
 
-def detail(results: Sequence[WitnessResult]) -> str:
+def detail(results: ReadableSequence[WitnessResult]) -> str:
     return "\n".join(
         line
         for result in results
@@ -254,18 +279,18 @@ def detail(results: Sequence[WitnessResult]) -> str:
     )
 
 
-def aggregate(results: Sequence[Outcome]) -> Outcome:
+def aggregate(results: ReadableSequence[Outcome]) -> Outcome:
     for outcome in SEVERITY:
         if outcome in results:
             return outcome
     return "passed"
 
 
-def verify_package(environment: Mapping[str, str]) -> str:
+def verify_package(environment: ReadableMapping[str, str]) -> CargoPackageId:
     directory = ROOT / "crates/verify"
     packages = workspace_packages(ROOT, environment.get("CARGO") or "cargo")
     match packages.get(directory):
-        case str() as package:
+        case package if package is not None:
             return package
         case _:
             raise KeyError(directory)
@@ -273,11 +298,11 @@ def verify_package(environment: Mapping[str, str]) -> str:
 
 def job(
     checkout: Path,
-    package: str,
+    package: CargoPackageId,
     *,
     target: str,
     log: Callable[[str], None],
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
 ) -> Job:
     return Witnesses(target=target, log=log, environment=environment).job(
         checkout, package
@@ -300,8 +325,32 @@ def said(line: str) -> None:
     _ = sys.stdout.flush()
 
 
+@catching(OSError, TypeError, ValueError, KeyError, CalledProcessError)
+def witness_receipt(
+    target: str,
+    *,
+    environment: ReadableMapping[str, str],
+    on_missing: Callable[[], None],
+) -> Receipt:
+    verify = verify_package(environment)
+    selected = Witnesses(
+        target=target,
+        log=said,
+        environment=environment,
+        on_missing=on_missing,
+    )
+    return execute(
+        f"witnesses {target}" if target else "witnesses",
+        jobs=(selected.job(ROOT, verify),),
+        root=ROOT,
+        environment=environment,
+    )
+
+
 def run(
-    args: Sequence[str], *, environment: Mapping[str, str] = environ
+    args: ReadableSequence[str],
+    *,
+    environment: ReadableMapping[str, str] = environ,
 ) -> int:
     parser = ArgumentParser(prog="run witnesses", description=DESCRIPTION)
     _ = parser.add_argument("test", nargs="?", help=TEST_HELP)
@@ -310,27 +359,10 @@ def run(
         parser.error(NAME_ERROR)
     missing_test = Event()
 
-    try:
-        verify = verify_package(environment)
-        selected = Witnesses(
-            target=target,
-            log=said,
-            environment=environment,
-            on_missing=missing_test.set,
-        )
-        receipt = execute(
-            f"witnesses {target}" if target else "witnesses",
-            jobs=(selected.job(ROOT, verify),),
-            root=ROOT,
-            environment=environment,
-        )
-    except (
-        OSError,
-        TypeError,
-        ValueError,
-        KeyError,
-        CalledProcessError,
-    ) as error:
-        _ = sys.stderr.write(f"INFRASTRUCTURE FAILURE: {error}\n")
+    receipt = witness_receipt(
+        target, environment=environment, on_missing=missing_test.set
+    )
+    if isinstance(receipt, Err):
+        _ = sys.stderr.write(f"INFRASTRUCTURE FAILURE: {receipt.error}\n")
         return 3
-    return exit_status(receipt, missing_test=missing_test.is_set())
+    return exit_status(receipt.value, missing_test=missing_test.is_set())

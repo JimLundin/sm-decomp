@@ -1,12 +1,7 @@
-lazy from collections.abc import Hashable, Sequence
+lazy from collections.abc import Iterable
 
-from std.collections import FrozenOrderedSet
+from std.collections import duplicates
 
 
-def first_duplicate[T: Hashable](items: Sequence[T]) -> T | None:
-    if len(FrozenOrderedSet(items)) == len(items):
-        return None
-    return next(
-        (item for index, item in enumerate(items) if item in items[:index]),
-        None,
-    )
+def first_duplicate[T](items: Iterable[T]) -> T | None:
+    return next(iter(duplicates(items)), None)

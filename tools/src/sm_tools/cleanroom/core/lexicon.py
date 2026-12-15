@@ -2,10 +2,16 @@ import re
 from functools import reduce
 from re import finditer, split
 from typing import Final, final
-lazy from collections.abc import Iterable, Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
 from std.record import record
+from std.result import Ok, catching
 
 ADDRESS_DIGITS: Final = 4
 MAX_U32: Final = (1 << 32) - 1
@@ -32,13 +38,11 @@ def lines(text: str) -> Iterator[str]:
 
 def literal(token: str) -> int | None:
     value, *_ = split(r"[ui]", token.replace("_", ""), maxsplit=1)
-    try:
-        numeric = (
-            int(value, 0) if value.startswith(("0x", "0b")) else int(value)
-        )
-    except ValueError:
-        return None
-    return numeric if 0 <= numeric <= MAX_U32 else None
+    base = 0 if value.startswith(("0x", "0b")) else 10
+    found = catching(ValueError)(int)(value, base)
+    if isinstance(found, Ok) and 0 <= found.value <= MAX_U32:
+        return found.value
+    return None
 
 
 def quoted_parts(line: str) -> Iterator[str]:
@@ -70,7 +74,7 @@ def log_line_addresses(line: str, *, bank: str) -> Iterator[str]:
     )
 
 
-def offset_address(tokens: Sequence[str], *, index: int) -> int | None:
+def offset_address(tokens: ReadableSequence[str], *, index: int) -> int | None:
     match tokens[index : index + 3]:
         case ["offset", ":", number]:
             return literal(number)
@@ -87,7 +91,7 @@ class Plain:
     def _addressed(self, found: Iterable[str]) -> None:
         self.addresses = FrozenOrderedSet((*self.addresses, *found))
 
-    def routed(self, markers: Sequence[str]) -> None:
+    def routed(self, markers: ReadableSequence[str]) -> None:
         self.routes = FrozenOrderedSet((*self.routes, *markers))
 
     def bank_log(self, src: str) -> None:
@@ -105,7 +109,7 @@ class Plain:
             for address in log_line_addresses(line, bank=bank)
         )
 
-    def observer_rust(self, tokens: Sequence[str]) -> None:
+    def observer_rust(self, tokens: ReadableSequence[str]) -> None:
         values = (
             offset_address(tokens, index=index) for index in range(len(tokens))
         )

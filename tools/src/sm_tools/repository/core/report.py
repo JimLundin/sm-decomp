@@ -1,14 +1,24 @@
 from itertools import batched, islice
-from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Container, Mapping, Sequence
+from typing import Final, Literal, NewType, assert_never, final
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, collected
+lazy from std.collections import (
+    Membership,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 lazy from std.result import Result
 
+from sm_tools.repository.core.data import ReplayCaseId
+
+MapPath = NewType("MapPath", str)
+ReplayRuleId = NewType("ReplayRuleId", str)
+
 type TomlValue = (
-    str | int | bool | Sequence[TomlValue] | Mapping[str, TomlValue]
+    str | int | bool | FrozenList[TomlValue] | FrozenOrderedDict[str, TomlValue]
 )
 type Source = Literal[
     "cache-cut",
@@ -25,47 +35,47 @@ type Role = Literal["model", "adapter", "navigation"]
 @final
 @record
 class Case:
-    id: str
-    rules: Sequence[str]
+    id: ReplayCaseId
+    rules: FrozenList[ReplayRuleId]
     source: Source
-    declaration: Mapping[str, TomlValue]
+    declaration: FrozenOrderedDict[str, TomlValue]
     first_compared_cut: int | None
 
 
 @final
 @record
 class Floor:
-    id: str
-    requirement: Mapping[str, TomlValue]
+    id: ReplayCaseId
+    requirement: FrozenOrderedDict[str, TomlValue]
 
 
 @final
 @record
 class Catalog:
     index_lock: str
-    cases: Sequence[Case]
-    floors: Sequence[Floor]
+    cases: FrozenList[Case]
+    floors: FrozenList[Floor]
 
 
 @final
 @record
 class Target:
     role: Role
-    path: str
+    path: MapPath
 
 
 @final
 @record
 class Rule:
-    id: str
-    targets: Sequence[Target]
+    id: ReplayRuleId
+    targets: FrozenList[Target]
 
 
 @final
 @record
 class CodeMap:
     version: int
-    rules: Sequence[Rule]
+    rules: FrozenList[Rule]
 
 
 @final
@@ -74,22 +84,22 @@ class CaseView:
     coordinates: str
     case: Case
     floor: Floor
-    relevance: Sequence[Rule]
+    relevance: FrozenList[Rule]
 
 
 @final
 @record
 class Report:
     index_lock: str
-    cases: Sequence[CaseView]
+    cases: FrozenList[CaseView]
 
 
 @final
 @record
 class Selection:
-    ids: Sequence[str]
-    rule: str | None
-    path: str | None
+    ids: FrozenList[ReplayCaseId]
+    rule: ReplayRuleId | None
+    path: MapPath | None
 
 
 @final
@@ -113,7 +123,7 @@ MISSING: Final = "Missing"
 UNSAFE_COMPONENTS: Final = ("", ".", "..")
 
 
-def options(arguments: Sequence[str]) -> Result[Options, str]:
+def options(arguments: ReadableSequence[str]) -> Result[Options, str]:
     match arguments:
         case ["map", index, *rest] if index.rstrip("/") and len(rest) % 2 == 0:
             return flags_for_index(index, rest=rest)
@@ -121,7 +131,9 @@ def options(arguments: Sequence[str]) -> Result[Options, str]:
             return Err(ARGUMENTS)
 
 
-def flags_for_index(index: str, *, rest: Sequence[str]) -> Result[Options, str]:
+def flags_for_index(
+    index: str, *, rest: ReadableSequence[str]
+) -> Result[Options, str]:
     pairs = FrozenList(batched(rest, 2, strict=True))
     single = FrozenList(
         (flag, value) for flag, value in pairs if flag != "--case"
@@ -140,10 +152,16 @@ def flags_for_index(index: str, *, rest: Sequence[str]) -> Result[Options, str]:
             repo=repo,
             selection=Selection(
                 ids=FrozenList(
-                    value for flag, value in pairs if flag == "--case"
+                    ReplayCaseId(value)
+                    for flag, value in pairs
+                    if flag == "--case"
                 ),
-                rule=flags.get("--rule"),
-                path=flags.get("--path"),
+                rule=ReplayRuleId(rule)
+                if (rule := flags.get("--rule")) is not None
+                else None,
+                path=MapPath(path)
+                if (path := flags.get("--path")) is not None
+                else None,
             ),
         )
     )
@@ -153,13 +171,15 @@ def relative_target(path: str) -> bool:
     return all(part not in UNSAFE_COMPONENTS for part in path.split("/"))
 
 
-def mapped_paths(mapping: CodeMap) -> FrozenOrderedSet[str]:
+def mapped_paths(mapping: CodeMap) -> OrderedSet[MapPath]:
     return FrozenOrderedSet(
         target.path for rule in mapping.rules for target in rule.targets
     )
 
 
-def invalid_target(rule: Rule, *, valid_paths: Container[str]) -> str | None:
+def invalid_target(
+    rule: Rule, *, valid_paths: Membership[MapPath]
+) -> str | None:
     paths = FrozenList(target.path for target in rule.targets)
     for index, path in enumerate(paths):
         match path in valid_paths, path in islice(paths, index):
@@ -178,8 +198,8 @@ def invalid_target(rule: Rule, *, valid_paths: Container[str]) -> str | None:
 def invalid_mapping(
     mapping: CodeMap,
     *,
-    cases: Sequence[Case],
-    valid_paths: Container[str],
+    cases: ReadableSequence[Case],
+    valid_paths: Membership[MapPath],
 ) -> str | None:
     if mapping.version != 1:
         return "Format"
@@ -197,7 +217,10 @@ def invalid_mapping(
 
 
 def case_id_error(
-    identity: str, *, available: Container[str], prior: Sequence[str]
+    identity: ReplayCaseId,
+    *,
+    available: Membership[ReplayCaseId],
+    prior: ReadableSequence[ReplayCaseId],
 ) -> str | None:
     match identity in prior, identity in available:
         case True, _:
@@ -209,7 +232,7 @@ def case_id_error(
 
 
 def invalid_case_ids(
-    cases: Sequence[Case], *, ids: Sequence[str]
+    cases: ReadableSequence[Case], *, ids: ReadableSequence[ReplayCaseId]
 ) -> str | None:
     available = FrozenOrderedSet(case.id for case in cases)
     return next(
@@ -230,7 +253,10 @@ def invalid_case_ids(
 
 
 def selected_cases(
-    cases: Sequence[Case], *, rules: Sequence[Rule], selection: Selection
+    cases: ReadableSequence[Case],
+    *,
+    rules: ReadableSequence[Rule],
+    selection: Selection,
 ) -> Result[FrozenList[Case], str]:
     if selection.rule is not None and all(
         rule.id != selection.rule for rule in rules
@@ -254,7 +280,7 @@ def selected_cases(
 
 
 def matches(
-    case: Case, *, selection: Selection, path_rules: Container[str]
+    case: Case, *, selection: Selection, path_rules: Membership[ReplayRuleId]
 ) -> bool:
     return (
         (not selection.ids or case.id in selection.ids)
@@ -283,7 +309,10 @@ def coordinates(source: Source) -> str:
 
 
 def case_view(
-    case: Case, *, floors: Mapping[str, Floor], rules: Sequence[Rule]
+    case: Case,
+    *,
+    floors: ReadableMapping[ReplayCaseId, Floor],
+    rules: ReadableSequence[Rule],
 ) -> Result[CaseView, str]:
     match floors.get(case.id):
         case None:
@@ -308,8 +337,8 @@ def map_report(
     floors = FrozenOrderedDict((floor.id, floor) for floor in catalog.floors)
     rules = mapping.rules
 
-    def with_cases(views: Sequence[CaseView]) -> Report:
-        return Report(index_lock=catalog.index_lock, cases=views)
+    def with_cases(views: ReadableSequence[CaseView]) -> Report:
+        return Report(index_lock=catalog.index_lock, cases=FrozenList(views))
 
     match selected := selected_cases(
         catalog.cases, rules=rules, selection=selection

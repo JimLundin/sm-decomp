@@ -4,9 +4,14 @@ from argparse import ArgumentParser
 from os import environ
 from pathlib import Path
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, catching
+lazy from std.collections import (
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.ci.core.replay_data import LOCK
 from sm_tools.ci.core.witnesses import single_test
@@ -16,7 +21,7 @@ from sm_tools.shell import run_context
 from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
 from sm_tools.shell.git import git
 from sm_tools.shell.process import tee
-lazy from sm_tools.core.engine_runner import Receipt
+lazy from sm_tools.core.engine_runner import CargoPackageId, Receipt
 
 TEST: Final = "replay::played::tests::reviewed_runs_hold"
 RANGE: Final = re.compile(r"([^/\s]+)/([0-9]+)-([0-9]+)")
@@ -26,10 +31,12 @@ REQUIRED: Final = ("SM_CACHE", "SM_ROM")
 @final
 class Arguments:
     diagnostic: bool = False
-    selectors: Sequence[str] = ()
+    selectors: ReadableSequence[str] = ()
 
 
-def workspace_package(root: Path, *, manifest: Path, cargo: str) -> str:
+def workspace_package(
+    root: Path, *, manifest: Path, cargo: str
+) -> CargoPackageId:
     match workspace_packages(root, cargo).get(manifest):
         case None:
             message = f"{manifest} is not a workspace package"
@@ -39,7 +46,7 @@ def workspace_package(root: Path, *, manifest: Path, cargo: str) -> str:
 
 
 def artifact(
-    paths: Mapping[BuildRequest, Path], *, request: BuildRequest
+    paths: ReadableMapping[BuildRequest, Path], *, request: BuildRequest
 ) -> str:
     match paths.get(request):
         case None:
@@ -53,8 +60,8 @@ def reviewed_job(
     request: BuildRequest,
     *,
     verify: Path,
-    selectors: Sequence[str],
-    environment: Mapping[str, str],
+    selectors: ReadableSequence[str],
+    environment: ReadableMapping[str, str],
 ) -> Job:
     test_environment = FrozenOrderedDict.of({
         **environment,
@@ -62,7 +69,7 @@ def reviewed_job(
     })
 
     def reviewed(
-        paths: Mapping[BuildRequest, Path], _scratch: Path
+        paths: ReadableMapping[BuildRequest, Path], _scratch: Path
     ) -> JobResult:
         status, text = tee(
             artifact(paths, request=request),
@@ -71,14 +78,15 @@ def reviewed_job(
             cwd=str(verify),
             env=test_environment,
         )
-        try:
-            result = witness_completion(TEST, status, stdout=text)
-        except ValueError:
+        result = catching(ValueError)(witness_completion)(
+            TEST, status, stdout=text
+        )
+        if isinstance(result, Err):
             _ = sys.stderr.write(
                 f"played: {TEST} did not complete as the one test\n"
             )
             return JobResult(outcome="incomplete")
-        return JobResult(outcome="passed" if result.passed else "failed")
+        return JobResult(outcome="passed" if result.value.passed else "failed")
 
     return Job(
         name="reviewed",
@@ -92,7 +100,7 @@ def diagnostic_job(
     *,
     root: Path,
     selector: str,
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
 ) -> Job:
     match = RANGE.fullmatch(selector)
     if match is None:
@@ -113,7 +121,7 @@ def diagnostic_job(
     )
 
     def diagnostic(
-        paths: Mapping[BuildRequest, Path], _scratch: Path
+        paths: ReadableMapping[BuildRequest, Path], _scratch: Path
     ) -> JobResult:
         status, _ = tee(
             artifact(paths, request=request),
@@ -133,10 +141,10 @@ def diagnostic_job(
 def played_jobs(
     root: Path,
     *,
-    selectors: Sequence[str],
-    environment: Mapping[str, str],
+    selectors: ReadableSequence[str],
+    environment: ReadableMapping[str, str],
     diagnostic: bool,
-) -> FrozenList[Job]:
+) -> OrderedSequence[Job]:
     verify = root / "crates/verify"
     cargo = environment.get("CARGO") or "cargo"
     package = workspace_package(root, manifest=verify, cargo=cargo)
@@ -173,7 +181,9 @@ def played_jobs(
 
 
 def run(
-    arguments: Sequence[str], *, environment: Mapping[str, str] = environ
+    arguments: ReadableSequence[str],
+    *,
+    environment: ReadableMapping[str, str] = environ,
 ) -> int:
     parser = ArgumentParser(
         prog="run played",
@@ -223,7 +233,7 @@ def run(
     return exit_status(receipt, diagnostic=args.diagnostic)
 
 
-def explicit_cuts(selectors: Sequence[str]) -> bool:
+def explicit_cuts(selectors: ReadableSequence[str]) -> bool:
     return bool(selectors) and all(RANGE.fullmatch(row) for row in selectors)
 
 

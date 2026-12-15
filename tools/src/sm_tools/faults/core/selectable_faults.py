@@ -1,15 +1,17 @@
 import re
 from functools import reduce
-from itertools import pairwise
+from itertools import compress, count, pairwise
+from operator import ne
 from pathlib import PurePosixPath
-from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+from typing import Final, NamedTuple, final
 
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -17,6 +19,7 @@ from std.result import Err, Ok, Result, collected
 from sm_tools.faults.core.check_mutants import (
     Fault,
     Manifest,
+    SourceKey,
     require_unique_anchor,
     source_path,
 )
@@ -42,9 +45,7 @@ class Replacement:
     after: bytes
 
 
-@final
-@record
-class Edit:
+class Edit(NamedTuple):
     start: int
     end: int
     text: bytes
@@ -61,20 +62,13 @@ class Variant:
 
 def shared_prefix(left: bytes, *, right: bytes) -> int:
     return next(
-        (
-            index
-            for index, differs in enumerate(
-                map(
-                    lambda one, other: differ(one, other=other),
-                    left,
-                    right,
-                    strict=False,
-                )
-            )
-            if differs
-        ),
+        compress(count(), map(ne, left, right, strict=False)),
         min(len(left), len(right)),
     )
+
+
+def function_start(function: RustFunction) -> int:
+    return function.span.start
 
 
 def innermost(
@@ -87,7 +81,7 @@ def innermost(
             if function.span.start <= left < function.span.end
             and right <= function.span.end
         ),
-        key=lambda function: function.span.start,
+        key=function_start,
         default=None,
     )
 
@@ -121,7 +115,7 @@ def variant(
     )
 
 
-def guarded(original: bytes, *, alternatives: Sequence[bytes]) -> bytes:
+def guarded(original: bytes, *, alternatives: ReadableSequence[bytes]) -> bytes:
     return (
         b"{ match ::gamma_rt::active() { "
         + b"\n".join(alternatives)
@@ -136,8 +130,8 @@ def instrument_file(
     source: bytes,
     *,
     syntax: RustSyntax,
-    replacements: Sequence[Replacement],
-    callers: Sequence[str],
+    replacements: ReadableSequence[Replacement],
+    callers: ReadableSequence[str],
 ) -> Result[bytes, ValueError]:
     if syntax.has_error:
         return Err(ValueError("could not parse the original Rust source"))
@@ -156,8 +150,8 @@ def guarded_file(
     source: bytes,
     *,
     syntax: RustSyntax,
-    variants: Sequence[Variant],
-    callers: Sequence[str],
+    variants: ReadableSequence[Variant],
+    callers: ReadableSequence[str],
 ) -> Result[bytes, ValueError]:
     changed = FrozenOrderedDict(
         (found.function, found.body) for found in variants
@@ -205,16 +199,14 @@ def guarded_file(
     )
 
 
+def applied_edit(output: bytes, edit: Edit) -> bytes:
+    return output[: edit.start] + edit.text + output[edit.end :]
+
+
 def applied(
-    source: bytes, *, edits: Sequence[Edit]
+    source: bytes, *, edits: ReadableSequence[Edit]
 ) -> Result[bytes, ValueError]:
-    ordered = FrozenList(
-        sorted(
-            edits,
-            key=lambda edit: (edit.start, edit.end, edit.text),
-            reverse=True,
-        )
-    )
+    ordered = FrozenList(sorted(edits, reverse=True))
     past_end = any(edit.end > len(source) for edit in ordered[:1])
     if past_end or any(
         later.end > earlier.start for earlier, later in pairwise(ordered)
@@ -224,9 +216,7 @@ def applied(
         )
     return Ok(
         reduce(
-            lambda output, edit: (
-                output[: edit.start] + edit.text + output[edit.end :]
-            ),
+            applied_edit,
             ordered,
             source,
         )
@@ -250,7 +240,10 @@ def located(error: BuildError) -> str:
 
 
 def named_error(
-    error: BuildError, *, sources: Mapping[str, bytes], faults: Sequence[Fault]
+    error: BuildError,
+    *,
+    sources: ReadableMapping[PurePosixPath, bytes],
+    faults: ReadableSequence[Fault],
 ) -> str:
     source = sources.get(error.file) if error.file else None
     ordinal = (
@@ -270,7 +263,7 @@ def named_error(
 
 
 def source_bytes(
-    files: Mapping[PurePosixPath, bytes], *, path: PurePosixPath
+    files: ReadableMapping[PurePosixPath, bytes], *, path: PurePosixPath
 ) -> Result[bytes, ValueError]:
     match files.get(path):
         case bytes() as found:
@@ -280,7 +273,7 @@ def source_bytes(
 
 
 def source_of(
-    file: str, *, files: Mapping[PurePosixPath, bytes]
+    file: SourceKey, *, files: ReadableMapping[PurePosixPath, bytes]
 ) -> Result[bytes, ValueError]:
     match failure := source_path(file):
         case Ok(path):
@@ -290,7 +283,7 @@ def source_of(
 
 
 def syntax_of(
-    syntax: Mapping[str, RustSyntax], *, file: str
+    syntax: ReadableMapping[SourceKey, RustSyntax], *, file: SourceKey
 ) -> Result[RustSyntax, ValueError]:
     match syntax.get(file):
         case RustSyntax() as found:
@@ -299,12 +292,12 @@ def syntax_of(
             return Err(ValueError(f"{file}: no parsed syntax"))
 
 
-def crate_of(file: str) -> str:
+def crate_of(file: SourceKey) -> str:
     _, crate, *_ = PurePosixPath(file).parts
     return crate
 
 
-def instrumented_files(loaded: Manifest) -> FrozenList[str]:
+def instrumented_files(loaded: Manifest) -> FrozenList[SourceKey]:
     return FrozenList(
         FrozenOrderedSet((
             *(entry.file for entry in loaded.faults),
@@ -314,7 +307,7 @@ def instrumented_files(loaded: Manifest) -> FrozenList[str]:
 
 
 def replacement(
-    entry: Fault, *, ordinal: int, files: Mapping[PurePosixPath, bytes]
+    entry: Fault, *, ordinal: int, files: ReadableMapping[PurePosixPath, bytes]
 ) -> Result[Replacement, ValueError]:
     match failure := source_of(entry.file, files=files):
         case Ok(source):
@@ -336,8 +329,11 @@ def replacement(
 
 
 def change_of(
-    file: str, *, files: Mapping[PurePosixPath, bytes], loaded: Manifest
-) -> Result[tuple[str, FrozenList[Replacement]], ValueError]:
+    file: SourceKey,
+    *,
+    files: ReadableMapping[PurePosixPath, bytes],
+    loaded: Manifest,
+) -> Result[tuple[SourceKey, FrozenList[Replacement]], ValueError]:
     match failure := collected(
         replacement(entry, ordinal=ordinal, files=files)
         for ordinal, entry in enumerate(loaded.faults, 1)
@@ -350,11 +346,11 @@ def change_of(
 
 
 def instrumented(
-    file: str,
+    file: SourceKey,
     *,
-    replacements: Sequence[Replacement],
-    files: Mapping[PurePosixPath, bytes],
-    syntax: Mapping[str, RustSyntax],
+    replacements: ReadableSequence[Replacement],
+    files: ReadableMapping[PurePosixPath, bytes],
+    syntax: ReadableMapping[SourceKey, RustSyntax],
     loaded: Manifest,
 ) -> Result[tuple[PurePosixPath, bytes], ValueError]:
     match failure := source_of(file, files=files) & syntax_of(
@@ -377,7 +373,7 @@ def instrumented(
 
 
 def cargo_manifest(
-    path: PurePosixPath, *, files: Mapping[PurePosixPath, bytes]
+    path: PurePosixPath, *, files: ReadableMapping[PurePosixPath, bytes]
 ) -> Result[tuple[PurePosixPath, bytes], ValueError]:
     match failure := source_bytes(files, path=path):
         case Ok(source):
@@ -387,9 +383,9 @@ def cargo_manifest(
 
 
 def selectable_sources(
-    files: Mapping[PurePosixPath, bytes],
+    files: ReadableMapping[PurePosixPath, bytes],
     *,
-    syntax: Mapping[str, RustSyntax],
+    syntax: ReadableMapping[SourceKey, RustSyntax],
     loaded: Manifest,
 ) -> Result[FrozenOrderedDict[PurePosixPath, bytes], ValueError]:
     match failure := collected(
@@ -405,10 +401,10 @@ def selectable_sources(
 
 
 def selectable_tree(
-    files: Mapping[PurePosixPath, bytes],
+    files: ReadableMapping[PurePosixPath, bytes],
     *,
-    changes: Sequence[tuple[str, Sequence[Replacement]]],
-    syntax: Mapping[str, RustSyntax],
+    changes: ReadableSequence[tuple[SourceKey, ReadableSequence[Replacement]]],
+    syntax: ReadableMapping[SourceKey, RustSyntax],
     loaded: Manifest,
 ) -> Result[FrozenOrderedDict[PurePosixPath, bytes], ValueError]:
     crates = sorted(
@@ -431,7 +427,7 @@ def selectable_tree(
     ):
         case Ok((edited, appended)):
             return Ok(
-                FrozenOrderedDict.of(files)
+                FrozenOrderedDict(files.items())
                 | FrozenOrderedDict(edited)
                 | FrozenOrderedDict(appended)
             )
@@ -456,7 +452,3 @@ def check_selector_dependencies(
             )
         case _:
             return Ok(None)
-
-
-def differ(one: int, *, other: int) -> bool:
-    return one != other

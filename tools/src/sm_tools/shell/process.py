@@ -2,22 +2,24 @@ import sys
 from io import StringIO
 from pathlib import Path
 from subprocess import PIPE, STDOUT, CompletedProcess, Popen, run
-lazy from collections.abc import Callable, Mapping
+lazy from collections.abc import Callable
 lazy from typing import IO
+
+from std.collections import FrozenOrderedDict, ReadableMapping
 
 
 def timed(
     *arguments: str,
     timeout: float,
     cwd: Path | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
 ) -> CompletedProcess[str]:
     return run(
         arguments,
         capture_output=True,
         text=True,
         cwd=cwd,
-        env=env,
+        env=FrozenOrderedDict(env.items()) if env is not None else None,
         timeout=timeout,
         check=False,
     )
@@ -25,7 +27,7 @@ def timed(
 
 def output(
     *arguments: str,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
     cwd: str | Path | None = None,
     stdin: bytes | None = None,
     check: bool = False,
@@ -36,7 +38,7 @@ def output(
         input=stdin,
         stdout=PIPE,
         stderr=PIPE if capture_stderr else None,
-        env=env,
+        env=FrozenOrderedDict(env.items()) if env is not None else None,
         cwd=cwd,
         check=check,
     )
@@ -45,22 +47,27 @@ def output(
 def streamed(
     *arguments: str,
     cwd: str | Path | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
     check: bool = False,
 ) -> int:
-    return run(arguments, cwd=cwd, env=env, check=check).returncode
+    return run(
+        arguments,
+        cwd=cwd,
+        env=FrozenOrderedDict(env.items()) if env is not None else None,
+        check=check,
+    ).returncode
 
 
 def lines(
     *arguments: str,
     consume: Callable[[str], None],
     cwd: str | Path | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
 ) -> int:
     with Popen(
         arguments,
         cwd=cwd,
-        env=env,
+        env=FrozenOrderedDict(env.items()) if env is not None else None,
         stdout=PIPE,
         stderr=STDOUT,
         encoding="utf-8",
@@ -75,7 +82,7 @@ def lines(
 def tee(
     *arguments: str,
     cwd: str | Path | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
 ) -> tuple[int, str]:
     with StringIO() as captured:
 

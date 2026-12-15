@@ -12,10 +12,11 @@ from shutil import rmtree
 from tarfile import TarFile, TarInfo
 from tempfile import TemporaryDirectory, mkdtemp
 from typing import Final, final
-lazy from collections.abc import Callable, Generator, Iterator, Mapping
+lazy from collections.abc import Callable, Generator, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok
+from std.result import Err, Ok, catching
+lazy from std.collections import ReadableMapping
 lazy from std.result import Result
 
 from sm_tools.ci.core.replay_data import (
@@ -111,11 +112,11 @@ def verified_inputs(destination: Path, pins: Pins = PINS) -> str | None:
     rom = destination / ROM_LINK
     if rom.is_symlink():
         return f"replay data at {destination} uses a linked ROM; reinstall it with replay-data fetch"
-    try:
-        if sha256(rom) != pins.rom:
-            return not_the_rom(str(rom))
-    except OSError:
+    digest = catching(OSError)(sha256)(rom)
+    if isinstance(digest, Err):
         return no_rom(str(destination))
+    if digest.value != pins.rom:
+        return not_the_rom(str(rom))
 
     return (
         None
@@ -127,15 +128,20 @@ def verified_inputs(destination: Path, pins: Pins = PINS) -> str | None:
     )
 
 
+@catching(OSError, UnicodeError)
+def compare_manifest(destination: Path, pins: Pins) -> bool:
+    recorded = (destination / FILE_DIGESTS).read_text(encoding="utf-8")
+    return (
+        checked_manifest(recorded, pins)
+        and file_digests(destination) == recorded
+    )
+
+
 def manifest_matches(destination: Path, pins: Pins) -> bool:
-    try:
-        recorded = (destination / FILE_DIGESTS).read_text(encoding="utf-8")
-        return (
-            checked_manifest(recorded, pins)
-            and file_digests(destination) == recorded
-        )
-    except OSError, UnicodeError:
+    matched = compare_manifest(destination, pins)
+    if isinstance(matched, Err):
         return False
+    return matched.value
 
 
 def required(name: str) -> str:
@@ -167,13 +173,12 @@ def cipher_image(
 def locked_installation_folder(
     folder: Path, *, exclusive: bool
 ) -> Generator[bool]:
-    try:
-        lock = (folder / LOCK_FILE).open("a+b")
-    except FileNotFoundError:
+    lock = catching(FileNotFoundError)((folder / LOCK_FILE).open)("a+b")
+    if isinstance(lock, Err):
         yield False
         return
-    with lock:
-        flock(lock, LOCK_EX if exclusive else LOCK_SH)
+    with lock.value as file:
+        flock(file, LOCK_EX if exclusive else LOCK_SH)
         yield True
 
 
@@ -384,10 +389,10 @@ def fetch(
 
 
 def stamped(destination: Path) -> str | None:
-    try:
-        return (destination / INSTALLED).read_text(encoding="utf-8")
-    except OSError, UnicodeError:
-        return None
+    stamp = catching(OSError, UnicodeError)(
+        (destination / INSTALLED).read_text
+    )(encoding="utf-8")
+    return stamp.value if isinstance(stamp, Ok) else None
 
 
 def current(destination: Path, pins: Pins = PINS) -> str | None:
@@ -408,7 +413,7 @@ def check_cache(cache: str | None, root: Path) -> int:
     return check((root / cache).parent)
 
 
-def installed(*, environment: Mapping[str, str] = os.environ) -> Path:
+def installed(*, environment: ReadableMapping[str, str] = os.environ) -> Path:
     chosen = environment.get("SM_REPLAY_DATA")
     return Path(chosen) if chosen else scratch() / "collab/replay-data/current"
 
@@ -426,11 +431,11 @@ def witnessed(
 
 
 def supplied(
-    command: Callable[[Mapping[str, str]], int],
+    command: Callable[[ReadableMapping[str, str]], int],
     pins: Pins = PINS,
     *,
     destination: Path | None = None,
-    environment: Mapping[str, str] = os.environ,
+    environment: ReadableMapping[str, str] = os.environ,
     verify: bool = False,
 ) -> int:
     chosen = destination or installed(environment=environment)
@@ -445,7 +450,9 @@ def supplied(
             found = witnessed(Path(receipts), pins, destination=leased)
             match found:
                 case Ok(values):
-                    return command(FrozenOrderedDict.of(environment) | values)
+                    return command(
+                        FrozenOrderedDict(environment.items()) | values
+                    )
                 case _:
                     _ = sys.stdout.write(f"{found.error}\n")
                     return 3

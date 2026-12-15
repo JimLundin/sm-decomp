@@ -2,10 +2,10 @@ import math
 import re
 from importlib.resources import files
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import ReadableMapping
 
 WCAG_TEXT_FLOOR: Final = 4.5
 WCAG_FOCUS_AND_MARK_FLOOR: Final = 3.0
@@ -30,7 +30,7 @@ TOKEN: Final = re.compile(
 )
 
 
-def palette(scheme: str) -> Mapping[str, str]:
+def palette(scheme: str) -> ReadableMapping[str, str]:
     page = (files("sm_tools.ci.shell") / "report.html").read_text("utf-8")
     return FrozenOrderedDict(
         (str(token.group("name")), str(token.group(scheme)))

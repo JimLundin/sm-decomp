@@ -2,16 +2,19 @@ import re
 from hashlib import sha256
 from itertools import accumulate, islice
 from json import dumps
-from pathlib import PurePath, PurePosixPath
+from pathlib import Path, PurePath, PurePosixPath
 from re import MULTILINE, Pattern, escape
-from typing import Final, final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+from typing import Final, NewType, final
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    Membership,
     OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -64,12 +67,16 @@ INPUT_CHECK: Final = rf"(?:TIMING input-check{SECONDS})?"
 COMPILATION: Final = rf"(?:TIMING compilation{SECONDS})?"
 
 
+# Manifest entries retain their original spelling until filesystem lookup.
+SourceKey = NewType("SourceKey", str)
+
+
 @final
 @record
 class Fault:
     name: str
     responsibility: str
-    file: str
+    file: SourceKey
     before: str
     after: str
     case: str
@@ -80,7 +87,7 @@ class Fault:
 @record
 class Manifest:
     faults: FrozenList[Fault]
-    callers: FrozenOrderedDict[str, FrozenList[str]]
+    callers: FrozenOrderedDict[SourceKey, FrozenList[str]]
 
 
 @final
@@ -135,7 +142,7 @@ class Logged[V]:
 @final
 @record
 class CatalogueEntry:
-    path: str
+    path: Path
     rule: str
 
 
@@ -153,7 +160,10 @@ def source_path(source: str) -> Result[PurePosixPath, ValueError]:
 
 
 def owned_source[P: PurePath](
-    path: P, *, adapters: Container[PurePath], folders: Sequence[PurePath]
+    path: P,
+    *,
+    adapters: Membership[PurePath],
+    folders: ReadableSequence[PurePath],
 ) -> Result[P, ValueError]:
     owned = path in adapters or any(
         path.is_relative_to(folder) for folder in folders
@@ -168,7 +178,7 @@ def owned_source[P: PurePath](
 
 
 def caller_file(
-    file: str, *, functions: Sequence[str]
+    file: SourceKey, *, functions: ReadableSequence[str]
 ) -> Result[PurePosixPath, ValueError]:
     if len(functions) != len(FrozenOrderedSet(functions)):
         return Err(
@@ -178,7 +188,9 @@ def caller_file(
 
 
 def manifest(
-    roster: Sequence[Fault], *, callers: Mapping[str, Sequence[str]]
+    roster: ReadableSequence[Fault],
+    *,
+    callers: ReadableMapping[SourceKey, ReadableSequence[str]],
 ) -> Result[Manifest, ValueError]:
     if len(FrozenOrderedSet(entry.name for entry in roster)) != len(roster):
         return Err(ValueError("fault names must be unique"))
@@ -204,7 +216,7 @@ def catalogue_entries(spec: str) -> Iterator[str]:
     lines = (line.strip() for line in spec.splitlines())
     fenced = accumulate(
         lines,
-        lambda seen, line: after_fences(seen, line=line),
+        after_fences,
         initial=Fenced(line="", fences=0),
     )
     return (
@@ -215,7 +227,7 @@ def catalogue_entries(spec: str) -> Iterator[str]:
     )
 
 
-def after_fences(seen: Fenced, *, line: str) -> Fenced:
+def after_fences(seen: Fenced, line: str) -> Fenced:
     return Fenced(
         line=line, fences=seen.fences + int(seen.line.startswith(FENCE))
     )
@@ -226,11 +238,11 @@ def outside_fences(fenced: Fenced) -> bool:
 
 
 def catalogue_rules(
-    specs: Mapping[str, str],
+    specs: Iterable[tuple[Path, str]],
 ) -> Result[FrozenList[str], ValueError]:
     entries = FrozenList(
-        CatalogueEntry(path=path, rule=f"{PurePosixPath(path).stem}/{name}")
-        for path, spec in specs.items()
+        CatalogueEntry(path=path, rule=f"{path.stem}/{name}")
+        for path, spec in specs
         for name in catalogue_entries(spec)
     )
     first = FrozenOrderedDict(
@@ -252,12 +264,12 @@ def catalogue_rules(
 
 
 def coverage(
-    index: Sequence[IndexCase],
+    index: ReadableSequence[IndexCase],
     *,
-    baseline: Sequence[BaselineCase],
-    rules: Sequence[str],
+    baseline: Iterable[BaselineCase],
+    rules: ReadableSequence[str],
 ) -> Coverage:
-    cases = FrozenOrderedDict(
+    cases = FrozenOrderedDict[str, ReplayCase](
         (
             case.id,
             ReplayCase(
@@ -267,7 +279,7 @@ def coverage(
         )
         for case in index
     )
-    supported = FrozenOrderedSet(
+    supported = FrozenOrderedSet[str](
         case.id for case in baseline if case.status == "pass"
     )
     return Coverage(cases=cases, supported=supported, rules=FrozenList(rules))
@@ -343,7 +355,7 @@ def validate_rule(
 
 
 def owners_covered(
-    known: Coverage, *, faults: Sequence[Fault]
+    known: Coverage, *, faults: ReadableSequence[Fault]
 ) -> Result[Coverage, ValueError]:
     match failure := required_owners(known):
         case Ok(owners) if (
@@ -381,7 +393,7 @@ def case_rules_known(known: Coverage) -> Result[Coverage, ValueError]:
 
 
 def validate_coverage(
-    known: Coverage, *, faults: Sequence[Fault]
+    known: Coverage, *, faults: ReadableSequence[Fault]
 ) -> Result[None, ValueError]:
     match (
         failure := collected(
@@ -417,7 +429,9 @@ def require_unique_anchor(
 
 
 def validate_anchors(
-    faults: Sequence[Fault], *, sources: Mapping[str, bytes]
+    faults: ReadableSequence[Fault],
+    *,
+    sources: ReadableMapping[SourceKey, bytes],
 ) -> Result[FrozenList[int], ValueError]:
     return collected(
         require_unique_anchor(entry, source=sources.get(entry.file, b""))
@@ -426,10 +440,10 @@ def validate_anchors(
 
 
 def check_inputs[P](
-    frozen: Mapping[P, bytes | None],
+    frozen: ReadableMapping[P, bytes | None],
     *,
     listed: OrderedSet[P],
-    current: Mapping[P, bytes | None],
+    current: ReadableMapping[P, bytes | None],
 ) -> Result[None, ValueError]:
     if listed != frozen.keys() or any(
         current.get(path) != original for path, original in frozen.items()
@@ -439,7 +453,7 @@ def check_inputs[P](
 
 
 def replay_command(
-    case: str, *, executable: str, environment: Mapping[str, str]
+    case: str, *, executable: str, environment: ReadableMapping[str, str]
 ) -> FrozenList[str]:
     if case.startswith(PLAYED):
         command = (executable, *case.split(), "--lock", PLAYED_LOCK)
@@ -483,7 +497,7 @@ def crash_receipt(case: str, *, status: int) -> Receipt:
 
 
 def detected(
-    entry: Fault, *, replay: Replay, crashes: Sequence[int]
+    entry: Fault, *, replay: Replay, crashes: ReadableSequence[int]
 ) -> Logged[Receipt | None]:
     observed = replay.receipt
     status = observed.status if observed is not None else None
@@ -562,7 +576,7 @@ def fault_verdict(
     faulty: Replay,
     restored: Replay,
     baseline: Receipt,
-    crashes: Sequence[int],
+    crashes: ReadableSequence[int],
 ) -> Logged[str | None]:
     detection = detected(entry, replay=faulty, crashes=crashes)
     restoration = restored_pass(
@@ -595,7 +609,10 @@ def kill_and_restoration(entry: Fault) -> Pattern[str]:
 
 
 def rule_coverage(
-    rules: Sequence[str], *, faults: Sequence[Fault], logs: Sequence[str]
+    rules: ReadableSequence[str],
+    *,
+    faults: ReadableSequence[Fault],
+    logs: ReadableSequence[str],
 ) -> FrozenList[str]:
     def status(rule: str) -> str:
         if confirmed := FrozenList(

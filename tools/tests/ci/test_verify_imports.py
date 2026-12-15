@@ -1,13 +1,16 @@
+from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterator
 
 import pytest
 from std.collections import FrozenList
+lazy from std.collections import ReadableSequence
 
 from sm_tools.ci.core.verify_imports import (
     UNREADABLE,
     WHOLE_CRATE,
     Finding,
+    RustImportPath,
     findings,
 )
 from sm_tools.ci.shell.verify_imports import main
@@ -15,8 +18,8 @@ from sm_tools.ci.shell.verify_imports import main
 FILE: Final = "crates/verify/src/replay/case.rs"
 
 
-def refused(text: str) -> FrozenList[str]:
-    return FrozenList(finding.path for finding in findings(FILE, text=text))
+def refused(text: str) -> Iterator[str]:
+    return (finding.path for finding in findings(FILE, text=text))
 
 
 @pytest.mark.parametrize(
@@ -38,7 +41,7 @@ def refused(text: str) -> FrozenList[str]:
     )),
 )
 def test_the_content_call_and_the_listed_lookups_pass(line: str) -> None:
-    assert refused(line) == FrozenList()
+    assert FrozenList(refused(line)) == FrozenList()
 
 
 @pytest.mark.parametrize(
@@ -63,17 +66,23 @@ def test_the_content_call_and_the_listed_lookups_pass(line: str) -> None:
     )),
 )
 def test_any_other_importer_path_is_refused(
-    line: str, paths: Sequence[str]
+    line: str, paths: ReadableSequence[str]
 ) -> None:
-    assert refused(line) == FrozenList(paths)
+    assert FrozenList(refused(line)) == FrozenList(paths)
 
 
 def test_a_finding_names_its_file_line_and_path() -> None:
     text = "use import::rom::Rom;\n\nlet art = import::shaft::import(rom);\n"
     assert findings(FILE, text=text) == FrozenList((
-        Finding(file=FILE, line=3, path="shaft::import"),
+        Finding(
+            file=PurePosixPath(FILE),
+            line=3,
+            path=RustImportPath("shaft::import"),
+        ),
     ))
-    assert Finding(file=FILE, line=3, path="shaft::import").text() == (
+    assert Finding(
+        file=PurePosixPath(FILE), line=3, path=RustImportPath("shaft::import")
+    ).text() == (
         f"{FILE}:3: import::shaft::import is not"
         " import::content or a listed address lookup"
     )

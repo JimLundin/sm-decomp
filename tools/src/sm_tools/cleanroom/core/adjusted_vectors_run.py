@@ -1,10 +1,19 @@
 import re
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Generator
 from itertools import pairwise
 from re import IGNORECASE, MULTILINE
-from typing import Final, assert_never, final
+from typing import Final, NewType, assert_never, final
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 
@@ -81,7 +90,7 @@ TEST_LINE: Final = re.compile(
     r"^test (\S+) \.\.\. (ok|FAILED|ignored).*$", MULTILINE
 )
 
-type Owners = Mapping[str, FrozenOrderedSet[str]]
+type Owners = ReadableMapping[str, FrozenOrderedSet[str]]
 
 
 class CannotProbeError(Exception):
@@ -89,11 +98,14 @@ class CannotProbeError(Exception):
         super().__init__(reason)
 
 
+VectorId = NewType("VectorId", str)
+
+
 @final
 @record
 class Candidate:
     index: int
-    id: str
+    id: VectorId
     entries: FrozenOrderedSet[str]
     rules: FrozenOrderedSet[str]
 
@@ -134,7 +146,7 @@ class Domain:
     name: str
     entries: FrozenList[str]
     text: str
-    owners: Owners
+    owners: FrozenOrderedDict[str, FrozenOrderedSet[str]]
     selected: str | None
     candidates: FrozenList[Candidate]
     crate: str
@@ -155,7 +167,7 @@ def heading_name(line: str) -> str:
     return name
 
 
-def parameter_entries(spec: str) -> FrozenList[str]:
+def parameter_entries(spec: str) -> OrderedSequence[str]:
     lines = spec.splitlines()
     headings = FrozenList(
         number for number, line in enumerate(lines) if line.startswith("### ")
@@ -169,7 +181,11 @@ def parameter_entries(spec: str) -> FrozenList[str]:
 
 
 def owner_problem(
-    candidate: Candidate, *, rule: str, entries: Sequence[str], owners: Owners
+    candidate: Candidate,
+    *,
+    rule: str,
+    entries: ReadableSequence[str],
+    owners: Owners,
 ) -> str | None:
     owner = owners.get(rule)
     if not owner or not owner <= FrozenOrderedSet(entries):
@@ -180,7 +196,10 @@ def owner_problem(
 
 
 def check_owners(
-    candidates: Sequence[Candidate], *, entries: Sequence[str], owners: Owners
+    candidates: ReadableSequence[Candidate],
+    *,
+    entries: ReadableSequence[str],
+    owners: Owners,
 ) -> Result[None, str]:
     problem = next(
         filter(
@@ -200,7 +219,7 @@ def check_owners(
 
 def owned(
     candidate: Candidate, *, entry: str, owners: Owners
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     return FrozenOrderedSet(
         rule
         for rule in candidate.rules
@@ -209,8 +228,8 @@ def owned(
 
 
 def others(
-    candidate: Candidate, *, entry: str, entries: Sequence[str]
-) -> FrozenList[str]:
+    candidate: Candidate, *, entry: str, entries: ReadableSequence[str]
+) -> OrderedSequence[str]:
     return FrozenList(
         other
         for other in entries
@@ -223,7 +242,9 @@ def depends(
 ) -> Generator[RunProbe, bool, Result[bool, str]]:
     removed = owned(candidate, entry=entry, owners=owners)
     fails_at_reference = bool(removed) and not (
-        yield RunProbe(candidate=candidate, remove_rules=removed)
+        yield RunProbe(
+            candidate=candidate, remove_rules=FrozenOrderedSet(removed)
+        )
     )
     if fails_at_reference and not (yield RunProbe(candidate=candidate)):
         return Err(f"{candidate.id}: the test refuses a copy of it")
@@ -231,10 +252,10 @@ def depends(
 
 
 def first_dependent(
-    adjusting: Sequence[Candidate],
+    adjusting: ReadableSequence[Candidate],
     *,
     entry: str,
-    entries: Sequence[str],
+    entries: ReadableSequence[str],
     owners: Owners,
 ) -> Generator[RunProbe, bool, Result[Verdict, str]]:
     match adjusting:
@@ -247,8 +268,8 @@ def first_dependent(
                     return Ok(
                         Proven(
                             vector=candidate.id,
-                            shared_with=others(
-                                candidate, entry=entry, entries=entries
+                            shared_with=FrozenList(
+                                others(candidate, entry=entry, entries=entries)
                             ),
                         )
                     )
@@ -265,14 +286,17 @@ def first_dependent(
 def verdict(
     entry: str,
     *,
-    candidates: Sequence[Candidate],
-    entries: Sequence[str],
+    candidates: ReadableSequence[Candidate],
+    entries: ReadableSequence[str],
     owners: Owners,
 ) -> Generator[RunProbe, bool, Result[Verdict, str]]:
+    def other_entry_count(candidate: Candidate) -> int:
+        return len(others(candidate, entry=entry, entries=entries))
+
     adjusting = FrozenList(
         sorted(
             (c for c in candidates if entry in c.entries),
-            key=lambda c: len(others(c, entry=entry, entries=entries)),
+            key=other_entry_count,
         )
     )
     if not adjusting:
@@ -285,10 +309,10 @@ def verdict(
 
 
 def entry_verdicts(
-    pending: Sequence[str],
+    pending: ReadableSequence[str],
     *,
-    candidates: Sequence[Candidate],
-    entries: Sequence[str],
+    candidates: ReadableSequence[Candidate],
+    entries: ReadableSequence[str],
     owners: Owners,
 ) -> Generator[RunProbe, bool, Result[FrozenList[tuple[str, Verdict]], str]]:
     match pending:
@@ -320,7 +344,10 @@ def entry_verdicts(
 
 
 def proved(
-    candidates: Sequence[Candidate], *, entries: Sequence[str], owners: Owners
+    candidates: ReadableSequence[Candidate],
+    *,
+    entries: ReadableSequence[str],
+    owners: Owners,
 ) -> Generator[RunProbe, bool, Result[Verdicts, str]]:
     if not (yield RunProbe(candidate=None)):
         return Err("the probed test fails on the committed vectors")
@@ -341,7 +368,10 @@ def proved(
 
 
 def questions(
-    candidates: Sequence[Candidate], *, entries: Sequence[str], owners: Owners
+    candidates: ReadableSequence[Candidate],
+    *,
+    entries: ReadableSequence[str],
+    owners: Owners,
 ) -> Generator[Asked, bool]:
     yield (yield from proved(candidates, entries=entries, owners=owners))
 
@@ -441,8 +471,8 @@ def test_command(executable: str, *, selection: str | None) -> FrozenList[str]:
 
 
 def without_vector_file(
-    environment: Mapping[str, str],
-) -> FrozenOrderedDict[str, str]:
+    environment: ReadableMapping[str, str],
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (key, value) for key, value in environment.items() if key != VECTOR_FILE
     )
@@ -462,7 +492,9 @@ def verdict_line(entry: str, *, domain_name: str, verdict: Verdict) -> str:
             assert_never(verdict)
 
 
-def report(domain_name: str, *, verdicts: Mapping[str, Verdict]) -> Report:
+def report(
+    domain_name: str, *, verdicts: ReadableMapping[str, Verdict]
+) -> Report:
     proven = sum(
         1 for verdict in verdicts.values() if isinstance(verdict, Proven)
     )
@@ -483,7 +515,9 @@ def owners_line(name: str) -> str:
     return f"adjusted: {name}: every adjusted vector's overrides have a reviewed owner"
 
 
-def missing(name: str, *, spec: str, candidates: Sequence[Candidate]) -> Report:
+def missing(
+    name: str, *, spec: str, candidates: ReadableSequence[Candidate]
+) -> Report:
     entries = parameter_entries(spec)
     adjusted = FrozenOrderedSet(
         entry for candidate in candidates for entry in candidate.entries

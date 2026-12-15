@@ -1,9 +1,16 @@
 from functools import reduce
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 
 from sm_tools.cleanroom.core import source_rules
@@ -27,12 +34,13 @@ DENIED_LEVELS: Final = FrozenOrderedSet(("deny", "forbid"))
 @final
 @record
 class Finding:
-    path: str
+    path: PurePosixPath | None
     tag: str
     detail: str
 
     def text(self) -> str:
-        return f"{self.path}: {self.tag}: {self.detail}"
+        path = self.path.as_posix() if self.path is not None else ""
+        return f"{path}: {self.tag}: {self.detail}"
 
 
 @final
@@ -47,8 +55,8 @@ class Approval:
 @record
 class Policy:
     denied: FrozenOrderedSet[str]
-    approved: Mapping[str, Approval]
-    model_crates: Mapping[str, str]
+    approved: FrozenOrderedDict[str, Approval]
+    model_crates: FrozenOrderedDict[str, str]
 
     def domains(self, krate: str) -> FrozenList[str]:
         housed = FrozenList(
@@ -65,11 +73,11 @@ class Policy:
 class Crate:
     name: str
     manifest: Manifest | None
-    sources: Sequence[tuple[str, str]]
+    sources: FrozenList[tuple[str, str]]
 
 
 def normal_step(
-    parts: Sequence[str] | None, part: str
+    parts: ReadableSequence[str] | None, part: str
 ) -> FrozenList[str] | None:
     if parts is None or part == "/" or (part == ".." and not parts):
         return None
@@ -78,8 +86,8 @@ def normal_step(
     )
 
 
-def normal(path: str) -> str | None:
-    parts = reduce(normal_step, PurePosixPath(path).parts, FrozenList[str]())
+def normal(path: PurePosixPath) -> str | None:
+    parts = reduce(normal_step, path.parts, FrozenList[str]())
     return "/".join(parts) if parts is not None else None
 
 
@@ -126,7 +134,10 @@ def denied_lints(workspace: WorkspaceTable) -> FrozenOrderedSet[str]:
 
 
 def policy(
-    workspace: WorkspaceTable, *, allowed: str, model_crates: Mapping[str, str]
+    workspace: WorkspaceTable,
+    *,
+    allowed: str,
+    model_crates: ReadableMapping[str, str],
 ) -> Policy | str:
     rows = FrozenList(
         row
@@ -143,7 +154,7 @@ def policy(
     return Policy(
         denied=denied_lints(workspace),
         approved=approved,
-        model_crates=model_crates,
+        model_crates=FrozenOrderedDict(model_crates.items()),
     )
 
 
@@ -160,13 +171,13 @@ def inherited(
     base = workspace.dependencies.get(name) if found.table.workspace else None
     if base is None:
         return Finding(
-            path="",
+            path=None,
             tag="dep-workspace",
             detail=f"{name}: missing workspace dependency",
         )
     if overridden(found):
         message = f"{name}: invalid override on an inherited dependency"
-        return Finding(path="", tag="dep-registry", detail=message)
+        return Finding(path=None, tag="dep-registry", detail=message)
     features = (*(base.table.features or ()), *(found.table.features or ()))
     return with_features(base, features=features)
 
@@ -195,15 +206,15 @@ def approval_findings(
         detail = (
             f"{name}: {kind} dependency requires approval at its exact version"
         )
-        yield Finding(path="", tag="dep-registry", detail=detail)
+        yield Finding(path=None, tag="dep-registry", detail=detail)
     for key in found.extra:
         detail = (
             f"{name}: the key `{key}` is not allowed on a registry dependency"
         )
-        yield Finding(path="", tag="dep-registry", detail=detail)
+        yield Finding(path=None, tag="dep-registry", detail=detail)
     yield from (
         Finding(
-            path="",
+            path=None,
             tag="dep-registry",
             detail=f"{name}: feature `{feature}` is not in allowed_deps.txt",
         )
@@ -213,19 +224,23 @@ def approval_findings(
 
 
 def registry_findings(
-    name: str, *, kind: str, found: Dependency, approved: Mapping[str, Approval]
+    name: str,
+    *,
+    kind: str,
+    found: Dependency,
+    approved: ReadableMapping[str, Approval],
 ) -> Iterator[Finding]:
     table = found.table
     package = table.package if table.package is not None else name
     approval = approved.get(package)
     if remote(found):
         detail = f"{name}: git or alternate-registry dependency"
-        yield Finding(path="", tag="dep-git", detail=detail)
+        yield Finding(path=None, tag="dep-git", detail=detail)
     elif table.path is not None:
         return
     elif approval is None:
         detail = f"{name}: {package} is not in allowed_deps.txt"
-        yield Finding(path="", tag="dep-registry", detail=detail)
+        yield Finding(path=None, tag="dep-registry", detail=detail)
     else:
         yield from approval_findings(
             name, kind=kind, found=found, approval=approval
@@ -238,7 +253,7 @@ def dependency_findings(
     raw: Dependency,
     kind: str,
     workspace: WorkspaceTable,
-    approved: Mapping[str, Approval],
+    approved: ReadableMapping[str, Approval],
 ) -> Iterator[Finding]:
     found = resolve(name, found=raw, workspace=workspace)
     if isinstance(found, Finding):
@@ -253,11 +268,11 @@ def manifest_findings(
     manifest: Manifest,
     *,
     workspace: WorkspaceTable,
-    approved: Mapping[str, Approval],
+    approved: ReadableMapping[str, Approval],
 ) -> Iterator[Finding]:
     if manifest.lints is None or manifest.lints.workspace is not True:
         yield Finding(
-            path="", tag="lints-key", detail="no `[lints] workspace = true`"
+            path=None, tag="lints-key", detail="no `[lints] workspace = true`"
         )
     for deps, kind in manifest.scopes():
         for name, raw in deps.items():
@@ -266,7 +281,9 @@ def manifest_findings(
             )
 
 
-def include_allowed(target: str, *, text: bool, domains: Sequence[str]) -> bool:
+def include_allowed(
+    target: str, *, text: bool, domains: ReadableSequence[str]
+) -> bool:
     spec = any(target == f"docs/behaviours/{domain}.md" for domain in domains)
     rest = target.removeprefix(f"{CLEAN}/")
     source = (
@@ -277,15 +294,17 @@ def include_allowed(target: str, *, text: bool, domains: Sequence[str]) -> bool:
     return text and (spec or source)
 
 
-def include_target(file: str, *, literal: str) -> str | None:
-    parent = str(PurePosixPath(file).parent)
-    return (
-        normal(f"{parent}/{literal}") if not literal.startswith("/") else None
-    )
+def include_target(
+    file: PurePosixPath, *, literal: PurePosixPath
+) -> str | None:
+    return normal(file.parent / literal) if not literal.is_absolute() else None
 
 
 def literal_finding(
-    file: str, *, include: LiteralInclude, domains: Sequence[str]
+    file: PurePosixPath,
+    *,
+    include: LiteralInclude,
+    domains: ReadableSequence[str],
 ) -> Finding | None:
     target = include_target(file, literal=include.path)
     allowed = target is not None and include_allowed(
@@ -293,7 +312,7 @@ def literal_finding(
     )
     own = '" or "'.join(domains)
     detail = (
-        f'"{include.path}" is not "{own}"\'s spec or a clean crate\'s source'
+        f'"{include.literal}" is not "{own}"\'s spec or a clean crate\'s source'
     )
     return (
         Finding(path=file, tag="include-path", detail=detail)
@@ -303,7 +322,10 @@ def literal_finding(
 
 
 def include_finding(
-    file: str, *, include: LiteralInclude | OtherInclude, domains: Sequence[str]
+    file: PurePosixPath,
+    *,
+    include: LiteralInclude | OtherInclude,
+    domains: ReadableSequence[str],
 ) -> Finding | None:
     match include:
         case LiteralInclude():
@@ -319,7 +341,7 @@ def include_finding(
 
 
 def read_finding(
-    file: str, *, read: str | None, domains: Sequence[str]
+    file: PurePosixPath, *, read: str | None, domains: ReadableSequence[str]
 ) -> Finding | None:
     if read is not None and read in domains:
         return None
@@ -334,10 +356,10 @@ def source_findings(
     *,
     path: str,
     tokens: Toks,
-    domains: Sequence[str],
-    denied: Container[str],
+    domains: ReadableSequence[str],
+    denied: Membership[str],
 ) -> Iterator[Finding]:
-    file = f"{rel}/{path}"
+    file = PurePosixPath(rel, path)
     found = source_rules.check(tokens, test_file=in_tests(path), denied=denied)
     yield from (
         Finding(path=file, tag=hit.tag, detail=hit.detail) for hit in found.hits
@@ -366,12 +388,12 @@ def library_path(path: str) -> str | None:
 
 
 def library_findings(
-    rel: str, *, library: Sequence[tuple[str, Toks]]
+    rel: str, *, library: ReadableSequence[tuple[str, Toks]]
 ) -> Iterator[Finding]:
     paths = FrozenOrderedDict(enumerate(path for path, _ in library))
     for cycle in layering(library):
         yield Finding(
-            path=f"{rel}/src/{paths.get(cycle.file)}",
+            path=PurePosixPath(rel, "src", str(paths.get(cycle.file))),
             tag="layering",
             detail=cycle.detail,
         )
@@ -387,7 +409,11 @@ def check_crate(
             crate.manifest, workspace=workspace, approved=policy.approved
         )
         yield from (
-            Finding(path=f"{rel}/Cargo.toml", tag=f.tag, detail=f.detail)
+            Finding(
+                path=PurePosixPath(rel, "Cargo.toml"),
+                tag=f.tag,
+                detail=f.detail,
+            )
             for f in found
         )
     parsed = FrozenList((path, toks(text)) for path, text in crate.sources)
@@ -404,9 +430,12 @@ def check_crate(
 
 
 def check(
-    crates: Sequence[Crate], *, workspace: WorkspaceTable, policy: Policy
-) -> FrozenList[Finding]:
-    return FrozenList(
+    crates: Iterable[Crate],
+    *,
+    workspace: WorkspaceTable,
+    policy: Policy,
+) -> Iterator[Finding]:
+    return (
         finding
         for crate in crates
         for finding in check_crate(crate, workspace=workspace, policy=policy)

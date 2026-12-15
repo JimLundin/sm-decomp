@@ -1,9 +1,11 @@
 from contextlib import contextmanager
 from fcntl import LOCK_EX, LOCK_NB, LOCK_SH, flock
 from pathlib import Path
-from typing import Final
+from typing import Final, assert_never
 lazy from collections.abc import Generator
 lazy from typing import BinaryIO
+
+from std.result import Err, Ok, catching
 
 from sm_tools.shell.git import git
 
@@ -32,19 +34,20 @@ def build_lock(worktree: Path) -> Generator[None]:
 def opened_gate(place: Path, *, create: bool) -> BinaryIO | None:
     if create:
         return place.open("a+b")
-    try:
-        return place.open("rb")
-    except FileNotFoundError:
-        return None
+    match opened := catching(FileNotFoundError)(place.open)("rb"):
+        case Ok(gate):
+            return gate
+        case Err():
+            return None
+        case _:
+            assert_never(opened)
 
 
 def locked(gate: BinaryIO, *, create: bool) -> bool:
     mode = LOCK_EX if create else LOCK_SH
-    try:
-        flock(gate, mode | LOCK_NB)
-    except BlockingIOError:
-        return False
-    return True
+    return isinstance(
+        catching(BlockingIOError)(flock)(gate, mode | LOCK_NB), Ok
+    )
 
 
 @contextmanager

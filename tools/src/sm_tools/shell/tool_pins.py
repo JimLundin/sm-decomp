@@ -1,6 +1,7 @@
 import os
 import sys
 from pathlib import Path
+from typing import Final
 
 from checks.runtime.installed_tools import (
     STANDALONE,
@@ -11,6 +12,8 @@ from std.result import Ok, catching
 
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.repository_data import RepositoryDataError, read
+
+STANDARDS_ENV: Final = "STANDARDS"
 
 
 def standalone_version(standards: Path, name: str) -> str | None:
@@ -24,7 +27,11 @@ def standalone_version(standards: Path, name: str) -> str | None:
 
 
 def main() -> None:
-    standards = Path(os.environ["STANDARDS"])
+    match os.environ.get(STANDARDS_ENV):
+        case None:
+            raise KeyError(STANDARDS_ENV)
+        case directory:
+            standards = Path(directory)
     pins = decoded(read_pins(standards), str(standards), refusal=SystemExit)
     _ = sys.stdout.writelines(
         f"{name}={value}\n" for name, value in pins.versions().items()

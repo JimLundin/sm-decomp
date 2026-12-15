@@ -3,12 +3,13 @@ from enum import Enum, auto
 from itertools import accumulate, dropwhile, pairwise, takewhile
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterator
 
 import tree_sitter_rust
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from tree_sitter import Language, Node, Parser
+lazy from std.collections import OrderedSequence, OrderedSet, ReadableSequence
 
 RUST: Final = Language(tree_sitter_rust.language())
 
@@ -81,12 +82,19 @@ class Walk(Enum):
 
 
 @final
-@record
 class Branch:
-    siblings: Sequence[Node]
-    index: int
-    items: Sequence[str] = ()
-    parent: Branch | None = None
+    def __init__(
+        self,
+        *,
+        siblings: ReadableSequence[Node],
+        index: int,
+        items: ReadableSequence[str] = (),
+        parent: Branch | None = None,
+    ) -> None:
+        self.siblings = siblings
+        self.index = index
+        self.items = items
+        self.parent = parent
 
     def current(self) -> Node:
         (node,) = self.siblings[self.index : self.index + 1]
@@ -104,7 +112,9 @@ class Branch:
         )
 
 
-def children_of(node: Node, *, mode: Walk, source: bytes) -> Sequence[Node]:
+def children_of(
+    node: Node, *, mode: Walk, source: bytes
+) -> ReadableSequence[Node]:
     match mode:
         case Walk.PRODUCTION:
             return (
@@ -135,10 +145,13 @@ def next_branch(
 
 def descendants(
     root: Node, *, mode: Walk, source: bytes
-) -> Iterator[tuple[Node, Sequence[str]]]:
+) -> Iterator[tuple[Node, ReadableSequence[str]]]:
+    def step(branch: Branch | None, _: int) -> Branch | None:
+        return next_branch(branch, mode=mode, source=source)
+
     branches = accumulate(
         range(root.descendant_count - 1),
-        lambda branch, _: next_branch(branch, mode=mode, source=source),
+        step,
         initial=Branch(siblings=(root,), index=0),
     )
     for branch in branches:
@@ -147,8 +160,8 @@ def descendants(
         yield branch.current(), branch.items
 
 
-def functions(root: Node, *, source: bytes) -> FrozenList[RustFunction]:
-    return FrozenList(
+def functions(root: Node, *, source: bytes) -> Iterator[RustFunction]:
+    return (
         function(node, source=source)
         for node, _ in descendants(root, mode=Walk.ALL, source=source)
         if node.type == "function_item"
@@ -159,11 +172,11 @@ def parse(source: bytes) -> RustSyntax:
     tree = Parser(RUST).parse(source)
     return RustSyntax(
         has_error=tree.root_node.has_error,
-        functions=functions(tree.root_node, source=source),
+        functions=FrozenList(functions(tree.root_node, source=source)),
     )
 
 
-def top_level_modules(src: str) -> FrozenOrderedSet[str]:
+def top_level_modules(src: str) -> OrderedSet[str]:
     source = src.encode()
     root = Parser(RUST).parse(source).root_node
     return FrozenOrderedSet(
@@ -239,32 +252,36 @@ def text_of(node: Node, *, source: bytes) -> str:
     return source[node.start_byte : node.end_byte].decode()
 
 
-def header_tokens(node: Node, *, source: bytes) -> FrozenList[str]:
+def header_tokens(node: Node, *, source: bytes) -> Iterator[str]:
     if node.type in OPAQUE:
-        return FrozenList()
+        return
     if node.type == "lifetime":
-        return FrozenList(("'_",))
-    if not node.child_count:
-        return FrozenList((text_of(node, source=source),))
-    return FrozenList(
-        token
-        for part in node.children
-        for token in header_tokens(part, source=source)
-    )
+        yield "'_"
+    elif not node.child_count:
+        yield text_of(node, source=source)
+    else:
+        for part in node.children:
+            yield from header_tokens(part, source=source)
 
 
-def spoken(tokens: Sequence[str]) -> str:
+def spoken(tokens: ReadableSequence[str]) -> str:
     return "".join(
         f" {token}" if WORD.match(before) and WORD.match(token) else token
         for before, token in pairwise(("", *tokens))
     )
 
 
+def before_impl_end(part: Node) -> bool:
+    return part.type not in IMPL_END
+
+
+def before_impl_keyword(part: Node) -> bool:
+    return part.type != "impl"
+
+
 def impl_name(node: Node, *, source: bytes) -> str:
-    before_end = takewhile(
-        lambda part: part.type not in IMPL_END, node.children
-    )
-    header = FrozenList(dropwhile(lambda part: part.type != "impl", before_end))
+    before_end = takewhile(before_impl_end, node.children)
+    header = FrozenList(dropwhile(before_impl_keyword, before_end))
     return spoken(
         FrozenList(
             token
@@ -289,10 +306,10 @@ def test_attribute(node: Node, *, source: bytes) -> bool:
 
 
 @final
-@record
 class Kept:
-    test_next: bool
-    part: Node | None = None
+    def __init__(self, *, test_next: bool, part: Node | None = None) -> None:
+        self.test_next = test_next
+        self.part = part
 
 
 def kept_after(state: Kept, marked: tuple[Node, bool]) -> Kept:
@@ -304,7 +321,7 @@ def kept_after(state: Kept, marked: tuple[Node, bool]) -> Kept:
     return Kept(test_next=state.test_next, part=part)
 
 
-def production_children(node: Node, *, source: bytes) -> FrozenList[Node]:
+def production_children(node: Node, *, source: bytes) -> OrderedSequence[Node]:
     marked = (
         (part, test_attribute(part, source=source)) for part in node.children
     )
@@ -317,7 +334,7 @@ def production_children(node: Node, *, source: bytes) -> FrozenList[Node]:
     )
 
 
-def leaf(node: Node, *, source: bytes, items: Sequence[str]) -> Leaf:
+def leaf(node: Node, *, source: bytes, items: ReadableSequence[str]) -> Leaf:
     return Leaf(
         kind=node.type,
         text=text_of(node, source=source),
@@ -328,9 +345,9 @@ def leaf(node: Node, *, source: bytes, items: Sequence[str]) -> Leaf:
     )
 
 
-def production_leaves(source: bytes) -> FrozenList[Leaf]:
+def production_leaves(source: bytes) -> Iterator[Leaf]:
     root = Parser(RUST).parse(source).root_node
-    return FrozenList(
+    return (
         leaf(node, source=source, items=items)
         for node, items in descendants(
             root, mode=Walk.PRODUCTION, source=source
@@ -412,7 +429,7 @@ def typed_leaf(
             )
 
 
-def token_children(node: Node) -> Sequence[Node]:
+def token_children(node: Node) -> ReadableSequence[Node]:
     if node.type in COMMENTS or node.type in WHOLE:
         return ()
     return node.children
@@ -455,7 +472,7 @@ def typed_after(state: Typed, piece: Piece) -> Typed:
     )
 
 
-def typed_tokens(src: str) -> FrozenList[Token]:
+def typed_tokens(src: str) -> OrderedSequence[Token]:
     source = src.encode()
     root = Parser(RUST).parse(source).root_node
     pieces = (

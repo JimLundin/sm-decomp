@@ -1,6 +1,7 @@
 import sys
 from typing import Final
-lazy from collections.abc import Sequence
+
+from std.collections import FrozenList, ReadableSequence
 
 from sm_tools.lane.core.worktree import USAGE
 lazy from sm_tools.lane.shell import land, worktree
@@ -8,8 +9,8 @@ lazy from sm_tools.lane.shell import land, worktree
 LANE_USAGE: Final = "usage: lane {worktree,land} [ARG ...]"
 
 
-def dispatch(arguments: Sequence[str]) -> int:
-    match arguments:
+def dispatch(arguments: ReadableSequence[str]) -> int:
+    match FrozenList(arguments):
         case ["worktree", "--help" | "-h"]:
             _ = sys.stdout.write(f"{USAGE}\n")
             return 0

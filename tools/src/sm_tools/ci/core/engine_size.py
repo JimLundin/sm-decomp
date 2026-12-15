@@ -1,7 +1,6 @@
 import re
 from itertools import islice
 from typing import Final, final
-lazy from collections.abc import Sequence
 
 from std.collections import (
     FrozenList,
@@ -10,6 +9,7 @@ from std.collections import (
     grouped,
 )
 from std.record import record
+lazy from std.collections import OrderedSequence, ReadableSequence
 
 SECTION_HEADER_BYTES: Final = 64
 LISTED: Final = 10
@@ -110,7 +110,7 @@ def section(line: str) -> Section | None:
     )
 
 
-def readelf_sections(listing: str) -> FrozenList[Section]:
+def readelf_sections(listing: str) -> OrderedSequence[Section]:
     found = (section(line) for line in listing.splitlines())
     return FrozenList(item for item in found if item is not None)
 
@@ -124,7 +124,7 @@ def function(line: str) -> Function | None:
             return None
 
 
-def readelf_symtab_functions(listing: str) -> FrozenList[Function]:
+def readelf_symtab_functions(listing: str) -> OrderedSequence[Function]:
     tables = listing.split(SYMBOL_TABLE)
     symtab = next((part for part in tables if part.startswith(".symtab'")), "")
     found = (function(line) for line in symtab.splitlines())
@@ -132,7 +132,7 @@ def readelf_symtab_functions(listing: str) -> FrozenList[Function]:
 
 
 def with_rust_names(
-    found: Sequence[Function], shown: Sequence[str]
+    found: ReadableSequence[Function], shown: ReadableSequence[str]
 ) -> FrozenList[Function]:
     return FrozenList(map(demangled_function, found, shown, strict=True))
 
@@ -192,7 +192,7 @@ def by_size(row: tuple[str, int]) -> tuple[int, str]:
     return -size, name
 
 
-def by_crate(found: Sequence[Function]) -> FrozenList[tuple[str, int]]:
+def by_crate(found: ReadableSequence[Function]) -> FrozenList[tuple[str, int]]:
     sizes = (
         (owner, sum(item.size for item in functions))
         for owner, functions in grouped(found, by=crate_of).items()
@@ -200,8 +200,12 @@ def by_crate(found: Sequence[Function]) -> FrozenList[tuple[str, int]]:
     return FrozenList(sorted(sizes, key=by_size))
 
 
-def largest(found: Sequence[Function]) -> FrozenList[Function]:
-    ranked = sorted(found, key=lambda item: (-item.size, item.name))
+def _size_order(item: Function) -> tuple[int, str]:
+    return -item.size, item.name
+
+
+def largest(found: ReadableSequence[Function]) -> FrozenList[Function]:
+    ranked = sorted(found, key=_size_order)
     return FrozenList(ranked[:LISTED])
 
 

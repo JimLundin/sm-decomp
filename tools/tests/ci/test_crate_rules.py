@@ -1,4 +1,6 @@
+from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterator
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
@@ -11,15 +13,15 @@ GAME: Final = "crates/game/src/state.rs"
 REPLAY: Final = "crates/verify/src/replay.rs"
 
 
-def rules(text: str, path: str = GAME) -> FrozenList[str]:
-    return FrozenList(
+def rules(text: str, path: str = GAME) -> Iterator[str]:
+    return (
         found.rule
         for found in source_findings(FrozenOrderedDict(((path, text),)))
     )
 
 
-def lines(text: str, path: str) -> FrozenList[int]:
-    return FrozenList(
+def lines(text: str, path: str) -> Iterator[int]:
+    return (
         found.line
         for found in source_findings(FrozenOrderedDict(((path, text),)))
     )
@@ -105,13 +107,15 @@ def test_each_rule_finds_its_form(code: str, rule: str) -> None:
     )),
 )
 def test_the_neighbours_of_each_form_pass(code: str) -> None:
-    assert rules(code) == FrozenList()
+    assert FrozenList(rules(code)) == FrozenList()
 
 
 def test_rules_keep_to_their_crates() -> None:
     code = "struct Observer;\nfn f(wram: &[u8]) { let a = 0x2100; }\n#[expect(x)]\nfn g() {}"
-    assert rules(code, "crates/clean/hud/src/lib.rs") == FrozenList()
-    assert rules(code, "crates/data/src/lib.rs") == FrozenList((
+    assert (
+        FrozenList(rules(code, "crates/clean/hud/src/lib.rs")) == FrozenList()
+    )
+    assert FrozenList(rules(code, "crates/data/src/lib.rs")) == FrozenList((
         "rule 4 (no probe or observer)",
         "K8 (no expect)",
     ))
@@ -119,8 +123,13 @@ def test_rules_keep_to_their_crates() -> None:
 
 def test_colour_is_declared_only_by_its_owners() -> None:
     code = "struct /* ... */\nColour(u16);"
-    assert lines(code, "crates/clean/hud/src/lib.rs") == FrozenList((1,))
-    assert lines(code, "crates/clean/render/src/palette.rs") == FrozenList()
+    assert FrozenList(lines(code, "crates/clean/hud/src/lib.rs")) == FrozenList((
+        1,
+    ))
+    assert (
+        FrozenList(lines(code, "crates/clean/render/src/palette.rs"))
+        == FrozenList()
+    )
 
 
 DEBUG: Final = r"""
@@ -151,8 +160,10 @@ mod authored;
 
 
 def test_replay_debug_text_is_found_outside_tests_and_failure_text() -> None:
-    assert lines(DEBUG, REPLAY) == FrozenList((3, 20))
-    assert lines(DEBUG, "crates/verify/src/other.rs") == FrozenList()
+    assert FrozenList(lines(DEBUG, REPLAY)) == FrozenList((3, 20))
+    assert (
+        FrozenList(lines(DEBUG, "crates/verify/src/other.rs")) == FrozenList()
+    )
 
 
 def test_replay_debug_text_skips_test_modules_and_files() -> None:
@@ -174,7 +185,7 @@ def test_replay_debug_text_skips_test_modules_and_files() -> None:
     ))
     assert FrozenList(
         found.path for found in source_findings(texts)
-    ) == FrozenList(("crates/verify/src/replay/case.rs",))
+    ) == FrozenList((PurePosixPath("crates/verify/src/replay/case.rs"),))
 
 
 WORKSPACE: Final = """{
@@ -202,30 +213,34 @@ After.
 """
 
 
-def inventory(readme: str) -> FrozenList[str]:
+def inventory(readme: str) -> Iterator[str]:
     reported = inventory_findings(read_graph(WORKSPACE), readme=readme)
     assert isinstance(reported, Ok)
-    return FrozenList(found.detail for found in reported.value)
+    return (found.detail for found in reported.value)
 
 
 def test_crate_inventory_matches_workspace_member_edges() -> None:
-    assert inventory(CRATE_TABLE) == FrozenList()
+    assert FrozenList(inventory(CRATE_TABLE)) == FrozenList()
 
 
 def test_crate_inventory_requires_a_row_for_each_member() -> None:
     missing = CRATE_TABLE.replace("| `types` | Shared types. | none |\n", "")
-    assert inventory(missing) == FrozenList(("missing row for types",))
+    assert FrozenList(inventory(missing)) == FrozenList((
+        "missing row for types",
+    ))
     extra = CRATE_TABLE.replace(
         "\n\nAfter", "\n| `gone` | Old. | none |\n\nAfter"
     )
-    assert inventory(extra) == FrozenList(("stale row for gone",))
+    assert FrozenList(inventory(extra)) == FrozenList(("stale row for gone",))
 
 
 def test_crate_inventory_rejects_missing_and_stale_dependencies() -> None:
     missing = CRATE_TABLE.replace("| `types` |\n", "| none |\n")
     stale = CRATE_TABLE.replace("| none |", "| `engine` |")
-    assert inventory(missing) == FrozenList(("engine is missing types",))
-    assert inventory(stale) == FrozenList((
+    assert FrozenList(inventory(missing)) == FrozenList((
+        "engine is missing types",
+    ))
+    assert FrozenList(inventory(stale)) == FrozenList((
         "types has stale dependency engine",
     ))
 

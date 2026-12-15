@@ -13,17 +13,18 @@ from typing import (
     final,
     override,
 )
-lazy from collections.abc import Mapping, Sequence
 
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_toml
 from std.record import error
-from std.result import Err, Ok
+from std.result import Err, Ok, catching, raised
 from tomli_w import dumps
+lazy from std.collections import OrderedSet, ReadableMapping, ReadableSequence
 lazy from std.result import Result
 
 from sm_tools.core.engine_runner import build_groups
+from sm_tools.repository.core.data import ReplayCaseId
 from sm_tools.repository.core.report import (
     MISSING,
     PURPOSE,
@@ -32,7 +33,9 @@ from sm_tools.repository.core.report import (
     Catalog,
     CodeMap,
     Floor,
+    MapPath,
     Options,
+    ReplayRuleId,
     Report,
     Rule,
     Target,
@@ -53,6 +56,7 @@ from sm_tools.shell.engine_runner import (
 )
 from sm_tools.shell.process import output
 from sm_tools.shell.replay_binary import replay_build, verify_package
+lazy from sm_tools.core.engine_runner import BuildGroup
 lazy from sm_tools.repository.core.report import Role, Source
 
 USAGE: Final = (
@@ -67,13 +71,13 @@ class StartRow(TypedDict, extra_items=TomlValue):
 
 
 class CaseRow(TypedDict, extra_items=TomlValue):
-    id: str
-    rules: Sequence[str]
+    id: ReplayCaseId
+    rules: FrozenList[ReplayRuleId]
     start: StartRow
 
 
 class FloorRow(TypedDict, extra_items=TomlValue):
-    id: str
+    id: ReplayCaseId
 
 
 class CatalogCaseRow(TypedDict, closed=True):
@@ -83,23 +87,23 @@ class CatalogCaseRow(TypedDict, closed=True):
 
 class CatalogRow(TypedDict, closed=True):
     index_lock: str
-    case: Sequence[CatalogCaseRow]
-    floor: Sequence[FloorRow]
+    case: FrozenList[CatalogCaseRow]
+    floor: FrozenList[FloorRow]
 
 
 class TargetRow(TypedDict, closed=True):
     role: Role
-    path: str
+    path: MapPath
 
 
 class RuleRow(TypedDict, closed=True):
-    id: str
-    targets: Sequence[TargetRow]
+    id: ReplayRuleId
+    targets: FrozenList[TargetRow]
 
 
 class CodeMapRow(TypedDict, closed=True):
     version: Annotated[int, Field(ge=0, le=65535, alias="format")]
-    rule: Sequence[RuleRow]
+    rule: FrozenList[RuleRow]
 
 
 @final
@@ -132,7 +136,15 @@ def catalog_case(row: CatalogCaseRow) -> Case:
         id=declaration.get("id"),
         rules=declaration.get("rules"),
         source=start.get("source"),
-        declaration=FrozenOrderedDict(declaration.items()),
+        declaration=FrozenOrderedDict[str, TomlValue](
+            (
+                key,
+                FrozenOrderedDict(value.items())
+                if isinstance(value, dict)
+                else value,
+            )
+            for key, value in declaration.items()
+        ),
         first_compared_cut=row.get("first_compared_cut"),
     )
 
@@ -191,25 +203,33 @@ def report_toml(report: Report) -> FrozenOrderedDict[str, TomlValue]:
     ))
 
 
+@catching(OSError, ValueError)
+def resolve_path(path: Path) -> Path:
+    return path.resolve(strict=True)
+
+
 def resolve_root(root: str) -> Path:
-    try:
-        resolved = Path(root).resolve(strict=True)
-    except (OSError, ValueError) as error:
-        raise MapError(message=MISSING) from error
+    found = resolve_path(Path(root))
+    if isinstance(found, Err):
+        raise MapError(message=MISSING) from found.error
+    resolved = raised(found)
     if root.endswith(("/", "/.")) and not resolved.is_dir():
         raise MapError(message=MISSING)
     return resolved
 
 
-def target_exists(root: Path, *, path: str) -> bool:
-    try:
-        target = (root / path).resolve(strict=True)
-        return target.is_relative_to(root) and target.is_file()
-    except OSError, ValueError:
-        return False
+@catching(OSError, ValueError)
+def contained_file(root: Path, *, path: MapPath) -> bool:
+    target = (root / path).resolve(strict=True)
+    return target.is_relative_to(root) and target.is_file()
 
 
-def valid_paths(root: Path, *, mapping: CodeMap) -> FrozenOrderedSet[str]:
+def target_exists(root: Path, *, path: MapPath) -> bool:
+    found = contained_file(root, path=path)
+    return isinstance(found, Ok) and found.value
+
+
+def valid_paths(root: Path, *, mapping: CodeMap) -> OrderedSet[MapPath]:
     return FrozenOrderedSet(
         path
         for path in mapped_paths(mapping)
@@ -217,18 +237,26 @@ def valid_paths(root: Path, *, mapping: CodeMap) -> FrozenOrderedSet[str]:
     )
 
 
+@catching(OSError, ValueError)
+def mapping_text(path: str) -> str:
+    return Path(path).read_text(encoding="utf-8", newline="")
+
+
+@catching(ValueError)
+def parse_mapping(text: str, *, path: str) -> CodeMap:
+    return mapping_of(decoded(decoded_toml(text, CodeMapRow), path))
+
+
 def read_mapping(path: str) -> CodeMap:
     if path.endswith(("/", "/.")):
         raise MapError(message=MISSING)
-    try:
-        text = Path(path).read_text(encoding="utf-8", newline="")
-    except (OSError, ValueError) as error:
-        raise MapError(message=MISSING) from error
-    try:
-        return mapping_of(decoded(decoded_toml(text, CodeMapRow), path))
-    except ValueError as error:
-        message = "Syntax"
-        raise MapError(message=message) from error
+    text = mapping_text(path)
+    if isinstance(text, Err):
+        raise MapError(message=MISSING) from text.error
+    mapping = parse_mapping(raised(text), path=path)
+    if isinstance(mapping, Err):
+        raise MapError(message="Syntax") from mapping.error
+    return raised(mapping)
 
 
 def read_catalog(index: str, *, baseline: str) -> Catalog:
@@ -240,17 +268,26 @@ def read_catalog(index: str, *, baseline: str) -> Catalog:
         return query_catalog(binary, index=index, baseline=baseline)
 
 
-def catalog_binary(scratch: Path, *, environment: Mapping[str, str]) -> str:
+@catching(CargoBuildError)
+def pin_catalog(
+    scratch: Path, *, group: BuildGroup, environment: ReadableMapping[str, str]
+) -> str:
+    pinned = build_and_pin(group, environment=environment, scratch=scratch)
+    (artifact,) = pinned.values()
+    return str(artifact)
+
+
+def catalog_binary(
+    scratch: Path, *, environment: ReadableMapping[str, str]
+) -> str:
     package = verify_package(ROOT, environment)
     (group,) = build_groups(
         replay_build(ROOT, package=package, environment=environment)
     )
-    try:
-        pinned = build_and_pin(group, environment=environment, scratch=scratch)
-        (artifact,) = pinned.values()
-    except CargoBuildError as error:
-        raise MapError(message=build_failure_text(error)) from error
-    return str(artifact)
+    found = pin_catalog(scratch, group=group, environment=environment)
+    if isinstance(found, Err):
+        raise MapError(message=build_failure_text(found.error)) from found.error
+    return raised(found)
 
 
 def build_failure_text(error: CargoBuildError) -> str:
@@ -284,6 +321,11 @@ def source_file(index: str, *, named: str | None, default: str) -> str:
     return named if named is not None else str(Path(index).parent / default)
 
 
+@catching(TypeError, ValueError)
+def dump_report(report: Report) -> str:
+    return dumps(report_toml(report))
+
+
 def render(query: Options) -> str:
     root = resolve_root(query.repo)
     baseline_path = source_file(
@@ -302,12 +344,11 @@ def render(query: Options) -> str:
     if reason is not None:
         raise MapError(message=reason)
     report = map_report(catalog, mapping=mapping, selection=query.selection)
-    rendered = map_value(report)
-    try:
-        return dumps(report_toml(rendered))
-    except (TypeError, ValueError) as error:
+    rendered = dump_report(map_value(report))
+    if isinstance(rendered, Err):
         message = "report: Invalid TOML value"
-        raise MapError(message=message) from error
+        raise MapError(message=message) from rendered.error
+    return raised(rendered)
 
 
 def map_value[T](result: Result[T, str]) -> T:
@@ -320,17 +361,21 @@ def map_value[T](result: Result[T, str]) -> T:
             assert_never(result)
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+@catching(ValueError, OSError, KeyError, CalledProcessError)
+def render_arguments(arguments: ReadableSequence[str]) -> str:
+    return render(map_value(options(arguments)))
+
+
+def main(argv: ReadableSequence[str] | None = None) -> int:
     arguments = (
         FrozenList(argv) if argv is not None else FrozenList(sys.argv[1:])
     )
     if arguments in HELP:
         _ = sys.stdout.write(f"{USAGE}\n")
         return 0
-    try:
-        text = render(map_value(options(arguments)))
-    except (ValueError, OSError, KeyError, CalledProcessError) as error:
-        _ = sys.stderr.write(f"map: {error}\n")
+    found = render_arguments(arguments)
+    if isinstance(found, Err):
+        _ = sys.stderr.write(f"map: {found.error}\n")
         return 1
-    _ = sys.stdout.write(text)
+    _ = sys.stdout.write(raised(found))
     return 0

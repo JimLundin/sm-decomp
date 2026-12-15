@@ -1,7 +1,8 @@
 import re
 from itertools import groupby
-from typing import Final, NamedTuple, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+from pathlib import PurePosixPath
+from typing import Final, final
+lazy from collections.abc import Iterator
 
 from std.collections import (
     FrozenList,
@@ -10,7 +11,13 @@ from std.collections import (
     tally,
 )
 from std.record import record
-lazy from std.collections import OrderedSet
+lazy from std.collections import (
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.ci.core.game_source import GAME, Place, quoted
 from sm_tools.repository.core import rust
@@ -28,12 +35,15 @@ ZERO_OR_ONE: Final = re.compile(r"[01]_*(?:[ui].*)?")
 MOVE: Final = "move the value into the clean model's Rules or data through an observer round"
 REWRITE: Final = "`literals --write` rewrites the ledger"
 
-type Ledger = Mapping[str, Mapping[str, Mapping[str, int]]]
+type Ledger = ReadableMapping[
+    str, ReadableMapping[str, ReadableMapping[str, int]]
+]
 
 
 @final
-class Key(NamedTuple):
-    path: str
+@record
+class Key:
+    path: PurePosixPath
     item: str
     spelling: str
 
@@ -45,7 +55,7 @@ class Sighting:
     line: int
 
 
-type Counts = Mapping[Key, int]
+type Counts = ReadableMapping[Key, int]
 type Row = tuple[Key, int]
 
 
@@ -66,11 +76,13 @@ def counted(source: bytes, *, leaf: rust.Leaf) -> bool:
     )
 
 
-def literals(path: str, text: str) -> FrozenList[Sighting]:
+def literals(path: str, text: str) -> Iterator[Sighting]:
     source = text.encode()
-    return FrozenList(
+    return (
         Sighting(
-            key=Key(path=path, item=leaf.item, spelling=leaf.text),
+            key=Key(
+                path=PurePosixPath(path), item=leaf.item, spelling=leaf.text
+            ),
             line=leaf.line,
         )
         for leaf in rust.production_leaves(source)
@@ -78,7 +90,7 @@ def literals(path: str, text: str) -> FrozenList[Sighting]:
     )
 
 
-def sightings(files: Mapping[str, str]) -> FrozenList[Sighting]:
+def sightings(files: ReadableMapping[str, str]) -> OrderedSequence[Sighting]:
     return FrozenList(
         sighting
         for path, text in files.items()
@@ -87,21 +99,21 @@ def sightings(files: Mapping[str, str]) -> FrozenList[Sighting]:
     )
 
 
-def counts(found: Sequence[Sighting]) -> FrozenOrderedDict[Key, int]:
+def counts(found: ReadableSequence[Sighting]) -> FrozenOrderedDict[Key, int]:
     return tally(sighting.key for sighting in found)
 
 
 def _path_counts(
-    path: str, *, items: Mapping[str, Mapping[str, int]]
+    path: str, *, items: ReadableMapping[str, ReadableMapping[str, int]]
 ) -> Iterator[Row]:
     return (
-        (Key(path=path, item=item, spelling=spelling), count)
+        (Key(path=PurePosixPath(path), item=item, spelling=spelling), count)
         for item, spellings in items.items()
         for spelling, count in spellings.items()
     )
 
 
-def flat(ledger: Ledger) -> FrozenOrderedDict[Key, int]:
+def flat(ledger: Ledger) -> OrderedMapping[Key, int]:
     return FrozenOrderedDict(
         row
         for path, items in ledger.items()
@@ -111,7 +123,7 @@ def flat(ledger: Ledger) -> FrozenOrderedDict[Key, int]:
 
 def path_of(row: Row) -> str:
     key, _ = row
-    return key.path
+    return str(key.path)
 
 
 def item_of(row: Row) -> str:
@@ -119,36 +131,47 @@ def item_of(row: Row) -> str:
     return key.item
 
 
-def item_row(item: str, *, rows: Sequence[Row]) -> str:
+def item_row(item: str, *, rows: ReadableSequence[Row]) -> str:
     spelt = ", ".join(f"{quoted(key.spelling)} = {n}" for key, n in rows)
     return f"{quoted(item)} = {{ {spelt} }}\n"
 
 
-def path_section(path: str, *, rows: Sequence[Row]) -> str:
+def path_section(path: str, *, rows: ReadableSequence[Row]) -> str:
     return f"\n[{quoted(path)}]\n" + "".join(
         item_row(item, rows=FrozenList(group))
         for item, group in groupby(rows, key=item_of)
     )
 
 
+def _row_order(row: Row) -> tuple[str, tuple[str, str]]:
+    key, _ = row
+    return str(key.path), (key.item, key.spelling)
+
+
 def written(counted: Counts) -> str:
     return HEADER + "".join(
         path_section(path, rows=FrozenList(group))
-        for path, group in groupby(sorted(counted.items()), key=path_of)
+        for path, group in groupby(
+            sorted(counted.items(), key=_row_order), key=path_of
+        )
     )
 
 
 def above(
-    key: Key, *, found: Sequence[Sighting], limit: int, added: OrderedSet[Place]
-) -> FrozenList[str]:
+    key: Key,
+    *,
+    found: ReadableSequence[Sighting],
+    limit: int,
+    added: OrderedSet[Place],
+) -> Iterator[str]:
     path, item, spelling = key.path, key.item, key.spelling
     held = FrozenList(seen.line for seen in found if seen.key == key)
-    if new := FrozenList(line for line in held if (path, line) in added):
-        return FrozenList(
+    if new := FrozenList(line for line in held if (str(path), line) in added):
+        return (
             f"literal: {path}:{line}: `{spelling}` in `{item}` is new behaviour: {MOVE}. If the line only moved, {REWRITE}"
             for line in new
         )
-    return FrozenList((
+    return iter((
         f"literal ledger: {path}: `{item}` holds {len(held)} `{spelling}` and the ledger lists {limit}: {REWRITE}",
     ))
 
@@ -158,7 +181,7 @@ def _spelling_of(row: Row) -> str:
     return key.spelling
 
 
-def totals(counted: Counts) -> FrozenOrderedDict[str, int]:
+def totals(counted: Counts) -> OrderedMapping[str, int]:
     return FrozenOrderedDict(
         (spelling, sum(n for _, n in group))
         for spelling, group in groupby(
@@ -168,7 +191,7 @@ def totals(counted: Counts) -> FrozenOrderedDict[str, int]:
 
 
 def findings(
-    found: Sequence[Sighting],
+    found: ReadableSequence[Sighting],
     added: OrderedSet[Place],
     *,
     listed: Counts,
@@ -179,7 +202,7 @@ def findings(
     return FrozenList((
         *(
             finding
-            for key, count in sorted(held.items())
+            for key, count in sorted(held.items(), key=_row_order)
             if count > listed.get(key, 0)
             for finding in above(
                 key, found=found, limit=listed.get(key, 0), added=added
@@ -187,7 +210,7 @@ def findings(
         ),
         *(
             f"literal ledger: {key.path}: `{key.item}` holds {held.get(key, 0)} `{key.spelling}` and the ledger lists {count}: lower it; {REWRITE}"
-            for key, count in sorted(listed.items())
+            for key, count in sorted(listed.items(), key=_row_order)
             if count > held.get(key, 0)
         ),
         *(

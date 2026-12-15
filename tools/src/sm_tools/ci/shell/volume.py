@@ -3,7 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Final
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
+lazy from std.collections import OrderedMapping
 
 from sm_tools.ci.core.volume import (
     USAGE,
@@ -25,7 +26,7 @@ from sm_tools.shell.git import git
 from sm_tools.shell.process import output
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
-type Counts = FrozenOrderedDict[str, int]
+type Counts = OrderedMapping[str, int]
 EDGES: Final = FrozenOrderedSet[str](("normal", "build"))
 
 

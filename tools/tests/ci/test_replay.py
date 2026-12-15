@@ -2,12 +2,13 @@ from hashlib import sha256
 from os import environ, pathsep
 from sys import executable
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator
 lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import ReadableMapping, ReadableSequence
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.ci.core.replay_selection import shards
@@ -129,8 +130,9 @@ MERGE: Final = FrozenList((
 CASE: Final = "blocks/missing-requests"
 
 
-def after(words: Sequence[str], flag: str) -> str:
-    match words[words.index(flag) + 1 :]:
+def after(words: ReadableSequence[str], flag: str) -> str:
+    held = FrozenList(words)
+    match held[held.index(flag) + 1 :]:
         case (value, *_):
             return value
         case _:
@@ -197,7 +199,7 @@ def installed_fakes(root: Path, *, reviewed: bool = True) -> Path:
 def replay(
     root: Path,
     *arguments: str,
-    overrides: Mapping[str, str] | None = None,
+    overrides: ReadableMapping[str, str] | None = None,
     actual_build: bool = False,
     cached: bool = True,
 ) -> ProcessResult:
@@ -242,8 +244,8 @@ def replay(
     )
 
 
-def calls(log: Path) -> FrozenList[FrozenList[str]]:
-    return FrozenList(
+def calls(log: Path) -> Iterator[FrozenList[str]]:
+    return (
         FrozenList(line.split(SEPARATOR))
         for line in log.read_text(encoding="utf-8").splitlines()
     )
@@ -274,7 +276,7 @@ def test_propagates_the_check_status(tmp_path: Path) -> None:
 def test_stops_at_a_failed_transition_check(tmp_path: Path) -> None:
     log = installed_fakes(tmp_path, reviewed=False)
     assert replay(tmp_path, "case", CASE).returncode == 1
-    assert not calls(log)
+    assert not FrozenList(calls(log))
 
 
 def test_merges_every_shard_after_one_transition_check(tmp_path: Path) -> None:
@@ -285,7 +287,7 @@ def test_merges_every_shard_after_one_transition_check(tmp_path: Path) -> None:
     assert done.stdout.startswith(TRANSITION + "\n")
     assert done.stdout.count(TRANSITION) == 1
     assert receipt.read_text() == "0/3\n1/3\n2/3\n"
-    made = calls(log)
+    made = FrozenList(calls(log))
     checks = FrozenList(call for call in made if call[:3] == CHECK[:3])
     shards = sorted(after(call, "--shard") for call in checks)
     assert FrozenList(shards) == ("0/3", "1/3", "2/3")
@@ -325,7 +327,7 @@ def test_baseline_refuses_missing_or_stale_cache_before_running(
         replay(tmp_path, "baseline", str(receipt), cached=cached).returncode
         == status
     )
-    assert calls(log) == ()
+    assert not FrozenList(calls(log))
     assert not receipt.exists()
 
 
@@ -379,7 +381,7 @@ def test_a_failed_transition_check_starts_nothing(
     done = replay(tmp_path, "baseline", str(receipt))
     assert done.returncode == 1
     assert not done.stdout
-    assert not calls(log)
+    assert not FrozenList(calls(log))
     assert not receipt.exists()
 
 
@@ -438,9 +440,9 @@ def test_a_failed_listing_starts_nothing(tmp_path: Path) -> None:
         command[:2] != ("cargo", "metadata")
         and command[:2] != ("cargo", "test")
         and command != ("replay", "list", INDEX)
-        for command in calls(log)
+        for command in FrozenList(calls(log))
     )
-    assert ("replay", "list", INDEX) in calls(log)
+    assert ("replay", "list", INDEX) in FrozenList(calls(log))
     assert not receipt.exists()
 
 
@@ -465,9 +467,11 @@ def test_runner_retains_a_failing_cases_observed_receipt(
     aggregate = saved_receipt(receipt)
     assert not aggregate.passed
     digest = sha256(b"observed\n").hexdigest()
-    assert aggregate.job == [
-        SavedResult(name=CASE, outcome="failed", receipts=[digest])
-    ]
+    assert aggregate.job == FrozenList((
+        SavedResult(
+            name=CASE, outcome="failed", receipts=FrozenList((digest,))
+        ),
+    ))
     assert (
         tmp_path / "run.toml.details" / f"{digest}.toml"
     ).read_text() == "observed\n"

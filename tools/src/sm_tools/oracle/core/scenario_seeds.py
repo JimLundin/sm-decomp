@@ -1,9 +1,9 @@
 from typing import Final, final
-lazy from collections.abc import Mapping
 
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
+lazy from std.collections import ReadableMapping
 
 WORK_RAM_WORDS: Final = FrozenOrderedDict.of({
     "energy": 0x09C2,
@@ -68,8 +68,10 @@ WORD_MAX: Final = 0xFFFF
 @record
 class Scenario:
     base: str
-    edits: Mapping[str, int | str] = FrozenOrderedDict()
-    work_ram_words: Mapping[int, int] = FrozenOrderedDict()
+    edits: FrozenOrderedDict[str, int | str] = FrozenOrderedDict[
+        str, int | str
+    ]()
+    work_ram_words: FrozenOrderedDict[int, int] = FrozenOrderedDict[int, int]()
     note: str = ""
 
 
@@ -296,9 +298,9 @@ def resolve(name: str, *, value: int | str) -> Result[int, ValueError]:
     return Err(ValueError(f"{name} takes a number"))
 
 
-def looked_up[Key, Value](
-    table: Mapping[Key, Value], *, key: Key, name: str
-) -> Result[Value, ValueError]:
+def looked_up(
+    table: ReadableMapping[str, int], *, key: str, name: str
+) -> Result[int, ValueError]:
     match table.get(key):
         case None:
             return Err(ValueError(f"{name}: unknown {key}"))
@@ -324,14 +326,14 @@ def word_refusal(offset: int, *, value: int) -> str | None:
 
 
 def checked_words(
-    words: Mapping[int, int],
+    words: ReadableMapping[int, int],
 ) -> Result[FrozenOrderedDict[int, int], ValueError]:
     refusals = (
         word_refusal(offset, value=value) for offset, value in words.items()
     )
     match next((refusal for refusal in refusals if refusal is not None), None):
         case None:
-            return Ok(FrozenOrderedDict.of(words))
+            return Ok(FrozenOrderedDict(words.items()))
         case refusal:
             return Err(ValueError(refusal))
 

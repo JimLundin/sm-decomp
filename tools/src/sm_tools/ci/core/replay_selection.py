@@ -1,8 +1,9 @@
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import PurePath
 
 from std.collections import FrozenList
+from std.result import Ok, catching
+lazy from std.collections import ReadableMapping, ReadableSequence
 
 INDEX: Final = "scenarios/replay/index.toml"
 BASELINE: Final = "scenarios/replay/baseline.toml"
@@ -12,11 +13,11 @@ REQUIRED: Final = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
 
 
 def compare(
-    env: Mapping[str, str],
+    env: ReadableMapping[str, str],
     *,
     binary: str,
-    selection: Sequence[str],
-    extra: Sequence[str],
+    selection: ReadableSequence[str],
+    extra: ReadableSequence[str],
     raw: bool = False,
 ) -> FrozenList[str]:
     if raw:
@@ -40,7 +41,7 @@ def compare(
     ))
 
 
-def missing_input(env: Mapping[str, str]) -> str | None:
+def missing_input(env: ReadableMapping[str, str]) -> str | None:
     return next(
         (
             f"replay: {name} is required"
@@ -55,13 +56,20 @@ def shard_receipt(logs: PurePath, *, shard: int) -> str:
     return str(logs / f"shard-{shard}.toml")
 
 
-def shards(env: Mapping[str, str], *, cases: int) -> int:
+@catching(ValueError)
+def _parse_shards(chosen: str) -> int:
+    return int(chosen)
+
+
+def shards(env: ReadableMapping[str, str], *, cases: int) -> int:
     chosen = env.get("SM_REPLAY_SHARDS", "")
-    try:
-        count = int(chosen) if chosen.isdecimal() else SHARDS
-        return min(count or SHARDS, cases)
-    except ValueError:
+    if not chosen.isdecimal():
         return min(SHARDS, cases)
+    match _parse_shards(chosen):
+        case Ok(count):
+            return min(count or SHARDS, cases)
+        case _:
+            return min(SHARDS, cases)
 
 
 def part_report(label: str, *, status: int, log: str) -> str:

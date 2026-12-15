@@ -1,4 +1,5 @@
 from typing import Final
+lazy from collections.abc import Iterator
 
 import pytest
 from std.collections import (
@@ -47,8 +48,8 @@ SPEC_PATH: Final = "docs/behaviours/screens-flight.md"
 CERES: Final = "pub mod ceres;\n"
 
 
-def qualified(crate: str, lib: str) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
+def qualified(crate: str, lib: str) -> Iterator[str]:
+    return (
         f"{crate}::{name}" for name in top_level_modules(lib) if name != "tests"
     )
 

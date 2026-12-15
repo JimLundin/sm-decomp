@@ -111,7 +111,7 @@ def test_baseline_format_has_the_rust_integer_width(
 ) -> None:
     path = tmp_path / "baseline.toml"
     _ = path.write_text("format = 65535\ncase = []\n")
-    assert not repository_data.baseline(path)
+    assert not FrozenList(repository_data.baseline(path))
     _ = path.write_text(f"format = {format_number}\ncase = []\n")
     with pytest.raises(repository_data.RepositoryDataError):
         _ = repository_data.baseline(path)
@@ -138,7 +138,7 @@ name = "demo-three"
 crate = "area"
 """
     )
-    assert repository_data.domains(path) == (
+    assert FrozenList(repository_data.domains(path)) == (
         "demo-one",
         "demo-two",
         "demo-three",

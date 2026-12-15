@@ -2,11 +2,18 @@ import re
 from enum import Enum, auto
 from functools import reduce
 from itertools import accumulate, islice, pairwise, takewhile
+from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
 from std.record import record
+from std.result import Ok, catching
 
 from sm_tools.cleanroom.core.lexicon import (
     FNV_OFFSET,
@@ -48,7 +55,7 @@ class Class(Enum):
 @final
 @record
 class Finding:
-    path: str
+    path: PurePosixPath
     line: int
     kind: Class
     detail: str
@@ -101,8 +108,8 @@ def separators(lower: str) -> Iterator[int]:
     yield len(lower)
 
 
-def words(lower: str) -> FrozenList[str]:
-    return FrozenList(
+def words(lower: str) -> Iterator[str]:
+    return (
         lower[start + 1 : end] for start, end in pairwise(separators(lower))
     )
 
@@ -199,11 +206,13 @@ def scan_number(
     after = char_at(chars, index=end)
     resume = max(end, index + 1)
     if joins_word(after) and after != ":":
-        return Jump(found=(), resume=resume)
+        return Jump(resume=resume)
     if bank_form(chars, number=number, end=end):
         token = chars[number.start : end]
         return Jump(
-            found=(Hit(kind=Class.ADDRESS_FORM, detail=f"${token}:"),),
+            found=FrozenList((
+                Hit(kind=Class.ADDRESS_FORM, detail=f"${token}:"),
+            )),
             resume=end + BANK_FORM_LENGTH,
         )
     return Jump(
@@ -215,20 +224,19 @@ def scan_number(
 def number_step(lex: Lexicon, *, chars: str, index: int) -> Jump[Hit]:
     number = number_at(chars, index=index)
     if number is None:
-        return Jump(found=(), resume=index + 1)
+        return Jump(resume=index + 1)
     return scan_number(lex, chars=chars, index=index, number=number)
 
 
 def number_hits(lex: Lexicon, *, chars: str) -> Iterator[Hit]:
-    jumps = accumulate(
-        range(len(chars)),
-        lambda jump, index: (
+    def advance(jump: Jump[Hit], index: int) -> Jump[Hit]:
+        return (
             jump.skipped()
             if jump.held(index)
             else number_step(lex, chars=chars, index=index)
-        ),
-        initial=Jump[Hit](found=(), resume=0),
-    )
+        )
+
+    jumps = accumulate(range(len(chars)), advance, initial=Jump[Hit](resume=0))
     return (hit for jump in jumps for hit in jump.found)
 
 
@@ -287,9 +295,10 @@ def line_hits(lex: Lexicon, *, line: str) -> Iterator[Hit]:
     yield from route_hits(lex, lower=lower)
 
 
-def scan(lex: Lexicon, *, path: str, src: str) -> FrozenList[Finding]:
-    return FrozenList(
-        Finding(path=path, line=number, kind=hit.kind, detail=hit.detail)
+def scan(lex: Lexicon, *, path: str, src: str) -> Iterator[Finding]:
+    file = PurePosixPath(path)
+    return (
+        Finding(path=file, line=number, kind=hit.kind, detail=hit.detail)
         for number, line in enumerate(lines(src), start=1)
         for hit in line_hits(lex, line=line)
     )
@@ -297,21 +306,19 @@ def scan(lex: Lexicon, *, path: str, src: str) -> FrozenList[Finding]:
 
 def added(
     lex: Lexicon, *, path: str, start: str | None, head: str
-) -> FrozenList[Finding]:
-    before = (
-        scan(lex, path=path, src=start) if start is not None else FrozenList()
-    )
+) -> Iterator[Finding]:
+    before = scan(lex, path=path, src=start) if start is not None else ()
     seen = FrozenList(finding.key() for finding in before)
-    after = scan(lex, path=path, src=head)
+    after = FrozenList(scan(lex, path=path, src=head))
     keys = FrozenList(finding.key() for finding in after)
-    return FrozenList(
+    return (
         finding
         for index, finding in enumerate(after)
         if keys[:index].count(finding.key()) >= seen.count(finding.key())
     )
 
 
-def report(findings: Sequence[Finding]) -> str:
+def report(findings: ReadableSequence[Finding]) -> str:
     kinds = FrozenList(finding.kind for finding in findings)
     listed = "".join(f"{finding.text()}\n" for finding in findings)
     summary = ", ".join(f"{kind.label} {kinds.count(kind)}" for kind in Class)
@@ -319,10 +326,8 @@ def report(findings: Sequence[Finding]) -> str:
 
 
 def utf8(data: bytes) -> str | None:
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
+    found = catching(UnicodeDecodeError)(data.decode)("utf-8")
+    return found.value if isinstance(found, Ok) else None
 
 
 def must_decode(suffix: str, *, explicit: bool) -> bool:

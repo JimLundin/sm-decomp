@@ -1,16 +1,19 @@
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.record import record
 from std.result import Ok
 
 from sm_tools.ci.core.witnesses import failures, verdict_without_output
 from sm_tools.ci.shell.witnesses import Witnesses, exit_status
-from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
+from sm_tools.core.engine_runner import (
+    FAILURE_WIDTH,
+    CargoPackageId,
+    failed_line,
+)
 from sm_tools.shell.engine_runner import Selection, run_selection
 from tests.receipts import saved_receipt, witness_detail
 from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
@@ -69,7 +72,7 @@ exit(status)
 
 
 def assert_ran_the_selected_tests(
-    case: Case, commands: Sequence[FrozenList[str]]
+    case: Case, commands: ReadableSequence[FrozenList[str]]
 ) -> None:
     included = "--include-ignored" if case.target else "--ignored"
     listing, *runs = commands
@@ -177,8 +180,8 @@ def witness_run(tmp_path: Path, *, case: Case) -> Path:
     selection = Selection(
         revision="revision",
         name="witnesses",
-        inputs=FrozenOrderedDict(),
-        jobs=FrozenList((witnesses.job(tmp_path, "verify#1"),)),
+        inputs=FrozenOrderedDict[str, str](),
+        jobs=FrozenList((witnesses.job(tmp_path, CargoPackageId("verify#1")),)),
     )
     output = tmp_path / "receipt.toml"
     receipt = run_selection(

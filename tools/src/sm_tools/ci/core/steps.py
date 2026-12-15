@@ -1,10 +1,11 @@
 from dataclasses import replace
 from functools import reduce
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedSequence, ReadableSequence
 
 USAGE: Final = """usage: ci-steps verify | part .|tools | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | receipts | current
        ci-steps prune-caches FAMILY KEY
@@ -66,7 +67,7 @@ class Unit:
     status: str
     language: str = ""
     check: str = ""
-    errors: Sequence[str] | None = None
+    errors: FrozenList[str] | None = None
 
 
 @final
@@ -136,7 +137,9 @@ def checked(
             return None
 
 
-def missing_checks(found: Sequence[Unit | None], *, status: int) -> int | None:
+def missing_checks(
+    found: ReadableSequence[Unit | None], *, status: int
+) -> int | None:
     state = reduce(checked, found, Verification())
     if (
         state is None
@@ -186,7 +189,9 @@ def duplication_command(
     ))
 
 
-def stale_caches(caches: Sequence[Cache], key: str) -> FrozenList[int]:
+def stale_caches(
+    caches: ReadableSequence[Cache], key: str
+) -> OrderedSequence[int]:
     saved = next(
         (cache.created_at for cache in caches if cache.key == key), None
     )
@@ -199,7 +204,7 @@ def from_main(artifact: Artifact) -> bool:
     return not artifact.expired and artifact.branch == MAIN
 
 
-def latest_receipts(artifacts: Sequence[Artifact]) -> int | None:
+def latest_receipts(artifacts: Iterable[Artifact]) -> int | None:
     return next((found.id for found in artifacts if from_main(found)), None)
 
 

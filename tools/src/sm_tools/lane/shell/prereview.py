@@ -1,10 +1,10 @@
 import sys
 from functools import partial
-from pathlib import Path
-lazy from collections.abc import Sequence
+from pathlib import Path, PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
+lazy from std.collections import OrderedSequence, ReadableSequence
 lazy from std.result import Result
 
 from sm_tools.lane.core.prereview import (
@@ -23,11 +23,12 @@ def read(*arguments: str, cwd: Path) -> Result[str, str]:
     return Ok(done.stdout)
 
 
-def doc_lines(untracked: str, *, root: Path, diff: str) -> FrozenList[str]:
+def doc_lines(untracked: str, *, root: Path, diff: str) -> OrderedSequence[str]:
     changed = changed_docs(
         diff,
         untracked=FrozenOrderedDict(
-            (path, (root / path).read_text()) for path in untracked.splitlines()
+            (path, (root / path).read_text())
+            for path in map(PurePosixPath, untracked.splitlines())
         ),
     )
     return FrozenList(
@@ -39,7 +40,9 @@ def doc_lines(untracked: str, *, root: Path, diff: str) -> FrozenList[str]:
     )
 
 
-def changed_since(left: str, *, root: Path) -> Result[FrozenList[str], str]:
+def changed_since(
+    left: str, *, root: Path
+) -> Result[OrderedSequence[str], str]:
     diff = read(
         "diff",
         "-U0",
@@ -56,14 +59,14 @@ def changed_since(left: str, *, root: Path) -> Result[FrozenList[str], str]:
 
 def untracked_findings(
     diff: str, *, root: Path
-) -> Result[FrozenList[str], str]:
+) -> Result[OrderedSequence[str], str]:
     untracked = read(
         "ls-files", "-o", "--exclude-standard", "--", "*.md", cwd=root
     )
     return untracked >> partial(doc_lines, root=root, diff=diff)
 
 
-def findings(root: Path, base: str) -> Result[FrozenList[str], str]:
+def findings(root: Path, base: str) -> Result[OrderedSequence[str], str]:
     left = read("merge-base", base, "HEAD", cwd=root)
     return left >> partial(changed_since, root=root)
 
@@ -72,7 +75,7 @@ def top(found: str) -> Path:
     return Path(found.strip())
 
 
-def run(arguments: Sequence[str]) -> int:
+def run(arguments: ReadableSequence[str]) -> int:
     base = next(iter(arguments), "origin/main")
     root = read("rev-parse", "--show-toplevel", cwd=Path.cwd()) >> top
     match checked := root >> partial(findings, base=base):

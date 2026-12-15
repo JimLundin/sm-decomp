@@ -6,12 +6,17 @@ from itertools import accumulate
 from struct import pack
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from std.collections import (
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.oracle.shell.record_caches import AMBIENT, batch, cache_reader
 
@@ -148,7 +153,7 @@ class Rig:
     def called(self) -> FrozenList[str]:
         return FrozenList(self.calls.read_text().splitlines())
 
-    def write_inputs(self, rows: Sequence[str]) -> None:
+    def write_inputs(self, rows: ReadableSequence[str]) -> None:
         state = digest(self.state.read_bytes())
         _ = self.lock.write_text(
             (
@@ -181,7 +186,7 @@ frames = 1
         _ = (self.bundle / "pads" / f"{row}.pads").write_bytes(self.pads)
 
     def environment(
-        self, watches: str, env: Mapping[str, str]
+        self, watches: str, env: ReadableMapping[str, str]
     ) -> FrozenOrderedDict[str, str]:
         return FrozenOrderedDict.of({
             **AMBIENT,
@@ -210,7 +215,7 @@ frames = 1
         *rows: str,
         watches: str = "",
         jobs: int = 2,
-        env: Mapping[str, str] = NO_OVERRIDES,
+        env: ReadableMapping[str, str] = NO_OVERRIDES,
     ) -> int:
         self.write_inputs(rows)
         return batch(
@@ -390,7 +395,7 @@ def test_parallel_requests_keep_both_watch_sets(
     assert rig.called() == ("warm", "warm")
 
 
-def contents(folder: Path) -> FrozenOrderedDict[str, bytes]:
+def contents(folder: Path) -> OrderedMapping[str, bytes]:
     return FrozenOrderedDict(
         (file.name, file.read_bytes()) for file in folder.iterdir()
     )

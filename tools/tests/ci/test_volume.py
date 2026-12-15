@@ -116,11 +116,13 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
         (path, ("Rust", Counts(lines=code, code=code, comments=0, blanks=0)))
         for path, code in FILES
     )
-    files = tagged(
-        FrozenList(measurements),
-        measurements=measurements,
-        packages=packages,
-        test_targets=("crates/game/src/test_target.rs",),
+    files = FrozenOrderedDict(
+        tagged(
+            FrozenList(measurements),
+            measurements=measurements,
+            packages=packages,
+            test_targets=("crates/game/src/test_target.rs",),
+        )
     )
     lines = counted(files, directories=directories)
     assert lines == FrozenOrderedDict.of({

@@ -12,11 +12,12 @@ from subprocess import PIPE, STDOUT, run
 from tempfile import TemporaryDirectory
 from time import monotonic
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
 lazy from typing import TextIO
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.result import Err, catching
+lazy from std.collections import ReadableMapping, ReadableSequence
 
 from sm_tools.oracle.core.record_caches import (
     BUNDLE_PARTS,
@@ -63,7 +64,7 @@ class Batch:
     lock: Path
     oracle: FrozenList[str]
     checker: FrozenList[str]
-    environment: Mapping[str, str]
+    environment: FrozenOrderedDict[str, str]
 
     def recording(self) -> Recording:
         return Recording(
@@ -75,7 +76,7 @@ class Batch:
         cache: Path,
         *,
         row: str,
-        watches: Sequence[str],
+        watches: ReadableSequence[str],
         log: Path | None = None,
     ) -> str | None:
         command = cache_check_command(
@@ -139,11 +140,14 @@ def wait_for_row(lock: TextIO, *, row: str) -> None:
     flock(lock, LOCK_EX)
 
 
+@catching(BlockingIOError)
+def try_lock_row(lock: TextIO) -> None:
+    flock(lock, LOCK_EX | LOCK_NB)
+
+
 def lock_row(lock: TextIO, *, row: str) -> None:
-    try:
-        flock(lock, LOCK_EX | LOCK_NB)
-    except BlockingIOError:
-        return wait_for_row(lock, row=row)
+    if isinstance(try_lock_row(lock), Err):
+        wait_for_row(lock, row=row)
 
 
 def record_valid(batch: Batch, *, row: str) -> bool:
@@ -226,14 +230,14 @@ def record_fresh(batch: Batch, *, row: str, requested: str) -> bool:
     return published
 
 
-def cache_reader(environment: Mapping[str, str]) -> FrozenList[str]:
+def cache_reader(environment: ReadableMapping[str, str]) -> FrozenList[str]:
     artifacts = Path(environment.get("CARGO_TARGET_DIR") or ROOT / "target")
     if checker := environment.get("SM_TOOLS"):
         return FrozenList((checker, "cache-check"))
     _ = run(
         build_command(str(ROOT / "Cargo.toml"), artifacts=str(artifacts)),
         check=True,
-        env=environment,
+        env=FrozenOrderedDict(environment.items()),
     )
     return FrozenList((str(artifacts / "verify/cache-check"),))
 
@@ -246,7 +250,10 @@ def missing_input(bundle: Path, *, rom: Path) -> str | None:
 
 
 def reader_refusal(
-    checker: Sequence[str], *, lock: Path, environment: Mapping[str, str]
+    checker: ReadableSequence[str],
+    *,
+    lock: Path,
+    environment: ReadableMapping[str, str],
 ) -> str | None:
     executable, *_ = checker
     if not which(executable, path=environment.get("PATH")):
@@ -256,7 +263,7 @@ def reader_refusal(
         stdout=PIPE,
         text=True,
         check=False,
-        env=environment,
+        env=FrozenOrderedDict(environment.items()),
     )
     if not lists_lock_rows(listed.returncode, output=listed.stdout):
         return no_lock_rows(executable)
@@ -264,10 +271,10 @@ def reader_refusal(
 
 
 def record_rows(
-    arguments: Sequence[str],
+    arguments: ReadableSequence[str],
     *,
-    rows: Sequence[str],
-    environment: Mapping[str, str],
+    rows: ReadableSequence[str],
+    environment: ReadableMapping[str, str],
 ) -> int:
     bundle, rom, cache = (Path(argument) for argument in arguments[1:4])
     lock = Path(
@@ -287,7 +294,7 @@ def record_rows(
         lock=lock,
         oracle=oracle,
         checker=checker,
-        environment=environment,
+        environment=FrozenOrderedDict(environment.items()),
     )
     with ThreadPoolExecutor(max_workers=int(jobs_of(arguments))) as workers:
         done = FrozenList(workers.map(partial(record_row, batch=work), rows))
@@ -295,7 +302,10 @@ def record_rows(
 
 
 def batch(
-    arguments: Sequence[str], *, stdin: TextIO, environment: Mapping[str, str]
+    arguments: ReadableSequence[str],
+    *,
+    stdin: TextIO,
+    environment: ReadableMapping[str, str],
 ) -> int:
     if not usable_arguments(arguments):
         _ = sys.stderr.write(f"{USAGE}\n")

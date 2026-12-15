@@ -1,15 +1,18 @@
 from enum import Enum, auto
-from itertools import accumulate, pairwise
+from functools import partial
+from itertools import accumulate, chain, pairwise
+from pathlib import PurePosixPath
 from typing import Final, assert_never, final
-lazy from collections.abc import (
-    Callable,
-    Container,
-    Iterator,
-    Mapping,
-    Sequence,
-)
+lazy from collections.abc import Callable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 
 from sm_tools.cleanroom.core.tokens import Jump, Toks, literal_path
@@ -34,7 +37,8 @@ class Hit:
 @final
 @record
 class LiteralInclude:
-    path: str
+    path: PurePosixPath
+    literal: str
     text: bool
 
 
@@ -128,7 +132,7 @@ THROUGH_ENUM: Final = "(name a variant through its enum)"
 MIN_LOOKUP_ROWS: Final = 2
 
 
-def check(toks: Toks, *, test_file: bool, denied: Container[str]) -> Source:
+def check(toks: Toks, *, test_file: bool, denied: Membership[str]) -> Source:
     return Source(
         hits=FrozenList((
             *renames(toks),
@@ -219,7 +223,9 @@ def include_at(toks: Toks, *, at: int) -> Include:
     closed = toks.is_kind(at + 4, kind=Kind.CLOSE)
     path = literal_path(toks.get(at + 3)) if closed else None
     if path is not None:
-        return LiteralInclude(path=path, text=name == "include_str")
+        return LiteralInclude(
+            path=PurePosixPath(path), literal=path, text=name == "include_str"
+        )
     return OtherInclude(call=f"{name}!(..)")
 
 
@@ -362,24 +368,27 @@ def _walk[T](
     start: int = 0,
     end: int | None = None,
 ) -> Iterator[T]:
+    def advance(jump: Jump[T], at: int) -> Jump[T]:
+        return jump.skipped() if jump.held(at) else step(at)
+
     jumps = accumulate(
         toks.indices(start, end=end),
-        lambda jump, at: jump.skipped() if jump.held(at) else step(at),
-        initial=Jump[T](found=(), resume=start),
+        advance,
+        initial=Jump[T](resume=start),
     )
     return (found for jump in jumps for found in jump.found)
 
 
-def region_jump(toks: Toks, *, at: int) -> Jump[Span]:
+def region_jump(toks: Toks, at: int) -> Jump[Span]:
     spans = spans_at(toks, at=at, previous=at - 1)
     return Jump(found=spans, resume=max(span.end for span in spans))
 
 
 def item_regions(toks: Toks) -> Iterator[Span]:
-    return _walk(toks, step=lambda at: region_jump(toks, at=at))
+    return _walk(toks, step=partial(region_jump, toks))
 
 
-def regions(toks: Toks) -> Mapping[int, Region]:
+def regions(toks: Toks) -> ReadableMapping[int, Region]:
     region = FrozenOrderedDict(
         (index, kind)
         for span in item_regions(toks)
@@ -425,18 +434,15 @@ def _advanced(state: Loop, *, step: Callable[[int], Loop]) -> Loop:
 def _repeated(
     start: int, *, step: Callable[[int], Loop], limit: int
 ) -> int | None:
+    def advance(state: Loop, _index: int) -> Loop:
+        return _advanced(state, step=step)
+
     states = accumulate(
         range(limit - start + 2),
-        lambda state, _: _advanced(state, step=step),
+        advance,
         initial=Going(at=start),
     )
     return next((state.at for state in states if isinstance(state, Done)), None)
-
-
-def _otherwise(
-    found: int | None, *, then: Callable[[], int | None]
-) -> int | None:
-    return found if found is not None else then()
 
 
 def _after(
@@ -468,30 +474,31 @@ class Parser:
         return self.take(at, kind=Kind.CLOSE)
 
     def number(self, at: int) -> int | None:
-        return _otherwise(
-            self.take(at, kind=Kind.NUM),
-            then=lambda: self.take(at, kind=Kind.LIT),
-        )
+        found = self.take(at, kind=Kind.NUM)
+        return found if found is not None else self.take(at, kind=Kind.LIT)
 
     def literal(self, at: int) -> int | None:
-        return _otherwise(
-            self.number(at),
-            then=lambda: _after(
-                self.take(at, kind=Kind.PUNCT, text="-"), step=self.number
-            ),
+        found = self.number(at)
+        if found is not None:
+            return found
+        return _after(
+            self.take(at, kind=Kind.PUNCT, text="-"), step=self.number
         )
 
     def range_dots(self, at: int) -> int | None:
-        return _otherwise(
-            self.take(at, kind=Kind.PUNCT, text=".."),
-            then=lambda: self.take(at, kind=Kind.PUNCT, text="..="),
+        found = self.take(at, kind=Kind.PUNCT, text="..")
+        return (
+            found
+            if found is not None
+            else self.take(at, kind=Kind.PUNCT, text="..=")
         )
 
     def expr(self, at: int) -> int | None:
         dots = _after(self.range_end(at), step=self.range_dots)
         if dots is not None:
             return self.range_end(dots)
-        return _otherwise(self.number(at), then=lambda: self.unary(at))
+        found = self.number(at)
+        return found if found is not None else self.unary(at)
 
     def unary(self, at: int) -> int | None:
         if self.tok(at, kind=Kind.PUNCT, text="-"):
@@ -530,9 +537,7 @@ class Parser:
     def path(self, at: int) -> int | None:
         colons = self.take(at, kind=Kind.PUNCT, text="::")
         start = colons if colons is not None else at
-        return _after(
-            self.name(start), step=lambda end: path_rest(self, at=end)
-        )
+        return _after(self.name(start), step=partial(path_rest, self))
 
     def range_end(self, at: int) -> int | None:
         literal = self.literal(at)
@@ -548,14 +553,14 @@ class Parser:
     def list(self, at: int) -> int | None:
         return _repeated(
             at,
-            step=lambda step_at: _items_step(self, at=step_at, item=self.expr),
+            step=partial(_items_step, self, item=self.expr),
             limit=self.limit,
         )
 
     def array(self, at: int) -> int | None:
         semicolon = _after(
             self.expr(at),
-            step=lambda end: self.take(end, kind=Kind.PUNCT, text=";"),
+            step=partial(self.take, kind=Kind.PUNCT, text=";"),
         )
         if semicolon is not None:
             return _after(self.expr(semicolon), step=self.close)
@@ -564,17 +569,15 @@ class Parser:
     def fields(self, at: int) -> int | None:
         return _repeated(
             at,
-            step=lambda step_at: fields_step(self, at=step_at),
+            step=partial(fields_step, self),
             limit=self.limit,
         )
 
     def field(self, at: int) -> int | None:
-        named = _otherwise(
-            self.take(at, kind=Kind.WORD),
-            then=lambda: self.take(at, kind=Kind.NUM),
-        )
+        word = self.take(at, kind=Kind.WORD)
+        named = word if word is not None else self.take(at, kind=Kind.NUM)
         colon = _after(
-            named, step=lambda end: self.take(end, kind=Kind.PUNCT, text=":")
+            named, step=partial(self.take, kind=Kind.PUNCT, text=":")
         )
         return self.expr(colon) if colon is not None else named
 
@@ -592,17 +595,15 @@ class Parser:
         )
 
 
-def path_rest(parser: Parser, *, at: int) -> int | None:
+def path_rest(parser: Parser, at: int) -> int | None:
     colons = parser.take(at, kind=Kind.PUNCT, text="::")
     if colons is None:
         return at
-    return _after(
-        parser.name(colons), step=lambda end: path_rest(parser, at=end)
-    )
+    return _after(parser.name(colons), step=partial(path_rest, parser))
 
 
 def _items_step(
-    parser: Parser, *, at: int, item: Callable[[int], int | None]
+    parser: Parser, at: int, *, item: Callable[[int], int | None]
 ) -> Loop:
     closed = parser.close(at)
     if closed is not None:
@@ -616,7 +617,7 @@ def _items_step(
     )
 
 
-def fields_step(parser: Parser, *, at: int) -> Loop:
+def fields_step(parser: Parser, at: int) -> Loop:
     dots = parser.take(at, kind=Kind.PUNCT, text="..")
     if dots is not None:
         return Done(at=_after(parser.expr(dots), step=parser.close))
@@ -639,14 +640,15 @@ def variant_fields(toks: Toks, *, open_at: int, end: int) -> bool:
 
 def split_top(
     toks: Toks, *, start: int, end: int, separator: str
-) -> FrozenList[tuple[int, int]]:
+) -> Iterator[tuple[int, int]]:
     cuts = (
         index
         for index, depth in toks.levels(start, end=end)
         if depth == 0 and toks.punct(index, text=separator)
     )
-    return FrozenList(
-        (before + 1, cut) for before, cut in pairwise((start - 1, *cuts, end))
+    return (
+        (before + 1, cut)
+        for before, cut in pairwise(chain((start - 1,), cuts, (end,)))
     )
 
 
@@ -744,7 +746,7 @@ def lookup(toks: Toks, *, at: int) -> FrozenList[tuple[int, int]] | None:
 
 
 def lookups(
-    toks: Toks, *, region: Mapping[int, Region]
+    toks: Toks, *, region: ReadableMapping[int, Region]
 ) -> Iterator[tuple[int, int]]:
     for at in toks.indices():
         if region.get(at) == Region.LOGIC and toks.word(at):
@@ -758,19 +760,17 @@ def lint_name(toks: Toks, *, at: int) -> tuple[str, int]:
     return name, at
 
 
-def lint_name_jump(toks: Toks, *, at: int) -> Jump[str]:
+def lint_name_jump(toks: Toks, at: int) -> Jump[str]:
     if toks.text(at) == "reason" and toks.text(at + 1) == "=":
-        return Jump(found=(), resume=at + 3)
+        return Jump(resume=at + 3)
     if not toks.word(at):
-        return Jump(found=(), resume=at + 1)
+        return Jump(resume=at + 1)
     name, last = lint_name(toks, at=at)
-    return Jump(found=(name,), resume=last + 1)
+    return Jump(found=FrozenList((name,)), resume=last + 1)
 
 
 def lint_names(toks: Toks, *, start: int, end: int) -> Iterator[str]:
-    return _walk(
-        toks, step=lambda at: lint_name_jump(toks, at=at), start=start, end=end
-    )
+    return _walk(toks, step=partial(lint_name_jump, toks), start=start, end=end)
 
 
 def lint_level(toks: Toks, *, at: int) -> bool:
@@ -782,7 +782,7 @@ def lint_level(toks: Toks, *, at: int) -> bool:
 
 
 def denied_lints(
-    toks: Toks, *, at: int, stop: int, denied: Container[str]
+    toks: Toks, *, at: int, stop: int, denied: Membership[str]
 ) -> Iterator[Hit]:
     level = toks.text(at)
     return (
@@ -795,9 +795,11 @@ def denied_lints(
     )
 
 
-def lint_attr_jump(toks: Toks, *, at: int, denied: Container[str]) -> Jump[Hit]:
+def lint_attr_jump(
+    toks: Toks, at: int, *, denied: Membership[str]
+) -> Jump[Hit]:
     if not lint_level(toks, at=at):
-        return Jump(found=(), resume=at + 1)
+        return Jump(resume=at + 1)
     stop = toks.after_group(at + 1)
     return Jump(
         found=FrozenList(denied_lints(toks, at=at, stop=stop, denied=denied)),
@@ -806,25 +808,28 @@ def lint_attr_jump(toks: Toks, *, at: int, denied: Container[str]) -> Jump[Hit]:
 
 
 def lint_attr(
-    toks: Toks, *, start: int, end: int, denied: Container[str]
+    toks: Toks, *, start: int, end: int, denied: Membership[str]
 ) -> Iterator[Hit]:
     return _walk(
         toks,
-        step=lambda at: lint_attr_jump(toks, at=at, denied=denied),
+        step=partial(lint_attr_jump, toks, denied=denied),
         start=start,
         end=end,
     )
 
 
-def use_end_jump(toks: Toks, *, at: int) -> Jump[int]:
+def use_end_jump(toks: Toks, at: int) -> Jump[int]:
     if toks.is_kind(at, kind=Kind.OPEN):
-        return Jump(found=(), resume=toks.after_group(at))
-    return Jump(found=(at,) if toks.punct(at, text=";") else (), resume=at + 1)
+        return Jump(resume=toks.after_group(at))
+    return Jump(
+        found=FrozenList((at,) if toks.punct(at, text=";") else ()),
+        resume=at + 1,
+    )
 
 
 def use_end(toks: Toks, *, at: int) -> int:
     return next(
-        _walk(toks, step=lambda index: use_end_jump(toks, at=index), start=at),
+        _walk(toks, step=partial(use_end_jump, toks), start=at),
         max(at, toks.size),
     )
 
@@ -881,7 +886,7 @@ def variant_imports(toks: Toks, *, at: int) -> Iterator[Hit]:
             )
 
 
-def stripped(text: str, *, suffixes: Sequence[str]) -> str:
+def stripped(text: str, *, suffixes: ReadableSequence[str]) -> str:
     suffix = next((end for end in suffixes if text.endswith(end)), "")
     return text.removesuffix(suffix) if suffix else text
 
@@ -929,11 +934,11 @@ def code_hits(toks: Toks, *, at: int, region: Region | None) -> Iterator[Hit]:
 
 def lint_step(
     toks: Toks,
-    *,
     at: int,
-    region: Mapping[int, Region],
+    *,
+    region: ReadableMapping[int, Region],
     test_file: bool,
-    denied: Container[str],
+    denied: Membership[str],
 ) -> Jump[Hit]:
     here = region.get(at)
     in_test = test_file or here == Region.TEST
@@ -957,13 +962,13 @@ def lint_step(
 def lints(
     toks: Toks,
     *,
-    region: Mapping[int, Region],
+    region: ReadableMapping[int, Region],
     test_file: bool,
-    denied: Container[str],
+    denied: Membership[str],
 ) -> Iterator[Hit]:
     return _walk(
         toks,
-        step=lambda at: lint_step(
-            toks, at=at, region=region, test_file=test_file, denied=denied
+        step=partial(
+            lint_step, toks, region=region, test_file=test_file, denied=denied
         ),
     )

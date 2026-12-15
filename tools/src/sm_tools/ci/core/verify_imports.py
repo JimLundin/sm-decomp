@@ -1,9 +1,12 @@
 import re
-from typing import Final, final
+from pathlib import PurePosixPath
+from typing import Final, NewType, final
+lazy from collections.abc import Iterator
 lazy from re import Match
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedSequence
 
 ENTRY: Final = FrozenOrderedSet(("content", "Places", "rom", "reader"))
 ADDRESS_LOOKUPS: Final = FrozenOrderedSet((
@@ -37,12 +40,15 @@ UNREADABLE: Final = "a path this check can't read"
 WHOLE_CRATE: Final = "the whole crate"
 
 
+RustImportPath = NewType("RustImportPath", str)
+
+
 @final
 @record
 class Finding:
-    file: str
+    file: PurePosixPath
     line: int
-    path: str
+    path: RustImportPath
 
     def text(self) -> str:
         return (
@@ -57,21 +63,21 @@ def allowed(path: str) -> bool:
     )
 
 
-def members(group: str) -> FrozenList[str]:
-    return FrozenList(
+def members(group: str) -> Iterator[str]:
+    return (
         member.strip()
         for member in group.strip("{}").split(",")
         if member.strip()
     )
 
 
-def named(found: Match[str] | None) -> FrozenList[str]:
+def named(found: Match[str] | None) -> Iterator[str]:
     if found is None:
-        return FrozenList((UNREADABLE,))
+        return iter((UNREADABLE,))
     prefix, last = found[1], found[2]
     if last.startswith("{"):
-        return FrozenList(f"{prefix}{member}" for member in members(last))
-    return FrozenList((f"{prefix}{last}",))
+        return (f"{prefix}{member}" for member in members(last))
+    return iter((f"{prefix}{last}",))
 
 
 def paths(line: str) -> FrozenList[str]:
@@ -85,9 +91,10 @@ def paths(line: str) -> FrozenList[str]:
     ))
 
 
-def findings(file: str, *, text: str) -> FrozenList[Finding]:
+def findings(file: str, *, text: str) -> OrderedSequence[Finding]:
+    source = PurePosixPath(file)
     return FrozenList(
-        Finding(file=file, line=number, path=path)
+        Finding(file=source, line=number, path=RustImportPath(path))
         for number, line in enumerate(text.splitlines(), start=1)
         for path in paths(line)
         if not allowed(path)

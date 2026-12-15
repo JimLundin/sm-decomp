@@ -4,17 +4,21 @@ lazy from pathlib import Path
 lazy from subprocess import CompletedProcess
 
 from std.decode import decoded_json, decoded_toml
-from std.result import Err, Ok
+from std.result import Err, Ok, catching
 from std.schema import Malformed
 lazy from std.result import Result
 
 
 def json_bytes[T](data: bytes, schema: type[T]) -> Result[T, Malformed]:
-    try:
-        text = data.decode()
-    except UnicodeDecodeError as error:
-        return Err(Malformed(message=f"Invalid UTF-8 at byte {error.start}"))
-    return decoded_json(text, schema)
+    match utf8 := catching(UnicodeDecodeError)(data.decode)():
+        case Ok(text):
+            return decoded_json(text, schema)
+        case Err(error):
+            return Err(
+                Malformed(message=f"Invalid UTF-8 at byte {error.start}")
+            )
+        case _:
+            assert_never(utf8)
 
 
 def toml_bytes[T](

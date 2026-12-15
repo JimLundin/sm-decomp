@@ -2,7 +2,13 @@ from typing import Final
 lazy from pathlib import Path
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
+from std.result import Err, catching
 
 from sm_tools.cleanroom.core.lexicon import (
     Lexicon,
@@ -49,7 +55,7 @@ def known(address: str) -> Lexicon:
     )
 
 
-def classes(lex: Lexicon, src: str) -> FrozenList[Class]:
+def classes(lex: Lexicon, src: str) -> OrderedSequence[Class]:
     return FrozenList(
         finding.kind for finding in scan(lex, path="x.md", src=src)
     )
@@ -98,14 +104,15 @@ def test_every_route_is_found_by_the_lexicons_hash(lexicon: Lexicon) -> None:
 def test_only_a_hit_the_start_did_not_hold_is_added() -> None:
     lex = known("AB12")
     start = "fn a() {}\n0xAB12\n"
-    assert not added(
-        lex, path="x.rs", start=start, head="fn b() {}\n\n0xAB12\n"
+    assert not FrozenList(
+        added(lex, path="x.rs", start=start, head="fn b() {}\n\n0xAB12\n")
     )
     grown = added(lex, path="x.rs", start=start, head="0xAB12\n0xAB12\n")
     assert FrozenList(finding.kind for finding in grown) == (
         Class.ADDRESS_KNOWN,
     )
-    assert len(added(lex, path="x.rs", start=None, head="0xAB12\n")) == 1
+    initial = added(lex, path="x.rs", start=None, head="0xAB12\n")
+    assert len(FrozenList(initial)) == 1
 
 
 def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -> (
@@ -178,11 +185,9 @@ def test_binary_exclusion_is_only_for_discovered_non_source_members(
 
 
 def raises(path: Path, *, explicit: bool) -> bool:
-    try:
-        _ = scan_text(path, explicit=explicit)
-    except UnreadableError:
-        return True
-    return False
+    return isinstance(
+        catching(UnreadableError)(scan_text)(path, explicit=explicit), Err
+    )
 
 
 def test_the_command_takes_a_lexicon_and_needs_operands(tmp_path: Path) -> None:

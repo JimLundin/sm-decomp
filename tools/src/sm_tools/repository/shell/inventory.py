@@ -4,7 +4,6 @@ from pathlib import Path, PurePosixPath
 from shutil import which
 from tempfile import TemporaryDirectory
 from typing import Final, NotRequired, TypedDict, final
-lazy from collections.abc import Mapping, Sequence
 
 from msgspec import ValidationError, convert
 from standards_rust.rules.cargo import (
@@ -21,12 +20,19 @@ from standards_rust.rules.cargo import (
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
+from std.result import Err, catching, raised
 from std.schema import FrozenJsonValue, JsonValue
 lazy from standards_rust.rules.cargo import CargoMetadata
+lazy from std.collections import (
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from sm_tools.lane.shell.worktree import standards
 from sm_tools.repository.core.files import (
     Counts,
+    GitRevision,
     Repository,
     tagged,
     wrong_scc,
@@ -73,20 +79,25 @@ SCC_COLUMNS: Final = FrozenOrderedSet((
 ))
 
 
-def scc_row(line: Mapping[str, str]) -> SccRow:
+@catching(ValidationError)
+def convert_scc_row(fields: ReadableMapping[str, str]) -> SccRow:
+    return convert(fields, type=SccRow, strict=False)
+
+
+def scc_row(line: ReadableMapping[str, str]) -> SccRow:
     fields = FrozenOrderedDict(
         (name.lower(), value)
         for name, value in line.items()
         if name in SCC_COLUMNS
     )
-    try:
-        return convert(fields, type=SccRow, strict=False)
-    except ValidationError as error:
-        message = f"scc: {error}"
-        raise SystemExit(message) from error
+    found = convert_scc_row(fields)
+    if isinstance(found, Err):
+        message = f"scc: {found.error}"
+        raise SystemExit(message) from found.error
+    return raised(found)
 
 
-def worktree_paths(root: Path) -> FrozenList[str]:
+def worktree_paths(root: Path) -> OrderedSequence[str]:
     resolved = root.resolve()
     listed = output(
         "git",
@@ -112,7 +123,7 @@ def worktree_file(file: Path) -> bool:
 
 
 def measured(
-    root: Path, *, scc: str, paths: Sequence[str]
+    root: Path, *, scc: str, paths: ReadableSequence[str]
 ) -> FrozenOrderedDict[str, tuple[str, Counts]]:
     if not paths:
         return FrozenOrderedDict()
@@ -130,7 +141,11 @@ def measured(
 
 
 def scc_csv(
-    root: Path, *, scc: str, paths: Sequence[str], countable_lockfile: str
+    root: Path,
+    *,
+    scc: str,
+    paths: ReadableSequence[str],
+    countable_lockfile: str,
 ) -> str:
     arguments = FrozenList(
         countable_lockfile if path == CARGO_LOCK else path for path in paths
@@ -191,8 +206,8 @@ class PackageMetadataRow(TypedDict, extra_items=JsonValue):
 class CargoPackageRow(TypedDict, extra_items=JsonValue):
     name: str
     manifest_path: PurePosixPath
-    targets: NotRequired[Sequence[CargoTargetRow]]
-    dependencies: NotRequired[Sequence[CargoDependencyRow]]
+    targets: NotRequired[FrozenList[CargoTargetRow]]
+    dependencies: NotRequired[FrozenList[CargoDependencyRow]]
     metadata: NotRequired[PackageMetadataRow | None]
     publish: NotRequired[FrozenList[str] | None]
 
@@ -200,7 +215,7 @@ class CargoPackageRow(TypedDict, extra_items=JsonValue):
 class CargoMetadataRow(TypedDict, extra_items=JsonValue):
     workspace_root: NotRequired[str]
     target_directory: NotRequired[str | None]
-    packages: NotRequired[Sequence[CargoPackageRow]]
+    packages: NotRequired[FrozenList[CargoPackageRow]]
 
 
 def package_metadata(row: PackageMetadataRow | None) -> PackageMetadata | None:
@@ -252,7 +267,11 @@ def graph(root: Path, *, locked: bool = True) -> Graph:
 
 
 def inventory(
-    root: Path, *, scc: str, paths: Sequence[str], revision: str | None = None
+    root: Path,
+    *,
+    scc: str,
+    paths: ReadableSequence[str],
+    revision: str | None = None,
 ) -> Repository:
     members = metadata(root, "--locked", "--no-deps")
     packages = FrozenList(workspace(members))
@@ -268,12 +287,14 @@ def inventory(
         if not (candidate := root / path).is_symlink() and candidate.is_file()
     )
     return Repository(
-        revision=revision,
-        files=tagged(
-            paths,
-            measurements=measured(root, scc=scc, paths=regular),
-            packages=packages,
-            test_targets=tests,
+        revision=GitRevision(revision) if revision is not None else None,
+        files=FrozenOrderedDict(
+            tagged(
+                paths,
+                measurements=measured(root, scc=scc, paths=regular),
+                packages=packages,
+                test_targets=tests,
+            )
         ),
         packages=packages,
     )

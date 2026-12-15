@@ -2,23 +2,30 @@ from errno import EXDEV
 from fcntl import LOCK_EX, flock
 from hashlib import sha256
 from json import loads
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from shutil import copy2
 from subprocess import CalledProcessError, CompletedProcess
 from tempfile import TemporaryDirectory
 from time import perf_counter
-from typing import assert_never, cast, final, override
-lazy from collections.abc import Callable, Iterator, Mapping, Sequence
+from typing import Final, assert_never, cast, final, override
+lazy from collections.abc import Callable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import error, record
-from std.result import Err, Ok
+from std.result import Err, Ok, catching
 
 from sm_tools.core.engine_runner import (
     Artifact,
     BuildError,
     BuildGroup,
     BuildRequest,
+    CargoPackageId,
     CargoTarget,
     Outcome,
     Receipt,
@@ -30,21 +37,21 @@ from sm_tools.core.engine_runner import (
 from sm_tools.shell.process import output
 
 
-def fields(value: object) -> Mapping[str, object]:
+def fields(value: object) -> ReadableMapping[str, object]:
     return (
-        cast("Mapping[str, object]", value)
+        cast("ReadableMapping[str, object]", value)
         if isinstance(value, dict)
         else FrozenOrderedDict[str, object]()
     )
 
 
-def elements(value: object) -> Sequence[object]:
+def elements(value: object) -> ReadableSequence[object]:
     return cast("list[object]", value) if isinstance(value, list) else ()
 
 
 def workspace_packages(
     checkout: Path, cargo: str = "cargo"
-) -> FrozenOrderedDict[Path, str]:
+) -> OrderedMapping[Path, CargoPackageId]:
     command = (
         cargo,
         "metadata",
@@ -60,11 +67,11 @@ def workspace_packages(
     )
 
 
-def package_directory(value: object) -> tuple[Path, str]:
+def package_directory(value: object) -> tuple[Path, CargoPackageId]:
     package = fields(value)
     match (package.get("manifest_path"), package.get("id")):
         case str() as path, str() as identity:
-            return Path(path).parent.resolve(), identity
+            return Path(path).parent.resolve(), CargoPackageId(identity)
         case _:
             message = (
                 "cargo metadata reported a package without its manifest or ID"
@@ -91,13 +98,13 @@ def diagnostic(value: object) -> BuildError | None:
     line = span.get("line_start")
     return BuildError(
         message=description,
-        file=file if isinstance(file, str) else None,
+        file=PurePosixPath(file) if isinstance(file, str) else None,
         start=start if type(start) is int else None,
         line=line if type(line) is int else None,
     )
 
 
-def artifact(row: Mapping[str, object]) -> Artifact | None:
+def artifact(row: ReadableMapping[str, object]) -> Artifact | None:
     executable_path = row.get("executable")
     package_id = row.get("package_id")
     target = fields(row.get("target"))
@@ -117,7 +124,10 @@ def artifact(row: Mapping[str, object]) -> Artifact | None:
         ) if is_cargo_kind(kind):
             return Artifact(
                 target=CargoTarget(
-                    package_id=package_id, name=name, kind=kind, test=test
+                    package_id=CargoPackageId(package_id),
+                    name=name,
+                    kind=kind,
+                    test=test,
                 ),
                 executable=executable_path,
             )
@@ -158,7 +168,7 @@ class ArtifactSelectionError(ValueError):
 def reported_executable(
     checkout: Path,
     *,
-    report: Sequence[Artifact | BuildError],
+    report: ReadableSequence[Artifact | BuildError],
     target: CargoTarget,
 ) -> Path:
     match selected := executable(report, target=target):
@@ -181,10 +191,10 @@ class CargoBuildError(CalledProcessError):
 
     def __init__(
         self,
-        command: Sequence[str],
+        command: ReadableSequence[str],
         done: CompletedProcess[bytes],
         *,
-        errors: Sequence[BuildError],
+        errors: ReadableSequence[BuildError],
     ) -> None:
         super().__init__(
             done.returncode, FrozenList(command), done.stdout, done.stderr
@@ -193,7 +203,7 @@ class CargoBuildError(CalledProcessError):
 
 
 def encoded_rustflags(
-    flags: Sequence[str] | None,
+    flags: ReadableSequence[str] | None,
 ) -> FrozenList[tuple[str, str]]:
     if flags is None:
         return FrozenList()
@@ -201,8 +211,8 @@ def encoded_rustflags(
 
 
 def build(
-    group: BuildGroup, environment: Mapping[str, str]
-) -> FrozenOrderedDict[CargoTarget, Path]:
+    group: BuildGroup, environment: ReadableMapping[str, str]
+) -> OrderedMapping[CargoTarget, Path]:
     context = group.context
     checkout = Path(context.checkout)
     command = group.command()
@@ -229,11 +239,13 @@ def build(
 def snapshot(binary: Path, *, destination: Path) -> Path:
     destination.mkdir(parents=True)
     saved = destination / binary.name
-    try:
-        saved.hardlink_to(binary)
-    except OSError as error:
-        return copied(error, binary=binary, saved=saved)
-    return saved
+    match linked := catching(OSError)(saved.hardlink_to)(binary):
+        case Ok():
+            return saved
+        case Err(error):
+            return copied(error, binary=binary, saved=saved)
+        case _:
+            assert_never(linked)
 
 
 def copied(error: OSError, *, binary: Path, saved: Path) -> Path:
@@ -244,7 +256,7 @@ def copied(error: OSError, *, binary: Path, saved: Path) -> Path:
 
 
 def build_and_pin(
-    group: BuildGroup, *, environment: Mapping[str, str], scratch: Path
+    group: BuildGroup, *, environment: ReadableMapping[str, str], scratch: Path
 ) -> FrozenOrderedDict[CargoTarget, Path]:
     target_dir = Path(group.context.checkout, group.context.target_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -268,20 +280,33 @@ class JobResult:
 
 
 @final
-@record
 class Job:
-    name: str
-    builds: FrozenList[BuildRequest]
-    run: Callable[[Mapping[BuildRequest, Path], Path], JobResult]
+    def __init__(
+        self,
+        *,
+        name: str,
+        builds: ReadableSequence[BuildRequest],
+        run: Callable[[ReadableMapping[BuildRequest, Path], Path], JobResult],
+    ) -> None:
+        self.name: Final = name
+        self.builds: Final = FrozenList(builds)
+        self.run: Final = run
 
 
 @final
-@record
 class Selection:
-    revision: str
-    name: str
-    inputs: FrozenOrderedDict[str, str]
-    jobs: FrozenList[Job]
+    def __init__(
+        self,
+        *,
+        revision: str,
+        name: str,
+        inputs: ReadableMapping[str, str],
+        jobs: ReadableSequence[Job],
+    ) -> None:
+        self.revision: Final = revision
+        self.name: Final = name
+        self.inputs: Final = FrozenOrderedDict(inputs.items())
+        self.jobs: Final = FrozenList(jobs)
 
 
 def store_receipt(path: Path, *, details: Path) -> str:
@@ -295,44 +320,61 @@ def store_receipt(path: Path, *, details: Path) -> str:
 def execute_job(
     job: Job,
     *,
-    available: Mapping[BuildRequest, Path],
+    available: ReadableMapping[BuildRequest, Path],
     scratch: Path,
     details: Path,
     log: Callable[[str], None],
 ) -> Result:
     if any(request not in available for request in job.builds):
         return Result(name=job.name, outcome="incomplete")
-    try:
-        scratch.mkdir()
-        outcome = job.run(
-            FrozenOrderedDict(
-                (request, path)
-                for request in job.builds
-                if (path := available.get(request)) is not None
-            ),
-            scratch,
-        )
-        return Result(
-            name=job.name,
-            outcome=outcome.outcome,
-            receipts=FrozenList(
-                store_receipt(receipt, details=details)
-                for receipt in outcome.receipts
-            ),
-        )
-    except Exception as error:
-        log(f"{job.name}: {type(error).__name__}")
-        return Result(name=job.name, outcome="failed")
+    match outcome := run_job(
+        job, available=available, scratch=scratch, details=details
+    ):
+        case Ok(result):
+            return result
+        case Err(error):
+            log(f"{job.name}: {type(error).__name__}")
+            return Result(name=job.name, outcome="failed")
+        case _:
+            assert_never(outcome)
+
+
+@catching(Exception)
+def run_job(
+    job: Job,
+    *,
+    available: ReadableMapping[BuildRequest, Path],
+    scratch: Path,
+    details: Path,
+) -> Result:
+    scratch.mkdir()
+    outcome = job.run(
+        FrozenOrderedDict(
+            (request, path)
+            for request in job.builds
+            if (path := available.get(request)) is not None
+        ),
+        scratch,
+    )
+    return Result(
+        name=job.name,
+        outcome=outcome.outcome,
+        receipts=FrozenList(
+            store_receipt(receipt, details=details)
+            for receipt in outcome.receipts
+        ),
+    )
 
 
 def inherited_flags(
-    environment: Mapping[str, str],
-) -> FrozenList[tuple[str, str]]:
+    environment: ReadableMapping[str, str],
+) -> Iterator[tuple[str, str]]:
     for name in ("CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS"):
         value = environment.get(name)
         if value is not None:
-            return FrozenList(((name, value),))
-    return FrozenList(
+            yield name, value
+            return
+    yield from (
         (name, value)
         for name, value in sorted(environment.items())
         if name == "CARGO_BUILD_RUSTFLAGS"
@@ -359,13 +401,13 @@ def build_selected(
     selection: Selection,
     *,
     scratch: Path,
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
     log: Callable[[str], None],
 ) -> tuple[FrozenOrderedDict[BuildRequest, Path], FrozenList[Result]]:
     groups = build_groups(
         FrozenList(request for job in selection.jobs for request in job.builds)
     )
-    flags = inherited_flags(environment)
+    flags = FrozenList(inherited_flags(environment))
     outcomes = FrozenList(
         build_group(
             group,
@@ -389,14 +431,20 @@ def build_group(
     *,
     name: str,
     scratch: Path,
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
     log: Callable[[str], None],
 ) -> Built:
     started = perf_counter()
     try:
-        built = build_and_pin(group, environment=environment, scratch=scratch)
-    except (OSError, ValueError, CalledProcessError) as error:
-        return failed_build(error, name=name, log=log)
+        match pinned := catching(OSError, ValueError, CalledProcessError)(
+            build_and_pin
+        )(group, environment=environment, scratch=scratch):
+            case Ok(built):
+                pass
+            case Err(error):
+                return failed_build(error, name=name, log=log)
+            case _:
+                assert_never(pinned)
     finally:
         log(
             f"build {name} checkout={group.context.checkout} target={group.context.target_dir} seconds={perf_counter() - started:.3f}"
@@ -437,7 +485,7 @@ def run_selection(
     *,
     output: Path,
     log: Callable[[str], None],
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
 ) -> Receipt:
     details = output.with_name(f"{output.name}.details")
     with TemporaryDirectory(prefix="engine-run-") as directory:

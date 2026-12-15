@@ -1,13 +1,13 @@
 from os import environ
 from shutil import which
 from typing import Final, final
-lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedMapping, OrderedSet, ReadableMapping
 
 from sm_tools.lane.shell.worktree import date_since, date_sources
 
@@ -55,7 +55,7 @@ def git_fixture(root: Path, *arguments: str) -> str:
     return done.stdout.strip()
 
 
-def write(root: Path, files: Mapping[str, str]) -> None:
+def write(root: Path, files: ReadableMapping[str, str]) -> None:
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         _ = (root / name).write_text(text + "\n")
@@ -71,7 +71,7 @@ class Origin:
     def path(self) -> Path:
         return self.scratch / "origin"
 
-    def commit(self, files: Mapping[str, str], message: str) -> None:
+    def commit(self, files: ReadableMapping[str, str], message: str) -> None:
         write(self.path, files)
         _ = git_fixture(self.path, "add", "-A")
         _ = git_fixture(self.path, "commit", "-q", "-m", message)
@@ -83,7 +83,7 @@ class Origin:
         )
         return path
 
-    def dated(self, root: Path) -> FrozenOrderedDict[str, bool]:
+    def dated(self, root: Path) -> OrderedMapping[str, bool]:
         _ = date_since(root, self.built)
         return FrozenOrderedDict(
             (name, (root / name).stat().st_mtime > BUILT) for name in SOURCES
@@ -139,7 +139,7 @@ def second_word(line: str) -> str:
     return word
 
 
-def compiled(root: Path) -> FrozenOrderedSet[str]:
+def compiled(root: Path) -> OrderedSet[str]:
     built = run(
         "cargo",
         "build",

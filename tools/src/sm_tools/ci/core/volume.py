@@ -1,9 +1,15 @@
 import re
+from pathlib import PurePosixPath
 from re import MULTILINE
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import (
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 lazy from sm_tools.repository.core.files import File
 
@@ -21,12 +27,12 @@ CLEAN: Final = "crates/clean/"
 WORKTREE: Final = FrozenList(("git", "worktree", "add", "-q", "--detach"))
 
 
-def crates(paths: Sequence[str | None]) -> FrozenList[str]:
+def crates(paths: ReadableSequence[str | None]) -> FrozenList[str]:
     found = (path for path in paths if path and not path.startswith("/"))
     return FrozenList(sorted(FrozenOrderedSet(found)))
 
 
-def no_app(binary: Sequence[str], *, root: str) -> str | None:
+def no_app(binary: ReadableSequence[str], *, root: str) -> str | None:
     if APP in binary:
         return None
     return f"volume: Cargo's graph reaches no {APP} under {root}"
@@ -44,8 +50,10 @@ def rust_source_lines(file: File) -> tuple[str, int] | None:
 
 
 def counted(
-    files: Mapping[str, File], *, directories: Sequence[str]
-) -> FrozenOrderedDict[str, int]:
+    files: ReadableMapping[PurePosixPath, File],
+    *,
+    directories: ReadableSequence[str],
+) -> OrderedMapping[str, int]:
     lines = FrozenList(
         found
         for file in files.values()
@@ -75,11 +83,11 @@ def heading(label: str | None) -> str:
 
 
 def section(
-    now: Mapping[str, int], *, was: Mapping[str, int] | None
-) -> FrozenList[str]:
-    earlier: Mapping[str, int] = was or FrozenOrderedDict[str, int]()
+    now: ReadableMapping[str, int], *, was: ReadableMapping[str, int] | None
+) -> Iterator[str]:
+    earlier: ReadableMapping[str, int] = was or FrozenOrderedDict[str, int]()
     names = FrozenList(sorted(FrozenOrderedSet((*now, *earlier))))
-    return FrozenList(
+    return (
         row(
             name,
             now=now.get(name, 0),
@@ -89,14 +97,14 @@ def section(
     )
 
 
-def clean_lines(counts: Mapping[str, int] | None) -> int | None:
+def clean_lines(counts: ReadableMapping[str, int] | None) -> int | None:
     if counts is None:
         return None
     _, lines = clean(counts)
     return lines
 
 
-def clean(counts: Mapping[str, int]) -> tuple[int, int]:
+def clean(counts: ReadableMapping[str, int]) -> tuple[int, int]:
     mine = FrozenList(
         lines for name, lines in counts.items() if name.startswith(CLEAN)
     )
@@ -104,7 +112,9 @@ def clean(counts: Mapping[str, int]) -> tuple[int, int]:
 
 
 def report(
-    binary: Mapping[str, int], *, before: tuple[str, Mapping[str, int]] | None
+    binary: ReadableMapping[str, int],
+    *,
+    before: tuple[str, ReadableMapping[str, int]] | None,
 ) -> str:
     label, was_binary = before or (None, None)
     crates_now, clean_now = clean(binary)

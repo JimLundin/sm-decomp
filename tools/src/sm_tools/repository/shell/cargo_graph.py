@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import NotRequired, TypedDict, assert_never, final, override
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from standards_rust.rules.cargo import relative
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -8,9 +8,15 @@ from std.decode import decoded_json
 from std.record import error, record
 from std.result import Err, Ok, collected
 from std.schema import JsonValue
+lazy from std.collections import ReadableMapping
 lazy from std.result import Result
 
-from sm_tools.repository.core.cargo_graph import Graph, Resolved
+from sm_tools.core.engine_runner import CargoPackageId
+from sm_tools.repository.core.cargo_graph import (
+    CargoPath,
+    Graph,
+    Resolved,
+)
 from sm_tools.shell.decoding import decoded
 
 
@@ -19,32 +25,32 @@ class EdgeKindPayload(TypedDict, extra_items=JsonValue):
 
 
 class EdgePayload(TypedDict, extra_items=JsonValue):
-    pkg: str
-    dep_kinds: NotRequired[Sequence[EdgeKindPayload]]
+    pkg: CargoPackageId
+    dep_kinds: NotRequired[FrozenList[EdgeKindPayload]]
 
 
 class NodePayload(TypedDict, extra_items=JsonValue):
-    id: str
-    deps: NotRequired[Sequence[EdgePayload]]
-    features: NotRequired[Sequence[str]]
+    id: CargoPackageId
+    deps: NotRequired[FrozenList[EdgePayload]]
+    features: NotRequired[FrozenList[str]]
 
 
 class ResolvePayload(TypedDict, extra_items=JsonValue):
-    nodes: NotRequired[Sequence[NodePayload]]
+    nodes: NotRequired[FrozenList[NodePayload]]
 
 
 class PackagePayload(TypedDict, extra_items=JsonValue):
-    id: str
+    id: CargoPackageId
     name: str
     version: NotRequired[str]
     source: NotRequired[str | None]
-    manifest_path: NotRequired[str | None]
+    manifest_path: NotRequired[PurePosixPath | None]
 
 
 class MetadataPayload(TypedDict, extra_items=JsonValue):
     workspace_root: NotRequired[str]
-    packages: NotRequired[Sequence[PackagePayload]]
-    workspace_members: NotRequired[Sequence[str]]
+    packages: NotRequired[FrozenList[PackagePayload]]
+    workspace_members: NotRequired[FrozenList[CargoPackageId]]
     resolve: NotRequired[ResolvePayload | None]
 
 
@@ -54,26 +60,25 @@ class Unlisted:
     node: str
 
 
-def edge_kinds(edge: EdgePayload) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
-        kind.get("kind") or "normal" for kind in edge.get("dep_kinds", ())
-    )
+def edge_kinds(edge: EdgePayload) -> Iterator[str]:
+    return (kind.get("kind") or "normal" for kind in edge.get("dep_kinds", ()))
 
 
-def local_path(package: PackagePayload, *, root: str) -> str | None:
+def local_path(package: PackagePayload, *, root: str) -> CargoPath | None:
     if package.get("source") is not None:
         return None
     match package.get("manifest_path"):
-        case str() as manifest:
-            return relative(
-                PurePosixPath(manifest).parent.as_posix(), root=root
-            )
+        case PurePosixPath() as manifest:
+            return CargoPath(relative(manifest.parent, root=root))
         case _:
             return None
 
 
 def resolved_of(
-    node: NodePayload, *, packages: Mapping[str, PackagePayload], root: str
+    node: NodePayload,
+    *,
+    packages: ReadableMapping[CargoPackageId, PackagePayload],
+    root: str,
 ) -> Result[Resolved, Unlisted]:
     match packages.get(node.get("id")):
         case None:
@@ -87,7 +92,7 @@ def resolved_of(
                     path=local_path(package, root=root),
                     features=FrozenList(node.get("features", ())),
                     edges=FrozenOrderedDict(
-                        (edge.get("pkg"), edge_kinds(edge))
+                        (edge.get("pkg"), FrozenOrderedSet(edge_kinds(edge)))
                         for edge in node.get("deps", ())
                     ),
                 )
