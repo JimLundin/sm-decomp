@@ -1,4 +1,5 @@
 use super::lag_schedule::ModelWork;
+use game::production::escape_departure::State as Escape;
 pub(crate) mod carry;
 mod shaft;
 
@@ -377,7 +378,10 @@ pub(crate) fn seed(
     let station = explosion::seed_state(record, &content.station)?;
     let (carry, departure) = carry::origin(&station, record)?;
     let run = Run::from_station(station, departure, carry);
-    Ok((ProductionSeed::Departure(Box::new(run)), content))
+    Ok((
+        ProductionSeed::Escape(Box::new(Escape::Departure(Box::new(run)))),
+        content,
+    ))
 }
 
 fn departure_content(assets: &data::assets::Content) -> Content {

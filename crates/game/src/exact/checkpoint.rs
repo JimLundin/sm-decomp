@@ -1,17 +1,15 @@
+use crate::production::escape_departure::State as Escape;
 use crate::production::{AdmissionFault, ProductionContent, ProductionSeed, Selection};
 use crate::state::owned::OwnedState;
 
 pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
     Some(match state {
         OwnedState::Playback(phase) => (canonical::to_bytes(phase), None),
-        OwnedState::Escape(state) => (canonical::to_bytes(state), None),
+        OwnedState::Escape(state) => (escape_bytes(state), None),
         OwnedState::Blackout(state) => (canonical::to_bytes(state), None),
-        OwnedState::Departure(state) => (canonical::to_bytes(state), None),
-        OwnedState::LandingSite(state) => (canonical::to_bytes(state), None),
         OwnedState::IntroRooms(state) => (canonical::to_bytes(state), None),
         OwnedState::Flashback(state) => (canonical::to_bytes(state), None),
         OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
-        OwnedState::Zebes(state) => (canonical::to_bytes(state), None),
         OwnedState::Audio(state) => (canonical::to_bytes(state), None),
         OwnedState::MovementTouchdown(state) => (canonical::to_bytes(state), None),
         OwnedState::WeaponsContact(state) => (canonical::to_bytes(state), None),
@@ -20,6 +18,15 @@ pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
         OwnedState::Progress(state) => (canonical::to_bytes(state), None),
         OwnedState::Intro(_) => return None,
     })
+}
+
+fn escape_bytes(state: &Escape) -> Vec<u8> {
+    match state {
+        Escape::Departure(run) => canonical::to_bytes(run),
+        Escape::Zebes(flight) => canonical::to_bytes(flight),
+        Escape::LandingSite(receiving) => canonical::to_bytes(receiving),
+        Escape::Shaft(_) | Escape::Cinematics(_) => canonical::to_bytes(state),
+    }
 }
 
 pub fn restore_seed(
@@ -42,9 +49,15 @@ pub fn restore_seed(
         ProductionContent::Playback(_) => ProductionSeed::Playback(decode(state)?),
         ProductionContent::IntroMissiles(_) => ProductionSeed::IntroMissiles(decode(state)?),
         ProductionContent::Discovery(_) => ProductionSeed::Discovery(decode(state)?),
-        ProductionContent::Departure(_) => ProductionSeed::Departure(decode(state)?),
-        ProductionContent::LandingSite(_) => ProductionSeed::LandingSite(decode(state)?),
-        ProductionContent::Zebes(_) => ProductionSeed::Zebes(decode(state)?),
+        ProductionContent::Departure(_) => {
+            ProductionSeed::Escape(Box::new(Escape::Departure(decode(state)?)))
+        }
+        ProductionContent::LandingSite(_) => {
+            ProductionSeed::Escape(Box::new(Escape::LandingSite(decode(state)?)))
+        }
+        ProductionContent::Zebes(_) => {
+            ProductionSeed::Escape(Box::new(Escape::Zebes(decode(state)?)))
+        }
         ProductionContent::MovementTouchdown(..) => {
             ProductionSeed::MovementTouchdown(decode(state)?)
         }

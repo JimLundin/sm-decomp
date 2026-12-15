@@ -47,9 +47,6 @@ pub enum Scope {
     Intro,
     IntroRooms,
     Playback,
-    Departure,
-    LandingSite,
-    Zebes,
     Flashback,
     Discovery,
     MovementTouchdown,
@@ -67,9 +64,6 @@ pub enum ProductionSeed {
     Intro(Box<played::intro::State>),
     IntroRooms(Box<intro_rooms::Scoped>),
     Playback(playback::ScenePhase),
-    Departure(Box<departure::Run>),
-    LandingSite(Box<landing_site::Run>),
-    Zebes(Box<zebes::Alone>),
     Flashback(Box<flashback::EncounterState>),
     Discovery(Box<discovery::DiscoveryState>),
     MovementTouchdown(Box<movement_touchdown::State>),
@@ -291,7 +285,10 @@ impl Production {
             }
             (OwnedState::Escape(state), ProductionContent::Escape(_)) => match state.as_ref() {
                 escape_departure::State::Shaft(shaft) => Some(shaft.progress.inventory.supplies),
-                escape_departure::State::Cinematics(_) => None,
+                escape_departure::State::Cinematics(_)
+                | escape_departure::State::Departure(_)
+                | escape_departure::State::Zebes(_)
+                | escape_departure::State::LandingSite(_) => None,
             },
             _ => None,
         }
@@ -299,14 +296,15 @@ impl Production {
 
     #[must_use]
     pub fn departure(&self) -> Option<&departure::Run> {
-        if let OwnedState::Departure(run) = &self.state {
-            Some(run)
-        } else if let OwnedState::Escape(state) = &self.state
-            && let escape_departure::State::Cinematics(c) = state.as_ref()
-        {
-            Some(&c.run)
-        } else {
-            None
+        let OwnedState::Escape(state) = &self.state else {
+            return None;
+        };
+        match state.as_ref() {
+            escape_departure::State::Departure(run) => Some(run),
+            escape_departure::State::Cinematics(cinematic) => Some(&cinematic.run),
+            escape_departure::State::Shaft(_)
+            | escape_departure::State::Zebes(_)
+            | escape_departure::State::LandingSite(_) => None,
         }
     }
 
@@ -314,7 +312,7 @@ impl Production {
     pub fn battery(&self) -> Option<::save_files::BatteryImage> {
         match (&self.state, &self.context.content) {
             (OwnedState::Escape(state), ProductionContent::Escape(content)) => Some(
-                save_files::image(&content.shaft.format, &state.files().cartridge),
+                save_files::image(&content.shaft.format, &state.files()?.cartridge),
             ),
             (OwnedState::Blackout(state), ProductionContent::Blackout(content)) => Some(
                 save_files::image(&content.format, &state.owners.files.cartridge),
@@ -335,9 +333,6 @@ impl Production {
             OwnedState::Blackout(_) => Scope::Blackout,
             OwnedState::Intro(_) => Scope::Intro,
             OwnedState::Playback(_) => Scope::Playback,
-            OwnedState::Departure(_) => Scope::Departure,
-            OwnedState::LandingSite(_) => Scope::LandingSite,
-            OwnedState::Zebes(_) => Scope::Zebes,
             OwnedState::IntroRooms(_) => Scope::IntroRooms,
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
@@ -449,15 +444,12 @@ impl Production {
             OwnedState::Audio(state) => Some(state),
             OwnedState::MovementTouchdown(state) => Some(&state.audio),
             OwnedState::Intro(_)
-            | OwnedState::LandingSite(_)
-            | OwnedState::Departure(_)
             | OwnedState::IntroRooms(_)
             | OwnedState::Flashback(_)
             | OwnedState::Playback(_)
             | OwnedState::Discovery(_)
             | OwnedState::Escape(_)
             | OwnedState::Blackout(_)
-            | OwnedState::Zebes(_)
             | OwnedState::WeaponsContact(_)
             | OwnedState::IntroMissiles(_)
             | OwnedState::Systems { .. }
