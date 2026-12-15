@@ -10,7 +10,7 @@ use crate::map::MapCellSet;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FrameCount(pub u8);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StockAtStart {
     pub counts: EnumMap<Ammo, u16>,
     pub equipped: Set<Item>,
@@ -78,7 +78,7 @@ pub enum MiniMapWake {
 
 types::stored_choice!(MiniMapWake, false => Unchanged, true => TurnOn);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AreaMap {
     Uncollected,
     Collected,

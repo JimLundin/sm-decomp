@@ -1,13 +1,13 @@
 use crate::discovery::state::{Coord, Speed};
 use types::Pair;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chase {
     pub rate: Speed,
     pub limit: Speed,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub approach_x: i32,
     pub floor_y: i32,

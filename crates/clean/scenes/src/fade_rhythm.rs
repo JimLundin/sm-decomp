@@ -2,7 +2,7 @@ use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace};
 
 use crate::fading::FadeBothWays;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub rhythm: FadeCount,
 }

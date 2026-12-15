@@ -21,7 +21,7 @@ pub enum Inadmissible {
     VoiceOrder,
     LivePart,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Admission {
     pub timbres: usize,
     pub echo_delay: u8,
