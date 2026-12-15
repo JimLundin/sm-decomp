@@ -165,10 +165,23 @@ enum StartName {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputRecord {
-    actor_turn: bool,
+    actor_turn: ActorTurn,
     start: Option<StartName>,
     x: Option<u16>,
     crossfade: Option<u16>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(from = "bool")]
+enum ActorTurn {
+    Ran,
+    Held,
+}
+
+impl From<bool> for ActorTurn {
+    fn from(ran: bool) -> Self {
+        if ran { Self::Ran } else { Self::Held }
+    }
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -346,10 +359,9 @@ fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String
         x: vector.input.x,
         crossfade: vector.input.crossfade,
     };
-    let actor_turn: Option<&dyn TurnReadings> = if vector.input.actor_turn {
-        Some(&readings)
-    } else {
-        None
+    let actor_turn: Option<&dyn TurnReadings> = match vector.input.actor_turn {
+        ActorTurn::Ran => Some(&readings),
+        ActorTurn::Held => None,
     };
     let report = play_turn(&mut state, &scene_pad, start, actor_turn);
 

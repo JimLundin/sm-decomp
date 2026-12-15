@@ -9,7 +9,7 @@ use scenes::file_select::{CopyAndClear, HelmetTurn, MenuItem, MenuPhase, TurnLef
 use scenes::file_select::{FileSelectStage, FileSelectState, MenuPace, MenuState};
 use scenes::menu::FrameEnd;
 use scenes::title::{DemoCountdown, TitleStage, TitleState};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use types::file_select::{LoadStep, Slot};
 use types::{ControllerButton, Set};
 
@@ -54,7 +54,8 @@ struct Before {
     load_step: Option<u8>,
     screen: (String, u8),
     cursor: Option<String>,
-    offered: Option<bool>,
+    #[serde(default, rename = "offered", deserialize_with = "copy_and_clear")]
+    copy_and_clear: Option<CopyAndClear>,
     fade_wait: Option<u16>,
     chosen: Option<String>,
     turn_left: Option<u8>,
@@ -67,7 +68,8 @@ struct After {
     load_step: Option<u8>,
     screen: Option<(String, u8)>,
     cursor: Option<String>,
-    offered: Option<bool>,
+    #[serde(default, rename = "offered", deserialize_with = "copy_and_clear")]
+    copy_and_clear: Option<CopyAndClear>,
     fade_wait: Option<u16>,
     chosen: Option<String>,
     turn_left: Option<u8>,
@@ -101,7 +103,7 @@ struct Flat {
     load_step: Option<u8>,
     screen: (String, u8),
     cursor: Option<String>,
-    offered: Option<bool>,
+    copy_and_clear: Option<CopyAndClear>,
     fade_wait: Option<u16>,
     chosen: Option<String>,
     turn_left: Option<u8>,
@@ -177,12 +179,14 @@ const fn load_step_number(step: LoadStep) -> u8 {
     }
 }
 
-const fn offer(offered: bool) -> CopyAndClear {
-    if offered {
+fn copy_and_clear<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<CopyAndClear>, D::Error> {
+    Ok(Some(if bool::deserialize(deserializer)? {
         CopyAndClear::Offered
     } else {
         CopyAndClear::NotOffered
-    }
+    }))
 }
 
 fn way_out(name: &str) -> Option<WayOut> {
@@ -223,13 +227,6 @@ fn phase(before: &Before) -> MenuPhase {
     }
 }
 
-fn copy_and_clear(before: &Before) -> CopyAndClear {
-    let Some(offered) = before.offered else {
-        return UNSTATED_OFFER;
-    };
-    offer(offered)
-}
-
 fn fade_wait(before: &Before) -> FadeCount {
     let Some(wait) = before.fade_wait else {
         return UNSTATED_WAIT;
@@ -250,7 +247,7 @@ fn state(before: &Before) -> FileSelectState {
                     .as_deref()
                     .expect("a cursor once the menu is ready"),
             ),
-            copy_and_clear: copy_and_clear(before),
+            copy_and_clear: before.copy_and_clear.unwrap_or(UNSTATED_OFFER),
             fade_wait: fade_wait(before),
         }),
     };
@@ -290,7 +287,7 @@ fn flat(model: FileSelectState) -> Flat {
                 load_step: Some(load_step_number(step)),
                 screen,
                 cursor: None,
-                offered: None,
+                copy_and_clear: None,
                 fade_wait: None,
                 chosen: None,
                 turn_left: None,
@@ -316,7 +313,7 @@ fn flat(model: FileSelectState) -> Flat {
         load_step,
         screen,
         cursor: Some(item_name(menu.cursor).to_owned()),
-        offered: Some(menu.copy_and_clear == CopyAndClear::Offered),
+        copy_and_clear: Some(menu.copy_and_clear),
         fade_wait: Some(menu.fade_wait.get()),
         chosen,
         turn_left,
@@ -447,8 +444,8 @@ fn check_state(failures: &mut Vec<String>, after: &After, state: &Flat) {
     compare(
         failures,
         "offered",
-        after.offered.as_ref(),
-        state.offered.as_ref(),
+        after.copy_and_clear.as_ref(),
+        state.copy_and_clear.as_ref(),
     );
     compare(
         failures,
