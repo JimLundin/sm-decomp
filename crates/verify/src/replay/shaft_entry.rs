@@ -9,7 +9,7 @@ use game::{
 };
 use oracle_record::FrameRecord;
 use rooms::shaft_entry::state::{
-    DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
+    DoorPlacement, HoldTurns, RoomView, RotationSample, RotationSeed,
     ScreenLines, ScreenMode, ViewSplit,
 };
 use types::Pair;
