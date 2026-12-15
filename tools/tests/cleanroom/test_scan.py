@@ -57,7 +57,7 @@ def classes(lex: Lexicon, src: str) -> FrozenList[Class]:
 
 def test_the_clean_fixtures_pass(lexicon: Lexicon) -> None:
     found = FrozenList(
-        scan_path(lexicon, ROOT / "tools/cleanroom/scan_fixtures")
+        scan_path(lexicon, ROOT / "tools/tests/data/cleanroom/scan_fixtures")
     )
     assert not found
 
