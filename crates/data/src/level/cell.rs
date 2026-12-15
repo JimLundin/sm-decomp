@@ -56,7 +56,7 @@ fn nybble(kind: CellKind) -> u8 {
 pub fn look(tile: Tile) -> Option<Look> {
     Some(Look {
         picture: Picture::new(tile.number.0)?,
-        flip: flip(tile.x_flip, tile.y_flip),
+        flip: flip((tile.x_flip, tile.y_flip)),
     })
 }
 
@@ -128,8 +128,8 @@ pub fn packed_mark(mark: &Mark, source: Option<Slope>) -> Option<u8> {
     }
 }
 
-pub(super) const fn flip(across: bool, down: bool) -> Flip {
-    match (across, down) {
+pub(super) const fn flip(axes: (bool, bool)) -> Flip {
+    match axes {
         (false, false) => Flip::None,
         (true, false) => Flip::Across,
         (false, true) => Flip::Down,

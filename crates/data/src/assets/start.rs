@@ -39,8 +39,8 @@ impl Starts {
     pub fn named(&self, name: NamedStart) -> Option<&StartPlace> {
         self.named
             .iter()
-            .find_map(|&(known, key)| (known == name).then_some(key))
-            .and_then(|key| self.place(key))
+            .find(|&&(known, _)| known == name)
+            .and_then(|&(_, key)| self.place(key))
     }
 
     #[must_use]

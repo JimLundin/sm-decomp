@@ -37,30 +37,33 @@ impl ResidentAudio {
                 .instruments
                 .iter()
                 .any(|instrument| self.samples.get(usize::from(instrument.sample.0)).is_none())
-            || self.samples.iter().any(|sample| {
-                sample.frames == 0
-                    || !sample.frames.is_multiple_of(SAMPLE_BLOCK)
-                    || sample.loop_from.is_some_and(|start| {
-                        start >= sample.frames || !start.is_multiple_of(SAMPLE_BLOCK)
-                    })
-            })
+            || self.samples.iter().any(unfit_sample)
         {
             return Err(Unfit::Resources);
         }
-        let mut ports = BTreeSet::new();
-        for &cue in self.content.effects.keys() {
-            let Some(alias) = self.aliases.get(cue_name(cue)) else {
-                return Err(Unfit::CueAliases);
-            };
-            if alias.byte == 0
-                || cue.group() != alias.group
-                || !ports.insert((alias.group, alias.byte))
-            {
-                return Err(Unfit::CueAliases);
-            }
-        }
-        Ok(())
+        check_aliases(&self.content, &self.aliases)
     }
+}
+
+fn check_aliases(content: &Content, aliases: &CueAliases) -> Result<(), Unfit> {
+    let mut ports = BTreeSet::new();
+    for &cue in content.effects.keys() {
+        let alias = aliases.get(cue_name(cue)).ok_or(Unfit::CueAliases)?;
+        if alias.byte == 0 || cue.group() != alias.group || !ports.insert((alias.group, alias.byte))
+        {
+            return Err(Unfit::CueAliases);
+        }
+    }
+    Ok(())
+}
+
+const fn unfit_sample(sample: &SampleSource) -> bool {
+    sample.frames == 0
+        || !sample.frames.is_multiple_of(SAMPLE_BLOCK)
+        || matches!(
+            sample.loop_from,
+            Some(start) if start >= sample.frames || !start.is_multiple_of(SAMPLE_BLOCK)
+        )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
