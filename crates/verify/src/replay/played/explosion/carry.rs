@@ -64,14 +64,15 @@ fn placement_and_maps(
         AreaMaps {
             active: ExploredMap {
                 cells: cells(0x07f7)?,
-                available: w(0x0789)? != 0,
+                available: (w(0x0789)? != 0).into(),
             },
             crateria: ExploredMap {
                 cells: cells(0xcd52)?,
-                available: crate::source::CRATERIA_MAP_STATION
+                available: (crate::source::CRATERIA_MAP_STATION
                     .read(&record.wram)
                     .map_err(|_| data_failure(Some(record.index), "Crateria map flag"))?
-                    != 0,
+                    != 0)
+                    .into(),
             },
         },
     ))

@@ -1,5 +1,5 @@
 use super::Rules;
-use super::{Alone, Colours, Cut, Flow, State};
+use super::{Alone, Colours, Cut, Flow, Frame, SceneSeed, State};
 use crate::state::video::Oam;
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
@@ -79,14 +79,16 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         protection: ProtectionFrames::new(5).unwrap(),
     };
     let mut flight = State::start(
-        0,
-        health,
-        Colours {
-            palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
-            effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
+        SceneSeed {
+            finished: 0,
+            health,
+            colours: Colours {
+                palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+                effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
+            },
+            oam: Oam::default(),
+            subtitles: SubtitleChoice::EnglishOnly,
         },
-        Oam::default(),
-        SubtitleChoice::EnglishOnly,
         NamedStart::LandingSite,
     );
     flight.scene.stage = scenes::zebes::ZebesStage::Leaving;
@@ -96,7 +98,14 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     for mut live in [flight, restored] {
         assert_eq!(live.validate(&content), Ok(()));
         let out = live
-            .advance(&content, Rules::REFERENCE, Cut::Finished, capacity)
+            .advance(
+                &content,
+                Frame {
+                    rules: Rules::REFERENCE,
+                    cut: Cut::Finished,
+                },
+                capacity,
+            )
             .unwrap();
         assert!(out.scene.requests.handoff.is_some());
         assert_eq!(live.flow, Flow::Loading(NamedStart::LandingSite));
@@ -115,14 +124,16 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
     };
     for destination in [NamedStart::LandingSite, NamedStart::StationStart] {
         let seeded = State::start(
-            0,
-            health,
-            Colours {
-                palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
-                effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
+            SceneSeed {
+                finished: 0,
+                health,
+                colours: Colours {
+                    palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+                    effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
+                },
+                oam: Oam::default(),
+                subtitles: SubtitleChoice::EnglishOnly,
             },
-            Oam::default(),
-            SubtitleChoice::EnglishOnly,
             destination,
         );
         let alone = Alone {

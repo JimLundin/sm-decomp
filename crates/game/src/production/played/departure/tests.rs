@@ -75,7 +75,8 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
 fn completed_station_and_restored_flight_refill_from_carried_progress() {
     use super::{
         Carry, CutEnd, CutTaken, DepartureCut, DepartureState, EntryDoor, Room, Rules, Run, Scene,
-        explosion, flight, landing_site, scene_mode, station_stage, take_cut, zebes,
+        StationHandoff, explosion, flight, landing_site, scene_mode, station_stage, take_cut,
+        zebes,
     };
     use crate::state::video::{Oam, Registers, Video};
     use scenes::explosion::state::ExplosionStage;
@@ -85,17 +86,19 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     room.health.energy.whole = WholeEnergy::new(61).unwrap();
     room.progress.inventory.supplies.energy_capacity = capacity;
     let mut station = explosion::State::start(
-        0,
-        room.health,
-        rooms::NamedStart::LandingSite,
-        false,
-        zebes::Colours {
-            palette: render::Palette(room.palette.current.0),
-            effects: render::colour_effects::ColourEffectsState::all_free(
-                Rules::REFERENCE.station.effects.places,
-            ),
+        zebes::SceneSeed {
+            finished: 0,
+            health: room.health,
+            subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
+            colours: zebes::Colours {
+                palette: render::Palette(room.palette.current.0),
+                effects: render::colour_effects::ColourEffectsState::all_free(
+                    Rules::REFERENCE.station.effects.places,
+                ),
+            },
+            oam: Oam::default(),
         },
-        Oam::default(),
+        rooms::NamedStart::LandingSite,
     );
     station.scene.stage = ExplosionStage::Complete;
     let departure = DepartureState::dispatched(EntryDoor::NoDoor);
@@ -122,7 +125,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         random: 0,
     };
     let mut live = Run::from_station(station, departure, carry);
-    live.station_handed_on = true;
+    live.station_handed_on = StationHandoff::HandedOn;
     let legacy = canonical::to_bytes(&(&live.scene, live.departure, &live.carry));
     let mut restored = canonical::from_bytes::<Run>(&legacy).unwrap();
     restored.restore_station_handoff();
@@ -152,7 +155,14 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let content = zebes::tests::bare_content();
     for (mut carry, mut flying) in flights {
         let out = carry
-            .flight_cut(&content, Rules::REFERENCE.flight, &mut flying, true)
+            .flight_cut(
+                &content,
+                &mut flying,
+                zebes::Frame {
+                    rules: Rules::REFERENCE.flight,
+                    cut: zebes::Cut::Finished,
+                },
+            )
             .unwrap();
         assert!(out.scene.requests.handoff.is_some());
         assert_eq!(

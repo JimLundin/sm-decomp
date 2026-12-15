@@ -1,5 +1,5 @@
 use game::production::played::zebes::Cut;
-use game::production::played::zebes::{Alone, Colours, Flow, Output, Rules, State};
+use game::production::played::zebes::{Alone, Colours, Flow, Output, Rules, SceneSeed, State};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
     ProductionRules, ProductionSeed, Unsupported,
@@ -103,17 +103,19 @@ pub(crate) fn seed_state(
         .ok_or_else(|| data_failure(Some(seed.index), "flight seed high OAM"))?;
     oam.high.copy_from_slice(high);
     let flight = State::start(
-        word(seed, FINISHED)?,
-        super::health_tail::decode(&seed.wram, Some(seed.index))?,
-        Colours {
-            palette,
-            effects: super::colour_effects::places(&seed.wram, &content)?,
-        },
-        oam,
-        if word(seed, SUBTITLES)? == 0 {
-            SubtitleChoice::EnglishOnly
-        } else {
-            SubtitleChoice::WithJapanese
+        SceneSeed {
+            finished: word(seed, FINISHED)?,
+            health: super::health_tail::decode(&seed.wram, Some(seed.index))?,
+            colours: Colours {
+                palette,
+                effects: super::colour_effects::places(&seed.wram, &content)?,
+            },
+            oam,
+            subtitles: if word(seed, SUBTITLES)? == 0 {
+                SubtitleChoice::EnglishOnly
+            } else {
+                SubtitleChoice::WithJapanese
+            },
         },
         destination,
     );

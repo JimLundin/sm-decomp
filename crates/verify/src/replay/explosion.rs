@@ -89,20 +89,29 @@ pub(crate) fn seed_state(
             attributes,
         };
     }
+    let finished = word(seed, FINISHED)?;
+    let health = super::health_tail::decode(&seed.wram, Some(seed.index))?;
+    let destination = super::zebes::destination(word(seed, DESTINATION)?)
+        .ok_or_else(|| data_failure(Some(seed.index), "station entry destination"))?;
     Ok(State::start(
-        word(seed, FINISHED)?,
-        super::health_tail::decode(&seed.wram, Some(seed.index))?,
-        super::zebes::destination(word(seed, DESTINATION)?)
-            .ok_or_else(|| data_failure(Some(seed.index), "station entry destination"))?,
-        word(seed, 0x09e2)? != 0,
-        game::production::played::zebes::Colours {
-            palette: super::colour_effects::seed_palette(seed, "station seed palette")?,
-            effects: super::colour_effects::station_places(
-                &seed.wram,
-                content.scene.navigation_light,
-            )?,
+        game::production::played::zebes::SceneSeed {
+            finished,
+            health,
+            subtitles: if word(seed, 0x09e2)? != 0 {
+                scenes::zebes::content::SubtitleChoice::WithJapanese
+            } else {
+                scenes::zebes::content::SubtitleChoice::EnglishOnly
+            },
+            colours: game::production::played::zebes::Colours {
+                palette: super::colour_effects::seed_palette(seed, "station seed palette")?,
+                effects: super::colour_effects::station_places(
+                    &seed.wram,
+                    content.scene.navigation_light,
+                )?,
+            },
+            oam,
         },
-        oam,
+        destination,
     ))
 }
 

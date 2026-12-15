@@ -114,3 +114,29 @@ fn work_frames_past_the_last_frame_are_refused() {
         .is_err()
     );
 }
+
+#[test]
+fn departure_choices_keep_their_boolean_checkpoint_encoding() {
+    use super::StoredSubtitles;
+    use rooms::landing_load::MapAvailability;
+    use scenes::zebes::content::SubtitleChoice;
+
+    for (legacy, subtitles, map) in [
+        (
+            false,
+            SubtitleChoice::EnglishOnly,
+            MapAvailability::Unmapped,
+        ),
+        (true, SubtitleChoice::WithJapanese, MapAvailability::Mapped),
+    ] {
+        let bytes = canonical::to_bytes(&legacy);
+        let subtitles = StoredSubtitles(subtitles);
+        assert_eq!(canonical::to_bytes(&subtitles), bytes);
+        assert_eq!(
+            canonical::from_bytes::<StoredSubtitles>(&bytes),
+            Ok(subtitles)
+        );
+        assert_eq!(canonical::to_bytes(&map), bytes);
+        assert_eq!(canonical::from_bytes::<MapAvailability>(&bytes), Ok(map));
+    }
+}

@@ -64,3 +64,27 @@ fn decode<S: serde::de::DeserializeOwned>(state: &[u8]) -> Result<S, AdmissionFa
 
 #[cfg(test)]
 mod tests;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub(crate) struct StoredSubtitles(pub scenes::zebes::content::SubtitleChoice);
+
+impl From<bool> for StoredSubtitles {
+    fn from(enabled: bool) -> Self {
+        use scenes::zebes::content::SubtitleChoice;
+        Self(if enabled {
+            SubtitleChoice::WithJapanese
+        } else {
+            SubtitleChoice::EnglishOnly
+        })
+    }
+}
+
+impl From<StoredSubtitles> for bool {
+    fn from(subtitles: StoredSubtitles) -> Self {
+        matches!(
+            subtitles.0,
+            scenes::zebes::content::SubtitleChoice::WithJapanese
+        )
+    }
+}

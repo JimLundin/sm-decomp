@@ -8,6 +8,7 @@ use scenes::zebes::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::exact::checkpoint::StoredSubtitles;
 use crate::intent::SpriteDraw;
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{Colour, NmiBatch, Oam};
@@ -55,6 +56,20 @@ impl Colours {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Frame {
+    pub rules: Rules,
+    pub cut: Cut,
+}
+
+pub struct SceneSeed {
+    pub finished: u16,
+    pub health: player::health::State,
+    pub colours: Colours,
+    pub oam: Oam,
+    pub subtitles: SubtitleChoice,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub scene: scenes::zebes::ZebesState,
@@ -62,7 +77,7 @@ pub struct State {
     pub finished: u16,
     pub health: player::health::State,
     pub oam: Oam,
-    japanese_subtitles: bool,
+    japanese_subtitles: StoredSubtitles,
     pub colours: crate::production::played::zebes::Colours,
 }
 
@@ -99,28 +114,21 @@ pub enum Fault {
 
 impl State {
     #[must_use]
-    pub fn start(
-        finished: u16,
-        health: player::health::State,
-        colours: Colours,
-        oam: Oam,
-        subtitles: SubtitleChoice,
-        destination: NamedStart,
-    ) -> Self {
+    pub fn start(seed: SceneSeed, destination: NamedStart) -> Self {
         Self {
             scene: scenes::zebes::ZebesState::pending(),
             flow: Flow::Flight(destination),
-            finished,
-            health,
-            oam,
-            japanese_subtitles: subtitles == SubtitleChoice::WithJapanese,
-            colours,
+            finished: seed.finished,
+            health: seed.health,
+            oam: seed.oam,
+            japanese_subtitles: StoredSubtitles(seed.subtitles),
+            colours: seed.colours,
         }
     }
 
     #[must_use]
-    pub const fn subtitles_enabled(&self) -> bool {
-        self.japanese_subtitles
+    pub fn subtitles_enabled(&self) -> bool {
+        self.japanese_subtitles.into()
     }
 
     pub(crate) fn validate(&self, content: &Zebes) -> Result<(), Fault> {
@@ -141,8 +149,7 @@ impl State {
     pub(in crate::production) fn advance(
         &mut self,
         content: &Zebes,
-        rules: Rules,
-        cut: Cut,
+        frame: Frame,
         capacity: types::WholeEnergy,
     ) -> Result<Output, Fault> {
         if let Flow::Loading(destination) = self.flow {
@@ -151,19 +158,17 @@ impl State {
                 NamedStart::StationStart | NamedStart::Elsewhere => Fault::Destination(destination),
             });
         }
-        let subtitles = if self.japanese_subtitles {
-            SubtitleChoice::WithJapanese
-        } else {
-            SubtitleChoice::EnglishOnly
-        };
+        let Frame { rules, cut } = frame;
         let scene = crate::production::systems::zebes::step(
             &mut self.scene,
             &content.scene,
-            rules.scene,
-            subtitles,
+            crate::production::systems::zebes::Presentation {
+                rules: rules.scene,
+                subtitles: self.japanese_subtitles.0,
+            },
             cut,
         );
-        self.play_colours(content, rules.effects, scene.requests.colour_effect, cut)?;
+        self.play_colours(&content.effects, scene.requests.colour_effect, frame)?;
         if cut.finished() {
             self.finished = self.finished.wrapping_add(1);
             self.draw(content, &scene)?;
@@ -179,27 +184,16 @@ impl State {
         let pages = scene
             .requests
             .pages
-            .map(|pages| {
-                if pages != content.scene.pages {
-                    return Err(Fault::Pages);
-                }
-                Ok(Box::new(Pages {
-                    ship_map: content.ship_map.clone(),
-                    inherited_ship_tiles: content.ship_tiles.clone(),
-                    flat_map: content.flat_map.clone(),
-                    zebes_tiles: content.zebes_tiles.clone(),
-                }))
-            })
+            .map(|pages| load_pages(content, pages))
             .transpose()?;
         Ok(Output { scene, pages })
     }
 
     fn play_colours(
         &mut self,
-        content: &Zebes,
-        rules: effects::palette::Rules,
+        content: &data::assets::zebes::EffectContent,
         request: Option<ColourEffectRequest>,
-        cut: Cut,
+        frame: Frame,
     ) -> Result<(), Fault> {
         let requests = match request {
             Some(ColourEffectRequest::ReplaceActive { accent, .. }) => {
@@ -211,14 +205,14 @@ impl State {
             ) => vec![Request::Start(effect)],
             None => Vec::new(),
         };
-        let frames = u8::from(cut.finished());
+        let frames = u8::from(frame.cut.finished());
         let Colours { palette, effects } = &mut self.colours;
         effects::palette::play_cut(
             effects,
             palette,
             effects::palette::Cut {
-                content: &content.effects,
-                rules,
+                content,
+                rules: frame.rules.effects,
                 requests: &requests,
                 finished_frames: frames,
             },
@@ -250,12 +244,7 @@ impl State {
                 .ok()
                 .filter(|&p| p < 8)
                 .ok_or(Fault::Sprite)?;
-            for piece in &mut drawn.pieces {
-                piece.look.palette = palette;
-                if !(-32..224).contains(&piece.at.y) {
-                    piece.at = Pair { x: 384, y: 224 };
-                }
-            }
+            crate::exact::oam::place_flight_pieces(&mut drawn, palette);
             batch
                 .draw_sprites(Placing::Wrapping, &drawn)
                 .map_err(Fault::Sprites)?;
@@ -264,6 +253,21 @@ impl State {
         self.oam = batch.oam;
         Ok(())
     }
+}
+
+fn load_pages(
+    content: &Zebes,
+    pages: scenes::zebes::content::DrawingPages,
+) -> Result<Box<Pages>, Fault> {
+    if pages != content.scene.pages {
+        return Err(Fault::Pages);
+    }
+    Ok(Box::new(Pages {
+        ship_map: content.ship_map.clone(),
+        inherited_ship_tiles: content.ship_tiles.clone(),
+        flat_map: content.flat_map.clone(),
+        zebes_tiles: content.zebes_tiles.clone(),
+    }))
 }
 
 impl Pages {

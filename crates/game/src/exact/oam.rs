@@ -184,3 +184,12 @@ fn low_entry(piece: &SpritePiece) -> OamEntry {
 
 #[cfg(test)]
 mod tests;
+
+pub(crate) fn place_flight_pieces(drawn: &mut SpriteDraw, palette: u8) {
+    for piece in &mut drawn.pieces {
+        piece.look.palette = palette;
+        if !(-32..224).contains(&piece.at.y) {
+            piece.at = Pair { x: 384, y: 224 };
+        }
+    }
+}

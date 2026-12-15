@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use sound::MusicReply;
 use types::Pair;
 
+use crate::exact::checkpoint::StoredSubtitles;
 use crate::state::video::{NmiBatch, Oam};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,7 +39,7 @@ pub struct State {
     pub destination: NamedStart,
     pub finished: u16,
     pub health: player::health::State,
-    pub japanese_subtitles: bool,
+    pub(super) japanese_subtitles: StoredSubtitles,
     pub oam: Oam,
     pub colours: crate::production::played::zebes::Colours,
 }
@@ -73,25 +74,29 @@ pub enum Fault {
     Sprites(crate::production::sprite_budget::Refusal),
 }
 
+#[derive(Default)]
+struct EventEffects {
+    pages: Vec<Pages>,
+    requests: Vec<Request>,
+}
+
 impl State {
     #[must_use]
-    pub fn start(
-        finished: u16,
-        health: player::health::State,
-        destination: NamedStart,
-        japanese_subtitles: bool,
-        colours: super::zebes::Colours,
-        oam: Oam,
-    ) -> Self {
+    pub fn start(seed: super::zebes::SceneSeed, destination: NamedStart) -> Self {
         Self {
             scene: ExplosionState::begun(),
-            finished,
-            health,
+            finished: seed.finished,
+            health: seed.health,
             destination,
-            japanese_subtitles,
-            oam,
-            colours,
+            japanese_subtitles: StoredSubtitles(seed.subtitles),
+            oam: seed.oam,
+            colours: seed.colours,
         }
+    }
+
+    #[must_use]
+    pub fn subtitles_enabled(&self) -> bool {
+        self.japanese_subtitles.into()
     }
 
     pub(crate) fn validate(&self, content: &Station) -> Result<(), Fault> {
@@ -130,12 +135,21 @@ impl State {
         let report = scenes::explosion::step(&mut next.scene, &content.scene, advance)
             .map_err(Fault::Origin)?;
         next.finished = next.finished.wrapping_add(u16::from(frames));
-        let mut pages = Vec::new();
-        let mut requests = Vec::new();
+        let mut effects = EventEffects::default();
         for event in &report.events {
-            next.receive(content, event, &mut pages, &mut requests)?;
+            next.receive(content, event, &mut effects)?;
         }
-        next.play_colours(content, rules.effects, &requests, frames)?;
+        effects::palette::play_cut(
+            &mut next.colours.effects,
+            &mut next.colours.palette,
+            effects::palette::Cut {
+                content: &content.effects,
+                rules: rules.effects,
+                requests: &effects.requests,
+                finished_frames: frames,
+            },
+        )
+        .map_err(Fault::ColourEffect)?;
         let picture = match report.picture {
             PublishedPicture::Draws { sprite_frame, .. } => Some(sprite_frame),
             PublishedPicture::None => None,
@@ -151,7 +165,7 @@ impl State {
             events: report.events,
             picture,
             plane,
-            pages,
+            pages: effects.pages,
         })
     }
 
@@ -159,12 +173,11 @@ impl State {
         &mut self,
         content: &Station,
         event: &SceneEvent,
-        pages: &mut Vec<Pages>,
-        requests: &mut Vec<Request>,
+        effects: &mut EventEffects,
     ) -> Result<(), Fault> {
         match event {
             SceneEvent::InstallArt(id) if id == &content.scene.art => {
-                pages.push(Pages::Station {
+                effects.pages.push(Pages::Station {
                     map: content.station_map.clone(),
                     graphics: content.plane_tiles.clone(),
                     sprites: content.sprite_tiles.clone(),
@@ -173,19 +186,23 @@ impl State {
             SceneEvent::ReplaceSpacePalette(id) if id == &content.scene.space_palette => {
                 self.colours.palette = content.palette.clone();
             }
-            SceneEvent::StopColourEffects => requests.push(Request::StopAll),
-            SceneEvent::StartColourEffect(effect) => requests.push(Request::Start(*effect)),
+            SceneEvent::StopColourEffects => effects.requests.push(Request::StopAll),
+            SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(*effect)),
             SceneEvent::InstallMapDrawing {
                 drawing,
                 region: MapRegion::Upper,
             } if drawing == &content.scene.ship_front => {
-                pages.push(Pages::Ship(MapRegion::Upper, content.ship_front.clone()));
+                effects
+                    .pages
+                    .push(Pages::Ship(MapRegion::Upper, content.ship_front.clone()));
             }
             SceneEvent::InstallMapDrawing {
                 drawing,
                 region: MapRegion::Lower,
             } if drawing == &content.scene.empty_drawing => {
-                pages.push(Pages::Ship(MapRegion::Lower, content.empty_map.clone()));
+                effects
+                    .pages
+                    .push(Pages::Ship(MapRegion::Lower, content.empty_map.clone()));
             }
             SceneEvent::StartStationFlash { style, .. } if style == &content.scene.flash_style => {}
             SceneEvent::RequestMusic(_) | SceneEvent::BeginZebesFlight => {}
@@ -195,27 +212,6 @@ impl State {
             | SceneEvent::StartStationFlash { .. } => return Err(Fault::Artwork),
         }
         Ok(())
-    }
-
-    fn play_colours(
-        &mut self,
-        content: &Station,
-        rules: effects::palette::Rules,
-        requests: &[Request],
-        frames: u8,
-    ) -> Result<(), Fault> {
-        let super::zebes::Colours { palette, effects } = &mut self.colours;
-        effects::palette::play_cut(
-            effects,
-            palette,
-            effects::palette::Cut {
-                content: &content.effects,
-                rules,
-                requests: requests,
-                finished_frames: frames,
-            },
-        )
-        .map_err(Fault::ColourEffect)
     }
 
     fn draw(&mut self, sprite_frame: &SpriteFrame) -> Result<(), Fault> {

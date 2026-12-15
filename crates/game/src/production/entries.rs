@@ -138,7 +138,11 @@ pub(super) fn advance_scene(
         ) => ProductionOutputs::Zebes(Box::new(
             state
                 .flight
-                .advance(content, *rules, cut, state.capacity)
+                .advance(
+                    content,
+                    super::played::zebes::Frame { rules: *rules, cut },
+                    state.capacity,
+                )
                 .map_err(|fault| ProductionFault::Unsupported(super::Unsupported::Zebes(fault)))?,
         )),
         (
