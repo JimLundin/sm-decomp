@@ -101,18 +101,18 @@ pub(in crate::replay::played) fn actual(
         },
     ));
     for (current, physical, range) in PALETTES {
-        let bytes = if backdrop {
-            own.palette
-                .current
-                .0
-                .get(range)
-                .unwrap_or_default()
-                .iter()
-                .flat_map(|colour| colour.bits().to_le_bytes())
-                .collect()
+        let colours = if backdrop {
+            match own.palette.current.0.get(range) {
+                Some(colours) => colours,
+                None => &[],
+            }
         } else {
-            Vec::new()
+            &[]
         };
+        let bytes: Vec<_> = colours
+            .iter()
+            .flat_map(|colour| colour.bits().to_le_bytes())
+            .collect();
         fields.push(Observation {
             field: physical.into(),
             bytes: bytes.clone(),

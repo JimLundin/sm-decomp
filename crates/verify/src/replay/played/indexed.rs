@@ -339,10 +339,9 @@ fn warning_semantic(field: &str) -> bool {
 }
 
 fn warning_field(field: &str) -> bool {
-    field.starts_with("ridley.warning.")
-        || field.starts_with("hud.countdown.")
-        || field.starts_with("ceres.")
-        || field.starts_with("quake.")
+    ["ridley.warning.", "hud.countdown.", "ceres.", "quake."]
+        .into_iter()
+        .any(|prefix| field.starts_with(prefix))
         || field == "finished-frames"
 }
 

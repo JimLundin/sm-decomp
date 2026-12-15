@@ -667,12 +667,13 @@ fn published_palette(palette: &Palette, rows: PaletteRows) -> Observation {
         PaletteRows::Main => ("intro.palette", 0..240),
         PaletteRows::SpriteSeven => ("intro.palette-sprite7", 240..256),
     };
+    let colours = match palette.0.get(range) {
+        Some(colours) => colours,
+        None => &[],
+    };
     Observation {
         field: field.into(),
-        bytes: palette
-            .0
-            .get(range)
-            .unwrap_or_default()
+        bytes: colours
             .iter()
             .flat_map(|colour| colour.bits().to_le_bytes())
             .collect(),
@@ -1440,14 +1441,15 @@ fn observations(view: &View<'_>) -> Vec<Observation> {
                 .collect(),
         });
     }
-    if view.part == Part::Flashback {
-        fields.push(quantity(
+    fields.push(match view.part {
+        Part::Flashback => quantity(
             "intro.fight-visible",
             i64::from(state.fight == FightVisibility::InFront),
-        ));
-    } else {
-        fields.push(quantity("intro.height", i64::from(state.height)));
-    }
+        ),
+        Part::Opening | Part::Delivery | Part::LastPages => {
+            quantity("intro.height", i64::from(state.height))
+        }
+    });
     let [baby_x, baby_y] = position(state.baby.map(|baby| baby.place));
     fields.push(quantity("intro.baby.y", baby_y));
     if view.part == Part::Delivery {

@@ -314,11 +314,10 @@ pub(in crate::replay) fn run(
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
             compared(cut, &expected.fields, &actual)?;
             result.record(&expected, &null, cut)?;
-            if admission == Admission::Opening {
-                result.pending()?;
-            }
-            if admission == Admission::Restoring {
-                result.resumed()?;
+            match admission {
+                Admission::Opening => result.pending()?,
+                Admission::Restoring => result.resumed()?,
+                Admission::Running => {}
             }
 
             if finished(current) {

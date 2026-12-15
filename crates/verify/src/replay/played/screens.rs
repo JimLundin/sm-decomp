@@ -396,7 +396,8 @@ fn settings(pairs: &mut Pairs, wram: &[u8], settings: Settings) -> Result<(), Ou
         ("options.weapon-reset", WEAPON_RESET, settings.weapon_reset),
         ("options.moonwalk", MOONWALK, settings.moonwalk),
     ] {
-        pairs.push(field, i64::from(word(wram, at)?), i64::from(on));
+        let observed = word(wram, at)?;
+        pairs.push(field, i64::from(observed), i64::from(on));
     }
     Ok(())
 }

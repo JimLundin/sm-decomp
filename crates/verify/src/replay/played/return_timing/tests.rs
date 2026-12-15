@@ -100,32 +100,35 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
             };
             assert_eq!(live_output.1.doors.contents, expected, "cut {}", turn.cut);
         }
-        if turn.cut == 179 {
-            let checkpoint = live.state.passage_checkpoint();
-            let mut replayed = live.clone();
-            replayed.state.passage.doors = Doors::Play;
-            replayed.state.restore_passage(&checkpoint).unwrap();
-            assert!(matches!(
-                replayed.state.passage.doors,
-                Doors::Passing(Passage {
-                    contents: ContentsProgress::RoomSet,
-                    ..
-                })
-            ));
-            restored = Some(replayed);
-        }
-        if turn.cut == 186 {
-            assert!(matches!(
-                live.state.passage.doors,
-                Doors::Passing(Passage {
-                    phase: Phase::Arriving {
-                        n: rooms::doors::WorkFrames::HIGHEST,
+        match turn.cut {
+            179 => {
+                let checkpoint = live.state.passage_checkpoint();
+                let mut replayed = live.clone();
+                replayed.state.passage.doors = Doors::Play;
+                replayed.state.restore_passage(&checkpoint).unwrap();
+                assert!(matches!(
+                    replayed.state.passage.doors,
+                    Doors::Passing(Passage {
+                        contents: ContentsProgress::RoomSet,
                         ..
-                    },
-                    contents: ContentsProgress::Population,
-                    ..
-                })
-            ));
+                    })
+                ));
+                restored = Some(replayed);
+            }
+            186 => {
+                assert!(matches!(
+                    live.state.passage.doors,
+                    Doors::Passing(Passage {
+                        phase: Phase::Arriving {
+                            n: rooms::doors::WorkFrames::HIGHEST,
+                            ..
+                        },
+                        contents: ContentsProgress::Population,
+                        ..
+                    })
+                ));
+            }
+            _ => {}
         }
         Ok(restored)
     })
