@@ -43,14 +43,37 @@ pub(super) struct Cut {
     pub(super) phase: Phase,
     pub(super) glow: u16,
     pub(super) station: u16,
-    pub(super) main_boss: bool,
-    pub(super) locked: bool,
+    defeated: Boss,
+    door: Door,
     pub(super) walls_hidden: [bool; 2],
     pub(super) countdown: hud::Countdown,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Boss {
+    Standing,
+    Defeated,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Door {
+    Unlocked,
+    Locked,
+}
+
+impl Cut {
+    pub(super) const fn main_boss(&self) -> bool {
+        matches!(self.defeated, Boss::Defeated)
+    }
+
+    #[cfg(test)]
+    const fn locked(&self) -> bool {
+        matches!(self.door, Door::Locked)
+    }
+}
+
 pub(super) fn is_warning_room(seed: &FrameRecord) -> bool {
-    word(&seed.wram, ROUTINE).is_ok_and(|routine| matches!(routine, WARNING | ESCAPE))
+    matches!(word(&seed.wram, ROUTINE), Ok(WARNING | ESCAPE))
 }
 
 fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
@@ -69,7 +92,11 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
 
 fn loaded(pointer: u16, start: u16) -> Option<u16> {
     let bytes = pointer.checked_sub(start)?;
-    bytes.is_multiple_of(7).then_some(bytes / 7)
+    if bytes.is_multiple_of(7) {
+        Some(bytes / 7)
+    } else {
+        None
+    }
 }
 
 const fn consumed(pointer: u16) -> Option<u16> {
@@ -117,8 +144,16 @@ pub(super) fn state(record: &FrameRecord) -> Result<Cut, Outcome> {
         phase: phase(wram)?,
         glow: word(wram, GLOW)?,
         station: word(wram, STATION)?,
-        main_boss: byte(wram, BOSS_PROGRESS)? & 1 != 0,
-        locked: word(wram, DOOR_LOCK)? != 0,
+        defeated: if byte(wram, BOSS_PROGRESS)? & 1 == 0 {
+            Boss::Standing
+        } else {
+            Boss::Defeated
+        },
+        door: if word(wram, DOOR_LOCK)? == 0 {
+            Door::Unlocked
+        } else {
+            Door::Locked
+        },
         walls_hidden: [hidden(left)?, hidden(right)?],
         countdown: super::hud::countdown_origin(wram)?,
     })
@@ -135,13 +170,15 @@ pub(super) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<
     }
     let mut delay = None;
     while at != tail {
-        if word(&after.wram, MUSIC_IDS.wrapping_add(at))? == 7 {
-            if delay.is_some() {
-                return Err(data_failure(None, "native warning music duplicate"));
-            }
-            delay = Some(word(&after.wram, MUSIC_DELAYS.wrapping_add(at))?);
-        }
+        let position = at;
         at = at.wrapping_add(2) % 16;
+        if word(&after.wram, MUSIC_IDS.wrapping_add(position))? != 7 {
+            continue;
+        }
+        if delay.is_some() {
+            return Err(data_failure(None, "native warning music duplicate"));
+        }
+        delay = Some(word(&after.wram, MUSIC_DELAYS.wrapping_add(position))?);
     }
     Ok(delay)
 }
@@ -174,7 +211,10 @@ fn warning_native_admits_both_room_origins() {
         assert_eq!(anchor.phase, Phase::Ready, "{row} admitted phase");
         assert_eq!(anchor.station, 1, "{row} admitted Getaway stage");
         assert_eq!(word(&origin.wram, SUBTITLES).unwrap(), 0, "{row} English");
-        assert!(anchor.locked && !anchor.main_boss, "{row} admitted room");
+        assert!(
+            anchor.locked() && !anchor.main_boss(),
+            "{row} admitted room"
+        );
         assert_eq!(anchor.countdown, hud::Countdown::Dormant);
         assert_eq!(state(&record(1277)).unwrap().phase, Phase::Art(7));
         assert_eq!(state(&record(1284)).unwrap().phase, Phase::Heading(128));
@@ -183,7 +223,7 @@ fn warning_native_admits_both_room_origins() {
             let after = record(number);
             assert_eq!(
                 music(&prior, &after).unwrap(),
-                (number == 1284).then_some(8),
+                if number == 1284 { Some(8) } else { None },
                 "{row} cut {number} escape track offer"
             );
             let track = byte(&after.wram, CURRENT_TRACK).unwrap();
@@ -192,9 +232,7 @@ fn warning_native_admits_both_room_origins() {
                 number == 1293,
                 "{row} cut {number} track reply"
             );
-            if number == 1293 {
-                assert_eq!(track, 7, "{row} selected escape track");
-            }
+            assert!(number != 1293 || track == 7, "{row} selected escape track");
             prior = after;
         }
         assert!(matches!(
@@ -232,7 +270,7 @@ fn warning_native_admits_both_room_origins() {
             "{row} only Ceres MainBoss changes"
         );
         assert_eq!(activated.phase, Phase::Escape);
-        assert!(activated.main_boss && !activated.locked);
+        assert!(activated.main_boss() && !activated.locked());
         assert_eq!(activated.walls_hidden, [true; 2]);
         assert!(matches!(activated.countdown, hud::Countdown::Begun(_)));
     }
@@ -265,15 +303,23 @@ pub(super) fn contains_sprite_draw(
                     .enumerate()
                     .all(|(offset, (raw, entry))| {
                         let at = start.saturating_add(offset);
-                        let bits = |table: &[u8], index: usize| {
-                            table
-                                .get(index / 4)
-                                .map(|byte| (byte >> ((index % 4).wrapping_mul(2))) & 3)
-                        };
                         *raw == [entry.x, entry.y, entry.tile, entry.attributes]
-                            && bits(high, at) == bits(&batch.oam.high, offset)
+                            && oam_sprite_bits(high, at) == oam_sprite_bits(&batch.oam.high, offset)
                     })
             })
+}
+
+fn oam_sprite_bits(table: &[u8], index: usize) -> Option<u8> {
+    table
+        .get(index / 4)
+        .map(|byte| (byte >> ((index % 4).wrapping_mul(2))) & 3)
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy)]
+enum ClockDraw {
+    Present,
+    Absent,
 }
 
 #[cfg(test)]
@@ -281,8 +327,9 @@ fn assert_clock_sprite(
     record: &FrameRecord,
     figures: &data::assets::countdown::Figures,
     clock: hud::BegunCountdown,
-    expected_draw: bool,
+    expected: ClockDraw,
 ) {
+    let expected_draw = matches!(expected, ClockDraw::Present);
     let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(figures, clock).unwrap();
     assert_eq!(
         contains_sprite_draw(record.wram.get(SHADOW_OAM).unwrap(), &batch, pieces_drawn,),
@@ -307,13 +354,16 @@ fn warning_clock_holds_across_the_first_passage_steps() {
         .unwrap()
         .looks
         .clock;
-    let witness = |row: &str, checks: &[(u64, u8, u8, bool)]| {
+    let witness = |row: &str, checks: &[(u64, u8, u8, ClockDraw)]| {
         let mut cache = super::row_cache(&sources, row, 1612).unwrap();
         for &(cut, age, hundredths, draws) in checks {
             let record = super::readers::record(&mut cache, cut).unwrap();
             let observed = state(&record).unwrap();
             assert_eq!(observed.phase, Phase::Escape, "{row} cut {cut}");
-            assert!(observed.main_boss && !observed.locked, "{row} cut {cut}");
+            assert!(
+                observed.main_boss() && !observed.locked(),
+                "{row} cut {cut}"
+            );
             let clock = match observed.countdown {
                 hud::Countdown::Begun(clock) => Some(clock),
                 hud::Countdown::Dormant => None,
@@ -331,13 +381,16 @@ fn warning_clock_holds_across_the_first_passage_steps() {
     witness(
         "chain-any-0006-E0B5",
         &[
-            (1610, 24, 87, true),
-            (1611, 24, 87, false),
-            (1612, 24, 87, true),
+            (1610, 24, 87, ClockDraw::Present),
+            (1611, 24, 87, ClockDraw::Absent),
+            (1612, 24, 87, ClockDraw::Present),
         ],
     );
     witness(
         "samus-ceres-push",
-        &[(1610, 24, 87, true), (1611, 25, 85, true)],
+        &[
+            (1610, 24, 87, ClockDraw::Present),
+            (1611, 25, 85, ClockDraw::Present),
+        ],
     );
 }

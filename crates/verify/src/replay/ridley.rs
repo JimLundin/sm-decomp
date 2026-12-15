@@ -114,17 +114,17 @@ pub(super) fn placed(wram: &[u8]) -> Result<bool, Outcome> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Shows {
-    tangible: bool,
-    moving: bool,
-    roaring: bool,
+    tangible: u8,
+    moving: u8,
+    roaring: u8,
 }
 
 impl Shows {
-    pub(super) const fn of(phase: RidleyPhase) -> Self {
+    pub(super) fn of(phase: RidleyPhase) -> Self {
         Self {
-            tangible: phase.tangible() || flyby_holds_body(phase),
-            moving: phase.moving() || flyby_holds_body(phase),
-            roaring: phase.roaring(),
+            tangible: u8::from(phase.tangible() || flyby_holds_body(phase)),
+            moving: u8::from(phase.moving() || flyby_holds_body(phase)),
+            roaring: u8::from(phase.roaring()),
         }
     }
 }
@@ -188,9 +188,9 @@ pub(super) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outc
         None
     };
     let seen = Shows {
-        tangible: slot_word(wram, slot, source::ENEMY_PROPERTIES)? & INTANGIBLE == 0,
-        moving: read(wram, MOVING)? == 1,
-        roaring: read(wram, ROARING)? != 0,
+        tangible: u8::from(slot_word(wram, slot, source::ENEMY_PROPERTIES)? & INTANGIBLE == 0),
+        moving: u8::from(read(wram, MOVING)? == 1),
+        roaring: u8::from(read(wram, ROARING)? != 0),
     };
     let ridley = CeresRidley {
         wings: fight_wings(wram)?,
@@ -215,7 +215,11 @@ pub(super) fn observed(wram: &[u8]) -> Result<Option<(CeresRidley, Shows)>, Outc
             .and_then(HoverRuns::new)
             .ok_or_else(|| unsupported("Ceres Ridley hover observation"))?,
         baby: baby(wram)?,
-        flight_tail: flown.then(|| flight_tail(wram)).transpose()?,
+        flight_tail: if flown {
+            Some(flight_tail(wram)?)
+        } else {
+            None
+        },
         curl: u8::try_from(read(wram, TAIL_CURL)?)
             .ok()
             .and_then(TailCurl::new)
@@ -510,8 +514,11 @@ fn baby(wram: &[u8]) -> Result<Baby, Outcome> {
         .or_else(|| {
             let offset = list.checked_sub(GLOW)?;
             let place = usize::from(offset / GLOW_STRIDE);
-            (offset % GLOW_STRIDE == 0 && place < GLOW_FIGURES)
-                .then(|| BabyFigure::Glow(GlowFigure::from_usize(place)))
+            if offset % GLOW_STRIDE == 0 && place < GLOW_FIGURES {
+                Some(BabyFigure::Glow(GlowFigure::from_usize(place)))
+            } else {
+                None
+            }
         })
         .ok_or_else(|| unsupported("Ceres baby routine observation"))?;
     let runs = u8::try_from(read(wram, BABY_RUNS)?)
@@ -637,7 +644,8 @@ pub(super) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Ve
         ),
     };
     let place = |position: Option<Pair<Px>>| {
-        position.map_or(-1, |at| (i64::from(at.x.0) << 16) | i64::from(at.y.0))
+        let Some(at) = position else { return -1 };
+        (i64::from(at.x.0) << 16) | i64::from(at.y.0)
     };
     fields.extend(
         [
@@ -682,6 +690,11 @@ pub(super) fn observations(ridley: Option<(&CeresRidley, Shows, &[Tail])>) -> Ve
     fields
 }
 
+fn mark_angle(tail: &FlightTail) -> i64 {
+    let Some(mark) = tail.mark else { return -1 };
+    i64::from(mark.angle().0)
+}
+
 fn observe_flight_tail(fields: &mut Vec<Observation>, tail: &FlightTail) {
     let swing_pace = match tail.pace {
         SwingPace::Slow => 1,
@@ -690,10 +703,7 @@ fn observe_flight_tail(fields: &mut Vec<Observation>, tail: &FlightTail) {
     };
     fields.extend([
         Observation::quantity("ridley.tail.pace", swing_pace),
-        Observation::quantity(
-            "ridley.tail.mark",
-            tail.mark.map_or(-1, |mark| i64::from(mark.angle().0)),
-        ),
+        Observation::quantity("ridley.tail.mark", mark_angle(tail)),
         Observation::quantity("ridley.tail.swish", i64::from(tail.swish.get())),
     ]);
     for (index, segment) in tail.segments.iter().enumerate() {
