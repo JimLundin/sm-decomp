@@ -234,8 +234,8 @@ impl Scenes {
                 places,
                 repeat_times: repeat_times(&content),
                 part,
-                page_five_begun: false,
-                fight_returned: false,
+                page_five: PageFive::Waiting,
+                fight: Flashback::BeforeReturn,
                 previous_flashback: None,
             },
             content,
@@ -303,15 +303,20 @@ fn stage_observation(function: u16) -> i64 {
     stage_code(stage)
 }
 
+pub(crate) struct Origin<'a> {
+    pub(crate) row: &'a str,
+    pub(crate) span: RangeInclusive<u64>,
+    pub(crate) seed: FrameRecord,
+}
+
 pub(crate) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
-    seed: FrameRecord,
     part: Part,
-    row: &str,
-    start: u64,
-    end: u64,
+    Origin { row, span, seed }: Origin<'_>,
 ) -> Result<Report, Outcome> {
+    let start = *span.start();
+    let end = *span.end();
     let Scenes {
         content,
         mut reading,
@@ -602,10 +607,12 @@ fn actual(
         colours: &state.colours,
     });
     let outputs = Reported {
-        caret_shown: report.caret.is_some(),
+        caret: CaretVisibility::from(report.caret.is_some()),
         clicks: count(report, IntroEvent::Click),
         music: report.music.iter().filter_map(music_code).collect(),
-        returned: count(report, IntroEvent::EquipmentSet(Equipment::RETURNED)) > 0,
+        equipment: ReturnedEquipment::from(
+            count(report, IntroEvent::EquipmentSet(Equipment::RETURNED)) > 0,
+        ),
     };
     let mut outputs = outputs.observations();
     if part == Part::Flashback {
@@ -719,13 +726,25 @@ fn caret_shown(state: &IntroState, content: &IntroContent) -> bool {
     )
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PageFive {
+    Waiting,
+    Begun,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Flashback {
+    BeforeReturn,
+    Returned,
+}
+
 #[derive(Clone)]
 pub(crate) struct Reading {
     places: Places,
     repeat_times: Option<u16>,
     part: Part,
-    page_five_begun: bool,
-    fight_returned: bool,
+    page_five: PageFive,
+    fight: Flashback,
     previous_flashback: Option<(IntroStage, u16)>,
 }
 
@@ -786,10 +805,10 @@ impl Reading {
             colours: &colours,
         });
         let mut outputs = Reported {
-            caret_shown: caret_shown(&state, content),
+            caret: CaretVisibility::from(caret_shown(&state, content)),
             clicks: i64::from(clicks(began, current)?),
             music: music_requests(began, current)?,
-            returned: returned(began, current)?,
+            equipment: ReturnedEquipment::from(returned(began, current)?),
         }
         .observations();
         if self.part == Part::Flashback {
@@ -810,8 +829,12 @@ impl Reading {
     fn stage(&self, wram: &[u8]) -> Result<IntroStage, Outcome> {
         let function = word(wram, source::CINEMATIC_ACTIVE)?;
         match function {
-            SHOWN if self.part == Part::Flashback && !self.fight_returned => Ok(IntroStage::Fight),
-            SHOWN if self.part != Part::LastPages || self.page_five_begun => Ok(IntroStage::Text),
+            SHOWN if self.part == Part::Flashback && self.fight == Flashback::BeforeReturn => {
+                Ok(IntroStage::Fight)
+            }
+            SHOWN if self.part != Part::LastPages || self.page_five == PageFive::Begun => {
+                Ok(IntroStage::Text)
+            }
             SHOWN => Ok(IntroStage::Scene),
             function => {
                 script_stage(function).ok_or_else(|| data_failure(None, "played intro stage"))
@@ -821,12 +844,14 @@ impl Reading {
 
     fn state_at(&mut self, wram: &[u8], stage: IntroStage) -> Result<IntroState, Outcome> {
         if matches!(stage, IntroStage::ToPageFive | IntroStage::ToText) {
-            self.page_five_begun = true;
+            self.page_five = PageFive::Begun;
         }
-        self.fight_returned |= matches!(
+        if matches!(
             stage,
             IntroStage::PageTwoPending | IntroStage::OutOfFight | IntroStage::PageTwoWaits
-        );
+        ) {
+            self.fight = Flashback::Returned;
+        }
         let dissolve = word(
             wram,
             if (self.part == Part::Delivery && delivery::return_count(stage))
@@ -834,7 +859,7 @@ impl Reading {
                     stage,
                     IntroStage::ToText | IntroStage::OutOfFight | IntroStage::PageTwoWaits
                 )
-                || stage == IntroStage::Text && self.fight_returned
+                || stage == IntroStage::Text && self.fight == Flashback::Returned
             {
                 TO_TEXT_COUNT
             } else {
@@ -1108,23 +1133,55 @@ struct View<'a> {
     colours: &'a Palette,
 }
 
+enum CaretVisibility {
+    Shown,
+    Hidden,
+}
+
+impl From<bool> for CaretVisibility {
+    fn from(shown: bool) -> Self {
+        if shown { Self::Shown } else { Self::Hidden }
+    }
+}
+
+enum ReturnedEquipment {
+    Returned,
+    Unchanged,
+}
+
+impl From<bool> for ReturnedEquipment {
+    fn from(returned: bool) -> Self {
+        if returned {
+            Self::Returned
+        } else {
+            Self::Unchanged
+        }
+    }
+}
+
 struct Reported {
-    caret_shown: bool,
+    caret: CaretVisibility,
     clicks: i64,
     music: Vec<u16>,
-    returned: bool,
+    equipment: ReturnedEquipment,
 }
 
 impl Reported {
     fn observations(self) -> Vec<Observation> {
         Vec::from([
-            Observation::quantity("intro.caret.shown", i64::from(self.caret_shown)),
+            Observation::quantity(
+                "intro.caret.shown",
+                i64::from(matches!(self.caret, CaretVisibility::Shown)),
+            ),
             Observation::quantity("intro.clicks", self.clicks),
             Observation {
                 field: "intro.music-requests".into(),
                 bytes: self.music.into_iter().flat_map(u16::to_le_bytes).collect(),
             },
-            Observation::quantity("intro.equipment-returned", i64::from(self.returned)),
+            Observation::quantity(
+                "intro.equipment-returned",
+                i64::from(matches!(self.equipment, ReturnedEquipment::Returned)),
+            ),
         ])
     }
 }
