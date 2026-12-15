@@ -228,7 +228,7 @@ impl Placing<'_> {
     }
 
     fn ridley(&mut self) {
-        let Some(placing) = CeresRidley::place(self.station.ridley.into()) else {
+        let Some(placing) = CeresRidley::place(self.station.ridley) else {
             return;
         };
         self.station.stage = placing.stage;

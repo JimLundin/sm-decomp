@@ -42,7 +42,9 @@ fn body(high: u16) -> BodyColours {
 fn ridley(phase: RidleyPhase) -> CeresRidley {
     CeresRidley {
         phase,
-        ..CeresRidley::place(false).unwrap().ridley
+        ..CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+            .unwrap()
+            .ridley
     }
 }
 

@@ -35,18 +35,19 @@ pub(super) fn run(
     };
     let run = ridley.run(
         actors::ceres::RidleyFrame {
-            passage_under_way,
+            passage: passage_under_way.into(),
             finished,
             picture: actors::ceres::FightPictureInputs::LEFT_UNHURT,
         },
-        random.number.0,
-        her,
-        Fight {
-            her_energy,
-            hits_taken: 0,
-        },
-        &content.ridley,
-        &rules.ceres,
+        (
+            random.number.0,
+            her,
+            Fight {
+                her_energy,
+                hits_taken: 0,
+            },
+        ),
+        (&content.ridley, &rules.ceres),
     );
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {
         return Err(Fault::RidleyGivesUp);

@@ -1616,7 +1616,7 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
         vector.random.is_none(),
         "the placing reads no random number"
     );
-    let Some(placing) = CeresRidley::place(vector.beaten.unwrap_or(false)) else {
+    let Some(placing) = CeresRidley::place(vector.beaten.unwrap_or(false).into()) else {
         return RidleyAfter {
             present: Some(false),
             boss: Some(false),
@@ -1797,15 +1797,16 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
     let content = ridley_content(vector.content.as_ref().unwrap_or(&stand_in));
     let run = ridley(vector).run(
         actors::ceres::RidleyFrame {
-            passage_under_way: vector.passing.unwrap_or(false),
+            passage: vector.passing.unwrap_or(false).into(),
             finished: GameFrames(0),
             picture: FightPictureInputs::LEFT_UNHURT,
         },
-        vector.random(),
-        vector.hitter_her().as_ref(),
-        vector.fight(),
-        &content,
-        &rules(&vector.rules),
+        (
+            vector.random(),
+            vector.hitter_her().as_ref(),
+            vector.fight(),
+        ),
+        (&content, &rules(&vector.rules)),
     );
     if vector.names_flight() {
         if let Some(expected) = &vector.flight_tail_after {
@@ -2241,7 +2242,7 @@ const BABY_BEATS: [FlybyBabyBeat; 4] = [
 
 const fn frame(finished: u16) -> actors::ceres::RidleyFrame {
     actors::ceres::RidleyFrame {
-        passage_under_way: false,
+        passage: actors::ceres::RidleyPassage::Clear,
         finished: GameFrames(finished),
         picture: FightPictureInputs::LEFT_UNHURT,
     }
@@ -2426,15 +2427,14 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
             content.flyby.path.rest[shown.saturating_sub(1)] = frame;
         }
     }
-    let mut ridley = CeresRidley::place(false).unwrap().ridley;
+    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+        .unwrap()
+        .ridley;
     ridley.phase = RidleyPhase::Getaway(restored);
     let run = ridley.run(
         frame(vector.finished.unwrap()),
-        0,
-        None,
-        vector.fight(),
-        &content,
-        &Rules::default(),
+        (0, None, vector.fight()),
+        (&content, &Rules::default()),
     );
     let RidleyPhase::Getaway(state) = run.ridley.phase else {
         panic!("{}: lost the flyby state", vector.id)
@@ -2512,7 +2512,7 @@ fn check(vector: &Vector) -> Option<String> {
 
 #[test]
 fn takeoff_hit_reads_the_new_tip() {
-    let mut ridley = CeresRidley::place(false)
+    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
         .expect("unbeaten Ridley is placed")
         .ridley;
     ridley.phase = RidleyPhase::Roaring {
@@ -2531,7 +2531,7 @@ fn takeoff_hit_reads_the_new_tip() {
         her_energy: 54,
         hits_taken: 11,
     };
-    let run = ridley.run(frame(0), 0xFF00, Some(&her), fight, &content, &rules);
+    let run = ridley.run(frame(0), (0xFF00, Some(&her), fight), (&content, &rules));
     assert_eq!(run.ridley.curl.get(), 8);
     assert_eq!(
         run.tail_places.expect("take-off reports places")[TAIL_SEGMENTS - 1],
@@ -2561,7 +2561,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         hits_taken: 100,
     };
     let rules = Rules::default();
-    let fake = saved.run(frame(0), 0xffff, None, fight, &content, &rules);
+    let fake = saved.run(frame(0), (0xffff, None, fight), (&content, &rules));
     assert_eq!(
         fake.ridley,
         CeresRidley {
@@ -2582,11 +2582,8 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     coasting.ribs = saved_ribs((RibBeat::Opening, 1));
     let stopped = coasting.run(
         frame(7),
-        coast.random(),
-        None,
-        coast.fight(),
-        &content,
-        &rules,
+        (coast.random(), None, coast.fight()),
+        (&content, &rules),
     );
     let ready = stopped.ridley;
     assert_eq!(ready.phase, RidleyPhase::GETAWAY_START);
@@ -2594,7 +2591,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     assert_eq!(stopped.rib_reveal, Some(RibLook::PartlyOpen));
     assert_eq!(ready.ribs, saved_ribs((RibBeat::Wide, 20)));
     let backdrop = stopped.backdrop.unwrap();
-    let run = ready.run(frame(8), 0xffff, None, fight, &content, &rules);
+    let run = ready.run(frame(8), (0xffff, None, fight), (&content, &rules));
     assert_eq!(run.ridley.baby, ready.baby);
     assert_eq!(run.ridley.flight_tail, ready.flight_tail);
     assert_eq!(run.ridley.wings, ready.wings);
@@ -2626,7 +2623,9 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     for placement in [backdrop.left_wall, backdrop.right_wall] {
         assert!(placement.door.run(&inputs, &rules).door.phase.shown());
     }
-    let returned = run.ridley.run(frame(12), 0, None, fight, &content, &rules);
+    let returned = run
+        .ridley
+        .run(frame(12), (0, None, fight), (&content, &rules));
     assert_eq!(
         returned.ridley.phase,
         RidleyPhase::Getaway(GetawayState::WarningReady)
@@ -2635,7 +2634,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     assert!(
         returned
             .ridley
-            .run(frame(13), 0, None, fight, &content, &rules)
+            .run(frame(13), (0, None, fight), (&content, &rules),)
             .getaway
             .is_none()
     );
@@ -2801,7 +2800,10 @@ impl FightPictureVector {
     }
 
     fn check(&self, vectors: &[Vector]) {
-        let mut restored = CeresRidley::place(false).unwrap().ridley;
+        let mut restored =
+            CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+                .unwrap()
+                .ridley;
         if let Some(before) = self.before {
             restored.wings = saved_wings(before);
         }
@@ -2909,11 +2911,8 @@ impl FightPictureVector {
                     picture: self.inputs(),
                     ..frame(0)
                 },
-                seed.random(),
-                her.as_ref(),
-                seed.fight(),
-                &ridley_content(&stand_in_content()),
-                &Rules::default(),
+                (seed.random(), her.as_ref(), seed.fight()),
+                (&ridley_content(&stand_in_content()), &Rules::default()),
             );
         }
         picture_turn(restored, self.inputs())
@@ -3008,14 +3007,15 @@ fn picture_turn(ridley: CeresRidley, picture: FightPictureInputs) -> RidleyRun {
             picture,
             ..frame(0)
         },
-        0,
-        None,
-        Fight {
-            her_energy: 99,
-            hits_taken: 0,
-        },
-        &ridley_content(&stand_in_content()),
-        &Rules::default(),
+        (
+            0,
+            None,
+            Fight {
+                her_energy: 99,
+                hits_taken: 0,
+            },
+        ),
+        (&ridley_content(&stand_in_content()), &Rules::default()),
     )
 }
 
@@ -3052,7 +3052,10 @@ impl FightRibsVector {
         let oracle = matches!(self.source, Source::Oracle);
         assert_eq!(self.row.is_some(), oracle, "{}: source row", self.id);
         assert_eq!(self.frame.is_some(), oracle, "{}: source frame", self.id);
-        let mut ridley = CeresRidley::place(false).unwrap().ridley;
+        let mut ridley =
+            CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+                .unwrap()
+                .ridley;
         if matches!(self.turn, RibTurn::Animate) {
             ridley.phase = RidleyPhase::BodyFading { sets: 0, runs: 0 };
         }
@@ -3093,7 +3096,9 @@ fn ribs_clock_round_trips_and_checks_its_wait() {
 
 #[test]
 fn first_ordinary_picture_starts_with_body_fade() {
-    let mut ridley = CeresRidley::place(false).unwrap().ridley;
+    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+        .unwrap()
+        .ridley;
     ridley.phase = RidleyPhase::Awake;
     let eye = picture_turn(ridley, FightPictureInputs::LEFT_UNHURT);
     assert!(eye.parts.is_none());
@@ -3119,7 +3124,9 @@ fn first_ordinary_picture_starts_with_body_fade() {
 
 #[test]
 fn restored_wings_use_bounded_speed_and_shots_refresh_before_colours() {
-    let mut ridley = CeresRidley::place(false).unwrap().ridley;
+    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+        .unwrap()
+        .ridley;
     let saved = saved_wings([7, 3]);
     let serialized = toml::to_string(&saved).unwrap();
     ridley.wings = toml::from_str(&serialized).unwrap();
@@ -3158,7 +3165,9 @@ fn wing_save_rejects_out_of_range_or_incomplete_clocks() {
 
 #[test]
 fn restored_fight_advances_the_saved_beat() {
-    let mut ridley = CeresRidley::place(false).unwrap().ridley;
+    let mut ridley = CeresRidley::place(actors::ceres::ceres_progress::RidleyOutcome::Undefeated)
+        .unwrap()
+        .ridley;
     ridley.phase = RidleyPhase::InFlight(FlightPhase::Rising);
     ridley.position = point([186, 120]);
     ridley.speed = picture_speed([0, -352]);
