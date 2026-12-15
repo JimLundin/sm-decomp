@@ -35,14 +35,25 @@ fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
         values.into_iter().flat_map(u16::to_le_bytes).collect(),
     )
 }
+#[derive(Clone, Copy)]
+struct Arrival<'a> {
+    area: Area,
+    maps: &'a AreaMaps,
+    shadow: &'a ShadowTilemaps,
+    entrance: Entrance,
+}
+
 fn room(
     mut room: Room,
     door: Option<DoorwayId>,
-    area: Area,
-    maps: &AreaMaps,
-    shadow: &ShadowTilemaps,
-    entrance: Entrance,
+    arrival: Arrival<'_>,
 ) -> Result<Observation, Outcome> {
+    let Arrival {
+        area,
+        maps,
+        shadow,
+        entrance,
+    } = arrival;
     if entrance == Entrance::LandingSite {
         room.station = 0x12;
     }
@@ -226,12 +237,15 @@ fn observed_sprite_transfer(
 }
 
 pub(super) fn native(
-    previous: &FrameRecord,
-    record: &FrameRecord,
+    receiving: super::ReceivingCut<'_>,
     graphics: &Graphics,
     rows: &mut Rows<'_>,
-    cut: u64,
 ) -> Result<ExpectedCut, Outcome> {
+    let super::ReceivingCut {
+        previous,
+        current: record,
+        cut,
+    } = receiving;
     let w = |at| word(record, at);
     let (placement, door, area, maps, shadow) = joined::carry::room(record)?;
     let loading = w(0x0998)? == 6;
@@ -257,7 +271,16 @@ pub(super) fn native(
         bytes("health", framed(&health)),
         words("random", [w(0x05e5)?]),
         progress_fields(&progress, health.energy.whole.get()),
-        room(placement, door, area, &maps, &shadow, Entrance::Carried)?,
+        room(
+            placement,
+            door,
+            Arrival {
+                area,
+                maps: &maps,
+                shadow: &shadow,
+                entrance: Entrance::Carried,
+            },
+        )?,
     ];
     let mut outputs = Vec::new();
     let transfer = if receiving {
@@ -350,13 +373,15 @@ pub(in crate::replay) fn actual(
                 EntryDoor::Entered(door) => Some(door),
                 EntryDoor::NoDoor => None,
             },
-            carry.landing.area(),
-            &carry
-                .landing
-                .maps()
-                .ok_or_else(|| data_failure(None, "landing active map"))?,
-            &carry.landing.shadow(),
-            carry.landing.entrance(),
+            Arrival {
+                area: carry.landing.area(),
+                maps: &carry
+                    .landing
+                    .maps()
+                    .ok_or_else(|| data_failure(None, "landing active map"))?,
+                shadow: &carry.landing.shadow(),
+                entrance: carry.landing.entrance(),
+            },
         )?,
         bytes(
             "pipeline",

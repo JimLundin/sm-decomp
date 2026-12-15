@@ -642,8 +642,13 @@ impl Run {
             room,
             &content.room.rooms,
             &record.wram,
-            shown,
-            discovery_selected,
+            if !shown {
+                None
+            } else if discovery_selected {
+                Some(rooms::Start::Discovery)
+            } else {
+                Some(rooms::Start::Fight)
+            },
         )?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
