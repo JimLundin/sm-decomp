@@ -117,7 +117,8 @@ impl Trace {
 
     fn take(&mut self, cut: Cut) -> Result<Vec<Hit>, Cause> {
         let text = std::fs::read(&self.log).map_err(|error| Cause::Record(error.to_string()))?;
-        let text = String::from_utf8_lossy(text.get(self.read..).unwrap_or_default()).into_owned();
+        let (_, unread) = text.split_at(self.read.min(text.len()));
+        let text = String::from_utf8_lossy(unread).into_owned();
         let (mut lines, consumed) = trace_hits(&text, self.peek, self.rti)?;
         self.read += consumed;
         if self.dangling
@@ -199,10 +200,9 @@ fn nmi_rti(rom: &[u8]) -> Option<u32> {
     });
     let at = found.next()?;
     let last = u32::try_from(EPILOGUE.len() - 1).ok()?;
-    if found.next().is_none() {
-        Some(at + last)
-    } else {
-        None
+    match found.next() {
+        Some(_) => None,
+        None => Some(at + last),
     }
 }
 
@@ -477,10 +477,10 @@ impl Lsnes {
     }
 
     fn directory() -> PathBuf {
-        let elapsed = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-            Ok(elapsed) => elapsed.as_nanos(),
-            Err(_) => 0,
-        };
+        let elapsed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
         let unique = format!("oracle-lsnes-{}-{elapsed}", std::process::id());
         std::env::temp_dir().join(unique)
     }
