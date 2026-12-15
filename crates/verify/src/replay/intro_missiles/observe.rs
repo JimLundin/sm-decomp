@@ -100,7 +100,7 @@ fn parts(shot: &w1::ShotState) -> Vec<u16> {
             trail,
             retained_fraction,
         } => return Vec::from([0, trail.0, retained_fraction.x.0, retained_fraction.y.0]),
-        Flying { body, consumed } => (body, 1, u16::from(*consumed)),
+        Flying { body, consumed } => (body, 1, u16::from(bool::from(*consumed))),
         Impact { body } => (body, 2, 0),
     };
     let axes = body.heading.axes();
