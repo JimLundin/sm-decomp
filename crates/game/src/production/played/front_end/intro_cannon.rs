@@ -17,6 +17,7 @@ pub(super) struct Cannon {
     pub(super) protection: u16,
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct RecordedFire {
     held: w1::ShootButton,
     press: w1::ShootPress,

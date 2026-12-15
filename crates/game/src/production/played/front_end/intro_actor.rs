@@ -2,7 +2,7 @@ use super::super::intro::Fault;
 use super::super::{flashback, intro_missiles as missiles, intro_rooms as rooms};
 use super::intro_cannon::{Cannon, RecordedFire, VIEW};
 use super::intro_discovery;
-use super::{ActorsContent, Answers};
+use super::{ActorsContent, Answers, AppearanceObservations};
 use crate::production::played::intro::EncounterReplies;
 
 pub(super) struct TurnOwners<'a> {
@@ -23,16 +23,17 @@ impl TurnOwners<'_> {
 #[derive(Clone, Copy)]
 pub(super) struct ActorBeat {
     pub(super) parity: Parity,
-    hurt: Option<player::appearance::PulseObservations>,
-    waiting: player::appearance::SoundsWaiting,
+    appearance: AppearanceObservations,
 }
 
 impl ActorBeat {
     pub(super) fn new(count: u16, answers: &impl Answers) -> Self {
         Self {
             parity: crate::production::played::frame::parity(count),
-            waiting: answers.sounds_waiting(),
-            hurt: answers.hurt(),
+            appearance: AppearanceObservations {
+                waiting: answers.sounds_waiting(),
+                hurt: answers.hurt(),
+            },
         }
     }
 }
@@ -48,9 +49,9 @@ fn motion(
         movement_rules: &content.rules.movement,
         appearance_rules: &content.rules.appearance,
         items,
-        sounds_waiting: beat.waiting,
+        sounds_waiting: beat.appearance.waiting,
         charge: player::appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
-        hurt: beat.hurt.ok_or(Fault::HurtNeighbours)?,
+        hurt: beat.appearance.hurt.ok_or(Fault::HurtNeighbours)?,
     })
 }
 use crate::intent::SpriteDraw;
