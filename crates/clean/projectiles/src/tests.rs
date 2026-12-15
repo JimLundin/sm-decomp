@@ -701,9 +701,9 @@ fn cannon(r: &CannonRecord) -> Result<CannonInput, String> {
     let flat = offset(r.offset.unwrap_or([0, 0]));
     let moving_flat = offset(r.moving_offset.unwrap_or([0, 0]));
     Ok(CannonInput {
-        shoot: r.shoot.unwrap_or(false),
-        new_press: r.new.unwrap_or(false),
-        previous_new_press: r.previous_new.unwrap_or(false),
+        shoot: ShootButton::from(r.shoot.unwrap_or(false)),
+        new_press: ShootPress::from(r.new.unwrap_or(false)),
+        previous_new_press: ShootPress::from(r.previous_new.unwrap_or(false)),
         muzzle: Muzzle {
             aim: current,
             lift: r.lift.unwrap_or(0),
@@ -712,7 +712,7 @@ fn cannon(r: &CannonRecord) -> Result<CannonInput, String> {
         },
         previous_muzzle,
         pending_aim: r.pending,
-        moving_muzzle: r.moving.unwrap_or(false),
+        muzzle_motion: MuzzleMotion::from(r.moving.unwrap_or(false)),
         centre: SamusCentre(axes(r.centre.unwrap_or([0, 0]))),
     })
 }
@@ -950,7 +950,7 @@ fn intro_shot(r: &IntroShotRecord) -> Result<(ShotSlot, ShotState), String> {
     } else {
         ShotState::Flying {
             body,
-            consumed: false,
+            consumed: ShotConsumption::Available,
         }
     };
     Ok((slot, shot))
@@ -1068,9 +1068,9 @@ fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
     };
     let width = r.width_screens.unwrap_or(1);
     let cannon = CannonInput {
-        shoot: r.held.unwrap_or(false),
-        new_press: r.fresh.unwrap_or(false),
-        previous_new_press: r.prior.unwrap_or(false),
+        shoot: ShootButton::from(r.held.unwrap_or(false)),
+        new_press: ShootPress::from(r.fresh.unwrap_or(false)),
+        previous_new_press: ShootPress::from(r.prior.unwrap_or(false)),
         muzzle: Muzzle {
             aim,
             lift: 0,
@@ -1078,7 +1078,7 @@ fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
             moving: EnumMap::from_fn(|_| flat),
         },
         previous_muzzle: MuzzleAim::Forbidden,
-        moving_muzzle: false,
+        muzzle_motion: MuzzleMotion::Stationary,
         pending_aim: None,
         centre: SamusCentre(Pair {
             x: r.x.unwrap_or(SAMUS_X),
@@ -1287,7 +1287,7 @@ fn shot(r: &ShotRecord) -> Result<ShotState, String> {
     match r.phase.as_str() {
         "Flying" => Ok(ShotState::Flying {
             body,
-            consumed: r.consumed.unwrap_or(false),
+            consumed: ShotConsumption::from(r.consumed.unwrap_or(false)),
         }),
         "Impact" if r.consumed.is_none() => Ok(ShotState::Impact { body }),
         _ => Err(format!("unknown phase {} or fields", r.phase)),
@@ -1313,7 +1313,7 @@ fn flying_alone(body: ShotBody) -> State {
     s.count = ShotCount(1);
     s.slots[ShotSlot::Slot0] = ShotState::Flying {
         body,
-        consumed: false,
+        consumed: ShotConsumption::Available,
     };
     s
 }
@@ -1409,7 +1409,7 @@ fn shot_value(s: &ShotState) -> ShotRecord {
         },
         ShotState::Flying { body, consumed } => ShotRecord {
             phase: phase(s).into(),
-            consumed: Some(*consumed),
+            consumed: Some(bool::from(*consumed)),
             retained_fraction: None,
             body: body_value(body),
         },
@@ -1563,7 +1563,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
                     damage: Some(d),
                     ..BodyRecord::default()
                 })?,
-                consumed: false,
+                consumed: ShotConsumption::Available,
             };
         }
     }
@@ -1652,7 +1652,7 @@ fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
     b.radius = radius([0, 0]);
     let mut shot = ShotState::Flying {
         body: b,
-        consumed: false,
+        consumed: ShotConsumption::Available,
     };
     let input = input(&InputRecord::default())?;
     let mut world = ScriptedWorld::new(Vec::from([
@@ -1732,7 +1732,7 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
 fn bursting(r: &BodyRecord) -> Result<BodyAfter, String> {
     let mut shot = ShotState::Flying {
         body: body(r)?,
-        consumed: false,
+        consumed: ShotConsumption::Available,
     };
     let mut events = Vec::new();
     burst(
@@ -1752,7 +1752,7 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
     accelerate(&mut b, rules);
     let mut shot = ShotState::Flying {
         body: b,
-        consumed: false,
+        consumed: ShotConsumption::Available,
     };
     let mut world = ScriptedWorld::new(Vec::from([
         Vec::from_iter(std::iter::repeat_n(blocked, 16)),
@@ -1819,7 +1819,13 @@ fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
         .update(&mut s);
     }
     let current = &s.slots[ShotSlot::Slot0];
-    let spent = matches!(current, ShotState::Flying { consumed: true, .. });
+    let spent = matches!(
+        current,
+        ShotState::Flying {
+            consumed: ShotConsumption::Consumed,
+            ..
+        }
+    );
     let actual_trail = match current {
         ShotState::Free { trail, .. } => trail.0,
         ShotState::Flying { body, .. } | ShotState::Impact { body } => body.trail.0,
@@ -1843,7 +1849,7 @@ fn animation(r: &ClipBefore) -> Result<BodyAfter, String> {
     let removed = update_clip(&mut b, &content.clips);
     let shot = ShotState::Flying {
         body: b,
-        consumed: false,
+        consumed: ShotConsumption::Available,
     };
     let b = shot.body().ok_or("clip lost body")?;
     Ok(BodyAfter {
@@ -1863,7 +1869,7 @@ fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String
             speed: Some([1024, 0]),
             ..BodyRecord::default()
         })?,
-        consumed: false,
+        consumed: ShotConsumption::Available,
     };
     let before = s.slots[ShotSlot::Slot0].clone();
     let i = input(&InputRecord {
@@ -1954,7 +1960,7 @@ fn draw(r: &DrawBefore) -> Result<DrawAfter, String> {
             },
             "Flying" => ShotState::Flying {
                 body: b,
-                consumed: v.consumed.unwrap_or(false),
+                consumed: ShotConsumption::from(v.consumed.unwrap_or(false)),
             },
             "Impact" => ShotState::Impact { body: b },
             _ => return Err("unknown phase".into()),
@@ -2313,7 +2319,7 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
     expected_body.remaining_hold = FrameWord(1);
     expected.slots[ShotSlot::Slot0] = ShotState::Flying {
         body: expected_body.clone(),
-        consumed: false,
+        consumed: ShotConsumption::Available,
     };
     assert_eq!(s, expected);
     assert_eq!(
@@ -2329,7 +2335,7 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
     s.consume(ShotSlot::Slot0);
     expected.slots[ShotSlot::Slot0] = ShotState::Flying {
         body: expected_body,
-        consumed: true,
+        consumed: ShotConsumption::Consumed,
     };
     assert_eq!(s, expected);
     assert_eq!(
@@ -2430,7 +2436,7 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
         s.count = ShotCount(1);
         s.slots[ShotSlot::Slot0] = ShotState::Flying {
             body,
-            consumed: false,
+            consumed: ShotConsumption::Available,
         };
         let mut i = input(&InputRecord {
             room_screens: Some([0, 0]),
@@ -2539,7 +2545,7 @@ fn beam_only_update_holds_a_missile() -> Result<(), String> {
             trail: Some(2),
             ..BodyRecord::default()
         })?,
-        consumed: false,
+        consumed: ShotConsumption::Available,
     };
     let beam_before = s.slots[ShotSlot::Slot0].clone();
     let i = input(&InputRecord {

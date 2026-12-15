@@ -223,7 +223,7 @@ fn validate_geometry(
     }
     if input.mode == types::weapons::UpdateMode::CannonAndShots
         && input.clock.running()
-        && input.cannon.shoot
+        && input.cannon.is_firing()
         && let Some((heading, centre)) = beam::cannon_origin(&input.cannon)
     {
         world.envelope(

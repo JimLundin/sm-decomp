@@ -40,12 +40,12 @@ impl Cannon {
                 mode,
                 clock: w1::CannonClock::Running,
                 cannon: w1::CannonInput {
-                    shoot: pad.held.any(button::SHOOT),
-                    new_press: pad.pressed.any(button::SHOOT),
-                    previous_new_press,
+                    shoot: w1::ShootButton::from(pad.held.any(button::SHOOT)),
+                    new_press: w1::ShootPress::from(pad.pressed.any(button::SHOOT)),
+                    previous_new_press: w1::ShootPress::from(previous_new_press),
                     muzzle: muzzle(body.pose)?,
                     previous_muzzle: muzzle(actor.turns.poses.older)?.aim,
-                    moving_muzzle: body.pose.action == Action::Running,
+                    muzzle_motion: w1::MuzzleMotion::from(body.pose.action == Action::Running),
                     pending_aim: self.pending.map(heading),
                     centre: w1::SamusCentre(types::Pair {
                         x: body.position.x.pixel().0,

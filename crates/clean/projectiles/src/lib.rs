@@ -10,10 +10,10 @@ pub use domain::{
     ExhaustFrame, ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition, FlickerPhase, Frame,
     FrameHold, FrameWord, Heading, Inheritance, IntroFightUpdate, IntroPictures, MissileCandidate,
     MissileContent, MissileLaunch, MissileRelease, MissileSelection, MissileSupply,
-    MovementDistance, Muzzle, MuzzleAim, Offset, PictureId, PictureIntent, PictureIntents,
-    PixelFraction, PowerBeam, Radius, RoomScreens, SamusCentre, ScreenCentre, ScreenOrigin,
-    ShotBody, ShotCount, ShotKind, ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput,
-    WeaponContent, World,
+    MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PictureId, PictureIntent,
+    PictureIntents, PixelFraction, PowerBeam, Radius, RoomScreens, SamusCentre, ScreenCentre,
+    ScreenOrigin, ShootButton, ShootPress, ShotBody, ShotConsumption, ShotCount, ShotKind,
+    ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput, WeaponContent, World,
 };
 use types::Pair;
 use types::weapons::UpdateMode;
@@ -114,7 +114,7 @@ pub fn cannon_origin(input: &CannonInput) -> Option<(Heading, SamusCentre)> {
         | (None, MuzzleAim::PreviousAim, MuzzleAim::Aimed(heading)) => heading,
         (None, MuzzleAim::Forbidden | MuzzleAim::PreviousAim, _) => return None,
     };
-    let offset = if input.moving_muzzle {
+    let offset = if input.muzzle_motion == MuzzleMotion::Moving {
         input.muzzle.moving[heading]
     } else {
         input.muzzle.stationary[heading]
@@ -194,7 +194,7 @@ pub fn prepare_shot(
     content: &PowerBeam,
     events: &mut Vec<Event>,
 ) -> Option<ShotSlot> {
-    if !input.shoot || !cannon_available(state) {
+    if !input.is_firing() || !cannon_available(state) {
         return None;
     }
     let slot = reserve_shot(state);
@@ -205,9 +205,9 @@ pub fn prepare_shot(
     let body = prepared_body(&state.slots[slot], heading, centre, content);
     state.slots[slot] = ShotState::Flying {
         body,
-        consumed: false,
+        consumed: ShotConsumption::Available,
     };
-    state.cooldown = FrameWord(if input.new_press || input.previous_new_press {
+    state.cooldown = FrameWord(if input.has_new_press() {
         PRESSED_SPACING
     } else {
         HELD_SPACING
@@ -502,7 +502,10 @@ impl<'a, W: World> UpdatePass<'a, W> {
             return;
         };
         let removed = match &state.slots[slot] {
-            ShotState::Flying { consumed: true, .. } => {
+            ShotState::Flying {
+                consumed: ShotConsumption::Consumed,
+                ..
+            } => {
                 remove_shot(&mut state.slots[slot], &mut state.count);
                 true
             }
@@ -610,7 +613,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         missile: &MissileContent,
     ) {
         let cannon = &self.input.cannon;
-        let fresh = cannon.new_press || cannon.previous_new_press;
+        let fresh = cannon.has_new_press();
         if !(supply.release == MissileRelease::Allowed
             && supply.selection != MissileSelection::Unselected
             && fresh
@@ -630,7 +633,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         };
         state.slots[slot] = ShotState::Flying {
             body: missile_body(heading, origin, missile),
-            consumed: false,
+            consumed: ShotConsumption::Available,
         };
         state.count.0 = state.count.0.wrapping_add(1);
         state.cooldown = FrameWord(MISSILE_SPACING);

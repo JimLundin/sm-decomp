@@ -56,12 +56,6 @@ count = 2
 reason = "each is one yes-or-no part of her State, compared apart"
 
 [[exception]]
-path = "crates/clean/projectiles/src/domain.rs"
-rule = "clippy::struct_excessive_bools"
-count = 1
-reason = "independent neighbouring actions and muzzle selection are specified inputs"
-
-[[exception]]
 path = "crates/clean/projectiles/src/lib.rs"
 rule = "clippy::similar_names"
 reason = "shot state and its stable slot are distinct spec concepts consistently named shot and slot"

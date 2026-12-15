@@ -72,7 +72,7 @@ fn state(x: u16, radius: u8) -> beam::State {
     }));
     state.count = beam::ShotCount(1);
     state.slots[beam::ShotSlot::Slot0] = beam::ShotState::Flying {
-        consumed: false,
+        consumed: beam::ShotConsumption::Available,
         body: beam::ShotBody {
             kind: beam::ShotKind::Beam,
             position: types::Pair {
@@ -100,14 +100,39 @@ fn state(x: u16, radius: u8) -> beam::State {
     state
 }
 
+#[test]
+fn flying_shot_retains_the_saved_consumption_byte() {
+    #[derive(serde::Serialize)]
+    enum SavedShot<'a> {
+        Free,
+        Flying {
+            body: &'a beam::ShotBody,
+            consumed: bool,
+        },
+    }
+
+    let _ = SavedShot::Free;
+    let state = state(128, 2);
+    let body = state.slots[beam::ShotSlot::Slot0].body().unwrap();
+    for consumed in [false, true] {
+        let saved = canonical::to_bytes(&SavedShot::Flying { body, consumed });
+        let flying = beam::ShotState::Flying {
+            body: body.clone(),
+            consumed: beam::ShotConsumption::from(consumed),
+        };
+        assert_eq!(canonical::to_bytes(&flying), saved);
+        assert_eq!(canonical::from_bytes(&saved), Ok(flying));
+    }
+}
+
 fn input() -> beam::UpdateInput {
     beam::UpdateInput {
         mode: types::weapons::UpdateMode::ShotsOnly,
         clock: beam::CannonClock::Running,
         cannon: beam::CannonInput {
-            shoot: false,
-            new_press: false,
-            previous_new_press: false,
+            shoot: beam::ShootButton::Up,
+            new_press: beam::ShootPress::None,
+            previous_new_press: beam::ShootPress::None,
             muzzle: beam::Muzzle {
                 aim: beam::MuzzleAim::Forbidden,
                 lift: 0,
@@ -115,7 +140,7 @@ fn input() -> beam::UpdateInput {
                 moving: enum_map::EnumMap::from_fn(|_| beam::Offset { x: 0, y: 0 }),
             },
             previous_muzzle: beam::MuzzleAim::Forbidden,
-            moving_muzzle: false,
+            muzzle_motion: beam::MuzzleMotion::Stationary,
             pending_aim: None,
             centre: beam::SamusCentre(types::Pair { x: 128, y: 128 }),
         },
@@ -310,7 +335,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
     let beam::ShotState::Flying { body, consumed } = &held.slots[beam::ShotSlot::Slot0] else {
         panic!("retained shot");
     };
-    assert!(*consumed);
+    assert_eq!(*consumed, beam::ShotConsumption::Consumed);
     assert_eq!(body.position.x.integer(), 132);
     let mut restored = Production::restore(&production.save().unwrap(), content, rules).unwrap();
     let next = production
@@ -408,7 +433,7 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
     assert_eq!(production.save().unwrap(), saved);
     input.room.0.x = 1;
     input.mode = types::weapons::UpdateMode::CannonAndShots;
-    input.cannon.shoot = true;
+    input.cannon.shoot = beam::ShootButton::Held;
     input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(beam::Heading::Right);
     input.cannon.centre.0.x = 255;
     assert_eq!(
