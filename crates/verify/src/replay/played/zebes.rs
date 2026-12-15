@@ -1,6 +1,8 @@
-use super::{Report, Stop, rows::Rows};
+use super::{
+    Report, Stop,
+    rows::{Rows, SeededCuts},
+};
 use crate::replay::{data_failure, result::Outcome, zebes};
-use oracle_record::FrameRecord;
 use std::path::Path;
 
 const SEED: &[&str] =
@@ -15,11 +17,14 @@ pub(crate) const MASKED: &[&str] = &[
 pub(crate) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
-    mut previous: FrameRecord,
     row: &str,
-    start: u64,
-    end: u64,
+    SeededCuts {
+        seed: mut previous,
+        cuts,
+    }: SeededCuts,
 ) -> Result<Report, Outcome> {
+    let start = *cuts.start();
+    let end = *cuts.end();
     let (mut production, _, _) = zebes::admit_seed(rom, &previous)?;
     let report = |held, stop| Report {
         row: row.to_owned(),

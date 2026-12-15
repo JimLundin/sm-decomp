@@ -259,7 +259,7 @@ pub(crate) fn return_fetch(
         || (!ended && matches!(record.nmi(), Some(nmi) if nmi.interrupted_pc == 0x0082_e529))
     {
         Phase::Arriving {
-            placed: (rooms::doors::ArrivalPlacement::Placed).into(),
+            placed: rooms::doors::ArrivalPlacement::Placed,
             n: WorkFrames::HIGHEST,
         }
     } else {

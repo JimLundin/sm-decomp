@@ -49,13 +49,12 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
     Ok(())
 }
 
-pub(crate) fn append_observations(
+pub(crate) fn observations(
     record: &FrameRecord,
     expected_cursor: u8,
     video: &Video,
     door: Option<&Range<usize>>,
-    (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
-) -> Result<(), Outcome> {
+) -> Result<([Observation; 3], [Observation; 3]), Outcome> {
     let prepared = record
         .wram
         .get(SHADOW)
@@ -65,17 +64,18 @@ pub(crate) fn append_observations(
         .filter(|span| span.len() == 8)
         .and_then(|span| i64::try_from(span.start).ok())
         .unwrap_or(-1);
-    expected.extend([
-        cursor(i64::from(expected_cursor)),
-        image(PREPARED, prepared.to_vec()),
-        image(PHYSICAL, record.oam.to_vec()),
-    ]);
-    actual.extend([
-        cursor(observed_cursor),
-        image(PREPARED, packed(&video.batch.oam)),
-        image(PHYSICAL, packed(&video.memory.oam)),
-    ]);
-    Ok(())
+    Ok((
+        [
+            cursor(i64::from(expected_cursor)),
+            image(PREPARED, prepared.to_vec()),
+            image(PHYSICAL, record.oam.to_vec()),
+        ],
+        [
+            cursor(observed_cursor),
+            image(PREPARED, packed(&video.batch.oam)),
+            image(PHYSICAL, packed(&video.memory.oam)),
+        ],
+    ))
 }
 
 fn restored<'a>(run: &super::Run<'a>, cut: u64) -> Result<super::Run<'a>, Outcome> {

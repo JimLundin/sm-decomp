@@ -1,8 +1,6 @@
-use crate::replay::played::rows::Playback;
-
 use super::{
     Run, Stop, ceres_doors, compare, comparison_failure, finished, frame, played, quake, ridley,
-    rows::{Rows, Turn},
+    rows::{Playback, Rows, SeededCuts, Turn},
     seed_controller,
 };
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
@@ -12,11 +10,13 @@ impl Run<'_> {
     pub(crate) fn flyby_scope(
         &mut self,
         rows: &mut Rows<'_>,
-        previous: FrameRecord,
-        first: u64,
-        end: u64,
+        SeededCuts {
+            seed: previous,
+            cuts,
+        }: SeededCuts,
         mut record: impl FnMut(u64, Vec<Observation>, &[Observation]) -> Result<(), Outcome>,
     ) -> Result<(), Outcome> {
+        let first = *cuts.start();
         let start = previous.index;
         let ready = first
             .checked_sub(1)
@@ -30,7 +30,7 @@ impl Run<'_> {
         hold_flyby_outputs(&self.state, &mut held);
         let controller = super::Controller::seeded(&previous.wram)?;
         rows.replay(
-            Playback::new(previous, controller, first..=end),
+            Playback::new(previous, controller, cuts),
             (),
             |(), turn, _| {
                 let (expected, actual) = self.flyby_scoped_turn(turn)?;
