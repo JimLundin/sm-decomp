@@ -11,7 +11,8 @@ use rooms::doors::{
     RoomLoadCompletion, RoomLoadCompletionRefusal, RoomMusic, RoomSound, Rules, Scene, SlideScreen,
     WorkFrames,
 };
-use serde::Deserialize;
+use serde::de::{IgnoredAny, MapAccess, Visitor};
+use serde::{Deserialize, Serialize};
 use sound::{
     MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
     MusicTrack,
@@ -299,7 +300,7 @@ struct AfterRecord {
     screen: Option<ScreenName>,
     minimap_on: Option<bool>,
     #[serde(flatten)]
-    unknown: BTreeMap<String, toml::Value>,
+    unknown: UnknownKeys,
 }
 
 #[derive(Deserialize)]
@@ -874,9 +875,9 @@ fn music_requests(texts: &[String]) -> Vec<MusicRequest> {
 fn progress_differences(vector: &Vector, expected: &Doors, stepped: &Stepped) -> Vec<String> {
     let after = &vector.after;
     assert!(
-        after.unknown.is_empty(),
+        after.unknown.0.is_empty(),
         "unknown after keys: {:?}",
-        after.unknown.keys()
+        after.unknown.0
     );
     assert_eq!(
         after.completed_load.is_some(),
@@ -1289,24 +1290,15 @@ fn every_contents_step_offers_each_opportunity_once() {
 
 #[test]
 fn a_passage_saved_without_contents_progress_starts_before_the_set() {
-    let passage = Passage {
-        pending_music: music_requests(&[format!("{SILENCE} Usual")]),
-        ..arriving(CONTENTS_WORK_FRAME, ContentsProgress::Population)
-    };
-    let mut saved =
-        toml::Table::try_from(Doors::Passing(passage.clone())).expect("a saved passage");
-    let fields = saved
-        .get_mut("Passing")
-        .and_then(toml::Value::as_table_mut)
-        .expect("a passage's fields");
-    assert!(fields.remove("contents").is_some(), "the cursor is saved");
-    assert!(
-        fields.remove("pending_music").is_some(),
-        "the pending requests are saved"
-    );
-    let restored: Doors = toml::Value::Table(saved)
-        .try_into()
-        .expect("a passage saved before the cursor loads");
+    let passage = arriving(CONTENTS_WORK_FRAME, ContentsProgress::Population);
+    let older = SavedBeforeContents::Passing(PassageBeforeContents {
+        phase: passage.phase,
+        door: passage.door,
+        arrival: passage.arrival,
+        slide_frames: passage.slide_frames,
+    });
+    let saved = toml::to_string(&older).expect("an older saved passage");
+    let restored: Doors = toml::from_str(&saved).expect("a passage saved before the cursor loads");
     assert_eq!(
         restored,
         Doors::Passing(Passage {
@@ -1315,6 +1307,77 @@ fn a_passage_saved_without_contents_progress_starts_before_the_set() {
             ..passage
         })
     );
+}
+
+#[test]
+fn a_saved_passage_keeps_its_contents_progress_and_pending_requests() {
+    let passage = Passage {
+        pending_music: music_requests(&texts(&["Silence Usual", "Track(Fight) After(8)"])),
+        ..arriving(CONTENTS_WORK_FRAME, ContentsProgress::Population)
+    };
+    let saved = Doors::Passing(passage);
+    assert_eq!(checkpointed(&saved), saved);
+}
+
+#[test]
+fn an_after_key_no_field_takes_is_kept_for_rejection() {
+    let after: AfterRecord = toml::from_str(
+        r#"
+phase = "Play"
+her = ["0000.0000", "0000.0000"]
+seen = ["0000", "0000"]
+camera = ["0000.0000", "0000.0000"]
+runs = []
+sounds = []
+her_sounds = []
+finished = true
+restart = false
+stray = { nested = [1, 2] }
+"#,
+    )
+    .expect("an after record");
+    assert_eq!(after.unknown.0, BTreeSet::from(["stray".to_owned()]));
+    assert_eq!(after.passage.phase, PhaseName::Play);
+}
+
+struct UnknownKeys(BTreeSet<String>);
+
+struct UnknownKeysVisitor;
+
+impl<'de> Visitor<'de> for UnknownKeysVisitor {
+    type Value = UnknownKeys;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("the after keys no field takes")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut keys = BTreeSet::new();
+        while let Some(key) = map.next_key::<String>()? {
+            map.next_value::<IgnoredAny>()?;
+            keys.insert(key);
+        }
+        Ok(UnknownKeys(keys))
+    }
+}
+
+impl<'de> Deserialize<'de> for UnknownKeys {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_map(UnknownKeysVisitor)
+    }
+}
+
+#[derive(Serialize)]
+enum SavedBeforeContents {
+    Passing(PassageBeforeContents),
+}
+
+#[derive(Serialize)]
+struct PassageBeforeContents {
+    phase: Phase,
+    door: Door,
+    arrival: Option<Arrival>,
+    slide_frames: u16,
 }
 
 fn pending_of(exports: &Exports) -> Option<(ContentsProgress, &[MusicRequest])> {
