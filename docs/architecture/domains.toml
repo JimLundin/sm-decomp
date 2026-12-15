@@ -685,7 +685,8 @@ rounds = 1
 
 # The headline milestone (MODEL §1 decision 14): the engine replays the any% movie from
 # power-on to the frame of its seed any-opening:7, after the flight to Zebes and before the
-# Landing Site loads (Jim, 2026-11-12), with nothing fed back. The plan items its stretch
+# Landing Site loads (Jim, 2026-11-12), with nothing fed back but a declared lag schedule
+# (decision 46), so T1 is not among its needs. The plan items its stretch
 # touches, each for what lsnes showed the stretch running (domains.md §4, with the frames);
 # Ceres's own enemies and enemy projectiles are B8's.
 
@@ -696,7 +697,7 @@ ends = "any-opening:7"
 needs = [
     "S1", "S2", "S4", "S5", "CAM", "H1", "H2", "P1", "P2", "W1", "W2", "C1", "B8", "R1", "R3",
     "R4", "F2", "F4", "U1", "E1", "E2", "E3", "E4", "A1", "AF0", "AF1", "AF2", "AF3", "AF4a",
-    "AF5", "R2", "R2a", "T1", "V2",
+    "AF5", "R2", "R2a", "V2",
 ]
 
 # The ladder toward the milestone (domains.md §4): shorter stretches of the same movie, each

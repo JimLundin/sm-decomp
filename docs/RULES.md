@@ -32,8 +32,10 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 1. Model all of Super Metroid's behaviour as named behaviours, each reproducible exactly,
    adjustable, addable or removable; the emulator is the oracle
    ([MODEL §1](architecture/MODEL.md#1-the-goal-and-what-is-exact)).
-2. Exact means every compared cut and output byte, not the original's routines (decision 1).
-3. The goal's number is the milestone: power-on through Ceres played alone (decision 14). The
+2. Exact means gameplay results and named presentation behaviours on the frames they occur;
+   bytes diagnose, and a byte difference alone doesn't fail acceptance (decisions 1 and 45).
+3. The goal's number is the milestone: power-on through Ceres from the movie's pads, with a
+   declared recorded lag schedule allowed for waits not yet predicted (decisions 14 and 46). The
    work aims at the lowest rung of its ladder not yet reached (decision 18,
    [domains.md §4](architecture/domains.md#4-order)).
 4. Acceptance is indexed scoped and integrated replay through the same production paths;
@@ -54,9 +56,9 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 6e. Each bounded outcome has a work issue with an owner, dependencies, state and proof;
     milestone and session issues link that work ([PROCESS](cleanroom/PROCESS.md#work-items),
     MODEL decision 31).
-6f. Rungs compare owners' State and output bytes at each NMI cut on movie inputs only;
-    intra-frame bus-cycle timing is T1's, and a lag cut inside a rung is a borrowed input
-    ([MODEL decision 35](architecture/MODEL.md#1-the-goal-and-what-is-exact)).
+6f. Rungs compare gameplay results and named presentation behaviours at each NMI cut.
+    intra-frame bus-cycle timing is T1's, and a lag cut inside a rung is a declared borrowed input
+    ([MODEL decisions 35, 45 and 46](architecture/MODEL.md#1-the-goal-and-what-is-exact)).
 6h. Audio is verified at its boundary with gameplay: requests out (a scene's music requests
     are its domain's) and the replies the game reads, at frame cuts; its CPU timing is borrowed
     until T1, and the sequencer gates no rung
