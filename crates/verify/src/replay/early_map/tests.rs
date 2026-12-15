@@ -71,8 +71,10 @@ fn early_map_restores_between_frames_and_refuses_a_missing_map() {
         inputs.advance(&mut restored, cut).unwrap();
         restored = restore(&restored);
         let check = expected.read(cut).unwrap();
-        let direct_fields = actual(&direct, Some(cut), cut == first).unwrap();
-        let restored_fields = actual(&restored, Some(cut), cut == first).unwrap();
+        let direct_fields =
+            actual(&direct, Some(cut), CarryProjection::from(cut == first)).unwrap();
+        let restored_fields =
+            actual(&restored, Some(cut), CarryProjection::from(cut == first)).unwrap();
         assert!(super::super::compare::compare(&check.fields, &direct_fields).is_ok());
         assert!(super::super::compare::compare(&check.fields, &restored_fields).is_ok());
         assert!(PartialEq::eq(&direct, &restored));

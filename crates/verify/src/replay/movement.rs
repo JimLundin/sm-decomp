@@ -241,8 +241,9 @@ impl From<bool> for Cinematic {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Elevator {
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+pub(super) enum Elevator {
     Moving,
     Held,
 }

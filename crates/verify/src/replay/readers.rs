@@ -342,7 +342,11 @@ impl ActualReader {
                 Self::EarlyMap { carry_cut },
                 InputReader::EarlyMap(_),
                 ProductionOutputs::Systems(_),
-            ) => super::early_map::actual(production, Some(cut), cut == *carry_cut),
+            ) => super::early_map::actual(
+                production,
+                Some(cut),
+                super::early_map::CarryProjection::from(cut == *carry_cut),
+            ),
             (Self::Movement, InputReader::Movement { .. }, ProductionOutputs::Systems(outputs)) => {
                 let outputs = outputs
                     .movement
@@ -374,9 +378,11 @@ impl ActualReader {
                 *late,
             ),
             Self::LandingSite => super::landing_site::actual(production),
-            Self::EarlyMap { carry_cut } => {
-                super::early_map::actual(production, None, cut == *carry_cut)
-            }
+            Self::EarlyMap { carry_cut } => super::early_map::actual(
+                production,
+                None,
+                super::early_map::CarryProjection::from(cut == *carry_cut),
+            ),
             Self::IntroRooms { missiles } => super::intro_rooms::actual(production, *missiles),
             Self::HealthTail => super::health_tail::initial(production),
             Self::SenderOffer(group) => super::sender_offer::actual(production, *group),
