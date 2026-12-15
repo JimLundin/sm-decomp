@@ -13,5 +13,5 @@ pub use crate::cut::CutEnd;
 pub use crate::hold::Rules;
 pub use draws::{DrawSubject, OriginOutsideRows, SceneDraw, draws, sprite_frame};
 pub use events::{MapRegion, SceneEvent};
-pub use frame::{ExplosionReport, PublishedPicture, step};
+pub use frame::{ExplosionReport, FrameAdvance, PublishedPicture, step};
 pub use sky::backdrop_frame;

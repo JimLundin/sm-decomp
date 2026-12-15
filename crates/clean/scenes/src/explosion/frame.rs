@@ -26,22 +26,58 @@ pub struct ExplosionReport<'scene> {
     pub plane: Option<PlaneTransform>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameAdvance<'a> {
+    Unfinished,
+    Finished {
+        music: &'a MusicReply,
+        rules: Rules,
+        sprite_budget: budget::Rules,
+    },
+}
+
+impl<'a> FrameAdvance<'a> {
+    #[must_use]
+    pub const fn from_cut(
+        cut: CutEnd,
+        music: &'a MusicReply,
+        rules: Rules,
+        sprite_budget: budget::Rules,
+    ) -> Self {
+        match cut {
+            CutEnd::Unfinished => Self::Unfinished,
+            CutEnd::Finished => Self::Finished {
+                music,
+                rules,
+                sprite_budget,
+            },
+        }
+    }
+}
+
 pub fn step<'scene>(
     state: &mut ExplosionState,
-    completion: CutEnd,
-    music: &MusicReply,
     scene: &'scene ExplosionScene,
-    rules: Rules,
-    sprite_budget: budget::Rules,
+    advance: FrameAdvance<'_>,
 ) -> Result<ExplosionReport<'scene>, OriginOutsideRows> {
+    let FrameAdvance::Finished {
+        music,
+        rules,
+        sprite_budget,
+    } = advance
+    else {
+        draws::draws(state, scene)?;
+        return Ok(ExplosionReport {
+            events: Vec::new(),
+            picture: PublishedPicture::None,
+            plane: None,
+        });
+    };
     let started = state.stage;
     let mut next = state.clone();
-    let events = match completion {
-        CutEnd::Finished => finish(&mut next, music, scene, rules),
-        CutEnd::Unfinished => Vec::new(),
-    };
+    let events = finish(&mut next, music, scene, rules);
     let draws = draws::draws(&next, scene)?;
-    let (picture, plane) = if completion == CutEnd::Finished && pictures_run(started, next.stage) {
+    let (picture, plane) = if pictures_run(started, next.stage) {
         let sprite_frame = draws::sprite_frame(&draws, sprite_budget);
         (
             PublishedPicture::Draws {

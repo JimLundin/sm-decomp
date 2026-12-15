@@ -121,15 +121,14 @@ impl State {
             Cut::Finished { music, frames } => (CutEnd::Finished, music, *frames),
         };
         let mut next = self.clone();
-        let report = scenes::explosion::step(
-            &mut next.scene,
+        let advance = scenes::explosion::FrameAdvance::from_cut(
             completion,
             music,
-            &content.scene,
             rules.scene,
             rules.sprites,
-        )
-        .map_err(Fault::Origin)?;
+        );
+        let report = scenes::explosion::step(&mut next.scene, &content.scene, advance)
+            .map_err(Fault::Origin)?;
         next.finished = next.finished.wrapping_add(u16::from(frames));
         let mut pages = Vec::new();
         let mut requests = Vec::new();

@@ -22,8 +22,8 @@ use scenes::explosion::state::{
     SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    CutEnd, DrawSubject, MapRegion, PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame,
-    draws, sprite_frame, step,
+    CutEnd, DrawSubject, FrameAdvance, MapRegion, PublishedPicture, Rules, SceneDraw, SceneEvent,
+    backdrop_frame, draws, sprite_frame, step,
 };
 use serde::Deserialize;
 use sound::{
@@ -850,14 +850,10 @@ fn every_vector_passes() {
         let mut state = start_of(vector, &scene);
         let before = state.clone();
         check_before(&mut gaps, vector, &state, &scene);
-        let result = step(
-            &mut state,
-            vector.completion(),
-            &vector.music(),
-            &scene,
-            rules,
-            budget::Rules::REFERENCE,
-        );
+        let music = vector.music();
+        let advance =
+            FrameAdvance::from_cut(vector.completion(), &music, rules, budget::Rules::REFERENCE);
+        let result = step(&mut state, &scene, advance);
         check_after(&mut gaps, vector, &state, &scene);
         let refused = vector.output.refused.unwrap_or(false);
         check(&mut gaps, &vector.id, "refused", &refused, &result.is_err());
@@ -914,15 +910,13 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     state.stage = ExplosionStage::WaitingForMusic;
     state.asteroids[AsteroidField::Large] = subpixels(0.125);
 
-    let report = step(
-        &mut state,
-        CutEnd::Finished,
-        &music_reply(true),
-        &scene,
-        Rules::SPACE_REFERENCE,
-        budget::Rules::REFERENCE,
-    )
-    .unwrap();
+    let music = music_reply(true);
+    let advance = FrameAdvance::Finished {
+        music: &music,
+        rules: Rules::SPACE_REFERENCE,
+        sprite_budget: budget::Rules::REFERENCE,
+    };
+    let report = step(&mut state, &scene, advance).unwrap();
 
     assert_eq!(state.asteroids[AsteroidField::Large], subpixels(511.875));
     let PublishedPicture::Draws { draws, .. } = report.picture else {
@@ -952,15 +946,13 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
     state.stage = ExplosionStage::Station;
     state.age = PictureAge(128);
     let advance = |state: &mut ExplosionState| {
-        let report = step(
-            state,
-            CutEnd::Finished,
-            &music_reply(true),
-            &scene,
-            Rules::SPACE_REFERENCE,
-            budget::Rules::REFERENCE,
-        )
-        .unwrap();
+        let music = music_reply(true);
+        let advance = FrameAdvance::Finished {
+            music: &music,
+            rules: Rules::SPACE_REFERENCE,
+            sprite_budget: budget::Rules::REFERENCE,
+        };
+        let report = step(state, &scene, advance).unwrap();
         let PublishedPicture::Draws { draws, .. } = report.picture else {
             panic!("the sky should publish even when the burst is blank");
         };
