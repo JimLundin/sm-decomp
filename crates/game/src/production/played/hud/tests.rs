@@ -80,7 +80,7 @@ fn the_switch_reads_her_facing_as_the_frame_begins() {
 #[test]
 fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
     use actors::ceres::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
-    use actors::ceres::{ShaftOverlay, ShaftRotation, TiltDirection};
+    use actors::ceres::{ShaftOverlay, ShaftRotation, ShaftRotationMode, TiltDirection};
     use types::ceres_shaft::ShaftView;
 
     let mut played = state(Vec::new());
@@ -99,7 +99,7 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
             },
         },
         rotation: ShaftRotation {
-            active: false,
+            mode: ShaftRotationMode::Still,
             next: 0,
             direction: TiltDirection::Forward,
             hold: 0,

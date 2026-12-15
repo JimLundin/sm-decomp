@@ -252,7 +252,7 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
     let mut observations = fields(
         overlay,
         Rotation {
-            turning: rotation.active,
+            turning: rotation.mode.into(),
             forward: rotation.direction == actors::ceres::TiltDirection::Forward,
             sample: u16::try_from(rotation.next).unwrap_or(u16::MAX),
             hold: rotation.hold,

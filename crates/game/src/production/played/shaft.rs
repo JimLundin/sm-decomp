@@ -7,8 +7,8 @@ use actors::actor::Participation;
 use actors::ceres::TiltDirection;
 use actors::ceres::{
     EarlierShaftPose, ElevatorLock, MountedVent, MountedVentParticipation, OverlayTurn,
-    PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftView, StartShaftRotation,
-    TiltSample, TiltTrack, turn_shaft, turn_shaft_overlay,
+    PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftRotationMode, ShaftView,
+    StartShaftRotation, TiltSample, TiltTrack, turn_shaft, turn_shaft_overlay,
 };
 use core::num::Wrapping;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
@@ -58,7 +58,7 @@ impl EscapeShaft {
             overlay,
             effects: ShaftEffects::default(),
             rotation: ShaftRotation {
-                active: false,
+                mode: ShaftRotationMode::Still,
                 next,
                 direction: if entry.rotation.reverse {
                     TiltDirection::Backward

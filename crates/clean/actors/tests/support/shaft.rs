@@ -4,9 +4,10 @@ use actors::ceres::{
     AlternatingLook, BurstPoint, BurstWait, ColourSet, DoorOwner, EarlierShaftPose,
     ElevatorAnimation, ElevatorLock, FadeSteps, FirstPuffWait, Her, LightsInputs, MountedVent,
     MountedVentParticipation, Puff, PuffFigure, Rules, RumbleParticle, RumbleTurns, ShaftOverlay,
-    ShaftOverlayPhase, ShaftPlacement, ShaftRotation, ShaftView, Stage, StartShaftRotation,
-    TiltDirection, TiltSample, TiltTrack, Vent, VentDrawOffset, VentFacing, VentPhase, VentTurn,
-    elevator_reached, place_shaft_overlay, turn_shaft_overlay, turn_shaft_rotation,
+    ShaftOverlayPhase, ShaftPlacement, ShaftRotation, ShaftRotationMode, ShaftView, Stage,
+    StartShaftRotation, TiltDirection, TiltSample, TiltTrack, Vent, VentDrawOffset, VentFacing,
+    VentPhase, VentTurn, elevator_reached, place_shaft_overlay, turn_shaft_overlay,
+    turn_shaft_rotation,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use types::{Facing, Hit, Pair, PushFrames, Px, Side, VerticalSpeed};
@@ -19,7 +20,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     let anchor = point([99, 99]);
     let mut vent = MountedVent::new(Vent::place(VentFacing::Left, anchor, 0));
     let mut rotation = ShaftRotation {
-        active: false,
+        mode: ShaftRotationMode::Still,
         next: 0,
         direction: TiltDirection::Forward,
         hold: 0,
@@ -298,7 +299,7 @@ struct RotationRow {
 impl RotationRow {
     fn state(&self) -> ShaftRotation {
         ShaftRotation {
-            active: self.active,
+            mode: self.active.into(),
             next: self.next,
             direction: if self.forward {
                 TiltDirection::Forward
@@ -415,7 +416,7 @@ impl ReachVector {
             },
         };
         let actual = elevator_reached(
-            self.input.active,
+            self.input.active.into(),
             self.input.ordinary_play.then_some(placement),
         );
         assert_eq!(
