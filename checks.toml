@@ -39,7 +39,7 @@ command = ["uv", "run", "--locked", "--project", "tools", "rust-comments"]
 tools = ["PYTHON"]
 paths = [
     "crates",
-    "tools/cleanroom/rule_fixtures",
+    "tools/tests/data/cleanroom/rule_fixtures",
     "docs/behaviours",
     "docs/architecture/domains.toml",
     "tools/src/sm_tools/shell/repository_data.py",
