@@ -59,7 +59,11 @@ impl SpriteFigure {
 
     #[must_use]
     pub fn new(pieces: Vec<SpritePiece>) -> Option<Self> {
-        (pieces.len() <= MOST_PIECES).then_some(Self(pieces))
+        if pieces.len() <= MOST_PIECES {
+            Some(Self(pieces))
+        } else {
+            None
+        }
     }
 
     #[must_use]

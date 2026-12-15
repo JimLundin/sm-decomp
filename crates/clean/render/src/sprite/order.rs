@@ -52,7 +52,11 @@ impl SpriteFrameOrder {
             .iter()
             .enumerate()
             .all(|(place, layer)| !layers.iter().take(place).any(|earlier| earlier == layer));
-        each_once.then_some(Self(Cow::Owned(layers)))
+        if each_once {
+            Some(Self(Cow::Owned(layers)))
+        } else {
+            None
+        }
     }
 
     #[must_use]
