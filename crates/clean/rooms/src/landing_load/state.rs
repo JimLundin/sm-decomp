@@ -37,17 +37,7 @@ pub enum MapAvailability {
     Mapped,
 }
 
-impl From<bool> for MapAvailability {
-    fn from(value: bool) -> Self {
-        if value { Self::Mapped } else { Self::Unmapped }
-    }
-}
-
-impl From<MapAvailability> for bool {
-    fn from(value: MapAvailability) -> Self {
-        value == MapAvailability::Mapped
-    }
-}
+types::stored_choice!(MapAvailability, false => Unmapped, true => Mapped);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum UploadContent {
@@ -241,17 +231,7 @@ pub enum WindowMask {
     Applied,
 }
 
-impl From<bool> for WindowMask {
-    fn from(value: bool) -> Self {
-        if value { Self::Applied } else { Self::Clear }
-    }
-}
-
-impl From<WindowMask> for bool {
-    fn from(value: WindowMask) -> Self {
-        value == WindowMask::Applied
-    }
-}
+types::stored_choice!(WindowMask, false => Clear, true => Applied);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "bool", into = "bool")]
@@ -260,17 +240,7 @@ pub enum ColourBlending {
     On,
 }
 
-impl From<bool> for ColourBlending {
-    fn from(value: bool) -> Self {
-        if value { Self::On } else { Self::Off }
-    }
-}
-
-impl From<ColourBlending> for bool {
-    fn from(value: ColourBlending) -> Self {
-        value == ColourBlending::On
-    }
-}
+types::stored_choice!(ColourBlending, false => Off, true => On);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DisplaySettings {

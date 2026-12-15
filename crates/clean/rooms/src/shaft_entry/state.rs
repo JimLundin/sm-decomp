@@ -54,17 +54,7 @@ impl AffineView {
     }
 }
 
-impl From<bool> for AffineView {
-    fn from(value: bool) -> Self {
-        if value { Self::On } else { Self::Off }
-    }
-}
-
-impl From<AffineView> for bool {
-    fn from(value: AffineView) -> Self {
-        value.is_on()
-    }
-}
+types::stored_choice!(AffineView, false => Off, true => On);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomView {
