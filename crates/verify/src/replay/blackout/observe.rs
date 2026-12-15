@@ -61,7 +61,7 @@ pub(crate) fn live_scene(
     };
     let (carried_phase, wait) = phase_and_wait(scene.phase);
     let display = |registers: &game::state::video::Registers| {
-        u16::from(registers.brightness.0) | if registers.forced_blank { 128 } else { 0 }
+        u16::from(registers.brightness.0) | if registers.is_forced_blank() { 128 } else { 0 }
     };
     for (name, observed, carried) in [
         ("phase", phase, carried_phase),
@@ -215,7 +215,7 @@ pub(crate) fn actual(
         wait,
         light(scene.light),
         light(scene.published.light),
-        if regs.forced_blank {
+        if regs.is_forced_blank() {
             128
         } else {
             u16::from(regs.brightness.0)

@@ -1,7 +1,7 @@
 use super::{Content, Fault};
 use crate::commit::VRAM_CHANNEL;
 use crate::exact::art::planar_4bpp;
-use crate::exact::direct_dma::Transfer;
+use crate::exact::direct_dma::{Transfer, TransferPosition};
 use crate::exact::shaft_picture::{self, ShaftDraw};
 use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, SpriteDraw, TileWrite};
@@ -205,15 +205,13 @@ impl RoomVideo {
         content: &Content,
     ) -> Result<(), Fault> {
         let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
-        let vent_art = content.shaft_vent_art.as_ref().ok_or(Fault::Escape)?;
-        let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
         if self.video.memory.vram.len() != VRAM_WORDS {
             return Err(Fault::Escape);
         }
         let mut batch = self.video.batch.clone();
         batch.restart_sprites();
         batch.clear_high_oam();
-        shaft_picture::encode(&mut batch, draws, content, art, vent_art, effects)?;
+        shaft_picture::encode(&mut batch, draws, content)?;
         self.pending_platform = turn.lights.and_then(|lights| lights.platform).map(|look| {
             let [first, second] = art.platform;
             Platform {
@@ -386,8 +384,7 @@ impl RoomVideo {
             .advance(
                 &mut self.video.memory.vram,
                 &graphics.sprites,
-                accepted,
-                true,
+                TransferPosition::ReadSelected(accepted),
             )
             .ok()?;
         self.video
@@ -512,7 +509,11 @@ impl RoomVideo {
         let mut transfer = self.standard_objects?;
         let available = u16::try_from(source.len()).ok()?;
         transfer
-            .advance(&mut self.video.memory.vram, source, available, false)
+            .advance(
+                &mut self.video.memory.vram,
+                source,
+                TransferPosition::BetweenReads(available),
+            )
             .ok()?;
         transfer.retire_pending(&mut self.video.memory.vram).ok()?;
         self.standard_objects = Some(transfer);

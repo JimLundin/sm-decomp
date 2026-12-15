@@ -39,10 +39,7 @@ fn direct_black_preserves_the_next_nmi_colour_writes() {
             &mut random,
             &mut video,
             &graphics,
-            Work::Open {
-                accepted: 0,
-                selected: false,
-            },
+            Work::Open(TransferPosition::BetweenReads(0)),
         )
         .unwrap();
     assert_eq!(video.committed.colour_math.fixed, FixedColour::default());

@@ -20,13 +20,13 @@ pub(crate) fn observe(
 fn visible(registers: &Registers) -> bool {
     registers.mode.is_mode7()
         && registers.main_screen.contains(Layer::Bg1)
-        && !registers.forced_blank
+        && !registers.is_forced_blank()
         && registers.brightness.0 != 0
 }
 
 fn selection(registers: &Registers) -> [Observation; 6] {
     let [centre_x, centre_y] = registers.mode7.centre;
-    let light = registers.brightness.0 | if registers.forced_blank { 0x80 } else { 0 };
+    let light = registers.brightness.0 | if registers.is_forced_blank() { 0x80 } else { 0 };
     [
         Observation::quantity(
             "flight.displayed-plane.mode",

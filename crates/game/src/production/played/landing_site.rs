@@ -15,7 +15,7 @@ use types::WholeEnergy;
 
 use super::zebes::Flow;
 use crate::commit::{VRAM_CHANNEL, write_words};
-use crate::exact::direct_dma::{self, Transfer};
+use crate::exact::direct_dma::{self, Transfer, TransferPosition};
 use crate::exact::landing_load;
 use crate::state::video::{Registers, Video};
 
@@ -80,8 +80,8 @@ pub enum State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Work {
     Hold,
-    Open { accepted: u16, selected: bool },
-    Transfer { accepted: u16, selected: bool },
+    Open(TransferPosition),
+    Transfer(TransferPosition),
     Drain,
 }
 
@@ -109,21 +109,20 @@ impl State {
     ) -> Result<(), Fault> {
         match work {
             Work::Hold => Ok(()),
-            Work::Open { accepted, selected } => {
-                self.open(destination, random, video, content, (accepted, selected))
-            }
-            Work::Transfer { accepted, selected } => {
+            Work::Open(position) => self.open(destination, random, video, content, position),
+            Work::Transfer(position) => {
                 let Self::Begun(begun) = self else {
                     return Err(Fault::Work);
                 };
                 let mut load = begun.load.clone();
                 let mut transfer = begun.transfer;
-                let bytes = accepted
+                let bytes = position
+                    .accepted()
                     .checked_sub(transfer.accepted)
                     .ok_or(Fault::Dma(direct_dma::Fault::Position))?;
                 progress(&mut load, content, bytes)?;
                 transfer
-                    .advance(&mut video.memory.vram, &content.sprites, accepted, selected)
+                    .advance(&mut video.memory.vram, &content.sprites, position)
                     .map_err(Fault::Dma)?;
                 project(video, &transfer);
                 begun.load = load;
@@ -154,7 +153,7 @@ impl State {
         random: &mut RandomSequence,
         video: &mut Video,
         content: &Graphics,
-        (accepted, selected): (u16, bool),
+        position: TransferPosition,
     ) -> Result<(), Fault> {
         if content.background.len() != 4096 {
             return Err(Fault::Content);
@@ -181,14 +180,14 @@ impl State {
         {
             return Err(Fault::Carried);
         }
-        progress(&mut load, content, accepted)?;
+        progress(&mut load, content, position.accepted())?;
         let mut transfer = Transfer::new(
             content.sprite_source,
             landing_load::page(upload.destination),
             u16::try_from(upload.length.0).map_err(|_| Fault::Carried)?,
         );
         transfer
-            .validate(&video.memory.vram, &content.sprites, accepted, selected)
+            .validate(&video.memory.vram, &content.sprites, position)
             .map_err(Fault::Dma)?;
         let mut live = video.committed;
         let mut next = video.batch.registers;
@@ -213,7 +212,7 @@ impl State {
             content.background.iter().copied(),
         );
         transfer
-            .advance(&mut video.memory.vram, &content.sprites, accepted, selected)
+            .advance(&mut video.memory.vram, &content.sprites, position)
             .map_err(Fault::Dma)?;
         project(video, &transfer);
         *self = Self::Begun(Box::new(Begun {

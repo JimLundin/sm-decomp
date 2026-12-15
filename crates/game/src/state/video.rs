@@ -103,8 +103,28 @@ impl Scroll {
 pub struct Brightness(pub u8);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(from = "bool", into = "bool")]
+pub enum ForcedBlank {
+    #[default]
+    Inactive,
+    Active,
+}
+
+impl From<bool> for ForcedBlank {
+    fn from(value: bool) -> Self {
+        if value { Self::Active } else { Self::Inactive }
+    }
+}
+
+impl From<ForcedBlank> for bool {
+    fn from(value: ForcedBlank) -> Self {
+        matches!(value, ForcedBlank::Active)
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Registers {
-    pub forced_blank: bool,
+    pub forced_blank: ForcedBlank,
     pub brightness: Brightness,
     pub objects: ObjectSelect,
     pub mode: BgMode,
@@ -123,6 +143,11 @@ pub struct Registers {
 }
 
 impl Registers {
+    #[must_use]
+    pub const fn is_forced_blank(&self) -> bool {
+        matches!(self.forced_blank, ForcedBlank::Active)
+    }
+
     pub(crate) const fn set_gameplay_tile_layout(&mut self) {
         self.objects = ObjectSelect(3);
         self.tilemaps = [
@@ -266,10 +291,50 @@ pub enum DmaPattern {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(from = "bool", into = "bool")]
+pub enum HdmaAddressing {
+    #[default]
+    Direct,
+    Indirect,
+}
+
+impl From<bool> for HdmaAddressing {
+    fn from(value: bool) -> Self {
+        if value { Self::Indirect } else { Self::Direct }
+    }
+}
+
+impl From<HdmaAddressing> for bool {
+    fn from(value: HdmaAddressing) -> Self {
+        matches!(value, HdmaAddressing::Indirect)
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(from = "bool", into = "bool")]
+pub enum DmaUnusedBit {
+    #[default]
+    Clear,
+    Set,
+}
+
+impl From<bool> for DmaUnusedBit {
+    fn from(value: bool) -> Self {
+        if value { Self::Set } else { Self::Clear }
+    }
+}
+
+impl From<DmaUnusedBit> for bool {
+    fn from(value: DmaUnusedBit) -> Self {
+        matches!(value, DmaUnusedBit::Set)
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DmaControl {
     pub direction: DmaDirection,
-    pub indirect: bool,
-    pub unused: bool,
+    pub indirect: HdmaAddressing,
+    pub unused: DmaUnusedBit,
     pub step: DmaAddressStep,
     pub pattern: DmaPattern,
 }
@@ -278,15 +343,15 @@ impl DmaControl {
     pub const TO_ONE_REGISTER: Self = Self::to_register(DmaPattern::OneRegister);
     pub const TO_TWO_REGISTERS: Self = Self::to_register(DmaPattern::TwoRegisters);
     pub const HDMA_INDIRECT_WRITE_TWICE: Self = Self {
-        indirect: true,
+        indirect: HdmaAddressing::Indirect,
         ..Self::to_register(DmaPattern::WriteTwice)
     };
 
     const fn to_register(pattern: DmaPattern) -> Self {
         Self {
             direction: DmaDirection::ToRegister,
-            indirect: false,
-            unused: false,
+            indirect: HdmaAddressing::Direct,
+            unused: DmaUnusedBit::Clear,
             step: DmaAddressStep::Increment,
             pattern,
         }
@@ -300,8 +365,16 @@ impl DmaControl {
             } else {
                 DmaDirection::FromRegister
             },
-            indirect: byte & 0x40 != 0,
-            unused: byte & 0x20 != 0,
+            indirect: if byte & 0x40 == 0 {
+                HdmaAddressing::Direct
+            } else {
+                HdmaAddressing::Indirect
+            },
+            unused: if byte & 0x20 == 0 {
+                DmaUnusedBit::Clear
+            } else {
+                DmaUnusedBit::Set
+            },
             step: match (byte >> 3) & 0b11 {
                 0 => DmaAddressStep::Increment,
                 1 => DmaAddressStep::Fixed,
@@ -343,8 +416,14 @@ impl DmaControl {
             DmaPattern::WriteTwiceMirror => 6,
             DmaPattern::TwoRegistersTwiceMirror => 7,
         };
-        let indirect = if self.indirect { 0x40 } else { 0 };
-        let unused = if self.unused { 0x20 } else { 0 };
+        let indirect = match self.indirect {
+            HdmaAddressing::Direct => 0,
+            HdmaAddressing::Indirect => 0x40,
+        };
+        let unused = match self.unused {
+            DmaUnusedBit::Clear => 0,
+            DmaUnusedBit::Set => 0x20,
+        };
         direction | indirect | unused | (step << 3) | pattern
     }
 }
@@ -454,7 +533,7 @@ impl DmaChannel {
         &mut self,
         header: data::assets::countdown::IndirectHdmaStart,
     ) -> bool {
-        if !self.control.indirect
+        if !matches!(self.control.indirect, HdmaAddressing::Indirect)
             || self.source != header.source.offset
             || self.source_bank != header.source.bank
             || header.lines == 0
@@ -653,11 +732,31 @@ impl Default for NmiBatch {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(from = "bool", into = "bool")]
+pub enum NmiRequest {
+    #[default]
+    Idle,
+    Requested,
+}
+
+impl From<bool> for NmiRequest {
+    fn from(value: bool) -> Self {
+        if value { Self::Requested } else { Self::Idle }
+    }
+}
+
+impl From<NmiRequest> for bool {
+    fn from(value: NmiRequest) -> Self {
+        matches!(value, NmiRequest::Requested)
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Video {
     pub memory: VideoMemory,
     pub committed: Registers,
     pub dma: [DmaChannel; DMA_CHANNELS],
     pub batch: NmiBatch,
-    pub nmi_requested: bool,
+    pub nmi_requested: NmiRequest,
 }

@@ -196,9 +196,9 @@ impl Run {
         work: landing_site::Work,
     ) -> Result<ProductionOutputs, Fault> {
         let offered = match work {
-            landing_site::Work::Open { .. } => LoaderWork::Open,
+            landing_site::Work::Open(_) => LoaderWork::Open,
             landing_site::Work::Hold
-            | landing_site::Work::Transfer { .. }
+            | landing_site::Work::Transfer(_)
             | landing_site::Work::Drain => LoaderWork::Continue,
         };
         let mut departure = self.departure;

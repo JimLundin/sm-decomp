@@ -2,12 +2,11 @@ use crate::production::blackout;
 use crate::production::hud::CountdownFigures;
 use crate::production::played::room_video::ShaftOverlay;
 use crate::production::played::samus_picture::BodyDraws;
-use crate::production::played::shaft::{BurstArt, dust, vent};
+use crate::production::played::shaft::{dust, vent};
 use crate::production::played::{Content, Fault};
 use crate::state::video::NmiBatch;
 use actors::ceres::picture::{FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder};
 use actors::ceres::{PuffFigure, VentFacing};
-use data::assets::shaft::{Shaft, VentPictures};
 use hud::CountdownPicture;
 use types::Pair;
 
@@ -45,14 +44,10 @@ pub const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw> {
     }
 }
 
-pub fn encode(
-    batch: &mut NmiBatch,
-    draws: Vec<ShaftDraw>,
-    content: &Content,
-    art: &Shaft,
-    vent_art: &VentPictures,
-    effects: &BurstArt,
-) -> Result<(), Fault> {
+pub fn encode(batch: &mut NmiBatch, draws: Vec<ShaftDraw>, content: &Content) -> Result<(), Fault> {
+    let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
+    let vent_art = content.shaft_vent_art.as_ref().ok_or(Fault::Escape)?;
+    let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
     let point = |origin: ScreenPoint| Pair {
         x: i32::from(origin.x),
         y: i32::from(origin.y),
