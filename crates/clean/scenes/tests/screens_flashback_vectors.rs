@@ -6,10 +6,10 @@ use std::collections::BTreeMap;
 use render::{Colour, RowColours};
 use scenes::flashback::{
     Art, Brain, BrainPhase, BurstPlace, BurstSize, ContactLine, DrawRank, Effects, EncounterState,
-    FightCue, FightDrawing, FlashBeats, FlashContents, FlashRow, FlashbackBurst, HitThreshold,
-    PairSchedule, PendingStart, PriorHits, ReturnDissolve, Ring, RingKnockback, RingPair, RingPath,
-    RoomBackgroundY, RoomPlay, Rules, ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId,
-    ShotKind, admit_start, beat, pictures,
+    EncounterTurn, FightCue, FightDrawing, FlashBeats, FlashContents, FlashRow, FlashbackBurst,
+    HitThreshold, PairSchedule, PendingStart, PriorHits, ReturnDissolve, Ring, RingKnockback,
+    RingPair, RingPath, RoomBackgroundY, RoomPlay, Rules, ShakeBeats, ShakeHold, ShakeTravel,
+    ShotCandidate, ShotId, ShotKind, admit_start, beat, pictures,
 };
 use serde::Deserialize;
 use types::program::{At, Cursor, Frames, StepIndex};
@@ -520,9 +520,11 @@ fn run_step(state: &mut EncounterState, rules: Rules, inputs: &InputsDoc) -> Opt
     Some(beat(
         state,
         rules,
-        parity,
-        dissolve,
-        &play,
+        EncounterTurn {
+            parity,
+            dissolve,
+            play: &play,
+        },
         normal_palette(),
     ))
 }
