@@ -257,10 +257,9 @@ fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
             .fields
             .iter_mut()
             .chain(&mut expectations.outputs)
+            .filter(|name| name.as_str() == flag)
         {
-            if name == flag {
-                *name = format!("{name}s");
-            }
+            *name = format!("{name}s");
         }
         assert_eq!(
             case.declares(known, flag),
