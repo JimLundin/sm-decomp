@@ -49,14 +49,7 @@ fn overlay(record: &FrameRecord) -> Result<Overlay, Outcome> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub(super) enum ElevatorLock {
-    Unlocked,
-    Locked,
-}
-
-types::stored_choice!(ElevatorLock, false => Unlocked, true => Locked);
+pub(super) use actors::ceres::picture::ElevatorAtStart as ElevatorLock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Rotation {
@@ -326,7 +319,7 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
                     u16::from(fade_count),
                 ]
             }),
-            locked: shaft.locked.into(),
+            locked: shaft.locked,
         },
     );
     observations.extend(effects::actual(outputs.and_then(|out| out.shaft_actors)));
