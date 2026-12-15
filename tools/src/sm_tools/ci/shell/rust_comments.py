@@ -43,15 +43,15 @@ MARKER_FILES: Final = FrozenOrderedSet((
     "crates/clean/player/src/movement/step.rs",
     "crates/clean/camera/src/lib.rs",
 ))
-RULE_FIXTURES: Final = "tools/cleanroom/rule_fixtures/**/*.rs"
+RULE_FIXTURES: Final = "tools/tests/data/cleanroom/rule_fixtures/**/*.rs"
 FIXTURES: Final = (
     RULE_FIXTURES,
     "tools/cleanroom/scan_fixtures/*.rs",
 )
 EXCESSIVE_BOOLS: Final = "clippy::struct_excessive_bools"
 BOOL_FIXTURES: Final = (
-    "tools/cleanroom/rule_fixtures/clean/crates/clean/demo/src/lib.rs",
-    "tools/cleanroom/rule_fixtures/lints-key__missing/crates/clean/demo/src/lib.rs",
+    "tools/tests/data/cleanroom/rule_fixtures/clean/crates/clean/demo/src/lib.rs",
+    "tools/tests/data/cleanroom/rule_fixtures/lints-key__missing/crates/clean/demo/src/lib.rs",
 )
 
 
@@ -195,7 +195,7 @@ def lint_entry_issues(entry: ExceptionEntry) -> Iterator[Issue]:
         yield Issue(
             location=path, message=f"{entry.rule} exception needs a count"
         )
-    if path != RULE_FIXTURES and any(mark in path for mark in "*?["):
+    if any(mark in path for mark in "*?["):
         yield Issue(
             location=path,
             message=f"{entry.rule} exception needs an exact path",
@@ -220,7 +220,12 @@ def lint_count_issues(
     yield from (result for result in declarations if isinstance(result, Issue))
     for entry in entries:
         yield from lint_entry_issues(entry)
-    for finding in found:
+    source_findings = FrozenList(
+        finding
+        for finding in found
+        if not matches(finding.path, glob=RULE_FIXTURES)
+    )
+    for finding in source_findings:
         if not any(
             entry.covers(finding.rule, path=finding.path, item=finding.item)
             for entry in entries
@@ -229,8 +234,8 @@ def lint_count_issues(
                 location=finding.path,
                 message=f"`#[expect({finding.rule})]` needs a counted exception",
             )
-    yield from stale_exceptions(entries, found=found)
-    if any(str(entry.path) == RULE_FIXTURES for entry in entries):
+    yield from stale_exceptions(entries, found=source_findings)
+    if any(matches(file, glob=RULE_FIXTURES) for file in sources):
         yield from fixture_count_issues(found)
 
 

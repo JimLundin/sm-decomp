@@ -95,22 +95,16 @@ count = 1
 reason = "the vector file's display record names each setting as a bool"
 
 [[exception]]
-path = "tools/cleanroom/rule_fixtures/**/*.rs"
-rule = "clippy::struct_excessive_bools"
-count = 2
-reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
-
-[[exception]]
-path = "tools/cleanroom/rule_fixtures/**/*.rs"
+path = "tools/tests/data/cleanroom/rule_fixtures/**/*.rs"
 rule = "clippy::arithmetic_side_effects"
 reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
 
 [[exception]]
-path = "tools/cleanroom/rule_fixtures/**/*.rs"
+path = "tools/tests/data/cleanroom/rule_fixtures/**/*.rs"
 rule = "clippy::indexing_slicing"
 reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
 
 [[exception]]
-path = "tools/cleanroom/rule_fixtures/**/*.rs"
+path = "tools/tests/data/cleanroom/rule_fixtures/**/*.rs"
 rule = "clippy::pedantic"
 reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
