@@ -41,9 +41,8 @@ fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; render::PALETTE_SL
 
 const SPRITE_COLOURS: usize = 128;
 
-pub(super) fn shown(slot: usize) -> bool {
-    slot.checked_sub(SPRITE_COLOURS)
-        .is_none_or(|sprite| sprite % render::ROW_COLOURS != 0)
+pub(super) const fn shown(slot: usize) -> bool {
+    !matches!(slot.checked_sub(SPRITE_COLOURS), Some(sprite) if sprite % render::ROW_COLOURS == 0)
 }
 
 pub(super) fn observations(
