@@ -216,20 +216,22 @@ fn phase_observation(phase: u16) -> Observation {
 }
 
 fn kind_observation(kind: Option<QuakeKind>) -> Observation {
-    let bytes = kind.map_or_else(Vec::new, |kind| {
-        let reach = match kind.reach {
-            QuakeReach::Whole => 0,
-            QuakeReach::Back => 1,
-            QuakeReach::Front => 2,
-            QuakeReach::Scenery => 3,
-        };
-        let direction = match kind.direction {
-            QuakeDirection::Diagonal => 0,
-            QuakeDirection::Sideways => 1,
-            QuakeDirection::UpAndDown => 2,
-        };
-        vec![reach, kind.size.pixels(), direction]
-    });
+    let bytes = kind
+        .map(|kind| {
+            let reach = match kind.reach {
+                QuakeReach::Whole => 0,
+                QuakeReach::Back => 1,
+                QuakeReach::Front => 2,
+                QuakeReach::Scenery => 3,
+            };
+            let direction = match kind.direction {
+                QuakeDirection::Diagonal => 0,
+                QuakeDirection::Sideways => 1,
+                QuakeDirection::UpAndDown => 2,
+            };
+            vec![reach, kind.size.pixels(), direction]
+        })
+        .unwrap_or_default();
     Observation {
         field: "quake.kind".into(),
         bytes,
@@ -239,16 +241,16 @@ fn kind_observation(kind: Option<QuakeKind>) -> Observation {
 fn offset_observation(field: &str, offset: Option<Offset>) -> Observation {
     Observation {
         field: field.into(),
-        bytes: offset.map_or_else(Vec::new, |offset| {
-            [offset.x.to_le_bytes(), offset.y.to_le_bytes()].concat()
-        }),
+        bytes: offset
+            .map(|offset| [offset.x.to_le_bytes(), offset.y.to_le_bytes()].concat())
+            .unwrap_or_default(),
     }
 }
 
 fn actors_observation(asked: Option<bool>) -> Observation {
     Observation {
         field: "quake.actors".into(),
-        bytes: asked.map_or_else(Vec::new, |asked| vec![u8::from(asked)]),
+        bytes: asked.into_iter().map(u8::from).collect(),
     }
 }
 
