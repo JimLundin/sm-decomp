@@ -22,7 +22,6 @@ pub enum TimedRoarFigure {
 struct RoarRow {
     look: RidleyLook,
     runs: u8,
-    roaring: bool,
 }
 
 impl TimedRoarFigure {
@@ -31,17 +30,14 @@ impl TimedRoarFigure {
             Self::First => RoarRow {
                 look: RidleyLook::Rest,
                 runs: 6,
-                roaring: false,
             },
             Self::Second | Self::Fourth => RoarRow {
                 look: RidleyLook::Open,
                 runs: 8,
-                roaring: true,
             },
             Self::Third => RoarRow {
                 look: RidleyLook::Wide,
                 runs: 96,
-                roaring: true,
             },
         }
     }
@@ -82,7 +78,7 @@ impl RoarFigure {
     #[must_use]
     pub const fn roaring(self) -> bool {
         match self {
-            Self::Timed(shown) => shown.figure().row().roaring,
+            Self::Timed(shown) => !matches!(shown.figure(), TimedRoarFigure::First),
             Self::Fifth => false,
         }
     }
