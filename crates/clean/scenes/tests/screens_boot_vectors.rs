@@ -1,10 +1,13 @@
 #![cfg(test)]
 
+mod support;
+
 use scenes::boot::{
     CutEnd, DriverUpload, FinishedFrames, Level, Levels, LogoHoldFrames, Outcome, PowerOnFrame,
     PowerOnStage, PowerOnState, Rules, ScreenLight, step,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
+use support::Support;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,9 +32,14 @@ struct Vector {
     #[serde(default)]
     rules: RulesRecord,
     before: StateRecord,
-    finished: bool,
-    #[serde(default)]
-    upload_ended: bool,
+    #[serde(rename = "finished", deserialize_with = "work")]
+    work: CutEnd,
+    #[serde(
+        rename = "upload_ended",
+        default = "upload_continuing",
+        deserialize_with = "upload"
+    )]
+    upload: DriverUpload,
     after: AfterRecord,
 }
 
@@ -72,7 +80,7 @@ struct StateRecord {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TitleRecord {
-    unsupported: bool,
+    unsupported: Support,
 }
 
 #[derive(Deserialize)]
@@ -117,25 +125,34 @@ fn state(record: &StateRecord) -> PowerOnState {
 
 fn expected(record: &AfterRecord) -> Outcome {
     match record {
-        AfterRecord::Title(TitleRecord { unsupported: true }) => Outcome::TitleBegins,
-        AfterRecord::Title(TitleRecord { unsupported: false }) => panic!("unsupported = false"),
+        AfterRecord::Title(TitleRecord {
+            unsupported: Support::Unsupported,
+        }) => Outcome::TitleBegins,
+        AfterRecord::Title(TitleRecord {
+            unsupported: Support::Supported,
+        }) => panic!("unsupported = false"),
         AfterRecord::State(after) => Outcome::PowerOn(state(after)),
     }
 }
 
-fn frame_end(vector: &Vector) -> PowerOnFrame {
-    PowerOnFrame {
-        work: if vector.finished {
-            CutEnd::Finished
-        } else {
-            CutEnd::Unfinished
-        },
-        upload: if vector.upload_ended {
-            DriverUpload::Ended
-        } else {
-            DriverUpload::Continuing
-        },
-    }
+fn work<'de, D: Deserializer<'de>>(deserializer: D) -> Result<CutEnd, D::Error> {
+    Ok(if bool::deserialize(deserializer)? {
+        CutEnd::Finished
+    } else {
+        CutEnd::Unfinished
+    })
+}
+
+fn upload<'de, D: Deserializer<'de>>(deserializer: D) -> Result<DriverUpload, D::Error> {
+    Ok(if bool::deserialize(deserializer)? {
+        DriverUpload::Ended
+    } else {
+        upload_continuing()
+    })
+}
+
+const fn upload_continuing() -> DriverUpload {
+    DriverUpload::Continuing
 }
 
 fn vectors() -> Vec<Vector> {
@@ -152,7 +169,10 @@ fn every_vector_passes() {
             let actual = step(
                 rules(&vector.rules),
                 state(&vector.before),
-                frame_end(vector),
+                PowerOnFrame {
+                    work: vector.work,
+                    upload: vector.upload,
+                },
             );
             let wanted = expected(&vector.after);
             if actual == wanted {

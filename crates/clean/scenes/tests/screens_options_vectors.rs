@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+mod support;
+
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::file_select::{self, CopyAndClear, MenuItem, MenuPhase};
 use scenes::file_select::{FileSelectStage, MenuState};
@@ -9,7 +11,8 @@ use scenes::options::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
 use scenes::options::{FileStart, MenuBegins, MenuSound, begin, step};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
+use support::Support;
 use types::file_select::Slot;
 use types::options::{FileBegins, Language, Settings, SpecialSetting};
 use types::{ControllerButton, Set};
@@ -40,7 +43,7 @@ struct Vector {
 #[serde(deny_unknown_fields)]
 struct After {
     #[serde(default)]
-    unsupported: bool,
+    unsupported: Support,
     begun: Option<bool>,
     #[serde(default)]
     requests: Vec<String>,
@@ -50,7 +53,8 @@ struct After {
     cursor: Option<String>,
     mosaic: Option<u8>,
     begins: Option<String>,
-    japanese: Option<bool>,
+    #[serde(default, rename = "japanese", deserialize_with = "optional_language")]
+    language: Option<Language>,
     moonwalk: Option<SpecialSetting>,
     weapon_reset: Option<SpecialSetting>,
 }
@@ -60,8 +64,8 @@ struct After {
 struct Input {
     begins: Option<String>,
     start: Option<bool>,
-    #[serde(default)]
-    japanese: bool,
+    #[serde(default, rename = "japanese", deserialize_with = "language")]
+    language: Language,
     #[serde(default)]
     moonwalk: SpecialSetting,
     #[serde(default)]
@@ -77,7 +81,8 @@ struct Before {
     cursor: Option<String>,
     mosaic: Option<u8>,
     begins: Option<String>,
-    japanese: bool,
+    #[serde(rename = "japanese", deserialize_with = "language")]
+    language: Language,
     moonwalk: SpecialSetting,
     weapon_reset: SpecialSetting,
 }
@@ -209,18 +214,24 @@ fn file_start(input: &Input) -> FileStart {
         return FileStart::NoWay;
     }
     FileStart::Starts(Settings {
-        language: language(input.japanese),
+        language: input.language,
         weapon_reset: input.weapon_reset,
         moonwalk: input.moonwalk,
     })
 }
 
-const fn language(japanese: bool) -> Language {
-    if japanese {
+fn language<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Language, D::Error> {
+    Ok(if bool::deserialize(deserializer)? {
         Language::Japanese
     } else {
         Language::English
-    }
+    })
+}
+
+fn optional_language<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Language>, D::Error> {
+    language(deserializer).map(Some)
 }
 
 fn file_select_stage(name: &str) -> FileSelectStage {
@@ -272,7 +283,7 @@ fn before_state(before: &Before) -> OptionsState {
         stage: before_stage(before),
         screen: screen(&before.screen),
         settings: Settings {
-            language: language(before.japanese),
+            language: before.language,
             weapon_reset: before.weapon_reset,
             moonwalk: before.moonwalk,
         },
@@ -314,7 +325,7 @@ fn observed(state: OptionsState) -> After {
     let settings = state.settings;
     let mut after = After {
         screen: Some((light.to_owned(), shown.get())),
-        japanese: Some(settings.language == Language::Japanese),
+        language: Some(settings.language),
         moonwalk: Some(settings.moonwalk),
         weapon_reset: Some(settings.weapon_reset),
         ..After::default()
@@ -420,19 +431,20 @@ fn differences(vector: &Vector) -> Vec<String> {
     let unsupported = after.unsupported;
     let not_begun = after.begun == Some(false);
     let (state, sounds) = match (outcome(vector), unsupported, not_begun) {
-        (Outcome::Unsupported, true, false) | (Outcome::NotBegun, false, true) => {
+        (Outcome::Unsupported, Support::Unsupported, false)
+        | (Outcome::NotBegun, Support::Supported, true) => {
             return Vec::new();
         }
-        (Outcome::Played(state, sounds), false, false) => (state, sounds),
+        (Outcome::Played(state, sounds), Support::Supported, false) => (state, sounds),
         (Outcome::Played(state, _), ..) => {
             return Vec::from([format!(
-                "unsupported {unsupported}, begun {}, got the State {state:?}",
+                "support {unsupported:?}, begun {}, got the State {state:?}",
                 !not_begun
             )]);
         }
         (Outcome::Unsupported | Outcome::NotBegun, ..) => {
             return Vec::from([format!(
-                "unsupported {unsupported}, begun {}, got neither",
+                "support {unsupported:?}, begun {}, got neither",
                 !not_begun
             )]);
         }
@@ -462,8 +474,8 @@ fn differences(vector: &Vector) -> Vec<String> {
     compare_named_field(
         d,
         "japanese",
-        after.japanese.as_ref(),
-        seen.japanese.as_ref(),
+        after.language.as_ref(),
+        seen.language.as_ref(),
     );
     compare_named_field(
         d,
