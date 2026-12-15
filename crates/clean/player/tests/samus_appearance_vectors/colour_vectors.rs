@@ -29,10 +29,9 @@ pub struct ColourVectors {
 
 impl ColourVectors {
     fn palette(&self, name: &str) -> Palette {
-        let red = *self
-            .invented_palettes
-            .get(name)
-            .unwrap_or_else(|| panic!("expected an invented bank {name}"));
+        let Some(&red) = self.invented_palettes.get(name) else {
+            panic!("expected an invented bank {name}");
+        };
         assert!(
             red < LEVELS,
             "{name}: expected red within a channel's 0 to 31"
@@ -438,11 +437,13 @@ fn every_refusal_boundary_leaves_everything() {
     let mut cases = 0_usize;
     for boundary in &vectors.boundary {
         assert_ne!(boundary.source, "", "{}: expected a source", boundary.id);
-        let history = vectors
+        let based_on = vectors
             .history
             .iter()
-            .find(|history| history.id == boundary.based_on)
-            .unwrap_or_else(|| panic!("{}: expected a history {}", boundary.id, boundary.based_on));
+            .find(|history| history.id == boundary.based_on);
+        let Some(history) = based_on else {
+            panic!("{}: expected a history {}", boundary.id, boundary.based_on);
+        };
         for replacement in &boundary.replacements {
             let case = format!("{}: {replacement:?}", boundary.id);
             let inputs = boundary_case(history, replacement);

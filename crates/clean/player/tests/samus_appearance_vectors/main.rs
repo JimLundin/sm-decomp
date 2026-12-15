@@ -203,25 +203,28 @@ struct NamedMemory {
 
 impl NamedMemory {
     fn over(self, base: AppearanceState) -> AppearanceState {
-        let colours = base.colours;
-        AppearanceState {
-            cannon: self.cannon_delay.map_or(base.cannon, |frames| {
-                CannonDelay::new(frames).unwrap_or_else(|| {
-                    panic!("expected a cannon delay of 0 to 2 frames, found {frames}")
-                })
-            }),
-            colours: ColourSequences {
-                visor_delay: self
-                    .visor_delay
-                    .map_or(colours.visor_delay, VisorDelay::new),
-                visor_step: self.visor_step.map_or(colours.visor_step, VisorStep::new),
-                charge_glow_position: self
-                    .charge_glow_position
-                    .map_or(colours.charge_glow_position, ChargeGlowPosition::new),
-            },
-            ..base
+        let mut state = base;
+        if let Some(frames) = self.cannon_delay {
+            state.cannon = cannon_delay(frames);
         }
+        if let Some(delay) = self.visor_delay {
+            state.colours.visor_delay = VisorDelay::new(delay);
+        }
+        if let Some(step) = self.visor_step {
+            state.colours.visor_step = VisorStep::new(step);
+        }
+        if let Some(position) = self.charge_glow_position {
+            state.colours.charge_glow_position = ChargeGlowPosition::new(position);
+        }
+        state
     }
+}
+
+fn cannon_delay(frames: u8) -> CannonDelay {
+    let Some(delay) = CannonDelay::new(frames) else {
+        panic!("expected a cannon delay of 0 to 2 frames, found {frames}");
+    };
+    delay
 }
 
 #[derive(Deserialize)]
@@ -344,8 +347,10 @@ struct AppearanceWork {
 }
 
 fn named<T: DeserializeOwned>(name: &str) -> T {
-    T::deserialize(StrDeserializer::<Error>::new(name))
-        .unwrap_or_else(|_| panic!("expected the name of a member, found {name:?}"))
+    let Ok(member) = T::deserialize(StrDeserializer::<Error>::new(name)) else {
+        panic!("expected the name of a member, found {name:?}");
+    };
+    member
 }
 
 fn action(name: &str) -> Action {
@@ -386,10 +391,10 @@ fn figure(text: &str) -> Figure {
 }
 
 fn step_number(text: &str) -> Step {
-    Step(
-        text.parse()
-            .unwrap_or_else(|_| panic!("expected a step number, found {text:?}")),
-    )
+    let Ok(step) = text.parse() else {
+        panic!("expected a step number, found {text:?}");
+    };
+    Step(step)
 }
 
 fn instruction(cell: &str) -> Instruction {
@@ -407,28 +412,35 @@ fn instruction(cell: &str) -> Instruction {
                 screw_attack: step_number(screw_attack),
             }))
         }
-        [frames] => Instruction::Show(hold(
-            frames
-                .parse()
-                .unwrap_or_else(|_| panic!("expected a step's cell, found {cell:?}")),
-        )),
+        [frames] => {
+            let Ok(frames) = frames.parse() else {
+                panic!("expected a step's cell, found {cell:?}");
+            };
+            Instruction::Show(hold(frames))
+        }
         _ => panic!("expected a step's cell, found {cell:?}"),
     }
 }
 
 fn hold(frames: u8) -> Hold {
-    Hold::new(frames)
-        .unwrap_or_else(|| panic!("expected a hold of 1 to 127 frames, found {frames}"))
+    let Some(hold) = Hold::new(frames) else {
+        panic!("expected a hold of 1 to 127 frames, found {frames}");
+    };
+    hold
 }
 
 fn shown(frames: u8) -> ShownFrames {
-    ShownFrames::new(frames)
-        .unwrap_or_else(|| panic!("expected 1 to 126 frames shown, found {frames}"))
+    let Some(shown) = ShownFrames::new(frames) else {
+        panic!("expected 1 to 126 frames shown, found {frames}");
+    };
+    shown
 }
 
 fn slowdown(frames: u8) -> ClipSlowdown {
-    ClipSlowdown::new(frames)
-        .unwrap_or_else(|| panic!("expected a slowdown of 0 to 3 frames, found {frames}"))
+    let Some(slowdown) = ClipSlowdown::new(frames) else {
+        panic!("expected a slowdown of 0 to 3 frames, found {frames}");
+    };
+    slowdown
 }
 
 const PART_DIGITS: usize = 4;
@@ -441,12 +453,14 @@ fn speed_size(text: &str) -> Fixed {
             PART_DIGITS,
             "expected a speed \"PPPP.SSSS\", found {text:?}"
         );
-        u16::from_str_radix(digits, HEX)
-            .unwrap_or_else(|_| panic!("expected a speed \"PPPP.SSSS\", found {text:?}"))
+        let Ok(part) = u16::from_str_radix(digits, HEX) else {
+            panic!("expected a speed \"PPPP.SSSS\", found {text:?}");
+        };
+        part
     };
-    let (pixel, sub) = text
-        .split_once('.')
-        .unwrap_or_else(|| panic!("expected a speed \"PPPP.SSSS\", found {text:?}"));
+    let Some((pixel, sub)) = text.split_once('.') else {
+        panic!("expected a speed \"PPPP.SSSS\", found {text:?}");
+    };
     fixed(Wrapping(part(pixel)), part(sub))
 }
 
@@ -462,24 +476,35 @@ fn vertical_speed(text: &str) -> Fixed {
 
 fn rules(given: &RulesTable) -> AppearanceRules {
     let game = AppearanceRules::VANILLA;
-    AppearanceRules {
+    let mut rules = AppearanceRules {
         breathing_threshold: given
             .breathing_threshold
             .unwrap_or(game.breathing_threshold),
-        restart_frames: given.restart_frames.map_or(game.restart_frames, shown),
-        fast_fall_speed: given
-            .fast_fall_speed
-            .as_deref()
-            .map_or(game.fast_fall_speed, speed_size),
-        fast_fall_frames: given.fast_fall_frames.map_or(game.fast_fall_frames, shown),
-        rising_frames: given.rising_frames.map_or(game.rising_frames, shown),
-        laps_per_stage: given.laps_per_stage.map_or(game.laps_per_stage, |laps| {
-            EnumMap::from_array(laps.map(|count| {
-                Laps::new(count)
-                    .unwrap_or_else(|| panic!("expected a stage of 1 lap or more, found {count}"))
-            }))
-        }),
+        ..game
+    };
+    if let Some(frames) = given.restart_frames {
+        rules.restart_frames = shown(frames);
     }
+    if let Some(speed) = given.fast_fall_speed.as_deref() {
+        rules.fast_fall_speed = speed_size(speed);
+    }
+    if let Some(frames) = given.fast_fall_frames {
+        rules.fast_fall_frames = shown(frames);
+    }
+    if let Some(frames) = given.rising_frames {
+        rules.rising_frames = shown(frames);
+    }
+    if let Some(laps) = given.laps_per_stage {
+        rules.laps_per_stage = EnumMap::from_array(laps.map(stage_laps));
+    }
+    rules
+}
+
+fn stage_laps(count: u8) -> Laps {
+    let Some(laps) = Laps::new(count) else {
+        panic!("expected a stage of 1 lap or more, found {count}");
+    };
+    laps
 }
 
 fn clip(table: &ClipTable) -> Clip {
@@ -497,13 +522,20 @@ fn pace(holds: &[u8]) -> Pace {
 }
 
 fn animation(step: u8, left: u8, stage: u8, laps: u8) -> Animation {
-    Animation {
+    let without_booster = Animation {
         playhead: Playhead {
             step: Step(step),
             time_left: Frames(left),
         },
         stage: BoostStage::ALL[usize::from(stage)],
-        laps_left: Laps::new(laps).map_or(LapsLeft::WithoutBooster, LapsLeft::WithBooster),
+        laps_left: LapsLeft::WithoutBooster,
+    };
+    let Some(laps) = Laps::new(laps) else {
+        return without_booster;
+    };
+    Animation {
+        laps_left: LapsLeft::WithBooster(laps),
+        ..without_booster
     }
 }
 
@@ -518,8 +550,10 @@ const UNTOUCHED_COLOURS: ColourSequences = ColourSequences {
 };
 
 fn whole_energy(count: u16) -> WholeEnergy {
-    WholeEnergy::new(count)
-        .unwrap_or_else(|| panic!("expected an energy of 0 to 32767, found {count}"))
+    let Some(energy) = WholeEnergy::new(count) else {
+        panic!("expected an energy of 0 to 32767, found {count}");
+    };
+    energy
 }
 
 fn initialized() -> AppearanceState {
@@ -555,11 +589,14 @@ fn after_state(given: &After, before: AppearanceState) -> AppearanceState {
         visor_step: given.visor_step,
         charge_glow_position: given.charge_glow_position,
     };
-    memory.over(AppearanceState {
+    let mut state = AppearanceState {
         animation: animation(given.step, given.left, given.stage, given.laps),
-        kept_action: given.kept.as_deref().map_or(before.kept_action, action),
         ..before
-    })
+    };
+    if let Some(kept) = given.kept.as_deref() {
+        state.kept_action = action(kept);
+    }
+    memory.over(state)
 }
 
 fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> AppearanceFrame {
@@ -590,8 +627,10 @@ fn play(
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
 ) -> (AppearanceState, FrameOutputs) {
-    let (after, outputs) = update(kept(state), frame, content, rules)
-        .unwrap_or_else(|MissingClip(figure)| panic!("expected a clip for {figure:?}"));
+    let (after, outputs) = match update(kept(state), frame, content, rules) {
+        Ok(played) => played,
+        Err(MissingClip(figure)) => panic!("expected a clip for {figure:?}"),
+    };
     (kept(after), outputs)
 }
 
@@ -625,9 +664,10 @@ struct Library {
 
 impl Library {
     fn clip(&self, name: &str) -> &Clip {
-        self.clips
-            .get(name)
-            .unwrap_or_else(|| panic!("expected a clip named {name}"))
+        let Some(clip) = self.clips.get(name) else {
+            panic!("expected a clip named {name}");
+        };
+        clip
     }
 
     const fn without_clips(&self) -> VectorContent<'_> {
@@ -680,9 +720,10 @@ fn inputs(given: &VectorInputs) -> Inputs {
     activities[Activity::Cinematic] = given.cinematic;
     activities[Activity::Boss] = given.boss;
     activities[Activity::SpecialColourTime] = given.special_colours;
+    let pose_after = given.pose_after.as_deref().map(figure);
     Inputs {
         figure: start,
-        figure_after: given.pose_after.as_deref().map_or(start, figure),
+        figure_after: pose_after.unwrap_or(start),
         moves,
         dash: named::<Dash>(&given.dash),
         run_held: given.run_held,
@@ -695,21 +736,25 @@ fn inputs(given: &VectorInputs) -> Inputs {
             start_slowdown: slowdown(given.start_slowdown),
             submerged: given.submerged,
         },
-        sounds_waiting: SoundsWaiting::new(given.sounds_waiting).unwrap_or_else(|| {
-            panic!(
-                "expected 0 to 15 sounds waiting, found {}",
-                given.sounds_waiting
-            )
-        }),
+        sounds_waiting: sounds_waiting(given.sounds_waiting),
         activities,
         shoot_held: given.shoot_held,
-        charge: Charge::new(given.charge).unwrap_or_else(|| {
-            panic!(
-                "expected a charge of 0 to 32767 frames, found {}",
-                given.charge
-            )
-        }),
+        charge: charge(given.charge),
     }
+}
+
+fn sounds_waiting(count: u8) -> SoundsWaiting {
+    let Some(waiting) = SoundsWaiting::new(count) else {
+        panic!("expected 0 to 15 sounds waiting, found {count}");
+    };
+    waiting
+}
+
+fn charge(frames: u16) -> Charge {
+    let Some(charge) = Charge::new(frames) else {
+        panic!("expected a charge of 0 to 32767 frames, found {frames}");
+    };
+    charge
 }
 
 fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> VectorContent<'a> {
@@ -791,12 +836,13 @@ fn run(vector: &Vector, library: &Library) -> Option<String> {
         outputs.dry_colours,
         outputs.cannon_may_follow,
     );
-    (expected != actual).then(|| {
-        format!(
-            "{} ({}):\n  expected {expected:?}\n  actual   {actual:?}",
-            vector.id, vector.source
-        )
-    })
+    if expected == actual {
+        return None;
+    }
+    Some(format!(
+        "{} ({}):\n  expected {expected:?}\n  actual   {actual:?}",
+        vector.id, vector.source
+    ))
 }
 
 #[test]

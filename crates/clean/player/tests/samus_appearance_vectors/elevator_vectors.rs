@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 
 use enum_map::{EnumMap, enum_map};
 use player::appearance::{
-    ArtDisplacement, BodyHalf, BodyObject, BodyPlacement, BodyRow, ElevatorArt, ElevatorDrawing,
-    ElevatorPictureError, ElevatorProjection, ObjectSize, ObjectStyle, ScreenPoint, ShaftView,
-    StandingLook, StandingPoseArt, StandingStepArt, Step, elevator_standing_picture,
+    ArtDisplacement, BodyHalf, BodyObject, BodyPlacement, BodyRow, ElevatorArt, ElevatorBody,
+    ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ObjectSize, ObjectStyle,
+    ScreenPoint, ShaftView, StandingLook, StandingPoseArt, StandingStepArt, Step,
+    elevator_standing_picture,
 };
 use player::pose::{Action, Aim, Gun, Legs, Pose};
 use serde::Deserialize;
@@ -333,7 +334,10 @@ struct Cut {
 
 impl InterruptedCase {
     fn check(&self, id: &str) {
-        let (upper, lower) = self.drawing.split_at(1);
+        let (upper, lower) = self
+            .drawing
+            .split_at_checked(1)
+            .expect("expected an upper and a lower drawing");
         let step = 0;
         let upper_rows = self.strips.upper();
         let lower_rows = self.strips.lower();
@@ -366,27 +370,22 @@ impl InterruptedCase {
                 Opportunity::Prepare => draw,
                 Opportunity::Suspend | Opportunity::Publish => ElevatorDrawing::NoNewDrawing,
             };
-            let submission = elevator_standing_picture(opportunity, art)
-                .unwrap_or_else(|error| panic!("{id} cut {index}: {error:?}"));
+            let submission = match elevator_standing_picture(opportunity, art) {
+                Ok(submission) => submission,
+                Err(error) => panic!("{id} cut {index}: {error:?}"),
+            };
             assert_eq!(
                 submission.is_some(),
                 cut.submitted,
                 "{id} cut {index}: submitted"
             );
-            if submission.is_some() {
-                pending = submission;
-            }
-            if matches!(cut.opportunity, Opportunity::Publish) {
-                let work = pending.take().expect("publication of prepared room work");
-                live_picture = work.placements;
-                for (row, label) in work
-                    .strips
-                    .into_iter()
-                    .filter_map(|(row, strip)| strip.copied().map(|label| (row, label)))
-                {
-                    live_rows[row] = Some(label);
-                }
-            }
+            pending = submission.or(pending);
+            publish(
+                cut.opportunity,
+                &mut pending,
+                &mut live_picture,
+                &mut live_rows,
+            );
             assert_eq!(pending.is_some(), cut.pending, "{id} cut {index}: pending");
             assert_eq!(
                 live_picture,
@@ -399,6 +398,26 @@ impl InterruptedCase {
                 "{id} cut {index}: live rows"
             );
         }
+    }
+}
+
+fn publish<'a>(
+    opportunity: Opportunity,
+    pending: &mut Option<ElevatorBody<&&'a str>>,
+    live_picture: &mut Vec<BodyPlacement>,
+    live_rows: &mut EnumMap<BodyRow, Option<&'a str>>,
+) {
+    if !matches!(opportunity, Opportunity::Publish) {
+        return;
+    }
+    let work = pending.take().expect("publication of prepared room work");
+    *live_picture = work.placements;
+    for (row, label) in work
+        .strips
+        .into_iter()
+        .filter_map(|(row, strip)| strip.copied().map(|label| (row, label)))
+    {
+        live_rows[row] = Some(label);
     }
 }
 
