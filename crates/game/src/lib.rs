@@ -9,4 +9,4 @@ pub mod samus_appearance_bridge;
 pub mod state;
 pub mod weapons_projectiles_bridge;
 mod world;
-pub use world::World;
+pub use world::State;

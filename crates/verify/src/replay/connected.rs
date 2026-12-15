@@ -487,7 +487,7 @@ pub(crate) fn expected(
 }
 
 pub(crate) fn actual(
-    state: &game::World,
+    state: &game::State,
     content: &appearance::Content,
     movement: Option<&player::movement::Outcome>,
 ) -> Result<Vec<Observation>, Outcome> {

@@ -42,9 +42,9 @@ pub(super) fn movement() -> (Production, ProductionContent, ProductionRules) {
 
 fn movement_seed(samus: player::movement::Samus) -> ProductionSeed {
     ProductionSeed::Systems(
-        Box::new(World {
+        Box::new(State {
             movement: Some(samus),
-            ..World::default()
+            ..State::default()
         }),
         Selection::from_fn(|system| system == System::Movement),
     )

@@ -142,9 +142,9 @@ pub(crate) fn admit_movement(
     let rules = ProductionRules::Systems(Box::default());
     let production = Production::admit(
         ProductionSeed::Systems(
-            Box::new(game::World {
+            Box::new(game::State {
                 movement: Some(state),
-                ..game::World::default()
+                ..game::State::default()
             }),
             Selection::from_fn(|system| system == System::Movement),
         ),

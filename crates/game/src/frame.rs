@@ -1,7 +1,7 @@
 #[path = "frame/zebes.rs"]
 pub mod zebes;
 
-use crate::World;
+use crate::State;
 use enum_map::{Enum, EnumMap};
 use player::appearance;
 use player::movement::MovementRules;
@@ -87,7 +87,7 @@ const ROOM_ORDER: &[System] = &[
 ];
 
 pub(super) fn validate(
-    world: &World,
+    world: &State,
     selection: Selection,
     content: &Content,
 ) -> Result<(), AdmissionFault> {
@@ -139,7 +139,7 @@ pub(super) struct FrameWork<'a> {
 impl FrameWork<'_> {
     pub(super) fn advance(
         &self,
-        world: &mut World,
+        world: &mut State,
         selection: Selection,
     ) -> Result<Bus, ProductionFault> {
         if selection[System::Movement] && world.playing.is_some() {
@@ -163,7 +163,7 @@ impl FrameWork<'_> {
 
 fn step(
     system: System,
-    world: &mut World,
+    world: &mut State,
     work: &FrameWork<'_>,
     bus: &mut Bus,
 ) -> Result<(), ProductionFault> {
@@ -214,7 +214,7 @@ fn step(
 
 impl super::Production {
     pub fn admit_world(
-        world: World,
+        world: State,
         selection: Selection,
         content: Content,
         rules: Rules,
@@ -227,7 +227,7 @@ impl super::Production {
     }
 
     #[must_use]
-    pub const fn world(&self) -> Option<&World> {
+    pub const fn world(&self) -> Option<&State> {
         if let crate::state::owned::OwnedState::Systems { world, .. } = &self.state {
             Some(world)
         } else {

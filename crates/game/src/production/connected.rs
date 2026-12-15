@@ -3,7 +3,7 @@ mod world;
 
 use super::played::{FrameActivity, Inputs};
 use super::{AppearanceContent, Bus, Content, Rules, Selection, System, animation};
-use crate::World;
+use crate::State;
 use player::appearance::Figure;
 use player::pose::{Action, Sprite};
 use types::Facing;
@@ -39,23 +39,23 @@ pub fn seed(
     appearance: player::appearance::AppearanceState,
     playing: Figure,
     camera: camera::Camera,
-) -> Result<World, Fault> {
+) -> Result<State, Fault> {
     if playing.pose != movement.pose
         || playing.sprite != Sprite::Plain
         || movement.pose.action != Action::Running
     {
         return Err(Fault::Figure);
     }
-    Ok(World {
+    Ok(State {
         movement: Some(movement),
         appearance: Some(appearance),
         playing: Some(playing),
         camera: Some(camera),
-        ..World::default()
+        ..State::default()
     })
 }
 
-pub(super) fn validate(world: &World, content: &Content) -> Result<(), Fault> {
+pub(super) fn validate(world: &State, content: &Content) -> Result<(), Fault> {
     drawn(
         world.playing.ok_or(Fault::Figure)?,
         content.appearance.as_deref().ok_or(Fault::Figure)?,
@@ -67,7 +67,7 @@ pub(super) fn validate(world: &World, content: &Content) -> Result<(), Fault> {
 }
 
 pub(super) fn frame(
-    state: &mut World,
+    state: &mut State,
     selection: Selection,
     content: &Content,
     rules: &Rules,

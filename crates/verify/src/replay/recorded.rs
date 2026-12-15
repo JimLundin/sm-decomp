@@ -300,9 +300,9 @@ fn departure_recipe(case: &Case, sources: &Sources, cache: &mut Cache) -> Result
 
 fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> {
     let content = Arc::new(appearance::Content::load(&sources.rom)?);
-    let world = game::World {
+    let world = game::State {
         appearance: Some(appearance::seed(wram, &content)?),
-        ..game::World::default()
+        ..game::State::default()
     };
     let clips = WorldContent {
         appearance: Some(Box::new(content.appearance.clone())),
@@ -341,9 +341,9 @@ fn recipe(
             return weapons_recipe(wram, sources, case, cache);
         }
         [Responsibility::Camera] => {
-            let world = game::World {
+            let world = game::State {
                 camera: Some(camera::seed(wram, &camera::Content)?),
-                ..game::World::default()
+                ..game::State::default()
             };
             (
                 Context::Camera,

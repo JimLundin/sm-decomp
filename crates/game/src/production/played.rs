@@ -40,7 +40,6 @@ pub use crate::content::{ImportFault, RoomIntake};
 pub use hud::{HudFrame, UnproducedInput};
 pub use start::{NewGameBegins, StartContent};
 
-use crate::production::CameraRules;
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
@@ -126,7 +125,7 @@ pub struct Content {
 pub struct Rules {
     pub movement: player::movement::MovementRules,
     pub appearance: player::appearance::AppearanceRules,
-    pub camera: CameraRules,
+    pub camera: ::camera::Rules,
     pub doors: rooms::doors::Rules,
     pub health: player::health::HealthRules,
     pub hud: ::hud::Rules,
@@ -314,7 +313,7 @@ impl State {
         let pad_and_cover = self.station.pad(&mut samus, rules);
         let frame =
             super::camera_semantic::frame(&samus, her.outcome.as_ref(), &room, inputs.camera_frame);
-        let camera = self.camera.step(rules.camera.get(), &frame);
+        let camera = self.camera.step(&rules.camera, &frame);
         let (body, shaft_picture) = self.play_body_picture(
             &her,
             health,
