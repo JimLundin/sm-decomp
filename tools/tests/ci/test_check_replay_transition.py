@@ -109,18 +109,18 @@ def test_retirement_requires_an_explicit_loss() -> None:
 
 
 def test_duplicate_and_modified_history_are_rejected() -> None:
-    found = validate(
+    duplicated = validate(
         prior(),
         transition(FrozenList((*claims(), claim("first", 4)))),
         baseline=baseline(),
     )
-    assert isinstance(found, Err)
-    found = validate(
+    assert isinstance(duplicated, Err)
+    modified = validate(
         prior(),
         transition(FrozenList((claim("first", 3), claim("second", 0)))),
         baseline=baseline(),
     )
-    assert isinstance(found, Err)
+    assert isinstance(modified, Err)
 
 
 @pytest.mark.parametrize("format_number", FrozenList(("true", "1.0", '"1"')))

@@ -1,5 +1,5 @@
-from pathlib import PurePosixPath
-from re import MULTILINE, compile
+import re
+from re import MULTILINE
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
@@ -16,15 +16,13 @@ too, in a temporary worktree, and prints each crate's change and the engine's. A
 exits 0 whatever the change. It refuses an scc other than the standards' SCC pin, a set
 without crates/app and a failed command, naming the cause, and exits 1."""
 APP: Final = "crates/app"
-CHANGE: Final = compile(r"^engine change ([+-]\d+) since \S+$", MULTILINE)
+CHANGE: Final = re.compile(r"^engine change ([+-]\d+) since \S+$", MULTILINE)
 CLEAN: Final = "crates/clean/"
 WORKTREE: Final = FrozenList(("git", "worktree", "add", "-q", "--detach"))
 
 
 def crates(paths: Sequence[str | None]) -> FrozenList[str]:
-    found = (
-        path for path in paths if path and not PurePosixPath(path).is_absolute()
-    )
+    found = (path for path in paths if path and not path.startswith("/"))
     return FrozenList(sorted(FrozenOrderedSet(found)))
 
 
@@ -35,11 +33,14 @@ def no_app(binary: Sequence[str], *, root: str) -> str | None:
 
 
 def rust_source_lines(file: File) -> tuple[str, int] | None:
-    if file.crate is None or file.counts is None:
-        return None
-    if file.role != "src" or file.language != "Rust":
-        return None
-    return file.crate.path.as_posix(), file.counts.code
+    if (
+        file.role == "src"
+        and file.language == "Rust"
+        and file.crate
+        and file.counts
+    ):
+        return file.crate.path.as_posix(), file.counts.code
+    return None
 
 
 def counted(

@@ -1,11 +1,11 @@
-import os
 import sys
 from argparse import ArgumentParser
+from os import environ
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import no_rom
 from sm_tools.ci.shell.replay_data import check_cache
@@ -45,24 +45,26 @@ def content_job(root: Path, environment: Mapping[str, str]) -> Job:
     return Job(name="nextest data import", builds=FrozenList(), run=tests)
 
 
-def run(args: Sequence[str]) -> int:
+def run(
+    args: Sequence[str], *, environment: Mapping[str, str] = environ
+) -> int:
     parser = ArgumentParser(
         prog="run content",
         description="Run the content tests with pinned replay data.",
     )
     _ = parser.parse_args(args)
-    environment = dict(os.environ)
-    cache = environment.get("SM_CACHE")
+    settings = FrozenOrderedDict(environment)
+    cache = settings.get("SM_CACHE")
     if status := check_cache(cache, ROOT):
         return status
-    rom = ROOT / environment.get("SM_ROM", "")
+    rom = ROOT / settings.get("SM_ROM", "")
     if not rom.is_file():
-        print(no_rom(str((ROOT / (cache or "")).parent)), file=sys.stderr)
+        _ = sys.stderr.write(no_rom(str((ROOT / (cache or "")).parent)) + "\n")
         return 3
     receipt = execute(
         "content",
-        jobs=(content_job(ROOT, environment),),
+        jobs=(content_job(ROOT, settings),),
         root=ROOT,
-        environment=environment,
+        environment=settings,
     )
     return 0 if receipt.passed else 1
