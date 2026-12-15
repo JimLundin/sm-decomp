@@ -18,7 +18,7 @@ pub enum Cut {
     Finished { music: MusicReply, frames: u8 },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub scene: scenes::explosion::Rules,
     pub effects: effects::palette::Rules,

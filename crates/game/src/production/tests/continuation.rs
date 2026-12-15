@@ -33,6 +33,37 @@ fn camera_seed() -> camera::Camera {
     )
 }
 
+#[test]
+fn camera_checkpoint_refuses_changed_unselected_movement_content() {
+    let rules = Rules::default();
+    let production = Production::admit_world(
+        State {
+            camera: Some(camera_seed()),
+            ..State::default()
+        },
+        Selection::from_fn(|system| system == System::Camera),
+        Content {
+            movement: Some(Box::new(super::movement_content(Wrapping(5)))),
+            ..Content::default()
+        },
+        rules.clone(),
+    )
+    .unwrap();
+    let different = ProductionContent::Systems(Box::new(Content {
+        movement: Some(Box::new(super::movement_content(Wrapping(6)))),
+        ..Content::default()
+    }));
+
+    assert_eq!(
+        Production::restore(
+            &production.save().unwrap(),
+            different,
+            ProductionRules::Systems(Box::new(rules)),
+        ),
+        Err(AdmissionFault::ContentChanged)
+    );
+}
+
 fn camera_room() -> camera::Room {
     camera::Room::new(
         vec![types::ScreenKind::Open; 4],

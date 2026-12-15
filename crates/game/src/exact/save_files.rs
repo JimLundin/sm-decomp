@@ -12,7 +12,7 @@ use types::save_files::{CompletionMark, MARK_BYTES};
 
 use crate::state::sram::{Check, Checks, SaveFile, SaveRam, Unused};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Format(pub Layout);
 
 const fn pair(check: Check) -> CheckPair {

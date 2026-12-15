@@ -82,14 +82,14 @@ pub struct Carry {
     pub random: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     pub station: data::assets::explosion::Station,
     pub flight: data::assets::zebes::Zebes,
     pub landing: data::assets::landing_site::Graphics,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub station: explosion::Rules,
     pub flight: zebes::Rules,

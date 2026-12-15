@@ -5,7 +5,7 @@ use types::playback::PadAction;
 pub use types::playback::ScenePhase;
 use types::{Buttons, Set, button};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content(ScenePad);
 
 impl From<asset::ScenePad> for Content {

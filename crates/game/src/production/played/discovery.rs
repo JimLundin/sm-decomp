@@ -14,7 +14,7 @@ use scenes::discovery::{
 };
 use types::{Pair, QueueAllowance};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Discovery {
     encounter: Encounter,
     maps: Vec<Spritemap>,

@@ -40,7 +40,7 @@ fn world(opened: CollisionGrid, slopes: &SlopeShapes) -> Result<MovementWorld, F
     MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     pub opened: FlashbackRooms,
     slopes: SlopeShapes,
@@ -422,14 +422,14 @@ pub struct Scoped {
     pub finished_frames: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ScopedContent {
     pub rooms: Content,
     pub movement: super::MovementContent,
     pub appearance: super::AppearanceContent,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ScopedRules {
     pub movement: player::movement::MovementRules,
     pub appearance: player::appearance::AppearanceRules,
