@@ -1742,7 +1742,7 @@ name = "blackout-counts-during-wait"
 rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
-before = '''                    .play(inputs, hud::moved_by(mover))'''
+before = '''            .play(inputs, hud::moved_by(mover))'''
 after = '''                    .play(CountdownInputs { runs: ::hud::CountdownRuns::MaintainCountdown, ..inputs }, ::hud::MovedBy::Player)'''
 case = "blackout/elevator-through-dispatch"
 
@@ -1751,9 +1751,9 @@ name = "blackout-early-live-blank"
 rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
-before = '''        if !cut.publish {'''
+before = '''        if !cut.publication.requested() {'''
 after = '''        if scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
-        if !cut.publish {'''
+        if !cut.publication.requested() {'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -2121,10 +2121,10 @@ name = "appearance-elevator-body-publishes-before-nmi"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        if !cut.publish {
+before = '''        if !cut.publication.requested() {
             return Ok(Default::default());
         }'''
-after = '''        if !cut.publish {
+after = '''        if !cut.publication.requested() {
             let serviced = content.standing.as_ref().map_or_else(
                 StandingStrips::default,
                 |art| self.video.publish_standing_strips(art),
@@ -2163,7 +2163,7 @@ name = "hud-locked-shaft-drops-pending-regular-upload"
 responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
 before = '''        let (standing_publication, regular_publication) = self.publish(cut, content)?;'''
-after = '''        if !cut.publish {
+after = '''        if !cut.publication.requested() {
             self.video.batch.vram.clear();
         }
         let (standing_publication, regular_publication) = self.publish(cut, content)?;'''

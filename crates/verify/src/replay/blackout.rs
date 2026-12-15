@@ -156,7 +156,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 Elevator::Continuing
             },
         )?;
-        if matches!(input.work, blackout::Work::Fresh { .. })
+        if matches!(input.work, blackout::Work::Fresh(_))
             && let Some(look) = &locked_look
         {
             input.standing = Some(look.drawing(&previous)?);
@@ -213,16 +213,21 @@ pub(crate) fn work(
         Cut::NmiReturn(prior) => match prior.interrupted_pc {
             FINAL_ROOM_WAIT => blackout::Work::VerticalEnded,
             0x0081_8066 if nmi.kind == NmiKind::Requested => blackout::Work::SaveCompleted,
-            _ if prior.kind == NmiKind::Requested => blackout::Work::Fresh {
-                reached: matches!(elevator, Elevator::Reached),
-            },
+            _ if prior.kind == NmiKind::Requested => blackout::Work::Fresh(match elevator {
+                Elevator::Reached => blackout::ElevatorArrival::Reached,
+                Elevator::Continuing => blackout::ElevatorArrival::Continuing,
+            }),
             _ => blackout::Work::Interrupted,
         },
         Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => blackout::Work::Interrupted,
     };
     Ok(blackout::Cut {
         work,
-        publish: nmi.kind == NmiKind::Requested,
+        publication: if nmi.kind == NmiKind::Requested {
+            blackout::Publication::Requested
+        } else {
+            blackout::Publication::Held
+        },
         standing: None,
     })
 }

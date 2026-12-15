@@ -11,7 +11,7 @@ use ::save_files::{PendingAction, RunSnapshot};
 pub use body::StandingFrame;
 use data::assets::countdown::Figures;
 pub use hud::{HudContent, LockedHud};
-pub use live_room::{LiveRoom, ReadyForBlank, TransferFault};
+pub use live_room::{LiveRoom, ReachCut, ReadyForBlank, TransferFault};
 pub use picture::Platform;
 use render::light::ScreenLight;
 use scenes::blackout::{BlackoutCut as Part, PassSprite, Reach, RoomPass, Surroundings};
@@ -58,17 +58,45 @@ pub struct State {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Work {
-    Fresh { reached: bool },
+    Fresh(ElevatorArrival),
     Interrupted,
     VerticalEnded,
     SaveCompleted,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ElevatorArrival {
+    Continuing,
+    Reached,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Publication {
+    Held,
+    Requested,
+}
+
+impl Publication {
+    #[must_use]
+    pub const fn requested(self) -> bool {
+        matches!(self, Self::Requested)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cut {
     pub work: Work,
-    pub publish: bool,
+    pub publication: Publication,
     pub standing: Option<StandingFrame>,
+}
+
+impl Cut {
+    const fn without_standing(self) -> Result<(), Fault> {
+        if self.standing.is_some() {
+            return Err(Fault::StandingPicture);
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,10 +158,8 @@ impl State {
             BlackoutPhase::Saving(_) | BlackoutPhase::AwaitBlank
         );
         let saving = matches!(s.phase, BlackoutPhase::Saving(_));
-        let countdown = self
-            .hud
-            .as_ref()
-            .map_or(o.countdown, |hud| hud.model.countdown);
+        let countdown = self.hud.as_ref().map(|hud| &hud.model.countdown);
+        let countdown = countdown.unwrap_or(&o.countdown);
         if self.hud.is_some() != content.hud.is_some()
             || self.hud.is_some() && o.countdown != Countdown::Dormant
         {
@@ -169,64 +195,15 @@ impl State {
         supplies: Supplies,
     ) -> Result<Output, Fault> {
         let requests = match cut.work {
-            Work::Fresh { reached } => self.begin(reached, cut.standing, content, supplies)?,
+            Work::Fresh(_) => self.begin(cut, content, supplies)?,
             Work::Interrupted => self.part(Part::Continue, cut)?,
             Work::VerticalEnded => self.part(Part::VerticalIntervalEnded, cut)?,
             Work::SaveCompleted => self.part(Part::SaveCompleted, cut)?,
         };
-        let o = &mut self.owners;
-        let mut dispatch = None;
-        for request in &requests {
-            match request {
-                Request::PrepareSpriteOnly => {
-                    picture::sprites_only(&mut self.video.batch.registers);
-                }
-                Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
-                    let (area, station) = o.location;
-                    let mut capture = o.run.clone();
-                    capture.profile.energy.count = o.health.energy.whole.get();
-                    save_files::advance(
-                        &mut o.files.cartridge,
-                        &content.format,
-                        save_files::Input::Write {
-                            cut: ::save_files::SaveCut::CeresEscape { area, station },
-                            run: &capture,
-                            live_map: &o.live_map,
-                            stage: ::save_files::WriteStage::PayloadWritten,
-                        },
-                    )
-                    .map_err(Fault::Save)?;
-                }
-                Request::FinishSaveWrite => {
-                    save_files::advance(
-                        &mut o.files.cartridge,
-                        &content.format,
-                        save_files::Input::FinishWrite,
-                    )
-                    .map_err(Fault::Save)?;
-                }
-                Request::PrepareStationExplosion(_) => {
-                    if let Some(hud) = &mut self.hud {
-                        hud.model.countdown = Countdown::Dormant;
-                    } else {
-                        o.countdown = Countdown::Dormant;
-                    }
-                }
-                Request::DispatchExplosion(run) => {
-                    dispatch = Some(Box::new(Dispatch {
-                        run: (**run).clone(),
-                        health: o.health,
-                        oam: self.video.memory.oam,
-                    }));
-                }
-                Request::RoomPass(_)
-                | Request::StandAndLock
-                | Request::DisableShaftInterrupts
-                | Request::Music(_)
-                | Request::Silence(_) => {}
-            }
-        }
-        crate::exact::light::write(&mut self.video.batch.registers, o.scene.light);
+        let dispatch = requests.iter().try_fold(None, |dispatch, request| {
+            self.fulfill(request, content).map(|run| run.or(dispatch))
+        })?;
+        crate::exact::light::write(&mut self.video.batch.registers, self.owners.scene.light);
         let (standing_publication, regular_publication) = self.publish(cut, content)?;
         Ok(Output {
             requests,
@@ -236,17 +213,70 @@ impl State {
         })
     }
 
-    fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
-        if cut.standing.is_some() {
-            return Err(Fault::StandingPicture);
+    fn fulfill(
+        &mut self,
+        request: &Request,
+        content: &Content,
+    ) -> Result<Option<Box<Dispatch>>, Fault> {
+        let o = &mut self.owners;
+        match request {
+            Request::PrepareSpriteOnly => picture::sprites_only(&mut self.video.batch.registers),
+            Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
+                let (area, station) = o.location;
+                let mut capture = o.run.clone();
+                capture.profile.energy.count = o.health.energy.whole.get();
+                save_files::advance(
+                    &mut o.files.cartridge,
+                    &content.format,
+                    save_files::Input::Write {
+                        cut: ::save_files::SaveCut::CeresEscape { area, station },
+                        run: &capture,
+                        live_map: &o.live_map,
+                        stage: ::save_files::WriteStage::PayloadWritten,
+                    },
+                )
+                .map_err(Fault::Save)?;
+            }
+            Request::FinishSaveWrite => {
+                save_files::advance(
+                    &mut o.files.cartridge,
+                    &content.format,
+                    save_files::Input::FinishWrite,
+                )
+                .map_err(Fault::Save)?;
+            }
+            Request::PrepareStationExplosion(_) => {
+                let countdown = self
+                    .hud
+                    .as_mut()
+                    .map(|hud| &mut hud.model.countdown)
+                    .unwrap_or(&mut o.countdown);
+                *countdown = Countdown::Dormant;
+            }
+            Request::DispatchExplosion(run) => {
+                return Ok(Some(Box::new(Dispatch {
+                    run: (**run).clone(),
+                    health: o.health,
+                    oam: self.video.memory.oam,
+                })));
+            }
+            Request::RoomPass(_)
+            | Request::StandAndLock
+            | Request::DisableShaftInterrupts
+            | Request::Music(_)
+            | Request::Silence(_) => {}
         }
+        Ok(None)
+    }
+
+    fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
+        cut.without_standing()?;
         Ok(scenes::blackout::advance(&mut self.owners.scene, part))
     }
 
     fn begin(
         &mut self,
-        reached: bool,
-        standing: Option<StandingFrame>,
+        cut: Cut,
         content: &Content,
         supplies: Supplies,
     ) -> Result<Vec<Request>, Fault> {
@@ -270,13 +300,11 @@ impl State {
             Part::Begin(surroundings(Reach::NotReached, Vec::new())),
         );
         let Some(Request::RoomPass(pass)) = plan.first() else {
-            if standing.is_some() {
-                return Err(Fault::StandingPicture);
-            }
+            cut.without_standing()?;
             self.owners.scene = asked;
             return Ok(plan);
         };
-        let (reach, timer_sprites) = self.room(pass, reached, standing, content)?;
+        let (reach, timer_sprites) = self.room(pass, cut, content)?;
         let requests = scenes::blackout::advance(
             &mut self.owners.scene,
             Part::Begin(surroundings(reach, timer_sprites)),
@@ -290,39 +318,14 @@ impl State {
     fn room(
         &mut self,
         pass: &RoomPass,
-        reached: bool,
-        standing: Option<StandingFrame>,
+        cut: Cut,
         content: &Content,
     ) -> Result<(Reach, Vec<TimerSprite>), Fault> {
-        let Self {
-            owners, video, hud, ..
-        } = self;
-        let o = owners;
-        let timer = match (&pass.work, hud.as_mut(), &content.hud) {
-            (RoomWork::Locked(bar), Some(hud), Some(assets)) => {
-                hud.prepare(assets, bar, &mut video.batch)?
-            }
-            (work, None, None) => {
-                let (mover, finished) = match work {
-                    RoomWork::Ordinary => (Mover::Player, o.scene.finished),
-                    RoomWork::Locked(bar) => (bar.mover, bar.finished),
-                };
-                let inputs = CountdownInputs {
-                    runs: hud::runs(pass.countdown()),
-                    start: None,
-                    finished: FinishedFrames(finished.0),
-                };
-                o.countdown
-                    .play(inputs, hud::moved_by(mover))
-                    .map_err(|_| Fault::Timer)?
-                    .picture
-            }
-            _ => return Err(Fault::Hud),
-        };
+        let timer = self.timer_picture(pass, content)?;
         let CountdownPicture::Shown { time, .. } = timer else {
             return Err(Fault::Timer);
         };
-        let reach = if reached {
+        let reach = if matches!(cut.work, Work::Fresh(ElevatorArrival::Reached)) {
             Reach::Reached(TimerCentiseconds(time.hundredths()))
         } else {
             Reach::NotReached
@@ -331,22 +334,14 @@ impl State {
         let mut body = None;
         for sprite in &pass.sprites {
             match sprite {
-                PassSprite::Countdown => {
-                    timer_sprites = picture::draw(&mut video.batch, &content.figures, timer)?;
-                }
-                PassSprite::StandingPicture => {
-                    let Some(art) = &content.standing else {
-                        continue;
-                    };
-                    let frame = standing.ok_or(Fault::StandingPicture)?;
-                    body::prepare(&mut video.batch, frame, art)?;
-                    body = Some(frame);
-                }
+                PassSprite::Countdown => timer_sprites = self.timer(timer, content)?,
+                PassSprite::StandingPicture => body = self.standing(cut.standing, content)?,
             }
         }
-        if body != standing {
+        if body != cut.standing {
             return Err(Fault::StandingPicture);
         }
+        let o = &mut self.owners;
         for _ in 0..pass.play_frames {
             o.run.profile.play_time =
                 super::played::play_time::after_work(o.run.profile.play_time, o.health, true);
@@ -357,6 +352,58 @@ impl State {
         Ok((reach, timer_sprites))
     }
 
+    fn timer(
+        &mut self,
+        timer: CountdownPicture,
+        content: &Content,
+    ) -> Result<Vec<TimerSprite>, Fault> {
+        picture::draw(&mut self.video.batch, &content.figures, timer)
+    }
+
+    fn timer_picture(
+        &mut self,
+        pass: &RoomPass,
+        content: &Content,
+    ) -> Result<CountdownPicture, Fault> {
+        match (&pass.work, self.hud.as_mut(), &content.hud) {
+            (RoomWork::Locked(bar), Some(hud), Some(assets)) => {
+                hud.prepare(assets, bar, &mut self.video.batch)
+            }
+            (work, None, None) => self.countdown(pass, work),
+            _ => Err(Fault::Hud),
+        }
+    }
+
+    fn countdown(&mut self, pass: &RoomPass, work: &RoomWork) -> Result<CountdownPicture, Fault> {
+        let o = &mut self.owners;
+        let (mover, finished) = match work {
+            RoomWork::Ordinary => (Mover::Player, o.scene.finished),
+            RoomWork::Locked(bar) => (bar.mover, bar.finished),
+        };
+        let inputs = CountdownInputs {
+            runs: hud::runs(pass.countdown()),
+            start: None,
+            finished: FinishedFrames(finished.0),
+        };
+        Ok(o.countdown
+            .play(inputs, hud::moved_by(mover))
+            .map_err(|_| Fault::Timer)?
+            .picture)
+    }
+
+    fn standing(
+        &mut self,
+        standing: Option<StandingFrame>,
+        content: &Content,
+    ) -> Result<Option<StandingFrame>, Fault> {
+        let Some(art) = &content.standing else {
+            return Ok(None);
+        };
+        let frame = standing.ok_or(Fault::StandingPicture)?;
+        body::prepare(&mut self.video.batch, frame, art)?;
+        Ok(Some(frame))
+    }
+
     fn publish(
         &mut self,
         cut: Cut,
@@ -365,7 +412,7 @@ impl State {
         let queued = self.video.batch.standing_strips;
         let scene = &mut self.owners.scene;
         let unpublished = matches!(scene.pass, WorkPass::Prepared(_));
-        if !cut.publish {
+        if !cut.publication.requested() {
             return Ok(Default::default());
         }
         let colours = picture::colours(&self.video.batch.cgram)?;
