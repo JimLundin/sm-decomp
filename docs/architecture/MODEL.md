@@ -249,24 +249,16 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     the audio waveform is never compared (decision 23). A scene's music requests are its
     domain's output at that boundary, not audio's (U1's) (Jim, 2026-11-25); a spec that still
     gives them to audio follows at its next touch.
-38. **The engine shrinks, milestone by milestone** (Jim, 2026-11-28, 2026-11-29, 2026-11-30 and
-    2026-12-08). All code that ends up in the app binary, crates/app and every crate it links, is
-    kept small and readable, and each milestone ends with it smaller than it started.
-    `uv run --locked --project tools volume REV` measures it.
-    - **Each milestone has a line budget.** Its GitHub description records the revision it
-      started at and the engine's size there. A milestone closes only when the engine is
-      smaller than at its start. A landing inside it may grow the engine while the milestone's
-      running total is zero or negative.
-    - **`land` holds the budget.** Every landing names its milestone. `land` prints the
-      milestone's running total from its start revision and, once that total is positive,
-      refuses a landing that grows the engine, until shrinking landings bring it back down.
-    - **Size is judged by readability.** Duplication, near-duplicate types and the conversions
-      between them, state held twice, an adapter that works around an interface which can't say
-      what the model needs, and code larger than an explicit form needs are findings; code
-      crammed to save lines is a finding just as much. The round gate reads both the model and
-      game's wiring this way.
-    - **A round's brief states what it deletes.** A new mechanism names the copies it replaces
-      and roughly their lines; the round gate reports the round's net change against that.
+38. **Review keeps engine code readable** (Jim, 2026-11-28, 2026-11-29, 2026-11-30,
+    2026-12-08 and 2026-12-15). Review the code that ends up in the app binary, including
+    crates/app and every crate it links, for readability. Duplication, near-duplicate types
+    and their conversions, state held twice, and adapters that work around interfaces that
+    cannot express the model's needs are findings. Code crammed to save lines is also a
+    finding. The round gate applies these criteria to the model and game's wiring.
+    - A round's brief states what it deletes. For a new mechanism, name the copies it replaces
+      and estimate their lines. The round gate reports what the round removed and its net change.
+    - Use `uv run --locked --project tools volume REV` to report the change in code size.
+      Line counts are informational for landings and milestone completion.
 39. **A landing rests on recorded source passes and fresh fixture checks** (Jim, 2026-11-28
     and 2026-11-29). Librarian records the configured checks' passes under keys of the files
     they read, the standards, and the tools. Landing and CI verify these passes and run the
