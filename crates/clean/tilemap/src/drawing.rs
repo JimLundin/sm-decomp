@@ -172,12 +172,7 @@ impl Drawing {
     }
 
     pub(crate) fn draw(&mut self, lines: &[Line], drawn: &mut Vec<Line>) {
-        for line in lines {
-            let Some(kept) = self.weigh(line) else {
-                return;
-            };
-            drawn.push(kept);
-        }
+        drawn.extend(lines.iter().map_while(|line| self.weigh(line)));
     }
 
     fn weigh(&mut self, line: &Line) -> Option<Line> {

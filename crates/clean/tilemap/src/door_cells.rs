@@ -56,9 +56,10 @@ impl RoomCells {
         content: &RoomContent,
         at: Cell,
     ) -> Result<DoorContact, DoorRefusal> {
-        self.get(at).map_or(Ok(DoorContact::NotDoor), |cell| {
-            DoorContact::at(cell, content)
-        })
+        let Some(cell) = self.get(at) else {
+            return Ok(DoorContact::NotDoor);
+        };
+        DoorContact::at(cell, content)
     }
 
     pub fn door_contacts(

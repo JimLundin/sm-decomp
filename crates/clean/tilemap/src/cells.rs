@@ -24,7 +24,11 @@ impl RoomCells {
     pub fn new(width: u8, cells: Vec<RoomCell>) -> Option<Self> {
         let rows_whole = cells.len().checked_rem(usize::from(width)) == Some(0);
         let allowed = rows_whole && !cells.is_empty() && cells.len() <= MOST_CELLS;
-        allowed.then_some(Self { width, cells })
+        if allowed {
+            Some(Self { width, cells })
+        } else {
+            None
+        }
     }
 
     #[must_use]
@@ -59,7 +63,11 @@ impl RoomCells {
         let x = usize::from(at.x);
         let width = usize::from(self.width);
         let count = usize::from(at.y).checked_mul(width)?.checked_add(x)?;
-        (x < width && count < self.cells.len()).then_some(count)
+        if x < width && count < self.cells.len() {
+            Some(count)
+        } else {
+            None
+        }
     }
 
     #[must_use]

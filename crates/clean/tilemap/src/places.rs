@@ -10,7 +10,7 @@ use crate::content::RoomContent;
 use crate::drawing::{Drawing, Line};
 use crate::inputs::ScreenChange;
 use crate::report::Report;
-use crate::rules::{FirstStep, Start};
+use crate::rules::{Change, FirstStep, Start};
 use crate::screens::Screens;
 
 struct Room<'a> {
@@ -155,16 +155,28 @@ impl Places {
         self.take(Place::HeldUntilRun)
     }
 
+    pub(crate) fn start_running(&mut self, running: Running, change: Change) -> Change {
+        if self.take(Place::Running(running)) {
+            change
+        } else {
+            Change::LeftAsItIs
+        }
+    }
+
     pub(crate) fn touch_scroll(&mut self, cell: Cell) {
         if !self.hold_until_run() {
             return;
         }
-        for place in &mut self.0 {
-            if let Place::Scroll(scroll) = place
-                && scroll.cell == cell
-            {
-                scroll.touched = Touched::Yes;
-            }
+        let scrolls_at_cell = self.0.iter_mut().filter_map(|place| match place {
+            Place::Scroll(scroll) if scroll.cell == cell => Some(scroll),
+            Place::Free
+            | Place::Running(_)
+            | Place::Scroll(_)
+            | Place::OtherPart
+            | Place::HeldUntilRun => None,
+        });
+        for scroll in scrolls_at_cell {
+            scroll.touched = Touched::Yes;
         }
     }
 
@@ -185,17 +197,14 @@ impl Places {
         };
         for (index, place) in self.0.iter_mut().enumerate().rev() {
             match place {
-                Place::Free => {}
-                Place::OtherPart => {
-                    room.others_draw(others.at(index));
-                }
+                Place::Free => (),
+                Place::OtherPart => room.others_draw(others.at(index)),
                 Place::HeldUntilRun => *place = Place::Free,
                 Place::Scroll(scroll) => scroll.run(screens),
-                Place::Running(running) => {
-                    if running.advance(&mut room) == Progress::Ends {
-                        *place = Place::Free;
-                    }
-                }
+                Place::Running(running) => match running.advance(&mut room) {
+                    Progress::Ends => *place = Place::Free,
+                    Progress::Waits => (),
+                },
             }
         }
     }
@@ -214,7 +223,11 @@ impl Running {
         Self {
             reaction: name.clone(),
             script: start.script,
-            grows_back_as: reaction.regrows(start.script).then_some(kind),
+            grows_back_as: if reaction.regrows(start.script) {
+                Some(kind)
+            } else {
+                None
+            },
             cell,
             cursor: Cursor {
                 at: At::Before(first_step(reaction, start)),
@@ -239,7 +252,7 @@ impl Running {
             match event {
                 program::Event::Show { shows, .. } => room.show(shows, self.cell),
                 program::Event::Signal(sound) => room.report.sounds.push(sound.clone()),
-                program::Event::Spawn(_) => {}
+                program::Event::Spawn(_) => (),
             }
         }
         match ran.after {
@@ -323,10 +336,13 @@ impl Room<'_> {
 
     fn show_line(&mut self, line: &PatternLine, origin: Cell) -> Option<Line> {
         let first = offset(origin, line.offset)?;
-        for (along, cell) in line.cells.iter().enumerate() {
-            if let Some(at) = line.direction.advance(first, along) {
-                self.write(at, |written| cells::show(written, *cell));
-            }
+        let placed = line
+            .cells
+            .iter()
+            .enumerate()
+            .filter_map(|(along, cell)| Some((line.direction.advance(first, along)?, cell)));
+        for (at, cell) in placed {
+            self.write(at, |written| cells::show(written, *cell));
         }
         Some(Line {
             first,
