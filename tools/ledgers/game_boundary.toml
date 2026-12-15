@@ -146,7 +146,7 @@ decisions = 10
 decisions = 33
 
 ["crates/game/src/production/played/intro_missiles.rs"]
-decisions = 24
+decisions = 22
 
 ["crates/game/src/production/played/intro_rooms.rs"]
 decisions = 15
@@ -266,4 +266,4 @@ decisions = 1
 decisions = 0
 
 ["crates/game/src/weapons_projectiles_bridge.rs"]
-decisions = 33
+decisions = 32
