@@ -1,6 +1,6 @@
 use crate::movement::knockback::Push;
 use crate::movement::rules::{Gait, Lowers};
-use crate::pose::{Action, Aim, Gun, Legs, Pose};
+use crate::pose::{Action, Aim, Gun, Legs, Part, Pose, PoseSet};
 use types::button::{self, LEFT, PAD, RIGHT};
 use types::{Body, Buttons, Facing, Item, Side};
 
@@ -87,10 +87,7 @@ pub struct Situation {
 }
 
 pub struct Class {
-    pub body: &'static [Body],
-    pub action: &'static [Action],
-    pub aim: &'static [Aim],
-    pub facing: &'static [Facing],
+    pub poses: PoseSet,
     pub is: &'static Situation,
 }
 
@@ -179,15 +176,15 @@ impl Effect {
 }
 
 pub struct Entering {
-    pub into: &'static [(Body, Action)],
-    pub not_from: &'static [Action],
+    pub into: PoseSet,
+    pub from: Part<Action>,
     pub effect: Effect,
 }
 
 impl Entering {
     #[must_use]
     pub fn on(&self, was: Action, now: Pose) -> bool {
-        !self.not_from.contains(&was) && self.into.contains(&(now.body, now.action))
+        self.from.holds(was) && self.into.contains(now)
     }
 }
 

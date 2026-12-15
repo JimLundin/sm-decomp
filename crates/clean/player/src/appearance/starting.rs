@@ -1,34 +1,9 @@
-use crate::pose::{Action, Aim, Pose};
-use types::{Body, LandedFrom};
+use crate::pose::{Action, Aim, Part, Pose, PoseSet};
+use types::{Body, LandedFrom, Turn};
 
 use crate::appearance::clip::{Clip, ClipSlowdown, Step};
 use crate::appearance::inputs::{Figure, Inputs, MoveEvent};
 use crate::appearance::state::Playhead;
-
-enum Actions {
-    Any,
-    OneOf(&'static [Action]),
-    AnyButATurn,
-}
-
-struct Poses {
-    body: Option<Body>,
-    actions: Actions,
-    aim: Option<Aim>,
-}
-
-impl Poses {
-    fn names(&self, pose: Pose) -> bool {
-        let action = match self.actions {
-            Actions::Any => true,
-            Actions::OneOf(actions) => actions.contains(&pose.action),
-            Actions::AnyButATurn => !matches!(pose.action, Action::Turning(_)),
-        };
-        action
-            && (self.body.is_none() || self.body == Some(pose.body))
-            && (self.aim.is_none() || self.aim == Some(pose.aim))
-    }
-}
 
 #[derive(Clone, Copy)]
 enum Start {
@@ -37,29 +12,23 @@ enum Start {
 }
 
 struct Row {
-    takes: Poses,
-    from: Poses,
+    takes: PoseSet,
+    from: PoseSet,
     starts: Start,
 }
 
-const BALL_GOES_ON: &[Action] = &[Action::Still, Action::Rolling, Action::Falling];
+const UP: Part<Aim> = Part::OneOf(&[Aim::Up]);
 
-const RUNNING: Poses = Poses {
-    body: None,
-    actions: Actions::OneOf(&[Action::Running]),
-    aim: None,
-};
+const RUNNING: PoseSet = PoseSet::doing(Part::Any, &[Action::Running]);
 
-const BALL: Poses = Poses {
-    body: Some(Body::Ball),
-    actions: Actions::OneOf(BALL_GOES_ON),
-    aim: None,
-};
+const BALL: PoseSet = PoseSet::doing(
+    Part::OneOf(&[Body::Ball]),
+    &[Action::Still, Action::Rolling, Action::Falling],
+);
 
-const SPRING_BALL: Poses = Poses {
-    body: Some(Body::SpringBall),
-    actions: Actions::Any,
-    aim: None,
+const SPRING_BALL: PoseSet = PoseSet {
+    body: Part::OneOf(&[Body::SpringBall]),
+    ..PoseSet::ANY
 };
 
 const TABLE: [Row; 7] = [
@@ -79,58 +48,53 @@ const TABLE: [Row; 7] = [
         starts: Start::Kept,
     },
     Row {
-        takes: Poses {
-            body: None,
-            actions: Actions::OneOf(&[Action::Spinning]),
-            aim: None,
-        },
-        from: Poses {
-            body: None,
-            actions: Actions::OneOf(&[Action::Spinning, Action::WallJumping]),
-            aim: None,
-        },
+        takes: PoseSet::doing(Part::Any, &[Action::Spinning]),
+        from: PoseSet::doing(Part::Any, &[Action::Spinning, Action::WallJumping]),
         starts: Start::At(Step::SECOND),
     },
     Row {
-        takes: Poses {
-            body: Some(Body::Upright),
-            actions: Actions::OneOf(&[
-                Action::Still,
-                Action::Landing(LandedFrom::Jump),
-                Action::Landing(LandedFrom::Spin),
+        takes: PoseSet {
+            aim: UP,
+            ..PoseSet::doing(
+                Part::OneOf(&[Body::Upright]),
+                &[
+                    Action::Still,
+                    Action::Landing(LandedFrom::Jump),
+                    Action::Landing(LandedFrom::Spin),
+                ],
+            )
+        },
+        from: PoseSet {
+            action: Part::AnyBut(&[
+                Action::Turning(Turn::Fall),
+                Action::Turning(Turn::Ground),
+                Action::Turning(Turn::Jump),
+                Action::Turning(Turn::MoonwalkJump),
             ]),
-            aim: Some(Aim::Up),
-        },
-        from: Poses {
-            body: None,
-            actions: Actions::AnyButATurn,
-            aim: Some(Aim::Up),
+            aim: UP,
+            ..PoseSet::ANY
         },
         starts: Start::At(Step::SECOND),
     },
     Row {
-        takes: Poses {
-            body: None,
-            actions: Actions::OneOf(&[Action::Jumping]),
-            aim: Some(Aim::Up),
+        takes: PoseSet {
+            aim: UP,
+            ..PoseSet::doing(Part::Any, &[Action::Jumping])
         },
-        from: Poses {
-            body: None,
-            actions: Actions::OneOf(&[Action::TakingOff]),
-            aim: Some(Aim::Up),
+        from: PoseSet {
+            aim: UP,
+            ..PoseSet::doing(Part::Any, &[Action::TakingOff])
         },
         starts: Start::At(Step::SECOND),
     },
     Row {
-        takes: Poses {
-            body: Some(Body::Crouched),
-            actions: Actions::OneOf(&[Action::Still]),
-            aim: Some(Aim::Up),
+        takes: PoseSet {
+            aim: UP,
+            ..PoseSet::doing(Part::OneOf(&[Body::Crouched]), &[Action::Still])
         },
-        from: Poses {
-            body: None,
-            actions: Actions::OneOf(&[Action::Crouching]),
-            aim: Some(Aim::Up),
+        from: PoseSet {
+            aim: UP,
+            ..PoseSet::doing(Part::Any, &[Action::Crouching])
         },
         starts: Start::At(Step::SECOND),
     },
@@ -152,7 +116,7 @@ pub fn start(played: Playhead, from: Figure, inputs: &Inputs, clip_after: &Clip)
 fn start_of(from: Pose, takes: Pose) -> Start {
     let Some(row) = TABLE
         .iter()
-        .find(|row| row.takes.names(takes) && row.from.names(from))
+        .find(|row| row.takes.contains(takes) && row.from.contains(from))
     else {
         return Start::At(Step::FIRST);
     };
@@ -164,5 +128,28 @@ fn hand_over_slowdown(inputs: &Inputs) -> ClipSlowdown {
         inputs.liquid.step_slowdown
     } else {
         ClipSlowdown::NONE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pose::tests::every_pose;
+
+    #[test]
+    fn looking_up_after_a_turn_starts_from_the_first_step() {
+        for from in every_pose().into_iter().filter(|pose| pose.aim == Aim::Up) {
+            let takes = Pose {
+                body: Body::Upright,
+                action: Action::Still,
+                ..from
+            };
+            let expected = if matches!(from.action, Action::Turning(_)) {
+                Step::FIRST
+            } else {
+                Step::SECOND
+            };
+            assert!(matches!(start_of(from, takes), Start::At(step) if step == expected));
+        }
     }
 }

@@ -3,6 +3,7 @@ use crate::movement::rows::{BACK, FORWARD, Met, Next, Row, RowId, Situation, Tes
 use crate::movement::rules::MovementRules;
 use crate::movement::situation::{CLASSES, UnknownPose, classify};
 use crate::pose::Action::{Crouching, Morphing, Rolling, StandingUp, Unmorphing};
+use crate::pose::tests::every_pose;
 use crate::pose::{Aim, Gun, Legs, Pose};
 use core::num::Wrapping;
 use types::button::{DOWN, PAD, SIDES, UP};
@@ -87,30 +88,10 @@ fn a_pose_no_situation_names_is_reported() {
 }
 
 fn poses(s: &'static Situation) -> Vec<Pose> {
-    let mut poses: Vec<Pose> = Vec::new();
-    for class in CLASSES.iter().filter(|c| ::core::ptr::eq(c.is, s)) {
-        let parts = class
-            .body
-            .iter()
-            .flat_map(|&body| class.action.iter().map(move |&action| (body, action)));
-        let aimed = parts.flat_map(|(body, action)| {
-            class.aim.iter().map(move |&aim| Pose {
-                body,
-                action,
-                facing: Facing::Left,
-                aim,
-                gun: Gun::Stowed,
-                legs: Legs::Together,
-            })
-        });
-        let faced =
-            aimed.flat_map(|p| class.facing.iter().map(move |&facing| Pose { facing, ..p }));
-        poses.extend(faced);
-    }
-    poses
+    every_pose()
         .into_iter()
-        .flat_map(|p| [Gun::Drawn, Gun::Stowed].map(|gun| Pose { gun, ..p }))
-        .filter(|p| matches!(classify(*p), Ok(c) if ::core::ptr::eq(c, s)))
+        .filter(|p| p.legs == Legs::Together)
+        .filter(|p| classify(*p).is_ok_and(|c| ::core::ptr::eq(c, s)))
         .collect()
 }
 

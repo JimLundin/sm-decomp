@@ -1,0 +1,131 @@
+use super::{Action, Aim, Gun, Legs, Part, Pose, PoseSet};
+use types::{Body, Facing, LandedFrom, Turn};
+
+const ACTIONS: [Action; 22] = [
+    Action::AgainstWall,
+    Action::Crouching,
+    Action::Falling,
+    Action::Jumping,
+    Action::Landing(LandedFrom::Jump),
+    Action::Landing(LandedFrom::Spin),
+    Action::Leaping,
+    Action::Moonwalking,
+    Action::Morphing,
+    Action::Recoiling,
+    Action::Rolling,
+    Action::Running,
+    Action::Spinning,
+    Action::StandingUp,
+    Action::Still,
+    Action::TakingOff,
+    Action::Turning(Turn::Fall),
+    Action::Turning(Turn::Ground),
+    Action::Turning(Turn::Jump),
+    Action::Turning(Turn::MoonwalkJump),
+    Action::Unmorphing,
+    Action::WallJumping,
+];
+
+const fn place(action: Action) -> usize {
+    match action {
+        Action::AgainstWall => 0,
+        Action::Crouching => 1,
+        Action::Falling => 2,
+        Action::Jumping => 3,
+        Action::Landing(LandedFrom::Jump) => 4,
+        Action::Landing(LandedFrom::Spin) => 5,
+        Action::Leaping => 6,
+        Action::Moonwalking => 7,
+        Action::Morphing => 8,
+        Action::Recoiling => 9,
+        Action::Rolling => 10,
+        Action::Running => 11,
+        Action::Spinning => 12,
+        Action::StandingUp => 13,
+        Action::Still => 14,
+        Action::TakingOff => 15,
+        Action::Turning(Turn::Fall) => 16,
+        Action::Turning(Turn::Ground) => 17,
+        Action::Turning(Turn::Jump) => 18,
+        Action::Turning(Turn::MoonwalkJump) => 19,
+        Action::Unmorphing => 20,
+        Action::WallJumping => 21,
+    }
+}
+
+#[must_use]
+pub fn every_pose() -> Vec<Pose> {
+    let mut poses = vec![Pose {
+        body: Body::Upright,
+        action: Action::Still,
+        facing: Facing::Left,
+        aim: Aim::Forward,
+        gun: Gun::Stowed,
+        legs: Legs::Together,
+    }];
+    let bodies = [Body::Upright, Body::Crouched, Body::Ball, Body::SpringBall];
+    let aims = [
+        Aim::Forward,
+        Aim::Up,
+        Aim::UpForward,
+        Aim::DownForward,
+        Aim::Down,
+    ];
+    let facings = [Facing::Left, Facing::Right, Facing::Screen];
+    poses = spread(poses, bodies, |p, body| Pose { body, ..p });
+    poses = spread(poses, ACTIONS, |p, action| Pose { action, ..p });
+    poses = spread(poses, aims, |p, aim| Pose { aim, ..p });
+    poses = spread(poses, facings, |p, facing| Pose { facing, ..p });
+    poses = spread(poses, [Gun::Drawn, Gun::Stowed], |p, gun| Pose { gun, ..p });
+    spread(poses, [Legs::Striding, Legs::Together], |p, legs| Pose {
+        legs,
+        ..p
+    })
+}
+
+fn spread<T: Copy, const N: usize>(
+    poses: Vec<Pose>,
+    members: [T; N],
+    with: impl Fn(Pose, T) -> Pose,
+) -> Vec<Pose> {
+    poses
+        .into_iter()
+        .flat_map(|p| members.map(|member| with(p, member)))
+        .collect()
+}
+
+#[test]
+fn the_list_names_each_action_at_its_place() {
+    for (at, action) in ACTIONS.into_iter().enumerate() {
+        assert_eq!(place(action), at, "{action:?}");
+    }
+}
+
+#[test]
+fn a_part_holds_any_member_the_listed_ones_or_all_the_others() {
+    let listed = &[Aim::Up, Aim::Down];
+    assert!(Part::Any.holds(Aim::Forward));
+    assert!(Part::OneOf(listed).holds(Aim::Up));
+    assert!(!Part::OneOf(listed).holds(Aim::Forward));
+    assert!(!Part::AnyBut(listed).holds(Aim::Down));
+    assert!(Part::AnyBut(listed).holds(Aim::Forward));
+}
+
+#[test]
+fn a_set_holds_the_poses_whose_every_part_it_holds() {
+    let crouched_aiming_up = PoseSet {
+        aim: Part::OneOf(&[Aim::Up]),
+        ..PoseSet::doing(Part::OneOf(&[Body::Crouched]), &[Action::Still])
+    };
+    let held = every_pose()
+        .into_iter()
+        .filter(|p| crouched_aiming_up.contains(*p));
+    for pose in held.clone() {
+        assert_eq!(
+            (pose.body, pose.action, pose.aim),
+            (Body::Crouched, Action::Still, Aim::Up)
+        );
+    }
+    assert_eq!(held.count(), 12, "3 facings, 2 guns, 2 legs");
+    assert!(every_pose().into_iter().all(|p| PoseSet::ANY.contains(p)));
+}

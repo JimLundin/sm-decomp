@@ -29,7 +29,8 @@ repository; read nothing outside it.
   `types::by_member`. The compiler checks the first two for a missing or repeated
   member; the third needs a test that checks the set. Its values are values: literals,
   constants, variants and constructors given only values, never a local, a field or a
-  computation. Choose the form that reads best where the table is used.
+  computation. Choose the form that reads best where the table is used. A set of her poses is a
+  `player::pose::PoseSet`.
 - **Shaped by types.** Define as many types as the behaviour needs. Values that travel together
   through several functions are a concept with a name. A flat `match`, a helper and an early
   return read better than decisions nested inside each other. A state is an enum, not a flag.

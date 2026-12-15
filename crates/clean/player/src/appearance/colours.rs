@@ -1,4 +1,4 @@
-use crate::pose::Action;
+use crate::pose::{Action, Part, PoseSet};
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
@@ -115,41 +115,24 @@ pub enum ColourEffect {
     SpeedGlow,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ScrewAttackPremise {
-    Either,
-    SwitchedOff,
-}
-
-impl ScrewAttackPremise {
-    fn holds(self, items: &Set<Item>) -> bool {
-        match self {
-            Self::Either => true,
-            Self::SwitchedOff => !items[Item::ScrewAttack],
-        }
-    }
-}
-
-const ADMITTED_BODY: Body = Body::Upright;
-
-const ADMITTED_DRY_MOVEMENTS: &[(Action, ScrewAttackPremise)] = &[
-    (Action::Running, ScrewAttackPremise::Either),
-    (Action::Still, ScrewAttackPremise::Either),
-    (Action::Moonwalking, ScrewAttackPremise::Either),
-    (Action::Jumping, ScrewAttackPremise::Either),
-    (Action::Turning(Turn::Jump), ScrewAttackPremise::Either),
-    (
+const ADMITTED_DRY_MOVEMENTS: PoseSet = PoseSet::doing(
+    Part::OneOf(&[Body::Upright]),
+    &[
+        Action::Running,
+        Action::Still,
+        Action::Moonwalking,
+        Action::Jumping,
+        Action::Turning(Turn::Jump),
         Action::Landing(LandedFrom::Jump),
-        ScrewAttackPremise::Either,
-    ),
-    (Action::Spinning, ScrewAttackPremise::SwitchedOff),
-];
+    ],
+);
+
+const ADMITTED_WITHOUT_SCREW_ATTACK: PoseSet =
+    PoseSet::doing(Part::OneOf(&[Body::Upright]), &[Action::Spinning]);
 
 fn admits_dry_movement(figure: Figure, items: &Set<Item>) -> bool {
-    figure.pose.body == ADMITTED_BODY
-        && ADMITTED_DRY_MOVEMENTS
-            .iter()
-            .any(|&(action, premise)| action == figure.pose.action && premise.holds(items))
+    ADMITTED_DRY_MOVEMENTS.contains(figure.pose)
+        || (!items[Item::ScrewAttack] && ADMITTED_WITHOUT_SCREW_ATTACK.contains(figure.pose))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
