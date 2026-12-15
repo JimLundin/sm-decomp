@@ -65,9 +65,7 @@ impl DeferredMotion {
     pub fn discard_pose<C>(self, deferred: &mut Option<(Pose, C)>) {
         if self == Self::Clear
             || self == Self::DiscardBackwardLeap
-                && deferred
-                    .as_ref()
-                    .is_some_and(|(pose, _)| pose.action == Action::Leaping)
+                && matches!(deferred, Some((pose, _)) if pose.action == Action::Leaping)
         {
             *deferred = None;
         }
