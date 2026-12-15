@@ -52,13 +52,10 @@ const LAYERS: [(ModelLayer, Layer); 4] = [
 ];
 
 fn layers(set: Set<ModelLayer>) -> Layers {
-    let mut layers = Layers::default();
-    for (model, ppu) in LAYERS {
-        if set[model] {
-            layers.insert(ppu);
-        }
-    }
-    layers
+    LAYERS
+        .into_iter()
+        .filter_map(|(model, ppu)| set[model].then_some(ppu))
+        .collect()
 }
 
 fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
