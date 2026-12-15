@@ -1,7 +1,7 @@
 use crate::replay::{Sources, data_failure, read_lock, result::Outcome};
 use crate::source;
 use oracle_record::cache::CutKind;
-use oracle_record::{ApuAccessKind, Cut, FrameRecord, NmiKind};
+use oracle_record::{ApuAccessKind, Cut, FrameRecord, Nmi, NmiKind};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -187,15 +187,12 @@ impl Schedule {
             ..Counts::default()
         };
         for entry in &self.lag {
-            match entry.wait {
-                Wait::Overrun => counts.overruns = counts.overruns.saturating_add(1),
-                Wait::VblankWithoutNmi => {
-                    counts.vblanks_without_nmi = counts.vblanks_without_nmi.saturating_add(1);
-                }
-                Wait::NmiStillRunning => {
-                    counts.nmis_still_running = counts.nmis_still_running.saturating_add(1);
-                }
-            }
+            let count = match entry.wait {
+                Wait::Overrun => &mut counts.overruns,
+                Wait::VblankWithoutNmi => &mut counts.vblanks_without_nmi,
+                Wait::NmiStillRunning => &mut counts.nmis_still_running,
+            };
+            *count = count.saturating_add(1);
         }
         counts
     }
@@ -206,14 +203,14 @@ impl Schedule {
 
     pub(super) fn cut(&self, frame: u64, observed: Cut) -> Result<Cut, Outcome> {
         let cut = match (observed, self.wait(frame)) {
-            (Cut::NmiReturn(mut nmi), wait @ (None | Some(Wait::Overrun))) => {
-                nmi.kind = if wait.is_none() {
-                    NmiKind::Requested
-                } else {
-                    NmiKind::Overrun
-                };
-                Cut::NmiReturn(nmi)
-            }
+            (Cut::NmiReturn(nmi), None) => Cut::NmiReturn(Nmi {
+                kind: NmiKind::Requested,
+                ..nmi
+            }),
+            (Cut::NmiReturn(nmi), Some(Wait::Overrun)) => Cut::NmiReturn(Nmi {
+                kind: NmiKind::Overrun,
+                ..nmi
+            }),
             (cut @ Cut::VblankWithoutNmi, Some(Wait::VblankWithoutNmi))
             | (cut @ Cut::NmiStillRunning { .. }, Some(Wait::NmiStillRunning)) => cut,
             _ => return Err(data_failure(Some(frame), "lag schedule NMI boundary")),
