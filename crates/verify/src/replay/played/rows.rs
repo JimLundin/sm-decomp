@@ -30,26 +30,33 @@ impl<'a> Chain<'a> {
     }
 
     fn place(&mut self, cut: u64) -> Result<(usize, u64), Outcome> {
-        loop {
-            let place = self.reached.len().saturating_sub(1);
-            let &(first, row) = self
-                .reached
-                .last()
-                .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-            let next = first.saturating_add(row.frames.0);
-            if cut < next {
-                let own = cut
-                    .checked_sub(first)
-                    .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-                return Ok((place, own));
-            }
-            let following = self
-                .seeds
-                .following(self.lock, row)
-                .map_err(|_| data_failure(Some(cut), "played seed frames"))?
-                .ok_or_else(|| data_failure(Some(cut), "played row continuing the last row"))?;
-            self.reached.push((next, following));
+        let mut place = self.try_place(cut)?;
+        while place.is_none() {
+            place = self.try_place(cut)?;
         }
+        place.ok_or_else(|| data_failure(Some(cut), "played rows"))
+    }
+
+    fn try_place(&mut self, cut: u64) -> Result<Option<(usize, u64)>, Outcome> {
+        let place = self.reached.len().saturating_sub(1);
+        let &(first, row) = self
+            .reached
+            .last()
+            .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
+        let next = first.saturating_add(row.frames.0);
+        if cut < next {
+            let own = cut
+                .checked_sub(first)
+                .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
+            return Ok(Some((place, own)));
+        }
+        let following = self
+            .seeds
+            .following(self.lock, row)
+            .map_err(|_| data_failure(Some(cut), "played seed frames"))?
+            .ok_or_else(|| data_failure(Some(cut), "played row continuing the last row"))?;
+        self.reached.push((next, following));
+        Ok(None)
     }
 }
 
@@ -62,6 +69,26 @@ pub(crate) struct Rows<'a> {
     lag_work: Option<&'a mut BTreeMap<u64, ModelWork>>,
     #[cfg(test)]
     pub(crate) clock_cuts: Vec<u64>,
+}
+
+pub(crate) struct Playback {
+    pub(crate) previous: FrameRecord,
+    pub(crate) controller: super::Controller,
+    pub(crate) cuts: std::ops::RangeInclusive<u64>,
+}
+
+impl Playback {
+    pub(crate) const fn new(
+        previous: FrameRecord,
+        controller: super::Controller,
+        cuts: std::ops::RangeInclusive<u64>,
+    ) -> Self {
+        Self {
+            previous,
+            controller,
+            cuts,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -121,17 +148,16 @@ impl Turn<'_> {
 impl<'a> Rows<'a> {
     pub(crate) fn replay<S>(
         &mut self,
-        mut previous: FrameRecord,
-        mut controller: super::Controller,
-        cuts: std::ops::RangeInclusive<u64>,
+        Playback {
+            mut previous,
+            mut controller,
+            cuts,
+        }: Playback,
         mut state: S,
         mut step: impl FnMut(S, Turn<'_>, &mut Self) -> Result<S, Outcome>,
     ) -> Result<S, Outcome> {
         for cut in cuts {
-            let current = self.record(cut)?;
-            if current.video_frame != previous.video_frame.wrapping_add(1) {
-                return Err(data_failure(Some(cut), "played rows join"));
-            }
+            let current = self.joined(cut, &previous)?;
             let (row, local) = self.place(cut)?;
             state = step(
                 state,
@@ -209,6 +235,18 @@ impl<'a> Rows<'a> {
         Ok((row.id.0.clone(), own))
     }
 
+    pub(crate) fn joined(
+        &mut self,
+        cut: u64,
+        previous: &FrameRecord,
+    ) -> Result<FrameRecord, Outcome> {
+        let current = self.record(cut)?;
+        if current.video_frame != previous.video_frame.wrapping_add(1) {
+            return Err(data_failure(Some(cut), "played rows join"));
+        }
+        Ok(current)
+    }
+
     pub(crate) fn successor(
         &mut self,
         cut: u64,
@@ -236,10 +274,7 @@ impl<'a> Rows<'a> {
             .opened
             .get_mut(place)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        if self
-            .required_watch
-            .is_some_and(|pc| !cache.watched().contains(&pc))
-        {
+        if matches!(self.required_watch, Some(pc) if !cache.watched().contains(&pc)) {
             return Err(data_failure(
                 Some(cut),
                 "missing required instruction watch",

@@ -1,3 +1,5 @@
+use crate::replay::played::rows::Playback;
+
 use super::{
     Run, Stop, ceres_doors, compare, comparison_failure, finished, frame, played, quake, ridley,
     rows::{Rows, Turn},
@@ -27,13 +29,17 @@ impl Run<'_> {
         held.extend(frame::actual(self.state.frame));
         hold_flyby_outputs(&self.state, &mut held);
         let controller = super::Controller::seeded(&previous.wram)?;
-        rows.replay(previous, controller, first..=end, (), |(), turn, _| {
-            let (expected, actual) = self.flyby_scoped_turn(turn)?;
-            record(turn.cut, expected, &held)?;
-            held = actual;
-            hold_flyby_outputs(&self.state, &mut held);
-            Ok(())
-        })
+        rows.replay(
+            Playback::new(previous, controller, first..=end),
+            (),
+            |(), turn, _| {
+                let (expected, actual) = self.flyby_scoped_turn(turn)?;
+                record(turn.cut, expected, &held)?;
+                held = actual;
+                hold_flyby_outputs(&self.state, &mut held);
+                Ok(())
+            },
+        )
     }
 
     fn prepare_flyby_origin(
@@ -47,8 +53,10 @@ impl Run<'_> {
             return Ok(previous);
         }
         let controller = seed_controller(&previous)?;
-        let (held, stop) =
-            self.through(rows, previous, controller, start.saturating_add(1)..=ready)?;
+        let (held, stop) = self.through(
+            rows,
+            Playback::new(previous, controller, start.saturating_add(1)..=ready),
+        )?;
         match stop {
             Stop::End if held == ready.saturating_sub(start) => rows.record(ready),
             Stop::At(outcome) => Err(outcome),

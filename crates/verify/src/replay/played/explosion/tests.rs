@@ -1,3 +1,5 @@
+use crate::replay::played::rows::Playback;
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_bg2_scroll_reaches_the_station_and_flight() {
@@ -18,7 +20,8 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     let mut room = Run::from_record(&start, &content, &witnesses).unwrap();
     let controller = seed_controller(&start).unwrap();
     assert_eq!(
-        room.through(&mut rows, start, controller, 1..=518).unwrap(),
+        room.through(&mut rows, Playback::new(start, controller, 1..=518))
+            .unwrap(),
         (518, Stop::End)
     );
     assert_eq!(

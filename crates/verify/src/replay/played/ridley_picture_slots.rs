@@ -1,4 +1,6 @@
-use super::{Run, Stop, appearance, movement, open_rows, ordinary, read_lock, seed_controller};
+use crate::replay::played::rows::Playback;
+
+use super::{Run, Stop, appearance, ordinary, movement, open_rows, read_lock, seed_controller};
 use crate::replay::landing_site;
 use game::state::video::Oam;
 
@@ -46,13 +48,17 @@ fn ridley_body_and_door_take_the_native_slots() {
         |cut| BODY.iter().any(|body| body.0 == cut) || DOOR.iter().any(|door| door.0 == cut);
     let mut pictures = Vec::new();
     let (held, stop) = run
-        .witness_through(&mut rows, seed, controller, 1..=LAST, |run, cut, _| {
-            if wanted(cut) {
-                let video = &run.state.room_video.video;
-                pictures.push((cut, video.batch.oam, video.memory.oam));
-            }
-            Ok(())
-        })
+        .witness_through(
+            &mut rows,
+            Playback::new(seed, controller, 1..=LAST),
+            |run, cut, _| {
+                if wanted(cut) {
+                    let video = &run.state.room_video.video;
+                    pictures.push((cut, video.batch.oam, video.memory.oam));
+                }
+                Ok(())
+            },
+        )
         .unwrap();
     assert_eq!((held, stop), (LAST, Stop::End));
     let slots = BODY

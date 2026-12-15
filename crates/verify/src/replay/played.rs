@@ -292,9 +292,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
     };
     let (held, stop) = run.through_observing(
         &mut rows,
-        seed,
-        controller,
-        start.saturating_add(1)..=end,
+        rows::Playback::new(seed, controller, start.saturating_add(1)..=end),
         |record, cut| {
             let Some(battery) = &mut battery else {
                 return Ok(());
@@ -369,6 +367,37 @@ enum PictureScope {
 enum Start<'a> {
     Room(&'a FrameRecord),
     Preparing(start::Preparing<'a>),
+}
+
+type RecordedCheck<'a> = dyn FnMut(&FrameRecord, u64) -> Result<(), Outcome> + 'a;
+type ComparedCheck<'a, 'content> =
+    dyn FnMut(&Run<'content>, u64, Vec<Observation>) -> Result<(), Outcome> + 'a;
+
+enum CutCheck<'a, 'content> {
+    None,
+    Recorded(&'a mut RecordedCheck<'a>),
+    Compared(&'a mut ComparedCheck<'a, 'content>),
+}
+
+impl<'content> CutCheck<'_, 'content> {
+    fn recorded(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        match self {
+            Self::Recorded(check) => check(record, cut),
+            Self::Compared(_) | Self::None => Ok(()),
+        }
+    }
+
+    fn compared(
+        &mut self,
+        run: &Run<'content>,
+        cut: u64,
+        fields: Vec<Observation>,
+    ) -> Result<(), Outcome> {
+        match self {
+            Self::Compared(check) => check(run, cut, fields),
+            Self::Recorded(_) | Self::None => Ok(()),
+        }
+    }
 }
 
 impl<'a> Run<'a> {
@@ -542,51 +571,43 @@ impl<'a> Run<'a> {
     fn through(
         &mut self,
         rows: &mut rows::Rows<'_>,
-        previous: FrameRecord,
-        controller: Controller,
-        cuts: core::ops::RangeInclusive<u64>,
+        playback: rows::Playback,
     ) -> Result<(u64, Stop), Outcome> {
-        self.witness_through(rows, previous, controller, cuts, |_, _, _| Ok(()))
+        self.through_with(rows, playback, CutCheck::None)
     }
 
     fn through_observing(
         &mut self,
         rows: &mut rows::Rows<'_>,
-        previous: FrameRecord,
-        controller: Controller,
-        cuts: core::ops::RangeInclusive<u64>,
-        observe: impl FnMut(&FrameRecord, u64) -> Result<(), Outcome>,
+        playback: rows::Playback,
+        mut observe: impl FnMut(&FrameRecord, u64) -> Result<(), Outcome>,
     ) -> Result<(u64, Stop), Outcome> {
-        self.through_with(rows, previous, controller, cuts, observe, |_, _, _| Ok(()))
+        self.through_with(rows, playback, CutCheck::Recorded(&mut observe))
     }
 
     fn witness_through(
         &mut self,
         rows: &mut rows::Rows<'_>,
-        previous: FrameRecord,
-        controller: Controller,
-        cuts: core::ops::RangeInclusive<u64>,
-        matched: impl FnMut(&Self, u64, Vec<Observation>) -> Result<(), Outcome>,
+        playback: rows::Playback,
+        mut matched: impl FnMut(&Self, u64, Vec<Observation>) -> Result<(), Outcome>,
     ) -> Result<(u64, Stop), Outcome> {
-        self.through_with(rows, previous, controller, cuts, |_, _| Ok(()), matched)
+        self.through_with(rows, playback, CutCheck::Compared(&mut matched))
     }
 
     fn through_with(
         &mut self,
         rows: &mut rows::Rows<'_>,
-        mut previous: FrameRecord,
-        mut controller: Controller,
-        cuts: core::ops::RangeInclusive<u64>,
-        mut observe: impl FnMut(&FrameRecord, u64) -> Result<(), Outcome>,
-        mut matched: impl FnMut(&Self, u64, Vec<Observation>) -> Result<(), Outcome>,
+        rows::Playback {
+            mut previous,
+            mut controller,
+            cuts,
+        }: rows::Playback,
+        mut check: CutCheck<'_, 'a>,
     ) -> Result<(u64, Stop), Outcome> {
         let mut held: u64 = 0;
         let end = *cuts.end();
         for cut in cuts {
-            let current = rows.record(cut)?;
-            if current.video_frame != previous.video_frame.wrapping_add(1) {
-                return Err(data_failure(Some(cut), "played rows join"));
-            }
+            let current = rows.joined(cut, &previous)?;
             let (row, local) = rows.place(cut)?;
             let turn = rows::Turn {
                 controller,
@@ -595,49 +616,69 @@ impl<'a> Run<'a> {
                 cut,
                 place: (&row, local),
             };
-            let (fields, outputs, room_progress) = match self.step_with_room_handoff(&turn) {
+            let (fields, room_progress) = match self.compared_turn(rows, &turn, &mut check) {
                 Ok(compared) => compared,
                 Err(outcome) => return Ok((held, Stop::At(at(cut, outcome)))),
             };
-            #[cfg(test)]
-            if fields.iter().any(|field| field.field == play_time::FIELD) {
-                rows.clock_cuts.push(cut);
-            }
-            if let Err(outcome) = self
-                .compare_departure_room(&current, cut)
-                .and_then(|()| self.compare_cartridge(&current, cut))
-                .and_then(|()| observe(&current, cut))
-            {
-                return Ok((held, Stop::At(at(cut, outcome))));
-            }
-            rows.lag_work(
-                cut,
-                &current,
-                lag_schedule::ModelWork::CeresRoom {
-                    vram_transfers_serviced: outputs.serviced_vram.len(),
-                    room_load_requested: outputs.doors.load.is_some(),
-                    contents_steps: outputs.doors.contents.len(),
-                    doors_stepped: outputs.ceres_doors.len(),
-                    vents_live: self.state.station.vents.len(),
-                },
-            );
-            matched(self, cut, fields)?;
+            check.compared(self, cut, fields)?;
             held = held.saturating_add(1);
-            if cut < end && room_progress.is_some() {
-                let next = cut.saturating_add(1);
-                match self.carry_blackout(controller, next) {
-                    Ok((shaft, assets)) => {
-                        let (more, stop) =
-                            explosion::through_shaft((shaft, assets), rows, (current, next..=end))?;
-                        return Ok((held.saturating_add(more), stop));
-                    }
-                    Err(outcome) => return Ok((held, Stop::At(outcome))),
-                }
-            }
+            let remaining = cut.saturating_add(1)..=end;
+            let playback = |record| rows::Playback::new(record, controller, remaining);
+            let current = match room_progress {
+                Some(_) if cut < end => return self.finish_shaft(rows, playback(current), held),
+                Some(_) | None => current,
+            };
             controller = controller.read(&current);
             previous = current;
         }
         Ok((held, Stop::End))
+    }
+
+    fn compared_turn(
+        &mut self,
+        rows: &mut rows::Rows<'_>,
+        turn: &rows::Turn<'_>,
+        check: &mut CutCheck<'_, 'a>,
+    ) -> Result<(Vec<Observation>, Option<ReadyForBlank>), Outcome> {
+        let (fields, outputs, room_progress) = self.step_with_room_handoff(turn)?;
+        let rows::Turn { current, cut, .. } = *turn;
+        #[cfg(test)]
+        if fields.iter().any(|field| field.field == play_time::FIELD) {
+            rows.clock_cuts.push(cut);
+        }
+        self.compare_departure_room(current, cut)?;
+        self.compare_cartridge(current, cut)?;
+        check.recorded(current, cut)?;
+        rows.lag_work(
+            cut,
+            current,
+            lag_schedule::ModelWork::CeresRoom {
+                vram_transfers_serviced: outputs.serviced_vram.len(),
+                room_load_requested: outputs.doors.load.is_some(),
+                contents_steps: outputs.doors.contents.len(),
+                doors_stepped: outputs.ceres_doors.len(),
+                vents_live: self.state.station.vents.len(),
+            },
+        );
+        Ok((fields, room_progress))
+    }
+
+    fn finish_shaft(
+        &mut self,
+        rows: &mut rows::Rows<'_>,
+        rows::Playback {
+            previous,
+            controller,
+            cuts,
+        }: rows::Playback,
+        held: u64,
+    ) -> Result<(u64, Stop), Outcome> {
+        let shaft = match self.carry_blackout(controller, *cuts.start()) {
+            Ok(shaft) => shaft,
+            Err(outcome) => return Ok((held, Stop::At(outcome))),
+        };
+        let (more, stop) = explosion::through_shaft(shaft, rows, (previous, cuts))?;
+        Ok((held.saturating_add(more), stop))
     }
 
     fn compare_cartridge(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {

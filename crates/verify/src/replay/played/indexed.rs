@@ -1,3 +1,5 @@
+use crate::replay::played::rows::Playback;
+
 use super::{Run, Stop, contact, fight_picture, open_rows, read_lock, ridley, seed_controller};
 use crate::replay::{
     Sources, appearance,
@@ -75,9 +77,11 @@ impl<'content> AdmittedRoom<'content, '_> {
         ) -> Result<(), Outcome>,
     ) -> Result<(), Outcome> {
         self.rows.replay(
-            self.seed,
-            self.controller,
-            self.origin.saturating_add(1)..=case.end.cut_inclusive,
+            Playback::new(
+                self.seed,
+                self.controller,
+                self.origin.saturating_add(1)..=case.end.cut_inclusive,
+            ),
             (),
             |(), turn, rows| step(&mut self.run, turn, rows),
         )
@@ -274,9 +278,11 @@ fn tail(
     let mut held = tail_held(&room.run, retreat);
     let played = room.run.witness_through(
         &mut room.rows,
-        room.seed,
-        room.controller,
-        start.saturating_add(1)..=case.end.cut_inclusive,
+        Playback::new(
+            room.seed,
+            room.controller,
+            start.saturating_add(1)..=case.end.cut_inclusive,
+        ),
         |run, cut, fields| {
             if !fields.iter().any(|field| field.field == "ridley.tail.pace") {
                 return Err(data_failure(

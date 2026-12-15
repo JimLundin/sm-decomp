@@ -244,9 +244,11 @@ pub(crate) fn run(
     let mut restored = runner::Continuations::new();
     let controller = super::Controller::seeded(&seed.wram)?;
     inputs.replay(
-        seed,
-        controller,
-        start.saturating_add(1)..=case.end.cut_inclusive,
+        super::rows::Playback::new(
+            seed,
+            controller,
+            start.saturating_add(1)..=case.end.cut_inclusive,
+        ),
         (),
         |(), turn, _| {
             let cut = turn.cut;

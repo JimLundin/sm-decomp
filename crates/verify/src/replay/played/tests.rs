@@ -1,3 +1,5 @@
+use crate::replay::played::rows::Playback;
+
 pub(crate) fn diagnostic(args: std::fmt::Arguments<'_>) {
     use std::io::Write as _;
     writeln!(std::io::stdout().lock(), "{args}").unwrap();
@@ -159,7 +161,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     let mut run = Run::from_record(&coast, &content, &witnesses).unwrap();
     let controller = super::seed_controller(&coast).unwrap();
     assert_eq!(
-        run.through(&mut rows, coast, controller, 1157..=1157)
+        run.through(&mut rows, Playback::new(coast, controller, 1157..=1157))
             .unwrap(),
         (1, Stop::End)
     );
@@ -170,14 +172,14 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     assert_eq!(run.state.station, carried.station);
     let controller = super::seed_controller(&stopped).unwrap();
     assert_eq!(
-        run.through(&mut rows, stopped, controller, 1158..=1261)
+        run.through(&mut rows, Playback::new(stopped, controller, 1158..=1261))
             .unwrap(),
         (104, Stop::End)
     );
     let flying = rows.record(1261).unwrap();
     let controller = super::seed_controller(&flying).unwrap();
     let (held, stop) = run
-        .through(&mut rows, flying, controller, 1262..=1270)
+        .through(&mut rows, Playback::new(flying, controller, 1262..=1270))
         .unwrap();
     assert_eq!((held, stop), (9, Stop::End));
     diagnostic(format_args!(
@@ -204,7 +206,7 @@ fn warning_defeat_is_carried_by_production() {
         let mut run = Run::from_record(&origin, &content, &witnesses).unwrap();
         let controller = super::seed_controller(&origin).unwrap();
         assert_eq!(
-            run.through(&mut rows, origin, controller, 1271..=1585)
+            run.through(&mut rows, Playback::new(origin, controller, 1271..=1585))
                 .unwrap(),
             (315, Stop::End),
         );
@@ -225,7 +227,10 @@ fn warning_defeat_is_carried_by_production() {
         for played in [&mut run, &mut restored] {
             assert_eq!(
                 played
-                    .through(&mut rows, ready.clone(), controller, 1586..=1586)
+                    .through(
+                        &mut rows,
+                        Playback::new(ready.clone(), controller, 1586..=1586)
+                    )
                     .unwrap(),
                 (1, Stop::End),
             );
@@ -239,7 +244,10 @@ fn warning_defeat_is_carried_by_production() {
         for played in [&mut run, &mut restored] {
             assert_eq!(
                 played
-                    .through(&mut rows, active.clone(), controller, 1587..=1587)
+                    .through(
+                        &mut rows,
+                        Playback::new(active.clone(), controller, 1587..=1587)
+                    )
                     .unwrap(),
                 (1, Stop::End),
             );
@@ -387,27 +395,31 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     let mut holds = 0;
     let mut advances = 0;
     let mut wraps = Vec::new();
-    rows.replay(seed, controller, 7..=15, (), |(), turn, _| {
-        let (_, output) = turn.advance(&mut run)?;
-        let expected_contact = (turn.cut == 10).then_some(contact);
-        assert_eq!(output.contact, expected_contact);
-        let expected_sound = (turn.cut == 10).then_some(Sound::Footstep.offer());
-        assert!(output.sounds.into_iter().eq(expected_sound));
-        let next = run.state.samus.appearance.animation.playhead;
-        if next.step == contact.playhead.step {
-            holds += 1;
-        } else {
-            advances += 1;
-        }
-        if next.step < contact.playhead.step {
-            wraps.push(turn.cut);
-        }
-        contact = GraphicalContact {
-            figure: run.state.samus.figure,
-            playhead: next,
-        };
-        Ok(())
-    })
+    rows.replay(
+        Playback::new(seed, controller, 7..=15),
+        (),
+        |(), turn, _| {
+            let (_, output) = turn.advance(&mut run)?;
+            let expected_contact = (turn.cut == 10).then_some(contact);
+            assert_eq!(output.contact, expected_contact);
+            let expected_sound = (turn.cut == 10).then_some(Sound::Footstep.offer());
+            assert!(output.sounds.into_iter().eq(expected_sound));
+            let next = run.state.samus.appearance.animation.playhead;
+            if next.step == contact.playhead.step {
+                holds += 1;
+            } else {
+                advances += 1;
+            }
+            if next.step < contact.playhead.step {
+                wraps.push(turn.cut);
+            }
+            contact = GraphicalContact {
+                figure: run.state.samus.figure,
+                playhead: next,
+            };
+            Ok(())
+        },
+    )
     .unwrap();
     assert_eq!((holds, advances), (5, 4));
     assert_eq!(wraps, [14]);
