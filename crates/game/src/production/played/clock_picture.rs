@@ -6,10 +6,12 @@ use serde::{Deserialize, Serialize};
 use crate::production::hud::CountdownFigures;
 use crate::state::video::NmiBatch;
 
+type ClockSprite = [u8; 5];
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClockPicture {
-    pub prepared: Vec<[u8; 5]>,
-    pub published: Vec<[u8; 5]>,
+    pub prepared: Vec<ClockSprite>,
+    pub published: Vec<ClockSprite>,
 }
 
 impl ClockPicture {
@@ -47,7 +49,7 @@ impl ClockPicture {
     }
 }
 
-fn timer_sprites(batch: &NmiBatch) -> impl Iterator<Item = [u8; 5]> + '_ {
+fn timer_sprites(batch: &NmiBatch) -> impl Iterator<Item = ClockSprite> + '_ {
     batch
         .oam
         .low
