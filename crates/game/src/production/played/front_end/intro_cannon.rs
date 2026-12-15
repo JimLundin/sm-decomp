@@ -7,7 +7,7 @@ use types::save_files::Binding;
 use types::supplies::Stock;
 use types::{Body, ControllerButton, Parts, Set, button};
 
-pub(super) const VIEW: w1::ScreenOrigin = w1::ScreenOrigin(w1::Axes { x: 0, y: 0 });
+pub(super) const VIEW: w1::ScreenOrigin = w1::ScreenOrigin(types::Pair { x: 0, y: 0 });
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Cannon {
@@ -47,7 +47,7 @@ impl Cannon {
                     previous_muzzle: muzzle(actor.turns.poses.older)?.aim,
                     moving_muzzle: body.pose.action == Action::Running,
                     pending_aim: self.pending.map(heading),
-                    centre: w1::SamusCentre(w1::Axes {
+                    centre: w1::SamusCentre(types::Pair {
                         x: body.position.x.pixel().0,
                         y: body.position.y.pixel().0,
                     }),
@@ -60,7 +60,7 @@ impl Cannon {
                     camera_vertical_fraction: w1::PixelFraction(0),
                 },
                 camera: VIEW,
-                room: w1::RoomScreens(w1::Axes { x: 0, y: 0 }),
+                room: w1::RoomScreens(types::Pair { x: 0, y: 0 }),
             },
             body.pose.body == Body::Upright && body.pose.action == Action::Still,
         ))
@@ -161,7 +161,7 @@ impl w1::World for Contacts {
         self.requested = true;
         w1::ContactResponse::Passes
     }
-    fn contact_point(&mut self, _: w1::ShotSlot, _: w1::Axes<u16>) -> w1::ContactResponse {
+    fn contact_point(&mut self, _: w1::ShotSlot, _: types::Pair<u16>) -> w1::ContactResponse {
         self.requested = true;
         w1::ContactResponse::Passes
     }

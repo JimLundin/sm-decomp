@@ -198,7 +198,7 @@ impl Inputs {
 }
 
 fn view(record: &FrameRecord) -> Result<w1::ScreenOrigin, Outcome> {
-    Ok(w1::ScreenOrigin(w1::Axes {
+    Ok(w1::ScreenOrigin(types::Pair {
         x: word(record, 0x0911)?,
         y: word(record, 0x0915)?,
     }))
@@ -249,7 +249,7 @@ fn cannon(
             } else {
                 Some(weapons::heading(pending & 255)?)
             },
-            centre: w1::SamusCentre(w1::Axes {
+            centre: w1::SamusCentre(types::Pair {
                 x: at(0x0af6)?,
                 y: at(0x0afa)?,
             }),
@@ -262,7 +262,7 @@ fn cannon(
             camera_vertical_fraction: w1::PixelFraction(at(0x0da8)?),
         },
         camera: view(prior)?,
-        room: w1::RoomScreens(w1::Axes {
+        room: w1::RoomScreens(types::Pair {
             x: at(0x07a9)?,
             y: at(0x07ab)?,
         }),

@@ -96,7 +96,7 @@ fn seed(frame: &FrameRecord) -> Result<ProductionSeed, Outcome> {
             "missile battle demo origin",
         ));
     }
-    let mut fractions = enum_map::EnumMap::from_fn(|_| w1::Axes {
+    let mut fractions = enum_map::EnumMap::from_fn(|_| types::Pair {
         x: w1::PixelFraction(0),
         y: w1::PixelFraction(0),
     });

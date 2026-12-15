@@ -158,7 +158,7 @@ pub(crate) fn ordinary_input(
             } else {
                 Some(heading(pending & 255)?)
             },
-            centre: beam::SamusCentre(beam::Axes {
+            centre: beam::SamusCentre(types::Pair {
                 x: word(wram, 0x0af6)?,
                 y: word(wram, 0x0afa)?,
             }),
@@ -170,11 +170,11 @@ pub(crate) fn ordinary_input(
             down: distance(0x0db6)?,
             camera_vertical_fraction: beam::PixelFraction(word(wram, 0x0da8)?),
         },
-        camera: beam::ScreenOrigin(beam::Axes {
+        camera: beam::ScreenOrigin(types::Pair {
             x: word(wram, 0x0911)?,
             y: word(wram, 0x0915)?,
         }),
-        room: beam::RoomScreens(beam::Axes {
+        room: beam::RoomScreens(types::Pair {
             x: word(wram, 0x07a9)?,
             y: word(wram, 0x07ab)?,
         }),
@@ -262,7 +262,7 @@ fn opportunity(wram: &[u8], occurrence: usize, slot: usize) -> Result<DoorOpport
 }
 
 fn decode(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
-    let mut state = beam::State::reset(EnumMap::from_fn(|_| beam::Axes {
+    let mut state = beam::State::reset(EnumMap::from_fn(|_| types::Pair {
         x: beam::PixelFraction(0),
         y: beam::PixelFraction(0),
     }));
@@ -289,7 +289,7 @@ fn observed_slot(
 ) -> Result<beam::ShotState, Outcome> {
     let w = |at: usize| word(wram, at.saturating_add(offset));
     let trail = beam::FrameWord(w(0x0c90)?);
-    let fraction = beam::Axes {
+    let fraction = types::Pair {
         x: beam::PixelFraction(w(0x0b8c)?),
         y: beam::PixelFraction(w(0x0ba0)?),
     };
@@ -323,16 +323,16 @@ fn observed_slot(
     };
     let body = beam::ShotBody {
         kind: beam::ShotKind::Beam,
-        position: beam::Axes {
+        position: types::Pair {
             x: beam::FixedPosition::from_parts(w(0x0b64)?, fraction.x),
             y: beam::FixedPosition::from_parts(w(0x0b78)?, fraction.y),
         },
         heading,
-        speed: beam::Axes {
+        speed: types::Pair {
             x: beam::BeamSpeed(w(0x0bdc)?.cast_signed()),
             y: beam::BeamSpeed(w(0x0bf0)?.cast_signed()),
         },
-        radius: beam::Axes {
+        radius: types::Pair {
             x: beam::Radius(
                 u8::try_from(w(0x0bb4)?).map_err(|_| data_failure(None, "weapons radius"))?,
             ),

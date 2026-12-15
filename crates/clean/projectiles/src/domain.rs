@@ -3,6 +3,7 @@ use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use types::Pair;
 use types::weapons::UpdateMode;
 
 pub const EXHAUST_POSITIONS: usize = 18;
@@ -43,23 +44,18 @@ pub enum Heading {
 }
 impl Heading {
     #[must_use]
-    pub const fn axes(self) -> Axes<i16> {
+    pub const fn axes(self) -> Pair<i16> {
         match self {
-            Self::DownLeft => Axes { x: -1, y: 1 },
-            Self::DownRight => Axes { x: 1, y: 1 },
-            Self::DownFacingLeft | Self::DownFacingRight => Axes { x: 0, y: 1 },
-            Self::Left => Axes { x: -1, y: 0 },
-            Self::Right => Axes { x: 1, y: 0 },
-            Self::UpLeft => Axes { x: -1, y: -1 },
-            Self::UpRight => Axes { x: 1, y: -1 },
-            Self::UpFacingLeft | Self::UpFacingRight => Axes { x: 0, y: -1 },
+            Self::DownLeft => Pair { x: -1, y: 1 },
+            Self::DownRight => Pair { x: 1, y: 1 },
+            Self::DownFacingLeft | Self::DownFacingRight => Pair { x: 0, y: 1 },
+            Self::Left => Pair { x: -1, y: 0 },
+            Self::Right => Pair { x: 1, y: 0 },
+            Self::UpLeft => Pair { x: -1, y: -1 },
+            Self::UpRight => Pair { x: 1, y: -1 },
+            Self::UpFacingLeft | Self::UpFacingRight => Pair { x: 0, y: -1 },
         }
     }
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Axes<T> {
-    pub x: T,
-    pub y: T,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FrameWord(pub u16);
@@ -138,7 +134,7 @@ impl ClipFrame {
 pub struct Frame {
     pub hold: FrameHold,
     pub picture: PictureId,
-    pub radius: Axes<Radius>,
+    pub radius: Pair<Radius>,
     pub trail_appearance: Option<TrailAppearanceId>,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -210,11 +206,11 @@ pub struct Muzzle {
     pub moving: EnumMap<Heading, Offset>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SamusCentre(pub Axes<u16>);
+pub struct SamusCentre(pub Pair<u16>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ScreenOrigin(pub Axes<u16>);
+pub struct ScreenOrigin(pub Pair<u16>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ScreenCentre(pub Axes<u16>);
+pub struct ScreenCentre(pub Pair<u16>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MovementDistance {
     pub whole: u16,
@@ -267,7 +263,7 @@ pub struct MissileSupply {
     pub cancel_after_shot: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RoomScreens(pub Axes<u16>);
+pub struct RoomScreens(pub Pair<u16>);
 #[derive(Clone, Debug)]
 pub struct UpdateInput {
     pub mode: UpdateMode,
@@ -290,10 +286,10 @@ pub enum ShotKind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShotBody {
     pub kind: ShotKind,
-    pub position: Axes<FixedPosition>,
+    pub position: Pair<FixedPosition>,
     pub heading: Heading,
-    pub speed: Axes<BeamSpeed>,
-    pub radius: Axes<Radius>,
+    pub speed: Pair<BeamSpeed>,
+    pub radius: Pair<Radius>,
     pub damage: Damage,
     pub trail: FrameWord,
     pub clip: ClipId,
@@ -306,7 +302,7 @@ pub struct ShotBody {
 pub enum ShotState {
     Free {
         trail: FrameWord,
-        retained_fraction: Axes<PixelFraction>,
+        retained_fraction: Pair<PixelFraction>,
     },
     Flying {
         body: ShotBody,
@@ -330,11 +326,11 @@ impl ShotState {
             Self::Impact { .. } => collision::ContactShot::Impact,
             Self::Flying { body, consumed } => collision::ContactShot::Power {
                 figure: types::Hitbox {
-                    centre: types::Pair {
+                    centre: Pair {
                         x: num::Wrapping(body.position.x.integer()),
                         y: num::Wrapping(body.position.y.integer()),
                     },
-                    radius: types::Pair {
+                    radius: Pair {
                         x: num::Wrapping(u16::from(body.radius.x.0)),
                         y: num::Wrapping(u16::from(body.radius.y.0)),
                     },
@@ -352,7 +348,7 @@ impl ShotState {
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExhaustPuff {
-    pub position: Axes<u16>,
+    pub position: Pair<u16>,
     pub appearance: TrailAppearanceId,
     pub picture: Option<PictureId>,
     pub next_frame: ClipFrame,
@@ -373,16 +369,16 @@ pub struct State {
 impl State {
     #[must_use]
     pub fn newly_created() -> Self {
-        Self::without_shots(EnumMap::from_fn(|_| Axes {
+        Self::without_shots(EnumMap::from_fn(|_| Pair {
             x: PixelFraction(0),
             y: PixelFraction(0),
         }))
     }
     #[must_use]
-    pub fn reset(fractions: EnumMap<ShotSlot, Axes<PixelFraction>>) -> Self {
+    pub fn reset(fractions: EnumMap<ShotSlot, Pair<PixelFraction>>) -> Self {
         Self::without_shots(fractions)
     }
-    fn without_shots(fractions: EnumMap<ShotSlot, Axes<PixelFraction>>) -> Self {
+    fn without_shots(fractions: EnumMap<ShotSlot, Pair<PixelFraction>>) -> Self {
         Self {
             cooldown: FrameWord(0),
             count: ShotCount(0),
@@ -422,8 +418,8 @@ pub struct Contact {
     pub slot: ShotSlot,
     pub heading: Heading,
     pub axis: Axis,
-    pub centre: Axes<u16>,
-    pub radius: Axes<Radius>,
+    pub centre: Pair<u16>,
+    pub radius: Pair<Radius>,
     pub leading_boundary: u16,
     pub perpendicular_start: u16,
     pub cell_count: u16,
@@ -435,7 +431,7 @@ pub enum ContactResponse {
 }
 pub trait World {
     fn contact_cell(&mut self, contact: &Contact, cell: u16) -> ContactResponse;
-    fn contact_point(&mut self, slot: ShotSlot, centre: Axes<u16>) -> ContactResponse;
+    fn contact_point(&mut self, slot: ShotSlot, centre: Pair<u16>) -> ContactResponse;
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -445,7 +441,7 @@ pub enum Event {
     ImpactSound(ShotSlot),
     Trail {
         slot: ShotSlot,
-        position: Axes<FixedPosition>,
+        position: Pair<FixedPosition>,
         picture: Option<PictureId>,
         appearance: Option<TrailAppearanceId>,
     },
@@ -453,7 +449,7 @@ pub enum Event {
     ClearSelection,
     PuffRequest {
         slot: ShotSlot,
-        centre: Axes<u16>,
+        centre: Pair<u16>,
         appearance: Option<TrailAppearanceId>,
     },
 }

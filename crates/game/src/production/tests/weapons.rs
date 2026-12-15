@@ -66,7 +66,7 @@ fn shared_directions_name_each_weapons_flight_clip() {
 }
 
 fn state(x: u16, radius: u8) -> beam::State {
-    let mut state = beam::State::reset(enum_map::EnumMap::from_fn(|_| beam::Axes {
+    let mut state = beam::State::reset(enum_map::EnumMap::from_fn(|_| types::Pair {
         x: beam::PixelFraction(0),
         y: beam::PixelFraction(0),
     }));
@@ -75,16 +75,16 @@ fn state(x: u16, radius: u8) -> beam::State {
         consumed: false,
         body: beam::ShotBody {
             kind: beam::ShotKind::Beam,
-            position: beam::Axes {
+            position: types::Pair {
                 x: beam::FixedPosition::from_parts(x, beam::PixelFraction(0)),
                 y: beam::FixedPosition::from_parts(128, beam::PixelFraction(0)),
             },
             heading: beam::Heading::Right,
-            speed: beam::Axes {
+            speed: types::Pair {
                 x: beam::BeamSpeed(1024),
                 y: beam::BeamSpeed(0),
             },
-            radius: beam::Axes {
+            radius: types::Pair {
                 x: beam::Radius(radius),
                 y: beam::Radius(radius),
             },
@@ -117,11 +117,11 @@ fn input() -> beam::UpdateInput {
             previous_muzzle: beam::MuzzleAim::Forbidden,
             moving_muzzle: false,
             pending_aim: None,
-            centre: beam::SamusCentre(beam::Axes { x: 128, y: 128 }),
+            centre: beam::SamusCentre(types::Pair { x: 128, y: 128 }),
         },
         inheritance: beam::Inheritance::stationary(),
-        camera: beam::ScreenOrigin(beam::Axes { x: 0, y: 0 }),
-        room: beam::RoomScreens(beam::Axes { x: 1, y: 1 }),
+        camera: beam::ScreenOrigin(types::Pair { x: 0, y: 0 }),
+        room: beam::RoomScreens(types::Pair { x: 1, y: 1 }),
     }
 }
 
@@ -296,7 +296,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         output.events,
         vec![beam::Event::Trail {
             slot: beam::ShotSlot::Slot0,
-            position: beam::Axes {
+            position: types::Pair {
                 x: beam::FixedPosition::from_parts(128, beam::PixelFraction(0)),
                 y: beam::FixedPosition::from_parts(128, beam::PixelFraction(0))
             },
@@ -349,8 +349,8 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
     ] {
         assert!(
             !beam::edge_geometry(
-                beam::Axes { x, y: 128 },
-                beam::Axes {
+                types::Pair { x, y: 128 },
+                types::Pair {
                     x: beam::Radius(radius),
                     y: beam::Radius(radius)
                 },
@@ -443,7 +443,7 @@ fn wrapping_flying_picture_refuses_the_entire_opportunity() {
         },
         drawing: FlyingDraw {
             phase: beam::FlickerPhase::Odd,
-            view: &beam::DrawView::Normal(beam::ScreenOrigin(beam::Axes { x: 0, y: 0 })),
+            view: &beam::DrawView::Normal(beam::ScreenOrigin(types::Pair { x: 0, y: 0 })),
             batch: &batch,
         },
     });

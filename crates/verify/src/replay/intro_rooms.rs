@@ -191,7 +191,7 @@ pub(crate) fn room_content(
 pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms::Actor, Outcome> {
     let observed = ActorView::read(wram)?;
     let samus = super::played::samus::seed(wram, content)?;
-    let mut shots = beam::State::reset(enum_map::EnumMap::from_fn(|_| beam::Axes {
+    let mut shots = beam::State::reset(enum_map::EnumMap::from_fn(|_| Pair {
         x: beam::PixelFraction(0),
         y: beam::PixelFraction(0),
     }));
@@ -213,7 +213,7 @@ pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
         }
         *slot = beam::ShotState::Free {
             trail: beam::FrameWord(w(0x0c90)?),
-            retained_fraction: beam::Axes {
+            retained_fraction: Pair {
                 x: beam::PixelFraction(w(0x0b8c)?),
                 y: beam::PixelFraction(w(0x0ba0)?),
             },

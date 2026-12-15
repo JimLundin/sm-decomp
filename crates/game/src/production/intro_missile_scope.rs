@@ -60,7 +60,7 @@ impl w1::World for Terrain<'_> {
         w1::ContactResponse::Passes
     }
 
-    fn contact_point(&mut self, _: w1::ShotSlot, centre: w1::Axes<u16>) -> w1::ContactResponse {
+    fn contact_point(&mut self, _: w1::ShotSlot, centre: types::Pair<u16>) -> w1::ContactResponse {
         self.point_contacts = self.point_contacts.saturating_add(1);
         match self.grid.missile_point(centre) {
             Ok(response) => response,
