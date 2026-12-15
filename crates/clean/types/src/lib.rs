@@ -20,8 +20,6 @@ pub mod save_files;
 pub mod supplies;
 pub mod weapons;
 
-/// Keep a two-case enum's saved representation as a boolean through Serde's
-/// `from = "bool", into = "bool"` adapters.
 #[macro_export]
 macro_rules! stored_choice {
     ($choice:ident, false => $off:ident, true => $on:ident) => {
