@@ -109,7 +109,8 @@ pub(crate) fn room(
         });
     }
     let items = movement::items(word(seed, source::EQUIPPED_ITEMS)?);
-    let inside_contents = return_fetch(record, world)?.filter(|seed| seed.awaiting_actors);
+    let inside_contents =
+        return_fetch(record, world)?.filter(|seed| seed.actors == ReturnActors::Awaited);
     let geometry = match inside_contents {
         Some(_) => movement::level_world(seed, &content.movement, Vec::new())?,
         None => movement::borrowed(seed, seed, &content.movement)?.world,
@@ -205,10 +206,16 @@ pub(crate) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcom
         .collect())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReturnActors {
+    Awaited,
+    Other,
+}
+
 #[derive(Clone)]
 pub(crate) struct ReturnFetch {
     pub(crate) passage: rooms::doors::Passage,
-    awaiting_actors: bool,
+    actors: ReturnActors,
 }
 
 pub(crate) fn return_fetch(
@@ -287,7 +294,11 @@ pub(crate) fn return_fetch(
     };
     Ok(Some(ReturnFetch {
         passage,
-        awaiting_actors,
+        actors: if awaiting_actors {
+            ReturnActors::Awaited
+        } else {
+            ReturnActors::Other
+        },
     }))
 }
 

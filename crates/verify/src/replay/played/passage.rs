@@ -20,9 +20,25 @@ pub(crate) fn passing(wram: &[u8]) -> Result<bool, Outcome> {
     }
 }
 
-pub(crate) fn observation(passing: bool) -> Observation {
+#[derive(Clone, Copy)]
+pub(crate) enum Observed {
+    Passing,
+    Playing,
+}
+
+impl From<bool> for Observed {
+    fn from(passing: bool) -> Self {
+        if passing {
+            Self::Passing
+        } else {
+            Self::Playing
+        }
+    }
+}
+
+pub(crate) fn observation(passing: Observed) -> Observation {
     Observation {
         field: "doors.passing".into(),
-        bytes: Vec::from([u8::from(passing)]),
+        bytes: Vec::from([u8::from(matches!(passing, Observed::Passing))]),
     }
 }

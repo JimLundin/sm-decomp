@@ -1065,7 +1065,7 @@ impl<'a> Run<'a> {
         fields.extend(camera::expected(wram)?);
         let shaft_elevator = shaft_native::in_elevator(frame)?;
         let passing = !shaft_elevator && passage::passing(wram)?;
-        fields.push(passage::observation(passing));
+        fields.push(passage::observation(passing.into()));
         let load = platform::room_load_left(frame.current)?;
         if load.is_none()
             && ((finished && !passing) || frame.witnesses.shaft()?.actors(frame.place))
@@ -1108,10 +1108,9 @@ impl<'a> Run<'a> {
         let load = platform::room_load_left(current)?;
         let mut fields = samus::actual(&state.samus, &self.content.appearance);
         fields.extend(camera::initial(&state.camera));
-        fields.push(passage::observation(matches!(
-            state.passage.doors,
-            Doors::Passing(_)
-        )));
+        fields.push(passage::observation(
+            matches!(state.passage.doors, Doors::Passing(_)).into(),
+        ));
         fields.push(frame::random_observation(state.frame.random));
         if finished(current) {
             fields.extend(colours::observations(
