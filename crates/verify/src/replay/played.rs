@@ -668,7 +668,6 @@ impl<'a> Run<'a> {
             unsupported("live shaft departure needs the retained BG1 and BG2 shadows".into())
         })?;
         let landing = played::landing_site::State::new(area, maps, shadows);
-        let location = (types::Area::Ceres, self.state.passage.station);
         let (locked_hud, hud_content) = self.state.locked_hud(
             &self.played,
             &self.rules,
@@ -690,17 +689,8 @@ impl<'a> Run<'a> {
                 "live shaft departure lost the selected cartridge",
             )
         })?;
-        let platform = self.state.room_video.pending_platform();
-        let video = std::mem::take(&mut self.state.room_video.video);
         let blackout = scene
-            .into_blackout(
-                &self.state,
-                video,
-                live.cartridge,
-                location,
-                platform,
-                locked_hud,
-            )
+            .into_blackout(&mut self.state, live.cartridge, locked_hud)
             .map_err(|fault| {
                 unsupported(format!(
                     "live shaft departure {}",
@@ -983,13 +973,18 @@ impl<'a> Run<'a> {
             game::state::video::Mode7,
         ),
     ) -> Result<Option<ReadyForBlank>, Outcome> {
-        use game::production::blackout::LiveRoom;
+        use game::production::blackout::{LiveRoom, Publication, ReachCut};
         let Frame {
             previous,
             cut,
             passing,
             ..
         } = *frame;
+        let publication = if passing.publishes {
+            Publication::Requested
+        } else {
+            Publication::Held
+        };
         let unsupported = |fault| Outcome::Unsupported {
             cut: None,
             dependency: format!(
@@ -1012,8 +1007,11 @@ impl<'a> Run<'a> {
                     LiveRoom::reached(
                         &mut self.state,
                         reach,
-                        (finished_passes, status_bar_frames),
-                        passing.publishes,
+                        ReachCut {
+                            finished_before_work: finished_passes,
+                            status_bar_before_work: status_bar_frames,
+                            publication,
+                        },
                         held,
                     )
                     .map_err(unsupported)?,
@@ -1032,7 +1030,7 @@ impl<'a> Run<'a> {
                     view,
                 );
                 return scene
-                    .worked(&mut self.state, standing, passing.publishes)
+                    .worked(&mut self.state, standing, publication)
                     .map_err(unsupported);
             }
             (Some(_) | None, None, _) => {}

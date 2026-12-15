@@ -1,17 +1,15 @@
 use super::{
     BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud, OrdinaryHudInputs, Owners,
-    Part, Platform, Reach, Request, RoomPass, RoomWork, ShaftStage, State, Surroundings,
+    Part, Publication, Reach, Request, RoomPass, RoomWork, ShaftStage, State, Surroundings,
     TimerActivity, TimerCentiseconds, WorkPass, picture, save_files,
 };
 use crate::production::played::{self, front_end};
-use crate::state::video::Video;
 use actors::ceres::ElevatorLock;
 use render::light::{Level, ScreenLight};
 use scenes::blackout::{
     BlackoutPicture, BlackoutTimer, FinishedPasses, StatusBarFrames, TimerSprite,
 };
 use types::options::Language;
-use types::{Area, StationId};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LiveRoom {
@@ -23,6 +21,13 @@ pub struct LiveRoom {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReadyForBlank;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReachCut {
+    pub finished_before_work: FinishedPasses,
+    pub status_bar_before_work: StatusBarFrames,
+    pub publication: Publication,
+}
 
 impl LiveRoom {
     #[must_use]
@@ -38,8 +43,7 @@ impl LiveRoom {
     pub fn reached(
         room: &mut played::State,
         reach: ElevatorLock,
-        (before, frames): (FinishedPasses, StatusBarFrames),
-        publishes: bool,
+        cut: ReachCut,
         (ordinary, language): (OrdinaryHudInputs, Language),
     ) -> Result<Self, Fault> {
         let Countdown::Begun(timer) = room.hud.countdown else {
@@ -62,8 +66,8 @@ impl LiveRoom {
                     time,
                 },
                 shaft: ShaftStage::Rotating,
-                finished: before,
-                status_bar_frames: frames,
+                finished: cut.finished_before_work,
+                status_bar_frames: cut.status_bar_before_work,
             },
             standing: None,
             ordinary,
@@ -85,7 +89,7 @@ impl LiveRoom {
         {
             return Err(Fault::State);
         }
-        publish(&mut scene, room, publishes)?;
+        publish(&mut scene, room, cut.publication)?;
         live.scene = scene;
         Ok(live)
     }
@@ -105,7 +109,7 @@ impl LiveRoom {
         &mut self,
         room: &mut played::State,
         standing: super::StandingFrame,
-        publishes: bool,
+        publication: Publication,
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.scene.clone();
         let requests = scenes::blackout::advance(&mut scene, self.begin(room, Reach::NotReached));
@@ -118,24 +122,26 @@ impl LiveRoom {
         ) {
             return Err(Fault::State);
         }
-        publish(&mut scene, room, publishes)?;
+        publish(&mut scene, room, publication)?;
         self.scene = scene;
         self.standing = Some(standing);
-        Ok(self.awaits_blank().then_some(ReadyForBlank))
+        if self.awaits_blank() {
+            Ok(Some(ReadyForBlank))
+        } else {
+            Ok(None)
+        }
     }
 
     pub fn into_blackout(
         self,
-        room: &played::State,
-        video: Box<Video>,
+        room: &mut played::State,
         cartridge: front_end::Cartridge,
-        location: (Area, StationId),
-        platform: Option<Platform>,
         hud: LockedHud,
     ) -> Result<State, TransferFault> {
         if !self.awaits_blank() || self.standing.is_none() {
             return Err(TransferFault::Phase);
         }
+        let location = (room.passage.room.area, room.passage.station);
         let (files, capture) = cartridge
             .into_shaft_save(room, location)
             .map_err(TransferFault::Cartridge)?;
@@ -150,8 +156,8 @@ impl LiveRoom {
                 health: room.health,
                 random: room.frame.random,
             },
-            video,
-            platform,
+            video: std::mem::take(&mut room.room_video.video),
+            platform: room.room_video.pending_platform(),
             hud: Some(hud),
         })
     }
@@ -194,9 +200,9 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
 fn publish(
     scene: &mut BlackoutState,
     room: &mut played::State,
-    publishes: bool,
+    publication: Publication,
 ) -> Result<(), Fault> {
-    if publishes {
+    if publication.requested() {
         let colours = picture::colours(&room.room_video.video.memory.cgram)?;
         scenes::blackout::advance(scene, Part::Published(Box::new(colours)));
         if !matches!(scene.pass, WorkPass::Finished)
@@ -205,14 +211,14 @@ fn publish(
             return Err(Fault::Picture);
         }
     }
-    if scene.finished.0 != room.frame.finished_frames
-        || scene.status_bar_frames.0 != room.frame.count.0
+    if (scene.finished.0, scene.status_bar_frames.0)
+        != (room.frame.finished_frames, room.frame.count.0)
     {
         return Err(Fault::State);
     }
     let video = &mut room.room_video.video;
     crate::exact::light::write(&mut video.batch.registers, scene.light);
-    if publishes {
+    if publication.requested() {
         crate::exact::light::write(&mut video.committed, scene.published.light);
     }
     Ok(())

@@ -110,8 +110,8 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
     state.owners.run.profile.energy.count = 42;
     state.owners.health.energy.whole = types::WholeEnergy::new(24).unwrap();
     let new = Cut {
-        work: Work::Fresh { reached: false },
-        publish: false,
+        work: Work::Fresh(ElevatorArrival::Continuing),
+        publication: Publication::Held,
         standing: None,
     };
     for cut in [
@@ -125,7 +125,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         },
         new,
         Cut {
-            publish: true,
+            publication: Publication::Requested,
             ..new
         },
     ] {
@@ -151,7 +151,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
             .advance(
                 Cut {
                     work: Work::Interrupted,
-                    publish: true,
+                    publication: Publication::Requested,
                     standing: None,
                 },
                 &content
@@ -186,17 +186,17 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
     }
     state.owners.scene = blank;
     assert_restores(&state.owners);
-    for (work, publish) in [
-        (Work::VerticalEnded, false),
-        (Work::SaveCompleted, false),
-        (Work::Interrupted, true),
-        (Work::Fresh { reached: false }, false),
+    for (work, publication) in [
+        (Work::VerticalEnded, Publication::Held),
+        (Work::SaveCompleted, Publication::Held),
+        (Work::Interrupted, Publication::Requested),
+        (Work::Fresh(ElevatorArrival::Continuing), Publication::Held),
     ] {
         state
             .advance(
                 Cut {
                     work,
-                    publish,
+                    publication,
                     standing: None,
                 },
                 &content,
@@ -340,8 +340,8 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     let prepared = state
         .advance(
             Cut {
-                work: Work::Fresh { reached: false },
-                publish: false,
+                work: Work::Fresh(ElevatorArrival::Continuing),
+                publication: Publication::Held,
                 standing: Some(standing_frame()),
             },
             &content,
@@ -361,7 +361,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
 
     let suspended = Cut {
         work: Work::Interrupted,
-        publish: false,
+        publication: Publication::Held,
         standing: None,
     };
     let held = state.advance(suspended, &content).unwrap();
@@ -374,7 +374,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     let published = state
         .advance(
             Cut {
-                publish: true,
+                publication: Publication::Requested,
                 ..suspended
             },
             &content,
@@ -422,8 +422,8 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
     ] {
         let result = state.advance(
             Cut {
-                work: Work::Fresh { reached: false },
-                publish: true,
+                work: Work::Fresh(ElevatorArrival::Continuing),
+                publication: Publication::Requested,
                 standing: Some(standing),
             },
             &content,
