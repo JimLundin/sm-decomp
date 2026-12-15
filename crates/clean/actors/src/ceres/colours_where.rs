@@ -5,7 +5,7 @@ use crate::ceres::flyby::GetawayView;
 use crate::ceres::placing::CeresOwners;
 use crate::ceres::ridley::RidleyRun;
 use crate::ceres::waking::{BodyColours, EyeColours, RidleyContent};
-use crate::population::exchange::ColourRun;
+use crate::colour::ColourRun;
 
 impl RidleyRun {
     #[must_use]
