@@ -357,6 +357,8 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         &previous,
         named("intro-rooms/fight-first-turn"),
     );
+    let actors = run.content.actors.as_ref().unwrap();
+    let art = actors.discovery.as_ref().unwrap();
     let mut began = previous.clone();
     let mut controller = super::Controller::seeded(&previous.wram).unwrap();
     let mut witness = discovery::PlayedWitness::default();
@@ -403,6 +405,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
                 },
                 discovery::WitnessFrame {
                     state: discovery.encounter(),
+                    scene: art,
                     publication,
                     cut,
                 },

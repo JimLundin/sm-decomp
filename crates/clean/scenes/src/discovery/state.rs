@@ -1,6 +1,7 @@
 use core::num;
 use serde::{Deserialize, Serialize};
 
+use types::program::Cursor;
 use types::{Fixed, Pair, Parts};
 const SUBPIXELS_PER_EIGHTH: i32 = 8_192;
 
@@ -81,7 +82,7 @@ impl Speed {
 pub enum Egg {
     Absent,
     Waiting,
-    Hatching { age: u16 },
+    Hatching { age: u16, show: Cursor },
     Spent,
 }
 
@@ -102,7 +103,7 @@ pub enum BabyMotion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Pulse {
     Unseen,
-    Age(u16),
+    Showing(Cursor),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,7 +126,7 @@ pub struct FlyingFragment {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DropletStage {
     Falling { steps: u16 },
-    Splashing { age: u16 },
+    Splashing { show: Cursor },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

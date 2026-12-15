@@ -147,6 +147,7 @@ impl Played {
         &mut self,
         records: NativeCut<'_>,
         state: Option<&DiscoveryState>,
+        scene: Option<&Discovery>,
         end: CutEnd,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let NativeCut { previous, current } = records;
@@ -166,10 +167,10 @@ impl Played {
         if matches!(end, CutEnd::Unfinished) {
             return Ok((Vec::new(), Vec::new()));
         }
-        let Some(state) = state else {
-            return Ok((expected, observations::state(&DiscoveryState::dormant())));
-        };
-        Ok((expected, observations::state(state)))
+        let dormant = DiscoveryState::dormant();
+        let actual = observations::state(state.unwrap_or(&dormant), scene.map(Discovery::scene))
+            .ok_or_else(|| data_failure(None, "played discovery picture position"))?;
+        Ok((expected, actual))
     }
 }
 
@@ -180,14 +181,19 @@ pub(crate) fn actual(
     let OwnedState::Discovery(state) = prod.state() else {
         return Err(data_failure(None, "discovery owned state"));
     };
-    actual_fields(state, output)
+    let ProductionContent::Discovery(scene) = prod.content() else {
+        return Err(data_failure(None, "discovery content"));
+    };
+    actual_fields(state, scene, output)
 }
 
 fn actual_fields(
     state: &DiscoveryState,
+    scene: &Discovery,
     output: Option<&Publication>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = observations::state(state);
+    let mut fields = observations::state(state, Some(scene.scene()))
+        .ok_or_else(|| data_failure(None, "discovery picture position"))?;
     let sounds = output
         .into_iter()
         .flat_map(|o| &o.sounds)
@@ -215,6 +221,7 @@ fn actual_fields(
 #[derive(Clone, Copy)]
 pub(crate) struct WitnessFrame<'a> {
     pub state: &'a DiscoveryState,
+    pub scene: &'a Discovery,
     pub publication: Option<&'a Publication>,
     pub cut: u64,
 }
@@ -233,6 +240,7 @@ impl PlayedWitness {
     ) -> Result<(), Outcome> {
         let WitnessFrame {
             state,
+            scene,
             publication,
             cut,
         } = frame;
@@ -245,7 +253,7 @@ impl PlayedWitness {
             .0
             .at(records.previous, records.current)
             .ok_or_else(|| data_failure(Some(cut), "native discovery cut"))?;
-        let actual = actual_fields(state, publication)?;
+        let actual = actual_fields(state, scene, publication)?;
         super::compared(cut, &expected.fields, &actual)
     }
 }

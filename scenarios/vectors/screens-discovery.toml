@@ -29,7 +29,8 @@ spent = "EmptyShell"
 hatch = [["Shake", 2], ["Crack", 3], ["Open", 2]]
 burst_at = 2
 rise_at = 2
-baby = [["Small", 2], ["Tall", 1], ["Wide", 2]]
+# Invented drawings with the four ten-frame holds witnessed for R-pulse.
+baby = [["Small", 10], ["Tall", 10], ["Wide", 10], ["Tall", 10]]
 fragment = [
   [800, 1338, -2, [-2, 8]],
   [808, 1232, 2, [3]],
@@ -187,14 +188,14 @@ after = { baby_age = 0, baby = "Small" }
 id = "C-pulse-advance"
 source = "constructed"
 entries = ["BabyPulses"]
-before = { phase = "closed", baby_phase = "inside", baby_age = 1 }
-after = { baby_age = 2, baby = "Tall" }
+before = { phase = "closed", baby_phase = "inside", baby_age = 9 }
+after = { baby_age = 10, baby = "Tall" }
 
 [[vector]]
 id = "C-pulse-loop"
 source = "constructed"
 entries = ["BabyPulses"]
-before = { phase = "closed", baby_phase = "inside", baby_age = 4 }
+before = { phase = "closed", baby_phase = "inside", baby_age = 39 }
 after = { baby_age = 0, baby = "Small" }
 
 [[vector]]
@@ -238,8 +239,8 @@ after = { phase = "spent", egg = "EmptyShell", cue = true, x = 802, y = 1013, dr
 id = "C-spent"
 source = "constructed"
 entries = ["PageThreeApproaches", "BabyPulses"]
-before = { phase = "spent", egg = "EmptyShell", baby_phase = "following", baby_age = 1 }
-after = { phase = "spent", egg = "EmptyShell", baby = "Tall", baby_age = 2, cue = false }
+before = { phase = "spent", egg = "EmptyShell", baby_phase = "following", baby_age = 9 }
+after = { phase = "spent", egg = "EmptyShell", baby = "Tall", baby_age = 10, cue = false }
 
 [[vector]]
 id = "C-hide"

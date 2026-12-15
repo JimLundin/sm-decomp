@@ -27,7 +27,8 @@ The intro graphics are the tiles at `$95:E4C2`, installed by the intro setup at
 The level data at `$8C:C083..C382` and its collision import belong to the demo room.
 Discovery's art, placed picture references, holds and trajectories should have their own
 typed asset record. The importer resolves the shipped shell's closed and spent pictures,
-unrolls the finite egg animation, and places both scatter and release markers at age 252.
+emits the hatch and splash as finite picture programs and the baby pulse as a loop, and
+places both scatter and release markers at age 252.
 The sum of the finite holds is 632 finished frames. The recurring spent-shell hold does not
 change its picture. The shell sound maps to sound library 2 offer 11, and the cry maps to
 library 3 offer 35. In both cases the source sets the maximum queue size to six.

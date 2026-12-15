@@ -1,7 +1,9 @@
+use crate::clip;
 use crate::discovery::state::{DropletStage, Droplets, PieceId, RoomPoint, SlimeDroplet};
 use types::Pair;
+use types::program::Cursor;
 
-use crate::discovery::scene::{Animation, DropletContent};
+use crate::discovery::scene::{DiscoveryScene, DropletContent};
 
 #[must_use]
 pub fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
@@ -12,21 +14,11 @@ pub fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
     }))
 }
 
-pub fn fall(droplets: &mut Droplets, cohort: &[DropletContent], splash: &Animation, floor_y: i32) {
+pub fn fall(droplets: &mut Droplets, scene: &DiscoveryScene, floor_y: i32) {
     droplets.update(|droplet| match droplet.stage {
-        DropletStage::Falling { steps } => {
-            let content = cohort.get(usize::from(droplet.identity.0))?;
-            Some(flown(droplet, steps, content, floor_y))
-        }
-        DropletStage::Splashing { age } => {
-            let age = age.saturating_add(1);
-            if !splash.holds(age) {
-                return None;
-            }
-            Some(SlimeDroplet {
-                stage: DropletStage::Splashing { age },
-                ..droplet
-            })
+        DropletStage::Falling { steps } => flown(droplet, steps, scene, floor_y),
+        DropletStage::Splashing { show } => {
+            clip::stepped(show, &scene.splash).map(|show| splashed(droplet, show))
         }
     });
 }
@@ -34,23 +26,30 @@ pub fn fall(droplets: &mut Droplets, cohort: &[DropletContent], splash: &Animati
 fn flown(
     droplet: SlimeDroplet,
     steps: u16,
-    content: &DropletContent,
+    scene: &DiscoveryScene,
     floor_y: i32,
-) -> SlimeDroplet {
+) -> Option<SlimeDroplet> {
+    let content = scene.droplets.get(usize::from(droplet.identity.0))?;
     let place = Pair {
         x: droplet.place.x.moved(content.drift),
         y: droplet.place.y.moved(content.track.at_or_last(steps)),
     };
-    let stage = if place.y.whole() < floor_y {
-        DropletStage::Falling {
-            steps: steps.saturating_add(1),
-        }
+    let droplet = SlimeDroplet { place, ..droplet };
+    if place.y.whole() < floor_y {
+        Some(SlimeDroplet {
+            stage: DropletStage::Falling {
+                steps: steps.saturating_add(1),
+            },
+            ..droplet
+        })
     } else {
-        DropletStage::Splashing { age: 0 }
-    };
+        clip::begun(&scene.splash).map(|show| splashed(droplet, show))
+    }
+}
+
+const fn splashed(droplet: SlimeDroplet, show: Cursor) -> SlimeDroplet {
     SlimeDroplet {
-        place,
-        stage,
+        stage: DropletStage::Splashing { show },
         ..droplet
     }
 }

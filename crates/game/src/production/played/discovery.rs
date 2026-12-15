@@ -3,16 +3,13 @@ use actors::actor::Participation;
 use core::convert::Infallible;
 use data::assets::discovery as assets;
 use data::spritemap::Spritemap;
-use scenes::discovery::scene::{
-    Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
-    ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
-};
+use scenes::discovery::scene::{DiscoveryScene, SoundOffer};
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
 use scenes::discovery::{
     DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup, Publication as Pictures,
 };
-use types::{Pair, QueueAllowance};
+use types::Pair;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Discovery {
@@ -22,84 +19,19 @@ pub struct Discovery {
 
 impl Discovery {
     pub fn new(scene: assets::Scene) -> Result<Self, &'static str> {
-        let sprite = |picture| {
-            scene
-                .drawings
-                .get(usize::from(picture))
-                .ok_or("discovery picture")?;
-            Ok(SpriteRef {
-                drawing: DrawingRef(picture),
-                palette: PaletteRef(u16::from(scene.palette)),
-            })
-        };
-        let shown = |frame: assets::Frame| -> Result<_, &'static str> {
-            Ok(Shown {
-                sprite: sprite(frame.picture)?,
-                hold: frame.hold,
-            })
-        };
-        let animation = |clip: assets::Clip| -> Result<_, &'static str> {
-            Ok(Animation::new(
-                shown(clip.first)?,
-                clip.rest.into_iter().map(shown).collect::<Result<_, _>>()?,
-            ))
-        };
-        let flight = |flight: assets::Flight| -> Result<_, &'static str> {
-            Ok((
-                sprite(flight.picture)?,
-                flight.drift,
-                Track::new(flight.path).ok_or("discovery motion")?,
-            ))
-        };
-        let fragments = scene
-            .fragments
-            .into_iter()
-            .map(|(anchor, f)| {
-                let (sprite, drift, track) = flight(f)?;
-                Ok(FragmentContent {
-                    sprite,
-                    anchor,
-                    drift,
-                    track,
-                })
-            })
-            .collect::<Result<_, &'static str>>()?;
-        let droplets = scene
-            .drops
-            .into_iter()
-            .map(|f| {
-                let (sprite, drift, track) = flight(f)?;
-                Ok(DropletContent {
-                    sprite,
-                    drift,
-                    track,
-                })
-            })
-            .collect::<Result<_, &'static str>>()?;
-        let offer = |library, code| SoundOffer {
-            sound: SoundRef(u16::from_be_bytes([library, code])),
-            allowance: QueueAllowance(6),
-        };
-        let content = DiscoveryScene {
-            home: scene.home,
-            shell: ShellPictures {
-                closed: sprite(scene.closed)?,
-                hatch: animation(scene.hatch)?,
-                spent: sprite(scene.spent)?,
-                scatter_at: scene.release_at,
-                release_at: scene.release_at,
-            },
-            baby: animation(scene.pulse)?,
-            fragments,
-            droplets,
-            splash: animation(scene.splash)?,
-            hatch_sound: offer(2, scene.hatch_sound),
-            cry_sound: offer(3, scene.cry),
-        };
+        scene
+            .pictures_resolve()
+            .then_some(())
+            .ok_or("discovery picture")?;
         Ok(Self {
-            encounter: Encounter::new(content),
+            encounter: Encounter::new(scene.content),
             maps: scene.drawings,
         })
+    }
+
+    #[must_use]
+    pub const fn scene(&self) -> &DiscoveryScene {
+        &self.encounter.scene
     }
 
     pub fn turn<E>(
