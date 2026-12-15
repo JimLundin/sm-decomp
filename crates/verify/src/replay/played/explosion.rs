@@ -104,7 +104,11 @@ fn through(
             }
             Some(_) => Input::Scene(timing.clone()),
             None => Input::Shaft {
-                work: crate::replay::blackout::work(&previous, &current, false)?,
+                work: crate::replay::blackout::work(
+                    &previous,
+                    &current,
+                    crate::replay::blackout::Elevator::Continuing,
+                )?,
                 station: timing.clone(),
             },
         };
