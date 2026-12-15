@@ -94,12 +94,46 @@ impl<T> WramTape<T> {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Suit {
+    Equipped,
+    Unworn,
+}
+
+impl From<bool> for Suit {
+    fn from(equipped: bool) -> Self {
+        if equipped {
+            Self::Equipped
+        } else {
+            Self::Unworn
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Clock {
+    Stopped,
+    Advancing,
+}
+
+impl From<bool> for Clock {
+    fn from(stopped: bool) -> Self {
+        if stopped {
+            Self::Stopped
+        } else {
+            Self::Advancing
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct ContextAtCut {
     end_cut: u64,
-    gravity_suit: bool,
-    varia_suit: bool,
-    time_stopped: bool,
+    gravity_suit: Suit,
+    varia_suit: Suit,
+    time_stopped: Clock,
     protection_ticks_after_status: u8,
 }
 
@@ -134,6 +168,16 @@ pub(super) struct Inputs {
     frames: Vec<Frame>,
 }
 
+fn ingress(offer: &OfferAtCut) -> Result<Impact, Outcome> {
+    let ProtectionAccess::ReadCurrent = offer.actor_protection_access;
+    let Some(Delivery { damage_whole }) = &offer.delivery else {
+        return Ok(Impact::Absent);
+    };
+    let worth = WholeEnergy::new(*damage_whole)
+        .ok_or_else(|| data_failure(Some(offer.end_cut), "Health tail delivery"))?;
+    Ok(Impact::EligibleHit { worth })
+}
+
 impl Inputs {
     fn load(
         packet: &HealthPacket,
@@ -160,28 +204,28 @@ impl Inputs {
         {
             return Err(data_failure(None, "Health tail causal ingress schedule"));
         }
-        let hud = hud_inputs::load(&packet.hud_operands, native, window, &wram_pin, origin_wram)?;
+        let hud = hud_inputs::load(
+            &packet.hud_operands,
+            native,
+            window,
+            hud_inputs::Origin {
+                pin: &wram_pin,
+                wram: origin_wram,
+            },
+        )?;
         let frames = contexts_at_cut
             .into_iter()
             .zip(offers_at_cut)
             .zip(hud)
             .zip(0..)
             .map(|(((context, offer), hud), played)| {
-                let ProtectionAccess::ReadCurrent = offer.actor_protection_access;
-                let tail = match offer.delivery {
-                    None => Impact::Absent,
-                    Some(Delivery { damage_whole }) => Impact::EligibleHit {
-                        worth: WholeEnergy::new(damage_whole).ok_or_else(|| {
-                            data_failure(Some(offer.end_cut), "Health tail delivery")
-                        })?,
-                    },
-                };
+                let tail = ingress(&offer)?;
                 Ok(Frame {
                     played,
                     context: Context {
-                        time_stopped: context.time_stopped,
-                        varia: context.varia_suit,
-                        gravity: context.gravity_suit,
+                        time_stopped: context.time_stopped == Clock::Stopped,
+                        varia: context.varia_suit == Suit::Equipped,
+                        gravity: context.gravity_suit == Suit::Equipped,
                     },
                     tail,
                     hud,
