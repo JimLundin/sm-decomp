@@ -3302,11 +3302,11 @@ world-blocks' `StandIns` answers the cell `(x, y)` a stand-in stands for, always
 
 **What game replaces.** production/world.rs: `MovementWorld::meets` (a `BodySpan` of one cell,
 way `Right`), `Asking` with its `unanswered` record and `Unanswered`; the after-step raising in
-played/samus.rs (both steps of the frame, ~217 and ~256), played/intro_rooms.rs (~468) and
-`connected.rs` (~239). The other `types::World` adapters: played/ceres_doors.rs' `WithDoors`
+played/samus.rs (both steps of the frame, ~217 and ~256) and played/intro_rooms.rs (~468).
+The other `types::World` adapters: played/ceres_doors.rs' `WithDoors`
 (~118-137) and verify's replay/native_search.rs `Guard` (~164-177). Since #1458 game asks
 world-blocks' room through `types::World` and keeps no span answer or row check of its own. With the
-row check (`PastTheRow`, read by the intro's first turn, `connected.rs` and native search) gone, the
+row check (`PastTheRow`, read by the intro's first turn and native search) gone, the
 intro's indexed first turns, the connected and native-search witnesses and the played run
 any-power-on hold as before: no held frame asked about a cell past a row's end.
 

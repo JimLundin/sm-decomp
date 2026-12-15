@@ -821,8 +821,8 @@ authored vectors read and which refused a door mark past the list where `meets` 
 `Terrain` added three reasons of its own: `PastTheCells` (the count past `w × h`, the spec's
 outside), `PastTheSpan` (a question past the span's last cell, which her motion never asks: player's
 `collide.rs` reads exactly the span's length) and `PastTheRow`. `PastTheRow` is game's coordinate
-check through `within_rows`, read by the intro (`intro_rooms.rs`, its first turn), `connected.rs`
-and verify's `native_search.rs`; the intro's `OutsideRoom` comes from the room's outside or from
+check through `within_rows`, read by the intro (`intro_rooms.rs`, its first turn) and verify's
+`native_search.rs`; the intro's `OutsideRoom` comes from the room's outside or from
 that check, and verify's `movement.rs` maps all three reasons to `Outside`. The original has no such
 check (`PastTheEdges`' sources above: the loops end on the span's count alone, and the width is read
 only as the multiplier and the down stride), so it was production's held boundary
