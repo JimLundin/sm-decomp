@@ -18,7 +18,9 @@ pub fn turn(song: &mut SongState, content: &[TrackContent]) {
     if restarts {
         restart(tracks, content, mix);
     }
-    tracks.iter_mut().for_each(advance_ramp);
+    for track in tracks.iter_mut() {
+        advance_ramp(track);
+    }
 }
 fn restart(tracks: &mut [TrackState], content: &[TrackContent], mix: &mut SongMix) {
     for (track, graph) in tracks.iter_mut().zip(content) {

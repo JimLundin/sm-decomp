@@ -119,16 +119,20 @@ impl RumbleSender {
         if turn.held {
             self.permission = Sounds::Disabled;
         }
-        let rumble = turn.rumble.then(|| Offer {
-            cue: CueId::ShaftExplosion,
-            allowance: RUMBLE_ALLOWANCE,
-            permission: OfferCurrent {
-                sounds: self.permission,
-                demo: DemoPlayback::Inactive,
-                power_bomb: ExplosionSuppression::Inactive,
-            }
-            .permission(),
-        });
+        let rumble = if turn.rumble {
+            Some(Offer {
+                cue: CueId::ShaftExplosion,
+                allowance: RUMBLE_ALLOWANCE,
+                permission: OfferCurrent {
+                    sounds: self.permission,
+                    demo: DemoPlayback::Inactive,
+                    power_bomb: ExplosionSuppression::Inactive,
+                }
+                .permission(),
+            })
+        } else {
+            None
+        };
         if let Some(rumble) = rumble {
             offer(&mut self.sender.queue, rumble);
         }
@@ -169,17 +173,19 @@ pub fn serve(sender: &mut SenderState, line: &mut Request, reply: Request) {
             }
         }
         SenderProgress::ResetDelay(turns) => {
-            sender.progress =
-                count_down(turns).map_or(SenderProgress::Ready, SenderProgress::ResetDelay);
+            if let Some(left) = count_down(turns) {
+                sender.progress = SenderProgress::ResetDelay(left);
+            } else {
+                sender.progress = SenderProgress::Ready;
+            }
         }
     }
 }
 fn deliver(sender: &mut SenderState, line: &mut Request) {
-    sender.progress = sender
-        .queue
-        .pop_oldest()
-        .map_or(SenderProgress::Ready, |cue| {
-            *line = Request::Cue(cue);
-            SenderProgress::AwaitCue(cue)
-        });
+    if let Some(cue) = sender.queue.pop_oldest() {
+        *line = Request::Cue(cue);
+        sender.progress = SenderProgress::AwaitCue(cue);
+    } else {
+        sender.progress = SenderProgress::Ready;
+    }
 }
