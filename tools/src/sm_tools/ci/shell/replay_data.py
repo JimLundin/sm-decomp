@@ -408,8 +408,8 @@ def check_cache(cache: str | None, root: Path) -> int:
     return check((root / cache).parent)
 
 
-def installed() -> Path:
-    chosen = os.environ.get("SM_REPLAY_DATA")
+def installed(*, environment: Mapping[str, str] = os.environ) -> Path:
+    chosen = environment.get("SM_REPLAY_DATA")
     return Path(chosen) if chosen else scratch() / "collab/replay-data/current"
 
 
@@ -430,17 +430,22 @@ def supplied(
     pins: Pins = PINS,
     *,
     destination: Path | None = None,
+    environment: Mapping[str, str] = os.environ,
+    verify: bool = False,
 ) -> int:
-    chosen = destination or installed()
+    chosen = destination or installed(environment=environment)
     with held_installation(chosen) as leased:
         if leased is None:
             _ = sys.stdout.write(f"{no_rom(str(chosen))}\n")
+            return 3
+        if verify and (refusal := verified_inputs(leased, pins)):
+            _ = sys.stderr.write(f"{refusal}\n")
             return 3
         with TemporaryDirectory(prefix="receipts.") as receipts:
             found = witnessed(Path(receipts), pins, destination=leased)
             match found:
                 case Ok(values):
-                    return command(FrozenOrderedDict.of(os.environ) | values)
+                    return command(FrozenOrderedDict.of(environment) | values)
                 case _:
                     _ = sys.stdout.write(f"{found.error}\n")
                     return 3

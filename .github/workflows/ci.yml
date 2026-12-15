@@ -72,17 +72,6 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@${{ env.NEXTEST }}
-      - name: Find the units without a recorded pass
-        if: github.event_name != 'schedule' && !inputs.nightly
-        id: verify
-        run: uv run --project tools --locked ci-steps verify
-      - uses: ./.github/actions/cargo-restore
-        with:
-          cache: checks
-      - if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }}
       - name: Fetch the encrypted ROM
         uses: actions/checkout@v7
         with:
@@ -96,6 +85,17 @@ jobs:
         env:
           SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
         run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
+      - name: Find the units without a recorded pass
+        if: github.event_name != 'schedule' && !inputs.nightly
+        id: verify
+        run: uv run --project tools --locked ci-steps verify
+      - uses: ./.github/actions/cargo-restore
+        with:
+          cache: checks
+      - if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }}
       - if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
         uses: ./.github/actions/scc
       - name: Run and verify the configured checks
@@ -147,7 +147,7 @@ jobs:
           tool: cargo-nextest@${{ env.NEXTEST }},cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }},sccache@${{ env.SCCACHE }}
       - uses: ./.github/actions/scc
       - name: Run the configured source checks with private temporary notes
-        run: uv run --project tools --locked ci-steps checks --isolated
+        run: uv run --project tools --locked ci-steps checks --isolated --source-only
       - name: Summarize fork source checks
         run: printf '%s\n' 'Fork source checks passed. Trusted landing runs the private fixture checks.' >>"$GITHUB_STEP_SUMMARY"
 

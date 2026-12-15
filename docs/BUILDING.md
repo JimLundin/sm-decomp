@@ -36,7 +36,10 @@ the planted faults' manifest, the adjusted vectors, and engine size. Run the sha
 comment check directly with `uv run --locked --project tools rust-comments`.
 
 Librarian keys each unit on the files it reads, the standards, and the tools, and shares its
-passes through Git notes. `ci-steps checks` runs units without a pass, pushes their passes to
+passes through Git notes. Rust test keys also cover the installed ROM, checkout lock,
+record cache, and native input trees. Install the replay data before running the Rust part
+or checking recorded passes. The wrappers hold the installed generation through the run
+and verification. `ci-steps checks` runs units without a pass, pushes their passes to
 origin, and verifies the configured units. On GitHub HTTPS remotes the runner authenticates with
 `GH_TOKEN` or `GITHUB_TOKEN`. The local `ci-steps` wrapper can obtain the token from
 `gh auth token`.
@@ -61,7 +64,8 @@ uv run --locked --project tools ci-steps duplication origin/main
 ```
 
 Fork pull requests run source checks with read-only repository access and private temporary
-notes. Their fixture acceptance requires a trusted landing run.
+notes. They omit the Rust test check, which requires private inputs. Their fixture
+acceptance requires a trusted landing run.
 
 The application currently refuses power-on with an explicit missing-production-owner result.
 Building it does not imply playable boot or whole-movie support. Use indexed scoped cases to

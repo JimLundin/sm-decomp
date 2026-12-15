@@ -114,6 +114,8 @@ def test_verify_does_not_publish_a_missing_count_for_truncated_results(
 ) -> None:
     initialized = run("git", "init", "-q", cwd=str(tmp_path))
     assert initialized.returncode == 0, initialized.stderr
+    install = tmp_path / "installed"
+    pins = toy_install(install)
     report = tmp_path / "output"
     first, *_ = PASSED
     invoked = tmp_path / "invoked"
@@ -129,9 +131,10 @@ touch '{invoked}'
     fake_uv.chmod(0o755)
     done = command(
         tmp_path,
-        "steps.verify()",
+        f"steps.verify(pins={pins!r})",
         FrozenOrderedDict.of({
             "GITHUB_OUTPUT": str(report),
+            "SM_REPLAY_DATA": str(install),
             "STANDARDS": "/s",
             "GH_TOKEN": "fixture",
             "PATH": pathsep.join((str(tmp_path), environ.get("PATH", ""))),
@@ -139,6 +142,31 @@ touch '{invoked}'
     )
     assert done.returncode == 2, done.stderr
     assert invoked.exists()
+    assert not report.exists()
+
+
+def test_verify_refuses_damaged_fixtures_before_consulting_passes(
+    tmp_path: Path,
+) -> None:
+    initialized = run("git", "init", "-q", cwd=str(tmp_path))
+    assert initialized.returncode == 0, initialized.stderr
+    install = tmp_path / "installed"
+    pins = toy_install(install)
+    _ = (install / "native/example").write_text("changed", encoding="utf-8")
+    invoked = tmp_path / "invoked"
+    write_executable(tmp_path / "uv", f"#!/bin/sh\ntouch '{invoked}'\n")
+    report = tmp_path / "output"
+    done = command(
+        tmp_path,
+        f"steps.verify(pins={pins!r})",
+        FrozenOrderedDict.of({
+            **required_environment(tmp_path, install),
+            "GITHUB_OUTPUT": str(report),
+            "GH_TOKEN": "fixture",
+        }),
+    )
+    assert done.returncode == 3
+    assert not invoked.exists()
     assert not report.exists()
 
 
@@ -367,3 +395,124 @@ def test_gh_artifact_refuses_an_invalid_branch() -> None:
 def test_gh_cache_refuses_an_invalid_id() -> None:
     with pytest.raises(SystemExit):
         _ = caches(b'[{"id":"4","key":"new","createdAt":"2026-12-06"}]')
+
+
+def fixture_checkout(root: Path) -> None:
+    initialized = run("git", "init", "-q", cwd=str(root))
+    assert initialized.returncode == 0, initialized.stderr
+    _ = (root / "checks.toml").write_text(
+        """[[part]]
+language = "rust"
+path = "."
+checks = ["lint", "test"]
+test-files = ["SM_ROM"]
+[[part]]
+language = "python"
+path = "tools"
+checks = ["lint", "test"]
+""",
+        encoding="utf-8",
+    )
+    added = run("git", "add", "checks.toml", cwd=str(root))
+    assert added.returncode == 0, added.stderr
+    committed = run(
+        "git",
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@invalid",
+        "commit",
+        "-qm",
+        "fixture",
+        cwd=str(root),
+    )
+    assert committed.returncode == 0, committed.stderr
+
+
+def fake_fixture_checker(root: Path, install: Path) -> None:
+    records = root / "verified.jsonl"
+    _ = records.write_text("\n".join(PASSED) + "\n", encoding="utf-8")
+    write_executable(
+        root / "uv",
+        f"""#!/bin/sh
+set -eu
+test "$SM_ROM" = '{install / "sm.smc"}'
+test "$SM_CACHE" = '{install / "cache"}'
+test "$SM_LOCK" = "$PWD/scenarios/locks/lsnes.toml"
+test -z "${{SM_PLAYED+x}}"
+test -z "${{SM_SEARCH_EXPECT_FAULT+x}}"
+if flock -n -x '{install.parent / ".replay-data.lock"}' true; then
+    exit 86
+fi
+printf '%s\n' "${{11}}" >> '{root / "actions"}'
+if [ "${{11}}" = verify ]; then
+    cat '{records}'
+fi
+""",
+    )
+
+
+@pytest.mark.parametrize("isolated", FrozenList((False, True)))
+def test_trusted_checks_run_and_verify_with_one_fixture_lease(
+    tmp_path: Path,
+    *,
+    isolated: bool,
+) -> None:
+    fixture_checkout(tmp_path)
+    install = tmp_path / "installed"
+    pins = toy_install(install)
+    fake_fixture_checker(tmp_path, install)
+    entry = "isolated_checks" if isolated else "checks"
+    done = command(
+        tmp_path,
+        f"steps.{entry}('/s', pins={pins!r})",
+        FrozenOrderedDict.of({
+            **required_environment(tmp_path, install),
+            "GH_TOKEN": "fixture",
+            "SM_PLAYED": "diagnostic",
+            "SM_SEARCH_EXPECT_FAULT": "diagnostic",
+        }),
+    )
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / "actions").read_text(encoding="utf-8") == "run\nverify\n"
+
+
+def test_fork_source_excludes_only_the_private_rust_tests(
+    tmp_path: Path,
+) -> None:
+    fixture_checkout(tmp_path)
+    records = tmp_path / "verified.jsonl"
+    _ = records.write_text("\n".join(PASSED) + "\n", encoding="utf-8")
+    write_executable(
+        tmp_path / "uv",
+        f"""#!{executable}
+from pathlib import Path
+from sys import argv
+from os import environ
+from tomllib import loads
+config = loads(Path("checks.toml").read_text())
+rust, python = config["part"]
+assert rust["checks"] == ["lint"]
+assert python["checks"] == ["lint", "test"]
+assert "GH_TOKEN" not in environ and "GITHUB_TOKEN" not in environ
+assert "SM_REPLAY_DATA" not in environ
+assert "SM_ROM" not in environ and "SM_ROM_KEY" not in environ
+if argv[11] == "verify":
+    print(Path({str(records)!r}).read_text(), end="")
+""",
+    )
+    done = command(
+        tmp_path,
+        "steps.configured_step('checks', ('/s', '--isolated', '--source-only'))",
+        FrozenOrderedDict.of({
+            **required_environment(tmp_path, tmp_path / "missing"),
+            "GH_TOKEN": "fixture",
+            "GITHUB_TOKEN": "fixture",
+            "SM_ROM": "private-path",
+            "SM_ROM_KEY": "fixture-key",
+        }),
+    )
+    assert done.returncode == 0, done.stderr
+    assert 'checks = ["lint", "test"]' in (tmp_path / "checks.toml").read_text(
+        encoding="utf-8"
+    )
