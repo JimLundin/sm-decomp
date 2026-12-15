@@ -23,14 +23,20 @@ pub(super) fn slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
 }
 
 pub(super) fn decode(wram: &[u8]) -> Result<Vec<Vent>, Outcome> {
-    decode_vents(wram, false)
+    decode_vents(wram, Place::Ceres)
 }
 
 pub(super) fn decode_shaft(wram: &[u8]) -> Result<Vec<Vent>, Outcome> {
-    decode_vents(wram, true)
+    decode_vents(wram, Place::TurningShaft)
 }
 
-fn decode_vents(wram: &[u8], mounted: bool) -> Result<Vec<Vent>, Outcome> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    Ceres,
+    TurningShaft,
+}
+
+fn decode_vents(wram: &[u8], place: Place) -> Result<Vec<Vent>, Outcome> {
     let mut vents = Vec::new();
     let bad = || data_failure(None, "steam vent encoding");
     for slot in slots(wram)? {
@@ -45,8 +51,8 @@ fn decode_vents(wram: &[u8], mounted: bool) -> Result<Vec<Vent>, Outcome> {
             1 => (VentFacing::Left, 0xf081, 0xf188),
             2 => (VentFacing::Down, 0xf0b5, 0xf1ce),
             3 => (VentFacing::Right, 0xf0e9, 0xf214),
-            4 if mounted => (VentFacing::Left, 0xf081, 0xf188),
-            5 if mounted => (VentFacing::Right, 0xf0e9, 0xf214),
+            4 if place == Place::TurningShaft => (VentFacing::Left, 0xf081, 0xf188),
+            5 if place == Place::TurningShaft => (VentFacing::Right, 0xf0e9, 0xf214),
             4 | 5 => {
                 return Err(Outcome::Unsupported {
                     cut: None,
@@ -69,12 +75,7 @@ fn decode_vents(wram: &[u8], mounted: bool) -> Result<Vec<Vent>, Outcome> {
         } else if instruction == list.wrapping_add(0x12) {
             VentPhase::Resting(NonZeroU8::new(hold()?).ok_or_else(bad)?)
         } else {
-            let offset = figure.checked_sub(first_figure).ok_or_else(bad)?;
-            if !offset.is_multiple_of(10) {
-                return Err(bad());
-            }
-            let index = u8::try_from((offset / 10).saturating_add(1)).map_err(|_| bad())?;
-            let figure = PuffFigure::new(index).ok_or_else(bad)?;
+            let figure = puff_figure(figure, first_figure).ok_or_else(bad)?;
             VentPhase::Puffing(Puff::new(figure, hold()?).ok_or_else(bad)?)
         };
         let vent = Vent {
@@ -93,6 +94,15 @@ fn decode_vents(wram: &[u8], mounted: bool) -> Result<Vec<Vent>, Outcome> {
         vents.push(vent);
     }
     Ok(vents)
+}
+
+fn puff_figure(figure: u16, first_figure: u16) -> Option<PuffFigure> {
+    let offset = figure.checked_sub(first_figure)?;
+    if !offset.is_multiple_of(10) {
+        return None;
+    }
+    let index = u8::try_from((offset / 10).saturating_add(1)).ok()?;
+    PuffFigure::new(index)
 }
 
 pub(super) fn station(station: &game::production::played::station::State) -> Observation {
@@ -123,7 +133,10 @@ pub(super) fn state<'a>(vents: impl Iterator<Item = &'a Vent>) -> Observation {
                 VentPhase::Puffing(puff) => (2, puff.remaining_hold()),
                 VentPhase::Resting(runs) => (3, runs.get()),
             };
-            let drawn = vent.shown_puff_figure().map_or(0, PuffFigure::get);
+            let drawn = vent
+                .shown_puff_figure()
+                .map(PuffFigure::get)
+                .unwrap_or_default();
             [facing, x_lo, x_hi, y_lo, y_hi, phase, runs, drawn]
         })
         .collect();
