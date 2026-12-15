@@ -427,7 +427,11 @@ pub(crate) fn display_mirrors(batch: &NmiBatch, control: VideoControl) -> Vec<u8
     let loading = control == VideoControl::Loading;
     setup_bytes(&batch.registers)
         .into_iter()
-        .chain([u8::from(loading), u8::from(!loading), u8::from(loading)])
+        .chain([
+            u8::from(control.auto_read()),
+            u8::from(!loading),
+            u8::from(loading),
+        ])
         .chain(batch.sprites.0.to_le_bytes())
         .chain(batch.fixed_colour.map(|write| write.0))
         .collect()

@@ -18,6 +18,7 @@ use super::zebes::Flow;
 use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer, TransferPosition};
 use crate::exact::landing_load;
+pub use crate::exact::landing_load::VideoControl;
 use crate::state::video::{Registers, Video};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,12 +59,6 @@ pub enum Phase {
     Pending,
     Sprites(Transfer),
     Ready,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VideoControl {
-    Carried,
-    Loading,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
