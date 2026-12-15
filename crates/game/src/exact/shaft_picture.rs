@@ -124,17 +124,13 @@ pub mod saved_direction {
         &direction: &RotationDirection,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        matches!(direction, RotationDirection::Counterclockwise).serialize(serializer)
+        bool::from(direction).serialize(serializer)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<RotationDirection, D::Error> {
         let reverse = bool::deserialize(deserializer)?;
-        Ok(if reverse {
-            RotationDirection::Counterclockwise
-        } else {
-            RotationDirection::Clockwise
-        })
+        Ok(RotationDirection::from(reverse))
     }
 }

@@ -70,11 +70,7 @@ fn recorded(record: &FrameRecord) -> Result<Recorded, Outcome> {
             sample: (sample & 0x7fff)
                 .cast_signed()
                 .saturating_sub(CENTRE_SAMPLE),
-            reverse: if sample & 0x8000 != 0 {
-                RotationDirection::Counterclockwise
-            } else {
-                RotationDirection::Clockwise
-            },
+            reverse: (sample & 0x8000 != 0).into(),
             hold: get(0x7e3)?,
         },
     })

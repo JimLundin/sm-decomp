@@ -30,6 +30,8 @@ pub enum RotationDirection {
     Counterclockwise,
 }
 
+types::stored_choice!(RotationDirection, false => Clockwise, true => Counterclockwise);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoldTurns(pub u16);
 
