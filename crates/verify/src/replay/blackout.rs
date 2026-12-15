@@ -131,12 +131,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         scoped_supplies: Some(seed::supplies(&previous)?),
     }));
     let rules = ProductionRules::Blackout;
-    let production = Production::admit(
-        ProductionSeed::Blackout(Box::new(state)),
-        content.clone(),
-        rules.clone(),
-    )
-    .map_err(|why| {
+    let production = Production::admit(ProductionSeed::Blackout(Box::new(state)), content, rules)
+        .map_err(|why| {
         data_failure(
             Some(frame),
             &format!("blackout admission {}", crate::replay::failure_text(&why)),
@@ -172,8 +168,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let first = frame.saturating_add(1);
     Ok(AdmittedCase {
         production,
-        content,
-        rules,
         schedule,
         inputs: InputReader::Blackout(Tape::new(first, inputs)),
         expected: ExpectedReader::Blackout(Tape::new(first, expected)),

@@ -102,7 +102,7 @@ pub(crate) fn advance(
             cannon_heading: None,
         })
         .collect();
-    let (mut owner, _, _) =
+    let mut owner =
         super::super::admission::admit_movement(samus, MovementContent::new(poses).unwrap())
             .unwrap();
     let mut pressed = buttons(&pad.pressed);

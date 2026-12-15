@@ -51,12 +51,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             "prior page with no demo or actors",
         ));
     }
-    let production = Production::admit(
-        ProductionSeed::Playback(ScenePhase::Off),
-        content.clone(),
-        rules.clone(),
-    )
-    .map_err(|_| data_failure(Some(origin), "playback origin admission"))?;
+    let production = Production::admit(ProductionSeed::Playback(ScenePhase::Off), content, rules)
+        .map_err(|_| data_failure(Some(origin), "playback origin admission"))?;
     rows.require_watch(SAMUS_POSE_UPDATE);
     let native = NativeTimelines::read(rom.lorom())?;
     let mut inputs = Vec::new();
@@ -73,8 +69,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     )?;
     Ok(AdmittedCase {
         production,
-        content,
-        rules,
         inputs: InputReader::Playback(CutTape {
             first,
             values: inputs,

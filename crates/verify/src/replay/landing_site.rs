@@ -120,14 +120,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let rules = ProductionRules::LandingSite;
     let production = Production::admit(
         ProductionSeed::Escape(Box::new(Escape::LandingSite(Box::new(departure)))),
-        content.clone(),
-        rules.clone(),
+        content,
+        rules,
     )
     .map_err(|_| data_failure(Some(window.origin), "landing production admission"))?;
     Ok(AdmittedCase {
         production,
-        content,
-        rules,
         inputs: InputReader::LandingSite(CutTape {
             first,
             values: inputs,
@@ -175,7 +173,7 @@ fn carry_flight(
     let mut random = RandomSequence {
         number: RandomNumber(word(&last, 0x05e5)?),
     };
-    let (mut production, _, _) = super::zebes::admit_seed(&sources.rom, &last)?;
+    let mut production = super::zebes::admit_seed(&sources.rom, &last)?;
     for cut in seed.saturating_add(1)..=departure {
         let current = rows.successor(cut, &last)?;
         if finished(&last) {

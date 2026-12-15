@@ -130,16 +130,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     }
     let content = ProductionContent::Intro(Box::new(content));
     let rules = ProductionRules::Intro(super::RULES);
-    let production = Production::admit(
-        ProductionSeed::Intro(Box::new(state)),
-        content.clone(),
-        rules.clone(),
-    )
-    .map_err(|_| data_failure(Some(start), "indexed intro production"))?;
+    let production = Production::admit(ProductionSeed::Intro(Box::new(state)), content, rules)
+        .map_err(|_| data_failure(Some(start), "indexed intro production"))?;
     Ok(AdmittedCase {
         production,
-        content,
-        rules,
         actual: ActualReader::Intro,
         schedule,
         inputs: InputReader::Intro(inputs),
