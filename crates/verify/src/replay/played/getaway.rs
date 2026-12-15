@@ -11,8 +11,8 @@ use crate::replay::{
 };
 use crate::source::WramWord;
 use core::num::Wrapping;
-use game::production::connected::inputs::Inputs;
 use game::production::played;
+use game::production::played::Inputs;
 use game::production::played::samus::{GetawayInputs, GetawayPass, TurnContent};
 use player::movement::Getaway;
 use types::{Parts, Side};

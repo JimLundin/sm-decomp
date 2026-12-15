@@ -13,7 +13,7 @@ pub(crate) struct Carried {
     pub(crate) appearance: connected::AppearanceInputs,
     pub(crate) quake: effects::quake::State,
     pub(crate) enemy_staging: Option<EnemyStaging>,
-    pub(crate) camera_frame: game::production::connected::inputs::CameraFrame,
+    pub(crate) camera_frame: game::production::played::CameraFrame,
 }
 
 pub(crate) fn screens_before(wram: &[u8]) -> Result<[[types::ScreenKind; 25]; 2], Outcome> {

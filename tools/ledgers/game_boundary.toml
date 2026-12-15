@@ -34,9 +34,6 @@ decisions = 21
 ["crates/game/src/production/connected/early_map.rs"]
 decisions = 6
 
-["crates/game/src/production/connected/inputs.rs"]
-decisions = 0
-
 ["crates/game/src/production/connected/world.rs"]
 decisions = 5
 

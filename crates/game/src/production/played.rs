@@ -42,7 +42,6 @@ pub use start::{NewGameBegins, StartContent};
 
 use crate::production::CameraRules;
 use crate::production::animation::AppearanceContent;
-use crate::production::connected::inputs::Inputs;
 use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
@@ -55,7 +54,46 @@ use player::health::PlayedFrame;
 use player::pose::Pose;
 use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{Activity, ColourGroup, Doors, Scene};
-use types::Item;
+use serde::{Deserialize, Serialize};
+use types::{Buttons, Item, Parity, Set};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CameraInputs {
+    pub screens: Vec<types::ScreenKind>,
+    pub size: [u16; 2],
+    pub heights: [u16; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CameraFrame {
+    pub time_stopped: bool,
+    pub lead_set: Option<::camera::LeadSetting>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FrameActivity {
+    Inactive,
+    Unqualified,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Inputs {
+    pub held: Buttons,
+    pub pressed: Buttons,
+    pub items: Set<Item>,
+    pub parity: Parity,
+    pub energy: types::WholeEnergy,
+    pub liquid: player::appearance::Liquid,
+    pub sounds_waiting: player::appearance::SoundsWaiting,
+    pub activities: Set<player::appearance::Activity>,
+    pub charge: player::appearance::Charge,
+    pub suit: player::appearance::Suit,
+    pub grapple: player::appearance::GrappleActivity,
+    pub geometry: crate::production::world::MovementWorld,
+    pub camera: CameraInputs,
+    pub camera_frame: CameraFrame,
+    pub activity: FrameActivity,
+}
 
 #[derive(Clone, Debug)]
 pub struct Content {

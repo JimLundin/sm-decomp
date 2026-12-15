@@ -17,7 +17,7 @@ use super::{
     result::Outcome,
 };
 use crate::lock::Sha256;
-use game::production::connected::inputs::{Activity, CameraInputs, Inputs};
+use game::production::played::{CameraInputs, FrameActivity, Inputs};
 use serde::Deserialize;
 use std::num::Wrapping;
 use types::{Buttons, Hitbox, Item, Pair, Parity, Parts};
@@ -227,7 +227,7 @@ impl Opportunity {
             geometry: movement::level_world(seed, &content.movement, actors)?,
             camera: self.camera,
             camera_frame: super::connected::camera_frame(seed, seed)?,
-            activity: Activity::Inactive,
+            activity: FrameActivity::Inactive,
         };
         Ok(Current {
             cut,

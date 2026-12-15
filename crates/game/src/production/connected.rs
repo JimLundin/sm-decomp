@@ -1,7 +1,7 @@
 pub mod early_map;
-pub mod inputs;
 mod world;
 
+use super::played::{FrameActivity, Inputs};
 use super::{AppearanceContent, Bus, Content, Rules, Selection, System, animation};
 use crate::World;
 use player::appearance::Figure;
@@ -10,7 +10,7 @@ use types::Facing;
 
 #[derive(Clone, Copy, Debug)]
 pub struct FrameInput<'a> {
-    pub inputs: &'a inputs::Inputs,
+    pub inputs: &'a Inputs,
     pub map: Option<early_map::MapFrame<'a>>,
 }
 
@@ -77,7 +77,7 @@ pub(super) fn frame(
     if selection[System::Hud] != map.is_some() {
         return Err(Fault::HudMap);
     }
-    if input.activity != inputs::Activity::Inactive
+    if input.activity != FrameActivity::Inactive
         || input.items[types::Item::SpeedBooster]
         || input.liquid != player::appearance::Liquid::NONE
     {
@@ -146,7 +146,8 @@ pub(super) fn frame(
 
     if selection[System::Camera] {
         let camera = state.camera.as_mut().ok_or(Fault::Camera)?;
-        let room = super::camera_semantic::checked_room(*camera, previous.position, &input.camera)?;
+        let room = super::camera_semantic::checked_room(*camera, previous.position, &input.camera)
+            .ok_or(Fault::Camera)?;
         let frame =
             super::camera_semantic::frame(movement, Some(&outcome), &room, input.camera_frame);
         *camera = camera.step(&rules.camera, &frame);

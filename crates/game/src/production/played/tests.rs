@@ -1,7 +1,7 @@
 use super::*;
 use crate::production::animation::AppearanceContent;
-use crate::production::connected::inputs::{CameraFrame, CameraInputs};
 use crate::production::content::MovementContent;
+use crate::production::played::{CameraFrame, CameraInputs};
 use crate::production::room_loading::Rooms;
 use crate::production::tests::{empty_world, fixtures};
 use crate::production::{FigureClip, PoseContent};
@@ -171,7 +171,7 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
             time_stopped: false,
             lead_set: None,
         },
-        activity: crate::production::connected::inputs::Activity::Inactive,
+        activity: crate::production::played::FrameActivity::Inactive,
     }
 }
 

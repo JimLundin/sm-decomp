@@ -1,10 +1,7 @@
 use super::compare::{Observation, framed};
 use super::{appearance, camera, data_failure, movement, result::Outcome};
 use crate::lock::Sha256;
-use game::production::connected::{
-    self,
-    inputs::{Activity, CameraFrame, CameraInputs},
-};
+use game::production::played::{CameraFrame, CameraInputs, FrameActivity, Inputs as FrameInputs};
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
 
@@ -55,7 +52,7 @@ pub(crate) struct Content {
 
 #[derive(Clone)]
 pub(crate) struct Inputs {
-    steps: BTreeMap<u64, connected::inputs::Inputs>,
+    steps: BTreeMap<u64, FrameInputs>,
     records: BTreeMap<u64, Vec<u8>>,
 }
 
@@ -150,7 +147,7 @@ fn step(
     op: &Opportunity,
     files: &BTreeMap<String, Vec<u8>>,
     content: &Content,
-) -> Result<connected::inputs::Inputs, Outcome> {
+) -> Result<FrameInputs, Outcome> {
     let get = |name: &str| {
         files
             .get(name)
@@ -200,7 +197,7 @@ fn step(
     if activities[player::appearance::Activity::Cinematic] != (word(late, 0x1f51)? != 0) {
         return Err(data_failure(None, "connected cinematic lifetime"));
     }
-    Ok(connected::inputs::Inputs {
+    Ok(FrameInputs {
         held: borrowed.held,
         pressed: borrowed.pressed,
         items: borrowed.items,
@@ -215,7 +212,7 @@ fn step(
         geometry: borrowed.world,
         camera: camera_input(cam)?,
         camera_frame: camera_frame(motion, cam)?,
-        activity: Activity::Inactive,
+        activity: FrameActivity::Inactive,
     })
 }
 
@@ -223,7 +220,7 @@ pub(crate) fn seed_inputs(
     seed: &[u8],
     items: types::Set<types::Item>,
     geometry: game::production::world::MovementWorld,
-) -> Result<connected::inputs::Inputs, Outcome> {
+) -> Result<FrameInputs, Outcome> {
     dry_and_bound(seed, seed, seed)?;
     let activities = appearance::activities(seed)?;
     let camera = camera_input(seed)?;
@@ -265,7 +262,7 @@ impl AppearanceInputs {
         })
     }
 
-    pub(crate) fn inputs(self, held: HeldTurn) -> connected::inputs::Inputs {
+    pub(crate) fn inputs(self, held: HeldTurn) -> FrameInputs {
         let HeldTurn {
             energy,
             items,
@@ -274,7 +271,7 @@ impl AppearanceInputs {
             camera,
             camera_frame,
         } = held;
-        connected::inputs::Inputs {
+        FrameInputs {
             held: types::Buttons::default(),
             pressed: types::Buttons::default(),
             items,
@@ -289,7 +286,7 @@ impl AppearanceInputs {
             geometry,
             camera,
             camera_frame,
-            activity: Activity::Inactive,
+            activity: FrameActivity::Inactive,
         }
     }
 }
@@ -336,7 +333,7 @@ impl Inputs {
         Ok(Self { steps, records })
     }
 
-    pub fn current(&self, cut: u64) -> Result<&connected::inputs::Inputs, Outcome> {
+    pub fn current(&self, cut: u64) -> Result<&FrameInputs, Outcome> {
         self.steps
             .get(&cut)
             .ok_or_else(|| data_failure(Some(cut), "connected ordinary opportunity"))
@@ -390,7 +387,7 @@ fn opportunities(
     records: Vec<Opportunity>,
     files: &BTreeMap<String, Vec<u8>>,
     content: &Content,
-) -> Result<BTreeMap<u64, connected::inputs::Inputs>, Outcome> {
+) -> Result<BTreeMap<u64, FrameInputs>, Outcome> {
     let mut steps = BTreeMap::new();
     for op in records {
         let inputs = step(&op, files, content)?;

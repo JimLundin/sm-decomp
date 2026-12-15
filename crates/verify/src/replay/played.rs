@@ -1308,7 +1308,7 @@ pub(crate) fn authored_play() -> (
     played::State,
     played::Content,
     played::Rules,
-    game::production::connected::inputs::Inputs,
+    game::production::played::Inputs,
     played::HudFrame,
 ) {
     let sources = tests::sources();

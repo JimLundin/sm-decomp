@@ -1,7 +1,4 @@
-use super::connected::{
-    Fault,
-    inputs::{CameraFrame, CameraInputs},
-};
+use super::played::{CameraFrame, CameraInputs};
 use core::num::Wrapping;
 use types::Parts;
 
@@ -9,9 +6,9 @@ pub(super) fn checked_room(
     camera: camera::Camera,
     previous: types::Position,
     input: &CameraInputs,
-) -> Result<camera::Room, Fault> {
+) -> Option<camera::Room> {
     if camera.seen() != previous {
-        return Err(Fault::Camera);
+        return None;
     }
     let [width, height] = input.size;
     let [normal, rising] = input.heights;
@@ -26,7 +23,7 @@ pub(super) fn checked_room(
             while_rising: Wrapping(rising),
         },
     )
-    .map_err(|_| Fault::Camera)
+    .ok()
 }
 
 pub(super) fn frame<'a>(

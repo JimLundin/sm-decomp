@@ -1,7 +1,7 @@
 use super::actor_picture::{ActorPictures, participation, room_point};
 use crate::exact::shaft_picture::{ShaftDraw, ShaftSprite, countdown_draw, dust_draw};
 use crate::production::blackout::StandingFrame;
-use crate::production::connected::inputs::Inputs;
+use crate::production::played::Inputs;
 use crate::production::played::{
     Content, Fault, State,
     ridley_picture::Spans,

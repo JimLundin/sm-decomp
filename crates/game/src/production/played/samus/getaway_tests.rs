@@ -82,7 +82,7 @@ fn floor_and_wall() -> MovementWorld {
 fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let mut her = tests::state(Vec::new()).samus;
     her.movement.position.y = fixed(Wrapping(74), 0x8000);
-    let inputs = crate::production::connected::inputs::Inputs {
+    let inputs = crate::production::played::Inputs {
         geometry: floor_and_wall(),
         ..tests::inputs(button::RIGHT)
     };
@@ -106,7 +106,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let advance = |her: &mut player::State| -> Outcome {
         step_getaway(her, &inputs, NO_PASS, &[], turn(&content, &rules)).unwrap()
     };
-    let at_arm = crate::production::connected::inputs::Inputs {
+    let at_arm = crate::production::played::Inputs {
         held: types::Buttons::default(),
         pressed: types::Buttons::default(),
         ..inputs.clone()
@@ -258,7 +258,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
             CellKind::Air
         }
     });
-    let blocked = crate::production::connected::inputs::Inputs {
+    let blocked = crate::production::played::Inputs {
         geometry: crate::production::tests::terrain(width, cells),
         ..inputs
     };

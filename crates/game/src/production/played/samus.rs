@@ -1,6 +1,6 @@
 use super::station::Contact;
 use super::{Content, Fault, Rules};
-use crate::production::connected::inputs::Inputs;
+use crate::production::played::Inputs;
 use crate::production::world;
 use core::num::Wrapping;
 use player::movement::{JumpButton, Outcome};
