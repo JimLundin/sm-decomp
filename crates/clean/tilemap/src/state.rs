@@ -3,7 +3,7 @@ use types::room_cell::{
     ReactsTo, RoomCell,
 };
 use types::serde::{Deserialize, Serialize};
-use types::{Cell, MetAs, Set};
+use types::{MetAs, Set};
 
 use crate::cells::RoomCells;
 use crate::content::RoomContent;
@@ -90,8 +90,15 @@ impl State {
         }
         let mut report = Report::default();
         for &request in frame.requests {
-            let answer = self.answer_request(rules, content, request, frame.moving)?;
-            report.answers.extend(answer);
+            let answer = answer_request(self, rules, content, request, frame.moving)?;
+            let touch = matches!(
+                request,
+                Request::Meets {
+                    meeting: Meeting::Touch(_),
+                    ..
+                }
+            );
+            report.answers.extend(answer.filter(|_| touch));
         }
         if frame.run == Run::Runs {
             let drawing = Drawing::new(rules.limits, frame.view, frame.others.transfers_before);
@@ -106,47 +113,20 @@ impl State {
         }
         Ok(report)
     }
-
-    fn answer_request(
-        &mut self,
-        rules: &Rules,
-        content: &RoomContent,
-        request: Request,
-        moving: Set<Motion>,
-    ) -> Result<Option<Answer>, Refused> {
-        match request {
-            Request::Meets { cell, meeting } => {
-                let answer = meet(
-                    &mut self.cells,
-                    &mut self.places,
-                    rules,
-                    content,
-                    cell,
-                    meeting,
-                    moving,
-                )?;
-                Ok(match meeting {
-                    Meeting::Touch(_) => Some(answer),
-                    Meeting::Inside(_) | Meeting::Hit(_) => None,
-                })
-            }
-            Request::OtherPart => {
-                self.places.take(Place::OtherPart);
-                Ok(None)
-            }
-        }
-    }
 }
 
-fn meet(
-    cells: &mut RoomCells,
-    places: &mut Places,
+fn answer_request(
+    state: &mut State,
     rules: &Rules,
     content: &RoomContent,
-    cell: Cell,
-    meeting: Meeting,
+    request: Request,
     moving: Set<Motion>,
-) -> Result<Answer, Refused> {
+) -> Result<Option<Answer>, Refused> {
+    let State { cells, places, .. } = state;
+    let Request::Meets { cell, meeting } = request else {
+        places.take(Place::OtherPart);
+        return Ok(None);
+    };
     let outside = Refused::OutsideTheRoom(cell);
     let count = cells.count_of(cell).ok_or(outside)?;
     let by_motion = cells.met(content, count).ok_or(outside)?;
@@ -154,11 +134,11 @@ fn meet(
     let (CellKind::Reacting(reacting), Mark::Reacting(ReactingMark { means, inside, .. })) =
         (*kind, &*mark)
     else {
-        return Ok(Answer::by_motion(by_motion));
+        return Ok(Some(Answer::by_motion(by_motion)));
     };
     let body = reacting.body;
     let full = places.full();
-    Ok(match (meeting, means) {
+    Ok(Some(match (meeting, means) {
         (Meeting::Inside(_), _) if body == ReactingBody::Air && *inside == Inside::HoldsPlace => {
             places.hold_until_run();
             Answer::by_body(body)
@@ -170,7 +150,7 @@ fn meet(
         (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
         (_, MarkMeaning::Reaction(name)) => {
             let Some((name, reaction)) = content.reactions.get_key_value(name) else {
-                return Ok(Answer::by_body(body));
+                return Ok(Some(Answer::by_body(body)));
             };
             let row = &rules.families[reaction.family];
             row.answer(meeting, moving, full, body, |start| {
@@ -182,7 +162,7 @@ fn meet(
         }
         (_, other) => {
             let Some(met_as) = marked_nothing_row(other) else {
-                return Ok(Answer::by_body(body));
+                return Ok(Some(Answer::by_body(body)));
             };
             let row = &rules.marked_nothing[met_as];
             row.answer(meeting, moving, full, body, |HoldUntilRun| {
@@ -190,7 +170,7 @@ fn meet(
                 Answer::Air
             })
         }
-    })
+    }))
 }
 
 impl RoomCells {
