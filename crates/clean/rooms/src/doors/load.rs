@@ -3,7 +3,7 @@ use types::DoorwayId;
 
 use crate::doors::contents::ContentsProgress;
 use crate::doors::io::Exports;
-use crate::doors::passage::Doors;
+use crate::doors::passage::Passage;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomLoadCompletion {
@@ -34,18 +34,13 @@ impl AskedLoad {
 #[derive(Debug)]
 pub struct PendingRoomLoad<'e> {
     asked: AskedLoad,
-    doors: &'e mut Doors,
+    passage: &'e mut Passage,
 }
 
 impl Exports {
-    pub const fn room_load(&mut self) -> Option<PendingRoomLoad<'_>> {
-        match self.asked_load.take() {
-            Some(asked) => Some(PendingRoomLoad {
-                asked,
-                doors: &mut self.doors,
-            }),
-            None => None,
-        }
+    pub fn room_load(&mut self) -> Option<PendingRoomLoad<'_>> {
+        let (asked, passage) = self.asked_passage()?;
+        Some(PendingRoomLoad { asked, passage })
     }
 }
 
@@ -67,10 +62,8 @@ impl PendingRoomLoad<'_> {
                 completed: completion.doorway,
             });
         }
-        if let Doors::Passing(passage) = self.doors {
-            passage.pending_music = completion.placement_music;
-            passage.contents = ContentsProgress::BeforeSet;
-        }
+        self.passage.pending_music = completion.placement_music;
+        self.passage.contents = ContentsProgress::BeforeSet;
         Ok(())
     }
 }
