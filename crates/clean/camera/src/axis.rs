@@ -71,8 +71,10 @@ impl<'a> Line<'a> {
     pub(crate) fn follow(&self, aim: Px) -> Fixed {
         let camera = self.camera;
         if self.moved {
-            return chase(camera, aim, self.speed)
-                .map_or(camera, |m| fixed(self.limit(m), m.stopped.sub()));
+            return match chase(camera, aim, self.speed) {
+                Some(m) => fixed(self.limit(m), m.stopped.sub()),
+                None => camera,
+            };
         }
         if self.frame.time_stopped {
             camera
