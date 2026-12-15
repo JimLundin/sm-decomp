@@ -114,13 +114,11 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
         })?;
     let (seed, content, aliases) = audio::room_load::admit(sources, packet, &input_tape, sha256)?;
     let rules = ProductionRules::Audio;
-    let production = Production::admit(seed, content.clone(), rules.clone())
+    let production = Production::admit(seed, content, rules)
         .map_err(|_| data_failure(None, "production audio admission"))?;
     let schedule = input_tape.frames.iter().map(|(cut, _)| *cut).collect();
     Ok(AdmittedCase {
         production,
-        content,
-        rules,
         actual: ActualReader::Audio(aliases),
         schedule,
         inputs: InputReader::Audio(Box::new(input_tape)),
@@ -131,13 +129,13 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
 pub(crate) fn admit_movement(
     state: player::movement::Samus,
     movement: MovementContent,
-) -> Result<(Production, ProductionContent, ProductionRules), AdmissionFault> {
+) -> Result<Production, AdmissionFault> {
     let content = ProductionContent::Systems(Box::new(Content {
         movement: Some(Box::new(movement)),
         ..Content::default()
     }));
     let rules = ProductionRules::Systems(Box::default());
-    let production = Production::admit(
+    Production::admit(
         ProductionSeed::Systems(
             Box::new(game::State {
                 movement: Some(state),
@@ -145,22 +143,18 @@ pub(crate) fn admit_movement(
             }),
             Selection::from_fn(|system| system == System::Movement),
         ),
-        content.clone(),
-        rules.clone(),
-    )?;
-    Ok((production, content, rules))
+        content,
+        rules,
+    )
 }
 
 fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     if case.inputs == InputProvider::NativeSearchInputs {
         let (inputs, expected) = super::native_search::load(case, sources)?;
-        let (production, content, rules) =
-            admit_movement(inputs.seed, inputs.content.movement.clone())
-                .map_err(|_| data_failure(None, "native search production admission"))?;
+        let production = admit_movement(inputs.seed, inputs.content.movement.clone())
+            .map_err(|_| data_failure(None, "native search production admission"))?;
         return Ok(AdmittedCase {
             production,
-            content,
-            rules,
             actual: ActualReader::NativeSearch(None),
             schedule: Vec::from([case.end.cut_inclusive]),
             inputs: InputReader::NativeSearch(Box::new(inputs)),
@@ -186,12 +180,10 @@ fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     }
     let content = movement::Content::load(&sources.rom)?;
     let seed = movement::seed(&record(&mut input_cache, start)?.wram)?;
-    let (production, production_content, rules) = admit_movement(seed, content.movement.clone())
+    let production = admit_movement(seed, content.movement.clone())
         .map_err(|_| data_failure(Some(start), "movement production admission"))?;
     Ok(AdmittedCase {
         production,
-        content: production_content,
-        rules,
         actual: ActualReader::Movement,
         schedule: (start
             .checked_add(1)

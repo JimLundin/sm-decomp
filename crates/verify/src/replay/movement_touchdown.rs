@@ -288,14 +288,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let rules = ProductionRules::MovementTouchdown(player::movement::MovementRules::default());
     let production = Production::admit(
         ProductionSeed::MovementTouchdown(Box::new(state)),
-        content.clone(),
-        rules.clone(),
+        content,
+        rules,
     )
     .map_err(|_| data_failure(Some(start), "touchdown production admission"))?;
     Ok(AdmittedCase {
         production,
-        content,
-        rules,
         inputs: InputReader::MovementTouchdown(Box::new(inputs)),
         expected: ExpectedReader::MovementTouchdown(Expected {
             path: sources.native.clone(),

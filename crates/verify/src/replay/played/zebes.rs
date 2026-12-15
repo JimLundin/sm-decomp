@@ -25,7 +25,7 @@ pub(crate) fn play(
 ) -> Result<Report, Outcome> {
     let start = *cuts.start();
     let end = *cuts.end();
-    let (mut production, _, _) = zebes::admit_seed(rom, &previous)?;
+    let mut production = zebes::admit_seed(rom, &previous)?;
     let report = |held, stop| Report {
         row: row.to_owned(),
         start,

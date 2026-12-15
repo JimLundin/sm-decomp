@@ -69,15 +69,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         ProductionSeed::Flashback(Box::new(EncounterState::before_encounter(RoomBackgroundY(
             0,
         )))),
-        content.clone(),
-        rules.clone(),
+        content,
+        rules,
     )
     .map_err(|_| data_failure(None, "flashback production admission"))?;
 
     Ok(readers::AdmittedCase {
         production,
-        content,
-        rules,
         inputs: readers::InputReader::Flashback(stimuli),
         expected: readers::ExpectedReader::RecordedCuts(readers::CutTape {
             first,
