@@ -1,5 +1,5 @@
 use super::*;
-use crate::state::video::{LayerUploads, UploadRequests};
+use crate::state::video::{BBusRegister, DmaControl, LayerUploads, UploadRequests};
 
 const RIGHT_HALF: u16 = 0x40;
 
