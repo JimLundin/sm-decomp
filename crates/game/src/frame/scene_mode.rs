@@ -52,7 +52,7 @@ pub(super) fn intro_end(before: IntroStage, report: Option<&IntroReport>) -> Opt
 pub(super) struct Refused;
 
 pub(super) fn after_flight(report: Option<&FlightReport>) -> Result<Option<ScreenLight>, Refused> {
-    let Some(done) = report.filter(|report| report.done) else {
+    let Some(done) = report.filter(|report| report.arrived()) else {
         return Ok(None);
     };
     require(

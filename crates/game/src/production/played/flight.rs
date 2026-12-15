@@ -2,10 +2,9 @@ use super::frame;
 use crate::production::scene_mode;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::Video;
-use render::budget;
 use render::light::ScreenLight;
-use scenes::flight::state::{Scene, State};
-use scenes::flight::{FlightReport, RandomDraws, Rules, step};
+use scenes::flight::state::State;
+use scenes::flight::{Flight, FlightReport, RandomDraws};
 use sound::MusicReply;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,10 +14,19 @@ pub enum FrameEnd {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WorkStart;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SetupDraw {
+    Pending,
+    AlreadyDrawn,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Journey {
     pub stage: Stage,
     pub frame: frame::State,
-    setup_already_drew: bool,
+    setup_draw: SetupDraw,
     arrival_on_next_work: Option<ScreenLight>,
 }
 
@@ -48,7 +56,7 @@ impl Journey {
         Self {
             stage: Stage::Flight(State::begins()),
             frame,
-            setup_already_drew: false,
+            setup_draw: SetupDraw::Pending,
             arrival_on_next_work: None,
         }
     }
@@ -56,58 +64,59 @@ impl Journey {
     #[must_use]
     pub fn resume_setup(frame: frame::State) -> Self {
         Self {
-            setup_already_drew: true,
+            setup_draw: SetupDraw::AlreadyDrawn,
             ..Self::start(frame)
         }
     }
 
     pub fn step(
         &mut self,
-        begun: bool,
+        work: Option<WorkStart>,
         end: &FrameEnd,
-        scene: &Scene,
-        rules: Rules,
-        sprite_budget: budget::Rules,
+        scene: &Flight,
     ) -> Result<Option<FlightReport>, Fault> {
         let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)).into());
-        let (report, drew) = match &mut self.stage {
+        let mut random = self.frame.random;
+        let report = match &mut self.stage {
             Stage::Flight(_) if self.arrival_on_next_work.is_some() => {
                 self.stage =
                     Stage::Arrival(self.arrival_on_next_work.take().ok_or(Fault::HandedOn)?);
-                (None, begun)
+                let next = work.map(|_| frame::draw(random));
+                random = next.unwrap_or(random);
+                None
             }
             Stage::Flight(flight) => {
-                let report = played(flight, end, scene, rules, sprite_budget);
+                let report = played(flight, end, scene);
                 self.arrival_on_next_work =
                     scene_mode::after_flight(report.as_ref()).map_err(|_| Fault::HandedOn)?;
-                let draws =
-                    report.as_ref().map(|report| report.random_draws) == Some(RandomDraws::One);
-                let drew = draws && !std::mem::take(&mut self.setup_already_drew);
-                (report, drew)
+                random = self.after_flight_draw(report.as_ref(), random);
+                report
             }
             Stage::Arrival(_) => return Err(Fault::RoomBegun),
-        };
-        let random = if drew {
-            frame::draw(self.frame.random)
-        } else {
-            self.frame.random
         };
         self.frame = self.frame.after(finishing, random);
         Ok(report)
     }
+
+    fn after_flight_draw(
+        &mut self,
+        report: Option<&FlightReport>,
+        random: shared_random::RandomSequence,
+    ) -> shared_random::RandomSequence {
+        let draws = report
+            .filter(|report| report.random_draws == RandomDraws::One)
+            .map(|_| std::mem::replace(&mut self.setup_draw, SetupDraw::Pending))
+            .filter(|&setup| setup == SetupDraw::Pending);
+        let next = draws.map(|_| frame::draw(random));
+        next.unwrap_or(random)
+    }
 }
 
-fn played(
-    state: &mut State,
-    frame: &FrameEnd,
-    scene: &Scene,
-    rules: Rules,
-    sprite_budget: budget::Rules,
-) -> Option<FlightReport> {
+fn played(state: &mut State, frame: &FrameEnd, scene: &Flight) -> Option<FlightReport> {
     let FrameEnd::Finished(music) = frame else {
         return None;
     };
-    Some(step(state, scene, music, rules, sprite_budget))
+    Some(scene.step(state, music))
 }
 
 pub fn publish(video: &mut Video, report: &FlightReport) -> Result<(), Refusal> {

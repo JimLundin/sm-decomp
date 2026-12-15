@@ -57,7 +57,7 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     use game::production::played::flight;
     use game::state::video::{BgMode, Mode7Select, Video};
     use import::rom::Rom;
-    use scenes::flight::{FlightView, Rules, State, step};
+    use scenes::flight::{Flight, FlightView, Rules, State};
     use types::Pair;
     let vectors: DisplayVectors = toml::from_str(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -73,17 +73,16 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     let assets = crate::replay::cartridge::from_rom(&image).unwrap();
     let mut scene = assets.scenes.flight;
     scene.origin = Pair { x, y };
+    let scene = Flight {
+        scene,
+        rules: Rules::REFERENCE,
+        sprite_budget: render::budget::Rules::REFERENCE,
+    };
     let mut state = State::begins();
     let mut video = Video::default();
     let report = (0..802)
         .find_map(|_| {
-            let report = step(
-                &mut state,
-                &scene,
-                &crate::replay::music_request::READY_IN_SILENCE,
-                Rules::REFERENCE,
-                render::budget::Rules::REFERENCE,
-            );
+            let report = scene.step(&mut state, &crate::replay::music_request::READY_IN_SILENCE);
             flight::publish(&mut video, &report).unwrap();
             if report.view == FlightView::StationTiles {
                 Some(report)

@@ -7,4 +7,6 @@ pub mod state;
 pub use crate::fade_rhythm::Rules;
 pub use crate::flight::state::State;
 pub use drawing::{Appearance, DRAW_ORDER, DrawnSprite};
-pub use frame::{FlightReport, FlightView, PlaneOverflow, RandomDraws, hands_on, step};
+pub use frame::{
+    Completion, Flight, FlightReport, FlightView, PlaneOverflow, RandomDraws, hands_on,
+};

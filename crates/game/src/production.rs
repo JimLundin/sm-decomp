@@ -419,7 +419,14 @@ impl Production {
                     contacts,
                 },
             ) => ProductionOutputs::WeaponsContact(weapons::advance(
-                state, input, content, *rules, world, contacts,
+                state,
+                weapons::Opportunity {
+                    input,
+                    world,
+                    contacts,
+                },
+                content,
+                *rules,
             )?),
             (_, _, _, AdvanceInput::Missing(scope)) if scope == self.scope() => {
                 return Err(ProductionFault::Unsupported(Unsupported::MissingInput(

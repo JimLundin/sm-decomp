@@ -54,7 +54,8 @@ const LAYERS: [(ModelLayer, Layer); 4] = [
 fn layers(set: Set<ModelLayer>) -> Layers {
     LAYERS
         .into_iter()
-        .filter_map(|(model, ppu)| set[model].then_some(ppu))
+        .filter(|(model, _)| set[*model])
+        .map(|(_, ppu)| ppu)
         .collect()
 }
 

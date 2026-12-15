@@ -83,7 +83,7 @@ decisions = 52
 decisions = 8
 
 ["crates/game/src/production/played/discovery.rs"]
-decisions = 11
+decisions = 10
 
 ["crates/game/src/production/played/explosion.rs"]
 decisions = 30
@@ -239,7 +239,7 @@ decisions = 11
 decisions = 9
 
 ["crates/game/src/production/weapons.rs"]
-decisions = 37
+decisions = 36
 
 ["crates/game/src/production/world.rs"]
 decisions = 3

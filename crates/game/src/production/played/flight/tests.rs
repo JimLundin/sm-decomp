@@ -1,12 +1,12 @@
-use super::{Fault, FrameEnd, Journey, Stage, State, played};
+use super::{Fault, FrameEnd, Journey, Stage, State, WorkStart, played};
 use render::budget;
 use render::light::ScreenLight;
 use render::plane::{PlaneAngle, PlaneZoom};
 use render::sprite::{SpriteColourRow, SpriteFigure};
-use scenes::flight::Rules;
 use scenes::flight::state::{
     Keystroke, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks, WholePlace,
 };
+use scenes::flight::{Flight, Rules};
 use sound::{
     MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
     MusicTrack,
@@ -53,6 +53,14 @@ fn scene() -> Scene {
     }
 }
 
+fn authored_flight() -> Flight {
+    Flight {
+        scene: scene(),
+        rules: Rules::REFERENCE,
+        sprite_budget: budget::Rules::REFERENCE,
+    }
+}
+
 const CLEAR: FrameEnd = FrameEnd::Finished(MusicReply {
     waiting: sound::MusicWaiting::Ready,
     set: None,
@@ -63,18 +71,8 @@ const CLEAR: FrameEnd = FrameEnd::Finished(MusicReply {
 fn the_setup_reports_music_requests_in_order() {
     let frame = crate::production::played::tests::state(Vec::new()).frame;
     let mut journey = Journey::start(frame);
-    let scene = scene();
-    let mut step = |end| {
-        journey
-            .step(
-                true,
-                end,
-                &scene,
-                Rules::REFERENCE,
-                budget::Rules::REFERENCE,
-            )
-            .unwrap()
-    };
+    let scene = authored_flight();
+    let mut step = |end| journey.step(Some(WorkStart), end, &scene).unwrap();
     assert_eq!(step(&FrameEnd::Lagged), None);
     let report = step(&CLEAR).unwrap();
     assert_eq!(
@@ -99,13 +97,7 @@ fn the_setup_reports_music_requests_in_order() {
 fn a_lagged_frame_changes_nothing() {
     let mut state = State::begins();
     assert_eq!(
-        played(
-            &mut state,
-            &FrameEnd::Lagged,
-            &scene(),
-            Rules::REFERENCE,
-            budget::Rules::REFERENCE
-        ),
+        played(&mut state, &FrameEnd::Lagged, &authored_flight()),
         None
     );
     assert_eq!(state, State::begins());
@@ -115,22 +107,14 @@ fn a_lagged_frame_changes_nothing() {
 fn the_flight_plays_to_its_end_and_then_hands_on() {
     let frame = crate::production::played::tests::state(Vec::new()).frame;
     let mut journey = Journey::start(frame);
-    let scene = scene();
-    let step = |journey: &mut Journey, end| {
-        journey.step(
-            true,
-            end,
-            &scene,
-            Rules::REFERENCE,
-            budget::Rules::REFERENCE,
-        )
-    };
+    let scene = authored_flight();
+    let step = |journey: &mut Journey, end| journey.step(Some(WorkStart), end, &scene);
     let mut frames = 0;
     let brightness = loop {
         let report = step(&mut journey, &CLEAR).unwrap().unwrap();
         frames += 1;
         assert!(frames < 1000, "the flight ends");
-        if report.done {
+        if report.arrived() {
             break report.brightness;
         }
     };

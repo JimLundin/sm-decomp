@@ -1,4 +1,5 @@
 use crate::intent::SpriteDraw;
+use actors::actor::Participation;
 use core::convert::Infallible;
 use data::assets::discovery as assets;
 use data::spritemap::Spritemap;
@@ -104,12 +105,16 @@ impl Discovery {
     pub fn turn<E>(
         &self,
         state: &mut DiscoveryState,
-        cut: CutEnd,
-        request: Option<DiscoveryRequest>,
+        cut: Cut,
         turn: impl FnMut() -> Result<RoomView, E>,
     ) -> Result<Publication, E> {
-        let mut room = RoomTurn { turn, ran: false };
-        let report = self.encounter.step(state, &mut room, request, cut)?;
+        let mut room = RoomTurn {
+            turn,
+            participation: Participation::Skipped,
+        };
+        let report = self
+            .encounter
+            .step(state, &mut room, cut.request, cut.end)?;
         let groups = match report.picture {
             Pictures::Unpublished => None,
             Pictures::Empty => Some(Vec::new()),
@@ -126,7 +131,7 @@ impl Discovery {
             ),
         };
         Ok(Publication {
-            room_ran: room.ran,
+            room: room.participation,
             sounds: report.sounds,
             reply: report.reply,
             groups,
@@ -136,21 +141,31 @@ impl Discovery {
     fn draw(&self, figures: Vec<DiscoveryDrawing>, scroll: Pair<i32>) -> SpriteDraw {
         let mut draw = SpriteDraw::default();
         for figure in figures {
-            if let Some(map) = self.maps.get(usize::from(figure.sprite.drawing.0)) {
-                let start = draw.pieces.len();
-                draw.place(map, figure.on_screen(scroll));
-                for piece in draw.pieces.iter_mut().skip(start) {
-                    piece.look.palette = figure.sprite.palette.0.to_le_bytes()[0];
-                }
-            }
+            self.draw_figure(&mut draw, figure, scroll);
         }
         draw
     }
 
+    fn draw_figure(&self, draw: &mut SpriteDraw, figure: DiscoveryDrawing, scroll: Pair<i32>) {
+        let Some(map) = self.maps.get(usize::from(figure.sprite.drawing.0)) else {
+            return;
+        };
+        let start = draw.pieces.len();
+        draw.place(map, figure.on_screen(scroll));
+        for piece in draw.pieces.iter_mut().skip(start) {
+            piece.look.palette = figure.sprite.palette.0.to_le_bytes()[0];
+        }
+    }
+
     pub(crate) fn scoped(&self, state: &mut DiscoveryState, frame: Frame) -> Publication {
-        let result = self.turn(state, frame.cut, frame.request, || {
-            Ok::<_, Infallible>(frame.room)
-        });
+        let result = self.turn(
+            state,
+            Cut {
+                end: frame.cut,
+                request: frame.request,
+            },
+            || Ok::<_, Infallible>(frame.room),
+        );
         let Ok(output) = result;
         output
     }
@@ -162,7 +177,7 @@ pub(crate) const fn room_continues(state: &DiscoveryState) -> bool {
 
 struct RoomTurn<T> {
     turn: T,
-    ran: bool,
+    participation: Participation,
 }
 
 impl<E, T: FnMut() -> Result<RoomView, E>> DiscoveryRoom for RoomTurn<T> {
@@ -170,11 +185,17 @@ impl<E, T: FnMut() -> Result<RoomView, E>> DiscoveryRoom for RoomTurn<T> {
     type Figures = ();
 
     fn turn(&mut self) -> Result<RoomView, E> {
-        self.ran = true;
+        self.participation = Participation::Ran;
         (self.turn)()
     }
 
     fn figures(&mut self) {}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cut {
+    pub end: CutEnd,
+    pub request: Option<DiscoveryRequest>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,7 +213,7 @@ enum DrawGroup {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Publication {
-    pub room_ran: bool,
+    pub room: Participation,
     pub sounds: Vec<SoundOffer>,
     pub reply: DiscoveryReply,
     groups: Option<Vec<DrawGroup>>,

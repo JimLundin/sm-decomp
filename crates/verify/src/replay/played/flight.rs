@@ -11,7 +11,7 @@ use import::rom::Rom;
 use oracle_record::FrameRecord;
 use render::light::ScreenLight;
 use scenes::flight::state::{Drifter, FlightStage, Scene, State, TypedLetter, VortexLook};
-use scenes::flight::{Appearance, FlightReport, Rules};
+use scenes::flight::{Appearance, Flight, FlightReport, Rules};
 use std::path::Path;
 use types::Fixed;
 use types::program::At;
@@ -282,7 +282,11 @@ pub(crate) fn through(
 ) -> Result<(u64, Stop), Outcome> {
     let image = crate::replay::cartridge::open(rom)?;
     let assets = crate::replay::cartridge::from_rom(&image)?;
-    let scene = assets.scenes.flight;
+    let scene = Flight {
+        scene: assets.scenes.flight,
+        rules: RULES,
+        sprite_budget: render::budget::Rules::REFERENCE,
+    };
     let Continuation {
         journey,
         mut controller,
@@ -409,7 +413,7 @@ fn flight_compared(
 struct Run {
     journey: flight::Journey,
     report: Option<FlightReport>,
-    scene: Scene,
+    scene: Flight,
     label_steps: u64,
     video: Box<Video>,
     image: Rom,
@@ -435,11 +439,13 @@ impl Run {
         let report = self
             .journey
             .step(
-                super::finished(previous),
+                if super::finished(previous) {
+                    Some(flight::WorkStart)
+                } else {
+                    None
+                },
                 &end,
                 &self.scene,
-                RULES,
-                render::budget::Rules::REFERENCE,
             )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
@@ -581,7 +587,7 @@ impl Run {
         let (mut expected, mut actual) = if let Some(report) = &self.report {
             (
                 recorded.observations(),
-                played(state, report, typed, &self.scene).observations(),
+                played(state, report, typed, &self.scene.scene).observations(),
             )
         } else {
             (
@@ -904,7 +910,7 @@ fn played(
                 ]
             })
             .collect(),
-        end: report.done.into(),
+        end: report.arrived().into(),
         typed: typed
             .map(|typed| {
                 (
