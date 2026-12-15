@@ -7,7 +7,7 @@ use crate::doors::colours::ColourGroup;
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::load::AskedLoad;
 use crate::doors::music::RoomMusic;
-use crate::doors::passage::{Arrival, Doors};
+use crate::doors::passage::{Arrival, Doors, Passage};
 use crate::doors::touch::FrameOfPlay;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,8 +116,41 @@ impl Report {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Exports {
-    pub doors: Doors,
+    doors: Doors,
     pub scene: Scene,
     pub report: Report,
-    pub(crate) asked_load: Option<AskedLoad>,
+    asked_load: Option<AskedLoad>,
+}
+
+impl Exports {
+    pub(crate) const fn of_step(
+        doors: Doors,
+        scene: Scene,
+        report: Report,
+        asked_load: Option<AskedLoad>,
+    ) -> Self {
+        Self {
+            doors,
+            scene,
+            report,
+            asked_load,
+        }
+    }
+
+    #[must_use]
+    pub const fn doors(&self) -> &Doors {
+        &self.doors
+    }
+
+    #[must_use]
+    pub fn into_parts(self) -> (Doors, Scene, Report) {
+        (self.doors, self.scene, self.report)
+    }
+
+    pub(crate) fn asked_passage(&mut self) -> Option<(AskedLoad, &mut Passage)> {
+        let Doors::Passing(passage) = &mut self.doors else {
+            return None;
+        };
+        Some((self.asked_load.take()?, passage))
+    }
 }

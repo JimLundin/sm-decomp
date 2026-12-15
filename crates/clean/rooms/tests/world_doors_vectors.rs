@@ -862,7 +862,8 @@ struct Stepped {
 
 impl Stepped {
     fn carried(self) -> (Doors, Scene) {
-        (self.exports.doors, self.exports.scene)
+        let (doors, scene, _) = self.exports.into_parts();
+        (doors, scene)
     }
 }
 
@@ -883,7 +884,7 @@ fn progress_differences(vector: &Vector, expected: &Doors, stepped: &Stepped) ->
         "completed_load answers complete_load"
     );
     let mut found = Vec::new();
-    let (expected, actual) = (progress_of(expected), progress_of(&stepped.exports.doors));
+    let (expected, actual) = (progress_of(expected), progress_of(stepped.exports.doors()));
     let mut check = |field: &str, wanted: bool, expected: String, actual: String| {
         if wanted && expected != actual {
             found.push(format!("{field}: expected {expected}, got {actual}"));
@@ -925,7 +926,7 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
     check(
         "phase",
         format!("{:?}", record_of(&expected_doors)),
-        format!("{:?}", record_of(&exports.doors)),
+        format!("{:?}", record_of(exports.doors())),
     );
     for (name, expected, actual) in [
         ("her", position(&after.her), scene.her),
@@ -1233,7 +1234,7 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
             exports.report.contents
         ));
     }
-    let held = held_contents(&exports.doors);
+    let held = held_contents(exports.doors());
     if held != Some(step.after) {
         found.push(format!("held: expected {:?}, got {held:?}", step.after));
     }
@@ -1275,7 +1276,7 @@ fn every_contents_step_offers_each_opportunity_once() {
         for difference in contents_differences(step, &exports) {
             failures.push(format!("{}: {difference}", step.id));
         }
-        previous = Some(exports.doors);
+        previous = Some(exports.into_parts().0);
     }
     assert!(
         failures.is_empty(),
@@ -1317,7 +1318,7 @@ fn a_passage_saved_without_contents_progress_starts_before_the_set() {
 }
 
 fn pending_of(exports: &Exports) -> Option<(ContentsProgress, &[MusicRequest])> {
-    progress_of(&exports.doors)
+    progress_of(exports.doors())
 }
 
 fn texts(requests: &[&str]) -> Vec<String> {
@@ -1409,5 +1410,34 @@ fn a_missing_or_mismatched_reply_is_refused() {
         pending_of(&exports).map(|(held, pending)| (held, pending.to_vec())),
         Some(unchanged),
         "a refused reply leaves the passage's requests"
+    );
+    assert_eq!(
+        exports.into_parts(),
+        asked_load_step().into_parts(),
+        "a refused reply leaves the doors, scene and report as they were"
+    );
+}
+
+#[test]
+fn a_reply_updates_only_the_passage_that_asked() {
+    let untouched = asked_load_step();
+    let mut exports = asked_load_step();
+    let requests = texts(&["Silence Usual", "Track(Fight) After(8)"]);
+    assert_eq!(complete(&mut exports, &requests), Ok(()));
+    let (untouched_doors, untouched_scene, untouched_report) = untouched.into_parts();
+    let (doors, scene, report) = exports.into_parts();
+    assert_eq!(scene, untouched_scene, "the scene");
+    assert_eq!(report, untouched_report, "the report");
+    let (Doors::Passing(asked), Doors::Passing(completed)) = (untouched_doors, doors) else {
+        panic!("the asking step is a passage");
+    };
+    assert_eq!(
+        completed,
+        Passage {
+            contents: ContentsProgress::BeforeSet,
+            pending_music: music_requests(&requests),
+            ..asked
+        },
+        "only the asked passage's progress changes"
     );
 }

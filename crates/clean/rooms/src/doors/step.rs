@@ -19,15 +19,15 @@ impl Doors {
     #[must_use]
     pub fn step(self, scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
         match self {
-            Self::Play => Exports {
-                doors: inputs
+            Self::Play => Exports::of_step(
+                inputs
                     .play
                     .door_gone_through()
                     .map_or(Self::Play, |door| Self::Passing(Passage::through(door))),
                 scene,
-                report: Report::play(),
-                asked_load: None,
-            },
+                Report::play(),
+                None,
+            ),
             Self::Passing(passage) => passage.step(scene, inputs, rules),
         }
     }
@@ -67,12 +67,7 @@ impl Passage {
         } else {
             Doors::Passing(self)
         };
-        Exports {
-            doors,
-            scene,
-            report,
-            asked_load,
-        }
+        Exports::of_step(doors, scene, report, asked_load)
     }
 
     fn asks_for_the_room(&self) -> bool {
