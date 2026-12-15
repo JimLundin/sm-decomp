@@ -7,6 +7,9 @@ pub(crate) fn sources() -> super::Sources {
     let path = |name| std::env::var_os(name).unwrap().into();
     super::Sources {
         cache: path("SM_CACHE"),
+        native: std::env::var_os("SM_AUDIO_NATIVE")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_default(),
         rom: path("SM_ROM"),
         lock: path("SM_LOCK"),
         ..Default::default()
@@ -76,6 +79,25 @@ fn ceres_ridleys_room_played_alone() {
     diagnostic(format_args!(
         "PLAYED_ALONE row={} start={} held={} stop={:?}",
         report.row, report.start, report.held, report.stop
+    ));
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn recorded_tail_gauge_compares_after_a_carried_hit() {
+    let sources = sources();
+    for start in [0, 992, 993] {
+        let report = super::play(&sources, "chain-any-0006-E0B5", start, 994).unwrap();
+        assert_eq!(report.stop, super::Stop::End);
+        assert_eq!(report.held, 994_u64.saturating_sub(start));
+    }
+    let missing = super::Sources {
+        native: std::path::PathBuf::new(),
+        ..sources
+    };
+    assert!(matches!(
+        super::play(&missing, "chain-any-0006-E0B5", 992, 994),
+        Err(crate::replay::result::Outcome::DataFailure { .. })
     ));
 }
 

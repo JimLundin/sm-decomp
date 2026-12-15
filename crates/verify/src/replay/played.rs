@@ -255,6 +255,9 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         Ok(run) => run,
         Err(outcome) => return Ok(report(0, Stop::At(at(start, outcome)))),
     };
+    if witnesses.health_tail.intersects(row, start, end) {
+        run.health_tail = Some(witnesses.health_tail.load(&sources.native)?);
+    }
     let controller = match seed_controller(&seed) {
         Ok(controller) => controller,
         Err(outcome) => return Ok(report(0, Stop::At(at(start, outcome)))),
@@ -325,6 +328,7 @@ pub(crate) struct Run<'a> {
     drawing: ridley::flyby::Drawing,
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
+    health_tail: Option<std::rc::Rc<[health_tail::Expected]>>,
     slopes: tilemap::SlopeShapes,
     witnesses: &'a witnesses::Witnesses,
     return_timing: return_timing::ReturnTiming,
@@ -451,6 +455,7 @@ impl<'a> Run<'a> {
             drawing,
             warning_picture,
             picture_scope: PictureScope::Room,
+            health_tail: None,
             witnesses,
             slopes,
             return_timing: return_timing::ReturnTiming::default(),
@@ -844,6 +849,7 @@ impl<'a> Run<'a> {
             scenes::blackout::StatusBarFrames(self.state.frame.count.0),
             self.state.passage.room.entry.view.transform(),
         );
+        let previous_shown = self.state.hud.shown.energy;
         let outputs = self
             .state
             .step(&inputs, &passing, &hud_frame, &self.played, &self.rules)
@@ -878,6 +884,22 @@ impl<'a> Run<'a> {
             let same = |value| Observation::quantity("progress.fresh-file", i64::from(value));
             expected.push(same(true));
             actual.push(same(fresh == self.state.progress));
+        }
+        if let Some(tape) = &self.health_tail
+            && self.witnesses.health_tail.contains(frame.place)
+        {
+            let cut = frame.place.1;
+            let observed = tape
+                .iter()
+                .find(|entry| entry.end_cut == cut)
+                .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail observation"))?;
+            let health = outputs
+                .health
+                .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail output"))?;
+            let (expected_tail, actual_tail) =
+                observed.played(&self.state, health, previous_shown)?;
+            expected.extend(expected_tail);
+            actual.extend(actual_tail);
         }
         self.compare_room_publications(&outputs, &frame, (&mut expected, &mut actual))?;
         Ok((expected, outputs, room_progress))
