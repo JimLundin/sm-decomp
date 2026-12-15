@@ -1,4 +1,4 @@
-use super::{Run, word};
+use super::{Run, rows::Turn, shaft_native::Visit, word};
 use crate::replay::{
     compare::Observation,
     compared, data_failure,
@@ -53,8 +53,7 @@ fn observations(
     permission: Sounds,
     queue: &VecDeque<CueId>,
     progress: &SenderProgress,
-    offer: Option<sound::Offer>,
-    request: Request,
+    (offer, request): (Option<sound::Offer>, Request),
 ) -> ExpectedCut {
     let mut semantics = vec![Observation::quantity(
         "sender.permission",
@@ -64,22 +63,25 @@ fn observations(
     let mut fields = semantics.clone();
     fields.push(Observation {
         field: "shaft-sound.offer".into(),
-        bytes: offer.map_or_else(Vec::new, |offer| {
-            let allowance = match offer.allowance {
-                CueAllowance::One => 1,
-                CueAllowance::Three => 3,
-                CueAllowance::Six => 6,
-                CueAllowance::Nine => 9,
-                CueAllowance::Fifteen => 15,
-            };
-            let permission = match offer.permission {
-                OfferPermission::Enabled => 1,
-                OfferPermission::Disabled => 0,
-                OfferPermission::Demo => 2,
-                OfferPermission::Explosion => 3,
-            };
-            vec![sender_offer::cue_tag(offer.cue), allowance, permission]
-        }),
+        bytes: offer
+            .into_iter()
+            .flat_map(|offer| {
+                let allowance = match offer.allowance {
+                    CueAllowance::One => 1,
+                    CueAllowance::Three => 3,
+                    CueAllowance::Six => 6,
+                    CueAllowance::Nine => 9,
+                    CueAllowance::Fifteen => 15,
+                };
+                let permission = match offer.permission {
+                    OfferPermission::Enabled => 1,
+                    OfferPermission::Disabled => 0,
+                    OfferPermission::Demo => 2,
+                    OfferPermission::Explosion => 3,
+                };
+                [sender_offer::cue_tag(offer.cue), allowance, permission]
+            })
+            .collect(),
     });
     fields.push(Observation {
         field: "sender.request".into(),
@@ -97,7 +99,7 @@ fn observations(
     }
 }
 
-fn expected(wram: &[u8], offer: bool, cut: u64) -> Result<ExpectedCut, Outcome> {
+fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome> {
     let bad = || data_failure(Some(cut), "Ambient sender RAM");
     let byte = |offset| wram.get(offset).copied().ok_or_else(bad);
     let head = byte(0x0644)?;
@@ -129,16 +131,20 @@ fn expected(wram: &[u8], offer: bool, cut: u64) -> Result<ExpectedCut, Outcome> 
         _ => return Err(bad()),
     };
     let sounds = permission(wram)?;
-    let offer = offer.then_some(sound::Offer {
-        cue: CueId::ShaftExplosion,
-        allowance: CueAllowance::Six,
-        permission: if sounds == Sounds::Disabled {
-            OfferPermission::Disabled
-        } else {
-            OfferPermission::Enabled
-        },
-    });
-    Ok(observations(sounds, &queue, &progress, offer, request))
+    let offer = if visit == Visit::None {
+        None
+    } else {
+        let permission = match sounds {
+            Sounds::Disabled => OfferPermission::Disabled,
+            Sounds::Enabled => OfferPermission::Enabled,
+        };
+        Some(sound::Offer {
+            cue: CueId::ShaftExplosion,
+            allowance: CueAllowance::Six,
+            permission,
+        })
+    };
+    Ok(observations(sounds, &queue, &progress, (offer, request)))
 }
 
 fn actual(run: &Run<'_>, offer: Option<sound::Offer>) -> ExpectedCut {
@@ -147,8 +153,7 @@ fn actual(run: &Run<'_>, offer: Option<sound::Offer>) -> ExpectedCut {
         state.permission,
         state.sender.queue.cues(),
         &state.sender.progress,
-        offer,
-        state.request,
+        (offer, state.request),
     )
 }
 
@@ -189,51 +194,33 @@ pub(in crate::replay::played) fn run(
     let mut pending = None;
     compared(
         seed,
-        &expected(&room.seed.wram, false, seed)?.fields,
+        &expected(&room.seed.wram, Visit::None, seed)?.fields,
         &actual(&room.run, None).fields,
     )?;
     room.replay(case, |live, turn, _| {
         let cut = turn.cut;
-        let current = turn.current;
-        let place = turn.place;
-        let mut restored = (cut > frame).then(|| restore(live, cut)).transpose()?;
+        let mut checkpoint = if cut > frame {
+            Some(restore(live, cut)?)
+        } else {
+            None
+        };
         let null = actual(live, None);
         let outputs = turn.advance(live)?;
-        let mut final_offer = false;
-        if let Some(restored) = restored.as_mut() {
-            if live.witnesses.shaft()?.sound(place).is_none() {
-                return Err(data_failure(Some(cut), "shaft sender reply trace"));
-            }
-            let visit = super::shaft_native::sound_visit(turn.previous, current)?;
-            final_offer = visit == super::shaft_native::Visit::FinalBurst;
-            let observed = expected(
-                &current.wram,
-                visit != super::shaft_native::Visit::None,
-                cut,
-            )?;
-            compared(
-                cut,
-                &observed.fields,
-                &actual(live, outputs.1.shaft_sound_offer).fields,
-            )?;
-            turn.check_continuation(restored, live, &outputs)
-                .map_err(|_| Outcome::CheckpointFailure { cut })?;
-            result.restored(1)?;
-            result.record(&observed, &null.fields, cut)?;
+        let visit = if let Some(restored) = checkpoint.as_mut() {
+            compare_sender((live, restored), turn, (&outputs, &null), result)?
+        } else {
+            Visit::None
+        };
+        let continued = pending
+            .as_mut()
+            .map(|restored| turn.check_continuation(restored, live, &outputs))
+            .transpose()
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
+        if continued.is_some() && cut == last {
+            result.resumed()?;
         }
-        if let Some(restored) = pending.as_mut() {
-            turn.check_continuation(restored, live, &outputs)
-                .map_err(|_| Outcome::CheckpointFailure { cut })?;
-            if cut == last {
-                result.resumed()?;
-            }
-        }
-        if final_offer {
-            let sender = &live.state.shaft_sound.sender;
-            if sender.queue.cues().len() != 2 || sender.progress != SenderProgress::AwaitClear {
-                return Err(data_failure(Some(cut), "shaft pending sender"));
-            }
-            pending = Some(restore(live, cut)?);
+        if visit == Visit::FinalBurst {
+            pending = Some(pending_sender(live, cut)?);
             result.pending()?;
         }
         if cut == last
@@ -248,4 +235,38 @@ pub(in crate::replay::played) fn run(
         }
         Ok(())
     })
+}
+
+type TurnOutput = (Vec<Observation>, super::played::Outputs);
+
+fn compare_sender<'content>(
+    (live, restored): (&Run<'content>, &mut Run<'content>),
+    turn: Turn<'_>,
+    (outputs, null): (&TurnOutput, &ExpectedCut),
+    result: &mut runner::Receipt,
+) -> Result<Visit, Outcome> {
+    let cut = turn.cut;
+    if live.witnesses.shaft()?.sound(turn.place).is_none() {
+        return Err(data_failure(Some(cut), "shaft sender reply trace"));
+    }
+    let visit = super::shaft_native::sound_visit(turn.previous, turn.current)?;
+    let observed = expected(&turn.current.wram, visit, cut)?;
+    compared(
+        cut,
+        &observed.fields,
+        &actual(live, outputs.1.shaft_sound_offer).fields,
+    )?;
+    turn.check_continuation(restored, live, outputs)
+        .map_err(|_| Outcome::CheckpointFailure { cut })?;
+    result.restored(1)?;
+    result.record(&observed, &null.fields, cut)?;
+    Ok(visit)
+}
+
+fn pending_sender<'content>(run: &Run<'content>, cut: u64) -> Result<Run<'content>, Outcome> {
+    let sender = &run.state.shaft_sound.sender;
+    if sender.queue.cues().len() != 2 || sender.progress != SenderProgress::AwaitClear {
+        return Err(data_failure(Some(cut), "shaft pending sender"));
+    }
+    restore(run, cut)
 }
