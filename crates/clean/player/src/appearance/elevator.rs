@@ -24,10 +24,14 @@ pub struct StandingLook {
 impl StandingLook {
     #[must_use]
     pub fn from_pose(pose: Pose, step: Step) -> Option<Self> {
-        STANDING.contains(pose).then_some(Self {
-            side: Side::of(pose.facing),
-            step,
-        })
+        if STANDING.contains(pose) {
+            Some(Self {
+                side: Side::of(pose.facing),
+                step,
+            })
+        } else {
+            None
+        }
     }
 }
 

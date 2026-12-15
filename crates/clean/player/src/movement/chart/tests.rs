@@ -91,7 +91,7 @@ fn poses(s: &'static Situation) -> Vec<Pose> {
     every_pose()
         .into_iter()
         .filter(|p| p.legs == Legs::Together)
-        .filter(|p| classify(*p).is_ok_and(|c| ::core::ptr::eq(c, s)))
+        .filter(|p| matches!(classify(*p), Ok(c) if ::core::ptr::eq(c, s)))
         .collect()
 }
 

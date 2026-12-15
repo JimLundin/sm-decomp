@@ -144,12 +144,17 @@ mod tests {
                 action: Action::Still,
                 ..from
             };
-            let expected = if matches!(from.action, Action::Turning(_)) {
-                Step::FIRST
-            } else {
-                Step::SECOND
-            };
-            assert!(matches!(start_of(from, takes), Start::At(step) if step == expected));
+            assert!(
+                matches!(start_of(from, takes), Start::At(step) if step == expected(from.action))
+            );
+        }
+    }
+
+    fn expected(action: Action) -> Step {
+        if matches!(action, Action::Turning(_)) {
+            Step::FIRST
+        } else {
+            Step::SECOND
         }
     }
 }
