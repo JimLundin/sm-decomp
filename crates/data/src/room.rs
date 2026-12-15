@@ -18,8 +18,11 @@ impl RoomKey {
     }
 
     #[must_use]
-    pub fn room_pointer(self) -> Option<u16> {
-        (self.0.bank == ROOM_BANK).then_some(self.0.offset)
+    pub const fn room_pointer(self) -> Option<u16> {
+        match self.0.bank {
+            ROOM_BANK => Some(self.0.offset),
+            _ => None,
+        }
     }
 }
 
@@ -169,5 +172,6 @@ pub const EVENTS: [(u8, Event); 18] = [
 pub fn event(number: u8) -> Option<Event> {
     EVENTS
         .iter()
-        .find_map(|&(known, event)| (known == number).then_some(event))
+        .find(|&&(known, _)| known == number)
+        .map(|&(_, event)| event)
 }
