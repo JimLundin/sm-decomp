@@ -2,6 +2,7 @@ import sys
 from argparse import ArgumentParser
 from functools import partial
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import final
 lazy from collections.abc import Callable, Sequence
 
@@ -29,8 +30,8 @@ class Unrecorded:
         return f"could not {self.step}: {self.reason}"
 
 
-def note_of(root: Path, commit: str) -> str:
-    done = git(str(root), "notes", f"--ref={FIGURES_REF}", "show", commit)
+def note_of(root: Path, commit: str, *, notes: str) -> str:
+    done = git(str(root), "notes", f"--ref={notes}", "show", commit)
     return done.stdout if done.returncode == 0 else ""
 
 
@@ -43,54 +44,163 @@ def opened(root: Path) -> Result[Repository, Unrecorded]:
             return Err(unopened)
 
 
-def fetch_figures(root: Path) -> None:
-    incoming = "refs/notes/origin/checks"
-    fetched = git(str(root), "fetch", "origin", f"+{FIGURES_REF}:{incoming}")
-    if fetched.returncode == 0:
-        _ = git(
-            str(root),
-            "notes",
-            f"--ref={FIGURES_REF}",
-            "merge",
-            "-q",
-            "-s",
-            "cat_sort_uniq",
-            incoming,
+@final
+@record
+class FigureNotes:
+    root: Path
+    stage: str
+    subject: str
+    origin: bool
+
+
+def notes_tip(root: Path, *, notes: str) -> str:
+    found = git(str(root), "rev-parse", "--verify", "--quiet", notes)
+    return found.stdout.strip() if found.returncode == 0 else ""
+
+
+def staged_notes(notes: FigureNotes, *, local: str) -> Result[str, Unrecorded]:
+    root = str(notes.root)
+    if not notes.origin:
+        return seed_notes(notes, local=local, expected=local)
+    advertised = git(root, "ls-remote", "--refs", "origin", FIGURES_REF)
+    if advertised.returncode != 0:
+        return Err(
+            Unrecorded(
+                step=f"read origin {FIGURES_REF}",
+                reason=redacted(advertised.stderr),
+            )
         )
-
-
-def push_figures(root: Path, *, attempts: int) -> Unrecorded | None:
-    pushed = git(str(root), "push", "origin", FIGURES_REF)
-    if pushed.returncode == 0:
-        return None
-    fetch_figures(root)
-    if attempts > 1:
-        return push_figures(root, attempts=attempts - 1)
-    return Unrecorded(
-        step=f"push {FIGURES_REF}: git push failed",
-        reason=redacted(pushed.stderr),
+    if not advertised.stdout.strip():
+        return seed_notes(notes, local=local, expected="")
+    fetched = git(
+        root,
+        "fetch",
+        "-q",
+        "--no-tags",
+        "origin",
+        f"+{FIGURES_REF}:{notes.stage}",
     )
+    if fetched.returncode != 0:
+        return Err(
+            Unrecorded(
+                step=f"fetch origin {FIGURES_REF}",
+                reason=redacted(fetched.stderr),
+            )
+        )
+    return Ok(notes_tip(notes.root, notes=notes.stage))
+
+
+def seed_notes(
+    notes: FigureNotes, *, local: str, expected: str
+) -> Result[str, Unrecorded]:
+    arguments = (notes.stage, local) if local else ("-d", notes.stage)
+    saved = git(str(notes.root), "update-ref", *arguments)
+    if saved.returncode != 0:
+        return Err(
+            Unrecorded(step="prepare figures notes", reason=saved.stderr)
+        )
+    return Ok(expected)
+
+
+def snapshot_of(notes: FigureNotes, *, line: str) -> Result[str, Unrecorded]:
+    root = str(notes.root)
+    appended = git(
+        root,
+        "notes",
+        f"--ref={notes.stage}",
+        "append",
+        "-m",
+        line,
+        notes.subject,
+    )
+    if appended.returncode != 0:
+        step = f"append to {notes.subject[:9]}'s note"
+        return Err(Unrecorded(step=step, reason=appended.stderr))
+    made = git(
+        root,
+        "commit-tree",
+        f"{notes.stage}^{{tree}}",
+        "-m",
+        "Publish figures notes",
+    )
+    if made.returncode != 0:
+        return Err(
+            Unrecorded(step="create a figures snapshot", reason=made.stderr)
+        )
+    return Ok(made.stdout.strip())
+
+
+def publish_figures(
+    notes: FigureNotes, *, snapshot: str, expected: str, local: str
+) -> Unrecorded | None:
+    root = str(notes.root)
+    if not notes.origin:
+        saved = git(root, "update-ref", FIGURES_REF, snapshot, expected)
+        if saved.returncode == 0:
+            return None
+        return Unrecorded(step=f"update {FIGURES_REF}", reason=saved.stderr)
+    published = git(
+        root,
+        "push",
+        f"--force-with-lease={FIGURES_REF}:{expected}",
+        "origin",
+        f"{snapshot}:{FIGURES_REF}",
+    )
+    if published.returncode != 0:
+        return Unrecorded(
+            step=f"push {FIGURES_REF}: git push failed",
+            reason=redacted(published.stderr),
+        )
+    if not local or local == expected:
+        _ = git(root, "update-ref", FIGURES_REF, snapshot, local)
+    return None
+
+
+def record_attempt(
+    notes: FigureNotes,
+    *,
+    measure: Callable[[Path], Figures],
+    attempts: int,
+    measured_line: str | None = None,
+) -> Result[str, Unrecorded]:
+    local = notes_tip(notes.root, notes=FIGURES_REF)
+    staged = staged_notes(notes, local=local)
+    if isinstance(staged, Err):
+        return Err(staged.error)
+    short = notes.subject[:9]
+    if noted(note_of(notes.root, notes.subject, notes=notes.stage)) is not None:
+        return Ok(f"{short} already records its figures")
+    line = measured_line or figures_line(measure(notes.root))
+    snapshot = snapshot_of(notes, line=line)
+    if isinstance(snapshot, Err):
+        return Err(snapshot.error)
+    failed = publish_figures(
+        notes, snapshot=snapshot.value, expected=staged.value, local=local
+    )
+    if failed is None:
+        return Ok(f"recorded {line} for {short}")
+    if attempts > 1:
+        return record_attempt(
+            notes, measure=measure, attempts=attempts - 1, measured_line=line
+        )
+    return Err(failed)
 
 
 def record_figures(
     repo: Repository, commit: str, *, measure: Callable[[Path], Figures]
 ) -> Result[str, Unrecorded]:
     root = Path(top(repo))
-    origin = has_remote(repo, name="origin")
-    if origin:
-        fetch_figures(root)
-    if noted(note_of(root, commit)) is not None:
-        return Ok(f"{commit[:9]} already records its figures")
-    line = figures_line(measure(root))
-    appended = git(
-        str(root), "notes", f"--ref={FIGURES_REF}", "append", "-m", line, commit
-    )
-    if appended.returncode != 0:
-        step = f"append to {commit[:9]}'s note"
-        return Err(Unrecorded(step=step, reason=appended.stderr))
-    if origin and (failed := push_figures(root, attempts=3)):
-        return Err(failed)
-    return Ok(f"recorded {line} for {commit[:9]}")
+    with TemporaryDirectory(prefix="figures-") as reservation:
+        notes = FigureNotes(
+            root=root,
+            stage=f"refs/notes/figures-stage/{Path(reservation).name}",
+            subject=commit,
+            origin=has_remote(repo, name="origin"),
+        )
+        try:
+            return record_attempt(notes, measure=measure, attempts=3)
+        finally:
+            _ = git(str(root), "update-ref", "-d", notes.stage)
 
 
 def commit_of(root: Path, revision: str) -> Result[str, Unrecorded]:

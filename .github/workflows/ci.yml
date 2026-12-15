@@ -152,8 +152,8 @@ jobs:
         run: printf '%s\n' 'Fork source checks passed. Trusted landing runs the private fixture checks.' >>"$GITHUB_STEP_SUMMARY"
 
   # Records the pushed commit's figures (cuts held, cuts held alone, game's decisions) in its note
-  # on refs/notes/checks, merging origin's notes before each retry (#1410). It runs before the
-  # report so the Pages build shows the commit it describes; nothing else records figures.
+  # on refs/notes/checks. Each retry starts from the notes currently on origin.
+  # The report runs afterwards so the Pages build shows the commit it describes.
   figures:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04

@@ -115,7 +115,23 @@ def test_a_commit_without_a_note_on_origin_gets_one(pushed: Pushed) -> None:
     assert pushed.on_origin().splitlines() == [LINE]
 
 
-def test_a_notes_push_that_loses_a_race_merges_and_retries(
+def test_figure_snapshots_keep_the_notes_for_earlier_source_commits(
+    pushed: Pushed,
+) -> None:
+    _ = figures.record_figures(at(pushed.ours), pushed.commit, measure=measure)
+    _ = output(pushed.ours, "commit", "-q", "--allow-empty", "-m", "next")
+    newer = output(pushed.ours, "rev-parse", "HEAD")
+    _ = output(pushed.ours, "push", "-q", "origin", "main")
+    _ = figures.record_figures(at(pushed.ours), newer, measure=measure)
+
+    assert output(pushed.origin, "rev-list", "--count", NOTES) == "1"
+    assert pushed.on_origin() == LINE
+    assert (
+        output(pushed.origin, "notes", f"--ref={NOTES}", "show", newer) == LINE
+    )
+
+
+def test_a_notes_push_that_loses_a_race_retries_with_the_latest_note(
     pushed: Pushed,
 ) -> None:
     def racing(root: Path) -> Figures:
@@ -123,7 +139,21 @@ def test_a_notes_push_that_loses_a_race_merges_and_retries(
         return measure(root)
 
     _ = figures.record_figures(at(pushed.ours), pushed.commit, measure=racing)
-    assert pushed.on_origin().splitlines() == [LINE, "python lint tools"]
+    assert pushed.on_origin().splitlines() == ["python lint tools", "", LINE]
+
+
+def test_a_concurrent_figures_publication_keeps_the_first_figures(
+    pushed: Pushed,
+) -> None:
+    winner = "figures held=1 alone=1 decisions=2"
+
+    def racing(root: Path) -> Figures:
+        noted_on_origin(pushed.theirs, winner)
+        return measure(root)
+
+    out = figures.record_figures(at(pushed.ours), pushed.commit, measure=racing)
+    assert out == Ok(f"{pushed.commit[:9]} already records its figures")
+    assert pushed.on_origin() == winner
 
 
 def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
