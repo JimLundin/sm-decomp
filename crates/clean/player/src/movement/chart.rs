@@ -106,7 +106,11 @@ impl Moment {
             situation: classify(pose)?,
         }
         .pad_chart();
-        Ok(Some(proposed).filter(|p| p.chooses_anew(pose)))
+        if proposed.chooses_anew(pose) {
+            Ok(Some(proposed))
+        } else {
+            Ok(None)
+        }
     }
 
     pub(crate) fn choose(&self, pose: Pose, situation: &'static Situation) -> Choice {
