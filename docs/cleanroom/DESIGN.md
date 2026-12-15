@@ -85,8 +85,8 @@ before adding a type: `types`, and each crate that gives a value to yours or tak
   frame. Parts that must run in an order run in that order inside the crate, never through
   the caller. What a frame produced is a list of events, or a report whose fields are always
   meaningful, never a struct of options the caller must fold.
-- **A yes or no is a `bool` field or an event's variant.** No enum of one variant, no unit
-  struct that only says something happened, no tuple struct around one `bool`.
+- **Name stored states and behaviour switches with enum variants.** Predicates, local
+  conditions and closure answers may use `bool`.
 - **A public name means one thing across `crates/clean`, and carries its domain.** Two crates
   don't each have a `Slowdown`, a `Palette` or a `MusicRequest` unless it is the same type, and
   a domain's report is a `FlightReport`, not a `Report`.
@@ -150,9 +150,9 @@ The spec states the first kind; the second is yours to replace.
 
 ## What the checks refuse
 
-Clippy here refuses more than one bool parameter, a block nested five deep (test code included),
-cognitive complexity above 15 and more than seven arguments. The rest are checked when your work
-is imported, so keep to them as you go:
+The [G5 gate](../architecture/MODEL.md#4-gates-and-lints) sets four arguments per function and
+zero direct Boolean parameters or struct fields. Its native Clippy profile also checks nesting at
+five and cognitive complexity at 15. The import checks enforce the following rules:
 
 - No bare number other than 0 and 1 in the model's logic. Name it, or put it in `Rules` or a
   named constant. A constant that holds a number the spec gives is a fact of the spec, not one
