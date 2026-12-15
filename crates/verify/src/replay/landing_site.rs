@@ -575,6 +575,25 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     ])
 }
 
+struct CapturedArrival<'a> {
+    run: &'a Run,
+    arrival: &'a FrameRecord,
+    graphics: &'a Graphics,
+}
+
+#[derive(Clone, Copy)]
+enum TransferStage {
+    Observed,
+    Continued,
+}
+
+#[derive(Clone, Copy)]
+struct TransferProgress {
+    accepted: u16,
+    stage: TransferStage,
+    cut: u64,
+}
+
 fn observations(
     run: &Run,
     arrival: &FrameRecord,
@@ -589,15 +608,34 @@ fn observations(
         .filter(|accepted| *accepted > 0)
         .ok_or_else(|| data_failure(Some(first), "landing observed sprite cursor"))?;
     let mut vram = arrival.vram.to_vec();
+    let capture = CapturedArrival {
+        run,
+        arrival,
+        graphics,
+    };
     let mut observed = vec![expected(
-        run, arrival, graphics, &vram, accepted, true, first,
+        &capture,
+        &vram,
+        TransferProgress {
+            accepted,
+            stage: TransferStage::Observed,
+            cut: first,
+        },
     )?];
     for cut in cuts.skip(1) {
         let next = accepted
             .checked_add(2)
             .ok_or_else(|| data_failure(Some(cut), "landing constructed word"))?;
-        commit_bytes(&mut vram, graphics, accepted, next, cut)?;
-        observed.push(expected(run, arrival, graphics, &vram, next, false, cut)?);
+        commit_bytes(&mut vram, graphics, accepted..next, cut)?;
+        observed.push(expected(
+            &capture,
+            &vram,
+            TransferProgress {
+                accepted: next,
+                stage: TransferStage::Continued,
+                cut,
+            },
+        )?);
         accepted = next;
     }
     Ok(observed)
@@ -606,11 +644,10 @@ fn observations(
 fn commit_bytes(
     vram: &mut [u16],
     graphics: &Graphics,
-    accepted: u16,
-    continued: u16,
+    accepted: std::ops::Range<u16>,
     cut: u64,
 ) -> Result<(), Outcome> {
-    for offset in accepted.saturating_sub(1)..continued.saturating_sub(1) {
+    for offset in accepted.start.saturating_sub(1)..accepted.end.saturating_sub(1) {
         let value = graphics
             .sprites
             .get(usize::from(offset))
@@ -629,15 +666,22 @@ fn commit_bytes(
 }
 
 fn expected(
-    run: &Run,
-    arrival: &FrameRecord,
-    graphics: &Graphics,
+    capture: &CapturedArrival<'_>,
     vram: &[u16],
-    accepted: u16,
-    selected: bool,
-    cut: u64,
+    progress: TransferProgress,
 ) -> Result<ExpectedCut, Outcome> {
     use game::exact::direct_dma::{PendingWrite, Transfer};
+
+    let CapturedArrival {
+        run,
+        arrival,
+        graphics,
+    } = *capture;
+    let TransferProgress {
+        accepted,
+        stage,
+        cut,
+    } = progress;
     let pending = accepted.saturating_sub(1);
     let value = graphics
         .sprites
@@ -648,7 +692,7 @@ fn expected(
     let native = dma
         .get_mut(1)
         .ok_or_else(|| data_failure(Some(cut), "landing observed channel"))?;
-    if !selected {
+    if matches!(stage, TransferStage::Continued) {
         let mut continued = channel(*native);
         continued.source = graphics.sprite_source.advanced(accepted).offset;
         continued.count = graphics.sprite_length.saturating_sub(accepted);
@@ -664,7 +708,10 @@ fn expected(
             offset: pending,
             value,
         }),
-        selected: selected.then(|| graphics.sprite_source.advanced(accepted)),
+        selected: match stage {
+            TransferStage::Observed => Some(graphics.sprite_source.advanced(accepted)),
+            TransferStage::Continued => None,
+        },
     };
     let state = vec![
         Observation::quantity("landing.random", i64::from(word(arrival, 0x05e5)?)),

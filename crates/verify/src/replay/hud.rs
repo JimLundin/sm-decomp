@@ -40,36 +40,13 @@ impl Content {
             map_blank: p.map_blank,
             diagonal: p.diagonal,
         };
-        let mut converted = Vec::new();
-        for map in &screens.maps.0 {
-            let mut pictures = MapPictures::default();
-            for y in 0_usize..32 {
-                for x in 0_usize..66 {
-                    let index = (x / 32)
-                        .saturating_mul(0x400)
-                        .saturating_add(y.saturating_mul(32))
-                        .saturating_add(x % 32);
-                    let value = if index < 0x800 {
-                        map.tiles.get(index)
-                    } else {
-                        map.beyond.get(index.saturating_sub(0x800))
-                    }
-                    .ok_or_else(|| data_failure(None, "HUD imported map cell"))?;
-                    pictures.set(place(x, y), look(*value)?);
-                }
-            }
-            let mut charted = MapCellSet::default();
-            for (y, row) in map.station.0.iter().enumerate() {
-                for x in 0..64 {
-                    charted.set(place(x, y), (row & (1_u64 << x)) != 0);
-                }
-            }
-            converted.push((map.area, HerMap { pictures, charted }));
-        }
-        Ok(Self {
-            pictures,
-            maps: converted,
-        })
+        let maps = screens
+            .maps
+            .0
+            .iter()
+            .map(|map| Ok((map.area, imported_map(map)?)))
+            .collect::<Result<_, Outcome>>()?;
+        Ok(Self { pictures, maps })
     }
     pub(super) fn map(&self, wram: &[u8]) -> Result<&HerMap, Outcome> {
         let area =
@@ -97,6 +74,30 @@ impl Content {
             .ok_or_else(|| data_failure(None, "HUD mapped area"))
     }
 }
+fn imported_map(map: &data::map::AreaMap) -> Result<HerMap, Outcome> {
+    let mut pictures = MapPictures::default();
+    for (x, y) in (0_usize..32).flat_map(|y| (0_usize..66).map(move |x| (x, y))) {
+        let index = (x / 32)
+            .saturating_mul(0x400)
+            .saturating_add(y.saturating_mul(32))
+            .saturating_add(x % 32);
+        let value = if index < 0x800 {
+            map.tiles.get(index)
+        } else {
+            map.beyond.get(index.saturating_sub(0x800))
+        }
+        .ok_or_else(|| data_failure(None, "HUD imported map cell"))?;
+        pictures.set(place(x, y), look(*value)?);
+    }
+    let mut charted = MapCellSet::default();
+    for (y, row) in map.station.0.iter().enumerate() {
+        for x in 0..64 {
+            charted.set(place(x, y), (row & (1_u64 << x)) != 0);
+        }
+    }
+    Ok(HerMap { pictures, charted })
+}
+
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
     let bytes = wram
         .get(at..at.saturating_add(2))
