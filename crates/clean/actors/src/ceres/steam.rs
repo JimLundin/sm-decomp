@@ -121,9 +121,11 @@ impl Vent {
     }
 
     fn hit(self, her: &Her) -> Option<Hit> {
-        let touched = her.unprotected() && self.reach()?.touches(her);
+        if !her.unprotected() || !self.reach()?.touches(her) {
+            return None;
+        }
         let right = !part_below(her.position.x.0, self.position.x.0);
-        touched.then_some(Hit {
+        Some(Hit {
             side: if right { Side::Right } else { Side::Left },
             push: PUSH,
         })

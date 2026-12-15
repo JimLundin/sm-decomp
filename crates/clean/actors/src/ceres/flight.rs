@@ -157,14 +157,14 @@ pub(super) fn hover(
     } else {
         hover_runs.one_more()
     };
-    hovers_on.map_or_else(
-        || Steered {
+    let Some(hover_runs) = hovers_on else {
+        return Steered {
             phase: RidleyPhase::Attacking(attack(random)),
             speed,
             hover_runs: HoverRuns::NONE,
-        },
-        |hover_runs| Steered::flying(FlightPhase::Hovering, speed, hover_runs),
-    )
+        };
+    };
+    Steered::flying(FlightPhase::Hovering, speed, hover_runs)
 }
 
 fn near_his_point(position: Pair<Px>) -> bool {
@@ -206,19 +206,19 @@ impl Steered {
         }
     }
 
-    pub(crate) fn coasts(runs: CoastRuns, speed: Pair<Speed>, hover_runs: HoverRuns) -> Self {
-        runs.counted_down().map_or(
-            Self {
+    pub(crate) const fn coasts(runs: CoastRuns, speed: Pair<Speed>, hover_runs: HoverRuns) -> Self {
+        let Some(remaining) = runs.counted_down() else {
+            return Self {
                 phase: RidleyPhase::GETAWAY_START,
                 speed: STILL,
                 hover_runs,
-            },
-            |remaining| Self {
-                phase: RidleyPhase::CoastingAbove(remaining),
-                speed,
-                hover_runs,
-            },
-        )
+            };
+        };
+        Self {
+            phase: RidleyPhase::CoastingAbove(remaining),
+            speed,
+            hover_runs,
+        }
     }
 }
 
@@ -372,6 +372,10 @@ pub fn flown(position: Pair<Px>, fraction: Pair<u8>, steered: &Steered) -> Moved
             y: y.speed,
         },
         bound: y.bound.or(x.bound),
-        shake: (fast && x.bound == Some(Bound::Left)).then_some(WALL_SHAKE),
+        shake: if fast && x.bound == Some(Bound::Left) {
+            Some(WALL_SHAKE)
+        } else {
+            None
+        },
     }
 }
