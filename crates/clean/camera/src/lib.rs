@@ -132,11 +132,12 @@ impl Camera {
         let her = frame.samus.position;
         let motion = frame.samus.motion;
         let reading = motion.reading(camera.last_read);
-        let seen = Pair {
-            y: motion.placed().map_or(camera.seen.y, |placed| {
-                fixed(num::Wrapping(placed.0), camera.seen.y.sub())
-            }),
-            ..camera.seen
+        let seen = match motion.placed() {
+            Some(placed) => Pair {
+                y: fixed(num::Wrapping(placed.0), camera.seen.y.sub()),
+                ..camera.seen
+            },
+            None => camera.seen,
         };
         let aim = aim(rules, frame, camera.lead, reading);
         let x = Line::new(frame, rules, Axis::Across, seen, camera.position).follow(aim.x);
