@@ -61,7 +61,7 @@ pub fn rising_hold(
     clip: &Clip,
     rules: &AppearanceRules,
 ) -> Playhead {
-    let holds = !inputs.heading_down
+    let holds = inputs.heading_down != crate::appearance::DrawVerticalHeading::Down
         && clip.rising == Some(playhead.step)
         && playhead.time_left == Frames::LAST;
     if !holds {

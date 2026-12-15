@@ -111,18 +111,48 @@ impl DashReport {
     }
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Submersion {
+    #[default]
+    AboveLiquid,
+    Submerged,
+}
+
+types::stored_choice!(Submersion, false => AboveLiquid, true => Submerged);
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ButtonHold {
+    #[default]
+    Released,
+    Held,
+}
+
+types::stored_choice!(ButtonHold, false => Released, true => Held);
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum DrawVerticalHeading {
+    #[default]
+    UpOrStill,
+    Down,
+}
+
+types::stored_choice!(DrawVerticalHeading, false => UpOrStill, true => Down);
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Liquid {
     pub step_slowdown: ClipSlowdown,
     pub start_slowdown: ClipSlowdown,
-    pub submerged: bool,
+    pub submerged: Submersion,
 }
 
 impl Liquid {
     pub const NONE: Self = Self {
         step_slowdown: ClipSlowdown::NONE,
         start_slowdown: ClipSlowdown::NONE,
-        submerged: false,
+        submerged: Submersion::AboveLiquid,
     };
 }
 
@@ -156,15 +186,15 @@ pub struct Inputs {
     pub figure_after: Figure,
     pub moves: Set<MoveEvent>,
     pub dash: Dash,
-    pub run_held: bool,
-    pub heading_down: bool,
+    pub run_held: ButtonHold,
+    pub heading_down: DrawVerticalHeading,
     pub vertical_speed: Fixed,
     pub energy: WholeEnergy,
     pub items: Set<Item>,
     pub liquid: Liquid,
     pub sounds_waiting: SoundsWaiting,
     pub activities: Set<Activity>,
-    pub shoot_held: bool,
+    pub shoot_held: ButtonHold,
     pub charge: Charge,
 }
 

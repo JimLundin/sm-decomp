@@ -322,15 +322,15 @@ pub fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome
         figure_after: imported.figure,
         moves,
         dash: Dash::Off,
-        run_held: (held & word(prior, 0x09b6)?) != 0,
-        heading_down: false,
+        run_held: ((held & word(prior, 0x09b6)?) != 0).into(),
+        heading_down: player::appearance::DrawVerticalHeading::UpOrStill,
         vertical_speed: types::ZERO,
         energy: energy(prior)?,
         items,
         liquid: Liquid::NONE,
         sounds_waiting: sounds_waiting(prior)?,
         activities: activities(prior)?,
-        shoot_held,
+        shoot_held: shoot_held.into(),
         charge: charge(prior)?,
     };
     let mut parts = Set::default();

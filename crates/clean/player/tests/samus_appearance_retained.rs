@@ -112,15 +112,15 @@ fn inputs(figure: Figure, figure_after: Figure) -> Inputs {
         figure_after,
         moves: Set::default(),
         dash: Dash::Off,
-        run_held: false,
-        heading_down: false,
+        run_held: player::appearance::ButtonHold::Released,
+        heading_down: player::appearance::DrawVerticalHeading::UpOrStill,
         vertical_speed: ZERO,
         energy: energy(),
         items: Set::default(),
         liquid: Liquid::NONE,
         sounds_waiting: SoundsWaiting::new(0).expect("expected 0 sounds waiting in range"),
         activities: Set::default(),
-        shoot_held: false,
+        shoot_held: player::appearance::ButtonHold::Released,
         charge: Charge::new(0).expect("expected no charge in range"),
     }
 }
@@ -420,7 +420,7 @@ fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
         (
             frame(
                 Inputs {
-                    shoot_held: true,
+                    shoot_held: player::appearance::ButtonHold::Held,
                     charge: most,
                     ..inputs(spinning, spinning)
                 },
@@ -555,7 +555,7 @@ fn the_frames_sounds_come_in_the_frames_order() {
     );
     let given = Inputs {
         dash: Dash::On,
-        run_held: true,
+        run_held: player::appearance::ButtonHold::Held,
         items: set_of([Item::SpeedBooster]),
         ..inputs(running, spinning)
     };

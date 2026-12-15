@@ -256,15 +256,15 @@ pub fn appearance_inputs(
         figure_after: after,
         moves: outcome.appearance_moves(),
         dash: outcome.dash.dash(),
-        run_held: inputs.held.any(types::button::RUN),
-        heading_down: outcome.heading_down,
+        run_held: inputs.held.any(types::button::RUN).into(),
+        heading_down: outcome.heading_down.into(),
         vertical_speed: outcome.vertical_speed_after_moves,
         energy: inputs.energy,
         items: inputs.items,
         liquid: inputs.liquid,
         sounds_waiting: inputs.sounds_waiting,
         activities: inputs.activities,
-        shoot_held: inputs.held.any(types::button::SHOOT),
+        shoot_held: inputs.held.any(types::button::SHOOT).into(),
         charge: inputs.charge,
     }
 }

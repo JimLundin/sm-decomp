@@ -3,7 +3,7 @@ use crate::appearance::clip::{
 };
 use types::Item;
 
-use crate::appearance::inputs::Inputs;
+use crate::appearance::inputs::{ButtonHold, Inputs, Submersion};
 use crate::appearance::rules::AppearanceRules;
 use crate::appearance::run::{boosting_lap_stage, hold_on, next_stage, stride};
 use crate::appearance::sounds::{Sound, Spin};
@@ -28,7 +28,9 @@ impl ClipPlay<'_> {
                 let playhead = self.slowed(step, hold_on(step, pace, self.clip));
                 (animation.with_playhead(playhead), None)
             }
-            Instruction::Control(control) if pace.is_some() && self.inputs.run_held => {
+            Instruction::Control(control)
+                if pace.is_some() && self.inputs.run_held == ButtonHold::Held =>
+            {
                 self.lap_end(animation, step, control)
             }
             Instruction::Control(control) => self.follow(animation, step, control),
@@ -109,7 +111,7 @@ impl ClipPlay<'_> {
     }
 
     fn wall_jump(&self, branch: Branch) -> (Step, Sound) {
-        let spin = if self.inputs.liquid.submerged {
+        let spin = if self.inputs.liquid.submerged == Submersion::Submerged {
             Spin::Plain
         } else {
             Spin::of(&self.inputs.items)

@@ -129,7 +129,10 @@ pub fn foot_contact(
 #[must_use]
 pub fn spin_start(inputs: &Inputs) -> Option<Sound> {
     let (from, takes) = (inputs.figure, inputs.figure_after);
-    if from == takes || takes.pose.action != Action::Spinning || inputs.liquid.submerged {
+    if from == takes
+        || takes.pose.action != Action::Spinning
+        || inputs.liquid.submerged == crate::appearance::Submersion::Submerged
+    {
         return None;
     }
     let already_spinning = from.pose.action.spins();
@@ -147,7 +150,9 @@ pub const fn at_the_door(inputs: &Inputs) -> Option<Sound> {
     if inputs.figure_after.pose.action.spins() {
         return Some(Sound::SpinEnded);
     }
-    if !inputs.shoot_held && inputs.charge.frames() < Charge::QUIET_BELOW {
+    if matches!(inputs.shoot_held, crate::appearance::ButtonHold::Released)
+        && inputs.charge.frames() < Charge::QUIET_BELOW
+    {
         Some(Sound::SamusSilence)
     } else {
         None
