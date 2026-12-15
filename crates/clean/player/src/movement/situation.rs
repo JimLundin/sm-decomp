@@ -6,7 +6,7 @@ use crate::movement::rows::{
     TO_RUNNING, TO_SPINNING, TO_STILL, TO_TAKING_OFF, TO_TURNING, Test, UDA, UP_AIM, UP_DOWN,
 };
 use crate::movement::rules::Gait;
-use crate::pose::{Action, Aim, Gun, Legs, Pose};
+use crate::pose::{Action, Aim, Gun, Legs, Part, Pose, PoseSet};
 use types::button::{self as key, AIM_DOWN, AIM_UP, DOWN, LEFT, RIGHT, SHOOT, UP};
 use types::{Body, Buttons, Facing, Item, LandedFrom, Side, Turn};
 
@@ -16,190 +16,151 @@ pub struct UnknownPose(pub Pose);
 pub fn classify(pose: Pose) -> Result<&'static Situation, UnknownPose> {
     CLASSES
         .iter()
-        .filter(|class| class.body.contains(&pose.body))
-        .filter(|class| class.action.contains(&pose.action))
-        .filter(|class| class.aim.contains(&pose.aim))
-        .find(|class| class.facing.contains(&pose.facing))
+        .find(|c| c.poses.contains(pose))
         .map(|c| c.is)
         .ok_or(UnknownPose(pose))
 }
 
-const AIMS: &[Aim] = &[
-    Aim::Forward,
-    Aim::Up,
-    Aim::UpForward,
-    Aim::DownForward,
-    Aim::Down,
-];
-const BALLS: &[Body] = &[Body::Ball, Body::SpringBall];
+const BODY_UPRIGHT: Part<Body> = Part::OneOf(&[Body::Upright]);
+const BODY_CROUCHED: Part<Body> = Part::OneOf(&[Body::Crouched]);
+const BALLS: Part<Body> = Part::OneOf(&[Body::Ball, Body::SpringBall]);
 const GROUND_TURNS: &[Action] = &[
     Action::Turning(Turn::Ground),
     Action::Turning(Turn::MoonwalkJump),
 ];
 pub static ENTERING: &[Entering] = &[
     Entering {
-        into: &[(Body::Crouched, Action::Unmorphing)],
-        not_from: &[Action::Unmorphing],
+        into: PoseSet::doing(BODY_CROUCHED, &[Action::Unmorphing]),
+        from: Part::AnyBut(&[Action::Unmorphing]),
         effect: Effect::EndsTheBounce,
     },
     Entering {
-        into: &[(Body::Upright, Action::Jumping)],
-        not_from: &[Action::Jumping],
+        into: PoseSet::doing(BODY_UPRIGHT, &[Action::Jumping]),
+        from: Part::AnyBut(&[Action::Jumping]),
         effect: Effect::Launch,
     },
     Entering {
-        into: &[
-            (Body::Upright, Action::Falling),
-            (Body::Ball, Action::Falling),
-            (Body::SpringBall, Action::Falling),
-        ],
-        not_from: &[Action::Falling],
+        into: PoseSet::doing(
+            Part::OneOf(&[Body::Upright, Body::Ball, Body::SpringBall]),
+            &[Action::Falling],
+        ),
+        from: Part::AnyBut(&[Action::Falling]),
         effect: Effect::Launch,
     },
 ];
 
-const UPRIGHT_AT_ANY_AIM: Class = Class {
-    body: &[Body::Upright],
-    action: &[],
-    aim: AIMS,
-    facing: &[Facing::Left, Facing::Right, Facing::Screen],
-    is: &STANDING,
-};
-
 pub static CLASSES: &[Class] = &[
     Class {
-        body: &[Body::Crouched],
-        action: &[Action::Crouching, Action::Unmorphing],
+        poses: PoseSet::doing(BODY_CROUCHED, &[Action::Crouching, Action::Unmorphing]),
         is: &SHAPING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::StandingUp],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::StandingUp]),
         is: &SHAPING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        body: BALLS,
-        action: &[Action::Morphing],
+        poses: PoseSet::doing(BALLS, &[Action::Morphing]),
         is: &SHAPING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        body: BALLS,
-        action: &[Action::Jumping],
+        poses: PoseSet::doing(BALLS, &[Action::Jumping]),
         is: &HOP,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        body: BALLS,
-        action: &[Action::Rolling],
+        poses: PoseSet::doing(BALLS, &[Action::Rolling]),
         is: &ROLLING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        body: BALLS,
-        action: &[Action::Still],
+        poses: PoseSet::doing(BALLS, &[Action::Still]),
         is: &RESTING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        body: BALLS,
-        action: &[Action::Falling],
+        poses: PoseSet::doing(BALLS, &[Action::Falling]),
         is: &BALL_IN_AIR,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        body: &[Body::Crouched],
-        action: &[Action::Turning(Turn::Ground)],
+        poses: PoseSet::doing(BODY_CROUCHED, &[Action::Turning(Turn::Ground)]),
         is: &TURNING_ON,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::Turning(Turn::Jump), Action::Turning(Turn::Fall)],
+        poses: PoseSet::doing(
+            BODY_UPRIGHT,
+            &[Action::Turning(Turn::Jump), Action::Turning(Turn::Fall)],
+        ),
         is: &TURNING_ON,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: GROUND_TURNS,
-        aim: &[Aim::UpForward],
+        poses: PoseSet {
+            aim: Part::OneOf(&[Aim::UpForward]),
+            ..PoseSet::doing(BODY_UPRIGHT, GROUND_TURNS)
+        },
         is: &TURNING_ON,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: GROUND_TURNS,
+        poses: PoseSet::doing(BODY_UPRIGHT, GROUND_TURNS),
         is: &TURNING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        body: &[Body::Crouched],
-        action: &[Action::Still],
+        poses: PoseSet::doing(BODY_CROUCHED, &[Action::Still]),
         is: &CROUCHED,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::Running],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::Running]),
         is: &RUNNING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::TakingOff],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::TakingOff]),
         is: &TAKING_OFF,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::Jumping],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::Jumping]),
         is: &STRAIGHT_JUMP,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::Spinning],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::Spinning]),
         is: &SPINNING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::Falling],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::Falling]),
         is: &FALLING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::Moonwalking],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::Moonwalking]),
         is: &MOONWALKING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::WallJumping],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::WallJumping]),
         is: &WALL_JUMPING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::AgainstWall],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::AgainstWall]),
         is: &AGAINST_WALL,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::Recoiling],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::Recoiling]),
         is: &RECOILING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::Leaping],
+        poses: PoseSet::doing(BODY_UPRIGHT, &[Action::Leaping]),
         is: &LEAPING,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[Action::Still],
-        facing: &[Facing::Screen],
+        poses: PoseSet {
+            facing: Part::OneOf(&[Facing::Screen]),
+            ..PoseSet::doing(BODY_UPRIGHT, &[Action::Still])
+        },
         is: &FACING_THE_SCREEN,
-        ..UPRIGHT_AT_ANY_AIM
     },
     Class {
-        action: &[
-            Action::Still,
-            Action::Landing(LandedFrom::Jump),
-            Action::Landing(LandedFrom::Spin),
-        ],
+        poses: PoseSet::doing(
+            BODY_UPRIGHT,
+            &[
+                Action::Still,
+                Action::Landing(LandedFrom::Jump),
+                Action::Landing(LandedFrom::Spin),
+            ],
+        ),
         is: &STANDING,
-        ..UPRIGHT_AT_ANY_AIM
     },
 ];
 

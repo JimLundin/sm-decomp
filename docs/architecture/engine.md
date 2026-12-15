@@ -48,7 +48,7 @@ that lands a planned one adds its row there, and its entry here becomes landed.
 | Sound cues, `CueKey` and the cue bank | a cue's key, and its group, protection and clip as a bank row | `types::cue`, `sound::audio` | #1173 | planned | a sound enum, channel or queue number, or a per-sound allowance |
 | The music request, `MusicRequest` | a change of music and its delay, the requests waiting, and the reply `MusicReply`; spec [audio-music-request](../behaviours/audio-music-request.md) | `sound` | #1438 | planned | its own music request, delay or "track waits" reply |
 | Her supplies, `Supplies` | energy capacity, the reserve and each ammunition's count and capacity | `types::supplies` | #1138 | landed | a copy of her energy, a count and capacity pair, or an ammunition or selection enum |
-| Sets of her poses, `PoseSet` | a set of poses, matched on each of a pose's parts | `types` | #1174 | planned | a pose matcher or a table of pose classes |
+| Sets of her poses, `PoseSet` | a set of poses, matched on each of a pose's parts | `player::pose` | #1174 | landed | a pose matcher or a table of pose classes |
 | Her dress, `Dress`, and the medium, `Felt` | her suit and spin from her items, and the medium as her suit feels it | `types::dress`, `types::medium` | #1172 | planned | its own suit or spin from items, or a liquid table |
 | The plane's transform, `render::plane` | the rotated and zoomed plane's pose and its transform | `render::plane` | #1182 | landed | a rotate-and-zoom matrix, a sine table or a plane pose type |
 | Collision boxes and overlap rules, `collision` | boxes, edges and the three overlap rules; `Hitbox` stays in `types` | `collision` | #1176 | planned | its own hitbox, contact box table or overlap test |
@@ -166,7 +166,8 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 - **Lives in** `player::pose`, beside `Pose`, in `crates/clean/player/src/pose.rs`.
 - **Holds** a set of poses as a `Part<T>` per part of a pose: any, one of, or any but.
-- **Replaces** movement's pose classes, appearance's starting-clip matchers and
+- **Replaces** the slices of movement's pose classes and change effects, appearance's
+  starting-clip matchers, the colour reset's premise list and the part-by-part test of
   `StandingLook::from_pose`. About -50 lines.
 
 ### Her dress and the medium: `Dress` and `Felt` (#1172)
