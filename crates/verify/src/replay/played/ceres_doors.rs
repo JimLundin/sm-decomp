@@ -17,7 +17,7 @@ pub(crate) fn seed(seed: &[u8]) -> Result<Vec<actors::ceres::CeresDoor>, Outcome
         ));
     }
     let first_door = slots.iter().map(|slot| slot.index()).min();
-    if first_door.is_some_and(|door| roster.iter().any(|&held| held > door)) {
+    if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) {
         return Err(refuse(
             "played seed holds an actor box in a slot after a Ceres door's",
         ));
@@ -52,7 +52,7 @@ pub(crate) fn seed_with_roster(
                 "played seed holds a Ceres door among the held actor boxes",
             ));
         }
-    } else if first_door.is_some_and(|door| roster.iter().any(|&held| held > door)) {
+    } else if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) {
         return Err(refuse(
             "played seed holds an actor box in a slot after a Ceres door's",
         ));
