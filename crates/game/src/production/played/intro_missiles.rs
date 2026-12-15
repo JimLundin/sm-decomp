@@ -1,10 +1,11 @@
 use crate::intent::SpriteDraw;
-use crate::weapons_projectiles_bridge::{Fault, PowerContent, picture};
+use crate::weapons_projectiles_bridge::{
+    Fault, PowerContent, draw_pictures, picture_index, projectile_clip, screen_point,
+};
 use data::assets::projectile as asset;
 use hud::{Ammo, Selectable, Selection};
 use projectiles as w1;
 use std::collections::BTreeMap;
-use types::Pair;
 use types::supplies::Stock;
 
 const FLIGHT: &str = "cinematic-missile-flight";
@@ -28,7 +29,7 @@ impl Eq for Content {}
 
 impl Content {
     pub fn new(art: asset::IntroMissile, power: PowerContent) -> Result<Self, Fault> {
-        let asset::ClipEnd::RepeatFrom(first) = art.flight.end else {
+        let asset::ClipEnd::RepeatFrom(_) = art.flight.end else {
             return Err(Fault::Content);
         };
         if art.impact.end != asset::ClipEnd::Remove || art.exhaust.is_empty() {
@@ -51,14 +52,12 @@ impl Content {
             clips: BTreeMap::from([
                 (
                     flight_clip.clone(),
-                    clip(
-                        &art,
-                        &art.flight,
-                        Some(usize::from(first.0)),
-                        Some(&exhaust_id),
-                    )?,
+                    projectile_clip(&art.flight, &art.sheet, |_| Ok(Some(exhaust_id.clone())))?,
                 ),
-                (impact_clip.clone(), clip(&art, &art.impact, None, None)?),
+                (
+                    impact_clip.clone(),
+                    projectile_clip(&art.impact, &art.sheet, |_| Ok(None))?,
+                ),
             ]),
             flight_clip,
             impact_clip,
@@ -83,38 +82,6 @@ impl Content {
     pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<w1::Muzzle, Fault> {
         self.power.muzzle_for(pose)
     }
-}
-
-fn clip(
-    art: &asset::IntroMissile,
-    asset: &asset::Clip,
-    repeat: Option<usize>,
-    exhaust: Option<&w1::TrailAppearanceId>,
-) -> Result<w1::Clip, Fault> {
-    let frames = asset
-        .frames
-        .iter()
-        .map(|frame| {
-            art.sheet.sprite(frame.picture).ok_or(Fault::Picture)?;
-            Ok(w1::Frame {
-                hold: w1::FrameHold::new(frame.hold.updates()).ok_or(Fault::Content)?,
-                picture: picture(frame.picture.0),
-                radius: w1::Axes {
-                    x: w1::Radius(frame.radius.x),
-                    y: w1::Radius(frame.radius.y),
-                },
-                trail_appearance: exhaust.cloned(),
-            })
-        })
-        .collect::<Result<Vec<_>, Fault>>()?;
-    if frames.is_empty() {
-        return Err(Fault::Content);
-    }
-    let ending = repeat
-        .map(|first| w1::ClipFrame::new(first, frames.len()).ok_or(Fault::Content))
-        .transpose()?
-        .map_or(w1::ClipEnding::Remove, w1::ClipEnding::RepeatFrom);
-    Ok(w1::Clip { frames, ending })
 }
 
 pub struct Owners<'a> {
@@ -271,28 +238,11 @@ fn draw(
     content: &Content,
 ) -> Result<SpriteDraw, Fault> {
     let pictures = w1::intro_pictures(state, view, &content.model.missile);
-    let mut draw = SpriteDraw::default();
-    let point = |screen: w1::ScreenCentre| Pair {
-        x: i32::from(screen.0.x.cast_signed()),
-        y: i32::from(screen.0.y.cast_signed()),
-    };
-    for intent in pictures.missiles {
-        let index = intent
-            .picture
-            .0
-            .parse::<usize>()
-            .map_err(|_| Fault::Picture)?;
-        let map = content.art.sheet.sprites.get(index).ok_or(Fault::Picture)?;
-        draw.place(map, point(intent.screen));
-    }
+    let mut draw = draw_pictures(&content.art.sheet, &pictures.missiles)?;
     for puff in pictures.exhaust {
-        let index = puff
-            .picture
-            .0
-            .parse::<usize>()
-            .map_err(|_| Fault::Picture)?;
+        let index = picture_index(&puff.picture)?;
         let frame = content.art.exhaust.get(index).ok_or(Fault::Picture)?;
-        draw.lone(point(puff.screen), frame.look);
+        draw.lone(screen_point(puff.screen), frame.look);
     }
     Ok(draw)
 }
