@@ -225,12 +225,15 @@ def receipt_at(output: str, *, prefix: str, case: str) -> Receipt | None:
         return None
     text = output[start:].removeprefix("replay: ")
     match decoded_toml(text, ReplayReceipt):
-        case Ok({"format": 1, "cases": [observed]}) if (
-            observed.get("id") == case
-        ):
-            return receipt_of(
-                observed, status=observed.get("outcome").get("status")
-            )
+        case Ok(
+            {
+                "format": 1,
+                "cases": [
+                    {"id": identity, "outcome": {"status": status}} as observed
+                ],
+            }
+        ) if identity == case:
+            return receipt_of(observed, status=status)
         case _:
             return None
 

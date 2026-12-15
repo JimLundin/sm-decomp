@@ -48,7 +48,7 @@ class Record(TypedDict, extra_items=JsonValue):
 
 def diagnostics(found: Record) -> Iterator[str]:
     yield from found.get("errors", ())
-    if (reason := found.get("reason")) is not None:
+    if reason := found.get("reason"):
         yield reason.get("text")
         if fix := reason.get("fix"):
             yield f"fix: {fix}"

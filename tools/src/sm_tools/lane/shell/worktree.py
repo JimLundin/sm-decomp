@@ -26,7 +26,6 @@ lazy from std.result import Result
 
 from sm_tools.ci.core.steps import checks_command
 from sm_tools.lane.core.land import LandingError
-from sm_tools.lane.core.pyproject import Pyproject
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
     CHECK_IN,
@@ -62,10 +61,11 @@ from sm_tools.lane.core.worktree import (
     status_row,
     usage_row,
 )
+from sm_tools.lane.shell.pyproject import standards_revision
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.git import git
 from sm_tools.shell.process import streamed, timed
-from sm_tools.shell.repository_data import RepositoryDataError, read
+from sm_tools.shell.repository_data import RepositoryDataError
 from sm_tools.shell.worktree_lock import build_lock, gate_available
 
 GH: Final = "gh"
@@ -598,14 +598,7 @@ def fetch_standards(rev: str, *, place: Path) -> None:
 def standards(top: Path) -> Path | None:
     config = top / "tools/pyproject.toml"
     try:
-        revision = (
-            read(config, schema=Pyproject)
-            .get("tool")
-            .get("uv")
-            .get("sources")
-            .get("checks")
-            .get("rev")
-        )
+        revision = standards_revision(config)
     except (OSError, RepositoryDataError) as error:
         say(f"could not read the standards pin: {error}")
         return None

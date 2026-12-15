@@ -12,7 +12,6 @@ from sm_tools.repository.core.cargo_manifest import (
     Dependencies,
     Dependency,
     DependencyTable,
-    LintLevel,
     Lints,
     LintTables,
     Manifest,
@@ -51,17 +50,25 @@ class ScopeRow(TypedDict, total=False, extra_items=TomlValue):
     dev_dependencies: DependencyRows
 
 
+class LintActivationRow(TypedDict, total=False, extra_items=TomlValue):
+    workspace: bool | None
+
+
 class ManifestRow(TypedDict, total=False, extra_items=TomlValue):
     dependencies: DependencyRows
     dev: Annotated[DependencyRows, Field(alias="dev-dependencies")]
     dev_dependencies: DependencyRows
-    lints: Lints
+    lints: LintActivationRow
     target: Mapping[str, ScopeRow]
 
 
+class LintLevelRow(TypedDict, extra_items=TomlValue):
+    level: str
+
+
 class LintTableRow(TypedDict, total=False, extra_items=TomlValue):
-    rust: Mapping[str, str | LintLevel]
-    clippy: Mapping[str, str | LintLevel]
+    rust: Mapping[str, str | LintLevelRow]
+    clippy: Mapping[str, str | LintLevelRow]
 
 
 class WorkspaceRow(TypedDict, total=False, extra_items=TomlValue):
@@ -122,6 +129,14 @@ def target_scope(row: ScopeRow) -> Scope:
     )
 
 
+def lint_activation(row: LintActivationRow | None) -> Lints | None:
+    match row:
+        case None:
+            return None
+        case table:
+            return Lints(workspace=table.get("workspace"))
+
+
 def manifest_of(row: ManifestRow) -> Manifest:
     return Manifest(
         scope=scope_of(
@@ -129,13 +144,25 @@ def manifest_of(row: ManifestRow) -> Manifest:
             dev=row.get("dev"),
             dev_underscore=row.get("dev_dependencies"),
         ),
-        lints=row.get("lints"),
+        lints=lint_activation(row.get("lints")),
         target=FrozenOrderedDict(
             (name, target_scope(target))
             for name, target in row.get(
                 "target", FrozenOrderedDict[str, ScopeRow]()
             ).items()
         ),
+    )
+
+
+def lint_levels(
+    rows: Mapping[str, str | LintLevelRow] | None,
+) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (
+            name,
+            found if isinstance(found, str) else found.get("level"),
+        )
+        for name, found in (rows or FrozenOrderedDict()).items()
     )
 
 
@@ -149,10 +176,8 @@ def workspace_of(row: WorkspaceManifestRow) -> WorkspaceTable:
     return WorkspaceTable(
         dependencies=dependencies(table.get("dependencies")),
         lints=LintTables(
-            rust=lints.get("rust", FrozenOrderedDict[str, str | LintLevel]()),
-            clippy=lints.get(
-                "clippy", FrozenOrderedDict[str, str | LintLevel]()
-            ),
+            rust=lint_levels(lints.get("rust")),
+            clippy=lint_levels(lints.get("clippy")),
         ),
     )
 
