@@ -58,7 +58,9 @@ impl Samus {
             Heading::Right
         };
         let from = self.bounds(t);
-        let moved = t.shove_sideways(from, stored, actual, by.size())?;
+        let terrain = from.axis(actual, by.size(), Probe::Move);
+        let enemy = from.axis(stored, by.size(), Probe::Move);
+        let moved = t.shove_sideways(terrain, enemy)?;
         self.position = moved.to;
         made.travelled[actual] = moved.accepted;
         self.slope_checks(t)?;
@@ -259,7 +261,7 @@ impl Samus {
         };
         let heading = to.heading();
         let (from, probe) = (self.bounds(t), self.horizontal_probe());
-        let moved = t.sideways(from, heading, by, probe)?;
+        let moved = t.sideways(from.axis(heading, by, probe))?;
         self.position = moved.to;
         travelled[heading] = moved.accepted;
         let stopped = moved.stop.is_some();
@@ -296,7 +298,7 @@ impl Samus {
             Heading::Left
         };
         let (from, reach) = (self.bounds(t), t.rules.wall_reach);
-        let tested = t.sideways(from, heading, reach, Probe::NearWall)?;
+        let tested = t.sideways(from.axis(heading, reach, Probe::NearWall))?;
         self.take_result(&tested);
         Ok(match tested.stop {
             Some(_) if frame.spin_turn == crate::appearance::SpinTurn::NotFarEnough => {
@@ -357,7 +359,7 @@ impl Samus {
 
     fn move_up_or_down<W: World>(&mut self, by: Fixed, t: &mut Tick<W>) -> Asked<Moved, W> {
         let from = self.bounds(t);
-        let moved = t.up_or_down(from, by, Probe::Move)?;
+        let moved = t.up_or_down(from.vertical(by, Probe::Move))?;
         if by != ZERO && moved.stop != Some(Stop::Enemy) {
             self.seat = Seat::Unseated;
         }
