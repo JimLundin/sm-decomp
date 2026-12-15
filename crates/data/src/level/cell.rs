@@ -128,7 +128,7 @@ pub fn packed_mark(mark: &Mark, source: Option<Slope>) -> Option<u8> {
     }
 }
 
-pub(super) const fn flip(axes: (bool, bool)) -> Flip {
+pub(crate) const fn flip(axes: (bool, bool)) -> Flip {
     match axes {
         (false, false) => Flip::None,
         (true, false) => Flip::Across,

@@ -1,4 +1,5 @@
 use super::*;
+use types::Flip;
 
 #[test]
 fn every_attribute_word_round_trips() {
