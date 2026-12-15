@@ -115,7 +115,10 @@ pub(super) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut
     for timer in (0x0629..0x0639).step_by(2) {
         busy |= word(record, timer)? != 0;
     }
-    let music = super::music_request::reply(busy, &record.wram)?;
+    let music = sound::MusicReply {
+        waiting: busy,
+        ..super::music_request::reply(&record.wram)?
+    };
     if !finished(record) {
         return Ok(Cut::Unfinished { music });
     }

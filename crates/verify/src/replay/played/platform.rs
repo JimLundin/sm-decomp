@@ -178,7 +178,10 @@ pub(super) fn music_ready(wram: &[u8]) -> Result<bool, Outcome> {
 }
 
 pub(super) fn music_reply(wram: &[u8]) -> Result<sound::MusicReply, Outcome> {
-    crate::replay::music_request::reply(!music_ready(wram)?, wram)
+    Ok(sound::MusicReply {
+        waiting: !music_ready(wram)?,
+        ..crate::replay::music_request::reply(wram)?
+    })
 }
 
 const SOUND_QUEUE_STARTS: usize = 0x0643;
