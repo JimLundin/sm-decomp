@@ -1,4 +1,4 @@
-use super::{Report, Stop, arrival, frame, rows::Rows, word};
+use super::{Report, Stop, arrival, frame, lag_schedule::ModelWork, rows::Rows, word};
 use crate::replay::compare::{CompareFault, Observation, compare};
 use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramWord};
@@ -294,7 +294,8 @@ pub(crate) fn through(
             return Err(data_failure(Some(cut), "played rows join"));
         }
         let in_flight = matches!(run.journey.stage, flight::Stage::Flight(_));
-        let compared = run.step(&began, &previous, &current, cut).and_then(|()| {
+        let compared = run.step(&began, &previous, &current, cut).and_then(|work| {
+            rows.lag_work(cut, &current, work);
             let expected = crate::replay::health_tail::decode(&current.wram, Some(cut))?;
             crate::replay::compared(
                 cut,
@@ -404,7 +405,7 @@ impl Run {
         previous: &FrameRecord,
         current: &FrameRecord,
         cut: u64,
-    ) -> Result<(), Outcome> {
+    ) -> Result<ModelWork, Outcome> {
         let at = |outcome| super::at(cut, outcome);
         let end = if super::finished(current) {
             FrameEnd::Finished(super::music_reply(&began.wram).map_err(at)?)
@@ -424,6 +425,12 @@ impl Run {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
+        let work = ModelWork::FlightToCeres {
+            sprites_drawn: report
+                .as_ref()
+                .map_or(0, |report| report.sprite_frame.pieces.len()),
+            music_requests: report.as_ref().map_or(0, |report| report.music.len()),
+        };
         if let Some(report) = &report {
             flight::publish(&mut self.video, report)
                 .map_err(crate::replay::sprite_refusal(Some(cut)))?;
@@ -464,7 +471,8 @@ impl Run {
             ));
             actual.push(frame::random_observation(self.journey.frame.random));
         }
-        flight_compared(&expected, &actual, cut)
+        flight_compared(&expected, &actual, cut)?;
+        Ok(work)
     }
 
     fn physical_oam_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {

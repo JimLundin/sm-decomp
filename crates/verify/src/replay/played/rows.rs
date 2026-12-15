@@ -5,7 +5,9 @@ use crate::replay::readers::record;
 use crate::replay::seeds;
 use crate::replay::{data_failure, result::Outcome};
 use oracle_record::FrameRecord;
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
+
+use super::lag_schedule::{ModelWork, Schedule};
 
 struct Chain<'a> {
     lock: &'a Lock,
@@ -56,6 +58,8 @@ pub(crate) struct Rows<'a> {
     cache: &'a Path,
     opened: Vec<Cache>,
     required_watch: Option<u32>,
+    lag_schedule: Option<&'a Schedule>,
+    lag_work: Option<&'a mut BTreeMap<u64, ModelWork>>,
     #[cfg(test)]
     pub(crate) clock_cuts: Vec<u64>,
 }
@@ -157,8 +161,33 @@ impl<'a> Rows<'a> {
             cache,
             opened: Vec::new(),
             required_watch: None,
+            lag_schedule: None,
+            lag_work: None,
             #[cfg(test)]
             clock_cuts: Vec::new(),
+        })
+    }
+
+    pub(super) const fn use_lag_schedule(&mut self, schedule: &'a Schedule) {
+        self.lag_schedule = Some(schedule);
+    }
+
+    pub(super) const fn collect_lag_work(&mut self, work: &'a mut BTreeMap<u64, ModelWork>) {
+        self.lag_work = Some(work);
+    }
+
+    pub(super) fn lag_work(&mut self, frame: u64, record: &FrameRecord, work: ModelWork) {
+        if let Some(lag) = &mut self.lag_work
+            && !super::finished(record)
+        {
+            lag.insert(frame, work);
+        }
+    }
+
+    pub(super) fn extra_finished(&self, row: &str) -> Result<Vec<u64>, Outcome> {
+        Ok(match self.lag_schedule {
+            Some(schedule) => schedule.extra_completions().to_vec(),
+            None => self.witnesses()?.front_end()?.extra_finished(row).to_vec(),
         })
     }
 
@@ -216,7 +245,13 @@ impl<'a> Rows<'a> {
                 "missing required instruction watch",
             ));
         }
-        record(cache, own)
+        let mut record = record(cache, own)?;
+        if let Some(schedule) = self.lag_schedule
+            && (1..=super::lag_schedule::LAST).contains(&cut)
+        {
+            record.cut = schedule.cut(cut, record.cut)?;
+        }
+        Ok(record)
     }
 }
 

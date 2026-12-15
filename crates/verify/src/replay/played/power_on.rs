@@ -1,4 +1,5 @@
 use super::intro::{Part, Scenes};
+use super::lag_schedule::ModelWork;
 use super::platform::{Controller, polled};
 use super::screens::{self, Asked, Borrowed, Queues};
 use super::{Report, Stop, rows::Rows, word};
@@ -92,10 +93,11 @@ pub(crate) fn play(
             return Err(data_failure(Some(cut), "played rows join"));
         }
         let observed = ObservedCut::new(&previous, &current, cut);
-        let (owner, journey) = match run.step(&began, observed) {
+        let (owner, journey, work) = match run.step(&began, observed) {
             Ok(output) => output,
             Err(outcome) => return Ok(report(held, Stop::At(outcome))),
         };
+        rows.lag_work(cut, &current, work);
         let expected = screens::expected_mode(&current.wram, booting)
             .map_err(|outcome| super::at(cut, outcome))?;
         booting = expected == front_end::ModeKind::PowerOn;
@@ -285,7 +287,7 @@ impl Run {
         Ok(Self {
             state: front_end::State::AT_POWER_ON,
             cartridge,
-            extra_finished: rows.witnesses()?.front_end()?.extra_finished(row).to_vec(),
+            extra_finished: rows.extra_finished(row)?,
             format,
             content: Content {
                 intro: scenes.content.clone(),
@@ -331,7 +333,7 @@ impl Run {
         &mut self,
         began: &FrameRecord,
         observed: ObservedCut<'_>,
-    ) -> Result<(front_end::ModeKind, Option<Journey>), Outcome> {
+    ) -> Result<(front_end::ModeKind, Option<Journey>, ModelWork), Outcome> {
         let ObservedCut {
             previous,
             record,
@@ -391,6 +393,10 @@ impl Run {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
+        let work = ModelWork::FrontEnd {
+            turns_finished: work,
+            sound_requests: report.sounds.len(),
+        };
         if matches!(before, front_end::State::PowerOn(_))
             && matches!(self.state, front_end::State::Screens(_))
         {
@@ -417,7 +423,7 @@ impl Run {
                 Err(data_failure(Some(cut), "played front end back at power-on"))
             }
         }?;
-        Ok((report.mode, report.ceres_flight))
+        Ok((report.mode, report.ceres_flight, work))
     }
 
     fn boot_cartridge(&mut self, observed: ObservedCut<'_>) -> Result<(), Outcome> {

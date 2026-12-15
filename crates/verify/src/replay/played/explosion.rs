@@ -1,3 +1,4 @@
+use super::lag_schedule::ModelWork;
 pub(crate) mod carry;
 mod shaft;
 
@@ -167,10 +168,36 @@ fn through(
         }) {
             return Ok((held, Stop::At(why)));
         }
+        if let Some(work) = departure_work(&output) {
+            rows.lag_work(cut, &current, work);
+        }
         held = held.saturating_add(1);
         previous = current;
     }
     Ok((held, Stop::End))
+}
+
+fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
+    if let ProductionOutputs::Blackout(output) = output {
+        Some(ModelWork::Blackout {
+            vram_transfers_published: output.regular_publication.len(),
+            requests: output.requests.len(),
+        })
+    } else if let ProductionOutputs::Explosion(output) = output {
+        Some(ModelWork::Station {
+            page_transfers: output.pages.len(),
+            events: output.events.len(),
+        })
+    } else if let ProductionOutputs::Zebes(output) = output {
+        Some(ModelWork::FlightToZebes {
+            sprites_drawn: output.scene.picture.sprites.len(),
+            pages_published: output.pages.is_some(),
+        })
+    } else if matches!(output, ProductionOutputs::LandingSite) {
+        Some(ModelWork::LandingLoad)
+    } else {
+        None
+    }
 }
 
 fn shaft_checkpoint(
