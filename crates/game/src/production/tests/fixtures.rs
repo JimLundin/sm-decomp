@@ -114,7 +114,7 @@ pub(in crate::production) fn song(master: u16) -> SongState {
             echo_delay: 2,
             feedback: 0,
             filter: 0,
-            echo_enabled: false,
+            echo_enabled: sound::EchoWrites::Disabled,
         },
     }
 }

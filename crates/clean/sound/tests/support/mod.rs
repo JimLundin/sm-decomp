@@ -46,9 +46,13 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
             },
             row.intro_parts.saturating_add(row.loop_parts).max(1),
         )),
-        loop_start: (row.loop_parts > 0).then_some(row.intro_parts),
+        loop_start: if row.loop_parts > 0 {
+            Some(row.intro_parts)
+        } else {
+            None
+        },
     };
-    let parts = if motion.is_some() || row.first_finished {
+    let parts = if motion.is_some() || row.first_finished == FirstPart::Finished {
         2
     } else {
         1
@@ -65,7 +69,7 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
                 fixture_part(0, remaining, EffectVoiceId::V6),
             ]),
         },
-        None if row.first_finished => {
+        None if row.first_finished == FirstPart::Finished => {
             history[1] = ReleaseMemory::Active(nz(1));
             Playback::Active {
                 cue,
@@ -96,10 +100,17 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
         occupied: effect_voices(&row.occupied),
     }
 }
+const fn release_memory(count: u8) -> ReleaseMemory {
+    match NonZeroU8::new(count) {
+        Some(count) => ReleaseMemory::Active(count),
+        None => ReleaseMemory::Inactive,
+    }
+}
 fn release_fixture(declared: &[u8], count: usize) -> ReleaseHistory {
     declared
         .iter()
-        .map(|&v| NonZeroU8::new(v).map_or(ReleaseMemory::Inactive, ReleaseMemory::Active))
+        .copied()
+        .map(release_memory)
         .chain(std::iter::repeat(ReleaseMemory::Inactive))
         .take(count)
         .collect()
@@ -218,7 +229,7 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
 }
 pub fn staged_vector(row: &StagedRow, mix: &MixFixture) {
     let group = SoundGroup::Contact;
-    let playing = if row.protected {
+    let playing = if row.protected == StagedProtection::Protected {
         CueId::Door
     } else {
         CueId::Footstep

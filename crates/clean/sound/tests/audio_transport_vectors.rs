@@ -359,15 +359,12 @@ fn offer_vector(row: &OfferRow) {
         "{id}: offered cue group"
     );
     let mut queue = alias_queue(&row.queue);
-    let permission = if !row.enabled {
-        OfferPermission::Disabled
-    } else if row.demo {
-        OfferPermission::Demo
-    } else if row.exploding {
-        OfferPermission::Explosion
-    } else {
-        OfferPermission::Enabled
-    };
+    let permission = OfferCurrent {
+        sounds: row.enabled,
+        demo: row.demo,
+        power_bomb: row.exploding,
+    }
+    .permission();
     let allowance = match row.allowance {
         1 => QueueAllowance::One,
         3 => QueueAllowance::Three,
@@ -413,7 +410,10 @@ fn music_turn(tracks: &[TrackFixture], mix: &MixFixture, reserved: Option<&[u8]>
     }
 }
 fn ramp_turns(track: &TrackState) -> u8 {
-    track.ramp.as_ref().map_or(0, |r| r.remaining.get())
+    let Some(ramp) = &track.ramp else {
+        return 0;
+    };
+    ramp.remaining.get()
 }
 const fn repeats(track: &TrackState) -> u8 {
     match track.position {
@@ -608,7 +608,11 @@ fn check_control(row: &ControlRow, song: &SongState) {
             assert_eq!(song.mix.echo_voices, voices(selected), "{id}");
             assert_eq!(Some(song.mix.echo_left), row.after_left, "{id}");
             assert_eq!(Some(song.mix.echo_right), row.after_right, "{id}");
-            assert_eq!(Some(song.mix.echo_enabled), row.after_enabled, "{id}");
+            assert_eq!(
+                Some(bool::from(song.mix.echo_enabled)),
+                row.after_enabled,
+                "{id}"
+            );
         }
         ControlKind::EchoSpace => {
             assert_eq!(Some(song.mix.echo_delay), row.after_delay, "{id}");
@@ -719,19 +723,25 @@ fn inactive_vector(row: &InactiveRampRow, fixture_mix: &MixFixture) {
 }
 fn admission_vector(row: &AdmissionRow) {
     let root: Vec<_> = row.root.iter().map(event).collect();
-    let admitted = root
-        .iter()
-        .find(|e| {
-            matches!(
-                e,
-                MusicEvent::Tone(_)
-                    | MusicEvent::Sustain
-                    | MusicEvent::Repeat { .. }
-                    | MusicEvent::Complete
-            )
-        })
-        .is_some_and(|e| matches!(e, MusicEvent::Tone(_) | MusicEvent::Sustain));
-    assert_eq!(admitted, row.admitted, "{}", row.id);
+    let first_boundary = root.iter().find(|event| {
+        matches!(
+            event,
+            MusicEvent::Tone(_)
+                | MusicEvent::Sustain
+                | MusicEvent::Repeat { .. }
+                | MusicEvent::Complete
+        )
+    });
+    let admitted = matches!(
+        first_boundary,
+        Some(MusicEvent::Tone(_) | MusicEvent::Sustain)
+    );
+    assert_eq!(
+        AdmissionExpected::from(admitted),
+        row.admitted,
+        "{}",
+        row.id
+    );
 }
 fn each<'a, R>(
     seen: &mut BTreeSet<&'a str>,

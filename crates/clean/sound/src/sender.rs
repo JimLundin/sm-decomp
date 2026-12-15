@@ -17,16 +17,38 @@ pub enum Sounds {
     Enabled,
     Disabled,
 }
+impl From<bool> for Sounds {
+    fn from(active: bool) -> Self {
+        if active {
+            Self::Enabled
+        } else {
+            Self::Disabled
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DemoPlayback {
     Inactive,
     Active,
 }
+impl From<bool> for DemoPlayback {
+    fn from(active: bool) -> Self {
+        if active { Self::Active } else { Self::Inactive }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExplosionSuppression {
     Inactive,
     Active,
 }
+impl From<bool> for ExplosionSuppression {
+    fn from(active: bool) -> Self {
+        if active { Self::Active } else { Self::Inactive }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OfferCurrent {
     pub sounds: Sounds,
@@ -97,10 +119,50 @@ pub struct RumbleSender {
     pub request: Request,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RumbleHold {
+    Unchanged,
+    Hold,
+}
+
+impl From<bool> for RumbleHold {
+    fn from(active: bool) -> Self {
+        if active { Self::Hold } else { Self::Unchanged }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RumbleCue {
+    Quiet,
+    Burst,
+}
+
+impl From<bool> for RumbleCue {
+    fn from(active: bool) -> Self {
+        if active { Self::Burst } else { Self::Quiet }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RumbleRelease {
+    Unchanged,
+    LetThrough,
+}
+
+impl From<bool> for RumbleRelease {
+    fn from(active: bool) -> Self {
+        if active {
+            Self::LetThrough
+        } else {
+            Self::Unchanged
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RumbleTurn {
-    pub held: bool,
-    pub rumble: bool,
-    pub let_through: bool,
+    pub hold: RumbleHold,
+    pub cue: RumbleCue,
+    pub release: RumbleRelease,
     pub reply: Option<Request>,
 }
 impl RumbleSender {
@@ -116,10 +178,10 @@ impl RumbleSender {
         }
     }
     pub fn turn(&mut self, turn: RumbleTurn) -> Option<Offer> {
-        if turn.held {
+        if turn.hold == RumbleHold::Hold {
             self.permission = Sounds::Disabled;
         }
-        let rumble = if turn.rumble {
+        let rumble = if turn.cue == RumbleCue::Burst {
             let rumble = Offer {
                 cue: CueId::ShaftExplosion,
                 allowance: RUMBLE_ALLOWANCE,
@@ -135,7 +197,7 @@ impl RumbleSender {
         } else {
             None
         };
-        if turn.let_through {
+        if turn.release == RumbleRelease::LetThrough {
             self.permission = Sounds::Enabled;
         }
         if let Some(reply) = turn.reply {

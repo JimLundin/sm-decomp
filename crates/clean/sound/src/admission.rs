@@ -148,7 +148,7 @@ impl Admission {
 const fn sounds(event: &MusicEvent) -> bool {
     matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain)
 }
-fn is_placed(
+const fn is_placed(
     track: &TrackContent,
     phrase: usize,
     event: &MusicEvent,

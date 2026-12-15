@@ -220,6 +220,29 @@ pub struct TrackState {
     pub offset: PitchOffset,
     pub strength: u8,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum EchoWrites {
+    Disabled,
+    Enabled,
+}
+
+impl From<bool> for EchoWrites {
+    fn from(enabled: bool) -> Self {
+        if enabled {
+            Self::Enabled
+        } else {
+            Self::Disabled
+        }
+    }
+}
+
+impl From<EchoWrites> for bool {
+    fn from(writes: EchoWrites) -> Self {
+        writes == EchoWrites::Enabled
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SongMix {
     pub master: Loudness,
@@ -230,7 +253,7 @@ pub struct SongMix {
     pub echo_delay: u8,
     pub feedback: u8,
     pub filter: u16,
-    pub echo_enabled: bool,
+    pub echo_enabled: EchoWrites,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SongState {

@@ -101,7 +101,7 @@ pub fn project(state: &State) -> Vec<SemanticObservation> {
     observation(
         &mut out,
         String::from("mix.echo_enabled"),
-        u8::from(mix.echo_enabled),
+        u8::from(bool::from(mix.echo_enabled)),
     );
     for (name, value) in [
         ("percussion", mix.percussion),
