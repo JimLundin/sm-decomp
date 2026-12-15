@@ -63,10 +63,10 @@ impl Picture {
             phase(expected.phase),
             named("glow", i64::from(expected.glow)),
             named("stage", i64::from(expected.station)),
-            named("main-boss", i64::from(expected.main_boss)),
+            named("main-boss", i64::from(expected.main_boss())),
             named(
                 "defeat-offer",
-                i64::from(!native::state(previous)?.main_boss && expected.main_boss),
+                i64::from(!native::state(previous)?.main_boss() && expected.main_boss()),
             ),
             named("music", native_music(native::music(previous, current)?)),
             named("stroke", i64::from(native::strokes(previous, current)?)),
