@@ -479,7 +479,7 @@ impl OwnTurns for Turns<'_> {
             content,
             self.state.frame,
             matches!(self.running, Running::Play(_)) && self.passing.work_begun,
-            (self.state.passage.doors, &self.state.palette),
+            (&self.state.passage.doors, &self.state.palette),
         ) {
             Ok(output) => {
                 let turn = WarningTurn {

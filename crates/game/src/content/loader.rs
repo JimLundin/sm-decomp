@@ -326,7 +326,7 @@ fn version_plan(
                 version: ShaftVersion::Escape,
                 door_top: Cell { x, y },
             }),
-        music: crate::production::played::passage::NO_MUSIC_NAMED,
+        music: version.music.clone(),
     })
 }
 

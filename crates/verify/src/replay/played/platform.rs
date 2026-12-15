@@ -130,20 +130,20 @@ pub(super) fn door_enemy_tiles(
     }
 }
 
-pub(super) fn fetching_contents(doors: Doors) -> bool {
+pub(super) fn fetching_contents(doors: &Doors) -> bool {
     arriving(doors).is_some_and(|n| n.successor() == Some(WorkFrames::HIGHEST))
 }
 
-pub(super) fn fetch_under_way(doors: Doors) -> bool {
+pub(super) fn fetch_under_way(doors: &Doors) -> bool {
     arriving(doors).is_some_and(|n| n != WorkFrames::LOWEST)
 }
 
-const fn arriving(doors: Doors) -> Option<WorkFrames<{ rooms::doors::LAST_ARRIVING }>> {
+const fn arriving(doors: &Doors) -> Option<WorkFrames<{ rooms::doors::LAST_ARRIVING }>> {
     match doors {
         Doors::Passing(Passage {
             phase: Phase::Arriving { n, .. },
             ..
-        }) => Some(n),
+        }) => Some(*n),
         Doors::Passing(_) | Doors::Play => None,
     }
 }
@@ -260,7 +260,7 @@ pub(super) fn room_hdma(
 
 pub(super) fn shaft_background(
     record: &FrameRecord,
-    doors: Doors,
+    doors: &Doors,
 ) -> game::production::played::room_tiles::ShaftBackground {
     use game::production::played::room_tiles::ShaftBackground;
     if !fetch_under_way(doors) {

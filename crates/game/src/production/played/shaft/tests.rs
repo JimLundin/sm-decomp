@@ -110,6 +110,7 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
             arrival: None,
             slide_frames: 0,
             contents: rooms::doors::ContentsProgress::BeforeSet,
+            pending_music: Vec::new(),
         });
         let outputs =
             play_with(&mut shaft, &content, types::Buttons::default(), Stage::Calm).unwrap();

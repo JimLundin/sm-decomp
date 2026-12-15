@@ -206,7 +206,7 @@ pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcom
         .collect())
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct ReturnFetch {
     pub(super) passage: rooms::doors::Passage,
     pub(super) awaiting_actors: bool,
@@ -284,6 +284,7 @@ pub(super) fn return_fetch(
         arrival: Some(arrival),
         slide_frames,
         contents: rooms::doors::ContentsProgress::BeforeSet,
+        pending_music: Vec::new(),
     };
     Ok(Some(ReturnFetch {
         passage,

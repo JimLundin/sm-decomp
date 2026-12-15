@@ -538,6 +538,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
         arrival: None,
         slide_frames: 0,
         contents: rooms::doors::ContentsProgress::BeforeSet,
+        pending_music: Vec::new(),
     });
     let content = content();
     let rules = rules();
