@@ -333,9 +333,9 @@ fn load(case: &Terrain) -> Result<passage::Room, game::production::played::Fault
             .unwrap();
         room.default.level[index].kind = BlockKind::Slope(LevelSlope {
             shape,
-            bit5: false,
-            x_flip: matches!(flip, Orientation::Across | Orientation::Both),
-            y_flip: matches!(flip, Orientation::Down | Orientation::Both),
+            bit5: types::room_cell::RoomMarkFlag::Clear,
+            x_flip: matches!(flip, Orientation::Across | Orientation::Both).into(),
+            y_flip: matches!(flip, Orientation::Down | Orientation::Both).into(),
         });
     };
     for placement in &case.cells {

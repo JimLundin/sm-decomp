@@ -34,9 +34,15 @@ pub struct FrameTiles {
 pub struct Frame {
     pub top: Option<SpriteId>,
     pub bottom: Option<SpriteId>,
-    pub chest: bool,
+    pub chest: ChestLayer,
     pub origin_y: i16,
     pub tiles: Option<FrameTiles>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ChestLayer {
+    Hidden,
+    Shown,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]

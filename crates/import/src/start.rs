@@ -217,7 +217,7 @@ fn preview(
 fn opening_frame(read: Reader<'_>) -> Result<[[Cell; 32]; 4], Refused> {
     const FRAME: RomAddress = RomAddress::new(0x80, 0x988b);
     let cells = read.cells(FRAME, 4 * 32)?;
-    if cells.iter().any(|cell| !cell.priority) {
+    if cells.iter().any(|cell| !bool::from(cell.priority)) {
         return Err(read.refused(Why::Layout));
     }
     let (rows, _) = cells.as_chunks::<32>();

@@ -29,7 +29,7 @@ pub struct PlacedDoor {
 pub struct DoorCellPlacement {
     pub version: usize,
     pub cell: types::Cell,
-    pub flag: bool,
+    pub flag: RoomMarkFlag,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -197,7 +197,7 @@ impl Room {
                 .filter(|block| !matches!(block.kind, BlockKind::Door(_)))?;
             block.kind = BlockKind::Door(DoorMark {
                 door: DoorPlace(u16::try_from(place).ok()?),
-                flag: RoomMarkFlag::from(placement.flag),
+                flag: placement.flag,
             });
         }
         Some(level)

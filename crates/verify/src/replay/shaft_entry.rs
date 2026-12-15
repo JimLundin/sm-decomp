@@ -247,7 +247,7 @@ fn live_grid(
             .0
             .iter()
             .find(|slope| slope.at == at)
-            .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag));
+            .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag.into()));
         verify_slope(slopes, &cell.mark, source)?;
         let mark = cell::packed_mark(&cell.mark, source)
             .ok_or_else(|| data_failure(None, "shaft cell mark"))?;
@@ -267,7 +267,7 @@ fn verify_slope(
     };
     let source = source.ok_or_else(|| data_failure(None, "shaft packed slope source"))?;
     let resolved = slopes
-        .resolve(ShapeNumber(source.shape), source.flip(), source.bit5.into())
+        .resolve(ShapeNumber(source.shape), source.flip(), source.bit5)
         .map_err(|_| data_failure(None, "shaft packed slope shape"))?;
     if *live != resolved {
         return Err(data_failure(None, "shaft packed slope geometry or flag"));
@@ -346,16 +346,16 @@ mod tests {
             tilemap::SlopeShapes([(ShapeNumber(4), tilemap::SlopeShape::Square(geometry))].into());
         let source = Slope {
             shape: 4,
-            bit5: true,
-            x_flip: true,
-            y_flip: false,
+            bit5: types::room_cell::RoomMarkFlag::Set,
+            x_flip: data::level::AxisFlip::Reversed,
+            y_flip: data::level::AxisFlip::Normal,
         };
         let state = State {
             packed_slopes: tilemap::PackedSlopes(Vec::from([tilemap::PackedSlope {
                 at: types::Cell { x: 0, y: 0 },
                 shape: ShapeNumber(source.shape),
                 flip: source.flip(),
-                flag: source.bit5,
+                flag: source.bit5.into(),
             }])),
             ..State::default()
         };

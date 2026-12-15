@@ -72,9 +72,10 @@ pub struct SlopeMark {
     pub flag: RoomMarkFlag,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(from = "bool", into = "bool")]
 pub enum RoomMarkFlag {
+    #[default]
     Clear,
     Set,
 }

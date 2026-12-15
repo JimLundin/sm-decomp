@@ -16,8 +16,8 @@ use crate::samus::rom_tables::records::{MovementType, PoseDefinition, Poses};
 use data::assets::samus::body::{Body, Standing};
 use data::assets::samus::map;
 use data::assets::samus::{
-    Chest, Frame, FrameTiles, PoseArt, SamusAssets, SpriteId, SpriteSheet, TileUpload, TilesId,
-    Unkeyed,
+    Chest, ChestLayer, Frame, FrameTiles, PoseArt, SamusAssets, SpriteId, SpriteSheet, TileUpload,
+    TilesId, Unkeyed,
 };
 use data::dma::Graphics;
 use data::pose::PoseId;
@@ -200,7 +200,10 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
             Ok(Frame {
                 top,
                 bottom,
-                chest: lower == BottomHalf::WithChest,
+                chest: match lower {
+                    BottomHalf::WithChest => ChestLayer::Shown,
+                    BottomHalf::Drawn | BottomHalf::Hidden => ChestLayer::Hidden,
+                },
                 origin_y: origin_y(definition, id, frame, &tables.spritemaps.offsets),
                 tiles,
             })

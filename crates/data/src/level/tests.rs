@@ -24,9 +24,9 @@ fn each_bts_is_typed_for_its_block_type() {
         BlockKind::new(0x1, 0xc5),
         BlockKind::Slope(Slope {
             shape: 5,
-            bit5: false,
-            x_flip: true,
-            y_flip: true,
+            bit5: RoomMarkFlag::Clear,
+            x_flip: AxisFlip::Reversed,
+            y_flip: AxisFlip::Reversed,
         })
     );
     assert_eq!(
@@ -149,9 +149,9 @@ fn the_first_authored_place_past_the_cartridge_range_is_kept_as_a_door_key() {
 fn the_first_authored_shape_does_not_alias_a_cartridge_mark() {
     let kind = BlockKind::Slope(Slope {
         shape: 32,
-        bit5: true,
-        x_flip: true,
-        y_flip: false,
+        bit5: RoomMarkFlag::Set,
+        x_flip: AxisFlip::Reversed,
+        y_flip: AxisFlip::Normal,
     });
     assert_eq!(kind.cartridge_bts(), None);
     assert_ne!(BlockKind::new(1, 0x60), kind);
@@ -179,5 +179,29 @@ fn replacing_a_slope_kind_keeps_its_packed_mark() {
         assert_eq!(cell::word(cell.kind, cell.look), 0x8c05);
         assert_eq!(cell::packed_mark(&cell.mark, Some(packed)), Some(mark));
         assert_eq!(cell::packed_mark(&cell.mark, None), None);
+    }
+}
+
+#[test]
+fn tile_and_slope_encodings_preserve_boolean_fields() {
+    for set in [false, true] {
+        let tile = Tile {
+            number: TileNumber(3),
+            x_flip: set.into(),
+            y_flip: (!set).into(),
+        };
+        let old_tile = canonical::to_bytes(&(3_u16, set, !set));
+        assert_eq!(canonical::to_bytes(&tile), old_tile);
+        assert_eq!(canonical::from_bytes(&old_tile), Ok(tile));
+
+        let slope = Slope {
+            shape: 400,
+            bit5: set.into(),
+            x_flip: (!set).into(),
+            y_flip: set.into(),
+        };
+        let old_slope = canonical::to_bytes(&(400_u16, set, !set, set));
+        assert_eq!(canonical::to_bytes(&slope), old_slope);
+        assert_eq!(canonical::from_bytes(&old_slope), Ok(slope));
     }
 }

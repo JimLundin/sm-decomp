@@ -7,7 +7,7 @@ fn every_attribute_word_round_trips() {
         assert_eq!(SpriteAttributes::from_word(word).word(), word);
     }
     let flipped = SpriteAttributes::from_word(0xC1FF);
-    assert!(flipped.flip_x && flipped.flip_y);
+    assert_eq!(flipped.flip, Flip::Both);
     assert_eq!(flipped.tile, 0x1FF);
 }
 

@@ -1,6 +1,6 @@
 use render::piece::PieceOffset;
 use render::sprite::{self, SpriteColourRow, SpriteFigure, SpritePicture, SpritePriority};
-use types::Pair;
+use types::{Flip, Pair};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SpriteSize {
@@ -14,8 +14,7 @@ pub struct SpriteAttributes {
     pub tile: u16,
     pub palette: u8,
     pub priority: u8,
-    pub flip_x: bool,
-    pub flip_y: bool,
+    pub flip: Flip,
 }
 
 impl SpriteAttributes {
@@ -26,17 +25,20 @@ impl SpriteAttributes {
             tile: word & 0x01FF,
             palette: (high >> 1) & 7,
             priority: (high >> 4) & 3,
-            flip_x: high & 0x40 != 0,
-            flip_y: high & 0x80 != 0,
+            flip: Flip::from_axes(Pair {
+                x: high & 0x40 != 0,
+                y: high & 0x80 != 0,
+            }),
         }
     }
 
     #[must_use]
     pub fn word(self) -> u16 {
+        let axes = self.flip.axes();
         let high = ((self.palette & 7) << 1)
             | ((self.priority & 3) << 4)
-            | (u8::from(self.flip_x) << 6)
-            | (u8::from(self.flip_y) << 7);
+            | (u8::from(axes.x) << 6)
+            | (u8::from(axes.y) << 7);
         (u16::from(high) << 8) | (self.tile & 0x01FF)
     }
 }
@@ -61,8 +63,7 @@ impl SpritemapEntry {
             tile,
             palette,
             priority,
-            flip_x,
-            flip_y,
+            flip,
         } = self.attributes;
         Some(sprite::SpritePiece {
             offset: PieceOffset::new(self.x, self.y.cast_signed())?,
@@ -73,7 +74,7 @@ impl SpritemapEntry {
             picture: SpritePicture::new(tile)?,
             colour_row: SpriteColourRow::new(palette)?,
             priority: SpritePriority::new(priority)?,
-            flip: crate::level::cell::flip((flip_x, flip_y)),
+            flip,
         })
     }
 }

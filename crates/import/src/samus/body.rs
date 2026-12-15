@@ -1,5 +1,7 @@
 use data::assets::samus::body::BodyFrame;
-use data::assets::samus::{Chest, Frame, PoseArt, SamusAssets, SpriteId, SpriteSheet, map};
+use data::assets::samus::{
+    Chest, ChestLayer, Frame, PoseArt, SamusAssets, SpriteId, SpriteSheet, map,
+};
 use data::spritemap::{SpriteSize, SpritemapEntry};
 use player::appearance::{
     ArtDisplacement, BodyPiece, ChestPiece, ObjectSize, ObjectStyle, StepPicture,
@@ -67,10 +69,9 @@ pub(super) fn step_picture(
     Some(StepPicture {
         displacement: ArtDisplacement(i32::from(frame.origin_y)),
         upper: map(frame.top)?,
-        chest: if frame.chest {
-            Some(chest_piece(chest))
-        } else {
-            None
+        chest: match frame.chest {
+            ChestLayer::Shown => Some(chest_piece(chest)),
+            ChestLayer::Hidden => None,
         },
         lower: map(frame.bottom)?,
     })
@@ -84,10 +85,7 @@ fn chest_piece(chest: Chest) -> ChestPiece {
         tile: look.tile,
         palette: look.palette,
         priority: look.priority,
-        flips: Pair {
-            x: look.flip_x,
-            y: look.flip_y,
-        },
+        flips: look.flip.axes(),
     }
 }
 
@@ -106,10 +104,7 @@ pub(super) fn body_piece(entry: &SpritemapEntry) -> BodyPiece {
                 SpriteSize::Large => ObjectSize::Large,
             },
             priority: attributes.priority,
-            flips: Pair {
-                x: attributes.flip_x,
-                y: attributes.flip_y,
-            },
+            flips: attributes.flip.axes(),
         },
     }
 }

@@ -4,7 +4,7 @@ use hud::{CountdownPicture, Draw, Figure, FigurePieces, HudState, Pieces, Place}
 use types::Pair;
 
 use crate::intent::SpriteDraw;
-use data::assets::art::{Cell, PaletteRow, TileRef};
+use data::assets::art::{BackgroundPriority, Cell, PaletteRow};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TilemapFault {
@@ -27,14 +27,11 @@ pub fn entries(state: &HudState) -> Result<Vec<Cell>, TilemapFault> {
 
 #[must_use]
 pub const fn entry(tile: hud::Tile) -> Cell {
-    let flip = tile.look.flip;
-    Cell {
-        tile: TileRef(tile.look.picture.index()),
-        palette: PaletteRow(tile.colours.number()),
-        priority: true,
-        flip_x: matches!(flip, hud::Flip::Across | hud::Flip::Both),
-        flip_y: matches!(flip, hud::Flip::Down | hud::Flip::Both),
-    }
+    Cell::from_look(
+        tile.look,
+        PaletteRow(tile.colours.number()),
+        BackgroundPriority::Front,
+    )
 }
 
 pub struct CountdownFigures<'a> {

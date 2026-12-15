@@ -1,5 +1,5 @@
 use super::*;
-use crate::assets::art::{Cell, TileRef};
+use crate::assets::art::{Cell, PaletteRow, TileRef};
 
 fn look(source: u16, block: u16) -> BlockLook {
     let cell = Cell {
@@ -10,17 +10,20 @@ fn look(source: u16, block: u16) -> BlockLook {
 }
 
 fn tilesets() -> Tilesets {
-    let own = |id, uses_shared| Tileset {
+    let own = |id, block_source| Tileset {
         id,
         looks: (0..0x300).map(|block| look(2, block)).collect(),
-        uses_shared,
+        block_source,
         ..Tileset::default()
     };
     Tilesets {
         shared: SharedElements {
             looks: (0..SHARED_BLOCKS).map(|block| look(1, block)).collect(),
         },
-        sets: Vec::from([own(BRINSTAR, true), own(CERES, false)]),
+        sets: Vec::from([
+            own(BRINSTAR, BlockSource::SharedThenOwn),
+            own(CERES, BlockSource::Own),
+        ]),
     }
 }
 
@@ -33,4 +36,35 @@ fn a_tileset_with_the_shared_elements_draws_them_first_and_its_own_from_100h() {
     assert_eq!(tilesets.block(CERES, 0x10), Some(look(2, 0x10)));
     assert_eq!(tilesets.block(CERES, 0x300), None);
     assert_eq!(tilesets.block(CERES_ESCAPE, 0), None);
+}
+
+#[test]
+fn tileset_and_cell_encodings_preserve_boolean_fields() {
+    for set in [false, true] {
+        let cell = Cell {
+            tile: TileRef(42),
+            palette: PaletteRow(3),
+            priority: set.into(),
+            flip_x: (!set).into(),
+            flip_y: set.into(),
+        };
+        let old_cell = canonical::to_bytes(&(42_u16, 3_u8, set, !set, set));
+        assert_eq!(canonical::to_bytes(&cell), old_cell);
+        assert_eq!(canonical::from_bytes(&old_cell), Ok(cell));
+
+        let tileset = Tileset {
+            id: BRINSTAR,
+            block_source: set.into(),
+            ..Tileset::default()
+        };
+        let old_tileset = canonical::to_bytes(&(
+            tileset.id,
+            &tileset.sheet,
+            &tileset.looks,
+            &tileset.palettes,
+            set,
+        ));
+        assert_eq!(canonical::to_bytes(&tileset), old_tileset);
+        assert_eq!(canonical::from_bytes(&old_tileset), Ok(tileset));
+    }
 }

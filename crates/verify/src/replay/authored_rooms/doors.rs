@@ -205,7 +205,7 @@ impl DoorCase {
                 .extend(p.footprint.iter().map(|&at| world::DoorCellPlacement {
                     cell: cell(at),
                     version: usize::from(p.version != self.version),
-                    flag: false,
+                    flag: types::room_cell::RoomMarkFlag::Clear,
                 }));
         }
         if let Some(r) = redirect {

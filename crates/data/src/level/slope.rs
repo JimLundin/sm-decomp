@@ -6,9 +6,9 @@ pub struct Square {
 
 impl Square {
     #[must_use]
-    pub fn solid_at(self, right: bool, bottom: bool) -> bool {
-        let index = usize::from(right) | (usize::from(bottom) << 1);
-        self.solid.get(index).copied().unwrap_or(false)
+    pub const fn quarters(self) -> [[bool; 2]; 2] {
+        let [top_left, top_right, bottom_left, bottom_right] = self.solid;
+        [[top_left, top_right], [bottom_left, bottom_right]]
     }
 }
 

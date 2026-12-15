@@ -1,3 +1,4 @@
+use crate::level::AxisFlip;
 use serde::{Deserialize, Serialize};
 
 pub const TILE_SIDE: usize = 8;
@@ -74,12 +75,59 @@ pub struct PaletteRow(pub u8);
 pub struct Cell {
     pub tile: TileRef,
     pub palette: PaletteRow,
-    pub priority: bool,
-    pub flip_x: bool,
-    pub flip_y: bool,
+    pub priority: BackgroundPriority,
+    pub flip_x: AxisFlip,
+    pub flip_y: AxisFlip,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[serde(from = "bool", into = "bool")]
+pub enum BackgroundPriority {
+    #[default]
+    Behind,
+    Front,
+}
+
+impl BackgroundPriority {
+    #[must_use]
+    pub const fn from_mask(masked: u16) -> Self {
+        if masked == 0 {
+            Self::Behind
+        } else {
+            Self::Front
+        }
+    }
+}
+
+impl From<bool> for BackgroundPriority {
+    fn from(front: bool) -> Self {
+        if front { Self::Front } else { Self::Behind }
+    }
+}
+
+impl From<BackgroundPriority> for bool {
+    fn from(priority: BackgroundPriority) -> Self {
+        priority == BackgroundPriority::Front
+    }
 }
 
 impl Cell {
+    #[must_use]
+    pub const fn from_look(
+        look: types::Look,
+        palette: PaletteRow,
+        priority: BackgroundPriority,
+    ) -> Self {
+        let (flip_x, flip_y) = crate::level::cell::flips(look.flip);
+        Self {
+            tile: TileRef(look.picture.index()),
+            palette,
+            priority,
+            flip_x,
+            flip_y,
+        }
+    }
+
     #[must_use]
     pub fn look(self) -> Option<types::Look> {
         Some(types::Look {

@@ -13,8 +13,7 @@ fn an_entry_decodes_its_offsets_size_and_attributes() {
                 tile: 0x174,
                 palette: 2,
                 priority: 1,
-                flip_x: true,
-                flip_y: false,
+                flip: types::Flip::Across,
             },
         }
     );

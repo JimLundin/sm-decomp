@@ -109,11 +109,12 @@ fn fingerprint(art: &ShaftBurst) -> ContentFingerprint {
             bytes.push(entry.y);
             bytes.push(u8::from(entry.size == SpriteSize::Large));
             bytes.extend(entry.attributes.tile.to_le_bytes());
+            let axes = entry.attributes.flip.axes();
             bytes.extend([
                 entry.attributes.palette,
                 entry.attributes.priority,
-                u8::from(entry.attributes.flip_x),
-                u8::from(entry.attributes.flip_y),
+                u8::from(axes.x),
+                u8::from(axes.y),
             ]);
         }
     }

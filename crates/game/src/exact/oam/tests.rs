@@ -1,5 +1,5 @@
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
-use types::Pair;
+use types::{Flip, Pair};
 
 use super::HIDDEN_Y;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
@@ -27,8 +27,7 @@ fn look(tile: u16, palette: u8, priority: u8) -> SpriteAttributes {
         tile,
         palette,
         priority,
-        flip_x: false,
-        flip_y: false,
+        flip: Flip::None,
     }
 }
 
@@ -228,7 +227,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     batch.write_sprite_frame(&sprites).unwrap();
     let written = look(0x121, 5, 2);
     let [tile, attributes] = SpriteAttributes {
-        flip_y: true,
+        flip: Flip::Down,
         ..written
     }
     .word()

@@ -1,9 +1,9 @@
 use types::room_cell::{
     CellKind, Mark, ReactingBody, ReactingKind, ReactingMark, ReactsTo, RoomCell, StandInWay,
 };
-use types::{Flip, Look, Picture};
+use types::{Flip, Look, Pair, Picture};
 
-use super::{Block, BlockKind, Slope, Tile, TileNumber, door_bts};
+use super::{AxisFlip, Block, BlockKind, Slope, Tile, TileNumber, door_bts};
 
 #[must_use]
 pub fn cell_kind(kind: BlockKind) -> CellKind {
@@ -128,20 +128,19 @@ pub fn packed_mark(mark: &Mark, source: Option<Slope>) -> Option<u8> {
     }
 }
 
-pub(crate) const fn flip(axes: (bool, bool)) -> Flip {
-    match axes {
-        (false, false) => Flip::None,
-        (true, false) => Flip::Across,
-        (false, true) => Flip::Down,
-        (true, true) => Flip::Both,
-    }
+pub(crate) const fn flip(axes: (AxisFlip, AxisFlip)) -> Flip {
+    Flip::from_axes(Pair {
+        x: axes.0.reversed(),
+        y: axes.1.reversed(),
+    })
 }
 
-pub(super) const fn flips(flip: Flip) -> (bool, bool) {
+pub(crate) const fn flips(flip: Flip) -> (AxisFlip, AxisFlip) {
+    use AxisFlip::{Normal, Reversed};
     match flip {
-        Flip::None => (false, false),
-        Flip::Across => (true, false),
-        Flip::Down => (false, true),
-        Flip::Both => (true, true),
+        Flip::None => (Normal, Normal),
+        Flip::Across => (Reversed, Normal),
+        Flip::Down => (Normal, Reversed),
+        Flip::Both => (Reversed, Reversed),
     }
 }

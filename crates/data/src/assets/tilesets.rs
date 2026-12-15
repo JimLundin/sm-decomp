@@ -16,7 +16,32 @@ pub struct Tileset {
     pub sheet: TileSheet,
     pub looks: Vec<BlockLook>,
     pub palettes: PaletteSet,
-    pub uses_shared: bool,
+    #[serde(rename = "uses_shared")]
+    pub block_source: BlockSource,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(from = "bool", into = "bool")]
+pub enum BlockSource {
+    #[default]
+    Own,
+    SharedThenOwn,
+}
+
+impl From<bool> for BlockSource {
+    fn from(shared: bool) -> Self {
+        if shared {
+            Self::SharedThenOwn
+        } else {
+            Self::Own
+        }
+    }
+}
+
+impl From<BlockSource> for bool {
+    fn from(source: BlockSource) -> Self {
+        source == BlockSource::SharedThenOwn
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -35,7 +60,7 @@ impl Tilesets {
     pub fn block(&self, id: TilesetId, number: u16) -> Option<BlockLook> {
         let tileset = self.get(id)?;
         let (looks, index) = match number.checked_sub(SHARED_BLOCKS) {
-            _ if !tileset.uses_shared => (&tileset.looks, number),
+            _ if tileset.block_source == BlockSource::Own => (&tileset.looks, number),
             Some(own) => (&tileset.looks, own),
             None => (&self.shared.looks, number),
         };
