@@ -499,6 +499,19 @@ pub(crate) fn actual(
     ) else {
         return Err(data_failure(None, "connected production owners"));
     };
+    Ok(played_observations(
+        samus, appearance, playing, camera, content, movement,
+    ))
+}
+
+pub(crate) fn played_observations(
+    samus: &player::movement::Samus,
+    appearance: &player::appearance::AppearanceState,
+    playing: player::appearance::Figure,
+    camera: &::camera::Camera,
+    content: &appearance::Content,
+    movement: Option<&player::movement::Outcome>,
+) -> Vec<Observation> {
     let mut fields = Vec::from([
         state_observation(samus),
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
@@ -521,7 +534,7 @@ pub(crate) fn actual(
             )
         }),
     );
-    Ok(fields)
+    fields
 }
 
 fn travelled(

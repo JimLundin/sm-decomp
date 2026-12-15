@@ -163,6 +163,7 @@ pub struct Outputs {
     pub doors: rooms::doors::Report,
     pub health: Option<PlayedFrame>,
     pub hud: Option<FrameOutputs>,
+    pub early_map_position: Option<types::Position>,
     pub opening_hud: Option<::hud::UpperRow>,
     pub ceres_doors: Vec<actors::ceres::Run>,
     pub lights: Option<Lights>,
@@ -189,6 +190,7 @@ impl Outputs {
             doors,
             health: None,
             hud: None,
+            early_map_position: None,
             opening_hud: None,
             ceres_doors: Vec::new(),
             lights: None,
@@ -323,10 +325,11 @@ impl State {
             content,
         )?;
         let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
+        let early_map_position = her.after_moves();
         let (hud_state, hud_outputs) = self.hud_frame(
             &hud,
             &samus,
-            her.after_moves(),
+            early_map_position,
             health.state,
             content,
             rules,
@@ -393,6 +396,7 @@ impl State {
             sounds: her.sounds,
             health: Some(health),
             hud: Some(hud_outputs),
+            early_map_position: Some(early_map_position),
             ceres_doors: enemies.doors,
             lights: enemies.lights,
             shaft_actors: enemies.shaft_actors,

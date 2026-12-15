@@ -126,103 +126,104 @@ case = "movement-native-enemy-stop-terrain-absence"
 [[fault]]
 name = "connected-playhead-reseed"
 rule = "samus-appearance/ClipPlays"
-responsibility = "appearance"
-file = "crates/game/src/production/connected.rs"
-before = '''    let appearance = state.appearance.as_mut().ok_or(Fault::Figure)?;'''
-after = '''    let appearance = state.appearance.as_mut().ok_or(Fault::Figure)?;
-    appearance.animation.playhead = player::appearance::Playhead { step: player::appearance::Step::FIRST, time_left: player::appearance::Frames::NONE };'''
-case = "connected-ordinary/carried-running-camera"
+responsibility = "played"
+file = "crates/game/src/production/played/samus.rs"
+before = '''        self.samus
+            .frame('''
+after = '''        let mut reseeded = self.samus.clone();
+        reseeded.appearance.animation.playhead = player::appearance::Playhead { step: player::appearance::Step::FIRST, time_left: player::appearance::Frames::NONE };
+        reseeded
+            .frame('''
+case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "early-map-reads-end-position"
-responsibility = "hud"
-file = "crates/game/src/production/connected.rs"
-before = '''let position = outcome.position_after_moves;'''
-after = '''let position = movement.position;'''
-case = "connected-ordinary/early-mini-map"
+responsibility = "played"
+file = "crates/game/src/production/played.rs"
+before = '''let early_map_position = her.after_moves();'''
+after = '''let early_map_position = samus.position;'''
+case = "played chain-any-0003-DFD7 0 80"
 
 [[fault]]
 name = "connected-wrap-omitted"
-responsibility = "appearance"
-file = "crates/game/src/production/connected.rs"
-before = '''    let shown = animation::play(
-        appearance,
-        appearance_content,
-        &rules.appearance,
-        &player::appearance::AppearanceFrame::of_play(
-            player::appearance_inputs(
-                playing,
-                selected,
-                &outcome,
-                &super::played::samus::frame_inputs(input, None, input.energy),
-            ),
-            None,
-        ),
-    )
-    .map_err(|_| Fault::Figure)?;'''
-after = '''    let previous_step = appearance.animation.playhead.step;
-    let shown = animation::play(
-        appearance,
-        appearance_content,
-        &rules.appearance,
-        &player::appearance::AppearanceFrame::of_play(
-            player::appearance_inputs(
-                playing,
-                selected,
-                &outcome,
-                &super::played::samus::frame_inputs(input, None, input.energy),
-            ),
-            None,
-        ),
-    )
-    .map_err(|_| Fault::Figure)?;
-    if appearance.animation.playhead.step < previous_step { appearance.animation.playhead.step = previous_step; }'''
-case = "connected-ordinary/carried-running-camera"
+rule = "samus-appearance/ClipPlays"
+responsibility = "played"
+file = "crates/game/src/production/played.rs"
+before = '''self.samus
+            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+after = '''if her.appearance.animation.playhead.step < self.samus.appearance.animation.playhead.step { her.appearance.animation.playhead.step = self.samus.appearance.animation.playhead.step; }
+        self.samus
+            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "connected-camera-omitted"
 rule = "world-camera/FollowingHer"
-responsibility = "camera"
-file = "crates/game/src/production/connected.rs"
-before = '''        *camera = camera.step(&rules.camera, &frame);'''
-after = '''        let _ = (camera, &rules.camera, &frame);'''
-case = "connected-ordinary/carried-running-camera"
+responsibility = "played"
+file = "crates/game/src/production/played.rs"
+before = '''let camera = self.camera.step(rules.camera.get(), &frame);'''
+after = '''let _ = frame;
+        let camera = self.camera;'''
+case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "connected-motion-placement-omitted"
 rule = "samus-movement/MovesAsShePosed"
-responsibility = "movement"
-file = "crates/game/src/production/connected.rs"
-before = '''    if let (Some(hud), Some(premises)) = (&mut state.hud, map) {'''
-after = '''    movement.position = previous.position;
-    if let (Some(hud), Some(premises)) = (&mut state.hud, map) {'''
-case = "connected-ordinary/carried-running-camera"
+responsibility = "played"
+file = "crates/game/src/production/played.rs"
+before = '''self.samus
+            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+after = '''samus.position = self.samus.movement.position;
+        self.samus
+            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "connected-playing-publication-omitted"
-responsibility = "appearance"
-file = "crates/game/src/production/connected.rs"
-before = '''    state.playing = Some(selected);'''
-after = '''    let _ = selected;'''
-case = "connected-ordinary/carried-running-camera"
+responsibility = "played"
+file = "crates/game/src/production/played.rs"
+before = '''self.samus
+            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+after = '''her.figure = self.samus.figure;
+        self.samus
+            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "connected-camera-view-reset"
-responsibility = "camera"
-file = "crates/game/src/production/connected.rs"
-before = '''        *camera = camera.step(&rules.camera, &frame);'''
-after = '''        *camera = camera.with_view(camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO }));
-        *camera = camera.step(&rules.camera, &frame);'''
-case = "connected-ordinary/carried-running-camera"
+responsibility = "played"
+file = "crates/game/src/production/played.rs"
+before = '''let camera = self.camera.step(rules.camera.get(), &frame);'''
+after = '''let camera = self.camera.with_view(::camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO })).step(rules.camera.get(), &frame);'''
+case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "connected-stale-run"
 rule = "samus-movement/Dash"
-responsibility = "movement"
-file = "crates/game/src/production/connected.rs"
-before = "            pad: input.held,"
-after = "            pad: types::Buttons(input.held.0 | types::button::RUN.0),"
-case = "connected-ordinary/run-release-floor-aim"
+responsibility = "played"
+file = "crates/game/src/production/played/samus.rs"
+before = '''view_left: self.camera.position().x.pixel(),'''
+after = '''view_left: self.camera.position().x.pixel(),
+                    held: types::Buttons(inputs.held.0 | types::button::RUN.0),'''
+case = "played chain-any-0003-DFD7 0 142"
+
+[[fault]]
+name = "camera-centre-follow-omitted"
+rule = "world-camera/FollowingHer"
+responsibility = "camera"
+file = "crates/game/src/production/camera_semantic.rs"
+before = '''*state = state.step(rules, frame);'''
+after = '''let _ = (state, rules, frame);'''
+case = "camera/unchanged-centre-follow"
+
+[[fault]]
+name = "health-tail-scoped-gauge-reads-old-energy"
+rule = "interface-hud/EnergyGauge"
+responsibility = "hud"
+file = "crates/game/src/production/health_tail.rs"
+before = '''let hud = self.hud_frame(content, &rules.hud, &frame.hud, energy)?;'''
+after = '''let hud = self.hud_frame(content, &rules.hud, &frame.hud, self.health.energy.whole)?;'''
+case = "health/ceres-tail-drawing-gauge"
 
 [[fault]]
 name = "sender-offer-demo-bypassed"

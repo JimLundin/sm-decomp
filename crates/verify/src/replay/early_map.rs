@@ -471,6 +471,36 @@ impl InputTape {
 }
 
 impl Expectations {
+    pub(crate) fn for_played(
+        file: &super::index::FixtureFile,
+        window: &Window<'_>,
+        sources: &Sources,
+        content: &connected::Content,
+    ) -> Result<Self, Outcome> {
+        let mut cache = super::row_cache(sources, window.row, *window.cuts.end())?;
+        Self::load(window, file.read(&sources.native)?, &mut cache, content)
+    }
+
+    pub(crate) fn played_actual(
+        &self,
+        state: &game::production::played::State,
+        position: types::Position,
+        cut: u64,
+    ) -> Result<Vec<Observation>, Outcome> {
+        map_actual(
+            &state.hud,
+            CompletedOwners {
+                movement: &state.samus.movement,
+                appearance: state.samus.appearance.animation,
+                playing: state.samus.figure,
+                camera: state.camera,
+            },
+            [position.x.0, position.y.0],
+            Some(cut),
+            cut == self.captured.required_carried_owner_cut,
+        )
+    }
+
     fn load(
         window: &Window<'_>,
         captured: Expected,
@@ -656,6 +686,27 @@ pub(crate) fn actual(
         (None, None) => [movement.position.x.0, movement.position.y.0],
         (None, Some(cut)) => return Err(data_failure(Some(cut), "early Map publication")),
     };
+    map_actual(
+        hud,
+        CompletedOwners {
+            movement,
+            appearance: appearance.animation,
+            playing,
+            camera,
+        },
+        position,
+        cut,
+        matches!(compare_carry, CarryProjection::Include),
+    )
+}
+
+fn map_actual(
+    hud: &::hud::HudState,
+    owners: CompletedOwners<'_>,
+    position: [u32; 2],
+    cut: Option<u64>,
+    compare_carry: bool,
+) -> Result<Vec<Observation>, Outcome> {
     let grid =
         super::hud::tilemap(hud).map_err(|_| data_failure(cut, "early Map tile encoding"))?;
     let window = grid
@@ -669,13 +720,8 @@ pub(crate) fn actual(
         hud::explored_bitmap(hud),
         window,
     ));
-    if matches!(compare_carry, CarryProjection::Include) {
-        fields.extend(carry(CompletedOwners {
-            movement,
-            appearance: appearance.animation,
-            playing,
-            camera,
-        }));
+    if compare_carry {
+        fields.extend(carry(owners));
     }
     Ok(fields)
 }

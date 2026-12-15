@@ -13,6 +13,8 @@ pub(crate) struct Witnesses {
     samus_body: Vec<BodyTrace>,
     pub(crate) ribs: Vec<RowWindow>,
     pub(super) health_tail: super::health::TailWitness,
+    pub(super) ordinary: Vec<RowWindow>,
+    pub(super) early_map: EarlyMap,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -21,6 +23,13 @@ pub(crate) struct RowWindow {
     pub(crate) row: String,
     pub(crate) first: u64,
     pub(crate) last: u64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct EarlyMap {
+    pub(super) window: RowWindow,
+    pub(super) expected: crate::replay::index::FixtureFile,
 }
 
 impl RowWindow {
@@ -113,6 +122,10 @@ impl Witnesses {
             && self.front_end.as_ref().is_some_and(FrontEnd::valid)
             && self.ribs.iter().all(RowWindow::valid)
             && self.health_tail.valid()
+            && !self.ordinary.is_empty()
+            && self.ordinary.iter().all(RowWindow::valid)
+            && self.early_map.window.valid()
+            && self.early_map.expected.valid()
             && self.samus_body.iter().enumerate().all(|(index, trace)| {
                 !trace.row.is_empty()
                     && trace.last().is_some()

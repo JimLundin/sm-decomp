@@ -65,3 +65,7 @@ fn completed_motion(
         ascent: outputs.rising.into(),
     })
 }
+
+pub(super) fn step(state: &mut camera::Camera, rules: &camera::Rules, frame: &camera::Frame<'_>) {
+    *state = state.step(rules, frame);
+}

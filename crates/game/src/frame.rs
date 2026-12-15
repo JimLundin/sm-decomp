@@ -206,7 +206,7 @@ fn step(
                 return Err(ProductionFault::WrongScope);
             };
             let frame = work.borrowed.camera.ok_or(missing)?;
-            *state = state.step(&work.rules.camera, frame);
+            super::camera_semantic::step(state, &work.rules.camera, frame);
         }
     }
     Ok(())

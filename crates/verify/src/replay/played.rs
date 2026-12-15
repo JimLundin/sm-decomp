@@ -258,6 +258,17 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
     if witnesses.health_tail.intersects(row, start, end) {
         run.health_tail = Some(witnesses.health_tail.load(&sources.native)?);
     }
+    let map = &witnesses.early_map;
+    if map.window.row == row && start < map.window.last && end >= map.window.first {
+        let window = super::index::Window {
+            row,
+            origin: map.window.first.saturating_sub(1),
+            cuts: map.window.first..=map.window.last,
+        };
+        run.early_map = Some(std::rc::Rc::new(
+            super::early_map::Expectations::for_played(&map.expected, &window, sources, &content)?,
+        ));
+    }
     let controller = match seed_controller(&seed) {
         Ok(controller) => controller,
         Err(outcome) => return Ok(report(0, Stop::At(at(start, outcome)))),
@@ -329,6 +340,7 @@ pub(crate) struct Run<'a> {
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
     health_tail: Option<std::rc::Rc<[health_tail::Expected]>>,
+    early_map: Option<std::rc::Rc<super::early_map::Expectations>>,
     slopes: tilemap::SlopeShapes,
     witnesses: &'a witnesses::Witnesses,
     return_timing: return_timing::ReturnTiming,
@@ -456,6 +468,7 @@ impl<'a> Run<'a> {
             warning_picture,
             picture_scope: PictureScope::Room,
             health_tail: None,
+            early_map: None,
             witnesses,
             slopes,
             return_timing: return_timing::ReturnTiming::default(),
@@ -891,8 +904,47 @@ impl<'a> Run<'a> {
             expected.extend(expected_tail);
             actual.extend(actual_tail);
         }
+        self.compare_ordinary_outputs(&frame, &outputs)?;
         self.compare_room_publications(&outputs, &frame, (&mut expected, &mut actual))?;
         Ok((expected, outputs, room_progress))
+    }
+
+    fn compare_ordinary_outputs(
+        &self,
+        frame: &Frame<'_>,
+        outputs: &played::Outputs,
+    ) -> Result<(), Outcome> {
+        if self
+            .witnesses
+            .ordinary
+            .iter()
+            .any(|window| window.contains(frame.place))
+        {
+            let expected = connected::expected(&frame.current.wram, &self.content.appearance)?;
+            let state = &self.state;
+            let actual = connected::played_observations(
+                &state.samus.movement,
+                &state.samus.appearance,
+                state.samus.figure,
+                &state.camera,
+                &self.content.appearance,
+                outputs.movement.as_ref(),
+            );
+            compare(&expected, &actual).map_err(|fault| comparison_failure(frame.cut, fault))?;
+        }
+        if let Some(map) = &self.early_map
+            && self.witnesses.early_map.window.contains(frame.place)
+        {
+            let cut = frame.place.1;
+            let position = outputs
+                .early_map_position
+                .ok_or_else(|| data_failure(Some(frame.cut), "played early Map position"))?;
+            let expected = map.read(cut)?;
+            let actual = map.played_actual(&self.state, position, cut)?;
+            compare(&expected.fields, &actual)
+                .map_err(|fault| comparison_failure(frame.cut, fault))?;
+        }
+        Ok(())
     }
 
     fn compare_room_publications(
