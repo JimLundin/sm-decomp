@@ -9,9 +9,10 @@ from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
 from std.result import Ok
+from std.schema import JsonValue
 
 
-class Finding(TypedDict, closed=True):
+class Finding(TypedDict, extra_items=JsonValue):
     rule: str
     message: str
     path: NotRequired[str | None]
@@ -25,16 +26,16 @@ def finding_text(found: Finding) -> str:
     return f"{prefix}[{found.get('rule')}] {found.get('message')}"
 
 
-class Reason(TypedDict, closed=True):
+class Reason(TypedDict, extra_items=JsonValue):
     text: str
     fix: NotRequired[str | None]
 
 
-class Log(TypedDict, closed=True):
+class Log(TypedDict, extra_items=JsonValue):
     log: str
 
 
-class Record(TypedDict, closed=True):
+class Record(TypedDict, extra_items=JsonValue):
     record: str
     language: NotRequired[str]
     check: NotRequired[str]

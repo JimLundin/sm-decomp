@@ -2,12 +2,13 @@ from typing import Annotated, TypedDict
 
 from pydantic import Field
 from std.decode import decoded_json
+from std.schema import JsonValue
 
 from sm_tools.lane.core.land import RunListingError, WorkflowRun
 from sm_tools.shell.decoding import decoded
 
 
-class Run(TypedDict, closed=True):
+class Run(TypedDict, extra_items=JsonValue):
     head_sha: Annotated[str, Field(alias="headSha")]
     status: str
     conclusion: str
