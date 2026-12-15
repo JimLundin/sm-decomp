@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::replay::played) struct RoomVideoWitnesses {
+pub(crate) struct RoomVideoWitnesses {
     pub(crate) ridley_dma: Vec<RowWindow>,
     pub(crate) ridley_reset: RowWindow,
     pub(crate) departure_layout: RowWindow,
@@ -27,7 +27,7 @@ struct Point {
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub(in crate::replay::played) enum Picture {
+pub(crate) enum Picture {
     Prepare,
     Publish,
     FirstEffect { lane: Lane, slot: u8 },
@@ -36,7 +36,7 @@ pub(in crate::replay::played) enum Picture {
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
-pub(in crate::replay::played) enum Lane {
+pub(crate) enum Lane {
     Prepared,
     Published,
 }

@@ -1,9 +1,9 @@
-pub(super) fn diagnostic(args: std::fmt::Arguments<'_>) {
+pub(crate) fn diagnostic(args: std::fmt::Arguments<'_>) {
     use std::io::Write as _;
     writeln!(std::io::stdout().lock(), "{args}").unwrap();
 }
 
-pub(in crate::replay) fn sources() -> super::Sources {
+pub(crate) fn sources() -> super::Sources {
     let path = |name| std::env::var_os(name).unwrap().into();
     super::Sources {
         cache: path("SM_CACHE"),

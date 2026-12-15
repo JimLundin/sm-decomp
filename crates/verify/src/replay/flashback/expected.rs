@@ -56,7 +56,7 @@ const RING_IMAGES: [u16; 7] = [0x8c8d, 0x8ca3, 0x8cb9, 0x8ca3, 0x8c8d, 0x8ca3, 0
 const SMALL_IMAGES: [u16; 8] = [0, 0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847, 0];
 const LARGE_IMAGES: [u16; 8] = [0, 0x985d, 0x9864, 0x987a, 0x9890, 0x98a6, 0x98bc, 0];
 
-pub(in crate::replay) struct Expectations {
+pub(crate) struct Expectations {
     encounter_tiles: BTreeSet<u16>,
 }
 
@@ -186,7 +186,7 @@ fn checked_palette(
     Ok(Some(mirror))
 }
 
-pub(super) fn pending_start(record: &FrameRecord) -> PendingStart {
+pub(crate) fn pending_start(record: &FrameRecord) -> PendingStart {
     if word(record, SCRIPT) == 0xcb05 && word(record, PICTURE) == 0 {
         PendingStart::Pending
     } else {
@@ -209,7 +209,7 @@ fn pending(mut state: EncounterState, word: impl Fn(usize) -> u16) -> Option<Enc
     Some(state)
 }
 
-pub(super) fn decode(record: &FrameRecord, start: PendingStart) -> Option<EncounterState> {
+pub(crate) fn decode(record: &FrameRecord, start: PendingStart) -> Option<EncounterState> {
     let w = |address| word(record, address);
     let mut state = EncounterState {
         start: PendingStart::Clear,
@@ -433,7 +433,7 @@ fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
     values.into_iter().flat_map(u16::to_le_bytes).collect()
 }
 
-pub(super) fn state(state: &EncounterState) -> Vec<Observation> {
+pub(crate) fn state(state: &EncounterState) -> Vec<Observation> {
     let brain = state
         .brain
         .map(|brain| {
@@ -512,7 +512,7 @@ fn burst_words(burst: Option<&FlashbackBurst>) -> [u16; 6] {
     ]
 }
 
-pub(super) fn effects(events: Option<Effects>) -> Vec<Observation> {
+pub(crate) fn effects(events: Option<Effects>) -> Vec<Observation> {
     let shot = events
         .and_then(|event| event.missile_impact)
         .into_iter()
@@ -554,7 +554,7 @@ pub(super) fn effects(events: Option<Effects>) -> Vec<Observation> {
     ])
 }
 
-pub(super) fn palette(row: Option<[u16; 16]>) -> [Observation; 2] {
+pub(crate) fn palette(row: Option<[u16; 16]>) -> [Observation; 2] {
     let bytes = words(row.into_iter().flatten());
     [
         field("flashback.palette-mirror", bytes.clone()),
@@ -562,7 +562,7 @@ pub(super) fn palette(row: Option<[u16; 16]>) -> [Observation; 2] {
     ]
 }
 
-pub(super) fn oam(drawn: Option<Vec<u8>>) -> Observation {
+pub(crate) fn oam(drawn: Option<Vec<u8>>) -> Observation {
     let mut bytes = Vec::new();
     if let Some(pieces) = drawn {
         bytes.push(1);
@@ -571,14 +571,14 @@ pub(super) fn oam(drawn: Option<Vec<u8>>) -> Observation {
     field("flashback.oam", bytes)
 }
 
-pub(super) fn background(y: Option<i16>) -> Observation {
+pub(crate) fn background(y: Option<i16>) -> Observation {
     field(
         "flashback.bg1-y",
         y.into_iter().flat_map(i16::to_le_bytes).collect(),
     )
 }
 
-pub(super) fn draw(draw: &SpriteDraw) -> Result<Vec<u8>, Refusal> {
+pub(crate) fn draw(draw: &SpriteDraw) -> Result<Vec<u8>, Refusal> {
     let mut batch = NmiBatch::default();
     batch.draw_sprites(Placing::Wrapping, draw)?;
     batch.finalise_oam();

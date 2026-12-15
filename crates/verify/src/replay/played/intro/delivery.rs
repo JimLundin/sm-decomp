@@ -7,7 +7,7 @@ use super::{
 const SCENE_TILEMAP: super::WramWord = wram("CINEMATIC_SCENE_TILEMAP", 0x58);
 const HORIZONTAL: super::WramWord = wram("CINEMATIC_BG1_X", 0x1993);
 
-pub(super) fn next_part(part: super::Part, wram: &[u8]) -> Result<super::Part, Outcome> {
+pub(crate) fn next_part(part: super::Part, wram: &[u8]) -> Result<super::Part, Outcome> {
     use super::Part::{Delivery, Flashback, LastPages};
     let background = word(wram, SCENE_TILEMAP)? & 0xff;
     Ok(
@@ -20,11 +20,11 @@ pub(super) fn next_part(part: super::Part, wram: &[u8]) -> Result<super::Part, O
     )
 }
 
-pub(in crate::replay) fn discovery_selected(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn discovery_selected(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(word(wram, SCENE_TILEMAP)? & 0xff == 0x54)
 }
 
-pub(super) fn stage(wram: &[u8]) -> Result<IntroStage, Outcome> {
+pub(crate) fn stage(wram: &[u8]) -> Result<IntroStage, Outcome> {
     use IntroStage::{
         Delivery, Discovery, IntoDelivery, IntoDiscovery, OutOfDelivery, OutOfDiscovery,
         PageFourPending, PageFourWaits, PageThreePending, PageThreeWaits, PageTwoWaits, Text,
@@ -54,7 +54,7 @@ pub(super) fn stage(wram: &[u8]) -> Result<IntroStage, Outcome> {
     })
 }
 
-pub(super) const fn return_count(stage: IntroStage) -> bool {
+pub(crate) const fn return_count(stage: IntroStage) -> bool {
     matches!(
         stage,
         IntroStage::PageTwoWaits
@@ -66,11 +66,11 @@ pub(super) const fn return_count(stage: IntroStage) -> bool {
     )
 }
 
-pub(super) fn pan(wram: &[u8]) -> Result<Pan, Outcome> {
+pub(crate) fn pan(wram: &[u8]) -> Result<Pan, Outcome> {
     Pan::new(word(wram, HORIZONTAL)?).ok_or_else(|| data_failure(None, "played intro pan"))
 }
 
-pub(super) fn baby(
+pub(crate) fn baby(
     reading: &Reading,
     wram: &[u8],
     stage: IntroStage,
@@ -257,7 +257,7 @@ fn publications(events: &[IntroEvent], palette: Option<&render::Palette>) -> Vec
     result
 }
 
-pub(in crate::replay) fn run(
+pub(crate) fn run(
     case: &Case,
     sources: &Sources,
     result: &mut runner::Receipt,

@@ -210,7 +210,7 @@ fn checkpoint_matches(
     Ok(())
 }
 
-pub(in crate::replay) fn run(
+pub(crate) fn run(
     case: &Case,
     sources: &Sources,
     result: &mut runner::Receipt,

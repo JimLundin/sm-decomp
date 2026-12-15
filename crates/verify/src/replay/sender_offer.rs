@@ -291,7 +291,7 @@ struct Window {
     expected: Vec<Observation>,
 }
 
-pub(super) const fn offers_only() -> FrameCadence {
+pub(crate) const fn offers_only() -> FrameCadence {
     FrameCadence {
         effects: EffectCadence::WithoutService(TurnCount::ZERO),
         music: TurnCount::ZERO,
@@ -305,7 +305,7 @@ const fn parts(group: SoundGroup) -> usize {
     }
 }
 
-pub(super) fn silent_transport(group: SoundGroup, sender: SenderState) -> State {
+pub(crate) fn silent_transport(group: SoundGroup, sender: SenderState) -> State {
     let reply = ResidentMusicReply {
         identity: "silent".to_owned(),
         original_byte: 0,
@@ -454,13 +454,13 @@ impl Seed {
     }
 }
 
-pub(super) struct ContactIngress {
+pub(crate) struct ContactIngress {
     pub seed: SenderState,
     pub source_id: usize,
     pub current: sound::OfferCurrent,
 }
 
-pub(super) fn contact_ingress(
+pub(crate) fn contact_ingress(
     path: &Path,
     packet: &SenderPacket,
     cut: u64,
@@ -497,14 +497,14 @@ pub(super) fn contact_ingress(
     })
 }
 
-pub(super) struct ContactFifo {
+pub(crate) struct ContactFifo {
     pub ingress_prefetch: u64,
     pub service_master_ticks: u64,
     pub queue: VecDeque<CueId>,
     pub progress: SenderProgress,
 }
 
-pub(super) fn contact_fifo(
+pub(crate) fn contact_fifo(
     path: &Path,
     packet: &SenderPacket,
     source_id: usize,
@@ -547,7 +547,7 @@ fn constructed(control: &SenderOfferControl) -> Window {
     }
 }
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let cut = case.end.cut_inclusive;
     let Window {
         seed,
@@ -586,7 +586,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-pub(super) fn advance(
+pub(crate) fn advance(
     production: &mut Production,
     offers: &[sound::Offer],
     cut: u64,
@@ -599,7 +599,7 @@ pub(super) fn advance(
         .map_err(|fault| production_failure(cut, fault))
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     production: &Production,
     group: SoundGroup,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -610,7 +610,7 @@ pub(super) fn actual(
     Ok(observations(sender.queue.cues(), &sender.progress))
 }
 
-pub(super) const fn cue_tag(cue: CueId) -> u8 {
+pub(crate) const fn cue_tag(cue: CueId) -> u8 {
     match cue {
         CueId::Footstep => 0,
         CueId::Spin => 1,
@@ -634,7 +634,7 @@ fn progress_bytes(progress: &SenderProgress) -> Vec<u8> {
     }
 }
 
-pub(super) fn observations(queue: &VecDeque<CueId>, progress: &SenderProgress) -> Vec<Observation> {
+pub(crate) fn observations(queue: &VecDeque<CueId>, progress: &SenderProgress) -> Vec<Observation> {
     Vec::from([
         Observation {
             field: "sender.queue".to_owned(),

@@ -1,6 +1,6 @@
 mod effect_pool;
 mod effects;
-pub(in crate::replay) mod indexed;
+pub(crate) mod indexed;
 
 use super::Frame;
 #[cfg(test)]
@@ -15,7 +15,7 @@ const HALL: &str = "chain-any-0010-DF8D";
 #[cfg(test)]
 const SHAFT: &str = "chain-any-0011-DF45";
 
-pub(super) fn word(record: &FrameRecord, at: usize) -> Result<u16, Outcome> {
+pub(crate) fn word(record: &FrameRecord, at: usize) -> Result<u16, Outcome> {
     record
         .wram
         .get(at..at.saturating_add(2))
@@ -58,7 +58,7 @@ struct Rotation {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Visit {
+pub(crate) enum Visit {
     None,
     Burst,
     FinalBurst,
@@ -79,7 +79,7 @@ impl Visit {
     }
 }
 
-pub(super) fn sound_visit(previous: &FrameRecord, current: &FrameRecord) -> Result<Visit, Outcome> {
+pub(crate) fn sound_visit(previous: &FrameRecord, current: &FrameRecord) -> Result<Visit, Outcome> {
     Ok(Visit::observed(Some(overlay(previous)?), overlay(current)?))
 }
 
@@ -110,7 +110,7 @@ fn reach(before: &FrameRecord, after: &FrameRecord) -> Result<Option<[u16; 3]>, 
     Ok(None)
 }
 
-pub(super) fn fetch_retires(
+pub(crate) fn fetch_retires(
     station: &game::production::played::station::State,
     doors: &rooms::doors::Doors,
 ) -> bool {
@@ -123,12 +123,12 @@ pub(super) fn fetch_retires(
         )
 }
 
-pub(super) fn in_elevator(frame: &Frame<'_>) -> Result<bool, Outcome> {
+pub(crate) fn in_elevator(frame: &Frame<'_>) -> Result<bool, Outcome> {
     Ok(matches!(word(frame.current, 0x0998)?, 32 | 33)
         && crate::replay::blackout::elevator_room(frame.current)?)
 }
 
-pub(super) fn partial_palette(frame: &Frame<'_>, fade_steps: u8) -> bool {
+pub(crate) fn partial_palette(frame: &Frame<'_>, fade_steps: u8) -> bool {
     use rooms::doors::{Doors, FadeTime, Passage, Phase};
     matches!(
         frame.doors_before,
@@ -138,7 +138,7 @@ pub(super) fn partial_palette(frame: &Frame<'_>, fade_steps: u8) -> bool {
 }
 
 const PLACED_PART: &str = "placed";
-pub(super) const PLACED: &str = "shaft-actors.placed";
+pub(crate) const PLACED: &str = "shaft-actors.placed";
 
 fn fields(
     overlay: Overlay,
@@ -177,7 +177,7 @@ fn fields(
     ])
 }
 
-pub(super) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
     let current = frame.current;
     let mut offsets = Vec::new();
     for slot in super::steam::slots(&current.wram)? {
@@ -226,7 +226,7 @@ fn vent_slots(
         .map(move |(index, _)| first.saturating_add(index))
 }
 
-pub(super) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observation> {
+pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observation> {
     let Some(shaft) = &state.station.escape_shaft else {
         return Vec::new();
     };

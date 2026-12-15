@@ -35,7 +35,7 @@ fn oam(bytes: &[u8]) -> Option<Oam> {
     Some(oam)
 }
 
-pub(in crate::replay) fn read(
+pub(crate) fn read(
     r: &FrameRecord,
     rom: Lorom<'_>,
     format: &Format,
@@ -152,9 +152,7 @@ fn colours(r: &FrameRecord) -> Result<render::Palette, Outcome> {
     Ok(palette)
 }
 
-pub(in crate::replay) fn unproduced(
-    r: &FrameRecord,
-) -> Result<(StatusBarStock, RoomName), Outcome> {
+pub(crate) fn unproduced(r: &FrameRecord) -> Result<(StatusBarStock, RoomName), Outcome> {
     let bad = || data_failure(Some(r.index), "blackout stock and room name");
     let room = data::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
     let name = import::world::id(room)
@@ -166,7 +164,7 @@ pub(in crate::replay) fn unproduced(
     ))
 }
 
-pub(in crate::replay) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
+pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout ordinary HUD inputs");
     let ram = &r.wram;
     let capture = Capture::from_record(r).ok_or_else(bad)?;
@@ -267,7 +265,7 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
     Ok(video)
 }
 
-pub(in crate::replay) fn supplies(r: &FrameRecord) -> Result<Supplies, Outcome> {
+pub(crate) fn supplies(r: &FrameRecord) -> Result<Supplies, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout supplies");
     let capture = Capture::from_record(r).ok_or_else(bad)?;
     let whole = |count| WholeEnergy::new(count).ok_or_else(bad);

@@ -8,7 +8,7 @@ use game::production::{played, room_loading};
 use game::{exact::save_files::Format, production::save_files};
 use import::rom::RomAddress;
 
-pub(super) struct Battery {
+pub(crate) struct Battery {
     format: Format,
     state: SaveFilesState,
 }
@@ -42,7 +42,7 @@ impl Battery {
     }
 }
 
-pub(super) fn bg1_offset(wram: &[u8]) -> Result<game::state::video::Scroll, Outcome> {
+pub(crate) fn bg1_offset(wram: &[u8]) -> Result<game::state::video::Scroll, Outcome> {
     let offset = |offset| {
         word(
             wram,
@@ -58,7 +58,7 @@ pub(super) fn bg1_offset(wram: &[u8]) -> Result<game::state::video::Scroll, Outc
     })
 }
 
-pub(super) fn language(wram: &[u8]) -> Result<types::options::Language, Outcome> {
+pub(crate) fn language(wram: &[u8]) -> Result<types::options::Language, Outcome> {
     let japanese = word(
         wram,
         source::WramWord {
@@ -73,7 +73,7 @@ pub(super) fn language(wram: &[u8]) -> Result<types::options::Language, Outcome>
     })
 }
 
-pub(super) fn station_selector(wram: &[u8]) -> Result<types::StationId, Outcome> {
+pub(crate) fn station_selector(wram: &[u8]) -> Result<types::StationId, Outcome> {
     word(
         wram,
         source::WramWord {
@@ -85,7 +85,7 @@ pub(super) fn station_selector(wram: &[u8]) -> Result<types::StationId, Outcome>
 }
 
 #[derive(Clone)]
-pub(super) struct Room {
+pub(crate) struct Room {
     pub(crate) inputs: Inputs,
     pub(crate) ceres: actors::ceres::Stage,
     pub(crate) hud: super::hud::Held,
@@ -93,7 +93,7 @@ pub(super) struct Room {
     pub(crate) seeded_inside_contents: Option<types::DoorwayId>,
 }
 
-pub(super) fn room(
+pub(crate) fn room(
     record: &oracle_record::FrameRecord,
     content: &connected::Content,
     world: &world::World,
@@ -196,7 +196,7 @@ fn screens(seed: &[u8]) -> Result<tilemap::Screens, Outcome> {
     })
 }
 
-pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcome> {
+pub(crate) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcome> {
     Ok(crate::source::SCROLLS
         .read(wram)
         .map_err(|_| data_failure(None, "played blocks screens"))?
@@ -206,12 +206,12 @@ pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcom
 }
 
 #[derive(Clone)]
-pub(super) struct ReturnFetch {
+pub(crate) struct ReturnFetch {
     pub(crate) passage: rooms::doors::Passage,
     awaiting_actors: bool,
 }
 
-pub(super) fn return_fetch(
+pub(crate) fn return_fetch(
     record: &oracle_record::FrameRecord,
     world: &world::World,
 ) -> Result<Option<ReturnFetch>, Outcome> {
@@ -292,7 +292,7 @@ pub(super) fn return_fetch(
 }
 
 #[cfg(test)]
-pub(super) fn door_reached(
+pub(crate) fn door_reached(
     loader: &rooms::loader::LoaderContent,
     world: &world::World,
     room: &played::passage::Room,
@@ -333,7 +333,7 @@ fn map_room(room: &world::Room) -> hud::Room {
     }
 }
 
-pub(super) fn version_of<'a>(
+pub(crate) fn version_of<'a>(
     room: &'a world::Room,
     entered_by: Option<types::DoorwayId>,
     progress: &session::progress::Progress,

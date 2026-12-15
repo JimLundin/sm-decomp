@@ -15,7 +15,7 @@ const BEAT: usize = 0x1a51;
 const DEMO_FIRST: u16 = 0x8694;
 const DEMO_ENTRIES: u16 = 17;
 
-pub(super) struct Demo(Vec<[u16; 2]>);
+pub(crate) struct Demo(Vec<[u16; 2]>);
 
 impl Demo {
     pub(crate) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
@@ -51,11 +51,11 @@ fn demo_entry(rom: Lorom<'_>, address: RomAddress) -> Result<([u16; 2], usize), 
     ))
 }
 
-pub(super) fn hidden(frame: &FrameRecord) -> Result<bool, Outcome> {
+pub(crate) fn hidden(frame: &FrameRecord) -> Result<bool, Outcome> {
     Ok(word(frame, DRAW_GATE)? == 0)
 }
 
-pub(super) fn starts_demo(frame: &FrameRecord) -> Result<bool, Outcome> {
+pub(crate) fn starts_demo(frame: &FrameRecord) -> Result<bool, Outcome> {
     Ok(word(frame, DRAW_GATE)? != 0
         && word(frame, 0x0a88)? == 0x8000
         && word(frame, 0x0a7e)? == DEMO_FIRST
@@ -106,7 +106,7 @@ struct Cut {
     drawing: Presentation,
 }
 
-pub(in crate::replay) struct Inputs {
+pub(crate) struct Inputs {
     demo: Demo,
     elapsed: usize,
     grid: QuietBeamWorld,
@@ -114,7 +114,7 @@ pub(in crate::replay) struct Inputs {
 }
 
 impl Inputs {
-    pub(super) const fn new(demo: Demo, grid: QuietBeamWorld, first: u64) -> Self {
+    pub(crate) const fn new(demo: Demo, grid: QuietBeamWorld, first: u64) -> Self {
         Self {
             demo,
             elapsed: 0,

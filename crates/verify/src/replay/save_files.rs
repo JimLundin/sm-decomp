@@ -13,7 +13,7 @@ const AREAS: [Area; 7] = [
     Area::Ceres,
 ];
 
-pub(super) struct Capture {
+pub(crate) struct Capture {
     pub(crate) profile: PlayerProfile,
     pub(crate) progress: Progress,
     pub(crate) maps: RememberedMaps,

@@ -1,7 +1,7 @@
-pub(super) mod hud;
-pub(super) mod observe;
-pub(super) mod seed;
-pub(super) mod standing;
+pub(crate) mod hud;
+pub(crate) mod observe;
+pub(crate) mod seed;
+pub(crate) mod standing;
 use super::borrowed::escape::Origin;
 use super::index::{Case, Start};
 use super::readers::{
@@ -14,11 +14,11 @@ use game::production::{
 };
 #[cfg(test)]
 use import::rom::Rom;
-pub(super) use observe::actual;
+pub(crate) use observe::actual;
 use oracle_record::{Cut, NmiKind};
 
-pub(super) const MEMORY: &str = "blackout.memory";
-pub(super) const NAMES: [&str; 6] = [
+pub(crate) const MEMORY: &str = "blackout.memory";
+pub(crate) const NAMES: [&str; 6] = [
     "blackout.scene",
     "blackout.room",
     "blackout.timer-drawing",
@@ -28,7 +28,7 @@ pub(super) const NAMES: [&str; 6] = [
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(in crate::replay) enum Entry {
+pub(crate) enum Entry {
     Ordinary,
     Suspended,
 }
@@ -44,7 +44,7 @@ impl From<bool> for Entry {
 }
 
 #[derive(Clone, Copy)]
-pub(in crate::replay) enum Elevator {
+pub(crate) enum Elevator {
     Reached,
     Continuing,
 }
@@ -92,7 +92,7 @@ fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Ou
     })
 }
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "blackout seed"));
     };
@@ -185,14 +185,14 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-pub(super) fn elevator_room(record: &oracle_record::FrameRecord) -> Result<bool, Outcome> {
+pub(crate) fn elevator_room(record: &oracle_record::FrameRecord) -> Result<bool, Outcome> {
     let room = data::room::RoomKey::from_room_pointer(word(&record.wram, 0x079b)?);
     Ok(import::world::id(room) == Some(data::assets::world::rooms::CERES_ELEVATOR_ROOM))
 }
 
 const FINAL_ROOM_WAIT: u32 = 0x0080_82ce;
 
-pub(super) fn final_room_overrun(
+pub(crate) fn final_room_overrun(
     previous: &oracle_record::FrameRecord,
     current: &oracle_record::FrameRecord,
 ) -> bool {
@@ -201,7 +201,7 @@ pub(super) fn final_room_overrun(
             if nmi.kind == NmiKind::Overrun && nmi.interrupted_pc == FINAL_ROOM_WAIT)
 }
 
-pub(super) fn work(
+pub(crate) fn work(
     previous: &oracle_record::FrameRecord,
     current: &oracle_record::FrameRecord,
     elevator: Elevator,
@@ -232,7 +232,7 @@ fn byte(r: &[u8], at: usize) -> Result<u8, Outcome> {
         .copied()
         .ok_or_else(|| data_failure(None, "blackout record byte"))
 }
-pub(in crate::replay) fn word(r: &[u8], at: usize) -> Result<u16, Outcome> {
+pub(crate) fn word(r: &[u8], at: usize) -> Result<u16, Outcome> {
     r.get(at..)
         .and_then(<[_]>::first_chunk::<2>)
         .map(|b| u16::from_le_bytes(*b))

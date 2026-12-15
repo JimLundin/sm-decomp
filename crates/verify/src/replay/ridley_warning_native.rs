@@ -25,7 +25,7 @@ const STROKE_TAIL: usize = 0x0647;
 const STROKE_IDS: usize = 0x0666;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Phase {
+pub(crate) enum Phase {
     Ready,
     Art(u16),
     Heading(u16),
@@ -39,7 +39,7 @@ pub(super) enum Phase {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Cut {
+pub(crate) struct Cut {
     pub(crate) phase: Phase,
     pub(crate) glow: u16,
     pub(crate) station: u16,
@@ -72,7 +72,7 @@ impl Cut {
     }
 }
 
-pub(super) fn is_warning_room(seed: &FrameRecord) -> bool {
+pub(crate) fn is_warning_room(seed: &FrameRecord) -> bool {
     matches!(word(&seed.wram, ROUTINE), Ok(WARNING | ESCAPE))
 }
 
@@ -136,7 +136,7 @@ fn phase(wram: &[u8]) -> Result<Phase, Outcome> {
     })
 }
 
-pub(super) fn state(record: &FrameRecord) -> Result<Cut, Outcome> {
+pub(crate) fn state(record: &FrameRecord) -> Result<Cut, Outcome> {
     let wram = &record.wram;
     let [left, right] = WALLS;
     let hidden = |slot| word(wram, slot).map(|flags| flags & 0x0100 != 0);
@@ -159,7 +159,7 @@ pub(super) fn state(record: &FrameRecord) -> Result<Cut, Outcome> {
     })
 }
 
-pub(super) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<u16>, Outcome> {
+pub(crate) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<u16>, Outcome> {
     let mut at = usize::from(word(&before.wram, MUSIC_TAIL)?);
     let tail = usize::from(word(&after.wram, MUSIC_TAIL)?);
     if [at, tail]
@@ -183,7 +183,7 @@ pub(super) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<
     Ok(delay)
 }
 
-pub(super) fn strokes(before: &FrameRecord, after: &FrameRecord) -> Result<u8, Outcome> {
+pub(crate) fn strokes(before: &FrameRecord, after: &FrameRecord) -> Result<u8, Outcome> {
     let mut at = usize::from(byte(&before.wram, STROKE_TAIL)?);
     let tail = usize::from(byte(&after.wram, STROKE_TAIL)?);
     if at >= 16 || tail >= 16 {
@@ -276,9 +276,9 @@ fn warning_native_admits_both_room_origins() {
     }
 }
 
-pub(super) const SHADOW_OAM: std::ops::Range<usize> = 0x0370..0x0590;
+pub(crate) const SHADOW_OAM: std::ops::Range<usize> = 0x0370..0x0590;
 
-pub(super) fn contains_sprite_draw(
+pub(crate) fn contains_sprite_draw(
     image: &[u8],
     batch: &game::state::video::NmiBatch,
     count: usize,

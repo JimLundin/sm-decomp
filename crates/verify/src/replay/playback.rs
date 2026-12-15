@@ -18,7 +18,7 @@ use types::playback::{PadSample, TimelinePlace};
 
 const SAMUS_POSE_UPDATE: u32 = 0x91_eb88;
 
-pub(super) fn advance(
+pub(crate) fn advance(
     production: &mut Production,
     inputs: &CutTape<Cut>,
     cut: u64,
@@ -28,7 +28,7 @@ pub(super) fn advance(
         .map_err(|fault| production_failure(cut, fault))
 }
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Some(Join::Playback { segments }) = &case.intro_join else {
         return Err(data_failure(None, "intro playback sources"));
     };
@@ -88,7 +88,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-pub(super) fn room_entry_phase(ram: &[u8]) -> Result<ScenePhase, Outcome> {
+pub(crate) fn room_entry_phase(ram: &[u8]) -> Result<ScenePhase, Outcome> {
     let place = TimelinePlace::at_start();
     match Phase::native(ram)? {
         Phase::Battle => Ok(ScenePhase::Battle(place)),
@@ -100,12 +100,12 @@ pub(super) fn room_entry_phase(ram: &[u8]) -> Result<ScenePhase, Outcome> {
 }
 
 #[cfg(test)]
-pub(super) fn discovery_released(before: &[u8], after: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn discovery_released(before: &[u8], after: &[u8]) -> Result<bool, Outcome> {
     Ok(Phase::native(before)? == Phase::Watch && Phase::native(after)? == Phase::Released)
 }
 
 #[cfg(test)]
-pub(super) fn released_pose_proposal(ram: &[u8]) -> Result<Option<player::pose::Pose>, Outcome> {
+pub(crate) fn released_pose_proposal(ram: &[u8]) -> Result<Option<player::pose::Pose>, Outcome> {
     if Phase::native(ram)? != Phase::Released {
         return Ok(None);
     }
@@ -483,7 +483,7 @@ const fn authority_code(authority: Option<Authority>) -> i64 {
     }
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     production: &Production,
     report: CutReport,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -511,7 +511,7 @@ fn place_fields(place: Option<TimelinePlace>) -> (i64, Pad) {
     (i64::from(progress.0), Pad::actual(last))
 }
 
-pub(super) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
     actual(
         production,
         CutReport {

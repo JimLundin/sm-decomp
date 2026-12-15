@@ -6,13 +6,13 @@ use std::path::Path;
 const SEED: &[&str] =
     &["station blackout, carried health, landing destination, palette and sprite buffer"];
 const BORROWED: &[&str] = &["work completion (T1)"];
-pub(super) const MASKED: &[&str] = &[
+pub(crate) const MASKED: &[&str] = &[
     "partial setup writes during lag (E2 and T1)",
     "off-screen OAM retention and composited pixels",
     "Landing Site room initialization (R2)",
 ];
 
-pub(super) fn play(
+pub(crate) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     mut previous: FrameRecord,

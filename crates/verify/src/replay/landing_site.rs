@@ -26,7 +26,7 @@ use render::budget::SlotsUsed;
 use rooms::NamedStart;
 use shared_random::{RandomNumber, RandomSequence};
 
-pub(super) fn placement(
+pub(crate) fn placement(
     record: &FrameRecord,
 ) -> Result<(Placement, Option<types::DoorwayId>), Outcome> {
     let [room, door, camera_x, camera_y, samus_x, samus_y] = words(record, ROOM)?;
@@ -48,7 +48,7 @@ pub(super) fn placement(
     ))
 }
 
-pub(super) fn placement_words(
+pub(crate) fn placement_words(
     place: Placement,
     door: Option<types::DoorwayId>,
 ) -> Result<[u16; 6], Outcome> {
@@ -73,7 +73,7 @@ const ROOM: [usize; 6] = [0x079b, 0x078d, 0x0911, 0x0915, 0x0af6, 0x0afa];
 const COLOUR_QUEUE: [usize; 3] = [0x74, 0x75, 0x76];
 const MIRRORS: [usize; 10] = [0x51, 0x52, 0x55, 0x57, 0x58, 0x59, 0x5a, 0x5c, 0x5d, 0x5e];
 
-pub(super) fn graphics(sources: &Sources) -> Result<Graphics, Outcome> {
+pub(crate) fn graphics(sources: &Sources) -> Result<Graphics, Outcome> {
     Ok(super::cartridge::load(&sources.rom)?
         .ceres
         .graphics
@@ -81,7 +81,7 @@ pub(super) fn graphics(sources: &Sources) -> Result<Graphics, Outcome> {
         .clone())
 }
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let window = case.cache_window()?;
     let first = *window.cuts.start();
     let lock = super::read_lock(sources)?;
@@ -279,7 +279,7 @@ fn byte(record: &FrameRecord, address: usize) -> Result<u8, Outcome> {
         .ok_or_else(|| data_failure(Some(record.index), "landing WRAM byte"))
 }
 
-pub(super) fn queued_colour(record: &FrameRecord) -> Result<[u8; 3], Outcome> {
+pub(crate) fn queued_colour(record: &FrameRecord) -> Result<[u8; 3], Outcome> {
     let [red, green, blue] = COLOUR_QUEUE;
     Ok([
         byte(record, red)?,
@@ -323,7 +323,7 @@ fn tilemap(record: &FrameRecord, address: usize) -> Result<Vec<u16>, Outcome> {
         .collect())
 }
 
-pub(in crate::replay) fn oam(record: &FrameRecord) -> Result<Oam, Outcome> {
+pub(crate) fn oam(record: &FrameRecord) -> Result<Oam, Outcome> {
     let mut result = Oam::default();
     let (low, high) = record
         .oam
@@ -344,7 +344,7 @@ pub(in crate::replay) fn oam(record: &FrameRecord) -> Result<Oam, Outcome> {
     Ok(result)
 }
 
-pub(in crate::replay) const fn channel(
+pub(crate) const fn channel(
     [
         control,
         destination,
@@ -375,7 +375,7 @@ const fn receiving_phase(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::VblankWithoutNmi) && record.cpu.k == 0x82 && record.cpu.pc == 0x8327
 }
 
-pub(super) fn receiving(
+pub(crate) fn receiving(
     rows: &mut Rows<'_>,
     cut: u64,
     previous: &FrameRecord,
@@ -430,7 +430,7 @@ fn setup_bytes(registers: &Registers) -> Vec<u8> {
     ])
 }
 
-pub(super) fn display_mirrors(batch: &NmiBatch, control: VideoControl) -> Vec<u8> {
+pub(crate) fn display_mirrors(batch: &NmiBatch, control: VideoControl) -> Vec<u8> {
     setup_bytes(&batch.registers)
         .into_iter()
         .chain([
@@ -443,7 +443,7 @@ pub(super) fn display_mirrors(batch: &NmiBatch, control: VideoControl) -> Vec<u8
         .collect()
 }
 
-pub(super) fn observed_mirrors(record: &FrameRecord) -> Result<Vec<u8>, Outcome> {
+pub(crate) fn observed_mirrors(record: &FrameRecord) -> Result<Vec<u8>, Outcome> {
     let mut mirrors = MIRRORS
         .into_iter()
         .map(|at| byte(record, at))
@@ -454,7 +454,7 @@ pub(super) fn observed_mirrors(record: &FrameRecord) -> Result<Vec<u8>, Outcome>
     Ok(mirrors)
 }
 
-pub(in crate::replay) const fn io_bytes(channel: DmaChannel) -> [u8; 11] {
+pub(crate) const fn io_bytes(channel: DmaChannel) -> [u8; 11] {
     let [s0, s1] = channel.source.to_le_bytes();
     let [c0, c1] = channel.count.to_le_bytes();
     let [t0, t1] = channel.table.to_le_bytes();
@@ -498,7 +498,7 @@ fn payload(semantics: Vec<Observation>, outputs: Vec<Observation>) -> ExpectedCu
     }
 }
 
-pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let OwnedState::LandingSite(run) = production.state() else {
         return Err(data_failure(None, "landing selected scope"));
     };

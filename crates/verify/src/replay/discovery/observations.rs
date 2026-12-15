@@ -7,7 +7,7 @@ use scenes::discovery::state::{
 };
 
 #[derive(Clone)]
-pub(super) struct Native {
+pub(crate) struct Native {
     hatch_start: Option<u16>,
     slime: Slime,
 }
@@ -262,7 +262,7 @@ const fn rank(order: DiscoveryOrder) -> u8 {
     }
 }
 
-pub(super) fn state(owner: &DiscoveryState) -> Vec<Observation> {
+pub(crate) fn state(owner: &DiscoveryState) -> Vec<Observation> {
     let egg = match owner.egg {
         Egg::Absent => Vec::from([0]),
         Egg::Waiting => Vec::from([1]),
@@ -323,7 +323,7 @@ pub(super) fn state(owner: &DiscoveryState) -> Vec<Observation> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum RoomTurn {
+pub(crate) enum RoomTurn {
     Held,
     Ran,
 }
@@ -334,7 +334,7 @@ impl From<bool> for RoomTurn {
     }
 }
 
-pub(super) fn effects(
+pub(crate) fn effects(
     sounds: impl Iterator<Item = (u16, u16)>,
     reply: DiscoveryReply,
     room: RoomTurn,
@@ -354,7 +354,7 @@ pub(super) fn effects(
     ]
 }
 
-pub(super) fn picture(oam: Option<(DiscoveryOrder, Vec<u8>)>) -> Observation {
+pub(crate) fn picture(oam: Option<(DiscoveryOrder, Vec<u8>)>) -> Observation {
     let mut bytes = Vec::new();
     if let Some((order, pieces)) = oam {
         bytes.push(rank(order));
@@ -413,7 +413,7 @@ fn visible(
     Some((order, pieces))
 }
 
-pub(super) fn draw(
+pub(crate) fn draw(
     output: &super::Publication,
 ) -> Result<Option<(DiscoveryOrder, Vec<u8>)>, super::Outcome> {
     let mut room = SpriteDraw::default();

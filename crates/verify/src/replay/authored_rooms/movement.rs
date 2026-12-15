@@ -26,7 +26,7 @@ impl From<bool> for JumpPress {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Pad {
+pub(crate) struct Pad {
     #[serde(rename = "pad")]
     held: Vec<Button>,
     #[serde(default)]
@@ -57,7 +57,7 @@ fn buttons(buttons: &[Button]) -> Buttons {
     })
 }
 
-pub(super) fn fixed_value(encoded: &str) -> Fixed {
+pub(crate) fn fixed_value(encoded: &str) -> Fixed {
     let digits = encoded.trim_start_matches(['+', '-']);
     let (whole, fraction) = digits.split_once('.').unwrap();
     let magnitude = fixed(
@@ -72,7 +72,7 @@ pub(super) fn fixed_value(encoded: &str) -> Fixed {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct PoseChange {
+pub(crate) struct PoseChange {
     pub radius: Radius,
     pub next: Option<(Pose, Radius)>,
 }
@@ -84,7 +84,7 @@ fn next_radius(pose: Pose, change: PoseChange) -> Radius {
     }
 }
 
-pub(super) fn advance(
+pub(crate) fn advance(
     samus: Samus,
     change: PoseChange,
     pad: &Pad,

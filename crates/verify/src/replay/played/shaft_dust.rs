@@ -116,7 +116,7 @@ fn picture(field: &str, bytes: &[u8], looks: &[SpriteAttributes; 4]) -> Option<O
     })
 }
 
-pub(super) fn observations(
+pub(crate) fn observations(
     run: &Run<'_>,
     frame: &super::Frame<'_>,
     (native, written): (&mut Vec<Observation>, &mut Vec<Observation>),

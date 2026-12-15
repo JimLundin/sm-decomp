@@ -2,7 +2,7 @@ use crate::replay::result::Outcome;
 use crate::replay::{ceres, ridley, shaft};
 use game::production::played;
 
-pub(super) fn seed(
+pub(crate) fn seed(
     wram: &[u8],
     doors: Vec<actors::ceres::CeresDoor>,
     stage: actors::ceres::Stage,

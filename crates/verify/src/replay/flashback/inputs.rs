@@ -11,7 +11,7 @@ use oracle_record::FrameRecord;
 use scenes::cut::CutEnd;
 use types::{Pair, Parity, Px};
 
-pub(super) const CINEMATIC_FRAME: usize = 0x1a51;
+pub(crate) const CINEMATIC_FRAME: usize = 0x1a51;
 const FRAME_COUNT: usize = 0x05b6;
 const RETURN_DISSOLVE: usize = 0x1a4b;
 const MISSILES: usize = 0x09c6;
@@ -34,7 +34,7 @@ enum Permission {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Timing {
+pub(crate) struct Timing {
     permission: Permission,
     finished: CutEnd,
 }
@@ -46,12 +46,12 @@ impl Timing {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum CutPhase {
+pub(crate) enum CutPhase {
     Setup,
     Ongoing,
 }
 
-pub(super) fn timing(
+pub(crate) fn timing(
     previous: &FrameRecord,
     current: &FrameRecord,
     cut: u64,
@@ -106,12 +106,12 @@ struct Input {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct ActorTurn<'a> {
+pub(crate) struct ActorTurn<'a> {
     pub previous: &'a FrameRecord,
     pub current: &'a FrameRecord,
 }
 
-pub(in crate::replay) struct Inputs {
+pub(crate) struct Inputs {
     background_y: RoomBackgroundY,
     tape: CutTape<Input>,
 }
@@ -136,7 +136,7 @@ impl Inputs {
         })
     }
 
-    pub(super) fn read(
+    pub(crate) fn read(
         &mut self,
         records: ActorTurn<'_>,
         timing: Timing,

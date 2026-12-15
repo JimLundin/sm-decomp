@@ -12,7 +12,7 @@ use std::ops::RangeInclusive;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Segment {
+pub(crate) struct Segment {
     row: String,
     first: u64,
     last: u64,
@@ -45,14 +45,14 @@ impl Segment {
 
 #[derive(Deserialize, Serialize)]
 #[serde(remote = "Scene", rename_all = "kebab-case")]
-pub(super) enum Room {
+pub(crate) enum Room {
     Fight,
     Discovery,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub(super) enum Join {
+pub(crate) enum Join {
     Room {
         #[serde(with = "Room")]
         scene: Scene,
@@ -110,7 +110,7 @@ impl Join {
     }
 }
 
-pub(super) fn origin<'a>(
+pub(crate) fn origin<'a>(
     case: &Case,
     sources: &'a Sources,
     lock: &'a Lock,
@@ -138,7 +138,7 @@ fn source<'a>(
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct RecordCut {
+pub(crate) struct RecordCut {
     row: String,
     cut: u64,
 }
@@ -164,17 +164,17 @@ impl RecordCut {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct SegmentStart<'a> {
+pub(crate) struct SegmentStart<'a> {
     pub row: &'a str,
     pub cut: u64,
 }
 
-pub(super) struct RecordedRun<'a> {
+pub(crate) struct RecordedRun<'a> {
     pub rows: Rows<'a>,
     pub seed: FrameRecord,
 }
 
-pub(super) fn visit(
+pub(crate) fn visit(
     records: RecordedRun<'_>,
     segments: &[Segment],
     mut cuts: RangeInclusive<u64>,

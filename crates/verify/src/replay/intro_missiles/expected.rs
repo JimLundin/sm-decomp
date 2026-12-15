@@ -16,7 +16,7 @@ const EXHAUST_START: u16 = 0xb5a1;
 const SPRITES: u8 = 0x93;
 
 #[derive(Clone, Copy)]
-pub(in crate::replay) struct WeaponState<'a> {
+pub(crate) struct WeaponState<'a> {
     pub shots: &'a projectiles::State,
     pub stock: Stock,
     pub selection: Selection,
@@ -24,7 +24,7 @@ pub(in crate::replay) struct WeaponState<'a> {
 }
 
 #[derive(Clone)]
-pub(in crate::replay) struct Expected {
+pub(crate) struct Expected {
     shot_pictures: Vec<u16>,
     shot_maps: Vec<Spritemap>,
     puff_pictures: Vec<u16>,

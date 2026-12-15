@@ -12,21 +12,21 @@ use import::rom::{Lorom, RomAddress};
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use std::path::Path;
 
-pub(in crate::replay) fn starts(record: &FrameRecord) -> Result<bool, Outcome> {
+pub(crate) fn starts(record: &FrameRecord) -> Result<bool, Outcome> {
     let flow = explosion::word(record, 0x998)?;
     let locked = matches!(flow, 32 | 33)
         && matches!(record.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested);
     Ok(explosion::word(record, 0x93f)? & 0x8000 != 0 && (locked || interrupted(record)?))
 }
 
-pub(in crate::replay) fn interrupted(record: &FrameRecord) -> Result<bool, Outcome> {
+pub(crate) fn interrupted(record: &FrameRecord) -> Result<bool, Outcome> {
     Ok(explosion::word(record, 0x998)? == 33
         && matches!(record.cut,
             Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Overrun
                 && nmi.interrupted_pc == 0x0080_82ce))
 }
 
-pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content), Outcome> {
+pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content), Outcome> {
     let image = crate::replay::cartridge::open(path)?;
     let assets = crate::replay::cartridge::from_rom(&image)?;
     let rom = image.lorom();
@@ -66,7 +66,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
     Ok((shaft, assets))
 }
 
-pub(super) fn admit_owned(
+pub(crate) fn admit_owned(
     shaft: Shaft,
     assets: Content,
     cut: u64,
@@ -116,7 +116,7 @@ fn raster_opening(
     Ok(opening)
 }
 
-pub(super) fn check(
+pub(crate) fn check(
     production: &Production,
     output: &owner::Output,
     previous: &FrameRecord,
@@ -179,7 +179,7 @@ pub(super) fn check(
     Ok(())
 }
 
-pub(super) fn check_cartridge(
+pub(crate) fn check_cartridge(
     production: &Production,
     current: &FrameRecord,
     cut: u64,

@@ -13,19 +13,19 @@ use hud::Selection;
 use projectiles as w1;
 use types::supplies::Stock;
 
-pub(super) const STOCK: &str = "weapons.intro-stock";
-pub(super) const CLOCK: &str = "weapons.intro-spacing";
-pub(super) const SLOTS: &str = "weapons.intro-slots";
-pub(super) const EXHAUST: &str = "weapons.intro-exhaust";
+pub(crate) const STOCK: &str = "weapons.intro-stock";
+pub(crate) const CLOCK: &str = "weapons.intro-spacing";
+pub(crate) const SLOTS: &str = "weapons.intro-slots";
+pub(crate) const EXHAUST: &str = "weapons.intro-exhaust";
 const DEBIT: &str = "weapons.intro-release";
-pub(super) const IMPACT: &str = "weapons.intro-impact";
+pub(crate) const IMPACT: &str = "weapons.intro-impact";
 const PUFFS: &str = "weapons.intro-puffs";
 const CANDIDATES: &str = "weapons.intro-candidates";
 const WORLD: &str = "weapons.intro-point-reads";
-pub(super) const OAM: &str = "weapons.intro-oam";
+pub(crate) const OAM: &str = "weapons.intro-oam";
 const SOUND: &str = "weapons.intro-sound";
 
-pub(super) fn field(name: &str, values: impl IntoIterator<Item = u16>) -> Observation {
+pub(crate) fn field(name: &str, values: impl IntoIterator<Item = u16>) -> Observation {
     Observation {
         field: name.to_owned(),
         bytes: values.into_iter().flat_map(u16::to_le_bytes).collect(),
@@ -38,14 +38,14 @@ fn id(picture: Option<&w1::PictureId>) -> u16 {
         .unwrap_or(u16::MAX)
 }
 
-pub(super) fn actual_state(state: &State) -> Vec<Observation> {
+pub(crate) fn actual_state(state: &State) -> Vec<Observation> {
     weapon_state(
         &state.weapons,
         (state.stock, state.selection, state.protection),
     )
 }
 
-pub(super) fn weapon_state(
+pub(crate) fn weapon_state(
     weapons: &w1::State,
     (stock, selection, protection): (Stock, Selection, u16),
 ) -> Vec<Observation> {
@@ -62,7 +62,7 @@ pub(super) fn weapon_state(
     fields
 }
 
-pub(super) fn shots(weapons: &w1::State) -> [Observation; 3] {
+pub(crate) fn shots(weapons: &w1::State) -> [Observation; 3] {
     let w1::State {
         count,
         cooldown,
@@ -132,7 +132,7 @@ fn parts(shot: &w1::ShotState) -> Vec<u16> {
     ])
 }
 
-pub(super) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
+pub(crate) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
     let turn = output.and_then(|out| out.turn.as_ref());
     let events = turn.into_iter().flat_map(|turn| &turn.events);
     let debit = u16::try_from(
@@ -192,7 +192,7 @@ pub(super) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
     ])
 }
 
-pub(super) fn pieces(low: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<[u16; 4]> {
+pub(crate) fn pieces(low: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<[u16; 4]> {
     low.into_iter()
         .enumerate()
         .filter_map(|(i, [x, y, tile, attrs])| {
@@ -210,7 +210,7 @@ pub(super) fn pieces(low: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec
         .collect()
 }
 
-pub(super) fn actual_oam(oam: &Oam) -> Vec<[u16; 4]> {
+pub(crate) fn actual_oam(oam: &Oam) -> Vec<[u16; 4]> {
     pieces(
         oam.low
             .iter()
@@ -219,7 +219,7 @@ pub(super) fn actual_oam(oam: &Oam) -> Vec<[u16; 4]> {
     )
 }
 
-pub(super) fn expected_events(
+pub(crate) fn expected_events(
     prior: Option<&[u8]>,
     current: &[u8],
     cut: u64,

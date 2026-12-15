@@ -12,7 +12,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-pub(super) mod room_load;
+pub(crate) mod room_load;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -595,7 +595,7 @@ fn request_byte(
         .ok_or(ProviderFault::Admission("seed request alias"))
 }
 
-pub(super) fn advance(
+pub(crate) fn advance(
     production: &mut game::production::Production,
     tape: &InputTape,
     cut: u64,
@@ -614,7 +614,7 @@ pub(super) fn advance(
         .map_err(|fault| super::production_failure(cut, fault))
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     production: &game::production::Production,
     aliases: &CueAliases,
 ) -> Result<Vec<Observation>, super::Outcome> {

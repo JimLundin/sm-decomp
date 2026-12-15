@@ -222,7 +222,7 @@ pub fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     }))
 }
 
-pub(super) fn countdown_start(start: &[u8], end: &[u8]) -> Result<Option<hud::StartTime>, Outcome> {
+pub(crate) fn countdown_start(start: &[u8], end: &[u8]) -> Result<Option<hud::StartTime>, Outcome> {
     if byte(start, COUNTDOWN_STATUS)? != 0 || byte(end, COUNTDOWN_STATUS)? == 0 {
         return Ok(None);
     }
@@ -237,11 +237,11 @@ pub(super) fn countdown_start(start: &[u8], end: &[u8]) -> Result<Option<hud::St
     .ok_or_else(|| countdown_unsupported("time past its seconds"))
 }
 
-pub(super) fn finished_frames(start: &[u8]) -> Result<hud::FinishedFrames, Outcome> {
+pub(crate) fn finished_frames(start: &[u8]) -> Result<hud::FinishedFrames, Outcome> {
     Ok(hud::FinishedFrames(word(start, FINISHED_FRAMES)?))
 }
 
-pub(super) fn countdown_inputs(start: &[u8], end: &[u8]) -> Result<CountdownInputs, Outcome> {
+pub(crate) fn countdown_inputs(start: &[u8], end: &[u8]) -> Result<CountdownInputs, Outcome> {
     Ok(CountdownInputs {
         runs: countdown_runs(start, end)?,
         start: countdown_start(start, end)?,
@@ -297,7 +297,7 @@ pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
     })
 }
 
-pub(super) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
+pub(crate) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
     let equipment = word(start, 0x09a2)?;
     Ok(StockAtStart {
         counts: enum_map! {
@@ -312,7 +312,7 @@ pub(super) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
     })
 }
 
-pub(super) fn status(end: &[u8]) -> Result<(WholeEnergy, Supplies), Outcome> {
+pub(crate) fn status(end: &[u8]) -> Result<(WholeEnergy, Supplies), Outcome> {
     let whole = |at: usize| {
         WholeEnergy::new(word(end, at)?).ok_or_else(|| data_failure(None, "HUD energy range"))
     };
@@ -345,15 +345,15 @@ pub(super) fn status(end: &[u8]) -> Result<(WholeEnergy, Supplies), Outcome> {
     ))
 }
 
-pub(super) fn time_stopped(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn time_stopped(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(word(wram, 0x0a78)? != 0)
 }
 
-pub(super) fn map_collected(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn map_collected(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(word(wram, 0x0789)? != 0)
 }
 
-pub(super) fn muted_by(end: &[u8]) -> Result<Option<Mute>, Outcome> {
+pub(crate) fn muted_by(end: &[u8]) -> Result<Option<Mute>, Outcome> {
     Ok(if time_stopped(end)? {
         Some(Mute::TimeStopped)
     } else if word(end, 0x0d32)? != 0xc4f0 {
@@ -367,7 +367,7 @@ pub(super) fn muted_by(end: &[u8]) -> Result<Option<Mute>, Outcome> {
     })
 }
 
-pub(super) fn moved_by(start: &[u8]) -> Result<MovedBy, Outcome> {
+pub(crate) fn moved_by(start: &[u8]) -> Result<MovedBy, Outcome> {
     Ok(match (word(start, 0x0998)?, word(start, 0x0a42)?) {
         (_, 0xe695) => MovedBy::Player,
         (_, 0xe6c9) => MovedBy::Demo,
@@ -376,14 +376,14 @@ pub(super) fn moved_by(start: &[u8]) -> Result<MovedBy, Outcome> {
     })
 }
 
-pub(super) fn position(start: &[u8]) -> Result<Pair<u16>, Outcome> {
+pub(crate) fn position(start: &[u8]) -> Result<Pair<u16>, Outcome> {
     Ok(Pair {
         x: word(start, 0x0af6)?,
         y: word(start, 0x0afa)?,
     })
 }
 
-pub(super) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
+pub(crate) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
     if matches!(word(start, 0x0a1c)?, 0 | 0x9b) {
         return Ok(Facing::Screen);
     }
@@ -394,7 +394,7 @@ pub(super) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
     }
 }
 
-pub(super) fn countdown_runs(start: &[u8], end: &[u8]) -> Result<CountdownRuns, Outcome> {
+pub(crate) fn countdown_runs(start: &[u8], end: &[u8]) -> Result<CountdownRuns, Outcome> {
     if word(start, 0x0998)? != 8 || word(end, 0x0998)? != 8 {
         return Err(Outcome::Unsupported {
             cut: None,
@@ -404,14 +404,14 @@ pub(super) fn countdown_runs(start: &[u8], end: &[u8]) -> Result<CountdownRuns, 
     Ok(MAIN_GAMEPLAY_COUNTDOWN)
 }
 
-pub(super) const MAIN_GAMEPLAY_COUNTDOWN: CountdownRuns = CountdownRuns::MaintainCountdown;
+pub(crate) const MAIN_GAMEPLAY_COUNTDOWN: CountdownRuns = CountdownRuns::MaintainCountdown;
 
-pub(super) fn frame_count(start: &[u8]) -> Result<FrameCount, Outcome> {
+pub(crate) fn frame_count(start: &[u8]) -> Result<FrameCount, Outcome> {
     Ok(FrameCount(word(start, 0x05b5)?.to_le_bytes()[0]))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(super) struct Bindings {
+pub(crate) struct Bindings {
     select: u16,
     cancel: u16,
 }
@@ -438,11 +438,11 @@ impl Bindings {
     }
 }
 
-pub(super) fn bindings(start: &[u8]) -> Result<Bindings, Outcome> {
+pub(crate) fn bindings(start: &[u8]) -> Result<Bindings, Outcome> {
     Ok(Bindings::new(word(start, 0x09ba)?, word(start, 0x09b8)?))
 }
 
-pub(super) fn room_from_words([x, y]: [u16; 2], [width, height]: [u16; 2]) -> Room {
+pub(crate) fn room_from_words([x, y]: [u16; 2], [width, height]: [u16; 2]) -> Room {
     Room {
         cell: Pair {
             x: i32::from(x),
@@ -459,7 +459,7 @@ pub fn expected(wram: &[u8], _content: &Content) -> Result<Vec<Observation>, Out
     native_fields(wram)
 }
 
-pub(super) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::from([
         Observation {
             field: "hud.grid".to_owned(),
@@ -512,7 +512,7 @@ const fn item_code(item: Option<Selectable>) -> u16 {
         Some(Selectable::XRayScope) => 5,
     }
 }
-pub(super) fn explored_bitmap(state: &HudState) -> Vec<u8> {
+pub(crate) fn explored_bitmap(state: &HudState) -> Vec<u8> {
     let mut explored = Vec::new();
     for index in 0_usize..256 {
         let byte = (0..8).fold(0_u8, |byte, bit| {
@@ -536,14 +536,14 @@ pub fn initial(state: &HudState, _content: &Content) -> Result<Vec<Observation>,
     state_fields(state)
 }
 
-pub(super) fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
+pub(crate) fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
     Ok(game::production::hud::entries(state)?
         .into_iter()
         .flat_map(|entry| game::exact::art::cell_word(entry).to_le_bytes())
         .collect())
 }
 
-pub(super) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome> {
     let tiles = tilemap(state).map_err(|_| data_failure(None, "HUD complete tilemap"))?;
     let mut fields = Vec::from([
         Observation {
@@ -574,7 +574,7 @@ pub(super) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
     Ok(fields)
 }
 
-pub(super) fn countdown_drawn(
+pub(crate) fn countdown_drawn(
     figures: &data::assets::countdown::Figures,
     clock: hud::BegunCountdown,
 ) -> Option<(game::state::video::NmiBatch, usize)> {

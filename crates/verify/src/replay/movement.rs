@@ -85,7 +85,7 @@ pub fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
     observed_state(wram)
 }
 
-pub(super) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
+pub(crate) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
     let pose = map::key_of(PoseId(word(wram, source::SAMUS_POSE)?))
         .ok_or_else(|| unsupported("movement seed pose"))?;
     let (carry, way) = match word(wram, source::SAMUS_X_ACCEL_MODE)? {
@@ -178,7 +178,7 @@ pub(super) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
     })
 }
 
-pub(super) fn getaway(wram: &[u8]) -> Result<player::movement::Getaway, Outcome> {
+pub(crate) fn getaway(wram: &[u8]) -> Result<player::movement::Getaway, Outcome> {
     use player::movement::Getaway;
     let field = |name, offset| word(wram, WramWord { name, offset });
     let handler = field("Samus movement handler", 0x0a58)?;
@@ -194,7 +194,7 @@ pub(super) fn getaway(wram: &[u8]) -> Result<player::movement::Getaway, Outcome>
     }
 }
 
-pub(super) fn jump_held(wram: &[u8]) -> Result<JumpHeld, Outcome> {
+pub(crate) fn jump_held(wram: &[u8]) -> Result<JumpHeld, Outcome> {
     Ok(JumpHeld {
         frames: Wrapping(word(wram, source::SAMUS_JUMP_HELD_FRAMES)?),
         before: if word(wram, source::SAMUS_POSE_INPUT_HANDLER)? == 0xE926 {
@@ -230,7 +230,7 @@ fn knockback(wram: &[u8]) -> Result<Knockback, Outcome> {
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(from = "bool")]
-pub(super) enum Cinematic {
+pub(crate) enum Cinematic {
     Active,
     Inactive,
 }
@@ -243,7 +243,7 @@ impl From<bool> for Cinematic {
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(from = "bool")]
-pub(super) enum Elevator {
+pub(crate) enum Elevator {
     Moving,
     Held,
 }
@@ -282,7 +282,7 @@ impl Input {
     }
 }
 
-pub(super) fn advance_failure(
+pub(crate) fn advance_failure(
     cut: u64,
     initial_pose: Pose,
     missing_seed: &str,
@@ -295,7 +295,7 @@ pub(super) fn advance_failure(
     super::production_failure(cut, fault)
 }
 
-pub(super) fn pad(value: u16) -> Buttons {
+pub(crate) fn pad(value: u16) -> Buttons {
     use types::button as B;
     [
         (0x8000, B::RUN),
@@ -315,7 +315,7 @@ pub(super) fn pad(value: u16) -> Buttons {
     })
 }
 
-pub(super) fn items(value: u16) -> Set<Item> {
+pub(crate) fn items(value: u16) -> Set<Item> {
     let mut items = Set::default();
     for (bit, item) in [
         (0x0001, Item::VariaSuit),
@@ -332,7 +332,7 @@ pub(super) fn items(value: u16) -> Set<Item> {
     items
 }
 
-pub(super) struct Borrowed {
+pub(crate) struct Borrowed {
     pub held: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
@@ -352,7 +352,7 @@ impl Borrowed {
     }
 }
 
-pub(super) fn borrowed(
+pub(crate) fn borrowed(
     current: &[u8],
     geometry: &[u8],
     content: &Content,
@@ -376,7 +376,7 @@ pub fn input(wram: &[u8], actual_pose: Pose, content: &Content) -> Result<Input,
     input_at(wram, wram, actual_pose, content)
 }
 
-pub(super) fn input_at(
+pub(crate) fn input_at(
     wram: &[u8],
     world_wram: &[u8],
     actual_pose: Pose,
@@ -447,7 +447,7 @@ fn world(wram: &[u8], content: &Content) -> Result<MovementWorld, Outcome> {
     level_world(wram, content, enemy_roster(wram)?)
 }
 
-pub(super) fn roster_slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
+pub(crate) fn roster_slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
     let mut slots = Vec::new();
     for occurrence in 0..=32 {
         let index = source::INTERACTIVE_ENEMY_INDICES
@@ -471,7 +471,7 @@ pub(super) fn roster_slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
     ))
 }
 
-pub(super) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
+pub(crate) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
     let mut boxes = Vec::new();
     for slot in roster_slots(wram)? {
         let read = |field| {
@@ -504,7 +504,7 @@ pub(super) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
     Ok(boxes)
 }
 
-pub(super) fn refused(refused: &player::movement::Refused<tilemap::MotionRefusal>) -> String {
+pub(crate) fn refused(refused: &player::movement::Refused<tilemap::MotionRefusal>) -> String {
     use player::movement::Question;
     use tilemap::MotionRefusal;
     let cell = match refused.question {
@@ -518,7 +518,7 @@ pub(super) fn refused(refused: &player::movement::Refused<tilemap::MotionRefusal
     format!("blocks: {place}({}, {})", cell.x, cell.y)
 }
 
-pub(super) fn level_world(
+pub(crate) fn level_world(
     wram: &[u8],
     content: &Content,
     enemies: Vec<types::Hitbox>,
@@ -595,7 +595,7 @@ fn level_cells(
     Ok((cells, room))
 }
 
-pub(super) fn expected_cut(
+pub(crate) fn expected_cut(
     wram: &[u8],
     case: &super::index::Case,
     cut: u64,
@@ -648,15 +648,15 @@ pub fn expected(wram: &[u8], selected: &[impl AsRef<str>]) -> Result<Vec<Observa
         .collect()
 }
 
-pub(super) const POSITION: [&str; 2] = ["movement.position.x", "movement.position.y"];
-pub(super) const TRAVELS: [&str; 4] = [
+pub(crate) const POSITION: [&str; 2] = ["movement.position.x", "movement.position.y"];
+pub(crate) const TRAVELS: [&str; 4] = [
     travel_field(player::movement::Direction::Left),
     travel_field(player::movement::Direction::Right),
     travel_field(player::movement::Direction::Up),
     travel_field(player::movement::Direction::Down),
 ];
 
-pub(super) const fn travel_field(direction: player::movement::Direction) -> &'static str {
+pub(crate) const fn travel_field(direction: player::movement::Direction) -> &'static str {
     use player::movement::Direction;
     match direction {
         Direction::Left => "movement.travel.Left",
@@ -665,10 +665,10 @@ pub(super) const fn travel_field(direction: player::movement::Direction) -> &'st
         Direction::Down => "movement.travel.Down",
     }
 }
-pub(super) const LANDING_FLOOR: &str = "movement.landing.floor";
+pub(crate) const LANDING_FLOOR: &str = "movement.landing.floor";
 const WALL_TEST: &str = "movement.wall_test";
 const REACHED: &str = "movement.reached";
-pub(super) const NAMES: [&str; 14] = [
+pub(crate) const NAMES: [&str; 14] = [
     "movement.position.x",
     "movement.position.y",
     "movement.vertical_speed",
@@ -723,11 +723,11 @@ fn expected_field(
     }
 }
 
-pub(super) fn landing_pose(pose: Pose) -> Observation {
+pub(crate) fn landing_pose(pose: Pose) -> Observation {
     pose_observation("movement.landing.pose", pose)
 }
 
-pub(super) fn jump_part(held: JumpHeld) -> Observation {
+pub(crate) fn jump_part(held: JumpHeld) -> Observation {
     let mut bytes = held.frames.0.to_le_bytes().to_vec();
     bytes.push(u8::from(held.before == FrameBefore::LandedOrEnded));
     Observation {
@@ -736,15 +736,15 @@ pub(super) fn jump_part(held: JumpHeld) -> Observation {
     }
 }
 
-pub(super) fn movement_pose(pose: Pose) -> Observation {
+pub(crate) fn movement_pose(pose: Pose) -> Observation {
     pose_observation("movement.pose", pose)
 }
 
-pub(super) fn pose_observation(field: &str, pose: Pose) -> Observation {
+pub(crate) fn pose_observation(field: &str, pose: Pose) -> Observation {
     Observation::encoded(field, &pose)
 }
 
-pub(super) fn wall(result: player::movement::WallTest) -> Observation {
+pub(crate) fn wall(result: player::movement::WallTest) -> Observation {
     let number = match result {
         player::movement::WallTest::Neither => 0,
         player::movement::WallTest::Readied => 1,
@@ -753,7 +753,7 @@ pub(super) fn wall(result: player::movement::WallTest) -> Observation {
     Observation::quantity("movement.wall_test", number)
 }
 
-pub(super) fn reached(cells: &[types::Touch]) -> Observation {
+pub(crate) fn reached(cells: &[types::Touch]) -> Observation {
     let mut bytes = Vec::new();
     for touch in cells {
         let way = match touch.way {

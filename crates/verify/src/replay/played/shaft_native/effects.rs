@@ -121,7 +121,7 @@ fn observations(burst: Option<RumbleBurst>, lights: Option<Lights>) -> [Observat
     ]
 }
 
-pub(super) fn expected(
+pub(crate) fn expected(
     frame: &Frame<'_>,
     placed: bool,
     after: Overlay,
@@ -141,7 +141,7 @@ pub(super) fn expected(
     Ok(observations(burst(frame, before, after)?, lights))
 }
 
-pub(super) fn actual(turn: Option<OverlayTurn>) -> [Observation; 3] {
+pub(crate) fn actual(turn: Option<OverlayTurn>) -> [Observation; 3] {
     observations(turn.and_then(|t| t.burst), turn.and_then(|t| t.lights))
 }
 

@@ -1,4 +1,4 @@
-pub(super) mod escape;
+pub(crate) mod escape;
 
 use super::index::{Borrowed, Case, InputProvider, Responsibility, Start};
 use super::intro_sources::{Join, Room};
@@ -109,7 +109,7 @@ impl Packet {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Reference {
+pub(crate) struct Reference {
     operation: String,
     provider: Option<String>,
     #[serde(default)]
@@ -118,7 +118,7 @@ pub(super) struct Reference {
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-pub(super) enum Declaration {
+pub(crate) enum Declaration {
     Operation(Reference),
     Published(Borrowed),
 }
@@ -140,7 +140,7 @@ impl Operations {
         })
     }
 
-    pub(super) fn borrowed(&self, declared: Vec<Declaration>) -> Option<Vec<Borrowed>> {
+    pub(crate) fn borrowed(&self, declared: Vec<Declaration>) -> Option<Vec<Borrowed>> {
         declared
             .into_iter()
             .map(|entry| match entry {
@@ -180,7 +180,7 @@ impl Operation {
     }
 }
 
-pub(super) fn valid(case: &Case) -> bool {
+pub(crate) fn valid(case: &Case) -> bool {
     let origins = escape::Origin::candidates(case);
     if origins.is_empty() {
         valid_for(case, None)

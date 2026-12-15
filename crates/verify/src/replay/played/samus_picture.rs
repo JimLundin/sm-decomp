@@ -6,7 +6,7 @@ use super::{Frame, Outcome};
 use crate::replay::{compare::Observation, data_failure};
 use oracle_record::FrameRecord;
 
-pub(super) fn compare(
+pub(crate) fn compare(
     frame: &Frame<'_>,
     video: &Video,
     span: Option<Range<usize>>,

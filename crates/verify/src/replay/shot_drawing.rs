@@ -56,7 +56,7 @@ fn load<T: serde::de::DeserializeOwned>(
     clippy::struct_excessive_bools,
     reason = "independently watched control and drawing facts"
 )]
-pub(super) struct InputCut {
+pub(crate) struct InputCut {
     cut: u64,
     shoot_held: bool,
     shoot_new: bool,
@@ -123,7 +123,7 @@ impl Actor {
     }
 }
 
-pub(super) fn valid_slots(slots: &[u8]) -> bool {
+pub(crate) fn valid_slots(slots: &[u8]) -> bool {
     matches!(slots.last(), Some(slot) if *slot < 32) && slots.iter().is_sorted_by(|a, b| a < b)
 }
 
@@ -217,7 +217,7 @@ impl InputCut {
 }
 
 #[derive(Deserialize)]
-pub(super) struct ExpectedCut {
+pub(crate) struct ExpectedCut {
     pub(crate) number: u64,
     events: Vec<Event>,
     hit_actor_and_shot: Vec<[u8; 2]>,
@@ -330,7 +330,7 @@ const fn slot(slot: beam::ShotSlot) -> u8 {
     }
 }
 
-pub(super) fn held(state: &beam::State) -> Vec<Observation> {
+pub(crate) fn held(state: &beam::State) -> Vec<Observation> {
     let mut observations = weapons::initial(state);
     observations.extend(
         [
@@ -344,7 +344,7 @@ pub(super) fn held(state: &beam::State) -> Vec<Observation> {
     observations
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     state: &beam::State,
     output: &ShotDrawingOutputs,
     cut: u64,

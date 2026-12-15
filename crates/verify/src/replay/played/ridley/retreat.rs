@@ -37,9 +37,7 @@ const fn retreat_phase(phase: RidleyPhase) -> bool {
     )
 }
 
-pub(in crate::replay::played) fn expected(
-    record: &FrameRecord,
-) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     let wram = &record.wram;
     let phase = word(wram, 0x0fa8)?;
     if !matches!(phase, 0xa971 | 0xa9a0 | 0xaa11) || word(wram, 0x0f78)? != 0xe13f {
@@ -73,10 +71,7 @@ pub(in crate::replay::played) fn expected(
     Ok(fields)
 }
 
-pub(in crate::replay::played) fn actual(
-    own: &played::State,
-    run: Option<&RidleyRun>,
-) -> Vec<Observation> {
+pub(crate) fn actual(own: &played::State, run: Option<&RidleyRun>) -> Vec<Observation> {
     if matches!(run, Some(run) if !retreat_phase(run.ridley.phase)) {
         return Vec::new();
     }

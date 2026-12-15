@@ -37,7 +37,7 @@ impl From<bool> for Graphics {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Captured {
+pub(crate) struct Captured {
     pub(crate) cut: u64,
     selected_action: String,
     movement_floor_clipped_down_fp16: i64,
@@ -191,10 +191,7 @@ fn state(owner: &Production) -> Result<&State, Outcome> {
     Ok(state)
 }
 
-pub(in crate::replay) fn actual(
-    owner: &Production,
-    outputs: &Outputs,
-) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observation>, Outcome> {
     let state = state(owner)?;
     let mut fields = state_fields(state);
     let movement = &outputs.movement;
@@ -246,7 +243,7 @@ pub(in crate::replay) fn actual(
     Ok(fields)
 }
 
-pub(in crate::replay) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
     let mut fields = state_fields(state(owner)?);
     fields.extend([
         sequence(CLIP, []),

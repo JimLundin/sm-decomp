@@ -7,7 +7,7 @@ use game::production::{
     ProductionSeed, Selection, System,
 };
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     match case.inputs {
         InputProvider::Blackout => return super::blackout::admit(case, sources),
         InputProvider::ScopedIntroInputs => {
@@ -131,7 +131,7 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     })
 }
 
-pub(super) fn admit_movement(
+pub(crate) fn admit_movement(
     state: player::movement::Samus,
     movement: MovementContent,
 ) -> Result<(Production, ProductionContent, ProductionRules), AdmissionFault> {

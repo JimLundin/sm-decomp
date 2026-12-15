@@ -19,7 +19,7 @@ const TILES: [(usize, usize); 8] = [
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum State {
+pub(crate) enum State {
     Ready {
         baby: u16,
         wings: u16,
@@ -34,7 +34,7 @@ pub(super) enum State {
     Warning,
 }
 
-pub(super) fn state(record: &FrameRecord) -> Result<Option<State>, Outcome> {
+pub(crate) fn state(record: &FrameRecord) -> Result<Option<State>, Outcome> {
     let read = |at| word(&record.wram, at);
     Ok(match read(PHASE)? {
         READY => Some(State::Ready {
@@ -53,7 +53,7 @@ pub(super) fn state(record: &FrameRecord) -> Result<Option<State>, Outcome> {
     })
 }
 
-pub(in crate::replay::played) fn expected(
+pub(crate) fn expected(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -118,7 +118,7 @@ pub(in crate::replay::played) fn expected(
     Ok(fields)
 }
 
-pub(super) fn owned(state: State) -> Vec<Observation> {
+pub(crate) fn owned(state: State) -> Vec<Observation> {
     let (phase, shown, scroll, turn, baby, wings) = match state {
         State::Ready { baby, wings } => (0, 0, [0, 0], 0, baby, wings),
         State::Flying {
@@ -140,7 +140,7 @@ pub(super) fn owned(state: State) -> Vec<Observation> {
     ])
 }
 
-pub(super) fn geometry(
+pub(crate) fn geometry(
     plane: u16,
     outside: u16,
     scroll: [i16; 2],
@@ -154,7 +154,7 @@ pub(super) fn geometry(
     ]
 }
 
-pub(super) fn physical(
+pub(crate) fn physical(
     mode: u8,
     outside: u8,
     scroll: [u16; 2],
@@ -171,7 +171,7 @@ pub(super) fn physical(
     ]
 }
 
-pub(super) fn tile_fields(vram: &[u16]) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn tile_fields(vram: &[u16]) -> Result<Vec<Observation>, Outcome> {
     TILES
         .iter()
         .enumerate()
@@ -187,7 +187,7 @@ pub(super) fn tile_fields(vram: &[u16]) -> Result<Vec<Observation>, Outcome> {
         .collect()
 }
 
-pub(super) fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
+pub(crate) fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
     Observation {
         field: field.into(),
         bytes: values.into_iter().flat_map(u16::to_le_bytes).collect(),

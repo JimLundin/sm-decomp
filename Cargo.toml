@@ -36,6 +36,8 @@ pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
 # Error contracts belong in the design or behaviour docs under K10.
 missing_errors_doc = "allow"
+# Shared vis-crate requires explicit crate reach even inside private modules.
+redundant_pub_crate = "allow"
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"

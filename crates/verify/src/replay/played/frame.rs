@@ -5,7 +5,7 @@ use crate::replay::result::Outcome;
 use crate::source;
 use game::production::played;
 
-pub(super) fn seed(wram: &[u8]) -> Result<played::frame::State, Outcome> {
+pub(crate) fn seed(wram: &[u8]) -> Result<played::frame::State, Outcome> {
     Ok(played::frame::State {
         count: hud::frame_count(wram)?,
         finished_frames: word(wram, source::NMI_FRAME_COUNTER_WORD)?,
@@ -13,14 +13,14 @@ pub(super) fn seed(wram: &[u8]) -> Result<played::frame::State, Outcome> {
     })
 }
 
-pub(super) fn expected(wram: &[u8]) -> Result<[Observation; 2], Outcome> {
+pub(crate) fn expected(wram: &[u8]) -> Result<[Observation; 2], Outcome> {
     Ok(observations(
         hud::frame_count(wram)?,
         word(wram, source::NMI_FRAME_COUNTER_WORD)?,
     ))
 }
 
-pub(super) fn actual(frame: played::frame::State) -> [Observation; 2] {
+pub(crate) fn actual(frame: played::frame::State) -> [Observation; 2] {
     observations(frame.count, frame.finished_frames)
 }
 
@@ -31,12 +31,12 @@ fn observations(count: ::hud::FrameCount, finished_frames: u16) -> [Observation;
     ]
 }
 
-pub(super) fn random(wram: &[u8]) -> Result<shared_random::RandomSequence, Outcome> {
+pub(crate) fn random(wram: &[u8]) -> Result<shared_random::RandomSequence, Outcome> {
     Ok(shared_random::RandomSequence {
         number: shared_random::RandomNumber(word(wram, source::RANDOM_NUMBER)?),
     })
 }
 
-pub(super) fn random_observation(random: shared_random::RandomSequence) -> Observation {
+pub(crate) fn random_observation(random: shared_random::RandomSequence) -> Observation {
     Observation::quantity("random", i64::from(random.number.0))
 }
