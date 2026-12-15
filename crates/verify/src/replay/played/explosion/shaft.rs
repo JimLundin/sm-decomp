@@ -4,9 +4,10 @@ use data::assets::countdown::IndirectHdmaStart;
 use game::exact::save_files::Format;
 use game::production::played::{departure, landing_site};
 use game::production::{
-    Production, ProductionContent, ProductionRules, ProductionSeed, Scope, blackout as owner,
+    Production, ProductionContent, ProductionRules, ProductionSeed, blackout as owner,
     escape_departure::{Content, Shaft, State},
 };
+use game::state::owned::OwnedState;
 use game::state::video::{DMA_CHANNELS, DmaChannel, Scroll};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::{Cut, FrameRecord, NmiKind};
@@ -187,7 +188,10 @@ pub(crate) fn check_cartridge(
     current: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    if production.scope() != Scope::Escape {
+    let OwnedState::Escape(state) = production.state() else {
+        return Ok(());
+    };
+    if !matches!(state.as_ref(), State::Shaft(_) | State::Cinematics(_)) {
         return Ok(());
     }
     let image = production
