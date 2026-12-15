@@ -575,7 +575,7 @@ impl Run {
     ) -> Result<(), Outcome> {
         let ObservedCut { record, cut, .. } = observed;
         let finished = observed.finished();
-        self.controller = self.controller.read(record.pad.0, polled(record));
+        self.controller = self.controller.read(record);
         if polled(record)
             && (
                 word(&record.wram, source::JOYPAD1_LASTKEYS)?,

@@ -1050,7 +1050,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
                 &mut retained,
             )?;
         }
-        controller = controller.read(current.pad.0, super::polled(&current));
+        controller = controller.read(&current);
         previous = current;
     }
     assert!(matches!(&run.blackout, Some(blackout) if blackout.awaits_blank()));

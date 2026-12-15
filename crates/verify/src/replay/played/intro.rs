@@ -428,7 +428,7 @@ fn through(
         if let Err(outcome) = run.step(input, cut) {
             return Ok((held, Stop::At(super::at(cut, outcome))));
         }
-        controller = controller.read(current.pad.0, polled(&current));
+        controller = controller.read(&current);
         if last_pages.is_some() && super::flight::starts(&previous.wram)? {
             return Ok((
                 held,

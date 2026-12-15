@@ -1,12 +1,24 @@
 use super::Controller;
+use oracle_record::{Cut, FrameRecord, Nmi, NmiKind, Pad};
+
+fn polled_pad(value: u16) -> FrameRecord {
+    let mut record = oracle_record::lsnes::blank();
+    record.pad = Pad(value);
+    record.cut = Cut::NmiReturn(Nmi {
+        kind: NmiKind::Requested,
+        interrupted_pc: 0,
+        polled: true,
+    });
+    record
+}
 
 #[test]
 fn a_polling_read_reports_only_buttons_that_went_down() {
-    let first = Controller::default().read(0x0180, true);
+    let first = Controller::default().read(&polled_pad(0x0180));
     assert_eq!((first.held, first.pressed), (0x0180, 0x0180));
-    let second = first.read(0x8180, true);
+    let second = first.read(&polled_pad(0x8180));
     assert_eq!((second.held, second.pressed), (0x8180, 0x8000));
-    let released = second.read(0x0100, true);
+    let released = second.read(&polled_pad(0x0100));
     assert_eq!((released.held, released.pressed), (0x0100, 0));
 }
 
@@ -17,11 +29,17 @@ fn a_button_held_through_the_seed_is_not_pressed_on_the_first_cut() {
     wram[0x8f..0x91].copy_from_slice(&0x0100_u16.to_le_bytes());
     let seeded = Controller::seeded(&wram).unwrap();
     assert_eq!((seeded.held, seeded.pressed), (0x0180, 0x0100));
-    assert_eq!(seeded.read(0x0180, true).pressed, 0);
+    assert_eq!(seeded.read(&polled_pad(0x0180)).pressed, 0);
 }
 
 #[test]
 fn a_lag_nmi_keeps_the_previous_read() {
-    let read = Controller::default().read(0x0080, true);
-    assert_eq!(read.read(0x0100, false), read);
+    let read = Controller::default().read(&polled_pad(0x0080));
+    let mut lagged = polled_pad(0x0100);
+    lagged.cut = Cut::NmiReturn(Nmi {
+        kind: NmiKind::Overrun,
+        interrupted_pc: 0,
+        polled: false,
+    });
+    assert_eq!(read.read(&lagged), read);
 }

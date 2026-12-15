@@ -1,4 +1,4 @@
-use super::{Controller, FrameEnd, Part, Scenes, finished, frame_input, polled};
+use super::{Controller, FrameEnd, Part, Scenes, finished, frame_input};
 use crate::replay::compare::Observation;
 use crate::replay::index::{Case, Start};
 use crate::replay::played::{at, open_rows, read_lock};
@@ -122,7 +122,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 .expected(&began, &current, &content)
                 .map_err(|outcome| at(cut, outcome))?,
         );
-        controller = controller.read(current.pad.0, polled(&current));
+        controller = controller.read(&current);
         if finished(&current) {
             began = current.clone();
         }

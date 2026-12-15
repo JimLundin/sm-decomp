@@ -417,7 +417,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             assert!(cut < *cuts.end(), "release checkpoint has a continuation");
             restored_release = Some((run.state.clone(), run.cartridge.clone()));
         }
-        controller = controller.read(current.pad.0, super::polled(&current));
+        controller = controller.read(&current);
         if finished {
             began = current.clone();
         }

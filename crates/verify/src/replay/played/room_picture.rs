@@ -1,6 +1,4 @@
-use super::{
-    Run, appearance, colours, connected, movement, open_rows, polled, read_lock, seed_controller,
-};
+use super::{Run, appearance, colours, connected, movement, open_rows, read_lock, seed_controller};
 use crate::replay::landing_site;
 
 #[test]
@@ -43,7 +41,7 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
         if cut >= 192 {
             assert_room_palette(cut, video, &current);
         }
-        controller = controller.read(current.pad.0, polled(&current));
+        controller = controller.read(&current);
         previous = current;
     }
 }
