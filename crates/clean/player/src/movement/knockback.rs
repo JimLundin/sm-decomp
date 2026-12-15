@@ -1,5 +1,6 @@
+use super::rows::{FORWARD, seen};
 use crate::pose::{Action, Aim, Gun, Legs, Pose};
-use types::{Body, Facing, Hit, PushFrames, Side};
+use types::{Body, Buttons, Facing, Hit, PushFrames, Side};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Push {
@@ -80,8 +81,8 @@ impl Recoil {
     }
 
     #[must_use]
-    pub fn push(self, forward_held: bool) -> Push {
-        if self == Self::Recoils && forward_held {
+    pub fn push(self, pad: Buttons, facing: Facing) -> Push {
+        if self == Self::Recoils && seen(pad, facing).any(FORWARD) {
             Push::Down
         } else {
             Push::Up

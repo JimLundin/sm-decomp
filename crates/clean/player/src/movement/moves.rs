@@ -8,7 +8,7 @@ use crate::movement::samus::{Samus, Seat, WallTest};
 use crate::movement::tick::Tick;
 use crate::movement::touchdown::FloorResponse;
 use crate::movement::travel::{DirectionalTravels, TravelDistance, TravelledDistances};
-use crate::movement::vertical::Course;
+use crate::movement::vertical::{Course, VerticalTravel};
 use crate::pose::Action;
 use types::button::{JUMP, LEFT, SIDES};
 use types::{Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
@@ -85,10 +85,10 @@ impl Samus {
         let moves = self.motion(situation);
         self.vertical.end_rise(situation.doing, t.frame.pad);
         let mut made = MovesMade::still(*self);
-        let walled = if self.pose.facing == Facing::Screen {
-            if self.rides_the_elevator(t.frame) {
-                self.ride_down(&mut made, t)?;
-            }
+        let walled = if self.rides_the_elevator(t.frame) {
+            self.ride_down(&mut made, t)?;
+            false
+        } else if self.pose.facing == Facing::Screen {
             false
         } else {
             self.move_as_posed(situation, moves, &mut made, t)?
@@ -338,15 +338,12 @@ impl Samus {
         }
         travelled[vertical_heading(by)] = moved.accepted;
         self.take_result(&moved);
-        let stopped = moved.stop.is_some();
+        let travel = VerticalTravel::of(by, &moved);
         if course != Course::Pulled {
             self.vertical.grow(t.rules);
         }
-        let floor_stop = self.vertical.floor_stop(course, by, stopped, footing);
-        Ok((
-            self.vertical.end_move(course, by, stopped, footing),
-            floor_stop,
-        ))
+        let floor_stop = self.vertical.floor_stop(course, travel, footing);
+        Ok((self.vertical.end_move(course, travel, footing), floor_stop))
     }
 
     fn ride_down<W: World>(&mut self, made: &mut MovesMade, t: &mut Tick<W>) -> Asked<(), W> {

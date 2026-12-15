@@ -1,5 +1,6 @@
 use crate::movement::rules::Bounces;
 use crate::movement::tick::MovementFrame;
+use crate::movement::vertical::Contact;
 use crate::pose::{Action, Sprite};
 use types::{Parts, QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, VerticalSpeed};
 
@@ -38,11 +39,11 @@ const fn request(identity: SoundIdentity) -> SoundRequest {
 
 pub fn opportunities(
     response: Option<FloorResponse>,
-    wall_kick: bool,
+    contact: Option<Contact>,
     prior_action: Action,
     frame: &MovementFrame,
 ) -> (Vec<SoundRequest>, bool) {
-    if wall_kick {
+    if contact == Some(Contact::WallKick) {
         return (vec![request(SoundIdentity::SamusLandedOrWallJumped)], false);
     }
     let Some(response) = response.filter(|r| {
