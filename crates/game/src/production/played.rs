@@ -339,7 +339,7 @@ impl State {
             .play(
                 &content.clock_figures,
                 hud_outputs.countdown.picture,
-                passing.publishes,
+                passing.publishes.into(),
             )
             .ok_or(Fault::Hud)?;
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
@@ -593,7 +593,7 @@ impl State {
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = self
             .clock_picture
-            .passage(&content.clock_figures, countdown, passing)
+            .play(&content.clock_figures, countdown, passing.publishes.into())
             .ok_or(Fault::Hud)?;
         self.prepare_passage_shaft_picture(&mut enemies, view, moved, inputs, content)?;
         let shaft_sound_offer =
