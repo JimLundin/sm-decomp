@@ -750,11 +750,12 @@ impl<'a> Run<'a> {
         };
         let contents = platform.contents_work(fetching.into(), native_contents);
         Ok(played::passage::Passing {
-            work_begun: finished(previous)
-                && !shaft_native::fetch_retires(&self.state.station, doors),
-            work_done: contents.ready == rooms::doors::PassageWork::Ready,
+            work_begun: (finished(previous)
+                && !shaft_native::fetch_retires(&self.state.station, doors))
+            .into(),
+            work_done: contents.ready,
             contents: contents.progress,
-            publishes: platform.publishes == rooms::doors::PassagePublication::Publishes,
+            publishes: platform.publishes,
             enemy_tiles: platform::door_enemy_tiles(previous, current),
             shaft_background: platform::shaft_background(current, doors),
             shaft_raster: platform::shaft_raster(previous, current)?,
@@ -765,7 +766,7 @@ impl<'a> Run<'a> {
                     place.1,
                     current,
                 ),
-                sounds_sent: sounds_sent(&previous.wram)?,
+                sounds_sent: sounds_sent(&previous.wram)?.into(),
                 music: music_reply(&previous.wram)?,
             },
             random: if matches!(doors, Doors::Passing(_))
@@ -1031,7 +1032,7 @@ impl<'a> Run<'a> {
             passing,
             ..
         } = *frame;
-        let publication = if passing.publishes {
+        let publication = if passing.publishes() {
             Publication::Requested
         } else {
             Publication::Held
@@ -1074,7 +1075,7 @@ impl<'a> Run<'a> {
                     field: "shaft.elevator-reach".into(),
                 });
             }
-            (Some(scene), None, _) if passing.work_begun => {
+            (Some(scene), None, _) if passing.work_begun.began() => {
                 let standing = game::production::blackout::StandingFrame::from_locked(
                     &self.state.samus,
                     self.state.camera.position(),

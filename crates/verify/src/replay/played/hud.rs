@@ -10,14 +10,14 @@ use game::production::played;
 pub(crate) struct Held {
     bindings: hud::Bindings,
     stock_at_start: ::hud::StockAtStart,
-    map_collected: bool,
+    map_collected: ::hud::AreaMap,
 }
 
 pub(crate) fn held(seed: &[u8]) -> Result<Held, Outcome> {
     Ok(Held {
         bindings: hud::bindings(seed)?,
         stock_at_start: hud::stock_at_start(seed)?,
-        map_collected: hud::map_collected(seed)?,
+        map_collected: hud::map_collected(seed)?.into(),
     })
 }
 
@@ -28,7 +28,7 @@ pub(crate) fn fresh(bindings: hud::Bindings) -> Held {
             counts: enum_map::EnumMap::default(),
             equipped: types::Set::default(),
         },
-        map_collected: false,
+        map_collected: false.into(),
     }
 }
 

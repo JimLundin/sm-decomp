@@ -20,14 +20,14 @@ fn preparing() -> crate::production::played::State {
 
 fn frame(
     state: &mut crate::production::played::State,
-    work_begun: bool,
-    work_done: bool,
+    work_begun: super::super::passage::WorkStart,
+    work_done: rooms::doors::PassageWork,
     start: Readiness,
 ) {
     let passing = Passing {
         work_begun,
         work_done,
-        publishes: work_done,
+        publishes: (work_done == rooms::doors::PassageWork::Ready).into(),
         start,
         ..passing()
     };
@@ -46,12 +46,12 @@ fn frame(
 fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finished_frames() {
     let mut dark = preparing();
     let before = dark.clone();
-    frame(&mut dark, false, true, Readiness::NotYet);
+    frame(&mut dark, false.into(), true.into(), Readiness::NotYet);
     assert_eq!(dark.frame.random, before.frame.random);
-    frame(&mut dark, true, false, Readiness::NotYet);
+    frame(&mut dark, true.into(), false.into(), Readiness::NotYet);
     let drawn = dark.frame.random;
     assert_ne!(drawn, before.frame.random);
-    frame(&mut dark, true, true, Readiness::NotYet);
+    frame(&mut dark, true.into(), true.into(), Readiness::NotYet);
     assert_eq!(dark.frame.random, drawn);
     assert_eq!(dark.frame.finished_frames, 2);
     assert_eq!(dark.arrival.arrival, before.arrival.arrival);
@@ -177,14 +177,14 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
     assert_eq!(arriving.arrival.arrival.brightness, DARK);
     for _ in 0..29 {
-        frame(&mut arriving, true, true, Readiness::NotYet);
+        frame(&mut arriving, true.into(), true.into(), Readiness::NotYet);
     }
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
     assert_eq!(
         arriving.arrival.arrival.brightness.level(),
         Level::new(14).unwrap()
     );
-    frame(&mut arriving, true, true, Readiness::NotYet);
+    frame(&mut arriving, true.into(), true.into(), Readiness::NotYet);
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::Playing);
     assert_eq!(arriving.arrival.arrival.brightness, ScreenLight::FULL);
 }

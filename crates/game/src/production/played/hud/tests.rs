@@ -22,7 +22,10 @@ fn frame_of_play(state: &mut State, hud: &HudFrame) -> FrameOutputs {
 #[test]
 fn the_scenes_start_begins_the_countdown_the_doors_then_read() {
     let mut played = state(Vec::new());
-    assert!(!countdown_begun(&played.hud));
+    assert_eq!(
+        countdown_begun(&played.hud),
+        rooms::doors::PassageTimer::Dormant
+    );
     let start = StartTime::new(1, 0);
     frame_of_play(
         &mut played,
@@ -31,7 +34,10 @@ fn the_scenes_start_begins_the_countdown_the_doors_then_read() {
             ..hud_frame()
         },
     );
-    assert!(countdown_begun(&played.hud));
+    assert_eq!(
+        countdown_begun(&played.hud),
+        rooms::doors::PassageTimer::Running
+    );
 }
 
 #[test]
@@ -61,8 +67,7 @@ fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameIn
     super::hud_inputs(
         &hud_frame(),
         played,
-        after,
-        after.position,
+        (after.pose, after.position),
         played.health.energy.whole,
     )
 }
@@ -127,11 +132,14 @@ fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Faul
     played
         .hud_frame(
             hud,
-            &samus,
-            samus.position,
-            played.health,
-            &content(),
-            &rules(),
+            (samus.pose, samus.position, played.health.energy.whole),
+            hud::HudContent {
+                look: hud::HudLook {
+                    rules: &rules().hud,
+                    pictures: &content().hud,
+                },
+                map: &content().map,
+            },
         )
         .map(|_| ())
 }

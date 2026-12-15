@@ -69,17 +69,17 @@ impl Run<'_> {
             return Err(data_failure(Some(cut), "complete flyby turn"));
         }
         let passing = played::passage::Passing {
-            work_begun: true,
+            work_begun: true.into(),
             contents: rooms::doors::ContentsProgress::BeforeSet,
-            work_done: true,
-            publishes: true,
+            work_done: true.into(),
+            publishes: true.into(),
             enemy_tiles: played::passage::EnemyTileTransfer::Waiting,
             shaft_background: played::room_tiles::ShaftBackground::Pending,
             shaft_raster: played::passage::ShaftRaster::Pending,
             room_hdma: played::passage::RoomHdma::Hold,
             audio: played::passage::PassageAudio {
                 shaft_reply: None,
-                sounds_sent: true,
+                sounds_sent: true.into(),
                 music: crate::replay::music_request::READY_IN_SILENCE,
             },
             random: None,

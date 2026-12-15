@@ -16,16 +16,20 @@ struct SavedFrameCount(u8);
 
 impl State {
     #[must_use]
-    pub fn after_intro_frame(self, done: bool) -> Self {
+    pub fn after_intro_frame(self, done: rooms::doors::PassageWork) -> Self {
         self.after(
             finishing(done),
-            if done { draw(self.random) } else { self.random },
+            if done == rooms::doors::PassageWork::Ready {
+                draw(self.random)
+            } else {
+                self.random
+            },
         )
     }
 
     pub(super) fn drawn(self, passing: &Passing) -> shared_random::RandomSequence {
         let mut random = passing.random.unwrap_or(self.random);
-        if passing.work_begun {
+        if passing.work_begun.began() {
             shared_random::work_start_draw(&mut random);
         }
         random
@@ -86,11 +90,10 @@ pub(super) fn draw(mut random: shared_random::RandomSequence) -> shared_random::
     random
 }
 
-pub(super) const fn finishing(done: bool) -> Finishing {
-    if done {
-        Finishing::Finished
-    } else {
-        Finishing::Overrun
+pub(super) const fn finishing(done: rooms::doors::PassageWork) -> Finishing {
+    match done {
+        rooms::doors::PassageWork::Ready => Finishing::Finished,
+        rooms::doors::PassageWork::Pending => Finishing::Overrun,
     }
 }
 

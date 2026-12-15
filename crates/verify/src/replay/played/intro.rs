@@ -478,7 +478,7 @@ fn advance_last_pages(
     current: &FrameRecord,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let complete = finished(current);
-    *frame = frame.after_intro_frame(complete);
+    *frame = frame.after_intro_frame(complete.into());
     let mut expected = super::frame::expected(&current.wram)?.to_vec();
     let mut actual = super::frame::actual(*frame).to_vec();
     if complete {

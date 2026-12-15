@@ -474,7 +474,7 @@ impl OwnTurns for Turns<'_> {
             state,
             content,
             self.state.frame,
-            matches!(self.running, Running::Play(_)) && self.passing.work_begun,
+            matches!(self.running, Running::Play(_)) && self.passing.work_begun.began(),
             (&self.state.passage.doors, &self.state.palette),
         ) {
             Ok(output) => {
@@ -561,8 +561,8 @@ impl super::State {
         content: &Content,
         rules: &Rules,
     ) -> Result<FlybyOutput, Fault> {
-        if !passing.work_begun
-            || !passing.work_done
+        if !passing.work_begun.began()
+            || passing.work_done != rooms::doors::PassageWork::Ready
             || self.passage.doors != rooms::doors::Doors::Play
         {
             return Err(Fault::RidleyGetawayPush);

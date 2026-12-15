@@ -161,8 +161,7 @@ impl Started {
         };
         let taken = super::passage::load(
             &turn,
-            (&mut room, &mut map),
-            (palette, random),
+            ((&mut room, &mut map), (palette, random)),
             content.ceres_colours,
             |_, _| Ok(()),
         )?;

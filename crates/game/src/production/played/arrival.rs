@@ -2,7 +2,7 @@ use super::passage::Passing;
 use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
 use actors::ceres::PadAndCover;
-use rooms::doors::Finishing;
+use rooms::doors::{Finishing, PassageWork};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{LoadingNews, Start};
 use serde::{Deserialize, Serialize};
@@ -59,13 +59,12 @@ impl State {
     pub(super) fn prepare_frame(
         &mut self,
         frame: frame::State,
-        begun: bool,
+        passing: &Passing,
         finishing: Finishing,
-        borrowed_random: Option<shared_random::RandomSequence>,
     ) -> frame::State {
-        let random = if begun && self.preparation == Begun::Not {
+        let random = if passing.work_begun.began() && self.preparation == Begun::Not {
             self.preparation = Begun::UnderWay;
-            frame::draw(borrowed_random.unwrap_or(frame.random))
+            frame::draw(passing.random.unwrap_or(frame.random))
         } else {
             frame.random
         };
@@ -81,12 +80,12 @@ impl super::State {
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
         let news = news(passing.start);
-        if !passing.work_done && news != types::Set::default() {
+        if passing.work_done != PassageWork::Ready && news != types::Set::default() {
             return Err(Fault::ArrivalNews);
         }
         let mut arrival = self.arrival.arrival;
-        let report = passing.work_done.then(|| {
-            Ok::<_, Fault>(scenes::arrival::step(
+        let report = if passing.work_done == PassageWork::Ready {
+            Some(scenes::arrival::step(
                 &mut arrival,
                 news,
                 &content.start,
@@ -99,17 +98,16 @@ impl super::State {
                 &content.owner_sets,
                 rules.arrival,
             ))
-        });
-        let report = report.transpose()?;
+        } else {
+            None
+        };
         let status_bar_up = report
             .as_ref()
             .and_then(|report| report.status_bar_up.as_ref());
         let opening = status_bar_up
             .map(|_| self.new_file_status_bar(content, rules))
             .transpose()?;
-        if report
-            .as_ref()
-            .is_some_and(|report| report.arrival.is_some())
+        if matches!(&report, Some(report) if report.arrival.is_some())
             && arrival.status_bar != StatusBarWait::Up
         {
             return Err(Fault::HudStartup);
@@ -120,7 +118,7 @@ impl super::State {
                 .opening_hud(opening)
                 .ok_or(Fault::HudStartup)?;
         }
-        if passing.publishes {
+        if passing.publishes() {
             self.room_video.video.upload_oam();
         }
         self.arrival.arrival = arrival;
@@ -145,12 +143,9 @@ impl super::State {
             finishing: frame::finishing(passing.work_done),
             ..rooms::doors::Report::play()
         };
-        self.frame = self.arrival.prepare_frame(
-            self.frame,
-            passing.work_begun,
-            doors.finishing,
-            passing.random,
-        );
+        self.frame = self
+            .arrival
+            .prepare_frame(self.frame, passing, doors.finishing);
         Ok(Outputs {
             opening_hud: upper_row,
             ..Outputs::quiet(doors)
@@ -209,7 +204,7 @@ impl super::State {
     fn prepare_graphics(
         &mut self,
         readiness: Readiness,
-        work_done: bool,
+        work_done: PassageWork,
         content: &Content,
     ) -> Result<(), Fault> {
         match readiness {
@@ -236,7 +231,7 @@ impl super::State {
                     .finish_standard_objects(&graphics.sprites)
                     .ok_or(Fault::ArrivalGraphics)?;
             }
-            Readiness::BeamGraphics if work_done => {
+            Readiness::BeamGraphics if work_done == PassageWork::Ready => {
                 let (from, words) = content
                     .graphics
                     .as_deref()
@@ -251,22 +246,14 @@ impl super::State {
                     .ok_or(Fault::ArrivalGraphics)?;
                 self.room_video.initialize_effects();
             }
-            Readiness::EnemyGraphics if work_done => {
+            Readiness::EnemyGraphics if work_done == PassageWork::Ready => {
                 self.room_video
                     .queue_enemy_tiles()
                     .ok_or(Fault::ArrivalGraphics)?;
                 self.room_video.publish(None)?;
             }
-            Readiness::EnemyActors if work_done => {
-                if self.station.shaft_overlay() {
-                    let bytes = content
-                        .graphics
-                        .as_deref()
-                        .map(|graphics| &graphics.shaft.overlay)
-                        .ok_or(Fault::ArrivalGraphics)?;
-                    self.room_video.queue_overlay_tiles(bytes);
-                    self.room_video.publish(None)?;
-                }
+            Readiness::EnemyActors if work_done == PassageWork::Ready => {
+                self.prepare_actor_graphics(content)?;
             }
             Readiness::BeamGraphics | Readiness::EnemyGraphics | Readiness::EnemyActors => {
                 return Err(Fault::ArrivalGraphics);
@@ -274,6 +261,20 @@ impl super::State {
             Readiness::NotYet | Readiness::FinalMusicWait | Readiness::Ready => {}
         }
         Ok(())
+    }
+
+    fn prepare_actor_graphics(&mut self, content: &Content) -> Result<(), Fault> {
+        if !self.station.shaft_overlay() {
+            return Ok(());
+        }
+        let bytes = &content
+            .graphics
+            .as_deref()
+            .ok_or(Fault::ArrivalGraphics)?
+            .shaft
+            .overlay;
+        self.room_video.queue_overlay_tiles(bytes);
+        self.room_video.publish(None).map(|_| ())
     }
 }
 

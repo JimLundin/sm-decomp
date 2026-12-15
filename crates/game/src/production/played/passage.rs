@@ -5,7 +5,10 @@ use actors::answer_population;
 use actors::ceres::{CeresPlacing, PlacedActor, StationActors};
 use player::PlayerReport;
 use render::Palettes;
-use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, RoomMusic, Scene};
+use rooms::doors::{
+    Doors, Exports, FrameOfPlay, PassagePublication, PassageSounds, PassageTimer, PassageWork,
+    RoomMusic, Scene,
+};
 use rooms::loader::{LoadTurn, PlayRoom, RoomLoad, RoomLoadEvent, RoomVersion};
 use types::{Pair, Parts};
 
@@ -80,10 +83,10 @@ impl Room {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Passing {
-    pub work_begun: bool,
-    pub work_done: bool,
+    pub work_begun: WorkStart,
+    pub work_done: PassageWork,
     pub contents: rooms::doors::ContentsProgress,
-    pub publishes: bool,
+    pub publishes: PassagePublication,
     pub enemy_tiles: EnemyTileTransfer,
     pub shaft_background: super::room_tiles::ShaftBackground,
     pub shaft_raster: ShaftRaster,
@@ -91,6 +94,30 @@ pub struct Passing {
     pub audio: PassageAudio,
     pub random: Option<shared_random::RandomSequence>,
     pub start: super::arrival::Readiness,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorkStart {
+    Continues,
+    Began,
+}
+impl From<bool> for WorkStart {
+    fn from(began: bool) -> Self {
+        if began { Self::Began } else { Self::Continues }
+    }
+}
+impl WorkStart {
+    #[must_use]
+    pub const fn began(self) -> bool {
+        matches!(self, Self::Began)
+    }
+}
+
+impl Passing {
+    #[must_use]
+    pub const fn publishes(&self) -> bool {
+        matches!(self.publishes, PassagePublication::Publishes)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,7 +142,7 @@ pub enum RoomHdma {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PassageAudio {
     pub shaft_reply: Option<sound::audio::Request>,
-    pub sounds_sent: bool,
+    pub sounds_sent: PassageSounds,
     pub music: sound::MusicReply,
 }
 
@@ -176,12 +203,11 @@ impl State {
     pub(super) fn in_play(
         &self,
         her: &PlayerReport,
-        countdown_begun: bool,
-        scene: &Scene,
+        scene: Scene,
+        inputs: super::Work<'_>,
         passing: &Passing,
-        content: &Content,
-        rules: &Rules,
     ) -> Result<Exports, Fault> {
+        let content = inputs.content;
         let world = &content.rooms.world;
         let door_cells = room_loading::door_cells(
             &content.loader,
@@ -200,15 +226,9 @@ impl State {
             here_dark: room_loading::items_dark(world, self.room.id).map_err(Fault::Load)?,
         };
         let exports = self.doors.clone().step(
-            scene.clone(),
-            &doors_inputs(
-                play,
-                countdown_begun,
-                None,
-                (passing, &self.room.music),
-                content,
-            ),
-            &rules.doors,
+            scene,
+            &passing.doors_inputs(play, inputs.timer, (&self.room.music, content)),
+            &inputs.rules.doors,
         );
         if let Some(through) = exports.doors().doorway()
             && room_loading::area_entered(&content.loader, through).map_err(Fault::Load)?
@@ -258,15 +278,14 @@ impl super::State {
             }
             RoomHdma::Hold | RoomHdma::RidleyMainScreenComplete => {}
         }
-        let raster = (passing.shaft_raster == ShaftRaster::Finished
+        let raster = if passing.shaft_raster == ShaftRaster::Finished
             && room.entry.haze == shaft_entry::Haze::Red
-            && room.entry.view.room.split != rooms::shaft_entry::state::ViewSplit::Unsplit)
-            .then(|| {
-                graphics
-                    .map(|graphics| &graphics.shaft_raster)
-                    .ok_or(Fault::ShaftRaster)
-            })
-            .transpose()?;
+            && room.entry.view.room.split != rooms::shaft_entry::state::ViewSplit::Unsplit
+        {
+            Some(&graphics.ok_or(Fault::ShaftRaster)?.shaft_raster)
+        } else {
+            None
+        };
         if let Some(tileset) = taken.and_then(|taken| taken.uploads) {
             self.publish_tileset(tileset, content)?;
         } else {
@@ -324,7 +343,7 @@ impl super::State {
     ) -> Result<(), Fault> {
         let mut palette = self.palette.clone();
         let mut random = self.frame.random;
-        let taken = self.load_next_room(through, content, &mut palette, &mut random)?;
+        let taken = self.load_next_room(through, content, (&mut palette, &mut random))?;
         if random != self.frame.random {
             return Err(Fault::FamiliesDrawAtSeed);
         }
@@ -334,7 +353,7 @@ impl super::State {
             .placed
             .as_ref()
             .and_then(|placed| placed.ridley.clone());
-        self.quake = self.passage_quake(enemies.quake, false, ridley.as_ref(), content, rules);
+        self.quake = self.passage_quake(enemies.quake, None, ridley.as_ref(), (content, rules));
         self.station.passed(&mut enemies, Some(taken));
         self.palette = palette;
         Ok(())
@@ -344,11 +363,10 @@ impl super::State {
         &mut self,
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
         content: &Content,
-        palette: &mut Palettes,
-        random: &mut shared_random::RandomSequence,
+        carry: (&mut Palettes, &mut shared_random::RandomSequence),
     ) -> Result<Option<Taken>, Fault> {
         load.map(|load| {
-            let mut taken = self.load_next_room(load.doorway(), content, palette, random)?;
+            let mut taken = self.load_next_room(load.doorway(), content, carry)?;
             load.loaded(taken.completion.take())
                 .map_err(Fault::RoomLoadCompletion)?;
             Ok(taken)
@@ -360,8 +378,7 @@ impl super::State {
         &mut self,
         through: types::DoorwayId,
         content: &Content,
-        palette: &mut Palettes,
-        random: &mut shared_random::RandomSequence,
+        carry: (&mut Palettes, &mut shared_random::RandomSequence),
     ) -> Result<Taken, Fault> {
         let turn = LoadTurn {
             load: RoomLoad::Passage {
@@ -377,8 +394,7 @@ impl super::State {
         let mut enemy_tiles = None;
         let taken = load(
             &turn,
-            (&mut passage.room, &mut passage.map_room),
-            (palette, random),
+            ((&mut passage.room, &mut passage.map_room), carry),
             &content.ceres_colours,
             |room, destination| {
                 let version = room_loading::version(&content.rooms.world, destination)
@@ -401,10 +417,14 @@ impl super::State {
     }
 }
 
+type LoadOwners<'a> = (
+    (&'a mut Room, &'a mut hud::Room),
+    (&'a mut Palettes, &'a mut shared_random::RandomSequence),
+);
+
 pub fn load(
     turn: &LoadTurn<'_>,
-    (room, map): (&mut Room, &mut hud::Room),
-    (palette, random): (&mut Palettes, &mut shared_random::RandomSequence),
+    ((room, map), (palette, random)): LoadOwners<'_>,
     ceres_colours: &actors::ceres::PopulationColourSets,
     set_up: impl FnOnce(&mut Room, RoomVersion) -> Result<(), Fault>,
 ) -> Result<Taken, Fault> {
@@ -479,7 +499,7 @@ pub struct Taken {
 
 pub(super) fn draws_jump(doors: &Doors, passing: &Passing, report: &rooms::doors::Report) -> bool {
     if doors.brightening() {
-        passing.work_begun
+        passing.work_begun.began()
     } else {
         report.runs[rooms::doors::Activity::Drawn]
     }
@@ -532,7 +552,7 @@ impl Taken {
 }
 
 pub(super) const fn enemies_run_before_fade(doors: &Doors, passing: &Passing) -> bool {
-    passing.work_done && doors.brightening()
+    matches!(passing.work_done, PassageWork::Ready) && doors.brightening()
 }
 
 pub(super) fn scene(
@@ -551,24 +571,25 @@ pub(super) fn scene(
     }
 }
 
-pub(super) fn doors_inputs<'a>(
-    play: FrameOfPlay<'a>,
-    countdown_begun: bool,
-    doorway: Option<Arrival>,
-    (passing, room_music): (&'a Passing, &'a RoomMusic),
-    content: &Content,
-) -> rooms::doors::Inputs<'a> {
-    rooms::doors::Inputs {
-        play,
-        turn_ready: passing.work_done.into(),
-        contents: passing.contents,
-        publishes: passing.publishes.into(),
-        sounds_sent: passing.audio.sounds_sent.into(),
-        timer_running: countdown_begun.into(),
-        doorway,
-        groups: content.colour_groups,
-        music_reply: &passing.audio.music,
-        room_music,
+impl Passing {
+    pub(super) fn doors_inputs<'a>(
+        &'a self,
+        play: FrameOfPlay<'a>,
+        timer_running: PassageTimer,
+        (room_music, content): (&'a RoomMusic, &Content),
+    ) -> rooms::doors::Inputs<'a> {
+        rooms::doors::Inputs {
+            play,
+            turn_ready: self.work_done,
+            contents: self.contents,
+            publishes: self.publishes,
+            sounds_sent: self.audio.sounds_sent,
+            timer_running,
+            doorway: None,
+            groups: content.colour_groups,
+            music_reply: &self.audio.music,
+            room_music,
+        }
     }
 }
 
