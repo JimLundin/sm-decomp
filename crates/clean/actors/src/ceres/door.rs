@@ -184,6 +184,15 @@ impl CeresDoor {
     }
 
     #[must_use]
+    pub const fn position_beside_ridley(self) -> Option<Pair<Px>> {
+        if self.phase.drawn_with_ridley() {
+            Some(self.position)
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
     pub const fn figure(self) -> Option<Figure> {
         figures(self.phase).for_door(self.facing)
     }

@@ -70,8 +70,9 @@ pub use door::{BOX_RADIUS, CeresDoor, DoorKind, OpeningSound, Placement, Run};
 pub use entry::{CeresEntry, DoorEntry, VentMount};
 pub use fade_steps::FadeSteps;
 pub use fight_picture::{
-    FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs, FightPictureOrder,
-    FightPictureStage, FlashHalf, RoomLayerOrder, TailIntent, TailTipLook, WingIntent,
+    BabyPicture, FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs,
+    FightPictureOrder, FightPictureStage, FlashHalf, RoomLayerOrder, TailIntent, TailPicture,
+    TailTipLook, WingIntent,
 };
 pub use fight_ribs::{FightRibs, RibBeat, RibWait};
 pub use fight_wings::{FightWings, WingCount};
@@ -106,8 +107,7 @@ pub use ridley_art::{
 };
 pub use ridley_phase::{Attack, CoastRuns, FlightPhase, RidleyPhase, RoarSound};
 pub use ridley_picture::{
-    BodyDraw, BodyShake, BodyShakeFrames, DoorBeside, DrawnPiece, HisPicture, PictureDraw,
-    RoomAsDrawn,
+    BodyDraw, BodyShake, BodyShakeFrames, DrawnPiece, HisPicture, PictureDraw, RoomAsDrawn,
 };
 pub use ridley_wait::{RidleyWait, WakeWait};
 pub use roar::{RidleyLook, RoarFigure, TimedRoarFigure};

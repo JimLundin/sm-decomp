@@ -5,11 +5,11 @@ use actors::ColourRun;
 use actors::ceres::ceres_fight::WingBeat;
 use actors::ceres::{
     ArtFigure, ArtPiece, BabyColours, BabyLook, BodyColours, BodyPart, BodyShake, BodyShakeFrames,
-    CeresDoor, CeresRidley, DoorBeside, DoorKind, Drawn, EyeColours, FadeSets, FightColours,
-    FightParts, FightPictureInputs, FightPictureOrder, FlybyZoom, GetawayBackdrop, GetawayEffects,
-    GetawayView, HisPicture, LinkFigure, PictureDraw, PictureFigure, PiecePalette, PieceSize,
-    PieceX, RidleyArt, RidleyColours, RidleyContent, RidleyLook, RidleyRun, RoomAsDrawn,
-    RoomLayerOrder, Stage, TIP_LOOKS, TailIntent, TailTipLook, WING_BEATS, WingFigures, WingIntent,
+    CeresDoor, CeresRidley, DoorKind, Drawn, EyeColours, FadeSets, FightColours, FightParts,
+    FightPictureInputs, FightPictureOrder, FlybyZoom, GetawayBackdrop, GetawayEffects, GetawayView,
+    HisPicture, LinkFigure, PictureDraw, PictureFigure, PiecePalette, PieceSize, PieceX, RidleyArt,
+    RidleyColours, RidleyContent, RidleyLook, RidleyRun, RoomAsDrawn, RoomLayerOrder, Stage,
+    TIP_LOOKS, TailIntent, TailTipLook, WING_BEATS, WingFigures, WingIntent,
 };
 use enum_map::enum_map;
 use render::budget::Placing;
@@ -415,8 +415,7 @@ impl PictureVector {
                     OpportunityName::Before => RoomLayerOrder::Before,
                     OpportunityName::After => RoomLayerOrder::After,
                 },
-                baby: order.baby,
-                door: self.door.is_some(),
+                baby: order.baby.into(),
             },
             body: self.body.as_ref().map(|body| Drawn {
                 look: ridley_look(body.look),
@@ -429,15 +428,18 @@ impl PictureVector {
         }
     }
 
-    fn door(&self, after_its_turn: bool) -> Option<DoorBeside> {
-        self.door.as_ref().map(|door| DoorBeside {
-            position: point(door.position),
-            drawn_with_him: if after_its_turn {
-                door.after
-            } else {
-                door.before
-            },
-        })
+    fn door(&self, after_its_turn: bool) -> Option<Pair<Px>> {
+        let door = self.door.as_ref()?;
+        let drawn = if after_its_turn {
+            door.after
+        } else {
+            door.before
+        };
+        if drawn {
+            Some(point(door.position))
+        } else {
+            None
+        }
     }
 
     fn draws(&self, art: &RidleyArt<'_, &str>) -> PictureAfter {
