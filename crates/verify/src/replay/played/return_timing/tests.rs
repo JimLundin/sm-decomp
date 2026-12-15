@@ -1,4 +1,5 @@
 use super::*;
+use PassagePublication::{Held, Publishes};
 use data::assets::world::doorways::ESCAPE_58_TO_RIDLEY;
 use rooms::doors::FadeTime;
 
@@ -10,31 +11,34 @@ const START: Passage = Passage::through(rooms::doors::Door {
 #[test]
 fn native_contents_readiness_takes_precedence_over_generic_work_readiness() {
     let published = CutTiming {
-        ready: true,
-        publishes: true,
+        ready: PassageWork::Ready,
+        publishes: PassagePublication::Publishes,
     };
     let pending = ContentsWork {
         progress: ContentsProgress::RoomSet,
-        ready: false,
-    };
-    assert_eq!(published.contents_work(true, Some(pending)), pending);
-
-    let interrupted = CutTiming {
-        ready: false,
-        publishes: false,
+        ready: PassageWork::Pending,
     };
     assert_eq!(
-        interrupted.contents_work(true, None),
+        published.contents_work(PassageWork::Ready, Some(pending)),
+        pending
+    );
+
+    let interrupted = CutTiming {
+        ready: PassageWork::Pending,
+        publishes: PassagePublication::Held,
+    };
+    assert_eq!(
+        interrupted.contents_work(PassageWork::Ready, None),
         ContentsWork {
             progress: ContentsProgress::BeforeSet,
-            ready: true
+            ready: PassageWork::Ready
         }
     );
     assert_eq!(
-        interrupted.contents_work(false, None),
+        interrupted.contents_work(PassageWork::Pending, None),
         ContentsWork {
             progress: ContentsProgress::BeforeSet,
-            ready: false
+            ready: PassageWork::Pending
         }
     );
 }
@@ -47,27 +51,62 @@ fn return_work_precedes_publication_once() {
         ..START
     });
     let site = Some(0x0090_c5df);
-    assert!(!timing.ready(
-        Some(RIDLEY_TO_ESCAPE_58),
-        &Doors::Passing(START),
-        false,
+    let ready = |timing: &mut ReturnTiming, door, doors: &Doors, publication, interrupted_pc| {
+        timing
+            .at(
+                Some(door),
+                doors,
+                NativeCut {
+                    publication,
+                    interrupted_pc,
+                },
+            )
+            .ready
+            == PassageWork::Ready
+    };
+    let return_door = RIDLEY_TO_ESCAPE_58;
+    let normal = Doors::Passing(START);
+    assert!(!ready(&mut timing, return_door, &normal, Held, site));
+    assert!(!ready(
+        &mut timing,
+        ESCAPE_58_TO_RIDLEY,
+        &darkening,
+        Held,
         site
     ));
-    assert!(!timing.ready(Some(ESCAPE_58_TO_RIDLEY), &darkening, false, site));
-    assert!(!timing.ready(
-        Some(RIDLEY_TO_ESCAPE_58),
+    assert!(!ready(
+        &mut timing,
+        return_door,
         &darkening,
-        false,
+        Held,
         Some(0x0082_da3d)
     ));
-    assert!(timing.ready(Some(RIDLEY_TO_ESCAPE_58), &darkening, false, site));
+    assert!(ready(&mut timing, return_door, &darkening, Held, site));
     let checkpoint = timing;
-    assert!(!timing.ready(Some(RIDLEY_TO_ESCAPE_58), &darkening, false, site));
-    assert!(!timing.ready(Some(RIDLEY_TO_ESCAPE_58), &darkening, true, None));
-    assert!(timing.ready(Some(RIDLEY_TO_ESCAPE_58), &darkening, true, None));
+    assert!(!ready(&mut timing, return_door, &darkening, Held, site));
+    assert!(!ready(
+        &mut timing,
+        return_door,
+        &darkening,
+        Publishes,
+        None
+    ));
+    assert!(ready(&mut timing, return_door, &darkening, Publishes, None));
     let mut restored = checkpoint;
-    assert!(!restored.ready(Some(RIDLEY_TO_ESCAPE_58), &darkening, true, None));
-    assert!(restored.ready(Some(RIDLEY_TO_ESCAPE_58), &darkening, true, None));
+    assert!(!ready(
+        &mut restored,
+        return_door,
+        &darkening,
+        Publishes,
+        None
+    ));
+    assert!(ready(
+        &mut restored,
+        return_door,
+        &darkening,
+        Publishes,
+        None
+    ));
 }
 
 #[test]

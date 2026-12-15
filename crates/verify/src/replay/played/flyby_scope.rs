@@ -95,7 +95,11 @@ impl Run<'_> {
         let mut expected = ridley::flyby::expected(previous, current)?;
         expected.extend(ridley::expected(&current.wram)?);
         expected.extend(ceres_doors::expected(&current.wram)?);
-        expected.extend(quake::expected(previous, current, true)?);
+        expected.extend(quake::expected(
+            previous,
+            current,
+            quake::FrontLayer::Flyby,
+        )?);
         expected.extend(frame::expected(&current.wram)?);
 
         let mut actual = self.drawing.actual(&self.state, effects.picture)?;

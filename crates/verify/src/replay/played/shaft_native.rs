@@ -1,3 +1,4 @@
+use actors::ceres::ShaftRotationMode;
 mod effect_pool;
 mod effects;
 pub(crate) mod indexed;
@@ -6,7 +7,7 @@ use super::Frame;
 #[cfg(test)]
 use super::{Sources, open_rows, read_lock};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use actors::ceres::{BurstPoint, ShaftOverlayPhase};
+use actors::ceres::{BurstPoint, ShaftOverlayPhase, TiltDirection};
 use game::production::played::{Outputs, State};
 use oracle_record::FrameRecord;
 
@@ -48,11 +49,20 @@ fn overlay(record: &FrameRecord) -> Result<Overlay, Outcome> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub(super) enum ElevatorLock {
+    Unlocked,
+    Locked,
+}
+
+types::stored_choice!(ElevatorLock, false => Unlocked, true => Locked);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Rotation {
-    turning: bool,
+    turning: ShaftRotationMode,
     sample: u16,
-    forward: bool,
+    direction: TiltDirection,
     hold: u16,
     matrix: [i16; 4],
 }
@@ -67,13 +77,15 @@ pub(crate) enum Visit {
 impl Visit {
     const fn observed(before: Option<Overlay>, after: Overlay) -> Self {
         match (before, after) {
-            (Some(Overlay::Rumble { wait: 0, .. }), Overlay::Rumble { wait: 4, left, .. }) => {
-                if left <= 4 {
-                    Self::FinalBurst
-                } else {
-                    Self::Burst
-                }
-            }
+            (
+                Some(Overlay::Rumble { wait: 0, .. }),
+                Overlay::Rumble {
+                    wait: 4,
+                    left: ..=4,
+                    ..
+                },
+            ) => Self::FinalBurst,
+            (Some(Overlay::Rumble { wait: 0, .. }), Overlay::Rumble { wait: 4, .. }) => Self::Burst,
             _ => Self::None,
         }
     }
@@ -86,9 +98,13 @@ pub(crate) fn sound_visit(previous: &FrameRecord, current: &FrameRecord) -> Resu
 fn rotation(record: &FrameRecord) -> Result<Rotation, Outcome> {
     let track = word(record, 0x07e1)?;
     Ok(Rotation {
-        turning: word(record, 0x093f)? & 0x8000 != 0,
+        turning: (word(record, 0x093f)? & 0x8000 != 0).into(),
         sample: track & 0x7fff,
-        forward: track & 0x8000 == 0,
+        direction: if track & 0x8000 == 0 {
+            TiltDirection::Forward
+        } else {
+            TiltDirection::Backward
+        },
         hold: word(record, 0x07e3)?,
         matrix: [
             word(record, 0x78)?.cast_signed(),
@@ -140,19 +156,33 @@ pub(crate) fn partial_palette(frame: &Frame<'_>, fade_steps: u8) -> bool {
 const PLACED_PART: &str = "placed";
 pub(crate) const PLACED: &str = "shaft-actors.placed";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Placement {
+    Retained,
+    New,
+}
+
+#[derive(Clone, Copy)]
+struct Events {
+    placement: Placement,
+    reach: Option<[u16; 3]>,
+    locked: ElevatorLock,
+}
+
 fn fields(
     overlay: Overlay,
     rotation: Rotation,
     mount_offsets: impl IntoIterator<Item = (u16, i32, i32)>,
-    placement: bool,
-    reach: Option<[u16; 3]>,
-    locked: bool,
+    events: Events,
 ) -> Vec<Observation> {
     let part = |name: &str, bytes: Vec<u8>| Observation {
         field: format!("shaft-actors.{name}"),
         bytes,
     };
-    let mut rotation_bytes = Vec::from([u8::from(rotation.turning), u8::from(rotation.forward)]);
+    let mut rotation_bytes = Vec::from([
+        u8::from(rotation.turning == ShaftRotationMode::Turning),
+        u8::from(rotation.direction == TiltDirection::Forward),
+    ]);
     rotation_bytes.extend(rotation.sample.to_le_bytes());
     rotation_bytes.extend(rotation.hold.to_le_bytes());
     rotation_bytes.extend(rotation.matrix.into_iter().flat_map(i16::to_le_bytes));
@@ -165,15 +195,24 @@ fn fields(
                 .chain(y.to_le_bytes())
         })
         .collect();
-    let mut reach_bytes = Vec::from([u8::from(reach.is_some())]);
-    reach_bytes.extend(reach.into_iter().flatten().flat_map(u16::to_le_bytes));
+    let mut reach_bytes = Vec::from([u8::from(events.reach.is_some())]);
+    reach_bytes.extend(
+        events
+            .reach
+            .into_iter()
+            .flatten()
+            .flat_map(u16::to_le_bytes),
+    );
     Vec::from([
-        part(PLACED_PART, Vec::from([u8::from(placement)])),
+        part(
+            PLACED_PART,
+            Vec::from([u8::from(events.placement == Placement::New)]),
+        ),
         part("overlay", crate::replay::compare::framed(&overlay)),
         part("mounted-offsets", offsets),
         part("rotation", rotation_bytes),
         part("reach", reach_bytes),
-        part("locked", Vec::from([u8::from(locked)])),
+        part("locked", Vec::from([u8::from(bool::from(events.locked))])),
     ])
 }
 
@@ -190,14 +229,20 @@ pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
     }
     let after = overlay(current)?;
     let placed =
-        after == Overlay::Opening && word(frame.previous, 0x0f78)? != word(current, 0x0f78)?;
+        if after == Overlay::Opening && word(frame.previous, 0x0f78)? != word(current, 0x0f78)? {
+            Placement::New
+        } else {
+            Placement::Retained
+        };
     let mut observations = fields(
         after,
         rotation(current)?,
         offsets,
-        placed,
-        reach(frame.previous, current)?,
-        in_elevator(frame)?,
+        Events {
+            placement: placed,
+            reach: reach(frame.previous, current)?,
+            locked: in_elevator(frame)?.into(),
+        },
     );
     observations.extend(effects::expected(frame, placed, after)?);
     observations.extend(effect_pool::expected(current)?);
@@ -252,8 +297,8 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
     let mut observations = fields(
         overlay,
         Rotation {
-            turning: rotation.mode.into(),
-            forward: rotation.direction == actors::ceres::TiltDirection::Forward,
+            turning: rotation.mode,
+            direction: rotation.direction,
             sample: u16::try_from(rotation.next).unwrap_or(u16::MAX),
             hold: rotation.hold,
             matrix: rotation.view.matrix,
@@ -267,16 +312,22 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
                     vent.offset.0.y,
                 )
             }),
-        outputs.is_some_and(|out| out.shaft_overlay_placement.is_some()),
-        outputs.and_then(|out| out.elevator_reach).map(|arrival| {
-            let [fade_delay, fade_count] = arrival.scene_fade;
-            [
-                u16::from(arrival.hold),
-                u16::from(fade_delay),
-                u16::from(fade_count),
-            ]
-        }),
-        shaft.locked,
+        Events {
+            placement: if matches!(outputs, Some(out) if out.shaft_overlay_placement.is_some()) {
+                Placement::New
+            } else {
+                Placement::Retained
+            },
+            reach: outputs.and_then(|out| out.elevator_reach).map(|arrival| {
+                let [fade_delay, fade_count] = arrival.scene_fade;
+                [
+                    u16::from(arrival.hold),
+                    u16::from(fade_delay),
+                    u16::from(fade_count),
+                ]
+            }),
+            locked: shaft.locked.into(),
+        },
     );
     observations.extend(effects::actual(outputs.and_then(|out| out.shaft_actors)));
     observations.extend(effect_pool::actual(shaft.effects.slots()));
@@ -473,7 +524,7 @@ fn shaft_native_cuts_preserve_placement_and_reach() -> Result<(), Outcome> {
         }
         if let Some(payload) = reach(&previous, &current)? {
             reached.push(cut);
-            assert!(state.turning);
+            assert_eq!(state.turning, ShaftRotationMode::Turning);
             assert_eq!(payload, [60, 0, 0]);
         }
         previous = current;

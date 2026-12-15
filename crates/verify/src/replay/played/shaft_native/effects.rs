@@ -123,10 +123,10 @@ fn observations(burst: Option<RumbleBurst>, lights: Option<Lights>) -> [Observat
 
 pub(crate) fn expected(
     frame: &Frame<'_>,
-    placed: bool,
+    placed: super::Placement,
     after: Overlay,
 ) -> Result<[Observation; 3], Outcome> {
-    let before = if placed {
+    let before = if placed == super::Placement::New {
         None
     } else {
         Some(overlay(frame.previous)?)
@@ -137,7 +137,11 @@ pub(crate) fn expected(
     ) || before == Some(Overlay::Hidden)
         && super::super::finished(frame.previous)
         && word(frame.previous, 0x099c)? == 0xe737;
-    let lights = lights_due.then(|| lights(frame.previous)).transpose()?;
+    let lights = if lights_due {
+        Some(lights(frame.previous)?)
+    } else {
+        None
+    };
     Ok(observations(burst(frame, before, after)?, lights))
 }
 

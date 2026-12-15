@@ -12,7 +12,7 @@ pub(crate) fn selected(station: &played::station::State) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum WarningPlane {
+pub(crate) enum WarningPlane {
     Admitted,
     Unadmitted,
 }
@@ -29,17 +29,13 @@ impl Picture {
     pub(crate) fn new(
         timer: data::assets::countdown::Figures,
         art: Option<&Art>,
-        admitted_warning_plane: bool,
+        plane: WarningPlane,
     ) -> Self {
         let footprint = art.and_then(Footprint::new);
         Self {
             colours: TextColours::default(),
             footprint,
-            plane: if admitted_warning_plane {
-                WarningPlane::Admitted
-            } else {
-                WarningPlane::Unadmitted
-            },
+            plane,
             timer,
         }
     }

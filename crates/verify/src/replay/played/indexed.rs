@@ -284,7 +284,7 @@ fn tail_held(run: &Run<'_>, retreat: bool) -> Vec<Observation> {
     held.extend(super::health::parts(&run.state.health));
     held.extend(ridley::actual(&run.state.station));
     held.push(contact::actual("ridley.tail.hit", None));
-    held.push(ridley::swish(false));
+    held.push(ridley::swish(None));
     if let Some(tail) = run
         .state
         .station

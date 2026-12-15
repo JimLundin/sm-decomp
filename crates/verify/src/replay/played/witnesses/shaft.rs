@@ -120,8 +120,11 @@ impl Shaft {
     }
 
     pub(crate) fn following_vent(&self, place: (&str, u64)) -> Option<usize> {
-        (self.elevator.contains(place) && self.following_vent.cut == place.1)
-            .then(|| usize::from(self.following_vent.slot))
+        if self.elevator.contains(place) && self.following_vent.cut == place.1 {
+            Some(usize::from(self.following_vent.slot))
+        } else {
+            None
+        }
     }
 
     pub(crate) fn sound(&self, place: (&str, u64)) -> Option<&Sound> {

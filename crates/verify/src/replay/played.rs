@@ -428,8 +428,15 @@ impl<'a> Run<'a> {
         if let Some(seed) = warning_seed {
             state.room_video.video.memory.vram = warning_vram(seed)?;
         }
-        let warning_picture =
-            warning::Picture::new(timer, Some(warning_art), warning_seed.is_some());
+        let warning_picture = warning::Picture::new(
+            timer,
+            Some(warning_art),
+            if warning_seed.is_some() {
+                warning::WarningPlane::Admitted
+            } else {
+                warning::WarningPlane::Unadmitted
+            },
+        );
         let played = played::Content::from_cartridge(
             assets,
             played::RoomIntake {
@@ -749,13 +756,13 @@ impl<'a> Run<'a> {
         } else {
             None
         };
-        let contents = platform.contents_work(fetching, native_contents);
+        let contents = platform.contents_work(fetching.into(), native_contents);
         Ok(played::passage::Passing {
             work_begun: finished(previous)
                 && !shaft_native::fetch_retires(&self.state.station, doors),
-            work_done: contents.ready,
+            work_done: contents.ready == rooms::doors::PassageWork::Ready,
             contents: contents.progress,
-            publishes: platform.publishes,
+            publishes: platform.publishes == rooms::doors::PassagePublication::Publishes,
             enemy_tiles: platform::door_enemy_tiles(previous, current),
             shaft_background: platform::shaft_background(current, doors),
             shaft_raster: platform::shaft_raster(previous, current)?,
@@ -764,7 +771,7 @@ impl<'a> Run<'a> {
                 shaft_reply: shaft_sound::reply(
                     self.witnesses.shaft()?.sound(place),
                     place.1,
-                    finished(current),
+                    current,
                 ),
                 sounds_sent: sounds_sent(&previous.wram)?,
                 music: music_reply(&previous.wram)?,
@@ -1138,7 +1145,7 @@ impl<'a> Run<'a> {
             }
             fields.push(steam::state(steam::decode_shaft(wram)?.iter()));
         }
-        fields.extend(shaft::expected(wram, shaft_elevator)?);
+        fields.extend(shaft::expected(wram, shaft_elevator.into())?);
         fields.extend(health::parts(&health_tail::decode(wram, None)?));
         if frame.hud_settled() {
             fields.extend(hud::settled(super::hud::expected(wram, &self.hud)?, load));
@@ -1240,7 +1247,7 @@ impl<'a> Run<'a> {
             expected.extend(quake::expected(
                 previous,
                 current,
-                matches!(&outputs.ridley, Some(run) if run.getaway.is_some()),
+                quake::FrontLayer::for_outputs(outputs),
             )?);
             actual.extend(quake::actual(&self.state, outputs.quake));
             if frame.vent_draws == VentDraws::Room
@@ -1281,7 +1288,7 @@ impl<'a> Run<'a> {
         }
         if self.state.station.warning.is_some() {
             actual.push(contact::actual("ridley.tail.hit", None));
-            actual.push(ridley::swish(false));
+            actual.push(ridley::swish(None));
         }
         let Some(run) = &outputs.ridley else {
             return Ok(());
@@ -1291,7 +1298,7 @@ impl<'a> Run<'a> {
             actual.extend(self.drawing.actual(&self.state, effects)?);
         }
         actual.push(contact::actual("ridley.tail.hit", run.hit));
-        actual.push(ridley::swish(run.swish.is_some()));
+        actual.push(ridley::swish(run.swish));
         if let Some(places) = &run.tail_places {
             actual.extend(ridley::places(places));
         }
@@ -1321,7 +1328,7 @@ impl<'a> Run<'a> {
         }
         if retiring_return {
             expected.push(ridley::placement(&current.wram)?);
-            actual.push(ridley::placed(self.state.station.ridley.is_some()));
+            actual.push(ridley::placed(self.state.station.ridley.as_ref()));
         }
         let shaft = frame.witnesses.shaft()?;
         if !shaft.entry.contains(frame.place) {

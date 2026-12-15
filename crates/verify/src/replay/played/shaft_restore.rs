@@ -1,4 +1,4 @@
-use super::Run;
+use super::{Run, shaft_native::ElevatorLock};
 use super::{appearance, connected, movement, open_rows, polled, read_lock, seed_controller};
 use crate::replay::result::Outcome;
 use actors::ceres::{MountedVent, ShaftOverlay, ShaftRotation, TiltTrack, VentDrawOffset};
@@ -18,7 +18,7 @@ struct ShaftOwner {
     overlay: ShaftOverlay,
     rotation: ShaftRotation,
     offsets: Vec<VentDrawOffset>,
-    locked: bool,
+    locked: ElevatorLock,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -42,7 +42,7 @@ impl Checkpoint {
                 overlay: shaft.overlay,
                 rotation: shaft.rotation,
                 offsets: shaft.vents.iter().map(|vent| vent.offset).collect(),
-                locked: shaft.locked,
+                locked: shaft.locked.into(),
             })
         });
         Ok(Self {
@@ -102,7 +102,7 @@ impl Checkpoint {
         Ok(shaft::EscapeShaft {
             overlay: owner.overlay,
             rotation: owner.rotation,
-            locked: owner.locked,
+            locked: owner.locked.into(),
             actor_clocks: carried.actor_clocks,
             effects: carried.effects,
             vents: carried

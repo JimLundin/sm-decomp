@@ -1,33 +1,40 @@
 use data::assets::world::doorways::RIDLEY_TO_ESCAPE_58;
 use oracle_record::FrameRecord;
-use rooms::doors::{ContentsProgress, Doors, Passage, Phase};
+use rooms::doors::{ContentsProgress, Doors, Passage, PassagePublication, PassageWork, Phase};
 use types::DoorwayId;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct ReturnTiming {
-    awaiting_publication: bool,
+pub(crate) enum ReturnTiming {
+    #[default]
+    Available,
+    AwaitingPublication,
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct CutTiming {
-    pub(crate) ready: bool,
-    pub(crate) publishes: bool,
+    pub(crate) ready: PassageWork,
+    pub(crate) publishes: PassagePublication,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContentsWork {
     pub(crate) progress: ContentsProgress,
-    pub(crate) ready: bool,
+    pub(crate) ready: PassageWork,
 }
 
 impl CutTiming {
     pub(crate) fn contents_work(
-        &self,
-        fetching: bool,
+        self,
+        fetching: PassageWork,
         native: Option<ContentsWork>,
     ) -> ContentsWork {
         native.unwrap_or(ContentsWork {
             progress: ContentsProgress::BeforeSet,
-            ready: self.ready || fetching,
+            ready: if self.ready == PassageWork::Ready {
+                self.ready
+            } else {
+                fetching
+            },
         })
     }
 }
@@ -48,7 +55,7 @@ pub(crate) fn contents(row: &str, record: &FrameRecord) -> Option<ContentsWork> 
     };
     Some(ContentsWork {
         progress,
-        ready: matches!(pc, Some(0x0082_e526 | 0x0082_e529)),
+        ready: matches!(pc, Some(0x0082_e526 | 0x0082_e529)).into(),
     })
 }
 
@@ -59,23 +66,17 @@ impl ReturnTiming {
         doors: &Doors,
         record: &FrameRecord,
     ) -> CutTiming {
-        let publishes = super::finished(record);
-        let ready = self.ready(
+        self.at(
             door,
             doors,
-            publishes,
-            record.nmi().map(|nmi| nmi.interrupted_pc),
-        );
-        CutTiming { ready, publishes }
+            NativeCut {
+                publication: super::finished(record).into(),
+                interrupted_pc: record.nmi().map(|nmi| nmi.interrupted_pc),
+            },
+        )
     }
 
-    pub(crate) fn ready(
-        &mut self,
-        door: Option<DoorwayId>,
-        doors: &Doors,
-        published: bool,
-        interrupted_pc: Option<u32>,
-    ) -> bool {
+    fn at(&mut self, door: Option<DoorwayId>, doors: &Doors, cut: NativeCut) -> CutTiming {
         let darkening = door == Some(RIDLEY_TO_ESCAPE_58)
             && matches!(
                 doors,
@@ -86,13 +87,27 @@ impl ReturnTiming {
             );
         let early = darkening
             && matches!(
-                interrupted_pc,
+                cut.interrupted_pc,
                 Some(0x0090_c5df | 0x0081_89af | 0x0081_8a2d | 0x00a0_8888 | 0x0080_9fa6)
             );
-        let ready = !self.awaiting_publication && (published || early);
-        self.awaiting_publication = !published && (self.awaiting_publication || ready);
-        ready
+        let publishes = cut.publication == PassagePublication::Publishes;
+        let ready = *self == Self::Available && (publishes || early);
+        if publishes {
+            *self = Self::Available;
+        } else if ready {
+            *self = Self::AwaitingPublication;
+        }
+        CutTiming {
+            ready: ready.into(),
+            publishes: cut.publication,
+        }
     }
+}
+
+#[derive(Clone, Copy)]
+struct NativeCut {
+    publication: PassagePublication,
+    interrupted_pc: Option<u32>,
 }
 
 #[cfg(test)]
