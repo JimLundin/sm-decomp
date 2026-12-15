@@ -369,7 +369,7 @@ fn new_game(
     }: ContinueCuts,
 ) -> Result<(u64, Stop), Outcome> {
     let (cut, end) = (*cuts.start(), *cuts.end());
-    let content = super::connected::Content {
+    let content = super::ordinary::Content {
         movement: super::movement::Content::load(rom)?,
         appearance: super::appearance::Content::load(rom)?,
     };

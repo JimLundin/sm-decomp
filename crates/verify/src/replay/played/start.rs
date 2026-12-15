@@ -1,5 +1,5 @@
 use super::seed;
-use crate::replay::{connected, data_failure, result::Outcome};
+use crate::replay::{ordinary, data_failure, result::Outcome};
 use game::production::played::{self, room_video::EnemyStaging};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -9,7 +9,7 @@ pub(crate) struct Carried {
     pub(crate) language: types::options::Language,
     pub(crate) health: player::health::State,
     pub(crate) bindings: crate::replay::hud::Bindings,
-    pub(crate) appearance: connected::AppearanceInputs,
+    pub(crate) appearance: ordinary::AppearanceInputs,
     pub(crate) quake: effects::quake::State,
     pub(crate) enemy_staging: Option<EnemyStaging>,
     pub(crate) camera_frame: game::production::played::CameraFrame,
@@ -33,10 +33,10 @@ impl Carried {
             language: super::seed::language(wram)?,
             health: crate::replay::health_tail::decode(wram, None)?,
             bindings: crate::replay::hud::bindings(wram)?,
-            appearance: connected::AppearanceInputs::seed(wram)?,
+            appearance: ordinary::AppearanceInputs::seed(wram)?,
             quake: super::quake::seed(wram)?,
             enemy_staging: super::room_video::admit_enemy_staging(wram),
-            camera_frame: connected::camera_frame(wram, wram)?,
+            camera_frame: ordinary::camera_frame(wram, wram)?,
         })
     }
 
@@ -103,7 +103,7 @@ pub(crate) fn admit(
         carried.enemy_staging,
     )
     .map_err(|_| bad())?;
-    let inputs = carried.appearance.inputs(connected::HeldTurn {
+    let inputs = carried.appearance.inputs(ordinary::HeldTurn {
         energy: carried.health.energy.whole,
         items: progress.inventory.items_switched_on,
         activities: types::Set::default(),
@@ -113,7 +113,6 @@ pub(crate) fn admit(
             state.passage.room.enemies.clone(),
         )
         .map_err(|_| bad())?,
-        camera: crate::replay::connected::camera_input(&admitting.wram)?,
         camera_frame: carried.camera_frame,
     });
     state.play_time = carried.play_time;

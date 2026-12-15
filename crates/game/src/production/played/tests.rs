@@ -1,7 +1,7 @@
 use super::*;
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
-use crate::production::played::{CameraFrame, CameraInputs, Frame};
+use crate::production::played::{CameraFrame, Frame};
 use crate::production::room_loading::Rooms;
 use crate::production::tests::{empty_world, fixtures};
 use crate::production::{FigureClip, PoseContent};
@@ -162,16 +162,10 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
         grapple: player::appearance::GrappleActivity::Dormant,
         charge: player::appearance::Charge::try_from(0).unwrap(),
         geometry: empty_world(),
-        camera: CameraInputs {
-            screens: vec![types::ScreenKind::Open; 4],
-            size: [2, 2],
-            heights: [112, 128],
-        },
         camera_frame: CameraFrame {
             time: ::camera::CameraTime::Running,
             lead_set: None,
         },
-        activity: crate::production::played::FrameActivity::Inactive,
     }
 }
 

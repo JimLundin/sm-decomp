@@ -521,7 +521,7 @@ impl Run {
             language: intro.actors.entry.settings.language,
             health: room.actor.health,
             bindings: crate::replay::hud::Bindings::new(select, cancel),
-            appearance: crate::replay::connected::AppearanceInputs {
+            appearance: crate::replay::ordinary::AppearanceInputs {
                 waiting: crate::replay::appearance::sounds_waiting(&record.wram)?,
                 charge: player::appearance::Charge::new(0)
                     .ok_or_else(|| data_failure(None, "intro actor charge"))?,
@@ -529,7 +529,7 @@ impl Run {
                 grapple,
             },
             enemy_staging: Some(screens.enemy_staging),
-            camera_frame: crate::replay::connected::camera_frame(&record.wram, &record.wram)?,
+            camera_frame: crate::replay::ordinary::camera_frame(&record.wram, &record.wram)?,
             quake: effects::quake::State {
                 phase: effects::quake::QuakePhase(0),
                 shake: None,

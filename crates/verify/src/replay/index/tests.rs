@@ -129,7 +129,7 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
     wrong.fixture = index
         .cases
         .iter()
-        .find(|case| case.inputs == super::InputProvider::EarlyMapInputs)
+        .find(|case| case.inputs == super::InputProvider::ScopedShotDrawingInputs)
         .unwrap()
         .fixture
         .clone();
@@ -165,27 +165,6 @@ fn shared_fixtures_have_one_valid_declaration_per_provider() {
     let mut doc: super::IndexDocument = toml::from_str(INDEX).unwrap();
     doc.fixture.first_mut().unwrap().inputs.sha256 = "uncounted".to_owned();
     assert!(Index::try_from(doc).is_err());
-}
-
-#[test]
-fn connected_packets_bind_the_reviewed_scope_independently_of_the_case_name() {
-    let index = Index::parse(INDEX).unwrap();
-    let mut case = index
-        .cases
-        .iter()
-        .find(|case| case.connected_packet.is_some())
-        .unwrap()
-        .clone();
-    case.id = CaseId("connected-ordinary/another-prefix".to_owned());
-    case.end.cut_inclusive = case.connected_packet.as_ref().unwrap().first_end;
-    assert!(case.validate().is_ok());
-    case.row = "another-row".to_owned();
-    assert!(case.validate().is_err());
-    case.row = case.connected_packet.as_ref().unwrap().row.clone();
-    case.connected_packet.as_mut().unwrap().directory = "../outside".to_owned();
-    assert!(case.validate().is_err());
-    case.connected_packet = None;
-    assert!(case.validate().is_err());
 }
 
 #[test]

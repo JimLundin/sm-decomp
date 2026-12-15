@@ -2,9 +2,9 @@ use super::{ceres_doors, open_rows, read_lock, samus, word};
 use crate::replay::{
     Sources, appearance,
     compare::Observation,
-    compared, connected, data_failure,
+    compared, data_failure,
     index::{Case, Start},
-    movement,
+    movement, ordinary,
     readers::ExpectedCut,
     result::Outcome,
     runner,
@@ -32,7 +32,7 @@ fn input(wram: &[u8], content: &movement::Content) -> Result<Opportunity, Outcom
     if borrowed.in_cinematic() || borrowed.riding_elevator() {
         return Err(data_failure(None, "scoped dry room movement"));
     }
-    let mut inputs = connected::seed_inputs(wram, borrowed.items, borrowed.world)?;
+    let mut inputs = ordinary::seed_inputs(wram, borrowed.items, borrowed.world)?;
     inputs.held = borrowed.held;
     inputs.pressed = borrowed.pressed;
     inputs.parity = borrowed.parity;

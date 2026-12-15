@@ -2,7 +2,7 @@
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     use super::super::{
-        Run, Stop, appearance, connected, movement, open_rows, read_lock, seed_controller,
+        Run, Stop, appearance, movement, open_rows, ordinary, read_lock, seed_controller,
     };
 
     let sources = super::super::tests::sources();
@@ -10,7 +10,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     let row = "chain-any-0010-DF8D";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let start = rows.record(0).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };

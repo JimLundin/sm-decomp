@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "f9bc22a9fa41350e8fd43064cbc016d5eb7a9b5608abff949d253ff9e7b37592"
+index_sha256 = "df7fe5894608f1e51df65743051331223bc1b3f4a38c03c0723d44d2206b4980"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -268,38 +268,6 @@ replies = 0
 null_cuts = 0
 null_fields = 0
 restorations = 1
-pending_boundaries = 0
-pending_restorations = 0
-
-[[case]]
-id = "connected-ordinary/carried-running-camera"
-claim = "behaviour"
-expected = { status = "pass" }
-counts = { cuts = 9, fields = 153, outputs = 36, publications = 0, replies = 0, null_cuts = 0, null_fields = 87, restorations = 9, pending_boundaries = 0, pending_restorations = 0 }
-observation_sha256 = "d1e99f3a9075da20ebe9f23b6bf60ad41777a075ccc3adf2171cd2774b299509"
-
-[[case]]
-id = "connected-ordinary/run-release-floor-aim"
-claim = "behaviour"
-expected = { status = "pass" }
-counts = { cuts = 16, fields = 272, null_cuts = 0, null_fields = 137, outputs = 64, pending_boundaries = 0, pending_restorations = 0, publications = 0, replies = 0, restorations = 16 }
-observation_sha256 = "2e8cf47b4143cc1c5d21cc4cdbbcd1b833e83a66f970fa8ceddd5efa936e1e55"
-
-[[case]]
-id = "connected-ordinary/early-mini-map"
-claim = "behaviour"
-expected = { status = "pass" }
-observation_sha256 = "03e9c6e2f66f4cdcb7b8313c7a0b531475db8e36048b6923ac992db309aec977"
-
-[case.counts]
-cuts = 2
-fields = 11
-outputs = 0
-publications = 0
-replies = 0
-null_cuts = 0
-null_fields = 1
-restorations = 2
 pending_boundaries = 0
 pending_restorations = 0
 

@@ -51,7 +51,7 @@ mod zebes;
 use super::compare::{CompareFault, Observation, compare};
 use super::result::Outcome;
 use super::{
-    Sources, appearance, camera, connected, data_failure, health_tail, movement, read_lock,
+    Sources, appearance, camera, data_failure, health_tail, movement, ordinary, read_lock,
 };
 use crate::source;
 use game::production::blackout::ReadyForBlank;
@@ -246,7 +246,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         );
     }
     let movement = movement::Content::load(&sources.rom)?;
-    let content = connected::Content {
+    let content = ordinary::Content {
         appearance: appearance::Content::from_rom(&movement.rom)?,
         movement,
     };
@@ -343,7 +343,7 @@ pub(crate) struct Run<'a> {
     played: played::Content,
     rules: played::Rules,
     room: seed::Room,
-    content: &'a connected::Content,
+    content: &'a ordinary::Content,
     hud: super::hud::Content,
     drawing: ridley::flyby::Drawing,
     warning_picture: warning::Picture,
@@ -374,7 +374,7 @@ enum Start<'a> {
 impl<'a> Run<'a> {
     fn for_case(
         seed: &FrameRecord,
-        content: &'a connected::Content,
+        content: &'a ordinary::Content,
         case: &'a super::index::Case,
     ) -> Result<Self, Outcome> {
         Self::from_record(seed, content, witnesses::selected(case)?)
@@ -382,7 +382,7 @@ impl<'a> Run<'a> {
 
     fn from_record(
         seed: &FrameRecord,
-        content: &'a connected::Content,
+        content: &'a ordinary::Content,
         witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let arrival = arrival::seed(&seed.wram)?;
@@ -401,7 +401,7 @@ impl<'a> Run<'a> {
 
     fn load(
         origin: Start<'_>,
-        content: &'a connected::Content,
+        content: &'a ordinary::Content,
         witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let assets = &content.movement.assets;
@@ -492,7 +492,7 @@ impl<'a> Run<'a> {
 
     fn seeded(
         seed: &FrameRecord,
-        content: &connected::Content,
+        content: &ordinary::Content,
         rooms: &game::production::room_loading::Rooms,
     ) -> Result<(seed::Room, played::State), Outcome> {
         let (mut room, mut seeded, progress) = seed::room(seed, content, &rooms.world)?;
@@ -835,7 +835,7 @@ impl<'a> Run<'a> {
         inputs.held = movement::pad(controller.held);
         inputs.pressed = movement::pad(controller.pressed);
         inputs.parity = parity(self.state.frame.finished_frames);
-        inputs.camera_frame = connected::camera_frame(&previous.wram, &current.wram)?;
+        inputs.camera_frame = ordinary::camera_frame(&previous.wram, &current.wram)?;
         if matches!(doors, Doors::Passing(_)) {
             inputs.camera_frame.lead_set = None;
         }
@@ -940,9 +940,9 @@ impl<'a> Run<'a> {
             .iter()
             .any(|window| window.contains(frame.place))
         {
-            let expected = connected::expected(&frame.current.wram, &self.content.appearance)?;
+            let expected = ordinary::expected(&frame.current.wram, &self.content.appearance)?;
             let state = &self.state;
-            let actual = connected::played_observations(
+            let actual = ordinary::played_observations(
                 &state.samus.movement,
                 &state.samus.appearance,
                 state.samus.figure,
@@ -1441,7 +1441,7 @@ pub(crate) fn authored_play() -> (
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, "chain-any-0009-DFD7").unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };

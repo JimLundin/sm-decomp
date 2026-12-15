@@ -195,7 +195,7 @@ pub(crate) fn run(
     }
     let mut stop = None;
     for cut in &schedule {
-        let null = actual.held(&production, *cut)?;
+        let null = actual.held(&production)?;
         let expected = match reader.execute(&mut production, &mut actual, *cut) {
             Ok(compared) => compared,
             Err(outcome @ Outcome::Unsupported { .. }) if !checkpoints.saved.is_empty() => {

@@ -443,14 +443,14 @@ fn compare_enemy_tiles(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_produces_standard_background_before_hud() {
-    use super::{Run, Stop, appearance, connected, movement, seed_controller};
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
 
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let row = "any-ceres-arrival";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let seed = rows.record(0).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
@@ -555,14 +555,14 @@ fn compare_shaft_sheet(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn return_hall_publishes_the_complete_shaft_sheet() {
-    use super::{Run, Stop, appearance, connected, movement, seed_controller};
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
 
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let row = "chain-any-0010-DF8D";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let seed = rows.record(0).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
@@ -647,7 +647,7 @@ fn arrival_object_upload_reads_through_the_source_wrap() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_stages_enemies_and_initializes_idle_hdma() {
-    use super::{Run, Stop, appearance, connected, movement, seed_controller};
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
     use game::production::played::room_video::EnemyStaging;
 
     let sources = sources();
@@ -662,7 +662,7 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     let row = "any-ceres-arrival";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let seed = rows.record(0).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
@@ -875,13 +875,13 @@ fn record_pair(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn return_hall_prepares_then_publishes_the_shaft_picture() {
-    use super::{Run, Stop, appearance, connected, movement, seed_controller};
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
 
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let row = "chain-any-0010-DF8D";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
@@ -1001,14 +1001,14 @@ fn compare_published_passage_prefix(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
-    use super::{Run, appearance, connected, movement, seed_controller};
+    use super::{Run, appearance, movement, ordinary, seed_controller};
 
     let sources = sources();
     let lock = read_lock(&sources)?;
     let row = "chain-any-0010-DF8D";
     let mut rows = open_rows(&sources, &lock, row)?;
     let seed = rows.record(0)?;
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom)?,
         appearance: appearance::Content::load(&sources.rom)?,
     };
@@ -1082,14 +1082,14 @@ fn opening_shaft_starts_rightward_bg1_slide() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn fresh_arrival_produces_retained_bg1() {
-    use super::{Run, Stop, appearance, connected, movement, seed_controller};
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
 
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let row = "any-ceres-arrival";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let seed = rows.record(0).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
@@ -1110,13 +1110,13 @@ fn fresh_arrival_produces_retained_bg1() {
 
 #[cfg(test)]
 fn assert_bg1(row: &str, origin: u64, end: u64) {
-    use super::{Run, Stop, appearance, connected, movement, seed_controller};
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
 
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let seed = rows.record(0).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
@@ -1179,14 +1179,14 @@ fn arrival_display_events_match_native_cuts() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ridley_doorway_publishes_the_selected_enemy_sheets() {
-    use super::{Run, Stop, appearance, connected, movement, seed_controller};
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
 
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let row = "chain-any-0005-E06B";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let seed = rows.record(0).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
@@ -1235,14 +1235,14 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_object_upload_restores_the_live_video() {
-    use super::{Run, Stop, appearance, connected, movement, seed_controller};
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
 
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let row = "chain-any-0006-E0B5";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let seed = rows.record(1270).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };

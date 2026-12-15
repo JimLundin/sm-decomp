@@ -1,5 +1,5 @@
 use super::{Run, shaft_native::ElevatorLock};
-use super::{appearance, connected, movement, open_rows, read_lock, seed_controller};
+use super::{appearance, ordinary, movement, open_rows, read_lock, seed_controller};
 use crate::replay::result::Outcome;
 use actors::ceres::{MountedVent, ShaftOverlay, ShaftRotation, TiltTrack, VentDrawOffset};
 use canonical::{from_bytes, to_bytes};
@@ -127,7 +127,7 @@ fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Refused> {
 fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome> {
     let sources = super::tests::sources();
     let lock = read_lock(&sources)?;
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom)?,
         appearance: appearance::Content::load(&sources.rom)?,
     };

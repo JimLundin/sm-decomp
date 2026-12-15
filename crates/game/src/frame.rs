@@ -6,14 +6,11 @@ use enum_map::{Enum, EnumMap};
 use player::appearance;
 use player::movement::MovementRules;
 
-use super::{
-    AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, connected, movement,
-};
+use super::{AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, movement};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum System {
     Movement,
-    Hud,
     Appearance,
     Camera,
 }
@@ -46,7 +43,6 @@ impl Default for Rules {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Borrowed<'a> {
     pub movement: Option<MovementFrame<'a>>,
-    pub connected: Option<connected::FrameInput<'a>>,
     pub appearance: Option<&'a player::appearance::AppearanceFrame>,
     pub camera: Option<&'a camera::Frame<'a>>,
 }
@@ -79,12 +75,7 @@ pub struct Bus {
     pub appearance: Option<player::appearance::FrameOutputs>,
 }
 
-const ROOM_ORDER: &[System] = &[
-    System::Movement,
-    System::Hud,
-    System::Appearance,
-    System::Camera,
-];
+const ROOM_ORDER: &[System] = &[System::Movement, System::Appearance, System::Camera];
 
 pub(super) fn validate(
     world: &State,
@@ -100,7 +91,6 @@ pub(super) fn validate(
         }
         let (has_state, has_content) = match system {
             System::Movement => (world.movement.is_some(), content.movement.is_some()),
-            System::Hud => (world.hud.is_some(), true),
             System::Appearance => (world.appearance.is_some(), content.appearance.is_some()),
             System::Camera => (world.camera.is_some(), true),
         };
@@ -111,21 +101,14 @@ pub(super) fn validate(
             return Err(AdmissionFault::MissingSystemContent(system));
         }
     }
-    let connected = selection[System::Movement] && world.playing.is_some();
     if let Some(movement) = content.movement.as_deref()
         && let Some(samus) = world.movement
         && selection[System::Movement]
     {
         movement.validate()?;
-        if !connected && movement.pose(samus.pose).is_none() {
+        if movement.pose(samus.pose).is_none() {
             return Err(AdmissionFault::MissingPose(samus.pose));
         }
-    }
-    if (connected && !selection[System::Appearance]) || (selection[System::Hud] && !connected) {
-        return Err(AdmissionFault::Connected(connected::Fault::Family));
-    }
-    if connected {
-        connected::validate(world, content).map_err(AdmissionFault::Connected)?;
     }
     Ok(())
 }
@@ -142,13 +125,6 @@ impl FrameWork<'_> {
         world: &mut State,
         selection: Selection,
     ) -> Result<Bus, ProductionFault> {
-        if selection[System::Movement] && world.playing.is_some() {
-            let frame = self.borrowed.connected.ok_or(ProductionFault::Unsupported(
-                Unsupported::MissingSystemInput(System::Movement),
-            ))?;
-            return connected::frame(world, selection, self.content, self.rules, frame)
-                .map_err(ProductionFault::Connected);
-        }
         let mut bus = Bus::default();
         for system in ROOM_ORDER
             .iter()
@@ -186,7 +162,6 @@ fn step(
                 .map_err(ProductionFault::Movement)?,
             );
         }
-        System::Hud => return Err(ProductionFault::WrongScope),
         System::Appearance => {
             let (Some(state), Some(content)) = (
                 world.appearance.as_mut(),

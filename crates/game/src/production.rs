@@ -10,7 +10,6 @@ mod animation;
 pub mod audio;
 pub mod blackout;
 mod camera_semantic;
-pub mod connected;
 mod content;
 mod entries;
 pub mod escape_departure;
@@ -138,7 +137,6 @@ pub enum AdmissionFault {
     IntroRooms(intro_rooms::Fault),
     Playback,
     Zebes(zebes::Fault),
-    Connected(connected::Fault),
     WrongScope,
     EmptySelection,
     MissingSystemState(System),
@@ -181,7 +179,6 @@ pub enum Unsupported {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProductionFault {
     RoomLoad(room_loading::LoadFault),
-    Connected(connected::Fault),
     WrongScope,
     Unsupported(Unsupported),
     Movement(player::movement::Unmoved<tilemap::MotionRefusal>),

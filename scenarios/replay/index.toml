@@ -91,12 +91,6 @@ slot = 13
 pieces = [0, 12, 0, 10, 0, 8, 0, 10, 0, 11, 0, 9, 0, 9, 0, 7, 0, 9, 0, 11, 0, 11, 0, 6]
 
 [[fixture]]
-provider = "early-map-inputs"
-repository = "15a04113d80468046849b65703c3ccde8f0cb6f6"
-inputs = { path = "movement-early-map-v1/borrowed.toml", sha256 = "c86d71530c91d248cc3815a9f32489ee29e3b0b75d6906fa60aa44b912f8be76" }
-expected = { path = "movement-early-map-v1/expected.toml", sha256 = "d1d661d7948bd20c66beb1a1d7fc6cab4cb1741824387b2d55f8fb9b9db478f2" }
-
-[[fixture]]
 provider = "native-touchdown-inputs"
 inputs = { path = "movement-touchdown-v1/borrowed.toml", sha256 = "a617e94d7667b092ff9229f07095dc1806ca954479f6c88c29c4e9c91454d098" }
 expected = { path = "movement-touchdown-v1/expected.toml", sha256 = "8b1dfa663038a341182f48a84f6f46ee5ec7f32664bdd92f93b71874b77d9fb1" }
@@ -159,13 +153,6 @@ dependency = "progress.event-reports"
 provider = "pinned-record-executed-fixed-event-setter-visits"
 fields = ["progress.reports.identity", "progress.reports.order", "progress.reports.count"]
 phase = "observed-interval-execution"
-
-[borrowed.connected-ordinary-opportunity]
-readers = ["connected-ordinary-inputs"]
-provider = { packet = "connected-directory", prefix = "authenticated-" }
-dependency = "unselected current ordinary stimuli"
-fields = ["controls", "items", "parity", "energy", "queue occupancy", "the owners active at her stride and her shot's charge", "geometry and current actors", "camera room settings", "time stopped and a boss's lead at the camera's opportunity, their owners and timing unproved"]
-phase = "actual current source opportunity"
 
 [borrowed.native-sender-ingress]
 readers = ["sender-offers"]
@@ -291,20 +278,6 @@ dependency = "Frame and opportunity-time World"
 provider = "selected native opportunity packet and imported movement content"
 fields = ["inputs/frame.bin", "inputs/world.bin", "imported content"]
 phase = "Frame before normal input and World after actor selection"
-
-[borrowed.early-map-opportunity]
-readers = ["early-map-inputs"]
-dependency = "unselected current ordinary and Map producers"
-provider = { packet = "fixture-directory", prefix = "authenticated-" }
-fields = ["locked controls and bindings", "current equipment, liquid, the owners active at her stride, her shot's charge, energy and queue occupancy", "origin terrain and current eligible actor boxes in search order", "Camera room settings", "Map area, room, clock, power and event predicates"]
-phase = "each actual input use from controller through the first Camera carry and second early Map"
-
-[borrowed.early-map-hud-neighbours]
-readers = ["early-map-inputs"]
-dependency = "hud.frame-neighbours"
-provider = "pinned-record-cache"
-fields = ["stock-at-start", "status", "mute", "can-switch", "main-gameplay-countdown"]
-phase = "record N for her stock as the frame begins; record N+1 for the rest"
 
 [borrowed.touchdown-movement-entry]
 readers = ["native-touchdown-inputs"]
@@ -988,74 +961,6 @@ claim = "Independent source/hardware/writer and two-word intervention closure424
 [[case.borrowed]]
 operation = "native-opportunity-frame-world"
 claim = "Native drawing-queue changes are retained. Idempotent zero SPEED_BOOSTER_LEVEL write is independently qualified. Fixed existing typed converters and actual grid guard supply one complete clean production step."
-
-# The connected input manifest authenticates every member and its upstream provenance.
-# The packet bounds cover the fixture; the case horizon may select a reviewed prefix.
-[[case]]
-id = "connected-ordinary/carried-running-camera"
-connected_packet = { directory = "connected-ordinary-v1", sha256 = "df96f1be4f5a8e54802d6b55e8e9c05f9ab3cf37aeed04a27d9d8b6f3efdda4c", row = "chain-any-0003-DFD7", initial_cut = 6, first_end = 10, last_cut = 15 }
-kind = "integrated"
-row = "chain-any-0003-DFD7"
-start = { source = "cache-cut", frame = 6 }
-end = { cut_inclusive = 15 }
-rules = ["samus-movement/MovesAsShePosed", "samus-appearance/ClipPlays", "world-camera/FollowingHer", "world-camera/Remembering", "world-camera/RememberedHeightFraction"]
-profile = "reference"
-responsibilities = ["movement", "appearance", "camera"]
-content = "player-rom-import"
-inputs = "connected-ordinary-inputs"
-checkpoints = true
-limits = ["Movement, Appearance and Camera share one carried production owner; actual-use external geometry, controls, room settings, the owners active at her stride (cinematic, boss, special colour time) and her shot's charge remain borrowed; time stopped and a boss's lead are observed at the camera's opportunity each frame, their owners and timing unproved (world-camera gap C7); her kept action, cannon delay and colour sequences are decoded once at the start, carried and not compared. Health, hardware time, actor lifecycle and played-alone Frame production remain unproved."]
-expectations = { provider = "pinned-record-cache", fields = ["movement.state.complete", "movement.position.x", "movement.position.y", "appearance.step", "appearance.time-left", "appearance.boost-stage", "appearance.laps-left", "appearance.playing", "camera.view.x.pixel", "camera.view.x.fraction", "camera.view.y.pixel", "camera.view.y.fraction", "camera.remembered.x.pixel", "camera.remembered.x.fraction", "camera.remembered.y.pixel", "camera.remembered.y.fraction", "camera.vertical-fraction"], outputs = ["movement.travel.Left", "movement.travel.Right", "movement.travel.Up", "movement.travel.Down"] }
-
-[[case.borrowed]]
-operation = "connected-ordinary-opportunity"
-provider = "authenticated-connected-ordinary-v1"
-claim = "Reviewed same-family inputs; selected movement, playhead, playing Figure, Ahead and Camera are retained production outputs."
-
-[[case]]
-id = "connected-ordinary/run-release-floor-aim"
-connected_packet = { directory = "connected-run-slope-v1", sha256 = "f6440b4daf6ddf75fa62172108d706fa33e8b462c4429358082c100924e70e4d", row = "chain-any-0003-DFD7", initial_cut = 126, first_end = 142, last_cut = 142 }
-kind = "integrated"
-row = "chain-any-0003-DFD7"
-start = { source = "cache-cut", frame = 126 }
-end = { cut_inclusive = 142 }
-rules = ["samus-movement/MovesAsShePosed", "samus-movement/Dash", "samus-movement/AimingAndShooting", "samus-movement/SlopesCarry", "samus-movement/SlopesSlowTheWalk", "samus-movement/FollowingTheGround", "samus-appearance/ClipPlays", "world-camera/FollowingHer", "world-camera/Remembering", "world-camera/RememberedHeightFraction"]
-profile = "reference"
-responsibilities = ["movement", "appearance", "camera"]
-content = "player-rom-import"
-inputs = "connected-ordinary-inputs"
-checkpoints = true
-limits = ["Movement, Appearance and Camera share one carried production owner; actual-use external geometry, controls, room settings, the owners active at her stride (cinematic, boss, special colour time) and her shot's charge remain borrowed; time stopped and a boss's lead are observed at the camera's opportunity each frame, their owners and timing unproved (world-camera gap C7); her kept action, cannon delay and colour sequences are decoded once at the start, carried and not compared. Reached Air/Solid/Floor Surface only; all support checks remain unseated. Control hardware/bindings, equipment, parity/clock, energy/health, liquid, actors, room scripts, camera tuning and sound transport remain borrowed. Health, hardware time, actor lifecycle and played-alone Frame production remain unproved."]
-expectations = { provider = "pinned-record-cache", fields = ["movement.state.complete", "movement.position.x", "movement.position.y", "appearance.step", "appearance.time-left", "appearance.boost-stage", "appearance.laps-left", "appearance.playing", "camera.view.x.pixel", "camera.view.x.fraction", "camera.view.y.pixel", "camera.view.y.fraction", "camera.remembered.x.pixel", "camera.remembered.x.fraction", "camera.remembered.y.pixel", "camera.remembered.y.fraction", "camera.vertical-fraction"], outputs = ["movement.travel.Left", "movement.travel.Right", "movement.travel.Up", "movement.travel.Down"] }
-
-[[case.borrowed]]
-operation = "connected-ordinary-opportunity"
-provider = "authenticated-connected-run-slope-v1"
-claim = "Reviewed same-family inputs; selected movement, playhead, playing Figure, Ahead and Camera are retained production outputs."
-
-[[case]]
-id = "connected-ordinary/early-mini-map"
-kind = "scoped"
-row = "chain-any-0003-DFD7"
-start = { source = "cache-cut", frame = 78 }
-end = { cut_inclusive = 80 }
-rules = ["samus-movement/MovesAsShePosed", "interface-hud/Exploring", "interface-hud/MiniMapWindow", "interface-hud/HerBlink"]
-profile = "reference"
-responsibilities = ["movement", "appearance", "camera", "hud"]
-content = "player-rom-import"
-inputs = "early-map-inputs"
-checkpoints = true
-expectations = { provider = "native-early-map", fields = ["hud.explored", "hud.map-window", "movement.position.x", "movement.position.y", "movement.ordinary-completion", "appearance.ordinary-completion", "camera.ordinary-completion"], outputs = [] }
-limits = ["full early coordinates, exploration and 15 Map cells at both opportunities", "cut 79 compares completed Movement, Appearance and Camera and carries their live state into the second Map opportunity", "cut 80 plays its whole frame, into a later Spinning pose, and compares only the early Map, read at her position after her moves", "at cut 80 her position after her moves equals her position at the frame's end, so that cut does not tell the two apart; cut 79 does, where the early-map-reads-end-position fault fails", "each cut plays the HUD's whole frame and compares only the early Map; the status bar draws borrowed values and is not compared", "physical Frame scheduling, audio queue delivery, VRAM publication and played-alone progress remain unproved"]
-
-[[case.borrowed]]
-operation = "early-map-opportunity"
-provider = "authenticated-movement-early-map-v1"
-claim = "Movement, Appearance, Camera carry and early Map run the selected production owners with independently qualified external stimuli."
-
-[[case.borrowed]]
-operation = "early-map-hud-neighbours"
-claim = "other domains' values, no selected owner's; released controls leave the stock and can-switch unread, and the frame must raise no HUD event"
 
 [[case]]
 id = "sender-offer/native-00"

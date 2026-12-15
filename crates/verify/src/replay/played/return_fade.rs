@@ -219,7 +219,7 @@ fn origin(
         import::world::id,
     )
     .map_err(|_| bad())?;
-    let content = super::connected::Content {
+    let content = super::ordinary::Content {
         movement: movement::Content::load(&sources.rom)?,
         appearance: super::appearance::Content::load(&sources.rom)?,
     };

@@ -26,16 +26,7 @@ decisions = 22
 decisions = 4
 
 ["crates/game/src/production/camera_semantic.rs"]
-decisions = 4
-
-["crates/game/src/production/connected.rs"]
-decisions = 21
-
-["crates/game/src/production/connected/early_map.rs"]
-decisions = 6
-
-["crates/game/src/production/connected/world.rs"]
-decisions = 5
+decisions = 2
 
 ["crates/game/src/production/content.rs"]
 decisions = 6

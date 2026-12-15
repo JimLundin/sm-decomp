@@ -112,11 +112,6 @@ enum Context {
     Camera,
     Appearance(Arc<appearance::Content>),
     Progress,
-    Connected {
-        content: Arc<super::connected::Content>,
-        inputs: Arc<super::connected::Inputs>,
-    },
-    ConnectedObservations(Arc<super::connected::Content>),
     ColourEffects(Arc<data::assets::zebes::Zebes>),
     Explosion(u64),
     Departure,
@@ -139,9 +134,6 @@ pub(crate) enum Actual {
     Camera,
     Appearance(Arc<appearance::Content>),
     Progress,
-    Connected {
-        content: Arc<super::connected::Content>,
-    },
     ColourEffects,
     Explosion(Arc<data::assets::explosion::Station>),
     Departure,
@@ -152,9 +144,6 @@ impl PartialEq for Actual {
         match self {
             Self::Appearance(content) => {
                 matches!(other, Self::Appearance(next) if Arc::ptr_eq(content, next))
-            }
-            Self::Connected { content } => {
-                matches!(other, Self::Connected { content: next } if Arc::ptr_eq(content, next))
             }
             Self::Explosion(content) => {
                 matches!(other, Self::Explosion(next) if Arc::ptr_eq(content, next))
@@ -177,54 +166,6 @@ struct Recipe {
     seed: ProductionSeed,
     content: ProductionContent,
     rules: ProductionRules,
-}
-
-fn ordinary_recipe(
-    case: &Case,
-    wram: &[u8],
-    sources: &Sources,
-    cache: &mut Cache,
-) -> Result<Recipe, Outcome> {
-    let content = Arc::new(super::connected::Content {
-        movement: super::movement::Content::load(&sources.rom)?,
-        appearance: appearance::Content::load(&sources.rom)?,
-    });
-    let inputs = Arc::new(super::connected::Inputs::load(
-        &sources.native,
-        case.connected_packet
-            .as_ref()
-            .ok_or_else(|| data_failure(None, "connected packet declaration"))?,
-        &content,
-    )?);
-    if let Start::CacheCut { frame } = case.start {
-        inputs.aligned(frame, &record(cache, frame)?)?;
-    }
-    let (appearance, playing) = appearance::running_owner(wram, &content.appearance)?;
-    let state = game::production::connected::seed(
-        super::movement::seed(wram)?,
-        appearance,
-        playing,
-        camera::seed(wram, &camera::Content)?,
-    )
-    .map_err(|_| data_failure(None, "connected initial owners"))?;
-    Ok(Recipe {
-        source: Context::Connected {
-            content: content.clone(),
-            inputs,
-        },
-        actual: Actual::Connected {
-            content: content.clone(),
-        },
-        seed: ProductionSeed::Systems(
-            Box::new(state),
-            game::production::connected::selection(false),
-        ),
-        content: ProductionContent::Systems(Box::new(WorldContent {
-            movement: Some(Box::new(content.movement.movement.clone())),
-            appearance: Some(Box::new(content.appearance.appearance.clone())),
-        })),
-        rules: ProductionRules::Systems(Box::default()),
-    })
 }
 
 fn weapons_recipe(
@@ -326,16 +267,6 @@ fn recipe(
     sources: &Sources,
     cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
-    if case.responsibilities
-        == [
-            Responsibility::Movement,
-            Responsibility::Appearance,
-            Responsibility::Camera,
-        ]
-    {
-        return ordinary_recipe(case, wram, sources, cache);
-    }
-
     let (source, actual, seed, content, rules) = match case.responsibilities.as_slice() {
         [Responsibility::Weapons, Responsibility::Contact] => {
             return weapons_recipe(wram, sources, case, cache);
@@ -465,7 +396,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         expected: ExpectedReader::Recorded(Box::new(Expected {
             cache: expected,
             recipe: match recipe {
-                Context::Connected { content, .. } => Context::ConnectedObservations(content),
                 Context::DoorInputs(content, _) => Context::Weapons(content),
                 Context::ShotInputs(content, _) => Context::ShotExpected(
                     content,
@@ -482,8 +412,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 | Context::Progress
                 | Context::ColourEffects(_)
                 | Context::Explosion(_)
-                | Context::Departure
-                | Context::ConnectedObservations(_)) => recipe,
+                | Context::Departure) => recipe,
             },
         })),
         actual: ActualReader::Recorded(actual),
@@ -521,30 +450,11 @@ impl Inputs {
         }
         let prior = preceding(&mut self.cache, cut)?;
         let outputs = match &self.recipe {
-            Context::ConnectedObservations(_)
-            | Context::Weapons(_)
-            | Context::ShotExpected(..)
-            | Context::DoorInputs(..) => {
+            Context::Weapons(_) | Context::ShotExpected(..) | Context::DoorInputs(..) => {
                 return Err(data_failure(
                     Some(cut),
                     "expected reader cannot advance production",
                 ));
-            }
-            Context::Connected { inputs, .. } => {
-                inputs.aligned(
-                    cut.checked_sub(1)
-                        .ok_or_else(|| data_failure(Some(cut), "connected preceding source"))?,
-                    &prior,
-                )?;
-                production.advance(AdvanceInput::Systems(FrameInput {
-                    borrowed: Borrowed {
-                        connected: Some(game::production::connected::FrameInput {
-                            inputs: inputs.current(cut)?,
-                            map: None,
-                        }),
-                        ..Borrowed::default()
-                    },
-                }))
             }
             Context::ShotInputs(content, tape) => {
                 return tape.at(cut)?.advance(&prior.wram, content, production);
@@ -590,10 +500,7 @@ impl Expected {
     pub fn read(&mut self, case: &Case, cut: u64) -> Result<ExpectedCut, Outcome> {
         let current = record(&mut self.cache, cut)?;
         let fields = match &self.recipe {
-            Context::ConnectedObservations(content) => {
-                super::connected::expected(&current.wram, &content.appearance)?
-            }
-            Context::Connected { .. } | Context::DoorInputs(..) | Context::ShotInputs(..) => {
+            Context::DoorInputs(..) | Context::ShotInputs(..) => {
                 return Err(data_failure(
                     Some(cut),
                     "input reader cannot read expectations",
@@ -636,17 +543,6 @@ impl Actual {
     ) -> Result<Vec<Observation>, Outcome> {
         match (self, production.state(), outputs) {
             (
-                Self::Connected { content, .. },
-                OwnedState::Systems { world, .. },
-                ProductionOutputs::Systems(outputs),
-            ) => {
-                let movement = outputs
-                    .movement
-                    .as_ref()
-                    .ok_or_else(|| data_failure(Some(cut), "connected movement output"))?;
-                super::connected::actual(world, &content.appearance, Some(movement))
-            }
-            (
                 Self::Weapons,
                 OwnedState::WeaponsContact(state),
                 ProductionOutputs::WeaponsContact(outputs),
@@ -683,9 +579,6 @@ impl Actual {
 
     pub fn initial(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
         match (self, production.state()) {
-            (Self::Connected { content, .. }, OwnedState::Systems { world, .. }) => {
-                super::connected::actual(world, &content.appearance, None)
-            }
             (Self::Weapons, OwnedState::WeaponsContact(state)) => Ok(weapons::initial(state)),
             (Self::ShotDrawing, OwnedState::WeaponsContact(state)) => {
                 Ok(super::shot_drawing::held(state))

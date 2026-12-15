@@ -11,11 +11,6 @@ native_search = [
     "replay::native_search::tests::native_touch_contract",
 ]
 
-connected = [
-    "replay::connected::tests::connected_common_runner",
-    "replay::connected::tests::connected_marked_contact_and_first_wrap_have_complete_publications",
-]
-
 content = [
     "replay::block_program::native_block_import_runs_to_retirement",
     "replay::authored_rooms::redirection_and_sealing_follow_the_reached_door_cells",
@@ -55,8 +50,6 @@ touchdown = [
     "replay::movement_touchdown::tests::incoherent_figure_refuses_and_restored_owner_plays_on",
 ]
 
-early_map = ["replay::early_map::tests::early_map_restores_between_frames_and_refuses_a_missing_map"]
-
 health_tail = [
     "replay::health_tail::tests::carried_protection_blocks_the_repeated_tail_offer",
     "replay::health_tail::tests::dormant_off_map_operands_leave_gauge_and_map_unchanged",
@@ -79,6 +72,8 @@ played = [
     "replay::played::tests::reviewed_runs_hold",
     "replay::played::tests::airborne_tail_continues_from_observed_checkpoints",
     "replay::played::tests::recorded_tail_gauge_compares_after_a_carried_hit",
+    "replay::played::tests::ordinary_running_carries_contact_and_first_wrap",
+    "replay::played::tests::early_map_reads_after_movement_in_both_consecutive_frames",
     "replay::played::tests::alternate_room_from_seed_plays_through_both_airborne_tail_hits",
     "replay::played::tests::retreat_continues_from_observed_checkpoints",
     "replay::played::return_fade::native_return_darkening",

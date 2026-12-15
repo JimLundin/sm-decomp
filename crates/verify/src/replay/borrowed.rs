@@ -89,20 +89,14 @@ enum Provider {
 #[serde(rename_all = "kebab-case")]
 enum Packet {
     SenderInputs,
-    ConnectedDirectory,
     FixtureInputs,
-    FixtureDirectory,
 }
 
 impl Packet {
     fn selected<'a>(&self, case: &'a Case) -> Option<&'a str> {
         match self {
             Self::SenderInputs => Some(case.sender_packet().ok()?.input_path()),
-            Self::ConnectedDirectory => Some(&case.connected_packet.as_ref()?.directory),
             Self::FixtureInputs => Some(&case.fixture_pair().ok()?.inputs.path),
-            Self::FixtureDirectory => {
-                Some(case.fixture_pair().ok()?.inputs.path.split_once('/')?.0)
-            }
         }
     }
 }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::replay::{appearance, connected, movement};
+use crate::replay::{appearance, movement, ordinary};
 use actors::ceres::ceres_getaway::GetawayState;
 
 #[test]
@@ -7,7 +7,7 @@ use actors::ceres::ceres_getaway::GetawayState;
 fn flyby_restores_both_native_paths_through_the_warning_handoff() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };

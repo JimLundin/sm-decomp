@@ -120,7 +120,7 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
     let seed = rows.record(0).unwrap();
     let controller = super::super::seed_controller(&seed).unwrap();
     let movement = super::super::movement::Content::load(&sources.rom).unwrap();
-    let content = super::super::connected::Content {
+    let content = super::super::ordinary::Content {
         appearance: super::super::appearance::Content::from_rom(&movement.rom).unwrap(),
         movement,
     };

@@ -1,30 +1,5 @@
-use super::played::{CameraFrame, CameraInputs};
-use core::num::Wrapping;
+use super::played::CameraFrame;
 use types::Parts;
-
-pub(super) fn checked_room(
-    camera: camera::Camera,
-    previous: types::Position,
-    input: &CameraInputs,
-) -> Option<camera::Room> {
-    if camera.seen() != previous {
-        return None;
-    }
-    let [width, height] = input.size;
-    let [normal, rising] = input.heights;
-    camera::Room::new(
-        input.screens.clone(),
-        types::Pair {
-            x: usize::from(width),
-            y: usize::from(height),
-        },
-        camera::Heights {
-            while_not_rising: Wrapping(normal),
-            while_rising: Wrapping(rising),
-        },
-    )
-    .ok()
-}
 
 pub(super) fn frame<'a>(
     current: &player::movement::Samus,

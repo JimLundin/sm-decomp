@@ -34,7 +34,6 @@ pub(crate) enum InputReader {
     IntroMissiles(super::intro_missiles::Inputs),
     Discovery(CutTape<game::production::played::discovery::Frame>),
     LandingSite(CutTape<game::production::played::landing_site::Work>),
-    EarlyMap(Box<super::early_map::InputTape>),
     SenderOffer(Vec<sound::Offer>),
     MovementTouchdown(Box<super::movement_touchdown::Inputs>),
     NativeSearch(Box<super::native_search::Inputs>),
@@ -50,7 +49,6 @@ pub(crate) enum ExpectedReader {
     Blackout(Tape<ExpectedCut>),
     Intro(super::played::intro::indexed::Expected),
     RecordedCuts(CutTape<ExpectedCut>),
-    EarlyMap(Box<super::early_map::Expectations>),
     SenderOffer(Vec<Observation>),
     MovementTouchdown(super::movement_touchdown::Expected),
     NativeSearch(super::native_search::Expected),
@@ -70,7 +68,6 @@ pub(crate) enum ActualReader {
     IntroMissiles,
     Discovery,
     LandingSite,
-    EarlyMap { carry_cut: u64 },
     SenderOffer(sound::SoundGroup),
     MovementTouchdown(Option<Box<game::production::movement_touchdown::Outputs>>),
     NativeSearch(Option<Box<player::movement::Outcome>>),
@@ -168,7 +165,6 @@ impl InputReader {
             Self::LandingSite(inputs) => production
                 .advance(AdvanceInput::LandingSite(*inputs.at(cut)?))
                 .map_err(|fault| super::production_failure(cut, fault)),
-            Self::EarlyMap(inputs) => inputs.advance(production, cut),
             Self::IntroRooms(inputs) => inputs.advance(production, cut),
             Self::MovementTouchdown(inputs) => inputs.advance(production, cut),
             Self::SenderOffer(offers) => super::sender_offer::advance(production, offers, cut),
@@ -327,15 +323,6 @@ impl ActualReader {
             (Self::Audio(aliases), InputReader::Audio(_), ProductionOutputs::Audio) => {
                 audio::actual(production, aliases)
             }
-            (
-                Self::EarlyMap { carry_cut },
-                InputReader::EarlyMap(_),
-                ProductionOutputs::Systems(_),
-            ) => super::early_map::actual(
-                production,
-                Some(cut),
-                super::early_map::CarryProjection::from(cut == *carry_cut),
-            ),
             (Self::Movement, InputReader::Movement { .. }, ProductionOutputs::Systems(outputs)) => {
                 let outputs = outputs
                     .movement
@@ -346,7 +333,7 @@ impl ActualReader {
         }
     }
 
-    pub fn held(&self, production: &Production, cut: u64) -> Result<Vec<Observation>, Outcome> {
+    pub fn held(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
         match self {
             Self::Intro => super::played::intro::indexed::initial(production),
             Self::Flashback => super::flashback::actual(
@@ -367,11 +354,6 @@ impl ActualReader {
                 *entry,
             ),
             Self::LandingSite => super::landing_site::actual(production),
-            Self::EarlyMap { carry_cut } => super::early_map::actual(
-                production,
-                None,
-                super::early_map::CarryProjection::from(cut == *carry_cut),
-            ),
             Self::IntroRooms { missiles } => super::intro_rooms::actual(production, *missiles),
             Self::SenderOffer(group) => super::sender_offer::actual(production, *group),
             Self::MovementTouchdown(_) => super::movement_touchdown::initial(production),
@@ -414,7 +396,6 @@ impl ExpectedReader {
             Self::Intro(expected) => expected.read(cut),
             Self::Blackout(tape) => tape.at(cut).cloned(),
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
-            Self::EarlyMap(expected) => expected.read(cut),
             Self::MovementTouchdown(expected) => expected.read(cut),
             Self::SenderOffer(fields) => Ok(ExpectedCut {
                 fields: fields.clone(),

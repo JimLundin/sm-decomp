@@ -145,8 +145,6 @@ pub enum InputProvider {
     FlightFinishedFrames,
     StationFinishedFrames,
     DepartureCuts,
-    EarlyMapInputs,
-    ConnectedOrdinaryInputs,
     NativeSearchInputs,
     NativeTouchdownInputs,
     PrecedingCutMovementInputs,
@@ -173,7 +171,6 @@ pub enum ContentProvider {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ExpectedProvider {
-    NativeEarlyMap,
     NativeCompleteMovementWork,
     NativeTouchdownObservations,
     WitnessedRecordCache,
@@ -240,30 +237,6 @@ pub struct Borrowed {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ConnectedPacket {
-    pub directory: String,
-    pub sha256: String,
-    pub row: String,
-    pub initial_cut: u64,
-    pub first_end: u64,
-    pub last_cut: u64,
-}
-
-impl ConnectedPacket {
-    fn admits(&self, case: &Case) -> bool {
-        pinned_directory(&self.directory, &self.sha256)
-            && self.row == case.row
-            && case.start
-                == (Start::CacheCut {
-                    frame: self.initial_cut,
-                })
-            && self.initial_cut < self.first_end
-            && (self.first_end..=self.last_cut).contains(&case.end.cut_inclusive)
-    }
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub struct FixtureFile {
     pub path: String,
     pub sha256: String,
@@ -298,8 +271,6 @@ impl FixtureFile {
 pub struct FixturePair {
     pub provider: InputProvider,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub repository: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     door_slots: Option<Vec<u8>>,
     pub inputs: FixtureFile,
     pub expected: FixtureFile,
@@ -311,11 +282,6 @@ impl FixturePair {
     }
 
     fn valid(&self) -> bool {
-        let revision_valid = if self.provider == InputProvider::EarlyMapInputs {
-            matches!(self.repository.as_deref(), Some(revision) if valid_hex(revision, 40))
-        } else {
-            self.repository.is_none()
-        };
         let slots_valid = if self.provider == InputProvider::ScopedShotDrawingInputs {
             matches!(self.door_slots(), Some(slots) if super::shot_drawing::valid_slots(slots))
         } else {
@@ -323,7 +289,6 @@ impl FixturePair {
         };
         self.provider.uses_fixture_pair()
             && slots_valid
-            && revision_valid
             && self.inputs.path != self.expected.path
             && self.inputs.sha256 != self.expected.sha256
             && self.inputs.valid()
@@ -348,7 +313,7 @@ impl InputProvider {
     const fn uses_fixture_pair(self) -> bool {
         matches!(
             self,
-            Self::EarlyMapInputs | Self::NativeTouchdownInputs | Self::ScopedShotDrawingInputs
+            Self::NativeTouchdownInputs | Self::ScopedShotDrawingInputs
         )
     }
 }
@@ -368,8 +333,6 @@ pub struct Case<Input = Borrowed> {
     pub inputs: InputProvider,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) intro_join: Option<super::intro_sources::Join>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub connected_packet: Option<ConnectedPacket>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fixture: Option<FixturePair>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -457,7 +420,6 @@ fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
         content,
         inputs,
         intro_join,
-        connected_packet,
         fixture,
         native_packet,
         played_witnesses,
@@ -481,7 +443,6 @@ fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
         content,
         inputs,
         intro_join,
-        connected_packet,
         fixture,
         native_packet,
         played_witnesses,
@@ -624,7 +585,6 @@ fn scope_valid(case: &Case) -> bool {
     owners.len() == case.responsibilities.len()
         && output_cut_valid(case)
         && super::recorded::Witness::valid_for(case)
-        && !matches!(case.connected_packet.as_ref(), Some(packet) if !packet.admits(case))
 }
 
 const fn output_cut_valid(case: &Case) -> bool {
@@ -784,8 +744,6 @@ impl Case {
         if (case.expectations.projection.is_some()
             && case.inputs != InputProvider::NativeSearchInputs)
             || !played_window_valid(case)
-            || (case.connected_packet.is_some()
-                && case.inputs != InputProvider::ConnectedOrdinaryInputs)
             || case.id.0.is_empty()
             || case.row.is_empty()
             || (case.rules.is_empty() && case.inputs != InputProvider::Unavailable)

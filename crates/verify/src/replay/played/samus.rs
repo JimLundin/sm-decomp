@@ -1,6 +1,6 @@
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
-use crate::replay::{appearance, connected, movement};
+use crate::replay::{appearance, movement, ordinary};
 use crate::source::WramWord;
 use player::movement::{Phase, Push, Samus};
 use player::pose::Action;
@@ -80,7 +80,7 @@ pub(crate) fn expected(
     fields.push(appearance::drawn_energy_observation(
         appearance::drawn_energy(wram)?,
     ));
-    fields.push(connected::playing_observation(playing));
+    fields.push(ordinary::playing_observation(playing));
     Ok(fields)
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn actual(state: &player::State, content: &appearance::Content) -> Ve
     fields.push(appearance::drawn_energy_observation(
         state.appearance.drawn_energy,
     ));
-    fields.push(connected::playing_observation(state.figure));
+    fields.push(ordinary::playing_observation(state.figure));
     fields
 }
 
@@ -115,7 +115,7 @@ fn parts(samus: &player::movement::Samus) -> Vec<Observation> {
         run(&samus.run),
         Observation::encoded("movement.vertical", &vertical),
         Observation::encoded("movement.seat", &samus.seat),
-        Observation::encoded("movement.choices", &connected::Choices::from(samus.choices)),
+        Observation::encoded("movement.choices", &ordinary::Choices::from(samus.choices)),
         Observation::encoded("movement.jump-held", &samus.jump_held),
         knockback(samus.knockback),
         Observation::encoded("movement.position", &samus.position),

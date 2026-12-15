@@ -2,14 +2,18 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::enum_map;
 use game::production::hud::TilemapFault;
 use hud::{
-    Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, CountdownInputs,
+    Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, 
     CountdownPlace, CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudPictures, HudState, Icons,
-    Look, MapCellSet, MapPictures, MiniMapPower, MovedBy, Mute, Pair, Picture, Place, Room,
+    Look, MapCellSet, MapPictures, MiniMapPower,  Pair, Picture, Place, Room,
     SelectButton, Selectable, Selection, Shown, StockAtStart, Tile,
 };
+#[cfg(test)]
 use std::path::Path;
+use types::Facing;
+#[cfg(test)]
+use types::WholeEnergy;
+#[cfg(test)]
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
-use types::{Facing, WholeEnergy};
 
 #[derive(Clone)]
 pub struct Content {
@@ -17,6 +21,7 @@ pub struct Content {
     maps: Vec<(data::room::Area, HerMap)>,
 }
 impl Content {
+    #[cfg(test)]
     pub fn load(path: &Path) -> Result<Self, Outcome> {
         Self::from_screens(&super::cartridge::load(path)?.screens)
     }
@@ -164,6 +169,7 @@ const COUNTDOWN_SECONDS: usize = 0x0946;
 const COUNTDOWN_MINUTES: usize = 0x0947;
 const COUNTDOWN_X: usize = 0x0948;
 const COUNTDOWN_Y: usize = 0x094a;
+#[cfg(test)]
 const FINISHED_FRAMES: usize = 0x05b6;
 const SLIDING_AGE: u8 = 96;
 
@@ -237,16 +243,9 @@ pub(crate) fn countdown_start(start: &[u8], end: &[u8]) -> Result<Option<hud::St
     .ok_or_else(|| countdown_unsupported("time past its seconds"))
 }
 
+#[cfg(test)]
 pub(crate) fn finished_frames(start: &[u8]) -> Result<hud::FinishedFrames, Outcome> {
     Ok(hud::FinishedFrames(word(start, FINISHED_FRAMES)?))
-}
-
-pub(crate) fn countdown_inputs(start: &[u8], end: &[u8]) -> Result<CountdownInputs, Outcome> {
-    Ok(CountdownInputs {
-        runs: countdown_runs(start, end)?,
-        start: countdown_start(start, end)?,
-        finished: finished_frames(start)?,
-    })
 }
 
 pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
@@ -309,6 +308,7 @@ pub(crate) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn status(end: &[u8]) -> Result<(WholeEnergy, Supplies), Outcome> {
     let whole = |at: usize| {
         WholeEnergy::new(word(end, at)?).ok_or_else(|| data_failure(None, "HUD energy range"))
@@ -350,36 +350,6 @@ pub(crate) fn map_collected(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(word(wram, 0x0789)? != 0)
 }
 
-pub(crate) fn muted_by(end: &[u8]) -> Result<Option<Mute>, Outcome> {
-    Ok(if time_stopped(end)? {
-        Some(Mute::TimeStopped)
-    } else if word(end, 0x0d32)? != 0xc4f0 {
-        Some(Mute::Grapple)
-    } else {
-        match word(end, 0x0a1e)?.to_le_bytes()[1] {
-            3 => Some(Mute::SpinJump),
-            0x14 => Some(Mute::WallJump),
-            _ => None,
-        }
-    })
-}
-
-pub(crate) fn moved_by(start: &[u8]) -> Result<MovedBy, Outcome> {
-    Ok(match (word(start, 0x0998)?, word(start, 0x0a42)?) {
-        (_, 0xe695) => MovedBy::Player,
-        (_, 0xe6c9) => MovedBy::Demo,
-        (0x20 | 0x21, 0xe713) => MovedBy::Elevator,
-        _ => MovedBy::SomeoneElse,
-    })
-}
-
-pub(crate) fn position(start: &[u8]) -> Result<Pair<u16>, Outcome> {
-    Ok(Pair {
-        x: word(start, 0x0af6)?,
-        y: word(start, 0x0afa)?,
-    })
-}
-
 pub(crate) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
     if matches!(word(start, 0x0a1c)?, 0 | 0x9b) {
         return Ok(Facing::Screen);
@@ -391,6 +361,7 @@ pub(crate) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn countdown_runs(start: &[u8], end: &[u8]) -> Result<CountdownRuns, Outcome> {
     if word(start, 0x0998)? != 8 || word(end, 0x0998)? != 8 {
         return Err(Outcome::Unsupported {
