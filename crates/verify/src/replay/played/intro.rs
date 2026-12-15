@@ -23,9 +23,9 @@ use scenes::intro::{
     Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport as Frame,
     Language, PictureLayout, Rules, TextTiles,
 };
-use std::path::Path;
-use types::Pair;
+use std::{ops::RangeInclusive, path::Path};
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
+use types::{Pair, Px};
 
 pub const OPENING_MASKED: &[&str] = &[
     "VRAM: the intro's tiles, the opening's words, page 1's letters and the eyes (E2)",
@@ -279,10 +279,7 @@ fn not_begun(
     let mut actual = brightness(state.intro.brightness);
     if finished(current) {
         let function = word(&current.wram, source::CINEMATIC_ACTIVE)?;
-        let recorded = STAGES
-            .iter()
-            .find(|(at, _)| *at == function)
-            .map_or(-1, |&(_, stage)| stage_code(stage));
+        let recorded = stage_observation(function);
         expected.push(Observation::quantity("intro.stage", recorded));
         actual.push(Observation::quantity(
             "intro.stage",
@@ -290,6 +287,20 @@ fn not_begun(
         ));
     }
     Ok((expected, actual))
+}
+
+fn script_stage(function: u16) -> Option<IntroStage> {
+    STAGES
+        .iter()
+        .find(|(at, _)| *at == function)
+        .map(|&(_, stage)| stage)
+}
+
+fn stage_observation(function: u16) -> i64 {
+    let Some(stage) = script_stage(function) else {
+        return -1;
+    };
+    stage_code(stage)
 }
 
 pub(super) fn play(
@@ -356,92 +367,121 @@ pub(super) fn play(
         content,
         reading,
     };
-    let (held, stop) = run.through(
+    let (held, stop) = through(
+        run,
         rows,
         rom,
-        seed,
-        start.saturating_add(1)..=end,
-        (part, controller),
+        Playback {
+            seed,
+            cuts: start.saturating_add(1)..=end,
+            controller,
+        },
     )?;
     Ok(report(held, stop))
 }
 
-impl Run {
-    fn through(
-        mut self,
-        rows: &mut Rows<'_>,
-        rom: &Path,
-        seed: FrameRecord,
-        cuts: core::ops::RangeInclusive<u64>,
-        (part, mut controller): (Part, Controller),
-    ) -> Result<(u64, Stop), Outcome> {
-        let mut held = 0;
-        let mut last_pages = if part == Part::LastPages {
-            Some((
-                super::frame::seed(&seed.wram)?,
-                super::start::Carried::last_pages(&seed.wram)?,
-            ))
-        } else {
-            None
-        };
-        let mut previous = seed.clone();
-        let mut began = seed;
-        let end = *cuts.end();
-        for cut in cuts {
-            let current = rows.record(cut)?;
-            if current.video_frame != previous.video_frame.wrapping_add(1) {
-                return Err(data_failure(Some(cut), "played rows join"));
-            }
-            if let Err(outcome) = self.step(controller, &began, &previous, &current, cut) {
-                return Ok((held, Stop::At(super::at(cut, outcome))));
-            }
-            controller = controller.read(current.pad.0, polled(&current));
-            if let Some((frame, carry)) = &mut last_pages {
-                if super::flight::starts(&previous.wram)? {
-                    return Ok((
-                        held,
-                        Stop::At(Outcome::Difference {
-                            cut,
-                            field: "flight.active".into(),
-                        }),
-                    ));
-                }
-                *frame = frame.after_intro_frame(finished(&current));
-                let mut expected = super::frame::expected(&current.wram)?.to_vec();
-                let mut actual = super::frame::actual(*frame).to_vec();
-                if finished(&current) {
-                    expected.push(super::frame::random_observation(super::frame::random(
-                        &current.wram,
-                    )?));
-                    actual.push(super::frame::random_observation(frame.random));
-                }
-                if let Err(outcome) = crate::replay::compared(cut, &expected, &actual) {
-                    return Ok((held, Stop::At(outcome)));
-                }
-                if cut < end
-                    && let Some(journey) =
-                        game::production::played::flight::Journey::after_intro(&self.state, *frame)
-                {
-                    let checkpoint = Departure {
-                        intro: self.state,
-                        frame: *frame,
-                        controller,
-                        carry: *carry,
-                    };
-                    let next = checkpoint.continue_flight(journey, cut)?;
-                    let (more, stop) =
-                        next.through(rows, rom, current, cut.saturating_add(1)..=end, None)?;
-                    return Ok((held.saturating_add(1).saturating_add(more), stop));
-                }
-            }
-            held = held.saturating_add(1);
-            if finished(&current) {
-                began = current.clone();
-            }
-            previous = current;
+struct Playback {
+    seed: FrameRecord,
+    cuts: RangeInclusive<u64>,
+    controller: Controller,
+}
+
+fn through(
+    mut run: Run,
+    rows: &mut Rows<'_>,
+    rom: &Path,
+    Playback {
+        seed,
+        cuts,
+        mut controller,
+    }: Playback,
+) -> Result<(u64, Stop), Outcome> {
+    let part = run.reading.part;
+    let mut held = 0;
+    let mut last_pages = if part == Part::LastPages {
+        Some((
+            super::frame::seed(&seed.wram)?,
+            super::start::Carried::last_pages(&seed.wram)?,
+        ))
+    } else {
+        None
+    };
+    let mut previous = seed.clone();
+    let mut began = seed;
+    let end = *cuts.end();
+    for cut in cuts {
+        let current = rows.record(cut)?;
+        if current.video_frame != previous.video_frame.wrapping_add(1) {
+            return Err(data_failure(Some(cut), "played rows join"));
         }
-        Ok((held, Stop::End))
+        let input = InputCut {
+            controller,
+            began: &began,
+            previous: &previous,
+            current: &current,
+        };
+        if let Err(outcome) = run.step(input, cut) {
+            return Ok((held, Stop::At(super::at(cut, outcome))));
+        }
+        controller = controller.read(current.pad.0, polled(&current));
+        if last_pages.is_some() && super::flight::starts(&previous.wram)? {
+            return Ok((
+                held,
+                Stop::At(Outcome::Difference {
+                    cut,
+                    field: "flight.active".into(),
+                }),
+            ));
+        }
+        let fields = last_pages
+            .as_mut()
+            .map(|(frame, _)| advance_last_pages(frame, &current))
+            .transpose()?;
+        if let Some((expected, actual)) = fields
+            && let Err(outcome) = crate::replay::compared(cut, &expected, &actual)
+        {
+            return Ok((held, Stop::At(outcome)));
+        }
+        if cut < end
+            && let Some((frame, carry)) = last_pages
+            && let Some(journey) =
+                game::production::played::flight::Journey::after_intro(&run.state, frame)
+        {
+            let checkpoint = Departure {
+                intro: run.state,
+                frame,
+                controller,
+                carry,
+            };
+            let next = checkpoint.continue_flight(journey, cut)?;
+            let (more, stop) =
+                next.through(rows, rom, current, cut.saturating_add(1)..=end, None)?;
+            return Ok((held.saturating_add(1).saturating_add(more), stop));
+        }
+        held = held.saturating_add(1);
+        if finished(&current) {
+            began = current.clone();
+        }
+        previous = current;
     }
+    Ok((held, Stop::End))
+}
+
+fn advance_last_pages(
+    frame: &mut game::production::played::frame::State,
+    current: &FrameRecord,
+) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    let complete = finished(current);
+    *frame = frame.after_intro_frame(complete);
+    let mut expected = super::frame::expected(&current.wram)?.to_vec();
+    let mut actual = super::frame::actual(*frame).to_vec();
+    if complete {
+        expected.push(super::frame::random_observation(super::frame::random(
+            &current.wram,
+        )?));
+        actual.push(super::frame::random_observation(frame.random));
+    }
+    Ok((expected, actual))
 }
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -481,16 +521,9 @@ struct Run {
 }
 
 impl Run {
-    fn step(
-        &mut self,
-        controller: Controller,
-        began: &FrameRecord,
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        cut: u64,
-    ) -> Result<(), Outcome> {
+    fn step(&mut self, input: InputCut<'_>, cut: u64) -> Result<(), Outcome> {
         let part = self.reading.part;
-        let frame = frame_input(part, controller, began, previous, current)?;
+        let frame = frame_input(part, input)?;
         let report =
             intro::played(&mut self.state, frame, &self.content, RULES).map_err(|fault| {
                 Outcome::Unsupported {
@@ -498,19 +531,31 @@ impl Run {
                     dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
                 }
             })?;
-        let expected = self.reading.expected(began, current, &self.content)?;
+        let expected = self
+            .reading
+            .expected(input.began, input.current, &self.content)?;
         let (mut actual, outputs) = actual(part, &self.state, report.as_ref());
         actual.extend(outputs);
         crate::replay::compared(cut, &expected.fields, &actual)
     }
 }
 
+#[derive(Clone, Copy)]
+struct InputCut<'a> {
+    controller: Controller,
+    began: &'a FrameRecord,
+    previous: &'a FrameRecord,
+    current: &'a FrameRecord,
+}
+
 fn frame_input(
     part: Part,
-    controller: Controller,
-    began: &FrameRecord,
-    previous: &FrameRecord,
-    current: &FrameRecord,
+    InputCut {
+        controller,
+        began,
+        previous,
+        current,
+    }: InputCut<'_>,
 ) -> Result<FrameEnd, Outcome> {
     if polled(previous) && word(&previous.wram, source::JOYPAD1_LASTKEYS)? != controller.held {
         return Err(data_failure(None, "played pad alignment"));
@@ -566,8 +611,8 @@ fn actual(
         ]);
         if let Some(palette) = &report.colours {
             outputs.extend([
-                published_palette(palette, false),
-                published_palette(palette, true),
+                published_palette(palette, PaletteRows::Main),
+                published_palette(palette, PaletteRows::SpriteSeven),
             ]);
         }
     }
@@ -605,11 +650,15 @@ fn event_observation(events: &[IntroEvent]) -> Observation {
     }
 }
 
-fn published_palette(palette: &Palette, sprite_seven: bool) -> Observation {
-    let (field, range) = if sprite_seven {
-        ("intro.palette-sprite7", 240..256)
-    } else {
-        ("intro.palette", 0..240)
+enum PaletteRows {
+    Main,
+    SpriteSeven,
+}
+
+fn published_palette(palette: &Palette, rows: PaletteRows) -> Observation {
+    let (field, range) = match rows {
+        PaletteRows::Main => ("intro.palette", 0..240),
+        PaletteRows::SpriteSeven => ("intro.palette-sprite7", 240..256),
     };
     Observation {
         field: field.into(),
@@ -625,6 +674,14 @@ fn published_palette(palette: &Palette, sprite_seven: bool) -> Observation {
 
 fn count(report: &Frame, event: IntroEvent) -> i64 {
     i64::try_from(report.events.iter().filter(|&&of| of == event).count()).unwrap_or(i64::MAX)
+}
+
+fn lag_observations(part: Part) -> Vec<Observation> {
+    if part == Part::Flashback {
+        vec![Observation::quantity("intro.frame-finished", 0)]
+    } else {
+        Vec::new()
+    }
 }
 
 fn repeat_times(content: &IntroContent) -> Option<u16> {
@@ -643,12 +700,13 @@ fn repeat_times(content: &IntroContent) -> Option<u16> {
 }
 
 fn caret_shown(state: &IntroState, content: &IntroContent) -> bool {
-    state.caret.is_some_and(|caret| {
-        matches!(
-            content.caret[caret.script.script].showing(caret.script.cursor),
-            Some(Shows::Image(_))
-        )
-    })
+    let Some(caret) = state.caret else {
+        return false;
+    };
+    matches!(
+        content.caret[caret.script.script].showing(caret.script.cursor),
+        Some(Shows::Image(_))
+    )
 }
 
 #[derive(Clone)]
@@ -688,32 +746,10 @@ impl Reading {
         content: &IntroContent,
     ) -> Result<ExpectedCut, Outcome> {
         let (semantics, outputs) = if finished(current) {
-            let prior = self.previous_flashback;
-            let state = self.state(&current.wram)?;
-            let colours = shown(&current.wram)?;
-            let semantics = observations(&View {
-                part: self.part,
-                state: &state,
-                colours: &colours,
-            });
-            let mut outputs = Reported {
-                caret_shown: caret_shown(&state, content),
-                clicks: i64::from(clicks(began, current)?),
-                music: music_requests(began, current)?,
-                returned: returned(began, current)?,
-            }
-            .observations();
-            if self.part == Part::Flashback {
-                outputs.extend(flashback_outputs(prior, &state, &colours, began)?);
-            }
-            (semantics, outputs)
+            self.expected_finished(began, current, content)?
         } else {
             let semantics = brightness(brightness_of(&current.wram)?);
-            let outputs = if self.part == Part::Flashback {
-                vec![Observation::quantity("intro.frame-finished", 0)]
-            } else {
-                Vec::new()
-            };
+            let outputs = lag_observations(self.part);
             (semantics, outputs)
         };
         Ok(ExpectedCut {
@@ -723,6 +759,33 @@ impl Reading {
             semantics,
             replies: 0,
         })
+    }
+
+    fn expected_finished(
+        &mut self,
+        began: &FrameRecord,
+        current: &FrameRecord,
+        content: &IntroContent,
+    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+        let prior = self.previous_flashback;
+        let state = self.state(&current.wram)?;
+        let colours = shown(&current.wram)?;
+        let semantics = observations(&View {
+            part: self.part,
+            state: &state,
+            colours: &colours,
+        });
+        let mut outputs = Reported {
+            caret_shown: caret_shown(&state, content),
+            clicks: i64::from(clicks(began, current)?),
+            music: music_requests(began, current)?,
+            returned: returned(began, current)?,
+        }
+        .observations();
+        if self.part == Part::Flashback {
+            outputs.extend(flashback_outputs(prior, &state, &colours, began)?);
+        }
+        Ok((semantics, outputs))
     }
 
     fn state(&mut self, wram: &[u8]) -> Result<IntroState, Outcome> {
@@ -736,22 +799,14 @@ impl Reading {
 
     fn stage(&self, wram: &[u8]) -> Result<IntroStage, Outcome> {
         let function = word(wram, source::CINEMATIC_ACTIVE)?;
-        let stage = if function == SHOWN {
-            if self.part == Part::Flashback && !self.fight_returned {
-                IntroStage::Fight
-            } else if self.part != Part::LastPages || self.page_five_begun {
-                IntroStage::Text
-            } else {
-                IntroStage::Scene
+        match function {
+            SHOWN if self.part == Part::Flashback && !self.fight_returned => Ok(IntroStage::Fight),
+            SHOWN if self.part != Part::LastPages || self.page_five_begun => Ok(IntroStage::Text),
+            SHOWN => Ok(IntroStage::Scene),
+            function => {
+                script_stage(function).ok_or_else(|| data_failure(None, "played intro stage"))
             }
-        } else {
-            STAGES
-                .iter()
-                .find(|(at, _)| *at == function)
-                .map(|&(_, stage)| stage)
-                .ok_or_else(|| data_failure(None, "played intro stage"))?
-        };
-        Ok(stage)
+        }
     }
 
     fn state_at(&mut self, wram: &[u8], stage: IntroStage) -> Result<IntroState, Outcome> {
@@ -1106,9 +1161,9 @@ fn flashback_outputs(
         Observation::quantity("intro.palette-published", i64::from(publishes)),
     ];
     if publishes {
-        outputs.push(published_palette(colours, false));
+        outputs.push(published_palette(colours, PaletteRows::Main));
         if before != IntoFight || word(&began.wram, BOSS_FLASH_TIMER)? == 0 {
-            outputs.push(published_palette(colours, true));
+            outputs.push(published_palette(colours, PaletteRows::SpriteSeven));
         }
     }
     Ok(outputs)
@@ -1184,25 +1239,32 @@ fn brightness(brightness: ScreenLight) -> Vec<Observation> {
 fn place(name: &str, script: Option<(i64, Cursor)>) -> [Observation; 4] {
     let field =
         |part: &str, value: i64| Observation::quantity(format!("intro.{name}.{part}"), value);
-    let (which, progress) = script.map_or((-1, None), |(which, progress)| (which, Some(progress)));
-    let step = progress.map_or(-1, |progress| match progress.at {
+    let Some((which, progress)) = script else {
+        return [
+            field("script", -1),
+            field("step", -1),
+            field("hold", -1),
+            field("repeat", -1),
+        ];
+    };
+    let step = match progress.at {
         At::Before(StepIndex(0)) => -2,
         At::Before(StepIndex(at)) | At::On(StepIndex(at)) => i64::try_from(at).unwrap_or(i64::MAX),
-    });
+    };
+    let repeat = repeat_observation(progress.counter);
     [
         field("script", which),
         field("step", step),
-        field(
-            "hold",
-            progress.map_or(-1, |progress| i64::from(progress.hold.get())),
-        ),
-        field(
-            "repeat",
-            progress
-                .and_then(|progress| progress.counter)
-                .map_or(-1, |count| i64::from(count.get())),
-        ),
+        field("hold", i64::from(progress.hold.get())),
+        field("repeat", repeat),
     ]
+}
+
+fn repeat_observation(count: Option<Times>) -> i64 {
+    let Some(count) = count else {
+        return -1;
+    };
+    i64::from(count.get())
 }
 
 const fn stage_code(stage: IntroStage) -> i64 {
@@ -1317,6 +1379,13 @@ fn glows_observed(glows: &Glows) -> Observation {
     }
 }
 
+fn position(place: Option<Pair<Px>>) -> [i64; 2] {
+    let Some(place) = place else {
+        return [-1; 2];
+    };
+    [i64::from(place.x.0), i64::from(place.y.0)]
+}
+
 fn observations(view: &View<'_>) -> Vec<Observation> {
     let state = view.state;
     let quantity = Observation::quantity;
@@ -1372,30 +1441,19 @@ fn observations(view: &View<'_>) -> Vec<Observation> {
     } else {
         fields.push(quantity("intro.height", i64::from(state.height)));
     }
-    fields.push(quantity(
-        "intro.baby.y",
-        state.baby.map_or(-1, |baby| i64::from(baby.place.y.0)),
-    ));
+    let [baby_x, baby_y] = position(state.baby.map(|baby| baby.place));
+    fields.push(quantity("intro.baby.y", baby_y));
     if view.part == Part::Delivery {
         fields.extend([
             quantity("intro.pan", i64::from(u16::from(state.pan))),
-            quantity(
-                "intro.baby.x",
-                state.baby.map_or(-1, |baby| i64::from(baby.place.x.0)),
-            ),
+            quantity("intro.baby.x", baby_x),
         ]);
     }
     fields.extend(scripts(state));
-    let caret_at = state.caret.map(|caret| caret.place);
+    let [caret_x, caret_y] = position(state.caret.map(|caret| caret.place));
     fields.extend([
-        quantity(
-            "intro.caret.x",
-            caret_at.map_or(-1, |place| i64::from(place.x.0)),
-        ),
-        quantity(
-            "intro.caret.y",
-            caret_at.map_or(-1, |place| i64::from(place.y.0)),
-        ),
+        quantity("intro.caret.x", caret_x),
+        quantity("intro.caret.y", caret_y),
     ]);
     fields.push(glows_observed(&state.glows));
     fields.push(quantity(
