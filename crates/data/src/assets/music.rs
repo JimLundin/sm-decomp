@@ -61,7 +61,13 @@ pub fn set_at(number: u16) -> Option<MusicSet> {
 
 #[must_use]
 pub fn track_at(set: Option<&MusicSet>, number: u16) -> MusicHeard {
-    if number == 0 || number == 0x80 {
+    let number = if number == 0x80 { 0 } else { number };
+    active_track_at(set, number)
+}
+
+#[must_use]
+pub fn active_track_at(set: Option<&MusicSet>, number: u16) -> MusicHeard {
+    if number == 0 {
         return MusicHeard::Silence;
     }
     let track = SHARED_TRACKS

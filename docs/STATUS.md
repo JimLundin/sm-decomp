@@ -220,8 +220,9 @@ previous snapshot) and the work runs on into the next frame. In a passage this i
 entry also borrows contents progress and readiness from its interrupted work sites. On that
 row the room set and population placement opportunities precede readiness. The passage saves
 its progress so restoring between the opportunities preserves the pending placement.
-`doors/placement-music` compares ordered requests from cuts 179 through 279 and restores after the
-room-set offer. Other rows still use the completion-only contents input. The original's
+`doors/placement-music` compares ordered music changes on cuts 179 through 279 and restores after
+the room-set offer. Vectors check the request delays. Other rows still use the completion-only
+contents input. The original's
 contents work waits on its own uploads, so every NMI through it is a lag NMI, and none says when
 its colours were set; the engine's one load sets them on the load's frame, and the run leaves
 them uncompared until that work has laid them (LEGACY). The colours are

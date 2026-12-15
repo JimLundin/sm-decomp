@@ -1,6 +1,6 @@
 use super::{data_failure, result::Outcome};
 use crate::source::WramWord;
-use data::assets::music::{BEFORE_THE_FIRST_PLACE, SETS, rows, set_at, track_at};
+use data::assets::music::{BEFORE_THE_FIRST_PLACE, SETS, active_track_at, rows, set_at, track_at};
 use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest};
 
 pub(super) const READY_IN_SILENCE: MusicReply = MusicReply {
@@ -101,7 +101,7 @@ pub(super) fn queued_room_changes(
 
 pub(super) fn reply(waiting: bool, wram: &[u8]) -> Result<MusicReply, Outcome> {
     let set = set_at(word(wram, CURRENT_SET)?);
-    let track = track_at(set.as_ref(), word(wram, CURRENT_TRACK)?);
+    let track = active_track_at(set.as_ref(), word(wram, CURRENT_TRACK)?);
     Ok(MusicReply {
         waiting,
         set,
@@ -180,6 +180,17 @@ mod tests {
         assert_eq!(
             super::queued_room_changes(&current, &current).unwrap(),
             Vec::<MusicChange>::new(),
+        );
+    }
+
+    #[test]
+    fn the_active_track_keeps_an_unknown_number() {
+        let mut wram = vec![0_u8; 0x0800];
+        wram[super::CURRENT_TRACK] = 0x80;
+        let reply = super::reply(false, &wram).unwrap();
+        assert_eq!(
+            reply.track,
+            MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("track 0x0080")))
         );
     }
 

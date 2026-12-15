@@ -2505,7 +2505,7 @@ content = "player-rom-import"
 inputs = "played-room-outputs"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = ["passage.music"] }
 checkpoints = true
-limits = ["Admit the room once. Compare ordered music requests from the music-set offer through the room-track offer. Restore with the passage held after the first compared cut.", "Recorded interruption sites supply contents opportunities. The audio reply is borrowed."]
+limits = ["Admit the room once. Compare ordered music changes from the music-set offer through the room-track offer. Restore with the passage held after the first compared cut. Request delays and playback are outside this comparison.", "Recorded interruption sites supply contents opportunities. The audio reply is borrowed."]
 
 [[case.borrowed]]
 operation = "room-contents-timing"
