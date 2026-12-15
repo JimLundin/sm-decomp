@@ -32,21 +32,18 @@ impl Screens {
         };
         let counts = self.counts.after(stepped.finished, stepped.drawn);
         let mode = hand_on(active, stepped.end).unwrap_or(active);
-        let ceres_flight;
-        let next_owner;
-        if mode == ModeKind::FlightToCeres {
-            ceres_flight = Some(crate::production::played::flight::Journey::start(
+        let ceres_flight = if mode == ModeKind::FlightToCeres {
+            Some(crate::production::played::flight::Journey::start(
                 counts.before_room(),
-            ));
-            next_owner = None;
+            ))
         } else {
-            ceres_flight = None;
-            next_owner = if mode == stepped.screen.kind() {
-                None
-            } else {
-                Some(mode)
-            };
-        }
+            None
+        };
+        let next_owner = if mode != stepped.screen.kind() && ceres_flight.is_none() {
+            Some(mode)
+        } else {
+            None
+        };
         let screens = Self {
             next_owner,
             screen: stepped.screen,
