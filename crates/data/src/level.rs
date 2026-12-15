@@ -77,13 +77,15 @@ impl Slope {
 
     #[must_use]
     pub const fn flip(self) -> types::Flip {
-        cell::flip(self.x_flip, self.y_flip)
+        cell::flip((self.x_flip, self.y_flip))
     }
 
     fn cartridge_bts(self) -> Option<u8> {
-        let shape = u8::try_from(self.shape).ok()?;
+        let shape = u8::try_from(self.shape)
+            .ok()
+            .filter(|&shape| shape <= Self::SHAPE)?;
         let flag = |set: bool, bit: u8| if set { bit } else { 0 };
-        (shape <= Self::SHAPE).then_some(
+        Some(
             shape
                 | flag(self.bit5, Self::BIT5)
                 | flag(self.x_flip, Self::X_FLIP)
@@ -96,8 +98,10 @@ impl Slope {
 pub struct Offset(pub i8);
 
 pub(crate) fn door_bts(mark: DoorMark) -> Option<u8> {
-    let place = u8::try_from(mark.door.0).ok()?;
-    (place < DOOR_FLAG).then_some(place | if mark.flag { DOOR_FLAG } else { 0 })
+    let place = u8::try_from(mark.door.0)
+        .ok()
+        .filter(|&place| place < DOOR_FLAG)?;
+    Some(place | if mark.flag { DOOR_FLAG } else { 0 })
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]

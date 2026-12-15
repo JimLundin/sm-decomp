@@ -74,21 +74,7 @@ fn every_block_type_is_its_room_cell_and_back() {
         0x0000_u16, 0x1c05, 0x2fff, 0x5123, 0x6001, 0x8abc, 0x9400, 0xa001, 0xd002, 0xe003,
     ] {
         for bts in [0x00_u8, 0x01, 0x45, 0x7f, 0x80, 0xff] {
-            let block = Block::new(word, bts);
-            let resolved = matches!(block.kind, BlockKind::Slope(_)).then_some(
-                types::room_cell::Mark::Slope(types::room_cell::SlopeMark {
-                    geometry: types::room_cell::TerrainGeometry::Quarters([[false; 2]; 2]),
-                    flag: bts & 32 != 0,
-                }),
-            );
-            let cell = cell::room_cell(block, resolved).unwrap();
-            let slope = if let BlockKind::Slope(slope) = block.kind {
-                Some(slope)
-            } else {
-                None
-            };
-            assert_eq!(cell::word(cell.kind, cell.look), word);
-            assert_eq!(cell::packed_mark(&cell.mark, slope), Some(bts));
+            assert_plain_cell_roundtrip(word, bts);
         }
     }
     for word in [0x3000_u16, 0x4001, 0x7002, 0xb003, 0xc004, 0xf005] {
@@ -109,6 +95,25 @@ fn every_block_type_is_its_room_cell_and_back() {
         assert_eq!(cell::word(cell.kind, cell.look), word);
         assert_eq!(cell::packed_mark(&cell.mark, None), Some(0x45));
     }
+}
+
+fn assert_plain_cell_roundtrip(word: u16, bts: u8) {
+    use types::room_cell::{Mark, SlopeMark, TerrainGeometry};
+    let block = Block::new(word, bts);
+    let (resolved, slope) = if let BlockKind::Slope(slope) = block.kind {
+        (
+            Some(Mark::Slope(SlopeMark {
+                geometry: TerrainGeometry::Quarters([[false; 2]; 2]),
+                flag: bts & 32 != 0,
+            })),
+            Some(slope),
+        )
+    } else {
+        (None, None)
+    };
+    let cell = cell::room_cell(block, resolved).unwrap();
+    assert_eq!(cell::word(cell.kind, cell.look), word);
+    assert_eq!(cell::packed_mark(&cell.mark, slope), Some(bts));
 }
 
 #[test]

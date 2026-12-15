@@ -19,15 +19,7 @@ impl PaletteSet {
     }
 
     pub fn words(&self) -> impl Iterator<Item = ColourWords> {
-        self.0.iter().map(|(row, high_bits)| {
-            let mut words = row.0.map(Colour::bits);
-            for (slot, word) in words.iter_mut().enumerate() {
-                if high_bits & (1 << slot) != 0 {
-                    *word |= HIGH_BIT;
-                }
-            }
-            words
-        })
+        self.0.iter().map(palette_words)
     }
 }
 
@@ -39,23 +31,25 @@ impl From<Vec<RowColours>> for PaletteSet {
 
 impl From<Vec<ColourWords>> for PaletteSet {
     fn from(words: Vec<ColourWords>) -> Self {
-        Self(
-            words
-                .into_iter()
-                .map(|row| {
-                    let mut high_bits = 0;
-                    for (slot, word) in row.iter().enumerate() {
-                        if word & HIGH_BIT != 0 {
-                            high_bits |= 1 << slot;
-                        }
-                    }
-                    let colours =
-                        row.map(|word| Colour::from_channels([word, word >> 5, word >> 10]));
-                    (RowColours(colours), high_bits)
-                })
-                .collect(),
-        )
+        Self(words.into_iter().map(palette_row).collect())
     }
+}
+
+fn palette_words((row, high_bits): &(RowColours, u16)) -> ColourWords {
+    let mut words = row.0.map(Colour::bits);
+    for (slot, word) in words.iter_mut().enumerate() {
+        *word |= ((high_bits >> slot) & 1) << HIGH_BIT.trailing_zeros();
+    }
+    words
+}
+
+fn palette_row(row: ColourWords) -> (RowColours, u16) {
+    let mut high_bits = 0;
+    for (slot, word) in row.iter().enumerate() {
+        high_bits |= u16::from(word & HIGH_BIT != 0) << slot;
+    }
+    let colours = row.map(|word| Colour::from_channels([word, word >> 5, word >> 10]));
+    (RowColours(colours), high_bits)
 }
 
 impl From<PaletteSet> for Vec<ColourWords> {

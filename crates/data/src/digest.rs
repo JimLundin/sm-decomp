@@ -12,10 +12,7 @@ impl Default for Digest {
 impl Hasher for Digest {
     fn write(&mut self, bytes: &[u8]) {
         for chunk in bytes.chunks(8) {
-            let mut word = [0; 8];
-            word.iter_mut()
-                .zip(chunk)
-                .for_each(|(slot, byte)| *slot = *byte);
+            let word = core::array::from_fn(|slot| chunk.get(slot).copied().unwrap_or(0));
             self.0 = (self.0.rotate_left(23) ^ u64::from_le_bytes(word))
                 .wrapping_mul(0x9e37_79b9_7f4a_7c15);
         }
