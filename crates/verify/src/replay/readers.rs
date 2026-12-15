@@ -216,7 +216,7 @@ fn advance_movement(
 fn movement_state_fields(state: &player::movement::Samus) -> Vec<Observation> {
     use types::Parts;
 
-    vec![
+    Vec::from([
         movement::landing_pose(state.pose),
         movement::movement_pose(state.pose),
         movement::jump_part(state.jump_held),
@@ -227,7 +227,7 @@ fn movement_state_fields(state: &player::movement::Samus) -> Vec<Observation> {
             "movement.vertical_speed",
             i64::from(state.vertical.speed.size().0),
         ),
-    ]
+    ])
 }
 
 fn movement_actual(

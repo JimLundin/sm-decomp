@@ -105,10 +105,10 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         ));
     }
 
-    let mut inputs = vec![Work::Open {
+    let mut inputs = Vec::from([Work::Open {
         accepted,
         selected: true,
-    }];
+    }]);
     let mut progress = accepted;
     for cut in window.cuts.clone().skip(1) {
         progress = progress
@@ -416,7 +416,7 @@ fn packed(field: &str, words: impl IntoIterator<Item = u16>) -> Observation {
 fn setup_bytes(registers: &Registers) -> Vec<u8> {
     let [bg1, bg2, bg3, bg4] = registers.tilemaps;
     let [tiles12, tiles34] = registers.tile_bases;
-    vec![
+    Vec::from([
         (u8::from(registers.forced_blank) << 7) | registers.brightness.0,
         registers.objects.0,
         registers.mode.0,
@@ -427,7 +427,7 @@ fn setup_bytes(registers: &Registers) -> Vec<u8> {
         bg4.0,
         tiles12.0,
         tiles34.0,
-    ]
+    ])
 }
 
 pub(super) fn display_mirrors(batch: &NmiBatch, control: VideoControl) -> Vec<u8> {
@@ -517,7 +517,7 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     let phase = match loader.phase() {
         Phase::Pending => Vec::new(),
         Phase::Sprites(t) => canonical::to_bytes(&t),
-        Phase::Ready => vec![1],
+        Phase::Ready => Vec::from([1]),
     };
     let physical = &video.memory.oam;
     let oam = physical
@@ -527,7 +527,7 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         .chain(physical.high)
         .collect();
     let place = run.placement;
-    Ok(vec![
+    Ok(Vec::from([
         Observation::quantity("landing.random", i64::from(run.random)),
         packed(
             "landing.carried",
@@ -572,7 +572,7 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
             "landing.tilemaps",
             shadow.bg2.iter().copied().chain(shadow.bg1.iter().copied()),
         ),
-    ])
+    ]))
 }
 
 struct CapturedArrival<'a> {
@@ -613,7 +613,7 @@ fn observations(
         arrival,
         graphics,
     };
-    let mut observed = vec![expected(
+    let mut observed = Vec::from([expected(
         &capture,
         &vram,
         TransferProgress {
@@ -621,7 +621,7 @@ fn observations(
             stage: TransferStage::Observed,
             cut: first,
         },
-    )?];
+    )?]);
     for cut in cuts.skip(1) {
         let next = accepted
             .checked_add(2)
@@ -713,7 +713,7 @@ fn expected(
             TransferStage::Continued => None,
         },
     };
-    let state = vec![
+    let state = Vec::from([
         Observation::quantity("landing.random", i64::from(word(arrival, 0x05e5)?)),
         packed(
             "landing.carried",
@@ -736,10 +736,10 @@ fn expected(
                 .collect(),
         ),
         values("landing.pipeline", canonical::to_bytes(&transfer)),
-    ];
+    ]);
     Ok(payload(
         state,
-        vec![
+        Vec::from([
             packed("landing.vram", vram.iter().copied()),
             packed("landing.cgram", arrival.cgram.iter().copied()),
             values("landing.oam", arrival.oam.to_vec()),
@@ -759,6 +759,6 @@ fn expected(
                     .into_iter()
                     .chain(tilemap(arrival, 0x4000)?),
             ),
-        ],
+        ]),
     ))
 }

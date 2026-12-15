@@ -36,9 +36,9 @@ fn arrival_ends() -> Vec<u64> {
         .ok()
         .and_then(|end| end.parse().ok())
     else {
-        return vec![222, 3223];
+        return Vec::from([222, 3223]);
     };
-    vec![end]
+    Vec::from([end])
 }
 
 #[test]

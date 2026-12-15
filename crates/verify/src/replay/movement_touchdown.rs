@@ -261,7 +261,8 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     {
         return Err(data_failure(Some(cut), "touchdown live starting premises"));
     }
-    let world = movement::level_world(wram, &content, vec![first.geometry(), second.geometry()])?;
+    let enemies = Vec::from([first.geometry(), second.geometry()]);
+    let world = movement::level_world(wram, &content, enemies)?;
     let inputs = Inputs {
         cut,
         movement: preceding.stimuli(),
@@ -304,6 +305,6 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             source_id: owned_contact.source_id,
         }),
         actual: ActualReader::MovementTouchdown(None),
-        schedule: vec![cut],
+        schedule: Vec::from([cut]),
     })
 }

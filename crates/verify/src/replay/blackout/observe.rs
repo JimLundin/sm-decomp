@@ -248,7 +248,7 @@ pub(in crate::replay) fn actual(
     if let WorkPass::Prepared(p) = &scene.pass {
         drawing.extend(words(p.timer_sprites.iter().map(|p| p.0)));
     }
-    let mut fields = vec![
+    let mut fields = Vec::from([
         field("scene", shape),
         field("room", room),
         field("timer-drawing", drawing),
@@ -259,7 +259,7 @@ pub(in crate::replay) fn actual(
                 .into(),
         ),
         field("requests", requests(out, capacity)),
-    ];
+    ]);
     if entry == super::Entry::Suspended {
         let mut bytes = memory(
             &state.video.memory.vram,
@@ -378,7 +378,7 @@ pub(in crate::replay) fn expected(
             .map_err(|_| data_failure(None, "prepared timer entries"))?));
     }
     let req = if dispatched {
-        let mut r = vec![11];
+        let mut r = Vec::from([11]);
         r.extend(words([
             word(last, 0x5b6)?,
             word(last, 0x9c2)?,
@@ -387,25 +387,25 @@ pub(in crate::replay) fn expected(
         ]));
         r
     } else if station {
-        let mut r = vec![12];
+        let mut r = Vec::from([12]);
         r.extend(audio(last, now, current.index)?);
         r
     } else if flow == 34 && previous_flow == 33 {
-        vec![3, 4, 5]
+        Vec::from([3, 4, 5])
     } else if previous_flow == 8 && flow == 32 {
-        vec![13, 1]
+        Vec::from([13, 1])
     } else if matches!(previous_flow, 32 | 33) {
-        vec![2]
+        Vec::from([2])
     } else {
         Vec::new()
     };
-    let mut fields = vec![
+    let mut fields = Vec::from([
         field("scene", shape),
         field("room", room),
         field("timer-drawing", drawing),
         field("battery", boundary.sram.to_vec()),
         field("requests", req),
-    ];
+    ]);
     if entry == super::Entry::Suspended {
         let mut bytes = memory(
             &boundary.vram,
@@ -429,7 +429,7 @@ pub(in crate::replay) fn expected(
 
 fn audio(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<u8>, Outcome> {
     let music = usize::from(word(last, 0x639)?);
-    let mut r = vec![6];
+    let mut r = Vec::from([6]);
     if super::byte(now, 0x619_usize.saturating_add(music))? != 0
         || word(now, 0x639)? != (word(last, 0x639)?.wrapping_add(2) & 0x0e)
     {

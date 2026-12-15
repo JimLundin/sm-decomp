@@ -49,7 +49,7 @@ pub(super) fn weapon_state(
     weapons: &w1::State,
     (stock, selection, protection): (Stock, Selection, u16),
 ) -> Vec<Observation> {
-    let mut fields = vec![field(
+    let mut fields = Vec::from([field(
         STOCK,
         [
             stock.count,
@@ -57,7 +57,7 @@ pub(super) fn weapon_state(
             u16::from(matches!(selection, Selection::OneShot(_))),
             protection,
         ],
-    )];
+    )]);
     fields.extend(shots(weapons));
     fields
 }
@@ -71,15 +71,15 @@ pub(super) fn shots(weapons: &w1::State) -> [Observation; 3] {
     } = weapons;
     let slots = slots.values().flat_map(parts);
     let exhaust = exhaust.iter().flat_map(|exhaust| match exhaust {
-        w1::ExhaustSlot::Free => vec![0],
-        w1::ExhaustSlot::Puff(puff) => vec![
+        w1::ExhaustSlot::Free => Vec::from([0]),
+        w1::ExhaustSlot::Puff(puff) => Vec::from([
             1,
             puff.position.x,
             puff.position.y,
             index(puff.next_frame.index()),
             puff.remaining_hold.0,
             id(puff.picture.as_ref()),
-        ],
+        ]),
     });
     [
         field(CLOCK, [cooldown.0, count.0]),
@@ -99,7 +99,7 @@ fn parts(shot: &w1::ShotState) -> Vec<u16> {
         Free {
             trail,
             retained_fraction,
-        } => return vec![0, trail.0, retained_fraction.x.0, retained_fraction.y.0],
+        } => return Vec::from([0, trail.0, retained_fraction.x.0, retained_fraction.y.0]),
         Flying { body, consumed } => (body, 1, u16::from(*consumed)),
         Impact { body } => (body, 2, 0),
     };
@@ -109,7 +109,7 @@ fn parts(shot: &w1::ShotState) -> Vec<u16> {
         w1::ShotKind::Missile(w1::MissileLaunch::Pending) => 1,
         w1::ShotKind::Missile(w1::MissileLaunch::Launched) => 2,
     };
-    vec![
+    Vec::from([
         phase,
         body.trail.0,
         body.position.x.fraction().0,
@@ -129,7 +129,7 @@ fn parts(shot: &w1::ShotState) -> Vec<u16> {
         kind,
         consumed,
         u16::from(body.trail_appearance.is_some()),
-    ]
+    ])
 }
 
 pub(super) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
@@ -164,7 +164,7 @@ pub(super) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
         })
         .flatten();
     let contacts = output.map(|out| out.point_contacts).unwrap_or_default();
-    vec![
+    Vec::from([
         field(DEBIT, [debit]),
         field(
             IMPACT,
@@ -189,7 +189,7 @@ pub(super) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
                 .flat_map(actual_oam)
                 .flatten(),
         ),
-    ]
+    ])
 }
 
 pub(super) fn pieces(low: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<[u16; 4]> {
@@ -241,14 +241,14 @@ pub(super) fn expected_events(
         puffs,
         candidates,
     } = events;
-    Ok(vec![
+    Ok(Vec::from([
         field(DEBIT, [debit]),
         field(IMPACT, impact),
         field(PUFFS, puffs),
         field(CANDIDATES, candidates),
         field(WORLD, [0]),
         field(SOUND, [0]),
-    ])
+    ]))
 }
 
 #[derive(Default)]
@@ -285,7 +285,7 @@ fn observe_slot(
 
 #[test]
 fn recorded_flight_and_stock_changes_report_events_even_with_stationary_scene_clocks() {
-    let mut before = vec![0; 0x2000];
+    let mut before = Vec::from_iter(std::iter::repeat_n(0, 0x2000));
     let slot = 2;
     let set = |ram: &mut [u8], address: usize, value: u16| {
         ram[address..address + 2].copy_from_slice(&value.to_le_bytes());

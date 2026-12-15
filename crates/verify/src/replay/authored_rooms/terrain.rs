@@ -314,7 +314,7 @@ fn load(case: &Terrain) -> Result<passage::Room, game::production::played::Fault
         .unwrap()
         .checked_add(1)
         .unwrap();
-    let mut shapes = vec![blank; slots];
+    let mut shapes = Vec::from_iter(std::iter::repeat_n(blank, slots));
     for shape in &case.shapes {
         shapes[usize::from(shape.key)] = match shape.form {
             ShapeForm::Surface { depths, factor } => LevelShape::Surface(Surface {

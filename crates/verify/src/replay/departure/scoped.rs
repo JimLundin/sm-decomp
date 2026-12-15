@@ -9,11 +9,11 @@ const GAME_STATE: usize = 0x0998;
 const LOADING: u16 = 6;
 
 fn observed(random: u16, door: u16, loading: i64) -> Vec<Observation> {
-    vec![
+    Vec::from([
         Observation::quantity("departure.random", i64::from(random)),
         Observation::quantity("departure.entry-door", i64::from(door)),
         Observation::quantity("departure.loading", loading),
-    ]
+    ])
 }
 
 pub(in crate::replay) fn expected(now: &FrameRecord) -> Result<Vec<Observation>, Outcome> {

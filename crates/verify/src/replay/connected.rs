@@ -479,7 +479,7 @@ pub(super) fn expected(
     bytes: &[u8],
     content: &appearance::Content,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = vec![state_observation(&movement::seed(bytes)?)];
+    let mut fields = Vec::from([state_observation(&movement::seed(bytes)?)]);
     fields.extend(movement::expected(bytes, &movement::POSITION)?);
     let (state, playing) = appearance::running_animation(bytes, content)?;
     fields.extend(appearance::initial(state, content));
@@ -502,11 +502,11 @@ pub(super) fn actual(
     ) else {
         return Err(data_failure(None, "connected production owners"));
     };
-    let mut fields = vec![
+    let mut fields = Vec::from([
         state_observation(samus),
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
-    ];
+    ]);
     fields.extend(appearance::actual(appearance, content));
     fields.push(playing_observation(playing));
     fields.extend(camera::initial(camera));

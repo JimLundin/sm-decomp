@@ -7,7 +7,7 @@ fn write(wram: &mut [u8], at: u16, value: u16) {
 
 #[test]
 fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
-    let mut wram = vec![0; 0x2000];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x2000));
     write(&mut wram, ID + 0x22, PAD);
     write(&mut wram, TIMER + 0x22, 29);
     write(&mut wram, X + 0x22, 128);

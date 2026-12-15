@@ -113,7 +113,7 @@ fn parts(samus: &player::movement::Samus) -> Vec<Observation> {
             bounces: vertical.bounces,
         };
     }
-    vec![
+    Vec::from([
         Observation::encoded("movement.pose", &samus.pose),
         run(&samus.run),
         Observation::encoded("movement.vertical", &vertical),
@@ -122,7 +122,7 @@ fn parts(samus: &player::movement::Samus) -> Vec<Observation> {
         Observation::encoded("movement.jump-held", &samus.jump_held),
         knockback(samus.knockback),
         Observation::encoded("movement.position", &samus.position),
-    ]
+    ])
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

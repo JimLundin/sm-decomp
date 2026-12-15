@@ -155,10 +155,10 @@ fn native_palette(
 }
 
 fn state(stage: u16, swings: u16) -> Vec<Observation> {
-    vec![
+    Vec::from([
         Observation::quantity("ridley.retreat.station-stage", i64::from(stage)),
         Observation::quantity("ridley.retreat.tail-active", i64::from(swings)),
-    ]
+    ])
 }
 
 fn wall_fields(doors: &[CeresDoor]) -> [Observation; 2] {

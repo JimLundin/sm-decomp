@@ -65,8 +65,8 @@ fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
         .unwrap();
     let version = Version {
         music: data::assets::music::room_music(0, 0),
-        level: vec![Block::default(); size.blocks()],
-        scrolls: vec![ScrollArea::Blue; screens],
+        level: Vec::from_iter(std::iter::repeat_n(Block::default(), size.blocks())),
+        scrolls: Vec::from_iter(std::iter::repeat_n(ScrollArea::Blue, screens)),
         tileset: template.default.tileset,
         back: world::Back::Level,
         plms: data::plm::PlmPopulation::default(),

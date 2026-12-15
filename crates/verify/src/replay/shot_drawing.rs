@@ -250,7 +250,7 @@ fn field(name: &str, bytes: Vec<u8>) -> Observation {
 }
 
 fn picture(slot: u8, id: &beam::PictureId, [x, y]: [u16; 2]) -> Vec<u8> {
-    let mut bytes = vec![slot];
+    let mut bytes = Vec::from([slot]);
     bytes.extend(x.to_le_bytes());
     bytes.extend(y.to_le_bytes());
     bytes.extend(id.0.as_bytes());
@@ -298,7 +298,7 @@ impl ExpectedCut {
         } else {
             (Vec::new(), Vec::new())
         };
-        Ok(vec![
+        Ok(Vec::from([
             field(
                 "weapons.update-events",
                 self.events
@@ -316,7 +316,7 @@ impl ExpectedCut {
             ),
             field("weapons.flying-pictures", intent),
             field("weapons.oam-insertion", sprite),
-        ])
+        ]))
     }
 }
 

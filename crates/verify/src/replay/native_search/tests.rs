@@ -244,9 +244,9 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
     let mut retained = Some(output.clone());
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     inputs.input.world = game::production::world::MovementWorld::new(
-        tilemap::RoomCells::new(1, vec![air]).unwrap(),
+        tilemap::RoomCells::new(1, Vec::from([air])).unwrap(),
         game::content::loader::exits([]),
-        vec![],
+        Vec::new(),
     )
     .unwrap();
     let failure = inputs.advance(&mut production, case.end.cut_inclusive);

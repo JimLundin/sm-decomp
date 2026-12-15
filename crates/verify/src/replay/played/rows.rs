@@ -23,7 +23,7 @@ impl<'a> Chain<'a> {
             lock,
             root,
             seeds: seeds::Seeds::new(root),
-            reached: vec![(0, row)],
+            reached: Vec::from([(0, row)]),
         })
     }
 

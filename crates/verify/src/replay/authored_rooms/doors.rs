@@ -190,13 +190,13 @@ impl DoorCase {
             .unwrap()
             .checked_add(1)
             .unwrap();
-        source.doors = vec![
+        source.doors = Vec::from_iter(std::iter::repeat_n(
             world::PlacedDoor {
                 exit: world::Door::Nowhere,
-                footprint: Vec::new()
-            };
-            n
-        ];
+                footprint: Vec::new(),
+            },
+            n,
+        ));
         for p in &self.placements {
             let placed = &mut source.doors[p.key];
             placed.exit = p.exit.door();
@@ -336,7 +336,7 @@ impl DoorCase {
         let Some(id) = expected.doorway else {
             assert_eq!(expected.passage, Some(false));
             assert_eq!(start.doors(), &rooms::doors::Doors::Play);
-            return vec![start];
+            return Vec::from([start]);
         };
         let rooms::doors::Doors::Passing(going) = start.doors() else {
             panic!("no passage")
@@ -365,7 +365,7 @@ impl DoorCase {
         start: rooms::doors::Exports,
         step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
     ) -> Vec<rooms::doors::Exports> {
-        let mut cuts = vec![start];
+        let mut cuts = Vec::from([start]);
         let mut built = None;
         let load = |id| super::load_through(rooms, id).unwrap().id;
         let placing = |cut: &rooms::doors::Exports| {
@@ -418,7 +418,7 @@ impl Approach {
         let samus = self.samus(motion);
         let [x, y] = self.radius.map(Wrapping);
         let mut grounded = world.clone();
-        grounded.set_enemies(vec![self.support()]);
+        grounded.set_enemies(Vec::from([self.support()]));
         movement::advance(
             samus,
             movement::PoseChange {

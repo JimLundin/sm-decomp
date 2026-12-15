@@ -133,8 +133,8 @@ pub(super) fn played_state(
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let started = visibility == FightVisibility::InFront && word(record, 0x1b1d) != 0;
     let field = "intro-encounter.started";
-    let mut expected = vec![Observation::quantity(field, i64::from(started))];
-    let mut actual = vec![Observation::quantity(field, i64::from(encounter.is_some()))];
+    let mut expected = Vec::from([Observation::quantity(field, i64::from(started))]);
+    let mut actual = Vec::from([Observation::quantity(field, i64::from(encounter.is_some()))]);
     if started {
         let observed = expected::decode(record, expected::pending_start(record))
             .ok_or_else(|| data_failure(None, "played intro encounter"))?;

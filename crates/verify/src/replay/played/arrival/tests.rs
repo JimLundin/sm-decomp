@@ -1,7 +1,7 @@
 use render::light::{Level, ScreenLight};
 
 fn mirror(value: u8) -> Vec<u8> {
-    let mut wram = vec![0; 0x100];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x100));
     wram[0x51] = value;
     wram
 }

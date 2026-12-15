@@ -237,7 +237,7 @@ pub(super) fn actual(
     };
     let [x_whole, x_fraction] = fixed_words(owned.pose.scroll.x);
     let [y_whole, y_fraction] = fixed_words(owned.pose.scroll.y);
-    let mut fields = vec![
+    let mut fields = Vec::from([
         quantity("stage", phase),
         quantity(
             "light",
@@ -289,7 +289,7 @@ pub(super) fn actual(
         quantity("finished", state.finished),
         quantity("flow", flow_word(state.flow)),
         quantity("destination", destination_word(state.flow.destination())?),
-    ];
+    ]);
     for (which, _, _, field) in PICTURES {
         let at = owned.pictures[which].map(|motion| {
             let [x_whole, x_fraction] = fixed_words(motion.position.x);
@@ -415,14 +415,14 @@ pub(super) fn expected(
     };
     let stage = stage(current, flow)?;
     let raw_light = b(0x0051)?;
-    let mut semantics = vec![quantity(
+    let mut semantics = Vec::from([quantity(
         "light",
         if raw_light & 0x80 != 0 {
             0x80
         } else {
             raw_light & 15
         },
-    )];
+    )]);
     semantics.extend([
         quantity("energy", w(ENERGY)?),
         quantity("maximum", w(ENERGY_CAPACITY)?),
@@ -565,7 +565,7 @@ fn expected_outputs(
     } else {
         0
     };
-    let mut outputs = vec![quantity("request", request)];
+    let mut outputs = Vec::from([quantity("request", request)]);
     if setup {
         outputs.extend([
             bytes(

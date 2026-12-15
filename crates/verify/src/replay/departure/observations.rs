@@ -263,7 +263,7 @@ pub(super) fn native(
     };
     let progress = crate::replay::progress::decode(&record.wram)?;
     let health = crate::replay::health_tail::decode(&record.wram, Some(record.index))?;
-    let fields = vec![
+    let fields = Vec::from([
         words(
             "schedule",
             [phase, w(0x05b6)?, w(0xd914)?, w(0x09c4)?, w(0x09e2)?],
@@ -281,7 +281,7 @@ pub(super) fn native(
                 entrance: Entrance::Carried,
             },
         )?,
-    ];
+    ]);
     let mut outputs = Vec::new();
     let transfer = if receiving {
         let successor = cut
@@ -359,7 +359,7 @@ pub(in crate::replay) fn actual(
         }
     };
     let video = &carry.video;
-    let result = vec![
+    let result = Vec::from([
         words(
             "schedule",
             [phase, finished, destination, maximum, u16::from(japanese)],
@@ -411,7 +411,7 @@ pub(in crate::replay) fn actual(
             landing_site::display_mirrors(&video.batch, carry.landing.control()),
         ),
         channels(video.dma),
-    ];
+    ]);
     Ok(result)
 }
 

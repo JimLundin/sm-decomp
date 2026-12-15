@@ -23,6 +23,6 @@ pub(super) fn passing(wram: &[u8]) -> Result<bool, Outcome> {
 pub(super) fn observation(passing: bool) -> Observation {
     Observation {
         field: "doors.passing".into(),
-        bytes: vec![u8::from(passing)],
+        bytes: Vec::from([u8::from(passing)]),
     }
 }

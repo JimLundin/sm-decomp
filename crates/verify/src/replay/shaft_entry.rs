@@ -176,7 +176,7 @@ fn view_bytes(
         ViewSplit::HudAbove(ScreenLines(lines)) => u8::try_from(lines).unwrap_or(u8::MAX),
         ViewSplit::Unsplit => 0,
     };
-    let mut software = vec![hud.0, room.0, lines, affine];
+    let mut software = Vec::from([hud.0, room.0, lines, affine]);
     software.extend(canonical::to_bytes(transform));
     software
 }
@@ -288,7 +288,7 @@ pub(super) fn fields(
     slopes: &tilemap::SlopeShapes,
 ) -> Result<Vec<Observation>, Outcome> {
     let view = state.view;
-    Ok(vec![
+    Ok(Vec::from([
         part(
             "view",
             view_bytes(
@@ -306,14 +306,14 @@ pub(super) fn fields(
             canonical::to_bytes(&placement(state.placement)),
         ),
         haze_field(state.haze),
-    ])
+    ]))
 }
 
 pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     let state = observed(record)?;
     let view = recorded(record)?;
     let (width, cells) = recorded_cells(record)?;
-    Ok(vec![
+    Ok(Vec::from([
         part(
             "view",
             view_bytes(
@@ -331,7 +331,7 @@ pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
             canonical::to_bytes(&placement(state.placement)),
         ),
         haze_field(state.haze),
-    ])
+    ]))
 }
 
 #[cfg(test)]
@@ -351,12 +351,12 @@ mod tests {
             y_flip: false,
         };
         let state = State {
-            packed_slopes: tilemap::PackedSlopes(vec![tilemap::PackedSlope {
+            packed_slopes: tilemap::PackedSlopes(Vec::from([tilemap::PackedSlope {
                 at: types::Cell { x: 0, y: 0 },
                 shape: ShapeNumber(source.shape),
                 flip: source.flip(),
                 flag: source.bit5,
-            }]),
+            }])),
             ..State::default()
         };
         let mark = slopes.resolve(ShapeNumber(4), source.flip(), true).unwrap();
@@ -365,7 +365,7 @@ mod tests {
             look: types::Look::default(),
             mark: Mark::Slope(mark),
         };
-        let admit = |cell| tilemap::RoomCells::new(1, vec![cell]).unwrap();
+        let admit = |cell| tilemap::RoomCells::new(1, Vec::from([cell])).unwrap();
         assert_eq!(
             live_grid(&state, &admit(original.clone()), &slopes).unwrap(),
             [1, 0, 0, 0x80, 0x64]
