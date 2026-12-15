@@ -41,23 +41,23 @@ fn room_marks_keep_the_saved_boolean_flag() {
             door: DoorPlace(128),
             flag,
         };
-        assert_saved_mark_flag(door, boolean);
+        assert_saved_mark_flag(&door, boolean);
         let slope = SlopeMark {
             geometry: TerrainGeometry::Quarters([[false, true], [true, false]]),
             flag,
         };
-        assert_saved_mark_flag(slope, boolean);
+        assert_saved_mark_flag(&slope, boolean);
     }
 }
 
 fn assert_saved_mark_flag<T: Serialize + DeserializeOwned + Debug + PartialEq>(
-    value: T,
+    value: &T,
     flag: bool,
 ) {
-    let saved = toml::Value::try_from(&value).expect("the mark saves");
+    let saved = toml::Value::try_from(value).expect("the mark saves");
     assert_eq!(saved.get("flag").and_then(toml::Value::as_bool), Some(flag));
     let loaded: T = saved.try_into().expect("the boolean flag loads");
-    assert_eq!(loaded, value);
+    assert_eq!(&loaded, value);
 }
 
 fn loads<T: DeserializeOwned>(text: &str) -> bool {
