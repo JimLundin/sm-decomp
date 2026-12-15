@@ -117,7 +117,7 @@ impl Trace {
 
     fn take(&mut self, cut: Cut) -> Result<Vec<Hit>, Cause> {
         let text = std::fs::read(&self.log).map_err(|error| Cause::Record(error.to_string()))?;
-        let (_, unread) = text.split_at(self.read.min(text.len()));
+        let unread = text.get(self.read..).unwrap_or_default();
         let text = String::from_utf8_lossy(unread).into_owned();
         let (mut lines, consumed) = trace_hits(&text, self.peek, self.rti)?;
         self.read += consumed;
