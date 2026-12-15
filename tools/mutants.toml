@@ -784,8 +784,8 @@ name = "played-flight-label-intent-withheld"
 rule = "screens-flight/LabelIsTyped"
 responsibility = "played"
 file = "crates/verify/src/replay/played/flight.rs"
-before = "let typed = report.as_ref().and_then(|report| report.typed);"
-after = "let typed = None;"
+before = "let observations = (report.typed, played_music(&report.music));"
+after = "let observations = (None, played_music(&report.music));"
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]

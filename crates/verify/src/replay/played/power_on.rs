@@ -114,7 +114,8 @@ pub(super) fn play(
         {
             let continuation = run.flight(journey, &current, cut)?;
             let live = LiveCartridge::new(run.cartridge, run.format)?;
-            let (more, stop) = continuation.through(
+            let (more, stop) = super::flight::through(
+                continuation,
                 rows,
                 rom,
                 current,
