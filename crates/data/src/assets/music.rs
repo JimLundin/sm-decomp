@@ -36,27 +36,28 @@ const ROWS: [(MusicSet, MusicTrack, u16); 8] = [
 
 #[must_use]
 pub fn rows() -> Vec<MusicBankRow> {
-    ROWS.into_iter()
-        .filter_map(|(set, track, place)| {
-            Some(MusicBankRow {
-                set,
-                track,
-                place: MusicPlace::new(place)?,
-            })
+    bank_rows().collect()
+}
+
+fn bank_rows() -> impl Iterator<Item = MusicBankRow> {
+    ROWS.into_iter().filter_map(|(set, track, place)| {
+        Some(MusicBankRow {
+            set,
+            track,
+            place: MusicPlace::new(place)?,
         })
-        .collect()
+    })
 }
 
 #[must_use]
 pub fn set_at(number: u16) -> Option<MusicSet> {
-    (number != 0).then(|| {
-        SETS.iter()
-            .find(|&&(_, at)| u16::from(at) == number)
-            .map_or_else(
-                || MusicSet::new(unnamed("set", number)),
-                |(set, _)| set.clone(),
-            )
-    })
+    if number == 0 {
+        return None;
+    }
+    let Some((set, _)) = SETS.into_iter().find(|(_, at)| u16::from(*at) == number) else {
+        return Some(MusicSet::new(unnamed("set", number)));
+    };
+    Some(set)
 }
 
 #[must_use]
@@ -70,27 +71,28 @@ pub fn active_track_at(set: Option<&MusicSet>, number: u16) -> MusicHeard {
     if number == 0 {
         return MusicHeard::Silence;
     }
-    let track = SHARED_TRACKS
-        .iter()
-        .find(|&&(_, at)| u16::from(at) == number)
-        .map(|(track, _)| track.clone())
-        .or_else(|| {
-            rows()
-                .into_iter()
-                .find(|row| {
-                    Some(&row.set) == set
-                        && BEFORE_THE_FIRST_PLACE.saturating_add(row.place.get()) == number
-                })
-                .map(|row| row.track)
-        })
-        .unwrap_or_else(|| MusicTrack::new(unnamed("track", number)));
-    MusicHeard::Track(track)
+    if let Some((track, _)) = SHARED_TRACKS
+        .into_iter()
+        .find(|(_, at)| u16::from(*at) == number)
+    {
+        return MusicHeard::Track(track);
+    }
+    let bank_row = bank_rows().find(|row| {
+        Some(&row.set) == set && BEFORE_THE_FIRST_PLACE.saturating_add(row.place.get()) == number
+    });
+    MusicHeard::Track(match bank_row {
+        Some(row) => row.track,
+        None => MusicTrack::new(unnamed("track", number)),
+    })
 }
 
 #[must_use]
 pub fn room_music(set: u8, track: u8) -> RoomMusic {
     let set = set_at(u16::from(set));
-    let track = (track != 0).then(|| track_at(set.as_ref(), u16::from(track)));
+    let track = match track {
+        0 => None,
+        number => Some(track_at(set.as_ref(), u16::from(number))),
+    };
     RoomMusic { set, track }
 }
 
