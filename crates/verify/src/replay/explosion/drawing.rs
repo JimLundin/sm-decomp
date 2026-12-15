@@ -216,18 +216,16 @@ fn burst_age(burst: &Burst, track: &BurstTrack) -> Option<i16> {
             Step::Show { hold, .. } => {
                 let frames = u32::from(hold.get());
                 pass = pass.checked_add(frames)?;
-                if index < step.0 {
-                    before = before.checked_add(frames)?;
-                }
+                before = before.checked_add(earlier_frames(index, step.0, frames))?;
             }
             Step::Repeat {
                 from: StepIndex(0),
                 times,
             } => {
-                prior_passes = burst
-                    .cursor
-                    .counter
-                    .map_or(Some(0), |left| times.get().checked_sub(left.get()))?;
+                prior_passes = match burst.cursor.counter {
+                    Some(left) => times.get().checked_sub(left.get())?,
+                    None => 0,
+                };
             }
             Step::End => break,
             Step::Goto(_)
@@ -243,6 +241,10 @@ fn burst_age(burst: &Burst, track: &BurstTrack) -> Option<i16> {
         .checked_add(before)?
         .checked_add(in_show)?;
     i16::try_from(elapsed).ok()
+}
+
+const fn earlier_frames(index: usize, current: usize, frames: u32) -> u32 {
+    if index < current { frames } else { 0 }
 }
 
 fn drawn(
