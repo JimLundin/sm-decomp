@@ -14,8 +14,14 @@ pub struct RoomIntake {
     pub hud: HudPictures,
     pub map: HerMap,
     pub language: Language,
-    pub preparing: bool,
+    pub opening_hud: OpeningHud,
     pub room_of: loader::RoomOf,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpeningHud {
+    Load,
+    Omit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,10 +74,9 @@ impl Content {
                 .map_err(ImportFault::Loader)?,
             rooms: assets.rooms.clone(),
             hud: intake.hud,
-            opening_hud: if intake.preparing {
-                Some(opening(&assets.screens.opening)?)
-            } else {
-                None
+            opening_hud: match intake.opening_hud {
+                OpeningHud::Load => Some(opening(&assets.screens.opening)?),
+                OpeningHud::Omit => None,
             },
             map: intake.map,
             start: arrival::start(

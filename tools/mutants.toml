@@ -454,9 +454,13 @@ name = "played-ceres-doors-read-her-after-moves"
 rule = "boss-ceres-ridley/SheIsNear"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''            self.her_frame(inputs, content, rules, &blocking, (hit, energy))
-                .map(|her| (her, played))'''
-after = '''            let her = self.her_frame(inputs, content, rules, &blocking, (hit, energy))?;
+before = '''            self.her_frame(
+                (inputs, &blocking),
+                samus::content(content, rules),
+                (hit, energy),
+            )
+            .map(|her| (her, played))'''
+after = '''            let her = self.her_frame((inputs, &blocking), samus::content(content, rules), (hit, energy))?;
             let mut moved = self.clone();
             moved.samus.movement.position = her.after_moves();
             let running = station::Running::Play(at_start.as_ref());
@@ -2312,11 +2316,11 @@ name = "appearance-ordinary-body-loses-flicker-phase"
 responsibility = "played"
 rule = "samus-appearance/ProtectionFlicker"
 file = "crates/game/src/production/played/samus_picture.rs"
-before = """            timed_special_colour: timed_special_colour.into(),
+before = """            timed_special_colour,
             finished_frame_parity: parity,
         };
         if !chance.body_drawn() {"""
-after = """            timed_special_colour: timed_special_colour.into(),
+after = """            timed_special_colour,
             finished_frame_parity: match parity { Parity::Even => Parity::Odd, Parity::Odd => Parity::Even },
         };
         if !chance.body_drawn() {"""

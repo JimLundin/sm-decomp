@@ -67,13 +67,11 @@ fn with_pose_content<R>(
         )))?;
     let mut missing = None;
     let mut body = |pose| {
-        content.pose(pose).map_or_else(
-            || {
-                missing = Some(pose);
-                initial.radius
-            },
-            |entry| entry.radius,
-        )
+        let Some(radius) = content.radius(pose) else {
+            missing = Some(pose);
+            return initial.radius;
+        };
+        radius
     };
     let heading = |pose| content.pose(pose).and_then(|entry| entry.cannon_heading);
     let value = operation(&mut body, &heading)?;
@@ -85,8 +83,7 @@ fn with_pose_content<R>(
 
 pub(super) fn advance_scoped<W: types::World>(
     samus: &mut player::movement::Samus,
-    content: &MovementContent,
-    rules: &player::movement::MovementRules,
+    (content, rules): (&MovementContent, &player::movement::MovementRules),
     inputs: &MovementInputs,
     world: &W,
 ) -> Result<Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>>, ProductionFault>
@@ -94,7 +91,7 @@ pub(super) fn advance_scoped<W: types::World>(
     let pose = samus.pose;
     with_pose_content(pose, content, |body, heading| {
         check_elevator(pose, inputs.elevator)?;
-        Ok(step(samus, &inputs.frame(heading), body, world, rules))
+        Ok(step(samus, &inputs.frame(heading), body, (world, rules)))
     })
 }
 
@@ -102,8 +99,7 @@ fn step<W: types::World>(
     samus: &mut player::movement::Samus,
     admitted: &player::movement::MovementFrame<'_>,
     body: &mut dyn FnMut(Pose) -> Radius,
-    world: &W,
-    rules: &player::movement::MovementRules,
+    (world, rules): (&W, &player::movement::MovementRules),
 ) -> Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>> {
     let moves = samus.moves(player::movement::MovementTurn::new(
         admitted, body, world, rules,

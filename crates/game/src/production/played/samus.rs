@@ -80,10 +80,8 @@ pub(super) const fn unplayed(unplayed: Unplayed<tilemap::MotionRefusal>) -> Faul
 impl super::State {
     pub(super) fn her_frame(
         &self,
-        inputs: &Inputs,
-        content: &Content,
-        rules: &Rules,
-        blocking: &[types::Hitbox],
+        (inputs, blocking): (&Inputs, &[types::Hitbox]),
+        content: TurnContent<'_>,
         (hit, energy): (Option<Contact>, types::WholeEnergy),
     ) -> Result<PlayerReport, Fault> {
         let room = &self.passage.room;
@@ -96,7 +94,7 @@ impl super::State {
                     ..frame_inputs(inputs, hit.map(Contact::push), energy)
                 },
                 &world,
-                self::content(content, rules),
+                content,
             )
             .map_err(unplayed)
     }
@@ -104,8 +102,7 @@ impl super::State {
 
 pub fn step_getaway(
     state: &mut player::State,
-    inputs: &Inputs,
-    getaway: GetawayInputs,
+    (inputs, getaway): (&Inputs, GetawayInputs),
     doors: &[actors::ceres::CeresDoor],
     content: TurnContent<'_>,
 ) -> Result<Outcome, Fault> {

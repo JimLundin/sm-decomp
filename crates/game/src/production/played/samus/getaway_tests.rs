@@ -33,19 +33,19 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let rules = tests::rules();
     let turn = turn(&content, &rules);
     let mut ordinary = her.clone();
-    let expected = step_getaway(&mut ordinary, &inputs, NO_PASS, &[], turn).unwrap();
+    let expected = step_getaway(&mut ordinary, (&inputs, NO_PASS), &[], turn).unwrap();
     let arm = GetawayInputs {
         pass: Some(GetawayPass),
         ..NO_PASS
     };
-    let armed = step_getaway(&mut her, &inputs, arm, &[], turn).unwrap();
+    let armed = step_getaway(&mut her, (&inputs, arm), &[], turn).unwrap();
     assert_eq!(armed, expected);
     assert_eq!(her.travelled.travels, armed.travelled);
     assert!(armed.travelled[Direction::Right].0 > ZERO);
     assert!(her.movement.position.x.pixel().0 >= 128);
     assert_eq!(her.movement.getaway, Getaway::Pending);
     let state = her.movement;
-    let start = step_getaway(&mut her, &tests::inputs(button::LEFT), NO_PASS, &[], turn).unwrap();
+    let start = step_getaway(&mut her, (&tests::inputs(button::LEFT), NO_PASS), &[], turn).unwrap();
     assert_eq!(her.movement.position.x, state.position.x);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Right));
     assert_eq!(
@@ -60,7 +60,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
         ..NO_PASS
     };
     ordinary.movement.request_getaway();
-    step_getaway(&mut ordinary, &inputs, adjusted_view, &[], turn).unwrap();
+    step_getaway(&mut ordinary, (&inputs, adjusted_view), &[], turn).unwrap();
     assert_eq!(ordinary.movement.getaway, Getaway::Travelling(Side::Left));
 }
 
@@ -104,7 +104,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     .unwrap();
     let rules = tests::rules();
     let advance = |her: &mut player::State| -> Outcome {
-        step_getaway(her, &inputs, NO_PASS, &[], turn(&content, &rules)).unwrap()
+        step_getaway(her, (&inputs, NO_PASS), &[], turn(&content, &rules)).unwrap()
     };
     let at_arm = crate::production::played::Inputs {
         held: types::Buttons::default(),
@@ -115,7 +115,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
         pass: Some(GetawayPass),
         ..NO_PASS
     };
-    step_getaway(&mut her, &at_arm, cue, &[], turn(&content, &rules)).unwrap();
+    step_getaway(&mut her, (&at_arm, cue), &[], turn(&content, &rules)).unwrap();
     assert_eq!(her.movement.getaway, Getaway::Pending);
 
     let start = advance(&mut her);
@@ -152,8 +152,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     adjusted_rules.movement.push.step = types::px(Wrapping(3));
     step_getaway(
         &mut adjusted,
-        &inputs,
-        NO_PASS,
+        (&inputs, NO_PASS),
         &[],
         turn(&content, &adjusted_rules),
     )
@@ -210,8 +209,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     .unwrap();
     let fault = step_getaway(
         &mut her,
-        &inputs,
-        NO_PASS,
+        (&inputs, NO_PASS),
         &[],
         TurnContent {
             appearance: &appearance,
@@ -220,7 +218,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     );
     assert!(matches!(fault, Err(Fault::Clip(figure)) if figure.pose.action == Action::Recoiling));
     assert_eq!(her, saved);
-    assert!(step_getaway(&mut her, &inputs, NO_PASS, &[], turn(&content, &rules)).is_ok());
+    assert!(step_getaway(&mut her, (&inputs, NO_PASS), &[], turn(&content, &rules)).is_ok());
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
 }
 
@@ -233,7 +231,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let content = tests::content();
     let rules = tests::rules();
     let turn = turn(&content, &rules);
-    step_getaway(&mut her, &inputs, NO_PASS, &[], turn).unwrap();
+    step_getaway(&mut her, (&inputs, NO_PASS), &[], turn).unwrap();
     let x_before = her.movement.position.x;
     let mut at_block = her.clone();
     at_block.movement.position.x = fixed(Wrapping(107), 0x8000);
@@ -242,7 +240,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
         carry: fixed(Wrapping(2), 0x4000),
         ..NO_PASS
     };
-    let outcome = step_getaway(&mut her, &inputs, with_room_carry, &[], turn).unwrap();
+    let outcome = step_getaway(&mut her, (&inputs, with_room_carry), &[], turn).unwrap();
 
     let right = fixed(Wrapping(1), 0x4000);
     assert_eq!(her.movement.position.x, x_before + right);
@@ -262,7 +260,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
         geometry: crate::production::tests::terrain(width, cells),
         ..inputs
     };
-    let output = step_getaway(&mut at_block, &blocked, with_room_carry, &[], turn).unwrap();
+    let output = step_getaway(&mut at_block, (&blocked, with_room_carry), &[], turn).unwrap();
     assert_eq!(at_block.movement.position.x, fixed(Wrapping(107), u16::MAX));
     assert_eq!(at_block.movement.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(output.travelled[Direction::Right].0, ZERO);

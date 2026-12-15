@@ -29,10 +29,8 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     let energy = types::WholeEnergy::new(84).unwrap();
     let her = state
         .her_frame(
-            &frame_inputs,
-            &content,
-            &rules(),
-            &[],
+            (&frame_inputs, &[]),
+            super::content(&content, &rules()),
             (Some(contact), energy),
         )
         .unwrap();
@@ -50,7 +48,11 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
         .played(her.samus, &her, player::movement::JumpButton::Up);
     let energy = types::WholeEnergy::new(99).unwrap();
     let next = state
-        .her_frame(&frame_inputs, &content, &rules(), &[], (None, energy))
+        .her_frame(
+            (&frame_inputs, &[]),
+            super::content(&content, &rules()),
+            (None, energy),
+        )
         .unwrap();
     assert_eq!(next.samus.knockback.time_left, PushFrames::new(3).unwrap());
     assert_eq!(next.samus.pose.action, Action::Recoiling);

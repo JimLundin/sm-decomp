@@ -191,12 +191,11 @@ fn advance(
     content: TurnContent<'_>,
     cut: u64,
 ) -> Result<player::movement::Outcome, Outcome> {
-    played::samus::step_getaway(state, &input.samus, input.getaway, &input.doors, content).map_err(
-        |fault| Outcome::Unsupported {
+    played::samus::step_getaway(state, (&input.samus, input.getaway), &input.doors, content)
+        .map_err(|fault| Outcome::Unsupported {
             cut: Some(cut),
             dependency: format!("scoped getaway {}", crate::replay::failure_text(&fault)),
-        },
-    )
+        })
 }
 
 fn checkpoint_matches(

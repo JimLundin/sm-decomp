@@ -546,8 +546,7 @@ fn level_cells(
         &level,
         width,
         room.area,
-        &content.assets.rooms.reactions,
-        &shapes,
+        (&content.assets.rooms.reactions, &shapes),
     )
     .map_err(|_| data_failure(None, "level cells"))?;
     let doors = room

@@ -54,9 +54,8 @@ pub struct Outputs {
 
 pub(super) fn advance(
     state: &mut State,
-    content: &MovementContent,
+    (content, rules): (&MovementContent, &player::movement::MovementRules),
     audio: &AudioContent,
-    rules: &player::movement::MovementRules,
     input: &Input<'_>,
 ) -> Result<Outputs, ProductionFault> {
     if input.movement.sprite_before_movement != state.figure.sprite {
@@ -66,8 +65,7 @@ pub(super) fn advance(
     }
     let movement = super::movement::advance_scoped(
         &mut state.movement,
-        content,
-        rules,
+        (content, rules),
         &input.movement,
         &input.world.room(),
     )?
