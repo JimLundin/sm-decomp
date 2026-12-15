@@ -387,13 +387,19 @@ fn restore(fields: &Fields, scene: &DiscoveryScene) -> DiscoveryState {
         }),
         Some(other) => panic!("unknown baby phase {other}"),
     };
-    let baby = motion.map(|motion| Hatchling {
-        place: Pair {
-            x: fields.x.map_or(home.x, coord),
-            y: fields.y.map_or(home.y, coord),
-        },
-        motion,
-        pulse: restored_pulse(&scene.baby, fields.baby_age),
+    let baby = motion.map(|motion| {
+        let mut place = home;
+        if let Some(x) = fields.x {
+            place.x = coord(x);
+        }
+        if let Some(y) = fields.y {
+            place.y = coord(y);
+        }
+        Hatchling {
+            place,
+            motion,
+            pulse: restored_pulse(&scene.baby, fields.baby_age),
+        }
     });
     let fragments = fields
         .fragments
@@ -679,7 +685,11 @@ fn picture_at_age(rows: &[(String, u16)], age: u16) -> Option<&str> {
     let mut before = 0_u16;
     rows.iter().find_map(|(name, hold)| {
         before = before.checked_add(*hold).unwrap();
-        (age < before).then_some(name.as_str())
+        if age < before {
+            Some(name.as_str())
+        } else {
+            None
+        }
     })
 }
 

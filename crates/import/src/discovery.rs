@@ -41,6 +41,14 @@ const fn sprite(picture: u16, palette: PaletteRef) -> SpriteRef {
 }
 
 impl Flight {
+    fn check_descent(&self, read: Reader<'_>) -> Result<(), Refused> {
+        if matches!(self.path.last(), Some(step) if step.0 > 0) {
+            Ok(())
+        } else {
+            Err(read.record("discovery droplet descent").refused(Why::Range))
+        }
+    }
+
     fn checked(
         self,
         palette: PaletteRef,
@@ -182,12 +190,7 @@ impl<'a> SceneReader<'a> {
                 drift: self.offset(0xab35_u16.wrapping_add(i.wrapping_mul(4)))?,
                 path: self.path(at, steps)?,
             };
-            if !matches!(flight.path.last(), Some(step) if step.0 > 0) {
-                return Err(self
-                    .read
-                    .record("discovery droplet descent")
-                    .refused(Why::Range));
-            }
+            flight.check_descent(self.read)?;
             check_flight(self.read, home, &flight)?;
             drops.push(flight);
         }

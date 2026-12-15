@@ -62,22 +62,10 @@ impl Native {
     }
 
     fn semantic(&mut self, r: &FrameRecord, offers: &[(u16, u16)]) -> Option<Vec<Observation>> {
-        let completed = word(r, 0x05b6);
         if offers.iter().any(|(id, _)| *id == 0x0323) {
             self.slime = Slime::Shed;
         }
-        let egg = if word(r, 0x1b39) == 0 {
-            Vec::from([0])
-        } else {
-            match word(r, 0x1b59) {
-                0xa8e8 => Vec::from([1]),
-                0x93d9 => {
-                    hatching(completed.wrapping_sub(*self.hatch_start.get_or_insert(completed)))
-                }
-                0xa903 => Vec::from([3]),
-                _ => return None,
-            }
-        };
+        let egg = self.egg(r)?;
         let [baby, pulse] = if word(r, 0x1b37) == 0 {
             [Vec::new(), Vec::new()]
         } else {
@@ -94,6 +82,21 @@ impl Native {
             [egg, baby, pulse, fragments, droplets],
             order,
         ))
+    }
+    fn egg(&mut self, r: &FrameRecord) -> Option<Vec<u8>> {
+        if word(r, 0x1b39) == 0 {
+            return Some(Vec::from([0]));
+        }
+        match word(r, 0x1b59) {
+            0xa8e8 => Some(Vec::from([1])),
+            0x93d9 => {
+                let completed = word(r, 0x05b6);
+                let start = *self.hatch_start.get_or_insert(completed);
+                Some(hatching(completed.wrapping_sub(start)))
+            }
+            0xa903 => Some(Vec::from([3])),
+            _ => None,
+        }
     }
 }
 

@@ -146,8 +146,7 @@ impl Played {
     pub(crate) fn compared(
         &mut self,
         records: NativeCut<'_>,
-        state: Option<&DiscoveryState>,
-        scene: Option<&Discovery>,
+        encounter: (Option<&DiscoveryState>, Option<&Discovery>),
         end: CutEnd,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let NativeCut { previous, current } = records;
@@ -167,6 +166,7 @@ impl Played {
         if matches!(end, CutEnd::Unfinished) {
             return Ok((Vec::new(), Vec::new()));
         }
+        let (state, scene) = encounter;
         let dormant = DiscoveryState::dormant();
         let actual = observations::state(state.unwrap_or(&dormant), scene.map(Discovery::scene))
             .ok_or_else(|| data_failure(None, "played discovery picture position"))?;
