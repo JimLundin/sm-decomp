@@ -9,6 +9,8 @@ use serde::Deserialize;
 
 use crate::Entry;
 
+use crate::flag::RecordedFlag;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Vector {
@@ -29,10 +31,10 @@ enum Route {
 #[serde(deny_unknown_fields)]
 struct Input {
     route: Route,
-    work: bool,
-    overlay_turn: bool,
+    work: RecordedFlag,
+    overlay_turn: RecordedFlag,
     #[serde(default)]
-    locked: bool,
+    locked: RecordedFlag,
     #[serde(rename = "publishes")]
     _publishes: Option<bool>,
     timer: Option<String>,
@@ -50,8 +52,8 @@ struct Input {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct After {
-    dust_visit: bool,
-    prepare: bool,
+    dust_visit: RecordedFlag,
+    prepare: RecordedFlag,
     order: Option<Vec<String>>,
 }
 
@@ -62,15 +64,15 @@ const fn sprite<T, H>(order: ShaftPictureOrder, draw: T) -> ShaftContribution<T,
 impl Input {
     fn opportunity(&self) -> ShaftPictureOpportunity {
         let route = match self.route {
-            Route::Play => ShaftRoute::Play(self.work.into()),
+            Route::Play => ShaftRoute::Play(bool::from(self.work).into()),
             Route::Passage => ShaftRoute::Passage,
         };
-        let elevator = if self.locked {
+        let elevator = if bool::from(self.locked) {
             ElevatorAtStart::Locked
         } else {
             ElevatorAtStart::Unlocked
         };
-        ShaftPictureOpportunity::for_turn(route, self.overlay_turn.into(), elevator)
+        ShaftPictureOpportunity::for_turn(route, bool::from(self.overlay_turn).into(), elevator)
     }
 
     fn contributions(&self) -> impl Iterator<Item = ShaftContribution<&str>> {
@@ -128,10 +130,15 @@ impl Vector {
             ShaftPictureOpportunity::Prepare(preparation) => preparation.dust_visit(),
         };
         let picture = opportunity.compose(self.input.contributions());
-        assert_eq!(dust_visit, self.after.dust_visit, "{} dust_visit", self.id);
+        assert_eq!(
+            dust_visit,
+            bool::from(self.after.dust_visit),
+            "{} dust_visit",
+            self.id
+        );
         assert_eq!(
             matches!(picture, ShaftPicture::Prepare(_)),
-            self.after.prepare,
+            bool::from(self.after.prepare),
             "{} prepare",
             self.id
         );

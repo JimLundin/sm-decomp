@@ -13,7 +13,7 @@ use actors::effect::{
 use enum_map::enum_map;
 use serde::Deserialize;
 
-use crate::{Entry, Source};
+use crate::{Entry, Source, flag::RecordedFlag};
 
 type Picture = (u16, i16, i16);
 
@@ -29,7 +29,7 @@ pub struct Vector {
     vents: Vec<Vent>,
     overlay_actor: Option<OverlayActor>,
     #[serde(default)]
-    refresh: bool,
+    refresh: RecordedFlag,
     lifetime_view: Option<[u16; 2]>,
     draw_view: Option<[u16; 2]>,
     effect_shake: Option<[i16; 2]>,
@@ -73,7 +73,7 @@ impl From<Clock> for ActorClock {
 #[serde(deny_unknown_fields)]
 struct Vent {
     position: usize,
-    ran: bool,
+    ran: RecordedFlag,
     figure: Option<u16>,
     mount: Option<[u16; 2]>,
     offset: Option<[i16; 2]>,
@@ -95,7 +95,7 @@ impl Vent {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OverlayActor {
-    ran: bool,
+    ran: RecordedFlag,
     figure: u16,
     centre: [u16; 2],
     radius: u16,
@@ -144,12 +144,10 @@ struct SavedEffect {
 impl SavedEffect {
     fn effect(self) -> ActiveEffect {
         assert_eq!(self.frame.is_some(), self.remaining.is_some());
-        let phase = self
-            .frame
-            .zip(self.remaining)
-            .map_or(EffectPhase::Waiting, |(frame, remaining)| {
-                EffectPhase::Showing { frame, remaining }
-            });
+        let phase = match (self.frame, self.remaining) {
+            (Some(frame), Some(remaining)) => EffectPhase::Showing { frame, remaining },
+            _ => EffectPhase::Waiting,
+        };
         ActiveEffect {
             burst: Arrival {
                 kind: self.kind,
@@ -207,17 +205,17 @@ fn frames(clip: &[(u16, num::NonZeroU16)]) -> Vec<ClipFrame> {
         .collect()
 }
 
-fn clip(frames: &[ClipFrame]) -> EffectClip<'_> {
-    frames.split_first().map_or(
-        EffectClip {
+const fn clip(frames: &[ClipFrame]) -> EffectClip<'_> {
+    let Some((&first, rest)) = frames.split_first() else {
+        return EffectClip {
             first: ClipFrame {
                 figure: FigureId(u16::MAX),
                 duration: num::NonZeroU16::MIN,
             },
             rest: &[],
-        },
-        |(&first, rest)| EffectClip { first, rest },
-    )
+        };
+    };
+    EffectClip { first, rest }
 }
 
 const fn point([x, y]: [u16; 2]) -> RoomPoint {
@@ -235,24 +233,22 @@ const fn picture(request: FigureRequest) -> Picture {
 impl Vector {
     fn actor_turn(
         &self,
-        ran: bool,
+        ran: RecordedFlag,
         shown: Option<(ShaftActor, FigureId)>,
     ) -> (ActorClock, Option<FigureRequest>) {
-        let participation = if ran {
+        let participation = if bool::from(ran) {
             Participation::Ran
         } else {
             Participation::Skipped
         };
-        let mut clock = self
-            .actor
-            .map_or_else(ActorClock::default, ActorClock::from);
+        let mut clock = self.actor.map(ActorClock::from).unwrap_or_default();
         clock.advance(participation);
         let view = PreScrollView(point(self.lifetime_view.unwrap_or_default()));
         let visit = ActorDrawVisit::schedule(participation, shown, view);
         let request = visit
             .zip(self.draw_view)
             .and_then(|(visit, view)| visit.draw(&mut clock, DrawView(point(view))));
-        if self.refresh {
+        if bool::from(self.refresh) {
             clock.refresh(participation);
         }
         (clock, request)
@@ -273,9 +269,7 @@ fn actor_requests(vector: &Vector) -> Vec<FigureRequest> {
         .map(|vent| vector.actor_turn(vent.ran, vent.shown()));
     let mut turns = overlay.chain(vents).peekable();
     if let Some(expected) = vector.after.actor {
-        let actual = turns
-            .peek()
-            .map_or_else(ActorClock::default, |(clock, _)| *clock);
+        let actual = turns.peek().map(|(clock, _)| *clock).unwrap_or_default();
         assert_eq!(actual, expected.into(), "{} actor", vector.id);
     }
     turns.filter_map(|(_, request)| request).collect()
@@ -353,12 +347,7 @@ fn overlay_visit_survives_scrolling_without_rechecking_the_picture_window() {
 
 pub fn run(vector: &Vector) {
     assert!(matches!(vector.source, Source::Constructed));
-    assert!(
-        vector
-            .observation
-            .as_ref()
-            .is_none_or(|note| !note.is_empty())
-    );
+    assert!(!matches!(vector.observation.as_deref(), Some("")));
     let smoke = frames(&vector.clips.smoke);
     let small = frames(&vector.clips.small_explosion);
     let clips: EffectClips<'_> = enum_map! {

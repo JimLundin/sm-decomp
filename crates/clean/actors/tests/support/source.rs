@@ -16,9 +16,9 @@ impl TryFrom<String> for Source {
             "constructed" => Ok(Self::Constructed),
             "recorded" => Ok(Self::Recorded),
             "oracle" => Ok(Self::Oracle),
-            _ if text.split_once(':').is_some_and(|(route, cut)| {
+            _ if matches!(text.split_once(':'), Some((route, cut)) if
                 (route.starts_with("chain-") || route == "rS1") && cut.parse::<u32>().is_ok()
-            }) =>
+            ) =>
             {
                 Ok(Self::Recorded)
             }

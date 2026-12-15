@@ -29,6 +29,8 @@ const BABY_BASE: u16 = 0x300;
 const DOOR_BASE: u16 = 0x400;
 const PLACE: u16 = 0x40;
 
+use crate::flag::RecordedFlag;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PopulationVector {
@@ -36,7 +38,7 @@ pub struct PopulationVector {
     pub source: Source,
     pub entries: Vec<String>,
     stage: StageName,
-    beaten: bool,
+    beaten: RecordedFlag,
     random: u16,
     population: Vec<EntryRow>,
     after: After,
@@ -175,7 +177,7 @@ struct After {
     draws: Option<u16>,
     reply: Option<Vec<ReplyRow>>,
     #[serde(default)]
-    unsupported: bool,
+    unsupported: RecordedFlag,
     held: Vec<ActorName>,
 }
 
@@ -229,8 +231,8 @@ fn placed_row(actor: &PlacedActor) -> PlacedRow {
                 upload: None,
             }
         }
-        PlacedActor::Vent(vent) => vent_row(*vent, false),
-        PlacedActor::MountedVent(mounted) => vent_row(mounted.vent, true),
+        PlacedActor::Vent(vent) => vent_row(*vent, RecordedFlag::Clear),
+        PlacedActor::MountedVent(mounted) => vent_row(mounted.vent, RecordedFlag::Set),
         PlacedActor::Overlay(overlay) => PlacedRow {
             actor: "Overlay".to_owned(),
             facing: None,
@@ -250,7 +252,7 @@ fn placed_row(actor: &PlacedActor) -> PlacedRow {
     }
 }
 
-fn vent_row(vent: actors::ceres::Vent, mounted: bool) -> PlacedRow {
+fn vent_row(vent: actors::ceres::Vent, mounted: RecordedFlag) -> PlacedRow {
     let wait = if let actors::ceres::VentPhase::Placed(wait) = vent.phase {
         Some(u16::from(wait.get()))
     } else {
@@ -261,7 +263,7 @@ fn vent_row(vent: actors::ceres::Vent, mounted: bool) -> PlacedRow {
         facing: Some(format!("{:?}", vent.facing)),
         phase: name_of(&format!("{:?}", vent.phase)),
         wait,
-        mounted: Some(mounted),
+        mounted: Some(mounted.is_set()),
         upload: None,
     }
 }
@@ -299,7 +301,7 @@ impl PopulationVector {
                 .collect(),
             station: StationProgress {
                 stage: self.stage.stage(),
-                ridley: self.beaten.into(),
+                ridley: self.beaten.is_set().into(),
             },
             random: RandomNumber(self.random),
         };
@@ -313,17 +315,12 @@ impl PopulationVector {
         };
         let mut failures = Vec::new();
         let mut differ = |what: &str, expected: String, found: String| {
-            if expected != found {
-                failures.push(format!(
-                    "{}: {what}: expected {expected}, found {found}",
-                    self.id
-                ));
-            }
+            failures.extend(difference(&self.id, what, &expected, &found));
         };
         let after = &self.after;
         differ(
             "unsupported",
-            format!("{}", after.unsupported),
+            format!("{}", after.unsupported.is_set()),
             format!("{unsupported}"),
         );
         differ(
@@ -352,4 +349,11 @@ impl PopulationVector {
         }
         failures
     }
+}
+
+fn difference(id: &str, what: &str, expected: &str, found: &str) -> Option<String> {
+    if expected == found {
+        return None;
+    }
+    Some(format!("{id}: {what}: expected {expected}, found {found}"))
 }

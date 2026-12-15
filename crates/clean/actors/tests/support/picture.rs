@@ -20,6 +20,8 @@ use types::{Pair, Px, Side};
 use super::population::{CERES_OWNERS, OwnerName};
 use super::source::Source;
 
+use crate::flag::RecordedFlag;
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum PieceRow {
@@ -130,8 +132,8 @@ struct PartsRow {
 #[serde(deny_unknown_fields)]
 struct DoorRow {
     position: [u16; 2],
-    before: bool,
-    after: bool,
+    before: RecordedFlag,
+    after: RecordedFlag,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -144,7 +146,7 @@ enum OpportunityName {
 #[serde(deny_unknown_fields)]
 struct OrderRow {
     opportunity: OpportunityName,
-    baby: bool,
+    baby: RecordedFlag,
 }
 
 #[derive(Deserialize)]
@@ -415,7 +417,7 @@ impl PictureVector {
                     OpportunityName::Before => RoomLayerOrder::Before,
                     OpportunityName::After => RoomLayerOrder::After,
                 },
-                baby: order.baby.into(),
+                baby: order.baby.is_set().into(),
             },
             body: self.body.as_ref().map(|body| Drawn {
                 look: ridley_look(body.look),
@@ -428,14 +430,13 @@ impl PictureVector {
         }
     }
 
-    fn door(&self, after_its_turn: bool) -> Option<Pair<Px>> {
+    fn door(&self, when: RoomLayerOrder) -> Option<Pair<Px>> {
         let door = self.door.as_ref()?;
-        let drawn = if after_its_turn {
-            door.after
-        } else {
-            door.before
+        let drawn = match when {
+            RoomLayerOrder::Before => door.before,
+            RoomLayerOrder::After => door.after,
         };
-        if drawn {
+        if drawn.is_set() {
             Some(point(door.position))
         } else {
             None
@@ -447,7 +448,7 @@ impl PictureVector {
         let view = point(self.view);
         let mut room_before = RoomAsDrawn {
             view,
-            door: self.door(false),
+            door: self.door(RoomLayerOrder::Before),
             shaking: self.shaking,
         };
         if let Some(before) = self.view_before {
@@ -467,7 +468,7 @@ impl PictureVector {
             art,
             RoomAsDrawn {
                 view,
-                door: self.door(true),
+                door: self.door(RoomLayerOrder::After),
                 shaking: self.shaking,
             },
         );

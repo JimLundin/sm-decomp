@@ -14,6 +14,8 @@ use types::{Facing, Hit, Pair, PushFrames, Px, Side, VerticalSpeed};
 
 use super::source::Source;
 
+use crate::flag::RecordedFlag;
+
 #[test]
 fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     let rules = Rules::default();
@@ -130,7 +132,7 @@ impl OverlayPhaseRow {
 #[serde(deny_unknown_fields)]
 struct OverlayInput {
     #[serde(default)]
-    place: bool,
+    place: RecordedFlag,
     anchor: [u16; 2],
     stage: Option<Stage>,
     count: Option<u16>,
@@ -160,17 +162,17 @@ enum DoorColoursRow {
 #[serde(deny_unknown_fields)]
 struct OverlayOutput {
     #[serde(default)]
-    upload: bool,
+    upload: RecordedFlag,
     door_colours: Option<DoorColoursRow>,
     #[serde(default)]
-    figure: bool,
+    figure: RecordedFlag,
     beacon: Option<u16>,
     platform: Option<PlatformRow>,
     particle: Option<ParticleRow>,
     centre: Option<[u16; 2]>,
     sound_limit: Option<u8>,
     #[serde(default)]
-    start_rotation: bool,
+    start_rotation: RecordedFlag,
 }
 
 impl OverlayVector {
@@ -180,7 +182,7 @@ impl OverlayVector {
 
     pub fn check(&self) {
         let anchor = point(self.input.anchor);
-        let (overlay, actual) = if self.input.place {
+        let (overlay, actual) = if self.input.place.is_set() {
             self.place(anchor)
         } else {
             self.turn(anchor)
@@ -205,7 +207,7 @@ impl OverlayVector {
         (
             placed.overlay,
             OverlayOutput {
-                upload: true,
+                upload: RecordedFlag::Set,
                 door_colours: Some(match placed.door_colours.colours {
                     ColourSet::Calm => DoorColoursRow::Calm,
                     ColourSet::Escape => DoorColoursRow::Escape,
@@ -240,7 +242,7 @@ impl OverlayVector {
         (
             overlay,
             OverlayOutput {
-                figure: turn.figure.is_some(),
+                figure: turn.figure.is_some().into(),
                 beacon: turn
                     .lights
                     .and_then(|lights| lights.beacon)
@@ -258,7 +260,7 @@ impl OverlayVector {
                 }),
                 centre: turn.burst.map(|burst| coordinates(burst.centre)),
                 sound_limit: turn.burst.map(|burst| burst.sound_limit),
-                start_rotation: turn.start_rotation.is_some(),
+                start_rotation: turn.start_rotation.is_some().into(),
                 ..OverlayOutput::default()
             },
         )
@@ -273,7 +275,7 @@ pub struct RotationVector {
     pub entries: Vec<String>,
     track: Vec<TiltRow>,
     #[serde(default)]
-    start: bool,
+    start: RecordedFlag,
     before: RotationRow,
     after: RotationRow,
 }
@@ -289,9 +291,9 @@ struct TiltRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RotationRow {
-    active: bool,
+    active: RecordedFlag,
     next: usize,
-    forward: bool,
+    forward: RecordedFlag,
     hold: u16,
     matrix: [i16; 4],
 }
@@ -299,9 +301,9 @@ struct RotationRow {
 impl RotationRow {
     fn state(&self) -> ShaftRotation {
         ShaftRotation {
-            mode: self.active.into(),
+            mode: self.active.is_set().into(),
             next: self.next,
-            direction: if self.forward {
+            direction: if self.forward.is_set() {
                 TiltDirection::Forward
             } else {
                 TiltDirection::Backward
@@ -330,7 +332,12 @@ impl RotationVector {
         let saved = self.before.state();
         let mut state = restore(&saved);
         assert_eq!(state, saved);
-        let view = turn_shaft_rotation(&mut state, self.start.then_some(StartShaftRotation), track);
+        let start = if self.start.is_set() {
+            Some(StartShaftRotation)
+        } else {
+            None
+        };
+        let view = turn_shaft_rotation(&mut state, start, track);
         let expected = self.after.state();
         assert_eq!(state, expected, "{}: shaft rotation", self.id);
         assert_eq!(view, expected.view, "{}: published view", self.id);
@@ -350,8 +357,8 @@ pub struct ReachVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReachInput {
-    active: bool,
-    ordinary_play: bool,
+    active: RecordedFlag,
+    ordinary_play: RecordedFlag,
     whole_centre: [u16; 2],
     speed: i32,
     facing: Facing,
@@ -415,10 +422,12 @@ impl ReachVector {
                 EarlierPoseRow::StandingRight => EarlierShaftPose::Standing(Side::Right),
             },
         };
-        let actual = elevator_reached(
-            self.input.active.into(),
-            self.input.ordinary_play.then_some(placement),
-        );
+        let placement = if self.input.ordinary_play.is_set() {
+            Some(placement)
+        } else {
+            None
+        };
+        let actual = elevator_reached(self.input.active.is_set().into(), placement);
         assert_eq!(
             actual,
             self.arrival.as_ref().map(ArrivalRow::lock),
@@ -442,7 +451,7 @@ pub struct ProjectionVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProjectionInput {
-    ran: bool,
+    ran: RecordedFlag,
     anchor: [u16; 2],
     pivot: [u16; 2],
     diagonal: i16,
@@ -467,9 +476,13 @@ impl ProjectionVector {
             pivot: point(pivot),
             matrix: [diagonal, cross, cross.wrapping_neg(), diagonal],
         };
-        let camera = if ran { anchor } else { point([1000, 1000]) };
+        let camera = if ran.is_set() {
+            anchor
+        } else {
+            point([1000, 1000])
+        };
         let participation = vent.run((camera, view), None, &Rules::default());
-        let expected = if ran {
+        let expected = if ran.is_set() {
             MountedVentParticipation::Ran { touch: None }
         } else {
             MountedVentParticipation::Skipped
@@ -483,7 +496,7 @@ impl ProjectionVector {
                 vent.vent.phase,
                 actors::ceres::VentPhase::AwaitingFirstPuff(_)
             ),
-            ran
+            ran.is_set()
         );
     }
 }
@@ -501,7 +514,7 @@ pub struct MountedVentVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MountedVentInput {
-    offered: bool,
+    offered: RecordedFlag,
     mount: Option<[u16; 2]>,
     camera: Option<[u16; 2]>,
     phase: Option<MountedVentPhase>,
@@ -540,7 +553,7 @@ impl MountedVentInput {
         let (mount, camera, phase, remaining) =
             (self.mount, self.camera, &self.phase, self.remaining);
         let (mount, camera, phase, remaining) =
-            match (self.offered, mount, camera, phase, remaining) {
+            match (self.offered.is_set(), mount, camera, phase, remaining) {
                 (false, None, None, None, None) => return MountedVentAfter::default(),
                 (true, Some(mount), Some(camera), Some(phase), Some(remaining)) => {
                     (point(mount), point(camera), phase, remaining)

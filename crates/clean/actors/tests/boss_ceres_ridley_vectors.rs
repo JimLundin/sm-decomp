@@ -1,7 +1,10 @@
 #![cfg(test)]
 
+mod flag;
 #[cfg(test)]
 mod support;
+
+use crate::flag::RecordedFlag;
 
 use crate::support::fade::FadeStepsVector;
 use crate::support::picture::PictureVector;
@@ -206,7 +209,7 @@ impl VectorFile {
 struct Vector {
     id: String,
     #[serde(default)]
-    placing: bool,
+    placing: RecordedFlag,
     source: Source,
     entries: Vec<String>,
     #[serde(default)]
@@ -220,7 +223,7 @@ struct Vector {
     shaking: Option<u16>,
     after: Option<After>,
     #[serde(default)]
-    ridley_placing: bool,
+    ridley_placing: RecordedFlag,
     ridley: Option<RidleyRow>,
     baby: Option<BabyRow>,
     passing: Option<bool>,
@@ -254,7 +257,7 @@ struct Vector {
     lights: Option<LightsRow>,
     lights_after: Option<LightsAfter>,
     #[serde(default)]
-    steam_placing: bool,
+    steam_placing: RecordedFlag,
     vent: Option<VentPlaceRow>,
     vents: Option<Vec<VentRow>>,
     camera: Option<[u16; 2]>,
@@ -292,7 +295,7 @@ impl Vector {
     }
 
     const fn names_ridley_own(&self) -> bool {
-        self.ridley_placing
+        self.ridley_placing.is_set()
             || self.ridley.is_some()
             || self.baby.is_some()
             || self.passing.is_some()
@@ -305,7 +308,7 @@ impl Vector {
     }
 
     const fn names_steam(&self) -> bool {
-        self.steam_placing
+        self.steam_placing.is_set()
             || self.vent.is_some()
             || self.vents.is_some()
             || self.camera.is_some()
@@ -396,7 +399,7 @@ struct ShaftAfter {
     her_y: u16,
     #[serde(default)]
     her_fraction: u16,
-    held: bool,
+    held: RecordedFlag,
     pad: Option<PadRow>,
     cover: Option<[u16; 2]>,
     drawn: Option<DrawnRow>,
@@ -474,23 +477,19 @@ struct PhaseRow {
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 #[serde(deny_unknown_fields)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "the vector file's after holds shown, solid, sound and drawn_with_ridley as bools"
-)]
 struct After {
     phase: PhaseName,
     step: Option<u8>,
     wait: u16,
     figure: Option<FigureRow>,
-    shown: bool,
-    solid: bool,
-    sound: bool,
+    shown: RecordedFlag,
+    solid: RecordedFlag,
+    sound: RecordedFlag,
     shake: Option<ShakeRow>,
     colours: Option<ColoursName>,
     over: Option<DoorOwner>,
     #[serde(default)]
-    drawn_with_ridley: bool,
+    drawn_with_ridley: RecordedFlag,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
@@ -817,20 +816,24 @@ fn door(row: &DoorRow, phase: Phase) -> CeresDoor {
     }
 }
 
-fn after(door: CeresDoor, sound: bool, shake: Option<ShakeStart>) -> After {
+fn after(
+    door: CeresDoor,
+    sound: Option<actors::ceres::OpeningSound>,
+    shake: Option<ShakeStart>,
+) -> After {
     let (phase, step, wait) = phase_row(door.phase);
     After {
         phase,
         step,
         wait,
         figure: door.figure().map(figure_row),
-        shown: door.phase.shown(),
-        solid: door.phase.solid(),
-        sound,
+        shown: door.phase.shown().into(),
+        solid: door.phase.solid().into(),
+        sound: sound.is_some().into(),
         shake: shake.map(shake_row),
         colours: None,
         over: None,
-        drawn_with_ridley: door.phase.drawn_with_ridley(),
+        drawn_with_ridley: door.phase.drawn_with_ridley().into(),
     }
 }
 
@@ -852,7 +855,7 @@ fn placed(vector: &Vector) -> After {
     After {
         colours: Some(colours_name(placement.colours.colours)),
         over: Some(placement.colours.over),
-        ..after(placement.door, false, None)
+        ..after(placement.door, None, None)
     }
 }
 
@@ -867,7 +870,7 @@ fn run(vector: &Vector) -> After {
         ridley: vector.beaten.unwrap_or(false).into(),
     };
     let answer = door(door_row(vector), phase(before)).run(&inputs, &rules(&vector.rules));
-    after(answer.door, answer.sound.is_some(), answer.shake)
+    after(answer.door, answer.sound, answer.shake)
 }
 
 fn check_door(vector: &Vector, expected: &After) -> Option<String> {
@@ -877,7 +880,7 @@ fn check_door(vector: &Vector, expected: &After) -> Option<String> {
             && !vector.names_ridley()
             && !vector.names_steam()
     );
-    let (actual, expected) = if vector.placing {
+    let (actual, expected) = if vector.placing.is_set() {
         let expected = After {
             over: Some(expected.over.unwrap_or(DoorOwner::Doors)),
             ..*expected
@@ -958,7 +961,7 @@ fn pad_and_cover(vector: &Vector) -> PadAndCover {
 
 fn pad_step(vector: &Vector) -> PadAndCoverStep {
     let rules = rules(&vector.rules);
-    if vector.placing {
+    if vector.placing.is_set() {
         assert!(vector.pad.is_none() && vector.cover.is_none() && vector.her_y.is_none());
         assert!(vector.her_fraction.is_none());
         let arrival = vector.arrival.expect("a placing names the arrival");
@@ -984,7 +987,7 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     let actual = ShaftAfter {
         her_y: step.her_y.pixel().0,
         her_fraction: step.her_y.sub(),
-        held: state.holds_her(),
+        held: state.holds_her().into(),
         pad: state.pad.map(pad_row),
         cover: state.cover.map(|cover| point_row(cover.position)),
         drawn: expected.drawn.as_ref().map(|_| DrawnRow {
@@ -1017,7 +1020,7 @@ fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
             && !vector.names_ridley()
             && !vector.names_steam()
             && !vector.names_shared()
-            && !vector.placing
+            && !vector.placing.is_set()
     );
     let row = vector
         .lights
@@ -1861,8 +1864,11 @@ fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
             && !vector.names_lights()
             && !vector.names_steam()
     );
-    assert!(!vector.placing, "Ridley's placing is ridley_placing");
-    let actual = if vector.ridley_placing {
+    assert!(
+        !vector.placing.is_set(),
+        "Ridley's placing is ridley_placing"
+    );
+    let actual = if vector.ridley_placing.is_set() {
         ridley_placed(vector)
     } else {
         ridley_run(vector)
@@ -1890,10 +1896,10 @@ struct FlightTailRow {
 struct TailSegmentRow {
     angle: u16,
     way: WayRow,
-    swinging: bool,
+    swinging: RecordedFlag,
     lag: LagRow,
     length: u16,
-    stretching: bool,
+    stretching: RecordedFlag,
     offset: [i16; 2],
     place: [u16; 2],
 }
@@ -1943,13 +1949,13 @@ impl TailSegmentRow {
                 WayRow::Ahead => SwingWay::Ahead,
                 WayRow::Back => SwingWay::Back,
             },
-            swing: self.swinging.into(),
+            swing: self.swinging.is_set().into(),
             lag: match self.lag {
                 LagRow::Counting(n) => SwingLag::Counting(LagCount::new(n).expect("lag 0 to 30")),
                 LagRow::Passed(PassedRow::Passed) => SwingLag::Passed,
             },
             length: TailLength::new(self.length).expect("length at most 24 px"),
-            stretch: self.stretching.into(),
+            stretch: self.stretching.is_set().into(),
             offset: Pair { x, y },
             place: point(self.place),
         }
@@ -2029,7 +2035,7 @@ struct VentAfter {
     wait: Option<u8>,
     figure: Option<u8>,
     runs: Option<u8>,
-    shown: bool,
+    shown: RecordedFlag,
 }
 
 fn first_puff_wait(runs: Option<u8>) -> FirstPuffWait {
@@ -2097,12 +2103,12 @@ fn vent_after(vent: Vent) -> VentAfter {
         wait,
         figure,
         runs,
-        shown: vent.shown(),
+        shown: vent.shown().into(),
     }
 }
 
 fn steam_step(vector: &Vector) -> (Vec<Vent>, Option<Hit>) {
-    if vector.steam_placing {
+    if vector.steam_placing.is_set() {
         assert!(
             vector.vents.is_none() && vector.camera.is_none() && vector.her.is_none(),
             "a placed vent's facing, position and wait come from its vent row and the value \
@@ -2145,7 +2151,7 @@ fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
             && !vector.names_lights()
             && !vector.names_ridley_own()
             && vector.beaten.is_none()
-            && !vector.placing
+            && !vector.placing.is_set()
     );
     let (vents, hit) = steam_step(vector);
     let actual: Vec<VentAfter> = vents.into_iter().map(vent_after).collect();
@@ -2647,9 +2653,9 @@ struct FightPictureVector {
     source: Source,
     entries: Vec<String>,
     #[serde(default)]
-    placed: bool,
+    placed: RecordedFlag,
     #[serde(default)]
-    takeoff: bool,
+    takeoff: RecordedFlag,
     before: Option<[u8; 2]>,
     after: Option<[u8; 2]>,
     speed: Option<[i16; 2]>,
@@ -2659,7 +2665,7 @@ struct FightPictureVector {
     facing: Option<PictureFacing>,
     anchor: Option<[u16; 2]>,
     #[serde(default)]
-    tail_hidden: bool,
+    tail_hidden: RecordedFlag,
     rest: Option<[u16; 2]>,
     angles: Option<[u16; 2]>,
     places: Option<[[u16; 2]; TAIL_SEGMENTS]>,
@@ -2759,8 +2765,8 @@ enum OrderOpportunity {
 #[serde(deny_unknown_fields)]
 struct PictureOrderRow {
     opportunity: OrderOpportunity,
-    baby: bool,
-    door: bool,
+    baby: RecordedFlag,
+    door: RecordedFlag,
 }
 
 fn picture_speed([x, y]: [i16; 2]) -> Pair<Speed> {
@@ -2786,7 +2792,7 @@ impl FightPictureVector {
                 PictureFacing::Front => FightFacing::Front,
                 PictureFacing::Right => FightFacing::Right,
             },
-            tail: (!self.tail_hidden).into(),
+            tail: (!self.tail_hidden.is_set()).into(),
             flash: FightFlash {
                 remaining,
                 accepted_shots: self.hits.unwrap_or_default(),
@@ -2840,7 +2846,7 @@ impl FightPictureVector {
             self.check_body_after(&run);
             return (run.ridley.wings, run.parts, run.hurt_refresh);
         }
-        if self.takeoff {
+        if self.takeoff.is_set() {
             restored.phase = RidleyPhase::Roaring {
                 wait: RoarWait::new(0).unwrap(),
                 figure: FigureSequence::Fifth,
@@ -2854,7 +2860,7 @@ impl FightPictureVector {
             assert_eq!(run.ridley.speed, restored.speed);
             return (run.ridley.wings, None, run.hurt_refresh);
         }
-        if self.placed {
+        if self.placed.is_set() {
             assert!(self.before.is_none());
             return (restored.wings, None, None);
         }
@@ -2994,8 +3000,8 @@ impl FightPictureVector {
                 RoomLayerOrder::Before => OrderOpportunity::Before,
                 RoomLayerOrder::After => OrderOpportunity::After,
             },
-            baby: order.baby == actors::ceres::BabyPicture::WithRidley,
-            door: door.position_beside_ridley().is_some(),
+            baby: (order.baby == actors::ceres::BabyPicture::WithRidley).into(),
+            door: door.position_beside_ridley().is_some().into(),
         };
         assert_eq!(Some(actual), self.order, "{}: draw order", self.id);
     }
@@ -3446,8 +3452,7 @@ struct RoomsAfter {
 
 fn compare<T: PartialEq + core::fmt::Debug>(
     failures: &mut Vec<String>,
-    id: &str,
-    field: &str,
+    (id, field): (&str, &str),
     expected: &T,
     actual: &T,
 ) {
@@ -3584,10 +3589,11 @@ fn warning_turn(row: &OwnTurnRow) -> WarningTurn {
         "the warning shows only its glow"
     );
     WarningTurn {
-        defeat: row
-            .escape
-            .unwrap_or(false)
-            .then_some(actors::ceres::ceres_progress::CeresDefeat::MainBoss),
+        defeat: if row.escape == Some(true) {
+            Some(actors::ceres::ceres_progress::CeresDefeat::MainBoss)
+        } else {
+            None
+        },
         glow: (!colours.is_empty()).into(),
     }
 }
@@ -3846,10 +3852,10 @@ impl StationVector {
         let after = &self.after;
         if let Some(expected) = &after.turns {
             let actual: Vec<TurnRow> = turns.iter().map(turn_row).collect();
-            compare(&mut failures, id, "turns", expected, &actual);
+            compare(&mut failures, (id, "turns"), expected, &actual);
         }
         if let Some(expected) = &after.doors {
-            self.check_doors(&mut failures, expected, &actors, turns);
+            self.check_doors(&mut failures, expected, (&actors, turns));
         }
         let started: Vec<usize> = turns
             .iter()
@@ -3857,21 +3863,26 @@ impl StationVector {
             .map(|turn| turn.at.0)
             .collect();
         if let Some(expected) = &after.started {
-            compare(&mut failures, id, "started", expected, &started);
+            compare(&mut failures, (id, "started"), expected, &started);
         }
         let blocking: Option<Vec<Hitbox>> = after
             .blocking
             .as_ref()
             .map(|rows| rows.iter().map(BoxRow::hitbox).collect());
         if let Some(expected) = &blocking {
-            compare(&mut failures, id, "blocking asked", expected, &asked);
+            compare(&mut failures, (id, "blocking asked"), expected, &asked);
         }
         if let (Some(expected), Some(frame)) = (&blocking, &frame) {
-            compare(&mut failures, id, "blocking", expected, &frame.blocking);
+            compare(&mut failures, (id, "blocking"), expected, &frame.blocking);
         }
         self.check_frame(&mut failures, frame.as_ref(), &start);
         if let Some(expected) = &after.actors {
-            compare(&mut failures, id, "actors", expected, &actor_names(&actors));
+            compare(
+                &mut failures,
+                (id, "actors"),
+                expected,
+                &actor_names(&actors),
+            );
         }
         failures
     }
@@ -3880,8 +3891,7 @@ impl StationVector {
         &self,
         failures: &mut Vec<String>,
         expected: &[DoorLeftRow],
-        actors: &StationActors,
-        turns: &[TurnResult],
+        (actors, turns): (&StationActors, &[TurnResult]),
     ) {
         let first = usize::from(actors.head.is_some());
         let doors: Vec<(usize, CeresDoor)> = actors
@@ -3894,15 +3904,14 @@ impl StationVector {
             })
             .collect();
         let id = self.id.as_str();
-        compare(failures, id, "doors", &expected.len(), &doors.len());
+        compare(failures, (id, "doors"), &expected.len(), &doors.len());
         for ((at, door), row) in doors.iter().zip(expected) {
             let turn = turns.iter().find(|turn| turn.at.0 == *at);
             let field = format!("door {at}");
             let (phase, step, wait) = phase_row(door.phase);
             compare(
                 failures,
-                id,
-                &field,
+                (id, &field),
                 &(row.phase, row.step, row.wait),
                 &(phase, step, wait),
             );
@@ -3910,9 +3919,14 @@ impl StationVector {
                 .read
                 .and_then(|_| turn.and_then(|turn| turn.door))
                 .map(|door| door.shake_frames_left);
-            compare(failures, id, &format!("{field} read"), &row.read, &read);
+            compare(failures, (id, &format!("{field} read")), &row.read, &read);
             let shake = turn.and_then(|turn| turn.shake).map(size_row);
-            compare(failures, id, &format!("{field} shake"), &row.shake, &shake);
+            compare(
+                failures,
+                (id, &format!("{field} shake")),
+                &row.shake,
+                &shake,
+            );
         }
     }
 
@@ -3920,19 +3934,18 @@ impl StationVector {
         let id = self.id.as_str();
         let after = &self.after;
         if let Some(expected) = after.stage {
-            compare(failures, id, "stage", &stage(expected), &progress.stage);
+            compare(failures, (id, "stage"), &stage(expected), &progress.stage);
         }
         if let Some(expected) = after.beaten {
             compare(
                 failures,
-                id,
-                "beaten",
+                (id, "beaten"),
                 &expected,
                 &bool::from(progress.ridley),
             );
         }
         if let Some(expected) = after.random.as_deref() {
-            compare(failures, id, "random", &hex(expected), &random);
+            compare(failures, (id, "random"), &hex(expected), &random);
         }
     }
 
@@ -3953,7 +3966,7 @@ impl StationVector {
             start: shake_start(row),
             by: ActorPosition(row.by.expect("the shake under way names who started it")),
         });
-        compare(failures, id, "shake", &shake, &frame.shake);
+        compare(failures, (id, "shake"), &shake, &frame.shake);
         let hit = after.hit.as_ref().map(|row| FrameHit {
             hit: Hit {
                 side: side(row.side),
@@ -3962,8 +3975,8 @@ impl StationVector {
             worth: row.worth,
             by: ActorPosition(row.by),
         });
-        compare(failures, id, "hit", &hit, &frame.hit);
-        compare(failures, id, "goal", &after.goal, &frame.goal);
+        compare(failures, (id, "hit"), &hit, &frame.hit);
+        compare(failures, (id, "goal"), &after.goal, &frame.goal);
         let colours: Vec<ShownColours> = after
             .colours
             .iter()
@@ -3972,13 +3985,12 @@ impl StationVector {
             .collect();
         compare(
             failures,
-            id,
-            "colours",
+            (id, "colours"),
             &colours,
             &frame.colours().cloned().collect(),
         );
         let flyby = after.flyby.map(flyby_requests);
-        compare(failures, id, "flyby", &flyby, &frame.flyby);
+        compare(failures, (id, "flyby"), &flyby, &frame.flyby);
     }
 }
 
@@ -3998,16 +4010,14 @@ impl RoomsVector {
         let id = self.id.as_str();
         compare(
             &mut failures,
-            id,
-            "actors",
+            (id, "actors"),
             &self.after.actors,
             &actor_names(&actors),
         );
         if let Some(expected) = self.after.stage {
             compare(
                 &mut failures,
-                id,
-                "stage",
+                (id, "stage"),
                 &stage(expected),
                 &progress.stage,
             );
@@ -4015,8 +4025,7 @@ impl RoomsVector {
         if let Some(expected) = self.after.beaten {
             compare(
                 &mut failures,
-                id,
-                "beaten",
+                (id, "beaten"),
                 &expected,
                 &bool::from(progress.ridley),
             );
