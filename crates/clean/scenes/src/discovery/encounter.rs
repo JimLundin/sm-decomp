@@ -11,6 +11,12 @@ use crate::discovery::rules::Rules;
 use crate::discovery::scene::{DiscoveryScene, SoundOffer};
 use crate::discovery::{pulse, shell, slime};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cut {
+    pub end: CutEnd,
+    pub request: Option<DiscoveryRequest>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscoveryReport<F> {
     pub sounds: Vec<SoundOffer>,
@@ -37,8 +43,7 @@ impl Encounter {
         &self,
         state: &mut DiscoveryState,
         room: &mut R,
-        request: Option<DiscoveryRequest>,
-        cut: CutEnd,
+        Cut { request, end }: Cut,
     ) -> Result<DiscoveryReport<R::Figures>, R::Error> {
         let placed =
             if request == Some(DiscoveryRequest::StartDiscovery) && state.egg == Egg::Absent {
@@ -46,7 +51,7 @@ impl Encounter {
             } else {
                 None
             };
-        let view = if cut == CutEnd::Finished
+        let view = if end == CutEnd::Finished
             && Self::room_turn_pending(placed.as_ref().unwrap_or(state))
         {
             Some(room.turn()?)
@@ -60,7 +65,7 @@ impl Encounter {
         let mut report = DiscoveryReport {
             sounds: Vec::new(),
             reply: DiscoveryReply::Playing,
-            picture: match cut {
+            picture: match end {
                 CutEnd::Finished => Publication::Empty,
                 CutEnd::Unfinished => Publication::Unpublished,
             },

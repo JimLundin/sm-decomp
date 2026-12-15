@@ -8,7 +8,7 @@ use scenes::discovery::scene::{
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
-pub use scenes::discovery::{CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
+pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
 use scenes::discovery::{
     DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup, Publication as Pictures,
 };
@@ -112,9 +112,7 @@ impl Discovery {
             turn,
             participation: Participation::Skipped,
         };
-        let report = self
-            .encounter
-            .step(state, &mut room, cut.request, cut.end)?;
+        let report = self.encounter.step(state, &mut room, cut)?;
         let groups = match report.picture {
             Pictures::Unpublished => None,
             Pictures::Empty => Some(Vec::new()),
@@ -190,12 +188,6 @@ impl<E, T: FnMut() -> Result<RoomView, E>> DiscoveryRoom for RoomTurn<T> {
     }
 
     fn figures(&mut self) {}
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Cut {
-    pub end: CutEnd,
-    pub request: Option<DiscoveryRequest>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

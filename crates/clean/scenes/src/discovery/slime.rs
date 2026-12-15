@@ -20,7 +20,10 @@ pub fn fall(droplets: &mut Droplets, cohort: &[DropletContent], splash: &Animati
         }
         DropletStage::Splashing { age } => {
             let age = age.saturating_add(1);
-            splash.holds(age).then_some(SlimeDroplet {
+            if !splash.holds(age) {
+                return None;
+            }
+            Some(SlimeDroplet {
                 stage: DropletStage::Splashing { age },
                 ..droplet
             })
