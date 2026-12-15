@@ -194,7 +194,8 @@ impl State {
             reached: her
                 .outcome
                 .as_ref()
-                .map_or(&[], |outcome| outcome.reached.as_slice()),
+                .map(|outcome| outcome.reached.as_slice())
+                .unwrap_or_default(),
             door_cells: &door_cells,
             here_dark: room_loading::items_dark(world, self.room.id).map_err(Fault::Load)?,
         };
@@ -271,7 +272,9 @@ impl super::State {
         } else {
             self.finish_shaft_background(
                 passing.shaft_background,
-                graphics.map_or(&[], |graphics| graphics.shaft_effects.as_slice()),
+                graphics
+                    .map(|graphics| graphics.shaft_effects.as_slice())
+                    .unwrap_or_default(),
             )?;
         }
         if passing.enemy_tiles == EnemyTileTransfer::Published {
@@ -290,15 +293,16 @@ impl super::State {
         work: super::room_tiles::ShaftBackground,
         effects: &[u16],
     ) -> Result<(), Fault> {
-        if self.passage.room.entry.view.affine() {
-            let mut background = self.room_tiles;
-            background.advance(work);
-            if background != self.room_tiles {
-                background
-                    .install_background(&mut self.room_video.video, effects)
-                    .ok_or(Fault::Load(LoadFault::Tileset))?;
-                self.room_tiles = background;
-            }
+        if !self.passage.room.entry.view.affine() {
+            return Ok(());
+        }
+        let mut background = self.room_tiles;
+        background.advance(work);
+        if background != self.room_tiles {
+            background
+                .install_background(&mut self.room_video.video, effects)
+                .ok_or(Fault::Load(LoadFault::Tileset))?;
+            self.room_tiles = background;
         }
         Ok(())
     }
@@ -511,7 +515,7 @@ impl Taken {
                 PlacedActor::MountedVent(vent) => mounted.push(vent),
                 PlacedActor::Overlay(placement) => overlay = Some(placement),
                 PlacedActor::Ridley(ridley) => placed.ridley = Some(*ridley),
-                PlacedActor::Door(_) => {}
+                PlacedActor::Door(_) => (),
             }
         }
         if let Some(placement) = overlay {

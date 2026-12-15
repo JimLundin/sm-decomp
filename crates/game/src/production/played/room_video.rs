@@ -356,16 +356,17 @@ impl RoomVideo {
         let vram = &mut self.video.memory.vram;
         if tiles.is_empty()
             || !tiles.iter().all(|tile| {
-                tile.to
-                    .checked_add(tile.words.len())
-                    .is_some_and(|end| end <= vram.len())
+                vram.get(tile.to..)
+                    .and_then(|tail| tail.get(..tile.words.len()))
+                    .is_some()
             })
         {
             return None;
         }
         for tile in tiles {
-            let end = tile.to.checked_add(tile.words.len())?;
-            vram.get_mut(tile.to..end)?.copy_from_slice(&tile.words);
+            vram.get_mut(tile.to..)?
+                .get_mut(..tile.words.len())?
+                .copy_from_slice(&tile.words);
         }
         Some(())
     }
