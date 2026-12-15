@@ -212,7 +212,7 @@ impl Gauge {
                 input,
             )
             .unwrap();
-        assert!(output.events.is_empty());
+        assert_eq!(output.events, []);
     }
 }
 
