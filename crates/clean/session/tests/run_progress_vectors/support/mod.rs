@@ -546,16 +546,30 @@ impl When {
     }
 }
 
+#[derive(Deserialize, Default, PartialEq, Eq)]
+#[serde(from = "bool")]
+pub enum AskFor {
+    #[default]
+    Skip,
+    Read,
+}
+
+impl From<bool> for AskFor {
+    fn from(asked: bool) -> Self {
+        if asked { Self::Read } else { Self::Skip }
+    }
+}
+
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Asks {
     room_states: Option<Vec<When>>,
     pub entered_by: Option<u16>,
-    pub percentage: bool,
+    pub percentage: AskFor,
     emptied: Option<Vec<u16>>,
     opened: Option<Vec<u16>>,
     pub map_known: Option<Vec<Named<Area>>>,
-    pub zebetites: bool,
+    pub zebetites: AskFor,
 }
 
 impl Asks {
