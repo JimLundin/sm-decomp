@@ -181,9 +181,9 @@ case = "connected-ordinary/carried-running-camera"
 name = "connected-camera-omitted"
 rule = "world-camera/FollowingHer"
 responsibility = "camera"
-file = "crates/game/src/production/camera_semantic.rs"
-before = '''    *camera = camera.step(rules, &frame);'''
-after = '''    let _ = (camera, rules, &frame);'''
+file = "crates/game/src/production/connected.rs"
+before = '''        *camera = camera.step(&rules.camera, &frame);'''
+after = '''        let _ = (camera, &rules.camera, &frame);'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]
@@ -207,10 +207,10 @@ case = "connected-ordinary/carried-running-camera"
 [[fault]]
 name = "connected-camera-view-reset"
 responsibility = "camera"
-file = "crates/game/src/production/camera_semantic.rs"
-before = '''    *camera = camera.step(rules, &frame);'''
-after = '''    *camera = camera.with_view(camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO }));
-    *camera = camera.step(rules, &frame);'''
+file = "crates/game/src/production/connected.rs"
+before = '''        *camera = camera.step(&rules.camera, &frame);'''
+after = '''        *camera = camera.with_view(camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO }));
+        *camera = camera.step(&rules.camera, &frame);'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]

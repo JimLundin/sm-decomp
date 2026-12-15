@@ -1,43 +1,12 @@
-use super::Rules;
-use crate::production::camera_semantic;
 use crate::production::connected::inputs::CameraFrame;
-use camera::Camera;
-use player::PlayerReport;
+use camera::{Camera, LeadChanges};
+use rooms::doors::Report;
 
-impl super::State {
-    pub(super) fn followed(
-        &self,
-        room: &camera::Room,
-        her: &PlayerReport,
-        samus: &player::movement::Samus,
-        inputs: CameraFrame,
-        rules: &Rules,
-    ) -> Camera {
-        self.camera.step(
-            rules.camera.get(),
-            &camera::Frame {
-                samus: seen(her, samus),
-                room,
-                lead: camera_semantic::lead_changes(false, inputs),
-                time_stopped: inputs.time_stopped,
-            },
-        )
-    }
-}
-
-fn seen(her: &PlayerReport, samus: &player::movement::Samus) -> camera::Samus {
-    her.outcome.as_ref().map_or(
-        camera::Samus {
-            position: samus.position,
-            facing: samus.pose.facing,
-            motion: camera::Motion::Held,
-        },
-        |outcome| camera_semantic::completed_samus(samus, outcome),
-    )
-}
-
-pub(super) fn passage_lead(camera: Camera, loaded: bool, inputs: CameraFrame) -> Camera {
-    camera.change_lead(camera_semantic::lead_changes(loaded, inputs))
+pub(super) fn passage_lead(camera: Camera, doors: &Report, inputs: CameraFrame) -> Camera {
+    camera.change_lead(LeadChanges {
+        room_built: doors.load.is_some(),
+        boss_sets: inputs.lead_set,
+    })
 }
 
 #[cfg(test)]

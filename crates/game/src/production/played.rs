@@ -274,7 +274,9 @@ impl State {
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
-        let camera = self.followed(&room, &her, &samus, inputs.camera_frame, rules);
+        let frame =
+            super::camera_semantic::frame(&samus, her.outcome.as_ref(), &room, inputs.camera_frame);
+        let camera = self.camera.step(rules.camera.get(), &frame);
         let (body, shaft_picture) = self.play_body_picture(
             &her,
             health,
@@ -580,7 +582,7 @@ impl State {
             .map(|placement| placement.upload);
         self.station.passed(&mut enemies, taken);
         let (doors, _, report) = exports.into_parts();
-        self.camera = camera::passage_lead(self.camera, report.load.is_some(), inputs.camera_frame);
+        self.camera = camera::passage_lead(self.camera, &report, inputs.camera_frame);
         self.palette = palette;
         self.prepare_room_palette(passing.publishes);
         self.frame = self.frame.after(report.finishing, random);
