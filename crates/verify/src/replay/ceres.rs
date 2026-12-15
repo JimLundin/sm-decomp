@@ -242,31 +242,41 @@ pub(super) fn expected(wram: &[u8], slot: Slot) -> Result<Vec<Observation>, Outc
         phase_value(phase(wram, slot)?),
         word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?,
         figure,
-        properties & HIDDEN == 0,
-        properties & INTANGIBLE == 0,
+        DoorFlags {
+            shown: i64::from(properties & HIDDEN == 0),
+            solid: i64::from(properties & INTANGIBLE == 0),
+        },
     ))
 }
 
 pub(super) fn drawn_with_ridley(wram: &[u8], slot: Slot) -> Result<Observation, Outcome> {
     let [_, flag, ..] = source::ENEMY_AI_VARIABLES;
-    Ok(drawn_with_ridley_observation(word(wram, slot, flag)? != 0))
+    Ok(drawn_with_ridley_observation(i64::from(
+        word(wram, slot, flag)? != 0,
+    )))
 }
 
 pub(super) const fn drawn_with_ridley_of(state: &CeresDoor) -> bool {
     state.phase.drawn_with_ridley()
 }
 
-pub(super) fn drawn_with_ridley_observation(drawn: bool) -> Observation {
-    Observation::quantity("ceres.drawn-with-ridley", i64::from(drawn))
+pub(super) fn drawn_with_ridley_observation(drawn: i64) -> Observation {
+    Observation::quantity("ceres.drawn-with-ridley", drawn)
 }
 
-fn observations(phase: i64, wait: u16, figure: i64, shown: bool, solid: bool) -> Vec<Observation> {
+#[derive(Clone, Copy)]
+struct DoorFlags {
+    shown: i64,
+    solid: i64,
+}
+
+fn observations(phase: i64, wait: u16, figure: i64, flags: DoorFlags) -> Vec<Observation> {
     [
         ("ceres.phase", phase),
         ("ceres.wait", i64::from(wait)),
         ("ceres.figure", figure),
-        ("ceres.shown", i64::from(shown)),
-        ("ceres.solid", i64::from(solid)),
+        ("ceres.shown", flags.shown),
+        ("ceres.solid", flags.solid),
     ]
     .into_iter()
     .map(|(field, value)| Observation::quantity(field, value))
@@ -278,8 +288,10 @@ pub(super) fn initial(state: &CeresDoor) -> Vec<Observation> {
         phase_value(state.phase),
         wait_value(state.phase),
         figure_value(state.figure()),
-        state.phase.shown(),
-        state.phase.solid(),
+        DoorFlags {
+            shown: i64::from(state.phase.shown()),
+            solid: i64::from(state.phase.solid()),
+        },
     )
 }
 

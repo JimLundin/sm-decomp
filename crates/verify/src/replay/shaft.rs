@@ -67,17 +67,32 @@ fn pad(wram: &[u8], slot: u16) -> Result<Pad, Outcome> {
     })
 }
 
-pub(super) fn pad_and_cover(wram: &[u8]) -> Result<PadAndCover, Outcome> {
-    pad_cover_with_elevator(wram, false)
+#[derive(Clone, Copy)]
+pub(super) enum ElevatorHold {
+    Absent,
+    Present,
 }
 
-pub(super) fn pad_cover_with_elevator(wram: &[u8], elevator: bool) -> Result<PadAndCover, Outcome> {
+impl From<bool> for ElevatorHold {
+    fn from(held: bool) -> Self {
+        if held { Self::Present } else { Self::Absent }
+    }
+}
+
+pub(super) fn pad_and_cover(wram: &[u8]) -> Result<PadAndCover, Outcome> {
+    pad_cover_with_elevator(wram, ElevatorHold::Absent)
+}
+
+pub(super) fn pad_cover_with_elevator(
+    wram: &[u8],
+    elevator: ElevatorHold,
+) -> Result<PadAndCover, Outcome> {
     let pad = slot(wram, PAD)?.map(|slot| pad(wram, slot)).transpose()?;
     let cover = slot(wram, COVER)?
         .map(|slot| position(wram, slot).map(|position| Cover { position }))
         .transpose()?;
     let held = word(wram, SAMUS_NEW_STATE_HANDLER)? == HELD_HANDLER;
-    if held != (pad.is_some() || elevator) {
+    if held != (pad.is_some() || matches!(elevator, ElevatorHold::Present)) {
         return Err(unsupported(
             "her lock without the Ceres pad, or the pad without her lock",
         ));

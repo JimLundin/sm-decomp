@@ -242,11 +242,13 @@ fn check_outputs(
     } else if matches!(output, ProductionOutputs::LandingSite) {
         crate::replay::departure::check_receiving(
             production,
-            previous,
-            current,
+            crate::replay::departure::ReceivingCut {
+                previous,
+                current,
+                cut,
+            },
             &assets.landing,
             rows,
-            cut,
         )
     } else {
         Err(data_failure(Some(cut), "departure output scope"))

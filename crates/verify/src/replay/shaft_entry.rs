@@ -42,8 +42,8 @@ fn program(wram: &[u8], positions: &[u16]) -> Result<bool, Outcome> {
 struct Recorded {
     hud: BgMode,
     room: BgMode,
-    split: bool,
-    affine: bool,
+    split: ViewSplit,
+    affine: u8,
     transform: Mode7,
     rotation: Rotation,
 }
@@ -55,8 +55,12 @@ fn recorded(record: &FrameRecord) -> Result<Recorded, Outcome> {
     Ok(Recorded {
         hud: BgMode(get(0x55)?.to_le_bytes()[0]),
         room: BgMode(get(0x56)?.to_le_bytes()[0]),
-        split: program(wram, &[0xd939, 0xd945])?,
-        affine: get(0x783)? != 0,
+        split: if program(wram, &[0xd939, 0xd945])? {
+            ViewSplit::HudAbove(ScreenLines(HUD_LINES.into()))
+        } else {
+            ViewSplit::Unsplit
+        },
+        affine: u8::from(get(0x783)? != 0),
         transform: Mode7 {
             select: Mode7Select(record.ppu.m7sel),
             matrix: [get(0x78)?, get(0x7a)?, get(0x7c)?, get(0x7e)?].map(u16::cast_signed),
@@ -109,7 +113,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
                 } else {
                     ScreenMode::Tiled
                 },
-                affine: view.affine,
+                affine: view.affine != 0,
                 transform: ShaftView {
                     pivot: Pair {
                         x: Wrapping(view.transform.centre[0].cast_unsigned()),
@@ -117,11 +121,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
                     },
                     matrix: view.transform.matrix,
                 },
-                split: if view.split {
-                    ViewSplit::HudAbove(ScreenLines(HUD_LINES.into()))
-                } else {
-                    ViewSplit::Unsplit
-                },
+                split: view.split,
                 rotation: RotationSeed {
                     sample: if view.rotation.sample == 0 {
                         RotationSample::Centre
@@ -166,8 +166,17 @@ fn part(name: &str, bytes: Vec<u8>) -> Observation {
     }
 }
 
-fn view_bytes(hud: BgMode, room: BgMode, lines: u8, affine: bool, transform: &Mode7) -> Vec<u8> {
-    let mut software = vec![hud.0, room.0, lines, u8::from(affine)];
+fn view_bytes(
+    hud: BgMode,
+    room: BgMode,
+    split: ViewSplit,
+    (affine, transform): (u8, &Mode7),
+) -> Vec<u8> {
+    let lines = match split {
+        ViewSplit::HudAbove(ScreenLines(lines)) => u8::try_from(lines).unwrap_or(u8::MAX),
+        ViewSplit::Unsplit => 0,
+    };
+    let mut software = vec![hud.0, room.0, lines, affine];
     software.extend(canonical::to_bytes(transform));
     software
 }
@@ -239,21 +248,31 @@ fn live_grid(
             .iter()
             .find(|slope| slope.at == at)
             .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag));
-        if let Mark::Slope(live) = cell.mark {
-            let source = source.ok_or_else(|| data_failure(None, "shaft packed slope source"))?;
-            let resolved = slopes
-                .resolve(ShapeNumber(source.shape), source.flip(), source.bit5)
-                .map_err(|_| data_failure(None, "shaft packed slope shape"))?;
-            if live != resolved {
-                return Err(data_failure(None, "shaft packed slope geometry or flag"));
-            }
-        }
+        verify_slope(slopes, &cell.mark, source)?;
         let mark = cell::packed_mark(&cell.mark, source)
             .ok_or_else(|| data_failure(None, "shaft cell mark"))?;
         bytes.extend(cell::word(cell.kind, cell.look).to_le_bytes());
         bytes.push(mark);
     }
     Ok(bytes)
+}
+
+fn verify_slope(
+    slopes: &tilemap::SlopeShapes,
+    mark: &Mark,
+    source: Option<Slope>,
+) -> Result<(), Outcome> {
+    let Mark::Slope(live) = mark else {
+        return Ok(());
+    };
+    let source = source.ok_or_else(|| data_failure(None, "shaft packed slope source"))?;
+    let resolved = slopes
+        .resolve(ShapeNumber(source.shape), source.flip(), source.bit5)
+        .map_err(|_| data_failure(None, "shaft packed slope shape"))?;
+    if *live != resolved {
+        return Err(data_failure(None, "shaft packed slope geometry or flag"));
+    }
+    Ok(())
 }
 
 const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
@@ -275,14 +294,8 @@ pub(super) fn fields(
             view_bytes(
                 view.hud,
                 view.mode(),
-                match view.room.split {
-                    ViewSplit::HudAbove(ScreenLines(lines)) => {
-                        u8::try_from(lines).unwrap_or(u8::MAX)
-                    }
-                    ViewSplit::Unsplit => 0,
-                },
-                view.affine(),
-                &view.transform(),
+                view.room.split,
+                (u8::from(view.affine()), &view.transform()),
             ),
         ),
         part("affine-registers", canonical::to_bytes(&state.displayed)),
@@ -306,9 +319,8 @@ pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
             view_bytes(
                 view.hud,
                 view.room,
-                if view.split { HUD_LINES } else { 0 },
-                view.affine,
-                &view.transform,
+                view.split,
+                (view.affine, &view.transform),
             ),
         ),
         part("affine-registers", canonical::to_bytes(&state.displayed)),

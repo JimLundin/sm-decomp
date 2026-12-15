@@ -5,7 +5,8 @@ use game::production::played;
 
 pub(super) fn expected(wram: &[u8], elevator: bool) -> Result<[Observation; 2], Outcome> {
     Ok(shaft::observations(&shaft::pad_cover_with_elevator(
-        wram, elevator,
+        wram,
+        shaft::ElevatorHold::from(elevator),
     )?))
 }
 
