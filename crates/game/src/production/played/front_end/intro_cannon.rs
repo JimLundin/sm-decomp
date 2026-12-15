@@ -17,11 +17,33 @@ pub(super) struct Cannon {
     pub(super) protection: u16,
 }
 
+pub(super) struct RecordedFire {
+    held: w1::ShootButton,
+    press: w1::ShootPress,
+    previous: w1::ShootPress,
+    mode: types::weapons::UpdateMode,
+}
+
+impl RecordedFire {
+    pub(super) fn of(
+        pad: rooms::DemoPad,
+        previous: w1::ShootPress,
+        mode: types::weapons::UpdateMode,
+    ) -> Self {
+        Self {
+            held: pad.held.any(button::SHOOT).into(),
+            press: pad.pressed.any(button::SHOOT).into(),
+            previous,
+            mode,
+        }
+    }
+}
+
 impl Cannon {
     pub(super) fn inputs(
         &self,
         actor: &rooms::Actor,
-        ((pad, previous), mode): ((rooms::DemoPad, w1::ShootPress), types::weapons::UpdateMode),
+        fire: RecordedFire,
         content: &missiles::Content,
     ) -> Result<PreparedInput, Fault> {
         let body = &actor.samus.movement;
@@ -35,12 +57,12 @@ impl Cannon {
         };
         Ok(PreparedInput {
             update: w1::UpdateInput {
-                mode,
+                mode: fire.mode,
                 clock: w1::CannonClock::Running,
                 cannon: w1::CannonInput {
-                    shoot: w1::ShootButton::from(pad.held.any(button::SHOOT)),
-                    new_press: w1::ShootPress::from(pad.pressed.any(button::SHOOT)),
-                    previous_new_press: previous,
+                    shoot: fire.held,
+                    new_press: fire.press,
+                    previous_new_press: fire.previous,
                     muzzle: muzzle(body.pose)?,
                     previous_muzzle: muzzle(actor.turns.poses.older)?.aim,
                     muzzle_motion: w1::MuzzleMotion::from(body.pose.action == Action::Running),

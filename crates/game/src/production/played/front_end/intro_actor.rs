@@ -1,6 +1,6 @@
 use super::super::intro::Fault;
 use super::super::{flashback, intro_missiles as missiles, intro_rooms as rooms};
-use super::intro_cannon::{Cannon, VIEW};
+use super::intro_cannon::{Cannon, RecordedFire, VIEW};
 use super::intro_discovery;
 use super::{ActorsContent, Answers};
 use crate::production::played::intro::EncounterReplies;
@@ -23,8 +23,8 @@ impl TurnOwners<'_> {
 #[derive(Clone, Copy)]
 pub(super) struct ActorBeat {
     pub(super) parity: Parity,
-    waiting: player::appearance::SoundsWaiting,
     hurt: Option<player::appearance::PulseObservations>,
+    waiting: player::appearance::SoundsWaiting,
 }
 
 impl ActorBeat {
@@ -154,10 +154,11 @@ impl Battle {
         let previous = owners
             .cannon
             .last_movie_press(owners.entry.controls[Control::Shoot])?;
-        let input =
-            owners
-                .cannon
-                .inputs(&room.actor, ((pad, previous), mode), &content.missiles)?;
+        let input = owners.cannon.inputs(
+            &room.actor,
+            RecordedFire::of(pad, previous, mode),
+            &content.missiles,
+        )?;
         let item_controls = room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
