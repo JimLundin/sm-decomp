@@ -1,39 +1,37 @@
-use crate::arrival::state::{ArrivalState, PauseFrames, StatusBarWait};
-use render::{Palette, RowColours};
-
-use crate::arrival::her_block::with_her_block;
-use crate::fade_rhythm::Rules;
+use crate::arrival::state::{PauseFrames, StatusBarWait};
+use render::Palette;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusBarUp {
     pub goal: Palette,
 }
 
-pub fn the_status_bar_goes_up(
-    state: &mut ArrivalState,
-    pause_begins: bool,
-    own: &RowColours,
-    goal: &Palette,
-    rules: Rules,
-) -> Option<StatusBarUp> {
-    match state.status_bar {
-        StatusBarWait::NotBegun => {
-            if pause_begins {
-                state.status_bar = StatusBarWait::Pausing(PauseFrames::FIRST);
-            }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MusicPause {
+    Waiting,
+    Begins,
+}
+
+impl From<bool> for MusicPause {
+    fn from(begins: bool) -> Self {
+        if begins { Self::Begins } else { Self::Waiting }
+    }
+}
+
+pub fn advance_wait(wait: &mut StatusBarWait, pause: MusicPause) -> Option<()> {
+    match *wait {
+        StatusBarWait::NotBegun if pause == MusicPause::Begins => {
+            *wait = StatusBarWait::Pausing(PauseFrames::FIRST);
             None
         }
         StatusBarWait::Pausing(frames) => {
             if let Some(frames) = frames.one_more() {
-                state.status_bar = StatusBarWait::Pausing(frames);
+                *wait = StatusBarWait::Pausing(frames);
                 return None;
             }
-            state.status_bar = StatusBarWait::Up;
-            state.count = rules.rhythm;
-            Some(StatusBarUp {
-                goal: with_her_block(goal, own),
-            })
+            *wait = StatusBarWait::Up;
+            Some(())
         }
-        StatusBarWait::Up => None,
+        StatusBarWait::NotBegun | StatusBarWait::Up => None,
     }
 }

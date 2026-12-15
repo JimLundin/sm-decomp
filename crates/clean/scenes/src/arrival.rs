@@ -17,52 +17,59 @@ use crate::arrival::state::{ArrivalStage, ArrivalState};
 use render::{OwnerSets, Palette, SeenColours};
 use types::Set;
 
-pub fn step(
-    state: &mut ArrivalState,
-    news: Set<LoadingNews>,
-    start: &Start,
-    suit: &SeenColours,
-    goal: &Palette,
-    sets: &OwnerSets,
-    rules: Rules,
-) -> ArrivalReport {
-    let (status_bar_up, arrival) = match state.stage {
-        ArrivalStage::Preparing => preparing_frame(state, news, start, suit, goal, sets, rules),
-        ArrivalStage::FadingIn => {
-            fade::fade_in_frame(state, rules);
-            (None, None)
-        }
-        ArrivalStage::Playing => (None, None),
-    };
-    ArrivalReport {
-        status_bar_up,
-        arrival,
-        brightness: state.brightness,
-        play_begins: state.stage == ArrivalStage::Playing,
-    }
+#[derive(Clone, Copy, Debug)]
+pub struct ArrivalScene<'a> {
+    pub start: &'a Start,
+    pub suit: &'a SeenColours,
+    pub sets: &'a OwnerSets,
+    pub rules: Rules,
 }
 
-fn preparing_frame(
-    state: &mut ArrivalState,
-    news: Set<LoadingNews>,
-    start: &Start,
-    suit: &SeenColours,
-    goal: &Palette,
-    sets: &OwnerSets,
-    rules: Rules,
-) -> (Option<StatusBarUp>, Option<Arrival>) {
-    let status_bar_up = status_bar::the_status_bar_goes_up(
-        state,
-        news[LoadingNews::MusicPauseBegins],
-        &start.own,
-        goal,
-        rules,
-    );
-    let goal_now = match (&status_bar_up, news[LoadingNews::StartReady]) {
-        (_, false) => return (status_bar_up, None),
-        (Some(up), true) => &up.goal,
-        (None, true) => goal,
-    };
-    let arrival = arrive::arrives_at_the_top(state, start, suit, goal_now, sets, rules);
-    (status_bar_up, Some(arrival))
+impl ArrivalScene<'_> {
+    pub fn step(
+        self,
+        state: &mut ArrivalState,
+        news: Set<LoadingNews>,
+        goal: &Palette,
+    ) -> ArrivalReport {
+        let (status_bar_up, arrival) = match state.stage {
+            ArrivalStage::Preparing => self.preparing_frame(state, news, goal),
+            ArrivalStage::FadingIn => {
+                fade::fade_in_frame(state, self.rules);
+                (None, None)
+            }
+            ArrivalStage::Playing => (None, None),
+        };
+        ArrivalReport {
+            status_bar_up,
+            arrival,
+            brightness: state.brightness,
+            stage: state.stage,
+        }
+    }
+
+    fn preparing_frame(
+        self,
+        state: &mut ArrivalState,
+        news: Set<LoadingNews>,
+        goal: &Palette,
+    ) -> (Option<StatusBarUp>, Option<Arrival>) {
+        let pause = news[LoadingNews::MusicPauseBegins];
+        let status_bar_up =
+            status_bar::advance_wait(&mut state.status_bar, pause.into()).map(|()| {
+                state.count = self.rules.rhythm;
+                StatusBarUp {
+                    goal: her_block::with_her_block(goal, &self.start.own),
+                }
+            });
+        let goal_now = match (&status_bar_up, news[LoadingNews::StartReady]) {
+            (_, false) => return (status_bar_up, None),
+            (Some(up), true) => &up.goal,
+            (None, true) => goal,
+        };
+        state.stage = ArrivalStage::FadingIn;
+        state.count = self.rules.rhythm;
+        let arrival = arrive::at_the_top(self.start, self.suit, goal_now, self.sets);
+        (status_bar_up, Some(arrival))
+    }
 }

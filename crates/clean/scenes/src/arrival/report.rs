@@ -2,6 +2,7 @@ use render::Palette;
 use render::light::ScreenLight;
 use types::{Facing, Pair, Px};
 
+use crate::arrival::state::ArrivalStage;
 use crate::arrival::status_bar::StatusBarUp;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,5 +17,12 @@ pub struct ArrivalReport {
     pub status_bar_up: Option<StatusBarUp>,
     pub arrival: Option<Arrival>,
     pub brightness: ScreenLight,
-    pub play_begins: bool,
+    pub stage: ArrivalStage,
+}
+
+impl ArrivalReport {
+    #[must_use]
+    pub const fn play_begins(&self) -> bool {
+        matches!(self.stage, ArrivalStage::Playing)
+    }
 }

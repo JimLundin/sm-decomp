@@ -9,7 +9,7 @@ use render::{
 };
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
-    ArrivalReport, LoadingNews, NewGameStart, Rules, Start, a_new_game_begins, step,
+    ArrivalReport, ArrivalScene, LoadingNews, NewGameStart, Rules, Start, a_new_game_begins,
 };
 use serde::Deserialize;
 use types::{Facing, Pair, Set, StationId};
@@ -327,7 +327,7 @@ fn output_mismatches(
     if map_shown != report.arrival.is_some() {
         wrong.push(format!("map_shown: expected {map_shown}"));
     }
-    if play_begins != report.play_begins {
+    if play_begins != report.play_begins() {
         wrong.push(format!("play_begins: expected {play_begins}"));
     }
     if status_bar_up != report.status_bar_up.is_some() {
@@ -422,15 +422,13 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
     let inputs = vector.inputs.as_ref();
     let suit = suit_colours(inputs.and_then(|row| row.suit.as_ref()));
     let goal_before = goal(inputs.and_then(|row| row.colours.as_ref()));
-    let report = step(
-        &mut state,
-        news(inputs),
-        &start(inputs),
-        &suit,
-        &goal_before,
-        &owner_sets(),
+    let report = ArrivalScene {
+        start: &start(inputs),
+        suit: &suit,
+        sets: &owner_sets(),
         rules,
-    );
+    }
+    .step(&mut state, news(inputs), &goal_before);
     let mut wrong = Vec::new();
     let expected = vector.after.state();
     if state != expected {
