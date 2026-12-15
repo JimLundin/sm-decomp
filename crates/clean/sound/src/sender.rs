@@ -120,7 +120,7 @@ impl RumbleSender {
             self.permission = Sounds::Disabled;
         }
         let rumble = if turn.rumble {
-            Some(Offer {
+            let rumble = Offer {
                 cue: CueId::ShaftExplosion,
                 allowance: RUMBLE_ALLOWANCE,
                 permission: OfferCurrent {
@@ -129,13 +129,12 @@ impl RumbleSender {
                     power_bomb: ExplosionSuppression::Inactive,
                 }
                 .permission(),
-            })
+            };
+            offer(&mut self.sender.queue, rumble);
+            Some(rumble)
         } else {
             None
         };
-        if let Some(rumble) = rumble {
-            offer(&mut self.sender.queue, rumble);
-        }
         if turn.let_through {
             self.permission = Sounds::Enabled;
         }

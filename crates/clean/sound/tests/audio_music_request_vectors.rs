@@ -79,6 +79,16 @@ struct AskRow {
     demo: bool,
 }
 
+impl AskRow {
+    const fn playback(&self) -> DemoPlayback {
+        if self.demo {
+            DemoPlayback::Active
+        } else {
+            DemoPlayback::Inactive
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChangeRow {
@@ -173,6 +183,13 @@ fn passes_named_in_range(vector: &Vector) {
     }
 }
 
+fn ask_all(music: &mut MusicRequestState, asked: Vec<(MusicRequest, DemoPlayback)>) -> bool {
+    for (asked_request, demo) in asked {
+        music.ask(asked_request, demo);
+    }
+    music.reply().waiting
+}
+
 fn run(vector: &Vector) -> Run {
     passes_named_in_range(vector);
     let mut music = state(&vector.before);
@@ -188,12 +205,9 @@ fn run(vector: &Vector) -> Run {
             .iter()
             .filter(|ask| ask.pass == pass)
             .flat_map(|ask| {
-                let demo = if ask.demo {
-                    DemoPlayback::Active
-                } else {
-                    DemoPlayback::Inactive
-                };
-                ask.requests.iter().map(move |row| (request(row), demo))
+                ask.requests
+                    .iter()
+                    .map(move |row| (request(row), ask.playback()))
             })
             .collect();
         let mut waits = false;
@@ -202,12 +216,7 @@ fn run(vector: &Vector) -> Run {
                 service: !vector.no_service.contains(&pass),
                 effect_step: !vector.no_effect_step.contains(&pass),
             },
-            |work| {
-                for (asked_request, demo) in asked {
-                    work.ask(asked_request, demo);
-                }
-                waits = work.reply().waiting;
-            },
+            |work| waits = ask_all(work, asked),
         );
         if let Some(selection) = report.selection {
             outcome.changes.push((pass, selection));
