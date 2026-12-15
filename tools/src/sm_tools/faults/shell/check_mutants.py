@@ -637,18 +637,22 @@ def replay_selectable(
     return FrozenList(failure for failure in verdicts if failure is not None)
 
 
-def replay_environment(root: Path) -> FrozenOrderedDict[str, str]:
-    inherited = FrozenOrderedDict(
+def replay_environment(
+    root: Path,
+    *,
+    environment: Mapping[str, str] | None = None,
+) -> FrozenOrderedDict[str, str]:
+    active = FrozenOrderedDict(
         (name, value)
-        for name, value in environ.items()
+        for name, value in inherited(environment).items()
         if name not in SELECTOR_VARIABLES
     )
     resolved = FrozenOrderedDict(
         (name, str((root / value).resolve()))
         for name in REPLAY_SOURCES
-        if (value := inherited.get(name))
+        if (value := active.get(name))
     )
-    return inherited | resolved
+    return active | resolved
 
 
 def selectable_build[V](
@@ -657,8 +661,9 @@ def selectable_build[V](
     inputs: FrozenInputs,
     loaded: Manifest,
     use: Callable[[SelectableTree], V],
+    environment: Mapping[str, str] | None = None,
 ) -> V:
-    environment = replay_environment(root)
+    settings = replay_environment(root, environment=environment)
     scratch = root / SELECTABLE
     scratch.mkdir(parents=True, exist_ok=True)
     with (scratch / "lock").open("w") as lock:
@@ -673,13 +678,16 @@ def selectable_build[V](
         check_dependencies(root, tree=tree)
         frozen = capture(tree, listing=scratch_files)
         executable = build_executable(
-            tree, target=scratch / "build", faults=loaded.faults
+            tree,
+            target=scratch / "build",
+            faults=loaded.faults,
+            environment=environment,
         )
         shown(frozen.check(tree))
         used = use(
             SelectableTree(
                 build=Build(
-                    tree=tree, executable=executable, environment=environment
+                    tree=tree, executable=executable, environment=settings
                 ),
                 frozen=frozen,
             )
@@ -704,7 +712,8 @@ def run_selectable(
     *,
     inputs: FrozenInputs,
     loaded: Manifest,
-    builder: SelectableBuilder[FrozenList[str]] = selectable_build,
+    builder: SelectableBuilder[FrozenList[str]] | None = None,
+    environment: Mapping[str, str] | None = None,
 ) -> int:
     started = perf_counter()
 
@@ -716,7 +725,12 @@ def run_selectable(
             workers=len(sched_getaffinity(0)),
         )
 
-    failures = builder(root, inputs=inputs, loaded=loaded, use=replay)
+    build = (
+        builder
+        if builder is not None
+        else partial(selectable_build, environment=environment)
+    )
+    failures = build(root, inputs=inputs, loaded=loaded, use=replay)
     elapsed = perf_counter() - started
     shown(timing(f"selectable faults={len(loaded.faults)}", seconds=elapsed))
     if failures:
@@ -817,13 +831,18 @@ def replay_faults(
     root: Path,
     *,
     environment: Mapping[str, str] | None = None,
-    select: SelectableRun = run_selectable,
+    select: SelectableRun | None = None,
 ) -> int:
     settings = inherited(environment)
     if status := check_cache(settings.get("SM_CACHE"), root):
         return status
     inputs, loaded = prepared(root)
-    return select(root, inputs=inputs, loaded=loaded)
+    selected = (
+        select
+        if select is not None
+        else partial(run_selectable, environment=settings)
+    )
+    return selected(root, inputs=inputs, loaded=loaded)
 
 
 def faults(arguments: Sequence[str], *, root: Path = ROOT) -> int:
@@ -831,7 +850,9 @@ def faults(arguments: Sequence[str], *, root: Path = ROOT) -> int:
     if parsed.command == "build":
         inputs, loaded = prepared(root)
         return build_selectable(root, inputs=inputs, loaded=loaded)
-    return supplied(lambda: replay_faults(root))
+    return supplied(
+        lambda environment: replay_faults(root, environment=environment)
+    )
 
 
 def main() -> int:

@@ -41,7 +41,9 @@ def dispatch(arguments: Sequence[str]) -> int:
         case _:
             _ = sys.stderr.write(f"{USAGE}\n")
             return 2
-    return replay_data.supplied(lambda: command(args))
+    return replay_data.supplied(
+        lambda environment: command(args, environment=environment)
+    )
 
 
 def main() -> int:
