@@ -28,9 +28,6 @@
 ["crates/game/src/production/hud.rs"]
 "fn entries" = { "3" = 1, "32" = 1 }
 
-["crates/game/src/production/played.rs"]
-"struct CameraInputs" = { "2" = 2 }
-
 ["crates/game/src/production/played/clock_picture.rs"]
 "fn timer_sprites" = { "2" = 1, "3" = 1, "4" = 1 }
 "type ClockSprite" = { "5" = 1 }
@@ -139,6 +136,3 @@
 
 ["crates/game/src/samus_appearance_bridge/elevator.rs"]
 "fn accepts" = { "128" = 1, "2" = 1 }
-
-["crates/game/src/world.rs"]
-"struct State" = { "2" = 1 }

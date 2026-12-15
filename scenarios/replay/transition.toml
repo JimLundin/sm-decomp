@@ -35191,3 +35191,42 @@ witness_case_ids = []
 test_ids = []
 reason = "The SaveFiles scope retires (#1347). The power-on run plays any-power-on from cut 0 through 15196 with the live cartridge and compares the full battery as save-files.battery on the cuts of the front end's screens, the flight, the arrival and the shaft: the menu, the choice and the new file's start, the arrival write carried into the Ceres arrival, and the escape write the shaft makes. The played run of chain-any-0011-DF45 from cut 239 compares the battery the escape leaves. At the boot's memory test, cuts 262 to 271, the played runs borrow the battery, so the required witness replay::save_files::tests::boot_memory_test_writes_the_battery_the_record_holds, listed under played in crates/verify/required-witnesses.toml, plays the case's hold, eight frontiers and boot from the power-on battery and compares each image with the record. Its three write faults patch the same production::save_files::advance the played cartridge calls, and now stop the power-on run."
 lost_observations = ["save-files/power-on-through-ceres: its logical cuts are not an indexed obligation. The power-on run and the boot witness compare the battery at each of them, from the cartridge the played front end, flight and shaft carry rather than from a scheduled request with captured profile, progress and maps. The scheduled menu cursor and the captured arrival and escape inputs go with the case. This is the second exception to the rule in docs/STATUS.md that the played runs compare every field a retired case compared at every cut it compared: a required witness, not a played run, compares the boot's memory test."]
+
+
+[[claim]]
+source_path = "scenarios/replay/baseline.toml"
+source_sha256 = "65ae2ea2c3e0b0c579d6c18b33c1e9c7088c632f5a9db1895f9f8778676581d0"
+identity = "connected-ordinary/carried-running-camera"
+before_values = [9, 153, 36, 0, 0, 0, 87, 9, 0, 0]
+before_scope = "Reviewed scoped behaviour case and its exact counts"
+disposition = "retired"
+witness_case_ids = []
+test_ids = []
+reason = "The played chain-any-0003-DFD7 run compares the original observations on cuts 7 through 15. The ordinary windows still compare complete Movement, Appearance and Camera observations and directional travel outputs. The early Map compares its independently recorded intermediate position, explored cells and window, with the completed owners at cut 79. The required played witnesses compare the marked graphical contact, sound and first wrap, and the early Map from its observed continuations. The eight Connected and early Map faults stop the played run."
+lost_observations = ["The scope-local admission and borrowed-stimulus packets retire, along with 9 scope-specific byte restore continuations on this window. Their gameplay comparisons still run through the played loop. Full owned-state byte restores on these windows remain due with the shared production checkpoint."]
+
+
+[[claim]]
+source_path = "scenarios/replay/baseline.toml"
+source_sha256 = "65ae2ea2c3e0b0c579d6c18b33c1e9c7088c632f5a9db1895f9f8778676581d0"
+identity = "connected-ordinary/run-release-floor-aim"
+before_values = [16, 272, 0, 137, 64, 0, 0, 0, 0, 16]
+before_scope = "Reviewed scoped behaviour case and its exact counts"
+disposition = "retired"
+witness_case_ids = []
+test_ids = []
+reason = "The played chain-any-0003-DFD7 run compares the original observations on cuts 127 through 142. The ordinary windows still compare complete Movement, Appearance and Camera observations and directional travel outputs. The early Map compares its independently recorded intermediate position, explored cells and window, with the completed owners at cut 79. The required played witnesses compare the marked graphical contact, sound and first wrap, and the early Map from its observed continuations. The eight Connected and early Map faults stop the played run."
+lost_observations = ["The scope-local admission and borrowed-stimulus packets retire, along with 16 scope-specific byte restore continuations on this window. Their gameplay comparisons still run through the played loop. Full owned-state byte restores on these windows remain due with the shared production checkpoint."]
+
+
+[[claim]]
+source_path = "scenarios/replay/baseline.toml"
+source_sha256 = "65ae2ea2c3e0b0c579d6c18b33c1e9c7088c632f5a9db1895f9f8778676581d0"
+identity = "connected-ordinary/early-mini-map"
+before_values = [2, 11, 0, 0, 0, 0, 1, 2, 0, 0]
+before_scope = "Reviewed scoped behaviour case and its exact counts"
+disposition = "retired"
+witness_case_ids = []
+test_ids = []
+reason = "The played chain-any-0003-DFD7 run compares the original observations on cuts 79 and 80. The ordinary windows still compare complete Movement, Appearance and Camera observations and directional travel outputs. The early Map compares its independently recorded intermediate position, explored cells and window, with the completed owners at cut 79. The required played witnesses compare the marked graphical contact, sound and first wrap, and the early Map from its observed continuations. The eight Connected and early Map faults stop the played run."
+lost_observations = ["The scope-local admission and borrowed-stimulus packets retire, along with 2 scope-specific byte restore continuations on this window. Their gameplay comparisons still run through the played loop. Full owned-state byte restores on these windows remain due with the shared production checkpoint."]

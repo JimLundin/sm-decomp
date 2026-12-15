@@ -469,10 +469,6 @@ The indexed cases still inside that span each compare something no played run do
 - movement/escape-leap-landing compares the floor response of a backward leap's landing.
 - audio-sender/shaft-bursts compares the sender's queue, permission and progress.
 - enemy-interactions/shaft-actor-picture compares the locked prefixes and the mounted vents.
-- connected-ordinary/early-mini-map checks that the early map reads her position after her
-  moves, which no played run tells apart, and the two connected cases hold the faults of the
-  connected owner it shares.
-
 ### The intro's opening and page 1
 
 `any-intro-0568`, the intro's opening and page 1, plays alone from its seed, cut 0, the frame end
@@ -843,57 +839,28 @@ Mapping queries never select or skip landing checks; the complete index remains 
 
 Cache cuts are local to the named record row: W15 starts at cut 814 and compares cuts 815
 and 816 of `item-morph-ball` and holds a boundary at 817, the Morph Ball's item cell (W3).
-Native seeds and records use native fixture coordinates: audio/native-control compares fixture
-cuts 0 through 183, and the Ceres tail record's case compares cuts 993 and 994 after its cut-992
-origin. The report exposes
+Native seeds use native fixture coordinates. The audio/native-control case compares fixture cuts 0
+through 183. The report exposes
 the index's lock path and source declarations; it supplies no movie-global offset conversion.
 
 ## Carried ordinary movement, appearance and camera
 
-The connected ordinary witness starts once at cut6 and compares nine actual opportunities
-through cut15 in one production owner, which steps each model once per frame in the played
-owner's order. Complete Movement, the four Appearance quantities, the playing Figure and all
-nine Camera components are observed, along with four directional travels per frame. The
-read-ahead asks the retained appearance State before her moves; Appearance plays a frame of
-play from one set of inputs and movement's outcome (her work prepared, her stride, her clip,
-the pose she takes and her drawing); Camera follows the finished movement and retains its
-history. The owner carries her whole appearance State, decoded once from the start's record:
-her animation, kept action, cannon delay and colour sequences. Her item controls and the
-palette opportunity have no producer in the loop, so the delay and the sequences carry as
-decoded; only the four animation quantities are compared.
+The played run of `chain-any-0003-DFD7` compares the complete ordinary Movement
+projection, the four Appearance animation quantities and playing Figure, all nine Camera fields
+and four directional travel distances at cuts 7 to 15 and 127 to 142. The first window carries
+the clip through five holds, four advances, graphical Contact and its Footstep at 10, and the
+first wrap at 14. The second window covers Run release, resumed growth, aim selection and
+movement over the floor slope.
 
-The separately checked current source has five clip holds, four advances, its first wrap at
-cut14 and one marked Contact at cut10, with its graphical contact and Footstep offer. The
-indexed case checks each cut's continuation from a checkpoint.
+At cuts 79 and 80 the HUD receives the full position after movement, before the completed pose
+can change it. The native tape compares both axes, the explored bitmap and all fifteen mini-map
+cells. Cut 79 also compares completed Movement, animation and Figure, and Camera. The required
+played witness checks both frames and continuations from observed origins 78 and 79.
 
-Controls, equipment, liquid, energy, occupancy, the owners active at her stride, the charge,
-current terrain and actors, and room settings are authenticated borrowed stimuli. Actor lifecycle, receiver execution,
-health arithmetic and played-alone production remain outside this witness. The
-[replay data](../tools/src/sm_tools/ci/core/replay_data.py) pins `connected-ordinary-v1`. The
-replay index, baseline and mapping hold the declaration, reviewed outcome and code navigation.
-
-The second ordinary witness admits once at cut126 and carries the same selected owners through
-cut142. It exercises current Run release and resumed growth, alternating Forward/DownForward
-aim selection and its extra horizontal move, and reached non-square Floor/Surface terrain.
-Its floor factors, vertical surface responses and unseated support checks are bounded witnesses;
-stepped and ceiling terrain remain unsupported. The stale-Run fault is caught at cut141's complete movement State.
-The [replay data](../tools/src/sm_tools/ci/core/replay_data.py) pins the second fixture,
-`connected-run-slope-v1`. The same borrowed producers and omitted consumers apply.
-
-The scoped early mini-map witness starts once at cut 78 of the room-seeded Ceres row.
-At 79 and 80 the HUD plays its whole frame, its mini-map read at movement's position after her
-moves, before the aim step and pose change, from the frame's outcome. It compares both exact early axes, the complete explored
-bitmap and the fifteen mini-map cells. Cut 79 also compares complete Movement, her animation's four
-quantities with Figure, and Camera against the independent carried record; the rest of her
-appearance State is carried and not compared. Cut 80 plays its whole frame, into
-the later spinning pose, and compares only the map. The ordinary and restored executions
-compare both frames, and a frame without the map's inputs is rejected before any change.
-
-The early mini-map fixture, `movement-early-map-v1`, in the pinned
-[replay data](../tools/src/sm_tools/ci/core/replay_data.py) asset, supplies the independently
-qualified current collision roster, control, room, clock and other borrowed inputs; the record
-pairs supply her stock as the frame begins and the values the status bar draws, which are not
-compared. VRAM and audio delivery are outside this scope.
+Nine, sixteen and two scope-specific byte restorations retired with the respective ordinary and
+early Map cases. Complete played State byte restores of these windows belong to the shared
+production checkpoint. The replay transition records the retired scopes and their comparison
+windows.
 
 ## Scoped ordinary power shot and drawing
 

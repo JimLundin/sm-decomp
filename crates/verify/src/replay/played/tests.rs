@@ -145,13 +145,13 @@ fn retreat_continues_from_observed_checkpoints() {
 }
 
 fn restore_stopped_station(sources: &super::Sources, row: &str) {
-    use super::{Run, Stop, appearance, ceres_doors, connected, movement, station};
+    use super::{Run, Stop, appearance, ceres_doors, movement, ordinary, station};
 
     let lock = super::read_lock(sources).unwrap();
     let mut rows = super::open_rows(sources, &lock, row).unwrap();
     let coast = rows.record(1156).unwrap();
     let stopped = rows.record(1157).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
@@ -188,12 +188,12 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_defeat_is_carried_by_production() {
-    use super::{Run, Stop, appearance, connected, movement};
+    use super::{Run, Stop, appearance, movement, ordinary};
     use types::{Area, BossKind};
 
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
@@ -373,7 +373,7 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     let lock = super::read_lock(&sources).unwrap();
     let mut rows = super::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
     let seed = rows.record(6).unwrap();
-    let content = super::connected::Content {
+    let content = super::ordinary::Content {
         movement: super::movement::Content::load(&sources.rom).unwrap(),
         appearance: super::appearance::Content::load(&sources.rom).unwrap(),
     };

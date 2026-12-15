@@ -2,9 +2,9 @@ use super::{Run, Stop, contact, fight_picture, open_rows, read_lock, ridley, see
 use crate::replay::{
     Sources, appearance,
     compare::{Observation, compare},
-    connected, data_failure,
+    data_failure,
     index::{Case, Checkpoints, ExpectedProvider, InputProvider, Start},
-    movement, music_request,
+    movement, music_request, ordinary,
     readers::{ExpectedCut, FieldRole},
     result::Outcome,
     runner,
@@ -124,7 +124,7 @@ fn run(
     let mut rows = open_rows(sources, &lock, &case.row)?;
     let seed = rows.record(start)?;
     let controller = seed_controller(&seed)?;
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom)?,
         appearance: appearance::Content::load(&sources.rom)?,
     };

@@ -1,281 +1,15 @@
 use super::compare::{Observation, framed};
-use super::readers::{
-    ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, record,
-};
-use super::{appearance, camera, hud};
-use crate::cache::Cache;
-use game::production::{
-    AdvanceInput, Content as WorldContent, FrameInput, Production, ProductionContent,
-    ProductionOutputs, ProductionRules, ProductionSeed,
-    connected::{self as production, early_map as map},
-};
-
+use super::readers::{ExpectedCut, record};
 use super::{
-    Sources, connected, data_failure,
-    index::{Case, Window},
-    movement,
+    Sources, appearance, camera, data_failure, hud,
+    index::{FixtureFile, Window},
+    movement, ordinary,
     result::Outcome,
 };
-use crate::lock::Sha256;
-use game::production::played::{CameraInputs, FrameActivity, Inputs};
+use crate::cache::Cache;
 use serde::Deserialize;
 use std::num::Wrapping;
-use types::{Buttons, Hitbox, Item, Pair, Parity, Parts};
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Borrowed {
-    format: String,
-    repository: String,
-    row: String,
-    initial_cut: u64,
-    terrain_source_cut: u64,
-    initial_wram_sha256: String,
-    opportunity: [Opportunity; 2],
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
-enum OrdinaryGuards {
-    Clear,
-    Suppressed,
-}
-
-impl From<bool> for OrdinaryGuards {
-    fn from(clear: bool) -> Self {
-        if clear { Self::Clear } else { Self::Suppressed }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Opportunity {
-    end_cut: u64,
-    locked_held_index: u64,
-    locked_edge_before_index: u64,
-    held: u16,
-    pressed: u16,
-    equipped_items: Vec<Item>,
-    parity: Parity,
-    energy: u16,
-    liquid: Dry,
-    sounds_waiting: u8,
-    contact_suppressors: Vec<ContactSuppressor>,
-    cinematic: movement::Cinematic,
-    elevator_moving: movement::Elevator,
-    ordinary_guards_clear: OrdinaryGuards,
-    solid_actor: Vec<Actor>,
-    camera: CameraInputs,
-    map: SourceMap,
-}
-
-#[derive(Deserialize)]
-enum Dry {
-    None,
-}
-
-#[derive(Clone, Copy, Deserialize)]
-enum ContactSuppressor {
-    Cinematic,
-    Boss,
-    SpecialColours,
-}
-
-impl ContactSuppressor {
-    const fn activity(self) -> player::appearance::Activity {
-        match self {
-            Self::Cinematic => player::appearance::Activity::Cinematic,
-            Self::Boss => player::appearance::Activity::Boss,
-            Self::SpecialColours => player::appearance::Activity::SpecialColourTime,
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Actor {
-    centre: [u16; 2],
-    radius: [u16; 2],
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent source map activity and events"
-)]
-struct SourceMap {
-    enabled: bool,
-    room_origin: [u16; 2],
-    room_size_blocks: [u16; 2],
-    area: u8,
-    map_collected: bool,
-    frame_count: u8,
-    turned_on: bool,
-    mother_brain_falls: bool,
-}
-
-#[derive(Clone, Copy)]
-struct SeedContext<'a> {
-    record: &'a [u8],
-    content: &'a connected::Content,
-}
-
-#[derive(Clone, Copy)]
-struct ReviewedOrigin<'a> {
-    window: &'a Window<'a>,
-    repository: Option<&'a str>,
-    seed: SeedContext<'a>,
-}
-
-fn inputs(
-    source: Borrowed,
-    origin: ReviewedOrigin<'_>,
-    [prior, first_pad, second_pad]: [u16; 3],
-) -> Result<[Current; 2], Outcome> {
-    let ReviewedOrigin {
-        window,
-        repository,
-        seed,
-    } = origin;
-    if source.format != "scoped-movement-map-input-v1"
-        || Some(source.repository.as_str()) != repository
-        || source.row != window.row
-        || source.initial_cut != window.origin
-        || source.terrain_source_cut != window.origin
-        || source.initial_wram_sha256 != Sha256::of(seed.record).to_string()
-    {
-        return Err(data_failure(
-            Some(window.origin),
-            "early Map source and seed alignment",
-        ));
-    }
-    let [first, second] = source.opportunity;
-    Ok([
-        first.inputs(*window.cuts.start(), seed, [prior, first_pad])?,
-        second.inputs(*window.cuts.end(), seed, [first_pad, second_pad])?,
-    ])
-}
-
-impl Opportunity {
-    fn inputs(
-        self,
-        cut: u64,
-        seed: SeedContext<'_>,
-        [previous, held]: [u16; 2],
-    ) -> Result<Current, Outcome> {
-        let SeedContext {
-            record: seed,
-            content,
-        } = seed;
-        let pressed = held & !previous;
-        if self.end_cut != cut
-            || self.locked_held_index != cut.saturating_sub(1)
-            || self.locked_edge_before_index != cut.saturating_sub(2)
-            || movement::pad(held).0 != self.held
-            || movement::pad(pressed).0 != self.pressed
-            || held & 0x4000 != 0
-            || pressed & 0x2000 != 0
-            || self.map.turned_on
-            || self.map.mother_brain_falls
-            || self.elevator_moving == movement::Elevator::Moving
-            || !matches!(self.ordinary_guards_clear, OrdinaryGuards::Clear)
-        {
-            return Err(data_failure(Some(cut), "early Map ordinary ingress"));
-        }
-        let Dry::None = self.liquid;
-        let pair = |[x, y]: [u16; 2]| Pair {
-            x: Wrapping(x),
-            y: Wrapping(y),
-        };
-        let actors = self
-            .solid_actor
-            .into_iter()
-            .map(|actor| Hitbox {
-                centre: pair(actor.centre),
-                radius: pair(actor.radius),
-            })
-            .collect();
-        let mut items = types::Set::default();
-        for item in self.equipped_items {
-            items[item] = true;
-        }
-        let mut activities = types::Set::default();
-        for suppressor in self.contact_suppressors {
-            activities[suppressor.activity()] = true;
-        }
-        if activities[player::appearance::Activity::Cinematic]
-            != (self.cinematic == movement::Cinematic::Active)
-        {
-            return Err(data_failure(Some(cut), "early Map cinematic lifetime"));
-        }
-        let (suit, grapple) = super::appearance::suit_and_grapple(seed)?;
-        let movement = Inputs {
-            held: Buttons(self.held),
-            pressed: Buttons(self.pressed),
-            items,
-            parity: self.parity,
-            energy: types::WholeEnergy::new(self.energy)
-                .ok_or_else(|| data_failure(Some(cut), "early Map energy"))?,
-            liquid: player::appearance::Liquid::NONE,
-            sounds_waiting: player::appearance::SoundsWaiting::new(self.sounds_waiting)
-                .ok_or_else(|| data_failure(Some(cut), "early Map queue occupancy"))?,
-            activities,
-            charge: super::appearance::charge(seed)?,
-            suit,
-            grapple,
-            geometry: movement::level_world(seed, &content.movement, actors)?,
-            camera: self.camera,
-            camera_frame: super::connected::camera_frame(seed, seed)?,
-            activity: FrameActivity::Inactive,
-        };
-        Ok(Current {
-            cut,
-            movement,
-            map: self.map,
-        })
-    }
-}
-
-struct Current {
-    cut: u64,
-    movement: Inputs,
-    map: SourceMap,
-}
-
-#[derive(Clone, Copy)]
-struct HudNeighbours {
-    stock_at_start: ::hud::StockAtStart,
-    status: (types::WholeEnergy, types::supplies::Supplies),
-    muted_by: Option<::hud::Mute>,
-    moved_by: ::hud::MovedBy,
-    facing: types::Facing,
-    position: Pair<u16>,
-    countdown: ::hud::CountdownInputs,
-}
-
-impl HudNeighbours {
-    fn read(cache: &mut Cache, cut: u64) -> Result<Self, Outcome> {
-        let start = record(cache, cut.saturating_sub(1))?;
-        let end = record(cache, cut)?;
-        Ok(Self {
-            stock_at_start: hud::stock_at_start(&start.wram)?,
-            status: hud::status(&end.wram)?,
-            muted_by: hud::muted_by(&end.wram)?,
-            moved_by: hud::moved_by(&start.wram)?,
-            facing: hud::facing(&start.wram)?,
-            position: hud::position(&start.wram)?,
-            countdown: hud::countdown_inputs(&start.wram, &end.wram)?,
-        })
-    }
-}
-
-pub(crate) struct InputTape {
-    current: [Current; 2],
-    neighbours: [HudNeighbours; 2],
-    hud: hud::Content,
-    rules: ::hud::Rules,
-}
+use types::Parts;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -313,169 +47,12 @@ pub(crate) struct Expectations {
 
 const EARLY_FIELDS: usize = 4;
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
-    let window = case.cache_window()?;
-    let (first, second) = (*window.cuts.start(), *window.cuts.end());
-    let mut cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
-    let origin = record(&mut cache, window.origin)?;
-    let content = connected::Content {
-        movement: movement::Content::load(&sources.rom)?,
-        appearance: appearance::Content::load(&sources.rom)?,
-    };
-    let pads = [
-        record(
-            &mut cache,
-            window
-                .origin
-                .checked_sub(1)
-                .ok_or_else(|| data_failure(Some(window.origin), "early Map preceding input"))?,
-        )?
-        .pad
-        .0,
-        origin.pad.0,
-        record(&mut cache, first)?.pad.0,
-    ];
-    let read_word = |offset: usize| {
-        origin
-            .wram
-            .get(offset..offset.saturating_add(2))
-            .and_then(|bytes| bytes.try_into().ok())
-            .map(u16::from_le_bytes)
-    };
-    if read_word(0x09b8) != Some(0x4000) || read_word(0x09ba) != Some(0x2000) {
-        return Err(data_failure(
-            Some(window.origin),
-            "early Map locked HUD control bindings",
-        ));
-    }
-    let files = case.fixture_pair()?;
-    let current = inputs(
-        files.inputs.read(&sources.native)?,
-        ReviewedOrigin {
-            window: &window,
-            repository: files.repository.as_deref(),
-            seed: SeedContext {
-                record: &origin.wram,
-                content: &content,
-            },
-        },
-        pads,
-    )?;
-    let neighbours = [
-        HudNeighbours::read(&mut cache, first)?,
-        HudNeighbours::read(&mut cache, second)?,
-    ];
-    let hud = hud::Content::load(&sources.rom)?;
-    let seed_hud = hud::decode_state(&origin.wram)?;
-    let expected = Expectations::load(
-        &window,
-        files.expected.read(&sources.native)?,
-        &mut cache,
-        &content,
-    )?;
-    let (appearance, playing) = appearance::running_owner(&origin.wram, &content.appearance)?;
-    let mut seed = production::seed(
-        movement::seed(&origin.wram)?,
-        appearance,
-        playing,
-        camera::seed(&origin.wram, &camera::Content)?,
-    )
-    .map_err(|_| data_failure(Some(window.origin), "early Map admitted owner state"))?;
-    seed.hud = Some(seed_hud);
-    let content = ProductionContent::Systems(Box::new(WorldContent {
-        movement: Some(Box::new(content.movement.movement)),
-        appearance: Some(Box::new(content.appearance.appearance)),
-    }));
-    let rules = ProductionRules::Systems(Box::default());
-    let production = Production::admit(
-        ProductionSeed::Systems(Box::new(seed), production::selection(true)),
-        content.clone(),
-        rules.clone(),
-    )
-    .map_err(|_| data_failure(Some(window.origin), "early Map production admission"))?;
-    Ok(AdmittedCase {
-        production,
-        content,
-        rules,
-        inputs: InputReader::EarlyMap(Box::new(InputTape {
-            current,
-            neighbours,
-            hud,
-            rules: ::hud::Rules::reference(),
-        })),
-        expected: ExpectedReader::EarlyMap(Box::new(expected)),
-        actual: ActualReader::EarlyMap { carry_cut: first },
-        schedule: Vec::from([first, second]),
-    })
-}
-
-impl InputTape {
-    fn input(&self, cut: u64) -> Result<AdvanceInput<'_>, Outcome> {
-        let (current, neighbours) = self
-            .current
-            .iter()
-            .zip(&self.neighbours)
-            .find(|(current, _)| current.cut == cut)
-            .ok_or_else(|| data_failure(Some(cut), "early Map input opportunity"))?;
-        let map = &current.map;
-        Ok(AdvanceInput::Systems(FrameInput {
-            borrowed: game::production::Borrowed {
-                connected: Some(production::FrameInput {
-                    inputs: &current.movement,
-                    map: Some(map::MapFrame {
-                        hud: ::hud::FrameInputs {
-                            frame: ::hud::FrameCount(map.frame_count),
-                            stock_at_start: neighbours.stock_at_start,
-                            moved_by: neighbours.moved_by,
-                            controls: ::hud::Controls {
-                                select: ::hud::SelectButton::NotPressed,
-                                cancel: ::hud::CancelButton::NotPressed,
-                                facing: neighbours.facing,
-                            },
-                            mini_map: ::hud::MiniMapInputs {
-                                runs: ::hud::MiniMapTurn::Runs,
-                                turned_on: map.turned_on.into(),
-                                position: neighbours.position,
-                                room: hud::room_from_words(map.room_origin, map.room_size_blocks),
-                                map_collected: map.map_collected.into(),
-                            },
-                            mother_brain_falls: map.mother_brain_falls.into(),
-                            energy: neighbours.status.0,
-                            supplies: neighbours.status.1,
-                            collected: None,
-                            muted_by: neighbours.muted_by,
-                            dropped_before_status_bar: ::hud::Dropped::Nothing,
-                            dropped_after_status_bar: ::hud::Dropped::Nothing,
-                            countdown: neighbours.countdown,
-                        },
-                        enabled: map.enabled,
-                        map: self.hud.map_area(map.area)?,
-                        pictures: &self.hud.pictures,
-                        rules: &self.rules,
-                    }),
-                }),
-                ..game::production::Borrowed::default()
-            },
-        }))
-    }
-
-    pub fn advance(
-        &self,
-        production: &mut Production,
-        cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
-        production
-            .advance(self.input(cut)?)
-            .map_err(|fault| super::production_failure(cut, fault))
-    }
-}
-
 impl Expectations {
     pub(crate) fn for_played(
-        file: &super::index::FixtureFile,
+        file: &FixtureFile,
         window: &Window<'_>,
         sources: &Sources,
-        content: &connected::Content,
+        content: &ordinary::Content,
     ) -> Result<Self, Outcome> {
         let mut cache = super::row_cache(sources, window.row, *window.cuts.end())?;
         Self::load(window, file.read(&sources.native)?, &mut cache, content)
@@ -505,7 +82,7 @@ impl Expectations {
         window: &Window<'_>,
         captured: Expected,
         cache: &mut Cache,
-        content: &connected::Content,
+        content: &ordinary::Content,
     ) -> Result<Self, Outcome> {
         let (carry_cut, map_cut) = (*window.cuts.start(), *window.cuts.end());
         let [first, second] = &captured.opportunity;
@@ -636,7 +213,7 @@ fn carry(
         camera,
     }: CompletedOwners<'_>,
 ) -> Vec<Observation> {
-    let movement = connected::state_observation(movement).bytes;
+    let movement = ordinary::state_observation(movement).bytes;
     let appearance = canonical::to_bytes(&Vec::from([framed(&appearance), framed(&playing)]));
     let camera = framed(&camera);
     [
@@ -650,54 +227,6 @@ fn carry(
         bytes,
     })
     .collect()
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum CarryProjection {
-    Include,
-    Omit,
-}
-
-impl From<bool> for CarryProjection {
-    fn from(compare: bool) -> Self {
-        if compare { Self::Include } else { Self::Omit }
-    }
-}
-
-pub(crate) fn actual(
-    production: &Production,
-    cut: Option<u64>,
-    compare_carry: CarryProjection,
-) -> Result<Vec<Observation>, Outcome> {
-    let Some(state) = production.world() else {
-        return Err(data_failure(None, "early Map production world"));
-    };
-    let (Some(hud), Some(movement), Some(appearance), Some(playing), Some(camera)) = (
-        &state.hud,
-        &state.movement,
-        &state.appearance,
-        state.playing,
-        state.camera,
-    ) else {
-        return Err(data_failure(None, "early Map owners"));
-    };
-    let position = match (state.early_map_position, cut) {
-        (Some(position), _) => position,
-        (None, None) => [movement.position.x.0, movement.position.y.0],
-        (None, Some(cut)) => return Err(data_failure(Some(cut), "early Map publication")),
-    };
-    map_actual(
-        hud,
-        CompletedOwners {
-            movement,
-            appearance: appearance.animation,
-            playing,
-            camera,
-        },
-        position,
-        cut,
-        matches!(compare_carry, CarryProjection::Include),
-    )
 }
 
 fn map_actual(
@@ -725,6 +254,3 @@ fn map_actual(
     }
     Ok(fields)
 }
-
-#[cfg(test)]
-mod tests;

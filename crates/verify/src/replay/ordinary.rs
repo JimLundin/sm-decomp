@@ -1,0 +1,278 @@
+use super::compare::{Observation, framed};
+use super::{appearance, camera, data_failure, movement, result::Outcome};
+use game::production::played::{CameraFrame, Inputs};
+use serde::Deserialize;
+
+pub(crate) struct Content {
+    pub movement: movement::Content,
+    pub appearance: appearance::Content,
+}
+
+fn word(bytes: &[u8], at: usize) -> Result<u16, Outcome> {
+    let raw = bytes
+        .get(at..at.saturating_add(2))
+        .ok_or_else(|| data_failure(None, "ordinary current word"))?;
+    Ok(u16::from_le_bytes(raw.try_into().map_err(|_| {
+        data_failure(None, "ordinary current word")
+    })?))
+}
+
+pub(crate) fn camera_room(bytes: &[u8]) -> Result<::camera::Room, Outcome> {
+    let run = crate::source::SCROLLS
+        .read(bytes)
+        .map_err(|_| data_failure(None, "played camera screens"))?
+        .iter()
+        .map(|value| match value {
+            0 => types::ScreenKind::Closed,
+            1 => types::ScreenKind::Short,
+            _ => types::ScreenKind::Open,
+        })
+        .collect();
+    let size = types::Pair {
+        x: usize::from(word(bytes, 0x07a9)?),
+        y: usize::from(word(bytes, 0x07ab)?),
+    };
+    let heights = ::camera::Heights {
+        while_not_rising: core::num::Wrapping(word(bytes, 0x07ad)?),
+        while_rising: core::num::Wrapping(word(bytes, 0x07af)?),
+    };
+    ::camera::Room::new(run, size, heights).map_err(|_| data_failure(None, "played camera room"))
+}
+
+fn lead(bytes: &[u8]) -> Result<::camera::LeadSetting, Outcome> {
+    Ok(match word(bytes, 0x0941)? {
+        0 => ::camera::LeadSetting::Ahead,
+        2 => ::camera::LeadSetting::Near,
+        4 => ::camera::LeadSetting::KeepLeft,
+        6 => ::camera::LeadSetting::KeepRight,
+        _ => return Err(data_failure(None, "ordinary camera lead")),
+    })
+}
+
+pub(crate) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
+    let changed = word(before, 0x0941)? != word(after, 0x0941)?;
+    let time_stopped = word(after, 0x0a78)? != 0;
+    let lead_set = if changed { Some(lead(after)?) } else { None };
+    Ok(CameraFrame {
+        time_stopped,
+        lead_set,
+    })
+}
+
+fn dry_and_bound(controller: &[u8], animation: &[u8], late: &[u8]) -> Result<(), Outcome> {
+    for source in [controller, animation, late] {
+        if word(source, 0x09b6)? != 0x8000 {
+            return Err(data_failure(None, "ordinary current run binding"));
+        }
+    }
+    for source in [animation, late] {
+        if word(source, 0x0a66)? != 0
+            || word(source, 0x0a9c)? != 0
+            || word(source, 0x195e)? & 0x8000 == 0
+            || word(source, 0x1962)? & 0x8000 == 0
+        {
+            return Err(data_failure(None, "ordinary current dry liquid"));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn seed_inputs(
+    seed: &[u8],
+    items: types::Set<types::Item>,
+    geometry: game::production::world::MovementWorld,
+) -> Result<Inputs, Outcome> {
+    dry_and_bound(seed, seed, seed)?;
+    let activities = appearance::activities(seed)?;
+    Ok(AppearanceInputs::seed(seed)?.inputs(HeldTurn {
+        energy: appearance::energy(seed)?,
+        items,
+        activities,
+        geometry,
+        camera_frame: camera_frame(seed, seed)?,
+    }))
+}
+
+pub(crate) struct HeldTurn {
+    pub energy: types::WholeEnergy,
+    pub items: types::Set<types::Item>,
+    pub activities: types::Set<player::appearance::Activity>,
+    pub geometry: game::production::world::MovementWorld,
+    pub camera_frame: CameraFrame,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct AppearanceInputs {
+    pub(crate) waiting: player::appearance::SoundsWaiting,
+    pub(crate) charge: player::appearance::Charge,
+    pub(crate) suit: player::appearance::Suit,
+    pub(crate) grapple: player::appearance::GrappleActivity,
+}
+
+impl AppearanceInputs {
+    pub(crate) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
+        let (suit, grapple) = appearance::suit_and_grapple(wram)?;
+        Ok(Self {
+            waiting: appearance::sounds_waiting(wram)?,
+            charge: appearance::charge(wram)?,
+            suit,
+            grapple,
+        })
+    }
+
+    pub(crate) fn inputs(self, held: HeldTurn) -> Inputs {
+        let HeldTurn {
+            energy,
+            items,
+            activities,
+            geometry,
+            camera_frame,
+        } = held;
+        Inputs {
+            held: types::Buttons::default(),
+            pressed: types::Buttons::default(),
+            items,
+            parity: types::Parity::Even,
+            energy,
+            liquid: player::appearance::Liquid::NONE,
+            sounds_waiting: self.waiting,
+            activities,
+            charge: self.charge,
+            suit: self.suit,
+            grapple: self.grapple,
+            geometry,
+            camera_frame,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, serde::Serialize)]
+enum Chosen {
+    Spin,
+    Other,
+}
+
+#[derive(Debug, Deserialize, serde::Serialize)]
+pub(crate) struct Choices {
+    latest: Chosen,
+    before: Chosen,
+}
+
+impl From<player::movement::Choices> for Choices {
+    fn from(choices: player::movement::Choices) -> Self {
+        Self {
+            latest: classify(Some(choices.latest)),
+            before: classify(choices.before),
+        }
+    }
+}
+
+const fn classify(pose: Option<player::pose::Pose>) -> Chosen {
+    let Some(pose) = pose else {
+        return Chosen::Other;
+    };
+    if pose.action.spins() {
+        Chosen::Spin
+    } else {
+        Chosen::Other
+    }
+}
+
+#[derive(Deserialize, serde::Serialize)]
+struct OrdinaryMovement {
+    position: types::Position,
+    run: player::movement::Run,
+    vertical: player::movement::Vertical,
+    pose: player::pose::Pose,
+    choices: Choices,
+    seat: player::movement::Seat,
+    jump_held: player::movement::JumpHeld,
+    knockback: player::movement::Knockback,
+}
+
+pub(crate) fn state_observation(state: &player::movement::Samus) -> Observation {
+    let bytes = if state.getaway == player::movement::Getaway::Idle
+        && state.getaway_release_speed.is_none()
+    {
+        framed(&OrdinaryMovement {
+            position: state.position,
+            run: state.run,
+            vertical: state.vertical,
+            pose: state.pose,
+            choices: state.choices.into(),
+            seat: state.seat,
+            jump_held: state.jump_held,
+            knockback: state.knockback,
+        })
+    } else {
+        framed(state)
+    };
+    Observation {
+        field: "movement.state.complete".into(),
+        bytes,
+    }
+}
+
+pub(crate) fn playing_observation(figure: player::appearance::Figure) -> Observation {
+    Observation {
+        field: "appearance.playing".into(),
+        bytes: framed(&figure),
+    }
+}
+
+pub(crate) fn expected(
+    bytes: &[u8],
+    content: &appearance::Content,
+) -> Result<Vec<Observation>, Outcome> {
+    let mut fields = Vec::from([state_observation(&movement::seed(bytes)?)]);
+    fields.extend(movement::expected(bytes, &movement::POSITION)?);
+    let (state, playing) = appearance::running_animation(bytes, content)?;
+    fields.extend(appearance::initial(state, content));
+    fields.push(playing_observation(playing));
+    fields.extend(camera::expected(bytes)?);
+    fields.extend(movement::expected(bytes, &movement::TRAVELS)?);
+    Ok(fields)
+}
+
+pub(crate) fn played_observations(
+    samus: &player::movement::Samus,
+    appearance: &player::appearance::AppearanceState,
+    playing: player::appearance::Figure,
+    camera: &::camera::Camera,
+    content: &appearance::Content,
+    movement: Option<&player::movement::Outcome>,
+) -> Vec<Observation> {
+    let mut fields = Vec::from([
+        state_observation(samus),
+        Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
+        Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
+    ]);
+    fields.extend(appearance::actual(appearance, content));
+    fields.push(playing_observation(playing));
+    fields.extend(camera::initial(camera));
+    fields.extend(
+        [
+            player::movement::Direction::Left,
+            player::movement::Direction::Right,
+            player::movement::Direction::Up,
+            player::movement::Direction::Down,
+        ]
+        .map(|direction| {
+            Observation::quantity(
+                movement::travel_field(direction),
+                travelled(movement, direction),
+            )
+        }),
+    );
+    fields
+}
+
+fn travelled(
+    outcome: Option<&player::movement::Outcome>,
+    direction: player::movement::Direction,
+) -> i64 {
+    let Some(outcome) = outcome else {
+        return 0;
+    };
+    i64::from(outcome.travelled[direction].0.0)
+}

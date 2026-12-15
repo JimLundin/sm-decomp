@@ -141,11 +141,10 @@ The played-alone owner, `game::production::played`, steps one whole frame per NM
 clip's look ahead, her moves, her animation, the camera and the doors, once each. Its only new
 input at each cut is the movie's pad from the preceding vblank. While a passage runs the doors
 step alone, and `game::production::room_loading` loads what each of their calls names of the
-next room from our own room and tileset formats. The scoped connected owner,
-`game::production::connected`, steps her movement, animation and camera once each in the same
-order, adding her stride and pose selection to the appearance update and, when selected, the
-early mini-map. No clean model pauses inside its frame: what a neighbour reads between two of a
-model's rules is one of its outputs, such as movement's `position_after_moves` for the mini-map.
+next room from our own room and tileset formats. The played owner also runs the early mini-map
+from movement's `position_after_moves`. No clean model pauses inside its frame. What a neighbour
+reads between two of a model's rules is one of its outputs.
+
 
 Rungs compare owners' State and output bytes at NMI cuts (MODEL decision 35). The software
 request, hardware wait, NMI entry and handler return, and their clocks, are T1's; no production

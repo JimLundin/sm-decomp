@@ -1,5 +1,5 @@
 use super::word;
-use crate::replay::{connected, data_failure, movement, progress, result::Outcome};
+use crate::replay::{data_failure, movement, ordinary, progress, result::Outcome};
 use crate::source;
 use ::save_files::{BatteryImage, SaveFilesState};
 use data::{assets::world, room::RoomKey};
@@ -95,7 +95,7 @@ pub(crate) struct Room {
 
 pub(crate) fn room(
     record: &oracle_record::FrameRecord,
-    content: &connected::Content,
+    content: &ordinary::Content,
     world: &world::World,
 ) -> Result<(Room, played::passage::Room, session::progress::Progress), Outcome> {
     let seed = &record.wram;
@@ -122,7 +122,7 @@ pub(crate) fn room(
         geometry.enemies().to_vec(),
     )
     .map_err(|_| data_failure(None, "played room geometry"))?;
-    let inputs = connected::seed_inputs(seed, items, geometry)?;
+    let inputs = ordinary::seed_inputs(seed, items, geometry)?;
     let area = types::Area::try_from(room.place.area)
         .map_err(|_| data_failure(None, "played room area"))?;
     let map = (map_room(room), area);
@@ -149,7 +149,7 @@ pub(crate) fn room(
         },
         content: inputs.geometry.content().clone(),
         enemies: inputs.geometry.enemies().to_vec(),
-        camera: connected::camera_room(seed)?,
+        camera: ordinary::camera_room(seed)?,
         music: played::passage::NO_MUSIC_NAMED,
     };
     let held = Room {

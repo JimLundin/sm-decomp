@@ -1,4 +1,4 @@
-use super::{Run, appearance, colours, connected, movement, open_rows, read_lock, seed_controller};
+use super::{Run, appearance, colours, ordinary, movement, open_rows, read_lock, seed_controller};
 use crate::replay::landing_site;
 
 #[test]
@@ -9,7 +9,7 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
     let row = "any-ceres-arrival";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let seed = rows.record(0).unwrap();
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };

@@ -18,7 +18,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         InputProvider::IntroMissileInputs => return super::intro_missiles::admit(case, sources),
         InputProvider::DiscoveryInputs => return super::discovery::admit(case, sources),
         InputProvider::LandingSiteTiming => return super::landing_site::admit(case, sources),
-        InputProvider::EarlyMapInputs => return super::early_map::admit(case, sources),
         InputProvider::NativeTouchdownInputs => {
             return super::movement_touchdown::admit(case, sources);
         }
@@ -53,7 +52,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         | InputProvider::FlightFinishedFrames
         | InputProvider::StationFinishedFrames
         | InputProvider::DepartureCuts
-        | InputProvider::ConnectedOrdinaryInputs
         | InputProvider::NativeSearchInputs
         | InputProvider::PrecedingCutMovementInputs
         | InputProvider::PrecedingCutCameraInputs

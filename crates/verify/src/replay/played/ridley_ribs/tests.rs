@@ -9,10 +9,10 @@ use data::dma::Graphics;
 use game::exact::ridley_ribs::queue;
 use import::rom::Rom;
 
-use super::super::{Run, Stop, appearance, connected, movement, seed_controller};
+use super::super::{Run, Stop, appearance, movement, ordinary, seed_controller};
 
-fn content(sources: &crate::replay::Sources) -> connected::Content {
-    connected::Content {
+fn content(sources: &crate::replay::Sources) -> ordinary::Content {
+    ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     }

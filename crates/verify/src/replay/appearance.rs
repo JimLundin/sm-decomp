@@ -248,15 +248,6 @@ pub fn seed(wram: &[u8], content: &Content) -> Result<AppearanceState, Outcome> 
     whole(wram, content, figure(wram, content)?)
 }
 
-pub(crate) fn running_owner(
-    wram: &[u8],
-    content: &Content,
-) -> Result<(AppearanceState, player::appearance::Figure), Outcome> {
-    let (state, figure) = owner(wram, content)?;
-    running(figure)?;
-    Ok((state, figure))
-}
-
 pub(crate) fn running_animation(
     wram: &[u8],
     content: &Content,

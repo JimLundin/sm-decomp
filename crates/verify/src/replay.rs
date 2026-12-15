@@ -14,7 +14,6 @@ mod cartridge;
 mod ceres;
 mod colour_effects;
 mod compare;
-mod connected;
 mod departure;
 mod discovery;
 mod early_map;
@@ -32,6 +31,7 @@ mod movement_touchdown;
 mod music_request;
 mod native_packets;
 mod native_search;
+mod ordinary;
 mod playback;
 pub mod played;
 mod progress;
@@ -161,10 +161,6 @@ fn cache_failure(cut: Option<u64>) -> impl FnOnce(CacheError) -> Outcome {
 
 fn production_failure(cut: u64, fault: game::production::ProductionFault) -> Outcome {
     match fault {
-        game::production::ProductionFault::Connected(fault) => Outcome::Unsupported {
-            cut: Some(cut),
-            dependency: format!("connected ordinary {}", failure_text(&fault)),
-        },
         game::production::ProductionFault::Unsupported(dependency) => Outcome::Unsupported {
             cut: Some(cut),
             dependency: failure_text(&dependency),

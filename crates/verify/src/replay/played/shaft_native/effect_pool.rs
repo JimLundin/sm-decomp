@@ -91,7 +91,7 @@ pub(crate) fn actual(pool: &EffectSlots) -> impl Iterator<Item = Observation> + 
 #[ignore = "pinned record cache and player ROM"]
 fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Outcome> {
     use super::super::{
-        Run, appearance, connected, movement, open_rows, read_lock, seed_controller, tests,
+        Run, appearance, ordinary, movement, open_rows, read_lock, seed_controller, tests,
     };
     use super::HALL;
     use crate::replay::compare::compare;
@@ -101,7 +101,7 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
     let mut rows = open_rows(&sources, &lock, HALL)?;
     let mut previous = rows.record(0)?;
     let mut controller = seed_controller(&previous)?;
-    let content = connected::Content {
+    let content = ordinary::Content {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
