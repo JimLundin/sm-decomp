@@ -56,17 +56,19 @@ pub enum EffectPhase {
 
 impl EffectPhase {
     fn advance(self, clip: EffectClip<'_>) -> Option<Self> {
-        let next = if let Self::Showing { frame, remaining } = self {
-            if let Some(remaining) = num::NonZeroU16::new(remaining.get().saturating_sub(1)) {
-                return Some(Self::Showing { frame, remaining });
-            }
-            frame.checked_add(1)?
-        } else {
-            0
+        let Self::Showing { frame, remaining } = self else {
+            return Self::starts(clip, 0);
         };
+        if let Some(remaining) = num::NonZeroU16::new(remaining.get().saturating_sub(1)) {
+            return Some(Self::Showing { frame, remaining });
+        }
+        Self::starts(clip, frame.checked_add(1)?)
+    }
+
+    fn starts(clip: EffectClip<'_>, frame: usize) -> Option<Self> {
         Some(Self::Showing {
-            frame: next,
-            remaining: clip.frame(next)?.duration,
+            frame,
+            remaining: clip.frame(frame)?.duration,
         })
     }
 }

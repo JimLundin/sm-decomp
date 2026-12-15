@@ -299,7 +299,7 @@ impl PopulationVector {
                 .collect(),
             station: StationProgress {
                 stage: self.stage.stage(),
-                ridley_beaten: self.beaten,
+                ridley: self.beaten.into(),
             },
             random: RandomNumber(self.random),
         };

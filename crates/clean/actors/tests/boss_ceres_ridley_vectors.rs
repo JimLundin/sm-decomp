@@ -864,7 +864,7 @@ fn run(vector: &Vector) -> After {
         stage: door_stage(vector),
         random: vector.random(),
         shake_frames_left: vector.shaking.unwrap_or(0),
-        ridley_beaten: vector.beaten.unwrap_or(false),
+        ridley: vector.beaten.unwrap_or(false).into(),
     };
     let answer = door(door_row(vector), phase(before)).run(&inputs, &rules(&vector.rules));
     after(answer.door, answer.sound.is_some(), answer.shake)
@@ -2621,7 +2621,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         her: point([0, 0]),
         random: 0,
         shake_frames_left: 0,
-        ridley_beaten: false,
+        ridley: false.into(),
     };
     for placement in [backdrop.left_wall, backdrop.right_wall] {
         assert!(placement.door.run(&inputs, &rules).door.phase.shown());
@@ -3535,7 +3535,7 @@ fn flyby_requests(row: FlybyRow) -> FlybyRequests {
             },
             duration: QuakeDuration(shake.frames),
         }),
-        body_colours: row.colours.unwrap_or(false),
+        body_colours: row.colours.unwrap_or(false).into(),
     }
 }
 
@@ -3575,8 +3575,11 @@ fn warning_turn(row: &OwnTurnRow) -> WarningTurn {
         "the warning shows only its glow"
     );
     WarningTurn {
-        starts_escape: row.escape.unwrap_or(false),
-        glow: !colours.is_empty(),
+        defeat: row
+            .escape
+            .unwrap_or(false)
+            .then_some(actors::ceres::ceres_progress::CeresDefeat::MainBoss),
+        glow: (!colours.is_empty()).into(),
     }
 }
 
@@ -3716,8 +3719,8 @@ fn turn_row(turn: &TurnResult) -> TurnRow {
         shake: turn.shake.map(size_row),
         drew: turn.drew.map(|number| format!("{number:04X}")),
         stage: turn.stage.map(stage_name),
-        beaten: if turn.beats_ridley { Some(true) } else { None },
-        hit: if turn.hit { Some(true) } else { None },
+        beaten: turn.defeat.map(|_| true),
+        hit: turn.hit.map(|_| true),
         placed: turn.placed.map(|_| 2),
         colours: if colours.is_empty() {
             None
@@ -3769,14 +3772,15 @@ impl StationVector {
             presence: HerPresence::InPassage,
             progress: StationProgress {
                 stage: stage(self.stage.unwrap_or_default()),
-                ridley_beaten: self.beaten.unwrap_or(false),
+                ridley: self.beaten.unwrap_or(false).into(),
             },
             shake_frames_left: self.shaking.unwrap_or(0),
             random: self.random.as_deref().map(hex).unwrap_or_default(),
-            warning_ready: self
+            warning: self
                 .actors
                 .iter()
-                .any(|actor| actor.warning_ready == Some(true)),
+                .any(|actor| actor.warning_ready == Some(true))
+                .into(),
         };
         if let Some(row) = &self.her {
             start.her = position(row);
@@ -3815,8 +3819,7 @@ impl StationVector {
             &mut VectorTurns {
                 actors: &self.actors,
             },
-            next_random,
-            &Rules::default(),
+            (next_random, &Rules::default()),
         ))
     }
 
@@ -3911,7 +3914,13 @@ impl StationVector {
             compare(failures, id, "stage", &stage(expected), &progress.stage);
         }
         if let Some(expected) = after.beaten {
-            compare(failures, id, "beaten", &expected, &progress.ridley_beaten);
+            compare(
+                failures,
+                id,
+                "beaten",
+                &expected,
+                &bool::from(progress.ridley),
+            );
         }
         if let Some(expected) = after.random.as_deref() {
             compare(failures, id, "random", &hex(expected), &random);
@@ -3969,7 +3978,7 @@ impl RoomsVector {
         let mut actors = station_actors(&self.actors, |&name| named_actor(name));
         let mut progress = StationProgress {
             stage: stage(self.stage.unwrap_or_default()),
-            ridley_beaten: self.beaten.unwrap_or(false),
+            ridley: self.beaten.unwrap_or(false).into(),
         };
         actors.leave();
         if let Some(next) = &self.next {
@@ -4000,7 +4009,7 @@ impl RoomsVector {
                 id,
                 "beaten",
                 &expected,
-                &progress.ridley_beaten,
+                &bool::from(progress.ridley),
             );
         }
         failures

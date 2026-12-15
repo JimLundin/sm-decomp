@@ -108,7 +108,27 @@ pub enum GetawayView {
     Room,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlybyColourUpdate {
+    Keep,
+    Publish,
+}
+
+impl From<bool> for FlybyColourUpdate {
+    fn from(publish: bool) -> Self {
+        if publish { Self::Publish } else { Self::Keep }
+    }
+}
+
 impl GetawayView {
+    #[must_use]
+    pub const fn colour_update(self) -> FlybyColourUpdate {
+        match self {
+            Self::Room => FlybyColourUpdate::Keep,
+            Self::Flyby { .. } => FlybyColourUpdate::Publish,
+        }
+    }
+
     #[must_use]
     pub const fn transform(self) -> FlybyTransform {
         const ZERO: Pair<i16> = Pair { x: 0, y: 0 };

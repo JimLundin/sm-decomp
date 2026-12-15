@@ -394,7 +394,7 @@ fn check_placement(
         entries: game::content::loader::population(version),
         station: actors::ceres::StationProgress {
             stage: Stage::Escape,
-            ridley_beaten: progress.defeated[types::Area::Ceres][types::BossKind::MainBoss],
+            ridley: progress.defeated[types::Area::Ceres][types::BossKind::MainBoss].into(),
         },
         random: placed_random.number,
     };

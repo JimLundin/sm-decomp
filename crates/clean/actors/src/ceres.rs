@@ -60,7 +60,8 @@ pub use crate::ceres::ceres_warning::{
 pub use actors::{
     ActorPosition, ActorsFrame, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor,
     HerPresence, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, ShakeUnderWay,
-    ShownColours, StationActors, StationProgress, TurnResult, WarningTurn, blocking,
+    ShownColours, StationActors, StationProgress, TurnResult, WarningGlowUpdate, WarningHandoff,
+    WarningTurn, blocking,
 };
 pub use baby::{
     Baby, BabyColours, BabyCry, BabyFigure, BabyLook, BabyRoutine, BabyRun, FidgetFigure,
@@ -83,8 +84,8 @@ pub use flight_tail::{
     TailLength, TailMark, TailSegment, TailStretch, TailSwing, TailSwish,
 };
 pub use flyby::{
-    FlybyBabyLook, FlybyContent, FlybyFrame, FlybyPath, FlybyTransform, FlybyZoom, GetawayEffects,
-    GetawaySound, GetawayView, QuakeRequest,
+    FlybyBabyLook, FlybyColourUpdate, FlybyContent, FlybyFrame, FlybyPath, FlybyTransform,
+    FlybyZoom, GetawayEffects, GetawaySound, GetawayView, QuakeRequest,
 };
 pub use getaway::{GetawayBackdrop, GetawayContent};
 pub use her::Her;

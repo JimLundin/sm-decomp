@@ -167,7 +167,7 @@ impl LoadTurn<'_> {
     fn station_progress(&self) -> StationProgress {
         StationProgress {
             stage: self.stage,
-            ridley_beaten: self.ridley_beaten(),
+            ridley: self.ridley_beaten().into(),
         }
     }
 
