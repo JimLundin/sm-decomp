@@ -15,7 +15,7 @@ pub fn registers(ppu: &PpuRegisters) -> Registers {
     let [aa, ab, ba, bb, centre_x, centre_y] = ppu.m7;
     let [red, green, blue] = ppu.fixed_color;
     Registers {
-        forced_blank: ppu.inidisp & 0x80 != 0,
+        forced_blank: (ppu.inidisp & 0x80 != 0).into(),
         brightness: Brightness(ppu.inidisp & 15),
         objects: ObjectSelect(ppu.obsel),
         mode: BgMode(ppu.bgmode),

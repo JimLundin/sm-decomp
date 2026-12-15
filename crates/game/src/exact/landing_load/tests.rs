@@ -42,7 +42,7 @@ fn queued_writes_set_every_component_or_none() {
 #[test]
 fn the_flight_display_round_trips() {
     let mut registers = Registers {
-        forced_blank: true,
+        forced_blank: true.into(),
         objects: ObjectSelect(3),
         mode: BgMode(7),
         mosaic: Mosaic(1),

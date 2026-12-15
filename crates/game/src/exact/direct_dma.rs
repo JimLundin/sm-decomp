@@ -37,6 +37,21 @@ pub enum Fault {
     Source,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransferPosition {
+    BetweenReads(u16),
+    ReadSelected(u16),
+}
+
+impl TransferPosition {
+    #[must_use]
+    pub const fn accepted(self) -> u16 {
+        match self {
+            Self::BetweenReads(accepted) | Self::ReadSelected(accepted) => accepted,
+        }
+    }
+}
+
 impl Transfer {
     #[must_use]
     pub const fn new(source: BusAddress, destination: VramWord, length: u16) -> Self {
@@ -55,9 +70,10 @@ impl Transfer {
         &self,
         memory: &[u16],
         source: &[u8],
-        accepted: u16,
-        selected: bool,
+        position: TransferPosition,
     ) -> Result<(), Fault> {
+        let accepted = position.accepted();
+        let selected = matches!(position, TransferPosition::ReadSelected(_));
         if accepted < self.accepted
             || accepted > self.length
             || (selected && accepted == self.length)
@@ -76,10 +92,10 @@ impl Transfer {
         &mut self,
         memory: &mut [u16],
         source: &[u8],
-        accepted: u16,
-        selected: bool,
+        position: TransferPosition,
     ) -> Result<(), Fault> {
-        self.validate(memory, source, accepted, selected)?;
+        self.validate(memory, source, position)?;
+        let accepted = position.accepted();
         for value in source
             .iter()
             .copied()
@@ -93,10 +109,9 @@ impl Transfer {
             });
             self.accepted = self.accepted.saturating_add(1);
         }
-        self.selected = if selected {
-            Some(self.source.advanced(self.accepted))
-        } else {
-            None
+        self.selected = match position {
+            TransferPosition::ReadSelected(_) => Some(self.source.advanced(self.accepted)),
+            TransferPosition::BetweenReads(_) => None,
         };
         Ok(())
     }

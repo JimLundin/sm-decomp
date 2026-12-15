@@ -920,7 +920,11 @@ impl Compared {
 pub(crate) fn display(light: ScreenLight) -> u8 {
     let mut registers = Registers::default();
     game::exact::light::write(&mut registers, light);
-    (if registers.forced_blank { BLANK } else { 0 }) | registers.brightness.0
+    (if registers.is_forced_blank() {
+        BLANK
+    } else {
+        0
+    }) | registers.brightness.0
 }
 
 struct Fields {

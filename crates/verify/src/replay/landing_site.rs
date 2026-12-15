@@ -8,6 +8,7 @@ use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
 use data::assets::landing_site::Graphics;
 use data::map::MapCells;
+use game::exact::direct_dma::TransferPosition;
 use game::production::played::landing_site::{
     Area, AreaMaps, Entrance, ExploredMap, Phase, Placement, Run, ShadowTilemaps, State,
     VideoControl, Work,
@@ -105,19 +106,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         ));
     }
 
-    let mut inputs = Vec::from([Work::Open {
-        accepted,
-        selected: true,
-    }]);
+    let mut inputs = Vec::from([Work::Open(TransferPosition::ReadSelected(accepted))]);
     let mut progress = accepted;
     for cut in window.cuts.clone().skip(1) {
         progress = progress
             .checked_add(2)
             .ok_or_else(|| data_failure(Some(cut), "landing word progress"))?;
-        inputs.push(Work::Transfer {
-            accepted: progress,
-            selected: false,
-        });
+        inputs.push(Work::Transfer(TransferPosition::BetweenReads(progress)));
     }
     let observations = observations(&departure, &arrival, &graphics, window.cuts.clone())?;
     let content = ProductionContent::LandingSite(Box::new(graphics));
@@ -383,10 +378,8 @@ pub(crate) fn receiving(
 ) -> Result<(FrameRecord, u16), Outcome> {
     let current = rows.successor(cut, previous)?;
     if receiving_phase(&current)
-        && let Work::Open {
-            accepted,
-            selected: true,
-        } = explosion::receiving_work(&current, graphics)?
+        && let Work::Open(TransferPosition::ReadSelected(accepted)) =
+            explosion::receiving_work(&current, graphics)?
         && accepted > 0
         && accepted < graphics.sprite_length
         && usize::from(accepted) < graphics.sprites.len()
@@ -417,7 +410,7 @@ fn setup_bytes(registers: &Registers) -> Vec<u8> {
     let [bg1, bg2, bg3, bg4] = registers.tilemaps;
     let [tiles12, tiles34] = registers.tile_bases;
     Vec::from([
-        (u8::from(registers.forced_blank) << 7) | registers.brightness.0,
+        (u8::from(registers.is_forced_blank()) << 7) | registers.brightness.0,
         registers.objects.0,
         registers.mode.0,
         registers.mosaic.0,

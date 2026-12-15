@@ -84,5 +84,5 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     assert_eq!(video.committed.mode7.centre, case.origin);
     assert_eq!(video.committed.mode, BgMode(1));
     assert_eq!(video.committed.mode7.select, Mode7Select(0));
-    assert_eq!(video.committed.forced_blank, case.blank);
+    assert_eq!(video.committed.is_forced_blank(), case.blank);
 }

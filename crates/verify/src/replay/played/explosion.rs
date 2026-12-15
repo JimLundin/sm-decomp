@@ -4,6 +4,7 @@ mod shaft;
 
 use super::{Report, Stop, rows::Rows};
 use crate::replay::{compared, data_failure, explosion, result::Outcome, zebes};
+use game::exact::direct_dma::TransferPosition;
 use game::production::played::departure::{Content, Fault, Input, Rules, Run};
 use game::production::played::landing_site::{self, Work};
 use game::production::{
@@ -313,10 +314,11 @@ pub(crate) fn receiving_work(
             "landing DMA read selection",
         ));
     }
-    Ok(Work::Open {
-        accepted,
-        selected: ahead == 1,
-    })
+    Ok(Work::Open(if ahead == 1 {
+        TransferPosition::ReadSelected(accepted)
+    } else {
+        TransferPosition::BetweenReads(accepted)
+    }))
 }
 
 fn landing_work(
@@ -329,15 +331,14 @@ fn landing_work(
         landing_site::Phase::Sprites(transfer) => {
             let channel = crate::replay::landing_site::channel(record.ppu.dma[1]);
             if channel.source_bank != transfer.source.bank {
-                return Ok(Work::Transfer {
-                    accepted: transfer.length,
-                    selected: false,
-                });
+                return Ok(Work::Transfer(TransferPosition::BetweenReads(
+                    transfer.length,
+                )));
             }
-            let Work::Open { accepted, selected } = receiving_work(record, graphics)? else {
+            let Work::Open(position) = receiving_work(record, graphics)? else {
                 return Err(data_failure(Some(record.index), "landing transfer receipt"));
             };
-            Ok(Work::Transfer { accepted, selected })
+            Ok(Work::Transfer(position))
         }
         landing_site::Phase::Ready => Err(data_failure(
             Some(record.index),

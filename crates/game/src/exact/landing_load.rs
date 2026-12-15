@@ -89,7 +89,7 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
     let mosaic = settings.mosaic.size.get().wrapping_shl(MOSAIC_SIZE_AT)
         | u8::try_from(layers(mosaic_layers).bits).ok()?;
     *registers = Registers {
-        forced_blank: matches!(settings.brightness, ScreenLight::Blank(_)),
+        forced_blank: matches!(settings.brightness, ScreenLight::Blank(_)).into(),
         brightness: Brightness(settings.brightness.level().get()),
         mode: BgMode(
             settings.mode.0
@@ -140,7 +140,7 @@ pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
     };
     let level = Level::new(registers.brightness.0 & BRIGHTNESS_BITS)?;
     Some(DisplaySettings {
-        brightness: if registers.forced_blank {
+        brightness: if registers.is_forced_blank() {
             ScreenLight::Blank(level)
         } else {
             ScreenLight::Lit(level)
