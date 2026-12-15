@@ -34444,8 +34444,13 @@ before_values = [2, 52, 34, 0, 0, 0, 22, 2, 0, 0]
 before_scope = "Reviewed scoped behaviour case and its exact counts"
 disposition = "retired"
 witness_case_ids = []
-test_ids = []
-reason = "Rungs compare owners' State and output bytes at NMI cuts (MODEL decision 35), and samus-health now plays one whole frame per call. The same case, start, end and production path play each frame whole and compare Health's complete State, Drawing's committed energy history, the gauge's shown energy and redraw, the Warning request, the protection Drawing reads and all sixteen gauge words at cuts 993 and 994. It passes with observation digest 43c329ddc13e967ef054892bb4631e0d281217e1dee234696294ae8bf49fba2e and counts 2, 18, 36, 0, 0, 0, 7, 2, 0, 0. The played chain-any-0006-E0B5 run compares the Health State, warning request, protection read by Drawing, Drawing history, shown energy, gauge refresh and sixteen gauge words at cuts 993 and 994. The required recorded tail gauge witness holds the carried run and continuations from observed origins 992 and 993. The direct Health and HUD witnesses preserve the repeated eligible offer, dormant mini-map operand and stale gauge controls. All four former scope faults stop the played run."
+test_ids = [
+    "replay::played::tests::recorded_tail_gauge_compares_after_a_carried_hit",
+    "replay::health_tail::tests::carried_protection_blocks_the_repeated_tail_offer",
+    "replay::health_tail::tests::dormant_off_map_operands_leave_gauge_and_map_unchanged",
+    "replay::health_tail::tests::equal_energy_does_not_refresh_stale_gauge_words",
+]
+reason = "Rungs compare owners' State and output bytes at NMI cuts (MODEL decision 35), and samus-health now plays one whole frame per call. The same case, start, end and production path play each frame whole and compare Health's complete State, Drawing's committed energy history, the gauge's shown energy and redraw, the Warning request, the protection Drawing reads and all sixteen gauge words at cuts 993 and 994. It passes with observation digest 43c329ddc13e967ef054892bb4631e0d281217e1dee234696294ae8bf49fba2e and counts 2, 18, 36, 0, 0, 0, 7, 2, 0, 0. The played chain-any-0006-E0B5 run compares the Health State, warning request, protection read by Drawing, Drawing history, shown energy, gauge refresh and sixteen gauge words at cuts 993 and 994. The required recorded tail gauge witness holds the carried run and continuations from observed origins 992 and 993. The direct Health and HUD witnesses preserve the repeated eligible offer, dormant mini-map operand and stale gauge controls. All four former scope faults stop the played run. The comparisons run inside the played witnesses, outside the indexed baseline counts and digests."
 lost_observations = ["health/ceres-tail-drawing-gauge: health.tail.impact, Health just after the delivered impact and before Maintenance, is not compared; it was read inside the frame. The impact's effect is compared through Health's State at the cut and the protection Drawing reads.", "health/ceres-tail-drawing-gauge: the actor-query and Maintenance snapshots are not compared on their own; they were read inside the frame. The actor's read is Health's State at the previous cut, and Maintenance's result is Health's State at the cut before the frame spends protection.", "health/ceres-tail-drawing-gauge: health.tail.active_close is not a separate field; the protection the close leaves is Health's protection at the cut.", "health/ceres-tail-drawing-gauge: appearance.drawing.energy no longer compares Drawing's two reads and its history before them, which happen inside the frame; it compares the history Drawing commits, at the cut.", "health/ceres-tail-drawing-gauge: hud.gauge.refresh no longer compares the energy the status bar read and the shown energy before the frame; it compares the shown energy at the cut and whether the frame redrew it. The energy read is Health's whole energy at the cut.", "The scoped admission, native-scope fixture bindings and two scope-specific save/restore continuations retire with HealthTail. A played-run seed at an observed cut is an independent continuation, so full owned-state byte restores of these windows remain due with the shared production checkpoint. The dormant mini-map invariant still holds in the direct HUD witness. The old scope-only refusal when the seeded mini-map was powered on retires because the played room owns the map."]
 
 [[claim]]
@@ -35201,8 +35206,11 @@ before_values = [9, 153, 36, 0, 0, 0, 87, 9, 0, 0]
 before_scope = "Reviewed scoped behaviour case and its exact counts"
 disposition = "retired"
 witness_case_ids = []
-test_ids = []
-reason = "The played chain-any-0003-DFD7 run compares the original observations on cuts 7 through 15. The ordinary windows still compare complete Movement, Appearance and Camera observations and directional travel outputs. The early Map compares its independently recorded intermediate position, explored cells and window, with the completed owners at cut 79. The required played witnesses compare the marked graphical contact, sound and first wrap, and the early Map from its observed continuations. The eight Connected and early Map faults stop the played run."
+test_ids = [
+    "replay::played::tests::ordinary_running_carries_contact_and_first_wrap",
+    "replay::played::tests::reviewed_runs_hold",
+]
+reason = "The required played runs of chain-any-0003-DFD7 compare the complete Movement projection, four Appearance animation quantities and playing Figure, nine Camera fields and four directional travel outputs at cuts 7 through 15. The focused witness also checks the marked graphical Contact and Footstep at cut 10 and the first animation wrap at cut 14. The former scope faults stop the played run. The comparisons run inside the played witnesses, outside the indexed baseline counts and digests."
 lost_observations = ["The scope-local admission and borrowed-stimulus packets retire, along with 9 scope-specific byte restore continuations on this window. Their gameplay comparisons still run through the played loop. Full owned-state byte restores on these windows remain due with the shared production checkpoint."]
 
 
@@ -35214,8 +35222,10 @@ before_values = [16, 272, 0, 137, 64, 0, 0, 0, 0, 16]
 before_scope = "Reviewed scoped behaviour case and its exact counts"
 disposition = "retired"
 witness_case_ids = []
-test_ids = []
-reason = "The played chain-any-0003-DFD7 run compares the original observations on cuts 127 through 142. The ordinary windows still compare complete Movement, Appearance and Camera observations and directional travel outputs. The early Map compares its independently recorded intermediate position, explored cells and window, with the completed owners at cut 79. The required played witnesses compare the marked graphical contact, sound and first wrap, and the early Map from its observed continuations. The eight Connected and early Map faults stop the played run."
+test_ids = [
+    "replay::played::tests::reviewed_runs_hold",
+]
+reason = "The required played run of chain-any-0003-DFD7 compares the complete Movement projection, four Appearance animation quantities and playing Figure, nine Camera fields and four directional travel outputs at cuts 127 through 142, covering Run release, resumed growth, aim selection and movement over the floor slope. The former scope faults stop the played run. The comparisons run inside the played witnesses, outside the indexed baseline counts and digests."
 lost_observations = ["The scope-local admission and borrowed-stimulus packets retire, along with 16 scope-specific byte restore continuations on this window. Their gameplay comparisons still run through the played loop. Full owned-state byte restores on these windows remain due with the shared production checkpoint."]
 
 
@@ -35227,6 +35237,9 @@ before_values = [2, 11, 0, 0, 0, 0, 1, 2, 0, 0]
 before_scope = "Reviewed scoped behaviour case and its exact counts"
 disposition = "retired"
 witness_case_ids = []
-test_ids = []
-reason = "The played chain-any-0003-DFD7 run compares the original observations on cuts 79 and 80. The ordinary windows still compare complete Movement, Appearance and Camera observations and directional travel outputs. The early Map compares its independently recorded intermediate position, explored cells and window, with the completed owners at cut 79. The required played witnesses compare the marked graphical contact, sound and first wrap, and the early Map from its observed continuations. The eight Connected and early Map faults stop the played run."
+test_ids = [
+    "replay::played::tests::early_map_reads_after_movement_in_both_consecutive_frames",
+    "replay::played::tests::reviewed_runs_hold",
+]
+reason = "The required played runs of chain-any-0003-DFD7 compare the recorded intermediate position, explored bitmap and fifteen mini-map cells at cuts 79 and 80. Cut 79 also compares completed Movement, Appearance and Camera. The focused witness checks the carried run and continuations from observed origins 78 and 79. The former scope faults stop the played run. The comparisons run inside the played witnesses, outside the indexed baseline counts and digests."
 lost_observations = ["The scope-local admission and borrowed-stimulus packets retire, along with 2 scope-specific byte restore continuations on this window. Their gameplay comparisons still run through the played loop. Full owned-state byte restores on these windows remain due with the shared production checkpoint."]
