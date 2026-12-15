@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Listed, Listing, PATH as PLAYED};
+use super::{Listed, Listing, Origin, PATH as PLAYED};
 use crate::lock::{Lock, Row, RowId, Start};
 use crate::replay::seeds::{Seeds, row_movie};
 
@@ -10,17 +10,18 @@ const LOCK: &str = "scenarios/locks/lsnes.toml";
 pub struct Run {
     pub(crate) seed: u64,
     pub(crate) held: u64,
-    pub(crate) power_on: bool,
+    pub(crate) origin: Origin,
 }
 
 impl Run {
     pub(crate) fn frames(&self) -> Option<(u64, u64)> {
-        (self.held > 0).then(|| {
-            (
-                self.seed.saturating_add(1),
-                self.seed.saturating_add(self.held),
-            )
-        })
+        if self.held == 0 {
+            return None;
+        }
+        Some((
+            self.seed.saturating_add(1),
+            self.seed.saturating_add(self.held),
+        ))
     }
 }
 
@@ -91,7 +92,7 @@ fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Re
     let run = Run {
         seed: first.saturating_add(listing.start),
         held: listing.held,
-        power_on: row.start == Start::PowerOn && listing.start == 0,
+        origin: Origin::from(row.start == Start::PowerOn && listing.start == 0),
     };
     if listing.seed_frame != run.seed {
         return Err(wrong(format!("seeds at movie frame {}", run.seed)));
@@ -102,8 +103,11 @@ fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Re
             crate::replay::failure_text(&run.frames())
         )));
     }
-    if listing.power_on != run.power_on {
-        return Err(wrong(format!("power_on is {}", run.power_on)));
+    if listing.origin != run.origin {
+        return Err(wrong(format!(
+            "power_on is {}",
+            run.origin == Origin::PowerOn
+        )));
     }
     Ok(run)
 }

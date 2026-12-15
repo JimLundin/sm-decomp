@@ -2,7 +2,7 @@ pub mod lock;
 #[cfg(test)]
 mod tests;
 
-use std::path::Path;
+use std::{collections::BTreeSet, path::Path};
 
 use serde::{Deserialize, de::IgnoredAny};
 
@@ -39,18 +39,10 @@ impl Listed {
             run.validate()
                 .map_err(|why| format!("{PATH}: {}: {why}", run.name()))?;
         }
-        for (index, admitted) in self.admitted.iter().enumerate() {
-            admitted
-                .validate()
+        let mut items = BTreeSet::new();
+        for admitted in &self.admitted {
+            validate_admission(admitted, &mut items)
                 .map_err(|why| format!("{PATH}: {}: {why}", admitted.item))?;
-            if self
-                .admitted
-                .iter()
-                .take(index)
-                .any(|earlier| earlier.kind == admitted.kind && earlier.item == admitted.item)
-            {
-                return Err(format!("{PATH}: {}: listed twice", admitted.item));
-            }
         }
         Ok(self)
     }
@@ -70,7 +62,19 @@ impl Listed {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+fn validate_admission<'a>(
+    item: &'a Admitted,
+    kept: &mut BTreeSet<(Admits, &'a str)>,
+) -> Result<(), &'static str> {
+    item.validate()?;
+    if kept.insert((item.kind, item.item.as_str())) {
+        Ok(())
+    } else {
+        Err("listed twice")
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "kebab-case")]
 pub enum Admits {
     Borrowed,
@@ -114,9 +118,26 @@ impl Admitted {
 
 fn is_domain_tag(tag: &str) -> bool {
     let mut chars = tag.chars();
-    chars.next().is_some_and(|first| first.is_ascii_uppercase())
+    matches!(chars.next(), Some(first) if first.is_ascii_uppercase())
         && !chars.as_str().is_empty()
         && chars.all(|digit| digit.is_ascii_digit())
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(from = "bool")]
+pub(crate) enum Origin {
+    PowerOn,
+    Seeded,
+}
+
+impl From<bool> for Origin {
+    fn from(power_on: bool) -> Self {
+        if power_on {
+            Self::PowerOn
+        } else {
+            Self::Seeded
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -129,7 +150,8 @@ pub struct Listing {
     pub(crate) outcome: Outcome,
     pub(crate) seed_frame: u64,
     pub(crate) frames: Option<[u64; 2]>,
-    pub(crate) power_on: bool,
+    #[serde(rename = "power_on")]
+    pub(crate) origin: Origin,
 }
 
 impl Listing {

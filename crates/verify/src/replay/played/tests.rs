@@ -285,7 +285,7 @@ fn reviewed_runs_hold() {
         }
         let holds = matches!(&played, Ok(report)
             if report.held == run.held && report.stop == expected
-                && (!run.power_on || report.seed_held.is_empty()));
+                && (run.origin != super::declarations::Origin::PowerOn || report.seed_held.is_empty()));
         let seen = match &played {
             Ok(report) => format!(
                 "held={} stop={:?} seed_held={}",
