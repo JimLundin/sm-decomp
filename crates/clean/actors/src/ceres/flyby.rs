@@ -1,7 +1,7 @@
 use core::num;
 
 use crate::ceres::ceres_getaway::{
-    FlybyBabyBeat, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
+    FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
 };
 use crate::ceres::inputs::GameFrames;
 use enum_map::{Enum, EnumMap};
@@ -164,28 +164,48 @@ pub fn step(
     };
     let first = shown == 0;
     let passing = shown == BEFORE_PASS;
-    let (state, view) = frame.map_or((GetawayState::WarningReady, GetawayView::Room), |frame| {
-        let progress = FlybyProgress {
-            shown: num::NonZeroUsize::MIN.saturating_add(shown),
-            scroll: Pair {
-                x: scroll.x.wrapping_add(frame.shift.x),
-                y: scroll.y.wrapping_add(frame.shift.y),
-            },
-            turn: FlybyTurn(turn.0.wrapping_add(TURN_STEP)),
-            beats,
-        };
-        picture(progress, frame.zoom, finished, content)
-    });
+    let (next_state, view) = fitted_frame(frame, shown, (scroll, turn, beats), (finished, content));
+    let (getaway_stage, sound) = if first {
+        (Some(Stage::Getaway), Some(GetawaySound))
+    } else {
+        (None, None)
+    };
+    let (push, quake) = if passing {
+        (Some(OutOfTheWay), Some(PASS_QUAKE))
+    } else {
+        (None, None)
+    };
     Some((
-        state,
+        next_state,
         GetawayEffects {
-            stage: first.then_some(Stage::Getaway),
-            sound: first.then_some(GetawaySound),
-            push: passing.then_some(OutOfTheWay),
-            quake: passing.then_some(PASS_QUAKE),
+            stage: getaway_stage,
+            sound,
+            push,
+            quake,
             view,
         },
     ))
+}
+
+fn fitted_frame(
+    frame: Option<&FlybyFrame>,
+    shown: usize,
+    (scroll, turn, beats): (Pair<i16>, FlybyTurn, FlybyBeats),
+    (finished, content): (GameFrames, &FlybyContent),
+) -> (GetawayState, GetawayView) {
+    let Some(frame) = frame else {
+        return (GetawayState::WarningReady, GetawayView::Room);
+    };
+    let progress = FlybyProgress {
+        shown: num::NonZeroUsize::MIN.saturating_add(shown),
+        scroll: Pair {
+            x: scroll.x.wrapping_add(frame.shift.x),
+            y: scroll.y.wrapping_add(frame.shift.y),
+        },
+        turn: FlybyTurn(turn.0.wrapping_add(TURN_STEP)),
+        beats,
+    };
+    picture(progress, frame.zoom, finished, content)
 }
 
 fn picture(
@@ -194,14 +214,18 @@ fn picture(
     GameFrames(finished): GameFrames,
     content: &FlybyContent,
 ) -> (GetawayState, GetawayView) {
-    let baby_look = finished.is_multiple_of(BABY_PERIOD).then(|| {
+    let baby_look = if finished.is_multiple_of(BABY_PERIOD) {
         progress.beats.baby = next_baby(progress.beats.baby);
-        content.baby_picture(progress.beats.baby)
-    });
-    let wing_look = finished.is_multiple_of(WING_PERIOD).then(|| {
+        Some(content.baby_picture(progress.beats.baby))
+    } else {
+        None
+    };
+    let wing_look = if finished.is_multiple_of(WING_PERIOD) {
         progress.beats.wings = next_wings(progress.beats.wings);
-        content.wing_looks[progress.beats.wings]
-    });
+        Some(content.wing_looks[progress.beats.wings])
+    } else {
+        None
+    };
     let shade = usize::from(zoom.units() / SCALE);
     let view = GetawayView::Flyby {
         transform: FlybyTransform {
