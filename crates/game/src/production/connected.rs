@@ -145,15 +145,11 @@ pub(super) fn frame(
     .map_err(|_| Fault::Figure)?;
 
     if selection[System::Camera] {
-        super::camera_semantic::follow(
-            state.camera.as_mut().ok_or(Fault::Camera)?,
-            &previous,
-            movement,
-            &outcome,
-            &input.camera,
-            input.camera_frame,
-            &rules.camera,
-        )?;
+        let camera = state.camera.as_mut().ok_or(Fault::Camera)?;
+        let room = super::camera_semantic::checked_room(*camera, previous.position, &input.camera)?;
+        let frame =
+            super::camera_semantic::frame(movement, Some(&outcome), &room, input.camera_frame);
+        *camera = camera.step(&rules.camera, &frame);
     }
 
     state.playing = Some(selected);

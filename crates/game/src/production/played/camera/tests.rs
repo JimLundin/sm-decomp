@@ -25,12 +25,14 @@ fn a_passage_loading_the_room_turns_the_lead_back_to_ahead() {
         LeadSetting::KeepLeft,
         Reading::default(),
     );
+    let mut doors = rooms::doors::Report::play();
+    doors.load = Some(data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR);
     assert_eq!(
-        passage_lead(keep_left, true, NO_BOSS).lead(),
+        passage_lead(keep_left, &doors, NO_BOSS).lead(),
         LeadSetting::Ahead
     );
     assert_eq!(
-        passage_lead(keep_left, false, NO_BOSS).lead(),
+        passage_lead(keep_left, &rooms::doors::Report::play(), NO_BOSS).lead(),
         LeadSetting::KeepLeft
     );
     let boss = CameraFrame {
@@ -38,7 +40,7 @@ fn a_passage_loading_the_room_turns_the_lead_back_to_ahead() {
         ..NO_BOSS
     };
     assert_eq!(
-        passage_lead(keep_left, true, boss).lead(),
+        passage_lead(keep_left, &doors, boss).lead(),
         LeadSetting::Near
     );
 }
@@ -53,6 +55,8 @@ fn a_held_frame_reads_her_as_her_motion_last_left_her() {
     state.camera = restored(state.camera, LeadSetting::Ahead, last_read);
     let her = state.samus.held();
     let room = state.passage.room.camera.clone();
-    let camera = state.followed(&room, &her, &her.samus, NO_BOSS, &rules());
+    let frame =
+        crate::production::camera_semantic::frame(&her.samus, her.outcome.as_ref(), &room, NO_BOSS);
+    let camera = state.camera.step(rules().camera.get(), &frame);
     assert_eq!(camera.last_read(), last_read);
 }
