@@ -87,6 +87,10 @@ fn echo_writes_use_the_saved_boolean_encoding() {
         assert_eq!(canonical::to_bytes(&writes), saved);
         assert_eq!(canonical::from_bytes::<EchoWrites>(&saved), Ok(writes));
     }
+    assert_eq!(
+        canonical::from_bytes::<EchoWrites>(&[2]),
+        Err(canonical::DecodeError::InvalidBool(2)),
+    );
 }
 
 #[test]
