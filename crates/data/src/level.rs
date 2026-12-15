@@ -46,21 +46,7 @@ impl AxisFlip {
     }
 }
 
-impl From<bool> for AxisFlip {
-    fn from(reversed: bool) -> Self {
-        if reversed {
-            Self::Reversed
-        } else {
-            Self::Normal
-        }
-    }
-}
-
-impl From<AxisFlip> for bool {
-    fn from(flip: AxisFlip) -> Self {
-        flip.reversed()
-    }
-}
+types::stored_choice!(AxisFlip, false => Normal, true => Reversed);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Tile {

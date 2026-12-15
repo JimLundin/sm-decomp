@@ -28,21 +28,7 @@ pub enum BlockSource {
     SharedThenOwn,
 }
 
-impl From<bool> for BlockSource {
-    fn from(shared: bool) -> Self {
-        if shared {
-            Self::SharedThenOwn
-        } else {
-            Self::Own
-        }
-    }
-}
-
-impl From<BlockSource> for bool {
-    fn from(source: BlockSource) -> Self {
-        source == BlockSource::SharedThenOwn
-    }
-}
+types::stored_choice!(BlockSource, false => Own, true => SharedThenOwn);
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tilesets {

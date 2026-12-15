@@ -99,17 +99,7 @@ impl BackgroundPriority {
     }
 }
 
-impl From<bool> for BackgroundPriority {
-    fn from(front: bool) -> Self {
-        if front { Self::Front } else { Self::Behind }
-    }
-}
-
-impl From<BackgroundPriority> for bool {
-    fn from(priority: BackgroundPriority) -> Self {
-        priority == BackgroundPriority::Front
-    }
-}
+types::stored_choice!(BackgroundPriority, false => Behind, true => Front);
 
 impl Cell {
     #[must_use]

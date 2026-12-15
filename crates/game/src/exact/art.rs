@@ -15,23 +15,14 @@ const FLIP_Y_BIT: u16 = 0x8000;
 #[must_use]
 pub const fn cell_word(cell: Cell) -> u16 {
     let palette = u16::from_le_bytes([cell.palette.0, 0]) & PALETTE_BITS;
+    let priority = matches!(cell.priority, BackgroundPriority::Front);
+    let flip_x = cell.flip_x.reversed();
+    let flip_y = cell.flip_y.reversed();
     (cell.tile.0 & TILE_BITS)
         | (palette << PALETTE_SHIFT)
-        | if matches!(cell.priority, BackgroundPriority::Front) {
-            PRIORITY_BIT
-        } else {
-            0
-        }
-        | if cell.flip_x.reversed() {
-            FLIP_X_BIT
-        } else {
-            0
-        }
-        | if cell.flip_y.reversed() {
-            FLIP_Y_BIT
-        } else {
-            0
-        }
+        | if priority { PRIORITY_BIT } else { 0 }
+        | if flip_x { FLIP_X_BIT } else { 0 }
+        | if flip_y { FLIP_Y_BIT } else { 0 }
 }
 
 #[cfg(test)]
