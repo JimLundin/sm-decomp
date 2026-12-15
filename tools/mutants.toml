@@ -1367,10 +1367,10 @@ name = "played-intro-fight-install-skipped"
 rule = "screens-playback/DemoReceivesScene"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
-before = '''                self.actors
-                    .start(frame.state().height, actors_content(content)?)?;
-                self.pending = Some(Pending::Fight { pressed, music });'''
-after = '''                self.pending = Some(Pending::Fight { pressed, music });'''
+before = '''        self.actors
+            .start(frame.state().height, actors_content(content)?)?;
+        self.pending = Some(Pending::Fight { pressed, music });'''
+after = '''        self.pending = Some(Pending::Fight { pressed, music });'''
 case = "played any-power-on 0 2219"
 
 [[fault]]
@@ -1738,9 +1738,9 @@ name = "blackout-early-live-blank"
 rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
-before = '''        if cut.publish {'''
+before = '''        if !cut.publish {'''
 after = '''        if scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
-        if cut.publish {'''
+        if !cut.publish {'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -2108,10 +2108,15 @@ name = "appearance-elevator-body-publishes-before-nmi"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let queued = self.video.batch.standing_strips;'''
-after = '''        let queued = self.video.batch.standing_strips;
-        if !cut.publish && let Some(art) = &content.standing {
-            serviced = self.video.publish_standing_strips(art);
+before = '''        if !cut.publish {
+            return Ok(Default::default());
+        }'''
+after = '''        if !cut.publish {
+            let serviced = content.standing.as_ref().map_or_else(
+                StandingStrips::default,
+                |art| self.video.publish_standing_strips(art),
+            );
+            return Ok((serviced, Vec::new()));
         }'''
 case = "appearance/elevator-standing-picture"
 
@@ -2120,10 +2125,12 @@ name = "appearance-elevator-body-drops-resumed-publication"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''                    serviced = self.video.publish_standing_strips(art);'''
-after = '''                    if !matches!(cut.work, Work::SaveCompleted) {
-                        serviced = self.video.publish_standing_strips(art);
-                    }'''
+before = '''            self.video.publish_standing_strips(art)'''
+after = '''            if matches!(cut.work, Work::SaveCompleted) {
+                StandingStrips::default()
+            } else {
+                self.video.publish_standing_strips(art)
+            }'''
 case = "appearance/elevator-standing-suspended"
 
 [[fault]]
@@ -2131,11 +2138,11 @@ name = "appearance-elevator-body-loses-lower-second-row"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''                    serviced = self.video.publish_standing_strips(art);'''
-after = '''                    self.video.batch.standing_strips.lower_second = None;
-                    self.video.publish_standing_strips(art);
-                    self.video.batch.standing_strips = queued;
-                    serviced = queued;'''
+before = '''            self.video.publish_standing_strips(art)'''
+after = '''            self.video.batch.standing_strips.lower_second = None;
+            self.video.publish_standing_strips(art);
+            self.video.batch.standing_strips = queued;
+            queued'''
 case = "appearance/elevator-standing-picture"
 
 [[fault]]
@@ -2154,12 +2161,13 @@ case = "played any-power-on 0 15196"
 name = "hud-locked-shaft-drains-without-publishing"
 responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
-before = '''                regular = self.video.process_vram_writes(&content.graphics);'''
-after = '''                if matches!(cut.work, Work::SaveCompleted) {
-                    self.video.batch.vram.clear();
-                } else {
-                    regular = self.video.process_vram_writes(&content.graphics);
-                }'''
+before = '''        let regular = self.video.process_vram_writes(&content.graphics);'''
+after = '''        let regular = if matches!(cut.work, Work::SaveCompleted) {
+            self.video.batch.vram.clear();
+            Vec::new()
+        } else {
+            self.video.process_vram_writes(&content.graphics)
+        };'''
 case = "played any-power-on 0 15196"
 
 [[fault]]
