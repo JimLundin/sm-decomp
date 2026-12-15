@@ -252,13 +252,13 @@ fn prepared_body(
     }
 }
 fn first_radius(clips: &ClipLibrary, clip: &ClipId) -> Axes<Radius> {
-    match clips.get(clip).and_then(|clip| clip.frames.first()) {
-        Some(frame) => frame.radius,
-        None => Axes {
+    let Some(frame) = clips.get(clip).and_then(|clip| clip.frames.first()) else {
+        return Axes {
             x: Radius(0),
             y: Radius(0),
-        },
-    }
+        };
+    };
+    frame.radius
 }
 fn reserve_shot(state: &mut State, shoot: bool) -> Option<ShotSlot> {
     if !shoot || !cannon_available(state) {
@@ -275,10 +275,7 @@ fn first_zero_damage_slot(state: &State) -> Option<ShotSlot> {
     state
         .slots
         .iter()
-        .find(|(_, shot)| match shot.body() {
-            Some(body) => body.damage.value() == 0,
-            None => true,
-        })
+        .find(|(_, shot)| !matches!(shot.body(), Some(body) if body.damage.value() != 0))
         .map(|(slot, _)| slot)
 }
 pub const fn accelerate(body: &mut ShotBody, rules: Rules) {

@@ -690,10 +690,10 @@ fn offset([x, y]: [i64; 2]) -> Offset {
     Offset { x, y }
 }
 fn offsets(map: Option<EnumMap<Heading, [i64; 2]>>, flat: Offset) -> EnumMap<Heading, Offset> {
-    match map {
-        Some(m) => m.map(|_, v| offset(v)),
-        None => EnumMap::from_fn(|_| flat),
-    }
+    let Some(m) = map else {
+        return EnumMap::from_fn(|_| flat);
+    };
+    m.map(|_, v| offset(v))
 }
 fn cannon(r: &CannonRecord) -> Result<CannonInput, String> {
     let current = aim(r.aim.as_deref().unwrap_or("Right"))?;
@@ -764,10 +764,10 @@ fn clip(r: &ClipRecord) -> Result<Clip, String> {
 }
 fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
     let damage = Damage::try_from(r.damage).map_err(str::to_owned)?;
-    let flying_clips = match &r.heading_clips {
-        Some(m) => m.clone().map(|_, c| ClipId(c)),
-        None => EnumMap::from_fn(|_| ClipId("Power".into())),
-    };
+    let mut flying_clips = EnumMap::from_fn(|_| ClipId("Power".into()));
+    if let Some(m) = &r.heading_clips {
+        flying_clips = m.clone().map(|_, c| ClipId(c));
+    }
     let mut clips = BTreeMap::new();
     for (id, c) in &r.clips {
         clips.insert(ClipId(id.clone()), clip(c)?);
@@ -970,10 +970,7 @@ fn intro_shot_value(slot: ShotSlot, shot: &ShotState) -> Option<IntroShotRecord>
         hold: Some(b.remaining_hold.0),
         next_frame: Some(b.next_frame.index()),
         radius: Some(pair(b.radius).map(|v| v.0)),
-        picture: Some(match &b.picture {
-            Some(p) => p.0.clone(),
-            None => "None".into(),
-        }),
+        picture: Some(name_or_none(b.picture.as_ref().map(|p| &p.0))),
     })
 }
 fn exhaust_clip_position(
@@ -1369,10 +1366,10 @@ fn body_value(b: &ShotBody) -> BodyRecord {
     }
 }
 fn name_or_none(name: Option<&String>) -> String {
-    match name {
-        Some(name) => name.clone(),
-        None => "None".to_owned(),
-    }
+    let Some(name) = name else {
+        return "None".to_owned();
+    };
+    name.clone()
 }
 fn body_after(b: &ShotBody, shot: &ShotState) -> BodyAfter {
     let r = body_value(b);
@@ -2031,15 +2028,19 @@ fn supplied_vectors() -> Result<(), String> {
             ));
         }
         let mut rules = Rules::REFERENCE;
-        let (acceleration, trail_interval) = match &case.rules {
-            Some(o) => (o.acceleration, o.trail_interval),
-            None => (None, None),
-        };
-        if let Some(a) = acceleration {
-            rules.acceleration = BeamSpeed(a);
+        if let Some(Overrides {
+            acceleration: Some(a),
+            ..
+        }) = &case.rules
+        {
+            rules.acceleration = BeamSpeed(*a);
         }
-        if let Some(t) = trail_interval {
-            rules.trail_interval = FrameWord(t);
+        if let Some(Overrides {
+            trail_interval: Some(t),
+            ..
+        }) = &case.rules
+        {
+            rules.trail_interval = FrameWord(*t);
         }
         let linked_state = if let (Some(scenario), Some(step)) = (&case.scenario, case.step)
             && let Some((last_step, last_state)) = scenarios.get(scenario)
@@ -2064,7 +2065,7 @@ fn supplied_vectors() -> Result<(), String> {
             }
             (Ok(_), _, _) => {}
             (Err(e), _, _) => {
-                failures.push(format!("{}: {e}; entries {:?}", case.id, case.entries))
+                failures.push(format!("{}: {e}; entries {:?}", case.id, case.entries));
             }
         }
     }
@@ -2445,8 +2446,9 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
         i.time_stopped = frozen;
         let mut expected = s.clone();
         let active = mode == UpdateMode::ShotsOnly || !frozen;
+        let spaced_cooldown = FrameWord(if frozen { FROZEN_HOLD } else { 0 });
         if mode == UpdateMode::CannonAndShots {
-            expected.cooldown = FrameWord(if frozen { FROZEN_HOLD } else { 0 });
+            expected.cooldown = spaced_cooldown;
         }
         if active && let Some(b) = expected.slots[ShotSlot::Slot0].body_mut() {
             b.trail = FrameWord(u16::MAX);
