@@ -31,7 +31,7 @@ pub(crate) fn seed(seed: &[u8]) -> Result<Vec<actors::ceres::CeresDoor>, Outcome
 pub(crate) fn seed_with_roster(
     seed: &[u8],
     native_boxes: &[Hitbox],
-    supported_passage: bool,
+    return_fetch: Option<&super::seed::ReturnFetch>,
 ) -> Result<(Vec<actors::ceres::CeresDoor>, bool), Outcome> {
     let slots = ceres::doors(seed)?;
     let roster = movement::roster_slots(seed)?;
@@ -42,7 +42,7 @@ pub(crate) fn seed_with_roster(
     let owns_roster = slots.iter().any(|slot| roster.contains(&slot.index()));
     let first_door = slots.iter().map(|slot| slot.index()).min();
     if owns_roster {
-        if (!supported_passage && super::passage::passing(seed)?)
+        if (return_fetch.is_none() && super::passage::passing(seed)?)
             || roster
                 .iter()
                 .any(|&index| !slots.iter().any(|slot| slot.index() == index))
@@ -62,7 +62,7 @@ pub(crate) fn seed_with_roster(
         .map(|slot| ceres::seed(seed, slot))
         .collect::<Result<Vec<_>, _>>()?;
     if owns_roster
-        && !supported_passage
+        && return_fetch.is_none()
         && !doors
             .iter()
             .filter(|door| door.phase.solid())

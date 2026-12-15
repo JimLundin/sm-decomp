@@ -45,15 +45,21 @@ pub(crate) const fn shown(slot: usize) -> bool {
     !matches!(slot.checked_sub(SPRITE_COLOURS), Some(sprite) if sprite % render::ROW_COLOURS == 0)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cut {
+    Finished,
+    Partial,
+}
+
 pub(crate) fn observations(
     palette: &Palettes,
     load: Option<RoomLoadLeft>,
-    finished: bool,
+    cut: Cut,
 ) -> [Observation; 2] {
     use data::assets::actors::SpriteRow;
     let beam = usize::from(SpriteRow::BEAM.get());
     let laid_first = [SpriteRow::BEAM, SpriteRow::FLASH, SpriteRow::COMMON];
-    let contents_under_way = load == Some(RoomLoadLeft::Contents) && !finished;
+    let contents_under_way = load == Some(RoomLoadLeft::Contents) && cut == Cut::Partial;
     let seen = |slot: usize, target: bool| {
         let Some(sprite) = slot.checked_sub(SPRITE_COLOURS) else {
             return !(target && load == Some(RoomLoadLeft::Tiles));

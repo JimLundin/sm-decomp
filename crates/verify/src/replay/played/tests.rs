@@ -165,7 +165,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     );
     let carried = run.state.clone();
     let boxes = movement::enemy_roster(&stopped.wram).unwrap();
-    let (doors, _) = ceres_doors::seed_with_roster(&stopped.wram, &boxes, false).unwrap();
+    let (doors, _) = ceres_doors::seed_with_roster(&stopped.wram, &boxes, None).unwrap();
     run.state.station = station::seed(&stopped.wram, doors, carried.station.stage).unwrap();
     assert_eq!(run.state.station, carried.station);
     let controller = super::seed_controller(&stopped).unwrap();
