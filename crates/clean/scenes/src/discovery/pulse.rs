@@ -5,14 +5,16 @@ use crate::discovery::scene::{PictureShow, SpriteRef};
 
 #[must_use]
 pub fn advanced(pulse: Pulse, cycle: &PictureShow) -> Pulse {
-    let next = match pulse {
-        Pulse::Unseen => clip::begun(cycle),
-        Pulse::Showing(cursor) => Some(clip::advanced(cursor, cycle)),
+    let cursor = match pulse {
+        Pulse::Unseen => {
+            let Some(cursor) = clip::begun(cycle) else {
+                return Pulse::Unseen;
+            };
+            cursor
+        }
+        Pulse::Showing(cursor) => clip::advanced(cursor, cycle),
     };
-    match next {
-        Some(cursor) => Pulse::Showing(cursor),
-        None => Pulse::Unseen,
-    }
+    Pulse::Showing(cursor)
 }
 
 #[must_use]

@@ -1,5 +1,6 @@
 use crate::spritemap::Spritemap;
-use scenes::discovery::scene::DiscoveryScene;
+use scenes::clip::Clip;
+use scenes::discovery::scene::{DiscoveryScene, SpriteRef};
 use types::program::Step;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,13 +16,7 @@ impl Scene {
         let shows = [&content.shell.hatch, &content.baby, &content.splash]
             .into_iter()
             .flat_map(|clip| &clip.0)
-            .filter_map(|step| {
-                if let Step::Show { shows, .. } = step {
-                    Some(*shows)
-                } else {
-                    None
-                }
-            });
+            .filter_map(picture);
         [content.shell.closed, content.shell.spent]
             .into_iter()
             .chain(content.fragments.iter().map(|part| part.sprite))
@@ -29,4 +24,11 @@ impl Scene {
             .chain(shows)
             .all(|sprite| usize::from(sprite.drawing.0) < self.drawings.len())
     }
+}
+
+const fn picture(step: &Step<Clip<SpriteRef>>) -> Option<SpriteRef> {
+    let Step::Show { shows, .. } = step else {
+        return None;
+    };
+    Some(*shows)
 }
