@@ -46,3 +46,31 @@ fn duplicate_actual_fields_fail_only_when_expected() {
         Err(CompareFault::DuplicateField("position.x".to_owned()))
     );
 }
+
+#[test]
+fn observation_rows_can_compare_encoded_facts() {
+    use super::{Row, played_rows, recorded_rows};
+
+    let rows = [Row::new("picture", 0, |state: &[&'static str; 1]| {
+        state.first().copied()
+    })];
+    let encode = |name: &str, picture: Option<&str>| Observation::encoded(name, &picture);
+    let record = ["visible"];
+    let recorded = recorded_rows(
+        &rows,
+        |index| Ok::<_, CompareFault>(record.get(*index).copied()),
+        encode,
+    )
+    .unwrap();
+    let played = played_rows(&rows, &["visible"], encode);
+    assert_eq!(
+        recorded,
+        [Observation::encoded("picture", &Some("visible"))]
+    );
+    assert_eq!(compare(&recorded, &played), Ok(()));
+    let hidden = played_rows(&rows, &["hidden"], encode);
+    assert_eq!(
+        compare(&recorded, &hidden),
+        Err(CompareFault::Difference("picture".to_owned()))
+    );
+}

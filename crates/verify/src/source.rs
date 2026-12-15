@@ -239,9 +239,17 @@ pub const LAYER1_X_SUBPOS: WramWord = WramWord {
     name: "LAYER1_X_SUBPOS",
     offset: 0x090F,
 };
+pub const LAYER1_X_POS: WramWord = WramWord {
+    name: "LAYER1_X_POS",
+    offset: 0x0911,
+};
 pub const LAYER1_Y_SUBPOS: WramWord = WramWord {
     name: "LAYER1_Y_SUBPOS",
     offset: 0x0913,
+};
+pub const LAYER1_Y_POS: WramWord = WramWord {
+    name: "LAYER1_Y_POS",
+    offset: 0x0915,
 };
 
 pub const LAYER2_X_POS: WramWord = WramWord {

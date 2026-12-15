@@ -1,4 +1,9 @@
-use super::{compare::Observation, data_failure, result::Outcome};
+use super::{
+    compare::{Observation, Row, played_rows, recorded_rows},
+    data_failure,
+    result::Outcome,
+};
+use crate::source::{self, WramWord};
 use camera::VerticalFraction;
 use camera::{
     Camera, Frame, Heights, LeadChanges, LeadSetting, Motion, MotionOutputs, Reading,
@@ -9,15 +14,15 @@ use types::{Facing, Pair, Parts, ScreenKind, fixed};
 
 pub struct Content;
 
-fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
-    let bytes = wram
-        .get(at..at.saturating_add(2))
-        .ok_or_else(|| data_failure(None, "camera record word"))?;
-    Ok(u16::from_le_bytes(
-        bytes
-            .try_into()
-            .map_err(|_| data_failure(None, "camera record word"))?,
-    ))
+const VERTICAL_FRACTION: u16 = 0x0da8;
+
+fn word(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
+    WramWord {
+        name: "camera record word",
+        offset,
+    }
+    .read(wram)
+    .map_err(|_| data_failure(None, "camera record word"))
 }
 fn unsupported(dependency: &str) -> Outcome {
     Outcome::Unsupported {
@@ -25,10 +30,15 @@ fn unsupported(dependency: &str) -> Outcome {
         dependency: dependency.to_owned(),
     }
 }
-fn position(wram: &[u8], x: usize, y: usize) -> Result<types::Position, Outcome> {
+
+fn axis(wram: &[u8], (pixel, fraction): (u16, u16)) -> Result<types::Fixed, Outcome> {
+    Ok(fixed(Wrapping(word(wram, pixel)?), word(wram, fraction)?))
+}
+
+fn position(wram: &[u8], x: (u16, u16), y: (u16, u16)) -> Result<types::Position, Outcome> {
     Ok(Pair {
-        x: fixed(Wrapping(word(wram, x)?), word(wram, x.saturating_add(2))?),
-        y: fixed(Wrapping(word(wram, y)?), word(wram, y.saturating_add(2))?),
+        x: axis(wram, x)?,
+        y: axis(wram, y)?,
     })
 }
 
@@ -66,12 +76,9 @@ fn reading(wram: &[u8]) -> Result<Reading, Outcome> {
 
 pub fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
     Ok(Camera::restore(
-        ViewPosition(Pair {
-            x: fixed(Wrapping(word(wram, 0x0911)?), word(wram, 0x090f)?),
-            y: fixed(Wrapping(word(wram, 0x0915)?), word(wram, 0x0913)?),
-        }),
-        RememberedPosition(position(wram, 0x0b10, 0x0b14)?),
-        VerticalFraction(word(wram, 0x0da8)?),
+        ViewPosition(position(wram, VIEW_X, VIEW_Y)?),
+        RememberedPosition(position(wram, SEEN_X, SEEN_Y)?),
+        VerticalFraction(word(wram, VERTICAL_FRACTION)?),
         lead(wram)?,
         reading(wram)?,
     ))
@@ -161,7 +168,7 @@ pub fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
     Ok(OwnedInput {
         room,
         samus: Samus {
-            position: position(prior, 0x0af6, 0x0afa)?,
+            position: position(prior, (0x0af6, 0x0af8), (0x0afa, 0x0afc))?,
             facing,
             motion: Motion::Runs(outputs(prior)?),
         },
@@ -173,40 +180,41 @@ pub fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
     })
 }
 
-pub fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
-    let fields = [
-        ("camera.view.x.pixel", 0x0911),
-        ("camera.view.x.fraction", 0x090f),
-        ("camera.view.y.pixel", 0x0915),
-        ("camera.view.y.fraction", 0x0913),
-        ("camera.remembered.x.pixel", 0x0b10),
-        ("camera.remembered.x.fraction", 0x0b12),
-        ("camera.remembered.y.pixel", 0x0b14),
-        ("camera.remembered.y.fraction", 0x0b16),
-        ("camera.vertical-fraction", 0x0da8),
-    ];
-    fields
-        .into_iter()
-        .map(|(field, at)| Ok(Observation::quantity(field, i64::from(word(wram, at)?))))
-        .collect()
+const VIEW_X: (u16, u16) = (source::LAYER1_X_POS.offset, source::LAYER1_X_SUBPOS.offset);
+const VIEW_Y: (u16, u16) = (source::LAYER1_Y_POS.offset, source::LAYER1_Y_SUBPOS.offset);
+const SEEN_X: (u16, u16) = (
+    source::SAMUS_PREV_X_POS.offset,
+    source::SAMUS_PREV_X_SUBPOS.offset,
+);
+const SEEN_Y: (u16, u16) = (
+    source::SAMUS_PREV_Y_POS.offset,
+    source::SAMUS_PREV_Y_SUBPOS.offset,
+);
+
+const OBSERVATIONS: [Row<Camera, u16, u16>; 9] = [
+    Row::new("view.x.pixel", VIEW_X.0, |c| c.position().x.pixel().0),
+    Row::new("view.x.fraction", VIEW_X.1, |c| c.position().x.sub()),
+    Row::new("view.y.pixel", VIEW_Y.0, |c| c.position().y.pixel().0),
+    Row::new("view.y.fraction", VIEW_Y.1, |c| c.position().y.sub()),
+    Row::new("remembered.x.pixel", SEEN_X.0, |c| c.seen().x.pixel().0),
+    Row::new("remembered.x.fraction", SEEN_X.1, |c| c.seen().x.sub()),
+    Row::new("remembered.y.pixel", SEEN_Y.0, |c| c.seen().y.pixel().0),
+    Row::new("remembered.y.fraction", SEEN_Y.1, |c| c.seen().y.sub()),
+    Row::new("vertical-fraction", VERTICAL_FRACTION, |c| {
+        c.vertical_fraction().0
+    }),
+];
+
+fn quantity(name: &str, value: u16) -> Observation {
+    Observation::quantity(format!("camera.{name}"), i64::from(value))
 }
+
+pub fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
+    recorded_rows(&OBSERVATIONS, |offset| word(wram, *offset), quantity)
+}
+
 pub fn initial(state: &Camera) -> Vec<Observation> {
-    let view = state.position();
-    let remembered = state.seen();
-    [
-        ("camera.view.x.pixel", view.x.pixel().0),
-        ("camera.view.x.fraction", view.x.sub()),
-        ("camera.view.y.pixel", view.y.pixel().0),
-        ("camera.view.y.fraction", view.y.sub()),
-        ("camera.remembered.x.pixel", remembered.x.pixel().0),
-        ("camera.remembered.x.fraction", remembered.x.sub()),
-        ("camera.remembered.y.pixel", remembered.y.pixel().0),
-        ("camera.remembered.y.fraction", remembered.y.sub()),
-        ("camera.vertical-fraction", state.vertical_fraction().0),
-    ]
-    .into_iter()
-    .map(|(field, value)| Observation::quantity(field, i64::from(value)))
-    .collect()
+    played_rows(&OBSERVATIONS, state, quantity)
 }
 
 #[cfg(test)]

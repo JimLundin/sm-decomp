@@ -1,4 +1,5 @@
 use super::*;
+use crate::replay::compare::{CompareFault, compare};
 fn write(wram: &mut [u8], at: usize, value: u16) {
     wram[at..at.saturating_add(2)].copy_from_slice(&value.to_le_bytes());
 }
@@ -19,7 +20,23 @@ fn seed_keeps_distinct_view_and_remembered_fractions() {
     write(&mut wram, 0x0913, 29);
     let observed = expected(&wram).unwrap();
     assert!(observed.contains(&Observation::quantity("camera.view.y.fraction", 29)));
-    assert!(!initial(&camera).contains(&Observation::quantity("camera.view.y.fraction", 29)));
+    let played = initial(&camera);
+    assert_eq!(
+        compare(&observed, &played),
+        Err(CompareFault::Difference(
+            "camera.view.y.fraction".to_owned()
+        ))
+    );
+    let missing: Vec<_> = played
+        .into_iter()
+        .filter(|field| field.field != "camera.view.y.fraction")
+        .collect();
+    assert_eq!(
+        compare(&observed, &missing),
+        Err(CompareFault::MissingActual(
+            "camera.view.y.fraction".to_owned()
+        ))
+    );
 }
 #[test]
 fn changing_borrowed_producer_rejects_but_camera_outputs_do_not_admit_inputs() {
