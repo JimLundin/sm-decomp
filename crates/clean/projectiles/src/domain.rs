@@ -241,20 +241,49 @@ impl Inheritance {
         }
     }
 }
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "Independent neighbouring actions and muzzle selection are specified inputs"
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShootButton {
+    Up,
+    Held,
+}
+types::stored_choice!(ShootButton, false => Up, true => Held);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShootPress {
+    None,
+    New,
+}
+types::stored_choice!(ShootPress, false => None, true => New);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MuzzleMotion {
+    Stationary,
+    Moving,
+}
+types::stored_choice!(MuzzleMotion, false => Stationary, true => Moving);
+
 #[derive(Clone, Debug)]
 pub struct CannonInput {
-    pub shoot: bool,
-    pub new_press: bool,
-    pub previous_new_press: bool,
+    pub shoot: ShootButton,
+    pub new_press: ShootPress,
+    pub previous_new_press: ShootPress,
     pub muzzle: Muzzle,
     pub previous_muzzle: MuzzleAim,
-    pub moving_muzzle: bool,
+    pub muzzle_motion: MuzzleMotion,
     pub pending_aim: Option<Heading>,
     pub centre: SamusCentre,
+}
+impl CannonInput {
+    #[must_use]
+    pub const fn is_firing(&self) -> bool {
+        matches!(self.shoot, ShootButton::Held)
+    }
+
+    #[must_use]
+    pub const fn has_new_press(&self) -> bool {
+        matches!(self.new_press, ShootPress::New)
+            || matches!(self.previous_new_press, ShootPress::New)
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MissileRelease {
@@ -346,6 +375,14 @@ pub struct ShotBody {
     pub picture: Option<PictureId>,
     pub trail_appearance: Option<TrailAppearanceId>,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ShotConsumption {
+    Available,
+    Consumed,
+}
+types::stored_choice!(ShotConsumption, false => Available, true => Consumed);
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ShotState {
     Free {
@@ -354,7 +391,7 @@ pub enum ShotState {
     },
     Flying {
         body: ShotBody,
-        consumed: bool,
+        consumed: ShotConsumption,
     },
     Impact {
         body: ShotBody,
@@ -383,7 +420,7 @@ impl ShotState {
                         y: num::Wrapping(u16::from(body.radius.y.0)),
                     },
                 },
-                consumed: *consumed,
+                consumed: bool::from(*consumed),
             },
         }
     }
@@ -439,7 +476,7 @@ impl State {
     }
     pub fn consume(&mut self, slot: ShotSlot) {
         if let ShotState::Flying { consumed, .. } = &mut self.slots[slot] {
-            *consumed = true;
+            *consumed = ShotConsumption::Consumed;
         }
     }
     pub fn contact_door(

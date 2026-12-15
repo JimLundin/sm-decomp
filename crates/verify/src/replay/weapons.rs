@@ -140,9 +140,9 @@ pub(crate) fn ordinary_input(
         mode: types::weapons::UpdateMode::CannonAndShots,
         clock: beam::CannonClock::from(word(wram, 0x0a78)? != 0),
         cannon: beam::CannonInput {
-            shoot: word(wram, 0x008b)? & binding != 0,
-            new_press: word(wram, 0x008f)? & binding != 0,
-            previous_new_press: word(wram, 0x0e00)? & binding != 0,
+            shoot: beam::ShootButton::from(word(wram, 0x008b)? & binding != 0),
+            new_press: beam::ShootPress::from(word(wram, 0x008f)? & binding != 0),
+            previous_new_press: beam::ShootPress::from(word(wram, 0x0e00)? & binding != 0),
             muzzle: content
                 .weapons
                 .muzzle(pose)
@@ -152,7 +152,7 @@ pub(crate) fn ordinary_input(
                 .muzzle(previous_pose)
                 .map_err(|_| data_failure(None, "previous muzzle content"))?
                 .aim,
-            moving_muzzle: movement == 1,
+            muzzle_motion: beam::MuzzleMotion::from(movement == 1),
             pending_aim: if pending == 0 {
                 None
             } else {
@@ -353,7 +353,7 @@ fn observed_slot(
     Ok(match id {
         asset::ClipId::Flight(_) => beam::ShotState::Flying {
             body,
-            consumed: direction & 16 != 0,
+            consumed: beam::ShotConsumption::from(direction & 16 != 0),
         },
         asset::ClipId::Impact => {
             if direction & 16 != 0 {
@@ -385,7 +385,7 @@ fn project(state: &beam::State) -> Vec<Observation> {
     for shot in state.slots.values() {
         let (phase, marker) = match shot {
             beam::ShotState::Free { .. } => (0_u8, false),
-            beam::ShotState::Flying { consumed, .. } => (1, *consumed),
+            beam::ShotState::Flying { consumed, .. } => (1, bool::from(*consumed)),
             beam::ShotState::Impact { .. } => (2, false),
         };
         bytes.push(phase);

@@ -127,7 +127,7 @@ Cells: hold, picture, radius, trail appearance
 
 
 Frame inputs also give update mode `CannonAndShots` or `ShotsOnly`, the cannon clock, `shoot`,
-`new_press`, `previous_new_press`, the current and previous muzzle descriptors, `moving_muzzle`,
+`new_press`, `previous_new_press`, the current and previous muzzle descriptors, `muzzle_motion`,
 `pending_aim`, her centre, left/right/up/down movement distances as whole and fractional words,
 camera position and camera vertical fractional speed. Pending aim consumption is returned as an
 output; the caller remembers shoot history. `shoot` means held shoot after weapon and pose

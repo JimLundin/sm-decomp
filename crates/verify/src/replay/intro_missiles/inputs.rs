@@ -238,12 +238,12 @@ fn cannon(
         mode,
         clock: w1::CannonClock::from(at(0x0a78)? != 0),
         cannon: w1::CannonInput {
-            shoot: held & binding != 0,
-            new_press: fresh & binding != 0,
-            previous_new_press: at(0x0e00)? & binding != 0,
+            shoot: w1::ShootButton::from(held & binding != 0),
+            new_press: w1::ShootPress::from(fresh & binding != 0),
+            previous_new_press: w1::ShootPress::from(at(0x0e00)? & binding != 0),
             muzzle: lookup(at(0x0a1c)?)?,
             previous_muzzle: lookup(at(0x0a24)?)?.aim,
-            moving_muzzle: movement == 1,
+            muzzle_motion: w1::MuzzleMotion::from(movement == 1),
             pending_aim: if pending == 0 {
                 None
             } else {

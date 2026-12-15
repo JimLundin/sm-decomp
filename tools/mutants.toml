@@ -25,7 +25,7 @@ responsibility = "weapons"
 file = "crates/game/src/production/weapons.rs"
 before = '''let events =
         beam::BeamTurn::new(input, content.model(), rules, &mut candidate_world).update(state);'''
-after = '''let mut admitted = input.clone(); admitted.cannon.shoot = false;
+after = '''let mut admitted = input.clone(); admitted.cannon.shoot = beam::ShootButton::Up;
     let events =
         beam::BeamTurn::new(&admitted, content.model(), rules, &mut candidate_world).update(state);'''
 case = "weapons-contact/M0-four-searches"
@@ -1452,8 +1452,8 @@ name = "played-intro-missile-release-skipped"
 rule = "weapons-projectiles/MissileRelease"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_cannon.rs"
-before = "new_press: pad.pressed.any(button::SHOOT),"
-after = "new_press: false,"
+before = "new_press: w1::ShootPress::from(pad.pressed.any(button::SHOOT)),"
+after = "new_press: w1::ShootPress::None,"
 case = "played any-power-on 0 2310"
 
 [[fault]]

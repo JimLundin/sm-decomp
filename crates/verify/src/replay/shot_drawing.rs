@@ -164,9 +164,9 @@ impl InputCut {
         let input =
             weapons::ordinary_input(wram, content, self.actor.iter().map(|actor| actor.slot))?;
         if (
-            input.update.cannon.shoot,
-            input.update.cannon.new_press,
-            input.update.cannon.previous_new_press,
+            bool::from(input.update.cannon.shoot),
+            bool::from(input.update.cannon.new_press),
+            bool::from(input.update.cannon.previous_new_press),
         ) != (self.shoot_held, self.shoot_new, self.shoot_previous_new)
             || !input
                 .opportunities
