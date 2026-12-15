@@ -23,6 +23,16 @@ pub enum ShaftSprite {
     Vent(VentFacing, PuffFigure, ScreenPoint),
 }
 
+pub const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDraw> {
+    let CountdownPicture::Shown { .. } = picture else {
+        return None;
+    };
+    Some(ShaftContribution::Sprite {
+        order: ShaftPictureOrder::Countdown,
+        draw: ShaftSprite::Countdown(picture),
+    })
+}
+
 pub const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw> {
     use dust::Placement;
     match dust {

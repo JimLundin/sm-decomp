@@ -142,7 +142,7 @@ pub(super) fn publish_suit_colours(
     let Some(colours) = her.colours else {
         return Ok(());
     };
-    let seen = colours.0.get(1..).unwrap_or_default();
+    let [_, seen @ ..] = &colours.0;
     palette
         .current
         .lay(sets, render::ColourOwner::Suit, seen)
