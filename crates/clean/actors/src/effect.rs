@@ -36,9 +36,10 @@ pub struct EffectClip<'a> {
 
 impl EffectClip<'_> {
     fn frame(self, index: usize) -> Option<ClipFrame> {
-        index.checked_sub(1).map_or(Some(self.first), |tail_index| {
-            self.rest.get(tail_index).copied()
-        })
+        let Some(tail_index) = index.checked_sub(1) else {
+            return Some(self.first);
+        };
+        self.rest.get(tail_index).copied()
     }
 }
 
@@ -55,18 +56,17 @@ pub enum EffectPhase {
 
 impl EffectPhase {
     fn advance(self, clip: EffectClip<'_>) -> Option<Self> {
-        let frame = match self {
-            Self::Waiting => 0,
-            Self::Showing { frame, remaining } => {
-                if let Some(remaining) = num::NonZeroU16::new(remaining.get().saturating_sub(1)) {
-                    return Some(Self::Showing { frame, remaining });
-                }
-                frame.checked_add(1)?
+        let next = if let Self::Showing { frame, remaining } = self {
+            if let Some(remaining) = num::NonZeroU16::new(remaining.get().saturating_sub(1)) {
+                return Some(Self::Showing { frame, remaining });
             }
+            frame.checked_add(1)?
+        } else {
+            0
         };
         Some(Self::Showing {
-            frame,
-            remaining: clip.frame(frame)?.duration,
+            frame: next,
+            remaining: clip.frame(next)?.duration,
         })
     }
 }
@@ -119,19 +119,29 @@ impl EffectSlots {
             .enumerate()
             .rev()
             .filter_map(move |(slot, effect)| {
-                let effect = (*effect)?;
-                let EffectPhase::Showing { frame, .. } = effect.phase else {
-                    return None;
-                };
-                let origin = effect.burst.centre.relative_to(view.0).shifted(shake);
-                if !origin.in_picture_window() {
-                    return None;
-                }
-                Some(FigureRequest {
-                    figure: clips[effect.burst.kind].frame(frame)?.figure,
-                    origin,
-                    order: ShaftPictureOrder::Effect(Reverse(EffectSlot(slot))),
-                })
+                (*effect)?.picture(EffectSlot(slot), (view, shake), clips)
             })
+    }
+}
+
+impl ActiveEffect {
+    fn picture(
+        self,
+        slot: EffectSlot,
+        (view, shake): (DrawView, Displacement),
+        clips: &EffectClips<'_>,
+    ) -> Option<FigureRequest> {
+        let EffectPhase::Showing { frame, .. } = self.phase else {
+            return None;
+        };
+        let origin = self.burst.centre.relative_to(view.0).shifted(shake);
+        if !origin.in_picture_window() {
+            return None;
+        }
+        Some(FigureRequest {
+            figure: clips[self.burst.kind].frame(frame)?.figure,
+            origin,
+            order: ShaftPictureOrder::Effect(Reverse(slot)),
+        })
     }
 }

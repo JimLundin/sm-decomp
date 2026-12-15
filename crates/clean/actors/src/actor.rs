@@ -80,15 +80,10 @@ impl ActorDrawVisit {
         if participation == Participation::Skipped {
             return None;
         }
-        if let ShaftActor::Overlay { centre, radius } = actor {
-            let relative = centre.relative_to(view.0);
-            let radius = i32::from(radius);
-            if !(radius.saturating_neg()..=OVERLAY_RIGHT.saturating_add(radius))
-                .contains(&i32::from(relative.x))
-                || !(OVERLAY_TOP..=OVERLAY_BOTTOM).contains(&relative.y)
-            {
-                return None;
-            }
+        if let ShaftActor::Overlay { centre, radius } = actor
+            && !overlay_in_view(centre, radius, view)
+        {
+            return None;
         }
         Some(Self { actor, figure })
     }
@@ -122,4 +117,12 @@ impl ActorDrawVisit {
             order,
         })
     }
+}
+
+fn overlay_in_view(centre: RoomPoint, radius: u16, view: PreScrollView) -> bool {
+    let relative = centre.relative_to(view.0);
+    let radius = i32::from(radius);
+    (radius.saturating_neg()..=OVERLAY_RIGHT.saturating_add(radius))
+        .contains(&i32::from(relative.x))
+        && (OVERLAY_TOP..=OVERLAY_BOTTOM).contains(&relative.y)
 }
