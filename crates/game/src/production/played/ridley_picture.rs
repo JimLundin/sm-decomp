@@ -32,28 +32,16 @@ struct Figures {
 
 impl Figures {
     fn new(art: &Art) -> Result<Self, Fault> {
-        let parts = |map: &Spritemap| figure(map, false);
-        let body = |maps: &Vec<ExtendedMap>| {
-            maps.iter()
-                .map(|map| {
-                    let pieces = map
-                        .pieces
-                        .iter()
-                        .map(|piece| self::piece(&piece.sprite, piece.x_word, false))
-                        .collect::<Result<_, _>>()?;
-                    Ok((map.offset, pieces))
-                })
-                .collect::<Result<Body, Fault>>()
-        };
+        let parts = |map: &Spritemap| figure(map, PaletteSource::Actor);
         let [base, middle, outer] = &art.links;
         let [first, second, third] = &art.baby;
         let [left, right] = &art.wings;
         let looks = &art.left;
         let (base, middle, outer) = (parts(base)?, parts(middle)?, parts(outer)?);
         let (first, second, third) = (
-            figure(first, true)?,
-            figure(second, true)?,
-            figure(third, true)?,
+            figure(first, PaletteSource::Piece)?,
+            figure(second, PaletteSource::Piece)?,
+            figure(third, PaletteSource::Piece)?,
         );
         let (rest, open, wide, takeoff1, takeoff2) = (
             body(&looks.rest)?,
@@ -119,20 +107,49 @@ fn try_map<T, U, const N: usize>(
     converted.try_into().map_err(|_| Fault::RidleyPicture)
 }
 
-fn figure(map: &Spritemap, own: bool) -> Result<Figure, Fault> {
-    map.entries
-        .iter()
-        .map(|entry| piece(entry, entry.x.cast_unsigned(), own))
+#[derive(Clone, Copy)]
+enum PaletteSource {
+    Actor,
+    Piece,
+}
+
+impl PaletteSource {
+    const fn keeps(self, palette: PiecePalette) -> bool {
+        matches!(self, Self::Piece) || palette.comes_from_actor()
+    }
+}
+
+fn body(maps: &[ExtendedMap]) -> Result<Body, Fault> {
+    maps.iter()
+        .map(|map| {
+            let pieces = map
+                .pieces
+                .iter()
+                .map(|piece| self::piece(&piece.sprite, piece.x_word, PaletteSource::Actor))
+                .collect::<Result<_, _>>()?;
+            Ok((map.offset, pieces))
+        })
         .collect()
 }
 
-fn piece(entry: &SpritemapEntry, x_word: u16, own: bool) -> Result<ArtPiece<Look>, Fault> {
+fn figure(map: &Spritemap, source: PaletteSource) -> Result<Figure, Fault> {
+    map.entries
+        .iter()
+        .map(|entry| piece(entry, entry.x.cast_unsigned(), source))
+        .collect()
+}
+
+fn piece(
+    entry: &SpritemapEntry,
+    x_word: u16,
+    source: PaletteSource,
+) -> Result<ArtPiece<Look>, Fault> {
     let [low, high] = x_word.to_le_bytes();
     let x = PieceX::new(u16::from_le_bytes([low, high & 1]))
         .filter(|x| x.offset() == entry.x)
         .ok_or(Fault::RidleyPicture)?;
     let palette = PiecePalette::new(entry.attributes.palette)
-        .filter(|palette| own || palette.number() == 0)
+        .filter(|palette| source.keeps(*palette))
         .ok_or(Fault::RidleyPicture)?;
     Ok(ArtPiece {
         x,
@@ -211,9 +228,8 @@ pub(super) struct Spans {
 impl State {
     pub(super) fn write_ordinary_sprites(
         &mut self,
-        samus: Option<&super::samus_picture::BodyDraws>,
+        (samus, view): (Option<&super::samus_picture::BodyDraws>, Position),
         enemies: &mut Enemies,
-        view: Position,
         content: &Content,
     ) -> Result<Spans, Fault> {
         let (Some(art), Some(run), Some(clock)) = (

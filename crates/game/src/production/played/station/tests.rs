@@ -148,12 +148,9 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     ));
     let actors = room
         .enemies(
-            Running::Passage,
-            &mut random,
-            &passing(),
-            &content,
-            &rules(),
-            &mut palette,
+            (Running::Passage, &passing()),
+            (&content, &rules()),
+            (&mut random, &mut palette),
         )
         .unwrap();
     assert!(actors.shaft_actors.and_then(|turn| turn.burst).is_some());

@@ -107,6 +107,11 @@ pub enum PhaseStep {
 }
 
 impl RidleyPhase {
+    #[must_use]
+    pub const fn warning_ready(self) -> bool {
+        matches!(self, Self::Getaway(GetawayState::WarningReady))
+    }
+
     pub const GETAWAY_START: Self = Self::Getaway(GetawayState::GetawayReady(FlybyBeats::START));
 
     #[must_use]

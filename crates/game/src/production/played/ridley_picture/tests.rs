@@ -71,9 +71,8 @@ fn without_ridley_only_her_picture_is_written() {
     let mut enemies = Enemies::none(room.quake);
     let spans = room
         .write_ordinary_sprites(
-            Some(&samus),
+            (Some(&samus), room.camera.position()),
             &mut enemies,
-            room.camera.position(),
             &content(),
         )
         .unwrap();

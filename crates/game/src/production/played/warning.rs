@@ -5,7 +5,7 @@ use actors::ceres::ceres_warning::WarningState;
 use actors::ceres::{
     EscapeActivation, FadeSteps, PositionedGlyph, WarningArtUpdate, WarningColourPair,
     WarningContent, WarningEnglishCell, WarningForeground, WarningInputs, WarningSheet,
-    WarningStroke, step_warning, warning_schedule,
+    WarningStroke, WarningTurnMode, step_warning, warning_schedule,
 };
 use data::assets::art::{BackgroundPriority, Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
@@ -81,15 +81,16 @@ impl Output {
     }
 
     pub(super) fn countdown_start(&self) -> Result<Option<hud::StartTime>, Fault> {
-        self.activation
-            .map(|activation| {
-                let time = activation.countdown;
-                if time.hundredths != 0 {
-                    return Err(Fault::RidleyWarning);
-                }
-                hud::StartTime::new(time.minutes, time.seconds).ok_or(Fault::RidleyWarning)
-            })
-            .transpose()
+        let Some(activation) = self.activation else {
+            return Ok(None);
+        };
+        let time = activation.countdown;
+        if time.hundredths != 0 {
+            return Err(Fault::RidleyWarning);
+        }
+        Ok(Some(
+            hud::StartTime::new(time.minutes, time.seconds).ok_or(Fault::RidleyWarning)?,
+        ))
     }
 }
 
@@ -124,8 +125,7 @@ pub(super) fn countdown_input(hud: &HudFrame, output: Option<&Output>) -> Result
 pub(super) fn run(
     mut state: WarningState,
     content: &Content,
-    frame: frame::State,
-    ordinary: bool,
+    (frame, mode): (frame::State, WarningTurnMode),
     (doors, palette): (&Doors, &Palettes),
 ) -> Result<Output, Fault> {
     let bad = || Fault::RidleyWarning;
@@ -165,7 +165,7 @@ pub(super) fn run(
     let effects = step_warning(
         &mut state,
         WarningInputs {
-            mode: ordinary.into(),
+            mode,
             finished: GameFrames(frame.finished_frames),
             fade_steps: FadeSteps::taken(passage_fade(doors).map_err(|_| bad())?),
             language: content.language,

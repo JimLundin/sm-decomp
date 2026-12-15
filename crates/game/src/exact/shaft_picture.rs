@@ -120,11 +120,11 @@ pub mod saved_direction {
     use rooms::shaft_entry::state::RotationDirection;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    pub fn serialize<S: Serializer>(
-        &direction: &RotationDirection,
+    pub fn serialize<S: Serializer, T: Copy + Into<bool>>(
+        value: &T,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        bool::from(direction).serialize(serializer)
+        (*value).into().serialize(serializer)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(

@@ -28,6 +28,19 @@ pub(super) enum Running<'a> {
     Passage,
 }
 
+impl Running<'_> {
+    const fn ridley_passage(self) -> actors::ceres::RidleyPassage {
+        match self {
+            Self::Play(_) => actors::ceres::RidleyPassage::Clear,
+            Self::Passage => actors::ceres::RidleyPassage::UnderWay,
+        }
+    }
+
+    fn warning_mode(self, work: super::passage::WorkStart) -> actors::ceres::WarningTurnMode {
+        (matches!(self, Self::Play(_)) && work.began()).into()
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Contact {
     pub(super) hit: Hit,
@@ -61,8 +74,8 @@ impl Enemies {
         self.contact
     }
 
-    pub(super) fn shake_ridley(&mut self, actors_asked: bool) {
-        if let Some(clock) = self.ridley_clock.as_mut().filter(|_| actors_asked) {
+    pub(super) fn shake_ridley(&mut self, actors_asked: effects::quake::ActorShake) {
+        if let Some(clock) = self.ridley_clock.as_mut().filter(|_| actors_asked.asked()) {
             clock.refresh(Participation::Ran);
         }
     }
@@ -109,14 +122,10 @@ pub fn in_room_order(
 impl State {
     #[must_use]
     pub fn ridley_warning_ready(&self) -> bool {
-        self.ridley.is_some_and(|ridley| {
-            matches!(
-                ridley.phase,
-                actors::ceres::RidleyPhase::Getaway(
-                    actors::ceres::ceres_getaway::GetawayState::WarningReady
-                )
-            )
-        })
+        let Some(ridley) = self.ridley else {
+            return false;
+        };
+        ridley.phase.warning_ready()
     }
 
     pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
@@ -201,12 +210,9 @@ impl super::State {
 
     pub(super) fn enemies(
         &self,
-        running: Running<'_>,
-        random: &mut shared_random::RandomSequence,
-        passing: &Passing,
-        content: &Content,
-        rules: &Rules,
-        palette: &mut Palettes,
+        (running, passing): (Running<'_>, &Passing),
+        (content, rules): (&Content, &Rules),
+        (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<Enemies, Fault> {
         let station = &self.station;
         let mut actors = station.actors.clone();
@@ -439,14 +445,20 @@ impl OwnTurns for Turns<'_> {
         };
         let run = match ridley::run(
             ridley,
-            self.running,
+            actors::ceres::RidleyFrame {
+                passage: self.running.ridley_passage(),
+                finished: actors::ceres::GameFrames(self.state.frame.finished_frames),
+                picture: actors::ceres::FightPictureInputs::LEFT_UNHURT,
+            },
             (
                 self.random,
-                actors::ceres::GameFrames(self.state.frame.finished_frames),
+                self.her(),
+                actors::ceres::Fight {
+                    her_energy: self.state.health.energy.whole.get(),
+                    hits_taken: 0,
+                },
             ),
-            self.state.health.energy.whole.get(),
-            self.content,
-            self.rules,
+            (self.content, self.rules),
         ) {
             Ok(run) => run,
             Err(fault) => {
@@ -465,7 +477,7 @@ impl OwnTurns for Turns<'_> {
             glow: actors::ceres::WarningGlowUpdate::Keep,
         };
         let station = &self.state.station;
-        let state = station.warning.unwrap_or_else(WarningState::ready);
+        let state = station.warning.unwrap_or(WarningState::ready());
         let Some(content) = self.content.warning.as_ref() else {
             self.refuse(Fault::RidleyWarning);
             return quiet;
@@ -473,8 +485,10 @@ impl OwnTurns for Turns<'_> {
         match warning::run(
             state,
             content,
-            self.state.frame,
-            matches!(self.running, Running::Play(_)) && self.passing.work_begun.began(),
+            (
+                self.state.frame,
+                self.running.warning_mode(self.passing.work_begun),
+            ),
             (&self.state.passage.doors, &self.state.palette),
         ) {
             Ok(output) => {
@@ -528,24 +542,44 @@ impl OwnTurns for Turns<'_> {
         };
         let camera = self.state.vent_camera();
         let her = self.her().copied();
-        if let Some(shaft) = &mut self.shaft {
-            return shaft
-                .run_vent(index, (camera, her.as_ref()), self.rules)
-                .map_or_else(
-                    || {
-                        self.refuse(Fault::StationActor);
-                        VentTurn::Unmounted { touch: None }
-                    },
-                    VentTurn::Mounted,
-                );
+        if self.shaft.is_some() {
+            return self.mounted_vent(index, camera, her.as_ref());
         }
-        let touch = if let Some(vent) = self.vents.get_mut(index..=index) {
-            actors::ceres::run_vents(vent, camera, her.as_ref(), &self.rules.ceres)
-        } else {
+        VentTurn::Unmounted {
+            touch: self.unmounted_vent(index, camera, her.as_ref()),
+        }
+    }
+}
+
+impl Turns<'_> {
+    fn mounted_vent(
+        &mut self,
+        index: usize,
+        camera: Pair<types::Px>,
+        her: Option<&Her>,
+    ) -> VentTurn {
+        let run = self
+            .shaft
+            .as_mut()
+            .and_then(|shaft| shaft.run_vent(index, (camera, her), self.rules));
+        let Some(turn) = run else {
             self.refuse(Fault::StationActor);
-            None
+            return VentTurn::Unmounted { touch: None };
         };
-        VentTurn::Unmounted { touch }
+        VentTurn::Mounted(turn)
+    }
+
+    fn unmounted_vent(
+        &mut self,
+        index: usize,
+        camera: Pair<types::Px>,
+        her: Option<&Her>,
+    ) -> Option<Hit> {
+        let Some(vent) = self.vents.get_mut(index..=index) else {
+            self.refuse(Fault::StationActor);
+            return None;
+        };
+        actors::ceres::run_vents(vent, camera, her, &self.rules.ceres)
     }
 }
 
@@ -570,21 +604,18 @@ impl super::State {
         let mut random = self.frame.drawn(passing);
         let mut palette = self.palette.clone();
         let mut enemies = self.enemies(
-            Running::Play(None),
-            &mut random,
-            passing,
-            content,
-            rules,
-            &mut palette,
+            (Running::Play(None), passing),
+            (content, rules),
+            (&mut random, &mut palette),
         )?;
         let run = enemies.ridley.as_ref().ok_or(Fault::RidleyGetawayPush)?;
         let picture = run.getaway.ok_or(Fault::RidleyGetawayPush)?;
         let mut quake = enemies.quake;
         if let Some(requests) = enemies.flyby() {
-            ridley::flyby_after_moves(requests, run, content, &mut quake, &mut palette)?;
+            ridley::flyby_after_moves(requests, run, content, (&mut quake, &mut palette))?;
         }
         let offsets = super::quake::update(&mut quake)?;
-        enemies.shake_ridley(offsets.actor_shake.asked());
+        enemies.shake_ridley(offsets.actor_shake);
         self.station.ran(&mut enemies);
         self.palette = palette;
         self.quake = quake;
