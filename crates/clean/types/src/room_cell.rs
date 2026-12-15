@@ -79,17 +79,7 @@ pub enum RoomMarkFlag {
     Set,
 }
 
-impl From<bool> for RoomMarkFlag {
-    fn from(set: bool) -> Self {
-        if set { Self::Set } else { Self::Clear }
-    }
-}
-
-impl From<RoomMarkFlag> for bool {
-    fn from(flag: RoomMarkFlag) -> Self {
-        matches!(flag, RoomMarkFlag::Set)
-    }
-}
+crate::stored_choice!(RoomMarkFlag, false => Clear, true => Set);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TerrainGeometry {

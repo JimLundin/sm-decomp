@@ -21,21 +21,7 @@ pub enum ItemSwitchEligibility {
     CannotSwitch,
 }
 
-impl From<bool> for ItemSwitchEligibility {
-    fn from(eligible: bool) -> Self {
-        if eligible {
-            Self::CanSwitch
-        } else {
-            Self::CannotSwitch
-        }
-    }
-}
-
-impl From<ItemSwitchEligibility> for bool {
-    fn from(eligibility: ItemSwitchEligibility) -> Self {
-        matches!(eligibility, ItemSwitchEligibility::CanSwitch)
-    }
-}
+crate::stored_choice!(ItemSwitchEligibility, false => CannotSwitch, true => CanSwitch);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemControlAnswer {
