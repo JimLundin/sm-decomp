@@ -24,7 +24,7 @@ impl Ahead {
         };
         Ok(Self {
             end,
-            turned_far: clip.kick.is_some_and(|kick| playhead.step >= kick),
+            turned_far: matches!(clip.kick, Some(kick) if playhead.step >= kick),
         })
     }
 }

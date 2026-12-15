@@ -65,7 +65,12 @@ impl ClipPlay<'_> {
             stage: new_stage,
             laps_left: LapsLeft::WithBooster(self.rules.laps_per_stage[lap_stage]),
         };
-        (next_lap, starts_boosting.then_some(Sound::Boosting))
+        let sound = if starts_boosting {
+            Some(Sound::Boosting)
+        } else {
+            None
+        };
+        (next_lap, sound)
     }
 
     fn counted_lap(

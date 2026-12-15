@@ -55,14 +55,15 @@ impl AppearanceFrame {
             inputs,
             parts,
             item_controls: ItemControlOutcome::Skipped,
-            palette: hurt.map_or(PaletteOpportunity::Absent, |pulse| {
-                PaletteOpportunity::Observed(PaletteObservations {
+            palette: match hurt {
+                Some(pulse) => PaletteOpportunity::Observed(PaletteObservations {
                     pulse,
                     room_colours: Reading::Unreadable,
                     levels: Reading::Unreadable,
                     effects: Reading::Unreadable,
-                })
-            }),
+                }),
+                None => PaletteOpportunity::Absent,
+            },
         }
     }
 }

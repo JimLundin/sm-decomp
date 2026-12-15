@@ -31,8 +31,9 @@ impl AppearanceState {
         figure: Figure,
         content: &impl AppearanceContent,
     ) -> Result<Figure, MissingClip> {
-        placement.map_or(Ok(figure), |placement| {
-            self.stand(placement.figure, placement.standing_clip(), content)
-        })
+        match placement {
+            Some(placement) => self.stand(placement.figure, placement.standing_clip(), content),
+            None => Ok(figure),
+        }
     }
 }

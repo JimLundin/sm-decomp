@@ -27,11 +27,12 @@ pub enum RunDown {
 
 impl Playhead {
     pub(crate) fn on(step: Step, hold: Option<Hold>, slowdowns: &[ClipSlowdown]) -> Self {
-        let time_left = hold.map_or(Frames::NONE, |hold| {
-            slowdowns
+        let time_left = match hold {
+            Some(hold) => slowdowns
                 .iter()
-                .fold(hold.frames(), |left, &slowdown| left.slowed(slowdown))
-        });
+                .fold(hold.frames(), |left, &slowdown| left.slowed(slowdown)),
+            None => Frames::NONE,
+        };
         Self { step, time_left }
     }
 
@@ -42,10 +43,12 @@ impl Playhead {
                 ..self
             });
         }
-        let next = self.step.next().and_then(|to| Some((to, clip.at(to)?)));
-        next.map_or(RunDown::Stays(self), |(to, instruction)| {
-            RunDown::MovesOn(to, instruction)
-        })
+        if let Some(to) = self.step.next()
+            && let Some(instruction) = clip.at(to)
+        {
+            return RunDown::MovesOn(to, instruction);
+        }
+        RunDown::Stays(self)
     }
 }
 

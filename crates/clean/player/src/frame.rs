@@ -194,13 +194,14 @@ impl State {
         let mut samus = self.movement;
         let mut missing_body = None;
         let mut body = |pose: Pose| {
-            content.movement.radius(pose).unwrap_or_else(|| {
+            let Some(radius) = content.movement.radius(pose) else {
                 missing_body = Some(pose);
-                Pair {
+                return Pair {
                     x: Wrapping(0),
                     y: Wrapping(0),
-                }
-            })
+                };
+            };
+            radius
         };
         let heading = |pose| content.movement.cannon_heading(pose);
         let frame = MovementFrame {
@@ -231,7 +232,10 @@ impl State {
         {
             return Err(Unplayed::Body(pose));
         }
-        missing_body.map_or(Ok((samus, outcome)), |pose| Err(Unplayed::Body(pose)))
+        match missing_body {
+            Some(pose) => Err(Unplayed::Body(pose)),
+            None => Ok((samus, outcome)),
+        }
     }
 }
 
@@ -301,17 +305,17 @@ impl PlayerReport {
 
     #[must_use]
     pub fn touchdown_moves(&self) -> AppearanceMoves {
-        self.outcome
-            .as_ref()
-            .map_or(AppearanceMoves::Held, |outcome| {
-                outcome.touchdown_moves(self.samus.position)
-            })
+        match &self.outcome {
+            Some(outcome) => outcome.touchdown_moves(self.samus.position),
+            None => AppearanceMoves::Held,
+        }
     }
 
     #[must_use]
     pub fn after_moves(&self) -> Position {
-        self.outcome
-            .as_ref()
-            .map_or(self.samus.position, |outcome| outcome.position_after_moves)
+        match &self.outcome {
+            Some(outcome) => outcome.position_after_moves,
+            None => self.samus.position,
+        }
     }
 }
