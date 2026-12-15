@@ -83,17 +83,7 @@ impl ItemVisibility {
     }
 }
 
-impl From<bool> for ItemVisibility {
-    fn from(dark: bool) -> Self {
-        if dark { Self::Dark } else { Self::Visible }
-    }
-}
-
-impl From<ItemVisibility> for bool {
-    fn from(visibility: ItemVisibility) -> Self {
-        visibility.is_dark()
-    }
-}
+types::stored_choice!(ItemVisibility, false => Visible, true => Dark);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DoorRule {
@@ -128,17 +118,7 @@ pub enum ArrivalPlacement {
     Placed,
 }
 
-impl From<bool> for ArrivalPlacement {
-    fn from(value: bool) -> Self {
-        if value { Self::Placed } else { Self::Pending }
-    }
-}
-
-impl From<ArrivalPlacement> for bool {
-    fn from(value: ArrivalPlacement) -> Self {
-        value == ArrivalPlacement::Placed
-    }
-}
+types::stored_choice!(ArrivalPlacement, false => Pending, true => Placed);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "bool", into = "bool")]
@@ -147,17 +127,7 @@ pub enum SilenceRequest {
     Asked,
 }
 
-impl From<bool> for SilenceRequest {
-    fn from(value: bool) -> Self {
-        if value { Self::Asked } else { Self::Unsent }
-    }
-}
-
-impl From<SilenceRequest> for bool {
-    fn from(value: SilenceRequest) -> Self {
-        value == SilenceRequest::Asked
-    }
-}
+types::stored_choice!(SilenceRequest, false => Unsent, true => Asked);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "bool", into = "bool")]
@@ -166,17 +136,7 @@ pub enum ArrivalMusic {
     Started,
 }
 
-impl From<bool> for ArrivalMusic {
-    fn from(value: bool) -> Self {
-        if value { Self::Started } else { Self::Waiting }
-    }
-}
-
-impl From<ArrivalMusic> for bool {
-    fn from(value: ArrivalMusic) -> Self {
-        value == ArrivalMusic::Started
-    }
-}
+types::stored_choice!(ArrivalMusic, false => Waiting, true => Started);
 
 pub const LAST_BEFORE_THE_SLIDE: u16 = 2;
 const BUILDING_FRAME: u16 = 1;

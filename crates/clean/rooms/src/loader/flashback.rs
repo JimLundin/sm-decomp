@@ -17,17 +17,7 @@ pub enum FlashbackLoadProgress {
     Placed,
 }
 
-impl From<bool> for FlashbackLoadProgress {
-    fn from(placed: bool) -> Self {
-        if placed { Self::Placed } else { Self::Waiting }
-    }
-}
-
-impl From<FlashbackLoadProgress> for bool {
-    fn from(progress: FlashbackLoadProgress) -> Self {
-        progress == FlashbackLoadProgress::Placed
-    }
-}
+types::stored_choice!(FlashbackLoadProgress, false => Waiting, true => Placed);
 
 impl FlashbackLoad {
     #[must_use]
