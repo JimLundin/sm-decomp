@@ -52,10 +52,6 @@ const fn plane_row(y: i16) -> u8 {
     low
 }
 
-fn row_in_block(y: i16) -> i16 {
-    i16::from(plane_row(y))
-}
-
 fn left_out(rows: SpriteSpan, column: u16, y: i16) -> Option<PlaneSpot> {
     if rows.holds(y) {
         Some(PlaneSpot {
@@ -67,38 +63,30 @@ fn left_out(rows: SpriteSpan, column: u16, y: i16) -> Option<PlaneSpot> {
     }
 }
 
-fn parks(column: u16, y: i16, dy: i16) -> PlaneSpot {
-    let (row, accepted) = if PLANE_ROWS.contains(&y) {
-        let row = y.wrapping_add(dy);
-        (row, ROWS_SHOWN.contains(&row))
+/// From a place off the plane's rows, a row inside `visible` is refused and one outside it shown.
+fn projected_row(y: i16, dy: i16, visible: &RangeInclusive<i16>) -> Option<u8> {
+    let on_plane = PLANE_ROWS.contains(&y);
+    let from = if on_plane { y } else { i16::from(plane_row(y)) };
+    let row = from.wrapping_add(dy);
+    if visible.contains(&row) == on_plane {
+        Some(plane_row(row))
     } else {
-        let row = row_in_block(y).wrapping_add(dy);
-        (row, !ROWS_SHOWN.contains(&row))
-    };
-    if accepted {
-        PlaneSpot {
-            column,
-            row: plane_row(row),
-        }
-    } else {
-        PARKED
+        None
     }
 }
 
-fn sinks(column: u16, y: i16, dy_and_carry: i16) -> PlaneSpot {
-    let (row, accepted) = if PLANE_ROWS.contains(&y) {
-        let row = y.wrapping_add(dy_and_carry);
-        (row, PLANE_ROWS.contains(&row))
-    } else {
-        let row = row_in_block(y).wrapping_add(dy_and_carry);
-        (row, !PLANE_ROWS.contains(&row))
-    };
-    let row = if accepted {
-        plane_row(row)
-    } else {
-        SINKING_ROW
+fn parks(column: u16, y: i16, dy: i16) -> PlaneSpot {
+    let Some(row) = projected_row(y, dy, &ROWS_SHOWN) else {
+        return PARKED;
     };
     PlaneSpot { column, row }
+}
+
+fn sinks(column: u16, y: i16, dy_and_carry: i16) -> PlaneSpot {
+    PlaneSpot {
+        column,
+        row: projected_row(y, dy_and_carry, &PLANE_ROWS).unwrap_or(SINKING_ROW),
+    }
 }
 
 const fn carry_from(size: SpriteSize) -> u32 {
