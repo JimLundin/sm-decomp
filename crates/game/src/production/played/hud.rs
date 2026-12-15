@@ -126,7 +126,7 @@ impl super::State {
     }
 }
 
-pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'_> {
+pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'static> {
     OutOfPlayInputs {
         mini_map_turned_on: report.minimap_on,
         new_area: NewArea::SameArea,

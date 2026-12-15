@@ -1,10 +1,10 @@
 use super::{Run, Stop, contact, fight_picture, open_rows, read_lock, ridley, seed_controller};
 use crate::replay::{
     Sources, appearance,
-    compare::Observation,
+    compare::{Observation, compare},
     connected, data_failure,
-    index::{Case, InputProvider, Start},
-    movement,
+    index::{Case, Checkpoints, ExpectedProvider, InputProvider, Start},
+    movement, music_request,
     readers::{ExpectedCut, FieldRole},
     result::Outcome,
     runner,
@@ -87,6 +87,7 @@ pub(in crate::replay) fn run_selected(
         (InputProvider::ScopedCeresFlyby, flyby),
         (InputProvider::PlayedCeresInputs, tail),
         (InputProvider::PlayedShaftSound, super::shaft_sound::run),
+        (InputProvider::PlayedRoomOutputs, room_outputs),
         (
             InputProvider::ShaftPictures,
             super::shaft_native::indexed::run,
@@ -129,6 +130,106 @@ fn run(
         case,
         result,
     )
+}
+
+struct OutputReader {
+    field: &'static str,
+    recorded: fn(&str, super::rows::Turn<'_>) -> Result<Observation, Outcome>,
+    actual: fn(&str, &game::production::played::Outputs) -> Observation,
+    quiet: fn(&str) -> Observation,
+}
+
+const ROOM_OUTPUTS: &[OutputReader] = &[OutputReader {
+    field: "passage.music",
+    recorded: |field, turn| {
+        music_request::queued_room_changes(&turn.previous.wram, &turn.current.wram)
+            .map(|requests| Observation::encoded(field, &requests))
+    },
+    actual: |field, outputs| {
+        Observation::encoded(
+            field,
+            &outputs
+                .doors
+                .music
+                .iter()
+                .map(|request| &request.change)
+                .collect::<Vec<_>>(),
+        )
+    },
+    quiet: |field| Observation::encoded(field, &Vec::<sound::MusicChange>::new()),
+}];
+
+fn room_outputs(
+    room: AdmittedRoom<'_, '_>,
+    case: &Case,
+    result: &mut runner::Receipt,
+) -> Result<(), Outcome> {
+    let first = case
+        .first_cut()
+        .ok_or_else(|| data_failure(None, "room output first comparison"))?;
+    let outputs = &case.expectations.outputs;
+    if case.expectations.provider != ExpectedProvider::PinnedRecordCache
+        || !case.expectations.fields.is_empty()
+        || case.expectations.output_cut.is_some()
+        || (case.checkpoints == Checkpoints::Required && first == case.end.cut_inclusive)
+        || outputs.is_empty()
+    {
+        return Err(data_failure(None, "played-room output declaration"));
+    }
+    let readers = outputs
+        .iter()
+        .map(|field| {
+            ROOM_OUTPUTS
+                .iter()
+                .find(|reader| reader.field == field)
+                .ok_or_else(|| data_failure(None, &format!("unknown played-room output {field}")))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let quiet = readers
+        .iter()
+        .map(|reader| (reader.quiet)(reader.field))
+        .collect::<Vec<_>>();
+    let mut continuation = None;
+    room.replay(case, |live, turn, _| {
+        let step = turn.advance(live)?;
+        let cut = turn.cut;
+        if cut < first {
+            return Ok(());
+        }
+        if let Some(restored) = &mut continuation {
+            turn.check_continuation(restored, live, &step)?;
+        }
+        let recorded = readers
+            .iter()
+            .map(|reader| (reader.recorded)(reader.field, turn))
+            .collect::<Result<Vec<_>, _>>()?;
+        let actual = readers
+            .iter()
+            .map(|reader| (reader.actual)(reader.field, &step.1))
+            .collect::<Vec<_>>();
+        compare(&recorded, &actual).map_err(|fault| super::comparison_failure(cut, fault))?;
+        let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
+        result.record(&expected, &quiet, cut)?;
+        if case.checkpoints == Checkpoints::Required && cut == first {
+            if live.state.passage.held().is_none() {
+                return Err(Outcome::CheckpointFailure { cut });
+            }
+            let saved = live.state.passage_checkpoint();
+            let mut restored = live.clone();
+            restored.state.passage.doors = rooms::doors::Doors::Play;
+            restored
+                .state
+                .restore_passage(&saved)
+                .map_err(|_| Outcome::CheckpointFailure { cut })?;
+            continuation = Some(restored);
+            result.pending()?;
+            result.restored(1)?;
+        }
+        if cut == case.end.cut_inclusive && cut > first && continuation.is_some() {
+            result.resumed()?;
+        }
+        Ok(())
+    })
 }
 
 pub(in crate::replay) const RETREAT_BODY: &str = "ridley.retreat.body";

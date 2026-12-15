@@ -15,14 +15,14 @@ use render::{
     ActorOwner, ActorSet, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes,
     ROW_COLOURS, RowColours, SeenColours, SpriteSet, TileColours,
 };
-use rooms::doors::{DoorCell, DoorRule, RoomMusic};
+use rooms::doors::{DoorCell, DoorRule, Phase, RoomLoadCompletion, RoomMusic};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
     BeamColours, Belonging, ConditionalVersion, DoorwayPlan, EachSuitColours, Entrance,
     FlashbackLoad, FlashbackRooms, HerColours, LoadTurn, LoaderContent, NamedPlace, PlayRoom,
-    RoomId, RoomLoad, RoomLoadEvent, RoomPlan, RoomVersion, SpeciesRow, StartPlace, StartPlacePlan,
-    Tileset, TilesetId, VersionPlan, VersionSetup,
+    PopulationWorkStarts, RoomId, RoomLoad, RoomLoadEvent, RoomLoadOutput, RoomPlan, RoomVersion,
+    SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -31,7 +31,7 @@ use rooms::{NamedStart, RoomLoadRefusal, RoomLoadRequest};
 use serde::Deserialize;
 use session::progress::{Condition, Progress, Version};
 use shared_random::{RandomNumber, RandomSequence};
-use sound::{MusicHeard, MusicSet, MusicTrack};
+use sound::{MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicRequest, MusicSet, MusicTrack};
 use tilemap::{
     DoorExit, DoorLeads, PackedSlope, PackedSlopes, Place, Placement, Places, RoomCells,
     RoomContent, SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize, SlopeShape, SlopeShapes,
@@ -87,6 +87,8 @@ struct Before {
     suit: Option<Vec<Item>>,
     preface: Option<String>,
     haze_setup: Option<HazeSetupRecord>,
+    population_work_starts: Option<u16>,
+    family_placement_requests: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -121,6 +123,7 @@ struct After {
     heading: Option<ColoursRecord>,
     showing: Option<ColoursRecord>,
     haze: Option<HazeRecord>,
+    placement_requests: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -1133,6 +1136,7 @@ fn preface(name: &str) -> LoadPhase {
 struct Seen {
     refused: Option<RoomLoadRefusal>,
     events: Vec<RoomLoadEvent>,
+    completion: Option<RoomLoadCompletion>,
 }
 
 struct Outcome {
@@ -1142,7 +1146,14 @@ struct Outcome {
 
 fn load_of(before: &Before) -> RoomLoad {
     match before.kind {
-        KindName::Passage => RoomLoad::Passage(doorway(before.doorway.as_deref().unwrap())),
+        KindName::Passage => RoomLoad::Passage {
+            doorway: doorway(before.doorway.as_deref().unwrap()),
+            work_starts: before
+                .population_work_starts
+                .map_or(Phase::POPULATION_WORK_STARTS, |starts| {
+                    PopulationWorkStarts::new(starts).expect("1 to 65,535 work starts")
+                }),
+        },
         KindName::Start => RoomLoad::Start {
             request: before.start.map_or_else(
                 || RoomLoadRequest::Into {
@@ -1176,7 +1187,49 @@ fn plan_of(content: &LoaderContent, destination: Option<RoomVersion>) -> &Versio
         .unwrap()
 }
 
-fn families_answer(population: &Population) -> FamiliesAnswer {
+fn placement_request(text: &str) -> MusicRequest {
+    let (change, delay) = text
+        .split_once(' ')
+        .unwrap_or_else(|| panic!("a request is its change and its delay: {text}"));
+    let named = |kind: &str| {
+        change
+            .strip_prefix(kind)
+            .and_then(|rest| rest.strip_prefix('('))
+            .and_then(|rest| rest.strip_suffix(')'))
+            .map(|name| Cow::Owned(name.to_owned()))
+    };
+    let change = if change == SILENCE {
+        MusicChange::Silence
+    } else if let Some(set) = named("Set") {
+        MusicChange::Set(MusicSet::new(set))
+    } else if let Some(track) = named("Track") {
+        MusicChange::Track(MusicTrack::new(track))
+    } else {
+        panic!("an unknown change: {change}")
+    };
+    let delay = match delay
+        .strip_prefix("After(")
+        .and_then(|rest| rest.strip_suffix(')'))
+    {
+        None if delay == "Usual" => MusicDelay::Usual,
+        Some(passes) => MusicDelay::After(
+            MusicPasses::new(passes.parse().expect("passes are a number"))
+                .expect("passes in range"),
+        ),
+        None => panic!("a delay is Usual or After(n): {delay}"),
+    };
+    MusicRequest { change, delay }
+}
+
+fn placement_requests(texts: Option<&[String]>) -> Vec<MusicRequest> {
+    texts
+        .unwrap_or_default()
+        .iter()
+        .map(|text| placement_request(text))
+        .collect()
+}
+
+fn families_answer(population: &Population, music: Vec<MusicRequest>) -> FamiliesAnswer {
     let mut draws = 0;
     let mut colours = Vec::new();
     for entry in &population.entries {
@@ -1200,7 +1253,11 @@ fn families_answer(population: &Population) -> FamiliesAnswer {
             });
         }
     }
-    FamiliesAnswer::Reply(PopulationReply { colours, draws })
+    FamiliesAnswer::Reply(PopulationReply {
+        colours,
+        draws,
+        music,
+    })
 }
 
 fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
@@ -1227,8 +1284,14 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
         run: &run,
         stage: Stage::Calm,
     };
-    match turn.run(&mut outcome.owners.play_room(), families_answer) {
-        Ok(events) => outcome.seen.events = events,
+    let music = placement_requests(before.family_placement_requests.as_deref());
+    match turn.run(&mut outcome.owners.play_room(), |population| {
+        families_answer(population, music)
+    }) {
+        Ok(RoomLoadOutput { events, completion }) => {
+            outcome.seen.events = events;
+            outcome.seen.completion = completion;
+        }
         Err(refusal) => outcome.seen.refused = Some(refusal),
     }
     outcome
@@ -1422,7 +1485,7 @@ fn differences(vector: &Vector, outcome: &Outcome, content: &LoaderContent) -> V
     check_layout(&vector.after, outcome, content, &mut found);
     check_setup(&vector.after, outcome, &mut found);
     check_actors(&vector.after, outcome, &mut found);
-    check_music(&vector.after, outcome, &mut found);
+    check_music(vector, outcome, &mut found);
     check_colours(&vector.after, outcome, content, &mut found);
     check_haze(&vector.after, outcome, &mut found);
     found.0
@@ -1656,7 +1719,8 @@ fn check_actors(after: &After, outcome: &Outcome, found: &mut Found) {
     }
 }
 
-fn check_music(after: &After, outcome: &Outcome, found: &mut Found) {
+fn check_music(vector: &Vector, outcome: &Outcome, found: &mut Found) {
+    let after = &vector.after;
     if let Some(music) = &after.music {
         found.check(
             "music",
@@ -1664,6 +1728,33 @@ fn check_music(after: &After, outcome: &Outcome, found: &mut Found) {
             format!("{:?}", outcome.owners.music),
         );
     }
+    if let Some(requests) = &after.placement_requests {
+        let completion = RoomLoadCompletion {
+            doorway: doorway(
+                vector
+                    .before
+                    .doorway
+                    .as_deref()
+                    .expect("a passage's doorway"),
+            ),
+            placement_music: placement_requests(Some(requests)),
+        };
+        found.check(
+            "placement_requests",
+            format!("{:?}", Some(&completion)),
+            format!("{:?}", outcome.seen.completion.as_ref()),
+        );
+    }
+    let completes = vector.before.kind == KindName::Passage && outcome.seen.refused.is_none();
+    found.check(
+        "completion",
+        if completes { "given" } else { "none" },
+        if outcome.seen.completion.is_some() {
+            "given"
+        } else {
+            "none"
+        },
+    );
 }
 
 fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, found: &mut Found) {

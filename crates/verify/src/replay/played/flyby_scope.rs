@@ -70,6 +70,7 @@ impl Run<'_> {
         }
         let passing = played::passage::Passing {
             work_begun: true,
+            contents: rooms::doors::ContentsProgress::BeforeSet,
             work_done: true,
             publishes: true,
             enemy_tiles: played::passage::EnemyTileTransfer::Waiting,

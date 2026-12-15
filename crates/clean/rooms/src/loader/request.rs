@@ -3,7 +3,7 @@ use render::NoOwnerSet;
 use serde::{Deserialize, Serialize};
 use session::progress::Version;
 use tilemap::{DoorRefusal, Refused, SlopeRefusal};
-use types::DoorwayId;
+use types::{DoorwayId, bounded_quantity};
 
 use crate::landing_load::LoadPhase;
 use crate::named_start::NamedStart;
@@ -26,9 +26,16 @@ pub enum RoomLoadRequest {
     Named(NamedStart),
 }
 
+bounded_quantity! {
+    pub struct PopulationWorkStarts(Bounded<core::num::NonZeroU16, 1, 65535>) as u16;
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomLoad {
-    Passage(DoorwayId),
+    Passage {
+        doorway: DoorwayId,
+        work_starts: PopulationWorkStarts,
+    },
     Start {
         request: RoomLoadRequest,
         preface: LoadPhase,

@@ -337,7 +337,7 @@ struct Frame<'a> {
     previous: &'a FrameRecord,
     current: &'a FrameRecord,
     cut: u64,
-    doors_before: Doors,
+    doors_before: &'a Doors,
     publishes: bool,
     place: (&'a str, u64),
 }
@@ -751,8 +751,11 @@ impl<'a> Run<'a> {
     }
 
     fn passage_timing(&mut self, current: &FrameRecord) -> return_timing::CutTiming {
-        self.return_timing
-            .cut(self.state.passage.held(), self.state.passage.doors, current)
+        self.return_timing.cut(
+            self.state.passage.held(),
+            &self.state.passage.doors,
+            current,
+        )
     }
 
     fn room_work(
@@ -762,12 +765,20 @@ impl<'a> Run<'a> {
         place: (&str, u64),
         owns_vent_draws: bool,
     ) -> Result<played::passage::Passing, Outcome> {
-        let doors = self.state.passage.doors;
         let platform = self.passage_timing(current);
+        let doors = &self.state.passage.doors;
+        let fetching = fetching_contents(doors);
+        let native_contents = if fetching {
+            return_timing::contents(place.0, current)
+        } else {
+            None
+        };
+        let contents = platform.contents_work(fetching, native_contents);
         Ok(played::passage::Passing {
             work_begun: finished(previous)
                 && !shaft_native::fetch_retires(&self.state.station, doors),
-            work_done: platform.ready || fetching_contents(doors),
+            work_done: contents.ready,
+            contents: contents.progress,
             publishes: platform.publishes,
             enemy_tiles: platform::door_enemy_tiles(previous, current),
             shaft_background: platform::shaft_background(current, doors),
@@ -827,7 +838,7 @@ impl<'a> Run<'a> {
         if !preparing && polled(previous) {
             controller.check_poll(&previous.wram, cut)?;
         }
-        let doors = self.state.passage.doors;
+        let doors = self.state.passage.doors.clone();
         let final_room_work = self
             .blackout
             .as_ref()
@@ -839,7 +850,7 @@ impl<'a> Run<'a> {
                 dependency: "lag cut in play (T1)".into(),
             });
         }
-        let hud_settled = finished(current) || !fetch_under_way(doors);
+        let hud_settled = finished(current) || !fetch_under_way(&doors);
         let mut inputs = self.room.inputs.clone();
         inputs.held = movement::pad(controller.held);
         inputs.pressed = movement::pad(controller.pressed);
@@ -852,8 +863,8 @@ impl<'a> Run<'a> {
             super::appearance::activities(&previous.wram)?
                 [player::appearance::Activity::SpecialColourTime];
         (inputs.suit, inputs.grapple) = super::appearance::suit_and_grapple(&previous.wram)?;
-        let owns_vent_draws = fetch_under_way(doors)
-            && !fetching_contents(doors)
+        let owns_vent_draws = fetch_under_way(&doors)
+            && !fetching_contents(&doors)
             && (!self.state.station.vents.is_empty() || self.state.station.escape_shaft.is_some())
             && !finished(previous);
         let passing = self.room_work(previous, current, place, owns_vent_draws)?;
@@ -894,7 +905,7 @@ impl<'a> Run<'a> {
             previous,
             current,
             cut,
-            doors_before: doors,
+            doors_before: &doors,
             publishes: passing.publishes,
             place,
         };

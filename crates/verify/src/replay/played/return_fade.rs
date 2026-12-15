@@ -35,13 +35,14 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         let publishes = super::finished(&current);
         let ready = timing.ready(
             Some(door.doorway),
-            doors,
+            &doors,
             publishes,
             current.nmi().map(|nmi| nmi.interrupted_pc),
         );
         let inputs = Inputs {
             play: PASSING,
             turn_ready: ready,
+            contents: rooms::doors::ContentsProgress::BeforeSet,
             publishes,
             sounds_sent: super::sounds_sent(&previous.wram)?,
             timer_running: matches!(hud.countdown, hud::Countdown::Begun(_)),
@@ -52,7 +53,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         };
         let exports = doors.step(scene, &inputs, &rules);
         scene = exports.scene.clone();
-        doors = exports.doors;
+        doors = exports.doors().clone();
         hud.out_of_play(&OutOfPlayInputs {
             mini_map_turned_on: exports.report.minimap_on,
             new_area: NewArea::SameArea,
@@ -67,7 +68,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         if let Some((saved_doors, saved_scene, mut saved_timing)) = restored.take() {
             let ready_after_restore = saved_timing.ready(
                 Some(door.doorway),
-                saved_doors,
+                &saved_doors,
                 publishes,
                 current.nmi().map(|nmi| nmi.interrupted_pc),
             );
@@ -75,6 +76,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
                 saved_scene,
                 &Inputs {
                     turn_ready: ready_after_restore,
+                    contents: rooms::doors::ContentsProgress::BeforeSet,
                     ..inputs
                 },
                 &rules,
@@ -86,13 +88,13 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             )?;
         }
         if ready && !publishes {
-            restored = Some((doors, scene.clone(), timing));
+            restored = Some((doors.clone(), scene.clone(), timing));
         }
         let complete = ready || publishes;
         compare(
             &current,
             cut,
-            doors,
+            &doors,
             &scene,
             clock,
             &hud,
@@ -117,7 +119,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
 fn compare(
     current: &oracle_record::FrameRecord,
     cut: u64,
-    doors: Doors,
+    doors: &Doors,
     scene: &Scene,
     clock: game::production::played::frame::State,
     hud: &hud::HudState,

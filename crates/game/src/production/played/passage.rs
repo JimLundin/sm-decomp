@@ -82,6 +82,7 @@ impl Room {
 pub struct Passing {
     pub work_begun: bool,
     pub work_done: bool,
+    pub contents: rooms::doors::ContentsProgress,
     pub publishes: bool,
     pub enemy_tiles: EnemyTileTransfer,
     pub shaft_background: super::room_tiles::ShaftBackground,
@@ -142,7 +143,7 @@ impl super::State {
         let passage = &self.passage;
         PassageCheckpoint {
             room: passage.room.checkpoint(),
-            doors: passage.doors,
+            doors: passage.doors.clone(),
             station: passage.station,
             map_room: passage.map_room,
             samus: self.samus.clone(),
@@ -156,7 +157,7 @@ impl super::State {
         checkpoint: &PassageCheckpoint,
     ) -> Result<(), canonical::DecodeError> {
         self.passage.room.restore(&checkpoint.room)?;
-        self.passage.doors = checkpoint.doors;
+        self.passage.doors.clone_from(&checkpoint.doors);
         self.passage.station = checkpoint.station;
         self.passage.map_room = checkpoint.map_room;
         self.samus = checkpoint.samus.clone();
@@ -197,7 +198,7 @@ impl State {
             door_cells: &door_cells,
             here_dark: room_loading::items_dark(world, self.room.id).map_err(Fault::Load)?,
         };
-        let exports = self.doors.step(
+        let exports = self.doors.clone().step(
             scene.clone(),
             &doors_inputs(
                 play,
@@ -208,7 +209,7 @@ impl State {
             ),
             &rules.doors,
         );
-        if let Some(through) = exports.doors.doorway()
+        if let Some(through) = exports.doors().doorway()
             && room_loading::area_entered(&content.loader, through).map_err(Fault::Load)?
                 != self.room.area
         {
@@ -302,11 +303,11 @@ impl super::State {
         Ok(())
     }
 
-    pub(super) fn finish_passage(&mut self, exports: &Exports) {
-        self.passage.doors = exports.doors;
+    pub(super) fn finish_passage(&mut self, doors: Doors, report: &rooms::doors::Report) {
+        self.passage.doors = doors;
         let view = &mut self.passage.room.entry.view.room;
-        *view = rooms::shaft_entry::view::after_passage_cut(*view, &exports.report);
-        if exports.report.runs[rooms::doors::Activity::Blocks] {
+        *view = rooms::shaft_entry::view::after_passage_cut(*view, report);
+        if report.runs[rooms::doors::Activity::Blocks] {
             self.passage.room.entry.run_blocks();
         }
     }
@@ -335,6 +336,22 @@ impl super::State {
         Ok(())
     }
 
+    pub(super) fn load_passage_room(
+        &mut self,
+        load: Option<rooms::doors::PendingRoomLoad<'_>>,
+        content: &Content,
+        palette: &mut Palettes,
+        random: &mut shared_random::RandomSequence,
+    ) -> Result<Option<Taken>, Fault> {
+        load.map(|load| {
+            let mut taken = self.load_next_room(load.doorway(), content, palette, random)?;
+            load.loaded(taken.completion.take())
+                .map_err(Fault::RoomLoadCompletion)?;
+            Ok(taken)
+        })
+        .transpose()
+    }
+
     pub(super) fn load_next_room(
         &mut self,
         through: types::DoorwayId,
@@ -343,7 +360,10 @@ impl super::State {
         random: &mut shared_random::RandomSequence,
     ) -> Result<Taken, Fault> {
         let turn = LoadTurn {
-            load: RoomLoad::Passage(through),
+            load: RoomLoad::Passage {
+                doorway: through,
+                work_starts: rooms::doors::Phase::POPULATION_WORK_STARTS,
+            },
             content: &content.loader,
             owner_sets: &content.owner_sets,
             run: &self.progress,
@@ -387,7 +407,7 @@ pub fn load(
     let mut held = StationActors::empty();
     let mut placing = None;
     let mut door_cells = Vec::new();
-    let events = turn
+    let output = turn
         .run(
             &mut PlayRoom {
                 blocks: &mut room.blocks,
@@ -410,8 +430,11 @@ pub fn load(
             },
         )
         .map_err(Fault::RoomLoad)?;
-    let mut taken = Taken::default();
-    for event in events {
+    let mut taken = Taken {
+        completion: output.completion,
+        ..Taken::default()
+    };
+    for event in output.events {
         match event {
             RoomLoadEvent::RoomBuilt(destination) => {
                 room.id = data::id::RoomId(destination.room.0);
@@ -446,10 +469,11 @@ pub struct Taken {
     pub(super) version: Option<RoomVersion>,
     pub uploads: Option<data::id::TilesetId>,
     pub(super) placed: Option<Placed>,
+    completion: Option<rooms::doors::RoomLoadCompletion>,
     pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
 }
 
-pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &rooms::doors::Report) -> bool {
+pub(super) fn draws_jump(doors: &Doors, passing: &Passing, report: &rooms::doors::Report) -> bool {
     if doors.brightening() {
         passing.work_begun
     } else {
@@ -503,7 +527,7 @@ impl Taken {
     }
 }
 
-pub(super) const fn enemies_run_before_fade(doors: Doors, passing: &Passing) -> bool {
+pub(super) const fn enemies_run_before_fade(doors: &Doors, passing: &Passing) -> bool {
     passing.work_done && doors.brightening()
 }
 
@@ -533,6 +557,7 @@ pub(super) const fn doors_inputs<'a>(
     rooms::doors::Inputs {
         play,
         turn_ready: passing.work_done,
+        contents: passing.contents,
         publishes: passing.publishes,
         sounds_sent: passing.audio.sounds_sent,
         timer_running: countdown_begun,

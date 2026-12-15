@@ -64,6 +64,7 @@ fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
         .checked_mul(usize::from(size.height))
         .unwrap();
     let version = Version {
+        music: data::assets::music::room_music(0, 0),
         level: vec![Block::default(); size.blocks()],
         scrolls: vec![ScrollArea::Blue; screens],
         tileset: template.default.tileset,
@@ -171,7 +172,10 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
         blocks: Pair { x: 0, y: 0 },
     };
     let turn = rooms::loader::LoadTurn {
-        load: rooms::loader::RoomLoad::Passage(through),
+        load: rooms::loader::RoomLoad::Passage {
+            doorway: through,
+            work_starts: rooms::doors::Phase::POPULATION_WORK_STARTS,
+        },
         content: &loader,
         owner_sets: &owner_sets,
         run: &progress,

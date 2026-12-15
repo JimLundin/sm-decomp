@@ -26,6 +26,8 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         },
         arrival: None,
         slide_frames: 0,
+        contents: rooms::doors::ContentsProgress::BeforeSet,
+        pending_music: Vec::new(),
     });
     let witnesses = rows.witnesses().unwrap();
     let trace = &witnesses.shaft().unwrap().background;
@@ -43,7 +45,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
     for cut in 222..=278 {
         let current = rows.record(cut).unwrap();
         let before = background;
-        background.advance(shaft_background(&current, fetching));
+        background.advance(shaft_background(&current, &fetching));
         if background != before {
             background.install_background(&mut video, effects).unwrap();
         }

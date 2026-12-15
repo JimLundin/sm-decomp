@@ -2,9 +2,13 @@ use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::{DoorwayId, Fixed, Heading, Pair, Position, Px};
 
-use crate::doors::colours::FadeTime;
+use sound::MusicRequest;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+use crate::doors::colours::FadeTime;
+use crate::doors::contents::ContentsProgress;
+use crate::loader::request::PopulationWorkStarts;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Doors {
     Play,
     Passing(Passage),
@@ -12,7 +16,7 @@ pub enum Doors {
 
 impl Doors {
     #[must_use]
-    pub const fn doorway(self) -> Option<DoorwayId> {
+    pub const fn doorway(&self) -> Option<DoorwayId> {
         match self {
             Self::Play => None,
             Self::Passing(passage) => Some(passage.door.doorway),
@@ -20,7 +24,7 @@ impl Doors {
     }
 
     #[must_use]
-    pub const fn brightening(self) -> bool {
+    pub const fn brightening(&self) -> bool {
         matches!(
             self,
             Self::Passing(Passage {
@@ -31,12 +35,16 @@ impl Doors {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Passage {
     pub phase: Phase,
     pub door: Door,
     pub arrival: Option<Arrival>,
     pub slide_frames: u16,
+    #[serde(default)]
+    pub contents: ContentsProgress,
+    #[serde(default)]
+    pub pending_music: Vec<MusicRequest>,
 }
 
 impl Passage {
@@ -47,6 +55,8 @@ impl Passage {
             door,
             arrival: None,
             slide_frames: 0,
+            contents: ContentsProgress::BeforeSet,
+            pending_music: Vec::new(),
         }
     }
 }
@@ -84,8 +94,66 @@ pub enum Phase {
 }
 
 pub const LAST_BEFORE_THE_SLIDE: u16 = 2;
+const BUILDING_FRAME: u16 = 1;
+const CONTENTS_WORK_FRAME: u16 = 1;
 pub const LAST_ARRIVING: u16 = 2;
 pub const LAST_LANDING: u16 = 1;
+
+impl Phase {
+    pub const BUILDING: Self = Self::BeforeTheSlide(WorkFrames::constant::<BUILDING_FRAME>());
+    pub const CONTENTS_WORK: Self = Self::Arriving {
+        placed: true,
+        n: WorkFrames::constant::<CONTENTS_WORK_FRAME>(),
+    };
+    pub const POPULATION_WORK_STARTS: PopulationWorkStarts = const {
+        match work_starts_to(Self::BUILDING, Self::CONTENTS_WORK) {
+            Some(starts) => starts,
+            None => panic!("the contents work follows the load's work"),
+        }
+    };
+
+    const fn next_work(self) -> Option<Self> {
+        match self {
+            Self::BeforeTheSlide(n) => Some(match n.successor() {
+                Some(next) => Self::BeforeTheSlide(next),
+                None => Self::Arriving {
+                    placed: true,
+                    n: WorkFrames::LOWEST,
+                },
+            }),
+            Self::Arriving { placed, n } => match n.successor() {
+                Some(next) => Some(Self::Arriving { placed, n: next }),
+                None => None,
+            },
+            Self::Brightening(_)
+            | Self::Darkening(_)
+            | Self::Landing(_)
+            | Self::Music { .. }
+            | Self::Quieting { .. }
+            | Self::Squaring => None,
+        }
+    }
+
+    const fn is_arriving_at(self, at: Self) -> bool {
+        matches!(
+            (self, at),
+            (Self::Arriving { n, .. }, Self::Arriving { n: at, .. }) if n.get() == at.get()
+        )
+    }
+}
+
+const fn work_starts_to(load: Phase, opportunity: Phase) -> Option<PopulationWorkStarts> {
+    let mut phase = load;
+    let mut starts: u16 = 0;
+    while let Some(next) = phase.next_work() {
+        phase = next;
+        starts = starts.saturating_add(1);
+        if phase.is_arriving_at(opportunity) {
+            return PopulationWorkStarts::new(starts);
+        }
+    }
+    None
+}
 
 pub type WorkFrames<const LAST: u16> = Bounded<u8, 0, LAST>;
 

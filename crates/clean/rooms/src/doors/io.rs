@@ -4,8 +4,9 @@ use sound::{MusicReply, MusicRequest};
 use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
 use crate::doors::colours::ColourGroup;
+use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::music::RoomMusic;
-use crate::doors::passage::{Arrival, Doors};
+use crate::doors::passage::{Arrival, Doors, Passage};
 use crate::doors::touch::FrameOfPlay;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,6 +32,7 @@ pub struct Inputs<'a> {
     pub groups: [ColourGroup; PALETTE_SLOTS],
     pub music_reply: &'a MusicReply,
     pub room_music: &'a RoomMusic,
+    pub contents: ContentsProgress,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -81,6 +83,7 @@ pub struct Report {
     pub finishing: Finishing,
     pub minimap_on: bool,
     pub layer_2: Option<Pair<Fixed>>,
+    pub contents: &'static [ContentsOpportunity],
 }
 
 impl Report {
@@ -105,13 +108,63 @@ impl Report {
             finishing,
             minimap_on: false,
             layer_2: None,
+            contents: &[],
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
+pub struct AskedLoad {
+    doorway: DoorwayId,
+}
+
+impl AskedLoad {
+    pub const fn through(doorway: DoorwayId) -> Self {
+        Self { doorway }
+    }
+
+    pub const fn doorway(&self) -> DoorwayId {
+        self.doorway
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub struct Exports {
-    pub doors: Doors,
+    doors: Doors,
     pub scene: Scene,
     pub report: Report,
+    asked_load: Option<AskedLoad>,
+}
+
+impl Exports {
+    pub(crate) const fn of_step(
+        doors: Doors,
+        scene: Scene,
+        report: Report,
+        asked_load: Option<AskedLoad>,
+    ) -> Self {
+        Self {
+            doors,
+            scene,
+            report,
+            asked_load,
+        }
+    }
+
+    #[must_use]
+    pub const fn doors(&self) -> &Doors {
+        &self.doors
+    }
+
+    #[must_use]
+    pub fn into_parts(self) -> (Doors, Scene, Report) {
+        (self.doors, self.scene, self.report)
+    }
+
+    pub(crate) fn asked_passage(&mut self) -> Option<(AskedLoad, &mut Passage)> {
+        let Doors::Passing(passage) = &mut self.doors else {
+            return None;
+        };
+        Some((self.asked_load.take()?, passage))
+    }
 }

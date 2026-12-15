@@ -85,6 +85,19 @@ fn held_clean_states_round_trip() {
                 spawn: None,
             }),
             slide_frames: 4,
+            contents: if phase == rooms::doors::Phase::CONTENTS_WORK {
+                rooms::doors::ContentsProgress::RoomSet
+            } else {
+                rooms::doors::ContentsProgress::Population
+            },
+            pending_music: if phase == rooms::doors::Phase::CONTENTS_WORK {
+                vec![sound::MusicRequest {
+                    change: sound::MusicChange::Silence,
+                    delay: sound::MusicDelay::Usual,
+                }]
+            } else {
+                Vec::new()
+            },
         }));
     }
     round_trips(&rooms::doors::Doors::Play);

@@ -179,6 +179,7 @@ pub enum Fault {
     Refused(player::movement::Refused<tilemap::MotionRefusal>),
     Load(LoadFault),
     RoomLoad(rooms::RoomLoadRefusal),
+    RoomLoadCompletion(rooms::doors::RoomLoadCompletionRefusal),
     Suit,
     NewArea,
     Hud,
@@ -324,6 +325,7 @@ impl State {
         )?;
         enemies.shake_ridley(shaken.actors_asked);
         let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &doors.report, passing)?;
+        let (doors, room, report) = doors.into_parts();
 
         self.prepare_play_tiles(uploads, content, camera.position());
 
@@ -331,8 +333,8 @@ impl State {
             .played(samus, &her, player::movement::JumpButton::of(inputs.held));
         self.station.pad_and_cover = pad_and_cover;
         self.camera = camera;
-        self.passage.doors = doors.doors;
-        self.palette = doors.scene.palettes;
+        self.passage.doors = doors;
+        self.palette = room.palettes;
         self.prepare_room_palette(passing.publishes);
         self.health = health.state;
         self.record_warning_progress(enemies.warning.as_ref());
@@ -340,7 +342,7 @@ impl State {
         self.clock_picture = clock_picture;
         self.finish_room_actors(&mut enemies, passing.publishes);
         self.quake = quake;
-        self.finish_room_frame(doors.report.finishing, passing.publishes, random);
+        self.finish_room_frame(report.finishing, passing.publishes, random);
         self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
         let next_mode = self
             .after_play(content, rules)?
@@ -362,7 +364,7 @@ impl State {
             warning: enemies.warning,
             steam_hit: enemies.steam_hit,
             quake: Some(shaken),
-            ..Outputs::quiet(doors.report)
+            ..Outputs::quiet(report)
         })
     }
 
@@ -518,7 +520,7 @@ impl State {
             &mut random,
             &mut before,
         )?;
-        let exports = self.passage_export(&before, passing, content, rules)?;
+        let mut exports = self.passage_export(&before, passing, content, rules)?;
         let Scene {
             her,
             seen,
@@ -539,7 +541,7 @@ impl State {
         };
         let mut drawn = self.samus.clone();
         drawn.movement.position = her;
-        if passage::draws_jump(self.passage.doors, passing, &exports.report) {
+        if passage::draws_jump(&self.passage.doors, passing, &exports.report) {
             drawn.passage_draw(player::movement::JumpButton::of(inputs.held));
         }
         let mut moved = drawn.movement;
@@ -557,11 +559,8 @@ impl State {
         self.samus.movement = moved;
         self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(content, view, seen, exports.report.layer_2);
-        let taken = exports
-            .report
-            .load
-            .map(|through| self.load_next_room(through, content, &mut palette, &mut random))
-            .transpose()?;
+        let taken =
+            self.load_passage_room(exports.room_load(), content, &mut palette, &mut random)?;
         self.passage_video(taken.as_ref(), passing, content)?;
         self.queue_ridley_ribs(&enemies, content)?;
         let ridley_placed = taken
@@ -580,17 +579,14 @@ impl State {
             .and_then(|taken| taken.shaft_placement)
             .map(|placement| placement.upload);
         self.station.passed(&mut enemies, taken);
-        self.camera = camera::passage_lead(
-            self.camera,
-            exports.report.load.is_some(),
-            inputs.camera_frame,
-        );
+        let (doors, _, report) = exports.into_parts();
+        self.camera = camera::passage_lead(self.camera, report.load.is_some(), inputs.camera_frame);
         self.palette = palette;
         self.prepare_room_palette(passing.publishes);
-        self.frame = self.frame.after(exports.report.finishing, random);
+        self.frame = self.frame.after(report.finishing, random);
         self.clock_picture = clock_picture;
         self.hud.out_of_play(&out_of_play);
-        self.finish_passage(&exports);
+        self.finish_passage(doors, &report);
         Ok(Outputs {
             ceres_doors: enemies.doors,
             lights: enemies.lights,
@@ -601,7 +597,7 @@ impl State {
             warning: enemies.warning,
             steam_hit: enemies.steam_hit,
             ridley_placed,
-            ..Outputs::quiet(exports.report)
+            ..Outputs::quiet(report)
         })
     }
     fn shaft_outputs(
@@ -631,7 +627,7 @@ impl State {
             .map(|through| room_loading::arrival(&content.rooms.world, through))
             .transpose()
             .map_err(Fault::Load)?;
-        Ok(self.passage.doors.step(
+        Ok(self.passage.doors.clone().step(
             passage::scene(&self.samus.movement, &self.camera, before),
             &passage::doors_inputs(
                 passage::OUT_OF_PLAY,
@@ -675,7 +671,7 @@ impl State {
         let runs = if shaft_brightening {
             passing.work_begun
         } else {
-            passage::enemies_run_before_fade(self.passage.doors, passing)
+            passage::enemies_run_before_fade(&self.passage.doors, passing)
         };
         runs.then(|| {
             self.enemies(

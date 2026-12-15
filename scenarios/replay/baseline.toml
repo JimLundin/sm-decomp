@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "1bf99ed09cfa1a068876e766effd134212bd59a2360a1834fd55e9dc81d9ae19"
+index_sha256 = "3a753dad22e1eb8c3c4f6df73dd35b93dc5c79096b8212001e86e54c2e6a6f1b"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -1362,5 +1362,23 @@ replies = 0
 null_cuts = 37
 null_fields = 7291
 restorations = 294
+pending_boundaries = 1
+pending_restorations = 1
+
+[[case]]
+id = "doors/placement-music"
+claim = "behaviour"
+expected = { status = "pass" }
+observation_sha256 = "597e7e3cb0c5a19862d7eb6a4ff0930c2e4068edcc35403846fb5f943e5a1593"
+
+[case.counts]
+cuts = 101
+fields = 0
+outputs = 101
+publications = 0
+replies = 0
+null_cuts = 98
+null_fields = 0
+restorations = 1
 pending_boundaries = 1
 pending_restorations = 1

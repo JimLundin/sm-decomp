@@ -180,6 +180,13 @@ provider = "constructed-sender-queue"
 fields = ["seed.queue", "offer.group", "offer.cue", "offer.allowance", "offer.permission"]
 phase = "immediately before selected offer"
 
+[borrowed.room-contents-timing]
+readers = ["played-room-outputs"]
+dependency = "the passage platform and audio reply"
+provider = "pinned-record-cache"
+fields = ["movie pad", "work readiness", "frame publication", "contents progress", "music reply"]
+phase = "on the cut where each value is read"
+
 [borrowed.played-boundaries]
 readers = ["played-ceres-inputs"]
 dependency = "played.platform"
@@ -2484,3 +2491,22 @@ limits = ["Advance from the return-hall origin through shaft cut 239 without res
 [[case.borrowed]]
 operation = "shaft-picture-scheduling"
 claim = "The sole hall origin admits the room and controller. Later records supply pad and platform timing. The played path owns actor participation, drawing and publication."
+
+[[case]]
+id = "doors/placement-music"
+kind = "scoped"
+row = "chain-any-0005-E06B"
+start = { source = "played-continuation", seed = 0, frame = 178 }
+end = { cut_inclusive = 279 }
+rules = ["world-doors/ArrivingMusic", "world-room-loader/RoomLoadAsksMusic", "boss-ceres-ridley/RidleyPlaced"]
+profile = "reference"
+responsibilities = ["doors", "ceres"]
+content = "player-rom-import"
+inputs = "played-room-outputs"
+expectations = { provider = "pinned-record-cache", fields = [], outputs = ["passage.music"] }
+checkpoints = true
+limits = ["Admit the room once. Compare ordered music changes from the music-set offer through the room-track offer. Restore with the passage held after the first compared cut. Request delays and playback are outside this comparison.", "Recorded interruption sites supply contents opportunities. The audio reply is borrowed."]
+
+[[case.borrowed]]
+operation = "room-contents-timing"
+claim = "The platform supplies readiness and progress. The room and population produce the requests."

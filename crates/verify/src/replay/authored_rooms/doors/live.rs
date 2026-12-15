@@ -192,6 +192,7 @@ fn passing() -> played::passage::Passing {
     use played::{arrival, passage, room_tiles};
     passage::Passing {
         work_begun: true,
+        contents: rooms::doors::ContentsProgress::BeforeSet,
         work_done: true,
         publishes: true,
         enemy_tiles: passage::EnemyTileTransfer::Waiting,

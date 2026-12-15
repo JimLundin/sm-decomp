@@ -1,6 +1,7 @@
 use render::{Colour, ColourOwner};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
+use sound::MusicRequest;
 use types::{Pair, Px};
 
 use crate::ceres::actors::StationProgress;
@@ -69,6 +70,7 @@ pub struct ColourRun {
 pub struct PopulationReply {
     pub colours: Vec<ColourRun>,
     pub draws: u16,
+    pub music: Vec<MusicRequest>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

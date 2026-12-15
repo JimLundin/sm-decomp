@@ -192,9 +192,11 @@ to 0) is always queued. The 17 cached passages agree: Ridley's room (`chain-any-
 runs (179), then Ridley's own silence (`$A6`'s placing, 184), and the track `80h`, timer 8, at
 `$E6A2` (279); `chain-0014-96BA`, `area-norfair` (track 5) and `chain-0097-ACF0` (track 3), each
 with set 0, gain their track at `$E6A2`; `chain-0224-D0B9` (`1Bh`/6, playing) and the twelve naming
-neither gain nothing. Script: music.py in $TEMP/collab/doors-obs-1451/ (local only). In the played
-runs the reply's waiting is read from the records (the harness's borrowed input above) and the
-requests are not compared: no content holds the room's music yet.
+neither gain nothing. Script: music.py in $TEMP/collab/doors-obs-1451/ (local only). The placement
+music witness reads readiness and contents progress independently of the native queue. It
+compares the passage's ordered music changes with the queue writes, including after restoring
+from the room-set cut. The vectors check request delays. The reply's waiting is read from the
+records.
 | the doorway's room keeps the items dark | the destination room's CRE bitset bit 0, which `$82:DDF1` loads to `07B3` | read with the room she leaves by `$82:E221`, `$80:9773`, `$80:97DC` (the door's items kept dark, above) |
 | the timer | `0943` ≠ 0 | |
 | the passage turn ready | the completed darkening turn can precede the requested cut | T1 timing; see Ceres return below |

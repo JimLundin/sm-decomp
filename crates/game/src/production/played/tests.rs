@@ -199,6 +199,7 @@ pub(super) fn world() -> data::assets::world::World {
     };
     let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
     let version = Version {
+        music: data::assets::music::room_music(0, 0),
         level: Vec::new(),
         scrolls: Vec::new(),
         tileset: data::id::TilesetId(0),
@@ -472,6 +473,7 @@ pub(super) fn passing() -> Passing {
         shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
         room_hdma: crate::production::played::passage::RoomHdma::Hold,
         work_begun: true,
+        contents: rooms::doors::ContentsProgress::BeforeSet,
         work_done: true,
         publishes: true,
         audio: passage::PassageAudio {
@@ -535,6 +537,8 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
         },
         arrival: None,
         slide_frames: 0,
+        contents: rooms::doors::ContentsProgress::BeforeSet,
+        pending_music: Vec::new(),
     });
     let content = content();
     let rules = rules();

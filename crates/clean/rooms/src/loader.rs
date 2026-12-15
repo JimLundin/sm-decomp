@@ -1,6 +1,6 @@
 mod content;
 mod flashback;
-mod request;
+pub(crate) mod request;
 mod resolve;
 mod turn;
 
@@ -11,6 +11,7 @@ pub use content::{
 };
 pub use flashback::FlashbackLoad;
 pub use request::{
-    Entrance, RoomId, RoomLoad, RoomLoadRefusal, RoomLoadRequest, RoomVersion, StartPlace,
+    Entrance, PopulationWorkStarts, RoomId, RoomLoad, RoomLoadRefusal, RoomLoadRequest,
+    RoomVersion, StartPlace,
 };
-pub use turn::{Belonging, LoadTurn, PlayRoom, RoomLoadEvent};
+pub use turn::{Belonging, LoadTurn, PlayRoom, RoomLoadEvent, RoomLoadOutput};

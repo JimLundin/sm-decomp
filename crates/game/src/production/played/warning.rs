@@ -126,7 +126,7 @@ pub(super) fn run(
     content: &Content,
     frame: frame::State,
     ordinary: bool,
-    (doors, palette): (Doors, &Palettes),
+    (doors, palette): (&Doors, &Palettes),
 ) -> Result<Output, Fault> {
     let bad = || Fault::RidleyWarning;
     let colours = |origin: usize| {
