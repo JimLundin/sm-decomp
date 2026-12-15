@@ -67,8 +67,11 @@ fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameIn
     super::hud_inputs(
         &hud_frame(),
         played,
-        (after.pose, after.position),
-        played.health.energy.whole,
+        super::PostMoveHud {
+            pose: after.pose,
+            position_before_pose_fit: after.position,
+            energy: played.health.energy.whole,
+        },
     )
 }
 
@@ -136,7 +139,11 @@ fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Faul
     played
         .hud_frame(
             hud,
-            (samus.pose, samus.position, played.health.energy.whole),
+            super::PostMoveHud {
+                pose: samus.pose,
+                position_before_pose_fit: samus.position,
+                energy: played.health.energy.whole,
+            },
             hud::HudContent {
                 look: hud::HudLook {
                     rules: &rules().hud,

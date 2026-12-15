@@ -274,6 +274,13 @@ pub enum Countdown {
     Begun(BegunCountdown),
 }
 
+impl Countdown {
+    #[must_use]
+    pub const fn begun(&self) -> bool {
+        matches!(self, Self::Begun(_))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CountdownRuns {
     MaintainCountdown,

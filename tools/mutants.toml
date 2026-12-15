@@ -53,8 +53,8 @@ name = "hud-clock-offset"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''                &hud_inputs(hud, self, (samus, after_moves), energy),'''
-after = '''                &hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, self, (samus, after_moves), energy).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, (samus, after_moves), energy) },'''
+before = '''&hud_inputs(hud, self, after)'''
+after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, self, after).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, after) }'''
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]
@@ -268,8 +268,8 @@ name = "health-tail-gauge-reads-energy-before-the-frame"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(hud, self, (samus, after_moves), energy),'''
-after = '''&hud_inputs(hud, self, (samus, after_moves), { let _ = energy; self.health.energy.whole }),'''
+before = '''&hud_inputs(hud, self, after)'''
+after = '''&hud_inputs(hud, self, PostMoveHud { energy: self.health.energy.whole, ..after })'''
 case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
@@ -436,8 +436,8 @@ name = "played-hud-energy-not-health"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "after_moves), energy),"
-after = "after_moves), energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO)),"
+before = "&hud_inputs(hud, self, after)"
+after = "&hud_inputs(hud, self, PostMoveHud { energy: after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..after })"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -952,8 +952,8 @@ case = "played chain-any-0006-E0B5 1776 1781"
 name = "played-doors-countdown-dormant-in-passage"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = "                hud::countdown_begun(&self.hud),"
-after = "                rooms::doors::PassageTimer::Dormant,"
+before = "                    hud::countdown_begun(&self.hud),"
+after = "                    rooms::doors::PassageTimer::Dormant,"
 case = "played chain-any-0007-E06B 0 258"
 
 [[fault]]
@@ -1179,7 +1179,7 @@ name = "played-brightening-jump-draw-at-completion"
 responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
 before = '''        passing.work_begun.began()'''
-after = '''        passing.work_done == rooms::doors::PassageWork::Ready'''
+after = '''        passing.work_done.is_ready()'''
 case = "played chain-any-0009-DFD7 0 330"
 
 [[fault]]

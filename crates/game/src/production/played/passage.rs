@@ -96,27 +96,12 @@ pub struct Passing {
     pub start: super::arrival::Readiness,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorkStart {
-    Continues,
-    Began,
-}
-impl From<bool> for WorkStart {
-    fn from(began: bool) -> Self {
-        if began { Self::Began } else { Self::Continues }
-    }
-}
-impl WorkStart {
-    #[must_use]
-    pub const fn began(self) -> bool {
-        matches!(self, Self::Began)
-    }
-}
+pub use session::mode::WorkStart;
 
 impl Passing {
     #[must_use]
     pub const fn publishes(&self) -> bool {
-        matches!(self.publishes, PassagePublication::Publishes)
+        self.publishes.publishes()
     }
 }
 
@@ -279,10 +264,10 @@ impl super::State {
             }
             RoomHdma::Hold | RoomHdma::RidleyMainScreenComplete => {}
         }
-        let raster = if passing.shaft_raster == ShaftRaster::Finished
+        let raster_needed = passing.shaft_raster == ShaftRaster::Finished
             && room.entry.haze == shaft_entry::Haze::Red
-            && room.entry.view.room.split != rooms::shaft_entry::state::ViewSplit::Unsplit
-        {
+            && room.entry.view.room.has_split();
+        let raster = if raster_needed {
             Some(&graphics.ok_or(Fault::ShaftRaster)?.shaft_raster)
         } else {
             None
@@ -553,7 +538,7 @@ impl Taken {
 }
 
 pub(super) const fn enemies_run_before_fade(doors: &Doors, passing: &Passing) -> bool {
-    matches!(passing.work_done, PassageWork::Ready) && doors.brightening()
+    passing.work_done.is_ready() && doors.brightening()
 }
 
 pub(super) fn scene(

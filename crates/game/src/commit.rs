@@ -22,6 +22,12 @@ impl Video {
         self.upload_cgram();
     }
 
+    pub(crate) fn publish_oam(&mut self, publication: rooms::doors::PassagePublication) {
+        if publication.publishes() {
+            self.upload_oam();
+        }
+    }
+
     pub(crate) const fn upload_oam(&mut self) {
         self.memory.oam = self.batch.oam;
         self.dma[OAM_CHANNEL].upload_oam();

@@ -345,7 +345,11 @@ impl State {
         let early_map_position = her.after_moves();
         let (hud_state, hud_outputs) = self.hud_frame(
             &hud,
-            (samus.pose, early_map_position, health.state.energy.whole),
+            hud::PostMoveHud {
+                pose: samus.pose,
+                position_before_pose_fit: early_map_position,
+                energy: health.state.energy.whole,
+            },
             ::hud::HudContent {
                 look: ::hud::HudLook {
                     rules: &rules.hud,
