@@ -239,22 +239,27 @@ impl Rooms {
 }
 
 fn record(addresses: &mut AddressMap, id: RoomId, room: &Room) {
-    addresses.insert(Location::RoomHeader(id), room.key.0);
-    addresses.insert(Location::DoorList(id), room.doors.at);
-    for (index, state) in room.states() {
-        for (part, address) in [
-            (StatePart::Header, state.at),
-            (StatePart::LevelData, state.level.at),
-            (StatePart::Fx, state.fx),
-            (StatePart::EnemyPopulation, state.enemy_population),
-            (StatePart::EnemySet, state.enemy_set),
-            (StatePart::Scroll, state.scroll),
-            (StatePart::PlmPopulation, state.plm_population),
-            (StatePart::LibraryBackground, state.library_background),
-        ] {
-            addresses.insert(Location::State(id, index, part), address);
-        }
-    }
+    let room_parts = [
+        (Location::RoomHeader(id), room.key.0),
+        (Location::DoorList(id), room.doors.at),
+    ];
+    addresses.extend(
+        room_parts
+            .into_iter()
+            .chain(room.states().flat_map(|(index, state)| {
+                [
+                    (StatePart::Header, state.at),
+                    (StatePart::LevelData, state.level.at),
+                    (StatePart::Fx, state.fx),
+                    (StatePart::EnemyPopulation, state.enemy_population),
+                    (StatePart::EnemySet, state.enemy_set),
+                    (StatePart::Scroll, state.scroll),
+                    (StatePart::PlmPopulation, state.plm_population),
+                    (StatePart::LibraryBackground, state.library_background),
+                ]
+                .map(|(part, address)| (Location::State(id, index, part), address))
+            })),
+    );
 }
 
 struct Cursor<'a> {

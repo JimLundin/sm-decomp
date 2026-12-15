@@ -372,10 +372,9 @@ fn version(
         .find(|(_, known)| *known == index)
         .map(|&(id, _)| id)
         .ok_or_else(|| room_refusal(room, "tileset", Why::Unknown))?;
-    let back = if state.layers.layer2.is_some() {
-        Back::Level
-    } else {
-        Back::Background
+    let back = match state.layers.layer2 {
+        Some(_) => Back::Level,
+        None => Back::Background,
     };
     if state.layers.layer1.len() != size.blocks() {
         return Err(room_refusal(room, "level size", Why::Layout));

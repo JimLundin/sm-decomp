@@ -69,21 +69,14 @@ impl<'a> SceneReader<'a> {
                 .refused(Why::Range));
         }
         let mut rest = Vec::new();
-        let rocking = (0xcb43..0xcb53)
-            .step_by(4)
-            .map(|at| self.frame(at))
-            .collect::<Result<Vec<_>, _>>()?;
+        let rocking = self.frames(0xcb43..0xcb53)?;
         for _ in 0..repeats {
             rest.extend_from_slice(&rocking);
         }
-        for at in (0xcb57..0xcb73).step_by(4) {
-            rest.push(self.frame(at)?);
-        }
+        rest.extend(self.frames(0xcb57..0xcb73)?);
         let mut hatch = Clip { first, rest };
         let release = duration(self.read, &hatch)?;
-        for at in (0xcb75..0xcb91).step_by(4) {
-            hatch.rest.push(self.frame(at)?);
-        }
+        hatch.rest.extend(self.frames(0xcb75..0xcb91)?);
         if release >= duration(self.read, &hatch)? {
             return Err(self
                 .read
@@ -91,6 +84,10 @@ impl<'a> SceneReader<'a> {
                 .refused(Why::Range));
         }
         Ok((hatch, release))
+    }
+
+    fn frames(&mut self, addresses: core::ops::Range<u16>) -> Result<Vec<Frame>, Refused> {
+        addresses.step_by(4).map(|at| self.frame(at)).collect()
     }
 
     fn offset(&self, at: u16) -> Result<Offset, Refused> {

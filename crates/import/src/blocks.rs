@@ -506,12 +506,17 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
             .plms
             .push((entry.plm, Runs::Script(id, Script::Broken)));
     }
-    for plm in [REVEAL_1X1, REVEAL_2X1, REVEAL_1X2, REVEAL_2X2, REVEAL_SPEED] {
-        places.plms.push((plm, Runs::RevealedOfMark));
-    }
-    for plm in NOTHING.into_iter().chain([SCROLL_TOUCH]) {
-        places.plms.push((plm, Runs::Hold));
-    }
+    places.plms.extend(
+        [REVEAL_1X1, REVEAL_2X1, REVEAL_1X2, REVEAL_2X2, REVEAL_SPEED]
+            .into_iter()
+            .map(|plm| (plm, Runs::RevealedOfMark))
+            .chain(
+                NOTHING
+                    .into_iter()
+                    .chain([SCROLL_TOUCH])
+                    .map(|plm| (plm, Runs::Hold)),
+            ),
+    );
     let tables = resolve_tables(Reader::new(rom, "block collision tables"), &places)?;
     let mut all = Vec::with_capacity(ENTRIES.len());
     for entry in &ENTRIES {
