@@ -42,7 +42,7 @@ impl Checkpoint {
                 overlay: shaft.overlay,
                 rotation: shaft.rotation,
                 offsets: shaft.vents.iter().map(|vent| vent.offset).collect(),
-                locked: shaft.locked.into(),
+                locked: shaft.locked,
             })
         });
         Ok(Self {
@@ -102,7 +102,7 @@ impl Checkpoint {
         Ok(shaft::EscapeShaft {
             overlay: owner.overlay,
             rotation: owner.rotation,
-            locked: owner.locked.into(),
+            locked: owner.locked,
             actor_clocks: carried.actor_clocks,
             effects: carried.effects,
             vents: carried
