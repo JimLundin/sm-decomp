@@ -174,10 +174,10 @@ impl<T: Expect> Expect for [T] {
                 actual.len()
             ));
         }
-        self.iter()
-            .zip(actual)
-            .enumerate()
-            .try_for_each(|(i, (e, a))| e.check(a, &format!("{path}[{i}]")))
+        for (i, (e, a)) in self.iter().zip(actual).enumerate() {
+            e.check(a, &format!("{path}[{i}]"))?;
+        }
+        Ok(())
     }
 }
 impl<T: Expect, const N: usize> Expect for [T; N] {
@@ -690,7 +690,10 @@ fn offset([x, y]: [i64; 2]) -> Offset {
     Offset { x, y }
 }
 fn offsets(map: Option<EnumMap<Heading, [i64; 2]>>, flat: Offset) -> EnumMap<Heading, Offset> {
-    map.map_or_else(|| EnumMap::from_fn(|_| flat), |m| m.map(|_, v| offset(v)))
+    match map {
+        Some(m) => m.map(|_, v| offset(v)),
+        None => EnumMap::from_fn(|_| flat),
+    }
 }
 fn cannon(r: &CannonRecord) -> Result<CannonInput, String> {
     let current = aim(r.aim.as_deref().unwrap_or("Right"))?;
@@ -761,10 +764,10 @@ fn clip(r: &ClipRecord) -> Result<Clip, String> {
 }
 fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
     let damage = Damage::try_from(r.damage).map_err(str::to_owned)?;
-    let flying_clips = r.heading_clips.as_ref().map_or_else(
-        || EnumMap::from_fn(|_| ClipId("Power".into())),
-        |m| m.clone().map(|_, c| ClipId(c)),
-    );
+    let flying_clips = match &r.heading_clips {
+        Some(m) => m.clone().map(|_, c| ClipId(c)),
+        None => EnumMap::from_fn(|_| ClipId("Power".into())),
+    };
     let mut clips = BTreeMap::new();
     for (id, c) in &r.clips {
         clips.insert(ClipId(id.clone()), clip(c)?);
@@ -935,9 +938,7 @@ fn intro_shot(r: &IntroShotRecord) -> Result<(ShotSlot, ShotState), String> {
         clip: ClipId(clip.into()),
         next_frame: ClipFrame::at(r.next_frame.unwrap_or(MISSILE_NEXT)),
         remaining_hold: FrameWord(r.hold.unwrap_or(MISSILE_HOLD)),
-        picture: Some(PictureId(
-            r.picture.clone().unwrap_or_else(|| "Dart".to_owned()),
-        )),
+        picture: Some(PictureId(r.picture.as_deref().unwrap_or("Dart").to_owned())),
         trail_appearance: Some(TrailAppearanceId(PLUME.into())),
     };
     let shot = if impact {
@@ -969,7 +970,10 @@ fn intro_shot_value(slot: ShotSlot, shot: &ShotState) -> Option<IntroShotRecord>
         hold: Some(b.remaining_hold.0),
         next_frame: Some(b.next_frame.index()),
         radius: Some(pair(b.radius).map(|v| v.0)),
-        picture: Some(b.picture.as_ref().map_or("None", |p| p.0.as_str()).into()),
+        picture: Some(match &b.picture {
+            Some(p) => p.0.clone(),
+            None => "None".into(),
+        }),
     })
 }
 fn exhaust_clip_position(
@@ -1125,7 +1129,13 @@ fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
         },
     };
     let hit = match r.hit_slot {
-        Some(index) => encounter_hit(&mut s, slot(index)?, &content.missile).then_some(index),
+        Some(index) => {
+            if encounter_hit(&mut s, slot(index)?, &content.missile) {
+                Some(index)
+            } else {
+                None
+            }
+        }
         None => None,
     };
     assert_eq!(s, roundtrip(&s)?, "complete State serde roundtrip");
@@ -1244,13 +1254,11 @@ fn body(r: &BodyRecord) -> Result<ShotBody, String> {
         radius: radius(r.radius.unwrap_or(TEST_RADIUS)),
         damage: Damage::try_from(r.damage.unwrap_or(TEST_DAMAGE)).map_err(str::to_owned)?,
         trail: FrameWord(r.trail.unwrap_or(0)),
-        clip: ClipId(r.clip.clone().unwrap_or_else(|| "Power".to_owned())),
+        clip: ClipId(r.clip.as_deref().unwrap_or("Power").to_owned()),
         next_frame: ClipFrame::at(r.next.unwrap_or(0)),
         remaining_hold: FrameWord(r.remaining.unwrap_or(1)),
-        picture: optional_picture(r.picture.clone().unwrap_or_else(|| "None".to_owned())),
-        trail_appearance: optional_appearance(
-            r.appearance.clone().unwrap_or_else(|| "None".to_owned()),
-        ),
+        picture: optional_picture(r.picture.as_deref().unwrap_or("None").to_owned()),
+        trail_appearance: optional_appearance(r.appearance.as_deref().unwrap_or("None").to_owned()),
     };
     if let Some(centre) = r.centre {
         body.position = axes(centre.map(|v| FixedPosition::from_parts(v, PixelFraction(0))));
@@ -1324,11 +1332,12 @@ fn creation(r: &CreatedBefore) -> Result<CreatedAfter, String> {
 }
 fn validate_state(s: &State, content: &PowerBeam) -> Result<(), String> {
     for shot in s.slots.values() {
-        if let Some(body) = shot.body() {
-            let clip = content.clips.get(&body.clip).ok_or("missing body clip")?;
-            if body.next_frame.index() > clip.frames.len() {
-                return Err("invalid restored next frame".into());
-            }
+        let Some(body) = shot.body() else {
+            continue;
+        };
+        let clip = content.clips.get(&body.clip).ok_or("missing body clip")?;
+        if body.next_frame.index() > clip.frames.len() {
+            return Err("invalid restored next frame".into());
         }
     }
     Ok(())
@@ -1360,7 +1369,10 @@ fn body_value(b: &ShotBody) -> BodyRecord {
     }
 }
 fn name_or_none(name: Option<&String>) -> String {
-    name.map_or_else(|| "None".to_owned(), Clone::clone)
+    match name {
+        Some(name) => name.clone(),
+        None => "None".to_owned(),
+    }
 }
 fn body_after(b: &ShotBody, shot: &ShotState) -> BodyAfter {
     let r = body_value(b);
@@ -1597,19 +1609,19 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
 }
 fn origin(r: &CannonRecord) -> Result<OriginAfter, String> {
     let input = cannon(r)?;
-    Ok(cannon_origin(&input).map_or_else(
-        || OriginAfter {
-            valid: Some(false),
-            pending_used: Some(false),
-            ..OriginAfter::default()
-        },
-        |(h, c)| OriginAfter {
+    Ok(match cannon_origin(&input) {
+        Some((h, c)) => OriginAfter {
             valid: Some(true),
             pending_used: Some(input.pending_aim.is_some()),
             heading: Some(h),
             centre: Some(pair(c.0)),
         },
-    ))
+        None => OriginAfter {
+            valid: Some(false),
+            pending_used: Some(false),
+            ..OriginAfter::default()
+        },
+    })
 }
 fn drift(r: &DriftBefore) -> DriftAfter {
     let speed = inherited_motion(r.heading, inheritance(&r.inheritance));
@@ -1709,10 +1721,10 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
         RoomScreens(axes([screens, screens])),
         &mut world,
     );
-    let visited = world
-        .visits
-        .first()
-        .map_or_else(Vec::new, |(_, v)| v.clone());
+    let visited = match world.visits.first() {
+        Some((_, v)) => v.clone(),
+        None => Vec::new(),
+    };
     Ok(ContactAfter {
         leading: Some(edge.leading),
         start: Some(edge.start),
@@ -1788,7 +1800,11 @@ fn ending(r: &EndBefore, consume: bool) -> Result<EndAfter, String> {
     s.count = ShotCount(r.count.unwrap_or(1));
     s.slots[ShotSlot::Slot0] = shot(&ShotRecord {
         phase: r.phase.clone(),
-        consumed: flying.then_some(r.consumed.unwrap_or(false)),
+        consumed: if flying {
+            Some(r.consumed.unwrap_or(false))
+        } else {
+            None
+        },
         retained_fraction: None,
         body: BodyRecord {
             trail: Some(r.trail.unwrap_or(0)),
@@ -2015,34 +2031,41 @@ fn supplied_vectors() -> Result<(), String> {
             ));
         }
         let mut rules = Rules::REFERENCE;
-        if let Some(o) = &case.rules {
-            if let Some(a) = o.acceleration {
-                rules.acceleration = BeamSpeed(a);
-            }
-            if let Some(t) = o.trail_interval {
-                rules.trail_interval = FrameWord(t);
-            }
+        let (acceleration, trail_interval) = match &case.rules {
+            Some(o) => (o.acceleration, o.trail_interval),
+            None => (None, None),
+        };
+        if let Some(a) = acceleration {
+            rules.acceleration = BeamSpeed(a);
         }
-        if let (Some(scenario), Some(step)) = (&case.scenario, case.step)
+        if let Some(t) = trail_interval {
+            rules.trail_interval = FrameWord(t);
+        }
+        let linked_state = if let (Some(scenario), Some(step)) = (&case.scenario, case.step)
             && let Some((last_step, last_state)) = scenarios.get(scenario)
         {
             assert_eq!(step, last_step.wrapping_add(1));
-            let Operation::Update { before, .. } = &case.operation else {
-                return Err(format!("{}: missing linked state", case.id));
-            };
-            same(
+            Some(last_state)
+        } else {
+            None
+        };
+        match (linked_state, &case.operation) {
+            (Some(last_state), Operation::Update { before, .. }) => same(
                 &before.state,
                 last_state,
                 &format!("{}: linked state", case.id),
-            )?;
+            )?,
+            (Some(_), _) => return Err(format!("{}: missing linked state", case.id)),
+            (None, _) => {}
         }
-        match case.operation.check(rules) {
-            Ok(state) => {
-                if let (Some(scenario), Some(step), Some(s)) = (&case.scenario, case.step, state) {
-                    scenarios.insert(scenario.clone(), (step, s));
-                }
+        match (case.operation.check(rules), &case.scenario, case.step) {
+            (Ok(Some(s)), Some(scenario), Some(step)) => {
+                scenarios.insert(scenario.clone(), (step, s));
             }
-            Err(e) => failures.push(format!("{}: {e}; entries {:?}", case.id, case.entries)),
+            (Ok(_), _, _) => {}
+            (Err(e), _, _) => {
+                failures.push(format!("{}: {e}; entries {:?}", case.id, case.entries))
+            }
         }
     }
     if failures.is_empty() {
@@ -2393,53 +2416,56 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
 #[test]
 fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
     const SIGNED_NONPOSITIVE: u16 = 32768;
-    for mode in [UpdateMode::CannonAndShots, UpdateMode::ShotsOnly] {
-        for frozen in [false, true] {
-            let body = body(&BodyRecord {
-                remaining: Some(0),
-                next: Some(1),
-                trail: Some(0),
-                picture: Some("Spark".into()),
-                appearance: Some("Dots".into()),
-                ..BodyRecord::default()
-            })?;
-            let mut s = empty_state();
-            s.cooldown = FrameWord(SIGNED_NONPOSITIVE);
-            s.count = ShotCount(1);
-            s.slots[ShotSlot::Slot0] = ShotState::Flying {
-                body,
-                consumed: false,
-            };
-            let mut i = input(&InputRecord {
-                room_screens: Some([0, 0]),
-                ..InputRecord::default()
-            })?;
-            i.mode = mode;
-            i.time_stopped = frozen;
-            let mut expected = s.clone();
-            let active = mode == UpdateMode::ShotsOnly || !frozen;
-            if mode == UpdateMode::CannonAndShots {
-                expected.cooldown = FrameWord(if frozen { FROZEN_HOLD } else { 0 });
-            }
-            if active && let Some(b) = expected.slots[ShotSlot::Slot0].body_mut() {
-                b.trail = FrameWord(u16::MAX);
-                b.remaining_hold = FrameWord(u16::MAX);
-            }
-            let mut world = ScriptedWorld::new(vec![]);
-            let events = update(
-                &mut s,
-                &i,
-                &invented_content(radius(TEST_RADIUS)),
-                Rules {
-                    acceleration: BeamSpeed(0),
-                    trail_interval: FrameWord(0),
-                },
-                &mut world,
-            );
-            assert_eq!(s, expected, "{mode:?} frozen {frozen}");
-            assert_eq!(events, vec![]);
-            assert_eq!(world.visits, vec![]);
+    for (mode, frozen) in [
+        (UpdateMode::CannonAndShots, false),
+        (UpdateMode::CannonAndShots, true),
+        (UpdateMode::ShotsOnly, false),
+        (UpdateMode::ShotsOnly, true),
+    ] {
+        let body = body(&BodyRecord {
+            remaining: Some(0),
+            next: Some(1),
+            trail: Some(0),
+            picture: Some("Spark".into()),
+            appearance: Some("Dots".into()),
+            ..BodyRecord::default()
+        })?;
+        let mut s = empty_state();
+        s.cooldown = FrameWord(SIGNED_NONPOSITIVE);
+        s.count = ShotCount(1);
+        s.slots[ShotSlot::Slot0] = ShotState::Flying {
+            body,
+            consumed: false,
+        };
+        let mut i = input(&InputRecord {
+            room_screens: Some([0, 0]),
+            ..InputRecord::default()
+        })?;
+        i.mode = mode;
+        i.time_stopped = frozen;
+        let mut expected = s.clone();
+        let active = mode == UpdateMode::ShotsOnly || !frozen;
+        if mode == UpdateMode::CannonAndShots {
+            expected.cooldown = FrameWord(if frozen { FROZEN_HOLD } else { 0 });
         }
+        if active && let Some(b) = expected.slots[ShotSlot::Slot0].body_mut() {
+            b.trail = FrameWord(u16::MAX);
+            b.remaining_hold = FrameWord(u16::MAX);
+        }
+        let mut world = ScriptedWorld::new(vec![]);
+        let events = update(
+            &mut s,
+            &i,
+            &invented_content(radius(TEST_RADIUS)),
+            Rules {
+                acceleration: BeamSpeed(0),
+                trail_interval: FrameWord(0),
+            },
+            &mut world,
+        );
+        assert_eq!(s, expected, "{mode:?} frozen {frozen}");
+        assert_eq!(events, vec![]);
+        assert_eq!(world.visits, vec![]);
     }
     Ok(())
 }
