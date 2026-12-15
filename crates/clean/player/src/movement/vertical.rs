@@ -1,7 +1,7 @@
 use crate::movement::collide::{Moved, vertical_heading};
 use crate::movement::rows::{Doing, Footing, Met};
 use crate::movement::rules::{Bounce, Bounces, MovementRules};
-use crate::movement::tick::Tick;
+use crate::movement::tick::MovementTurn;
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use types::button::JUMP;
 use types::{Buttons, Fixed, Heading, Item, Parts, VerticalSpeed, World, ZERO};
@@ -95,7 +95,7 @@ impl Vertical {
         self.speed = -v;
     }
 
-    pub(crate) fn jump(&mut self, dash: Fixed, t: &Tick<impl World>) {
+    pub(crate) fn jump(&mut self, dash: Fixed, t: &MovementTurn<impl World>) {
         self.rise(t.rules.rise_speed(t.rules.jump, &t.frame.items, dash));
     }
 
@@ -140,7 +140,7 @@ impl Vertical {
         }
     }
 
-    pub(crate) fn space_jump(&mut self, doing: Doing, dash: Fixed, t: &Tick<impl World>) {
+    pub(crate) fn space_jump(&mut self, doing: Doing, dash: Fixed, t: &MovementTurn<impl World>) {
         let (r, f) = (t.rules, t.frame);
         if self.phase == Phase::Falling
             && doing == Doing::Spinning
@@ -152,7 +152,7 @@ impl Vertical {
         }
     }
 
-    pub(crate) fn enter_spin_from_a_turn(&mut self, dash: Fixed, t: &Tick<impl World>) {
+    pub(crate) fn enter_spin_from_a_turn(&mut self, dash: Fixed, t: &MovementTurn<impl World>) {
         if t.frame.pressed.any(JUMP) {
             self.jump(dash, t);
         } else {
@@ -249,7 +249,7 @@ impl Vertical {
         self,
         met: Met,
         footing: Footing,
-        t: &Tick<impl World>,
+        t: &MovementTurn<impl World>,
     ) -> Option<Contact> {
         match (met, footing) {
             (Met::WallKick, _) => Some(Contact::WallKick),
@@ -272,7 +272,7 @@ impl Vertical {
         r.bounces.iter().find(|b| b.at == self.bounces).copied()
     }
 
-    pub(crate) fn meet(&mut self, contact: Contact, dash: Fixed, t: &Tick<impl World>) {
+    pub(crate) fn meet(&mut self, contact: Contact, dash: Fixed, t: &MovementTurn<impl World>) {
         let r = t.rules;
         match contact {
             Contact::WallKick => self.rise(r.rise_speed(r.wall_jump, &t.frame.items, dash)),

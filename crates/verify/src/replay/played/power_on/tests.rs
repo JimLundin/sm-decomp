@@ -308,7 +308,7 @@ fn check_discovery_proposal(
     );
     if let Some(choice) = proposal {
         assert_eq!(choice.effects, &[player::movement::Effect::AsRunning]);
-        assert!(choice.aim_step);
+        assert_eq!(choice.aim_step, player::movement::AimStep::StepsForward);
     }
 }
 

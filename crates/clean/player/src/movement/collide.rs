@@ -1,5 +1,5 @@
 use crate::movement::refused::{Asked, Question, Refused};
-use crate::movement::tick::Tick;
+use crate::movement::tick::MovementTurn;
 use crate::movement::travel::TravelDistance;
 use core::num::Wrapping;
 use types::{
@@ -290,7 +290,7 @@ fn refusing<R>(span: Span, cell: GridCell) -> impl FnOnce(R) -> Refused<R> {
     }
 }
 
-impl<W: World> Tick<'_, W> {
+impl<W: World> MovementTurn<'_, W> {
     fn ask_one(&self, cell: GridCell) -> Asked<Block, W> {
         let span = Span::one(cell);
         (self.world.span(span))().map_err(refusing(span, cell))

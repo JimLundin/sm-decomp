@@ -75,7 +75,9 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
         cannon_heading: &|_| None,
     };
     let rules = MovementRules::default();
-    let moves = samus.moves(&frame, &mut body, room, &rules)?;
+    let moves = samus.moves(player::movement::MovementTurn::new(
+        &frame, &mut body, room, &rules,
+    ))?;
     Ok(samus.react(moves, None)?)
 }
 

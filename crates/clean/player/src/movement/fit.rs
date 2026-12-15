@@ -1,7 +1,7 @@
 use crate::movement::collide::{Axis, Bounds, Probe};
 use crate::movement::refused::Asked;
 use crate::movement::samus::Samus;
-use crate::movement::tick::Tick;
+use crate::movement::tick::MovementTurn;
 use crate::pose::{Action, Aim, Gun, Legs, Pose};
 use core::num::Wrapping;
 use types::{Body, Facing, Px, World, px};
@@ -73,7 +73,11 @@ enum Clearance {
 }
 
 impl Samus {
-    pub(crate) fn fit<W: World>(&mut self, chosen: Pose, t: &mut Tick<W>) -> Asked<Fitted, W> {
+    pub(crate) fn fit<W: World>(
+        &mut self,
+        chosen: Pose,
+        t: &mut MovementTurn<W>,
+    ) -> Asked<Fitted, W> {
         let (old, new) = (t.radius(self.pose), t.radius(chosen));
         if new.y <= old.y {
             return Ok(Fitted::Taken);
@@ -105,19 +109,29 @@ impl Samus {
         Ok(self.settle(blocks.or(enemies).clearance(growth), old.y, t))
     }
 
-    fn rooms<W: World>(&mut self, growth: Px, probe: Probe, t: &mut Tick<W>) -> Asked<Rooms, W> {
+    fn rooms<W: World>(
+        &mut self,
+        growth: Px,
+        probe: Probe,
+        t: &mut MovementTurn<W>,
+    ) -> Asked<Rooms, W> {
         let above = self.look(self.bounds(t).vertical(px(-growth), probe), t)?;
         let below = self.look(self.bounds(t).vertical(px(growth), probe), t)?;
         Ok(Rooms { above, below })
     }
 
-    fn look<W: World>(&mut self, axis: Axis, t: &mut Tick<W>) -> Asked<Option<Px>, W> {
+    fn look<W: World>(&mut self, axis: Axis, t: &mut MovementTurn<W>) -> Asked<Option<Px>, W> {
         let looked = t.up_or_down(axis)?;
         self.take_result(&looked);
         Ok(looked.stop.map(|_| looked.gone))
     }
 
-    fn settle(&mut self, clearance: Clearance, old_height: Px, t: &mut Tick<impl World>) -> Fitted {
+    fn settle(
+        &mut self,
+        clearance: Clearance,
+        old_height: Px,
+        t: &mut MovementTurn<impl World>,
+    ) -> Fitted {
         match clearance {
             Clearance::Clear => return Fitted::Taken,
             Clearance::Shifts(push) => {

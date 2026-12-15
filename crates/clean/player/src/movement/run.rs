@@ -1,7 +1,7 @@
 use crate::movement::rows::{Drift, FORWARD, Moves, seen};
 use crate::movement::rules::{Gait, Limits, MovementRules};
-use crate::movement::tick::Tick;
-use crate::movement::vertical::Contact;
+use crate::movement::tick::MovementTurn;
+use crate::movement::vertical::{Contact, Vertical};
 use types::button::{RUN, SIDES};
 use types::{Buttons, Facing, Fixed, Parts, Side, World, ZERO, part_below};
 
@@ -116,7 +116,11 @@ impl Run {
         }
     }
 
-    pub(crate) fn dash_for_moves(&mut self, moves: Moves, t: &Tick<impl World>) -> RunButtonDash {
+    pub(crate) fn dash_for_moves(
+        &mut self,
+        moves: Moves,
+        t: &MovementTurn<impl World>,
+    ) -> RunButtonDash {
         match moves {
             Moves::Build(run) if running_with_run_held(run.gait, t.frame.pad) => {
                 self.dashing = Dashing::On;
@@ -137,14 +141,13 @@ impl Run {
     pub(crate) fn stride(
         &mut self,
         moves: Moves,
-        here: &super::samus::Samus,
-        t: &Tick<impl World>,
+        (facing, vertical): (Facing, Vertical),
+        t: &MovementTurn<impl World>,
     ) -> Stride {
-        let facing = here.pose.facing;
         match moves {
             Moves::Build(run) => self.drift(run, facing, t),
             Moves::Rest if self.carry == Carry::CarriesOn => self.brake(Drift::Ground, facing, t),
-            Moves::Rest if here.vertical.has_motion() => Stride::DashAlone,
+            Moves::Rest if vertical.has_motion() => Stride::DashAlone,
             Moves::Rest | Moves::HaltsAfterDash => Stride::DashThenHalt,
             Moves::TakeOff => {
                 self.lose_dash();
@@ -169,7 +172,7 @@ impl Run {
         }
     }
 
-    fn leap(&mut self, t: &Tick<impl World>) -> Stride {
+    fn leap(&mut self, t: &MovementTurn<impl World>) -> Stride {
         if t.frame.pad.any(SIDES) {
             self.gain(t.rules.leap, t.rules);
             Stride::SpeedAndDash
@@ -183,7 +186,7 @@ impl Run {
         &mut self,
         running: super::rows::BuildSpeed,
         facing: Facing,
-        t: &Tick<impl World>,
+        t: &MovementTurn<impl World>,
     ) -> Stride {
         let super::rows::BuildSpeed { gait, drift } = running;
         let (r, pad) = (t.rules, t.frame.pad);
@@ -213,7 +216,7 @@ impl Run {
         &mut self,
         topped: SpeedGain,
         facing: Facing,
-        t: &Tick<impl World>,
+        t: &MovementTurn<impl World>,
     ) -> Stride {
         if matches!(topped, SpeedGain::Capped) || seen(t.frame.pad, facing).any(FORWARD) {
             self.way = Side::of(facing);
@@ -235,7 +238,7 @@ impl Run {
         }
     }
 
-    fn brake(&mut self, drift: Drift, facing: Facing, t: &Tick<impl World>) -> Stride {
+    fn brake(&mut self, drift: Drift, facing: Facing, t: &MovementTurn<impl World>) -> Stride {
         if self.speed >= t.rules.brake {
             self.speed -= t.rules.brake;
             return Stride::SpeedAndDash;

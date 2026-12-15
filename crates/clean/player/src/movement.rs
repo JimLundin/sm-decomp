@@ -24,20 +24,20 @@ pub use types::{QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, Verti
 
 pub use travel::{Direction, DirectionalTravels, TravelDistance, TravelKind, TravelledDistances};
 
-pub use chart::{AimStep, AnimationHandover, Choice, Decider, Moment, PoseSupport};
+pub use chart::{Choice, Decider, Moment, PoseSupport};
 pub use created::NewSamus;
 pub use getaway::{DeferredMotion, Getaway, GetawaySlowdown};
 pub use jump_held::{DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld};
 pub use knockback::{Knockback, Push};
 pub use pending::PendingProposal;
 pub use refused::{Question, Refused, Unmoved};
-pub use rows::{Effect, Met};
+pub use rows::{AimStep, AnimationHandover, Effect, Met};
 pub use rules::{BoosterJumpLift, Bounces, MovementRules, SpeedCap, WithItem};
 pub use run::{Carry, Dashing, Run};
 pub use samus::{Choices, Outcome, Samus, Seat, StandingAnimation, WallTest};
 pub use situation::UnknownPose;
 pub use step::MovementMoves;
-pub use tick::{ElevatorMotion, MovementCinematic, MovementFrame};
+pub use tick::{ElevatorMotion, MovementCinematic, MovementFrame, MovementTurn};
 pub use touchdown::{FloorResponse, FloorResponseKind};
 pub use types::{Hit, PushFrames};
 pub use vertical::{Phase, Vertical};

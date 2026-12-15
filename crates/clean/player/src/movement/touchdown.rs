@@ -1,8 +1,13 @@
 use crate::movement::rules::Bounces;
-use crate::movement::tick::MovementFrame;
-use crate::movement::vertical::Contact;
+use crate::movement::tick::{MovementCinematic, MovementFrame};
 use crate::pose::{Action, Sprite};
 use types::{Parts, QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, VerticalSpeed};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TouchdownContact {
+    WallKick,
+    Other,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum FloorResponseKind {
@@ -39,11 +44,11 @@ const fn request(identity: SoundIdentity) -> SoundRequest {
 
 pub fn opportunities(
     response: Option<FloorResponse>,
-    contact: Option<Contact>,
+    contact: TouchdownContact,
     prior_action: Action,
     frame: &MovementFrame,
 ) -> (Vec<SoundRequest>, bool) {
-    if contact == Some(Contact::WallKick) {
+    if contact == TouchdownContact::WallKick {
         return (vec![request(SoundIdentity::SamusLandedOrWallJumped)], false);
     }
     let Some(response) = response.filter(|r| {
@@ -66,7 +71,7 @@ pub fn opportunities(
         None
     };
     let graphics = cue.is_some();
-    if frame.cinematic == crate::movement::MovementCinematic::Active {
+    if frame.cinematic == MovementCinematic::Active {
         return (Vec::new(), graphics);
     }
     let mut requests = Vec::new();

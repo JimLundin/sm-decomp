@@ -2,7 +2,9 @@ pub mod table;
 #[cfg(test)]
 mod tests;
 
-use crate::movement::rows::{Effect, Met, Row, Situation, Test, seen};
+use crate::movement::rows::{
+    AimStep, AnimationHandover, Effect, Met, Row, RowPlace, Situation, Test, seen,
+};
 use crate::movement::rules::Lowers;
 use crate::movement::situation::{UnknownPose, classify};
 use crate::pose::{Action, Aim, ClipEnd, Pose};
@@ -28,21 +30,6 @@ pub struct Moment {
     pub support: PoseSupport,
     pub met: Option<Met>,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AimStep {
-    KeepsPlace,
-    StepsForward,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub enum AnimationHandover {
-    NoHandover,
-    HandedOver,
-}
-
-types::stored_choice!(AnimationHandover, false => NoHandover, true => HandedOver);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Choice {
@@ -222,9 +209,7 @@ impl Reading<'_> {
             .iter()
             .find(|row| !fit.iter().any(|other| self.beats(other, row)));
         match won {
-            Some(row) if row.place == crate::movement::rows::RowPlace::Pad => {
-                self.choice(row, Decider::PadRow)
-            }
+            Some(row) if row.place == RowPlace::Pad => self.choice(row, Decider::PadRow),
             Some(row) => self.choice(row, Decider::LastRow),
             None => self.choice(&s.last, Decider::LastRow),
         }

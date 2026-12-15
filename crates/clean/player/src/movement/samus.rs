@@ -7,7 +7,7 @@ use crate::movement::knockback::Knockback;
 use crate::movement::pending::PendingProposal;
 use crate::movement::run::Run;
 use crate::movement::situation::UnknownPose;
-use crate::movement::tick::{MovementFrame, Tick};
+use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::Vertical;
 use crate::pose::{Action, Aim, Pose, Sprite};
 use types::{Body, Buttons, Cell, Facing, Fixed, Hit, Item, Parts, Position};
@@ -193,10 +193,10 @@ impl Samus {
     }
 
     pub(crate) fn rides_the_elevator(&self, f: &MovementFrame) -> bool {
-        self.pose.facing == Facing::Screen && f.elevator == crate::movement::ElevatorMotion::Moving
+        self.pose.facing == Facing::Screen && f.elevator.is_moving()
     }
 
-    pub(crate) fn bounds<W: World>(&self, t: &mut Tick<W>) -> Bounds {
+    pub(crate) fn bounds<W: World>(&self, t: &mut MovementTurn<W>) -> Bounds {
         Bounds {
             at: self.position,
             r: t.radius(self.pose),

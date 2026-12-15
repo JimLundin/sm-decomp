@@ -46,7 +46,7 @@ impl MovementInputs {
 }
 
 fn check_elevator(pose: Pose, elevator: ElevatorMotion) -> Result<(), ProductionFault> {
-    if elevator == ElevatorMotion::Moving && pose.facing == types::Facing::Screen {
+    if elevator.is_moving() && pose.facing == types::Facing::Screen {
         return Err(ProductionFault::Unsupported(Unsupported::ElevatorBody));
     }
     Ok(())
@@ -105,6 +105,8 @@ fn step<W: types::World>(
     world: &W,
     rules: &player::movement::MovementRules,
 ) -> Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>> {
-    let moves = samus.moves(admitted, body, world, rules)?;
+    let moves = samus.moves(player::movement::MovementTurn::new(
+        admitted, body, world, rules,
+    ))?;
     Ok(samus.react(moves, None)?)
 }
