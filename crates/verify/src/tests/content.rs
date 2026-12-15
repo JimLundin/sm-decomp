@@ -1,7 +1,7 @@
 use data::plm::{PlmEntry, PlmKind};
 use data::room::RoomKey;
 use import::rom::{Lorom, Rom, RomAddress};
-use import::room::{Room, decode};
+use import::room::decode;
 use session::progress::Supply;
 use session::progress::{LocationId, Pickup};
 use std::collections::{BTreeMap, BTreeSet};
@@ -136,7 +136,7 @@ fn population(image: Lorom<'_>) -> Population {
         for entry in room.states().flat_map(|(_, state)| &state.plms.entries) {
             collect_pickup(image, *entry, &mut items);
         }
-        collect_destinations(image, &room, &mut todo);
+        collect_destinations(image, room.doors.at.offset, &mut todo);
     }
     Population { rooms, items }
 }
@@ -155,12 +155,12 @@ fn collect_pickup(image: Lorom<'_>, entry: PlmEntry, items: &mut BTreeMap<Locati
     }
 }
 
-fn collect_destinations(image: Lorom<'_>, room: &Room, todo: &mut Vec<u16>) {
+fn collect_destinations(image: Lorom<'_>, door_list: u16, todo: &mut Vec<u16>) {
     for place in 0_u16..64 {
         let door = word(
             image,
             0x8F,
-            room.doors.at.offset.wrapping_add(place.wrapping_mul(2)),
+            door_list.wrapping_add(place.wrapping_mul(2)),
         );
         if !(0x88FC..0xAC00).contains(&door) {
             break;
