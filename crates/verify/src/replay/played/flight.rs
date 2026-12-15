@@ -358,7 +358,12 @@ fn new_game(
         appearance: super::appearance::Content::load(rom)?,
     };
     let entry = restored(entry, cut, "Ceres entry checkpoint")?;
-    let start = super::Start::Preparing(entry.brightness, entry.frame, entry.carry, &current);
+    let start = super::Start::Preparing(super::start::Preparing {
+        brightness: entry.brightness,
+        frame: entry.frame,
+        carried: entry.carry,
+        record: &current,
+    });
     let witnesses = rows.witnesses()?;
     let mut play = super::Run::load(start, &content, &witnesses)?;
     let built = arrival::expected(&current.wram, arrival::CountObservation::Omitted)
