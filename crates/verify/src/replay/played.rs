@@ -234,7 +234,16 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         return flight::play(&mut rows, &sources.rom, &seed, (row, start, end));
     }
     if let Some(part) = intro::starts(&seed.wram).map_err(|outcome| at(start, outcome))? {
-        return intro::play(&mut rows, &sources.rom, seed, part, row, start, end);
+        return intro::play(
+            &mut rows,
+            &sources.rom,
+            part,
+            intro::Origin {
+                row,
+                span: start..=end,
+                seed,
+            },
+        );
     }
     let movement = movement::Content::load(&sources.rom)?;
     let content = connected::Content {
