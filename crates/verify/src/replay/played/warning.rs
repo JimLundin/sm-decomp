@@ -11,11 +11,17 @@ pub(super) fn selected(station: &played::station::State) -> bool {
     station.warning.is_some() || station.ridley_warning_ready()
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WarningPlane {
+    Admitted,
+    Unadmitted,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Picture {
     colours: TextColours,
     footprint: Option<Footprint>,
-    admitted_warning_plane: bool,
+    plane: WarningPlane,
     timer: data::assets::countdown::Figures,
 }
 
@@ -29,7 +35,11 @@ impl Picture {
         Self {
             colours: TextColours::default(),
             footprint,
-            admitted_warning_plane,
+            plane: if admitted_warning_plane {
+                WarningPlane::Admitted
+            } else {
+                WarningPlane::Unadmitted
+            },
             timer,
         }
     }
@@ -58,10 +68,7 @@ impl Picture {
                 "defeat-offer",
                 i64::from(!native::state(previous)?.main_boss && expected.main_boss),
             ),
-            named(
-                "music",
-                native::music(previous, current)?.map_or(-1, i64::from),
-            ),
+            named("music", native_music(native::music(previous, current)?)),
             named("stroke", i64::from(native::strokes(previous, current)?)),
         ];
         self.colours
@@ -115,10 +122,7 @@ impl Picture {
     }
 
     fn art(&self, phase: native::Phase, vram: &[u16]) -> Option<[Observation; 2]> {
-        let (sheets, text) = self
-            .footprint
-            .as_ref()?
-            .ranges(phase, self.admitted_warning_plane);
+        let (sheets, text) = self.footprint.as_ref()?.ranges(phase, self.plane);
         Some([
             art_words("ridley.warning.art", vram, &sheets)?,
             art_words("ridley.warning.text", vram, &text)?,
@@ -126,12 +130,7 @@ impl Picture {
     }
 
     pub(super) fn held(&self, room: &played::State) -> Result<Vec<Observation>, Outcome> {
-        let state = room
-            .station
-            .warning
-            .or_else(|| {
-                selected(&room.station).then(actors::ceres::ceres_warning::WarningState::ready)
-            })
+        let state = admitted_state(&room.station)
             .ok_or_else(|| data_failure(None, "held warning state"))?;
         let mut fields = self.produced(room, state, None)?;
         fields.extend(super::ceres_doors::actual(&room.station));
@@ -140,22 +139,7 @@ impl Picture {
         fields.extend(super::hud::countdown(room.hud.countdown));
         fields.push(super::hud::expiry_actual(hud::CountdownExpiry::NoExpiry));
         if let hud::Countdown::Begun(clock) = room.hud.countdown {
-            let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(&self.timer, clock)
-                .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
-            let expected = crate::replay::blackout::observe::oam_bytes(&batch.oam);
-            for (field, pieces) in [
-                ("clock.shadow", &room.clock_picture.prepared),
-                ("clock.published", &room.clock_picture.published),
-            ] {
-                fields.push(named(
-                    field,
-                    i64::from(
-                        !pieces.is_empty()
-                            && pieces.len() == pieces_drawn
-                            && contains_clock(&expected, pieces),
-                    ),
-                ));
-            }
+            fields.extend(held_clock(&self.timer, room, clock)?);
         }
         Ok(fields)
     }
@@ -168,44 +152,89 @@ impl Picture {
         let Frame { current, cut, .. } = *frame;
         let bad = || data_failure(Some(cut), "Ceres countdown drawing");
         let (mut fields, mut actual) = (Vec::new(), Vec::new());
-        if let hud::Countdown::Begun(clock) = crate::replay::hud::countdown_origin(&current.wram)? {
-            let (batch, pieces_drawn) =
-                crate::replay::hud::countdown_drawn(&self.timer, clock).ok_or_else(bad)?;
-            let shadow = native::contains_sprite_draw(
+        let hud::Countdown::Begun(clock) = crate::replay::hud::countdown_origin(&current.wram)?
+        else {
+            return Ok((fields, actual));
+        };
+        let (batch, pieces_drawn) =
+            crate::replay::hud::countdown_drawn(&self.timer, clock).ok_or_else(bad)?;
+        let shadow = native::contains_sprite_draw(
+            current.wram.get(native::SHADOW_OAM).ok_or_else(bad)?,
+            &batch,
+            pieces_drawn,
+        );
+        let published = native::contains_sprite_draw(&current.oam, &batch, pieces_drawn);
+        for (field, present, image, actual_pieces) in [
+            (
+                "clock.shadow",
+                shadow,
                 current.wram.get(native::SHADOW_OAM).ok_or_else(bad)?,
-                &batch,
-                pieces_drawn,
-            );
-            let published = native::contains_sprite_draw(&current.oam, &batch, pieces_drawn);
-            for (field, present, image, actual_pieces) in [
-                (
-                    "clock.shadow",
-                    shadow,
-                    current.wram.get(native::SHADOW_OAM).ok_or_else(bad)?,
-                    &room.clock_picture.prepared,
-                ),
-                (
-                    "clock.published",
-                    published,
-                    &current.oam,
-                    &room.clock_picture.published,
-                ),
-            ] {
-                fields.push(named(field, i64::from(present)));
-                let value = if actual_pieces.is_empty() {
-                    0
-                } else if actual_pieces.len() == pieces_drawn
-                    && contains_clock(image, actual_pieces)
-                {
-                    1
-                } else {
-                    -1
-                };
-                actual.push(named(field, value));
-            }
+                &room.clock_picture.prepared,
+            ),
+            (
+                "clock.published",
+                published,
+                &current.oam,
+                &room.clock_picture.published,
+            ),
+        ] {
+            fields.push(named(field, i64::from(present)));
+            let value = clock_pieces(image, actual_pieces, pieces_drawn);
+            actual.push(named(field, value));
         }
         Ok((fields, actual))
     }
+}
+
+fn held_clock(
+    timer: &data::assets::countdown::Figures,
+    room: &played::State,
+    clock: hud::BegunCountdown,
+) -> Result<Vec<Observation>, Outcome> {
+    let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(timer, clock)
+        .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
+    let mut fields = Vec::new();
+    let expected = crate::replay::blackout::observe::oam_bytes(&batch.oam);
+    for (field, pieces) in [
+        ("clock.shadow", &room.clock_picture.prepared),
+        ("clock.published", &room.clock_picture.published),
+    ] {
+        fields.push(named(
+            field,
+            i64::from(
+                !pieces.is_empty()
+                    && pieces.len() == pieces_drawn
+                    && contains_clock(&expected, pieces),
+            ),
+        ));
+    }
+    Ok(fields)
+}
+
+fn admitted_state(
+    station: &played::station::State,
+) -> Option<actors::ceres::ceres_warning::WarningState> {
+    if let Some(state) = station.warning {
+        return Some(state);
+    }
+    if selected(station) {
+        return Some(actors::ceres::ceres_warning::WarningState::ready());
+    }
+    None
+}
+
+fn native_music(music: Option<u16>) -> i64 {
+    let Some(number) = music else {
+        return -1;
+    };
+    i64::from(number)
+}
+
+fn optional_music(warning: Option<&played::warning::Output>) -> i64 {
+    let Some(request) = warning.and_then(|warning| warning.music.as_ref()) else {
+        return -1;
+    };
+    i64::from(request.delay.passes().get())
 }
 
 fn warning_activity(
@@ -236,17 +265,22 @@ fn warning_activity(
                     .is_some(),
             ),
         ),
-        named(
-            "music",
-            warning
-                .and_then(|warning| warning.music.as_ref())
-                .map_or(-1, |request| i64::from(request.delay.passes().get())),
-        ),
+        named("music", optional_music(warning)),
         named(
             "stroke",
-            i64::from(warning.is_some_and(|warning| warning.stroke.is_some())),
+            i64::from(matches!(warning, Some(warning) if warning.stroke.is_some())),
         ),
     ])
+}
+
+fn clock_pieces(image: &[u8], pieces: &[[u8; 5]], count: usize) -> i64 {
+    if pieces.is_empty() {
+        return 0;
+    }
+    if pieces.len() == count && contains_clock(image, pieces) {
+        return 1;
+    }
+    -1
 }
 
 fn contains_clock(image: &[u8], pieces: &[[u8; 5]]) -> bool {
@@ -264,12 +298,13 @@ fn contains_clock(image: &[u8], pieces: &[[u8; 5]]) -> bool {
                 .enumerate()
                 .all(|(offset, (raw, piece))| {
                     let at = start.saturating_add(offset);
-                    raw == &piece[..4]
-                        && high.get(at / 4).is_some_and(|byte| {
-                            (byte >> ((at % 4).wrapping_mul(2))) & 3 == piece[4]
-                        })
+                    raw == &piece[..4] && packed_high_matches(high, at, piece[4])
                 })
         })
+}
+
+fn packed_high_matches(high: &[u8], at: usize, expected: u8) -> bool {
+    matches!(high.get(at / 4), Some(byte) if (byte >> ((at % 4).wrapping_mul(2))) & 3 == expected)
 }
 
 fn phase(phase: native::Phase) -> Observation {
@@ -375,14 +410,18 @@ impl Footprint {
     fn ranges(
         &self,
         phase: native::Phase,
-        admitted: bool,
+        plane: WarningPlane,
     ) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
         let (loaded, heading, consumed) = match phase {
-            native::Phase::Ready => (0, false, 0),
-            native::Phase::Art(loaded) => (usize::from(loaded), false, 0),
-            native::Phase::Heading(_) => (14, true, 0),
-            native::Phase::Typing { consumed, .. } => (14, true, usize::from(consumed)),
-            native::Phase::EscapeReady | native::Phase::Escape => (14, true, self.english.len()),
+            native::Phase::Ready => (0, None, 0),
+            native::Phase::Art(loaded) => (usize::from(loaded), None, 0),
+            native::Phase::Heading(_) => (14, Some(&self.heading), 0),
+            native::Phase::Typing { consumed, .. } => {
+                (14, Some(&self.heading), usize::from(consumed))
+            }
+            native::Phase::EscapeReady | native::Phase::Escape => {
+                (14, Some(&self.heading), self.english.len())
+            }
         };
         let sheets = self
             .sprites
@@ -392,13 +431,13 @@ impl Footprint {
             .cloned()
             .collect();
         let text = heading
-            .then_some(self.heading.clone())
+            .cloned()
             .into_iter()
             .chain(
                 self.english
                     .iter()
                     .take(consumed)
-                    .filter(|(_, glyph)| admitted || *glyph)
+                    .filter(|(_, glyph)| plane == WarningPlane::Admitted || *glyph)
                     .map(|(range, _)| range.clone()),
             )
             .collect();
