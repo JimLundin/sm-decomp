@@ -6,12 +6,13 @@ lazy from collections.abc import Sequence
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 
-USAGE: Final = """usage: ci-steps verify | part .|tools | checks [STANDARDS] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | receipts | current
+USAGE: Final = """usage: ci-steps verify | part .|tools | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | receipts | current
        ci-steps prune-caches FAMILY KEY
 
 verify: query Librarian for the configured checks and write the missing count to GITHUB_OUTPUT.
 part: run the checks of the named part.
 checks: run the configured checks and verify their recorded passes.
+  With --isolated --source-only, run without the private Rust test inputs.
 required: run the base-sensitive guards and the checks that read installed replay data.
   With --nightly also run all Rust tests with the replay data, Rust and Python duplication,
   Python mutation checks, and count Python lines.
