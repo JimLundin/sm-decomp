@@ -26,7 +26,7 @@ const UPLOADS_FIELD: &str = "ridley.ribs.uploads";
 const UPPER_FIELD: &str = "ridley.ribs.vram.upper";
 const LOWER_FIELD: &str = "ridley.ribs.vram.lower";
 
-pub(in crate::replay) fn decode_clock(wram: &[u8]) -> Result<FightRibs, Outcome> {
+pub(crate) fn decode_clock(wram: &[u8]) -> Result<FightRibs, Outcome> {
     let bad = || data_failure(None, "native ribs beat and wait");
     let beat = match NEXT_BEAT.read(wram).map_err(|_| bad())? {
         0xda71 | 0xda89 => Beat::Closed,
@@ -129,7 +129,7 @@ fn observations(
     ])
 }
 
-pub(super) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
+pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
     for start in STRIP_STARTS {
         let words = seed
             .vram
@@ -145,7 +145,7 @@ pub(super) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
     Ok(())
 }
 
-pub(super) fn compare(
+pub(crate) fn compare(
     frame: Frame<'_>,
     state: &played::State,
     serviced: &[VramTransfer],

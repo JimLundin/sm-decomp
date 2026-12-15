@@ -6,7 +6,7 @@ use rooms::doors::{Doors, Passage, Phase, WorkFrames};
 use types::Parity;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(in crate::replay) struct Controller {
+pub(crate) struct Controller {
     pub(crate) held: u16,
     pub(crate) pressed: u16,
 }
@@ -44,7 +44,7 @@ impl Controller {
     }
 }
 
-pub(super) const fn parity(counter: u16) -> Parity {
+pub(crate) const fn parity(counter: u16) -> Parity {
     if counter & 1 == 0 {
         Parity::Even
     } else {
@@ -52,21 +52,21 @@ pub(super) const fn parity(counter: u16) -> Parity {
     }
 }
 
-pub(in crate::replay) const fn polled(record: &FrameRecord) -> bool {
+pub(crate) const fn polled(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::NmiReturn(nmi) if nmi.polled)
 }
 
-pub(in crate::replay) const fn finished(record: &FrameRecord) -> bool {
+pub(crate) const fn finished(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::NmiReturn(nmi) if matches!(nmi.kind, NmiKind::Requested))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum RoomLoadLeft {
+pub(crate) enum RoomLoadLeft {
     Tiles,
     Contents,
 }
 
-pub(super) fn room_load_left(record: &FrameRecord) -> Result<Option<RoomLoadLeft>, Outcome> {
+pub(crate) fn room_load_left(record: &FrameRecord) -> Result<Option<RoomLoadLeft>, Outcome> {
     let read = |offset| {
         word(
             &record.wram,
@@ -87,13 +87,13 @@ pub(super) fn room_load_left(record: &FrameRecord) -> Result<Option<RoomLoadLeft
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ActorFetch {
+pub(crate) enum ActorFetch {
     Clearing(usize),
     Graphics,
     Place,
 }
 
-pub(super) fn actor_fetch(record: &FrameRecord) -> ActorFetch {
+pub(crate) fn actor_fetch(record: &FrameRecord) -> ActorFetch {
     match record.cut {
         Cut::NmiReturn(nmi) if matches!(nmi.interrupted_pc, 0x00a0_8a7f..=0x00a0_8a87) => {
             let ahead = match nmi.interrupted_pc {
@@ -112,7 +112,7 @@ pub(super) fn actor_fetch(record: &FrameRecord) -> ActorFetch {
     }
 }
 
-pub(super) fn door_enemy_tiles(
+pub(crate) fn door_enemy_tiles(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> game::production::played::passage::EnemyTileTransfer {
@@ -130,11 +130,11 @@ pub(super) fn door_enemy_tiles(
     }
 }
 
-pub(super) fn fetching_contents(doors: &Doors) -> bool {
+pub(crate) fn fetching_contents(doors: &Doors) -> bool {
     arriving(doors).is_some_and(|n| n.successor() == Some(WorkFrames::HIGHEST))
 }
 
-pub(super) fn fetch_under_way(doors: &Doors) -> bool {
+pub(crate) fn fetch_under_way(doors: &Doors) -> bool {
     arriving(doors).is_some_and(|n| n != WorkFrames::LOWEST)
 }
 
@@ -177,7 +177,7 @@ fn music_ready(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(timers.iter().all(|&timer| timer == 0))
 }
 
-pub(super) fn music_reply(wram: &[u8]) -> Result<sound::MusicReply, Outcome> {
+pub(crate) fn music_reply(wram: &[u8]) -> Result<sound::MusicReply, Outcome> {
     Ok(sound::MusicReply {
         waiting: !music_ready(wram)?,
         ..crate::replay::music_request::reply(wram)?
@@ -188,7 +188,7 @@ const SOUND_QUEUE_STARTS: usize = 0x0643;
 const SOUND_QUEUE_NEXTS: usize = 0x0646;
 const SOUND_LIBRARIES: usize = 3;
 
-pub(super) fn sounds_sent(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn sounds_sent(wram: &[u8]) -> Result<bool, Outcome> {
     let bad = || data_failure(None, "played sound queues");
     let starts = wram
         .get(SOUND_QUEUE_STARTS..SOUND_QUEUE_STARTS + SOUND_LIBRARIES)
@@ -205,7 +205,7 @@ pub(super) fn sounds_sent(wram: &[u8]) -> Result<bool, Outcome> {
 #[cfg(test)]
 mod tests;
 
-pub(super) fn shaft_raster(
+pub(crate) fn shaft_raster(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<game::production::played::passage::ShaftRaster, Outcome> {
@@ -226,7 +226,7 @@ pub(super) fn shaft_raster(
     }
 }
 
-pub(super) fn room_hdma(
+pub(crate) fn room_hdma(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<game::production::played::passage::RoomHdma, Outcome> {
@@ -261,7 +261,7 @@ pub(super) fn room_hdma(
     Ok(RoomHdma::Hold)
 }
 
-pub(super) fn shaft_background(
+pub(crate) fn shaft_background(
     record: &FrameRecord,
     doors: &Doors,
 ) -> game::production::played::room_tiles::ShaftBackground {
@@ -281,7 +281,7 @@ pub(super) fn shaft_background(
     }
 }
 
-pub(super) fn compare_shaft_background(
+pub(crate) fn compare_shaft_background(
     trace: &super::witnesses::shaft::Background,
     state: game::production::played::room_tiles::ShaftBackground,
     video: &game::state::video::Video,

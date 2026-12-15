@@ -23,7 +23,7 @@ mod hud_inputs;
 mod observations;
 #[cfg(test)]
 mod tests;
-pub(super) use observations::{Expected, actual, initial};
+pub(crate) use observations::{Expected, actual, initial};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -163,7 +163,7 @@ struct Delivery {
 }
 
 #[derive(Clone)]
-pub(super) struct Inputs {
+pub(crate) struct Inputs {
     first: u64,
     frames: Vec<Frame>,
 }
@@ -271,7 +271,7 @@ fn whole(wram: &[u8], at: usize, cut: Option<u64>) -> Result<WholeEnergy, Outcom
         .ok_or_else(|| data_failure(cut, "Health record energy range"))
 }
 
-pub(super) fn decode(wram: &[u8], cut: Option<u64>) -> Result<player::health::State, Outcome> {
+pub(crate) fn decode(wram: &[u8], cut: Option<u64>) -> Result<player::health::State, Outcome> {
     let energy = EnergyAmount {
         whole: whole(wram, 0x09c2, cut)?,
         fraction: word(wram, 0x0a4c, cut)?,
@@ -306,7 +306,7 @@ fn admit_origin(origin_identity: Sha256, wram: &[u8], cut: u64) -> Result<State,
     ))
 }
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::NativeRecord {
         frame,
         path,

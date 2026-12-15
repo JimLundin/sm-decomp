@@ -9,7 +9,7 @@ const TOUCHED: u16 = 9;
 const LOADING: u16 = 10;
 const ARRIVING: u16 = 11;
 
-pub(super) fn passing(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn passing(wram: &[u8]) -> Result<bool, Outcome> {
     match word(wram, source::GAME_STATE)? {
         PLAY | FADING_IN => Ok(false),
         TOUCHED | LOADING | ARRIVING => Ok(true),
@@ -20,7 +20,7 @@ pub(super) fn passing(wram: &[u8]) -> Result<bool, Outcome> {
     }
 }
 
-pub(super) fn observation(passing: bool) -> Observation {
+pub(crate) fn observation(passing: bool) -> Observation {
     Observation {
         field: "doors.passing".into(),
         bytes: Vec::from([u8::from(passing)]),

@@ -13,26 +13,23 @@ use scenes::explosion::{MapRegion, SceneEvent};
 use types::program::{At, Step, StepIndex};
 use types::{Fixed, fixed};
 
-pub(super) fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
+pub(crate) fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
     Observation {
         field: format!("explosion.{field}"),
         bytes,
     }
 }
-pub(super) fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
+pub(crate) fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
     bytes(
         field,
         values.into_iter().flat_map(u16::to_le_bytes).collect(),
     )
 }
-pub(super) fn quantity(field: &str, value: impl Into<i64>) -> Observation {
+pub(crate) fn quantity(field: &str, value: impl Into<i64>) -> Observation {
     Observation::quantity(format!("explosion.{field}"), value.into())
 }
 
-pub(in crate::replay) fn visible(
-    entries: impl IntoIterator<Item = [u8; 4]>,
-    high: &[u8],
-) -> Vec<u8> {
+pub(crate) fn visible(entries: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     for (index, [x, y, tile, attributes]) in entries.into_iter().enumerate() {
         if y == game::exact::oam::HIDDEN_Y {
@@ -69,9 +66,9 @@ const fn group_id(group: BurstGroup) -> u16 {
 }
 
 #[derive(Default)]
-pub(in crate::replay) struct HeldPlane(Option<AffinePlane>);
+pub(crate) struct HeldPlane(Option<AffinePlane>);
 
-pub(in crate::replay) fn actual(
+pub(crate) fn actual(
     production: &Production,
     output: Option<&Output>,
     plane: &mut HeldPlane,
@@ -192,7 +189,7 @@ fn page_writes(output: &Output) -> Vec<Observation> {
     fields
 }
 
-pub(super) fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcome> {
+pub(crate) fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcome> {
     match (burst.cursor.at, track.program.showing(burst.cursor)) {
         (At::On(step), Some(BurstShow::Drawing(_))) => u16::try_from(step.0.saturating_add(1))
             .map(Some)

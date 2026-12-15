@@ -2,7 +2,7 @@ use crate::replay::compare::Observation;
 use game::state::video::{Layer, Registers};
 use oracle_record::PpuRegisters;
 
-pub(super) fn observe(
+pub(crate) fn observe(
     expected: &mut Vec<Observation>,
     actual: &mut Vec<Observation>,
     record: &PpuRegisters,

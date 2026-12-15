@@ -176,7 +176,7 @@ fn at(cut: u64, outcome: Outcome) -> Outcome {
     }
 }
 
-pub(in crate::replay) fn open_rows<'a>(
+pub(crate) fn open_rows<'a>(
     sources: &'a Sources,
     lock: &'a crate::lock::Lock,
     row: &str,
@@ -275,7 +275,7 @@ fn seed_controller(seed: &FrameRecord) -> Result<Controller, Outcome> {
 }
 
 #[derive(Clone, Copy)]
-struct Frame<'a> {
+pub(crate) struct Frame<'a> {
     witnesses: &'a witnesses::Witnesses,
     previous: &'a FrameRecord,
     current: &'a FrameRecord,
@@ -299,7 +299,7 @@ enum VentDraws {
 }
 
 #[derive(Clone)]
-struct Run<'a> {
+pub(crate) struct Run<'a> {
     state: played::State,
     played: played::Content,
     rules: played::Rules,

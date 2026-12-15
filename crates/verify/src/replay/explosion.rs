@@ -1,6 +1,6 @@
 mod drawing;
 mod projections;
-pub(super) mod scoped;
+pub(crate) mod scoped;
 
 use super::data_failure;
 use super::result::Outcome;
@@ -8,8 +8,8 @@ use game::production::played::explosion::{Cut, State};
 use game::state::video::{Oam, OamEntry};
 use oracle_record::{Cut as RecordCut, FrameRecord, NmiKind};
 
-pub(super) use drawing::{HeldPlane, actual, visible};
-pub(super) use projections::Observed;
+pub(crate) use drawing::{HeldPlane, actual, visible};
+pub(crate) use projections::Observed;
 
 const STAGE: usize = 0x1f51;
 const FINISHED: usize = 0x05b6;
@@ -44,32 +44,32 @@ fn colour_requests(prior: &FrameRecord, now: &FrameRecord) -> Result<Vec<u16>, O
     Ok(requests)
 }
 
-pub(super) fn byte(record: &FrameRecord, at: usize) -> Result<u8, Outcome> {
+pub(crate) fn byte(record: &FrameRecord, at: usize) -> Result<u8, Outcome> {
     record
         .wram
         .get(at)
         .copied()
         .ok_or_else(|| data_failure(Some(record.index), "station record byte"))
 }
-pub(super) fn word(record: &FrameRecord, at: usize) -> Result<u16, Outcome> {
+pub(crate) fn word(record: &FrameRecord, at: usize) -> Result<u16, Outcome> {
     Ok(u16::from_le_bytes([
         byte(record, at)?,
         byte(record, at.saturating_add(1))?,
     ]))
 }
 
-pub(super) fn pending(seed: &FrameRecord) -> Result<bool, Outcome> {
+pub(crate) fn pending(seed: &FrameRecord) -> Result<bool, Outcome> {
     Ok(word(seed, FLOW)? == 0x22
         && word(seed, STAGE)? == PENDING
         && word(seed, DESTINATION)? == 0x22
         && byte(seed, 0x51)? & 0x80 != 0)
 }
 
-pub(super) fn enters_from(before: &FrameRecord) -> Result<bool, Outcome> {
+pub(crate) fn enters_from(before: &FrameRecord) -> Result<bool, Outcome> {
     Ok(word(before, STAGE)? != PENDING)
 }
 
-pub(super) fn seed_state(
+pub(crate) fn seed_state(
     seed: &FrameRecord,
     content: &data::assets::explosion::Station,
 ) -> Result<State, Outcome> {
@@ -106,11 +106,11 @@ pub(super) fn seed_state(
     ))
 }
 
-pub(super) fn finished(record: &FrameRecord) -> bool {
+pub(crate) fn finished(record: &FrameRecord) -> bool {
     matches!(record.cut, RecordCut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested)
 }
 
-pub(super) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut, Outcome> {
+pub(crate) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut, Outcome> {
     let mut busy = false;
     for timer in (0x0629..0x0639).step_by(2) {
         busy |= word(record, timer)? != 0;

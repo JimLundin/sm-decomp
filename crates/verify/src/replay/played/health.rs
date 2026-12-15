@@ -1,6 +1,6 @@
 use crate::replay::compare::Observation;
 
-pub(super) fn parts(health: &player::health::State) -> [Observation; 6] {
+pub(crate) fn parts(health: &player::health::State) -> [Observation; 6] {
     [
         ("health.energy.whole", health.energy.whole.get()),
         ("health.energy.fraction", health.energy.fraction),

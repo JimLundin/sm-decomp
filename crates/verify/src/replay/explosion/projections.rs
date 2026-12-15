@@ -5,13 +5,13 @@ use super::{DESTINATION, FINISHED, FLOW, PENDING, STAGE, byte, word};
 use oracle_record::FrameRecord;
 
 #[derive(Default)]
-pub(in crate::replay) struct Observed {
+pub(crate) struct Observed {
     slots: [Option<(usize, u16)>; 13],
     launched: [u16; 4],
     requested: Option<u16>,
 }
 
-pub(super) fn phase(record: &FrameRecord) -> Result<u8, Outcome> {
+pub(crate) fn phase(record: &FrameRecord) -> Result<u8, Outcome> {
     Ok(match word(record, STAGE)? {
         PENDING => 0,
         0xc2e4 => 1,
@@ -25,7 +25,7 @@ pub(super) fn phase(record: &FrameRecord) -> Result<u8, Outcome> {
     })
 }
 
-pub(super) fn sample(group: usize, picture: u16) -> Option<u16> {
+pub(crate) fn sample(group: usize, picture: u16) -> Option<u16> {
     if picture == 0 {
         return Some(0);
     }
@@ -41,7 +41,7 @@ pub(super) fn sample(group: usize, picture: u16) -> Option<u16> {
         .and_then(|index| u16::try_from(index.saturating_add(1)).ok())
 }
 
-pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<(usize, i32)> {
+pub(crate) fn track(pointer: u16, timer: u16, loops: u16) -> Option<(usize, i32)> {
     let (group, first, frames, pictures, pass_frames, passes, blank) = match pointer {
         0xccdb => return Some((0, i32::from(timer).saturating_neg())),
         0xccf5 => return Some((1, i32::from(timer).saturating_neg())),
@@ -340,7 +340,7 @@ fn map(
     ))
 }
 
-pub(super) const fn station_song(entry: u16) -> Option<u16> {
+pub(crate) const fn station_song(entry: u16) -> Option<u16> {
     match entry {
         0 => Some(0),
         0xff2d => Some(1),

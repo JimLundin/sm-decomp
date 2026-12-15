@@ -32,7 +32,7 @@ const SIZE_PORT: u8 = 1;
 
 const RULES: Rules = Rules::REFERENCE;
 
-pub(super) const BORROWED: &[&str] = &[
+pub(crate) const BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished, a vblank without NMI as not finished",
     "the boot's driver upload ended in the frame (CPU and audio timing until T1), from the interval's APU port writes: looked for at every cut, and an end outside the sound's load is bad data",
     "lag from the title on: how many frames of work finished in the interval, from the cut kind and the indexed extra requested NMI inside an interval; the total interrupt count must cover the work",
@@ -48,7 +48,7 @@ pub(super) const BORROWED: &[&str] = &[
     "Landing Site: accepted and selected bytes during direct DMA",
 ];
 
-pub(super) const MASKED: &[&str] = &[
+pub(crate) const MASKED: &[&str] = &[
     "room tiles, sprite pixels, non-weapon sprite attributes and layer mirrors (E1, E2, E3 and E4)",
     "partly written palette, text and sprite shadow buffers inside an interrupted stage or drawing pass (T1)",
     "the unproduced retained tail of room memory and the opening palette transfers (T1)",
@@ -57,7 +57,7 @@ pub(super) const MASKED: &[&str] = &[
     "departure cinematics: in-progress setup transfers, flash scanline composition and retained HDMA channels 2 and 3",
 ];
 
-pub(super) fn play(
+pub(crate) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     row: &str,
@@ -184,7 +184,7 @@ struct Run {
 }
 
 #[derive(Clone)]
-pub(super) struct LiveCartridge {
+pub(crate) struct LiveCartridge {
     pub(crate) cartridge: Cartridge,
     pub(crate) format: Format,
     selected: Option<Slot>,
@@ -238,7 +238,7 @@ impl LiveCartridge {
     }
 }
 
-pub(super) fn compare_oam_dma(
+pub(crate) fn compare_oam_dma(
     channel: DmaChannel,
     record: &FrameRecord,
     cut: u64,
@@ -756,7 +756,7 @@ fn observe_fight_random(
     Ok(())
 }
 
-pub(super) fn intro_timing(record: &FrameRecord) -> Result<front_end::IntroTiming, Outcome> {
+pub(crate) fn intro_timing(record: &FrameRecord) -> Result<front_end::IntroTiming, Outcome> {
     use front_end::IntroTiming;
     use oracle_record::{Cut, Nmi, NmiKind};
     let Cut::NmiReturn(Nmi {
@@ -911,7 +911,7 @@ impl Compared {
     }
 }
 
-pub(super) fn display(light: ScreenLight) -> u8 {
+pub(crate) fn display(light: ScreenLight) -> u8 {
     let mut registers = Registers::default();
     game::exact::light::write(&mut registers, light);
     (if registers.forced_blank { BLANK } else { 0 }) | registers.brightness.0

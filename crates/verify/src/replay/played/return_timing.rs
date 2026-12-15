@@ -4,17 +4,17 @@ use rooms::doors::{ContentsProgress, Doors, Passage, Phase};
 use types::DoorwayId;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct ReturnTiming {
+pub(crate) struct ReturnTiming {
     awaiting_publication: bool,
 }
 
-pub(super) struct CutTiming {
+pub(crate) struct CutTiming {
     pub(crate) ready: bool,
     pub(crate) publishes: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct ContentsWork {
+pub(crate) struct ContentsWork {
     pub(crate) progress: ContentsProgress,
     pub(crate) ready: bool,
 }
@@ -34,7 +34,7 @@ impl CutTiming {
 
 const CONTENTS_ROW: &str = "chain-any-0005-E06B";
 
-pub(super) fn contents(row: &str, record: &FrameRecord) -> Option<ContentsWork> {
+pub(crate) fn contents(row: &str, record: &FrameRecord) -> Option<ContentsWork> {
     if row != CONTENTS_ROW {
         return None;
     }

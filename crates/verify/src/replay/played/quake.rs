@@ -50,7 +50,7 @@ fn byte(wram: &[u8], at: WramByte) -> Result<u8, Outcome> {
         .map_err(|_| crate::replay::data_failure(None, at.name))
 }
 
-pub(super) fn seed(wram: &[u8]) -> Result<State, Outcome> {
+pub(crate) fn seed(wram: &[u8]) -> Result<State, Outcome> {
     let phase = effects::quake::QuakePhase(word(wram, PHASE)?);
     let shake = match core::num::NonZeroU16::new(word(wram, REMAINING)?) {
         None => None,
@@ -96,7 +96,7 @@ fn updated(previous: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcom
     Ok(finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY))
 }
 
-pub(super) fn expected(
+pub(crate) fn expected(
     previous: &FrameRecord,
     current: &FrameRecord,
     flyby_controls_front: bool,
@@ -195,7 +195,7 @@ fn every_door_asked(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(true)
 }
 
-pub(super) fn actual(state: &played::State, update: Option<Effects>) -> Vec<Observation> {
+pub(crate) fn actual(state: &played::State, update: Option<Effects>) -> Vec<Observation> {
     let quake = state.quake;
     Vec::from([
         remaining_observation(quake.remaining().0),

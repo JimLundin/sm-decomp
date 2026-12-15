@@ -13,7 +13,7 @@ use oracle_record::FrameRecord;
 use scenes::explosion::state::ExplosionStage;
 use types::DoorwayId;
 
-pub(in crate::replay) fn room(
+pub(crate) fn room(
     record: &FrameRecord,
 ) -> Result<(Room, Option<DoorwayId>, Area, AreaMaps, ShadowTilemaps), Outcome> {
     let (room, door, area, maps) = placement_and_maps(record)?;
@@ -84,7 +84,7 @@ fn ram(record: &FrameRecord, at: usize, count: usize) -> Result<&[u8], Outcome> 
         .ok_or_else(|| data_failure(Some(record.index), "departure RAM extent"))
 }
 
-pub(in crate::replay) fn check_placement_and_maps(
+pub(crate) fn check_placement_and_maps(
     state: &game::production::played::State,
     selected: &::save_files::RunSnapshot,
     record: &FrameRecord,
@@ -121,7 +121,7 @@ pub(in crate::replay) fn check_placement_and_maps(
     Ok(())
 }
 
-pub(in crate::replay) fn origin(
+pub(crate) fn origin(
     station: &game::production::played::explosion::State,
     record: &FrameRecord,
 ) -> Result<(Carry, scenes::departure::DepartureState), Outcome> {
@@ -155,7 +155,7 @@ pub(in crate::replay) fn origin(
     Ok((carry, dispatched))
 }
 
-pub(super) fn check(
+pub(crate) fn check(
     run: &Run,
     record: &FrameRecord,
     timing: &Cut,

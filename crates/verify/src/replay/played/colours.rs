@@ -9,14 +9,14 @@ use super::platform::RoomLoadLeft;
 const SCREEN_COLOURS: usize = 0xc000;
 const GOAL_COLOURS: usize = 0xc200;
 
-pub(super) fn palette(wram: &[u8]) -> Result<Palettes, Outcome> {
+pub(crate) fn palette(wram: &[u8]) -> Result<Palettes, Outcome> {
     Ok(Palettes {
         current: render::Palette(colours(wram, SCREEN_COLOURS)?),
         target: render::Palette(colours(wram, GOAL_COLOURS)?),
     })
 }
 
-pub(super) fn groups() -> [ColourGroup; render::PALETTE_SLOTS] {
+pub(crate) fn groups() -> [ColourGroup; render::PALETTE_SLOTS] {
     std::array::from_fn(|index| match index {
         9 | 10 | 13 | 14 | 17..=19 | 29 => ColourGroup::Lit,
         20..=23 | 28 => ColourGroup::Icon,
@@ -41,11 +41,11 @@ fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; render::PALETTE_SL
 
 const SPRITE_COLOURS: usize = 128;
 
-pub(super) const fn shown(slot: usize) -> bool {
+pub(crate) const fn shown(slot: usize) -> bool {
     !matches!(slot.checked_sub(SPRITE_COLOURS), Some(sprite) if sprite % render::ROW_COLOURS == 0)
 }
 
-pub(super) fn observations(
+pub(crate) fn observations(
     palette: &Palettes,
     load: Option<RoomLoadLeft>,
     finished: bool,

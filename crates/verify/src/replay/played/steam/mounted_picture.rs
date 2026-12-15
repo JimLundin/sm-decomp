@@ -176,7 +176,7 @@ fn compare_range(
 }
 
 #[cfg(test)]
-pub(in crate::replay::played) fn compare_live_written(
+pub(crate) fn compare_live_written(
     (previous, current): (&FrameRecord, &FrameRecord),
     video: &Video,
     art: &data::assets::shaft::VentPictures,
@@ -186,7 +186,7 @@ pub(in crate::replay::played) fn compare_live_written(
     compare_range(current, video, usize::from(PREFIX_SLOTS)..*retained)
 }
 
-pub(in crate::replay::played) fn live_end(
+pub(crate) fn live_end(
     previous: &FrameRecord,
     current: &FrameRecord,
     art: &data::assets::shaft::VentPictures,

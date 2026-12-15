@@ -5,7 +5,7 @@ use core::num::Wrapping;
 use types::{Pair, Side};
 
 #[derive(Clone, Copy)]
-pub(super) struct Slot(pub(crate) u16);
+pub(crate) struct Slot(pub(crate) u16);
 
 impl Slot {
     pub(crate) const fn index(self) -> u16 {
@@ -46,7 +46,7 @@ const SHAFT_OVERLAY: u16 = 2;
 const HIDDEN: u16 = 0x0100;
 const INTANGIBLE: u16 = 0x0400;
 
-pub(super) fn doors(wram: &[u8]) -> Result<Vec<Slot>, Outcome> {
+pub(crate) fn doors(wram: &[u8]) -> Result<Vec<Slot>, Outcome> {
     (0..SLOTS)
         .map(Slot)
         .filter_map(|slot| {
@@ -63,7 +63,7 @@ pub(super) fn doors(wram: &[u8]) -> Result<Vec<Slot>, Outcome> {
         .collect()
 }
 
-pub(super) fn shaft_overlay(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn shaft_overlay(wram: &[u8]) -> Result<bool, Outcome> {
     for slot in (0..SLOTS).map(Slot) {
         if word(wram, slot, source::ENEMY_SPECIES)? == SPECIES
             && word(wram, slot, source::ENEMY_PARAMETER_1)? == SHAFT_OVERLAY
@@ -146,7 +146,7 @@ fn phase(wram: &[u8], slot: Slot) -> Result<Phase, Outcome> {
     })
 }
 
-pub(super) fn seed(wram: &[u8], slot: Slot) -> Result<CeresDoor, Outcome> {
+pub(crate) fn seed(wram: &[u8], slot: Slot) -> Result<CeresDoor, Outcome> {
     let (kind, facing) = identity(wram, slot)?;
     Ok(CeresDoor {
         kind,
@@ -224,7 +224,7 @@ const fn figure_value(figure: Option<Figure>) -> i64 {
     }
 }
 
-pub(super) fn expected(wram: &[u8], slot: Slot) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(wram: &[u8], slot: Slot) -> Result<Vec<Observation>, Outcome> {
     identity(wram, slot)?;
     let figure = match word(wram, slot, source::ENEMY_SPRITEMAP)? {
         0x804D => 0,
@@ -254,18 +254,18 @@ pub(super) fn expected(wram: &[u8], slot: Slot) -> Result<Vec<Observation>, Outc
     ))
 }
 
-pub(super) fn drawn_with_ridley(wram: &[u8], slot: Slot) -> Result<Observation, Outcome> {
+pub(crate) fn drawn_with_ridley(wram: &[u8], slot: Slot) -> Result<Observation, Outcome> {
     let [_, flag, ..] = source::ENEMY_AI_VARIABLES;
     Ok(drawn_with_ridley_observation(i64::from(
         word(wram, slot, flag)? != 0,
     )))
 }
 
-pub(super) const fn drawn_with_ridley_of(state: &CeresDoor) -> bool {
+pub(crate) const fn drawn_with_ridley_of(state: &CeresDoor) -> bool {
     state.phase.drawn_with_ridley()
 }
 
-pub(super) fn drawn_with_ridley_observation(drawn: i64) -> Observation {
+pub(crate) fn drawn_with_ridley_observation(drawn: i64) -> Observation {
     Observation::quantity("ceres.drawn-with-ridley", drawn)
 }
 
@@ -288,7 +288,7 @@ fn observations(phase: i64, wait: u16, figure: i64, flags: DoorFlags) -> Vec<Obs
     .collect()
 }
 
-pub(super) fn initial(state: &CeresDoor) -> Vec<Observation> {
+pub(crate) fn initial(state: &CeresDoor) -> Vec<Observation> {
     observations(
         phase_value(state.phase),
         wait_value(state.phase),

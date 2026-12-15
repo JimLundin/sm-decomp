@@ -16,7 +16,7 @@ const SLOT_TIMER: usize = 0x1b8f;
 const DUST_OR_EXPLOSION: u16 = 0xe509;
 const NO_MAP: u16 = 0x8000;
 
-pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     (0..18)
         .map(|index| decode_slot(record, index).map(|effect| observation(index, effect)))
         .collect()
@@ -79,7 +79,7 @@ fn observation(index: usize, effect: Option<ActiveEffect>) -> Observation {
     }
 }
 
-pub(super) fn actual(pool: &EffectSlots) -> impl Iterator<Item = Observation> + '_ {
+pub(crate) fn actual(pool: &EffectSlots) -> impl Iterator<Item = Observation> + '_ {
     pool.0
         .iter()
         .copied()

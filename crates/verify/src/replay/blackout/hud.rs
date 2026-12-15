@@ -9,7 +9,7 @@ use oracle_record::{Cut, FrameRecord, NmiKind};
 
 const DESCRIPTOR: [u8; 7] = [0xc0, 0, 0x08, 0xc6, 0x7e, 0x20, 0x58];
 
-pub(in crate::replay) fn admit(
+pub(crate) fn admit(
     record: &FrameRecord,
     screens: &data::assets::Screens,
     state: &mut State,
@@ -69,7 +69,7 @@ fn fields(
     Ok(observed)
 }
 
-pub(in crate::replay) fn expected(
+pub(crate) fn expected(
     prior: &FrameRecord,
     record: &FrameRecord,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -125,7 +125,7 @@ fn native_entry(record: &FrameRecord) -> Result<Vec<u8>, Outcome> {
     Ok(descriptor.iter().chain(source).copied().collect())
 }
 
-pub(in crate::replay) fn actual(
+pub(crate) fn actual(
     production: &Production,
     serviced: &[VramTransfer],
 ) -> Result<Vec<Observation>, Outcome> {

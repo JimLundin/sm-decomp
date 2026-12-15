@@ -270,7 +270,7 @@ impl HudNeighbours {
     }
 }
 
-pub(super) struct InputTape {
+pub(crate) struct InputTape {
     current: [Current; 2],
     neighbours: [HudNeighbours; 2],
     hud: hud::Content,
@@ -306,14 +306,14 @@ struct Carried {
     complete_movement_appearance_camera_expected_source_cut: u64,
 }
 
-pub(super) struct Expectations {
+pub(crate) struct Expectations {
     captured: Expected,
     carry: Vec<Observation>,
 }
 
 const EARLY_FIELDS: usize = 4;
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let window = case.cache_window()?;
     let (first, second) = (*window.cuts.start(), *window.cuts.end());
     let mut cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
@@ -623,7 +623,7 @@ fn carry(
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum CarryProjection {
+pub(crate) enum CarryProjection {
     Include,
     Omit,
 }
@@ -634,7 +634,7 @@ impl From<bool> for CarryProjection {
     }
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     production: &Production,
     cut: Option<u64>,
     compare_carry: CarryProjection,

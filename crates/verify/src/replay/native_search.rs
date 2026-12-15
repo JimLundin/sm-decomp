@@ -4,7 +4,7 @@ use game::production::{MovementFrame, Production, ProductionFault, ProductionOut
 use player::movement::{Refused, Unmoved};
 use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
-pub(super) struct Coordinates {
+pub(crate) struct Coordinates {
     pub video_frame: u64,
     pub source_start_index: u64,
     pub source_completion_index: u64,
@@ -31,7 +31,7 @@ impl super::index::Start {
     }
 }
 
-pub(super) struct Packet<'a> {
+pub(crate) struct Packet<'a> {
     path: &'a Path,
     sha256: &'a str,
     coordinates: Coordinates,
@@ -63,20 +63,20 @@ struct Inventory {
     source_completion_index: u64,
 }
 
-pub(super) struct Inputs {
+pub(crate) struct Inputs {
     pub seed: player::movement::Samus,
     pub content: movement::Content,
     input: movement::Input,
     video_frame: u64,
 }
 
-pub(super) struct Expected {
+pub(crate) struct Expected {
     coordinates: Coordinates,
     projection: super::index::NativeProjection,
     work_root: PathBuf,
 }
 
-pub(super) fn pinned(root: &Path, pins: &str, name: &str) -> Result<Vec<u8>, Outcome> {
+pub(crate) fn pinned(root: &Path, pins: &str, name: &str) -> Result<Vec<u8>, Outcome> {
     let wanted = pins
         .lines()
         .filter_map(|line| line.split_once("  "))
@@ -91,7 +91,7 @@ pub(super) fn pinned(root: &Path, pins: &str, name: &str) -> Result<Vec<u8>, Out
     Ok(bytes)
 }
 
-pub(super) fn load(
+pub(crate) fn load(
     case: &super::index::Case,
     sources: &super::Sources,
 ) -> Result<(Inputs, Expected), Outcome> {

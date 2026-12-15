@@ -103,7 +103,7 @@ impl Body {
         ]))
     }
 }
-pub(super) fn actual(value: &player::movement::Outcome) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(value: &player::movement::Outcome) -> Result<Vec<Observation>, Outcome> {
     Body {
         reached: value
             .reached
@@ -117,14 +117,14 @@ pub(super) fn actual(value: &player::movement::Outcome) -> Result<Vec<Observatio
     }
     .observations()
 }
-pub(super) fn initial() -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn initial() -> Result<Vec<Observation>, Outcome> {
     Body {
         reached: Vec::new(),
         inside: Vec::new(),
     }
     .observations()
 }
-pub(super) fn expected(
+pub(crate) fn expected(
     root: &Path,
     projection: &NativeProjection,
     coordinates: Coordinates,
@@ -162,7 +162,7 @@ pub(super) fn expected(
     .observations()
 }
 
-pub(super) fn difference(field: &str, expected: &[u8], actual: &[u8]) -> Option<String> {
+pub(crate) fn difference(field: &str, expected: &[u8], actual: &[u8]) -> Option<String> {
     match field {
         REACHED => first_difference(expected, actual, reached_difference),
         INSIDE => first_difference(expected, actual, |expected: &Xy<u16>, actual| {

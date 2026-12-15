@@ -80,13 +80,13 @@ struct Library {
     entries: usize,
 }
 
-pub(super) fn pressed(controller: Controller) -> Set<ControllerButton> {
+pub(crate) fn pressed(controller: Controller) -> Set<ControllerButton> {
     game::exact::pad::bits()
         .map(|(button, bit)| (button, controller.pressed & bit != 0))
         .collect()
 }
 
-pub(super) fn finished_frames(
+pub(crate) fn finished_frames(
     previous: &FrameRecord,
     current: &FrameRecord,
     finished: bool,
@@ -103,7 +103,7 @@ pub(super) fn finished_frames(
     }
 }
 
-pub(super) struct Borrowed {
+pub(crate) struct Borrowed {
     settled_random: RandomSequence,
     music: Option<sound::MusicReply>,
     waiting: player::appearance::SoundsWaiting,
@@ -147,7 +147,7 @@ impl Platform for Borrowed {
 }
 
 #[derive(Clone)]
-pub(super) struct Queues {
+pub(crate) struct Queues {
     music: [u16; MUSIC_ENTRIES],
     ends: [u8; 3],
 }
@@ -223,7 +223,7 @@ const fn code(queue: u8, number: u16) -> [u8; 3] {
     [queue, low, high]
 }
 
-pub(super) fn sound_code(sound: Sound) -> Option<[u8; 3]> {
+pub(crate) fn sound_code(sound: Sound) -> Option<[u8; 3]> {
     use scenes::menu::MenuSound;
     Some(match sound {
         Sound::Music(request) => {
@@ -262,7 +262,7 @@ pub(super) fn sound_code(sound: Sound) -> Option<[u8; 3]> {
 }
 
 #[derive(Default)]
-pub(super) struct Pairs {
+pub(crate) struct Pairs {
     pub(crate) expected: Vec<Observation>,
     pub(crate) actual: Vec<Observation>,
 }
@@ -285,12 +285,12 @@ impl Pairs {
     }
 }
 
-pub(super) struct Asked {
+pub(crate) struct Asked {
     pub(crate) expected: Vec<[u8; 3]>,
     pub(crate) played: Vec<[u8; 3]>,
 }
 
-pub(super) fn expected_mode(wram: &[u8], before_title: bool) -> Result<ModeKind, Outcome> {
+pub(crate) fn expected_mode(wram: &[u8], before_title: bool) -> Result<ModeKind, Outcome> {
     let mode = match word(wram, GAME_STATE)? {
         TITLE => ModeKind::Title,
         FILE_SELECT => ModeKind::FileSelect,
@@ -303,7 +303,7 @@ pub(super) fn expected_mode(wram: &[u8], before_title: bool) -> Result<ModeKind,
     Ok(mode)
 }
 
-pub(super) fn compared(
+pub(crate) fn compared(
     record: &FrameRecord,
     screens: &Screens,
     finished: bool,

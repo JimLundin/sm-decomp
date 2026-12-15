@@ -87,7 +87,7 @@ fn flags<E: enum_map::Enum + Copy>(value: u16, table: &[(u16, E)]) -> Result<Set
     Ok(result)
 }
 
-pub(super) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
+pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
     let mut progress = Progress::default();
     progress.inventory.items = flags(word(wram, 0x09A4)?, &ITEMS)?;
     progress.inventory.items_switched_on = flags(word(wram, 0x09A2)?, &ITEMS)?;
@@ -161,7 +161,7 @@ fn stations(wram: &[u8], index: usize, mut insert: impl FnMut(StationId)) -> Res
     Ok(())
 }
 
-pub(super) fn validate_watches(watched: &[u32]) -> Result<(), Outcome> {
+pub(crate) fn validate_watches(watched: &[u32]) -> Result<(), Outcome> {
     if watched.contains(&PLANET_AWAKE_SETTER) {
         Ok(())
     } else {
@@ -169,7 +169,7 @@ pub(super) fn validate_watches(watched: &[u32]) -> Result<(), Outcome> {
     }
 }
 
-pub(super) fn input(record: &FrameRecord) -> Vec<Report> {
+pub(crate) fn input(record: &FrameRecord) -> Vec<Report> {
     record
         .hits
         .iter()
@@ -178,7 +178,7 @@ pub(super) fn input(record: &FrameRecord) -> Vec<Report> {
         .collect()
 }
 
-pub(super) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let mut observations = EVENTS
         .into_iter()
         .map(|(index, _, name)| {
@@ -195,7 +195,7 @@ pub(super) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     Ok(observations)
 }
 
-pub(super) fn actual(progress: &Progress) -> Vec<Observation> {
+pub(crate) fn actual(progress: &Progress) -> Vec<Observation> {
     let mut observations: Vec<_> = EVENTS
         .into_iter()
         .map(|(_, event, name)| {

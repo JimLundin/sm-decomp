@@ -2,7 +2,7 @@ use data::assets::ridley_flyby::Tiles;
 use game::state::video::{Mode7, Mode7Select, Scroll};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::replay::played) struct Plane {
+pub(crate) struct Plane {
     pub(crate) transform: Mode7,
     pub(crate) scroll: Scroll,
 }
@@ -26,7 +26,7 @@ impl Plane {
     }
 }
 
-pub(super) fn publish_tiles(vram: &mut [u16], uploads: &[Tiles]) -> Option<()> {
+pub(crate) fn publish_tiles(vram: &mut [u16], uploads: &[Tiles]) -> Option<()> {
     let span = |upload: &Tiles| {
         let start = usize::from(upload.start);
         start..start.saturating_add(upload.low.len())

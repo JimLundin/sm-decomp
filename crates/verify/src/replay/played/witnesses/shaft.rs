@@ -4,21 +4,21 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::replay) struct Shaft {
+pub(crate) struct Shaft {
     pub(crate) entry: RowWindow,
-    pub(in crate::replay::played) background: Background,
+    pub(crate) background: Background,
     hall: RowWindow,
     pub(crate) elevator: RowWindow,
     following_vent: Vent,
     pub(crate) prepared_prefix: u8,
     pub(crate) locked_prefix: u8,
     sound: Vec<Sound>,
-    pub(in crate::replay::played) return_fade: Fade,
+    pub(crate) return_fade: Fade,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::replay::played) struct Background {
+pub(crate) struct Background {
     pub(crate) effects_from: u64,
     pub(crate) tiles_from: u64,
     pub(crate) interrupted_shadow: Vec<u64>,
@@ -33,7 +33,7 @@ struct Vent {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::replay::played) struct Sound {
+pub(crate) struct Sound {
     window: RowWindow,
     cue: Vec<[u64; 2]>,
 }
@@ -48,7 +48,7 @@ impl Sound {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::replay::played) struct Fade {
+pub(crate) struct Fade {
     pub(crate) window: RowWindow,
     pub(crate) timer_draw: u64,
     pub(crate) first_palette: u64,
@@ -124,7 +124,7 @@ impl Shaft {
             .then(|| usize::from(self.following_vent.slot))
     }
 
-    pub(in crate::replay::played) fn sound(&self, place: (&str, u64)) -> Option<&Sound> {
+    pub(crate) fn sound(&self, place: (&str, u64)) -> Option<&Sound> {
         self.sound.iter().find(|s| s.window.contains(place))
     }
 }

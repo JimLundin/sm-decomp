@@ -46,7 +46,7 @@ fn selection(field: &str, retreat: bool) -> Option<FieldRole> {
     None
 }
 
-pub(super) struct AdmittedRoom<'content, 'sources> {
+pub(crate) struct AdmittedRoom<'content, 'sources> {
     pub(crate) run: Run<'content>,
     pub(crate) rows: super::rows::Rows<'sources>,
     pub(crate) seed: oracle_record::FrameRecord,
@@ -76,7 +76,7 @@ impl<'content> AdmittedRoom<'content, '_> {
 
 type RoomAdapter = fn(AdmittedRoom<'_, '_>, &Case, &mut runner::Receipt) -> Result<(), Outcome>;
 
-pub(in crate::replay) fn run_selected(
+pub(crate) fn run_selected(
     case: &Case,
     sources: &Sources,
     result: &mut runner::Receipt,
@@ -232,8 +232,8 @@ fn room_outputs(
     })
 }
 
-pub(in crate::replay) const RETREAT_BODY: &str = "ridley.retreat.body";
-pub(in crate::replay) const TAIL_NAMES: [&str; 10] = [
+pub(crate) const RETREAT_BODY: &str = "ridley.retreat.body";
+pub(crate) const TAIL_NAMES: [&str; 10] = [
     "ridley.tail.state",
     "movement.tail-reaction",
     "health.tail-reaction",

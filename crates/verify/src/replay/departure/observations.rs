@@ -236,7 +236,7 @@ fn observed_sprite_transfer(
     })
 }
 
-pub(super) fn native(
+pub(crate) fn native(
     receiving: super::ReceivingCut<'_>,
     graphics: &Graphics,
     rows: &mut Rows<'_>,
@@ -324,10 +324,7 @@ pub(super) fn native(
     Ok(payload(fields, outputs))
 }
 
-pub(in crate::replay) fn actual(
-    production: &Production,
-    cut: u64,
-) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observation>, Outcome> {
     let run = joined::state(production, cut)?;
     let carry = &run.carry;
     let maximum = carry.progress.inventory.supplies.energy_capacity.get();

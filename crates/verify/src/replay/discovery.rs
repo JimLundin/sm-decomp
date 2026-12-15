@@ -32,7 +32,7 @@ fn word(r: &FrameRecord, at: usize) -> u16 {
     u16::from_le_bytes(bytes)
 }
 
-pub(super) fn completed(previous: &FrameRecord, current: &FrameRecord) -> bool {
+pub(crate) fn completed(previous: &FrameRecord, current: &FrameRecord) -> bool {
     word(current, 0x05b6) != word(previous, 0x05b6)
 }
 
@@ -64,7 +64,7 @@ fn input(previous: &FrameRecord, current: &FrameRecord) -> Frame {
     }
 }
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
     let Some(Join::Discovery { segments }) = &case.intro_join else {
         return Err(data_failure(None, "discovery sources"));
     };
@@ -136,13 +136,13 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct NativeCut<'a> {
+pub(crate) struct NativeCut<'a> {
     pub previous: &'a FrameRecord,
     pub current: &'a FrameRecord,
 }
 
 #[derive(Clone, Default)]
-pub(super) struct Played(observations::Native);
+pub(crate) struct Played(observations::Native);
 
 impl Played {
     pub(crate) fn compared(
@@ -175,7 +175,7 @@ impl Played {
     }
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     prod: &Production,
     output: Option<&Publication>,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -215,7 +215,7 @@ fn actual_fields(
 
 #[cfg(test)]
 #[derive(Clone, Copy)]
-pub(super) struct WitnessFrame<'a> {
+pub(crate) struct WitnessFrame<'a> {
     pub state: &'a DiscoveryState,
     pub publication: Option<&'a Publication>,
     pub cut: u64,
@@ -223,7 +223,7 @@ pub(super) struct WitnessFrame<'a> {
 
 #[cfg(test)]
 #[derive(Default)]
-pub(super) struct PlayedWitness(observations::Native);
+pub(crate) struct PlayedWitness(observations::Native);
 
 #[cfg(test)]
 impl PlayedWitness {

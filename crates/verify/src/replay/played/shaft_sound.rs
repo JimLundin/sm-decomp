@@ -15,7 +15,7 @@ use std::{collections::VecDeque, num::NonZeroU8};
 
 const OUTPUTS: usize = 2;
 
-pub(super) fn reply(
+pub(crate) fn reply(
     trace: Option<&super::witnesses::shaft::Sound>,
     cut: u64,
     finished: bool,
@@ -45,7 +45,7 @@ fn permission(wram: &[u8]) -> Result<Sounds, Outcome> {
     )
 }
 
-pub(super) fn seed(wram: &[u8]) -> Result<RumbleSender, Outcome> {
+pub(crate) fn seed(wram: &[u8]) -> Result<RumbleSender, Outcome> {
     Ok(RumbleSender::ready(permission(wram)?))
 }
 
@@ -182,7 +182,7 @@ fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
     Ok(restored)
 }
 
-pub(in crate::replay::played) fn run(
+pub(crate) fn run(
     room: crate::replay::played::indexed::AdmittedRoom<'_, '_>,
     case: &Case,
     result: &mut runner::Receipt,

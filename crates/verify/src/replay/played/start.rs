@@ -4,7 +4,7 @@ use data::assets::start::NewGame;
 use game::production::played::{self, room_video::EnemyStaging};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(super) struct Carried {
+pub(crate) struct Carried {
     pub(crate) screens: [[types::ScreenKind; 25]; 2],
     pub(crate) play_time: types::PlayTime,
     pub(crate) language: types::options::Language,
@@ -16,7 +16,7 @@ pub(super) struct Carried {
     pub(crate) camera_frame: game::production::connected::inputs::CameraFrame,
 }
 
-pub(super) fn screens_before(wram: &[u8]) -> Result<[[types::ScreenKind; 25]; 2], Outcome> {
+pub(crate) fn screens_before(wram: &[u8]) -> Result<[[types::ScreenKind; 25]; 2], Outcome> {
     let bad = || data_failure(None, "played screens before the start");
     let kinds = super::seed::screen_kinds(wram)?;
     let (first, rest) = kinds.split_at_checked(25).ok_or_else(bad)?;
@@ -55,7 +55,7 @@ impl Carried {
     }
 }
 
-pub(super) fn admit(
+pub(crate) fn admit(
     carried: Carried,
     admitting: &oracle_record::FrameRecord,
     start: &NewGame,

@@ -31,7 +31,7 @@ fn draws(values: Vec<u16>) -> Observation {
     words("draws", values)
 }
 
-pub(in crate::replay) fn expected(
+pub(crate) fn expected(
     request: &FrameRecord,
     prior: &FrameRecord,
     now: &FrameRecord,
@@ -148,7 +148,7 @@ const fn group_id(group: BurstGroup) -> u16 {
     }
 }
 
-pub(in crate::replay) fn actual(
+pub(crate) fn actual(
     production: &Production,
     output: Option<&Output>,
     content: &Station,

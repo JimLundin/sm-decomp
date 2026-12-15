@@ -1,4 +1,4 @@
-pub(in crate::replay) mod carry;
+pub(crate) mod carry;
 mod shaft;
 
 use super::{Report, Stop, rows::Rows};
@@ -12,12 +12,12 @@ use game::production::{
 use oracle_record::FrameRecord;
 use std::path::Path;
 
-pub(super) const MASKED: &[&str] = &[
+pub(crate) const MASKED: &[&str] = &[
     "in-progress cinematic setup transfers",
     "E3 flash scanline composition and retained HDMA channels 2 and 3",
 ];
 
-pub(super) fn play(
+pub(crate) fn play(
     rows: &mut Rows<'_>,
     path: &Path,
     previous: FrameRecord,
@@ -60,7 +60,7 @@ pub(super) fn play(
     })
 }
 
-pub(super) fn through_shaft(
+pub(crate) fn through_shaft(
     shaft: game::production::escape_departure::Shaft,
     assets: game::production::escape_departure::Content,
     rows: &mut Rows<'_>,
@@ -262,9 +262,9 @@ const SHAFT_SEED: &[&str] = &[
     "shaft awaiting vblank end, including the queued picture, cartridge before the write, room and live video",
 ];
 
-pub(in crate::replay) use shaft::{interrupted as shaft_interrupted, starts as shaft_starts};
+pub(crate) use shaft::{interrupted as shaft_interrupted, starts as shaft_starts};
 
-pub(in crate::replay) fn receiving_work(
+pub(crate) fn receiving_work(
     record: &FrameRecord,
     graphics: &data::assets::landing_site::Graphics,
 ) -> Result<Work, Outcome> {
@@ -319,14 +319,14 @@ fn landing_work(
     }
 }
 
-pub(in crate::replay) fn state(production: &Production, cut: u64) -> Result<&Run, Outcome> {
+pub(crate) fn state(production: &Production, cut: u64) -> Result<&Run, Outcome> {
     let Some(run) = production.departure() else {
         return Err(data_failure(Some(cut), "departure state"));
     };
     Ok(run)
 }
 
-pub(in crate::replay) fn admit_seed(
+pub(crate) fn admit_seed(
     path: &Path,
     record: &FrameRecord,
 ) -> Result<(Production, ProductionContent, ProductionRules), Outcome> {
@@ -350,7 +350,7 @@ pub(in crate::replay) fn admit_seed(
     ))
 }
 
-pub(in crate::replay) fn seed(
+pub(crate) fn seed(
     path: &Path,
     record: &FrameRecord,
 ) -> Result<(ProductionSeed, Content), Outcome> {
@@ -369,7 +369,7 @@ fn departure_content(assets: &data::assets::Content) -> Content {
     }
 }
 
-pub(super) fn live_content(
+pub(crate) fn live_content(
     image: &import::rom::Rom,
     assets: &data::assets::Content,
     content: &game::production::played::Content,

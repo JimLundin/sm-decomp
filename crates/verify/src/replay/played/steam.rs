@@ -7,7 +7,7 @@ use crate::source::{self, SlotField};
 
 const SPECIES: u16 = 0xe1ff;
 
-pub(super) fn slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
+pub(crate) fn slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
     (0..32)
         .filter_map(|slot| {
             match source::ENEMY_DATA
@@ -22,11 +22,11 @@ pub(super) fn slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
         .collect()
 }
 
-pub(super) fn decode(wram: &[u8]) -> Result<Vec<Vent>, Outcome> {
+pub(crate) fn decode(wram: &[u8]) -> Result<Vec<Vent>, Outcome> {
     decode_vents(wram, Place::Ceres)
 }
 
-pub(super) fn decode_shaft(wram: &[u8]) -> Result<Vec<Vent>, Outcome> {
+pub(crate) fn decode_shaft(wram: &[u8]) -> Result<Vec<Vent>, Outcome> {
     decode_vents(wram, Place::TurningShaft)
 }
 
@@ -105,7 +105,7 @@ fn puff_figure(figure: u16, first_figure: u16) -> Option<PuffFigure> {
     PuffFigure::new(index)
 }
 
-pub(super) fn station(station: &game::production::played::station::State) -> Observation {
+pub(crate) fn station(station: &game::production::played::station::State) -> Observation {
     state(
         station.vents.iter().chain(
             station
@@ -116,7 +116,7 @@ pub(super) fn station(station: &game::production::played::station::State) -> Obs
     )
 }
 
-pub(super) fn state<'a>(vents: impl Iterator<Item = &'a Vent>) -> Observation {
+pub(crate) fn state<'a>(vents: impl Iterator<Item = &'a Vent>) -> Observation {
     let bytes = vents
         .flat_map(|vent| {
             let facing = match vent.facing {
@@ -146,12 +146,12 @@ pub(super) fn state<'a>(vents: impl Iterator<Item = &'a Vent>) -> Observation {
     }
 }
 
-pub(super) fn expected_hit(previous: &[u8], current: &[u8]) -> Result<Observation, Outcome> {
+pub(crate) fn expected_hit(previous: &[u8], current: &[u8]) -> Result<Observation, Outcome> {
     super::contact::expected("steam.hit", previous, current)
 }
 
-pub(super) fn actual_hit(hit: Option<Hit>) -> Observation {
+pub(crate) fn actual_hit(hit: Option<Hit>) -> Observation {
     super::contact::actual("steam.hit", hit)
 }
 
-pub(super) mod mounted_picture;
+pub(crate) mod mounted_picture;

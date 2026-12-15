@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
-pub(in crate::replay) enum Origin {
+pub(crate) enum Origin {
     Reach,
     Locked,
     Suspended,

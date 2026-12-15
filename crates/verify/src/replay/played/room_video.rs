@@ -1,6 +1,6 @@
 mod witnesses;
 use crate::replay::blackout::{observe::oam_bytes, standing::packed_oam};
-pub(super) use witnesses::{Lane, Picture, RoomVideoWitnesses};
+pub(crate) use witnesses::{Lane, Picture, RoomVideoWitnesses};
 
 #[cfg(test)]
 use super::{open_rows, read_lock, tests::sources};
@@ -24,7 +24,7 @@ type Fields<'a> = (
 
 const ENEMY_STAGING_WRAM: core::ops::Range<usize> = 0x7000..0x9800;
 
-pub(super) fn admit_enemy_staging(wram: &[u8]) -> Option<EnemyStaging> {
+pub(crate) fn admit_enemy_staging(wram: &[u8]) -> Option<EnemyStaging> {
     if wram.get(ENEMY_STAGING_WRAM)?.iter().any(|&byte| byte != 0) {
         return None;
     }
@@ -66,7 +66,7 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     assert!(video.memory.cgram == before.memory.cgram && video.memory.oam == before.memory.oam);
 }
 
-pub(super) fn compare(
+pub(crate) fn compare(
     room: &RoomVideo,
     overlay_placed: bool,
     passing: &game::production::played::passage::Passing,
@@ -269,7 +269,7 @@ fn compare_shaft_affine(room: &RoomVideo, record: &FrameRecord, cut: u64) -> Res
     Ok(())
 }
 
-pub(super) fn compare_shaft_bg2_scroll(
+pub(crate) fn compare_shaft_bg2_scroll(
     video: &Video,
     record: &FrameRecord,
     cut: u64,

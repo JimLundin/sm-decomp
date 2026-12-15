@@ -16,9 +16,9 @@ use oracle_record::FrameRecord;
 use render::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS};
 use scenes::intro::state::FightVisibility;
 
-pub(super) use inputs::Inputs;
+pub(crate) use inputs::Inputs;
 
-pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
     let Some(Join::Flashback { handoff, segments }) = &case.intro_join else {
         return Err(data_failure(None, "flashback sources"));
     };
@@ -88,7 +88,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     })
 }
 
-pub(super) fn actual(
+pub(crate) fn actual(
     production: &Production,
     output: &Publication,
     cut: Option<u64>,
@@ -126,7 +126,7 @@ fn word(record: &FrameRecord, address: usize) -> u16 {
     u16::from_le_bytes(*bytes)
 }
 
-pub(super) fn played_state(
+pub(crate) fn played_state(
     record: &FrameRecord,
     visibility: FightVisibility,
     encounter: Option<&scenes::flashback::EncounterState>,

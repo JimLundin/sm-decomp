@@ -37,7 +37,7 @@ fn phase_and_wait(phase: BlackoutPhase) -> (u16, u16) {
     }
 }
 
-pub(in crate::replay) fn live_scene(
+pub(crate) fn live_scene(
     r: &FrameRecord,
     scene: &scenes::blackout::BlackoutState,
     video: &game::state::video::Video,
@@ -99,7 +99,7 @@ pub(in crate::replay) fn live_scene(
     ));
     Ok(())
 }
-pub(in crate::replay) fn oam_bytes(o: &Oam) -> Vec<u8> {
+pub(crate) fn oam_bytes(o: &Oam) -> Vec<u8> {
     o.low
         .iter()
         .flat_map(|e| [e.x, e.y, e.tile, e.attributes])
@@ -131,7 +131,7 @@ const SPRITE_SETS_AT: usize = 8 * render::ROW_COLOURS * COLOUR_BYTES;
 const SET_BYTES: usize = render::ROW_COLOURS * COLOUR_BYTES;
 const SPRITE_SETS: usize = 8;
 
-pub(in crate::replay) fn sprite_firsts_unseen(fields: &mut [Observation]) {
+pub(crate) fn sprite_firsts_unseen(fields: &mut [Observation]) {
     let sprite_firsts = || {
         [VRAM_BYTES, DISPATCH_COLOURS]
             .into_iter()
@@ -192,7 +192,7 @@ fn recorded_setup(phase: u16, r: &FrameRecord) -> Result<Vec<u8>, Outcome> {
     Ok(bytes)
 }
 
-pub(in crate::replay) fn actual(
+pub(crate) fn actual(
     prod: &Production,
     out: &Output,
     entry: super::Entry,
@@ -321,7 +321,7 @@ fn requests(out: &Output, capacity: u16) -> Vec<u8> {
     req
 }
 
-pub(in crate::replay) fn expected(
+pub(crate) fn expected(
     prior: &FrameRecord,
     current: &FrameRecord,
     entry: super::Entry,

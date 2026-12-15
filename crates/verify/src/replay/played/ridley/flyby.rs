@@ -8,10 +8,10 @@ use actors::ceres::{GetawayEffects, GetawayView, RidleyPhase};
 use data::assets::ridley_flyby::Flyby;
 use oracle_record::FrameRecord;
 
-pub(in crate::replay::played) use self::native::expected;
+pub(crate) use self::native::expected;
 
 #[derive(Clone)]
-pub(in crate::replay::played) struct Drawing {
+pub(crate) struct Drawing {
     pub(crate) art: Flyby,
     plane: Plane,
     vram: Vec<u16>,

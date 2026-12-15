@@ -7,7 +7,7 @@ use crate::replay::index::PlayedWindow;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 
 const DOOR_CURSOR: &str = "ridley.ordinary.door-cursor";
-pub(super) const PREPARED: &str = "ridley.ordinary.prepared-oam";
+pub(crate) const PREPARED: &str = "ridley.ordinary.prepared-oam";
 const PHYSICAL: &str = "ridley.ordinary.physical-oam";
 const SHADOW: Range<usize> = 0x0370..0x0590;
 const LOW_BYTES: usize = 512;
@@ -27,7 +27,7 @@ fn packed(oam: &Oam) -> Vec<u8> {
         .collect()
 }
 
-pub(super) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
+pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
     let bad = || data_failure(Some(seed.index), "ordinary fight prepared OAM seed");
     let image = seed.wram.get(SHADOW).ok_or_else(bad)?;
     let (low, high) = image.split_at_checked(LOW_BYTES).ok_or_else(bad)?;
@@ -49,7 +49,7 @@ pub(super) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
     Ok(())
 }
 
-pub(super) fn append_observations(
+pub(crate) fn append_observations(
     record: &FrameRecord,
     expected_cursor: u8,
     video: &Video,
@@ -102,7 +102,7 @@ fn restored<'a>(run: &super::Run<'a>, cut: u64) -> Result<super::Run<'a>, Outcom
     Ok(restored)
 }
 
-pub(super) fn run(
+pub(crate) fn run(
     mut room: crate::replay::played::indexed::AdmittedRoom<'_, '_>,
     case: &crate::replay::index::Case,
     result: &mut crate::replay::runner::Receipt,

@@ -18,7 +18,7 @@ const LOCKED: u16 = 0x20;
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0F;
 
-pub(super) fn handoff(
+pub(crate) fn handoff(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<Option<ModeKind>, Outcome> {
@@ -77,7 +77,7 @@ fn arrival(wram: &[u8]) -> Result<ArrivalState, Outcome> {
     })
 }
 
-pub(super) fn seed(wram: &[u8]) -> Result<played::arrival::State, Outcome> {
+pub(crate) fn seed(wram: &[u8]) -> Result<played::arrival::State, Outcome> {
     let arrival = arrival(wram)?;
     Ok(played::arrival::State {
         preparation: if arrival.stage == ArrivalStage::Preparing {
@@ -89,7 +89,7 @@ pub(super) fn seed(wram: &[u8]) -> Result<played::arrival::State, Outcome> {
     })
 }
 
-pub(super) fn start(
+pub(crate) fn start(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<played::arrival::Readiness, Outcome> {
@@ -176,7 +176,7 @@ fn room_effects_initialized(record: &FrameRecord) -> bool {
         && return_address(7, 0xa0d4)
 }
 
-pub(super) fn enemy_tiles_written(
+pub(crate) fn enemy_tiles_written(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<Option<usize>, Outcome> {
@@ -220,15 +220,15 @@ fn final_music_wait(record: &FrameRecord) -> bool {
         && record.wram.get(address..address.saturating_add(2)) == Some(&MUSIC_CALLER.to_le_bytes())
 }
 
-pub(super) fn expected(wram: &[u8], counted: bool) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(wram: &[u8], counted: bool) -> Result<Vec<Observation>, Outcome> {
     Ok(observations(arrival(wram)?, counted))
 }
 
-pub(super) fn actual(state: played::arrival::State) -> Vec<Observation> {
+pub(crate) fn actual(state: played::arrival::State) -> Vec<Observation> {
     observations(state.arrival, counted(state))
 }
 
-pub(super) fn counted(state: played::arrival::State) -> bool {
+pub(crate) fn counted(state: played::arrival::State) -> bool {
     !state.preparing()
 }
 
