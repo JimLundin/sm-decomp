@@ -124,6 +124,16 @@ class AdmittedRow:
     tags: Sequence[DomainTag] = ()
 
 
+class MovieRow(TypedDict, extra_items=TomlValue):
+    id: Named
+    category: Named
+    frames: Annotated[int, Field(gt=0)]
+
+
+class MovieManifest(TypedDict, extra_items=TomlValue):
+    movies: Sequence[MovieRow]
+
+
 class MovieProgress(TypedDict, extra_items=TomlValue):
     run: Sequence[RunRow]
     stretch: Sequence[StretchRow]

@@ -357,7 +357,11 @@ def held_alone(
 
 
 def frontier_markdown(
-    progress: Progress, *, admitted: Sequence[Admitted]
+    progress: Progress,
+    *,
+    admitted: Sequence[Admitted],
+    movie_frames: int,
+    category: str,
 ) -> str:
     borrowed = FrozenList(
         entry for entry in admitted if entry.kind == "borrowed"
@@ -368,7 +372,10 @@ def frontier_markdown(
         f"### {progress.name}\n\n"
         f"- **{held:,} of {total:,}** cuts held from power-on\n"
         f"- **{alone:,} of {total:,}** cuts held from power-on with nothing "
-        "borrowed\n\n"
+        "borrowed\n"
+        f"- **{progress.consecutive_frames:,} of {movie_frames:,}** consecutive frames "
+        f"from power-on in the full {category} movie "
+        f"({percent(progress.consecutive_frames, total=movie_frames)})\n\n"
     )
     stop = _stop_text(progress.stop, total=total, held=held)
     if not borrowed:
