@@ -31,11 +31,29 @@ impl BodyDraws {
     }
 }
 
-pub(super) fn draw_facts(inputs: &Inputs) -> (Parity, TimedSpecialColour) {
-    (
-        inputs.parity,
-        inputs.activities[player::appearance::Activity::SpecialColourTime].into(),
-    )
+pub(super) struct DrawFrame {
+    pub camera: Position,
+    pub parity: Parity,
+    pub timed_special_colour: TimedSpecialColour,
+}
+
+impl DrawFrame {
+    pub(super) fn new(camera: Position, inputs: &Inputs) -> Self {
+        Self {
+            camera,
+            parity: inputs.parity,
+            timed_special_colour: inputs.activities
+                [player::appearance::Activity::SpecialColourTime]
+                .into(),
+        }
+    }
+}
+
+pub(super) struct OrdinaryBodyFrame<'a> {
+    pub her: &'a PlayerReport,
+    pub health: PlayedFrame,
+    pub shaft_picture: ShaftPictureOpportunity,
+    pub draw: Option<DrawFrame>,
 }
 
 impl State {
@@ -58,34 +76,36 @@ impl State {
 
     pub(super) fn ordinary_fight_body(
         &self,
-        (her, health): (&PlayerReport, PlayedFrame),
-        (camera, shaft_picture, draw_at): (
-            Position,
-            ShaftPictureOpportunity,
-            Option<(Parity, TimedSpecialColour)>,
-        ),
+        frame: OrdinaryBodyFrame<'_>,
         content: &Content,
     ) -> Result<Option<BodyDraws>, Fault> {
         let fight = self.station.stage == Stage::Calm && self.station.ridley.is_some();
-        let shaft = shaft_draws_ordinary_body(shaft_picture);
+        let shaft = shaft_draws_ordinary_body(frame.shaft_picture);
         if !fight && !shaft {
             return Ok(None);
         }
-        let (Some(_), Some((parity, timed_special_colour))) =
-            (content.samus_body_art.as_ref(), draw_at)
+        let (
+            Some(_),
+            Some(DrawFrame {
+                camera,
+                parity,
+                timed_special_colour,
+            }),
+        ) = (content.samus_body_art.as_ref(), frame.draw)
         else {
             return Ok(None);
         };
         let chance = OrdinaryBodyDraw {
-            protection_while_drawn: health.protection_drawn,
-            push_time: her.push_at_draw,
+            protection_while_drawn: frame.health.protection_drawn,
+            push_time: frame.her.push_at_draw,
             timed_special_colour,
             finished_frame_parity: parity,
         };
         if !chance.body_drawn() {
             return Ok(Some(BodyDraws::default()));
         }
-        let draws = her
+        let draws = frame
+            .her
             .body_drawing(camera, self.rotating_view())
             .picture(&body_content(content))
             .map_err(|missing| Fault::SamusBody(missing.0.figure))?;
@@ -95,7 +115,11 @@ impl State {
     pub(super) fn passage_shaft_body(
         &self,
         samus: player::movement::Samus,
-        (camera, (parity, timed_special_colour)): (Position, (Parity, TimedSpecialColour)),
+        DrawFrame {
+            camera,
+            parity,
+            timed_special_colour,
+        }: DrawFrame,
         content: &Content,
     ) -> Result<(Option<BodyDraws>, Option<BodyDraws>), Fault> {
         if content.samus_body_art.is_none() {
