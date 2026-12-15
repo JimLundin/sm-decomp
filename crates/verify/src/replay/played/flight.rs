@@ -202,8 +202,14 @@ pub(super) fn play(
         carry,
         video: None,
     };
-    let (held, stop) =
-        next.through(rows, rom, seed.clone(), start.saturating_add(1)..=end, None)?;
+    let (held, stop) = through(
+        next,
+        rows,
+        rom,
+        seed.clone(),
+        start.saturating_add(1)..=end,
+        None,
+    )?;
     Ok(report(held, stop))
 }
 
@@ -254,92 +260,86 @@ pub(super) struct Continuation {
     pub(super) video: Option<Box<Video>>,
 }
 
-impl Continuation {
-    pub(super) fn through(
-        self,
-        rows: &mut Rows<'_>,
-        rom: &Path,
-        mut previous: FrameRecord,
-        cuts: core::ops::RangeInclusive<u64>,
-        mut cartridge: Option<super::power_on::LiveCartridge>,
-    ) -> Result<(u64, Stop), Outcome> {
-        let image = crate::replay::cartridge::open(rom)?;
-        let assets = crate::replay::cartridge::from_rom(&image)?;
-        let scene = assets.scenes.flight;
-        let Self {
-            journey,
-            mut controller,
-            carry,
-            video,
-        } = self;
-        let mut run = Run {
-            journey,
-            report: None,
-            scene,
-            label_steps: 0,
-            video: video.unwrap_or_else(|| RoomVideo::default().video),
-            image,
-        };
-        let mut held: u64 = 0;
-        let mut began = previous.clone();
-        let end = *cuts.end();
-        for cut in cuts {
-            let current = rows.record(cut)?;
-            if current.video_frame != previous.video_frame.wrapping_add(1) {
-                return Err(data_failure(Some(cut), "played rows join"));
-            }
-            let in_flight = matches!(run.journey.stage, flight::Stage::Flight(_));
-            let compared = run
-                .step(&began, &previous, &current, cut)
-                .and_then(|()| {
-                    let expected = crate::replay::health_tail::decode(&current.wram, Some(cut))?;
-                    crate::replay::compared(
-                        cut,
-                        &super::health::parts(&expected),
-                        &super::health::parts(&carry.health),
-                    )
-                })
-                .and_then(|()| {
-                    let entered =
-                        in_flight && matches!(run.journey.stage, flight::Stage::Arrival(_));
-                    if entered {
-                        use super::play_time::{observation, read};
-                        crate::replay::compared(
-                            cut,
-                            &[observation(read(&current.wram)?)],
-                            &[observation(carry.play_time)],
-                        )?;
-                        #[cfg(test)]
-                        rows.clock_cuts.push(cut);
-                    }
-                    cartridge.as_mut().map_or(Ok(()), |cartridge| {
-                        cartridge.observe(&current, cut, save_frame(in_flight, entered))?;
-                        super::power_on::compare_oam_dma(run.video.dma[0], &current, cut)
-                    })
-                });
-            if let Err(outcome) = compared {
-                return Ok((held, Stop::At(super::at(cut, outcome))));
-            }
-            controller = controller.read(current.pad.0, super::polled(&current));
-            if let flight::Stage::Arrival(brightness) = run.journey.stage {
-                let entry = ArrivalEntry {
-                    brightness,
-                    frame: run.journey.frame,
-                    controller,
-                    carry,
-                };
-                let (more, stop) =
-                    new_game(&entry, rows, rom, current, cut..=end, &run.video, cartridge)?;
-                return Ok((held.saturating_add(more), stop));
-            }
-            held = held.saturating_add(1);
-            if super::finished(&current) {
-                began = current.clone();
-            }
-            previous = current;
+pub(super) fn through(
+    continuation: Continuation,
+    rows: &mut Rows<'_>,
+    rom: &Path,
+    mut previous: FrameRecord,
+    cuts: core::ops::RangeInclusive<u64>,
+    mut cartridge: Option<super::power_on::LiveCartridge>,
+) -> Result<(u64, Stop), Outcome> {
+    let image = crate::replay::cartridge::open(rom)?;
+    let assets = crate::replay::cartridge::from_rom(&image)?;
+    let scene = assets.scenes.flight;
+    let Continuation {
+        journey,
+        mut controller,
+        carry,
+        video,
+    } = continuation;
+    let mut run = Run {
+        journey,
+        report: None,
+        scene,
+        label_steps: 0,
+        video: video.unwrap_or_else(|| RoomVideo::default().video),
+        image,
+    };
+    let mut held: u64 = 0;
+    let mut began = previous.clone();
+    let end = *cuts.end();
+    for cut in cuts {
+        let current = rows.record(cut)?;
+        if current.video_frame != previous.video_frame.wrapping_add(1) {
+            return Err(data_failure(Some(cut), "played rows join"));
         }
-        Ok((held, Stop::End))
+        let in_flight = matches!(run.journey.stage, flight::Stage::Flight(_));
+        let compared = run.step(&began, &previous, &current, cut).and_then(|()| {
+            let expected = crate::replay::health_tail::decode(&current.wram, Some(cut))?;
+            crate::replay::compared(
+                cut,
+                &super::health::parts(&expected),
+                &super::health::parts(&carry.health),
+            )?;
+            let entered = in_flight && matches!(run.journey.stage, flight::Stage::Arrival(_));
+            if entered {
+                use super::play_time::{observation, read};
+                crate::replay::compared(
+                    cut,
+                    &[observation(read(&current.wram)?)],
+                    &[observation(carry.play_time)],
+                )?;
+                #[cfg(test)]
+                rows.clock_cuts.push(cut);
+            }
+            let Some(cartridge) = &mut cartridge else {
+                return Ok(());
+            };
+            cartridge.observe(&current, cut, save_frame(in_flight, entered))?;
+            super::power_on::compare_oam_dma(run.video.dma[0], &current, cut)
+        });
+        if let Err(outcome) = compared {
+            return Ok((held, Stop::At(super::at(cut, outcome))));
+        }
+        controller = controller.read(current.pad.0, super::polled(&current));
+        if let flight::Stage::Arrival(brightness) = run.journey.stage {
+            let entry = ArrivalEntry {
+                brightness,
+                frame: run.journey.frame,
+                controller,
+                carry,
+            };
+            let (more, stop) =
+                new_game(&entry, rows, rom, current, cut..=end, &run.video, cartridge)?;
+            return Ok((held.saturating_add(more), stop));
+        }
+        held = held.saturating_add(1);
+        if super::finished(&current) {
+            began = current.clone();
+        }
+        previous = current;
     }
+    Ok((held, Stop::End))
 }
 
 fn new_game(
@@ -434,17 +434,10 @@ impl Run {
             }
             flight::Stage::Arrival(_) => true,
         };
-        if !oam_settled && report.is_some() && super::finished(current) {
-            self.drawn_lanes_compared(current, cut)?;
-        }
         if oam_settled {
-            let physical = crate::replay::landing_site::oam(current).map_err(at)?;
-            if self.video.memory.oam != physical {
-                return Err(Outcome::Difference {
-                    cut,
-                    field: "flight.physical-oam".into(),
-                });
-            }
+            self.physical_oam_compared(current, cut)?;
+        } else if report.is_some() && super::finished(current) {
+            self.drawn_lanes_compared(current, cut)?;
         }
         let previous_function = word(&previous.wram, source::CINEMATIC_ACTIVE).map_err(at)?;
         let recorded_flight = word(&current.wram, source::GAME_STATE).map_err(at)? == FLIGHT
@@ -474,20 +467,33 @@ impl Run {
         flight_compared(&expected, &actual, cut)
     }
 
+    fn physical_oam_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        let physical =
+            crate::replay::landing_site::oam(current).map_err(|outcome| super::at(cut, outcome))?;
+        if self.video.memory.oam == physical {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
+                cut,
+                field: "flight.physical-oam".into(),
+            })
+        }
+    }
+
     fn drawn_lanes_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         let at = |outcome| super::at(cut, outcome);
         let lanes = drawn_lanes(&current.wram, &self.image).map_err(at)?;
         let physical = crate::replay::landing_site::oam(current).map_err(at)?;
         let played = &self.video.memory.oam;
+        let high = |oam: &game::state::video::Oam, lane: usize| {
+            let shift = u32::try_from((lane % 4).wrapping_mul(2)).unwrap_or(0);
+            oam.high
+                .get(lane / 4)
+                .map(|byte| byte.checked_shr(shift).unwrap_or(0) & 0b11)
+        };
         let differs = (0..lanes).any(|lane| {
-            let high = |oam: &game::state::video::Oam| {
-                oam.high.get(lane / 4).map(|byte| {
-                    byte.checked_shr(u32::try_from((lane % 4).wrapping_mul(2)).unwrap_or(0))
-                        .unwrap_or(0)
-                        & 0b11
-                })
-            };
-            physical.low.get(lane) != played.low.get(lane) || high(&physical) != high(played)
+            physical.low.get(lane) != played.low.get(lane)
+                || high(&physical, lane) != high(played, lane)
         });
         if differs || lanes > played.low.len() {
             return Err(Outcome::Difference {
@@ -505,33 +511,28 @@ impl Run {
         previous: &FrameRecord,
         current: &FrameRecord,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-        let typed = report.as_ref().and_then(|report| report.typed);
-        let music = played_music(
-            report
-                .as_ref()
-                .map_or(&[], |report| report.music.as_slice()),
-        );
-        if let Some(report) = report {
+        let (typed, music) = if let Some(report) = report {
+            let observations = (report.typed, played_music(&report.music));
             self.report = Some(report);
-        }
+            observations
+        } else {
+            (None, Vec::new())
+        };
         if step_begun(previous, current)? {
             self.label_steps = self.label_steps.saturating_add(1);
         }
         let recorded = recorded(previous, current, self.label_steps)?;
-        let (mut expected, mut actual) = self.report.as_ref().map_or_else(
-            || {
-                (
-                    recorded.brightness(),
-                    Fields::brightness_of(state).brightness(),
-                )
-            },
-            |report| {
-                (
-                    recorded.observations(),
-                    played(state, report, typed, &self.scene).observations(),
-                )
-            },
-        );
+        let (mut expected, mut actual) = if let Some(report) = &self.report {
+            (
+                recorded.observations(),
+                played(state, report, typed, &self.scene).observations(),
+            )
+        } else {
+            (
+                recorded.brightness(),
+                Fields::brightness_of(state).brightness(),
+            )
+        };
         if recorded.stage.is_some_and(|stage| stage != Stage::Starting) {
             displayed_plane::observe(
                 &mut expected,
@@ -669,13 +670,16 @@ impl Fields {
                 format!("flight.sprite.{kind}.placed"),
                 i64::from(sprite.is_some()),
             ));
-            if let Some(sprite) = sprite {
-                fields.push(quantity(format!("flight.sprite.{kind}.x"), sprite.x));
-                fields.push(quantity(format!("flight.sprite.{kind}.y"), sprite.y));
-                if let Some(speed) = sprite.speed {
-                    fields.push(quantity(format!("flight.sprite.{kind}.speed"), speed));
-                }
-            }
+            let Some(sprite) = sprite else {
+                continue;
+            };
+            fields.push(quantity(format!("flight.sprite.{kind}.x"), sprite.x));
+            fields.push(quantity(format!("flight.sprite.{kind}.y"), sprite.y));
+            fields.extend(
+                sprite
+                    .speed
+                    .map(|speed| quantity(format!("flight.sprite.{kind}.speed"), speed)),
+            );
         }
         if let Some((_, look)) = self.vortex {
             fields.push(quantity("flight.sprite.Vortex.look", look));
@@ -905,12 +909,7 @@ struct Sprites {
 }
 
 fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
-    let slot = |table: usize, slot: usize| -> Result<u16, Outcome> {
-        wram.get(table..)
-            .and_then(|words| words.as_chunks::<2>().0.get(slot))
-            .map(|bytes| u16::from_le_bytes(*bytes))
-            .ok_or_else(|| data_failure(None, "played flight sprites"))
-    };
+    let slot = |table, slot| slot_word(wram, table, slot);
     let sprite = |at: usize, speed: bool| -> Result<Option<Sprite>, Outcome> {
         if slot(SPRITE_LIST, at)? == 0 {
             return Ok(None);
@@ -941,11 +940,9 @@ fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
     let mut drifting: EnumMap<Drifter, Option<Sprite>> = EnumMap::default();
     let mut vortex = None;
     if turned {
-        for (kind, held) in &mut drifting {
-            if let Some(&(_, at)) = DRIFTING_SLOTS.iter().find(|(of, _)| *of == kind) {
-                used.push(at);
-                *held = sprite(at, false)?;
-            }
+        for (kind, at) in DRIFTING_SLOTS {
+            used.push(at);
+            drifting[kind] = sprite(at, false)?;
         }
         used.push(VORTEX_SLOT);
         if let Some(placed) = sprite(VORTEX_SLOT, false)? {
@@ -1036,14 +1033,22 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<(u32, u32,
             .ok_or_else(|| data_failure(None, "played flight label layer"))
     }
     let (before, after) = (layer(previous)?, layer(current)?);
+    let tiles = before
+        .iter()
+        .zip(after)
+        .zip(0_u32..)
+        .flat_map(|((old, new), row)| {
+            old.iter()
+                .zip(new)
+                .zip(0_u32..)
+                .map(move |((old, new), column)| (row, column, old, new))
+        });
     let mut letters = Vec::new();
-    for ((old, new), row) in before.iter().zip(after).zip(0_u32..) {
-        for ((old, &new), column) in old.iter().zip(new).zip(0_u32..) {
-            if *old != new
-                && let Some(letter) = import::flight::letter(new)
-            {
-                letters.push((row, column, letter));
-            }
+    for (row, column, old, &new) in tiles {
+        if *old != new
+            && let Some(letter) = import::flight::letter(new)
+        {
+            letters.push((row, column, letter));
         }
     }
     Ok(letters)

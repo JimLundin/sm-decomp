@@ -454,8 +454,14 @@ fn through(
                 carry,
             };
             let next = checkpoint.continue_flight(journey, cut)?;
-            let (more, stop) =
-                next.through(rows, rom, current, cut.saturating_add(1)..=end, None)?;
+            let (more, stop) = super::flight::through(
+                next,
+                rows,
+                rom,
+                current,
+                cut.saturating_add(1)..=end,
+                None,
+            )?;
             return Ok((held.saturating_add(1).saturating_add(more), stop));
         }
         held = held.saturating_add(1);
