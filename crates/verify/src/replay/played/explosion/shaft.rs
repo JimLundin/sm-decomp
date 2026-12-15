@@ -32,16 +32,11 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
     let rom = image.lorom();
     let format = Format(assets.save.clone());
     let figures = assets.looks.clock.clone();
-    let late = interrupted(record)?;
-    let mut blackout = blackout::seed::read(record, rom, &format, late)?;
+    let entry = blackout::Entry::from(interrupted(record)?);
+    let mut blackout = blackout::seed::read(record, rom, &format, entry)?;
     let hud = blackout::hud::admit(record, &assets.screens, &mut blackout)?;
-    let standing = blackout::standing::admit_art(
-        record,
-        &mut blackout,
-        rom,
-        assets.standing_samus.clone(),
-        late,
-    )?;
+    blackout::standing::prepare_art(record, &mut blackout, rom, entry)?;
+    let standing = assets.standing_samus.clone();
     blackout.video.dma = record.ppu.dma.map(crate::replay::landing_site::channel);
     blackout.video.batch.fixed_colour =
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
@@ -157,8 +152,9 @@ pub(super) fn check(
             });
         }
     }
-    let mut expected = blackout::observe::expected(previous, current, true)?.fields;
-    let mut actual = blackout::actual(production, output, true)?;
+    let mut expected =
+        blackout::observe::expected(previous, current, blackout::Entry::Suspended)?.fields;
+    let mut actual = blackout::actual(production, output, blackout::Entry::Suspended)?;
     blackout::observe::sprite_firsts_unseen(&mut expected);
     blackout::observe::sprite_firsts_unseen(&mut actual);
     compared(cut, &expected, &actual)?;

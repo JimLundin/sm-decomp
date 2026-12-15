@@ -46,7 +46,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     );
     let cut = blackout::Cut {
         standing: Some(standing),
-        ..work(&prior, &current, false)?
+        ..work(&prior, &current, super::Elevator::Continuing)?
     };
     let ProductionOutputs::Blackout(output) = production
         .advance(AdvanceInput::Blackout(cut))
@@ -74,10 +74,9 @@ fn first_owners(
     let assets = crate::replay::cartridge::from_rom(image)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let rom = image.lorom();
-    let mut state = seed::read(prior, rom, &format, false)?;
+    let mut state = seed::read(prior, rom, &format, super::Entry::Ordinary)?;
     let hud = carried_hud(prior, &assets.screens, &mut state)?;
-    let standing =
-        standing::admit_art(prior, &mut state, rom, assets.standing_samus.clone(), false)?;
+    let standing = assets.standing_samus.clone();
     Ok((
         state,
         blackout::Content {

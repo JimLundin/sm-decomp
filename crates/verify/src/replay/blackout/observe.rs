@@ -132,23 +132,28 @@ const SET_BYTES: usize = render::ROW_COLOURS * COLOUR_BYTES;
 const SPRITE_SETS: usize = 8;
 
 pub(in crate::replay) fn sprite_firsts_unseen(fields: &mut [Observation]) {
+    let sprite_firsts = || {
+        [VRAM_BYTES, DISPATCH_COLOURS]
+            .into_iter()
+            .flat_map(|colours| {
+                (colours.saturating_add(SPRITE_SETS_AT)..)
+                    .step_by(SET_BYTES)
+                    .take(SPRITE_SETS)
+            })
+    };
     for observed in fields
         .iter_mut()
         .filter(|observed| observed.field == super::MEMORY)
     {
-        for colours in [VRAM_BYTES, DISPATCH_COLOURS] {
-            let firsts = (colours.saturating_add(SPRITE_SETS_AT)..)
-                .step_by(SET_BYTES)
-                .take(SPRITE_SETS);
-            for first in firsts {
-                if let Some(colour) = observed
-                    .bytes
-                    .get_mut(first..first.saturating_add(COLOUR_BYTES))
-                {
-                    colour.fill(0);
-                }
-            }
+        for first in sprite_firsts() {
+            clear_colour(&mut observed.bytes, first);
         }
+    }
+}
+
+fn clear_colour(bytes: &mut [u8], first: usize) {
+    if let Some(colour) = bytes.get_mut(first..first.saturating_add(COLOUR_BYTES)) {
+        colour.fill(0);
     }
 }
 
@@ -188,7 +193,7 @@ fn recorded_setup(phase: u16, r: &FrameRecord) -> Result<Vec<u8>, Outcome> {
 pub(in crate::replay) fn actual(
     prod: &Production,
     out: &Output,
-    late: bool,
+    entry: super::Entry,
 ) -> Result<Vec<Observation>, Outcome> {
     let state = prod
         .blackout()
@@ -253,7 +258,7 @@ pub(in crate::replay) fn actual(
         ),
         field("requests", requests(out, capacity)),
     ];
-    if late {
+    if entry == super::Entry::Suspended {
         let mut bytes = memory(
             &state.video.memory.vram,
             state.video.memory.cgram.iter().map(|c| c.0),
@@ -317,7 +322,7 @@ fn requests(out: &Output, capacity: u16) -> Vec<u8> {
 pub(in crate::replay) fn expected(
     prior: &FrameRecord,
     current: &FrameRecord,
-    late: bool,
+    entry: super::Entry,
 ) -> Result<ExpectedCut, Outcome> {
     let last = &prior.wram;
     let now = &current.wram;
@@ -399,7 +404,7 @@ pub(in crate::replay) fn expected(
         field("battery", boundary.sram.to_vec()),
         field("requests", req),
     ];
-    if late {
+    if entry == super::Entry::Suspended {
         let mut bytes = memory(
             &boundary.vram,
             boundary.cgram.iter().copied(),

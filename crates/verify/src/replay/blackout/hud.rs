@@ -34,11 +34,15 @@ pub(in crate::replay) fn admit(
     })
 }
 
+struct Transfers {
+    pending: Vec<u8>,
+    serviced: Vec<u8>,
+}
+
 fn fields(
     mut observed: Vec<Observation>,
     count: u8,
-    queue: Vec<u8>,
-    serviced: Vec<u8>,
+    transfers: Transfers,
     vram: &[u16],
 ) -> Result<Vec<Observation>, Outcome> {
     let published = vram
@@ -48,11 +52,11 @@ fn fields(
         Observation::quantity("hud.frame-count", i64::from(count)),
         Observation {
             field: "hud.pending-transfer".to_owned(),
-            bytes: queue,
+            bytes: transfers.pending,
         },
         Observation {
             field: "hud.publication".to_owned(),
-            bytes: serviced,
+            bytes: transfers.serviced,
         },
         Observation {
             field: "hud.published-grid".to_owned(),
@@ -72,12 +76,7 @@ pub(in crate::replay) fn expected(
     let pending = native_queue(record)?;
     let serviced = if matches!(record.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {
         let expected_dma = [1, 0x18, 0xc8, 0xc6, 0x7e, 0, 0];
-        if !record
-            .ppu
-            .dma
-            .get(1)
-            .is_some_and(|channel| channel.starts_with(&expected_dma))
-        {
+        if !matches!(record.ppu.dma.get(1), Some(channel) if channel.starts_with(&expected_dma)) {
             return Err(data_failure(Some(record.index), "native HUD DMA receipt"));
         }
         let prepared = native_queue(prior)?;
@@ -92,8 +91,7 @@ pub(in crate::replay) fn expected(
     fields(
         hud::native_fields(&record.wram)?,
         hud::frame_count(&record.wram)?.0,
-        pending,
-        serviced,
+        Transfers { pending, serviced },
         &record.vram,
     )
 }
@@ -137,8 +135,10 @@ pub(in crate::replay) fn actual(
     fields(
         hud::state_fields(&hud.model)?,
         state.owners.scene.status_bar_frames.0,
-        queue_bytes(&state.video.batch.vram)?,
-        queue_bytes(serviced)?,
+        Transfers {
+            pending: queue_bytes(&state.video.batch.vram)?,
+            serviced: queue_bytes(serviced)?,
+        },
         &state.video.memory.vram,
     )
 }

@@ -27,6 +27,28 @@ pub(super) const NAMES: [&str; 6] = [
     MEMORY,
 ];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::replay) enum Entry {
+    Ordinary,
+    Suspended,
+}
+
+impl From<bool> for Entry {
+    fn from(suspended: bool) -> Self {
+        if suspended {
+            Self::Suspended
+        } else {
+            Self::Ordinary
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::replay) enum Elevator {
+    Reached,
+    Continuing,
+}
+
 fn standing_body(case: &Case) -> bool {
     case.rules.iter().any(|rule| rule == standing::RULE)
 }
@@ -83,24 +105,22 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let body = standing_body(case);
     let origin = origin(case, &previous)?;
     origin.check(case, frame)?;
-    let late = matches!(origin, Origin::Suspended | Origin::SuspendedStanding);
-    let mut state = seed::read(&previous, rom.lorom(), &format, late)?;
-    let locked_look = if body && !late {
+    let entry = Entry::from(matches!(
+        origin,
+        Origin::Suspended | Origin::SuspendedStanding
+    ));
+    let mut state = seed::read(&previous, rom.lorom(), &format, entry)?;
+    let locked_look = if body && entry == Entry::Ordinary {
         Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
     } else {
         None
     };
-    let art = body
-        .then(|| {
-            standing::admit_art(
-                &previous,
-                &mut state,
-                rom.lorom(),
-                assets.standing_samus.clone(),
-                late,
-            )
-        })
-        .transpose()?;
+    let art = if body {
+        standing::prepare_art(&previous, &mut state, rom.lorom(), entry)?;
+        Some(assets.standing_samus)
+    } else {
+        None
+    };
     let content = ProductionContent::Blackout(Box::new(blackout::Content {
         figures,
         format,
@@ -130,7 +150,11 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         let mut input = work(
             &previous,
             &current,
-            origin == Origin::Reach && cut == frame.saturating_add(1),
+            if origin == Origin::Reach && cut == frame.saturating_add(1) {
+                Elevator::Reached
+            } else {
+                Elevator::Continuing
+            },
         )?;
         if matches!(input.work, blackout::Work::Fresh { .. })
             && let Some(look) = &locked_look
@@ -141,7 +165,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         expected.push(if body {
             standing::expected(&current, rom.lorom())?
         } else {
-            observe::expected(&previous, &current, late)?
+            observe::expected(&previous, &current, entry)?
         });
         previous = current;
     }
@@ -156,7 +180,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         actual: if body {
             ActualReader::StandingBody
         } else {
-            ActualReader::Blackout(late)
+            ActualReader::Blackout(entry)
         },
     })
 }
@@ -180,7 +204,7 @@ pub(super) fn final_room_overrun(
 pub(super) fn work(
     previous: &oracle_record::FrameRecord,
     current: &oracle_record::FrameRecord,
-    reached: bool,
+    elevator: Elevator,
 ) -> Result<blackout::Cut, Outcome> {
     let Cut::NmiReturn(nmi) = current.cut else {
         return Err(data_failure(Some(current.index), "blackout NMI"));
@@ -189,7 +213,9 @@ pub(super) fn work(
         Cut::NmiReturn(prior) => match prior.interrupted_pc {
             FINAL_ROOM_WAIT => blackout::Work::VerticalEnded,
             0x0081_8066 if nmi.kind == NmiKind::Requested => blackout::Work::SaveCompleted,
-            _ if prior.kind == NmiKind::Requested => blackout::Work::Fresh { reached },
+            _ if prior.kind == NmiKind::Requested => blackout::Work::Fresh {
+                reached: matches!(elevator, Elevator::Reached),
+            },
             _ => blackout::Work::Interrupted,
         },
         Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => blackout::Work::Interrupted,

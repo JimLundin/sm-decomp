@@ -4,7 +4,6 @@ use data::dma::GraphicsRef;
 use data::pose::PoseId;
 use game::production::Production;
 use game::production::blackout::{Output, StandingFrame};
-use game::samus_appearance_bridge::elevator::Art;
 use game::state::video::{RomWords, StandingStrips};
 use import::rom::{Lorom, RomAddress};
 use import::samus::clips::{Clips, figure_of};
@@ -84,17 +83,16 @@ impl LockedLook {
     }
 }
 
-pub(in crate::replay) fn admit_art(
+pub(in crate::replay) fn prepare_art(
     record: &FrameRecord,
     state: &mut game::production::blackout::State,
     rom: Lorom<'_>,
-    art: Art,
-    pending_publication: bool,
-) -> Result<Art, Outcome> {
-    if pending_publication {
+    entry: super::Entry,
+) -> Result<(), Outcome> {
+    if entry == super::Entry::Suspended {
         state.video.batch.standing_strips = pending(record, rom)?;
     }
-    Ok(art)
+    Ok(())
 }
 
 fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<StandingStrips, Outcome> {
@@ -131,15 +129,17 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<StandingStrips, Outco
         };
         Ok((
             Some(strip(source, first)),
-            (second != 0).then(|| {
-                strip(
+            if second == 0 {
+                None
+            } else {
+                Some(strip(
                     GraphicsRef {
                         offset: source.offset.wrapping_add(first),
                         ..source
                     },
                     second,
-                )
-            }),
+                ))
+            },
         ))
     };
     let (upper_first, upper_second) = half(0x71d, 0x71f)?;
@@ -161,11 +161,13 @@ fn strip_bytes(strips: StandingStrips) -> Vec<u8> {
     ]
     .into_iter()
     .flat_map(|strip| {
-        strip.map_or([0; 6], |strip| {
-            let [lo, hi] = strip.from.offset.to_le_bytes();
-            let [words_lo, words_hi] = strip.words.to_le_bytes();
-            [1, strip.from.bank, lo, hi, words_lo, words_hi]
-        })
+        strip
+            .map(|strip| {
+                let [lo, hi] = strip.from.offset.to_le_bytes();
+                let [words_lo, words_hi] = strip.words.to_le_bytes();
+                [1, strip.from.bank, lo, hi, words_lo, words_hi]
+            })
+            .unwrap_or_default()
     })
     .collect()
 }
@@ -188,11 +190,15 @@ pub(in crate::replay) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) 
         .collect()
 }
 
+#[derive(Clone, Copy)]
+struct StandingVideo<'a> {
+    oam: &'a [u8],
+    strips: StandingStrips,
+}
+
 fn observe(
-    prepared: &[u8],
-    published: &[u8],
-    pending: StandingStrips,
-    serviced: StandingStrips,
+    pending: StandingVideo<'_>,
+    published: StandingVideo<'_>,
     vram: &[u16],
 ) -> Result<Vec<Observation>, Outcome> {
     let bad = || data_failure(None, "standing body video");
@@ -203,14 +209,14 @@ fn observe(
     let mut observations = vec![
         field(
             "pending-oam",
-            packed_oam(prepared, OAM_START..OAM_END).ok_or_else(bad)?,
+            packed_oam(pending.oam, OAM_START..OAM_END).ok_or_else(bad)?,
         ),
-        field("pending-strips", strip_bytes(pending)),
+        field("pending-strips", strip_bytes(pending.strips)),
         field(
             "published-oam",
-            packed_oam(published, OAM_START..OAM_END).ok_or_else(bad)?,
+            packed_oam(published.oam, OAM_START..OAM_END).ok_or_else(bad)?,
         ),
-        field("publication", strip_bytes(serviced)),
+        field("publication", strip_bytes(published.strips)),
     ];
     for (name, start) in [
         ("upper-first", 0x6000_usize),
@@ -235,10 +241,14 @@ pub(in crate::replay) fn actual(
         .blackout()
         .ok_or_else(|| data_failure(None, "standing body continuation"))?;
     observe(
-        &super::observe::oam_bytes(&state.video.batch.oam),
-        &super::observe::oam_bytes(&state.video.memory.oam),
-        state.video.batch.standing_strips,
-        out.standing_publication,
+        StandingVideo {
+            oam: &super::observe::oam_bytes(&state.video.batch.oam),
+            strips: state.video.batch.standing_strips,
+        },
+        StandingVideo {
+            oam: &super::observe::oam_bytes(&state.video.memory.oam),
+            strips: out.standing_publication,
+        },
         &state.video.memory.vram,
     )
 }
@@ -251,12 +261,16 @@ pub(super) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedC
         StandingStrips::default()
     };
     let fields = observe(
-        crate::source::OAM
-            .read(&record.wram)
-            .map_err(|_| data_failure(Some(record.index), "standing body OAM buffer"))?,
-        &record.oam,
-        pending,
-        serviced,
+        StandingVideo {
+            oam: crate::source::OAM
+                .read(&record.wram)
+                .map_err(|_| data_failure(Some(record.index), "standing body OAM buffer"))?,
+            strips: pending,
+        },
+        StandingVideo {
+            oam: &record.oam,
+            strips: serviced,
+        },
         &record.vram,
     )?;
     Ok(ExpectedCut {
@@ -287,13 +301,7 @@ pub(in crate::replay) fn compare_live(
         ("pending", shadow, batch.as_slice()),
         ("published", &record.oam[..], live.as_slice()),
     ] {
-        for (draw, slots) in [("timer", 0..OAM_START), ("standing", OAM_START..OAM_END)] {
-            if packed_oam(expected, slots.clone()).ok_or_else(bad)?
-                != packed_oam(actual, slots).ok_or_else(bad)?
-            {
-                return Err(different(&format!("live-shaft.{draw}-{stage}-oam")));
-            }
-        }
+        compare_oam(expected, actual, stage, cut)?;
     }
     if super::word(&record.wram, 0x0590)? != video.batch.sprites.0.saturating_mul(4) {
         return Err(different("live-shaft.oam-cursor"));
@@ -308,17 +316,32 @@ pub(in crate::replay) fn compare_live(
         ("lower-first", 0x6080, strips.lower_first),
         ("lower-second", 0x6180, strips.lower_second),
     ] {
-        if let Some(strip) = strip {
-            let end = start.wrapping_add(usize::from(strip.words));
-            let range = start..end;
-            if video.memory.vram.get(range.clone()) != record.vram.get(range) {
-                return Err(different(&format!("live-shaft.standing-{name}")));
-            }
+        let Some(strip) = strip else { continue };
+        let end = start.wrapping_add(usize::from(strip.words));
+        let range = start..end;
+        if video.memory.vram.get(range.clone()) != record.vram.get(range) {
+            return Err(different(&format!("live-shaft.standing-{name}")));
         }
     }
     let hud_rows = 0x5820..0x5880;
     if video.memory.vram.get(hud_rows.clone()) != record.vram.get(hud_rows) {
         return Err(different("live-shaft.hud-tilemap"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+fn compare_oam(expected: &[u8], actual: &[u8], stage: &str, cut: u64) -> Result<(), Outcome> {
+    let bad = || data_failure(Some(cut), "live locked OAM");
+    for (draw, slots) in [("timer", 0..OAM_START), ("standing", OAM_START..OAM_END)] {
+        if packed_oam(expected, slots.clone()).ok_or_else(bad)?
+            != packed_oam(actual, slots).ok_or_else(bad)?
+        {
+            return Err(Outcome::Difference {
+                cut,
+                field: format!("live-shaft.{draw}-{stage}-oam"),
+            });
+        }
     }
     Ok(())
 }
