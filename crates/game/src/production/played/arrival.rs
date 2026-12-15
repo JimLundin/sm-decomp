@@ -4,7 +4,7 @@ use crate::production::scene_mode;
 use actors::ceres::PadAndCover;
 use rooms::doors::{Finishing, PassageWork};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
-use scenes::arrival::{LoadingNews, Start};
+use scenes::arrival::{ArrivalScene, LoadingNews, Start};
 use serde::{Deserialize, Serialize};
 use session::mode::ModeKind;
 
@@ -85,19 +85,10 @@ impl super::State {
         }
         let mut arrival = self.arrival.arrival;
         let report = if passing.work_done.is_ready() {
-            Some(scenes::arrival::step(
-                &mut arrival,
-                news,
-                &content.start,
-                content
-                    .loader
-                    .her
-                    .suits
-                    .worn(&self.progress.inventory.items_switched_on),
-                &self.palette.target,
-                &content.owner_sets,
-                rules.arrival,
-            ))
+            Some(
+                self.arrival_scene(content, rules)
+                    .step(&mut arrival, news, &self.palette.target),
+            )
         } else {
             None
         };
@@ -180,22 +171,27 @@ impl super::State {
             return Ok(None);
         }
         let mut arrival = self.arrival.arrival;
-        scenes::arrival::step(
+        let report = self.arrival_scene(content, rules).step(
             &mut arrival,
             types::Set::default(),
-            &content.start,
-            content
+            &self.palette.target,
+        );
+        let mode = scene_mode::arrival_mode(report.stage).map_err(|_| Fault::ArrivalHandoff)?;
+        self.arrival.arrival = arrival;
+        Ok(mode)
+    }
+
+    fn arrival_scene<'a>(&self, content: &'a Content, rules: &Rules) -> ArrivalScene<'a> {
+        ArrivalScene {
+            start: &content.start,
+            suit: content
                 .loader
                 .her
                 .suits
                 .worn(&self.progress.inventory.items_switched_on),
-            &self.palette.target,
-            &content.owner_sets,
-            rules.arrival,
-        );
-        let mode = scene_mode::arrival_mode(arrival.stage).map_err(|_| Fault::ArrivalHandoff)?;
-        self.arrival.arrival = arrival;
-        Ok(mode)
+            sets: &content.owner_sets,
+            rules: rules.arrival,
+        }
     }
 
     fn prepare_graphics(
