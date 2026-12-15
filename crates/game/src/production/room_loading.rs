@@ -1,6 +1,6 @@
 use crate::content::loader;
 use data::assets::world::{self, ItemLighting, World};
-use rooms::doors::{DoorCell, Unlisted};
+use rooms::doors::{DoorCell, ItemVisibility, Unlisted};
 use rooms::loader::{DoorwayPlan, LoaderContent, RoomVersion};
 use session::progress::Version;
 use types::DoorwayId;
@@ -36,9 +36,9 @@ pub fn door_cells(
     )
 }
 
-pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<bool, LoadFault> {
+pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<ItemVisibility, LoadFault> {
     let room = world.room(here).ok_or(LoadFault::NotInWorld(here))?;
-    Ok(room.item_lighting == ItemLighting::Dark)
+    Ok((room.item_lighting == ItemLighting::Dark).into())
 }
 
 fn entered(loader: &LoaderContent, through: DoorwayId) -> Result<&DoorwayPlan, LoadFault> {

@@ -76,7 +76,7 @@ fn held_clean_states_round_trip() {
             phase,
             door: rooms::doors::Door {
                 doorway: types::DoorwayId(2),
-                items_dark: true,
+                items_dark: rooms::doors::ItemVisibility::Dark,
             },
             arrival: Some(rooms::doors::Arrival {
                 way: types::Heading::Left,

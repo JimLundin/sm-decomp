@@ -6,7 +6,7 @@ fn passing(phase: Phase) -> Doors {
         phase,
         door: rooms::doors::Door {
             doorway: types::DoorwayId(0),
-            items_dark: false,
+            items_dark: rooms::doors::ItemVisibility::Visible,
         },
         arrival: None,
         slide_frames: 0,

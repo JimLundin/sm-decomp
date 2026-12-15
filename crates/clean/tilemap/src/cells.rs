@@ -59,6 +59,13 @@ impl RoomCells {
         self.cells.get_mut(count)
     }
 
+    pub fn iter_cells(&self) -> impl Iterator<Item = (Cell, &RoomCell)> {
+        self.cells
+            .iter()
+            .enumerate()
+            .filter_map(|(count, cell)| self.cell_at(count).map(|at| (at, cell)))
+    }
+
     pub(crate) fn count_of(&self, at: Cell) -> Option<usize> {
         let x = usize::from(at.x);
         let width = usize::from(self.width);

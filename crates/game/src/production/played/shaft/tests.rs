@@ -105,7 +105,7 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
             phase,
             door: rooms::doors::Door {
                 doorway: types::DoorwayId(0),
-                items_dark: false,
+                items_dark: rooms::doors::ItemVisibility::Visible,
             },
             arrival: None,
             slide_frames: 0,

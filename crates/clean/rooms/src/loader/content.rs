@@ -9,7 +9,7 @@ use session::progress::{Condition, Version};
 use tilemap::{PackedSlopes, Placement, RoomCells, RoomContent, ScreensAtStart, SlopeShapes};
 use types::{Area, Beam, Cell, DoorwayId, Item, Pair, Position, Set};
 
-use crate::doors::{DoorRule, RoomMusic};
+use crate::doors::{DoorRule, ItemVisibility, RoomMusic};
 use crate::intro_rooms::state::{CollisionGrid, RoomStart};
 use crate::loader::request::{RoomId, StartPlace};
 use crate::named_start::NamedStart;
@@ -43,7 +43,7 @@ pub struct NamedPlace {
 pub struct DoorwayPlan {
     pub room: RoomId,
     pub rule: DoorRule,
-    pub items_dark: bool,
+    pub items_dark: ItemVisibility,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -82,7 +82,7 @@ pub struct VersionPlan {
     pub species: Vec<SpeciesRow>,
     pub population: Vec<PopulationEntry>,
     pub setup: VersionSetup,
-    pub places_ceres_haze: bool,
+    pub haze: HazePlacement,
     pub music: RoomMusic,
 }
 
@@ -99,6 +99,19 @@ pub enum VersionSetup {
         version: ShaftVersion,
         door_top: Cell,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+pub enum HazePlacement {
+    None,
+    Ceres,
+}
+
+impl From<bool> for HazePlacement {
+    fn from(places_haze: bool) -> Self {
+        if places_haze { Self::Ceres } else { Self::None }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

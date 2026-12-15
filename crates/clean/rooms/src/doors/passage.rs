@@ -64,7 +64,33 @@ impl Passage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Door {
     pub doorway: DoorwayId,
-    pub items_dark: bool,
+    pub items_dark: ItemVisibility,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ItemVisibility {
+    Visible,
+    Dark,
+}
+
+impl ItemVisibility {
+    #[must_use]
+    pub const fn is_dark(self) -> bool {
+        matches!(self, Self::Dark)
+    }
+}
+
+impl From<bool> for ItemVisibility {
+    fn from(dark: bool) -> Self {
+        if dark { Self::Dark } else { Self::Visible }
+    }
+}
+
+impl From<ItemVisibility> for bool {
+    fn from(visibility: ItemVisibility) -> Self {
+        visibility.is_dark()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
