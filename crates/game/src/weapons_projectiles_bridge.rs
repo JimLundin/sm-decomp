@@ -1,10 +1,12 @@
+use crate::intent::SpriteDraw;
 use data::assets::projectile as asset;
-use data::assets::samus::map;
+use data::assets::samus::{SpriteSheet, map};
 use data::pose::PoseId;
+use data::spritemap::Spritemap;
 use enum_map::EnumMap;
 use player::pose::FiringDirection;
 use projectiles as beam;
-use std::collections::BTreeMap;
+use types::Pair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -75,15 +77,16 @@ pub fn appearance(id: u16) -> beam::TrailAppearanceId {
 impl PowerContent {
     pub fn new(assets: asset::Content) -> Result<Self, Fault> {
         let source = &assets.power;
-        let mut clips = BTreeMap::new();
-        let kinds = asset::FLIGHT_HEADINGS
+        let trail = |id| power_appearance(&source.trails, id);
+        let clips = asset::FLIGHT_HEADINGS
             .into_iter()
             .map(asset::ClipId::Flight)
-            .chain([asset::ClipId::Impact]);
-        for kind in kinds {
-            let clip = power_clip(source, kind)?;
-            clips.insert(clip_id(kind), clip);
-        }
+            .chain([asset::ClipId::Impact])
+            .map(|kind| {
+                let clip = projectile_clip(source.clip(kind), &source.sheet, trail)?;
+                Ok((clip_id(kind), clip))
+            })
+            .collect::<Result<_, Fault>>()?;
         let model = beam::PowerBeam {
             damage: beam::Damage::new(source.damage.points()).ok_or(Fault::Content)?,
             flying_clips: EnumMap::from_fn(|h| clip_id(asset::ClipId::Flight(firing_direction(h)))),
@@ -129,7 +132,7 @@ impl PowerContent {
             return Err(Fault::Content);
         }
         if let Some(picture) = &body.picture {
-            self.picture(picture)?;
+            sprite(&self.assets.power.sheet, picture)?;
         }
         if let Some(appearance) = &body.trail_appearance {
             self.trail(appearance)?;
@@ -137,15 +140,6 @@ impl PowerContent {
         Ok(flying)
     }
 
-    fn picture(&self, id: &beam::PictureId) -> Result<&data::spritemap::Spritemap, Fault> {
-        let index = id.0.parse::<usize>().map_err(|_| Fault::Picture)?;
-        self.assets
-            .power
-            .sheet
-            .sprites
-            .get(index)
-            .ok_or(Fault::Picture)
-    }
     fn trail(&self, id: &beam::TrailAppearanceId) -> Result<asset::TrailOffsets, Fault> {
         let index = id.0.parse::<usize>().map_err(|_| Fault::Trail)?;
         match self.assets.power.trails.get(index) {
@@ -154,21 +148,8 @@ impl PowerContent {
         }
     }
 
-    pub fn draw(
-        &self,
-        pictures: &[beam::PictureIntent],
-    ) -> Result<crate::intent::SpriteDraw, Fault> {
-        let mut draw = crate::intent::SpriteDraw::default();
-        for picture in pictures {
-            draw.place(
-                self.picture(&picture.picture)?,
-                types::Pair {
-                    x: i32::from(picture.screen.0.x.cast_signed()),
-                    y: i32::from(picture.screen.0.y.cast_signed()),
-                },
-            );
-        }
-        Ok(draw)
+    pub fn draw(&self, pictures: &[beam::PictureIntent]) -> Result<SpriteDraw, Fault> {
+        draw_pictures(&self.assets.power.sheet, pictures)
     }
 
     #[must_use]
@@ -201,16 +182,30 @@ impl PowerContent {
     }
 }
 
-fn power_clip(source: &asset::PowerBeam, kind: asset::ClipId) -> Result<beam::Clip, Fault> {
-    let clip = source.clip(kind);
+pub(crate) fn projectile_clip(
+    clip: &asset::Clip,
+    sheet: &SpriteSheet,
+    mut trail: impl FnMut(asset::TrailAppearanceId) -> Result<Option<beam::TrailAppearanceId>, Fault>,
+) -> Result<beam::Clip, Fault> {
     if clip.frames.is_empty() {
         return Err(Fault::Content);
     }
     let frames = clip
         .frames
         .iter()
-        .copied()
-        .map(|frame| power_frame(source, frame))
+        .map(|frame| {
+            sheet.sprite(frame.picture).ok_or(Fault::Picture)?;
+            let trail_appearance = trail(frame.trail_appearance)?;
+            Ok(beam::Frame {
+                hold: beam::FrameHold::new(frame.hold.updates()).ok_or(Fault::Content)?,
+                picture: picture(frame.picture.0),
+                radius: beam::Axes {
+                    x: beam::Radius(frame.radius.x),
+                    y: beam::Radius(frame.radius.y),
+                },
+                trail_appearance,
+            })
+        })
         .collect::<Result<Vec<_>, Fault>>()?;
     let ending = match clip.end {
         asset::ClipEnd::Remove => beam::ClipEnding::Remove,
@@ -221,28 +216,41 @@ fn power_clip(source: &asset::PowerBeam, kind: asset::ClipId) -> Result<beam::Cl
     Ok(beam::Clip { frames, ending })
 }
 
-fn power_frame(source: &asset::PowerBeam, frame: asset::Frame) -> Result<beam::Frame, Fault> {
-    source
-        .sheet
-        .sprites
-        .get(usize::from(frame.picture.0))
-        .ok_or(Fault::Picture)?;
-    let trail = source
-        .trails
-        .get(usize::from(frame.trail_appearance.0))
-        .ok_or(Fault::Trail)?;
-    Ok(beam::Frame {
-        hold: beam::FrameHold::new(frame.hold.updates()).ok_or(Fault::Content)?,
-        picture: picture(frame.picture.0),
-        radius: beam::Axes {
-            x: beam::Radius(frame.radius.x),
-            y: beam::Radius(frame.radius.y),
-        },
-        trail_appearance: match trail {
-            asset::TrailAppearance::PowerBeam(_) => Some(appearance(frame.trail_appearance.0)),
-            asset::TrailAppearance::Inactive => None,
-        },
+fn power_appearance(
+    trails: &[asset::TrailAppearance],
+    id: asset::TrailAppearanceId,
+) -> Result<Option<beam::TrailAppearanceId>, Fault> {
+    let trail = trails.get(usize::from(id.0)).ok_or(Fault::Trail)?;
+    Ok(match trail {
+        asset::TrailAppearance::PowerBeam(_) => Some(appearance(id.0)),
+        asset::TrailAppearance::Inactive => None,
     })
+}
+
+pub(crate) fn draw_pictures(
+    sheet: &SpriteSheet,
+    pictures: &[beam::PictureIntent],
+) -> Result<SpriteDraw, Fault> {
+    let mut draw = SpriteDraw::default();
+    for intent in pictures {
+        draw.place(sprite(sheet, &intent.picture)?, screen_point(intent.screen));
+    }
+    Ok(draw)
+}
+
+fn sprite<'a>(sheet: &'a SpriteSheet, id: &beam::PictureId) -> Result<&'a Spritemap, Fault> {
+    sheet.sprites.get(picture_index(id)?).ok_or(Fault::Picture)
+}
+
+pub(crate) fn picture_index(id: &beam::PictureId) -> Result<usize, Fault> {
+    id.0.parse().map_err(|_| Fault::Picture)
+}
+
+pub(crate) fn screen_point(screen: beam::ScreenCentre) -> Pair<i32> {
+    Pair {
+        x: i32::from(screen.0.x.cast_signed()),
+        y: i32::from(screen.0.y.cast_signed()),
+    }
 }
 
 fn model_offsets(values: &asset::Headings<asset::Offset>) -> EnumMap<beam::Heading, beam::Offset> {
