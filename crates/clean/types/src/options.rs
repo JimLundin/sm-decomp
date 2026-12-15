@@ -33,17 +33,7 @@ impl SpecialSetting {
     }
 }
 
-impl From<bool> for SpecialSetting {
-    fn from(enabled: bool) -> Self {
-        if enabled { Self::On } else { Self::Off }
-    }
-}
-
-impl From<SpecialSetting> for bool {
-    fn from(setting: SpecialSetting) -> Self {
-        setting == SpecialSetting::On
-    }
-}
+crate::stored_choice!(SpecialSetting, false => Off, true => On);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileBegins {

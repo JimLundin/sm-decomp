@@ -20,6 +20,28 @@ pub mod save_files;
 pub mod supplies;
 pub mod weapons;
 
+/// Keep a two-case enum's saved representation as a boolean through Serde's
+/// `from = "bool", into = "bool"` adapters.
+#[macro_export]
+macro_rules! stored_choice {
+    ($choice:ident, false => $off:ident, true => $on:ident) => {
+        impl From<bool> for $choice {
+            fn from(value: bool) -> Self {
+                if value { Self::$on } else { Self::$off }
+            }
+        }
+
+        impl From<$choice> for bool {
+            fn from(choice: $choice) -> Self {
+                match choice {
+                    $choice::$off => false,
+                    $choice::$on => true,
+                }
+            }
+        }
+    };
+}
+
 pub type Fixed = Wrapping<u32>;
 
 pub type Px = Wrapping<u16>;
