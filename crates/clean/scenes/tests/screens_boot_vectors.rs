@@ -83,13 +83,14 @@ enum AfterRecord {
 }
 
 fn rules(record: &RulesRecord) -> Rules {
-    let reference = Rules::REFERENCE;
-    Rules {
-        fade_step: record.fade_step.map_or(reference.fade_step, |levels| {
-            Levels::new(levels).expect("a fade step of 1 to 15")
-        }),
-        hold: record.hold.map_or(reference.hold, LogoHoldFrames),
+    let mut rules = Rules::REFERENCE;
+    if let Some(levels) = record.fade_step {
+        rules.fade_step = Levels::new(levels).expect("a fade step of 1 to 15");
     }
+    if let Some(hold) = record.hold {
+        rules.hold = LogoHoldFrames(hold);
+    }
+    rules
 }
 
 fn state(record: &StateRecord) -> PowerOnState {
@@ -154,12 +155,13 @@ fn every_vector_passes() {
                 frame_end(vector),
             );
             let wanted = expected(&vector.after);
-            (actual != wanted).then(|| {
-                format!(
-                    "{} ({:?}): expected {wanted:?}, got {actual:?}",
-                    vector.id, vector.source
-                )
-            })
+            if actual == wanted {
+                return None;
+            }
+            Some(format!(
+                "{} ({:?}): expected {wanted:?}, got {actual:?}",
+                vector.id, vector.source
+            ))
         })
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));

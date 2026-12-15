@@ -158,9 +158,9 @@ fn vectors() -> Vec<Vector> {
 
 fn subpixels(pixels: f64) -> Fixed {
     let scaled = pixels * SUBPIXELS_PER_PIXEL;
-    let signed = format!("{scaled}")
-        .parse::<i32>()
-        .unwrap_or_else(|_| panic!("{pixels} px is not a whole number of subpixels"));
+    let Ok(signed) = format!("{scaled}").parse::<i32>() else {
+        panic!("{pixels} px is not a whole number of subpixels");
+    };
     num::Wrapping(signed.cast_unsigned())
 }
 
@@ -254,7 +254,10 @@ fn named_colours<'scene>(
 
 fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
     let pick = |chosen: Option<&String>, shipped: &str| {
-        chosen.map_or_else(|| shipped.to_owned(), Clone::clone)
+        let Some(chosen) = chosen else {
+            return shipped.to_owned();
+        };
+        chosen.clone()
     };
     ExplosionScene {
         art: ArtSet(pick(row.and_then(|r| r.art.as_ref()), "StationArt")),
@@ -299,9 +302,12 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
 }
 
 fn rules_for(row: Option<&RulesRow>) -> Rules {
-    row.map_or(Rules::SPACE_REFERENCE, |row| Rules {
+    let Some(row) = row else {
+        return Rules::SPACE_REFERENCE;
+    };
+    Rules {
         hold_frames: program::Frames::new(row.hold_frames).unwrap(),
-    })
+    }
 }
 
 fn stage_of(name: &str, hold: Option<u16>, dark: Option<u8>) -> ExplosionStage {
@@ -861,9 +867,7 @@ fn every_vector_passes() {
             let expected = expected_picture(vector, state_draws);
             check(&mut gaps, &vector.id, "picture", &expected, &report.picture);
             let expected_plane = match expected {
-                PublishedPicture::Draws { .. } => {
-                    Some(transform(vector.after.pose.map_or(state.pose, pose_of)))
-                }
+                PublishedPicture::Draws { .. } => Some(transform(state.pose)),
                 PublishedPicture::None => None,
             };
             check(

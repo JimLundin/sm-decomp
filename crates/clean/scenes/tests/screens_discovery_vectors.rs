@@ -232,10 +232,10 @@ fn index_of(names: &mut Vec<String>, name: &str) -> u16 {
     let index = names
         .iter()
         .position(|known| known == name)
-        .unwrap_or_else(|| {
-            names.push(name.to_owned());
-            names.len().checked_sub(1).unwrap()
-        });
+        .unwrap_or(names.len());
+    if index == names.len() {
+        names.push(name.to_owned());
+    }
     u16::try_from(index).unwrap()
 }
 
@@ -346,16 +346,22 @@ fn restore(fields: &Fields, home: RoomPoint) -> DiscoveryState {
         }),
         Some(other) => panic!("unknown baby phase {other}"),
     };
-    let baby = motion.map(|motion| Hatchling {
-        place: Pair {
-            x: fields.x.map_or(home.x, coord),
-            y: fields.y.map_or(home.y, coord),
-        },
-        motion,
-        pulse: match fields.baby_age {
-            None | Some(-1) => Pulse::Unseen,
-            Some(age) => Pulse::Age(u16::try_from(age).unwrap()),
-        },
+    let baby = motion.map(|motion| {
+        let mut place = home;
+        if let Some(x) = fields.x {
+            place.x = coord(x);
+        }
+        if let Some(y) = fields.y {
+            place.y = coord(y);
+        }
+        Hatchling {
+            place,
+            motion,
+            pulse: match fields.baby_age {
+                None | Some(-1) => Pulse::Unseen,
+                Some(age) => Pulse::Age(u16::try_from(age).unwrap()),
+            },
+        }
     });
     let fragments = fields
         .fragments
@@ -394,13 +400,10 @@ fn restore(fields: &Fields, home: RoomPoint) -> DiscoveryState {
 }
 
 fn picture_of(drawings: &[DiscoveryDrawing], figure: Figure, names: &Names) -> String {
-    drawings
-        .iter()
-        .find(|drawing| drawing.figure == figure)
-        .map_or_else(
-            || "none".to_owned(),
-            |drawing| names.sprite_name(drawing.sprite),
-        )
+    let Some(drawing) = drawings.iter().find(|drawing| drawing.figure == figure) else {
+        return "none".to_owned();
+    };
+    names.sprite_name(drawing.sprite)
 }
 
 const fn baby_phase(baby: Option<&Hatchling>) -> &'static str {
