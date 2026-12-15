@@ -235,21 +235,19 @@ pub(crate) fn expected(
 }
 
 pub(crate) fn played_observations(
-    samus: &player::movement::Samus,
-    appearance: &player::appearance::AppearanceState,
-    playing: player::appearance::Figure,
-    camera: &::camera::Camera,
+    state: &game::production::played::State,
     content: &appearance::Content,
     movement: Option<&player::movement::Outcome>,
 ) -> Vec<Observation> {
+    let samus = &state.samus.movement;
     let mut fields = Vec::from([
         state_observation(samus),
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
     ]);
-    fields.extend(appearance::actual(appearance, content));
-    fields.push(playing_observation(playing));
-    fields.extend(camera::initial(camera));
+    fields.extend(appearance::actual(&state.samus.appearance, content));
+    fields.push(playing_observation(state.samus.figure));
+    fields.extend(camera::initial(&state.camera));
     fields.extend(
         [
             player::movement::Direction::Left,

@@ -64,18 +64,16 @@ impl Expectations {
         position: types::Position,
         cut: u64,
     ) -> Result<Vec<Observation>, Outcome> {
-        map_actual(
-            &state.hud,
-            CompletedOwners {
+        let mut fields = map_actual(&state.hud, [position.x.0, position.y.0], cut)?;
+        if cut == self.captured.required_carried_owner_cut {
+            fields.extend(carry(CompletedOwners {
                 movement: &state.samus.movement,
                 appearance: state.samus.appearance.animation,
                 playing: state.samus.figure,
                 camera: state.camera,
-            },
-            [position.x.0, position.y.0],
-            Some(cut),
-            cut == self.captured.required_carried_owner_cut,
-        )
+            }));
+        }
+        Ok(fields)
     }
 
     fn load(
@@ -231,26 +229,20 @@ fn carry(
 
 fn map_actual(
     hud: &::hud::HudState,
-    owners: CompletedOwners<'_>,
     position: [u32; 2],
-    cut: Option<u64>,
-    compare_carry: bool,
+    cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
     let grid =
-        super::hud::tilemap(hud).map_err(|_| data_failure(cut, "early Map tile encoding"))?;
+        super::hud::tilemap(hud).map_err(|_| data_failure(Some(cut), "early Map tile encoding"))?;
     let window = grid
         .as_chunks::<64>()
         .0
         .iter()
         .flat_map(|row| row.iter().skip(52).take(10).copied())
         .collect();
-    let mut fields = Vec::from(map_observations(
+    Ok(Vec::from(map_observations(
         position,
         hud::explored_bitmap(hud),
         window,
-    ));
-    if compare_carry {
-        fields.extend(carry(owners));
-    }
-    Ok(fields)
+    )))
 }

@@ -946,22 +946,7 @@ impl<'a> Run<'a> {
             expected.push(same(true));
             actual.push(same(fresh == self.state.progress));
         }
-        if let Some(tape) = &self.health_tail
-            && self.witnesses.health_tail.contains(frame.place)
-        {
-            let cut = frame.place.1;
-            let observed = tape
-                .iter()
-                .find(|entry| entry.end_cut == cut)
-                .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail observation"))?;
-            let health = outputs
-                .health
-                .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail output"))?;
-            let (expected_tail, actual_tail) =
-                observed.played(&self.state, health, previous_shown)?;
-            compare(&expected_tail, &actual_tail)
-                .map_err(|fault| comparison_failure(frame.cut, fault))?;
-        }
+        self.compare_health_tail(&frame, &outputs, previous_shown)?;
         self.compare_ordinary_outputs(&frame, &outputs)?;
         self.compare_room_publications(&outputs, &frame, (&mut expected, &mut actual))?;
         Ok((expected, outputs, room_progress))
@@ -989,6 +974,31 @@ impl<'a> Run<'a> {
         Ok(inputs)
     }
 
+    fn compare_health_tail(
+        &self,
+        frame: &Frame<'_>,
+        outputs: &played::Outputs,
+        previous_shown: u16,
+    ) -> Result<(), Outcome> {
+        if let Some(tape) = &self.health_tail
+            && self.witnesses.health_tail.contains(frame.place)
+        {
+            let cut = frame.place.1;
+            let observed = tape
+                .iter()
+                .find(|entry| entry.end_cut == cut)
+                .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail observation"))?;
+            let health = outputs
+                .health
+                .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail output"))?;
+            let (expected_tail, actual_tail) =
+                observed.played(&self.state, health, previous_shown)?;
+            compare(&expected_tail, &actual_tail)
+                .map_err(|fault| comparison_failure(frame.cut, fault))?;
+        }
+        Ok(())
+    }
+
     fn compare_ordinary_outputs(
         &self,
         frame: &Frame<'_>,
@@ -1001,12 +1011,8 @@ impl<'a> Run<'a> {
             .any(|window| window.contains(frame.place))
         {
             let expected = ordinary::expected(&frame.current.wram, &self.content.appearance)?;
-            let state = &self.state;
             let actual = ordinary::played_observations(
-                &state.samus.movement,
-                &state.samus.appearance,
-                state.samus.figure,
-                &state.camera,
+                &self.state,
                 &self.content.appearance,
                 outputs.movement.as_ref(),
             );
