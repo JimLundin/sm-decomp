@@ -1,5 +1,6 @@
 use data::assets::countdown::Figures;
 use hud::CountdownPicture;
+use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
 use crate::production::hud::CountdownFigures;
@@ -16,11 +17,11 @@ impl ClockPicture {
         &self,
         figures: &Figures,
         picture: CountdownPicture,
-        publishes: bool,
+        publishes: PassagePublication,
     ) -> Option<Self> {
         let mut drawn = self.clone();
         drawn.prepare(figures, picture)?;
-        if publishes {
+        if matches!(publishes, PassagePublication::Publishes) {
             drawn.publish();
         }
         Some(drawn)
@@ -31,48 +32,35 @@ impl ClockPicture {
             return Some(());
         }
         let drawn = CountdownFigures::new(figures).ok()?.sprites(picture);
-        self.prepared = match drawn {
-            Some((draw, sprites)) => {
-                let mut batch = NmiBatch::default();
-                batch.draw_counted(draw, &sprites).ok()?;
-                batch
-                    .oam
-                    .low
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .zip(batch.oam.high)
-                    .flat_map(|(entries, bits)| {
-                        entries.iter().enumerate().map(move |(i, entry)| {
-                            let high = (bits >> i.wrapping_mul(2)) & 3;
-                            [entry.x, entry.y, entry.tile, entry.attributes, high]
-                        })
-                    })
-                    .take(sprites.pieces.len())
-                    .collect()
-            }
-            None => Vec::new(),
+        let Some((draw, sprites)) = drawn else {
+            self.prepared.clear();
+            return Some(());
         };
+        let mut batch = NmiBatch::default();
+        batch.draw_counted(draw, &sprites).ok()?;
+        self.prepared = timer_sprites(&batch).take(sprites.pieces.len()).collect();
         Some(())
-    }
-
-    pub(super) fn passage(
-        &self,
-        figures: &Figures,
-        picture: CountdownPicture,
-        timing: &super::Passing,
-    ) -> Option<Self> {
-        let mut drawn = self.clone();
-        drawn.prepare(figures, picture)?;
-        if timing.publishes {
-            drawn.publish();
-        }
-        Some(drawn)
     }
 
     pub(super) fn publish(&mut self) {
         self.published.clone_from(&self.prepared);
     }
+}
+
+fn timer_sprites(batch: &NmiBatch) -> impl Iterator<Item = [u8; 5]> + '_ {
+    batch
+        .oam
+        .low
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(batch.oam.high)
+        .flat_map(|(entries, bits)| {
+            entries.iter().enumerate().map(move |(i, entry)| {
+                let high = (bits >> i.wrapping_mul(2)) & 3;
+                [entry.x, entry.y, entry.tile, entry.attributes, high]
+            })
+        })
 }
 
 #[cfg(test)]
