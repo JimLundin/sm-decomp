@@ -40,7 +40,7 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
     };
     Answers {
         room_state: asks.room_states().map(room_state),
-        percentage: if asks.percentage {
+        percentage: if asks.percentage == support::AskFor::Read {
             Some(progress.inventory.item_percentage(rules))
         } else {
             None
@@ -58,7 +58,7 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
                 .map(|&Named(a)| progress.maps[a].is_known())
                 .collect()
         }),
-        zebetites: if asks.zebetites {
+        zebetites: if asks.zebetites == support::AskFor::Read {
             Some(progress.zebetites.get())
         } else {
             None

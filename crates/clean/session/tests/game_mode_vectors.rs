@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use session::mode::{ModeKind, RunningTurn, SceneEnd, hand_on, running_frame};
+use session::mode::{EarlyMiniMap, ModeKind, RunningTurn, SceneEnd, hand_on, running_frame};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -16,7 +16,7 @@ struct RunningVector {
     _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    map: bool,
+    map: EarlyMiniMap,
     order: Vec<String>,
     #[serde(rename = "row")]
     _row: Option<String>,
