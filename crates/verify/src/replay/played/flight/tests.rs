@@ -98,3 +98,25 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     assert_eq!(video.committed.mode7.select, Mode7Select(0));
     assert_eq!(video.committed.is_forced_blank(), bool::from(case.blank));
 }
+
+#[test]
+fn reused_slot_has_speed_only_while_it_holds_the_rushing_stars() {
+    use super::{Drifter, SPRITE_LIST, SPRITE_SPEED, STARS_SLOT, SpritePhase, sprites};
+
+    let mut wram = vec![0; 0x2000];
+    let slot_offset = STARS_SLOT.saturating_mul(2);
+    for (table, value) in [(SPRITE_LIST, 1_u16), (SPRITE_SPEED, 17)] {
+        wram.get_mut(table.saturating_add(slot_offset)..)
+            .and_then(<[u8]>::first_chunk_mut::<2>)
+            .unwrap()
+            .copy_from_slice(&value.to_le_bytes());
+    }
+    let rushing = sprites(&wram, SpritePhase::Rushing).unwrap();
+    let turned = sprites(&wram, SpritePhase::Turned).unwrap();
+    assert_eq!(rushing.stars.unwrap().speed, Some(17));
+    assert_eq!(turned.stars, None);
+    assert_eq!(
+        turned.drifting[Drifter::LargeAsteroids].unwrap().speed,
+        None
+    );
+}
