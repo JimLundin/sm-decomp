@@ -31,14 +31,21 @@ fn ceres_rows_played_back_to_back() {
     }
 }
 
+fn arrival_ends() -> Vec<u64> {
+    let Some(end) = std::env::var("SM_PLAYED_END")
+        .ok()
+        .and_then(|end| end.parse().ok())
+    else {
+        return vec![222, 3223];
+    };
+    vec![end]
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ceres_arrival_played_alone_and_on() {
     let sources = sources();
-    let ends = std::env::var("SM_PLAYED_END")
-        .ok()
-        .and_then(|end| end.parse().ok())
-        .map_or_else(|| vec![222, 3223], |end| vec![end]);
+    let ends = arrival_ends();
     for end in ends {
         let report = super::play(&sources, "any-ceres-arrival", 0, end).unwrap();
         diagnostic(format_args!(
@@ -276,11 +283,9 @@ fn reviewed_runs_hold() {
                 run.name()
             );
         }
-        let holds = played.as_ref().is_ok_and(|report| {
-            report.held == run.held
-                && report.stop == expected
-                && (!run.power_on || report.seed_held.is_empty())
-        });
+        let holds = matches!(&played, Ok(report)
+            if report.held == run.held && report.stop == expected
+                && (!run.power_on || report.seed_held.is_empty()));
         let seen = match &played {
             Ok(report) => format!(
                 "held={} stop={:?} seed_held={}",
