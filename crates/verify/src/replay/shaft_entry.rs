@@ -9,8 +9,8 @@ use game::{
 };
 use oracle_record::FrameRecord;
 use rooms::shaft_entry::state::{
-    DoorPlacement, HoldTurns, RoomView, RotationSample, RotationSeed,
-    ScreenLines, ScreenMode, ViewSplit,
+    DoorPlacement, HoldTurns, RoomView, RotationSample, RotationSeed, ScreenLines, ScreenMode,
+    ViewSplit,
 };
 use types::Pair;
 use types::ceres_shaft::ShaftView;
