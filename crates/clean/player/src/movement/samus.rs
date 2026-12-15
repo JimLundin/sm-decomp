@@ -182,7 +182,7 @@ impl Samus {
             items,
             animation_ends: None,
             speed: self.run.speed,
-            airborne: !self.vertical.on_ground(),
+            support: (!self.vertical.on_ground()).into(),
             met: None,
         };
         let proposal = moment.ordinary_proposal(self.pose)?;

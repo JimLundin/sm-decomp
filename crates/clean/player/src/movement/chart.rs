@@ -9,23 +9,48 @@ use crate::pose::{Action, Aim, ClipEnd, Pose};
 use types::{Buttons, Fixed, Item, Set, Side, ZERO};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum PoseSupport {
+    Grounded,
+    Airborne,
+}
+
+types::stored_choice!(PoseSupport, false => Grounded, true => Airborne);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Moment {
     pub pad: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
     pub animation_ends: Option<ClipEnd>,
     pub speed: Fixed,
-    pub airborne: bool,
+    #[serde(rename = "airborne")]
+    pub support: PoseSupport,
     pub met: Option<Met>,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AimStep {
+    KeepsPlace,
+    StepsForward,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum AnimationHandover {
+    NoHandover,
+    HandedOver,
+}
+
+types::stored_choice!(AnimationHandover, false => NoHandover, true => HandedOver);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Choice {
     pub pose: Pose,
     pub effects: &'static [Effect],
-    pub aim_step: bool,
+    pub aim_step: AimStep,
     pub lower: Option<Lowers>,
-    pub handed_over: bool,
+    pub handed_over: AnimationHandover,
     pub decided_by: Decider,
 }
 
@@ -54,9 +79,9 @@ impl Choice {
         Self {
             pose,
             effects: &[],
-            aim_step: false,
+            aim_step: AimStep::KeepsPlace,
             lower: None,
-            handed_over: false,
+            handed_over: AnimationHandover::NoHandover,
             decided_by: Decider::Nothing,
         }
     }
@@ -160,7 +185,7 @@ impl Reading<'_> {
             Test::Body(bodies) => bodies.contains(&p.body),
             Test::Action(actions) => actions.contains(&p.action),
             Test::Doing(doings) => doings.contains(&self.situation.doing),
-            Test::Airborne => m.airborne,
+            Test::Airborne => m.support == PoseSupport::Airborne,
             Test::With(items) => items.iter().any(|&i| m.items[i]),
             Test::Moving => m.speed != ZERO,
             Test::Met(met) => m.met == Some(met),
@@ -177,9 +202,15 @@ impl Reading<'_> {
         Choice {
             pose,
             effects: row.effects,
-            aim_step: pose.action == Action::Running && (pose != self.pose || row.aim_step),
+            aim_step: if pose.action == Action::Running
+                && (pose != self.pose || row.aim_step == AimStep::StepsForward)
+            {
+                AimStep::StepsForward
+            } else {
+                AimStep::KeepsPlace
+            },
             lower: row.next.lower,
-            handed_over: false,
+            handed_over: AnimationHandover::NoHandover,
             decided_by,
         }
     }
@@ -191,7 +222,9 @@ impl Reading<'_> {
             .iter()
             .find(|row| !fit.iter().any(|other| self.beats(other, row)));
         match won {
-            Some(row) if !row.part_of_the_last => self.choice(row, Decider::PadRow),
+            Some(row) if row.place == crate::movement::rows::RowPlace::Pad => {
+                self.choice(row, Decider::PadRow)
+            }
             Some(row) => self.choice(row, Decider::LastRow),
             None => self.choice(&s.last, Decider::LastRow),
         }
@@ -217,7 +250,7 @@ impl Reading<'_> {
         {
             return Choice {
                 aim_step: by_moves.aim_step,
-                handed_over: true,
+                handed_over: AnimationHandover::HandedOver,
                 ..self.choice(row, Decider::AnimationEnd)
             };
         }

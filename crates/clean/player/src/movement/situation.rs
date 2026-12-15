@@ -638,8 +638,8 @@ static RUNNING: Situation = Situation {
             id: RowId::AnythingElseMoving,
             needs: &[Test::Moving],
             effects: &[Effect::AsRunning],
-            aim_step: true,
-            part_of_the_last: true,
+            aim_step: crate::movement::AimStep::StepsForward,
+            place: crate::movement::rows::RowPlace::Last,
             ..NO_CHANGE
         },
     ],
@@ -818,7 +818,7 @@ static STRAIGHT_JUMP: Situation = Situation {
                 ..TO_JUMPING
             },
             effects: &[Effect::AsRunning],
-            part_of_the_last: true,
+            place: crate::movement::rows::RowPlace::Last,
             ..NO_CHANGE
         },
     ],
@@ -959,7 +959,7 @@ static FALLING: Situation = Situation {
             id: RowId::AnythingElseFallingAimed,
             needs: &[Test::Aimed(&[Aim::Up, Aim::UpForward, Aim::DownForward])],
             next: TO_FALLING,
-            part_of_the_last: true,
+            place: crate::movement::rows::RowPlace::Last,
             ..FALLING_LET_GO
         },
     ],
@@ -1148,7 +1148,7 @@ const BALL_IN_THE_AIR: &[Row] = &[
         id: RowId::OffTheGroundWithTheSpringBall,
         needs: &[Test::Body(&[Body::SpringBall])],
         effects: &[Effect::Halt],
-        part_of_the_last: true,
+        place: crate::movement::rows::RowPlace::Last,
         ..NO_CHANGE
     },
 ];
@@ -1447,7 +1447,7 @@ static WALL_JUMPING: Situation = Situation {
             id: RowId::AnythingElseWithTheSpin,
             needs: &[Test::With(&[Item::ScrewAttack, Item::SpaceJump])],
             next: TO_SPINNING,
-            part_of_the_last: true,
+            place: crate::movement::rows::RowPlace::Last,
             ..NO_CHANGE
         },
     ],

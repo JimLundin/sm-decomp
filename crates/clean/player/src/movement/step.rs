@@ -1,6 +1,6 @@
 use crate::appearance::DashReport;
 use crate::movement::change::{PoseChange, Selection};
-use crate::movement::chart::{Choice, Decider};
+use crate::movement::chart::{AnimationHandover, Choice, Decider};
 use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::{FrameBefore, JumpButton};
 use crate::movement::knockback::{Recoil, recoiling};
@@ -139,7 +139,7 @@ impl Samus {
             }
         };
         let left = FrameBefore::left_behind(made.met, change.handed_over, start.pose, her.pose);
-        her.jump_held = start.jump_held.then(rules, frame, last_draw, left);
+        her.jump_held = start.jump_held.then(&tick, last_draw, left);
         her.knockback.count_down();
         *self = her;
         let (touchdown_requests, touchdown_graphics) = opportunities(
@@ -176,7 +176,7 @@ impl Samus {
                 began: start.run.dashing == Dashing::Off && made.ran,
                 lost: dashed && self.run.dashing == Dashing::Off,
             },
-            handed_over: change.handed_over,
+            handed_over: change.handed_over.into(),
             heading_down: made.left.vertical.heading_down(),
             vertical_speed_after_moves: made
                 .left
@@ -205,7 +205,7 @@ impl Samus {
         self.pose = pose;
         PoseChange {
             pose: Some(pose),
-            handed_over: false,
+            handed_over: AnimationHandover::NoHandover,
             placed: if lift.0 == 0 {
                 None
             } else {

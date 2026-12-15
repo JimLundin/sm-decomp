@@ -38,18 +38,17 @@ impl JumpHeld {
 
     pub(crate) fn then(
         self,
-        r: &MovementRules,
-        f: &MovementFrame,
+        t: &crate::movement::tick::Tick<impl types::World>,
         previous: JumpButton,
         before: FrameBefore,
     ) -> Self {
-        let held = if self.presses(r) {
+        let held = if self.presses(t.rules) {
             Wrapping(0)
         } else {
             self.frames
         };
         Self {
-            frames: counted_on(held, previous, JumpButton::of(f.pad)),
+            frames: counted_on(held, previous, JumpButton::of(t.frame.pad)),
             before,
         }
     }
@@ -102,9 +101,15 @@ fn counts(frames: Wrapping<u16>, r: &MovementRules) -> bool {
 }
 
 impl FrameBefore {
-    pub(crate) fn left_behind(met: Option<Met>, handed_over: bool, was: Pose, now: Pose) -> Self {
+    pub(crate) fn left_behind(
+        met: Option<Met>,
+        handed_over: crate::movement::AnimationHandover,
+        was: Pose,
+        now: Pose,
+    ) -> Self {
         let landed = met == Some(Met::Floor) && matches!(now.action, Action::Landing(_));
-        let ended = handed_over && matches!(was.action, Action::Turning(_) | Action::Landing(_));
+        let ended = handed_over == crate::movement::AnimationHandover::HandedOver
+            && matches!(was.action, Action::Turning(_) | Action::Landing(_));
         if landed || ended {
             Self::LandedOrEnded
         } else {

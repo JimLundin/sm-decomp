@@ -190,6 +190,12 @@ pub struct Beat {
     pub unless: &'static [&'static [Test]],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowPlace {
+    Pad,
+    Last,
+}
+
 pub struct Row {
     pub id: RowId,
     pub needs: &'static [Test],
@@ -197,8 +203,8 @@ pub struct Row {
     pub effects: &'static [Effect],
     pub beats: &'static [RowId],
     pub beats_unless: &'static [Beat],
-    pub aim_step: bool,
-    pub part_of_the_last: bool,
+    pub aim_step: super::chart::AimStep,
+    pub place: RowPlace,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -297,8 +303,8 @@ pub const NO_CHANGE: Row = Row {
     effects: &[],
     beats: &[],
     beats_unless: &[],
-    aim_step: false,
-    part_of_the_last: false,
+    aim_step: super::chart::AimStep::KeepsPlace,
+    place: RowPlace::Pad,
 };
 
 pub const KEEP_POSE: Next = Next {
