@@ -1,7 +1,7 @@
 use ::save_files::{BatteryImage, EncodedRun, RunSnapshot, SaveFilesState, WorkingRun};
 use save_files::{
-    BootReport, ChoiceProgress, ChoiceStage, MenuReport, ReadReceipt, Refusal, SaveCut, SaveFiles,
-    SaveFormat, StartData, WriteStage,
+    BootReport, ChoiceProgress, ChoiceStage, LiveRun, MenuReport, ReadReceipt, Refusal, SaveCut,
+    SaveFiles, SaveFormat, StartData, WriteStage,
 };
 use serde::{Deserialize, Serialize};
 use types::file_select::Slot;
@@ -99,7 +99,14 @@ pub fn advance(
             stage,
         } => {
             writable(&run.profile)?;
-            owner.write_file(cut, run, live_map, stage)?;
+            owner.write_file(
+                cut,
+                LiveRun {
+                    snapshot: run,
+                    explored: live_map,
+                },
+                stage,
+            )?;
             Receipt::None
         }
         Input::FinishWrite => {

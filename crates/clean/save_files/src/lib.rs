@@ -30,4 +30,4 @@ pub use state::{
     RestartPoint, RetainedBytes, RetainedCartridgeData, RetainedWords, RunSnapshot, SPARE_WORDS,
     SaveFilesState, SlotRecord, Stored, StoredArea, UnnamedParts, WorkingRun, blank_maps,
 };
-pub use write::{SaveCut, WriteStage};
+pub use write::{LiveRun, SaveCut, WriteStage};
