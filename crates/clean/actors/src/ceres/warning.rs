@@ -145,13 +145,12 @@ impl<'a, T> WarningEffects<'a, T> {
                 typing.beat = typing.beat.flip();
             }
         } else {
-            return if hold.is_some() {
-                WarningPhase::Typing(WarningTypingProgress {
+            return match hold {
+                Some(_) => WarningPhase::Typing(WarningTypingProgress {
                     wait: TypingWait::TwoRuns,
                     ..typing
-                })
-            } else {
-                WarningPhase::EscapeReady
+                }),
+                None => WarningPhase::EscapeReady,
             };
         }
         hold.map_or(WarningPhase::Typing(typing), |left| {

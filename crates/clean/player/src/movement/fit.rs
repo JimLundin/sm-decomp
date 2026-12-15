@@ -129,7 +129,7 @@ impl Samus {
             self.position.y += px(push);
             return Fitted::Pushed;
         }
-        if found.above.is_none() || found.below.is_none() {
+        if matches!((found.above, found.below), (None, _) | (_, None)) {
             return Fitted::Taken;
         }
         if old.y < t.rules.small_body {

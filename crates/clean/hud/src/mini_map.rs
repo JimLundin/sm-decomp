@@ -200,9 +200,10 @@ impl HudState {
         for (place, _) in window() {
             self.grid.set(place, WindowCell::Blank.tile(pictures));
         }
-        for &screen in &rules.boss_screens[boss] {
-            self.explored.insert(screen_cell(room, screen));
-        }
+        rules.boss_screens[boss]
+            .iter()
+            .map(|&screen| screen_cell(room, screen))
+            .for_each(|cell| self.explored.insert(cell));
         self.mini_map = MiniMapPower::Off;
     }
 
