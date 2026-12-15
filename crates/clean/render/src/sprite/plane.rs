@@ -63,7 +63,6 @@ fn left_out(rows: SpriteSpan, column: u16, y: i16) -> Option<PlaneSpot> {
     }
 }
 
-/// From a place off the plane's rows, a row inside `visible` is refused and one outside it shown.
 fn projected_row(y: i16, dy: i16, visible: &RangeInclusive<i16>) -> Option<u8> {
     let on_plane = PLANE_ROWS.contains(&y);
     let from = if on_plane { y } else { i16::from(plane_row(y)) };
