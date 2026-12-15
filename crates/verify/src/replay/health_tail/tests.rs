@@ -201,7 +201,16 @@ impl Gauge {
 
     fn step(&self, owner: &mut ::hud::HudState, input: &::hud::FrameInputs) {
         let output = owner
-            .frame_of_play(&::hud::Rules::reference(), &self.pictures, &self.map, input)
+            .frame_of_play(
+                ::hud::HudContent {
+                    look: ::hud::HudLook {
+                        rules: &::hud::Rules::reference(),
+                        pictures: &self.pictures,
+                    },
+                    map: &self.map,
+                },
+                input,
+            )
             .unwrap();
         assert!(output.events.is_empty());
     }
