@@ -212,7 +212,7 @@ def size_row(name: str, *, before: int, after: int) -> str:
 def report(baseline: Sizes, elf: Elf) -> str:
     current = FrozenOrderedDict(sizes(elf).rows())
     rows = "".join(
-        size_row(name, before=before, after=current[name])
+        size_row(name, before=before, after=current.get(name, 0))
         for name, before in baseline.rows()
     )
     crates = "".join(
