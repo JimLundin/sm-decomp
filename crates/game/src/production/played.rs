@@ -374,13 +374,7 @@ impl State {
                 position_before_pose_fit: early_map_position,
                 energy: health.state.energy.whole,
             },
-            ::hud::HudContent {
-                look: ::hud::HudLook {
-                    rules: &rules.hud,
-                    pictures: &content.hud,
-                },
-                map: &content.map,
-            },
+            (content, rules),
         )?;
         let clock_picture = self.draw_clock(content, hud_outputs.countdown.picture, passing)?;
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
@@ -400,21 +394,18 @@ impl State {
         )?;
 
         self.queue_ridley_ribs(&enemies, content)?;
+        let picture = shaft::composition::PictureFrame {
+            view: camera.position(),
+            shake: draw_shake,
+            refresh: shaken.actor_shake,
+            timer: hud_outputs.countdown.picture,
+            body,
+            held_body: None,
+            samus_turn: Some(&mut her),
+        };
         let sprites = self.assemble_play_picture(
             &mut enemies,
-            (
-                &hud_state,
-                shaft_picture,
-                shaft::composition::PictureFrame {
-                    view: camera.position(),
-                    shake: draw_shake,
-                    refresh: shaken.actor_shake,
-                    timer: hud_outputs.countdown.picture,
-                    body,
-                    held_body: None,
-                    samus_turn: Some(&mut her),
-                },
-            ),
+            (&hud_state, shaft_picture, picture),
             content,
         )?;
         enemies.shake_ridley(shaken.actor_shake.asked());

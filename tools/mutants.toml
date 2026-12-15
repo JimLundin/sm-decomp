@@ -2116,8 +2116,8 @@ name = "ridley-warning-quieting-clock-publication-withheld"
 rule = "boss-ceres-ridley/WarningEnds"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = ".play(&content.clock_figures, countdown, passing.publishes)"
-after = ".play(&content.clock_figures, countdown, if matches!(countdown, ::hud::CountdownPicture::Shown { .. }) { passing.publishes } else { rooms::doors::PassagePublication::Held })"
+before = "self.draw_clock(content, countdown, passing)?"
+after = "self.draw_clock(content, countdown, &Passing { publishes: if matches!(countdown, ::hud::CountdownPicture::Shown { .. }) { passing.publishes } else { rooms::doors::PassagePublication::Held }, ..passing.clone() })?"
 case = "played chain-any-0006-E0B5 0 3149"
 
 [[fault]]

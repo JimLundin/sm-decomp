@@ -146,13 +146,7 @@ fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Faul
                 position_before_pose_fit: samus.position,
                 energy: played.health.energy.whole,
             },
-            hud::HudContent {
-                look: hud::HudLook {
-                    rules: &rules().hud,
-                    pictures: &content().hud,
-                },
-                map: &content().map,
-            },
+            (&content(), &rules()),
         )
         .map(|_| ())
 }

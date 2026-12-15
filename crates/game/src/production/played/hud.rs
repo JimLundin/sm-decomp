@@ -57,8 +57,15 @@ impl super::State {
         &self,
         hud: &HudFrame,
         after: PostMoveHud,
-        hud_content: hud::HudContent<'_>,
+        (content, rules): (&Content, &Rules),
     ) -> Result<(hud::HudState, FrameOutputs), Fault> {
+        let hud_content = hud::HudContent {
+            look: hud::HudLook {
+                rules: &rules.hud,
+                pictures: &content.hud,
+            },
+            map: &content.map,
+        };
         let mut hud_state = self.hud.clone();
         let outputs = hud_state
             .frame_of_play(hud_content, &hud_inputs(hud, self, after))
