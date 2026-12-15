@@ -1,3 +1,4 @@
+use game::production::escape_departure::State as Escape;
 use game::production::played::zebes::Cut;
 use game::production::played::zebes::{Alone, Colours, Flow, Output, Rules, SceneSeed, State};
 use game::production::{
@@ -132,7 +133,7 @@ pub(crate) fn admit_seed(
     let content = ProductionContent::Zebes(Box::new(content));
     let rules = ProductionRules::Zebes(Rules::REFERENCE);
     let production = Production::admit(
-        ProductionSeed::Zebes(Box::new(state)),
+        ProductionSeed::Escape(Box::new(Escape::Zebes(Box::new(state)))),
         content.clone(),
         rules.clone(),
     )
@@ -205,7 +206,9 @@ fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
 }
 
 fn state(production: &Production) -> Result<(&State, types::WholeEnergy), Outcome> {
-    if let OwnedState::Zebes(state) = production.state() {
+    if let OwnedState::Escape(state) = production.state()
+        && let Escape::Zebes(state) = state.as_ref()
+    {
         Ok((&state.flight, state.capacity))
     } else if let Some(run) = production.departure()
         && let game::production::played::departure::Scene::Flight(state) = &run.scene

@@ -458,7 +458,10 @@ replace it.
 
 The indexed cases still inside that span each compare something no played run does:
 
-- landing-site/receiving-prefix compares cut 2125, past where every played run stops.
+- landing-site/receiving-prefix admits its observed loader phase through Escape and compares
+  cut 2125. The continuous departure reaches that cut with a live source address past the ROM
+  bank boundary and reports Unsupported. The receiving case supplies its separately observed
+  transfer operands, and retains its outcome, observation digest and counts.
 - The two blackout cases compare the shaft's packed scene, the battery and the requests, and
   the two standing body cases compare the standing figure's strips, which no played run
   compares whole.

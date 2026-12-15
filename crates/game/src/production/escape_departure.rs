@@ -35,29 +35,40 @@ pub struct Cinematics {
 pub enum State {
     Shaft(Box<Shaft>),
     Cinematics(Box<Cinematics>),
+    Departure(Box<departure::Run>),
+    Zebes(Box<zebes::Alone>),
+    LandingSite(Box<landing_site::Run>),
 }
 
 impl State {
     pub(super) fn validate(&self, content: &Content) -> Result<(), AdmissionFault> {
         match self {
-            Self::Shaft(s) if s.blackout.hud.is_none() => {
-                Err(AdmissionFault::Blackout(blackout::Fault::Hud))
+            Self::Shaft(s) => {
+                s.blackout
+                    .hud
+                    .as_ref()
+                    .ok_or(AdmissionFault::Blackout(blackout::Fault::Hud))?;
+                s.blackout
+                    .validate(&content.shaft)
+                    .map_err(AdmissionFault::Blackout)
             }
-            Self::Shaft(s) => s
-                .blackout
-                .validate(&content.shaft)
-                .map_err(AdmissionFault::Blackout),
             Self::Cinematics(c) => c
                 .run
                 .validate(&content.departure)
                 .map_err(AdmissionFault::Departure),
+            Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
+                Err(AdmissionFault::WrongScope)
+            }
         }
     }
 
-    pub(super) const fn files(&self) -> &save_files::State {
-        match self {
-            Self::Shaft(s) => &s.blackout.owners.files,
-            Self::Cinematics(c) => &c.files,
+    pub(super) const fn files(&self) -> Option<&save_files::State> {
+        if let Self::Shaft(shaft) = self {
+            Some(&shaft.blackout.owners.files)
+        } else if let Self::Cinematics(cinematic) = self {
+            Some(&cinematic.files)
+        } else {
+            None
         }
     }
 
@@ -75,6 +86,9 @@ impl State {
                     .run
                     .advance(&content.departure, rules, input)
                     .map_err(departure_fault);
+            }
+            Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
+                return Err(ProductionFault::WrongScope);
             }
         };
         let departure::Input::Shaft { work, station } = input else {

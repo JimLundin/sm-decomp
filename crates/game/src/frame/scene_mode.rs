@@ -86,13 +86,15 @@ pub(super) fn rooms_mode(lock: Option<ElevatorLock>) -> Option<ModeKind> {
 }
 
 pub(super) fn restore_owner(seed: &mut ProductionSeed) {
-    if let ProductionSeed::Departure(run) = seed {
-        run.restore_station_handoff();
-    }
-    if let ProductionSeed::Escape(state) = seed
-        && let escape_departure::State::Cinematics(cinematic) = state.as_mut()
-    {
-        cinematic.run.restore_station_handoff();
+    let ProductionSeed::Escape(state) = seed else {
+        return;
+    };
+    match state.as_mut() {
+        escape_departure::State::Departure(run) => run.restore_station_handoff(),
+        escape_departure::State::Cinematics(cinematic) => cinematic.run.restore_station_handoff(),
+        escape_departure::State::Shaft(_)
+        | escape_departure::State::Zebes(_)
+        | escape_departure::State::LandingSite(_) => {}
     }
 }
 

@@ -1,3 +1,4 @@
+use super::escape_departure::State as Escape;
 use super::{
     AdmissionFault, AdvanceInput, ProductionContent, ProductionFault, ProductionOutputs,
     ProductionRules, ProductionSeed, Unsupported,
@@ -11,12 +12,15 @@ pub(super) fn admit(
 ) -> Result<OwnedState, AdmissionFault> {
     Ok(match (seed, content, rules) {
         (
-            ProductionSeed::Departure(run),
+            ProductionSeed::Escape(state),
             ProductionContent::Departure(content),
             ProductionRules::Departure(_),
         ) => {
+            let Escape::Departure(run) = state.as_ref() else {
+                return Err(AdmissionFault::WrongScope);
+            };
             run.validate(content).map_err(AdmissionFault::Departure)?;
-            OwnedState::Departure(run)
+            OwnedState::Escape(state)
         }
         (
             ProductionSeed::Escape(state),
@@ -61,20 +65,28 @@ fn admit_standalone(
             ProductionRules::Discovery,
         ) => OwnedState::Discovery(state),
         (
-            ProductionSeed::LandingSite(state),
+            ProductionSeed::Escape(state),
             ProductionContent::LandingSite(_),
             ProductionRules::LandingSite,
-        ) => OwnedState::LandingSite(state),
+        ) => {
+            let Escape::LandingSite(_) = state.as_ref() else {
+                return Err(AdmissionFault::WrongScope);
+            };
+            OwnedState::Escape(state)
+        }
         (
-            ProductionSeed::Zebes(state),
+            ProductionSeed::Escape(state),
             ProductionContent::Zebes(content),
             ProductionRules::Zebes(_),
         ) => {
-            state
+            let Escape::Zebes(flight) = state.as_ref() else {
+                return Err(AdmissionFault::WrongScope);
+            };
+            flight
                 .flight
                 .validate(content)
                 .map_err(AdmissionFault::Zebes)?;
-            OwnedState::Zebes(state)
+            OwnedState::Escape(state)
         }
         (
             ProductionSeed::Audio(state),
@@ -131,39 +143,53 @@ pub(super) fn advance_scene(
             AdvanceInput::Discovery(cut),
         ) => ProductionOutputs::Discovery(art.scoped(state, cut)),
         (
-            OwnedState::Zebes(state),
+            OwnedState::Escape(state),
             ProductionContent::Zebes(content),
             ProductionRules::Zebes(rules),
             AdvanceInput::Zebes(cut),
-        ) => ProductionOutputs::Zebes(Box::new(
-            state
-                .flight
-                .advance(
-                    content,
-                    super::played::zebes::Frame { rules: *rules, cut },
-                    state.capacity,
-                )
-                .map_err(|fault| ProductionFault::Unsupported(super::Unsupported::Zebes(fault)))?,
-        )),
+        ) => {
+            let Escape::Zebes(state) = state.as_mut() else {
+                return Err(ProductionFault::WrongScope);
+            };
+            ProductionOutputs::Zebes(Box::new(
+                state
+                    .flight
+                    .advance(
+                        content,
+                        super::played::zebes::Frame { rules: *rules, cut },
+                        state.capacity,
+                    )
+                    .map_err(|fault| {
+                        ProductionFault::Unsupported(super::Unsupported::Zebes(fault))
+                    })?,
+            ))
+        }
         (
-            OwnedState::LandingSite(state),
+            OwnedState::Escape(state),
             ProductionContent::LandingSite(content),
             ProductionRules::LandingSite,
             AdvanceInput::LandingSite(work),
         ) => {
+            let Escape::LandingSite(state) = state.as_mut() else {
+                return Err(ProductionFault::WrongScope);
+            };
             state
                 .advance(content, work)
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::LandingSite(fault)))?;
             ProductionOutputs::LandingSite
         }
         (
-            OwnedState::Departure(state),
+            OwnedState::Escape(state),
             ProductionContent::Departure(content),
             ProductionRules::Departure(rules),
             AdvanceInput::Departure(input),
-        ) => state
-            .advance(content, *rules, input)
-            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Departure(fault)))?,
+        ) => {
+            let Escape::Departure(run) = state.as_mut() else {
+                return Err(ProductionFault::WrongScope);
+            };
+            run.advance(content, *rules, input)
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::Departure(fault)))?
+        }
         (state, content, rules, input) => advance(state, content, rules, input)?,
     })
 }

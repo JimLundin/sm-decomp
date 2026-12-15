@@ -8,6 +8,7 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, appearance, camera, data_failure, production_failure, progress, weapons};
 use crate::cache::Cache;
+use game::production::escape_departure::State as Escape;
 use game::production::{
     AdvanceInput, Borrowed, Content as WorldContent, FrameInput, Production, ProductionContent,
     ProductionOutputs, ProductionRules, ProductionSeed, Selection, System,
@@ -300,7 +301,7 @@ fn recipe(
             (
                 Context::ColourEffects(flight.clone()),
                 Actual::ColourEffects,
-                ProductionSeed::Zebes(Box::new(state)),
+                ProductionSeed::Escape(Box::new(Escape::Zebes(Box::new(state)))),
                 ProductionContent::Zebes(Box::new((*flight).clone())),
                 ProductionRules::Zebes(game::production::played::zebes::Rules::REFERENCE),
             )
@@ -560,17 +561,20 @@ impl Actual {
             (Self::Progress, OwnedState::Progress(state), ProductionOutputs::Progress(_)) => {
                 Ok(progress::actual(state))
             }
-            (Self::ColourEffects, OwnedState::Zebes(state), ProductionOutputs::Zebes(_)) => {
+            (Self::ColourEffects, OwnedState::Escape(state), ProductionOutputs::Zebes(_)) => {
+                let Escape::Zebes(state) = state.as_ref() else {
+                    return Err(data_failure(Some(cut), "recorded Zebes state"));
+                };
                 Ok(super::colour_effects::actual(&state.flight))
             }
             (
                 Self::Explosion(content),
-                OwnedState::Departure(_),
+                OwnedState::Escape(_),
                 ProductionOutputs::Explosion(output),
             ) => super::explosion::scoped::actual(production, Some(output), content),
             (
                 Self::Departure,
-                OwnedState::Departure(_),
+                OwnedState::Escape(_),
                 ProductionOutputs::Explosion(_) | ProductionOutputs::Zebes(_),
             ) => super::departure::scoped::actual(production),
             _ => Err(data_failure(Some(cut), "recorded actual scope")),
@@ -594,13 +598,16 @@ impl Actual {
                 .map(|state| appearance::actual(state, content))
                 .ok_or_else(|| data_failure(None, "recorded appearance state")),
             (Self::Progress, OwnedState::Progress(state)) => Ok(progress::actual(state)),
-            (Self::ColourEffects, OwnedState::Zebes(state)) => {
+            (Self::ColourEffects, OwnedState::Escape(state)) => {
+                let Escape::Zebes(state) = state.as_ref() else {
+                    return Err(data_failure(None, "recorded Zebes state"));
+                };
                 Ok(super::colour_effects::actual(&state.flight))
             }
-            (Self::Explosion(content), OwnedState::Departure(_)) => {
+            (Self::Explosion(content), OwnedState::Escape(_)) => {
                 super::explosion::scoped::actual(production, None, content)
             }
-            (Self::Departure, OwnedState::Departure(_)) => {
+            (Self::Departure, OwnedState::Escape(_)) => {
                 super::departure::scoped::actual(production)
             }
             _ => Err(data_failure(None, "recorded initial scope")),

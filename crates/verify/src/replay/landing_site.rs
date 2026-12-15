@@ -9,6 +9,7 @@ use super::{Sources, data_failure, production_failure};
 use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 use game::exact::direct_dma::TransferPosition;
+use game::production::escape_departure::State as Escape;
 use game::production::played::landing_site::{
     Area, AreaMaps, Entrance, ExploredMap, Phase, Placement, Run, ShadowTilemaps, State,
     VideoControl, Work,
@@ -118,7 +119,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let content = ProductionContent::LandingSite(Box::new(graphics));
     let rules = ProductionRules::LandingSite;
     let production = Production::admit(
-        ProductionSeed::LandingSite(Box::new(departure)),
+        ProductionSeed::Escape(Box::new(Escape::LandingSite(Box::new(departure)))),
         content.clone(),
         rules.clone(),
     )
@@ -203,11 +204,12 @@ fn carry_flight(
             field: "landing.carried.vram".to_owned(),
         });
     }
-    let OwnedState::Zebes(alone) = production.state() else {
-        return Err(data_failure(
-            Some(departure),
-            "landing departure production scope",
-        ));
+    let missing = || data_failure(Some(departure), "landing departure production scope");
+    let OwnedState::Escape(state) = production.state() else {
+        return Err(missing());
+    };
+    let Escape::Zebes(alone) = state.as_ref() else {
+        return Err(missing());
     };
     let state = &alone.flight;
     if state.flow != Flow::Loading(NamedStart::LandingSite) {
@@ -493,8 +495,12 @@ fn payload(semantics: Vec<Observation>, outputs: Vec<Observation>) -> ExpectedCu
 }
 
 pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::LandingSite(run) = production.state() else {
-        return Err(data_failure(None, "landing selected scope"));
+    let missing = || data_failure(None, "landing selected scope");
+    let OwnedState::Escape(state) = production.state() else {
+        return Err(missing());
+    };
+    let Escape::LandingSite(run) = state.as_ref() else {
+        return Err(missing());
     };
     let loader = &run.loader;
     let maps = loader
