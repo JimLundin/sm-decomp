@@ -535,6 +535,13 @@ impl Expected {
     }
 }
 
+fn zebes_colours(state: &Escape, cut: Option<u64>) -> Result<Vec<Observation>, Outcome> {
+    let Escape::Zebes(state) = state else {
+        return Err(data_failure(cut, "recorded Zebes state"));
+    };
+    Ok(super::colour_effects::actual(&state.flight))
+}
+
 impl Actual {
     pub fn accept(
         &mut self,
@@ -562,10 +569,7 @@ impl Actual {
                 Ok(progress::actual(state))
             }
             (Self::ColourEffects, OwnedState::Escape(state), ProductionOutputs::Zebes(_)) => {
-                let Escape::Zebes(state) = state.as_ref() else {
-                    return Err(data_failure(Some(cut), "recorded Zebes state"));
-                };
-                Ok(super::colour_effects::actual(&state.flight))
+                zebes_colours(state, Some(cut))
             }
             (
                 Self::Explosion(content),
@@ -598,12 +602,7 @@ impl Actual {
                 .map(|state| appearance::actual(state, content))
                 .ok_or_else(|| data_failure(None, "recorded appearance state")),
             (Self::Progress, OwnedState::Progress(state)) => Ok(progress::actual(state)),
-            (Self::ColourEffects, OwnedState::Escape(state)) => {
-                let Escape::Zebes(state) = state.as_ref() else {
-                    return Err(data_failure(None, "recorded Zebes state"));
-                };
-                Ok(super::colour_effects::actual(&state.flight))
-            }
+            (Self::ColourEffects, OwnedState::Escape(state)) => zebes_colours(state, None),
             (Self::Explosion(content), OwnedState::Escape(_)) => {
                 super::explosion::scoped::actual(production, None, content)
             }
