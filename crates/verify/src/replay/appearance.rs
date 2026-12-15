@@ -169,7 +169,10 @@ fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action
     }
     let mut actions = Vec::new();
     for entry in &data::assets::samus::map::MAP {
-        if movement(entry.id)? == kept && !actions.contains(&entry.key.action) {
+        if movement(entry.id)? != kept {
+            continue;
+        }
+        if !actions.contains(&entry.key.action) {
             actions.push(entry.key.action);
         }
     }

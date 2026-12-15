@@ -383,7 +383,10 @@ fn oam_bytes(entries: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<u8>
         if y == game::exact::oam::HIDDEN_Y {
             continue;
         }
-        let bits = high.get(index / 4).copied().unwrap_or_default() >> (index % 4).wrapping_mul(2);
+        let bits = match high.get(index / 4) {
+            Some(&byte) => byte,
+            None => 0,
+        } >> (index % 4).wrapping_mul(2);
         visible.extend([
             u8::try_from(index).unwrap_or_default(),
             x,

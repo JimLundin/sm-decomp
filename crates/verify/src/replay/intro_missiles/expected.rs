@@ -55,13 +55,17 @@ impl Expected {
             .collect::<Result<Vec<_>, _>>()?;
         let pieces = rom_word(rom, SPRITES, flight)?;
         let mut missile_oam_attributes = puff_pictures.clone();
-        for piece in 0..pieces {
-            missile_oam_attributes.push(rom_word(
-                rom,
-                SPRITES,
-                flight.wrapping_add(piece.wrapping_mul(5)).wrapping_add(5),
-            )?);
-        }
+        missile_oam_attributes.extend(
+            (0..pieces)
+                .map(|piece| {
+                    rom_word(
+                        rom,
+                        SPRITES,
+                        flight.wrapping_add(piece.wrapping_mul(5)).wrapping_add(5),
+                    )
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+        );
         Ok(Self {
             shot_pictures,
             shot_maps,
