@@ -118,8 +118,9 @@ pub use shaft_overlay::{
     place_shaft_overlay, turn_shaft_overlay,
 };
 pub use shaft_rotation::{
-    EarlierShaftPose, ElevatorAnimation, ElevatorLock, ShaftPlacement, ShaftRotation, ShaftTurn,
-    TiltDirection, TiltSample, TiltTrack, elevator_reached, turn_shaft, turn_shaft_rotation,
+    EarlierShaftPose, ElevatorAnimation, ElevatorLock, ShaftPlacement, ShaftRotation,
+    ShaftRotationMode, ShaftTurn, TiltDirection, TiltSample, TiltTrack, elevator_reached,
+    turn_shaft, turn_shaft_rotation,
 };
 pub use shown::{FigureLength, FigureSequence, NextFigure, ShownFigure};
 pub use station::{

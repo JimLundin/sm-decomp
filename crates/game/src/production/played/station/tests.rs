@@ -94,7 +94,7 @@ fn his_sideways_shake_reaches_the_rooms_quake() {
 #[test]
 fn the_shaft_door_reads_the_overlay_bursts_draw() {
     use actors::ceres::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
-    use actors::ceres::{ShaftOverlay, ShaftRotation, TiltDirection};
+    use actors::ceres::{ShaftOverlay, ShaftRotation, ShaftRotationMode, TiltDirection};
     use types::ceres_shaft::ShaftView;
 
     let door = CeresDoor {
@@ -117,7 +117,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
             },
         },
         rotation: ShaftRotation {
-            active: false,
+            mode: ShaftRotationMode::Still,
             next: 34,
             direction: TiltDirection::Forward,
             hold: 0,

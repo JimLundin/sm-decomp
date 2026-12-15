@@ -17,8 +17,28 @@ pub enum TiltDirection {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ShaftRotationMode {
+    Still,
+    Turning,
+}
+
+impl From<bool> for ShaftRotationMode {
+    fn from(turning: bool) -> Self {
+        if turning { Self::Turning } else { Self::Still }
+    }
+}
+
+impl From<ShaftRotationMode> for bool {
+    fn from(mode: ShaftRotationMode) -> Self {
+        matches!(mode, ShaftRotationMode::Turning)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShaftRotation {
-    pub active: bool,
+    #[serde(rename = "active")]
+    pub mode: ShaftRotationMode,
     pub next: usize,
     pub direction: TiltDirection,
     pub hold: u16,
@@ -82,8 +102,10 @@ pub fn turn_shaft_rotation(
     start: Option<StartShaftRotation>,
     track: TiltTrack<'_>,
 ) -> ShaftView {
-    rotation.active |= start.is_some();
-    if rotation.active {
+    if start.is_some() {
+        rotation.mode = ShaftRotationMode::Turning;
+    }
+    if rotation.mode == ShaftRotationMode::Turning {
         if rotation.hold > 0 {
             rotation.hold = rotation.hold.saturating_sub(1);
         } else if let Some(sample) = track.0.get(rotation.next) {
@@ -135,10 +157,11 @@ pub struct ElevatorLock {
 
 #[must_use]
 pub fn elevator_reached(
-    active: bool,
+    mode: ShaftRotationMode,
     ordinary_play: Option<ShaftPlacement>,
 ) -> Option<ElevatorLock> {
-    let her = ordinary_play.filter(|her| active && her.at_elevator())?;
+    let her =
+        ordinary_play.filter(|her| mode == ShaftRotationMode::Turning && her.at_elevator())?;
     let standing = Side::of(her.facing);
     let animation = if her.earlier_pose == EarlierShaftPose::Standing(standing) {
         ElevatorAnimation::Preserve
@@ -168,6 +191,6 @@ pub fn turn_shaft(
     let view = turn_shaft_rotation(rotation, start, track);
     ShaftTurn {
         view,
-        elevator: elevator_reached(rotation.active, ordinary_play),
+        elevator: elevator_reached(rotation.mode, ordinary_play),
     }
 }
