@@ -61,18 +61,13 @@ impl Video {
 
     pub fn process_vram_writes(&mut self, graphics: &Graphics) -> Vec<VramTransfer> {
         let serviced = std::mem::take(&mut self.batch.vram);
+        let channel = &mut self.dma[VRAM_CHANNEL];
         for transfer in &serviced {
             let (from, bytes) = write_vram(&mut self.memory.vram, transfer, graphics);
-            self.record_vram_transfer(from, bytes);
-        }
-        serviced
-    }
-
-    fn record_vram_transfer(&mut self, from: BusAddress, bytes: usize) {
-        if let Some(channel) = self.dma.get_mut(VRAM_CHANNEL) {
             channel.select_vram();
             channel.transferred(from, bytes);
         }
+        serviced
     }
 
     pub(crate) fn publish_standing_strips(&mut self, art: &StandingArt) -> StandingStrips {
@@ -162,7 +157,7 @@ fn words(bytes: &[u8]) -> impl Iterator<Item = u16> {
 }
 
 impl DmaChannel {
-    const fn select_vram(&mut self) {
+    pub(crate) const fn select_vram(&mut self) {
         self.control = DmaControl::TO_TWO_REGISTERS;
         self.destination = BBusRegister::VramData;
     }

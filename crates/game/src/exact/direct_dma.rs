@@ -1,7 +1,7 @@
 use data::dma::BusAddress;
 use serde::{Deserialize, Serialize};
 
-use crate::state::video::{BBusRegister, DmaChannel, DmaControl, VramWord};
+use crate::state::video::{DmaChannel, VramWord};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingWrite {
@@ -143,8 +143,7 @@ impl Transfer {
     }
 
     pub const fn project_channel(&self, channel: &mut DmaChannel) {
-        channel.control = DmaControl::TO_TWO_REGISTERS;
-        channel.destination = BBusRegister::VramData;
+        channel.select_vram();
         let next = self.next_source();
         channel.source = next.offset;
         channel.source_bank = next.bank;

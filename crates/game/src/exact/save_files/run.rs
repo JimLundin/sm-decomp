@@ -518,9 +518,7 @@ fn pack_map<'a>(
 ) {
     let mut original = [0; types::save_files::MAP_BYTES];
     let values: Vec<_> = old.take(indices.len()).collect();
-    for (&index, &value) in indices.iter().zip(&values) {
-        write(&mut original, usize::from(index), value);
-    }
+    unpack_map(&mut original, indices, &mut values.iter().copied());
     for ((&index, previous), out) in indices.iter().zip(values).zip(packed) {
         let index = usize::from(index);
         let current = read(map, index);

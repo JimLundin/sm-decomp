@@ -6,8 +6,8 @@ use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::intent::{BlockLine, BlockLook, LayerExposure, LevelLayer};
 use crate::state::render::BlockPoint;
 use crate::state::video::{
-    BBusRegister, BusAddress, ColumnUpload, DmaChannel, DmaControl, LevelUploads, RowUpload,
-    TilemapPart, Video, VramStep, VramWord,
+    BusAddress, ColumnUpload, DmaChannel, LevelUploads, RowUpload, TilemapPart, Video, VramStep,
+    VramWord,
 };
 
 const SCREEN_WORDS: u16 = 0x0400;
@@ -190,8 +190,7 @@ impl<'a> Upload<'a> {
     }
 
     fn execute(&self, vram: &mut VramDma<'_>) {
-        vram.channel.control = DmaControl::TO_TWO_REGISTERS;
-        vram.channel.destination = BBusRegister::VramData;
+        vram.channel.select_vram();
         self.part(vram, 0, self.first);
         vram.channel.source = self.buffer.advanced(self.first.bytes).offset;
         if self.wrapped.bytes != 0 {
@@ -235,22 +234,6 @@ struct VramDma<'a> {
     channel: &'a mut DmaChannel,
 }
 
-impl VramDma<'_> {
-    fn commit_column(&mut self, column: &mut ColumnUpload, offset: u16) {
-        if column.requests.pending() {
-            column.requests = column.requests.served();
-            Upload::column(column, offset).execute(self);
-        }
-    }
-
-    fn commit_row(&mut self, row: &mut RowUpload, offset: u16) {
-        if row.requests.pending() {
-            row.requests = row.requests.served();
-            Upload::row(row, offset).execute(self);
-        }
-    }
-}
-
 pub fn commit_exposures(video: &mut Video) {
     let Some(channel) = video.dma.get_mut(VRAM_CHANNEL) else {
         return;
@@ -261,11 +244,23 @@ pub fn commit_exposures(video: &mut Video) {
     };
     let level = &mut video.batch.level;
     let layers = [0, BG2_BUFFER_OFFSET];
-    for (uploads, offset) in [&mut level.bg1, &mut level.bg2].into_iter().zip(layers) {
-        vram.commit_column(&mut uploads.column, offset);
+    let columns = [&mut level.bg1.column, &mut level.bg2.column];
+    for (column, offset) in columns
+        .into_iter()
+        .zip(layers)
+        .filter(|(column, _)| column.requests.pending())
+    {
+        column.requests = column.requests.served();
+        Upload::column(column, offset).execute(&mut vram);
     }
-    for (uploads, offset) in [&mut level.bg1, &mut level.bg2].into_iter().zip(layers) {
-        vram.commit_row(&mut uploads.row, offset);
+    let rows = [&mut level.bg1.row, &mut level.bg2.row];
+    for (row, offset) in rows
+        .into_iter()
+        .zip(layers)
+        .filter(|(row, _)| row.requests.pending())
+    {
+        row.requests = row.requests.served();
+        Upload::row(row, offset).execute(&mut vram);
     }
 }
 
