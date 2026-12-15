@@ -1,6 +1,6 @@
 use render::piece::PieceOffset;
 use render::sprite::{self, SpriteColourRow, SpriteFigure, SpritePicture, SpritePriority};
-use types::{Flip, Pair};
+use types::Pair;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SpriteSize {
@@ -73,12 +73,7 @@ impl SpritemapEntry {
             picture: SpritePicture::new(tile)?,
             colour_row: SpriteColourRow::new(palette)?,
             priority: SpritePriority::new(priority)?,
-            flip: match (flip_x, flip_y) {
-                (false, false) => Flip::None,
-                (true, false) => Flip::Across,
-                (false, true) => Flip::Down,
-                (true, true) => Flip::Both,
-            },
+            flip: crate::level::cell::flip((flip_x, flip_y)),
         })
     }
 }

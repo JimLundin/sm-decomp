@@ -82,15 +82,9 @@ pub struct Cell {
 impl Cell {
     #[must_use]
     pub fn look(self) -> Option<types::Look> {
-        let flip = match (self.flip_x, self.flip_y) {
-            (false, false) => types::Flip::None,
-            (true, false) => types::Flip::Across,
-            (false, true) => types::Flip::Down,
-            (true, true) => types::Flip::Both,
-        };
         Some(types::Look {
             picture: types::Picture::new(self.tile.0)?,
-            flip,
+            flip: crate::level::cell::flip((self.flip_x, self.flip_y)),
         })
     }
 }
