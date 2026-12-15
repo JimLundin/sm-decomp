@@ -54,18 +54,32 @@ impl WarningStroke {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WarningTurnMode {
+    Held,
+    Playing,
+    PlayingThroughPassage,
+}
+
+impl From<bool> for WarningTurnMode {
+    fn from(ordinary: bool) -> Self {
+        if ordinary { Self::Playing } else { Self::Held }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WarningInputs {
-    pub ordinary: bool,
+    pub mode: WarningTurnMode,
     pub finished: GameFrames,
     pub fade_steps: FadeSteps,
-    pub passage: bool,
     pub language: Language,
     pub foreground: WarningForeground,
 }
 
 impl WarningInputs {
     const fn allows_glow(self) -> bool {
-        !self.fade_steps.under_way() && !self.passage && self.finished.0.is_multiple_of(GLOW_PERIOD)
+        !self.fade_steps.under_way()
+            && matches!(self.mode, WarningTurnMode::Playing)
+            && self.finished.0.is_multiple_of(GLOW_PERIOD)
     }
 }
 
@@ -129,34 +143,42 @@ impl<'a, T> WarningEffects<'a, T> {
     ) -> WarningPhase {
         if let Some(wait) = typing.wait.spend() {
             typing.wait = wait;
-        } else if let Some(cell) = content.english.get(typing.consumed) {
-            typing.wait = if typing.consumed == 0 {
-                TypingWait::Ready
-            } else {
-                TypingWait::TwoRuns
-            };
-            typing.consumed = typing.consumed.saturating_add(1);
-            if let Some(glyph) = cell.glyph {
-                self.picture.letter = Some(PositionedGlyph {
-                    cell: cell.cell,
-                    glyph,
-                });
-                self.stroke = (typing.beat == StrokeBeat::Audible).then_some(WarningStroke);
-                typing.beat = typing.beat.flip();
-            }
-        } else {
-            return match hold {
-                Some(_) => WarningPhase::Typing(WarningTypingProgress {
-                    wait: TypingWait::TwoRuns,
-                    ..typing
-                }),
-                None => WarningPhase::EscapeReady,
-            };
+            return typing_phase(typing, hold);
         }
-        hold.map_or(WarningPhase::Typing(typing), |left| {
-            WarningPhase::SubtitleWait { left, typing }
-        })
+        let cell = content.english.get(typing.consumed);
+        if cell.is_none() && hold.is_none() {
+            return WarningPhase::EscapeReady;
+        }
+        let Some(cell) = cell else {
+            typing.wait = TypingWait::TwoRuns;
+            return WarningPhase::Typing(typing);
+        };
+        typing.wait = if typing.consumed == 0 {
+            TypingWait::Ready
+        } else {
+            TypingWait::TwoRuns
+        };
+        typing.consumed = typing.consumed.saturating_add(1);
+        if let Some(glyph) = cell.glyph {
+            self.picture.letter = Some(PositionedGlyph {
+                cell: cell.cell,
+                glyph,
+            });
+            self.stroke = match typing.beat {
+                StrokeBeat::Audible => Some(WarningStroke),
+                StrokeBeat::Silent => None,
+            };
+            typing.beat = typing.beat.flip();
+        }
+        typing_phase(typing, hold)
     }
+}
+
+const fn typing_phase(typing: WarningTypingProgress, hold: Option<SubtitleHold>) -> WarningPhase {
+    let Some(left) = hold else {
+        return WarningPhase::Typing(typing);
+    };
+    WarningPhase::SubtitleWait { left, typing }
 }
 
 #[must_use]
@@ -166,7 +188,7 @@ pub fn step_warning<'a, T>(
     content: &WarningContent<'a, T>,
 ) -> WarningEffects<'a, T> {
     let mut effects = WarningEffects::quiet();
-    if !inputs.ordinary {
+    if inputs.mode == WarningTurnMode::Held {
         return effects;
     }
     step_glow(state, inputs, content, &mut effects.picture);

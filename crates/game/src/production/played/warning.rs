@@ -165,10 +165,9 @@ pub(super) fn run(
     let effects = step_warning(
         &mut state,
         WarningInputs {
-            ordinary,
+            mode: ordinary.into(),
             finished: GameFrames(frame.finished_frames),
             fade_steps: FadeSteps::taken(passage_fade(doors).map_err(|_| bad())?),
-            passage: !ordinary,
             language: content.language,
             foreground,
         },

@@ -2460,11 +2460,16 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
 
 fn check_warning(vector: &Vector, expected: &WarningRow) -> Option<String> {
     let inputs = actors::ceres::WarningInputs {
-        ordinary: vector.ordinary.unwrap_or(true),
+        mode: if !vector.ordinary.unwrap_or(true) {
+            actors::ceres::WarningTurnMode::Held
+        } else if vector.passage.unwrap_or(false) {
+            actors::ceres::WarningTurnMode::PlayingThroughPassage
+        } else {
+            actors::ceres::WarningTurnMode::Playing
+        },
         finished: GameFrames(vector.finished.unwrap_or(1)),
         fade_steps: FadeSteps::new(vector.fade_steps.unwrap_or(0))
             .expect("a fade takes 0 to 14 steps"),
-        passage: vector.passage.unwrap_or(false),
         language: vector.language.unwrap_or(WarningLanguage::English).into(),
         foreground: warning_vectors::foreground(),
     };
