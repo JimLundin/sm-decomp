@@ -106,7 +106,11 @@ impl Moment {
             situation: classify(pose)?,
         }
         .pad_chart();
-        Ok(proposed.chooses_anew(pose).then_some(proposed))
+        Ok(if proposed.chooses_anew(pose) {
+            Some(proposed)
+        } else {
+            None
+        })
     }
 
     pub(crate) fn choose(&self, pose: Pose, situation: &'static Situation) -> Choice {
@@ -135,9 +139,13 @@ impl Reading<'_> {
     }
 
     fn beats(&self, a: &Row, b: &Row) -> bool {
-        self.says(a, b)
-            .or_else(|| self.says(b, a).map(|b_wins| !b_wins))
-            .unwrap_or_else(|| rank(a) > rank(b))
+        if let Some(a_wins) = self.says(a, b) {
+            a_wins
+        } else if let Some(b_wins) = self.says(b, a) {
+            !b_wins
+        } else {
+            rank(a) > rank(b)
+        }
     }
 
     fn passes(&self, test: &Test) -> bool {
@@ -195,19 +203,20 @@ impl Reading<'_> {
 
     fn choose(&self) -> Choice {
         let pad_chart = self.pad_chart();
-        let by_moves = self
-            .first(table::MOVES_MET)
-            .map_or(pad_chart, |r| self.choice(r, Decider::MovesMet));
-        let ends = self
-            .moment
-            .animation_ends
-            .is_some_and(|end| !gives_way(end, pad_chart.pose));
-        self.first(table::ANIMATION_ENDS)
-            .filter(|_| ends)
-            .map_or(by_moves, |r| Choice {
+        let by_moves = match self.first(table::MOVES_MET) {
+            Some(row) => self.choice(row, Decider::MovesMet),
+            None => pad_chart,
+        };
+        if let Some(end) = self.moment.animation_ends
+            && !gives_way(end, pad_chart.pose)
+            && let Some(row) = self.first(table::ANIMATION_ENDS)
+        {
+            return Choice {
                 aim_step: by_moves.aim_step,
                 handed_over: true,
-                ..self.choice(r, Decider::AnimationEnd)
-            })
+                ..self.choice(row, Decider::AnimationEnd)
+            };
+        }
+        by_moves
     }
 }

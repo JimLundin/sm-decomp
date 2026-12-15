@@ -286,15 +286,16 @@ fn players_map(state: &mut IntroEntryState) -> &mut ControlBindings {
 }
 
 fn creation_value(creation: Option<Creation>) -> Created {
-    creation.map_or(Created::Nothing(NoneWord::None), |c| {
-        Created::Made(CreatedRecord {
+    match creation {
+        Some(c) => Created::Made(CreatedRecord {
             centre: position_words(Creation::CENTRE),
             pose: facing_name(Creation::FACING).to_owned(),
             energy: c.energy,
             selection: selection_name(Creation::SELECTION).to_owned(),
             radius: [Creation::RADIUS.x.0, Creation::RADIUS.y.0],
-        })
-    })
+        }),
+        None => Created::Nothing(NoneWord::None),
+    }
 }
 
 fn restore(state: &mut IntroEntryState, before: &StateFields) {
@@ -353,7 +354,11 @@ fn run(vector: &Vector, start: IntroEntryState) -> (IntroEntryState, Option<Crea
 }
 
 fn differ<T: PartialEq + Debug>(expected: &T, actual: &T) -> Option<String> {
-    (expected != actual).then(|| format!("expected {expected:?}, got {actual:?}"))
+    if expected == actual {
+        None
+    } else {
+        Some(format!("expected {expected:?}, got {actual:?}"))
+    }
 }
 
 fn check_named_field<T: PartialEq + Debug>(
@@ -420,10 +425,10 @@ fn every_vector_passes() {
     let mut results: HashMap<String, IntroEntryState> = HashMap::new();
     let mut failures = Vec::new();
     for vector in vectors() {
-        let start = vector
-            .continues
-            .as_ref()
-            .map_or_else(blank_state, |c| results[c]);
+        let start = match &vector.continues {
+            Some(continued) => results[continued],
+            None => blank_state(),
+        };
         let (mut state, creation) = run(&vector, start);
         failures.extend(
             mismatches(&mut state, creation, &vector.after)
