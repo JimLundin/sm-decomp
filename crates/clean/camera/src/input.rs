@@ -56,21 +56,7 @@ pub enum Travel {
     Backwards,
 }
 
-impl From<bool> for Travel {
-    fn from(backwards: bool) -> Self {
-        if backwards {
-            Self::Backwards
-        } else {
-            Self::WithFacing
-        }
-    }
-}
-
-impl From<Travel> for bool {
-    fn from(travel: Travel) -> Self {
-        travel == Travel::Backwards
-    }
-}
+types::stored_choice!(Travel, false => WithFacing, true => Backwards);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct TurnsRound {
@@ -96,21 +82,7 @@ pub enum Ascent {
     Rising,
 }
 
-impl From<bool> for Ascent {
-    fn from(rising: bool) -> Self {
-        if rising {
-            Self::Rising
-        } else {
-            Self::NotRising
-        }
-    }
-}
-
-impl From<Ascent> for bool {
-    fn from(ascent: Ascent) -> Self {
-        ascent == Ascent::Rising
-    }
-}
+types::stored_choice!(Ascent, false => NotRising, true => Rising);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct MotionOutputs {
