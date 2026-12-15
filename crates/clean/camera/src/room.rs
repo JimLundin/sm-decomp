@@ -46,11 +46,11 @@ impl Room {
             x: last_edge(size.x)?,
             y: last_edge(size.y)?,
         };
-        if size
-            .x
-            .checked_mul(size.y)
-            .is_none_or(|room| run.len() < room)
-        {
+        let screens_cover_room = match size.x.checked_mul(size.y) {
+            Some(room) => room <= run.len(),
+            None => false,
+        };
+        if !screens_cover_room {
             return Err(RoomError::MissingScreens);
         }
         Ok(Self {
