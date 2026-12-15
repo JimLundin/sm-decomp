@@ -42,11 +42,10 @@ impl<T: Copy> FadeSets<T> {
 
     #[must_use]
     pub fn get(&self, place: u16) -> Option<T> {
-        place
-            .checked_sub(1)
-            .map_or(Some(self.first), |after_first| {
-                self.rest.get(usize::from(after_first)).copied()
-            })
+        let Some(after_first) = place.checked_sub(1) else {
+            return Some(self.first);
+        };
+        self.rest.get(usize::from(after_first)).copied()
     }
 
     #[must_use]
