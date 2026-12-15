@@ -119,6 +119,12 @@ pub struct ActorsContent {
     pub pad: data::assets::playback::ScenePad,
 }
 
+#[derive(Clone, Copy)]
+pub struct AppearanceObservations {
+    pub waiting: player::appearance::SoundsWaiting,
+    pub hurt: Option<player::appearance::PulseObservations>,
+}
+
 pub trait Answers: SaveMemory {
     fn intro_timing(&self) -> IntroTiming;
     fn pending_buttons(&self) -> Set<ControllerButton>;

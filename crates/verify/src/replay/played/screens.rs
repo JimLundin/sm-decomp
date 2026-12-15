@@ -111,8 +111,7 @@ pub(crate) fn finished_frames(
 pub(crate) struct Borrowed {
     settled_random: RandomSequence,
     music: Option<sound::MusicReply>,
-    waiting: player::appearance::SoundsWaiting,
-    hurt: Option<player::appearance::PulseObservations>,
+    appearance: game::production::played::front_end::AppearanceObservations,
     timing: game::production::played::front_end::IntroTiming,
 }
 
@@ -124,8 +123,10 @@ impl Borrowed {
     ) -> Result<Self, Outcome> {
         Ok(Self {
             timing: super::power_on::intro_timing(current)?,
-            waiting: crate::replay::appearance::sounds_waiting(&began.wram)?,
-            hurt: crate::replay::appearance::hurt(&began.wram).ok(),
+            appearance: game::production::played::front_end::AppearanceObservations {
+                waiting: crate::replay::appearance::sounds_waiting(&began.wram)?,
+                hurt: crate::replay::appearance::hurt(&began.wram).ok(),
+            },
             settled_random: super::frame::random(&previous.wram)?,
             music: music_reply(&began.wram).ok(),
         })
@@ -137,10 +138,10 @@ impl Platform for Borrowed {
         self.timing
     }
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
-        self.waiting
+        self.appearance.waiting
     }
     fn hurt(&self) -> Option<player::appearance::PulseObservations> {
-        self.hurt
+        self.appearance.hurt
     }
     fn settled_random(&self) -> RandomSequence {
         self.settled_random
