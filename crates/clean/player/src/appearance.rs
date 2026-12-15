@@ -46,8 +46,9 @@ pub use elevator::{
 pub use flicker::{OrdinaryBodyDraw, push_at_the_draw};
 pub use hurt::{PulseOutcome, Pulsed};
 pub use inputs::{
-    Activity, AppearanceContent, Charge, Dash, DashReport, Figure, GrappleActivity, Inputs, Liquid,
-    MissingClip, MoveEvent, PulseColours, SoundsWaiting, Suit,
+    Activity, AppearanceContent, ButtonHold, Charge, Dash, DashReport, DrawVerticalHeading, Figure,
+    GrappleActivity, Inputs, Liquid, MissingClip, MoveEvent, PulseColours, SoundsWaiting,
+    Submersion, Suit,
 };
 pub use passage::{PassageBodies, PassageDrawing};
 pub use placement::StandingPlacement;

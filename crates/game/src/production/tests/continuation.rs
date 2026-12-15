@@ -197,15 +197,15 @@ fn animation() -> (
         figure_after: figure,
         moves: types::Set::default(),
         dash: animation::Dash::Off,
-        run_held: false,
-        heading_down: true,
+        run_held: animation::ButtonHold::Released,
+        heading_down: animation::DrawVerticalHeading::Down,
         vertical_speed: Wrapping(0),
         energy: types::WholeEnergy::new(99).unwrap(),
         items: types::Set::default(),
         liquid: animation::Liquid::NONE,
         sounds_waiting: animation::SoundsWaiting::new(0).unwrap(),
         activities: types::Set::default(),
-        shoot_held: false,
+        shoot_held: animation::ButtonHold::Released,
         charge: animation::Charge::new(0).unwrap(),
     };
     let mut parts = types::Set::default();

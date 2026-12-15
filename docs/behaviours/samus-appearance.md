@@ -120,21 +120,21 @@ the two (§9.2). On a frame she doesn't move, her pose after is her pose.
 | the run's paces | content (§1.4) | `RunPace`, `BoostStages` |
 | energy | a count | `Breathing`; `HurtColours`, at her normal drawing, as the frame leaves Health (§12) |
 | items switched on | `SpeedBooster`, `SpaceJump`, `ScrewAttack`: progress's own output | `RunPace`, `BoostStages`, `WallJumpBranch`, `SpinStarts`, `OrdinaryDryColours` |
-| submerged | `bool`: she is under a liquid's surface, the liquid slows her, and she lacks the gravity suit (the liquids) | `WallJumpBranch`, `SpinStarts` |
+| submerged | `Submersion`: she is under a liquid's surface, the liquid slows her, and she lacks the gravity suit (the liquids) | `WallJumpBranch`, `SpinStarts` |
 | the step slowdown | frames, 0 to 3: added to the hold of each step her clip moves on to: 3 in water, whatever her suit; 2 in acid, whatever her suit; 2 in lava without the gravity suit, 0 with it; 0 out of a liquid (the liquids) | `ClipPlays`, `ClipControls`, `Breathing`, `WallJumpBranch`, `HandOverSlowdown`, `RunPace`, `BoostStages` |
 | the start slowdown | frames, 0 to 3: added to the hold of the step the clip of the pose she takes starts on: 3 with the feet of that pose under water, 2 under lava or acid; 0 with the gravity suit, out of a liquid, or where the liquid doesn't slow her (the liquids) | `StartingClip`, `HandOverSlowdown`, `RecoilRestart`, `ElevatorReachStance` |
-| run held | `bool`: the pad holds run this frame | `RunPace`, `BoostStages` |
+| run held | `ButtonHold`, the pad's run button this frame | `RunPace`, `BoostStages` |
 | handed over | `bool`: samus-movement took the pose her clip's end handed over this frame (samus-movement's `handed over`, its §1.4) | `HandOverSlowdown` |
 | the dash | one of the six below: her dash this frame, as samus-movement's `dashing after her moves`, `dash began` and `dash lost` (its §1.4) together give it | `RunPace`, `BoostStages` |
 | standing restarts | `bool`: samus-movement's "the standing animation restarts" (`AimingAndShooting`) | `StandingRestart` |
 | wall jump readied | `bool`: samus-movement's near-wall test readied a wall jump (`WallJump`) | `WallJumpReady` |
 | her vertical speed | signed `P.S`, pixels a frame, downward positive: samus-movement's `vertical speed after her moves` (its §1.4), as her moves leave her, before what they met acts and before the pose change. An input of its own, apart from heading down: she can rise fast in a fall's pose, and the moonfall and a rise a ceiling stops are not heading down whatever the speed | `FastFall` |
-| heading down | `bool`: samus-movement's `heading down` (its §1.4), as her moves leave her, before what they met acts and before the pose change: she falls, a fall at 0 included, and not in the moonfall (samus-movement's `Moonfall`: the spin she enters as a turn ends, which drops with no rise); a rise a ceiling stops this frame is not heading down | `RisingHold` |
+| heading down | `DrawVerticalHeading`: samus-movement's `heading down` (its §1.4), as her moves leave her, before what they met acts and before the pose change: she falls, a fall at 0 included, and not in the moonfall (samus-movement's `Moonfall`: the spin she enters as a turn ends, which drops with no rise); a rise a ceiling stops this frame is not heading down | `RisingHold` |
 | sounds waiting | 0 to 15: the sounds waiting in the queue the speed booster's sound joins, before it (the sound domain). The caller supplies it on every frame; it is no part of her State and has no starting value | `BoostingLap` |
 | cinematic active | `bool` (the cinematic owner) | `FootContact`, `SpinStarts` |
 | boss active | `bool` (the boss owner) | `FootContact` |
 | special colours active | `bool`: special colour time remains (appearance's colour owner, part 2); not §11.2's special colouring | `FootContact` |
-| shoot held | `bool`: the pad holds shoot | `AtTheDoor` |
+| shoot held | `ButtonHold`, the pad's shoot button this frame | `AtTheDoor` |
 | charge | frames, 0 to 32767: how long her shot has charged (weapons) | `AtTheDoor` |
 
 **The slowdowns and submerged** are three facts of the liquids, none following from another.
