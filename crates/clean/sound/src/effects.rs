@@ -27,13 +27,7 @@ pub fn turn(
             return;
         }
     }
-    play(
-        &mut group.playback,
-        &mut group.history,
-        content,
-        occupied,
-        echo_voices,
-    );
+    play(group, content, occupied, echo_voices);
 }
 fn protected(playback: &Playback) -> bool {
     match playback {
@@ -45,25 +39,24 @@ fn protected(playback: &Playback) -> bool {
     }
 }
 fn play(
-    playback: &mut Playback,
-    history: &mut [ReleaseMemory],
+    group: &mut GroupState,
     content: &Content,
     occupied: &BTreeSet<EffectVoiceId>,
     echo_voices: &mut BTreeSet<VoiceId>,
 ) {
-    if let Playback::Prepared { cue } = *playback
+    if let Playback::Prepared { cue } = group.playback
         && let Some(clip) = content.effects.get(&cue)
     {
         let parts = allocate(clip.parts.len(), occupied, echo_voices);
-        *playback = Playback::Active { cue, parts };
+        group.playback = Playback::Active { cue, parts };
     }
-    let Playback::Active { cue, parts } = playback else {
+    let Playback::Active { cue, parts } = &mut group.playback else {
         return;
     };
     let Some(clip) = content.effects.get(cue) else {
         return;
     };
-    for ((part, graph), release) in parts.iter_mut().zip(&clip.parts).zip(history) {
+    for ((part, graph), release) in parts.iter_mut().zip(&clip.parts).zip(&mut group.history) {
         advance_part(part, release, graph);
     }
 }

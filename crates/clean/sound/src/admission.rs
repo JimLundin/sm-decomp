@@ -65,7 +65,7 @@ impl Admission {
         let mut voices = BTreeSet::new();
         for (group, saved) in &state.groups {
             admit_requests(group, saved, state.request_lines[group], content)?;
-            admit_playback(state, content, group, saved, &mut voices)?;
+            admit_playback(state, content, group, &mut voices)?;
         }
         Ok(())
     }
@@ -84,7 +84,8 @@ impl Admission {
         (phrase == 0 || events.iter().any(sounds))
             && matches!(events.last(), Some(MusicEvent::Complete))
             && events.iter().enumerate().all(|(cursor, event)| {
-                self.admits_event(event) && is_placed(track, phrase, events, cursor, event)
+                let next = events.get(cursor.saturating_add(1));
+                self.admits_event(event) && is_placed(track, phrase, event, next)
             })
     }
     fn admits_event(self, event: &MusicEvent) -> bool {
@@ -150,14 +151,12 @@ const fn sounds(event: &MusicEvent) -> bool {
 fn is_placed(
     track: &TrackContent,
     phrase: usize,
-    events: &[MusicEvent],
-    cursor: usize,
     event: &MusicEvent,
+    next: Option<&MusicEvent>,
 ) -> bool {
-    let next = cursor.saturating_add(1);
     match event {
-        MusicEvent::Complete => next == events.len(),
-        MusicEvent::Timing { .. } => matches!(events.get(next), Some(after) if sounds(after)),
+        MusicEvent::Complete => next.is_none(),
+        MusicEvent::Timing { .. } => matches!(next, Some(after) if sounds(after)),
         MusicEvent::Repeat { phrase: target, .. } => {
             phrase == 0 && *target > 0 && *target < track.phrases.len()
         }
@@ -243,9 +242,9 @@ fn admit_playback(
     state: &State,
     content: &Content,
     group: SoundGroup,
-    saved: &GroupState,
     voices: &mut BTreeSet<EffectVoiceId>,
 ) -> Result<(), Inadmissible> {
+    let saved = &state.groups[group];
     match &saved.playback {
         Playback::Empty => Ok(()),
         Playback::Prepared { cue } => {
