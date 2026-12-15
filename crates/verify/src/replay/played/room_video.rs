@@ -25,10 +25,10 @@ type Fields<'a> = (
 const ENEMY_STAGING_WRAM: core::ops::Range<usize> = 0x7000..0x9800;
 
 pub(super) fn admit_enemy_staging(wram: &[u8]) -> Option<EnemyStaging> {
-    wram.get(ENEMY_STAGING_WRAM)?
-        .iter()
-        .all(|&byte| byte == 0)
-        .then_some(EnemyStaging::Cleared)
+    if wram.get(ENEMY_STAGING_WRAM)?.iter().any(|&byte| byte != 0) {
+        return None;
+    }
+    Some(EnemyStaging::Cleared)
 }
 
 #[test]
@@ -75,13 +75,16 @@ pub(super) fn compare(
     actual: &mut Vec<super::Observation>,
 ) -> Result<(), super::Outcome> {
     let trace = frame.witnesses.room_video()?;
-    compare_live_overlay(
-        &room.video,
-        overlay_placed,
-        frame,
-        trace.overlay_placement.contains(frame.place),
-        (expected, actual),
-    )?;
+    let overlay_due = trace.overlay_placement.contains(frame.place);
+    if overlay_due && !overlay_placed {
+        return Err(super::Outcome::Difference {
+            cut: frame.cut,
+            field: "room-video.shaft-overlay-placement".into(),
+        });
+    }
+    if overlay_due {
+        compare_live_overlay(&room.video, frame, (expected, actual))?;
+    }
     compare_shaft_picture(room, frame, trace, (expected, actual))?;
     compare_shaft_sheet(room, frame, trace)?;
     if let Some(field) = if trace
@@ -90,11 +93,10 @@ pub(super) fn compare(
         .any(|window| window.contains(frame.place))
     {
         Some("room-video.ridley-main-screen-dma")
+    } else if trace.ridley_reset.contains(frame.place) {
+        Some("room-video.ridley-main-screen-reset")
     } else {
-        trace
-            .ridley_reset
-            .contains(frame.place)
-            .then_some("room-video.ridley-main-screen-reset")
+        None
     } {
         compare_ridley_hdma(room, frame.current, field, frame.cut)?;
     }
@@ -111,59 +113,32 @@ pub(super) fn compare(
     if passing.enemy_tiles == game::production::played::passage::EnemyTileTransfer::Published {
         compare_door_enemy_tiles(room, frame.current, expected, actual)?;
     }
-    compare_arrival(
-        room,
-        passing.start,
-        frame.previous,
-        frame.current,
-        expected,
-        actual,
-    )
+    compare_arrival(room, passing.start, frame, (expected, actual))
 }
 
 fn compare_live_overlay(
     video: &Video,
-    placed: bool,
     frame: &super::Frame<'_>,
-    placement_due: bool,
-    (expected_fields, actual_fields): Fields<'_>,
+    observed: Fields<'_>,
 ) -> Result<(), super::Outcome> {
-    let super::Frame {
-        current: record,
-        cut,
-        ..
-    } = *frame;
-    if placement_due && !placed {
-        return Err(super::Outcome::Difference {
+    let cut = frame.cut;
+    let strip = 0x7000..0x7200;
+    let expected = frame
+        .current
+        .vram
+        .get(strip.clone())
+        .ok_or_else(|| super::data_failure(Some(cut), "shaft overlay VRAM"))?;
+    let field = "room-video.shaft-overlay-strip";
+    let actual = video
+        .memory
+        .vram
+        .get(strip)
+        .ok_or_else(|| super::Outcome::Difference {
             cut,
-            field: "room-video.shaft-overlay-placement".into(),
-        });
-    }
-    if placement_due {
-        let strip = 0x7000..0x7200;
-        let expected = record
-            .vram
-            .get(strip.clone())
-            .ok_or_else(|| super::data_failure(Some(cut), "shaft overlay VRAM"))?;
-        let field = "room-video.shaft-overlay-strip";
-        let actual = video
-            .memory
-            .vram
-            .get(strip)
-            .ok_or_else(|| super::Outcome::Difference {
-                cut,
-                field: field.into(),
-            })?;
-        let bytes = |words: &[u16]| words.iter().copied().flat_map(u16::to_le_bytes).collect();
-        record_pair(
-            cut,
-            field,
-            bytes(expected),
-            bytes(actual),
-            (expected_fields, actual_fields),
-        )?;
-    }
-    Ok(())
+            field: field.into(),
+        })?;
+    let bytes = |words: &[u16]| words.iter().copied().flat_map(u16::to_le_bytes).collect();
+    record_pair(cut, field, (bytes(expected), bytes(actual)), observed)
 }
 
 pub(super) fn compare_door_enemy_tiles(
@@ -270,9 +245,9 @@ pub(super) fn compare_shaft_affine(
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let (matrix, centre) = record.ppu.m7.split_at(4);
+    let [aa, ab, ba, bb, x, y] = record.ppu.m7;
     let live = room.video.committed.mode7;
-    if live.matrix != matrix || live.centre != centre {
+    if live.matrix != [aa, ab, ba, bb] || live.centre != [x, y] {
         return Err(Outcome::Difference {
             cut,
             field: "room-video.shaft-affine".into(),
@@ -334,11 +309,12 @@ pub(super) fn compare_shaft_bg2_scroll(
 fn compare_arrival(
     video: &RoomVideo,
     readiness: Readiness,
-    previous: &FrameRecord,
-    current: &FrameRecord,
-    expected: &mut Vec<Observation>,
-    actual: &mut Vec<Observation>,
+    frame: &super::Frame<'_>,
+    (expected, actual): Fields<'_>,
 ) -> Result<(), Outcome> {
+    let super::Frame {
+        previous, current, ..
+    } = *frame;
     compare_idle_hdma(video, current, expected, actual);
     if readiness == Readiness::RoomEffects {
         let field = |bytes: &[u8]| Observation {
@@ -391,7 +367,7 @@ fn compare_arrival(
     }
     compare_background(video, current, expected, actual)?;
     if let Some(words) = super::arrival::enemy_tiles_written(previous, current)? {
-        compare_enemy_tiles(video, current, words, expected, actual)?;
+        compare_enemy_tiles(video, current, words, (expected, actual))?;
     }
     Ok(())
 }
@@ -445,8 +421,7 @@ fn compare_enemy_tiles(
     video: &RoomVideo,
     current: &oracle_record::FrameRecord,
     words: usize,
-    expected: &mut Vec<super::Observation>,
-    actual: &mut Vec<super::Observation>,
+    (expected, actual): Fields<'_>,
 ) -> Result<(), super::Outcome> {
     let native = current
         .vram
@@ -571,10 +546,7 @@ pub(super) fn compare_shaft_sheet(
             .iter()
             .copied()
             .map(u16::from_le_bytes);
-        if room
-            .shaft_bg2_shadow()
-            .is_none_or(|words| words.iter().copied().ne(expected))
-        {
+        if !matches!(room.shaft_bg2_shadow(), Some(words) if words.iter().copied().eq(expected)) {
             return Err(super::Outcome::Difference {
                 cut,
                 field: "room-video.shaft-bg2-shadow".into(),
@@ -821,28 +793,25 @@ fn compare_shaft_picture(
             record_pair(
                 cut,
                 field,
-                overlay_prefix(native, pieces, cut)?,
-                overlay_prefix(&produced, pieces, cut)?,
+                (
+                    overlay_prefix(native, pieces, cut)?,
+                    overlay_prefix(&produced, pieces, cut)?,
+                ),
                 (expected, actual),
             )?;
             record_pair(
                 cut,
                 "room-video.shaft-platform-pending",
-                vec![u8::from(matches!(picture, Picture::Prepare))],
-                vec![u8::from(room.pending_platform().is_some())],
+                (
+                    vec![u8::from(matches!(picture, Picture::Prepare))],
+                    vec![u8::from(room.pending_platform().is_some())],
+                ),
                 (expected, actual),
             )?;
         } else {
             let start = usize::from(slot);
             let span = start..start.saturating_add(usize::from(pieces));
-            let observed = packed_oam(native, span.clone())
-                .ok_or_else(|| super::data_failure(Some(cut), "shaft native OAM span"))?;
-            if packed_oam(&produced, span).as_ref() != Some(&observed) {
-                return Err(Outcome::Difference {
-                    cut,
-                    field: field.into(),
-                });
-            }
+            compare_packed_picture(cut, field, span, (native, &produced))?;
         }
     }
     if trace.platform.iter().any(|window| window.contains(place)) {
@@ -860,10 +829,26 @@ fn compare_shaft_picture(
         record_pair(
             cut,
             "room-video.shaft-platform-low",
-            platform_low(native),
-            platform_low(played),
+            (platform_low(native), platform_low(played)),
             (expected, actual),
         )?;
+    }
+    Ok(())
+}
+
+fn compare_packed_picture(
+    cut: u64,
+    field: &str,
+    span: core::ops::Range<usize>,
+    (native, produced): (&[u8], &[u8]),
+) -> Result<(), Outcome> {
+    let observed = packed_oam(native, span.clone())
+        .ok_or_else(|| super::data_failure(Some(cut), "shaft native OAM span"))?;
+    if packed_oam(produced, span).as_ref() != Some(&observed) {
+        return Err(Outcome::Difference {
+            cut,
+            field: field.into(),
+        });
     }
     Ok(())
 }
@@ -871,8 +856,7 @@ fn compare_shaft_picture(
 fn record_pair(
     cut: u64,
     field: &str,
-    native: Vec<u8>,
-    played: Vec<u8>,
+    (native, played): (Vec<u8>, Vec<u8>),
     (expected, actual): Fields<'_>,
 ) -> Result<(), super::Outcome> {
     if native != played {
@@ -1058,8 +1042,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
                 local,
             )?;
             super::steam::mounted_picture::compare_live_written(
-                &previous,
-                &current,
+                (&previous, &current),
                 &run.state.room_video.video,
                 vents,
                 &mut retained,
@@ -1068,11 +1051,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         controller = controller.read(current.pad.0, super::polled(&current));
         previous = current;
     }
-    assert!(
-        run.blackout
-            .as_ref()
-            .is_some_and(game::production::blackout::LiveRoom::awaits_blank)
-    );
+    assert!(matches!(&run.blackout, Some(blackout) if blackout.awaits_blank()));
     super::tests::diagnostic(format_args!(
         "LOCKED_SHAFT hall=0..{final_overrun} shaft=165..239 cuts={}",
         final_overrun - first_locked + 1
