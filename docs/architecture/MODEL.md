@@ -81,9 +81,10 @@ Jim's decisions, 2026-11-09:
 
 Jim's decisions, 2026-11-11:
 
-14. **The headline milestone is whole-movie acceptance** (amended by decisions 45 and 46). The engine replays a whole movie from
-    one start state with nothing fed back: no re-seeding, no recorded state or timing from the
-    oracle, only the movie's inputs, and every compared cut and output byte matches. The first
+14. **The headline milestone is whole-movie acceptance** (amended by decisions 45 and 46).
+    The engine replays a whole movie from one start state with nothing fed back: no re-seeding,
+    no recorded state or timing from the oracle, only the movie's inputs, and every compared
+    cut and output byte matches. The first
     target is power-on through Ceres: the any% movie from power-on to frame 15,196, after the
     flight to Zebes and before the Landing Site loads (Jim, 2026-11-12); the Landing Site starts
     the next milestone. A divergence is localised by sparse checkpoints over the whole run, then
@@ -231,9 +232,10 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     continuation checks. Additional scoped cases do not establish integrated dependency closure
     or played-alone frames; borrowed inputs remain explicit and are not counted as modeled
     producers. Decision 35 sets what the rungs compare.
-35. **The rungs compare at frame cuts** (Jim, 2026-11-23; amended by decisions 45 and 46). Rungs M0–M2 compare the selected
-    owners' State and the output bytes at each NMI cut (decision 1), with inputs from the
-    movie only. Intra-frame bus-cycle order, absolute master-tick clocks and ordered CPU port
+35. **The rungs compare at frame cuts** (Jim, 2026-11-23, amended by decisions 45 and 46).
+    Rungs M0, M1 and M2 compare the selected owners' State and the output bytes at each NMI
+    cut (decision 1), with inputs from the movie only. Intra-frame bus-cycle order, absolute
+    master-tick clocks and ordered CPU port
     callbacks belong to T1 and are not required until the headline milestone. A port reply
     that changes gameplay is compared on the frame it is read. A lag cut inside a rung is an
     explicit borrowed input until T1.
@@ -377,17 +379,17 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     - **Landed code is reshaped by area.** Each area whose landed model holds a machine shape
       gets a repair or a round, filed under one milestone. The room loader's round 3 waits for
       its spec to be reshaped under this decision before it lands.
-45. **Acceptance is what the player observes** (Jim, 2026-12-14; supersedes the acceptance comparisons in
-    decisions 1, 14 and 35). Replay must reproduce gameplay results and
+45. **Acceptance is what the player observes** (Jim, 2026-12-14). This supersedes the
+    acceptance comparisons in decisions 1, 14 and 35. Replay must reproduce gameplay results and
     the named presentation behaviours on the frames where they occur. Sprite flicker is one: which
     sprite disappears, on which frame, and when it shows again must match the original. Internal
     State and output bytes help diagnose a difference; a byte difference alone does not fail
     acceptance. The verifier compares the smallest set of observations that would show a wrong
     rule, and a domain's spec names its presentation behaviours.
 46. **Lag is a behaviour the engine can model, and the milestone may take it from the recording**
-    (Jim, 2026-12-14; amends the timing requirements of decisions 14 and 35). The power-on through Ceres
-    milestone may use a declared lag schedule recorded from the oracle for the waits the engine
-    does not yet predict. The run's receipt says which waits the engine predicted and which came
+    (Jim, 2026-12-14, amends decisions 14 and 35). The power-on through Ceres milestone may use
+    a declared lag schedule recorded from the oracle for the waits the engine does not yet
+    predict. The run's receipt says which waits the engine predicted and which came
     from the recording. Gameplay that depends on timing, including the random draws during a
     passage's waits, must still match. A run counts as independent only when the engine supplies
     the timing and every other required input beyond the movie's pads. The lag model (T1) is
@@ -693,8 +695,9 @@ free function named after a routine is a review stop.
 
 The headline remains whole-movie acceptance from power-on through Ceres (decision 14).
 Gameplay results and named presentation behaviours match on the frames they occur (decision
-45). The run takes the movie's pads and may use a declared recorded lag schedule (decision 46). Scoped, integrated and whole-movie
-witnesses are reported separately. Borrowed facts are never counted as modeled producers.
+45). The run takes the movie's pads and may use a declared recorded lag schedule
+(decision 46). Scoped, integrated and whole-movie witnesses are reported separately. Borrowed
+facts are never counted as modeled producers.
 
 The replay index defines witness coverage and the committed baseline defines reviewed result,
 count and observation obligations. Every declared cut is accounted for. An expected unsupported

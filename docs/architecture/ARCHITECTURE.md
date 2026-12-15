@@ -224,8 +224,8 @@ Independent unmodified emulator capture supplies pinned records and inputs under
 [ORACLE](../ORACLE.md). Initial observation-to-clean conversion happens once. Subsequent
 records supply expected observations only. The one `verify::replay` runner advances production
 and compares gameplay results and named presentation behaviours on the frames they occur.
-Internal State and output bytes diagnose differences (MODEL decision 45). Decoding is not gameplay, and no expected field
-is copied into carried State.
+Internal State and output bytes diagnose differences (MODEL decision 45). Decoding is outside
+gameplay and keeps expected fields separate from carried State.
 
 The strict index declares cases, source pins and comparison plans. The baseline binds the exact
 index to measured results, counts and observation digests. An expected unsupported boundary
