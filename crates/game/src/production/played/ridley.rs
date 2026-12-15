@@ -5,11 +5,13 @@ use render::Palettes;
 
 pub(super) fn run(
     ridley: CeresRidley,
-    running: station::Running<'_>,
-    (random, finished): (shared_random::RandomSequence, actors::ceres::GameFrames),
-    her_energy: u16,
-    content: &Content,
-    rules: &Rules,
+    frame: actors::ceres::RidleyFrame,
+    (random, her, fight): (
+        shared_random::RandomSequence,
+        Option<&actors::ceres::Her>,
+        Fight,
+    ),
+    (content, rules): (&Content, &Rules),
 ) -> Result<RidleyRun, Fault> {
     match ridley.phase {
         RidleyPhase::Attacking(_) => return Err(Fault::RidleyAttacks),
@@ -29,24 +31,9 @@ pub(super) fn run(
         | RidleyPhase::Roaring { .. }
         | RidleyPhase::Waiting { .. } => {}
     }
-    let (passage_under_way, her) = match running {
-        station::Running::Play(her) => (false, her),
-        station::Running::Passage => (true, None),
-    };
     let run = ridley.run(
-        actors::ceres::RidleyFrame {
-            passage: passage_under_way.into(),
-            finished,
-            picture: actors::ceres::FightPictureInputs::LEFT_UNHURT,
-        },
-        (
-            random.number.0,
-            her,
-            Fight {
-                her_energy,
-                hits_taken: 0,
-            },
-        ),
+        frame,
+        (random.number.0, her, fight),
         (&content.ridley, &rules.ceres),
     );
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {
@@ -92,7 +79,7 @@ pub(super) fn flyby_effects(
         if requests.push.is_some() {
             samus.request_getaway();
         }
-        flyby_after_moves(requests, run, content, &mut quake, palette)?;
+        flyby_after_moves(requests, run, content, (&mut quake, palette))?;
     }
     Ok(quake)
 }
@@ -101,8 +88,7 @@ pub(super) fn flyby_after_moves(
     requests: FlybyRequests,
     run: &RidleyRun,
     content: &Content,
-    quake: &mut effects::quake::State,
-    palette: &mut Palettes,
+    (quake, palette): (&mut effects::quake::State, &mut Palettes),
 ) -> Result<(), Fault> {
     if let Some(request) = requests.shake {
         effects::quake::start_or_stop(

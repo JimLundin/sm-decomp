@@ -72,7 +72,7 @@ impl State {
                 door: None,
             }
         } else {
-            self.write_ordinary_sprites(frame.body.as_ref(), enemies, frame.view, content)?
+            self.write_ordinary_sprites((frame.body.as_ref(), frame.view), enemies, content)?
         };
         self.room_video.prepare_play_hud(hud)?;
         Ok(ordinary)

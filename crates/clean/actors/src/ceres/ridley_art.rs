@@ -53,6 +53,11 @@ impl PiecePalette {
     pub const HIS: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
+    pub const fn comes_from_actor(self) -> bool {
+        self.get() == Self::HURT.get()
+    }
+
+    #[must_use]
     pub const fn number(self) -> u8 {
         self.get()
     }

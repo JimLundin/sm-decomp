@@ -1,6 +1,5 @@
 use super::run;
 use crate::production::played::Fault;
-use crate::production::played::station::Running;
 use crate::production::played::tests::{content, rules};
 use actors::ceres::{
     Attack, BodyColours, CeresRidley, EyeColours, FadeSets, FlightPhase, Her, RidleyContent,
@@ -78,11 +77,20 @@ fn ran_by(
     };
     run(
         ridley(phase),
-        Running::Play(Some(her)),
-        (random, actors::ceres::GameFrames(0)),
-        99,
-        &content,
-        &rules(),
+        actors::ceres::RidleyFrame {
+            passage: actors::ceres::RidleyPassage::Clear,
+            finished: actors::ceres::GameFrames(0),
+            picture: actors::ceres::FightPictureInputs::LEFT_UNHURT,
+        },
+        (
+            random,
+            Some(her),
+            actors::ceres::Fight {
+                her_energy: 99,
+                hits_taken: 0,
+            },
+        ),
+        (&content, &rules()),
     )
     .and_then(|run| {
         for (_, colours) in run.colour_runs(&content.ridley, content.ceres_colours.owners) {

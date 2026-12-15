@@ -389,7 +389,7 @@ impl State {
             (&hud_state, shaft_picture, picture),
             content,
         )?;
-        enemies.shake_ridley(shaken.actor_shake.asked());
+        enemies.shake_ridley(shaken.actor_shake);
         let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &doors.report, passing)?;
         let (doors, room, report) = doors.into_parts();
 
@@ -512,12 +512,9 @@ impl State {
             self.enemy_contact(content)?
         };
         let enemies = self.enemies(
-            station::Running::Play(at_start.as_ref()),
-            random,
-            passing,
-            content,
-            rules,
-            palette,
+            (station::Running::Play(at_start.as_ref()), passing),
+            (content, rules),
+            (random, palette),
         )?;
         let hit = enemies.contact();
         let blocking = enemies
@@ -602,12 +599,9 @@ impl State {
             Some(enemies) => enemies,
             None if !self.shaft_brightening() && exports.report.runs[Activity::Enemies] => self
                 .enemies(
-                    station::Running::Passage,
-                    &mut random,
-                    passing,
-                    content,
-                    rules,
-                    &mut palette,
+                    (station::Running::Passage, passing),
+                    (content, rules),
+                    (&mut random, &mut palette),
                 )?,
             None => station::Enemies::none(self.quake),
         };
@@ -733,12 +727,9 @@ impl State {
             return Ok(None);
         }
         self.enemies(
-            station::Running::Passage,
-            random,
-            passing,
-            content,
-            rules,
-            palette,
+            (station::Running::Passage, passing),
+            (content, rules),
+            (random, palette),
         )
         .map(Some)
     }
