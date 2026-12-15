@@ -263,7 +263,7 @@ def lane_issues(path: Path) -> FrozenList[int]:
 
 
 def lane_of(checkout: Checkout, *, repo: Path) -> Lane:
-    path = checkout.path
+    path = Path(checkout.path)
     changed = FrozenList(uncommitted(path))
     return Lane(
         checkout=checkout,
@@ -282,7 +282,7 @@ def worktrees(repo: Path) -> Iterator[Checkout]:
 
 
 def is_lane(checkout: Checkout, *, seed: Path) -> bool:
-    path = checkout.path
+    path = Path(checkout.path)
     return (
         path.is_dir()
         and path.resolve() != seed
@@ -330,7 +330,7 @@ def origin_branch_gone(repo: Path, *, branch: str | None) -> bool:
 def prune_blocker(
     checkout: Checkout, *, repo: Path, on_main: bool
 ) -> str | None:
-    path = checkout.path
+    path = Path(checkout.path)
     if next(uncommitted(path), None) is not None:
         return "it has uncommitted changes"
     if not on_main and not origin_branch_gone(repo, branch=checkout.branch):
@@ -339,7 +339,7 @@ def prune_blocker(
 
 
 def target_of(checkout: Checkout) -> Path | None:
-    target = checkout.path / "target"
+    target = Path(checkout.path) / "target"
     return target if not target.is_symlink() and target.is_dir() else None
 
 
@@ -356,7 +356,7 @@ def build_usage(checkout: Checkout, *, repo: Path, lane: bool) -> BuildUsage:
         )
     size, unique = target_sizes(target)
     if lane and prune_blocker(checkout, repo=repo, on_main=on_main) is None:
-        with gate_available(checkout.path, create=False) as available:
+        with gate_available(Path(checkout.path), create=False) as available:
             if available:
                 return BuildUsage(
                     checkout=checkout,
@@ -457,7 +457,7 @@ def prune_target(
     if blocker := prune_blocker(checkout, repo=repo, on_main=on_main):
         say(f"kept {target}: {blocker}")
         return
-    with gate_available(checkout.path, create=not dry_run) as available:
+    with gate_available(Path(checkout.path), create=not dry_run) as available:
         if not available:
             say(f"kept {target}: a gate holds its lock")
         elif target_of(checkout) is not None:
@@ -471,7 +471,7 @@ def prune_target(
 def removed(
     checkout: Checkout, *, target: Path, repo: Path, seed: Path, on_main: bool
 ) -> bool:
-    path = checkout.path
+    path = Path(checkout.path)
     head = git(str(path), "rev-parse", "HEAD")
     head.check_returncode()
     if head.stdout.strip() != checkout.head:

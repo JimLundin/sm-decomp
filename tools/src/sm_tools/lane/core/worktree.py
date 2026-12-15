@@ -1,4 +1,4 @@
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator
 
@@ -115,7 +115,7 @@ ISSUE: Final = "--issue"
 @final
 @record
 class Checkout:
-    path: Path
+    path: PurePosixPath
     branch: str | None
     head: str
 
@@ -155,7 +155,7 @@ def listed_checkout(fields: ReadableSequence[str]) -> Checkout | None:
     if not path:
         return None
     return Checkout(
-        path=Path(path),
+        path=PurePosixPath(path),
         branch=field_value(fields, prefix="branch refs/heads/"),
         head=field_value(fields, prefix="HEAD ") or "",
     )

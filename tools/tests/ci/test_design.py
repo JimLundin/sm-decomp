@@ -8,6 +8,7 @@ lazy from std.collections import (
     OrderedMapping,
     OrderedSequence,
     ReadableMapping,
+    ReadableSequence,
 )
 
 from sm_tools.ci.core import design
@@ -24,16 +25,13 @@ from sm_tools.ci.core.design import (
     Change,
     Tree,
 )
-from sm_tools.ci.core.design import (
-    PLAYED as PLAYED_PATH,
-)
 from sm_tools.ci.shell.design import run
 from sm_tools.shell.git import git
 
 CAMERA: Final = "crates/clean/camera/src/lib.rs"
 MODEL: Final = "crates/clean/projectiles/src/lib.rs"
 SCENES: Final = "crates/clean/scenes/src/"
-PLAYED: Final = PLAYED_PATH.as_posix()
+PLAYED: Final = design.PLAYED.as_posix()
 WORDS: Final = FrozenList(("ridley", "shaft"))
 LEDGER: Final = (
     '[thresholds]\nmembers = 6\n\n[names]\nwords = ["ridley", "shaft"]\n'
@@ -79,13 +77,18 @@ NO_EXCEPTIONS: Final[FrozenOrderedDict[PurePosixPath, FrozenList[str]]] = (
 
 
 def measured(
-    files: FrozenOrderedDict[str, str],
-    excepted: FrozenOrderedDict[PurePosixPath, FrozenList[str]] = NO_EXCEPTIONS,
+    files: ReadableMapping[str, str],
+    excepted: ReadableMapping[
+        PurePosixPath, ReadableSequence[str]
+    ] = NO_EXCEPTIONS,
 ) -> design.Measured:
     paths = FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in files.items()
     )
-    return design.measured(Tree(files=paths, excepted=excepted), WORDS)
+    exceptions = FrozenOrderedDict(
+        (path, FrozenList(rules)) for path, rules in excepted.items()
+    )
+    return design.measured(Tree(files=paths, excepted=exceptions), WORDS)
 
 
 def counts(held: design.Measured, measure: str) -> OrderedMapping[str, int]:
