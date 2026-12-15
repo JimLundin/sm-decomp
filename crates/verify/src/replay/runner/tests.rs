@@ -96,8 +96,6 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     }
     let mut proof = CheckpointProof {
         reader: &mut reader,
-        content: &admitted.content,
-        rules: &admitted.rules,
         production: &admitted.production,
         actual: &admitted.actual,
         schedule: &[0, 1, 2],
