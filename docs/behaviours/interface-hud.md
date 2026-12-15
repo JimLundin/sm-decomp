@@ -26,9 +26,8 @@ content, given beside each frame's inputs, so a frame's inputs hold no part of h
 in `crates/game/src/production/played/save_snapshot.rs`, `selection` in
 `crates/game/src/production/played/intro_rooms.rs`, and the `Ammo` match in `status`.
 
-And the structs that restate a frame's inputs without her map: `HudFrame` and `MapInput` in
-`crates/game/src/production/health_tail.rs`, and `Inputs` in
-`crates/game/src/production/connected/early_map.rs`.
+The played HUD takes the frame's inputs through `HudFrame` in
+`crates/game/src/production/played/hud.rs`.
 
 **Scope.** The status bar, its mini-map, and the escape countdown displayed over the room (§5.1):
 its start, its wait, its running down, its slide into the corner, its picture, where its word

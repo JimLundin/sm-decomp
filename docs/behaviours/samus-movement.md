@@ -60,7 +60,7 @@ outside the room its one reason for a span's cell (world-blocks' header, #1458).
 in `crates/game/src/production/world.rs`,
 `MovementWorld::meets`' span of one cell and the recorded question (`Asking` and `Unanswered`),
 with the raising of that question after the step (played/samus.rs, at the frame's two steps;
-played/intro_rooms.rs; `connected.rs`): a refused frame reaches the caller with its question and
+played/intro_rooms.rs): a refused frame reaches the caller with its question and
 the room's reason instead. The other adapters that implement `types::World` change with it:
 played/ceres_doors.rs' `WithDoors`; and verify's
 replay/native_search.rs `Guard`. Under spans world-blocks' count decides which cell is outside: a
