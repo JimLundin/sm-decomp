@@ -157,19 +157,22 @@ def machine(path: str, text: str) -> Iterator[tuple[str, Site]]:
     crate = "/".join(PurePosixPath(path).parts[:3])
     source = text.encode()
     root = Parser(RUST).parse(source).root_node
-    for node, item in rust.descendants(
-        root, mode=rust.Walk.PRODUCTION, source=source
-    ):
-        if found := machine_site(node, source=source, crate=crate):
-            kind, at = found
-            yield (
-                f"{crate} {kind}",
-                Site(
-                    path=path,
-                    line=at.start_point.row + 1,
-                    text=f"{'::'.join(item)} {rust.text_of(at, source=source)}",
-                ),
-            )
+    sites = (
+        (found, item)
+        for node, item in rust.descendants(
+            root, mode=rust.Walk.PRODUCTION, source=source
+        )
+        if (found := machine_site(node, source=source, crate=crate)) is not None
+    )
+    for (kind, at), item in sites:
+        yield (
+            f"{crate} {kind}",
+            Site(
+                path=path,
+                line=at.start_point.row + 1,
+                text=f"{'::'.join(item)} {rust.text_of(at, source=source)}",
+            ),
+        )
 
 
 def arithmetic(production: Mapping[str, str]) -> Subjects:
@@ -191,22 +194,25 @@ def arithmetic(production: Mapping[str, str]) -> Subjects:
 def member_sites(
     item: Node, *, source: bytes
 ) -> tuple[str, FrozenList[Site]] | None:
-    name = item.child_by_field_name("name")
-    body = item.child_by_field_name("body")
-    member = BODIES.get(item.type)
-    if name is None or body is None or member is None:
-        return None
-    sites = FrozenList(
-        Site(
-            path=PLAYED,
-            line=part.start_point.row + 1,
-            text=rust.text_of(held, source=source),
-        )
-        for part in body.children
-        if part.type == member
-        and (held := part.child_by_field_name("name")) is not None
-    )
-    return rust.text_of(name, source=source), sites
+    match (
+        item.child_by_field_name("name"),
+        item.child_by_field_name("body"),
+        BODIES.get(item.type),
+    ):
+        case Node() as name, Node() as body, str() as member:
+            sites = FrozenList(
+                Site(
+                    path=PLAYED,
+                    line=part.start_point.row + 1,
+                    text=rust.text_of(held, source=source),
+                )
+                for part in body.children
+                if part.type == member
+                and (held := part.child_by_field_name("name")) is not None
+            )
+            return rust.text_of(name, source=source), sites
+        case _:
+            return None
 
 
 def members(text: str) -> FrozenOrderedDict[str, FrozenList[Site]]:
