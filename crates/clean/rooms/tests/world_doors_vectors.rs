@@ -23,6 +23,7 @@ const UNNAMED_DOOR: Door = Door {
     doorway: DoorwayId(1),
     items_dark: false,
 };
+const UNNAMED_DOOR_RECORD: DoorRecord = door_record(UNNAMED_DOOR);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -119,7 +120,7 @@ impl PassageRecord {
         let door = if self.phase == PhaseName::Play {
             self.door
         } else {
-            Some(self.door.unwrap_or_else(|| door_record(UNNAMED_DOOR)))
+            self.door.or(Some(UNNAMED_DOOR_RECORD))
         };
         Self {
             door,
@@ -130,7 +131,7 @@ impl PassageRecord {
     }
 
     fn contents(&self) -> ContentsProgress {
-        self.contents.map_or(ContentsProgress::BeforeSet, contents)
+        self.contents.map(contents).unwrap_or_default()
     }
 
     fn pending_music(&self) -> Vec<MusicRequest> {
@@ -341,13 +342,16 @@ enum ScreenName {
 
 fn hex(text: &str) -> u16 {
     assert_eq!(text.len(), 4, "a hex part is 4 digits: {text}");
-    u16::from_str_radix(text, 16).unwrap_or_else(|_| panic!("not hex: {text}"))
+    let Ok(number) = u16::from_str_radix(text, 16) else {
+        panic!("not hex: {text}")
+    };
+    number
 }
 
 fn ps(text: &str) -> Fixed {
-    let (pixel, sub) = text
-        .split_once('.')
-        .unwrap_or_else(|| panic!("not P.S: {text}"));
+    let Some((pixel, sub)) = text.split_once('.') else {
+        panic!("not P.S: {text}")
+    };
     fixed(Wrapping(hex(pixel)), hex(sub))
 }
 
@@ -370,7 +374,10 @@ fn pixels(texts: &[String; 2]) -> Pair<Px> {
 }
 
 fn colour(text: &str) -> Colour {
-    Colour::new(hex(text)).unwrap_or_else(|| panic!("not a 15-bit colour: {text}"))
+    let Some(colour) = Colour::new(hex(text)) else {
+        panic!("not a 15-bit colour: {text}")
+    };
+    colour
 }
 
 const fn way(name: WayName) -> Heading {
@@ -412,11 +419,17 @@ fn arrival_record(arrival: Arrival) -> ArrivalRecord {
     }
 }
 
+fn needed<T>(field: Option<T>, phase: PhaseName, name: &str) -> T {
+    let Some(value) = field else {
+        panic!("{phase:?} needs {name}")
+    };
+    value
+}
+
 fn phase(record: &PassageRecord) -> Option<Phase> {
-    let needs = |name: &str| -> ! { panic!("{:?} needs {name}", record.phase) };
-    let t = || FadeTime(record.t.unwrap_or_else(|| needs("t")));
-    let n = || record.n.unwrap_or_else(|| needs("n"));
-    let flag = |field: Option<bool>, name: &str| field.unwrap_or_else(|| needs(name));
+    let t = || FadeTime(needed(record.t, record.phase, "t"));
+    let n = || needed(record.n, record.phase, "n");
+    let flag = |field: Option<bool>, name: &str| needed(field, record.phase, name);
     Some(match record.phase {
         PhaseName::Play => return None,
         PhaseName::Arriving => Phase::Arriving {
@@ -439,17 +452,22 @@ fn phase(record: &PassageRecord) -> Option<Phase> {
     })
 }
 
+fn passage_doors(record: &PassageRecord) -> Doors {
+    let Some(phase) = phase(record) else {
+        return Doors::Play;
+    };
+    Doors::Passing(Passage {
+        phase,
+        door: door(record.door.unwrap_or(UNNAMED_DOOR_RECORD)),
+        arrival: record.arrival.as_ref().map(arrival),
+        slide_frames: record.slide.unwrap_or(0),
+        contents: record.contents(),
+        pending_music: record.pending_music(),
+    })
+}
+
 fn doors(record: &PassageRecord) -> Doors {
-    let doors = phase(record).map_or(Doors::Play, |phase| {
-        Doors::Passing(Passage {
-            phase,
-            door: record.door.map_or(UNNAMED_DOOR, door),
-            arrival: record.arrival.as_ref().map(arrival),
-            slide_frames: record.slide.unwrap_or(0),
-            contents: record.contents(),
-            pending_music: record.pending_music(),
-        })
-    });
+    let doors = passage_doors(record);
     assert_eq!(
         record_of(&doors),
         record.phase_with_door(),
@@ -526,7 +544,7 @@ fn record_of(doors: &Doors) -> PassageRecord {
         Doors::Passing(passage) => PassageRecord {
             door: Some(door_record(passage.door)),
             arrival: passage.arrival.map(arrival_record),
-            slide: (passage.slide_frames > 0).then_some(passage.slide_frames),
+            slide: Some(passage.slide_frames).filter(|&frames| frames > 0),
             ..phase_record(passage.phase)
         },
     }
@@ -641,7 +659,9 @@ const CURRENT_SET: &str = "Station";
 const CURRENT_TRACK: &str = "Theme";
 
 fn set_named(name: &str) -> Option<MusicSet> {
-    (name != NONE).then(|| MusicSet::new(Cow::Owned(name.to_owned())))
+    Some(name)
+        .filter(|&name| name != NONE)
+        .map(|name| MusicSet::new(Cow::Owned(name.to_owned())))
 }
 
 fn heard(name: &str) -> MusicHeard {
@@ -653,13 +673,9 @@ fn heard(name: &str) -> MusicHeard {
 }
 
 fn music_reply(record: Option<&MusicReplyRecord>) -> MusicReply {
-    let (waiting, set, track) = record.map_or((None, None, None), |record| {
-        (
-            record.waiting,
-            record.set.as_deref(),
-            record.track.as_deref(),
-        )
-    });
+    let waiting = record.and_then(|record| record.waiting);
+    let set = record.and_then(|record| record.set.as_deref());
+    let track = record.and_then(|record| record.track.as_deref());
     MusicReply {
         waiting: waiting.unwrap_or(false),
         set: set_named(set.unwrap_or(CURRENT_SET)),
@@ -668,9 +684,8 @@ fn music_reply(record: Option<&MusicReplyRecord>) -> MusicReply {
 }
 
 fn room_music(record: Option<&RoomMusicRecord>) -> RoomMusic {
-    let (set, track) = record.map_or((None, None), |record| {
-        (record.set.as_deref(), record.track.as_deref())
-    });
+    let set = record.and_then(|record| record.set.as_deref());
+    let track = record.and_then(|record| record.track.as_deref());
     RoomMusic {
         set: set_named(set.unwrap_or(NONE)),
         track: track.filter(|&name| name != NONE).map(heard),
@@ -684,9 +699,9 @@ fn named_inside<'t>(text: &'t str, kind: &str) -> Option<&'t str> {
 }
 
 fn music_request(text: &str) -> MusicRequest {
-    let (change, delay) = text
-        .split_once(' ')
-        .unwrap_or_else(|| panic!("a request is its change and its delay: {text}"));
+    let Some((change, delay)) = text.split_once(' ') else {
+        panic!("a request is its change and its delay: {text}")
+    };
     let change = if change == SILENCE {
         MusicChange::Silence
     } else if let Some(set) = named_inside(change, "Set") {
@@ -729,9 +744,7 @@ fn inputs<'a>(
         groups,
         music_reply: &play.music_reply,
         room_music: &play.room_music,
-        contents: record
-            .contents
-            .map_or(ContentsProgress::BeforeSet, contents),
+        contents: record.contents.map(contents).unwrap_or_default(),
     }
 }
 
@@ -1026,22 +1039,7 @@ fn every_vector_passes() {
             "a repeated id: {}",
             vector.id
         );
-        let start = vector.start();
-        let start = match &vector.continues {
-            Some(previous) => {
-                let (doors, scene): (Doors, Scene) = carried
-                    .remove(previous)
-                    .unwrap_or_else(|| panic!("{}: {previous} has not run", vector.id));
-                assert_eq!(
-                    (&doors, &scene),
-                    (&start.0, &start.1),
-                    "{}: before continues {previous}",
-                    vector.id
-                );
-                (checkpointed(&doors), scene)
-            }
-            None => start,
-        };
+        let start = continued_start(vector, &mut carried);
         let doors_before = start.0.clone();
         let stepped = vector.step(start);
         for difference in differences(vector, &doors_before, &stepped) {
@@ -1058,11 +1056,31 @@ fn every_vector_passes() {
     );
 }
 
+fn continued_start(
+    vector: &Vector,
+    carried: &mut BTreeMap<String, (Doors, Scene)>,
+) -> (Doors, Scene) {
+    let start = vector.start();
+    let Some(previous) = &vector.continues else {
+        return start;
+    };
+    let Some((doors, scene)) = carried.remove(previous) else {
+        panic!("{}: {previous} has not run", vector.id)
+    };
+    assert_eq!(
+        (&doors, &scene),
+        (&start.0, &start.1),
+        "{}: before continues {previous}",
+        vector.id
+    );
+    (checkpointed(&doors), scene)
+}
+
 fn named_vector<'a>(vectors: &'a [Vector], id: &str) -> &'a Vector {
-    vectors
-        .iter()
-        .find(|vector| vector.id == id)
-        .unwrap_or_else(|| panic!("missing vector {id}"))
+    let Some(vector) = vectors.iter().find(|vector| vector.id == id) else {
+        panic!("missing vector {id}")
+    };
+    vector
 }
 
 #[test]
