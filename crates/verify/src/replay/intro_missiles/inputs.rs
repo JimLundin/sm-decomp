@@ -236,7 +236,7 @@ fn cannon(
     };
     let update = w1::UpdateInput {
         mode,
-        time_stopped: at(0x0a78)? != 0,
+        clock: w1::CannonClock::from(at(0x0a78)? != 0),
         cannon: w1::CannonInput {
             shoot: held & binding != 0,
             new_press: fresh & binding != 0,

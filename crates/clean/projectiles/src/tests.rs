@@ -329,7 +329,7 @@ observation!(IntroDrawAfter {
 #[serde(deny_unknown_fields)]
 struct SpacingBefore {
     cooldown: u16,
-    frozen: bool,
+    frozen: CannonClock,
 }
 #[derive(Deserialize, Debug, Default, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -376,7 +376,7 @@ struct InheritanceRecord {
 struct InputRecord {
     consumed_slots: Option<Vec<usize>>,
     mode: Option<String>,
-    frozen: Option<bool>,
+    frozen: Option<CannonClock>,
     camera: Option<[u16; 2]>,
     room_screens: Option<[u16; 2]>,
     #[serde(flatten)]
@@ -424,7 +424,7 @@ struct ContactBefore {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DiagonalBefore {
-    stopped_horizontally: bool,
+    stopped_horizontally: ContactResponse,
     #[serde(flatten)]
     body: BodyRecord,
 }
@@ -1090,7 +1090,7 @@ fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
     inheritance.camera_vertical_fraction = PixelFraction((drift & BYTE_MASK).wrapping_shl(BYTE));
     UpdateInput {
         mode,
-        time_stopped: false,
+        clock: CannonClock::Running,
         cannon,
         inheritance,
         camera: ScreenOrigin(axes([0, 0])),
@@ -1107,23 +1107,12 @@ fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
         _ => return Err("unknown mode".into()),
     };
     let input = intro_input(&r.input, mode.unwrap_or(UpdateMode::ShotsOnly));
-    let supply = MissileSupply {
-        eligible: r.eligible.unwrap_or(true),
-        selected: r.selected.unwrap_or(true),
-        ammo: r.ammo.unwrap_or(MISSILE_AMMO),
-        cancel_after_shot: r.cancel_on_fire.unwrap_or(false),
-    };
+    let supply = intro_supply(r);
     let mut world = ScriptedWorld::new(Vec::new());
-    world.point_blocks = r.block.unwrap_or(false);
+    world.point_response = ContactResponse::from(r.block.unwrap_or(false));
     let outcome = match mode {
-        Some(_) => update_intro_fight(
-            &mut s,
-            &input,
-            supply,
-            &content,
-            Rules::REFERENCE,
-            &mut world,
-        ),
+        Some(_) => IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world)
+            .update(&mut s, supply),
         None => IntroFightUpdate {
             events: Vec::new(),
             candidates: Vec::new(),
@@ -1142,22 +1131,27 @@ fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
     assert_eq!(s, roundtrip(&s)?, "complete State serde roundtrip");
     Ok(IntroUpdateAfter {
         hit,
-        ..intro_outcome(&s, &outcome, &world, supply, &content.missile)
+        ..intro_outcome(&s, &outcome, &world, &content.missile).with_ammo(supply.ammo)
     })
 }
 fn intro_supply(r: &IntroUpdateBefore) -> MissileSupply {
     MissileSupply {
-        eligible: r.eligible.unwrap_or(true),
-        selected: r.selected.unwrap_or(true),
+        release: MissileRelease::from(r.eligible.unwrap_or(true)),
+        selection: match (
+            r.selected.unwrap_or(true),
+            r.cancel_on_fire.unwrap_or(false),
+        ) {
+            (false, _) => MissileSelection::Unselected,
+            (true, false) => MissileSelection::Selected,
+            (true, true) => MissileSelection::OneShot,
+        },
         ammo: r.ammo.unwrap_or(MISSILE_AMMO),
-        cancel_after_shot: r.cancel_on_fire.unwrap_or(false),
     }
 }
 fn intro_outcome(
     s: &State,
     outcome: &IntroFightUpdate,
     world: &ScriptedWorld,
-    supply: MissileSupply,
     missile: &MissileContent,
 ) -> IntroUpdateAfter {
     let events = &outcome.events;
@@ -1207,7 +1201,7 @@ fn intro_outcome(
         .filter_map(|(slot, shot)| intro_shot_value(slot, shot))
         .collect::<Vec<_>>();
     IntroUpdateAfter {
-        ammo: Some(usize::from(supply.ammo).saturating_sub(debit)),
+        ammo: None,
         cooldown: Some(s.cooldown.0),
         count: Some(s.count.0),
         debit: Some(debit),
@@ -1220,6 +1214,12 @@ fn intro_outcome(
         exhaust: Some(exhaust),
         puffs: Some(puffs_value(s, plume_frames(missile))),
         hit: None,
+    }
+}
+impl IntroUpdateAfter {
+    fn with_ammo(mut self, ammo: u16) -> Self {
+        self.ammo = Some(usize::from(ammo).saturating_sub(self.debit.unwrap_or(0)));
+        self
     }
 }
 fn intro_draw(r: &IntroDrawBefore) -> Result<IntroDrawAfter, String> {
@@ -1465,7 +1465,7 @@ fn event_value(e: &Event) -> EventRecord {
 struct ScriptedWorld {
     responses: Vec<Vec<bool>>,
     visits: Vec<(Contact, Vec<u16>)>,
-    point_blocks: bool,
+    point_response: ContactResponse,
     points: Vec<(ShotSlot, Pair<u16>)>,
 }
 impl ScriptedWorld {
@@ -1473,7 +1473,7 @@ impl ScriptedWorld {
         Self {
             responses,
             visits: Vec::new(),
-            point_blocks: false,
+            point_response: ContactResponse::Passes,
             points: Vec::new(),
         }
     }
@@ -1481,11 +1481,7 @@ impl ScriptedWorld {
 impl World for ScriptedWorld {
     fn contact_point(&mut self, slot: ShotSlot, centre: Pair<u16>) -> ContactResponse {
         self.points.push((slot, centre));
-        if self.point_blocks {
-            ContactResponse::Blocks
-        } else {
-            ContactResponse::Passes
-        }
+        self.point_response
     }
     fn contact_cell(&mut self, contact: &Contact, cell: u16) -> ContactResponse {
         if cell == 0 {
@@ -1529,7 +1525,7 @@ fn input(r: &InputRecord) -> Result<UpdateInput, String> {
     };
     Ok(UpdateInput {
         mode,
-        time_stopped: r.frozen.unwrap_or(false),
+        clock: r.frozen.unwrap_or_default(),
         cannon: cannon(&r.cannon)?,
         inheritance: inheritance(&r.inheritance),
         camera: ScreenOrigin(axes(r.camera.unwrap_or([0, 0]))),
@@ -1542,7 +1538,7 @@ fn complete(r: &UpdateBefore, rules: Rules) -> Result<UpdateAfter, String> {
     let c = content(&r.content)?;
     validate_state(&s, &c)?;
     let mut world = ScriptedWorld::new(r.world.clone().unwrap_or_default());
-    let events = update(&mut s, &i, &c, rules, &mut world);
+    let events = BeamTurn::new(&i, &c, rules, &mut world).update(&mut s);
     for index in r.input.consumed_slots.iter().flatten() {
         s.consume(slot(*index)?);
     }
@@ -1571,7 +1567,11 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
             };
         }
     }
-    update_spacing(&mut state.cooldown, UpdateMode::CannonAndShots, false);
+    update_spacing(
+        &mut state.cooldown,
+        UpdateMode::CannonAndShots,
+        CannonClock::Running,
+    );
     let mut events = Vec::new();
     let spawned = prepare_shot(&mut state, &cinput, &content, &mut events);
     let out = SpawnAfter {
@@ -1660,14 +1660,9 @@ fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
         Vec::from_iter(std::iter::repeat_n(blocked, 16)),
     ]));
     let content = invented_content(radius([0, 0]));
-    muzzle_contact(
-        &mut shot,
-        ShotSlot::Slot0,
-        &input,
-        &content,
-        &mut world,
-        &mut Vec::new(),
-    );
+    BeamTurn::new(&input, &content, Rules::REFERENCE, &mut world)
+        .0
+        .muzzle_contact(&mut shot, ShotSlot::Slot0);
     let b = shot.body().ok_or("probe lost body")?;
     Ok(MotionAfter {
         position: Some(pair(b.position).map(|v| v.0)),
@@ -1709,7 +1704,7 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
             Pair { x: across, y: rad },
         ),
     };
-    let edge = edge_geometry(centre, radius, speed, axis, screens);
+    let edge = edge_geometry(centre, radius, speed, axis);
     let mut b = body(&BodyRecord::default())?;
     b.position = Pair {
         x: FixedPosition::from_parts(centre.x, PixelFraction(0)),
@@ -1718,12 +1713,9 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
     b.radius = radius;
     b.speed = Pair { x: speed, y: speed };
     let mut world = ScriptedWorld::new(Vec::from([r.responses.clone().unwrap_or_default()]));
-    let blocked = contact_edge(
-        &b,
-        ShotSlot::Slot0,
-        axis,
-        RoomScreens(axes([screens, screens])),
-        &mut world,
+    let blocked = matches!(
+        b.contact(ShotSlot::Slot0, axis, RoomScreens(axes([screens, screens]))),
+        Some(contact) if contact.blocked(&mut world)
     );
     let visited = match world.visits.first() {
         Some((_, v)) => v.clone(),
@@ -1755,7 +1747,7 @@ fn bursting(r: &BodyRecord) -> Result<BodyAfter, String> {
     })
 }
 fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
-    let blocked = r.stopped_horizontally;
+    let blocked = r.stopped_horizontally == ContactResponse::Blocks;
     let mut b = body(&r.body)?;
     accelerate(&mut b, rules);
     let mut shot = ShotState::Flying {
@@ -1767,25 +1759,13 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
         Vec::from_iter(std::iter::repeat_n(false, 16)),
     ]));
     let c = invented_content(radius(TEST_RADIUS));
-    let mut events = Vec::new();
-    motion_axis(
-        &mut shot,
-        ShotSlot::Slot0,
-        Axis::Horizontal,
-        &c,
-        RoomScreens(axes(TEST_ROOM)),
-        &mut world,
-        &mut events,
-    );
-    motion_axis(
-        &mut shot,
-        ShotSlot::Slot0,
-        Axis::Vertical,
-        &c,
-        RoomScreens(axes(TEST_ROOM)),
-        &mut world,
-        &mut events,
-    );
+    let input = input(&InputRecord {
+        room_screens: Some(TEST_ROOM),
+        ..InputRecord::default()
+    })?;
+    let mut turn = BeamTurn::new(&input, &c, rules, &mut world);
+    turn.0.move_beam(&mut shot, ShotSlot::Slot0);
+    let events = turn.0.events;
     Ok(BodyAfter {
         impact_sound: Some(events.contains(&Event::ImpactSound(ShotSlot::Slot0))),
         vertical_checked: Some(world.visits.iter().any(|(c, _)| c.axis == Axis::Vertical)),
@@ -1801,7 +1781,12 @@ fn trail(r: &BodyRecord, rules: Rules) -> Result<TrailAfter, String> {
         emitted: Some(!events.is_empty()),
     })
 }
-fn ending(r: &EndBefore, consume: bool) -> Result<EndAfter, String> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ending {
+    Consume,
+    Update,
+}
+fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
     let flying = r.phase == "Flying";
     let mut s = empty_state();
     s.count = ShotCount(r.count.unwrap_or(1));
@@ -1818,20 +1803,20 @@ fn ending(r: &EndBefore, consume: bool) -> Result<EndAfter, String> {
             ..BodyRecord::default()
         },
     })?;
-    if consume {
+    if operation == Ending::Consume {
         s.consume(ShotSlot::Slot0);
     } else {
         let input = input(&InputRecord {
             mode: Some("ShotsOnly".into()),
             ..InputRecord::default()
         })?;
-        let _events = update(
-            &mut s,
+        let _events = BeamTurn::new(
             &input,
             &invented_content(radius(TEST_RADIUS)),
             Rules::REFERENCE,
             &mut ScriptedWorld::new(Vec::new()),
-        );
+        )
+        .update(&mut s);
     }
     let current = &s.slots[ShotSlot::Slot0];
     let spent = matches!(current, ShotState::Flying { consumed: true, .. });
@@ -1891,13 +1876,13 @@ fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String
         ..InputRecord::default()
     })?;
     let mut world = ScriptedWorld::new(Vec::new());
-    let events = update(
-        &mut s,
+    let events = BeamTurn::new(
         &i,
         &invented_content(radius(TEST_RADIUS)),
         rules,
         &mut world,
-    );
+    )
+    .update(&mut s);
     Ok(ModeAfter {
         cooldown: Some(s.cooldown.0),
         shots_updated: Some(s.slots[ShotSlot::Slot0] != before),
@@ -1911,13 +1896,13 @@ fn spacing(r: &SpacingBefore, rules: Rules) -> Result<SpacingAfter, String> {
         frozen: Some(r.frozen),
         ..InputRecord::default()
     })?;
-    let _events = update(
-        &mut s,
+    let _events = BeamTurn::new(
         &i,
         &invented_content(radius(TEST_RADIUS)),
         rules,
         &mut ScriptedWorld::new(Vec::new()),
-    );
+    )
+    .update(&mut s);
     Ok(SpacingAfter {
         cooldown: Some(s.cooldown.0),
     })
@@ -2003,8 +1988,8 @@ impl Operation {
             Self::Diagonal { before, after } => after.check(&diagonal(before, rules)?, id),
             Self::Trail { before, after } => after.check(&trail(before, rules)?, id),
             Self::View { before, after } => after.check(&view(before), id),
-            Self::End { before, after } => after.check(&ending(before, false)?, id),
-            Self::Consume { before, after } => after.check(&ending(before, true)?, id),
+            Self::End { before, after } => after.check(&ending(before, Ending::Update)?, id),
+            Self::Consume { before, after } => after.check(&ending(before, Ending::Consume)?, id),
             Self::Clip { before, after } => after.check(&animation(before)?, id),
             Self::Draw { before, after } => same(after, &draw(before)?, id),
             Self::CinematicMissileUpdate { before, after } => {
@@ -2094,10 +2079,9 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     const PUFF_POSITION: usize = 17;
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
     let supply = MissileSupply {
-        eligible: true,
-        selected: true,
+        release: MissileRelease::Allowed,
+        selection: MissileSelection::Selected,
         ammo: MISSILE_AMMO,
-        cancel_after_shot: false,
     };
     let pressed = IntroInputRecord {
         fresh: Some(true),
@@ -2109,7 +2093,7 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     let mut world = ScriptedWorld::new(Vec::new());
     let mut s = empty_state();
     let mut turn = |s: &mut State, input: &UpdateInput| {
-        update_intro_fight(s, input, supply, &content, Rules::REFERENCE, &mut world)
+        IntroFightTurn::new(input, &content, Rules::REFERENCE, &mut world).update(s, supply)
     };
     let view = ScreenOrigin(axes([0, 0]));
     let released = turn(&mut s, &lock);
@@ -2187,7 +2171,7 @@ fn fresh_muzzle_impact_outside_view() -> Result<(), String> {
     let content = invented_content(radius(TEST_RADIUS));
     let mut state = empty_state();
     let mut world = ScriptedWorld::new(Vec::from([Vec::from([true])]));
-    let events = update(&mut state, &input, &content, Rules::REFERENCE, &mut world);
+    let events = BeamTurn::new(&input, &content, Rules::REFERENCE, &mut world).update(&mut state);
     let mut expected = empty_state();
     expected.cooldown = FrameWord(HELD_SPACING);
     expected.slots[ShotSlot::Slot0] = ShotState::Free {
@@ -2323,7 +2307,7 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
     };
     let mut world = ScriptedWorld::new(Vec::new());
     let mut expected = s.clone();
-    let events = update(&mut s, &i, &c, rules, &mut world);
+    let events = BeamTurn::new(&i, &c, rules, &mut world).update(&mut s);
     let mut expected_body = initial.clone();
     expected_body.trail = FrameWord(INITIAL_TRAIL);
     expected_body.remaining_hold = FrameWord(1);
@@ -2359,7 +2343,7 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
             impact: vec![],
         }
     );
-    let events = update(&mut s, &i, &c, rules, &mut world);
+    let events = BeamTurn::new(&i, &c, rules, &mut world).update(&mut s);
     expected.count = ShotCount(0);
     expected.slots[ShotSlot::Slot0] = ShotState::Free {
         trail: FrameWord(INITIAL_TRAIL),
@@ -2411,13 +2395,13 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
     retained.remaining_hold = FrameWord(1);
     expected.slots[ShotSlot::Slot0] = ShotState::Impact { body: retained };
     let mut world = ScriptedWorld::new(Vec::new());
-    let events = update(
-        &mut s,
+    let events = BeamTurn::new(
         &i,
         &invented_content(radius(TEST_RADIUS)),
         Rules::REFERENCE,
         &mut world,
-    );
+    )
+    .update(&mut s);
     assert_eq!(s, expected);
     assert_eq!(events, vec![]);
     assert_eq!(world.visits, vec![]);
@@ -2453,7 +2437,7 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
             ..InputRecord::default()
         })?;
         i.mode = mode;
-        i.time_stopped = frozen;
+        i.clock = CannonClock::from(frozen);
         let mut expected = s.clone();
         let active = mode == UpdateMode::ShotsOnly || !frozen;
         let spaced_cooldown = FrameWord(if frozen { FROZEN_HOLD } else { 0 });
@@ -2465,8 +2449,7 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
             b.remaining_hold = FrameWord(u16::MAX);
         }
         let mut world = ScriptedWorld::new(Vec::new());
-        let events = update(
-            &mut s,
+        let events = BeamTurn::new(
             &i,
             &invented_content(radius(TEST_RADIUS)),
             Rules {
@@ -2474,7 +2457,8 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
                 trail_interval: FrameWord(0),
             },
             &mut world,
-        );
+        )
+        .update(&mut s);
         assert_eq!(s, expected, "{mode:?} frozen {frozen}");
         assert_eq!(events, vec![]);
         assert_eq!(world.visits, vec![]);
@@ -2499,7 +2483,7 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
         .hold = FrameHold(0);
     let i = input(&InputRecord {
         mode: Some("ShotsOnly".into()),
-        frozen: Some(true),
+        frozen: Some(CannonClock::Stopped),
         room_screens: Some([0, 0]),
         ..InputRecord::default()
     })?;
@@ -2516,7 +2500,7 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
     b.next_frame = ClipFrame::at(1);
     b.picture = Some(PictureId("Spark".into()));
     let mut world = ScriptedWorld::new(Vec::new());
-    let events = update(&mut s, &i, &c, rules, &mut world);
+    let events = BeamTurn::new(&i, &c, rules, &mut world).update(&mut s);
     assert_eq!(s, expected);
     assert_eq!(
         events,
@@ -2533,7 +2517,7 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
         .ok_or("missing expected body")?;
     b.trail = FrameWord(u16::MAX);
     b.remaining_hold = FrameWord(u16::MAX);
-    let events = update(&mut s, &i, &c, rules, &mut world);
+    let events = BeamTurn::new(&i, &c, rules, &mut world).update(&mut s);
     assert_eq!(s, expected);
     assert_eq!(events, vec![]);
     assert_eq!(world.visits, vec![]);
@@ -2564,13 +2548,13 @@ fn beam_only_update_holds_a_missile() -> Result<(), String> {
         ..InputRecord::default()
     })?;
     let mut world = ScriptedWorld::new(Vec::new());
-    let events = update(
-        &mut s,
+    let events = BeamTurn::new(
         &i,
         &invented_content(radius(TEST_RADIUS)),
         Rules::REFERENCE,
         &mut world,
-    );
+    )
+    .update(&mut s);
     assert_eq!(s.slots[missile_slot], missile);
     assert_ne!(
         s.slots[ShotSlot::Slot0],
@@ -2633,17 +2617,13 @@ fn cinematic_turn(
     let mut state = intro_state(&r.state, &content.missile)?;
     let input = intro_input(&r.input, UpdateMode::CannonAndShots);
     let mut world = ScriptedWorld::new(Vec::new());
-    world.point_blocks = r.block.unwrap_or(false);
+    world.point_response = ContactResponse::from(r.block.unwrap_or(false));
     let mut cooldown_after_spacing = None;
     let update = match route {
-        WeaponsRoute::Complete => update_intro_fight(
-            &mut state,
-            &input,
-            supply,
-            &content,
-            Rules::REFERENCE,
-            &mut world,
-        ),
+        WeaponsRoute::Complete => {
+            IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world)
+                .update(&mut state, supply)
+        }
         WeaponsRoute::Discovery { spacings } => {
             let mut turn = SpacedWeaponsTurn { spaced: () };
             for _ in 0..spacings {
@@ -2651,17 +2631,14 @@ fn cinematic_turn(
             }
             cooldown_after_spacing = Some(state.cooldown);
             turn.continue_release(
+                IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world),
                 &mut state,
-                &input,
                 supply,
-                &content,
-                Rules::REFERENCE,
-                &mut world,
             )
         }
     };
     assert_eq!(state, roundtrip(&state)?, "complete State serde roundtrip");
-    let observed = intro_outcome(&state, &update, &world, supply, &content.missile);
+    let observed = intro_outcome(&state, &update, &world, &content.missile).with_ammo(supply.ammo);
     Ok(RouteOutcome {
         state,
         update,
@@ -2715,7 +2692,7 @@ fn idle_cannon(cooldown: u16) -> IntroUpdateBefore {
 #[test]
 fn discovery_release_spaces_once_like_the_complete_turn() -> Result<(), String> {
     let (spacing_before, spacing_after) = spacing_vector("W-cool-positive")?;
-    assert!(!spacing_before.frozen);
+    assert_eq!(spacing_before.frozen, CannonClock::Running);
     spacing_after.check(
         &spacing(&spacing_before, Rules::REFERENCE)?,
         "ordinary update",
@@ -2791,7 +2768,11 @@ fn discovery_release_fires_with_the_selection_item_controls_leave() -> Result<()
         let (r, _) = cinematic_vector(case)?;
         let at_spacing = intro_supply(&r);
         let left_by_controls = MissileSupply {
-            selected: !at_spacing.selected,
+            selection: if at_spacing.selection == MissileSelection::Unselected {
+                MissileSelection::Selected
+            } else {
+                MissileSelection::Unselected
+            },
             ..at_spacing
         };
         let changed = cinematic_turn(&r, DISCOVERY, left_by_controls)?;
@@ -2808,7 +2789,9 @@ fn discovery_release_fires_with_the_selection_item_controls_leave() -> Result<()
         );
         assert_eq!(
             changed.observed.debit,
-            Some(usize::from(left_by_controls.selected)),
+            Some(usize::from(
+                left_by_controls.selection != MissileSelection::Unselected
+            )),
             "{case}: debit follows the new selection"
         );
     }

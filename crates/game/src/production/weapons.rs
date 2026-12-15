@@ -222,7 +222,7 @@ fn validate_geometry(
         }
     }
     if input.mode == types::weapons::UpdateMode::CannonAndShots
-        && !input.time_stopped
+        && input.clock.running()
         && input.cannon.shoot
         && let Some((heading, centre)) = beam::cannon_origin(&input.cannon)
     {
@@ -315,7 +315,8 @@ pub(super) fn update(
         geometry: world,
         fault: None,
     };
-    let events = beam::update(state, input, content.model(), rules, &mut candidate_world);
+    let events =
+        beam::BeamTurn::new(input, content.model(), rules, &mut candidate_world).update(state);
     if let Some(fault) = candidate_world.fault {
         return Err(fault);
     }

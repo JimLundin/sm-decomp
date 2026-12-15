@@ -138,7 +138,7 @@ pub(crate) fn ordinary_input(
     };
     let update = beam::UpdateInput {
         mode: types::weapons::UpdateMode::CannonAndShots,
-        time_stopped: word(wram, 0x0a78)? != 0,
+        clock: beam::CannonClock::from(word(wram, 0x0a78)? != 0),
         cannon: beam::CannonInput {
             shoot: word(wram, 0x008b)? & binding != 0,
             new_press: word(wram, 0x008f)? & binding != 0,
