@@ -227,21 +227,7 @@ pub enum EchoWrites {
     Enabled,
 }
 
-impl From<bool> for EchoWrites {
-    fn from(enabled: bool) -> Self {
-        if enabled {
-            Self::Enabled
-        } else {
-            Self::Disabled
-        }
-    }
-}
-
-impl From<EchoWrites> for bool {
-    fn from(writes: EchoWrites) -> Self {
-        writes == EchoWrites::Enabled
-    }
-}
+types::stored_choice!(EchoWrites, false => Disabled, true => Enabled);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SongMix {
