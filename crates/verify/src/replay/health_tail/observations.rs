@@ -92,21 +92,56 @@ impl Expected {
         self.accepted_hit.is_some()
     }
 
+    pub(crate) fn played(
+        &self,
+        state: &game::production::played::State,
+        health: player::health::PlayedFrame,
+        previous_shown: u16,
+    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+        let expected = self.project().fields;
+        let actual = project(&Cut {
+            health: &state.health.into(),
+            protection: state.health.protection.get(),
+            protection_drawn: health.protection_drawn.get(),
+            drawn_energy: state.samus.appearance.drawn_energy.get(),
+            shown_energy: state.hud.shown.energy,
+            gauge_redrawn: GaugePublication::from(previous_shown != state.hud.shown.energy),
+            warning: health.warning_sound,
+            gauge_words: gauge_words(&state.hud)?,
+        })
+        .fields;
+        let added = |field: &Observation| {
+            !field.field.starts_with("health.")
+                || matches!(
+                    field.field.as_str(),
+                    "health.protection_drawn" | "health.warning.request"
+                )
+        };
+        Ok((
+            expected.into_iter().filter(added).collect(),
+            actual.into_iter().filter(added).collect(),
+        ))
+    }
+
     pub(crate) fn read(tape: &[Self], cut: u64) -> Result<ExpectedCut, Outcome> {
         let entry = tape
             .iter()
             .find(|entry| entry.end_cut == cut)
             .ok_or_else(|| data_failure(Some(cut), "Health tail comparison cut"))?;
-        Ok(project(&Cut {
-            health: &entry.after_maintenance.health,
-            protection: entry.protection_after_late_tick,
-            protection_drawn: entry.protection_after_impact,
-            drawn_energy: entry.drawing.previous_energy_after,
-            shown_energy: entry.status.shown_after,
-            gauge_redrawn: entry.status.gauge_redrawn,
-            warning: entry.after_maintenance.warning,
-            gauge_words: entry.status.gauge_words,
-        }))
+        Ok(entry.project())
+    }
+
+    fn project(&self) -> ExpectedCut {
+        project(&Cut {
+            health: &self.after_maintenance.health,
+            protection: self.protection_after_late_tick,
+            protection_drawn: self.protection_after_impact,
+            drawn_energy: self.drawing.previous_energy_after,
+            shown_energy: self.status.shown_after,
+            gauge_redrawn: self.status.gauge_redrawn,
+            warning: self.after_maintenance.warning,
+            gauge_words: self.status.gauge_words,
+        })
     }
 }
 

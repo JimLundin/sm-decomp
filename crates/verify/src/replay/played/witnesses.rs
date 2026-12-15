@@ -12,6 +12,7 @@ pub(crate) struct Witnesses {
     front_end: Option<FrontEnd>,
     samus_body: Vec<BodyTrace>,
     pub(crate) ribs: Vec<RowWindow>,
+    pub(super) health_tail: super::health::TailWitness,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -111,6 +112,7 @@ impl Witnesses {
             && self.shaft.as_ref().is_some_and(shaft::Shaft::valid)
             && self.front_end.as_ref().is_some_and(FrontEnd::valid)
             && self.ribs.iter().all(RowWindow::valid)
+            && self.health_tail.valid()
             && self.samus_body.iter().enumerate().all(|(index, trace)| {
                 !trace.row.is_empty()
                     && trace.last().is_some()

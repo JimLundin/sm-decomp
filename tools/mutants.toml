@@ -254,37 +254,48 @@ case = "movement/soft-touchdown-124"
 [[fault]]
 name = "health-tail-impact-not-delivered"
 rule = "samus-health/TailHit"
-responsibility = "health"
-file = "crates/game/src/production/health_tail.rs"
-before = '''let health = self.health.play_frame(frame.tail, &rules.health);'''
-after = '''let health = self.health.play_frame(Impact::Absent, &rules.health);'''
-case = "health/ceres-tail-drawing-gauge"
+responsibility = "played"
+file = "crates/game/src/production/played/health.rs"
+before = '''self.health.play_frame(impact(hit), &rules.health)'''
+after = '''self.health.play_frame(Impact::Absent, &rules.health)'''
+case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
 name = "health-tail-stale-history-commit"
-responsibility = "health"
-file = "crates/game/src/production/health_tail.rs"
-before = '''self.drawn_energy = energy.get();'''
-after = '''let _ = energy;'''
-case = "health/ceres-tail-drawing-gauge"
+responsibility = "played"
+file = "crates/game/src/production/played.rs"
+before = '''self.samus
+            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+after = '''her.appearance.drawn_energy = self.samus.appearance.drawn_energy;
+        self.samus
+            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
 name = "health-tail-gauge-reads-energy-before-the-frame"
 rule = "interface-hud/EnergyGauge"
-responsibility = "health"
-file = "crates/game/src/production/health_tail.rs"
-before = '''let hud = self.hud_frame(content, &rules.hud, &frame.hud, energy)?;'''
-after = '''let hud = self.hud_frame(content, &rules.hud, &frame.hud, self.health.energy.whole)?;'''
-case = "health/ceres-tail-drawing-gauge"
+responsibility = "played"
+file = "crates/game/src/production/played/hud.rs"
+before = '''&hud_inputs(hud, self, samus, after_moves, health.energy.whole),'''
+after = '''&hud_inputs(hud, self, samus, after_moves, { let _ = health; self.health.energy.whole }),'''
+case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
 name = "health-tail-warning-request-dropped"
 rule = "samus-health/LowEnergyWarning"
+responsibility = "played"
+file = "crates/game/src/production/played/health.rs"
+before = '''self.health.play_frame(impact(hit), &rules.health)'''
+after = '''player::health::PlayedFrame { warning_sound: player::health::WarningSound::None, ..self.health.play_frame(impact(hit), &rules.health) }'''
+case = "played chain-any-0006-E0B5 992 994"
+
+[[fault]]
+name = "health-ridley-hover-hit-costs-nothing"
 responsibility = "health"
-file = "crates/game/src/production/health_tail.rs"
-before = '''warning_sound: health.warning_sound,'''
-after = '''warning_sound: WarningSound::None,'''
-case = "health/ceres-tail-drawing-gauge"
+file = "crates/game/src/production/played/health.rs"
+before = '''self.health.play_frame(impact(hit), &rules.health)'''
+after = '''self.health.play_frame(if hit.is_some() { Impact::EligibleHit { worth: types::WholeEnergy::ZERO } } else { Impact::Absent }, &rules.health)'''
+case = "ridley/alternate-hover-hit"
 
 [[fault]]
 name = "played-pad-one-frame-stale"

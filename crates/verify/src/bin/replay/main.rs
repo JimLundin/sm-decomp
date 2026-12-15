@@ -12,7 +12,7 @@ use verify::replay::{
 
 mod catalog;
 
-const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK [--lag-schedule TOML | --write-lag-schedule TOML] (END may pass ROW into its continuation rows)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
+const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK [--native NATIVE] [--lag-schedule TOML | --write-lag-schedule TOML] (END may pass ROW into its continuation rows)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Selection {
@@ -350,7 +350,12 @@ fn played(args: &[String]) -> Result<String, String> {
     };
     let cut = |text: &String| text.parse::<u64>().map_err(|_| USAGE.to_owned());
     let (start, end) = (cut(start)?, cut(end)?);
-    let mut sources = Sources::default();
+    let mut sources = Sources {
+        native: std::env::var_os("SM_AUDIO_NATIVE")
+            .map(PathBuf::from)
+            .unwrap_or_default(),
+        ..Sources::default()
+    };
     let mut schedule = None;
     let mut census = None;
     let mut remaining = rest;
@@ -362,6 +367,7 @@ fn played(args: &[String]) -> Result<String, String> {
             "--lock" => sources.lock = path,
             "--lag-schedule" if schedule.is_none() => schedule = Some(path),
             "--write-lag-schedule" if census.is_none() => census = Some(path),
+            "--native" => sources.native = path,
             _ => return Err(USAGE.to_owned()),
         }
         remaining = tail;
