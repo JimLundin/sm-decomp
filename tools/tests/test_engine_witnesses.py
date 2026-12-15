@@ -4,14 +4,14 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from sm_tools.ci.core.witnesses import failures, verdict_without_output
-from sm_tools.ci.shell.witnesses import Witnesses, exit_status
-from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
-from sm_tools.shell.engine_runner import Selection, run_selection
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Ok
 
+from sm_tools.ci.core.witnesses import failures, verdict_without_output
+from sm_tools.ci.shell.witnesses import Witnesses, exit_status
+from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
+from sm_tools.shell.engine_runner import Selection, run_selection
 from tests.receipts import saved_receipt, witness_detail
 from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 
