@@ -25,7 +25,7 @@ use types::save_files::ExploredCells;
 use types::supplies::Supplies;
 use types::{Area, StationId};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     pub figures: Figures,
     pub graphics: data::dma::Graphics,

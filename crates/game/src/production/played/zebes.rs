@@ -30,7 +30,7 @@ impl Flow {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub scene: scenes::zebes::Rules,
     pub effects: effects::palette::Rules,

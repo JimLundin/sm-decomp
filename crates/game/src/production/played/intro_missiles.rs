@@ -12,10 +12,11 @@ const FLIGHT: &str = "cinematic-missile-flight";
 const IMPACT: &str = "cinematic-missile-impact";
 const EXHAUST: &str = "cinematic-missile-exhaust";
 
-#[derive(Clone, Debug)]
+#[derive(serde::Serialize, Clone, Debug)]
 pub struct Content {
     art: asset::IntroMissile,
     power: PowerContent,
+    #[serde(skip)]
     model: w1::WeaponContent,
 }
 

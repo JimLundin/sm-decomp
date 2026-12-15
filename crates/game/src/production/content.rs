@@ -1,4 +1,5 @@
 use super::AdmissionFault;
+use crate::exact::checkpoint_identity::Identity;
 use data::assets::samus::{key::shown_as, map::MAP};
 use player::pose::{FiringDirection, Pose};
 use types::Radius;
@@ -61,10 +62,11 @@ impl MovementContent {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum ProductionContent {
     Escape(Box<super::escape_departure::Content>),
     Blackout(Box<super::blackout::Content>),
+    #[serde(skip_serializing)]
     Intro(Box<scenes::intro::IntroContent>),
     IntroRooms(Box<super::played::intro_rooms::ScopedContent>),
     Flashback(Box<data::assets::flashback::Scene>),
@@ -81,9 +83,10 @@ pub enum ProductionContent {
     Progress,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum ProductionRules {
     Blackout,
+    #[serde(skip_serializing)]
     Intro(scenes::intro::Rules),
     IntroRooms(Box<super::played::intro_rooms::ScopedRules>),
     Flashback(super::played::flashback::Rules),
@@ -100,10 +103,11 @@ pub enum ProductionRules {
     Progress(session::progress::Rules),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Context {
     pub content: ProductionContent,
     pub rules: ProductionRules,
+    pub identity: Option<Identity>,
 }
 
 #[cfg(test)]

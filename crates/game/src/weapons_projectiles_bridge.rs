@@ -18,9 +18,10 @@ pub enum Fault {
     Applicability,
 }
 
-#[derive(Clone, Debug)]
+#[derive(serde::Serialize, Clone, Debug)]
 pub struct PowerContent {
     assets: asset::Content,
+    #[serde(skip)]
     model: beam::PowerBeam,
 }
 impl PartialEq for PowerContent {

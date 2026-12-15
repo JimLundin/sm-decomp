@@ -17,13 +17,13 @@ pub enum System {
 
 pub type Selection = EnumMap<System, bool>;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Content {
     pub movement: Option<Box<super::MovementContent>>,
     pub appearance: Option<Box<AppearanceContent>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub movement: player::movement::MovementRules,
     pub appearance: player::appearance::AppearanceRules,
