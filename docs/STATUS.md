@@ -721,8 +721,10 @@ observations on cuts 993 and 994. It compares complete Health State, Drawing's e
 history, the protection Drawing reads, the Warning request, the HUD's shown energy and
 refresh, and all sixteen CPU gauge words. The first frame delivers the eligible tail hit.
 The next frame carries the result through Health, Drawing and the status bar without another
-hit. Required controlled witnesses exercise a repeated eligible offer against carried
-protection, dormant mini-map operands, and equal energy with a stale gauge.
+hit. The required played witness `recorded_tail_gauge_compares_after_a_carried_hit` checks
+these observations in the carried run and its continuations. Its comparisons run outside the
+indexed baseline counts and digests. Required controlled witnesses exercise a repeated eligible
+offer against carried protection, dormant mini-map operands, and equal energy with a stale gauge.
 
 The retired scoped case had two scope-specific byte restores. The played run and its
 continuations from observed origins 992 and 993 check gameplay at both cuts. Complete
@@ -855,7 +857,12 @@ movement over the floor slope.
 At cuts 79 and 80 the HUD receives the full position after movement, before the completed pose
 can change it. The native tape compares both axes, the explored bitmap and all fifteen mini-map
 cells. Cut 79 also compares completed Movement, animation and Figure, and Camera. The required
-played witness checks both frames and continuations from observed origins 78 and 79.
+played witness `early_map_reads_after_movement_in_both_consecutive_frames` checks both frames
+and continuations from observed origins 78 and 79.
+
+The required `reviewed_runs_hold` test exercises these played comparisons, and
+`ordinary_running_carries_contact_and_first_wrap` checks the contact, sound and wrap.
+The comparisons run outside the indexed baseline counts and digests.
 
 Nine, sixteen and two scope-specific byte restorations retired with the respective ordinary and
 early Map cases. Complete played State byte restores of these windows belong to the shared
