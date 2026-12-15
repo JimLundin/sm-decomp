@@ -92,7 +92,7 @@ def announced(
     head.check_returncode()
     command = reproduction(name, arguments, raw=raw)
     _ = sys.stdout.write(f"Reproduce on {head.stdout.strip()} with {command}\n")
-    sys.stdout.flush()
+    _ = sys.stdout.flush()
 
 
 @final
@@ -240,7 +240,7 @@ def baseline_parts(
 
 def shown(text: str) -> None:
     _ = sys.stdout.write(f"{text}\n")
-    sys.stdout.flush()
+    _ = sys.stdout.flush()
 
 
 def shard_failure(shard: int, result: CompletedProcess[bytes]) -> str | None:
@@ -350,7 +350,7 @@ class Baseline:
         )
         if result.passed:
             return 0
-        named = FrozenList((
+        if named := FrozenList((
             *failures(
                 FrozenList(
                     self.witness_log.get_nowait()
@@ -362,8 +362,7 @@ class Baseline:
                 for _ in range(self.shard_failures.qsize())
                 for line in self.shard_failures.get_nowait()
             ),
-        ))
-        if named:
+        )):
             shown(failed_line(named))
         return exit_code(self.statuses)
 

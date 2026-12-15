@@ -1,9 +1,11 @@
 import lzma
 import tarfile
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from io import BytesIO
 from os import devnull, environ, pathsep
 from pathlib import Path
+from queue import SimpleQueue
 from re import search
 from sys import executable
 from tarfile import TarInfo
@@ -445,7 +447,7 @@ def observe_lock(event, arguments):
 
 addaudithook(observe_lock)
 with ThreadPoolExecutor(1) as pool:
-    def replay():
+    def replay(environment):
         written = pool.submit(fetch, source, link, local=Path(asset), sealed=Path(sealed),
                               pins=Pins(rom=rom_pin, asset=asset_pin))
         assert attempted.wait(5), "the writer did not attempt to take the lock"
@@ -460,15 +462,16 @@ with ThreadPoolExecutor(1) as pool:
         finally:
             allow_lock.set()
         assert not written.done()
-        assert Path(environ["SM_ROM"]) == stable / "sm.smc"
+        assert Path(environment["SM_ROM"]) == stable / "sm.smc"
         assert source.read_bytes() == b"source before publication"
         assert link.resolve() == stable
+        assert environ.get("SM_ROM") != environment["SM_ROM"]
         return written
 
     installed = None
-    def read():
+    def read(environment):
         global installed
-        installed = replay()
+        installed = replay(environment)
         return 0
 
     assert supplied(read, Pins(rom=rom_pin, asset=OLD_PIN), destination=link) == 0
@@ -572,13 +575,57 @@ def test_the_runner_reads_the_witness_environment_from_the_install(
     )
 
 
+def read_install(
+    files: Layout, *, started: SimpleQueue[None], released: SimpleQueue[None]
+) -> int:
+    asset = files.packed()
+    files.fetch(asset)
+    pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
+    install = files.destination.resolve()
+
+    def command(environment: Mapping[str, str]) -> int:
+        started.put(None)
+        released.get(timeout=5)
+        assert environment.get("SM_ROM") == str(install / "sm.smc")
+        assert environment.get("SM_CACHE") == str(install / "cache")
+        return 0
+
+    return replay_data.supplied(command, pins, destination=files.destination)
+
+
+def test_parallel_readers_receive_only_their_own_install(
+    tmp_path: Path,
+) -> None:
+    ambient = (environ.get("SM_ROM"), environ.get("SM_CACHE"))
+    started, released = SimpleQueue[None](), SimpleQueue[None]()
+    roots = (tmp_path / "first", tmp_path / "second")
+    for root in roots:
+        root.mkdir()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        readers = FrozenList(
+            pool.submit(
+                read_install, layout(root), started=started, released=released
+            )
+            for root in roots
+        )
+        for _ in readers:
+            started.get(timeout=10)
+        assert (environ.get("SM_ROM"), environ.get("SM_CACHE")) == ambient
+        for _ in readers:
+            released.put(None)
+        assert FrozenList(reader.result(timeout=5) for reader in readers) == (
+            0,
+            0,
+        )
+
+
 def test_the_runner_refuses_a_stale_install_without_running(
     tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     files = layout(tmp_path)
     files.fetch(files.packed())
 
-    def command() -> int:
+    def command(_environment: Mapping[str, str]) -> int:
         message = "the runner ran its command"
         raise AssertionError(message)
 

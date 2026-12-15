@@ -1,5 +1,3 @@
-import argparse
-import fcntl
 import hashlib
 import lzma
 import os
@@ -7,13 +5,14 @@ import sys
 import tarfile
 from argparse import ArgumentParser
 from contextlib import contextmanager
-from fcntl import flock
+from fcntl import LOCK_EX, LOCK_SH, flock
+from lzma import PRESET_EXTREME
 from pathlib import Path, PurePosixPath
 from shutil import rmtree
-from tarfile import open
+from tarfile import TarFile, TarInfo
 from tempfile import TemporaryDirectory, mkdtemp
 from typing import Final, final
-lazy from collections.abc import Callable, Generator
+lazy from collections.abc import Callable, Generator, Iterator, Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
@@ -63,7 +62,7 @@ LOCK_FILE: Final = ".replay-data.lock"
 
 
 @final
-class Arguments(argparse.Namespace):
+class Arguments:
     command: str = ""
     rom: Path = Path()
     destination: Path = Path()
@@ -79,18 +78,25 @@ def sha256(path: Path) -> str:
 
 
 def file_digests(destination: Path) -> str:
-    entries: list[tuple[PurePosixPath, str]] = []
-    for part in PARTS:
-        for path in (destination / part, *(destination / part).rglob("*")):
-            if not path.is_symlink() and path.is_dir():
-                continue
-            if path.is_symlink() or not path.is_file():
-                raise OSError(path)
-            entries.append((
-                PurePosixPath(path.relative_to(destination)),
-                sha256(path),
-            ))
-    return manifest(entries)
+    return manifest(
+        FrozenList(
+            entry
+            for part in PARTS
+            for entry in installed_hashes(destination, destination / part)
+        )
+    )
+
+
+def installed_hashes(
+    root: Path, part: Path
+) -> Iterator[tuple[PurePosixPath, str]]:
+    for path in (part, *part.rglob("*")):
+        if path.is_symlink():
+            raise OSError(path)
+        if path.is_file():
+            yield PurePosixPath(path.relative_to(root)), sha256(path)
+        elif not path.is_dir():
+            raise OSError(path)
 
 
 def checked_manifest(recorded: str, pins: Pins) -> bool:
@@ -111,19 +117,25 @@ def verified_inputs(destination: Path, pins: Pins = PINS) -> str | None:
     except OSError:
         return no_rom(str(destination))
 
+    return (
+        None
+        if manifest_matches(destination, pins)
+        else (
+            f"replay data at {destination} differs from its installation or lacks a file manifest;"
+            " reinstall the pinned replay data with replay-data fetch"
+        )
+    )
+
+
+def manifest_matches(destination: Path, pins: Pins) -> bool:
     try:
         recorded = (destination / FILE_DIGESTS).read_text(encoding="utf-8")
-        if (
+        return (
             checked_manifest(recorded, pins)
             and file_digests(destination) == recorded
-        ):
-            return None
+        )
     except OSError, UnicodeError:
-        pass
-    return (
-        f"replay data at {destination} differs from its installation or lacks a file manifest;"
-        " reinstall the pinned replay data with replay-data fetch"
-    )
+        return False
 
 
 def required(name: str) -> str:
@@ -134,16 +146,21 @@ def required(name: str) -> str:
             raise KeyError(name)
 
 
-def cipher_env(rom: Path, pin: str = ROM_SHA256) -> dict[str, str]:
+def cipher_env(rom: Path, pin: str = ROM_SHA256) -> FrozenOrderedDict[str, str]:
     return cipher_image(rom.read_bytes(), rom=rom, pin=pin)
 
 
-def cipher_image(image: bytes, *, rom: Path, pin: str) -> dict[str, str]:
-    try:
-        key = passphrase(image, pin)
-    except ValueError:
-        raise SystemExit(not_the_rom(str(rom))) from None
-    return {"PATH": required("PATH"), "SM_SEED_PASSPHRASE": key}
+def cipher_image(
+    image: bytes, *, rom: Path, pin: str
+) -> FrozenOrderedDict[str, str]:
+    match passphrase(image, pin):
+        case Ok(key):
+            return FrozenOrderedDict({
+                "PATH": required("PATH"),
+                "SM_SEED_PASSPHRASE": key,
+            })
+        case _:
+            raise SystemExit(not_the_rom(str(rom)))
 
 
 @contextmanager
@@ -156,7 +173,7 @@ def locked_installation_folder(
         yield False
         return
     with lock:
-        flock(lock, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        flock(lock, LOCK_EX if exclusive else LOCK_SH)
         yield True
 
 
@@ -182,7 +199,7 @@ def first_line(text: str) -> str:
     return head
 
 
-def normalized(info: tarfile.TarInfo) -> tarfile.TarInfo:
+def normalized(info: TarInfo) -> TarInfo:
     return info.replace(
         mtime=0,
         uid=0,
@@ -195,19 +212,25 @@ def normalized(info: tarfile.TarInfo) -> tarfile.TarInfo:
 
 
 def archive_manifest(path: Path) -> str:
-    entries: list[tuple[PurePosixPath, str]] = []
-    with open(path, "r:xz") as archive:
-        for member in checked(archive).getmembers():
-            if not member.isfile():
-                continue
-            if (file := archive.extractfile(member)) is None:
-                raise OSError(member.name)
-            digest = hashlib.sha256()
-            with file:
-                while block := file.read(1024 * 1024):
-                    digest.update(block)
-            entries.append((PurePosixPath(member.name), digest.hexdigest()))
-    return manifest(entries)
+    with tarfile.open(path, "r:xz") as archive:
+        return manifest(
+            FrozenList(
+                (PurePosixPath(member.name), member_digest(archive, member))
+                for member in checked(archive).getmembers()
+                if member.isfile()
+            )
+        )
+
+
+def member_digest(archive: TarFile, member: TarInfo) -> str:
+    file = archive.extractfile(member)
+    if file is None:
+        raise OSError(member.name)
+    digest = hashlib.sha256()
+    with file:
+        while block := file.read(1024 * 1024):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def pack(source: Path, rom: Path, *, out: Path, pins: Pins = PINS) -> None:
@@ -216,8 +239,8 @@ def pack(source: Path, rom: Path, *, out: Path, pins: Pins = PINS) -> None:
     with TemporaryDirectory(dir=out) as scratch:
         plain = Path(scratch) / PLAIN
         with (
-            lzma.open(plain, "wb", preset=9 | lzma.PRESET_EXTREME) as xz,
-            open(fileobj=xz, mode="w") as archive,
+            lzma.open(plain, "wb", preset=9 | PRESET_EXTREME) as xz,
+            tarfile.open(fileobj=xz, mode="w") as archive,
         ):
             for part in PARTS:
                 archive.add(source / part, part, filter=normalized)
@@ -231,10 +254,10 @@ def pack(source: Path, rom: Path, *, out: Path, pins: Pins = PINS) -> None:
         path=str(asset),
         file_digest=file_digest,
     )
-    print("\n".join(lines))
+    _ = sys.stdout.write("\n".join(lines) + "\n")
 
 
-def checked(archive: tarfile.TarFile) -> tarfile.TarFile:
+def checked(archive: TarFile) -> TarFile:
     for member in archive:
         plain = member.isfile() or member.isdir()
         if refusal := unsafe_member(member.name, plain=plain):
@@ -244,7 +267,10 @@ def checked(archive: tarfile.TarFile) -> tarfile.TarFile:
 
 def unseal(sealed: Path, rom: Path) -> None:
     rom.parent.mkdir(parents=True, exist_ok=True)
-    key = {"PATH": required("PATH"), "SM_ROM_KEY": required("SM_ROM_KEY")}
+    key = FrozenOrderedDict({
+        "PATH": required("PATH"),
+        "SM_ROM_KEY": required("SM_ROM_KEY"),
+    })
     _ = streamed(*unsealing(str(sealed), str(rom)), env=key, check=True)
 
 
@@ -266,14 +292,13 @@ def sweep(destination: Path, replaced: Path) -> None:
 def write_installed_manifest(install: Path, pins: Pins) -> None:
     recorded = file_digests(install)
     if not checked_manifest(recorded, pins):
-        raise SystemExit(
-            "the extracted replay files do not match the pinned manifest"
-        )
+        message = "the extracted replay files do not match the pinned manifest"
+        raise SystemExit(message)
     _ = (install / FILE_DIGESTS).write_text(recorded, encoding="utf-8")
 
 
 def extracted(plain: Path, *, install: Path, pins: Pins) -> None:
-    with open(plain, "r:xz") as archive:
+    with tarfile.open(plain, "r:xz") as archive:
         checked(archive).extractall(install, filter="data")
     heads = FrozenList(
         first_line(index.read_text(encoding="utf-8"))
@@ -293,7 +318,7 @@ def accept_asset(
     if local is None:
         _ = streamed(
             *downloading(str(asset)),
-            env={"PATH": env["PATH"]},
+            env=FrozenOrderedDict({"PATH": required("PATH")}),
             check=True,
         )
     if refusal := asset_refusal(str(asset), sha256(asset), pin=pins.asset):
@@ -342,7 +367,7 @@ def fetch(
             raise FileNotFoundError(destination.parent)
         with TemporaryDirectory() as folder:
             scratch = Path(folder)
-            source = rom if sealed is None else scratch / ROM_LINK
+            source = scratch / ROM_LINK if sealed is not None else rom
             if sealed is not None:
                 unseal(sealed, source)
             image = source.read_bytes()
@@ -371,14 +396,14 @@ def current(destination: Path, pins: Pins = PINS) -> str | None:
 
 def check(destination: Path, pins: Pins = PINS) -> int:
     if refusal := current(destination, pins):
-        print(refusal)
+        _ = sys.stdout.write(f"{refusal}\n")
         return 3
     return 0
 
 
 def check_cache(cache: str | None, root: Path) -> int:
     if not cache:
-        print("SM_CACHE is required; run through the runner", file=sys.stderr)
+        _ = sys.stderr.write("SM_CACHE is required; run through the runner\n")
         return 2
     return check((root / cache).parent)
 
@@ -391,17 +416,17 @@ def installed() -> Path:
 def witnessed(
     receipts: Path, pins: Pins = PINS, *, destination: Path | None = None
 ) -> Result[FrozenOrderedDict[str, str], str]:
-    destination = destination or installed()
-    resolved = destination.resolve()
-    if refusal := stale(str(destination), stamped(resolved), pins=pins):
+    chosen = destination or installed()
+    resolved = chosen.resolve()
+    if refusal := stale(str(chosen), stamped(resolved), pins=pins):
         return Err(refusal)
     if not (resolved / ROM_LINK).is_file():
-        return Err(no_rom(str(destination)))
+        return Err(no_rom(str(chosen)))
     return Ok(witness(resolved, ROOT, receipts=receipts))
 
 
 def supplied(
-    command: Callable[[], int],
+    command: Callable[[Mapping[str, str]], int],
     pins: Pins = PINS,
     *,
     destination: Path | None = None,
@@ -409,21 +434,16 @@ def supplied(
     chosen = destination or installed()
     with held_installation(chosen) as leased:
         if leased is None:
-            print(no_rom(str(chosen)))
+            _ = sys.stdout.write(f"{no_rom(str(chosen))}\n")
             return 3
         with TemporaryDirectory(prefix="receipts.") as receipts:
-            match witnessed(Path(receipts), pins, destination=leased):
-                case Err(refusal):
-                    print(refusal)
+            found = witnessed(Path(receipts), pins, destination=leased)
+            match found:
+                case Ok(values):
+                    return command(FrozenOrderedDict(os.environ) | values)
+                case _:
+                    _ = sys.stdout.write(f"{found.error}\n")
                     return 3
-                case Ok(found):
-                    kept = os.environ.copy()
-                    os.environ.update(found)
-                    try:
-                        return command()
-                    finally:
-                        os.environ.clear()
-                        os.environ.update(kept)
 
 
 def main() -> int:

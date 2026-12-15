@@ -5,6 +5,7 @@ lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.result import Err, Ok, Result
 
 ASSET: Final = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
 ASSET_SHA256: Final = (
@@ -85,10 +86,10 @@ class Pins:
 PINS: Final = Pins(files=FILE_MANIFEST_SHA256)
 
 
-def passphrase(image: bytes, pin: str) -> str:
+def passphrase(image: bytes, pin: str) -> Result[str, None]:
     if sha256(image).hexdigest() != pin:
-        raise ValueError
-    return sha256(SEED_SALT + image).hexdigest()
+        return Err(None)
+    return Ok(sha256(SEED_SALT + image).hexdigest())
 
 
 def not_the_rom(rom: str) -> str:
