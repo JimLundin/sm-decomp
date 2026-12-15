@@ -18,7 +18,7 @@ use scenes::intro::{
     PictureLayout, PictureName, RoomTurnAwaited, Rules, ScenePicture, Shows, Signal, Step,
     TextTiles, begin_frame, step,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use sound::{
     MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
     MusicTrack,
@@ -92,13 +92,19 @@ struct Part {
     colours: Option<BTreeMap<String, [[u16; 3]; 2]>>,
     pan: Option<u16>,
     height: Option<i16>,
-    fight_visible: Option<bool>,
+    #[serde(
+        default,
+        rename = "fight_visible",
+        deserialize_with = "fight_visibility"
+    )]
+    fight: Option<FightVisibility>,
     baby: Option<Placed>,
     page: Option<Placed>,
     eyes: Option<Placed>,
     caret: Option<Placed>,
     glows: Option<Vec<[u16; 4]>>,
-    click: Option<bool>,
+    #[serde(default, deserialize_with = "click_turn")]
+    click: Option<ClickTurn>,
     level: Option<u8>,
     screen: Option<ScreenRow>,
     count: Option<u16>,
@@ -325,16 +331,22 @@ fn glow([column, row, next, left]: [u16; 4]) -> Glow {
     }
 }
 
-fn click(on: bool) -> ClickTurn {
-    if on { ClickTurn::On } else { ClickTurn::Off }
+fn click_turn<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<ClickTurn>, D::Error> {
+    Ok(Some(if bool::deserialize(deserializer)? {
+        ClickTurn::On
+    } else {
+        ClickTurn::Off
+    }))
 }
 
-fn fight(visible: bool) -> FightVisibility {
-    if visible {
+fn fight_visibility<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<FightVisibility>, D::Error> {
+    Ok(Some(if bool::deserialize(deserializer)? {
         FightVisibility::InFront
     } else {
         FightVisibility::Hidden
-    }
+    }))
 }
 
 fn colours(part: &Part) -> FadingColours {
@@ -355,7 +367,7 @@ fn build(part: &Part) -> IntroState {
         dissolve: part.dissolve.unwrap_or(0),
         pan: Pan::new(part.pan.unwrap_or(0)).unwrap(),
         height: part.height.unwrap_or(0),
-        fight: fight(part.fight_visible.unwrap_or(false)),
+        fight: part.fight.unwrap_or(FightVisibility::Hidden),
         baby: part.baby.as_ref().map(|baby| Baby {
             place: Pair {
                 x: Wrapping(baby.x.unwrap_or(BABY_X)),
@@ -385,7 +397,7 @@ fn build(part: &Part) -> IntroState {
             },
         }),
         glows: Glows::new(part.glows.iter().flatten().copied().map(glow).collect()).unwrap(),
-        click: click(part.click.unwrap_or(false)),
+        click: part.click.unwrap_or(ClickTurn::Off),
         brightness: part
             .screen
             .unwrap_or(ScreenRow::Shown)
@@ -644,14 +656,14 @@ fn check_after(failures: &mut Failures, after: &Part, state: &IntroState) {
     failures.check("pan", after.pan, state.pan.px());
     failures.check("wait", after.wait, state.wait.frames());
     failures.check("height", after.height, state.height);
-    failures.check("fight visible", after.fight_visible.map(fight), state.fight);
+    failures.check("fight visible", after.fight, state.fight);
     check_colours(failures, after, state);
     check_scripts(failures, after, state);
     check_caret(failures, after, state);
     let glows: Option<Vec<Glow>> =
         (after.glows.as_ref()).map(|glows| glows.iter().copied().map(glow).collect());
     failures.check("glows", glows.as_deref(), state.glows.as_slice());
-    failures.check("click", after.click.map(click), state.click);
+    failures.check("click", after.click, state.click);
     let level = after.level.map(|level| Level::new(level).unwrap());
     failures.check("level", level, state.brightness.level());
     failures.check("screen", after.screen, ScreenRow::of(state.brightness));
