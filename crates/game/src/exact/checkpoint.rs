@@ -1,4 +1,4 @@
-use crate::production::escape_departure::State as Escape;
+use crate::production::escape_departure::{Cinematics, Shaft, State as Escape};
 use crate::production::{AdmissionFault, ProductionContent, ProductionSeed, Selection};
 use crate::state::owned::OwnedState;
 
@@ -29,13 +29,29 @@ fn escape_bytes(state: &Escape) -> Vec<u8> {
     }
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename = "State")]
+enum LiveEscape {
+    Shaft(Box<Shaft>),
+    Cinematics(Box<Cinematics>),
+}
+
+fn restore_live_escape(state: &[u8]) -> Result<Escape, AdmissionFault> {
+    Ok(match decode(state)? {
+        LiveEscape::Shaft(shaft) => Escape::Shaft(shaft),
+        LiveEscape::Cinematics(cinematics) => Escape::Cinematics(cinematics),
+    })
+}
+
 pub fn restore_seed(
     content: &ProductionContent,
     state: &[u8],
     selection: Option<Selection>,
 ) -> Result<ProductionSeed, AdmissionFault> {
     Ok(match content {
-        ProductionContent::Escape(_) => ProductionSeed::Escape(decode(state)?),
+        ProductionContent::Escape(_) => {
+            ProductionSeed::Escape(Box::new(restore_live_escape(state)?))
+        }
         ProductionContent::Blackout(_) => ProductionSeed::Blackout(decode(state)?),
         ProductionContent::IntroRooms(content) => {
             let mut state: Box<crate::production::played::intro_rooms::Scoped> = decode(state)?;

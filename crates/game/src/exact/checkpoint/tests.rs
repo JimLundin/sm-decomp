@@ -140,3 +140,25 @@ fn departure_choices_keep_their_boolean_checkpoint_encoding() {
         assert_eq!(canonical::from_bytes::<MapAvailability>(&bytes), Ok(map));
     }
 }
+
+#[test]
+fn live_escape_refuses_the_observed_phase_tags_before_reading_their_payload() {
+    use crate::production::AdmissionFault;
+    use canonical::DecodeError;
+
+    for tag in [0, 1] {
+        assert_eq!(
+            super::restore_live_escape(&[tag]),
+            Err(AdmissionFault::Checkpoint(DecodeError::UnexpectedEnd))
+        );
+    }
+    for tag in [2, 3, 4] {
+        assert_eq!(
+            super::restore_live_escape(&[tag]),
+            Err(AdmissionFault::Checkpoint(DecodeError::UnknownVariant {
+                type_name: "State",
+                tag,
+            }))
+        );
+    }
+}
