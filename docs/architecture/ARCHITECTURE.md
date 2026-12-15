@@ -223,7 +223,8 @@ and claim limits, not alternate implementations.
 Independent unmodified emulator capture supplies pinned records and inputs under
 [ORACLE](../ORACLE.md). Initial observation-to-clean conversion happens once. Subsequent
 records supply expected observations only. The one `verify::replay` runner advances production
-and compares actual owned State and outputs. Decoding is not gameplay, and no expected field
+and compares gameplay results and named presentation behaviours on the frames they occur.
+Internal State and output bytes diagnose differences (MODEL decision 45). Decoding is not gameplay, and no expected field
 is copied into carried State.
 
 The strict index declares cases, source pins and comparison plans. The baseline binds the exact
@@ -258,8 +259,10 @@ switchable (P20).
 
 A cache-cut start admits State once and compares following cuts. Native starts use pinned
 independent seeds. Restore uses saved production State rather than expected records. A
-whole-movie claim requires actual power-on ownership and movie inputs only; missing owners
-remain explicit unsupported boundaries.
+whole-movie claim requires actual power-on ownership. The Ceres milestone may use a declared
+recorded lag schedule alongside the movie's pads. An independent run supplies every required
+input beyond the pads from the engine (MODEL decision 46). Missing owners remain explicit
+unsupported boundaries.
 
 ## 15. Build order
 

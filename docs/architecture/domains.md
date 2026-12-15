@@ -4,8 +4,9 @@ The plan of the clean-room domains toward the milestone.
 
 ## 0. The answer in three lines
 
-- Work targets the lowest unmet rung toward power-on through Ceres played alone, using only
-  movie inputs and matching every compared cut and output byte ([§4](#4-order)).
+- Work targets the lowest unmet rung toward power-on through Ceres. Gameplay results and named
+  presentation behaviours match on the frames they occur. The run may use a declared recorded
+  lag schedule alongside the movie's pads ([§4](#4-order)).
 - Named clean gameplay models own typed State and rules; platform lanes supply asset formats,
   encoding, timing, rendering and tooling. Indexed replay proves selected production paths
   with explicit scope limits and missing capabilities.
@@ -238,8 +239,9 @@ What is left:
 
 ## 4. Order
 
-The waves are ordered toward the **headline milestone** (MODEL §1 decision 14): the engine
-replays a whole movie from one start state with nothing fed back. The first target is power-on
+The waves are ordered toward the **headline milestone** (MODEL §1 decisions 14, 45 and 46).
+The engine replays the stretch from one start state using the movie's pads and may use a
+declared recorded lag schedule. The first target is power-on
 through Ceres: the any% movie from power-on to its frame 15,196, where seed `any-opening:7` falls
 after the flight to Zebes and before the Landing Site loads (Jim, 2026-11-12); the Landing Site
 starts the next milestone. A divergence is localised by sparse checkpoints over the run, then
@@ -299,7 +301,7 @@ outside Ceres's three species. 413 frames lag, 141 of them before the intro.
 | E1, E2, A1 | sprites, tile writes, instruction lists as assets (PLM, enemy, projectile, palette FX, HDMA and cinematic object lists) |
 | AF0, AF1, AF2, AF4a, AF5 | the content in our own formats: Ceres's rooms and tilesets, the palettes, the HUD and mini-map art, the title, intro, file select, the flights and the explosion |
 | E3, E4 | HDMA objects in every stretch but boot, the shaft's and Ridley room's mode switch per line; mode 7 in the title, both flights, the shaft, Ridley's getaway and the explosion |
-| T1 | 413 lag frames: with nothing fed back, the recorded NMI timing can't stand in |
+| T1 | 413 lag frames: the milestone may take them from a declared recorded schedule (MODEL §1 decision 46); a run is independent once T1 predicts them |
 | V2 | the whole-movie run: one free run from power-on, compared at sparse checkpoints, then dense ones |
 
 Not needed for it: S3, S6, S7, W3, H3, F1, F3, the enemy families and the other bosses (Ceres
@@ -320,16 +322,17 @@ come first, each played alone from its first seed, as `[[rung]]` in
 | M0 | Ceres's third room, across its door (any-boundary seeds 3 to 4) | her motion, looks, view, HUD and progress in a room; the Ceres door (B8 with C1, AF3) and the content it runs over in our formats (AF0 to AF4a); a door passage (R1, R2, R2a); production replay admission for Ceres witnesses (V3) |
 | M1 | Ceres's rooms 1 to 5, down to Ridley's door (seeds 1 to 6) | the shaft's mode 7 and mode switch (E3, E4, with AF5's Mode 7 planes); the haze and FX (R3) |
 | M2 | Ceres with Ridley and the escape (seeds 1 to 11) | Ridley's fight and knockbacks (S4, H1, W1), his push (S2), the escape's PLMs (W2) |
-| the milestone | power-on through Ceres | boot, title, file select and intro (F2), the flights and explosion (F4), the palette FX runner (R4), SRAM (P2), the sound requests and their replies (U1), modelled lag (T1), the whole run (V2) |
+| the milestone | power-on through Ceres | boot, title, file select and intro (F2), the flights and explosion (F4), the palette FX runner (R4), SRAM (P2), the sound requests and their replies (U1), the whole run (V2); lag from a declared schedule until T1 models it (MODEL §1 decision 46) |
 
 The rungs' needs are planning estimates; session planning corrects them from actual missing
 owners and indexed witnesses. The rungs compare at NMI cuts (MODEL §1 decision 35): a lag cut
-inside a rung is a declared borrowed input, and intra-frame bus-cycle order is T1's. Whole-movie
-acceptance requires modeled timing and movie inputs only.
+inside a rung is a declared borrowed input, and intra-frame bus-cycle order is T1's. The
+milestone's whole-movie run takes movie inputs and, for waits the engine doesn't predict, a
+declared recorded lag schedule (decision 46); an independent run takes movie inputs only.
 
 Each rung is a target stretch, not a sum of successful scoped cases. The selected comparison
-plan declares required fields and outputs, including video or APU observations when claimed.
-The milestone needs every compared cut and output byte. Current reporting separates scoped,
+plan declares required gameplay results and named presentation behaviours. Their timing must
+match the original. Current reporting separates scoped,
 integrated and whole-movie evidence and keeps expected Unsupported boundaries distinct from
 completed behaviour. Borrowed sources, excluded consumers and lost historical claims remain
 visible in the [replay index](../../scenarios/replay/index.toml) and the
