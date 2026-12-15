@@ -386,9 +386,10 @@ fn build(part: &Part) -> IntroState {
         }),
         glows: Glows::new(part.glows.iter().flatten().copied().map(glow).collect()).unwrap(),
         click: click(part.click.unwrap_or(false)),
-        brightness: part.screen.unwrap_or(ScreenRow::Shown).at(part
-            .level
-            .map_or(Level::FULL, |level| Level::new(level).unwrap())),
+        brightness: part
+            .screen
+            .unwrap_or(ScreenRow::Shown)
+            .at(Level::new(part.level.unwrap_or(Level::FULL.get())).unwrap()),
         fade: FadeCount::new(part.count.unwrap_or(0)).unwrap(),
     }
 }
@@ -412,14 +413,15 @@ fn shows(part: &StepPart) -> Shows {
     if let Some(picture) = &part.picture {
         return Shows::Image(PictureName(picture.clone()));
     }
-    part.letter.as_ref().map_or(Shows::Nothing, |letter| {
-        Shows::Text(Letter {
-            glyph: letter.chars().next().expect("a letter"),
-            at: TextPlace {
-                column: part.column.expect("a letter's column"),
-                row: part.row.expect("a letter's row"),
-            },
-        })
+    let Some(letter) = &part.letter else {
+        return Shows::Nothing;
+    };
+    Shows::Text(Letter {
+        glyph: letter.chars().next().expect("a letter"),
+        at: TextPlace {
+            column: part.column.expect("a letter's column"),
+            row: part.row.expect("a letter's row"),
+        },
     })
 }
 
@@ -453,10 +455,13 @@ fn no_sets() -> DissolveSets {
 }
 
 fn sets(part: Option<&SetsOfDissolve>) -> DissolveSets {
-    part.map_or_else(no_sets, |part| DissolveSets {
+    let Some(part) = part else {
+        return no_sets();
+    };
+    DissolveSets {
         dims: part.dims.clone(),
         brightens: part.brightens.clone(),
-    })
+    }
 }
 
 fn add_script(content: &mut IntroContent, name: &str, steps: &[StepPart]) {
@@ -876,12 +881,12 @@ impl ScreenRow {
 }
 
 fn rules(vector: &Vector) -> Rules {
-    vector
-        .rules
-        .as_ref()
-        .map_or(Rules::REFERENCE, |rules| Rules {
-            rhythm: FadeCount::new(rules.rhythm).unwrap(),
-        })
+    let Some(rules) = &vector.rules else {
+        return Rules::REFERENCE;
+    };
+    Rules {
+        rhythm: FadeCount::new(rules.rhythm).unwrap(),
+    }
 }
 
 fn frame_inputs(inputs: Option<&Inputs>) -> FrameInputs {
