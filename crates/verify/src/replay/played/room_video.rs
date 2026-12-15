@@ -156,14 +156,11 @@ pub(super) fn compare_door_enemy_tiles(
         bytes: words.iter().copied().flat_map(u16::to_le_bytes).collect(),
     };
     expected.push(field(native));
-    actual.push(field(
-        video
-            .video
-            .memory
-            .vram
-            .get(0x6d00..0x8000)
-            .unwrap_or_default(),
-    ));
+    let played = match video.video.memory.vram.get(0x6d00..0x8000) {
+        Some(played) => played,
+        None => &[],
+    };
+    actual.push(field(played));
     Ok(())
 }
 
@@ -216,8 +213,10 @@ pub(super) fn compare_gameplay_tile_layout(
         .wram
         .get(..0x5f)
         .ok_or_else(|| super::data_failure(Some(cut), "gameplay tile mirrors"))?;
-    let mirrors = [0x52, 0x58, 0x59, 0x5a, 0x5c, 0x5d, 0x5e]
-        .map(|offset| wram.get(offset).copied().unwrap_or_default());
+    let mirrors = [0x52, 0x58, 0x59, 0x5a, 0x5c, 0x5d, 0x5e].map(|offset| match wram.get(offset) {
+        Some(&value) => value,
+        None => 0,
+    });
     for (actual, expected, field) in [
         (
             project(&room.video.committed),
@@ -353,9 +352,11 @@ fn compare_arrival(
             .get(range.clone())
             .ok_or_else(|| super::data_failure(None, "startup beam tile area"))?;
         expected.push(field(native));
-        actual.push(field(
-            video.video.memory.vram.get(range).unwrap_or_default(),
-        ));
+        let played = match video.video.memory.vram.get(range) {
+            Some(played) => played,
+            None => &[],
+        };
+        actual.push(field(played));
         let dma = |channel: [u8; 11]| Observation {
             field: descriptor.into(),
             bytes: channel[..7].to_vec(),

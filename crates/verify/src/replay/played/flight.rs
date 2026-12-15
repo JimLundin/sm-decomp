@@ -642,14 +642,20 @@ impl Fields {
             quantity("flight.position.x", self.position[0]),
             quantity("flight.position.y", self.position[1]),
         ];
-        for (name, value) in ["a", "b", "c", "d"].iter().zip(self.transform) {
-            fields.push(quantity(format!("flight.transform.{name}"), value));
-        }
+        fields.extend(
+            ["a", "b", "c", "d"]
+                .into_iter()
+                .zip(self.transform)
+                .map(|(name, value)| quantity(format!("flight.transform.{name}"), value)),
+        );
         fields.push(quantity("flight.scroll.x", self.scroll[0]));
         fields.push(quantity("flight.scroll.y", self.scroll[1]));
-        for (name, value) in ["r", "g", "b"].iter().zip(self.flash) {
-            fields.push(quantity(format!("flight.flash.{name}"), value));
-        }
+        fields.extend(
+            ["r", "g", "b"]
+                .into_iter()
+                .zip(self.flash)
+                .map(|(name, value)| quantity(format!("flight.flash.{name}"), value)),
+        );
         fields.extend(self.brightness());
         fields.push(quantity("flight.fade-count", self.fade_count));
         let (step, hold) = self.label.unwrap_or((-1, 0));
@@ -1043,15 +1049,12 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<(u32, u32,
                 .zip(0_u32..)
                 .map(move |((old, new), column)| (row, column, old, new))
         });
-    let mut letters = Vec::new();
-    for (row, column, old, &new) in tiles {
-        if *old != new
-            && let Some(letter) = import::flight::letter(new)
-        {
-            letters.push((row, column, letter));
-        }
-    }
-    Ok(letters)
+    Ok(tiles
+        .filter(|(_, _, old, new)| old != new)
+        .filter_map(|(row, column, _, &new)| {
+            import::flight::letter(new).map(|letter| (row, column, letter))
+        })
+        .collect())
 }
 
 #[cfg(test)]

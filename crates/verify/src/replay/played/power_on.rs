@@ -439,12 +439,12 @@ impl Run {
     }
 
     fn admit_queues(&mut self, observed: ObservedCut<'_>) -> Result<(), Outcome> {
-        if self.queues.is_none() {
-            self.queues = Some(
-                Queues::read(observed.previous)
-                    .map_err(|outcome| super::at(observed.cut, outcome))?,
-            );
+        if self.queues.is_some() {
+            return Ok(());
         }
+        self.queues = Some(
+            Queues::read(observed.previous).map_err(|outcome| super::at(observed.cut, outcome))?,
+        );
         Ok(())
     }
 

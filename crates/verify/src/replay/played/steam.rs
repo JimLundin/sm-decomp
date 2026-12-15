@@ -8,18 +8,18 @@ use crate::source::{self, SlotField};
 const SPECIES: u16 = 0xe1ff;
 
 pub(super) fn slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
-    let mut slots = Vec::new();
-    for slot in 0..32 {
-        if source::ENEMY_DATA
-            .word(source::ENEMY_SPECIES, slot)
-            .and_then(|field| field.read(wram))
-            .map_err(|_| data_failure(None, "steam vent slot"))?
-            == SPECIES
-        {
-            slots.push(slot);
-        }
-    }
-    Ok(slots)
+    (0..32)
+        .filter_map(|slot| {
+            match source::ENEMY_DATA
+                .word(source::ENEMY_SPECIES, slot)
+                .and_then(|field| field.read(wram))
+            {
+                Ok(SPECIES) => Some(Ok(slot)),
+                Ok(_) => None,
+                Err(_) => Some(Err(data_failure(None, "steam vent slot"))),
+            }
+        })
+        .collect()
 }
 
 pub(super) fn decode(wram: &[u8]) -> Result<Vec<Vent>, Outcome> {

@@ -194,18 +194,21 @@ fn checked_discovery_room<'a>(
     let discovery = intro.actors.discovery.as_ref().unwrap();
     let room = intro.actors.rooms.as_ref().unwrap();
     check_discovery_proposal(&room.actor.samus.movement, current, cut);
-    if cut == first {
-        assert!(!finished);
-        assert!(room.pending());
-        assert_eq!(room.active(), Some(rooms::Start::Discovery));
-        assert_eq!(
-            intro.scene.intro.stage,
-            scenes::intro::state::IntroStage::IntoDiscovery
-        );
-    }
-    if cut == first.saturating_add(1) {
-        assert!(finished);
-        assert!(!room.pending());
+    match cut {
+        cut if cut == first => {
+            assert!(!finished);
+            assert!(room.pending());
+            assert_eq!(room.active(), Some(rooms::Start::Discovery));
+            assert_eq!(
+                intro.scene.intro.stage,
+                scenes::intro::state::IntroStage::IntoDiscovery
+            );
+        }
+        cut if cut == first.saturating_add(1) => {
+            assert!(finished);
+            assert!(!room.pending());
+        }
+        _ => {}
     }
     if discovery.encounter().order != DiscoveryOrder::Hidden || was_shown {
         let (centre, pad) = intro_rooms::discovery_actor(&current.wram).unwrap();
