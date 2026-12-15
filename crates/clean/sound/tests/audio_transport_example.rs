@@ -116,7 +116,7 @@ fn invented_song() -> SongState {
             echo_delay: 2,
             feedback: 0,
             filter: 0,
-            echo_enabled: false,
+            echo_enabled: EchoWrites::Disabled,
         },
     }
 }
@@ -395,9 +395,11 @@ fn admission_refuses_a_song_graph_outside_its_shape() {
 fn admission_refuses_effect_content_beyond_its_group_or_timbres() {
     let refused = |change: fn(&mut EffectClip)| {
         refusal(|_, content| {
-            if let Some(clip) = content.effects.get_mut(&CueId::Door) {
-                change(clip);
-            }
+            let clip = content
+                .effects
+                .get_mut(&CueId::Door)
+                .expect("invented door clip");
+            change(clip);
         }) == Err(Inadmissible::EffectContent)
     };
     assert!(refused(|clip| clip.parts.clear()));
@@ -622,15 +624,15 @@ fn a_touchdown_request_is_the_landing_cue_with_six_allowed() {
 #[test]
 fn a_rumble_on_release_still_observes_the_hold() {
     let quiet = RumbleTurn {
-        held: false,
-        rumble: false,
-        let_through: false,
+        hold: RumbleHold::Unchanged,
+        cue: RumbleCue::Quiet,
+        release: RumbleRelease::Unchanged,
         reply: None,
     };
     let mut sender = RumbleSender::ready(Sounds::Enabled);
     assert_eq!(
         sender.turn(RumbleTurn {
-            held: true,
+            hold: RumbleHold::Hold,
             ..quiet
         }),
         None
@@ -638,8 +640,8 @@ fn a_rumble_on_release_still_observes_the_hold() {
     assert_eq!(sender.permission, Sounds::Disabled);
 
     let released = sender.turn(RumbleTurn {
-        rumble: true,
-        let_through: true,
+        cue: RumbleCue::Burst,
+        release: RumbleRelease::LetThrough,
         reply: Some(Request::Absent),
         ..quiet
     });
@@ -650,7 +652,7 @@ fn a_rumble_on_release_still_observes_the_hold() {
     assert_eq!(sender, RumbleSender::ready(Sounds::Enabled));
 
     let served = sender.turn(RumbleTurn {
-        rumble: true,
+        cue: RumbleCue::Burst,
         reply: Some(Request::Absent),
         ..quiet
     });

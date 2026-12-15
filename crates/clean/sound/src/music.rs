@@ -158,7 +158,7 @@ fn apply(track: &mut TrackState, mix: &mut SongMix, event: &MusicEvent) {
             mix.echo_voices.clone_from(voices);
             mix.echo_left = fractional(*left);
             mix.echo_right = fractional(*right);
-            mix.echo_enabled = true;
+            mix.echo_enabled = crate::EchoWrites::Enabled;
         }
         MusicEvent::EchoSpace {
             delay,

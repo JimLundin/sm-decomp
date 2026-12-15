@@ -32,11 +32,14 @@ fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {
     for line in SPEC.lines() {
         if let Some(id) = line.strip_prefix("### ") {
             entry = Some(id);
-        } else if let (Some(id), Some(checked)) = (entry, line.strip_prefix("- checked: ")) {
-            let mut words = checked.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'));
-            if words.any(|word| ids.contains(word)) {
-                cited.push(id);
-            }
+            continue;
+        }
+        let (Some(id), Some(checked)) = (entry, line.strip_prefix("- checked: ")) else {
+            continue;
+        };
+        let mut words = checked.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'));
+        if words.any(|word| ids.contains(word)) {
+            cited.push(id);
         }
     }
     vector_file::spec::check(SPEC, &cited)

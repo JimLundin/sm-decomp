@@ -2,8 +2,8 @@ use super::{
     AdmissionFault, Production, ProductionContent, ProductionRules, ProductionSeed, fixtures,
 };
 use sound::{
-    CueId, EffectPitch, EffectVoiceId, LivePart, MusicalPitch, PartState, Playback, ReleaseMemory,
-    Request, SoundGroup, State,
+    CueId, EchoWrites, EffectPitch, EffectVoiceId, LivePart, MusicalPitch, PartState, Playback,
+    ReleaseMemory, Request, SoundGroup, State,
 };
 use std::num::NonZeroU8;
 
@@ -78,6 +78,15 @@ fn check_rejected_pitch(
         Err(AdmissionFault::Checkpoint(canonical::DecodeError::Refused)),
         "restore must refuse pitch {invalid}"
     );
+}
+
+#[test]
+fn echo_writes_use_the_saved_boolean_encoding() {
+    for (enabled, writes) in [(false, EchoWrites::Disabled), (true, EchoWrites::Enabled)] {
+        let saved = canonical::to_bytes(&enabled);
+        assert_eq!(canonical::to_bytes(&writes), saved);
+        assert_eq!(canonical::from_bytes::<EchoWrites>(&saved), Ok(writes));
+    }
 }
 
 #[test]

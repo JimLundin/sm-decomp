@@ -1,5 +1,10 @@
 use super::*;
+use serde::Deserializer;
 use serde::de::IgnoredAny;
+
+fn decode_switch<'de, D: Deserializer<'de>, T: From<bool>>(value: D) -> Result<T, D::Error> {
+    bool::deserialize(value).map(T::from)
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Vectors {
@@ -55,9 +60,12 @@ pub struct OfferRow {
     pub queue: Vec<u8>,
     pub cue: u8,
     pub allowance: u8,
-    pub enabled: bool,
-    pub demo: bool,
-    pub exploding: bool,
+    #[serde(deserialize_with = "decode_switch")]
+    pub enabled: Sounds,
+    #[serde(deserialize_with = "decode_switch")]
+    pub demo: DemoPlayback,
+    #[serde(deserialize_with = "decode_switch")]
+    pub exploding: ExplosionSuppression,
     pub after_queue: Vec<u8>,
 }
 #[derive(Deserialize)]
@@ -159,7 +167,7 @@ pub struct MixFixture {
     pub echo_delay: u8,
     pub feedback: u8,
     pub filter_set: u16,
-    pub echo_writes_enabled: bool,
+    pub echo_writes_enabled: EchoWrites,
     pub timbres: Vec<u16>,
     pub tone_offsets: Vec<i32>,
     pub note_strengths: Vec<u8>,
@@ -284,17 +292,48 @@ pub enum Decision {
     Prepare,
     Continue,
 }
+#[derive(Deserialize, PartialEq, Eq)]
+#[serde(from = "bool")]
+pub enum StagedProtection {
+    Interruptible,
+    Protected,
+}
+
+impl From<bool> for StagedProtection {
+    fn from(active: bool) -> Self {
+        if active {
+            Self::Protected
+        } else {
+            Self::Interruptible
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StagedRow {
     pub id: String,
     pub handled: String,
     pub staged: String,
-    pub protected: bool,
+    pub protected: StagedProtection,
     pub decision: Decision,
     pub after_handled: String,
     pub after_reply: String,
 }
+#[derive(Deserialize, PartialEq, Eq, Default)]
+#[serde(from = "bool")]
+pub enum FirstPart {
+    #[default]
+    Live,
+    Finished,
+}
+
+impl From<bool> for FirstPart {
+    fn from(active: bool) -> Self {
+        if active { Self::Finished } else { Self::Live }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EffectRow {
@@ -313,7 +352,7 @@ pub struct EffectRow {
     pub after_release: Option<u8>,
     pub prepared_remaining: Option<u8>,
     #[serde(default)]
-    pub first_finished: bool,
+    pub first_finished: FirstPart,
     #[serde(default)]
     pub intro_parts: usize,
     #[serde(default)]
@@ -336,6 +375,23 @@ pub struct InactiveRampRow {
     pub tracks: Vec<TrackFixture>,
     pub mix: Option<MixFixture>,
 }
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(from = "bool")]
+pub enum AdmissionExpected {
+    Refused,
+    Admitted,
+}
+
+impl From<bool> for AdmissionExpected {
+    fn from(active: bool) -> Self {
+        if active {
+            Self::Admitted
+        } else {
+            Self::Refused
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AdmissionRow {
@@ -347,7 +403,7 @@ pub struct AdmissionRow {
     )]
     #[serde(default)]
     pub repeated: Vec<EventFixture>,
-    pub admitted: bool,
+    pub admitted: AdmissionExpected,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -411,12 +467,25 @@ pub struct EchoRow {
     pub after_voices: Vec<u8>,
     pub reselect_echo: Vec<u8>,
 }
+#[derive(Deserialize, PartialEq, Eq)]
+#[serde(from = "bool")]
+pub enum SenderService {
+    Skip,
+    Run,
+}
+
+impl From<bool> for SenderService {
+    fn from(active: bool) -> Self {
+        if active { Self::Run } else { Self::Skip }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FrameStep {
     pub offers: Vec<CueId>,
     pub before: u8,
-    pub service: bool,
+    pub service: SenderService,
     pub after: u8,
     #[serde(default)]
     pub music: u8,

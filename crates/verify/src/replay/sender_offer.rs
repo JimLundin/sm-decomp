@@ -340,7 +340,7 @@ pub(crate) fn silent_transport(group: SoundGroup, sender: SenderState) -> State 
                 echo_delay: 0,
                 feedback: 0,
                 filter: 0,
-                echo_enabled: false,
+                echo_enabled: sound::EchoWrites::Disabled,
             },
         },
         music_reply: reply.clone(),

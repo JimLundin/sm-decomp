@@ -1,10 +1,7 @@
 use super::*;
 const GROUP: SoundGroup = SoundGroup::Contact;
 fn history(counts: &[u8]) -> ReleaseHistory {
-    counts
-        .iter()
-        .map(|&count| NonZeroU8::new(count).map_or(ReleaseMemory::Inactive, ReleaseMemory::Active))
-        .collect()
+    counts.iter().copied().map(release_memory).collect()
 }
 fn span(fixture: &SpanFixture) -> EffectSpan {
     EffectSpan {
@@ -141,7 +138,7 @@ fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
     let root = vectors();
     let content = content(BTreeMap::new(), Vec::new());
     for count in 0u8..=u8::MAX {
-        let retained = NonZeroU8::new(count).map_or(ReleaseMemory::Inactive, ReleaseMemory::Active);
+        let retained = release_memory(count);
         for playback in [
             Playback::Empty,
             Playback::Prepared {

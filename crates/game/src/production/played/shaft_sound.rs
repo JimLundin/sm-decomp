@@ -15,9 +15,9 @@ pub(super) fn turn(
         return Err(super::Fault::ShaftSoundAllowance);
     }
     Ok(sender.turn(RumbleTurn {
-        held: doors.room_sounds[RoomSound::Held],
-        rumble: burst.is_some(),
-        let_through: doors.room_sounds[RoomSound::LetThrough],
+        hold: doors.room_sounds[RoomSound::Held].into(),
+        cue: burst.is_some().into(),
+        release: doors.room_sounds[RoomSound::LetThrough].into(),
         reply,
     }))
 }

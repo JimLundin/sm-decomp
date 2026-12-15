@@ -22,7 +22,7 @@ const fn turns(count: u8) -> TurnCount {
     TurnCount::new(count).expect("at most two turns")
 }
 fn frame_cadence(step: &FrameStep) -> FrameCadence {
-    let effects = if step.service {
+    let effects = if step.service == SenderService::Run {
         EffectCadence::AroundService {
             before: turns(step.before),
             after: turns(step.after),
@@ -62,12 +62,15 @@ fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
     .map(|cue| (cue, clip.clone()))
     .collect()
 }
-fn frame_state(row: &FrameRow, mix: &MixFixture) -> (State, Vec<TrackContent>) {
+fn frame_song(row: &FrameRow, mix: &MixFixture) -> (SongState, Vec<TrackContent>) {
     let mix = row.mix.as_ref().unwrap_or(mix);
-    let (song, tracks) = row.tracks.as_ref().map_or_else(
-        || (silent_song(mix), Vec::new()),
-        |tracks| song(tracks, mix),
-    );
+    let Some(tracks) = &row.tracks else {
+        return (silent_song(mix), Vec::new());
+    };
+    song(tracks, mix)
+}
+fn frame_state(row: &FrameRow, mix: &MixFixture) -> (State, Vec<TrackContent>) {
+    let (song, tracks) = frame_song(row, mix);
     let group = row.group;
     let mut state = fresh_state(song);
     state.senders[group] = SenderState {
