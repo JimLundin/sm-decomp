@@ -1,5 +1,6 @@
 use types::{Pair, Px};
 
+use crate::ceres::ceres_progress::RidleyOutcome;
 use crate::ceres::rules::Rules;
 use crate::ceres::station::{Shake, Stage};
 
@@ -14,7 +15,7 @@ pub struct Inputs {
     pub stage: Stage,
     pub random: u16,
     pub shake_frames_left: u16,
-    pub ridley_beaten: bool,
+    pub ridley: RidleyOutcome,
 }
 
 impl Inputs {

@@ -222,12 +222,12 @@ impl super::State {
             },
             progress: StationProgress {
                 stage: station.stage,
-                ridley_beaten: self.progress.defeated[types::Area::Ceres]
-                    [types::BossKind::MainBoss],
+                ridley: self.progress.defeated[types::Area::Ceres][types::BossKind::MainBoss]
+                    .into(),
             },
             shake_frames_left: self.quake.remaining().0,
             random: random.number.0,
-            warning_ready,
+            warning: warning_ready.into(),
         };
         let drawn = next_random(random.number.0);
         let mut turns = Turns {
@@ -248,7 +248,7 @@ impl super::State {
             fault: None,
         };
         let before = actors.clone();
-        let frame = actors.take_turns(&start, &mut turns, |_| drawn, &rules.ceres);
+        let frame = actors.take_turns(&start, &mut turns, (|_| drawn, &rules.ceres));
         if let Some(fault) = turns.fault {
             return Err(fault);
         }
@@ -461,8 +461,8 @@ impl OwnTurns for Turns<'_> {
 
     fn warning(&mut self) -> WarningTurn {
         let quiet = WarningTurn {
-            starts_escape: false,
-            glow: false,
+            defeat: None,
+            glow: actors::ceres::WarningGlowUpdate::Keep,
         };
         let station = &self.state.station;
         let state = station.warning.unwrap_or_else(WarningState::ready);
@@ -479,8 +479,8 @@ impl OwnTurns for Turns<'_> {
         ) {
             Ok(output) => {
                 let turn = WarningTurn {
-                    starts_escape: output.activation.is_some(),
-                    glow: !output.glow.is_empty(),
+                    defeat: output.activation.map(|activation| activation.defeat),
+                    glow: (!output.glow.is_empty()).into(),
                 };
                 self.warning = Some(output);
                 turn

@@ -179,6 +179,7 @@ mechanism spec lands ([engine §2](../architecture/engine.md#2-the-mechanisms)).
 | --- | --- | --- |
 | `actors::ceres` | the Ceres station's family: Ridley, the doors, the vents, the overlay, the shaft's rotation, the pad, the lights, the warning and the baby; `ceres::picture`, the return shaft's picture order and composition | boss-ceres-ridley, enemy-interactions |
 | `actors::actor` | the shaft actors' clocks, their turn participation and their drawing visit | enemy-interactions |
+| `actors::colour` | colour runs for an owner, carried with family placement and Ridley draws | world-room-loader, boss-ceres-ridley |
 | `actors::effect` | the room's 18 slots of stationary bursts and their clips | enemy-interactions |
 | `actors::population` | the population a room load hands the families, its families' closed enum and their answer, a reply or `Unsupported`; giving the population clears the old room's actors, all of them; one row per family hands that family its own entries, and the placed actors become `actors`' own State | world-room-loader, boss-ceres-ridley |
 

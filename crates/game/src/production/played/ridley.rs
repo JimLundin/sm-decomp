@@ -1,8 +1,6 @@
 use super::{Content, Fault, Rules, station};
 use actors::ColourRun;
-use actors::ceres::{
-    CeresRidley, Fight, FlybyRequests, GetawayView, RidleyPhase, RidleyRun, RidleyTurn,
-};
+use actors::ceres::{CeresRidley, Fight, FlybyRequests, RidleyPhase, RidleyRun, RidleyTurn};
 use render::Palettes;
 
 pub(super) fn run(
@@ -66,7 +64,7 @@ pub(super) fn turn(run: &RidleyRun, content: &Content) -> RidleyTurn {
         flyby: run.getaway.map(|getaway| FlybyRequests {
             push: getaway.push,
             shake: getaway.quake,
-            body_colours: matches!(getaway.view, GetawayView::Flyby { .. }),
+            body_colours: getaway.view.colour_update(),
         }),
     }
 }

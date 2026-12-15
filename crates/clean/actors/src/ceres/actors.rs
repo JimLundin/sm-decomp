@@ -1,9 +1,10 @@
 use crate::ceres::ceres_getaway::OutOfTheWay;
+use crate::ceres::ceres_progress::{CeresDefeat, RidleyOutcome};
 use serde::{Deserialize, Serialize};
 use types::{Hit, Hitbox, Pair, Px};
 
 use crate::ceres::door::{CeresDoor, DoorKind, OpeningSound};
-use crate::ceres::flyby::QuakeRequest;
+use crate::ceres::flyby::{FlybyColourUpdate, QuakeRequest};
 use crate::ceres::inputs::Inputs;
 use crate::ceres::rules::Rules;
 use crate::ceres::shaft_overlay::OverlayTurn;
@@ -39,7 +40,8 @@ pub struct ActorPosition(pub usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StationProgress {
     pub stage: Stage,
-    pub ridley_beaten: bool,
+    #[serde(rename = "ridley_beaten")]
+    pub ridley: RidleyOutcome,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,13 +51,25 @@ pub enum HerPresence {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WarningHandoff {
+    Waiting,
+    Ready,
+}
+
+impl From<bool> for WarningHandoff {
+    fn from(ready: bool) -> Self {
+        if ready { Self::Ready } else { Self::Waiting }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameStart {
     pub her: Pair<Px>,
     pub presence: HerPresence,
     pub progress: StationProgress,
     pub shake_frames_left: u16,
     pub random: u16,
-    pub warning_ready: bool,
+    pub warning: WarningHandoff,
 }
 
 impl FrameStart {
@@ -92,7 +106,7 @@ pub struct PlacedWalls {
 pub struct FlybyRequests {
     pub push: Option<OutOfTheWay>,
     pub shake: Option<QuakeRequest>,
-    pub body_colours: bool,
+    pub body_colours: FlybyColourUpdate,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,8 +121,8 @@ pub struct RidleyTurn {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WarningTurn {
-    pub starts_escape: bool,
-    pub glow: bool,
+    pub defeat: Option<CeresDefeat>,
+    pub glow: WarningGlowUpdate,
 }
 
 pub trait OwnTurns {
@@ -116,6 +130,18 @@ pub trait OwnTurns {
     fn warning(&mut self) -> WarningTurn;
     fn overlay(&mut self) -> OverlayTurn;
     fn vent(&mut self, at: ActorPosition) -> VentTurn;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WarningGlowUpdate {
+    Keep,
+    Publish,
+}
+
+impl From<bool> for WarningGlowUpdate {
+    fn from(publish: bool) -> Self {
+        if publish { Self::Publish } else { Self::Keep }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,8 +156,8 @@ pub struct TurnResult {
     pub shake: Option<ShakeStart>,
     pub drew: Option<u16>,
     pub stage: Option<Stage>,
-    pub beats_ridley: bool,
-    pub hit: bool,
+    pub defeat: Option<CeresDefeat>,
+    pub hit: Option<FrameHit>,
     pub placed: Option<PlacedWalls>,
     pub colours: Vec<ShownColours>,
     pub door: Option<DoorTurn>,
@@ -145,8 +171,8 @@ impl TurnResult {
             shake: None,
             drew: None,
             stage: None,
-            beats_ridley: false,
-            hit: false,
+            defeat: None,
+            hit: None,
             placed: None,
             colours: Vec::new(),
             door: None,
@@ -198,10 +224,11 @@ struct TurnsSoFar<D> {
 }
 
 impl<D: FnOnce(u16) -> u16> TurnsSoFar<D> {
-    fn shake_frames_left(&self, start: &FrameStart) -> u16 {
-        self.shake.map_or(start.shake_frames_left, |under_way| {
-            under_way.start.shake.length
-        })
+    const fn shake_frames_left(&self, start: &FrameStart) -> u16 {
+        let Some(under_way) = self.shake else {
+            return start.shake_frames_left;
+        };
+        under_way.start.shake.length
     }
 
     const fn shake_started(&mut self, at: ActorPosition, shake: Option<ShakeStart>) {
@@ -213,28 +240,27 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<D> {
     fn touched(
         &mut self,
         at: ActorPosition,
-        touch: Option<Hit>,
-        worth: u16,
+        (touch, worth): (Option<Hit>, u16),
         start: &FrameStart,
-    ) -> bool {
+    ) -> Option<FrameHit> {
         let hits = touch.filter(|_| self.hit.is_none() && start.she_can_be_touched());
-        self.hit = hits.map(|hit| FrameHit { hit, worth, by: at }).or(self.hit);
-        hits.is_some()
+        let hit = hits.map(|hit| FrameHit { hit, worth, by: at });
+        self.hit = hit.or(self.hit);
+        hit
     }
 
     fn door(
         &mut self,
         at: ActorPosition,
         door: CeresDoor,
-        start: &FrameStart,
-        rules: &Rules,
+        (start, rules): (&FrameStart, &Rules),
     ) -> CeresDoor {
         let inputs = Inputs {
             her: start.her,
             stage: self.progress.stage,
             random: self.random,
             shake_frames_left: self.shake_frames_left(start),
-            ridley_beaten: self.progress.ridley_beaten,
+            ridley: self.progress.ridley,
         };
         let run = door.run(&inputs, rules);
         self.shake_started(at, run.shake);
@@ -250,7 +276,7 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<D> {
     }
 
     fn vent(&mut self, at: ActorPosition, turn: VentTurn, start: &FrameStart) {
-        let hit = self.touched(at, turn.touch(), PUFF_WORTH, start);
+        let hit = self.touched(at, (turn.touch(), PUFF_WORTH), start);
         self.turns.push(TurnResult {
             hit,
             vent: Some(turn),
@@ -261,7 +287,7 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<D> {
     fn ridley(&mut self, turn: RidleyTurn, rest: &mut Vec<RoomActor>, start: &FrameStart) {
         let at = ActorPosition(0);
         self.shake_started(at, turn.shake);
-        let hit = self.touched(at, turn.touch, TAIL_DAMAGE, start);
+        let hit = self.touched(at, (turn.touch, TAIL_DAMAGE), start);
         if let Some(stage) = turn.stage {
             self.progress.stage = stage;
         }
@@ -286,21 +312,21 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<D> {
 
     fn warning(&mut self, turn: WarningTurn) {
         let at = ActorPosition(0);
-        let stage = turn.starts_escape.then_some(Stage::Escape);
-        if turn.starts_escape {
+        let stage = turn.defeat.map(|_| Stage::Escape);
+        if let Some(stage) = stage {
             self.progress = StationProgress {
-                stage: Stage::Escape,
-                ridley_beaten: true,
+                stage,
+                ridley: RidleyOutcome::Defeated,
             };
         }
+        let colours = match turn.glow {
+            WarningGlowUpdate::Keep => Vec::new(),
+            WarningGlowUpdate::Publish => vec![ShownColours::Glow],
+        };
         self.turns.push(TurnResult {
             stage,
-            beats_ridley: turn.starts_escape,
-            colours: turn
-                .glow
-                .then_some(ShownColours::Glow)
-                .into_iter()
-                .collect(),
+            defeat: turn.defeat,
+            colours,
             ..TurnResult::quiet(at)
         });
     }
@@ -345,7 +371,7 @@ impl StationActors {
     }
 
     fn warning_takes_his_place(&mut self, start: &FrameStart) {
-        if start.warning_ready && self.head == Some(HeadActor::Ridley) {
+        if start.warning == WarningHandoff::Ready && self.head == Some(HeadActor::Ridley) {
             self.head = Some(HeadActor::Warning);
         }
     }
@@ -362,8 +388,7 @@ impl StationActors {
         &mut self,
         start: &FrameStart,
         own: &mut impl OwnTurns,
-        next_random: impl FnOnce(u16) -> u16,
-        rules: &Rules,
+        (next_random, rules): (impl FnOnce(u16) -> u16, &Rules),
     ) -> ActorsFrame {
         let blocking = self.blocking();
         self.warning_takes_his_place(start);
@@ -388,7 +413,7 @@ impl StationActors {
         for (index, actor) in self.rest.iter_mut().take(actors_before).enumerate() {
             let at = ActorPosition(first.saturating_add(index));
             match actor {
-                RoomActor::Door(door) => *door = frame.door(at, *door, start, rules),
+                RoomActor::Door(door) => *door = frame.door(at, *door, (start, rules)),
                 RoomActor::Vent => frame.vent(at, own.vent(at), start),
             }
         }
@@ -417,8 +442,9 @@ impl StationActors {
     ) -> StationProgress {
         let ridley_placed = placed.head == Some(HeadActor::Ridley);
         *self = placed;
-        ridley_stage
-            .filter(|_| ridley_placed)
-            .map_or(progress, |stage| StationProgress { stage, ..progress })
+        let Some(stage) = ridley_stage.filter(|_| ridley_placed) else {
+            return progress;
+        };
+        StationProgress { stage, ..progress }
     }
 }

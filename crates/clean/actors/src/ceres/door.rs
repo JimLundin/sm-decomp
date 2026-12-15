@@ -3,6 +3,7 @@ use core::num::Wrapping;
 use serde::{Deserialize, Serialize};
 use types::{Hitbox, Pair, Px, Radius, Side};
 
+use crate::ceres::ceres_progress::RidleyOutcome;
 use crate::ceres::figure::{Figure, figures};
 use crate::ceres::inputs::Inputs;
 use crate::ceres::phase::{Phase, Quarter, Wait};
@@ -177,7 +178,9 @@ impl CeresDoor {
                 wait: rules.slam,
             },
             (Phase::Slamming { quarter, .. }, _) => next_slamming(quarter, rules),
-            (Phase::Locked { .. }, _) if inputs.ridley_beaten => Phase::Closed { wait: rules.poll },
+            (Phase::Locked { .. }, _) if matches!(inputs.ridley, RidleyOutcome::Defeated) => {
+                Phase::Closed { wait: rules.poll }
+            }
             (Phase::Locked { .. } | Phase::Slammed { .. }, _) => Phase::Locked { wait: LOCK_LOOK },
             (Phase::Standing { .. } | Phase::Unseen { .. }, _) => getaway_wall(inputs.stage),
         }
