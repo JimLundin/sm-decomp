@@ -21,7 +21,11 @@ impl ScreensSize {
     #[must_use]
     pub fn new(across: u8, down: u8) -> Option<Self> {
         let count = usize::from(across).checked_mul(usize::from(down))?;
-        (across != 0 && down != 0 && count <= SCREEN_COUNT).then_some(Self { across, down })
+        if across != 0 && down != 0 && count <= SCREEN_COUNT {
+            Some(Self { across, down })
+        } else {
+            None
+        }
     }
 
     #[must_use]
@@ -156,13 +160,15 @@ impl Screens {
 
     pub(crate) fn lay_at_room_start(&mut self, size: ScreensSize, at_start: &ScreensAtStart) {
         self.size = size;
-        match at_start {
-            ScreensAtStart::Table(kinds) => self.kinds = *kinds,
-            ScreensAtStart::Preset(own) => {
-                for (slot, kind) in self.kinds.iter_mut().zip(own).take(size.count()) {
-                    *slot = *kind;
-                }
+        let own = match at_start {
+            ScreensAtStart::Table(kinds) => {
+                self.kinds = *kinds;
+                return;
             }
+            ScreensAtStart::Preset(own) => own,
+        };
+        for (slot, kind) in self.kinds.iter_mut().zip(own).take(size.count()) {
+            *slot = *kind;
         }
     }
 }

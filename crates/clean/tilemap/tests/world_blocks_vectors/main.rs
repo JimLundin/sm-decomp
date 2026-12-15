@@ -689,7 +689,10 @@ fn becomes(name: &str) -> Becomes {
 }
 
 fn remembers(name: &str) -> ReactingKind {
-    reacting_kind(name).unwrap_or_else(|| panic!("unknown remembers {name}"))
+    let Some(kind) = reacting_kind(name) else {
+        panic!("unknown remembers {name}")
+    };
+    kind
 }
 
 fn screen_kind(name: char) -> ScreenKind {
@@ -945,9 +948,10 @@ fn reactions(file: &VectorFile) -> Reactions {
     file.reaction
         .iter()
         .map(|(name, row)| {
-            let reaction = row
-                .admit(&row.look_overrides)
-                .unwrap_or_else(|error| panic!("{name}: imported reaction refused: {error:?}"));
+            let reaction = match row.admit(&row.look_overrides) {
+                Ok(reaction) => reaction,
+                Err(error) => panic!("{name}: imported reaction refused: {error:?}"),
+            };
             (ReactionName(name.clone()), reaction)
         })
         .collect()
@@ -1223,14 +1227,17 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
 }
 
 fn cursor(steps: &Program<Blocks>, next: usize, wait: Frames) -> Cursor {
-    let on = next.checked_sub(1).filter(|&on| {
+    let held_on = |on: usize| {
         matches!(
             steps.0.get(on),
             Some(program::Step::Show { .. } | program::Step::Family(OwnStep::Regrow))
         )
-    });
+    };
     Cursor {
-        at: on.map_or(At::Before(StepIndex(next)), |on| At::On(StepIndex(on))),
+        at: match next.checked_sub(1) {
+            Some(on) if held_on(on) => At::On(StepIndex(on)),
+            Some(_) | None => At::Before(StepIndex(next)),
+        },
         hold: wait,
         counter: None,
     }
@@ -1290,9 +1297,10 @@ fn screen_kinds(letters: &str) -> Vec<ScreenKind> {
 
 fn fifty(kinds: Vec<ScreenKind>) -> [ScreenKind; SCREEN_COUNT] {
     let count = kinds.len();
-    kinds
-        .try_into()
-        .unwrap_or_else(|_| panic!("{count} screens, not 50"))
+    let Ok(fifty) = kinds.try_into() else {
+        panic!("{count} screens, not 50")
+    };
+    fifty
 }
 
 fn screens(rows: Option<&Vec<String>>, run_after: Option<&String>) -> Screens {
@@ -1301,7 +1309,10 @@ fn screens(rows: Option<&Vec<String>>, run_after: Option<&String>) -> Screens {
         .flatten()
         .map(|row| screen_kinds(row))
         .collect();
-    let across = rows.first().map_or(1, Vec::len);
+    let across = match rows.as_slice() {
+        [first, ..] => first.len(),
+        [] => 1,
+    };
     assert!(
         rows.iter().all(|row| row.len() == across),
         "screens rows of equal length"
@@ -1430,15 +1441,13 @@ fn start_room(state: &mut State, frame: &FrameRow) {
     if frame.placements.is_none() && frame.room_screens.is_none() {
         return;
     }
-    let (size, screens) = frame.room_screens.as_ref().map_or_else(
-        || {
-            (
-                state.screens.size,
-                ScreensAtStart::Preset(state.screens.kinds.to_vec()),
-            )
-        },
-        screens_at_start,
-    );
+    let (size, screens) = match frame.room_screens.as_ref() {
+        Some(room_screens) => screens_at_start(room_screens),
+        None => (
+            state.screens.size,
+            ScreensAtStart::Preset(state.screens.kinds.to_vec()),
+        ),
+    };
     let placements: Vec<Placement> = frame.placements.iter().flatten().map(placement).collect();
     state.start_screens(size, &screens);
     state

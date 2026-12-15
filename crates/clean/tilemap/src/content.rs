@@ -146,11 +146,7 @@ impl SlopeShapes {
                 Ok((slope.at, mark))
             })
             .collect::<Result<Vec<_>, SlopeRefusal>>()?;
-        for (at, mark) in marks {
-            if let Some(cell) = cells.get_mut(at) {
-                stamp(cell, mark);
-            }
-        }
+        stamp_all(cells, marks);
         Ok(())
     }
 
@@ -173,6 +169,14 @@ fn stamp(cell: &mut RoomCell, mark: SlopeMark) {
     cell.mark = Mark::Slope(mark);
 }
 
+fn stamp_all(cells: &mut RoomCells, marks: Vec<(Cell, SlopeMark)>) {
+    for (at, mark) in marks {
+        if let Some(cell) = cells.get_mut(at) {
+            stamp(cell, mark);
+        }
+    }
+}
+
 const FAR_PAST: u8 = 17;
 
 impl SlopeShape {
@@ -184,24 +188,28 @@ impl SlopeShape {
             Self::Square(quarters) => {
                 TerrainGeometry::Quarters(mirrored(quarters, down).map(|row| mirrored(row, across)))
             }
-            Self::Surface { depths, factor } => {
-                let mut depth =
-                    depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
-                if across {
-                    depth.reverse();
-                }
-                TerrainGeometry::Surface(Slope {
-                    faces: if down {
-                        SlopeFaces::Ceiling
-                    } else {
-                        SlopeFaces::Floor
-                    },
-                    depth,
-                    factor,
-                })
-            }
+            Self::Surface { depths, factor } => TerrainGeometry::Surface(Slope {
+                faces: if down {
+                    SlopeFaces::Ceiling
+                } else {
+                    SlopeFaces::Floor
+                },
+                depth: surface_depth(depths, across),
+                factor,
+            }),
         }
     }
+}
+
+fn surface_depth<const COLUMNS: usize>(
+    depths: [SurfaceDepth; COLUMNS],
+    across: bool,
+) -> [num::Wrapping<u16>; COLUMNS] {
+    let mut depth = depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
+    if across {
+        depth.reverse();
+    }
+    depth
 }
 
 const fn mirrored<T: Copy>([first, second]: [T; 2], flipped: bool) -> [T; 2] {

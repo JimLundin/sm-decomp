@@ -90,17 +90,8 @@ impl State {
         }
         let mut report = Report::default();
         for &request in frame.requests {
-            match request {
-                Request::Meets { cell, meeting } => {
-                    let answer = self.meet(rules, content, cell, meeting, frame.moving)?;
-                    if let Meeting::Touch(_) = meeting {
-                        report.answers.push(answer);
-                    }
-                }
-                Request::OtherPart => {
-                    self.places.take(Place::OtherPart);
-                }
-            }
+            let answer = self.answer_request(rules, content, request, frame.moving)?;
+            report.answers.extend(answer);
         }
         if frame.run == Run::Runs {
             let drawing = Drawing::new(rules.limits, frame.view, frame.others.transfers_before);
@@ -116,72 +107,98 @@ impl State {
         Ok(report)
     }
 
-    fn meet(
+    fn answer_request(
         &mut self,
         rules: &Rules,
         content: &RoomContent,
-        cell: Cell,
-        meeting: Meeting,
+        request: Request,
         moving: Set<Motion>,
-    ) -> Result<Answer, Refused> {
-        let outside = Refused::OutsideTheRoom(cell);
-        let count = self.cells.count_of(cell).ok_or(outside)?;
-        let by_motion = self.cells.met(content, count).ok_or(outside)?;
-        let Self { cells, places, .. } = self;
-        let RoomCell { kind, mark, look } = cells.get_mut(cell).ok_or(outside)?;
-        let (CellKind::Reacting(reacting), Mark::Reacting(ReactingMark { means, inside, .. })) =
-            (*kind, &*mark)
-        else {
-            return Ok(Answer::by_motion(by_motion));
-        };
-        let body = reacting.body;
-        let full = places.full();
-        Ok(match (meeting, means) {
-            (Meeting::Inside(_), _)
-                if body == ReactingBody::Air && *inside == Inside::HoldsPlace =>
-            {
-                places.hold_until_run();
-                Answer::by_body(body)
-            }
-            (Meeting::Inside(Point::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
-                places.touch_scroll(cell);
-                Answer::by_body(body)
-            }
-            (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
-            (_, MarkMeaning::Reaction(name)) => {
-                let Some((name, reaction)) = content.reactions.get_key_value(name) else {
-                    return Ok(Answer::by_body(body));
-                };
-                let row = &rules.families[reaction.family];
-                row.answer(meeting, moving, full, body, |start| {
-                    let running = Running::started(name, reaction, start, cell, reacting);
-                    if places.take(Place::Running(running)) {
-                        start.change.apply(kind, look, body, reaction.whole_look);
-                    }
-                    Answer::by_motion(by_kind(*kind))
+    ) -> Result<Option<Answer>, Refused> {
+        match request {
+            Request::Meets { cell, meeting } => {
+                let answer = meet(
+                    &mut self.cells,
+                    &mut self.places,
+                    rules,
+                    content,
+                    cell,
+                    meeting,
+                    moving,
+                )?;
+                Ok(match meeting {
+                    Meeting::Touch(_) => Some(answer),
+                    Meeting::Inside(_) | Meeting::Hit(_) => None,
                 })
             }
-            (_, other) => marked_nothing_row(other).map_or_else(
-                || Answer::by_body(body),
-                |met_as| {
-                    let row = &rules.marked_nothing[met_as];
-                    row.answer(meeting, moving, full, body, |HoldUntilRun| {
-                        places.hold_until_run();
-                        Answer::Air
-                    })
-                },
-            ),
-        })
+            Request::OtherPart => {
+                self.places.take(Place::OtherPart);
+                Ok(None)
+            }
+        }
     }
+}
+
+fn meet(
+    cells: &mut RoomCells,
+    places: &mut Places,
+    rules: &Rules,
+    content: &RoomContent,
+    cell: Cell,
+    meeting: Meeting,
+    moving: Set<Motion>,
+) -> Result<Answer, Refused> {
+    let outside = Refused::OutsideTheRoom(cell);
+    let count = cells.count_of(cell).ok_or(outside)?;
+    let by_motion = cells.met(content, count).ok_or(outside)?;
+    let RoomCell { kind, mark, look } = cells.get_mut(cell).ok_or(outside)?;
+    let (CellKind::Reacting(reacting), Mark::Reacting(ReactingMark { means, inside, .. })) =
+        (*kind, &*mark)
+    else {
+        return Ok(Answer::by_motion(by_motion));
+    };
+    let body = reacting.body;
+    let full = places.full();
+    Ok(match (meeting, means) {
+        (Meeting::Inside(_), _) if body == ReactingBody::Air && *inside == Inside::HoldsPlace => {
+            places.hold_until_run();
+            Answer::by_body(body)
+        }
+        (Meeting::Inside(Point::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
+            places.touch_scroll(cell);
+            Answer::by_body(body)
+        }
+        (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
+        (_, MarkMeaning::Reaction(name)) => {
+            let Some((name, reaction)) = content.reactions.get_key_value(name) else {
+                return Ok(Answer::by_body(body));
+            };
+            let row = &rules.families[reaction.family];
+            row.answer(meeting, moving, full, body, |start| {
+                let running = Running::started(name, reaction, start, cell, reacting);
+                let change = places.start_running(running, start.change);
+                change.apply(kind, look, body, reaction.whole_look);
+                Answer::by_motion(by_kind(*kind))
+            })
+        }
+        (_, other) => {
+            let Some(met_as) = marked_nothing_row(other) else {
+                return Ok(Answer::by_body(body));
+            };
+            let row = &rules.marked_nothing[met_as];
+            row.answer(meeting, moving, full, body, |HoldUntilRun| {
+                places.hold_until_run();
+                Answer::Air
+            })
+        }
+    })
 }
 
 impl RoomCells {
     pub fn hold_placements(&self, placements: &[Placement]) -> Result<(), Refused> {
-        let outside = placements
-            .iter()
-            .filter_map(Placement::cell)
-            .find(|&cell| self.get(cell).is_none());
-        outside.map_or(Ok(()), |cell| Err(Refused::OutsideTheRoom(cell)))
+        for cell in placements.iter().filter_map(Placement::cell) {
+            self.get(cell).ok_or(Refused::OutsideTheRoom(cell))?;
+        }
+        Ok(())
     }
 }
 

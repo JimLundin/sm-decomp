@@ -9,7 +9,9 @@ use tilemap::{
     DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, RoomCells,
     RoomContent, RoomWorld, SlopeShapes,
 };
-use types::room_cell::{CellKind, DoorPlace, Mark, ShapeNumber, SlopeMark, TerrainGeometry};
+use types::room_cell::{
+    CellKind, DoorPlace, Mark, RoomCell, ShapeNumber, SlopeMark, TerrainGeometry,
+};
 use types::{
     Block, Cell, DoorwayId, Fixed, GridCell, Heading, Pair, Parts, Span, SpanLength, SpanWay, Way,
     World, ZERO, fixed,
@@ -117,6 +119,16 @@ impl ContactRow {
         match self {
             Self::Passage((block, exit)) => (block, Some(DoorwayId(*exit))),
             Self::NoExit((block,)) => (block, None),
+        }
+    }
+
+    fn block(&self) -> Block {
+        let (block, _) = self.answer();
+        if block == "Air" {
+            Block::Air
+        } else {
+            assert_eq!(block, "Solid");
+            Block::Solid
         }
     }
 }
@@ -309,17 +321,10 @@ impl DoorsRow {
     ) {
         assert_eq!(self.asks.len(), expected.len());
         for (&at, want) in self.asks.iter().zip(expected) {
-            let (block, _) = want.answer();
-            let block = if block == "Air" {
-                Block::Air
-            } else {
-                assert_eq!(block, "Solid");
-                Block::Solid
-            };
             differ(
                 &format!("collision {at:?}"),
                 &live_block(cells, content, at),
-                &Ok(block),
+                &Ok(want.block()),
                 out,
             );
         }
@@ -394,22 +399,22 @@ impl DoorsRow {
             cells: Vec::new(),
             blocked: false,
         };
-        for offset in 0..span.length.get() {
+        let mut offsets = 0..span.length.get();
+        while !reach.blocked
+            && let Some(offset) = offsets.next()
+        {
             reach.cells.push(Cell {
                 x: span.first.x(),
                 y: span.first.y().checked_add(offset).unwrap(),
             });
-            match answer().expect("an approach within the authored room") {
-                Block::Air => (),
-                Block::Solid => {
-                    reach.blocked = true;
-                    break;
-                }
+            reach.blocked = match answer().expect("an approach within the authored room") {
+                Block::Air => false,
+                Block::Solid => true,
                 other @ (Block::Answered
                 | Block::Slope(_)
                 | Block::Stepped(_)
                 | Block::StandsFor(_)) => panic!("door approach met {other:?}"),
-            }
+            };
         }
         reach
     }
@@ -422,6 +427,12 @@ impl DoorsRow {
         observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
         out: &mut Vec<String>,
     ) {
+        let answer_at = |at| {
+            self.asks
+                .iter()
+                .position(|&ask| ask == at)
+                .map(|i| &expected[i])
+        };
         for row in rows {
             let approach = self
                 .approaches
@@ -441,12 +452,6 @@ impl DoorsRow {
                 &row.reached,
                 out,
             );
-            let answer_at = |at| {
-                self.asks
-                    .iter()
-                    .position(|&ask| ask == at)
-                    .map(|i| &expected[i])
-            };
             let blocked = row
                 .reached
                 .iter()
@@ -481,71 +486,19 @@ impl DoorsRow {
         mut observe: impl FnMut(&[DoorContact], &TransitionRow),
     ) -> Vec<String> {
         let mut out = Vec::new();
-        let mut content = self.content();
-        let mut edited = self.prepare();
-        let mut restored = None;
-        let mut checkpoint = None;
-        let mut sealed = None;
-        let mut expected = &self.contacts;
-        self.contacts(&edited, &content, expected, &mut out);
-        self.check_unlisted(&edited, &content);
+        let mut run = DoorRun {
+            row: self,
+            content: self.content(),
+            edited: self.prepare(),
+            restored: None,
+            checkpoint: None,
+            sealed: None,
+            expected: &self.contacts,
+        };
+        self.contacts(&run.edited, &run.content, run.expected, &mut out);
+        self.check_unlisted(&run.edited, &run.content);
         for stage in &self.stage {
-            if let Some(redirect) = &stage.redirect {
-                content
-                    .doors
-                    .iter_mut()
-                    .find(|door| door.key == DoorPlace(redirect.key))
-                    .unwrap()
-                    .exit = DoorLeads::ToAnotherRoom(DoorwayId(redirect.exit));
-            }
-            if let Some(at) = stage.seal {
-                let target = edited.get_mut(cell(at)).unwrap();
-                sealed = Some(target.clone());
-                target.kind = CellKind::Solid;
-            }
-            if stage.save.is_some() {
-                checkpoint = Some(
-                    toml::to_string(&SavedDoorRoom {
-                        cells: edited.clone(),
-                        content: content.clone(),
-                    })
-                    .unwrap(),
-                );
-            }
-            if let Some(fresh) = &stage.fresh {
-                let room = self.prepare();
-                self.contacts(&room, &content, &fresh.contacts, &mut out);
-                restored = Some(if stage.restore.is_some() {
-                    toml::from_str::<SavedDoorRoom>(checkpoint.as_deref().unwrap()).unwrap()
-                } else {
-                    SavedDoorRoom {
-                        cells: room,
-                        content: content.clone(),
-                    }
-                });
-            }
-            if let Some(at) = stage.unseal {
-                let original = sealed.take().unwrap();
-                *edited.get_mut(cell(at)).unwrap() = original.clone();
-                if let Some(room) = &mut restored {
-                    *room.cells.get_mut(cell(at)).unwrap() = original;
-                }
-            }
-            if let Some(contacts) = &stage.contacts {
-                expected = contacts;
-            }
-            let live = core::iter::once((&edited, &content))
-                .chain(restored.iter().map(|room| (&room.cells, &room.content)));
-            for (cells, content) in live {
-                self.contacts(cells, content, expected, &mut out);
-                self.approaches(
-                    &world(cells, content),
-                    &stage.transition,
-                    expected,
-                    &mut observe,
-                    &mut out,
-                );
-            }
+            run.stage(stage, &mut observe, &mut out);
         }
         out
     }
@@ -555,6 +508,94 @@ impl DoorsRow {
 struct SavedDoorRoom {
     cells: RoomCells,
     content: RoomContent,
+}
+
+struct DoorRun<'r> {
+    row: &'r DoorsRow,
+    content: RoomContent,
+    edited: RoomCells,
+    restored: Option<SavedDoorRoom>,
+    checkpoint: Option<String>,
+    sealed: Option<RoomCell>,
+    expected: &'r [ContactRow],
+}
+
+impl<'r> DoorRun<'r> {
+    fn stage(
+        &mut self,
+        stage: &'r DoorStage,
+        observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
+        out: &mut Vec<String>,
+    ) {
+        if let Some(redirect) = &stage.redirect {
+            self.content
+                .doors
+                .iter_mut()
+                .find(|door| door.key == DoorPlace(redirect.key))
+                .unwrap()
+                .exit = DoorLeads::ToAnotherRoom(DoorwayId(redirect.exit));
+        }
+        if let Some(at) = stage.seal {
+            let target = self.edited.get_mut(cell(at)).unwrap();
+            self.sealed = Some(target.clone());
+            target.kind = CellKind::Solid;
+        }
+        if stage.save.is_some() {
+            self.checkpoint = Some(
+                toml::to_string(&SavedDoorRoom {
+                    cells: self.edited.clone(),
+                    content: self.content.clone(),
+                })
+                .unwrap(),
+            );
+        }
+        if let Some(fresh) = &stage.fresh {
+            let room = self.row.prepare();
+            self.row
+                .contacts(&room, &self.content, &fresh.contacts, out);
+            self.restored = Some(self.reopened(stage, room));
+        }
+        if let Some(at) = stage.unseal {
+            self.unseal(cell(at));
+        }
+        if let Some(contacts) = &stage.contacts {
+            self.expected = contacts;
+        }
+        let live = core::iter::once((&self.edited, &self.content)).chain(
+            self.restored
+                .iter()
+                .map(|room| (&room.cells, &room.content)),
+        );
+        for (cells, content) in live {
+            self.row.contacts(cells, content, self.expected, out);
+            self.row.approaches(
+                &world(cells, content),
+                &stage.transition,
+                self.expected,
+                observe,
+                out,
+            );
+        }
+    }
+
+    fn reopened(&self, stage: &DoorStage, fresh: RoomCells) -> SavedDoorRoom {
+        if stage.restore.is_some() {
+            toml::from_str::<SavedDoorRoom>(self.checkpoint.as_deref().unwrap()).unwrap()
+        } else {
+            SavedDoorRoom {
+                cells: fresh,
+                content: self.content.clone(),
+            }
+        }
+    }
+
+    fn unseal(&mut self, at: Cell) {
+        let original = self.sealed.take().unwrap();
+        *self.edited.get_mut(at).unwrap() = original.clone();
+        if let Some(room) = &mut self.restored {
+            *room.cells.get_mut(at).unwrap() = original;
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -752,33 +793,44 @@ impl TerrainRoomRow {
         }
         let mut checkpoint = None;
         for stage in &self.stage {
-            let at = stage.apply(&mut room);
-            if let Some(fresh) = &stage.fresh {
-                room = self.prepare().unwrap();
-                differ(
-                    "fresh geometry",
-                    &live_block(&room, &content, at),
-                    &met(&fresh.meets),
-                    &mut out,
-                );
-            }
-            if stage.restore.is_some() {
-                restore(&mut room, checkpoint.as_deref().unwrap());
-            }
-            differ(
-                "live geometry",
-                &live_block(&room, &content, at),
-                &met(&stage.meets),
-                &mut out,
-            );
-            if stage.movement.is_some() {
-                self.movement.as_ref().unwrap().check(&room, &content);
-            }
-            if stage.save.is_some() {
-                checkpoint = Some(save(&room));
-            }
+            self.check_stage(stage, &mut room, &content, &mut checkpoint, &mut out);
         }
         out
+    }
+
+    fn check_stage(
+        &self,
+        stage: &TerrainStage,
+        room: &mut RoomCells,
+        content: &RoomContent,
+        checkpoint: &mut Option<String>,
+        out: &mut Vec<String>,
+    ) {
+        let at = stage.apply(room);
+        if let Some(fresh) = &stage.fresh {
+            *room = self.prepare().unwrap();
+            differ(
+                "fresh geometry",
+                &live_block(room, content, at),
+                &met(&fresh.meets),
+                out,
+            );
+        }
+        if stage.restore.is_some() {
+            restore(room, checkpoint.as_deref().unwrap());
+        }
+        differ(
+            "live geometry",
+            &live_block(room, content, at),
+            &met(&stage.meets),
+            out,
+        );
+        if stage.movement.is_some() {
+            self.movement.as_ref().unwrap().check(room, content);
+        }
+        if stage.save.is_some() {
+            *checkpoint = Some(save(room));
+        }
     }
 }
 
