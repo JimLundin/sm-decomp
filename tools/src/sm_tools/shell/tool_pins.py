@@ -14,10 +14,9 @@ from sm_tools.shell.repository_data import RepositoryDataError, read
 
 
 def standalone_version(standards: Path, name: str) -> str | None:
-    document = catching(OSError, RepositoryDataError)(read)(
+    match catching(OSError, RepositoryDataError)(read)(
         standards / STANDALONE, schema=StandaloneTools
-    )
-    match document:
+    ):
         case Ok({"tools": tools}) if tool := tools.get(name):
             return tool.get("version")
         case _:
