@@ -1,3 +1,4 @@
+use hud::{MiniMapPower, MiniMapTurn};
 use serde::{Deserialize, Serialize};
 use types::save_files::ExploredCells;
 use types::supplies::Supplies;
@@ -35,8 +36,32 @@ pub struct OrdinaryHudInputs {
     pub position: Pair<Px>,
     pub room: RoomName,
     pub map: ExploredCells,
-    pub mini_map_runs: bool,
-    pub mini_map_off: bool,
+    #[serde(rename = "mini_map_runs")]
+    pub mini_map_turn: MiniMapTurn,
+    #[serde(rename = "mini_map_off", with = "mini_map_power")]
+    pub mini_map_power: MiniMapPower,
+}
+
+mod mini_map_power {
+    use hud::MiniMapPower;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(
+        power: impl core::borrow::Borrow<MiniMapPower>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_bool(*power.borrow() == MiniMapPower::Off)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<MiniMapPower, D::Error> {
+        Ok(if bool::deserialize(deserializer)? {
+            MiniMapPower::Off
+        } else {
+            MiniMapPower::On
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

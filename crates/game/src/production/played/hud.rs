@@ -111,8 +111,8 @@ impl super::State {
                     .to_bitmap()
                     .to_vec(),
             )?,
-            mini_map_runs: MINI_MAP_RUNS,
-            mini_map_off: self.hud.mini_map == hud::MiniMapPower::Off,
+            mini_map_turn: MINI_MAP_RUNS.into(),
+            mini_map_power: self.hud.mini_map,
         })
     }
 

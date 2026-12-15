@@ -18,8 +18,8 @@ pub(in crate::production) fn ordinary() -> OrdinaryHudInputs {
         },
         room: RoomName("Shaft".to_owned()),
         map: ExploredCells::zeroed(),
-        mini_map_runs: true,
-        mini_map_off: false,
+        mini_map_turn: ::hud::MiniMapTurn::Runs,
+        mini_map_power: ::hud::MiniMapPower::On,
     }
 }
 

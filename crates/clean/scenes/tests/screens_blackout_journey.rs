@@ -40,8 +40,8 @@ fn ordinary_hud() -> OrdinaryHudInputs {
         },
         room: RoomName("Invented shaft".to_owned()),
         map: ExploredCells::new(Vec::from_iter(std::iter::repeat_n(3, 256))).unwrap(),
-        mini_map_runs: true,
-        mini_map_off: false,
+        mini_map_turn: hud::MiniMapTurn::Runs,
+        mini_map_power: hud::MiniMapPower::On,
     }
 }
 
@@ -227,4 +227,42 @@ fn out_of_range_values_are_refused() {
     assert!(WaitPasses::new(0).is_none());
     assert!(WaitPasses::new(61).is_none());
     assert!(toml::from_str::<BlackoutState>("x").is_err());
+}
+
+#[test]
+fn ordinary_hud_preserves_both_minimap_flags_in_saved_inputs() {
+    #[derive(serde::Deserialize)]
+    struct SavedMiniMap {
+        mini_map_runs: hud::MiniMapTurn,
+        #[serde(deserialize_with = "wire_power")]
+        mini_map_off: hud::MiniMapPower,
+    }
+
+    fn wire_power<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<hud::MiniMapPower, D::Error> {
+        Ok(if serde::Deserialize::deserialize(deserializer)? {
+            hud::MiniMapPower::Off
+        } else {
+            hud::MiniMapPower::On
+        })
+    }
+
+    for turn in [hud::MiniMapTurn::Held, hud::MiniMapTurn::Runs] {
+        for power in [hud::MiniMapPower::On, hud::MiniMapPower::Off] {
+            let inputs = OrdinaryHudInputs {
+                mini_map_turn: turn,
+                mini_map_power: power,
+                ..ordinary_hud()
+            };
+            let encoded = toml::to_string(&inputs).unwrap();
+            let wire: SavedMiniMap = toml::from_str(&encoded).unwrap();
+            assert_eq!(wire.mini_map_runs, turn);
+            assert_eq!(wire.mini_map_off, power);
+            assert_eq!(
+                toml::from_str::<OrdinaryHudInputs>(&encoded).unwrap(),
+                inputs
+            );
+        }
+    }
 }
