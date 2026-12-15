@@ -10,6 +10,16 @@ pub enum FrameEnd {
     TwoFinished([Set<ControllerButton>; 2]),
 }
 
+impl FrameEnd {
+    #[must_use]
+    pub const fn cut(self) -> crate::cut::CutEnd {
+        match self {
+            Self::NoneFinished => crate::cut::CutEnd::Unfinished,
+            Self::OneFinished(_) | Self::TwoFinished(_) => crate::cut::CutEnd::Finished,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub(crate) enum MenuAction {
     Choose,

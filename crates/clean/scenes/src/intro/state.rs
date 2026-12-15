@@ -43,6 +43,18 @@ pub enum IntroStage {
     Done,
 }
 
+impl IntroStage {
+    #[must_use]
+    pub const fn awaits_page_one(self) -> bool {
+        matches!(self, Self::PageOneWaits)
+    }
+
+    #[must_use]
+    pub const fn is_beginning(self) -> bool {
+        matches!(self, Self::Begins)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FadingColour {
     pub levels: [u16; 3],

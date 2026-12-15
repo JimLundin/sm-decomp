@@ -104,7 +104,7 @@ decisions = 11
 decisions = 7
 
 ["crates/game/src/production/played/front_end/cartridge.rs"]
-decisions = 27
+decisions = 26
 
 ["crates/game/src/production/played/front_end/file_select.rs"]
 decisions = 5
@@ -113,13 +113,13 @@ decisions = 5
 decisions = 45
 
 ["crates/game/src/production/played/front_end/intro_actor.rs"]
-decisions = 33
+decisions = 31
 
 ["crates/game/src/production/played/front_end/intro_cannon.rs"]
-decisions = 5
+decisions = 4
 
 ["crates/game/src/production/played/front_end/intro_discovery.rs"]
-decisions = 7
+decisions = 6
 
 ["crates/game/src/production/played/front_end/options.rs"]
 decisions = 9

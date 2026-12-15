@@ -1,4 +1,5 @@
 use super::samus::{self, TurnContent};
+
 use crate::production::room_loading;
 use crate::production::world::MovementWorld;
 use data::level::{Block, cell};
@@ -163,7 +164,7 @@ impl Actor {
             health,
             shots: Box::new(projectiles::State::newly_created()),
             carry: ActorCarry {
-                selection: Creation::SELECTION.map_or(Selection::None, Selection::Item),
+                selection: Selection::from(Creation::SELECTION),
                 demo: DemoPad::default(),
             },
             turns: IntroTurnsState::created(Creation::CENTRE, made, Creation::RADIUS),
@@ -258,7 +259,7 @@ impl State {
         let actor = &mut self.actor;
         let mut placed = actor.room_actor();
         let movement_world_cache = content.open(start, &mut placed)?;
-        let selection = placed.selection.map_or(Selection::None, Selection::Item);
+        let selection = Selection::from(placed.selection);
         let standing = actor.stand_left(appearance)?;
         actor.samus.movement.position = placed.centre;
         actor.turns.start_room(standing, placed.previous);
@@ -291,25 +292,24 @@ impl State {
         &mut self,
         input: Opportunity,
         parity: Parity,
-        content: &Content,
-        motion: &Motion<'_>,
+        environment: RoomMotion<'_>,
     ) -> Result<FirstTurn, Fault> {
         if !self.pending() {
             return Err(Fault::Order);
         }
-        let control = self.actor.enter_turn(input.phase, motion.movement)?;
+        let control = self
+            .actor
+            .enter_turn(input.phase, environment.motion.movement)?;
         let controls = self
             .actor
             .recorded_item_controls(control.item_controls, input.stock_at_start);
-        self.actor_turn(input.pad, parity, content, motion, controls)
+        self.actor_turn((input.pad, parity), environment, controls)
     }
 
     pub(super) fn actor_turn(
         &mut self,
-        pad: DemoPad,
-        parity: Parity,
-        content: &Content,
-        motion: &Motion<'_>,
+        (pad, parity): (DemoPad, Parity),
+        RoomMotion { content, motion }: RoomMotion<'_>,
         item_controls: ItemControlOutcome,
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
@@ -378,6 +378,11 @@ impl State {
     }
 }
 
+pub struct RoomMotion<'a> {
+    pub content: &'a Content,
+    pub motion: &'a Motion<'a>,
+}
+
 pub struct Motion<'a> {
     pub movement: &'a super::MovementContent,
     pub appearance: &'a super::AppearanceContent,
@@ -433,7 +438,7 @@ pub struct ScopedRules {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Opportunity {
     pub start: Option<Start>,
-    pub finished: bool,
+    pub cut: scenes::cut::CutEnd,
     pub pad: DemoPad,
     pub phase: ScenePhase,
     pub stock_at_start: StockAtStart,
@@ -456,22 +461,24 @@ impl Scoped {
         } else {
             self.rooms.continues();
         }
-        if !input.finished {
+        if input.cut.is_unfinished() {
             return Ok(None);
         }
         let turn = self.rooms.first_turn(
             input,
             super::frame::parity(self.finished_frames),
-            &content.rooms,
-            &Motion {
-                movement: &content.movement,
-                appearance: &content.appearance,
-                movement_rules: &rules.movement,
-                appearance_rules: &rules.appearance,
-                items: input.items,
-                sounds_waiting: input.sounds_waiting,
-                charge: input.charge,
-                hurt: input.hurt,
+            RoomMotion {
+                content: &content.rooms,
+                motion: &Motion {
+                    movement: &content.movement,
+                    appearance: &content.appearance,
+                    movement_rules: &rules.movement,
+                    appearance_rules: &rules.appearance,
+                    items: input.items,
+                    sounds_waiting: input.sounds_waiting,
+                    charge: input.charge,
+                    hurt: input.hurt,
+                },
             },
         )?;
         self.finished_frames =

@@ -20,7 +20,9 @@ pub use crate::fade_rhythm::Rules;
 pub use content::{Dissolve, DissolveSets, IndexedColour, IntroContent};
 pub use discovery::DiscoveryReply;
 pub use flashback::FightReply;
-pub use frame::{FrameAwaitingReply, FrameInputs, RoomTurnAwaited, begin_frame, step};
+pub use frame::{
+    AdvancePress, FrameAwaitingReply, FrameInputs, RoomTurnAwaited, begin_frame, step,
+};
 pub use language::{UnsupportedLanguage, plays};
 pub use report::{
     ButtonSetting, DiscoveryRequest, Equipment, FlashbackRequest, IntroEvent, IntroReport,

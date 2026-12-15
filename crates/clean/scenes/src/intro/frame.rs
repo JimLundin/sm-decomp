@@ -48,6 +48,25 @@ pub fn step(
         .finish(inputs.fight, inputs.discovery)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdvancePress {
+    None,
+    Any,
+}
+
+impl From<bool> for AdvancePress {
+    fn from(pressed: bool) -> Self {
+        if pressed { Self::Any } else { Self::None }
+    }
+}
+
+impl AdvancePress {
+    #[must_use]
+    pub const fn pressed(self) -> bool {
+        matches!(self, Self::Any)
+    }
+}
+
 pub fn begin_frame<'frame>(
     state: &'frame mut IntroState,
     pressed: bool,

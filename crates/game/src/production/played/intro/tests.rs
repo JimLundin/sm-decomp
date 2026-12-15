@@ -1,10 +1,13 @@
-use super::{Fault, FightInput, FrameEnd, State, admit, begins, content, play_work_frame, played};
+use super::{
+    AdvancePress, EncounterReplies, Fault, FightInput, FrameEnd, Script, State, admit, begins,
+    content, played,
+};
 use data::assets::intro::{Colour, DissolveSets, Palette, Scene};
 use scenes::intro::state::{
     ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Shows, Signal,
     StageWait,
 };
-use scenes::intro::{Equipment, FightReply, FlashbackRequest, IntroEvent, Language, Rules};
+use scenes::intro::{Equipment, FlashbackRequest, IntroEvent, Language, Rules};
 use sound::{MusicHeard, MusicReply};
 
 use render::light::{FadeCount, Level, ScreenLight};
@@ -126,39 +129,31 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     let mut state = fading();
     state.intro.stage = IntroStage::PageOneWaits;
     let content = content(&scene());
-    play_work_frame(
-        &mut state,
-        true,
-        &NONE_WAITS,
-        &content,
-        Rules::REFERENCE,
-        |room| {
+    let script = Script {
+        content: &content,
+        rules: Rules::REFERENCE,
+    };
+    script
+        .play(&mut state, (AdvancePress::Any, &NONE_WAITS), |room| {
             assert_eq!(room.state().stage, IntroStage::IntoFight);
             assert!(room.requests().eq([FlashbackRequest::StartZebesFight]));
-            Ok(FightReply::Fighting)
-        },
-    )
-    .unwrap();
+            Ok(EncounterReplies::QUIET)
+        })
+        .unwrap();
 
     state.intro.stage = IntroStage::OutOfFight;
     state.intro.dissolve = 1;
-    let report = play_work_frame(
-        &mut state,
-        false,
-        &NONE_WAITS,
-        &content,
-        Rules::REFERENCE,
-        |room| {
+    let report = script
+        .play(&mut state, (AdvancePress::None, &NONE_WAITS), |room| {
             assert_eq!(room.state().dissolve, 0);
             assert_eq!(room.state().fight, FightVisibility::InFront);
             assert!(
                 room.requests()
                     .eq([FlashbackRequest::HideFightSamusAndShots])
             );
-            Ok(FightReply::Fighting)
-        },
-    )
-    .unwrap();
+            Ok(EncounterReplies::QUIET)
+        })
+        .unwrap();
     assert_eq!(state.intro.fight, FightVisibility::Hidden);
     assert!(report.events.contains(&IntroEvent::Flashback(
         FlashbackRequest::HideFightSamusAndShots

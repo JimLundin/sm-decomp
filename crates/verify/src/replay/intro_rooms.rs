@@ -132,7 +132,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let waiting = byte(previous, 0x0644)?.wrapping_sub(byte(previous, 0x0645)?) & 15;
     let setup = rooms::Opportunity {
         start: Some(start),
-        finished: finished(&pending),
+        cut: room_cut(&pending),
         pad: rooms::DemoPad::default(),
         phase: super::playback::room_entry_phase(&pending.wram)?,
         stock_at_start: super::hud::stock_at_start(&pending.wram)?,
@@ -144,7 +144,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     };
     let completion = rooms::Opportunity {
         start: None,
-        finished: finished(&done),
+        cut: room_cut(&done),
         ..setup
     };
     Ok(AdmittedCase {
@@ -646,4 +646,12 @@ pub(crate) fn populated(
         });
     }
     Ok((expected, actual))
+}
+
+fn room_cut(record: &oracle_record::FrameRecord) -> scenes::cut::CutEnd {
+    if finished(record) {
+        scenes::cut::CutEnd::Finished
+    } else {
+        scenes::cut::CutEnd::Unfinished
+    }
 }

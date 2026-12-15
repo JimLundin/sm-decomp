@@ -1,15 +1,15 @@
-use super::{Answers, Content, Fault, FrameReport, Rules, Screen, Screens};
-use super::{file_select, intro, options, title};
+use super::{Answers, Fault, FrameReport, Screen, Screens, Session};
+use super::{file_select, options, title};
 use session::mode::{ModeKind, hand_on};
 
 impl Screens {
     pub(super) fn step(
         self,
         work: scenes::menu::FrameEnd,
-        rules: &Rules,
-        content: &Content,
+        context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<(Self, FrameReport), Fault> {
+        let rules = context.rules;
         let active = self.next_owner.unwrap_or_else(|| self.screen.kind());
         let stepped = match (self.screen, active) {
             (Screen::Title(state), ModeKind::Title) => title::step(state, work, rules.title)?,
@@ -24,14 +24,9 @@ impl Screens {
                 options::begin(&state, work, answers)?.ok_or(Fault::SceneEnd)?
             }
             (Screen::Options(state), ModeKind::Options) => options::step(state, work, answers)?,
-            (Screen::Intro(state), ModeKind::Intro) => intro::step(
-                *state,
-                work,
-                self.counts.finished_frames,
-                rules.intro,
-                content,
-                answers,
-            )?,
+            (Screen::Intro(state), ModeKind::Intro) => {
+                state.step((work, self.counts.finished_frames), context, answers)?
+            }
             _ => return Err(Fault::SceneEnd),
         };
         let counts = self.counts.after(stepped.finished, stepped.drawn);

@@ -104,15 +104,16 @@ pub fn played(
         return Ok(None);
     };
     let before = state.intro.stage;
-    play_scene_frame(state, pressed, &music, content, rules, |room| match fight {
-        FightInput::Integrated => without_room(before, room),
-        FightInput::Scoped(fight) => Ok(EncounterReplies {
-            fight,
-            ..EncounterReplies::QUIET
-        }),
-        FightInput::ScopedScene(replies) => Ok(replies),
-    })
-    .map(Some)
+    Script { content, rules }
+        .play(state, (pressed.into(), &music), |room| match fight {
+            FightInput::Integrated => without_room(before, room),
+            FightInput::Scoped(fight) => Ok(EncounterReplies {
+                fight,
+                ..EncounterReplies::QUIET
+            }),
+            FightInput::ScopedScene(replies) => Ok(replies),
+        })
+        .map(Some)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,42 +129,40 @@ impl EncounterReplies {
     };
 }
 
-pub fn play_scene_frame(
-    state: &mut State,
-    pressed: bool,
-    music: &MusicReply,
-    content: &IntroContent,
-    rules: Rules,
-    room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<EncounterReplies, Fault>,
-) -> Result<IntroReport, Fault> {
-    if state.intro.stage == IntroStage::Done {
-        return Err(Fault::FlightBegins);
-    }
-    let mut next = state.intro.clone();
-    let room = begin_frame(&mut next, pressed, music, content, rules);
-    let replies = room_play(&room)?;
-    let report = room.finish(replies.fight, replies.discovery);
-    state.intro = next;
-    if let Some(colours) = &report.colours {
-        state.colours = colours.clone();
-    }
-    Ok(report)
+pub use scenes::intro::AdvancePress;
+
+#[derive(Clone, Copy)]
+pub struct Script<'a> {
+    pub content: &'a IntroContent,
+    pub rules: Rules,
 }
 
-pub fn play_work_frame(
-    state: &mut State,
-    pressed: bool,
-    music: &MusicReply,
-    content: &IntroContent,
-    rules: Rules,
-    room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<FightReply, Fault>,
-) -> Result<IntroReport, Fault> {
-    play_scene_frame(state, pressed, music, content, rules, |room| {
-        room_play(room).map(|fight| EncounterReplies {
-            fight,
-            ..EncounterReplies::QUIET
-        })
-    })
+impl Script<'_> {
+    pub fn play(
+        self,
+        state: &mut State,
+        (pressed, music): (AdvancePress, &MusicReply),
+        room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<EncounterReplies, Fault>,
+    ) -> Result<IntroReport, Fault> {
+        if state.intro.stage == IntroStage::Done {
+            return Err(Fault::FlightBegins);
+        }
+        let mut next = state.intro.clone();
+        let room = begin_frame(
+            &mut next,
+            pressed.pressed(),
+            music,
+            self.content,
+            self.rules,
+        );
+        let replies = room_play(&room)?;
+        let report = room.finish(replies.fight, replies.discovery);
+        state.intro = next;
+        if let Some(colours) = &report.colours {
+            state.colours = colours.clone();
+        }
+        Ok(report)
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -224,21 +223,29 @@ impl PendingRoom {
     }
 }
 
-pub fn interrupt_work_frame(
-    mut state: State,
-    pressed: bool,
-    music: &MusicReply,
-    content: &IntroContent,
-    rules: Rules,
-) -> Result<(PendingRoom, IntroReport), Fault> {
-    if state.intro.stage == IntroStage::Done {
-        return Err(Fault::FlightBegins);
+impl Script<'_> {
+    pub fn interrupt(
+        self,
+        mut state: State,
+        pressed: AdvancePress,
+        music: &MusicReply,
+    ) -> Result<(PendingRoom, IntroReport), Fault> {
+        if state.intro.stage == IntroStage::Done {
+            return Err(Fault::FlightBegins);
+        }
+        let (report, turn) = begin_frame(
+            &mut state.intro,
+            pressed.pressed(),
+            music,
+            self.content,
+            self.rules,
+        )
+        .interrupt();
+        if let Some(colours) = &report.colours {
+            state.colours = colours.clone();
+        }
+        Ok((PendingRoom { state, turn }, report))
     }
-    let (report, turn) = begin_frame(&mut state.intro, pressed, music, content, rules).interrupt();
-    if let Some(colours) = &report.colours {
-        state.colours = colours.clone();
-    }
-    Ok((PendingRoom { state, turn }, report))
 }
 
 fn without_room(

@@ -216,8 +216,13 @@ impl LiveCartridge {
         cut: u64,
         frame: save_files::FrameOfWork,
     ) -> Result<(), Outcome> {
+        let status = if super::finished(record) {
+            scenes::cut::CutEnd::Finished
+        } else {
+            scenes::cut::CutEnd::Unfinished
+        };
         self.cartridge
-            .frame_end(&self.format, frame, super::finished(record))
+            .frame_end(&self.format, frame, status)
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),

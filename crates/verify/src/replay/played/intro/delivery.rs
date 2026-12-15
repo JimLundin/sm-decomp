@@ -381,14 +381,17 @@ fn interrupt(
     if finished(input.current) {
         return Err(data_failure(None, "discovery start interruption"));
     }
-    let (pending, report) = intro::interrupt_work_frame(
-        state,
-        input.controller.pressed != 0,
-        &super::super::music_reply(&input.began.wram)?,
+    let script = intro::Script {
         content,
-        super::RULES,
-    )
-    .map_err(frame_fault)?;
+        rules: super::RULES,
+    };
+    let (pending, report) = script
+        .interrupt(
+            state,
+            (input.controller.pressed != 0).into(),
+            &super::super::music_reply(&input.began.wram)?,
+        )
+        .map_err(frame_fault)?;
     Ok((SceneRun::Pending(pending, cut), Some(report)))
 }
 

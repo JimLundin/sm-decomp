@@ -1,11 +1,14 @@
 use super::super::intro::Fault;
 use super::super::{flashback, intro_missiles as missiles, intro_rooms as rooms};
-use super::ActorsContent;
 use super::intro_cannon::{Cannon, VIEW};
+use super::intro_discovery;
+use super::{ActorsContent, Answers};
+use crate::production::played::intro::EncounterReplies;
 
 pub(super) struct TurnOwners<'a> {
     pub(super) entry: &'a mut IntroEntryState,
     pub(super) cannon: &'a mut Cannon,
+    pub(super) entry_items: Set<types::Item>,
 }
 
 impl TurnOwners<'_> {
@@ -17,15 +20,27 @@ impl TurnOwners<'_> {
     }
 }
 
-pub(super) type ActorReplies = (
-    player::appearance::SoundsWaiting,
-    Option<player::appearance::PulseObservations>,
-);
+#[derive(Clone, Copy)]
+pub(super) struct ActorBeat {
+    pub(super) parity: Parity,
+    waiting: player::appearance::SoundsWaiting,
+    hurt: Option<player::appearance::PulseObservations>,
+}
+
+impl ActorBeat {
+    pub(super) fn new(count: u16, answers: &impl Answers) -> Self {
+        Self {
+            parity: crate::production::played::frame::parity(count),
+            waiting: answers.sounds_waiting(),
+            hurt: answers.hurt(),
+        }
+    }
+}
 
 fn motion(
     content: &ActorsContent,
     items: types::Set<types::Item>,
-    (waiting, hurt): ActorReplies,
+    beat: ActorBeat,
 ) -> Result<rooms::Motion<'_>, Fault> {
     Ok(rooms::Motion {
         movement: &content.room.movement,
@@ -33,9 +48,9 @@ fn motion(
         movement_rules: &content.rules.movement,
         appearance_rules: &content.rules.appearance,
         items,
-        sounds_waiting: waiting,
+        sounds_waiting: beat.waiting,
         charge: player::appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
-        hurt: hurt.ok_or(Fault::HurtNeighbours)?,
+        hurt: beat.hurt.ok_or(Fault::HurtNeighbours)?,
     })
 }
 use crate::intent::SpriteDraw;
@@ -105,13 +120,11 @@ pub(super) struct FightTurn {
 impl Battle {
     fn actor_turn(
         &mut self,
-        room: &mut rooms::State,
-        owners: &mut TurnOwners<'_>,
-        dissolve: u16,
-        parity: Parity,
-        motion: &rooms::Motion<'_>,
+        (room, owners): (&mut rooms::State, &mut TurnOwners<'_>),
+        (dissolve, beat): (u16, ActorBeat),
         content: &ActorsContent,
     ) -> Result<(Vec<projectiles::MissileCandidate>, Vec<super::Sound>), Fault> {
+        let motion = motion(content, owners.entry_items, beat)?;
         let x = room.actor.samus.movement.position.x.pixel();
         let phase = self.playback.phase();
         let turn = self
@@ -122,9 +135,7 @@ impl Battle {
             .enter_turn(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
         if let Some(handoff) = turn.handoff {
-            if handoff != playback::Handoff::StandLeft {
-                return Err(Fault::IntroControls);
-            }
+            require_standing(handoff)?;
             let standing = room
                 .actor
                 .stand_left(&content.room.appearance)
@@ -140,28 +151,29 @@ impl Battle {
             _ => return Err(Fault::IntroControls),
         };
         let mode = control.weapons;
-        let (input, eligible) = owners.cannon.inputs(
-            &room.actor,
-            pad,
+        let previous = owners
+            .cannon
+            .last_movie_press(owners.entry.controls[Control::Shoot])?;
+        let input =
             owners
                 .cannon
-                .last_movie_press(owners.entry.controls[Control::Shoot])?,
-            mode,
-            &content.missiles,
-        )?;
+                .inputs(&room.actor, ((pad, previous), mode), &content.missiles)?;
         let item_controls = room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
         let motion = room
-            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)
+            .actor_turn(
+                (pad, beat.parity),
+                rooms::RoomMotion {
+                    content: &content.room.rooms,
+                    motion: &motion,
+                },
+                item_controls,
+            )
             .map_err(Fault::IntroRoom)?;
-        let candidates = owners.cannon.update(
-            &mut room.actor,
-            &mut owners.entry.supplies.ammunition[Ammo::Missiles],
-            &input,
-            eligible,
-            &content.missiles,
-        )?;
+        let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
+        let prepared = input.update(&room.actor, *stock, &content.missiles)?;
+        let candidates = owners.cannon.publish(&mut room.actor, stock, prepared)?;
         if let Some(outcome) = &motion.movement {
             owners.cannon.moved(outcome);
         }
@@ -177,23 +189,10 @@ impl Battle {
 
     fn encounter_turn(
         &mut self,
-        frame: &FrameAwaitingReply<'_>,
-        parity: Parity,
-        room: &rooms::State,
-        candidates: Vec<projectiles::MissileCandidate>,
+        (frame, parity): (&FrameAwaitingReply<'_>, Parity),
+        play: &flashback::RoomPlay,
         normal: RowColours,
     ) -> flashback::Effects {
-        let play = flashback::RoomPlay {
-            samus_x: room.actor.samus.movement.position.x.pixel(),
-            shots: candidates
-                .into_iter()
-                .map(|candidate| flashback::ShotCandidate {
-                    id: flashback::ShotId(missiles::slot_id(candidate.slot)),
-                    kind: flashback::ShotKind::Missile,
-                    x: core::num::Wrapping(candidate.whole_x),
-                })
-                .collect(),
-        };
         flashback::turn(
             &mut self.encounter,
             flashback::Rules::REFERENCE,
@@ -209,11 +208,35 @@ impl Battle {
             } else {
                 flashback::ReturnDissolve::Continuing
             },
-            &play,
+            play,
             normal,
         )
     }
 }
+
+fn require_standing(handoff: playback::Handoff) -> Result<(), Fault> {
+    Some(handoff)
+        .filter(|&handoff| handoff == playback::Handoff::StandLeft)
+        .map(drop)
+        .ok_or(Fault::IntroControls)
+}
+
+fn apply_impact(
+    shots: &mut projectiles::State,
+    id: u8,
+    content: &missiles::Content,
+) -> Result<(), Fault> {
+    missiles::slot_from_id(id)
+        .filter(|&slot| missiles::hit(shots, slot, content))
+        .map(drop)
+        .ok_or(Fault::IntroRoomTurn)
+}
+
+pub(super) type SceneTurn = (
+    EncounterReplies,
+    Option<flashback::FlashRow>,
+    Vec<super::Sound>,
+);
 
 impl Actors {
     #[must_use]
@@ -353,36 +376,30 @@ impl Actors {
 
     pub(super) fn discovery_turn(
         &mut self,
-        dissolve: u16,
-        closes: bool,
-        parity: Parity,
-        replies: ActorReplies,
+        frame: intro_discovery::Frame,
+        beat: ActorBeat,
         content: &ActorsContent,
     ) -> Result<super::intro_discovery::DiscoveryTurn, Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let motion = motion(content, self.gear.items, replies)?;
+        let motion = motion(content, self.gear.items, beat)?;
         self.discovery.as_mut().ok_or(Fault::DiscoveryRoom)?.turn(
-            room,
-            &mut TurnOwners {
-                entry: &mut self.entry,
-                cannon: &mut self.cannon,
-            },
-            super::intro_discovery::Frame {
-                dissolve,
-                closes,
-                parity,
-            },
-            &motion,
-            content,
+            (
+                room,
+                &mut TurnOwners {
+                    entry: &mut self.entry,
+                    cannon: &mut self.cannon,
+                    entry_items: self.gear.items,
+                },
+            ),
+            frame,
+            (&motion, content),
         )
     }
 
     pub(super) fn turn(
         &mut self,
         frame: &FrameAwaitingReply<'_>,
-        parity: Parity,
-        movie: Set<ControllerButton>,
-        replies: ActorReplies,
+        (movie, beat): (Set<ControllerButton>, ActorBeat),
         content: &ActorsContent,
     ) -> Result<FightTurn, Fault> {
         let Some(battle) = &mut self.battle else {
@@ -395,33 +412,30 @@ impl Actors {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         let visible = frame.state().fight == scenes::intro::state::FightVisibility::InFront;
         let (candidates, sounds) = if visible {
-            let motion = motion(content, self.gear.items, replies)?;
-            battle.actor_turn(
-                room,
-                &mut TurnOwners {
-                    entry: &mut self.entry,
-                    cannon: &mut self.cannon,
-                },
-                frame.state().dissolve,
-                parity,
-                &motion,
-                content,
-            )?
+            let mut owners = TurnOwners {
+                entry: &mut self.entry,
+                cannon: &mut self.cannon,
+                entry_items: self.gear.items,
+            };
+            battle.actor_turn((room, &mut owners), (frame.state().dissolve, beat), content)?
         } else {
             (Vec::new(), Vec::new())
         };
-        let effects = battle.encounter_turn(
-            frame,
-            parity,
-            room,
-            candidates,
-            content.encounter.normal_boss,
-        );
+        let play = flashback::RoomPlay {
+            samus_x: room.actor.samus.movement.position.x.pixel(),
+            shots: candidates
+                .into_iter()
+                .map(|candidate| flashback::ShotCandidate {
+                    id: flashback::ShotId(missiles::slot_id(candidate.slot)),
+                    kind: flashback::ShotKind::Missile,
+                    x: core::num::Wrapping(candidate.whole_x),
+                })
+                .collect(),
+        };
+        let effects =
+            battle.encounter_turn((frame, beat.parity), &play, content.encounter.normal_boss);
         if let Some(hit) = effects.missile_impact {
-            let slot = missiles::slot_from_id(hit.0).ok_or(Fault::IntroRoomTurn)?;
-            if !missiles::hit(&mut room.actor.shots, slot, &content.missiles) {
-                return Err(Fault::IntroRoomTurn);
-            }
+            apply_impact(&mut room.actor.shots, hit.0, &content.missiles)?;
         }
         if visible {
             room.actor.health.protection = room

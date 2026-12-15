@@ -5,6 +5,7 @@ use crate::choice::{ChoiceStage, StartData};
 use crate::files::{Refusal, SaveFiles};
 use crate::format::SaveFormat;
 use crate::menu::MenuReport;
+use crate::state::PendingAction;
 use crate::write::{LiveRun, SaveCut, WriteStage};
 
 const INSPECTING_STEP: LoadStep = LoadStep::Step3;
@@ -48,6 +49,14 @@ impl<F: SaveFormat> SaveFiles<F> {
             FrameOfWork::Flight(FlightFrame::Continues) | FrameOfWork::Arrival => {
                 Ok(SaveWork::Nothing)
             }
+        }
+    }
+
+    pub fn complete_pending(&mut self) -> Result<(), Refusal> {
+        match self.state.pending {
+            PendingAction::Idle => Ok(()),
+            PendingAction::Choice(_) => self.continue_choice().map(drop),
+            PendingAction::Write { .. } => self.continue_write(),
         }
     }
 

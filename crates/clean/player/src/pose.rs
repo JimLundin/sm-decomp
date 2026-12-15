@@ -60,6 +60,13 @@ pub struct Pose {
     pub legs: Legs,
 }
 
+impl Pose {
+    #[must_use]
+    pub const fn stands_upright(self) -> bool {
+        matches!((self.body, self.action), (Body::Upright, Action::Still))
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Sprite {
     Plain,

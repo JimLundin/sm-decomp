@@ -1,4 +1,4 @@
-use super::{Answers, Boot, Content, Fault, FrameInput, FrameReport, Rules, Screens, State};
+use super::{Answers, Boot, Fault, FrameInput, FrameReport, Screens, Session, State};
 use crate::production::scene_mode;
 use scenes::boot::{CutEnd, Outcome};
 use session::mode::{ModeKind, SceneEnd};
@@ -6,8 +6,7 @@ use session::mode::{ModeKind, SceneEnd};
 pub(super) fn step(
     mut boot: Boot,
     end: FrameInput,
-    rules: &Rules,
-    content: &Content,
+    context: &Session<'_>,
     answers: &impl Answers,
 ) -> Result<(State, FrameReport), Fault> {
     let work = match end.work {
@@ -22,7 +21,7 @@ pub(super) fn step(
         work,
         upload: end.upload,
     };
-    match scenes::boot::step(rules.power_on, boot.model, boot_end) {
+    match scenes::boot::step(context.rules.power_on, boot.model, boot_end) {
         Outcome::PowerOn(next) => {
             boot.model = next;
             Ok((
@@ -38,7 +37,7 @@ pub(super) fn step(
             scene_mode::require(ModeKind::PowerOn, SceneEnd::BootSettled, ModeKind::Title)
                 .ok_or(Fault::SceneEnd)?;
             let (screens, report) =
-                Screens::settled(boot, answers).step(end.work, rules, content, answers)?;
+                Screens::settled(boot, answers).step(end.work, context, answers)?;
             Ok((State::Screens(screens), report))
         }
     }
