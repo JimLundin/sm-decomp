@@ -62,17 +62,24 @@ impl FrontEnd {
         self.opening_hud.valid()
             && self.extra_finished.iter().all(|(row, cuts)| {
                 !row.is_empty()
-                    && cuts.first().is_some_and(|cut| *cut > 0)
+                    && matches!(cuts.first(), Some(&cut) if cut > 0)
                     && cuts.is_sorted_by(|first, second| first < second)
             })
     }
 
     pub(crate) fn extra_finished(&self, row: &str) -> &[u64] {
-        self.extra_finished.get(row).map_or(&[], Vec::as_slice)
+        let Some(cuts) = self.extra_finished.get(row) else {
+            return &[];
+        };
+        cuts
     }
 
     pub(crate) fn hud_publication(&self, (row, cut): (&str, u64)) -> Option<bool> {
-        (row == self.opening_hud.row).then_some(cut == self.opening_hud.first)
+        if row == self.opening_hud.row {
+            Some(cut == self.opening_hud.first)
+        } else {
+            None
+        }
     }
 
     pub(crate) fn hud_visible(&self, place: (&str, u64)) -> bool {
@@ -95,6 +102,23 @@ impl BodyTrace {
             .checked_add(u64::try_from(self.pieces.len().checked_sub(1)?).ok()?)
     }
 
+    fn valid(&self) -> bool {
+        let slot = usize::from(self.slot);
+        !self.row.is_empty()
+            && self.last().is_some()
+            && slot < OAM_SPRITES
+            && self
+                .pieces
+                .iter()
+                .all(|&count| slot.saturating_add(usize::from(count)) <= OAM_SPRITES)
+    }
+
+    fn disjoint(&self, other: &Self) -> bool {
+        self.row != other.row
+            || matches!(other.last(), Some(cut) if cut < self.first)
+            || matches!(self.last(), Some(cut) if cut < other.first)
+    }
+
     fn counts(&self, first: u64, last: u64) -> Option<&[u8]> {
         let offset = |cut: u64| usize::try_from(cut.checked_sub(self.first)?).ok();
         self.pieces.get(offset(first)?..=offset(last)?)
@@ -115,11 +139,9 @@ impl Witnesses {
     }
 
     pub(crate) fn valid(&self) -> bool {
-        self.room_video
-            .as_ref()
-            .is_some_and(super::room_video::RoomVideoWitnesses::valid)
-            && self.shaft.as_ref().is_some_and(shaft::Shaft::valid)
-            && self.front_end.as_ref().is_some_and(FrontEnd::valid)
+        matches!(&self.room_video, Some(witnesses) if witnesses.valid())
+            && matches!(&self.shaft, Some(witnesses) if witnesses.valid())
+            && matches!(&self.front_end, Some(witnesses) if witnesses.valid())
             && self.ribs.iter().all(RowWindow::valid)
             && self.health_tail.valid()
             && !self.ordinary.is_empty()
@@ -127,17 +149,12 @@ impl Witnesses {
             && self.early_map.window.valid()
             && self.early_map.expected.valid()
             && self.samus_body.iter().enumerate().all(|(index, trace)| {
-                !trace.row.is_empty()
-                    && trace.last().is_some()
-                    && usize::from(trace.slot) < OAM_SPRITES
-                    && trace.pieces.iter().all(|&count| {
-                        usize::from(trace.slot).saturating_add(usize::from(count)) <= OAM_SPRITES
-                    })
-                    && self.samus_body.iter().take(index).all(|other| {
-                        other.row != trace.row
-                            || other.last().is_some_and(|cut| cut < trace.first)
-                            || trace.last().is_some_and(|cut| cut < other.first)
-                    })
+                trace.valid()
+                    && self
+                        .samus_body
+                        .iter()
+                        .take(index)
+                        .all(|other| trace.disjoint(other))
             })
     }
 
