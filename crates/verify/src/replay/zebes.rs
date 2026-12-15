@@ -125,28 +125,30 @@ pub(crate) fn seed_state(
     Ok((Alone { flight, capacity }, content))
 }
 
-pub(crate) fn admit_seed(
-    rom: &std::path::Path,
-    seed: &FrameRecord,
-) -> Result<(Production, ProductionContent, ProductionRules), Outcome> {
+pub(crate) fn admit_seed(rom: &std::path::Path, seed: &FrameRecord) -> Result<Production, Outcome> {
     let (state, content) = seed_state(rom, seed)?;
-    let content = ProductionContent::Zebes(Box::new(content));
-    let rules = ProductionRules::Zebes(Rules::REFERENCE);
-    let production = Production::admit(
+    admit(state, content, seed.index)
+}
+
+fn admit(
+    state: Alone,
+    content: data::assets::zebes::Zebes,
+    cut: u64,
+) -> Result<Production, Outcome> {
+    Production::admit(
         ProductionSeed::Escape(Box::new(Escape::Zebes(Box::new(state)))),
-        content.clone(),
-        rules.clone(),
+        ProductionContent::Zebes(Box::new(content)),
+        ProductionRules::Zebes(Rules::REFERENCE),
     )
     .map_err(|fault| {
         data_failure(
-            Some(seed.index),
+            Some(cut),
             &format!(
                 "flight production admission {}",
                 crate::replay::failure_text(&fault)
             ),
         )
-    })?;
-    Ok((production, content, rules))
+    })
 }
 
 pub(crate) const fn cadence(record: &FrameRecord) -> Cut {
@@ -654,7 +656,8 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     rom: &std::path::Path,
     seed: &FrameRecord,
 ) {
-    let (mut live, content, rules) = admit_seed(rom, seed).unwrap();
+    let (state, mut changed) = seed_state(rom, seed).unwrap();
+    let mut live = admit(state, changed.clone(), seed.index).unwrap();
     let ProductionOutputs::Zebes(finished) =
         live.advance(AdvanceInput::Zebes(Cut::Finished)).unwrap()
     else {
@@ -662,20 +665,17 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     };
 
     let checkpoint = live.save().unwrap();
-    let ProductionContent::Zebes(mut changed) = content.clone() else {
-        panic!("the flight has an admitted Zebes pack");
-    };
     let pivot_x = &mut changed.scene.pages.ship_origin.x;
     *pivot_x = pivot_x.wrapping_add(1);
     assert!(matches!(
         Production::restore(
             &checkpoint,
-            ProductionContent::Zebes(changed),
-            rules.clone(),
+            ProductionContent::Zebes(Box::new(changed)),
+            ProductionRules::Zebes(Rules::REFERENCE),
         ),
         Err(game::production::AdmissionFault::ContentChanged)
     ));
-    let mut restored = Production::restore(&checkpoint, content, rules).unwrap();
+    let mut restored = live.restore_from(&checkpoint).unwrap();
     let ProductionOutputs::Zebes(held) = restored
         .advance(AdvanceInput::Zebes(Cut::BorrowedLag))
         .unwrap()

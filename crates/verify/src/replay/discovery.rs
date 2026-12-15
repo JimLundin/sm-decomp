@@ -114,14 +114,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let rules = ProductionRules::Discovery;
     let production = Production::admit(
         ProductionSeed::Discovery(Box::new(DiscoveryState::dormant())),
-        content.clone(),
-        rules.clone(),
+        content,
+        rules,
     )
     .map_err(|_| data_failure(None, "discovery production admission"))?;
     Ok(readers::AdmittedCase {
         production,
-        content,
-        rules,
         inputs: readers::InputReader::Discovery(CutTape {
             first,
             values: inputs,

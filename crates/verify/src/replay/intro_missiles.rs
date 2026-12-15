@@ -73,12 +73,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
 
     let content = ProductionContent::IntroMissiles(Box::new(content));
     let rules = ProductionRules::IntroMissiles(w1::Rules::REFERENCE);
-    let production = Production::admit(seed, content.clone(), rules.clone())
+    let production = Production::admit(seed, content, rules)
         .map_err(|_| data_failure(None, "cinematic weapon admission"))?;
     Ok(readers::AdmittedCase {
         production,
-        content,
-        rules,
         schedule,
         inputs: readers::InputReader::IntroMissiles(inputs),
         expected: readers::ExpectedReader::RecordedCuts(readers::CutTape {

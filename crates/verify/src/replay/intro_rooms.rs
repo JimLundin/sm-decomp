@@ -127,7 +127,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         finished_frames: clock,
     };
     let seeded = ProductionSeed::IntroRooms(Box::new(state));
-    let production = Production::admit(seeded, production_content.clone(), rules.clone())
+    let production = Production::admit(seeded, production_content, rules)
         .map_err(|_| data_failure(Some(origin), "intro room production admission"))?;
     let waiting = byte(previous, 0x0644)?.wrapping_sub(byte(previous, 0x0645)?) & 15;
     let setup = rooms::Opportunity {
@@ -149,8 +149,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     };
     Ok(AdmittedCase {
         production,
-        content: production_content,
-        rules,
         actual: ActualReader::IntroRooms { missiles },
         schedule: Vec::from([first, last]),
         inputs: InputReader::IntroRooms(Inputs {

@@ -64,8 +64,7 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
             .advance(&mut admitted.production, inputs.cut)
             .unwrap();
         let saved = admitted.production.save().unwrap();
-        let mut restored =
-            Production::restore(&saved, admitted.content.clone(), admitted.rules.clone()).unwrap();
+        let mut restored = admitted.production.restore_from(&saved).unwrap();
         assert!(
             restored == admitted.production,
             "complete post-opportunity restore"

@@ -35,15 +35,12 @@ pub(crate) fn play(
         )?;
         (held, stop, SHAFT_SEED)
     } else {
-        let (production, content, _) = admit_seed(path, &previous)?;
-        let ProductionContent::Departure(assets) = &content else {
-            return Err(data_failure(Some(start), "departure assets"));
-        };
+        let (production, assets) = admit_seed(path, &previous)?;
         let (held, stop) = through(
             production,
             rows,
             (previous, start.saturating_add(1)..=end),
-            (assets, None),
+            (&assets, false),
         )?;
         (held, stop, STATION_SEED)
     };
@@ -70,24 +67,16 @@ pub(crate) fn through_shaft(
     rows: &mut Rows<'_>,
     window: (FrameRecord, core::ops::RangeInclusive<u64>),
 ) -> Result<(u64, Stop), Outcome> {
-    let (production, content, rules) =
-        shaft::admit_owned(shaft, assets, window.1.start().saturating_sub(1))?;
-    let ProductionContent::Escape(assets) = &content else {
-        return Err(data_failure(None, "escape departure assets"));
-    };
-    through(
-        production,
-        rows,
-        window,
-        (&assets.departure, Some((&content, &rules))),
-    )
+    let departure = assets.departure.clone();
+    let production = shaft::admit_owned(shaft, assets, window.1.start().saturating_sub(1))?;
+    through(production, rows, window, (&departure, true))
 }
 
 fn through(
     mut production: Production,
     rows: &mut Rows<'_>,
     (mut previous, cuts): (FrameRecord, core::ops::RangeInclusive<u64>),
-    (assets, shaft_context): (&Content, Option<(&ProductionContent, &ProductionRules)>),
+    (assets, check_shaft): (&Content, bool),
 ) -> Result<(u64, Stop), Outcome> {
     let mut station = StationWitness::default();
     let mut held = 0_u64;
@@ -111,7 +100,7 @@ fn through(
                 station: timing.clone(),
             },
         };
-        let restored = shaft_checkpoint(&production, shaft_context, &input, cut)?;
+        let restored = shaft_checkpoint(&production, check_shaft, &input, cut)?;
         let output = match production.advance(AdvanceInput::Departure(input.clone())) {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::Landing(
@@ -205,29 +194,29 @@ fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
 
 fn shaft_checkpoint(
     production: &Production,
-    admitted: Option<(&ProductionContent, &ProductionRules)>,
+    check_shaft: bool,
     input: &Input,
     cut: u64,
 ) -> Result<Option<Production>, Outcome> {
     use game::production::blackout::{Cut, Work};
-    let Some((content, rules)) = admitted else {
-        return Ok(None);
-    };
-    if !matches!(
-        input,
-        Input::Shaft {
-            work: Cut {
-                work: Work::VerticalEnded | Work::SaveCompleted,
+    if !check_shaft
+        || !matches!(
+            input,
+            Input::Shaft {
+                work: Cut {
+                    work: Work::VerticalEnded | Work::SaveCompleted,
+                    ..
+                },
                 ..
-            },
-            ..
-        }
-    ) {
+            }
+        )
+    {
         return Ok(None);
     }
     let fail = |_| Outcome::CheckpointFailure { cut };
     let saved = production.save().map_err(fail)?;
-    let restored = Production::restore(&saved, content.clone(), rules.clone())
+    let restored = production
+        .restore_from(&saved)
         .map_err(|_| Outcome::CheckpointFailure { cut })?;
     if restored != *production {
         return Err(Outcome::CheckpointFailure { cut });
@@ -346,16 +335,12 @@ pub(crate) fn state(production: &Production, cut: u64) -> Result<&Run, Outcome> 
     Ok(run)
 }
 
-pub(crate) fn admit_seed(
-    path: &Path,
-    record: &FrameRecord,
-) -> Result<(Production, ProductionContent, ProductionRules), Outcome> {
+fn admit_seed(path: &Path, record: &FrameRecord) -> Result<(Production, Content), Outcome> {
     let (seed, content) = seed(path, record)?;
-    let rules = ProductionRules::Departure(Rules::REFERENCE);
     let production = Production::admit(
         seed,
         ProductionContent::Departure(Box::new(content.clone())),
-        rules.clone(),
+        ProductionRules::Departure(Rules::REFERENCE),
     )
     .map_err(|why| {
         data_failure(
@@ -363,11 +348,7 @@ pub(crate) fn admit_seed(
             &format!("departure intake {}", crate::replay::failure_text(&why)),
         )
     })?;
-    Ok((
-        production,
-        ProductionContent::Departure(Box::new(content)),
-        rules,
-    ))
+    Ok((production, content))
 }
 
 pub(crate) fn seed(

@@ -7,9 +7,7 @@ use super::readers::{
 };
 use super::result::Outcome;
 use super::{append_digest, compared, data_failure};
-use game::production::{
-    Production, ProductionContent, ProductionRules, SaveFault, SavedProduction,
-};
+use game::production::{Production, SaveFault, SavedProduction};
 
 fn save_cut(production: &Production, cut: u64) -> Result<SavedProduction, Outcome> {
     production
@@ -173,8 +171,6 @@ pub(crate) fn run(
     let AdmittedCase {
         mut production,
         mut actual,
-        content,
-        rules,
         mut inputs,
         expected: mut expectation,
         schedule,
@@ -219,8 +215,6 @@ pub(crate) fn run(
     verify_checkpoints(
         &mut CheckpointProof {
             reader: &mut reader,
-            content: &content,
-            rules: &rules,
             production: &production,
             actual: &actual,
             schedule: &schedule,
@@ -272,8 +266,6 @@ impl CheckpointCapture {
 
 struct CheckpointProof<'a, 'r> {
     reader: &'a mut CutReader<'r>,
-    content: &'a ProductionContent,
-    rules: &'a ProductionRules,
     production: &'a Production,
     actual: &'a ActualReader,
     schedule: &'a [u64],
@@ -339,7 +331,9 @@ fn continue_checkpoint(
     let (start, saved, projection) = checkpoint;
     let failed = Outcome::CheckpointFailure { cut: *start };
     let mut restored = Restored {
-        production: Production::restore(saved, proof.content.clone(), proof.rules.clone())
+        production: proof
+            .production
+            .restore_from(saved)
             .map_err(|_| failed.clone())?,
         actual: projection.clone(),
     };
@@ -359,7 +353,7 @@ fn continue_checkpoint(
     for cut in compared_suffix {
         compared_restoration(proof, &mut restored, *cut, boundary_failure)?;
         if let Some((ordinal, next)) = later.next_if(|(_, (at, _, _))| at == cut)
-            && let Some(write) = joined_checkpoint(proof, &mut restored, next)
+            && let Some(write) = joined_checkpoint(&mut restored, next)
         {
             joined.insert(ordinal, write);
         }
@@ -390,16 +384,12 @@ fn compared_restoration(
     Ok(())
 }
 
-fn joined_checkpoint(
-    proof: &CheckpointProof<'_, '_>,
-    restored: &mut Restored,
-    checkpoint: &CutCheckpoint,
-) -> Option<SaveWrite> {
+fn joined_checkpoint(restored: &mut Restored, checkpoint: &CutCheckpoint) -> Option<SaveWrite> {
     let (_, next_save, next_actual) = checkpoint;
     if &restored.actual != next_actual {
         return None;
     }
-    let next = Production::restore(next_save, proof.content.clone(), proof.rules.clone()).ok()?;
+    let next = restored.production.restore_from(next_save).ok()?;
     if next != restored.production {
         return None;
     }

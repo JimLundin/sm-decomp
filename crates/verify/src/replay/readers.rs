@@ -4,9 +4,7 @@ use super::result::Outcome;
 use super::{audio, data_failure, movement};
 use crate::cache::Cache;
 use crate::replay::cache_failure;
-use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
-};
+use game::production::{AdvanceInput, Production, ProductionOutputs};
 
 pub(crate) struct Tape<T> {
     first: u64,
@@ -130,8 +128,6 @@ impl<T> CutTape<T> {
 
 pub(crate) struct AdmittedCase {
     pub production: Production,
-    pub content: ProductionContent,
-    pub rules: ProductionRules,
     pub inputs: InputReader,
     pub expected: ExpectedReader,
     pub actual: ActualReader,

@@ -234,7 +234,7 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
         },
     )
     .unwrap();
-    let (mut production, _, _) =
+    let mut production =
         super::super::admission::admit_movement(inputs.seed, inputs.content.movement.clone())
             .unwrap();
     let output = inputs

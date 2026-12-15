@@ -570,14 +570,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let rules = ProductionRules::Audio;
     let production = Production::admit(
         ProductionSeed::Audio(Box::new(silent_transport(group, seed))),
-        content.clone(),
-        rules.clone(),
+        content,
+        rules,
     )
     .map_err(|_| data_failure(Some(cut), "sender offer production admission"))?;
     Ok(AdmittedCase {
         production,
-        content,
-        rules,
         inputs: InputReader::SenderOffer(offers),
         expected: ExpectedReader::SenderOffer(expected),
         actual: ActualReader::SenderOffer(group),

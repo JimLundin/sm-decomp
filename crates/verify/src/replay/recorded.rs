@@ -371,7 +371,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         content,
         rules,
     } = recipe(case, &seed_record.wram, sources, &mut inputs)?;
-    let production = Production::admit(seed, content.clone(), rules.clone())
+    let production = Production::admit(seed, content, rules)
         .map_err(|_| data_failure(Some(frame), "recorded production admission"))?;
     if case.checkpoints == Checkpoints::Required {
         production
@@ -388,8 +388,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     }
     Ok(AdmittedCase {
         production,
-        content,
-        rules,
         inputs: InputReader::Recorded(Box::new(Inputs {
             cache: inputs,
             recipe: recipe.clone(),

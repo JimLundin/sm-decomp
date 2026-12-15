@@ -67,25 +67,18 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
     Ok((shaft, assets))
 }
 
-pub(crate) fn admit_owned(
-    shaft: Shaft,
-    assets: Content,
-    cut: u64,
-) -> Result<(Production, ProductionContent, ProductionRules), Outcome> {
-    let content = ProductionContent::Escape(Box::new(assets));
-    let rules = ProductionRules::Departure(departure::Rules::REFERENCE);
-    let production = Production::admit(
+pub(crate) fn admit_owned(shaft: Shaft, assets: Content, cut: u64) -> Result<Production, Outcome> {
+    Production::admit(
         ProductionSeed::Escape(Box::new(State::Shaft(Box::new(shaft)))),
-        content.clone(),
-        rules.clone(),
+        ProductionContent::Escape(Box::new(assets)),
+        ProductionRules::Departure(departure::Rules::REFERENCE),
     )
     .map_err(|why| {
         data_failure(
             Some(cut),
             &format!("shaft intake {}", crate::replay::failure_text(&why)),
         )
-    })?;
-    Ok((production, content, rules))
+    })
 }
 
 fn setup_scroll(scroll: &mut [Scroll; 4], record: &FrameRecord) -> Result<(), Outcome> {
