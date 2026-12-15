@@ -300,10 +300,8 @@ fn check_picture(vector: &Vector, mut requests: Vec<FigureRequest>) {
         draw,
     });
     let opportunity = ShaftPictureOpportunity::for_turn(
-        ShaftRoute::Play {
-            new_room_work: true,
-        },
-        true,
+        ShaftRoute::Play(true.into()),
+        true.into(),
         ElevatorAtStart::Unlocked,
     );
     let composed = opportunity.compose(contributions.chain(body));

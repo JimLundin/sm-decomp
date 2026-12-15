@@ -193,8 +193,7 @@ impl MountedVent {
 
     pub fn run(
         &mut self,
-        camera: Pair<Px>,
-        view: ShaftView,
+        (camera, view): (Pair<Px>, ShaftView),
         her: Option<&Her>,
         rules: &Rules,
     ) -> MountedVentParticipation {

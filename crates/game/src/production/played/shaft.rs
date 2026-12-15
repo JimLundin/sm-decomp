@@ -107,7 +107,7 @@ impl EscapeShaft {
         let view = self.rotation.view;
         let vent = self.vents.get_mut(index)?;
         let clock = self.actor_clocks.vents.get_mut(index)?;
-        let turn = vent.run(camera, view, her, &rules.ceres);
+        let turn = vent.run((camera, view), her, &rules.ceres);
         clock.clock.advance(actor_picture::participation(turn));
         Some(turn)
     }

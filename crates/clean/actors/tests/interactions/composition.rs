@@ -60,11 +60,9 @@ const fn sprite<T, H>(order: ShaftPictureOrder, draw: T) -> ShaftContribution<T,
 }
 
 impl Input {
-    const fn opportunity(&self) -> ShaftPictureOpportunity {
+    fn opportunity(&self) -> ShaftPictureOpportunity {
         let route = match self.route {
-            Route::Play => ShaftRoute::Play {
-                new_room_work: self.work,
-            },
+            Route::Play => ShaftRoute::Play(self.work.into()),
             Route::Passage => ShaftRoute::Passage,
         };
         let elevator = if self.locked {
@@ -72,7 +70,7 @@ impl Input {
         } else {
             ElevatorAtStart::Unlocked
         };
-        ShaftPictureOpportunity::for_turn(route, self.overlay_turn, elevator)
+        ShaftPictureOpportunity::for_turn(route, self.overlay_turn.into(), elevator)
     }
 
     fn contributions(&self) -> impl Iterator<Item = ShaftContribution<&str>> {
@@ -157,10 +155,8 @@ impl Vector {
 #[test]
 fn same_row_keeps_owner_order_and_budget() {
     let opportunity = ShaftPictureOpportunity::for_turn(
-        ShaftRoute::Play {
-            new_room_work: true,
-        },
-        true,
+        ShaftRoute::Play(true.into()),
+        true.into(),
         ElevatorAtStart::Unlocked,
     );
     let body = ShaftPictureOrder::Body(BodyChoice::Ordinary);
@@ -176,8 +172,11 @@ fn same_row_keeps_owner_order_and_budget() {
 
 #[test]
 fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
-    let opportunity =
-        ShaftPictureOpportunity::for_turn(ShaftRoute::Passage, true, ElevatorAtStart::Locked);
+    let opportunity = ShaftPictureOpportunity::for_turn(
+        ShaftRoute::Passage,
+        true.into(),
+        ElevatorAtStart::Locked,
+    );
     let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
         panic!("passage with an overlay turn prepares independently of ordinary room work");
     };
@@ -188,8 +187,11 @@ fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
     assert!(!preparation.includes(ShaftPictureOrder::Countdown));
     assert!(!preparation.dust_visit());
 
-    let held =
-        ShaftPictureOpportunity::for_turn(ShaftRoute::Passage, false, ElevatorAtStart::Locked);
+    let held = ShaftPictureOpportunity::for_turn(
+        ShaftRoute::Passage,
+        false.into(),
+        ElevatorAtStart::Locked,
+    );
     let draws = std::iter::from_fn::<ShaftContribution<()>, _>(|| panic!("hold requested a draw"));
     assert_eq!(held.compose(draws), ShaftPicture::Hold);
 }

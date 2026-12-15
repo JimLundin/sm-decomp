@@ -48,7 +48,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         facing: Facing::Left,
         earlier_pose: EarlierShaftPose::Other,
     };
-    vent.run(anchor, rotation.view, None, &rules);
+    vent.run((anchor, rotation.view), None, &rules);
     let turn = actors::ceres::turn_shaft(&mut rotation, Some(StartShaftRotation), track, Some(her));
     assert_eq!(vent.offset, VentDrawOffset::ZERO);
     assert_eq!(turn.view.matrix, [250, 13, -13, 250]);
@@ -57,7 +57,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         ElevatorAnimation::StartStanding
     );
 
-    vent.run(anchor, turn.view, None, &rules);
+    vent.run((anchor, turn.view), None, &rules);
     let during_scene = actors::ceres::turn_shaft(&mut rotation, None, track, None);
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: 0, y: 1 }));
     assert_eq!(during_scene.view.matrix, [256, 0, 0, 256]);
@@ -468,7 +468,7 @@ impl ProjectionVector {
             matrix: [diagonal, cross, cross.wrapping_neg(), diagonal],
         };
         let camera = if ran { anchor } else { point([1000, 1000]) };
-        let participation = vent.run(camera, view, None, &Rules::default());
+        let participation = vent.run((camera, view), None, &Rules::default());
         let expected = if ran {
             MountedVentParticipation::Ran { touch: None }
         } else {
@@ -560,7 +560,7 @@ impl MountedVentInput {
             position: mount,
             phase,
         });
-        let turn = vent.run(camera, identity_view(mount), None, &Rules::default());
+        let turn = vent.run((camera, identity_view(mount)), None, &Rules::default());
         MountedVentAfter {
             participation: Some(match turn {
                 MountedVentParticipation::Ran { .. } => ParticipationRow::Ran,
@@ -596,7 +596,7 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
         pivot: point([0, 0]),
         matrix: [128, 0, 0, 128],
     };
-    let participation = vent.run(position, view, Some(&her), &Rules::default());
+    let participation = vent.run((position, view), Some(&her), &Rules::default());
     assert_eq!(
         participation,
         MountedVentParticipation::Ran {
