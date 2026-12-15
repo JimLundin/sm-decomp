@@ -39,11 +39,13 @@ impl Frame<'_> {
         let draws = &self.others.draws;
         draws.iter().enumerate().find_map(|(order, draw)| {
             let mut earlier = draws.iter().take(order);
-            if earlier.any(|other| other.place == draw.place) {
-                return Some(Refused::TwoDrawsAtPlace(draw.place));
+            let twice = earlier.any(|other| other.place == draw.place);
+            let held = places.0.get(draw.place.get()) == Some(&Place::OtherPart);
+            match (twice, held) {
+                (true, _) => Some(Refused::TwoDrawsAtPlace(draw.place)),
+                (false, false) => Some(Refused::DrawAtPlaceNotHeld(draw.place)),
+                (false, true) => None,
             }
-            (places.0.get(draw.place.get()) != Some(&Place::OtherPart))
-                .then_some(Refused::DrawAtPlaceNotHeld(draw.place))
         })
     }
 }

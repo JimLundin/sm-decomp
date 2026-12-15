@@ -66,13 +66,12 @@ impl Reaction {
         self.check_timing()?;
         let mut seen = EnumMap::<Script, BTreeSet<_>>::default();
         for LookReplacement { slot, look } in replacements {
-            let cell = self
-                .pattern_cell_mut(slot)
-                .ok_or(ContentRefusal::MissingSlot(slot))?;
-            if !seen[slot.script].insert((slot.step, slot.line, slot.cell)) {
-                return Err(ContentRefusal::DuplicateSlot(slot));
+            let first_use = seen[slot.script].insert((slot.step, slot.line, slot.cell));
+            match (self.pattern_cell_mut(slot), first_use) {
+                (None, _) => return Err(ContentRefusal::MissingSlot(slot)),
+                (Some(_), false) => return Err(ContentRefusal::DuplicateSlot(slot)),
+                (Some(cell), true) => cell.look = look,
             }
-            cell.look = look;
         }
         Ok(self)
     }
@@ -82,17 +81,7 @@ impl Reaction {
             return Err(ContentRefusal::FirstWait(self.first_wait));
         }
         for (script, program) in &self.scripts {
-            for (index, step) in program.0.iter().enumerate() {
-                if let Step::Show { hold, .. } = step
-                    && content_frames(hold.get()).is_none()
-                {
-                    return Err(ContentRefusal::ShowHold {
-                        script,
-                        show: StepIndex(index),
-                        hold: *hold,
-                    });
-                }
-            }
+            check_show_holds(script, program)?;
         }
         Ok(())
     }
@@ -118,6 +107,21 @@ impl Reaction {
             .0
             .contains(&Step::Family(OwnStep::Regrow))
     }
+}
+
+fn check_show_holds(script: Script, program: &Program<Blocks>) -> Result<(), ContentRefusal> {
+    for (index, step) in program.0.iter().enumerate() {
+        if let Step::Show { hold, .. } = step
+            && content_frames(hold.get()).is_none()
+        {
+            return Err(ContentRefusal::ShowHold {
+                script,
+                show: StepIndex(index),
+                hold: *hold,
+            });
+        }
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

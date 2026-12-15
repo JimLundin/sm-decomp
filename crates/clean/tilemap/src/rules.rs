@@ -296,7 +296,7 @@ impl<K, A: Copy> Row<K, A> {
     ) -> Answer {
         let response = match meeting {
             Meeting::Touch(way) => self.touch.respond(way, moving, places_full),
-            Meeting::Hit(by) => self.hit(by, body).map_or(Response::Ignored, Response::Act),
+            Meeting::Hit(by) => self.hit(by, body),
             Meeting::Inside(_) => Response::Ignored,
         };
         match response {
@@ -306,11 +306,15 @@ impl<K, A: Copy> Row<K, A> {
         }
     }
 
-    fn hit(&self, by: HitBy, body: ReactingBody) -> Option<A> {
-        self.hits
+    fn hit(&self, by: HitBy, body: ReactingBody) -> Response<A> {
+        let Some(hit) = self
+            .hits
             .iter()
             .find(|hit| hit.by.contains(&by) && hit.on.includes(body))
-            .map(|hit| hit.act)
+        else {
+            return Response::Ignored;
+        };
+        Response::Act(hit.act)
     }
 }
 
