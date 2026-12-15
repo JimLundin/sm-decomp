@@ -1,7 +1,7 @@
 use crate::appearance::{
     Activity, AppearanceContent, AppearanceFrame, AppearanceMoves, AppearanceRules,
-    AppearanceState, Charge, DustDrawing, DustPlacement, ElevatorReach, Figure, Inputs, Liquid,
-    MissingClip, PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
+    AppearanceState, Charge, DustDrawing, DustPlacement, ElevatorReach, Figure, GraphicalContact,
+    Inputs, Liquid, MissingClip, PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
 };
 use crate::movement::{
     Getaway, GetawaySlowdown, JumpButton, MovementFrame, MovementRules, Outcome, Refused, Samus,
@@ -73,6 +73,7 @@ pub struct PlayerReport {
     pub appearance: AppearanceState,
     pub figure: Figure,
     pub colours: Option<RowColours>,
+    pub contact: Option<GraphicalContact>,
     pub sounds: Vec<SoundOffer>,
 }
 
@@ -121,6 +122,7 @@ impl State {
             appearance: self.appearance,
             figure: self.figure,
             colours: None,
+            contact: None,
             sounds: Vec::new(),
         }
     }
@@ -179,6 +181,7 @@ impl State {
             appearance,
             figure: after,
             colours: shown.her_colours,
+            contact: shown.contact,
             sounds: shown.sounds,
         })
     }
