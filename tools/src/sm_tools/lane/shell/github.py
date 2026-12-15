@@ -19,15 +19,18 @@ def ci_run(text: str, head: str) -> WorkflowRun | None:
     found = decoded_json(text, tuple[Run, ...])
     runs = decoded(found, "gh run list", refusal=RunListingError)
     return next(
-        filter(None, (pull_request_run(run, head=head) for run in runs)), None
+        (
+            run
+            for run in map(workflow_run, runs)
+            if run.head == head and run.event == "pull_request"
+        ),
+        None,
     )
 
 
-def pull_request_run(run: Run, *, head: str) -> WorkflowRun | None:
-    if run.get("head_sha") != head or run.get("event") != "pull_request":
-        return None
+def workflow_run(run: Run) -> WorkflowRun:
     return WorkflowRun(
-        head=head,
+        head=run.get("head_sha"),
         status=run.get("status"),
         conclusion=run.get("conclusion"),
         event=run.get("event"),
