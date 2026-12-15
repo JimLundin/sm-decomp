@@ -109,12 +109,12 @@ pub(super) fn valid_phase(phase: ScenePhase, content: &Content) -> bool {
     let turns = timeline.iter().try_fold(0_u32, |total, hold| {
         total.checked_add(u32::from(hold.turns.get()))
     });
-    turns.is_some_and(|turns| place.progress.0 <= turns)
-        && place
-            .last
+    let pad = place.last;
+    turns.iter().any(|&turns| place.progress.0 <= turns)
+        && pad
             .pressed
             .iter()
-            .all(|(action, pressed)| !*pressed || place.last.held[action])
+            .all(|(action, pressed)| !*pressed || pad.held[action])
 }
 
 pub(super) fn actor_turn(
