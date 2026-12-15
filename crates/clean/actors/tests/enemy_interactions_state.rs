@@ -95,8 +95,6 @@ fn restored_effect_continues_at_its_stored_show() -> Result<(), Box<dyn std::err
 const SHOWING_SLOT: usize = 17;
 const WAITING_SLOT: usize = 16;
 
-/// Smoke shows figure 1 for three turns and figure 2 for two, then ends at step 2. A small
-/// explosion shows figure 5 for four turns.
 fn mixed_clips() -> EffectClips {
     enum_map! {
         BurstKind::Smoke => EffectClip::showing(
@@ -107,8 +105,6 @@ fn mixed_clips() -> EffectClips {
     }
 }
 
-/// Plays smoke in slot 17 for two turns, then accepts a small explosion into slot 16: the pool
-/// holds a showing, a waiting and sixteen empty slots.
 fn mixed_pool(clips: &EffectClips, view: PreScrollView) -> EffectSlots {
     let mut pool = EffectSlots::default();
     pool.accept([Burst {
@@ -124,7 +120,6 @@ fn mixed_pool(clips: &EffectClips, view: PreScrollView) -> EffectSlots {
     pool
 }
 
-/// A save that lists occupied slots only, since an empty slot retains nothing.
 #[derive(Serialize, Deserialize)]
 struct SavedSlots {
     occupied: Vec<(usize, ActiveEffect)>,
@@ -153,8 +148,6 @@ impl SavedSlots {
 
 type Turn = (EffectSlots, Vec<FigureRequest>);
 
-/// Each turn's advance and drawing. The view moves on the third turn, so slot 17 leaves its
-/// lifetime window while it still shows its second figure.
 fn continuation(mut pool: EffectSlots, clips: &EffectClips) -> Vec<Turn> {
     [0, 0, 100, 100, 100, 100]
         .into_iter()

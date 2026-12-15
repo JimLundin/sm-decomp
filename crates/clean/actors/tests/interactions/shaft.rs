@@ -141,7 +141,6 @@ struct SavedEffect {
 }
 
 impl SavedEffect {
-    /// The vector's position is the clip's show index; a slot with no frame waits.
     fn effect(self) -> ActiveEffect {
         assert_eq!(self.frame.is_some(), self.remaining.is_some());
         let cursor = self
@@ -175,7 +174,6 @@ struct OccupiedSlot {
 
 type ProjectedSlot = (usize, BurstKind, RoomPoint, Option<usize>, Option<Frames>);
 
-/// Projects each occupied slot's cursor onto the vector's show position and remaining hold.
 fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
     pool.0
         .iter()
@@ -250,7 +248,6 @@ impl Clips {
     }
 }
 
-/// The restored slots whose kind the vector mounts content for, which that content must admit.
 fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
     let mut pool = pool.clone();
     for slot in &mut pool.0 {
@@ -261,7 +258,6 @@ fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
     pool
 }
 
-/// A kind the vector gives no content for gets a clip no vector reaches.
 fn clip(shows: &[(u16, Frames)]) -> EffectClip {
     let mut shows = shows.iter().map(|&(figure, hold)| (FigureId(figure), hold));
     let first = shows.next().unwrap_or((FigureId(u16::MAX), Frames::ONE));

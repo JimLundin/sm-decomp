@@ -22,7 +22,6 @@ pub struct Burst {
     pub centre: RoomPoint,
 }
 
-/// The program family of an effect clip: each show is a figure held for whole turns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum EffectFigures {}
 
@@ -46,12 +45,10 @@ impl program::Owner<EffectFigures> for ContentHolds {
     }
 }
 
-/// A burst's content: one or more figure shows, each with its hold, followed by End.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EffectClip(Program<EffectFigures>);
 
 impl EffectClip {
-    /// The clip showing `first` and then each of `rest`, ending after the final figure.
     #[must_use]
     pub fn showing(
         first: (FigureId, Frames),
@@ -63,8 +60,6 @@ impl EffectClip {
         Self(Program(shows.chain([Step::End]).collect()))
     }
 
-    /// Whether a restored cursor is one this clip's play can reach: the waiting cursor, or on a
-    /// show with at most its content hold and no repeat count.
     fn admits(&self, cursor: Cursor) -> bool {
         match cursor.at {
             At::Before(_) => cursor == WAITING,
@@ -91,7 +86,6 @@ pub type EffectClips = enum_map::EnumMap<BurstKind, EffectClip>;
 
 const FIRST_SHOW: StepIndex = StepIndex(0);
 
-/// The cursor of a burst that has arrived but shows no figure yet.
 pub const WAITING: Cursor = Cursor {
     at: At::Before(FIRST_SHOW),
     hold: Frames::ONE,
@@ -119,7 +113,6 @@ impl ActiveEffect {
 pub struct EffectSlots(pub [Option<ActiveEffect>; EFFECT_SLOT_COUNT]);
 
 impl EffectSlots {
-    /// Whether every occupied slot holds a cursor its mounted clip's play can reach.
     #[must_use]
     pub fn admitted_by(&self, clips: &EffectClips) -> bool {
         self.0
