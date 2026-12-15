@@ -123,15 +123,15 @@ impl Vector {
         }
     }
 
-    fn expected_outcome(&self) -> Outcome {
-        match self.effects {
-            Some(effects) => Outcome::Updated(Effects {
-                front: effects.front,
-                back: effects.back,
-                actors_asked: effects.actors,
-            }),
-            None => Outcome::NoOpportunity,
-        }
+    const fn expected_outcome(&self) -> Outcome {
+        let Some(effects) = self.effects else {
+            return Outcome::NoOpportunity;
+        };
+        Outcome::Updated(Effects {
+            front: effects.front,
+            back: effects.back,
+            actors_asked: effects.actors,
+        })
     }
 
     fn run(&self, state: &mut State) -> TestResult {

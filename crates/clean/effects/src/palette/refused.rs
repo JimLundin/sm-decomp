@@ -20,28 +20,28 @@ pub fn check_state(
     if state.places.len() != usize::from(rules.places.get()) {
         return Err(Unsupported::WrongPlaceCount(state.places.len()));
     }
-    match state
+    let Some(index) = state
         .places
         .iter()
         .position(|place| !is_valid(*place, content))
-    {
-        Some(index) => Err(Unsupported::InvalidPlace(index.saturating_add(1))),
-        None => Ok(()),
-    }
+    else {
+        return Ok(());
+    };
+    Err(Unsupported::InvalidPlace(index.saturating_add(1)))
 }
 
 pub fn check_requests(content: &EffectContent, requests: &[Request]) -> Result<(), Unsupported> {
-    let unknown = requests
+    let Some(effect) = requests
         .iter()
         .filter_map(|request| match request {
             Request::Start(effect) => Some(*effect),
             Request::StopAll => None,
         })
-        .find(|effect| !content.contains_key(effect));
-    match unknown {
-        Some(effect) => Err(Unsupported::UnknownEffect(effect)),
-        None => Ok(()),
-    }
+        .find(|effect| !content.contains_key(effect))
+    else {
+        return Ok(());
+    };
+    Err(Unsupported::UnknownEffect(effect))
 }
 
 fn is_valid(place: Place, content: &EffectContent) -> bool {
@@ -55,11 +55,11 @@ fn is_valid(place: Place, content: &EffectContent) -> bool {
 }
 
 fn progress_fits(running: RunningEffect, effect: &ColourEffect) -> bool {
-    match running.samples_shown.checked_sub(1) {
-        Some(before_last) => matches!(
-            effect.sample_after(before_last),
-            Some(last) if running.frames_left < last.duration().get()
-        ),
-        None => running.frames_left == 0,
-    }
+    let Some(before_last) = running.samples_shown.checked_sub(1) else {
+        return running.frames_left == 0;
+    };
+    matches!(
+        effect.sample_after(before_last),
+        Some(last) if running.frames_left < last.duration().get()
+    )
 }
