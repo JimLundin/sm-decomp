@@ -9,7 +9,10 @@ pub fn advanced(pulse: Pulse, cycle: &PictureShow) -> Pulse {
         Pulse::Unseen => clip::begun(cycle),
         Pulse::Showing(cursor) => Some(clip::advanced(cursor, cycle)),
     };
-    next.map_or(Pulse::Unseen, Pulse::Showing)
+    match next {
+        Some(cursor) => Pulse::Showing(cursor),
+        None => Pulse::Unseen,
+    }
 }
 
 #[must_use]
