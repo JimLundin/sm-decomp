@@ -4,7 +4,16 @@
     reason = "Shot state and its stable slot are distinct spec concepts consistently named shot and slot"
 )]
 mod domain;
-pub use domain::*;
+pub use domain::{
+    Axes, Axis, BeamSpeed, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary, Contact,
+    ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event, ExhaustAppearance, ExhaustFrame,
+    ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition, FlickerPhase, Frame, FrameHold,
+    FrameWord, Heading, Inheritance, IntroFightUpdate, IntroPictures, MissileCandidate,
+    MissileContent, MissileLaunch, MissileSupply, MovementDistance, Muzzle, MuzzleAim, Offset,
+    PictureId, PictureIntent, PictureIntents, PixelFraction, PowerBeam, Radius, RoomScreens,
+    SamusCentre, ScreenCentre, ScreenOrigin, ShotBody, ShotCount, ShotKind, ShotSlot, ShotState,
+    State, TrailAppearanceId, UpdateInput, WeaponContent, World,
+};
 use types::weapons::UpdateMode;
 
 const BYTE_BITS: u32 = 8;
@@ -243,13 +252,13 @@ fn prepared_body(
     }
 }
 fn first_radius(clips: &ClipLibrary, clip: &ClipId) -> Axes<Radius> {
-    clips.get(clip).and_then(|clip| clip.frames.first()).map_or(
-        Axes {
+    match clips.get(clip).and_then(|clip| clip.frames.first()) {
+        Some(frame) => frame.radius,
+        None => Axes {
             x: Radius(0),
             y: Radius(0),
         },
-        |frame| frame.radius,
-    )
+    }
 }
 fn reserve_shot(state: &mut State, shoot: bool) -> Option<ShotSlot> {
     if !shoot || !cannon_available(state) {
@@ -266,7 +275,10 @@ fn first_zero_damage_slot(state: &State) -> Option<ShotSlot> {
     state
         .slots
         .iter()
-        .find(|(_, shot)| shot.body().is_none_or(|body| body.damage.value() == 0))
+        .find(|(_, shot)| match shot.body() {
+            Some(body) => body.damage.value() == 0,
+            None => true,
+        })
         .map(|(slot, _)| slot)
 }
 pub const fn accelerate(body: &mut ShotBody, rules: Rules) {
@@ -555,23 +567,32 @@ impl<'a, W: World> UpdatePass<'a, W> {
             exhaust,
         } = state;
         let shot = &mut slots[slot];
-        let Some(clips) = shot.body().and_then(|body| self.clips(body.kind)) else {
+        let Some(kind) = shot.body().map(|body| body.kind) else {
             return;
         };
-        if matches!(shot, ShotState::Flying { consumed: true, .. }) {
-            remove_shot(shot, count);
+        let Some(clips) = self.clips(kind) else {
+            return;
+        };
+        let removed = match shot {
+            ShotState::Flying { consumed: true, .. } => {
+                remove_shot(shot, count);
+                true
+            }
+            ShotState::Flying { .. } => {
+                match kind {
+                    ShotKind::Beam => self.fly_beam(shot, slot),
+                    ShotKind::Missile(_) => self.fly_missile(shot, slot, cooldown, exhaust),
+                }
+                remove_outside_lifetime_view(shot, count, self.input.camera)
+            }
+            ShotState::Free { .. } | ShotState::Impact { .. } => false,
+        };
+        if removed {
             return;
         }
-        if let ShotState::Flying { body, .. } = shot {
-            match body.kind {
-                ShotKind::Beam => self.fly_beam(shot, slot),
-                ShotKind::Missile(_) => self.fly_missile(shot, slot, cooldown, exhaust),
-            }
-            if remove_outside_lifetime_view(shot, count, self.input.camera) {
-                return;
-            }
-        }
-        if shot.body_mut().is_some_and(|body| update_clip(body, clips)) {
+        if let Some(body) = shot.body_mut()
+            && update_clip(body, clips)
+        {
             remove_shot(shot, count);
         }
     }
@@ -805,15 +826,16 @@ fn remove_outside_lifetime_view(
     count: &mut ShotCount,
     camera: ScreenOrigin,
 ) -> bool {
-    let outside = shot.body().is_some_and(|body| {
-        !within_lifetime_view(
-            Axes {
-                x: body.position.x.integer(),
-                y: body.position.y.integer(),
-            },
-            camera,
-        )
-    });
+    let Some(body) = shot.body() else {
+        return false;
+    };
+    let outside = !within_lifetime_view(
+        Axes {
+            x: body.position.x.integer(),
+            y: body.position.y.integer(),
+        },
+        camera,
+    );
     if outside {
         remove_shot(shot, count);
     }
@@ -932,7 +954,10 @@ fn flying_missile_picture(
     }
     let picture = body.picture.clone()?;
     let screen = screen_centre(body.centre(), view);
-    (screen.0.y < SCREEN_HEIGHT).then_some(PictureIntent {
+    if screen.0.y >= SCREEN_HEIGHT {
+        return None;
+    }
+    Some(PictureIntent {
         slot,
         picture,
         screen,
@@ -953,7 +978,10 @@ fn visit_puff(
     }
     let picture = puff.picture.clone()?;
     let screen = screen_centre(puff.position, view);
-    (screen.0.x < VISIBLE_SCREEN_END && screen.0.y < VISIBLE_SCREEN_END).then_some(ExhaustIntent {
+    if screen.0.x >= VISIBLE_SCREEN_END || screen.0.y >= VISIBLE_SCREEN_END {
+        return None;
+    }
+    Some(ExhaustIntent {
         position,
         picture,
         screen,
@@ -989,12 +1017,13 @@ pub fn pictures(state: &State, phase: FlickerPhase, view: &DrawView) -> PictureI
         impact: Vec::new(),
     };
     for slot in ShotSlot::DESCENDING {
-        if let Some((intent, impact)) = picture_for(&state.slots[slot], slot, phase, view) {
-            if impact {
-                intents.impact.push(intent);
-            } else {
-                intents.flying.push(intent);
-            }
+        let Some((intent, impact)) = picture_for(&state.slots[slot], slot, phase, view) else {
+            continue;
+        };
+        if impact {
+            intents.impact.push(intent);
+        } else {
+            intents.flying.push(intent);
         }
     }
     intents
