@@ -57,9 +57,9 @@ dev = [
 required-version = ">=0.13"
 
 [tool.uv.sources]
-checks = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "checks", rev = "193fadc675481a90276f122aa65392e57edf1867" }
-standards-python = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/python", rev = "193fadc675481a90276f122aa65392e57edf1867" }
-standards-rust = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/rust", rev = "193fadc675481a90276f122aa65392e57edf1867" }
+checks = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "checks", rev = "8d037c9fd4fb83af289f5bceeeb7eb13fa7a26bb" }
+standards-python = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/python", rev = "8d037c9fd4fb83af289f5bceeeb7eb13fa7a26bb" }
+standards-rust = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/rust", rev = "8d037c9fd4fb83af289f5bceeeb7eb13fa7a26bb" }
 librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "de17e1a2a5a7e8006ec53a9eeb949e5c68ead1c1" }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" }
 
