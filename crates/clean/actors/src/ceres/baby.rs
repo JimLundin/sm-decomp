@@ -148,19 +148,27 @@ impl BabyFigure {
 
     fn after(self, random: u16) -> BabyTurn {
         match self {
-            Self::Fidget(figure) => following(figure).map_or_else(
-                || fidget_over(random),
-                |next| BabyTurn::quiet(Self::Fidget(next)),
-            ),
-            Self::Glow(figure) => following(figure).map_or(
-                BabyTurn {
-                    routine: BabyRoutine::starting(Self::Fidget(FidgetFigure::Zero)),
-                    cry: None,
-                    colours: Some(BabyColours::Rest),
-                },
-                BabyTurn::glowing,
-            ),
+            Self::Fidget(figure) => Self::after_fidget(figure, random),
+            Self::Glow(figure) => Self::after_glow(figure),
         }
+    }
+
+    fn after_fidget(figure: FidgetFigure, random: u16) -> BabyTurn {
+        let Some(next) = following(figure) else {
+            return fidget_over(random);
+        };
+        BabyTurn::quiet(Self::Fidget(next))
+    }
+
+    fn after_glow(figure: GlowFigure) -> BabyTurn {
+        let Some(next) = following(figure) else {
+            return BabyTurn {
+                routine: BabyRoutine::starting(Self::Fidget(FidgetFigure::Zero)),
+                cry: None,
+                colours: Some(BabyColours::Rest),
+            };
+        };
+        BabyTurn::glowing(next)
     }
 }
 
@@ -204,16 +212,16 @@ impl BabyRoutine {
     }
 
     fn run(self, random: u16) -> BabyTurn {
-        match self {
-            Self::New => BabyTurn::quiet(BabyFigure::Fidget(FidgetFigure::Zero)),
-            Self::Showing(shown) => shown.one_run_more().map_or_else(
-                || shown.figure().after(random),
-                |shown| BabyTurn {
-                    routine: Self::Showing(shown),
-                    cry: None,
-                    colours: None,
-                },
-            ),
+        let Self::Showing(shown) = self else {
+            return BabyTurn::quiet(BabyFigure::Fidget(FidgetFigure::Zero));
+        };
+        let Some(advanced) = shown.one_run_more() else {
+            return shown.figure().after(random);
+        };
+        BabyTurn {
+            routine: Self::Showing(advanced),
+            cry: None,
+            colours: None,
         }
     }
 }

@@ -102,7 +102,10 @@ impl Cover {
     }
 
     fn run(self, her_y: Px, floor: Px) -> Option<Self> {
-        (her_y != floor).then_some(self)
+        if her_y == floor {
+            return None;
+        }
+        Some(self)
     }
 }
 
@@ -147,9 +150,11 @@ impl PadAndCover {
 
     #[must_use]
     pub fn run(self, her_height: Fixed, rules: &Rules) -> PadAndCoverStep {
-        let her_y = her_height.pixel();
+        let mut her_y = her_height.pixel();
         let carried = self.pad.map(|pad| pad.run(her_y, rules.floor));
-        let her_y = carried.as_ref().map_or(her_y, |run| run.her_y);
+        if let Some(run) = &carried {
+            her_y = run.her_y;
+        }
         let pad_and_cover = Self {
             pad: carried.and_then(|run| run.pad),
             cover: self.cover.and_then(|cover| cover.run(her_y, rules.floor)),

@@ -19,13 +19,16 @@ impl<F: NextFigure> FigureSequence<F> {
 
     #[must_use]
     pub fn ran(self) -> Self {
-        match self {
-            Self::Timed(shown) => shown.one_run_more().map_or_else(
-                || shown.figure().next().map_or(Self::Fifth, Self::starting),
-                Self::Timed,
-            ),
-            Self::Fifth => Self::Fifth,
+        let Self::Timed(shown) = self else {
+            return Self::Fifth;
+        };
+        if let Some(shown) = shown.one_run_more() {
+            return Self::Timed(shown);
         }
+        let Some(figure) = shown.figure().next() else {
+            return Self::Fifth;
+        };
+        Self::starting(figure)
     }
 }
 
@@ -38,7 +41,10 @@ pub struct ShownFigure<F> {
 impl<F: FigureLength> ShownFigure<F> {
     #[must_use]
     pub fn new(figure: F, runs: u8) -> Option<Self> {
-        (runs != 0 && runs <= figure.length()).then_some(Self { figure, runs })
+        if runs == 0 || runs > figure.length() {
+            return None;
+        }
+        Some(Self { figure, runs })
     }
 
     pub(crate) const fn first_run(figure: F) -> Self {
