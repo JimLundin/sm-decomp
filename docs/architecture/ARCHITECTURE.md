@@ -204,8 +204,9 @@ offers its Contact cue to the same transport, carried with Movement in
 separate, and audio waveforms are not compared.
 
 **Saves.** `Production::save` captures the state after a successful advance. `SavedProduction`
-holds the selected State's bytes, plus the immutable context in memory. `Production::restore`
-checks content and rules by value equality, decodes the State and revalidates it. Each scope's
+holds the selected State's bytes, its system selection and separate SHA-256 digests for the
+admitted content and rules. Restoration checks the content digest, then the rules digest, before
+it decodes and revalidates the State. Replay reuses the digests computed at admission. Each scope's
 checkpoint is its own State's bytes, with no shared envelope and no shape check, so changing a
 State changes its stored bytes in place. The resident envelope also checks its stored origin
 and bank identities. Scopes lacking a codec return `SaveFault::Unsupported`. Checkpoints are
