@@ -385,11 +385,7 @@ impl Reader<'_> {
         mut item: impl FnMut(&mut Self) -> Result<T, CodecError>,
     ) -> Result<Vec<T>, CodecError> {
         let len = self.len(field)?;
-        let mut items = Vec::with_capacity(len.min(self.rest.len()));
-        for _ in 0..len {
-            items.push(item(self)?);
-        }
-        Ok(items)
+        (0..len).map(|_| item(self)).collect()
     }
 
     fn option<T>(
