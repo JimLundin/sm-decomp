@@ -132,28 +132,20 @@ fn unnamed_mask<K>(table: &[(u16, K)]) -> u16 {
     !table.iter().fold(0, |named, &(mask, _)| named | mask)
 }
 
+fn present_bits(mask: u16) -> impl Iterator<Item = u32> {
+    (0..u16::BITS).filter(move |&bit| mask.wrapping_shr(bit) & 1 != 0)
+}
+
 fn gather(raw: u16, mask: u16) -> u16 {
-    let mut packed = 0;
-    let mut next = 0u32;
-    for bit in 0..u16::BITS {
-        if mask.wrapping_shr(bit) & 1 != 0 {
-            packed |= (raw.wrapping_shr(bit) & 1).wrapping_shl(next);
-            next = next.wrapping_add(1);
-        }
-    }
-    packed
+    present_bits(mask).zip(0..).fold(0, |packed, (bit, next)| {
+        packed | (raw.wrapping_shr(bit) & 1).wrapping_shl(next)
+    })
 }
 
 fn scatter(packed: u16, mask: u16) -> u16 {
-    let mut raw = 0;
-    let mut next = 0u32;
-    for bit in 0..u16::BITS {
-        if mask.wrapping_shr(bit) & 1 != 0 {
-            raw |= (packed.wrapping_shr(next) & 1).wrapping_shl(bit);
-            next = next.wrapping_add(1);
-        }
-    }
-    raw
+    present_bits(mask).zip(0..).fold(0, |raw, (bit, next)| {
+        raw | (packed.wrapping_shr(next) & 1).wrapping_shl(bit)
+    })
 }
 
 fn unnamed_parts(items: u16, beams: u16) -> UnnamedParts {
@@ -209,14 +201,13 @@ fn button_word(binding: Binding) -> Result<u16, Unencodable> {
 }
 
 fn binding_words(profile: &PlayerProfile) -> Result<([u16; 4], [u16; 7]), Unencodable> {
-    let mut directions = [0; 4];
-    for (way, &binding) in &profile.directions {
-        write(
-            &mut directions,
-            direction(way).wrapping_sub(4),
-            button_word(binding)?,
-        );
-    }
+    let directions = encode_bindings(
+        profile
+            .directions
+            .iter()
+            .map(|(way, &key)| (direction(way), key)),
+        4,
+    )?;
     Ok((directions, control_words(&profile.controls)?))
 }
 
@@ -271,32 +262,41 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
             Some(&value) => Stored::Known(value),
             None => Stored::Unrecognized(OpaqueValue::Word(weapon_word)),
         },
-        play_time: PlayTime {
-            frames: PlayFrames::new(u8::try_from(read(raw, 28)).unwrap_or(u8::MAX))
-                .unwrap_or(PlayFrames::ZERO),
-            seconds: PlaySeconds::new(u8::try_from(read(raw, 29)).unwrap_or(u8::MAX))
-                .unwrap_or(PlaySeconds::ZERO),
-            minutes: PlayMinutes::new(u8::try_from(read(raw, 30)).unwrap_or(u8::MAX))
-                .unwrap_or(PlayMinutes::ZERO),
-            hours: PlayHours::new(u8::try_from(read(raw, 31)).unwrap_or(u8::MAX))
-                .unwrap_or(PlayHours::ZERO),
-        },
+        play_time: play_time(raw),
         placement_disabled: read(raw, 34),
         startup_word: read(raw, 35),
         retained: RetainedWords(raw.to_vec()),
     }
 }
 
+fn play_time(raw: &[u16]) -> PlayTime {
+    let byte = |index| u8::try_from(read(raw, index)).unwrap_or(u8::MAX);
+    PlayTime {
+        frames: PlayFrames::new(byte(28)).unwrap_or(PlayFrames::ZERO),
+        seconds: PlaySeconds::new(byte(29)).unwrap_or(PlaySeconds::ZERO),
+        minutes: PlayMinutes::new(byte(30)).unwrap_or(PlayMinutes::ZERO),
+        hours: PlayHours::new(byte(31)).unwrap_or(PlayHours::ZERO),
+    }
+}
+
 pub fn control_words(
     controls: &types::save_files::ControlBindings,
 ) -> Result<[u16; 7], Unencodable> {
-    let mut values = [0; 7];
-    for (control, &button) in controls {
-        write(
-            &mut values,
-            binding(control).wrapping_sub(8),
-            button_word(button)?,
-        );
+    encode_bindings(
+        controls
+            .iter()
+            .map(|(control, &key)| (binding(control), key)),
+        8,
+    )
+}
+
+fn encode_bindings<const N: usize>(
+    bindings: impl IntoIterator<Item = (usize, Binding)>,
+    base: usize,
+) -> Result<[u16; N], Unencodable> {
+    let mut values = [0; N];
+    for (index, key) in bindings {
+        write(&mut values, index.wrapping_sub(base), button_word(key)?);
     }
     Ok(values)
 }
@@ -352,9 +352,8 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
         .unwrap_or_default(),
     };
     write(raw, 24, weapon);
-    let previous = decode_profile(raw);
     let clock = profile.play_time;
-    let old = previous.play_time;
+    let old = play_time(raw);
     for (index, value, prev) in [
         (28, clock.frames.get(), old.frames.get()),
         (29, clock.seconds.get(), old.seconds.get()),
@@ -458,14 +457,12 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
         write(raw, 216_usize.wrapping_add(slot), station);
         write(raw, 217_usize.wrapping_add(slot), elevator);
     }
-    if let Some(bytes) = raw.get_mut(16..80) {
-        write_content(bytes, &progress.changed_locations);
-    }
-    if let Some(bytes) = raw.get_mut(80..144) {
-        write_content(bytes, &progress.items);
-    }
-    if let Some(bytes) = raw.get_mut(144..208) {
-        write_content(bytes, &progress.doors);
+    for (span, flags) in [
+        (16..80, &progress.changed_locations),
+        (80..144, &progress.items),
+        (144..208, &progress.doors),
+    ] {
+        write_content(raw.get_mut(span).unwrap_or_default(), flags);
     }
 }
 

@@ -235,12 +235,9 @@ struct VramDma<'a> {
 }
 
 pub fn commit_exposures(video: &mut Video) {
-    let Some(channel) = video.dma.get_mut(VRAM_CHANNEL) else {
-        return;
-    };
     let mut vram = VramDma {
         words: &mut video.memory.vram,
-        channel,
+        channel: &mut video.dma[VRAM_CHANNEL],
     };
     let level = &mut video.batch.level;
     let layers = [0, BG2_BUFFER_OFFSET];

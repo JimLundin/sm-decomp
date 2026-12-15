@@ -111,72 +111,54 @@ pub(super) fn validate(
             return Err(AdmissionFault::MissingSystemContent(system));
         }
     }
+    let connected = selection[System::Movement] && world.playing.is_some();
     if let Some(movement) = content.movement.as_deref()
         && let Some(samus) = world.movement
         && selection[System::Movement]
     {
         movement.validate()?;
-        if world.playing.is_some() {
-            validate_connected(world, content, selection)?;
-        } else if movement.pose(samus.pose).is_none() {
+        if !connected && movement.pose(samus.pose).is_none() {
             return Err(AdmissionFault::MissingPose(samus.pose));
         }
     }
-    if selection[System::Hud] && (!selection[System::Movement] || world.playing.is_none()) {
+    if (connected && !selection[System::Appearance]) || (selection[System::Hud] && !connected) {
         return Err(AdmissionFault::Connected(connected::Fault::Family));
+    }
+    if connected {
+        connected::validate(world, content).map_err(AdmissionFault::Connected)?;
     }
     Ok(())
 }
 
-fn validate_connected(
-    world: &World,
-    content: &Content,
-    selection: Selection,
-) -> Result<(), AdmissionFault> {
-    if !selection[System::Appearance] {
-        return Err(AdmissionFault::Connected(connected::Fault::Family));
-    }
-    connected::validate(world, content).map_err(AdmissionFault::Connected)
+pub(super) struct FrameWork<'a> {
+    pub(super) content: &'a Content,
+    pub(super) rules: &'a Rules,
+    pub(super) borrowed: Borrowed<'a>,
 }
 
-pub(super) fn advance(
-    world: &mut World,
-    selection: Selection,
-    content: &Content,
-    rules: &Rules,
-    input: FrameInput<'_>,
-) -> Result<Bus, ProductionFault> {
-    if selection[System::Movement] && world.playing.is_some() {
-        let frame = input
-            .borrowed
-            .connected
-            .ok_or(ProductionFault::Unsupported(
+impl FrameWork<'_> {
+    pub(super) fn advance(
+        &self,
+        world: &mut World,
+        selection: Selection,
+    ) -> Result<Bus, ProductionFault> {
+        if selection[System::Movement] && world.playing.is_some() {
+            let frame = self.borrowed.connected.ok_or(ProductionFault::Unsupported(
                 Unsupported::MissingSystemInput(System::Movement),
             ))?;
-        connected::frame(world, selection, content, rules, frame)
-            .map_err(ProductionFault::Connected)
-    } else {
+            return connected::frame(world, selection, self.content, self.rules, frame)
+                .map_err(ProductionFault::Connected);
+        }
         let mut bus = Bus::default();
-        let work = FrameWork {
-            content,
-            rules,
-            borrowed: input.borrowed,
-        };
         for system in ROOM_ORDER
             .iter()
             .copied()
             .filter(|system| selection[*system])
         {
-            step(system, world, &work, &mut bus)?;
+            step(system, world, self, &mut bus)?;
         }
         Ok(bus)
     }
-}
-
-struct FrameWork<'a> {
-    content: &'a Content,
-    rules: &'a Rules,
-    borrowed: Borrowed<'a>,
 }
 
 fn step(
@@ -185,25 +167,20 @@ fn step(
     work: &FrameWork<'_>,
     bus: &mut Bus,
 ) -> Result<(), ProductionFault> {
-    let FrameWork {
-        content,
-        rules,
-        borrowed,
-    } = work;
     let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
     match system {
         System::Movement => {
             let (Some(state), Some(content)) =
-                (world.movement.as_mut(), content.movement.as_deref())
+                (world.movement.as_mut(), work.content.movement.as_deref())
             else {
                 return Err(ProductionFault::WrongScope);
             };
-            let frame = borrowed.movement.ok_or(missing)?;
+            let frame = work.borrowed.movement.ok_or(missing)?;
             bus.movement = Some(
                 movement::advance_scoped(
                     state,
                     content,
-                    &rules.movement,
+                    &work.rules.movement,
                     &frame.inputs,
                     &frame.world.room(),
                 )?
@@ -212,14 +189,15 @@ fn step(
         }
         System::Hud => return Err(ProductionFault::WrongScope),
         System::Appearance => {
-            let (Some(state), Some(content)) =
-                (world.appearance.as_mut(), content.appearance.as_deref())
-            else {
+            let (Some(state), Some(content)) = (
+                world.appearance.as_mut(),
+                work.content.appearance.as_deref(),
+            ) else {
                 return Err(ProductionFault::WrongScope);
             };
-            let frame = borrowed.appearance.ok_or(missing)?;
+            let frame = work.borrowed.appearance.ok_or(missing)?;
             bus.appearance = Some(
-                animation::play(state, content, &rules.appearance, frame)
+                animation::play(state, content, &work.rules.appearance, frame)
                     .map_err(ProductionFault::Appearance)?,
             );
         }
@@ -227,8 +205,8 @@ fn step(
             let Some(state) = world.camera.as_mut() else {
                 return Err(ProductionFault::WrongScope);
             };
-            let frame = borrowed.camera.ok_or(missing)?;
-            *state = state.step(&rules.camera, frame);
+            let frame = work.borrowed.camera.ok_or(missing)?;
+            *state = state.step(&work.rules.camera, frame);
         }
     }
     Ok(())
