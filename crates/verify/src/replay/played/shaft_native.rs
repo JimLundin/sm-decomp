@@ -112,14 +112,14 @@ fn reach(before: &FrameRecord, after: &FrameRecord) -> Result<Option<[u16; 3]>, 
 
 pub(super) fn fetch_retires(
     station: &game::production::played::station::State,
-    doors: rooms::doors::Doors,
+    doors: &rooms::doors::Doors,
 ) -> bool {
     use rooms::doors::{Doors, Passage, Phase, WorkFrames};
     station.escape_shaft.is_some()
         && matches!(
             doors,
             Doors::Passing(Passage { phase: Phase::Landing(frame), .. })
-                if frame == WorkFrames::LOWEST
+                if *frame == WorkFrames::LOWEST
         )
 }
 
@@ -133,7 +133,7 @@ pub(super) fn partial_palette(frame: &Frame<'_>, fade_steps: u8) -> bool {
     matches!(
         frame.doors_before,
         Doors::Passing(Passage { phase: Phase::Brightening(FadeTime(step)), .. })
-            if (1..=u16::from(fade_steps).saturating_add(1)).contains(&step)
+            if (1..=u16::from(fade_steps).saturating_add(1)).contains(step)
     )
 }
 

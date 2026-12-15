@@ -88,7 +88,7 @@ impl EscapeShaft {
     ) -> Result<OverlayTurn, Fault> {
         let inputs = shaft::light_inputs(
             state.frame.finished_frames,
-            state.passage.doors,
+            &state.passage.doors,
             state.station.stage,
         )
         .map_err(Fault::Lights)?;
@@ -179,7 +179,7 @@ impl super::State {
         }
         let lights = shaft::lights(
             self.frame.finished_frames,
-            self.passage.doors,
+            &self.passage.doors,
             self.station.stage,
             &rules.ceres,
         )

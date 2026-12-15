@@ -138,7 +138,7 @@ fn check_reversed_contacts(
         ..*input
     };
     let output = rooms::doors::Doors::Play.step(scene.clone(), &input, rules);
-    let rooms::doors::Doors::Passing(passage) = output.doors else {
+    let rooms::doors::Doors::Passing(passage) = output.doors() else {
         panic!("reversed reaches must still start a passage");
     };
     assert_eq!(passage.door.doorway, types::DoorwayId(73));
@@ -311,10 +311,10 @@ impl DoorCase {
         let start = rooms::doors::Doors::Play.step(scene.clone(), &inputs, &rules);
         let Some(id) = expected.doorway else {
             assert_eq!(expected.passage, Some(false));
-            assert_eq!(start.doors, rooms::doors::Doors::Play);
+            assert_eq!(start.doors(), &rooms::doors::Doors::Play);
             return vec![start];
         };
-        let rooms::doors::Doors::Passing(going) = start.doors else {
+        let rooms::doors::Doors::Passing(going) = start.doors() else {
             panic!("no passage")
         };
         assert_eq!(going.door.doorway, types::DoorwayId(id));
@@ -327,7 +327,7 @@ impl DoorCase {
         self.follow(
             rooms,
             expected,
-            &start,
+            start,
             &rooms::doors::Inputs {
                 doorway: Some(arrival),
                 ..inputs
@@ -340,23 +340,22 @@ impl DoorCase {
         &self,
         rooms: &Rooms,
         expected: &Transition,
-        start: &rooms::doors::Exports,
+        start: rooms::doors::Exports,
         inputs: &rooms::doors::Inputs<'_>,
         rules: &rooms::doors::Rules,
     ) -> Vec<rooms::doors::Exports> {
-        let mut cuts = vec![start.clone()];
-        let mut cut = start.clone();
+        let mut cuts = vec![start];
         let mut built = None;
         for _ in 0..1024 {
+            let cut = cuts.last().unwrap();
             let placing = matches!(
-                cut.doors,
+                cut.doors(),
                 rooms::doors::Doors::Passing(rooms::doors::Passage {
                     phase: rooms::doors::Phase::Arriving { placed: false, .. },
                     ..
                 })
             );
-            cut = cut.doors.step(cut.scene.clone(), inputs, rules);
-            cuts.push(cut.clone());
+            let cut = cut.doors().clone().step(cut.scene.clone(), inputs, rules);
             if let Some(id) = cut.report.load {
                 built = Some(super::load_through(rooms, id).unwrap().id);
             }
@@ -372,7 +371,7 @@ impl DoorCase {
                         y: spawn.y.pixel()
                     }
                 );
-                let next = cut.doors.step(cut.scene.clone(), inputs, rules);
+                let next = cut.doors().clone().step(cut.scene.clone(), inputs, rules);
                 let (a, b) = (cut.scene.her, next.scene.her);
                 match expected.travel.unwrap() {
                     Heading::Left => assert!(b.x < a.x),
@@ -380,9 +379,10 @@ impl DoorCase {
                     Heading::Right => assert!(b.x > a.x),
                     Heading::Down => assert!(b.y > a.y),
                 }
-                cuts.push(next);
+                cuts.extend([cut, next]);
                 return cuts;
             }
+            cuts.push(cut);
         }
         panic!("passage did not place Samus");
     }

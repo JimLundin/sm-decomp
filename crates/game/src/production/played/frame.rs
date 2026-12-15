@@ -24,12 +24,11 @@ impl State {
     }
 
     pub(super) fn drawn(self, passing: &Passing) -> shared_random::RandomSequence {
-        let random = passing.random.unwrap_or(self.random);
+        let mut random = passing.random.unwrap_or(self.random);
         if passing.work_begun {
-            draw(random)
-        } else {
-            random
+            shared_random::work_start_draw(&mut random);
         }
+        random
     }
 
     pub(super) const fn after(

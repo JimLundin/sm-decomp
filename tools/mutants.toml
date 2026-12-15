@@ -387,7 +387,7 @@ case = "played chain-any-0003-DFD7 0 257"
 name = "played-contents-fetch-lag-read"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
-before = "work_done: platform.ready || fetching_contents(doors),"
+before = "work_done: contents.ready,"
 after = "work_done: platform.ready,"
 case = "played chain-any-0003-DFD7 0 300"
 
@@ -514,8 +514,8 @@ name = "played-beacon-ignores-the-fade"
 rule = "boss-ceres-ridley/BeaconCycles"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
-before = "self.passage.doors,"
-after = "rooms::doors::Doors::Play,"
+before = "&self.passage.doors,"
+after = "&rooms::doors::Doors::Play,"
 case = "played chain-any-0001-DF45 0 300"
 
 [[fault]]
@@ -624,6 +624,15 @@ file = "crates/game/src/production/played/frame.rs"
 before = "if passing.work_begun {"
 after = "if false {"
 case = "played chain-any-0006-E0B5 0 300"
+
+[[fault]]
+name = "passage-population-music-dropped"
+rule = "world-doors/ArrivingMusic"
+responsibility = "doors"
+file = "crates/game/src/production/played/passage.rs"
+before = "load.loaded(taken.completion.take())"
+after = "load.loaded(taken.completion.take().map(|mut completion| { completion.placement_music.clear(); completion }))"
+case = "doors/placement-music"
 
 [[fault]]
 name = "played-music-always-ready"

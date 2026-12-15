@@ -38,7 +38,7 @@ entry, slot order being the population's), and the HUD map place, at the load's 
 of the original's contents work on. The colours the loading writes straight to the palette while the
 screen is dark (the beam's) are compared with the palette, not masked.
 The room's music is a version content comparison. The scoped publication witness for
-world-doors compares its requests separately when the producer is integrated. Older
+world-doors compares its ordered requests separately. Older
 plays borrow the music readiness and compare no requests. The
 families' draws (#1451): the integrator compares `$05E5` and each vent's wait `$0FAE` at the first
 record after `$E4A9` runs (`$099C` = `$E659`) on `chain-any-0008-E021`, `chain-any-0009-DFD7` and
@@ -250,8 +250,8 @@ and oracle decoding, with model-facing set and track names shared across both pa
 The version's metadata controls the request. Actual playback and start music have
 their own owners.
 
-Use the room's decoded fields as an import comparison. The planned witness uses the
-passage's requests as separate replay outputs. For `chain-any-0005-E06B`, compare the
+Use the room's decoded fields as an import comparison. The placement witness uses the
+passage's requests as separate replay outputs. For `chain-any-0005-E06B`, it compares the
 request order at cuts 179, 184 and 279, using the sites in
 [world-doors' decode](world-doors.decode.md).
 The cached controls are outside the admitted Ceres production rooms. At cut 336 of

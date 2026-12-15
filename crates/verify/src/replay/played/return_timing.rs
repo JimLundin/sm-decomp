@@ -13,10 +13,23 @@ pub(super) struct CutTiming {
     pub(super) publishes: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct ContentsWork {
     pub(super) progress: ContentsProgress,
     pub(super) ready: bool,
+}
+
+impl CutTiming {
+    pub(super) fn contents_work(
+        &self,
+        fetching: bool,
+        native: Option<ContentsWork>,
+    ) -> ContentsWork {
+        native.unwrap_or(ContentsWork {
+            progress: ContentsProgress::BeforeSet,
+            ready: self.ready || fetching,
+        })
+    }
 }
 
 pub(super) const CONTENTS_ROW: &str = "chain-any-0005-E06B";
@@ -43,7 +56,7 @@ impl ReturnTiming {
     pub(super) fn cut(
         &mut self,
         door: Option<DoorwayId>,
-        doors: Doors,
+        doors: &Doors,
         record: &FrameRecord,
     ) -> CutTiming {
         let publishes = super::finished(record);
@@ -59,7 +72,7 @@ impl ReturnTiming {
     pub(super) fn ready(
         &mut self,
         door: Option<DoorwayId>,
-        doors: Doors,
+        doors: &Doors,
         published: bool,
         interrupted_pc: Option<u32>,
     ) -> bool {

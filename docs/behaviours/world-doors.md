@@ -118,7 +118,8 @@ can build a passage in any phase this spec allows and read it back: a vector's `
 it and its `after` reads it.
 
 The passage also keeps the furthest contents opportunity reached. It starts before the
-room set and saves that progress with the passage.
+room set and keeps that progress in the live passage checkpoint. Named-field passage data
+with the progress omitted also starts before the room set.
 
 ### 1.3 What it reads (Inputs)
 

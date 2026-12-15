@@ -172,7 +172,10 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
         blocks: Pair { x: 0, y: 0 },
     };
     let turn = rooms::loader::LoadTurn {
-        load: rooms::loader::RoomLoad::Passage(through),
+        load: rooms::loader::RoomLoad::Passage {
+            doorway: through,
+            work_starts: rooms::doors::Phase::POPULATION_WORK_STARTS,
+        },
         content: &loader,
         owner_sets: &owner_sets,
         run: &progress,

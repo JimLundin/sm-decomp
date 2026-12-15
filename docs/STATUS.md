@@ -216,7 +216,12 @@ Lag is borrowed until the platform's costs are modelled (MODEL decision 35); `BO
 it. The runner reads one fact per cut from the record: whether the NMI found the frame's work
 finished. A lag NMI finds it part-done, so the game commits no new picture (the screen keeps the
 previous snapshot) and the work runs on into the next frame. In a passage this is the doors'
-"work done" input: the phase holds, and only the placing and the slide move. The original's
+"work done" input: the phase holds, and the placing and the slide can move. The Ridley room
+entry also borrows contents progress and readiness from its interrupted work sites. On that
+row the room set and population placement opportunities precede readiness. The passage saves
+its progress so restoring between the opportunities preserves the pending placement.
+`doors/placement-music` compares ordered requests from cuts 179 through 279 and restores after the
+room-set offer. Other rows still use the completion-only contents input. The original's
 contents work waits on its own uploads, so every NMI through it is a lag NMI, and none says when
 its colours were set; the engine's one load sets them on the load's frame, and the run leaves
 them uncompared until that work has laid them (LEGACY). The colours are
