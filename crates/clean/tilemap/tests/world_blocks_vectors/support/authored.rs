@@ -6,8 +6,8 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use tilemap::{
-    DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, RoomCells,
-    RoomContent, RoomWorld, SlopeShapes,
+    DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, PackedSlope,
+    PackedSlopes, RoomCells, RoomContent, RoomWorld, SlopeRefusal, SlopeShapes,
 };
 use types::room_cell::{
     CellKind, DoorPlace, Mark, RoomCell, RoomMarkFlag, ShapeNumber, SlopeMark, TerrainGeometry,
@@ -16,6 +16,19 @@ use types::{
     Block, Cell, DoorwayId, Fixed, GridCell, Heading, Pair, Parts, Span, SpanLength, SpanWay, Way,
     World, ZERO, fixed,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum JumpPress {
+    Pressed,
+    Absent,
+}
+
+impl From<bool> for JumpPress {
+    fn from(pressed: bool) -> Self {
+        if pressed { Self::Pressed } else { Self::Absent }
+    }
+}
 
 type At = (u16, u16);
 
@@ -155,7 +168,7 @@ struct DoorMove {
     speed_x: String,
     facing: Heading,
     pad: Vec<String>,
-    jump_pressed: bool,
+    jump_pressed: JumpPress,
 }
 
 #[derive(Deserialize)]
@@ -198,7 +211,13 @@ pub struct TransitionRow {
 
 struct Reach {
     cells: Vec<Cell>,
-    blocked: bool,
+    end: ApproachEnd,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ApproachEnd {
+    Clear,
+    Blocked,
 }
 
 fn empty(size: (u8, u16)) -> RoomCells {
@@ -314,8 +333,7 @@ impl DoorsRow {
 
     fn contacts(
         &self,
-        cells: &RoomCells,
-        content: &RoomContent,
+        live: &RoomWorld<'_, impl Fn(Cell, Way) -> Result<bool, MotionRefusal>>,
         expected: &[ContactRow],
         out: &mut Vec<String>,
     ) {
@@ -323,7 +341,7 @@ impl DoorsRow {
         for (&at, want) in self.asks.iter().zip(expected) {
             differ(
                 &format!("collision {at:?}"),
-                &live_block(cells, content, at),
+                &live_block(live.cells, live.content, at),
                 &Ok(want.block()),
                 out,
             );
@@ -338,7 +356,7 @@ impl DoorsRow {
             .collect();
         differ(
             "ordered contacts",
-            &cells.door_contacts(content, reached),
+            &live.door_contacts(reached),
             &Ok(contacts),
             out,
         );
@@ -372,7 +390,7 @@ impl DoorsRow {
         let movement = &self.movement;
         assert_eq!(movement.facing, Heading::Right);
         assert_eq!(movement.pad, ["right"]);
-        assert!(!movement.jump_pressed);
+        assert_eq!(movement.jump_pressed, JumpPress::Absent);
         match approach.action {
             DoorAction::Rolling => assert_eq!(approach.body, types::Body::SpringBall),
             DoorAction::Running => assert_eq!(approach.body, types::Body::Upright),
@@ -397,19 +415,19 @@ impl DoorsRow {
         let mut answer = live.span(span);
         let mut reach = Reach {
             cells: Vec::new(),
-            blocked: false,
+            end: ApproachEnd::Clear,
         };
         let mut offsets = 0..span.length.get();
-        while !reach.blocked
+        while reach.end == ApproachEnd::Clear
             && let Some(offset) = offsets.next()
         {
             reach.cells.push(Cell {
                 x: span.first.x(),
                 y: span.first.y().checked_add(offset).unwrap(),
             });
-            reach.blocked = match answer().expect("an approach within the authored room") {
-                Block::Air => false,
-                Block::Solid => true,
+            reach.end = match answer().expect("an approach within the authored room") {
+                Block::Air => ApproachEnd::Clear,
+                Block::Solid => ApproachEnd::Blocked,
                 other @ (Block::Answered
                 | Block::Slope(_)
                 | Block::Stepped(_)
@@ -422,11 +440,10 @@ impl DoorsRow {
     fn approaches(
         &self,
         live: &RoomWorld<'_, impl Fn(Cell, Way) -> Result<bool, MotionRefusal>>,
-        rows: &[TransitionRow],
-        expected: &[ContactRow],
+        (rows, expected): (&[TransitionRow], &[ContactRow]),
         observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
-        out: &mut Vec<String>,
-    ) {
+    ) -> Vec<String> {
+        let mut out = Vec::new();
         let answer_at = |at| {
             self.asks
                 .iter()
@@ -450,7 +467,7 @@ impl DoorsRow {
                 &format!("{} reached footprint", row.approach),
                 &footprint,
                 &row.reached,
-                out,
+                &mut out,
             );
             let blocked = row
                 .reached
@@ -460,9 +477,9 @@ impl DoorsRow {
                 .any(|answer| answer.answer().0 == "Solid");
             differ(
                 &format!("{} blocked", row.approach),
-                &reach.blocked,
+                &(reach.end == ApproachEnd::Blocked),
                 &blocked,
-                out,
+                &mut out,
             );
             let contacts = live.door_contacts(reach.cells.iter().copied()).unwrap();
             let expected_contacts: Vec<_> = reach
@@ -475,10 +492,11 @@ impl DoorsRow {
                 &format!("{} ordered contacts", row.approach),
                 &contacts,
                 &expected_contacts,
-                out,
+                &mut out,
             );
             observe(&contacts, row);
         }
+        out
     }
 
     pub(crate) fn check_contacts(
@@ -495,7 +513,7 @@ impl DoorsRow {
             sealed: None,
             expected: &self.contacts,
         };
-        self.contacts(&run.edited, &run.content, run.expected, &mut out);
+        self.contacts(&world(&run.edited, &run.content), run.expected, &mut out);
         self.check_unlisted(&run.edited, &run.content);
         for stage in &self.stage {
             run.stage(stage, &mut observe, &mut out);
@@ -552,7 +570,7 @@ impl<'r> DoorRun<'r> {
         if let Some(fresh) = &stage.fresh {
             let room = self.row.prepare();
             self.row
-                .contacts(&room, &self.content, &fresh.contacts, out);
+                .contacts(&world(&room, &self.content), &fresh.contacts, out);
             self.restored = Some(self.reopened(stage, room));
         }
         if let Some(at) = stage.unseal {
@@ -567,14 +585,12 @@ impl<'r> DoorRun<'r> {
                 .map(|room| (&room.cells, &room.content)),
         );
         for (cells, content) in live {
-            self.row.contacts(cells, content, self.expected, out);
-            self.row.approaches(
-                &world(cells, content),
-                &stage.transition,
-                self.expected,
-                observe,
-                out,
-            );
+            let live = world(cells, content);
+            self.row.contacts(&live, self.expected, out);
+            let differences =
+                self.row
+                    .approaches(&live, (&stage.transition, self.expected), observe);
+            out.extend(differences);
         }
     }
 
@@ -703,7 +719,7 @@ struct ProbeRow {
     pad: Vec<String>,
     #[serde(default)]
     pressed: Vec<String>,
-    jump_pressed: bool,
+    jump_pressed: JumpPress,
     after: ProbeCut,
 }
 
@@ -750,7 +766,7 @@ struct TerrainMove {
     pose: TerrainPose,
     next_pose: TerrainPose,
     pad: Vec<String>,
-    jump_pressed: bool,
+    jump_pressed: JumpPress,
     after: BeforeMove,
 }
 
@@ -758,14 +774,21 @@ impl TerrainRoomRow {
     fn prepare(&self) -> Result<RoomCells, MissingShape> {
         let mut cells = empty(self.size);
         let shapes = SlopeShapes(self.terrain.iter().map(TerrainRow::shape).collect());
-        for row in &self.cells {
-            let target = cells.get_mut(cell(row.at)).unwrap();
-            shapes.place(
-                target,
-                ShapeNumber(row.shape),
-                flip(&row.flip),
-                RoomMarkFlag::Clear,
-            )?;
+        let slopes = PackedSlopes(
+            self.cells
+                .iter()
+                .map(|row| PackedSlope {
+                    at: cell(row.at),
+                    shape: ShapeNumber(row.shape),
+                    flip: flip(&row.flip),
+                    flag: RoomMarkFlag::Clear,
+                })
+                .collect(),
+        );
+        match shapes.place_packed(&mut cells, &slopes) {
+            Ok(()) => (),
+            Err(SlopeRefusal::MissingShape(shape)) => return Err(shape),
+            Err(SlopeRefusal::Outside(at)) => panic!("terrain fixture outside room: {at:?}"),
         }
         Ok(cells)
     }
@@ -863,7 +886,7 @@ impl ProbeRow {
             .position
             .each_ref()
             .map(|value| fixed_value(value));
-        assert!(!self.jump_pressed);
+        assert_eq!(self.jump_pressed, JumpPress::Absent);
         assert_eq!(self.pose.body, types::Body::Upright);
         match &self.pose.action {
             TerrainAction::Turning => {
@@ -910,7 +933,7 @@ impl TerrainMove {
         assert_eq!(self.next_pose.action, TerrainAction::Landing);
         assert_eq!(self.next_pose.landed_from, Some(types::LandedFrom::Jump));
         assert_eq!(self.pad, <[String; 0]>::default());
-        assert!(!self.jump_pressed);
+        assert_eq!(self.jump_pressed, JumpPress::Absent);
         let [x, y] = self
             .before
             .position

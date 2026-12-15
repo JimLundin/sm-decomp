@@ -112,7 +112,7 @@ pub struct PackedSlope {
     pub at: Cell,
     pub shape: ShapeNumber,
     pub flip: Flip,
-    pub flag: bool,
+    pub flag: RoomMarkFlag,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,17 +120,6 @@ pub struct PackedSlope {
 pub struct PackedSlopes(pub Vec<PackedSlope>);
 
 impl SlopeShapes {
-    pub fn place(
-        &self,
-        cell: &mut RoomCell,
-        shape: ShapeNumber,
-        flip: Flip,
-        flag: RoomMarkFlag,
-    ) -> Result<(), MissingShape> {
-        stamp(cell, self.resolve(shape, flip, flag)?);
-        Ok(())
-    }
-
     pub fn place_packed(
         &self,
         cells: &mut RoomCells,
@@ -142,7 +131,7 @@ impl SlopeShapes {
             .map(|slope| {
                 cells.get(slope.at).ok_or(SlopeRefusal::Outside(slope.at))?;
                 let mark = self
-                    .resolve(slope.shape, slope.flip, slope.flag.into())
+                    .resolve(slope.shape, slope.flip, slope.flag)
                     .map_err(SlopeRefusal::MissingShape)?;
                 Ok((slope.at, mark))
             })
@@ -187,9 +176,7 @@ impl SlopeShape {
         let down = matches!(flip, Flip::Down | Flip::Both);
         let (depths, factor) = match self {
             Self::Square(quarters) => {
-                return TerrainGeometry::Quarters(
-                    mirrored(quarters, down).map(|row| mirrored(row, across)),
-                );
+                return TerrainGeometry::Quarters(orient_quarters(quarters, flip));
             }
             Self::Surface { depths, factor } => (depths, factor),
         };
@@ -209,10 +196,14 @@ impl SlopeShape {
     }
 }
 
-const fn mirrored<T: Copy>([first, second]: [T; 2], flipped: bool) -> [T; 2] {
-    if flipped {
-        [second, first]
-    } else {
-        [first, second]
+const fn orient_quarters<T: Copy>(
+    [[top_left, top_right], [bottom_left, bottom_right]]: [[T; 2]; 2],
+    flip: Flip,
+) -> [[T; 2]; 2] {
+    match flip {
+        Flip::None => [[top_left, top_right], [bottom_left, bottom_right]],
+        Flip::Across => [[top_right, top_left], [bottom_right, bottom_left]],
+        Flip::Down => [[bottom_left, bottom_right], [top_left, top_right]],
+        Flip::Both => [[bottom_right, bottom_left], [top_right, top_left]],
     }
 }

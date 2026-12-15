@@ -354,11 +354,14 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
     let shapes = SlopeShapes([(key, shape)].into());
     let mut cells = world.cells().clone();
     shapes
-        .place(
-            cells.get_mut(types::Cell { x, y }).unwrap(),
-            key,
-            types::Flip::None,
-            RoomMarkFlag::Clear,
+        .place_packed(
+            &mut cells,
+            &tilemap::PackedSlopes(vec![tilemap::PackedSlope {
+                at: types::Cell { x, y },
+                shape: key,
+                flip: types::Flip::None,
+                flag: RoomMarkFlag::Clear,
+            }]),
         )
         .unwrap();
     MovementWorld::new(cells, world.content().clone(), world.enemies().to_vec()).unwrap()

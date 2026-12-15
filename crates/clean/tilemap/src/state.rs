@@ -1,6 +1,6 @@
 use types::room_cell::{
     CellKind, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody, ReactingKind, ReactingMark,
-    ReactsTo, RoomCell,
+    ReactsTo,
 };
 use types::serde::{Deserialize, Serialize};
 use types::{MetAs, Set};
@@ -11,9 +11,9 @@ use crate::drawing::Drawing;
 use crate::frame::{Frame, Refused};
 use crate::inputs::{Meeting, Motion, Placement, Point, Request, Run};
 use crate::motion::by_kind;
-use crate::places::{Place, Places, Running, ScrollReaction, Touched};
+use crate::places::{Place, Places, Room, Running, ScrollReaction, Touched};
 use crate::report::{Answer, Report};
-use crate::rules::{HoldUntilRun, Rules};
+use crate::rules::{HoldUntilRun, ReactionContact, Rules};
 use crate::screens::{Screens, ScreensAtStart, ScreensSize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,7 +90,7 @@ impl State {
         }
         let mut report = Report::default();
         for &request in frame.requests {
-            let answer = answer_request(self, rules, content, request, frame.moving)?;
+            let answer = answer_request(self, (rules, content), request, frame.moving)?;
             let touch = matches!(
                 request,
                 Request::Meets {
@@ -103,11 +103,13 @@ impl State {
         if frame.run == Run::Runs {
             let drawing = Drawing::new(rules.limits, frame.view, frame.others.transfers_before);
             self.places.run(
-                &mut self.cells,
-                content,
+                Room {
+                    cells: &mut self.cells,
+                    content,
+                    report: &mut report,
+                    drawing,
+                },
                 &mut self.screens,
-                &mut report,
-                drawing,
                 frame.others,
             );
         }
@@ -117,8 +119,7 @@ impl State {
 
 fn answer_request(
     state: &mut State,
-    rules: &Rules,
-    content: &RoomContent,
+    (rules, content): (&Rules, &RoomContent),
     request: Request,
     moving: Set<Motion>,
 ) -> Result<Option<Answer>, Refused> {
@@ -130,14 +131,22 @@ fn answer_request(
     let outside = Refused::OutsideTheRoom(cell);
     let count = cells.count_of(cell).ok_or(outside)?;
     let by_motion = cells.met(content, count).ok_or(outside)?;
-    let RoomCell { kind, mark, look } = cells.get_mut(cell).ok_or(outside)?;
+    let tile = cells.get_mut(cell).ok_or(outside)?;
     let (CellKind::Reacting(reacting), Mark::Reacting(ReactingMark { means, inside, .. })) =
-        (*kind, &*mark)
+        (tile.kind, &tile.mark)
     else {
         return Ok(Some(Answer::by_motion(by_motion)));
     };
     let body = reacting.body;
-    let full = places.full();
+    let contact = match meeting {
+        Meeting::Touch(way) => ReactionContact::Touch {
+            way,
+            moving,
+            capacity: places.capacity(),
+        },
+        Meeting::Hit(by) => ReactionContact::Hit(by),
+        Meeting::Inside(_) => ReactionContact::Inside,
+    };
     Ok(Some(match (meeting, means) {
         (Meeting::Inside(_), _) if body == ReactingBody::Air && *inside == Inside::HoldsPlace => {
             places.hold_until_run();
@@ -149,15 +158,15 @@ fn answer_request(
         }
         (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
         (_, MarkMeaning::Reaction(name)) => {
-            let Some((name, reaction)) = content.reactions.get_key_value(name) else {
+            let Some(entry @ (_, reaction)) = content.reactions.get_key_value(name) else {
                 return Ok(Some(Answer::by_body(body)));
             };
             let row = &rules.families[reaction.family];
-            row.answer(meeting, moving, full, body, |start| {
-                let running = Running::started(name, reaction, start, cell, reacting);
+            row.response(contact, body).answer(body, |start| {
+                let running = Running::started(entry, start, cell, reacting);
                 let change = places.start_running(running, start.change);
-                change.apply(kind, look, body, reaction.whole_look);
-                Answer::by_motion(by_kind(*kind))
+                change.apply(tile, body, reaction.whole_look);
+                Answer::by_motion(by_kind(tile.kind))
             })
         }
         (_, other) => {
@@ -165,7 +174,7 @@ fn answer_request(
                 return Ok(Some(Answer::by_body(body)));
             };
             let row = &rules.marked_nothing[met_as];
-            row.answer(meeting, moving, full, body, |HoldUntilRun| {
+            row.response(contact, body).answer(body, |HoldUntilRun| {
                 places.hold_until_run();
                 Answer::Air
             })

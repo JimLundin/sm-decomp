@@ -3,12 +3,12 @@ use std::borrow::Cow;
 use enum_map::{Enum, EnumMap};
 use types::{Heading, Look, MetAs, Picture, Set, Way, by_member};
 
-use types::room_cell::{CellKind, ReactingBody};
+use types::room_cell::{CellKind, ReactingBody, RoomCell};
 
 use crate::block_program::{Family, Script};
 use crate::cells::plain;
 use crate::drawing::DrawLimits;
-use crate::inputs::{HitBy, Meeting, Motion};
+use crate::inputs::{HitBy, Motion};
 use crate::report::Answer;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,10 +53,37 @@ pub enum Bodies {
     BlockOnly,
 }
 
-enum Response<A> {
+pub(crate) enum Response<A> {
     Act(A),
     LetsHerThrough,
     Ignored,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum ReactionContact {
+    Touch {
+        way: Way,
+        moving: Set<Motion>,
+        capacity: ReactionCapacity,
+    },
+    Hit(HitBy),
+    Inside,
+}
+
+impl<A> Response<A> {
+    pub(crate) fn answer(self, body: ReactingBody, act: impl FnOnce(A) -> Answer) -> Answer {
+        match self {
+            Self::Act(done) => act(done),
+            Self::LetsHerThrough => Answer::Air,
+            Self::Ignored => Answer::by_body(body),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReactionCapacity {
+    Available,
+    Full,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -286,23 +313,15 @@ const NOTHING_AS_SHOT: Row<MetAs, HoldUntilRun> = Row {
 };
 
 impl<K, A: Copy> Row<K, A> {
-    pub(crate) fn answer(
-        &self,
-        meeting: Meeting,
-        moving: Set<Motion>,
-        places_full: bool,
-        body: ReactingBody,
-        act: impl FnOnce(A) -> Answer,
-    ) -> Answer {
-        let response = match meeting {
-            Meeting::Touch(way) => self.touch.respond(way, moving, places_full),
-            Meeting::Hit(by) => self.hit(by, body),
-            Meeting::Inside(_) => Response::Ignored,
-        };
-        match response {
-            Response::Act(done) => act(done),
-            Response::LetsHerThrough => Answer::Air,
-            Response::Ignored => Answer::by_body(body),
+    pub(crate) fn response(&self, contact: ReactionContact, body: ReactingBody) -> Response<A> {
+        match contact {
+            ReactionContact::Touch {
+                way,
+                moving,
+                capacity,
+            } => self.touch.respond(way, moving, capacity),
+            ReactionContact::Hit(by) => self.hit(by, body),
+            ReactionContact::Inside => Response::Ignored,
         }
     }
 
@@ -319,9 +338,9 @@ impl<K, A: Copy> Row<K, A> {
 }
 
 impl<A: Copy> TouchRule<A> {
-    fn respond(&self, way: Way, moving: Set<Motion>, places_full: bool) -> Response<A> {
+    fn respond(&self, way: Way, moving: Set<Motion>, capacity: ReactionCapacity) -> Response<A> {
         match self {
-            Self::Reacts { .. } if places_full => Response::LetsHerThrough,
+            Self::Reacts { .. } if capacity == ReactionCapacity::Full => Response::LetsHerThrough,
             Self::Reacts { when, act } if when.starts(way, moving) => Response::Act(*act),
             Self::ByBody | Self::Reacts { .. } => Response::Ignored,
         }
@@ -352,18 +371,17 @@ impl Bodies {
 impl Change {
     pub(crate) const fn apply(
         self,
-        kind: &mut CellKind,
-        look: &mut Look,
+        cell: &mut RoomCell,
         body: ReactingBody,
         whole_look: Option<Picture>,
     ) {
-        *kind = match self {
+        cell.kind = match self {
             Self::StopsReacting => plain(body),
             Self::BecomesAir => CellKind::Air,
             Self::LeftAsItIs => return,
         };
         if let Some(picture) = whole_look {
-            *look = Look::unflipped(picture);
+            cell.look = Look::unflipped(picture);
         }
     }
 }
