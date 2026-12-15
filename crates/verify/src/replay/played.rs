@@ -258,7 +258,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         .row(&id)
         .is_some_and(|listed| listed.start == crate::lock::Start::PowerOn)
     {
-        return power_on::play(&mut rows, &sources.rom, row, start, end);
+        return power_on::play(&mut rows, &sources.rom, row, start..=end);
     }
     let seed = rows.record(start)?;
     if super::zebes::starts(&seed).map_err(|outcome| at(start, outcome))? {

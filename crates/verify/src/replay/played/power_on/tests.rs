@@ -1,4 +1,4 @@
-use super::{Compared, Screen, upload_ended};
+use super::{Compared, Counter, CutEnd, ObservedCut, Screen, UploadTiming, upload_ended};
 use oracle_record::{ApuAccess, ApuAccessKind};
 use render::light::{Level, ScreenLight};
 use scenes::boot::{FinishedFrames, LogoHoldFrames, PowerOnStage, PowerOnState};
@@ -15,7 +15,8 @@ fn first_requested_nmi_programs_oam_dma() {
     run.compare_carried_hardware(&previous, 0).unwrap();
     for cut in 1..=18 {
         let current = rows.record(cut).unwrap();
-        run.step(&began, &previous, &current, cut).unwrap();
+        run.step(&began, ObservedCut::new(&previous, &current, cut))
+            .unwrap();
         previous = current;
     }
 }
@@ -40,17 +41,15 @@ fn shaft_carries_completed_hdma_until_the_vblank_reload() {
     let mut video = Video::default();
     video.finish_shaft_hdma(&programs);
     for cut in 13_031..=13_313 {
-        if cut == 13_312 {
-            for (index, program) in channels.into_iter().zip(programs) {
-                assert!(
-                    video
-                        .dma
-                        .get_mut(index)
-                        .unwrap()
-                        .restart_indirect_hdma(program.opening),
-                    "opening HDMA descriptor {index}",
-                );
-            }
+        for (index, program) in channels.into_iter().zip(programs).filter(|_| cut == 13_312) {
+            assert!(
+                video
+                    .dma
+                    .get_mut(index)
+                    .unwrap()
+                    .restart_indirect_hdma(program.opening),
+                "opening HDMA descriptor {index}",
+            );
         }
         let current = rows.record(cut).unwrap();
         for index in channels {
@@ -86,9 +85,12 @@ fn power_on_resumes_after_opening_and_battle_setup() {
             assert!(super::super::finished(&frame));
             assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
         }
-        uninterrupted.step(&began, &previous, &frame, cut).unwrap();
+        uninterrupted
+            .step(&began, ObservedCut::new(&previous, &frame, cut))
+            .unwrap();
         for fork in &mut resumed {
-            fork.step(&began, &previous, &frame, cut).unwrap();
+            fork.step(&began, ObservedCut::new(&previous, &frame, cut))
+                .unwrap();
             assert_eq!(fork.state, uninterrupted.state, "front end at {cut}");
             assert_eq!(
                 fork.cartridge, uninterrupted.cartridge,
@@ -131,7 +133,8 @@ fn discovery_seed(
         .video_frame;
     for cut in 1..=u64::from(first_turn.checked_sub(previous.video_frame).unwrap()) {
         let current = power_row.record(cut).unwrap();
-        run.step(&began, &previous, &current, cut).unwrap();
+        run.step(&began, ObservedCut::new(&previous, &current, cut))
+            .unwrap();
         if super::super::finished(&current) {
             began = current.clone();
         }
@@ -163,17 +166,21 @@ fn discovery_seed(
 }
 
 fn checked_discovery_room<'a>(
-    cut: u64,
+    observed: ObservedCut<'_>,
     first: u64,
     state: &'a super::front_end::State,
     scenes: &mut super::Scenes,
-    previous: &oracle_record::FrameRecord,
-    current: &oracle_record::FrameRecord,
 ) -> &'a super::front_end::DiscoveryRoom {
     use crate::replay::intro_rooms;
     use game::production::played::intro_rooms as rooms;
     use scenes::discovery::state::DiscoveryOrder;
 
+    let ObservedCut {
+        previous,
+        record: current,
+        cut,
+        ..
+    } = observed;
     let super::front_end::State::Screens(screens) = state else {
         panic!("discovery front end at {cut}");
     };
@@ -183,7 +190,7 @@ fn checked_discovery_room<'a>(
     let (expected, actual) = scenes.compared(current, &intro.scene).unwrap();
     super::differs(&expected, &actual, cut).unwrap();
     let was_shown = intro_rooms::fight_shown(&previous.wram).unwrap();
-    let finished = super::super::finished(current);
+    let finished = observed.finished();
     let discovery = intro.actors.discovery.as_ref().unwrap();
     let room = intro.actors.rooms.as_ref().unwrap();
     check_discovery_proposal(&room.actor.samus.movement, current, cut);
@@ -227,7 +234,10 @@ fn discovery_actors(state: &mut super::front_end::State) -> &mut super::front_en
 fn check_constructed_release(
     run: &super::Run,
     cut: u64,
-    advance: impl FnOnce(&mut super::front_end::State, &mut super::Cartridge),
+    advance: impl FnOnce(
+        &mut super::front_end::State,
+        &mut super::Cartridge,
+    ) -> Vec<super::front_end::Sound>,
 ) {
     use game::production::played::intro_rooms::DemoPad;
     use hud::Selection;
@@ -247,7 +257,7 @@ fn check_constructed_release(
     let poses = actor.turns.poses;
     let stock = actors.entry.supplies.ammunition;
 
-    advance(&mut state, &mut cartridge);
+    let _ = advance(&mut state, &mut cartridge);
 
     let actors = discovery_actors(&mut state);
     let actor = &actors.rooms.as_ref().unwrap().actor;
@@ -300,7 +310,7 @@ fn check_discovery_proposal(
 }
 
 fn discovery_frame<'a>(
-    finished: bool,
+    ending: CutEnd,
     controller: super::Controller,
     content: &'a super::Content,
     answers: &'a super::Borrowed,
@@ -308,10 +318,9 @@ fn discovery_frame<'a>(
     let pressed = super::screens::pressed(controller);
     super::CartridgeFrame {
         end: super::FrameInput {
-            work: if finished {
-                scenes::menu::FrameEnd::OneFinished(pressed)
-            } else {
-                scenes::menu::FrameEnd::NoneFinished
+            work: match ending {
+                CutEnd::Finished => scenes::menu::FrameEnd::OneFinished(pressed),
+                CutEnd::Unfinished => scenes::menu::FrameEnd::NoneFinished,
             },
             upload: super::DriverUpload::Continuing,
         },
@@ -354,20 +363,21 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let mut releases = 0;
     for cut in cuts.clone() {
         let current = rows.record(cut).unwrap();
-        let finished = super::super::finished(&current);
+        let observed = ObservedCut::new(&previous, &current, cut);
+        let finished = observed.finished();
         let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
-        let frame = discovery_frame(finished, controller, &run.content, &answers);
-        let advance = |state: &mut super::front_end::State, cartridge: &mut super::Cartridge| {
-            state
+        let frame = discovery_frame(observed.ending, controller, &run.content, &answers);
+        let advance =
+            |state: &mut super::front_end::State, cartridge: &mut super::Cartridge| match state
                 .step_with_cartridge(cartridge, &run.format, &frame)
-                .unwrap_or_else(|fault| panic!("discovery production cut {cut}: {fault:?}"))
-        };
+            {
+                Ok(sound) => sound,
+                Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
+            };
         let releases_control =
             crate::replay::playback::discovery_released(&previous.wram, &current.wram).unwrap();
         if releases_control {
-            check_constructed_release(&run, cut, |state, cartridge| {
-                advance(state, cartridge);
-            });
+            check_constructed_release(&run, cut, advance);
             releases += 1;
         }
         let sound = advance(&mut run.state, &mut run.cartridge);
@@ -376,16 +386,12 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             assert!(*state == run.state, "front end at {cut}");
             assert!(*cartridge == run.cartridge, "cartridge at {cut}");
         }
-        let discovery = checked_discovery_room(
-            cut,
-            *cuts.start(),
-            &run.state,
-            &mut scenes,
-            &previous,
-            &current,
-        );
-        let publication =
-            (finished || cut == *cuts.start()).then(|| discovery.publication.as_ref().unwrap());
+        let discovery = checked_discovery_room(observed, *cuts.start(), &run.state, &mut scenes);
+        let publication = if finished || cut == *cuts.start() {
+            Some(discovery.publication.as_ref().unwrap())
+        } else {
+            None
+        };
         witness
             .check(
                 discovery::NativeCut {
@@ -463,21 +469,40 @@ fn state(stage: PowerOnStage) -> PowerOnState {
 #[test]
 fn the_count_is_compared_from_the_third_cut_after_the_upload_ends() {
     let settling = state(PowerOnStage::Settling);
-    let counted = |cut| Compared::at(settling, settling, false, Some(253), cut).finished_frames;
+    let counted = |cut| {
+        let timing = UploadTiming::at(CutEnd::Unfinished, Some(253), cut);
+        Compared::at(settling, settling, timing)
+            .counters
+            .contains(&Some(Counter::FinishedFrames))
+    };
     assert_eq!(
         [253, 254, 255, 256].map(counted),
         [false, false, false, true]
     );
     let loading = state(PowerOnStage::SoundLoading);
-    assert!(Compared::at(loading, loading, false, None, 200).finished_frames);
+    let unfinished = UploadTiming::at(CutEnd::Unfinished, None, 200);
+    assert!(
+        Compared::at(loading, loading, unfinished)
+            .counters
+            .contains(&Some(Counter::FinishedFrames))
+    );
     let quiet = state(PowerOnStage::BeforeLogo);
-    let compared = Compared::at(quiet, quiet, false, None, 3);
+    let compared = Compared::at(quiet, quiet, unfinished);
     assert_eq!(
-        (compared.screen, compared.finished_frames, compared.hold),
-        (Screen::Blank, false, false)
+        (compared.screen, compared.counters),
+        (Screen::Blank, [None, None])
     );
     let held = state(PowerOnStage::Held(LogoHoldFrames(5)));
-    assert!(Compared::at(held, held, true, None, 40).hold);
+    let finished = UploadTiming::at(CutEnd::Finished, None, 40);
+    assert!(
+        Compared::at(held, held, finished)
+            .counters
+            .contains(&Some(Counter::Hold))
+    );
     let full = state(PowerOnStage::Brightening);
-    assert!(!Compared::at(full, held, true, None, 32).hold);
+    assert!(
+        !Compared::at(full, held, finished)
+            .counters
+            .contains(&Some(Counter::Hold))
+    );
 }
