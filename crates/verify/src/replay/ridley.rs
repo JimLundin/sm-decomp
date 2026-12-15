@@ -328,7 +328,7 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
                 _ => return Err(bad()),
             };
             Ok(TailSegment {
-                swinging: get(0)?.cast_signed() < 0,
+                swing: (get(0)?.cast_signed() < 0).into(),
                 lag,
                 way: if get(4)?.cast_signed() < 0 {
                     SwingWay::Ahead
@@ -336,7 +336,7 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
                     SwingWay::Back
                 },
                 length: TailLength::new(length).ok_or_else(bad)?,
-                stretching,
+                stretch: stretching.into(),
                 angle: TailAngle(get(10)?),
                 place: Pair {
                     x: Wrapping(get(12)?),
@@ -713,11 +713,11 @@ fn observe_flight_tail(fields: &mut Vec<Observation>, tail: &FlightTail) {
         };
         fields.extend(
             [
-                ("swinging", i64::from(segment.swinging)),
+                ("swinging", i64::from(bool::from(segment.swing))),
                 ("lag", lag),
                 ("ahead", i64::from(segment.way == SwingWay::Ahead)),
                 ("length", i64::from(segment.length.subpixels())),
-                ("stretching", i64::from(segment.stretching)),
+                ("stretching", i64::from(bool::from(segment.stretch))),
                 ("angle", i64::from(segment.angle.0)),
                 ("offset.x", i64::from(segment.offset.x)),
                 ("offset.y", i64::from(segment.offset.y)),
