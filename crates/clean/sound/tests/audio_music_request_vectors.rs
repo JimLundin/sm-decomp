@@ -127,7 +127,11 @@ fn state(row: &StateRow) -> MusicRequestState {
                 MusicCountdown::Left(MusicPassesLeft::new(*left).expect("a countdown in range"))
             }
         },
-        set: (row.set != "none").then(|| MusicSet::new(Cow::Owned(row.set.clone()))),
+        set: if row.set == "none" {
+            None
+        } else {
+            Some(MusicSet::new(Cow::Owned(row.set.clone())))
+        },
         track: if row.track == "silence" {
             MusicHeard::Silence
         } else {
@@ -179,6 +183,19 @@ fn run(vector: &Vector) -> Run {
         after: MusicRequestState::POWER_ON,
     };
     for pass in 0..vector.passes.unwrap_or(1) {
+        let asked: Vec<(MusicRequest, DemoPlayback)> = vector
+            .asks
+            .iter()
+            .filter(|ask| ask.pass == pass)
+            .flat_map(|ask| {
+                let demo = if ask.demo {
+                    DemoPlayback::Active
+                } else {
+                    DemoPlayback::Inactive
+                };
+                ask.requests.iter().map(move |row| (request(row), demo))
+            })
+            .collect();
         let mut waits = false;
         let report = music.pass(
             MusicPass {
@@ -186,15 +203,8 @@ fn run(vector: &Vector) -> Run {
                 effect_step: !vector.no_effect_step.contains(&pass),
             },
             |work| {
-                for ask in vector.asks.iter().filter(|ask| ask.pass == pass) {
-                    let demo = if ask.demo {
-                        DemoPlayback::Active
-                    } else {
-                        DemoPlayback::Inactive
-                    };
-                    for row in &ask.requests {
-                        work.ask(request(row), demo);
-                    }
+                for (asked_request, demo) in asked {
+                    work.ask(asked_request, demo);
                 }
                 waits = work.reply().waiting;
             },
