@@ -95,19 +95,19 @@ pub(super) fn admit(
         carried.enemy_staging,
     )
     .map_err(|_| bad())?;
-    let inputs = carried.appearance.inputs(
-        carried.health.energy.whole,
-        progress.inventory.items_switched_on,
-        types::Set::default(),
-        game::production::world::MovementWorld::new(
+    let inputs = carried.appearance.inputs(connected::HeldTurn {
+        energy: carried.health.energy.whole,
+        items: progress.inventory.items_switched_on,
+        activities: types::Set::default(),
+        geometry: game::production::world::MovementWorld::new(
             state.passage.room.blocks.cells.clone(),
             state.passage.room.content.clone(),
             state.passage.room.enemies.clone(),
         )
         .map_err(|_| bad())?,
-        crate::replay::connected::camera_input(&admitting.wram)?,
-        carried.camera_frame,
-    );
+        camera: crate::replay::connected::camera_input(&admitting.wram)?,
+        camera_frame: carried.camera_frame,
+    });
     state.play_time = carried.play_time;
     Ok((
         seed::Room {
