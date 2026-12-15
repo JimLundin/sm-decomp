@@ -31,9 +31,9 @@ fn an_admitted_item_names_its_issues() {
 #[test]
 fn an_item_without_an_issue_is_refused() {
     let refused = listed("[[admitted]]\nkind = \"seed-held\"\nitem = \"lag\"\nissues = []\n");
-    assert!(refused.is_err_and(|why| why.contains("names no issue")));
+    assert!(matches!(refused, Err(why) if why.contains("names no issue")));
     let twice = "[[admitted]]\nkind = \"borrowed\"\nitem = \"lag\"\nissues = [1049]\n";
-    assert!(listed(&format!("{twice}{twice}")).is_err_and(|why| why.contains("listed twice")));
+    assert!(matches!(listed(&format!("{twice}{twice}")), Err(why) if why.contains("listed twice")));
 }
 
 #[test]
@@ -53,11 +53,11 @@ fn a_masked_item_names_an_issue_or_a_domain_tag() {
         "[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\ntags = [\"E1\"]\nissues = [1049]\n";
     assert!(listed(both).is_ok());
     let neither = listed("[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\n");
-    assert!(neither.is_err_and(|why| why.contains("no issue and no domain tag")));
+    assert!(matches!(neither, Err(why) if why.contains("no issue and no domain tag")));
     let malformed = listed("[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\ntags = [\"oam\"]\n");
-    assert!(malformed.is_err_and(|why| why.contains("not a domain tag")));
+    assert!(matches!(malformed, Err(why) if why.contains("not a domain tag")));
     let borrowed_tag = listed(
         "[[admitted]]\nkind = \"borrowed\"\nitem = \"lag\"\nissues = [1049]\ntags = [\"T1\"]\n",
     );
-    assert!(borrowed_tag.is_err_and(|why| why.contains("only a masked item")));
+    assert!(matches!(borrowed_tag, Err(why) if why.contains("only a masked item")));
 }
