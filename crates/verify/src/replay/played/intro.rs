@@ -650,6 +650,7 @@ fn event_observation(events: &[IntroEvent]) -> Observation {
     }
 }
 
+#[derive(Clone, Copy)]
 enum PaletteRows {
     Main,
     SpriteSeven,
