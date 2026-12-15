@@ -15,7 +15,7 @@ from sm_tools.ci.shell import figures
 from sm_tools.ci.shell.figures import opened
 from sm_tools.shell.git import git
 
-FIXTURE_GIT: Final = FrozenOrderedDict({
+FIXTURE_GIT: Final = FrozenOrderedDict.of({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
     "GIT_COMMITTER_NAME": "fixture",
@@ -23,7 +23,7 @@ FIXTURE_GIT: Final = FrozenOrderedDict({
     "GIT_CONFIG_GLOBAL": devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
 })
-ENVIRONMENT: Final = FrozenOrderedDict({**environ, **FIXTURE_GIT})
+ENVIRONMENT: Final = FrozenOrderedDict.of({**environ, **FIXTURE_GIT})
 NOTES: Final = "refs/notes/checks"
 FIGURES: Final = Figures(held=12, alone=9, decisions=340)
 LINE: Final = "figures held=12 alone=9 decisions=340"

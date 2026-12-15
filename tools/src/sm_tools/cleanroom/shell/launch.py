@@ -5,7 +5,6 @@ from typing import Final, TypedDict, assert_never, final
 
 from msgspec.json import encode
 from std.collections import FrozenList
-from std.decode import closed_record
 from std.record import record
 
 from sm_tools.cleanroom.core.confine import Role, deny_rules
@@ -17,14 +16,12 @@ TOOLCHAIN: Final = FrozenList(("~/.cargo", "~/.rustup"))
 
 
 @final
-@closed_record
 @record
 class RoleDenial:
     deny: Sequence[str]
 
 
 @final
-@closed_record
 @record
 class Confined:
     shared: Sequence[str]

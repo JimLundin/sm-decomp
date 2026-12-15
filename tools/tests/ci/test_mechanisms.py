@@ -65,7 +65,7 @@ def check(
     declared: OrderedSet[str], text: str = LIST, spec: str | None = None
 ) -> FrozenList[str]:
     specs: FrozenOrderedDict[str, str] = (
-        FrozenOrderedDict({SPEC_PATH: spec})
+        FrozenOrderedDict.of({SPEC_PATH: spec})
         if spec is not None
         else FrozenOrderedDict()
     )

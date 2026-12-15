@@ -131,7 +131,7 @@ fetch(Path(rom), Path(destination), local=Path(asset), sealed=Path(sealed) if se
         chosen.rom,
         chosen.asset,
         timeout=15,
-        env=FrozenOrderedDict({
+        env=FrozenOrderedDict.of({
             **environ,
             **(options.variables or FrozenOrderedDict()),
         }),
@@ -144,7 +144,7 @@ def forbid_decrypting(root: Path) -> FrozenOrderedDict[str, str]:
         '#!/bin/sh\ntouch "$0.called"\nexit 93\n', encoding="utf-8"
     )
     openssl.chmod(0o755)
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "PATH": pathsep.join((str(root), environ.get("PATH", "")))
     })
 
@@ -234,7 +234,7 @@ def test_pack_reports_the_canonical_manifest_pin(
     assert replay_data.verified_inputs(files.destination, pins) is None
 
 
-SEAL_KEY: Final = FrozenOrderedDict({"SM_ROM_KEY": "a test key"})
+SEAL_KEY: Final = FrozenOrderedDict.of({"SM_ROM_KEY": "a test key"})
 
 
 def sealed_rom(files: Layout) -> Path:

@@ -12,7 +12,6 @@ lazy from pathlib import Path
 
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import closed_record
 from std.record import error, record
 from std.schema import TomlValue
 
@@ -61,9 +60,7 @@ type DomainTag = Annotated[str, Field(pattern=r"^[A-Z][0-9]+\z")]
 type Named = Annotated[str, Field(min_length=1)]
 
 
-@final
-@record
-class IndexRow:
+class IndexRow(TypedDict, extra_items=TomlValue):
     id: Named
     inputs: str
     responsibilities: Annotated[Sequence[Responsibility], Field(min_length=1)]
@@ -82,9 +79,7 @@ class Model(TypedDict, extra_items=TomlValue):
     crate: NotRequired[str]
 
 
-@final
-@record
-class MilestoneRow:
+class MilestoneRow(TypedDict, extra_items=TomlValue):
     name: str
     movie: str
     ends: Annotated[str, Field(pattern=r"^[^:]+:[0-9]+\z")]
@@ -110,9 +105,7 @@ class RunOutcomeRow(TypedDict, extra_items=TomlValue):
     dependency: NotRequired[str]
 
 
-@final
-@record
-class RunRow:
+class RunRow(TypedDict, extra_items=TomlValue):
     row: str
     start: Frame
     end: Frame
@@ -131,16 +124,13 @@ class AdmittedRow:
     tags: Sequence[DomainTag] = ()
 
 
-@final
-@record
-class MovieProgress:
+class MovieProgress(TypedDict, extra_items=TomlValue):
     run: Sequence[RunRow]
     stretch: Sequence[StretchRow]
-    admitted: Sequence[AdmittedRow] = ()
+    admitted: NotRequired[Sequence[AdmittedRow]]
 
 
 @final
-@closed_record
 @record
 class ResultRow:
     name: str
@@ -149,7 +139,6 @@ class ResultRow:
 
 
 @final
-@closed_record
 @record
 class ReceiptRow:
     revision: Annotated[str, Field(pattern=r"^[0-9a-f]{40}\z")]
@@ -179,7 +168,9 @@ def read_receipt(path: Path) -> RunnerReceipt:
 
 
 def milestone_of(row: MilestoneRow) -> Milestone:
-    return Milestone(name=row.name, movie=row.movie, ends=row.ends)
+    return Milestone(
+        name=row.get("name"), movie=row.get("movie"), ends=row.get("ends")
+    )
 
 
 def stretch_of(row: StretchRow) -> Stretch:
@@ -187,12 +178,12 @@ def stretch_of(row: StretchRow) -> Stretch:
 
 
 def run_of(row: RunRow) -> PlayedRun:
-    outcome = row.outcome
+    outcome = row.get("outcome")
     return PlayedRun(
-        row=row.row,
-        start=row.start,
-        end=row.end,
-        held=row.held,
+        row=row.get("row"),
+        start=row.get("start"),
+        end=row.get("end"),
+        held=row.get("held"),
         outcome=RunOutcome(
             status=outcome.get("status"),
             details=RunDetails(
@@ -201,8 +192,8 @@ def run_of(row: RunRow) -> PlayedRun:
                 dependency=outcome.get("dependency"),
             ),
         ),
-        seed_frame=row.seed_frame,
-        power_on=row.power_on,
+        seed_frame=row.get("seed_frame"),
+        power_on=row.get("power_on"),
     )
 
 
@@ -303,10 +294,10 @@ def index(path: Path) -> FrozenList[IndexCase]:
 
 def index_case(row: IndexRow) -> IndexCase:
     return IndexCase(
-        id=row.id,
-        inputs=row.inputs,
-        responsibilities=row.responsibilities,
-        rules=row.rules,
+        id=row.get("id"),
+        inputs=row.get("inputs"),
+        responsibilities=row.get("responsibilities"),
+        rules=row.get("rules"),
     )
 
 

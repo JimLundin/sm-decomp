@@ -98,7 +98,7 @@ class FakeGitHub:
         if self.creates_after:
             self.creates_after -= 1
             return
-        self.prs |= FrozenOrderedDict({branch: len(self.prs) + 1})
+        self.prs |= FrozenOrderedDict.of({branch: len(self.prs) + 1})
 
     def pr_head(self, pr: int) -> str:
         if self.failures:
@@ -238,8 +238,9 @@ def fixture(
 
 def runs(*rows: WorkflowRun) -> str:
     listing = FrozenList(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "headSha": row.head,
+            "databaseId": 17,
             "status": row.status,
             "conclusion": row.conclusion,
             "event": row.event,

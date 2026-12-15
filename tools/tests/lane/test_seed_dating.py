@@ -13,12 +13,12 @@ from sm_tools.lane.shell.worktree import date_since, date_sources
 
 BUILT: Final = 1_000_000_000
 SOURCES: Final = FrozenList(("leaf.rs", "added.rs", "root.rs"))
-EVERYTHING: Final = FrozenOrderedDict({
+EVERYTHING: Final = FrozenOrderedDict.of({
     "leaf.rs": True,
     "added.rs": True,
     "root.rs": True,
 })
-CHANGED: Final = FrozenOrderedDict({
+CHANGED: Final = FrozenOrderedDict.of({
     "leaf.rs": True,
     "added.rs": True,
     "root.rs": False,
@@ -36,7 +36,7 @@ BUILD_CONFIG: Final = FrozenList((
     "clippy.toml",
     "crates/leaf/.clippy.toml",
 ))
-IDENTITY: Final = FrozenOrderedDict({
+IDENTITY: Final = FrozenOrderedDict.of({
     "GIT_AUTHOR_NAME": "seed-dating-check",
     "GIT_AUTHOR_EMAIL": "seed-dating-check@localhost",
     "GIT_COMMITTER_NAME": "seed-dating-check",
@@ -98,7 +98,7 @@ def origin(tmp_path: Path) -> Origin:
     _ = git_fixture(path, "config", "commit.gpgsign", "false")
     write(
         path,
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             ".gitignore": "target/",
             "leaf.rs": "leaf",
             "root.rs": "root",
@@ -112,7 +112,7 @@ def origin(tmp_path: Path) -> Origin:
     )
     (path / "deleted.rs").unlink()
     made.commit(
-        FrozenOrderedDict({"leaf.rs": "planted", "added.rs": "added"}),
+        FrozenOrderedDict.of({"leaf.rs": "planted", "added.rs": "added"}),
         "changed",
     )
     return made
@@ -127,7 +127,7 @@ def test_a_changed_build_configuration_file_rebuilds_everything(
 ) -> None:
     for index, config in enumerate(BUILD_CONFIG):
         origin.commit(
-            FrozenOrderedDict({config: f"changed {index}"}),
+            FrozenOrderedDict.of({config: f"changed {index}"}),
             f"configure {config}",
         )
         checkout = origin.checkout(name=f"config-{index}")
@@ -163,7 +163,7 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
         pytest.skip("cargo is not installed")
     write(
         tmp_path,
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             ".gitignore": "target/",
             "Cargo.toml": (
                 '[workspace]\nmembers = ["kept", "edited"]\nresolver = "2"'

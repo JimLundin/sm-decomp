@@ -256,7 +256,7 @@ def manifest_findings(
     workspace: WorkspaceTable,
     approved: Mapping[str, Approval],
 ) -> Iterator[Finding]:
-    if manifest.lints is None or manifest.lints.workspace is not True:
+    if manifest.lints is None or manifest.lints.get("workspace") is not True:
         yield Finding(
             path="", tag="lints-key", detail="no `[lints] workspace = true`"
         )

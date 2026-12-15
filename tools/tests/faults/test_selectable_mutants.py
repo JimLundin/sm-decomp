@@ -211,7 +211,7 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
         tmp_path / "immutable",
         calls=calls,
         default=(0, outcome("pass")),
-        by_selector=FrozenOrderedDict({"1": failure, "2": failure}),
+        by_selector=FrozenOrderedDict.of({"1": failure, "2": failure}),
     )
     assert not replay_selectable(
         Build(tree=tree, executable=binary, environment=FrozenOrderedDict()),
@@ -288,7 +288,7 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
         tmp_path / "tools",
         calls=calls,
         default=(0, outcome("pass")),
-        by_selector=FrozenOrderedDict({
+        by_selector=FrozenOrderedDict.of({
             "1": (1, outcome("difference")),
             "2": (0, outcome("pass")),
             "3": (1, outcome("unsupported")),
@@ -342,7 +342,7 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
             case="case",
         ),
     )
-    sources = FrozenOrderedDict({"test.rs": built})
+    sources = FrozenOrderedDict.of({"test.rs": built})
 
     def named(at: bytes) -> str:
         error = BuildError(

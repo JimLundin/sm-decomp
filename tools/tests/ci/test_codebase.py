@@ -36,7 +36,7 @@ class Report:
 
 
 def decoded(encoded: str) -> Report:
-    return decoding.decoded(decoded_json(encoded, schema=Report), "report")
+    return decoding.decoded(decoded_json(encoded, Report), "report")
 
 
 def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:
@@ -55,7 +55,7 @@ def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:
 
 
 def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
-    measurements = FrozenOrderedDict({
+    measurements = FrozenOrderedDict.of({
         "a/nested/model.rs": (
             "Rust",
             Counts(lines=4, code=2, comments=1, blanks=1),
@@ -66,19 +66,19 @@ def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
     encoded = tree(measurements)
     report = decoded(encoded)
     assert (report.revision, FrozenList(report.file_fields)) == ("abc", FIELDS)
-    assert report.tree == FrozenOrderedDict({
-        "a": FrozenOrderedDict({
-            "nested": FrozenOrderedDict({"model.rs": ("Rust", 4, 2, 1, 1)}),
+    assert report.tree == FrozenOrderedDict.of({
+        "a": FrozenOrderedDict.of({
+            "nested": FrozenOrderedDict.of({"model.rs": ("Rust", 4, 2, 1, 1)}),
             "doc.md": ("Markdown", 7, 6, 0, 1),
         }),
-        "a&b": FrozenOrderedDict({"model.rs": ("Rust", 6, 4, 0, 2)}),
+        "a&b": FrozenOrderedDict.of({"model.rs": ("Rust", 6, 4, 0, 2)}),
     })
     assert tree(FrozenOrderedDict(reversed(measurements.items()))) == encoded
 
 
 def test_embedding_does_not_let_a_name_end_the_script_element() -> None:
     encoded = tree(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "name<": (
                 "</script>",
                 Counts(lines=0, code=0, comments=0, blanks=0),
@@ -88,7 +88,7 @@ def test_embedding_does_not_let_a_name_end_the_script_element() -> None:
     assert "<" not in encoded
     report = decoded(encoded)
     assert (report.revision, FrozenList(report.file_fields)) == ("abc", FIELDS)
-    assert report.tree == FrozenOrderedDict({
+    assert report.tree == FrozenOrderedDict.of({
         "name<": ("</script>", 0, 0, 0, 0)
     })
 

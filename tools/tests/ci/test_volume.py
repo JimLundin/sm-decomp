@@ -23,14 +23,14 @@ lazy from sm_tools.repository.core.cargo_graph import Graph
 
 
 def graph(root: str) -> Graph:
-    members = FrozenOrderedDict({
+    members = FrozenOrderedDict.of({
         "app": ("crates/app", (("game", None), ("vectors", "dev"))),
         "game": ("crates/game", (("types", None), ("serde", None))),
         "types": ("crates/clean/types", ()),
         "vectors": ("crates/vectors", (("game", None),)),
     })
     packages = FrozenList(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "name": name,
             "id": name,
             "version": "0.1.0",
@@ -39,13 +39,13 @@ def graph(root: str) -> Graph:
         for name, (path, _) in members.items()
     )
     nodes = FrozenList(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "id": name,
             "deps": FrozenList(
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "pkg": other,
                     "dep_kinds": FrozenList((
-                        FrozenOrderedDict({"kind": kind}),
+                        FrozenOrderedDict.of({"kind": kind}),
                     )),
                 })
                 for other, kind in edges
@@ -53,24 +53,24 @@ def graph(root: str) -> Graph:
         })
         for name, (_, edges) in members.items()
     )
-    serde = FrozenOrderedDict({
+    serde = FrozenOrderedDict.of({
         "name": "serde",
         "id": "serde",
         "version": "1.0.229",
     })
     return read_graph(
         dumps(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "workspace_root": root,
                 "workspace_members": FrozenList(members),
                 "packages": FrozenList((
                     *packages,
-                    FrozenOrderedDict({**serde, "source": "registry"}),
+                    FrozenOrderedDict.of({**serde, "source": "registry"}),
                 )),
-                "resolve": FrozenOrderedDict({
+                "resolve": FrozenOrderedDict.of({
                     "nodes": FrozenList((
                         *nodes,
-                        FrozenOrderedDict({"id": "serde"}),
+                        FrozenOrderedDict.of({"id": "serde"}),
                     ))
                 }),
             }),
@@ -123,7 +123,7 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
         test_targets=("crates/game/src/test_target.rs",),
     )
     lines = counted(files, directories=directories)
-    assert lines == FrozenOrderedDict({
+    assert lines == FrozenOrderedDict.of({
         "crates/app": 0,
         "crates/clean/types": 7,
         "crates/game": 35,
@@ -131,8 +131,8 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
 
 
 def test_the_report_sums_the_binary_and_names_the_change() -> None:
-    now = FrozenOrderedDict({"crates/clean/types": 7, "crates/game": 35})
-    was = FrozenOrderedDict({"crates/clean/types": 5, "crates/game": 40})
+    now = FrozenOrderedDict.of({"crates/clean/types": 7, "crates/game": 35})
+    was = FrozenOrderedDict.of({"crates/clean/types": 5, "crates/game": 40})
     text = report(now, before=("e439baad5", was))
     lines = text.splitlines()
     assert "engine change -3 since e439baad5" in lines
@@ -143,12 +143,12 @@ def test_the_report_sums_the_binary_and_names_the_change() -> None:
 
 
 def test_the_change_is_read_back_from_the_report() -> None:
-    now = FrozenOrderedDict({"crates/game": 35})
+    now = FrozenOrderedDict.of({"crates/game": 35})
     assert (
         change(
             report(
                 now,
-                before=("e439baad5", FrozenOrderedDict({"crates/game": 30})),
+                before=("e439baad5", FrozenOrderedDict.of({"crates/game": 30})),
             )
         )
         == 5
@@ -157,7 +157,7 @@ def test_the_change_is_read_back_from_the_report() -> None:
         change(
             report(
                 now,
-                before=("e439baad5", FrozenOrderedDict({"crates/game": 40})),
+                before=("e439baad5", FrozenOrderedDict.of({"crates/game": 40})),
             )
         )
         == -5
@@ -166,13 +166,13 @@ def test_the_change_is_read_back_from_the_report() -> None:
 
 
 def test_without_a_revision_it_names_the_total_alone() -> None:
-    text = report(FrozenOrderedDict({"crates/game": 61_000}), before=None)
+    text = report(FrozenOrderedDict.of({"crates/game": 61_000}), before=None)
     *_, last = text.splitlines()
     assert last == "engine total 61000"
 
 
 def workspace(root: Path) -> None:
-    files = FrozenOrderedDict({
+    files = FrozenOrderedDict.of({
         "Cargo.toml": '[workspace]\nmembers = ["crates/*"]\nresolver = "2"',
         "crates/app/Cargo.toml": (
             '[package]\nname = "app"\nedition = "2021"\n'
@@ -267,7 +267,7 @@ CSV
     else:
         assert inventory.measured(
             tmp_path, scc=str(scc), paths=("lib.rs",)
-        ) == FrozenOrderedDict({
+        ) == FrozenOrderedDict.of({
             "lib.rs": (
                 "Rust",
                 Counts(lines=expected, code=1, comments=0, blanks=0),

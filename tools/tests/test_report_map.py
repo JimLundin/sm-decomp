@@ -89,7 +89,7 @@ class Inventory:
             index,
             *flags,
             cwd=str(self.root),
-            env=FrozenOrderedDict({
+            env=FrozenOrderedDict.of({
                 "SM_REPLAY_BIN": str(self.binary),
                 "PYTHONPATH": str(ROOT / "tools/src"),
             }),

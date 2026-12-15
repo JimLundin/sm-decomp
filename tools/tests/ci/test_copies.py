@@ -37,7 +37,7 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
                 commit="0123456789abcdef",
             ),
         )),
-        forgotten=FrozenOrderedDict({
+        forgotten=FrozenOrderedDict.of({
             "crates/game/src/shared.rs": f"fn shared() {{\n    {BLOCKS}\n}}\n",
             "crates/game/src/shared_tests.rs": SCREEN,
         }),

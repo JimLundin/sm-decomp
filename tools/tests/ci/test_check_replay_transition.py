@@ -146,7 +146,9 @@ claim = []
 
 
 def test_ledger_rejects_boolean_as_historical_count() -> None:
-    snapshots = """source = "fixed"
+    snapshots = """format = 1
+source = "fixed"
+kind = "committed-claims-not-fresh-execution"
 snapshot = []
 [[requirement]]
 source_path = "content-tests.rs"
@@ -159,6 +161,7 @@ meaning = "pose content integrity"
 source = "fixed"
 status = "reviewed"
 review_sha256 = "{review}"
+case_evidence = [{{ counts = {{ cuts = 1 }} }}]
 [[claim]]
 source_path = "content-tests.rs"
 source_sha256 = "{digest}"
@@ -173,6 +176,7 @@ lost_observations = []
 id = "pose"
 status = "pass"
 receipt_sha256 = "{receipt}"
+command = ["verify", "pose"]
 """.format(review="a" * 64, digest="b" * 64, receipt="c" * 64)
     assert checked(snapshots, ledger, cases=FrozenList()).status == 0
     assert (

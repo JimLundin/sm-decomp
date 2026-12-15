@@ -71,7 +71,7 @@ def fake_cargo(
 
 
 def cargo_call(line: str) -> CargoCall:
-    return decoded(decoded_json(line, schema=CargoCall), "cargo call")
+    return decoded(decoded_json(line, CargoCall), "cargo call")
 
 
 def cargo_calls(cargo: Path) -> FrozenList[CargoCall]:
@@ -91,11 +91,11 @@ def artifact(
     kind: str = "test",
 ) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-artifact",
             "package_id": package,
-            "profile": FrozenOrderedDict({"test": test}),
-            "target": FrozenOrderedDict({
+            "profile": FrozenOrderedDict.of({"test": test}),
+            "target": FrozenOrderedDict.of({
                 "name": name,
                 "kind": FrozenList((kind,)),
             }),
@@ -106,20 +106,20 @@ def artifact(
 
 
 def compiler_error() -> str:
-    span = FrozenOrderedDict({
+    span = FrozenOrderedDict.of({
         "is_primary": False,
         "file_name": "src/secondary.rs",
         "line_start": 2,
     })
-    primary = FrozenOrderedDict({
+    primary = FrozenOrderedDict.of({
         "is_primary": True,
         "file_name": "src/main.rs",
         "line_start": 8,
     })
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-message",
-            "message": FrozenOrderedDict({
+            "message": FrozenOrderedDict.of({
                 "level": "error",
                 "message": "compiler detail",
                 "spans": FrozenList((span, primary)),
@@ -250,7 +250,7 @@ def assert_published(
     assert published.revision == "revision"
     assert published.selection == "vectors"
     assert published.passed
-    assert published.inputs == FrozenOrderedDict({"bundle": "pinned"})
+    assert published.inputs == FrozenOrderedDict.of({"bundle": "pinned"})
     (built,) = published.build
     assert (built.name, built.outcome, FrozenList(built.receipts)) == (
         build.name,
@@ -438,9 +438,9 @@ def test_build_identity_distinguishes_cargo_flag_sources(
 def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
     package = tmp_path / "nested package"
     identity = f"path+{package.as_uri()}#different_name@0.1.0"
-    metadata = FrozenOrderedDict({
+    metadata = FrozenOrderedDict.of({
         "packages": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "manifest_path": str(package / "Cargo.toml"),
                 "id": identity,
             }),

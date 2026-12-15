@@ -8,7 +8,7 @@ from std.collections import FrozenOrderedDict
 
 from sm_tools.oracle.shell.relock import same_native_state
 
-MEMBERS: Final = FrozenOrderedDict({
+MEMBERS: Final = FrozenOrderedDict.of({
     "projectid": b"invented-project",
     "corestate": b"invented-machine-state",
     "input": b"invented-input",
@@ -35,7 +35,7 @@ def test_identical_members_pass(tmp_path: Path) -> None:
 
 
 def test_rerecord_history_can_differ(tmp_path: Path) -> None:
-    changed = MEMBERS | FrozenOrderedDict({
+    changed = MEMBERS | FrozenOrderedDict.of({
         "rrdata": b"another-load",
         "rerecords": b"2\n",
     })
@@ -46,7 +46,7 @@ def test_rerecord_history_can_differ(tmp_path: Path) -> None:
 def test_project_machine_and_input_bytes_stay_exact(tmp_path: Path) -> None:
     before = old(tmp_path)
     for name in ("projectid", "corestate", "input"):
-        changed = MEMBERS | FrozenOrderedDict({
+        changed = MEMBERS | FrozenOrderedDict.of({
             name: b"different-invented-content"
         })
         after = write(tmp_path, "changed.lss", changed)
@@ -54,7 +54,9 @@ def test_project_machine_and_input_bytes_stay_exact(tmp_path: Path) -> None:
 
 
 def test_added_member_fails(tmp_path: Path) -> None:
-    changed = MEMBERS | FrozenOrderedDict({"extra": b"extra-invented-member"})
+    changed = MEMBERS | FrozenOrderedDict.of({
+        "extra": b"extra-invented-member"
+    })
     extra = write(tmp_path, "extra.lss", changed)
     assert not same_native_state(old(tmp_path), new=extra)
 

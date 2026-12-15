@@ -3,7 +3,6 @@ from typing import final
 lazy from pathlib import Path
 
 from std.collections import FrozenOrderedDict
-from std.decode import closed_record
 from std.record import record
 lazy from std.collections import FrozenList
 
@@ -14,7 +13,6 @@ from sm_tools.shell.decoding import decoded, toml_bytes
 
 
 @final
-@closed_record
 @record
 class Module:
     decisions: int

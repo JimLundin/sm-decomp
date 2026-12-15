@@ -15,6 +15,8 @@ id = "test/case"
 inputs = "replay-cache-inputs"
 responsibilities = ["audio"]
 rules = ["audio.once"]
+row = "recorded-capture"
+start = { frame = 0 }
 """
 
 
@@ -43,6 +45,7 @@ receipt = "misspelled"
         ('engine_api = "production-v1"', 'engine_api = "other"'),
         ('observation_schema = "semantic-v1"', 'observation_schema = "other"'),
         ('id = "test/case"', 'id = ""'),
+        ('id = "test/case"', 'identity = "test/case"'),
         ('responsibilities = ["audio"]', "responsibilities = []"),
         (
             'responsibilities = ["audio"]',
@@ -140,7 +143,7 @@ crate = "area"
         "demo-two",
         "demo-three",
     )
-    assert repository_data.model_crates(path) == FrozenOrderedDict({
+    assert repository_data.model_crates(path) == FrozenOrderedDict.of({
         "demo-one": "demo_one",
         "demo-two": "area",
         "demo-three": "area",

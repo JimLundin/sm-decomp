@@ -431,7 +431,7 @@ def selectable_tree(
     ):
         case Ok((edited, appended)):
             return Ok(
-                FrozenOrderedDict(files)
+                FrozenOrderedDict.of(files)
                 | FrozenOrderedDict(edited)
                 | FrozenOrderedDict(appended)
             )

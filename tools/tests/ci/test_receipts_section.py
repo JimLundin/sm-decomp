@@ -95,7 +95,7 @@ def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
     assert receipt.revision == REVISION
     assert receipt.selection == "played"
     assert not receipt.passed
-    assert receipt.inputs == FrozenOrderedDict({"rom_sha256": "ab"})
+    assert receipt.inputs == FrozenOrderedDict.of({"rom_sha256": "ab"})
     (built,) = receipt.build
     assert (built.name, built.outcome, FrozenList(built.receipts)) == (
         "app",

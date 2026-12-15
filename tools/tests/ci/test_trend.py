@@ -26,7 +26,7 @@ from sm_tools.ci.core.trend import (
 from sm_tools.ci.shell.trend import main_history, measured
 from sm_tools.shell.checkout import ROOT
 
-FIXTURE_GIT: Final = FrozenOrderedDict({
+FIXTURE_GIT: Final = FrozenOrderedDict.of({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
     "GIT_COMMITTER_NAME": "fixture",
@@ -34,7 +34,7 @@ FIXTURE_GIT: Final = FrozenOrderedDict({
     "GIT_CONFIG_GLOBAL": devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
 })
-ENVIRONMENT: Final = FrozenOrderedDict({**environ, **FIXTURE_GIT})
+ENVIRONMENT: Final = FrozenOrderedDict.of({**environ, **FIXTURE_GIT})
 LOW: Final = LEVELS[:1]
 MIDDLE: Final = LEVELS[3:4]
 HIGH: Final = LEVELS[-1:]
