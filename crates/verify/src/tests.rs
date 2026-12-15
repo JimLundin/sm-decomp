@@ -11,7 +11,7 @@ fn put(wram: &mut [u8], offset: usize, value: u16) {
 
 #[test]
 fn movement_position_sources_read_independently_placed_words() {
-    let mut wram = vec![0; 0x10000];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
     put(&mut wram, 0x0AF6, 0x1234);
     put(&mut wram, 0x0AF8, 0x5678);
     put(&mut wram, 0x0AFA, 0x9ABC);
@@ -28,7 +28,7 @@ fn movement_position_sources_read_independently_placed_words() {
 
 #[test]
 fn directional_observations_preserve_sign_fraction_and_direction() {
-    let mut wram = vec![0; 0x10000];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
     for (offset, value) in [
         (0x0DAA, 0xFFFF),
         (0x0DAC, 0x8000),
@@ -97,7 +97,7 @@ fn table_and_array_readers_reject_address_wraparound() {
         name: "synthetic array",
         offset: 6,
     };
-    let mut bytes = vec![0; 20];
+    let mut bytes = [0; 20];
     put(&mut bytes, 16, 0x1234);
     put(&mut bytes, 10, 0xABCD);
     assert_eq!(table.word(field, 2).unwrap().read(&bytes), Ok(0x1234));

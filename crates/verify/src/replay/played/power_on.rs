@@ -887,7 +887,7 @@ impl Compared {
     }
 
     fn observations(self, fields: &Fields) -> Vec<Observation> {
-        let mut observed = vec![match self.screen {
+        let mut observed = Vec::from([match self.screen {
             Screen::Blank => {
                 Observation::quantity("power-on.blank", i64::from(fields.screen & BLANK))
             }
@@ -895,7 +895,7 @@ impl Compared {
                 "power-on.screen",
                 i64::from(fields.screen & (BLANK | LEVEL)),
             ),
-        }];
+        }]);
         observed.extend(self.counters.into_iter().flatten().filter_map(|counter| {
             match counter {
                 Counter::FinishedFrames => Some(Observation::quantity(

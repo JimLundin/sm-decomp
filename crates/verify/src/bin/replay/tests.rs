@@ -46,13 +46,13 @@ fn merged_shard_receipts_equal_the_unsharded_check() {
 
     let scratch = std::env::temp_dir().join(format!("replay-merge-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
-    let mut args = vec![
+    let mut args = Vec::from([
         "merge".to_owned(),
         index_path.to_string_lossy().into_owned(),
         "--all".to_owned(),
         "--baseline".to_owned(),
         baseline_path.to_string_lossy().into_owned(),
-    ];
+    ]);
     for shard in [2, 0, 1] {
         let part: Vec<_> = results
             .iter()
@@ -92,7 +92,7 @@ fn check_selected_movie_preserves_the_reviewed_boundary() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scenarios/replay");
     let baseline_path = root.join("baseline.toml");
     let id = "blocks/missing-requests";
-    let args = vec![
+    let args = [
         "check".to_owned(),
         root.join("index.toml").to_string_lossy().into_owned(),
         "--baseline".to_owned(),

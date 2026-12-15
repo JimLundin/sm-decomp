@@ -405,7 +405,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         })),
         expected: ExpectedReader::EarlyMap(Box::new(expected)),
         actual: ActualReader::EarlyMap { carry_cut: first },
-        schedule: vec![first, second],
+        schedule: Vec::from([first, second]),
     })
 }
 
@@ -607,7 +607,7 @@ fn carry(
     }: CompletedOwners<'_>,
 ) -> Vec<Observation> {
     let movement = connected::state_observation(movement).bytes;
-    let appearance = canonical::to_bytes(&vec![framed(&appearance), framed(&playing)]);
+    let appearance = canonical::to_bytes(&Vec::from([framed(&appearance), framed(&playing)]));
     let camera = framed(&camera);
     [
         ("movement.ordinary-completion", movement),

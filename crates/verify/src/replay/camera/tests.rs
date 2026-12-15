@@ -4,7 +4,7 @@ fn write(wram: &mut [u8], at: usize, value: u16) {
 }
 #[test]
 fn seed_keeps_distinct_view_and_remembered_fractions() {
-    let mut wram = vec![0; 0x20000];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x20000));
     for (at, value) in [
         (0x090f, 11),
         (0x0913, 13),
@@ -23,7 +23,7 @@ fn seed_keeps_distinct_view_and_remembered_fractions() {
 }
 #[test]
 fn changing_borrowed_producer_rejects_but_camera_outputs_do_not_admit_inputs() {
-    let mut prior = vec![0; 0x20000];
+    let mut prior = Vec::from_iter(std::iter::repeat_n(0, 0x20000));
     write(&mut prior, 0x0998, 8);
     let mut current = prior.clone();
     write(&mut current, 0x05b6, 1);

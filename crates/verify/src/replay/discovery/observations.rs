@@ -264,13 +264,13 @@ const fn rank(order: DiscoveryOrder) -> u8 {
 
 pub(super) fn state(owner: &DiscoveryState) -> Vec<Observation> {
     let egg = match owner.egg {
-        Egg::Absent => vec![0],
-        Egg::Waiting => vec![1],
+        Egg::Absent => Vec::from([0]),
+        Egg::Waiting => Vec::from([1]),
         Egg::Hatching { age } => {
             let [lo, hi] = age.to_le_bytes();
-            vec![2, lo, hi]
+            Vec::from([2, lo, hi])
         }
-        Egg::Spent => vec![3],
+        Egg::Spent => Vec::from([3]),
     };
     let mut baby = Vec::new();
     let mut pulse = Vec::new();
@@ -312,14 +312,14 @@ pub(super) fn state(owner: &DiscoveryState) -> Vec<Observation> {
         drops.push(phase);
         drops.extend(age.to_le_bytes());
     }
-    vec![
+    Vec::from([
         field("egg", egg),
         field("baby", baby),
         field("pulse", pulse),
         field("fragments", fragments),
         field("droplets", drops),
-        field("order", vec![rank(owner.order)]),
-    ]
+        field("order", Vec::from([rank(owner.order)])),
+    ])
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -348,9 +348,9 @@ pub(super) fn effects(
         field("sounds", offers),
         field(
             "page-three",
-            vec![u8::from(reply == DiscoveryReply::ReadyForPageThree)],
+            Vec::from([u8::from(reply == DiscoveryReply::ReadyForPageThree)]),
         ),
-        field("room-turn", vec![u8::from(room == RoomTurn::Ran)]),
+        field("room-turn", Vec::from([u8::from(room == RoomTurn::Ran)])),
     ]
 }
 

@@ -242,14 +242,14 @@ fn observations(arrival: ArrivalState, counted: bool) -> Vec<Observation> {
         ArrivalStage::FadingIn => "FadingIn",
         ArrivalStage::Playing => "Playing",
     };
-    let mut fields = vec![
+    let mut fields = Vec::from([
         part("arrival.stage", stage.to_owned()),
         part("arrival.brightness", brightness_text(arrival.brightness)),
         Observation::quantity(
             "arrival.status-bar-up",
             i64::from(arrival.status_bar == StatusBarWait::Up),
         ),
-    ];
+    ]);
     if counted {
         fields.push(Observation::quantity(
             "arrival.fade-count",

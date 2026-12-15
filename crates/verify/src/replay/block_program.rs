@@ -44,7 +44,7 @@ fn one_cell_draw(report: &Report, look: types::Look) {
     let expected = Line {
         first: AT,
         direction: Direction::Across,
-        looks: vec![look],
+        looks: Vec::from([look]),
     };
     assert!(report.drawn == [expected], "the cell draws its native look");
 }
@@ -66,12 +66,13 @@ fn native_block_import_runs_to_retirement() {
             None,
         )
         .unwrap();
-    let mut cells = RoomCells::new(3, vec![stock.clone(); 9]).unwrap();
+    let mut cells =
+        RoomCells::new(3, Vec::from_iter(std::iter::repeat_n(stock.clone(), 9))).unwrap();
     let cell = cells.get_mut(AT).unwrap();
     cell.look = types::Look::default();
     let content = RoomContent {
         reactions: [(ReactionName(CRUMBLE.into()), reaction.rows.clone())].into(),
-        doors: vec![],
+        doors: Vec::new(),
     };
     let mut state = State {
         cells,

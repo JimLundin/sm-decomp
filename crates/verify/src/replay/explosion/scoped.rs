@@ -52,7 +52,7 @@ pub(in crate::replay) fn expected(
     } else {
         native_draws(now)?
     };
-    Ok(vec![
+    Ok(Vec::from([
         quantity("stage", stage),
         quantity("dark", dark),
         words("colour-requests", requests),
@@ -61,7 +61,7 @@ pub(in crate::replay) fn expected(
             let published = Publication::from(low_table(prior)? != low_table(now)?);
             picture_of(published, published)
         },
-    ])
+    ]))
 }
 
 fn native_draws(record: &FrameRecord) -> Result<Vec<u16>, Outcome> {
@@ -211,11 +211,11 @@ pub(in crate::replay) fn actual(
         Publication::from(matches!(output, Some(output) if output.picture.is_some()));
     let plane_handed_over =
         Publication::from(matches!(output, Some(output) if output.plane.is_some()));
-    Ok(vec![
+    Ok(Vec::from([
         quantity("stage", stage),
         quantity("dark", dark),
         words("colour-requests", requests),
         draws(drawn),
         picture_of(draws_published, plane_handed_over),
-    ])
+    ]))
 }

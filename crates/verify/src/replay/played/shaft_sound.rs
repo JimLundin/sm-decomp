@@ -55,10 +55,10 @@ fn observations(
     progress: &SenderProgress,
     (offer, request): (Option<sound::Offer>, Request),
 ) -> ExpectedCut {
-    let mut semantics = vec![Observation::quantity(
+    let mut semantics = Vec::from([Observation::quantity(
         "sender.permission",
         i64::from(permission == Sounds::Enabled),
-    )];
+    )]);
     semantics.extend(sender_offer::observations(queue, progress));
     let mut fields = semantics.clone();
     fields.push(Observation {
@@ -87,7 +87,7 @@ fn observations(
         field: "sender.request".into(),
         bytes: match request {
             Request::Absent => Vec::new(),
-            Request::Cue(cue) => vec![sender_offer::cue_tag(cue)],
+            Request::Cue(cue) => Vec::from([sender_offer::cue_tag(cue)]),
         },
     });
     ExpectedCut {

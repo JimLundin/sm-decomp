@@ -107,7 +107,7 @@ impl Observed {
             };
             self.requested = Some(word(request, FINISHED)?);
         }
-        let mut fields = vec![
+        let mut fields = Vec::from([
             quantity("stage", stage),
             quantity("light", byte(now, 0x51)?),
             words(
@@ -127,7 +127,7 @@ impl Observed {
                     Some(now.index),
                 )?),
             ),
-        ];
+        ]);
         if stage == 0 {
             fields.push(self.dark(now)?);
         } else {

@@ -106,7 +106,7 @@ pub(super) fn actual(station: &played::station::State) -> Vec<Observation> {
 
 fn observations(doors: Vec<Vec<Observation>>) -> Vec<Observation> {
     let count = i64::try_from(doors.len()).unwrap_or(i64::MAX);
-    let mut fields = vec![Observation::quantity("ceres.doors", count)];
+    let mut fields = Vec::from([Observation::quantity("ceres.doors", count)]);
     for (place, parts) in doors.into_iter().enumerate() {
         fields.extend(parts.into_iter().map(|part| Observation {
             field: part.field.replacen("ceres.", &format!("ceres.{place}."), 1),

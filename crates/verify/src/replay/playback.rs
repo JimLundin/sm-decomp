@@ -546,7 +546,7 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
         .accept(
             &InputReader::Playback(CutTape {
                 first: 1,
-                values: vec![cut],
+                values: Vec::from([cut]),
             }),
             super::readers::Projection {
                 production: &production,

@@ -94,7 +94,7 @@ pub(in crate::replay) fn actual(
         ExplosionStage::Dimming => (6, 0),
         ExplosionStage::Complete => (7, 0),
     };
-    let mut fields = vec![
+    let mut fields = Vec::from([
         quantity("stage", phase),
         quantity(
             "light",
@@ -114,7 +114,7 @@ pub(in crate::replay) fn actual(
             ],
         ),
         bytes("health", framed(&state.health)),
-    ];
+    ]);
     if let ExplosionStage::Pending(dark) = scene.stage {
         fields.push(quantity("dark", dark.get()));
     }
@@ -257,7 +257,7 @@ fn drawn(
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
     let scene = &state.scene;
-    let mut pose = vec![u16::from(scene.pose.angle.0), scene.pose.zoom.get()];
+    let mut pose = Vec::from([u16::from(scene.pose.angle.0), scene.pose.zoom.get()]);
     append_fixed(&mut pose, scene.pose.scroll.x);
     append_fixed(&mut pose, scene.pose.scroll.y);
     fields.push(words("pose", pose));

@@ -140,11 +140,11 @@ impl Captured {
 }
 
 fn body(x: i64, y: i64, downward_speed: i64) -> Vec<Observation> {
-    vec![
+    Vec::from([
         Observation::quantity("movement.position.x", x),
         Observation::quantity("movement.position.y", y),
         Observation::quantity("movement.vertical_speed", downward_speed),
-    ]
+    ])
 }
 
 fn sequence(field: &str, values: impl IntoIterator<Item = i64>) -> Observation {

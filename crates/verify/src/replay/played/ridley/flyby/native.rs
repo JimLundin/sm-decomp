@@ -130,14 +130,14 @@ pub(super) fn owned(state: State) -> Vec<Observation> {
         } => (1, shown, scroll, turn, baby, wings),
         State::Warning => (2, 0, [0, 0], 0, 0, 0),
     };
-    vec![
+    Vec::from([
         Observation::quantity("ridley.flyby.phase", phase),
         Observation::quantity("ridley.flyby.shown", i64::from(shown)),
         words("ridley.flyby.position", scroll.map(bits)),
         Observation::quantity("ridley.flyby.turn", i64::from(turn)),
         Observation::quantity("ridley.flyby.baby", i64::from(baby)),
         Observation::quantity("ridley.flyby.wings", i64::from(wings)),
-    ]
+    ])
 }
 
 pub(super) fn geometry(

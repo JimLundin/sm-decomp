@@ -132,7 +132,7 @@ fn picture(
                 word(current, 0x0590)? == video.batch.sprites.0.saturating_mul(4)
                     && video.batch.sprites.0 == u16::from(selected.prepared_prefix),
             )?;
-            vec![pending("shaft-picture.prepared-prefix", 0..prefix)?]
+            Vec::from([pending("shaft-picture.prepared-prefix", 0..prefix)?])
         }
         Some(Picture::Publish) => {
             held(
@@ -140,25 +140,25 @@ fn picture(
                 "shaft-picture.consumed-cursor",
                 video.batch.sprites.0 == 0,
             )?;
-            vec![published("shaft-picture.published-prefix", 0..prefix)?]
+            Vec::from([published("shaft-picture.published-prefix", 0..prefix)?])
         }
         Some(Picture::FirstEffect { lane, slot }) => {
             let first = usize::from(*slot);
             let span = first..first.saturating_add(1);
-            vec![match lane {
+            Vec::from([match lane {
                 Lane::Prepared => pending("shaft-picture.pending-first-effect", span)?,
                 Lane::Published => published("shaft-picture.published-first-effect", span)?,
-            }]
+            }])
         }
         Some(Picture::Overlay { slot }) => {
             let first = usize::from(*slot);
-            vec![pending(
+            Vec::from([pending(
                 "shaft-picture.overlay-after-effects",
                 first..first.saturating_add(usize::from(selected.overlay_pieces)),
-            )?]
+            )?])
         }
         None if selected.locked => {
-            let mut observations = vec![
+            let mut observations = Vec::from([
                 pending(
                     "shaft-picture.pending-locked-prefix",
                     0..selected.locked_prefix,
@@ -167,7 +167,7 @@ fn picture(
                     "shaft-picture.published-locked-prefix",
                     0..selected.locked_prefix,
                 )?,
-            ];
+            ]);
             if retained > selected.locked_prefix {
                 observations.extend([
                     pending("mounted-vent.pending-oam", selected.locked_prefix..retained)?,

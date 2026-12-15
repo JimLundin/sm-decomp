@@ -30,13 +30,13 @@ fn fixture() -> (IndexSnapshot, Baseline, CaseResult) {
     let baseline = Baseline {
         format: 1,
         index_sha256: snapshot.sha256().to_owned(),
-        cases: vec![Floor {
+        cases: Vec::from([Floor {
             id: case.id.clone(),
             claim: Claim::Behaviour,
             expected: Outcome::Pass,
             counts,
             observation_sha256: hash,
-        }],
+        }]),
     };
     (snapshot, baseline, result)
 }
@@ -96,7 +96,7 @@ limits = ["invented scope A"]
     let mut baseline = Baseline {
         format: 1,
         index_sha256: a.sha256().to_owned(),
-        cases: vec![Floor {
+        cases: Vec::from([Floor {
             id: a.index().cases.first().unwrap().id.clone(),
             claim: Claim::Boundary,
             expected: Outcome::Unsupported {
@@ -105,7 +105,7 @@ limits = ["invented scope A"]
             },
             counts: Counts::default(),
             observation_sha256: String::new(),
-        }],
+        }]),
     };
     assert_eq!(baseline.validate_index(&a), Ok(()));
     baseline.index_sha256 = b.sha256().to_owned();

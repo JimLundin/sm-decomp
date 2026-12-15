@@ -22,7 +22,7 @@ impl Drawing {
         Self {
             art,
             plane: Plane::default(),
-            vram: vec![0; game::state::video::VRAM_WORDS],
+            vram: Vec::from_iter(std::iter::repeat_n(0, game::state::video::VRAM_WORDS)),
         }
     }
 

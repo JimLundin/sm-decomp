@@ -164,27 +164,27 @@ fn events(before: (IntroStage, u16), stage: IntroStage) -> (Vec<IntroEvent>, boo
     let events = match (from, stage) {
         (PageTwoWaits, IntoDiscovery) => discovery_start().to_vec(),
         (IntoDiscovery, Discovery) | (IntoDelivery, Delivery) => {
-            vec![IntroEvent::TextCleared, IntroEvent::Layout(PlainScene)]
+            Vec::from([IntroEvent::TextCleared, IntroEvent::Layout(PlainScene)])
         }
         (Discovery, PageThreePending) | (Delivery, PageFourPending) => {
-            vec![IntroEvent::TextUpdates(TextTiles::Paused)]
+            Vec::from([IntroEvent::TextUpdates(TextTiles::Paused)])
         }
-        (PageThreePending, OutOfDiscovery) | (PageFourPending, OutOfDelivery) => vec![
+        (PageThreePending, OutOfDiscovery) | (PageFourPending, OutOfDelivery) => Vec::from([
             IntroEvent::Layout(SplitBlend),
             IntroEvent::TextUpdates(TextTiles::Resumed),
-        ],
+        ]),
         (OutOfDiscovery, OutOfDiscovery) if count == 1 => {
-            vec![IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)]
+            Vec::from([IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)])
         }
-        (OutOfDiscovery | OutOfDelivery, Text) => vec![IntroEvent::Layout(PlainText)],
-        (PageThreeWaits, IntoDelivery) => vec![
+        (OutOfDiscovery | OutOfDelivery, Text) => Vec::from([IntroEvent::Layout(PlainText)]),
+        (PageThreeWaits, IntoDelivery) => Vec::from([
             IntroEvent::PictureSelected(ScenePicture::Delivery),
             IntroEvent::Layout(SplitBlend),
-        ],
-        (PageFourWaits, ToScene) => vec![
+        ]),
+        (PageFourWaits, ToScene) => Vec::from([
             IntroEvent::PictureSelected(ScenePicture::Examination),
             IntroEvent::Layout(SplitBlend),
-        ],
+        ]),
         _ => Vec::new(),
     };
     let publishes = step_colour
@@ -244,10 +244,10 @@ fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcom
 }
 
 fn publications(events: &[IntroEvent], palette: Option<&render::Palette>) -> Vec<Observation> {
-    let mut result = vec![
+    let mut result = Vec::from([
         event_observation(events),
         Observation::quantity("intro.palette-published", i64::from(palette.is_some())),
-    ];
+    ]);
     if let Some(palette) = palette {
         result.extend([
             published_palette(palette, super::PaletteRows::Main),

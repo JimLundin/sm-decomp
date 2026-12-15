@@ -2,7 +2,7 @@ use super::roster_slots;
 use crate::replay::result::Outcome;
 
 fn capture(indices: &[u16]) -> Vec<u8> {
-    let mut wram = vec![0; 0x20000];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x20000));
     for (offset, index) in indices.iter().enumerate() {
         let at = 0x17EC_usize.saturating_add(offset.saturating_mul(2));
         wram[at..at.saturating_add(2)].copy_from_slice(&index.to_le_bytes());

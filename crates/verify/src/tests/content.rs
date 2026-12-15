@@ -124,7 +124,7 @@ fn population(image: Lorom<'_>) -> Population {
     let mut seen = BTreeSet::new();
     let mut rooms = Vec::new();
     let mut items = BTreeMap::new();
-    let mut todo = vec![0x91F8, 0xDF45];
+    let mut todo = Vec::from([0x91F8, 0xDF45]);
     while let Some(pointer) = todo.pop() {
         if seen.contains(&pointer) || !(0x91F8..0xE82C).contains(&pointer) {
             continue;

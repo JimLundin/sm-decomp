@@ -206,7 +206,7 @@ fn observe(
         field: format!("standing-body.{name}"),
         bytes,
     };
-    let mut observations = vec![
+    let mut observations = Vec::from([
         field(
             "pending-oam",
             packed_oam(pending.oam, OAM_START..OAM_END).ok_or_else(bad)?,
@@ -217,7 +217,7 @@ fn observe(
             packed_oam(published.oam, OAM_START..OAM_END).ok_or_else(bad)?,
         ),
         field("publication", strip_bytes(published.strips)),
-    ];
+    ]);
     for (name, start) in [
         ("upper-first", 0x6000_usize),
         ("upper-second", 0x6100),
