@@ -181,11 +181,10 @@ impl Run {
         }
         let topped = self.gain(r.limits(gait), r);
         self.way = ahead;
-        if drift == Drift::Spin {
-            return self.spin_drift(topped, facing, t);
-        }
-        if drift == Drift::WallJump {
-            self.carry = Carry::CarriesOn;
+        match drift {
+            Drift::Spin => return self.spin_drift(topped, facing, t),
+            Drift::WallJump => self.carry = Carry::CarriesOn,
+            Drift::Ground | Drift::Air | Drift::BallAir => {}
         }
         Stride::SpeedAndDash
     }
