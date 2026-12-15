@@ -458,9 +458,11 @@ fn through(
                 next,
                 rows,
                 rom,
-                current,
-                cut.saturating_add(1)..=end,
-                None,
+                super::flight::ContinueCuts {
+                    previous: current,
+                    cuts: cut.saturating_add(1)..=end,
+                    cartridge: None,
+                },
             )?;
             return Ok((held.saturating_add(1).saturating_add(more), stop));
         }

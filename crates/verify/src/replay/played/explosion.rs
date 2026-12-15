@@ -23,14 +23,15 @@ pub(crate) fn play(
     rows: &mut Rows<'_>,
     path: &Path,
     previous: FrameRecord,
-    row: &str,
-    start: u64,
-    end: u64,
+    (row, start, end): (&str, u64, u64),
 ) -> Result<Report, Outcome> {
     let (held, stop, seed_held) = if shaft::starts(&previous)? {
         let (shaft, assets) = shaft::seed(path, &previous)?;
-        let (held, stop) =
-            through_shaft(shaft, assets, rows, previous, start.saturating_add(1)..=end)?;
+        let (held, stop) = through_shaft(
+            (shaft, assets),
+            rows,
+            (previous, start.saturating_add(1)..=end),
+        )?;
         (held, stop, SHAFT_SEED)
     } else {
         let (production, content, _) = admit_seed(path, &previous)?;
@@ -39,11 +40,9 @@ pub(crate) fn play(
         };
         let (held, stop) = through(
             production,
-            assets,
             rows,
-            previous,
-            start.saturating_add(1)..=end,
-            None,
+            (previous, start.saturating_add(1)..=end),
+            (assets, None),
         )?;
         (held, stop, STATION_SEED)
     };
@@ -63,34 +62,31 @@ pub(crate) fn play(
 }
 
 pub(crate) fn through_shaft(
-    shaft: game::production::escape_departure::Shaft,
-    assets: game::production::escape_departure::Content,
+    (shaft, assets): (
+        game::production::escape_departure::Shaft,
+        game::production::escape_departure::Content,
+    ),
     rows: &mut Rows<'_>,
-    previous: FrameRecord,
-    cuts: core::ops::RangeInclusive<u64>,
+    window: (FrameRecord, core::ops::RangeInclusive<u64>),
 ) -> Result<(u64, Stop), Outcome> {
     let (production, content, rules) =
-        shaft::admit_owned(shaft, assets, cuts.start().saturating_sub(1))?;
+        shaft::admit_owned(shaft, assets, window.1.start().saturating_sub(1))?;
     let ProductionContent::Escape(assets) = &content else {
         return Err(data_failure(None, "escape departure assets"));
     };
     through(
         production,
-        &assets.departure,
         rows,
-        previous,
-        cuts,
-        Some((&content, &rules)),
+        window,
+        (&assets.departure, Some((&content, &rules))),
     )
 }
 
 fn through(
     mut production: Production,
-    assets: &Content,
     rows: &mut Rows<'_>,
-    mut previous: FrameRecord,
-    cuts: core::ops::RangeInclusive<u64>,
-    shaft_context: Option<(&ProductionContent, &ProductionRules)>,
+    (mut previous, cuts): (FrameRecord, core::ops::RangeInclusive<u64>),
+    (assets, shaft_context): (&Content, Option<(&ProductionContent, &ProductionRules)>),
 ) -> Result<(u64, Stop), Outcome> {
     let mut station = StationWitness::default();
     let mut held = 0_u64;
@@ -146,27 +142,20 @@ fn through(
                 ));
             }
         };
-        if let Some(mut restored) = restored {
-            let resumed = restored.advance(AdvanceInput::Departure(input));
-            if resumed.as_ref() != Ok(&output) || restored != production {
-                return Ok((held, Stop::At(Outcome::CheckpointFailure { cut })));
-            }
+        if let Some(mut restored) = restored
+            && (restored.advance(AdvanceInput::Departure(input)).as_ref() != Ok(&output)
+                || restored != production)
+        {
+            return Ok((held, Stop::At(Outcome::CheckpointFailure { cut })));
         }
-        if let Err(why) = check_outputs(
-            &production,
-            &output,
+        let observed = crate::replay::departure::ReceivingCut {
+            previous: &previous,
+            current: &current,
             cut,
-            [&previous, &current],
-            assets,
-            rows,
-            &mut station,
-        )
-        .and_then(|()| {
-            if let Some(run) = production.departure() {
-                carry::check(run, &current, &timing, cut)?;
-            }
-            shaft::check_cartridge(&production, &current, cut)
-        }) {
+        };
+        let checked = station.check_outputs((&production, &output), observed, (assets, rows));
+        let checked = checked.and_then(|()| check_carried(&production, &current, &timing, cut));
+        if let Err(why) = checked {
             return Ok((held, Stop::At(why)));
         }
         if let Some(work) = departure_work(&output) {
@@ -176,6 +165,18 @@ fn through(
         previous = current;
     }
     Ok((held, Stop::End))
+}
+
+fn check_carried(
+    production: &Production,
+    current: &FrameRecord,
+    timing: &game::production::played::explosion::Cut,
+    cut: u64,
+) -> Result<(), Outcome> {
+    if let Some(run) = production.departure() {
+        carry::check(run, current, timing, cut)?;
+    }
+    shaft::check_cartridge(production, current, cut)
 }
 
 fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
@@ -239,47 +240,37 @@ struct StationWitness {
     plane: explosion::HeldPlane,
 }
 
-fn check_outputs(
-    production: &Production,
-    output: &ProductionOutputs,
-    cut: u64,
-    [previous, current]: [&FrameRecord; 2],
-    assets: &Content,
-    rows: &mut Rows<'_>,
-    station: &mut StationWitness,
-) -> Result<(), Outcome> {
-    if let ProductionOutputs::Blackout(output) = output {
-        shaft::check(production, output, previous, current, cut)
-    } else if let ProductionOutputs::Explosion(output) = output {
-        compared(
+impl StationWitness {
+    fn check_outputs(
+        &mut self,
+        (production, output): (&Production, &ProductionOutputs),
+        observed: crate::replay::departure::ReceivingCut<'_>,
+        (assets, rows): (&Content, &mut Rows<'_>),
+    ) -> Result<(), Outcome> {
+        let crate::replay::departure::ReceivingCut {
+            previous,
+            current,
             cut,
-            &station.observed.read(previous, current)?.fields,
-            &explosion::actual(
-                production,
-                Some(output),
-                &mut station.plane,
-                &assets.station,
-            )?,
-        )
-    } else if let ProductionOutputs::Zebes(output) = output {
-        compared(
-            cut,
-            &zebes::expected(previous, current)?.fields,
-            &zebes::actual(production, output)?,
-        )
-    } else if matches!(output, ProductionOutputs::LandingSite) {
-        crate::replay::departure::check_receiving(
-            production,
-            crate::replay::departure::ReceivingCut {
-                previous,
-                current,
+        } = observed;
+        if let ProductionOutputs::Blackout(output) = output {
+            shaft::check(production, output, observed)
+        } else if let ProductionOutputs::Explosion(output) = output {
+            compared(
                 cut,
-            },
-            &assets.landing,
-            rows,
-        )
-    } else {
-        Err(data_failure(Some(cut), "departure output scope"))
+                &self.observed.read(previous, current)?.fields,
+                &explosion::actual(production, Some(output), &mut self.plane, &assets.station)?,
+            )
+        } else if let ProductionOutputs::Zebes(output) = output {
+            compared(
+                cut,
+                &zebes::expected(previous, current)?.fields,
+                &zebes::actual(production, output)?,
+            )
+        } else if matches!(output, ProductionOutputs::LandingSite) {
+            crate::replay::departure::check_receiving(production, observed, &assets.landing, rows)
+        } else {
+            Err(data_failure(Some(cut), "departure output scope"))
+        }
     }
 }
 
@@ -398,8 +389,7 @@ fn departure_content(assets: &data::assets::Content) -> Content {
 }
 
 pub(crate) fn live_content(
-    image: &import::rom::Rom,
-    assets: &data::assets::Content,
+    (image, assets): (&import::rom::Rom, &data::assets::Content),
     content: &game::production::played::Content,
     format: game::exact::save_files::Format,
     (hud, ordinary): (

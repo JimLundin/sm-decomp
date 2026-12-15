@@ -175,9 +175,7 @@ pub(crate) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     seed: &FrameRecord,
-    row: &str,
-    start: u64,
-    end: u64,
+    (row, start, end): (&str, u64, u64),
 ) -> Result<Report, Outcome> {
     let report = |held, stop| Report {
         row: row.to_owned(),
@@ -206,9 +204,11 @@ pub(crate) fn play(
         next,
         rows,
         rom,
-        seed.clone(),
-        start.saturating_add(1)..=end,
-        None,
+        ContinueCuts {
+            previous: seed.clone(),
+            cuts: start.saturating_add(1)..=end,
+            cartridge: None,
+        },
     )?;
     Ok(report(held, stop))
 }
@@ -244,12 +244,16 @@ fn restored_video(video: &Video, cut: u64) -> Result<Box<Video>, Outcome> {
     Ok(restored)
 }
 
-const fn save_frame(in_flight: bool, entered: bool) -> save_files::FrameOfWork {
+const fn save_frame(stage: flight::Stage, next: flight::Stage) -> save_files::FrameOfWork {
     use save_files::{FlightFrame, FrameOfWork};
-    match (in_flight, entered) {
-        (_, true) => FrameOfWork::Flight(FlightFrame::HandsOn),
-        (true, false) => FrameOfWork::Flight(FlightFrame::Continues),
-        (false, false) => FrameOfWork::Arrival,
+    match (stage, next) {
+        (flight::Stage::Flight(_), flight::Stage::Arrival(_)) => {
+            FrameOfWork::Flight(FlightFrame::HandsOn)
+        }
+        (flight::Stage::Flight(_), flight::Stage::Flight(_)) => {
+            FrameOfWork::Flight(FlightFrame::Continues)
+        }
+        (flight::Stage::Arrival(_), _) => FrameOfWork::Arrival,
     }
 }
 
@@ -260,13 +264,21 @@ pub(crate) struct Continuation {
     pub(crate) video: Option<Box<Video>>,
 }
 
+pub(crate) struct ContinueCuts {
+    pub(crate) previous: FrameRecord,
+    pub(crate) cuts: core::ops::RangeInclusive<u64>,
+    pub(crate) cartridge: Option<super::power_on::LiveCartridge>,
+}
+
 pub(crate) fn through(
     continuation: Continuation,
     rows: &mut Rows<'_>,
     rom: &Path,
-    mut previous: FrameRecord,
-    cuts: core::ops::RangeInclusive<u64>,
-    mut cartridge: Option<super::power_on::LiveCartridge>,
+    ContinueCuts {
+        mut previous,
+        cuts,
+        mut cartridge,
+    }: ContinueCuts,
 ) -> Result<(u64, Stop), Outcome> {
     let image = crate::replay::cartridge::open(rom)?;
     let assets = crate::replay::cartridge::from_rom(&image)?;
@@ -282,7 +294,7 @@ pub(crate) fn through(
         report: None,
         scene,
         label_steps: 0,
-        video: video.unwrap_or_else(|| RoomVideo::default().video),
+        video: admitted_video(video),
         image,
     };
     let mut held: u64 = 0;
@@ -293,31 +305,15 @@ pub(crate) fn through(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "played rows join"));
         }
-        let in_flight = matches!(run.journey.stage, flight::Stage::Flight(_));
-        let compared = run.step(&began, &previous, &current, cut).and_then(|work| {
+        let prior_stage = run.journey.stage;
+        let observed = crate::replay::departure::ReceivingCut {
+            previous: &previous,
+            current: &current,
+            cut,
+        };
+        let compared = run.step(&began, observed).and_then(|work| {
             rows.lag_work(cut, &current, work);
-            let expected = crate::replay::health_tail::decode(&current.wram, Some(cut))?;
-            crate::replay::compared(
-                cut,
-                &super::health::parts(&expected),
-                &super::health::parts(&carry.health),
-            )?;
-            let entered = in_flight && matches!(run.journey.stage, flight::Stage::Arrival(_));
-            if entered {
-                use super::play_time::{observation, read};
-                crate::replay::compared(
-                    cut,
-                    &[observation(read(&current.wram)?)],
-                    &[observation(carry.play_time)],
-                )?;
-                #[cfg(test)]
-                rows.clock_cuts.push(cut);
-            }
-            let Some(cartridge) = &mut cartridge else {
-                return Ok(());
-            };
-            cartridge.observe(&current, cut, save_frame(in_flight, entered))?;
-            super::power_on::compare_oam_dma(run.video.dma[0], &current, cut)
+            run.check_handoff((prior_stage, &carry), observed, (rows, cartridge.as_mut()))
         });
         if let Err(outcome) = compared {
             return Ok((held, Stop::At(super::at(cut, outcome))));
@@ -330,8 +326,16 @@ pub(crate) fn through(
                 controller,
                 carry,
             };
-            let (more, stop) =
-                new_game(&entry, rows, rom, current, cut..=end, &run.video, cartridge)?;
+            let (more, stop) = new_game(
+                (&entry, &run.video),
+                rows,
+                rom,
+                ContinueCuts {
+                    previous: current,
+                    cuts: cut..=end,
+                    cartridge,
+                },
+            )?;
             return Ok((held.saturating_add(more), stop));
         }
         held = held.saturating_add(1);
@@ -343,14 +347,22 @@ pub(crate) fn through(
     Ok((held, Stop::End))
 }
 
+fn admitted_video(video: Option<Box<Video>>) -> Box<Video> {
+    let Some(video) = video else {
+        return RoomVideo::default().video;
+    };
+    video
+}
+
 fn new_game(
-    entry: &ArrivalEntry,
+    (entry, video): (&ArrivalEntry, &Video),
     rows: &mut Rows<'_>,
     rom: &Path,
-    current: FrameRecord,
-    cuts: core::ops::RangeInclusive<u64>,
-    video: &Video,
-    cartridge: Option<super::power_on::LiveCartridge>,
+    ContinueCuts {
+        previous: current,
+        cuts,
+        cartridge,
+    }: ContinueCuts,
 ) -> Result<(u64, Stop), Outcome> {
     let (cut, end) = (*cuts.start(), *cuts.end());
     let content = super::connected::Content {
@@ -407,10 +419,13 @@ impl Run {
     fn step(
         &mut self,
         began: &FrameRecord,
-        previous: &FrameRecord,
-        current: &FrameRecord,
-        cut: u64,
+        observed: crate::replay::departure::ReceivingCut<'_>,
     ) -> Result<ModelWork, Outcome> {
+        let crate::replay::departure::ReceivingCut {
+            previous,
+            current,
+            cut,
+        } = observed;
         let at = |outcome| super::at(cut, outcome);
         let end = if super::finished(current) {
             FrameEnd::Finished(super::music_reply(&began.wram).map_err(at)?)
@@ -430,12 +445,7 @@ impl Run {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
-        let work = ModelWork::FlightToCeres {
-            sprites_drawn: report
-                .as_ref()
-                .map_or(0, |report| report.sprite_frame.pieces.len()),
-            music_requests: report.as_ref().map_or(0, |report| report.music.len()),
-        };
+        let work = work_counts(report.as_ref());
         if let Some(report) = &report {
             flight::publish(&mut self.video, report)
                 .map_err(crate::replay::sprite_refusal(Some(cut)))?;
@@ -463,9 +473,7 @@ impl Run {
             });
         }
         let (mut expected, mut actual) = match self.journey.stage {
-            flight::Stage::Flight(state) => self
-                .compared(&state, report, previous, current)
-                .map_err(at)?,
+            flight::Stage::Flight(state) => self.compared(&state, report, observed).map_err(at)?,
             flight::Stage::Arrival(_) => (Vec::new(), Vec::new()),
         };
         expected.extend(frame::expected(&current.wram).map_err(at)?);
@@ -478,6 +486,39 @@ impl Run {
         }
         flight_compared(&expected, &actual, cut)?;
         Ok(work)
+    }
+
+    fn check_handoff(
+        &self,
+        (prior_stage, carry): (flight::Stage, &super::start::Carried),
+        observed: crate::replay::departure::ReceivingCut<'_>,
+        (rows, cartridge): (&mut Rows<'_>, Option<&mut super::power_on::LiveCartridge>),
+    ) -> Result<(), Outcome> {
+        let crate::replay::departure::ReceivingCut { current, cut, .. } = observed;
+        let expected = crate::replay::health_tail::decode(&current.wram, Some(cut))?;
+        crate::replay::compared(
+            cut,
+            &super::health::parts(&expected),
+            &super::health::parts(&carry.health),
+        )?;
+        let work = save_frame(prior_stage, self.journey.stage);
+        if work == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn) {
+            use super::play_time::{observation, read};
+            crate::replay::compared(
+                cut,
+                &[observation(read(&current.wram)?)],
+                &[observation(carry.play_time)],
+            )?;
+            #[cfg(test)]
+            rows.clock_cuts.push(cut);
+            #[cfg(not(test))]
+            let _ = rows;
+        }
+        let Some(cartridge) = cartridge else {
+            return Ok(());
+        };
+        cartridge.observe(current, cut, work)?;
+        super::power_on::compare_oam_dma(self.video.dma[0], current, cut)
     }
 
     fn physical_oam_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
@@ -521,9 +562,11 @@ impl Run {
         &mut self,
         state: &State,
         report: Option<FlightReport>,
-        previous: &FrameRecord,
-        current: &FrameRecord,
+        observed: crate::replay::departure::ReceivingCut<'_>,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+        let crate::replay::departure::ReceivingCut {
+            previous, current, ..
+        } = observed;
         let (typed, music) = if let Some(report) = report {
             let observations = (report.typed, played_music(&report.music));
             self.report = Some(report);
@@ -546,7 +589,9 @@ impl Run {
                 Fields::brightness_of(state).brightness(),
             )
         };
-        if recorded.stage.is_some_and(|stage| stage != Stage::Starting) {
+        if let Some(stage) = recorded.stage
+            && stage != Stage::Starting
+        {
             displayed_plane::observe(
                 &mut expected,
                 &mut actual,
@@ -581,6 +626,19 @@ impl Run {
     }
 }
 
+const fn work_counts(report: Option<&FlightReport>) -> ModelWork {
+    let Some(report) = report else {
+        return ModelWork::FlightToCeres {
+            sprites_drawn: 0,
+            music_requests: 0,
+        };
+    };
+    ModelWork::FlightToCeres {
+        sprites_drawn: report.sprite_frame.pieces.len(),
+        music_requests: report.music.len(),
+    }
+}
+
 fn played_music(requests: &[sound::MusicRequest]) -> Vec<[u16; 2]> {
     requests
         .iter()
@@ -606,6 +664,32 @@ struct Sprite {
     speed: Option<i64>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Display {
+    #[default]
+    Lit,
+    Blanked,
+}
+
+impl From<bool> for Display {
+    fn from(blanked: bool) -> Self {
+        if blanked { Self::Blanked } else { Self::Lit }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum FlightEnd {
+    #[default]
+    Continues,
+    Done,
+}
+
+impl From<bool> for FlightEnd {
+    fn from(done: bool) -> Self {
+        if done { Self::Done } else { Self::Continues }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Fields {
     stage: Option<Stage>,
@@ -616,7 +700,7 @@ struct Fields {
     scroll: [i64; 2],
     flash: [i64; 3],
     level: i64,
-    blanked: bool,
+    display: Display,
     fade_count: i64,
     label: Option<(i64, i64)>,
     stars: Option<Sprite>,
@@ -625,14 +709,14 @@ struct Fields {
     others: i64,
     typed: Vec<(u32, u32, char)>,
     views: Vec<[i64; 3]>,
-    done: bool,
+    end: FlightEnd,
 }
 
 impl Fields {
     fn brightness_of(state: &State) -> Self {
         Self {
             level: i64::from(state.brightness.level().get()),
-            blanked: matches!(state.brightness, ScreenLight::Blank(_)),
+            display: matches!(state.brightness, ScreenLight::Blank(_)).into(),
             ..Self::default()
         }
     }
@@ -640,7 +724,10 @@ impl Fields {
     fn brightness(&self) -> Vec<Observation> {
         Vec::from([
             Observation::quantity("flight.brightness.level", self.level),
-            Observation::quantity("flight.brightness.blanked", i64::from(self.blanked)),
+            Observation::quantity(
+                "flight.brightness.blanked",
+                i64::from(self.display == Display::Blanked),
+            ),
         ])
     }
 
@@ -650,7 +737,7 @@ impl Fields {
         }
         let [x, y] = self.position;
         let mut fields = Vec::from([
-            quantity("flight.stage", self.stage.map_or(-1, Stage::code)),
+            quantity("flight.stage", stage_code(self.stage)),
             quantity("flight.angle", self.angle),
             quantity("flight.zoom", self.zoom),
             quantity("flight.position.x", x),
@@ -686,24 +773,12 @@ impl Fields {
                 self.vortex.map(|(sprite, _)| sprite),
             )));
         for (kind, sprite) in sprites {
-            fields.push(quantity(
-                format!("flight.sprite.{kind}.placed"),
-                i64::from(sprite.is_some()),
-            ));
-            let Some(sprite) = sprite else {
-                continue;
-            };
-            fields.push(quantity(format!("flight.sprite.{kind}.x"), sprite.x));
-            fields.push(quantity(format!("flight.sprite.{kind}.y"), sprite.y));
-            fields.extend(
-                sprite
-                    .speed
-                    .map(|speed| quantity(format!("flight.sprite.{kind}.speed"), speed)),
-            );
+            sprite_observations(&mut fields, kind, sprite);
         }
-        if let Some((_, look)) = self.vortex {
-            fields.push(quantity("flight.sprite.Vortex.look", look));
-        }
+        fields.extend(
+            self.vortex
+                .map(|(_, look)| quantity("flight.sprite.Vortex.look", look)),
+        );
         fields.push(quantity("flight.sprite.others", self.others));
         fields.push(Observation {
             field: "flight.sprite.views".to_owned(),
@@ -714,7 +789,10 @@ impl Fields {
                 .flat_map(|value| value.to_le_bytes())
                 .collect(),
         });
-        fields.push(quantity("flight.done", i64::from(self.done)));
+        fields.push(quantity(
+            "flight.done",
+            i64::from(self.end == FlightEnd::Done),
+        ));
         fields.push(Observation {
             field: "flight.typed".to_owned(),
             bytes: self
@@ -729,6 +807,25 @@ impl Fields {
         });
         fields
     }
+}
+
+const fn stage_code(stage: Option<Stage>) -> i64 {
+    let Some(stage) = stage else {
+        return -1;
+    };
+    stage.code()
+}
+
+fn sprite_observations(fields: &mut Vec<Observation>, kind: &str, sprite: Option<Sprite>) {
+    let quantity =
+        |field, value| Observation::quantity(format!("flight.sprite.{kind}.{field}"), value);
+    fields.push(quantity("placed", i64::from(sprite.is_some())));
+    let Some(sprite) = sprite else {
+        return;
+    };
+    fields.push(quantity("x", sprite.x));
+    fields.push(quantity("y", sprite.y));
+    fields.extend(sprite.speed.map(|speed| quantity("speed", speed)));
 }
 
 fn fixed(place: Fixed) -> i64 {
@@ -754,16 +851,17 @@ fn played(
         })
     });
     let vortex = state.sprites.vortex.map(|vortex| {
+        let look = vortex
+            .cursor
+            .and_then(|cursor| scene.vortex.showing(cursor))
+            .copied();
         (
             Sprite {
                 x: fixed(vortex.motion.place.x),
                 y: fixed(vortex.motion.place.y),
                 speed: None,
             },
-            vortex
-                .cursor
-                .and_then(|cursor| scene.vortex.showing(cursor))
-                .map_or(-1, |&look| look_code(look)),
+            look_code(look),
         )
     });
     let label = if let FlightStage::Label(cursor) = state.stage {
@@ -806,7 +904,7 @@ fn played(
                 ]
             })
             .collect(),
-        done: report.done,
+        end: report.done.into(),
         typed: typed
             .map(|typed| {
                 (
@@ -851,7 +949,7 @@ fn recorded(
         vortex,
         others,
         drawn,
-    } = sprites(wram, stage.is_some_and(Stage::turned))?;
+    } = sprites(wram, SpritePhase::at(stage))?;
     let label = if stage == Some(Stage::Label) {
         Some((
             i64::try_from(label_steps.saturating_sub(1)).unwrap_or(i64::MAX),
@@ -879,7 +977,7 @@ fn recorded(
             i64::from(byte(FLASH[2])? & CHANNEL),
         ],
         level: i64::from(display & LEVEL),
-        blanked: display & BLANK != 0,
+        display: (display & BLANK != 0).into(),
         fade_count: i64::from(word(wram, FADE_COUNT)?),
         label,
         stars,
@@ -887,7 +985,7 @@ fn recorded(
         vortex,
         others,
         views: drawn,
-        done: stage == Some(Stage::Done),
+        end: (stage == Some(Stage::Done)).into(),
         typed: typed(previous, current)?,
     })
 }
@@ -913,10 +1011,43 @@ const fn kind(sprite: Appearance) -> i64 {
     }
 }
 
-const fn look_code(look: VortexLook) -> i64 {
+const fn look_code(look: Option<VortexLook>) -> i64 {
     match look {
-        VortexLook::First => 0,
-        VortexLook::Second => 1,
+        Some(VortexLook::First) => 0,
+        Some(VortexLook::Second) => 1,
+        None => -1,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SpritePhase {
+    Rushing,
+    Turned,
+}
+
+impl SpritePhase {
+    const fn at(stage: Option<Stage>) -> Self {
+        if matches!(stage, Some(stage) if stage.turned()) {
+            Self::Turned
+        } else {
+            Self::Rushing
+        }
+    }
+
+    fn drawn_kind(self, at: usize, vortex: Option<(Sprite, i64)>) -> i64 {
+        match (self, at) {
+            (Self::Rushing, STARS_SLOT) => kind(Appearance::RushingStars),
+            (Self::Turned, VORTEX_SLOT) => match vortex {
+                Some((_, 0)) => kind(Appearance::Vortex(VortexLook::First)),
+                Some((_, 1)) => kind(Appearance::Vortex(VortexLook::Second)),
+                _ => -1,
+            },
+            (Self::Turned, _) => match DRIFTING_SLOTS.iter().find(|(_, of)| *of == at) {
+                Some(&(drifter, _)) => kind(Appearance::Drifting(drifter)),
+                None => -1,
+            },
+            (Self::Rushing, _) => -1,
+        }
     }
 }
 
@@ -928,68 +1059,56 @@ struct Sprites {
     drawn: Vec<[i64; 3]>,
 }
 
-fn sprites(wram: &[u8], turned: bool) -> Result<Sprites, Outcome> {
-    let slot = |table, slot| slot_word(wram, table, slot);
-    let sprite = |at: usize, speed: bool| -> Result<Option<Sprite>, Outcome> {
-        if slot(SPRITE_LIST, at)? == 0 {
-            return Ok(None);
-        }
-        let part = |whole, fraction| -> Result<i64, Outcome> {
-            Ok(fixed(types::fixed(
-                Wrapping(slot(whole, at)?),
-                slot(fraction, at)?,
-            )))
-        };
-        Ok(Some(Sprite {
-            x: part(SPRITE_X, SPRITE_X_FRACTION)?,
-            y: part(SPRITE_Y, SPRITE_Y_FRACTION)?,
-            speed: if speed {
-                Some(i64::from(slot(SPRITE_SPEED, at)?.cast_signed()))
-            } else {
-                None
-            },
-        }))
+fn sprite(wram: &[u8], at: usize) -> Result<Option<Sprite>, Outcome> {
+    let slot = |table| slot_word(wram, table, at);
+    if slot(SPRITE_LIST)? == 0 {
+        return Ok(None);
+    }
+    let part = |whole, fraction| -> Result<i64, Outcome> {
+        Ok(fixed(types::fixed(Wrapping(slot(whole)?), slot(fraction)?)))
     };
-    let mut used = Vec::new();
-    let stars = if turned {
-        None
+    let speed = if at == STARS_SLOT {
+        Some(i64::from(slot(SPRITE_SPEED)?.cast_signed()))
     } else {
-        used.push(STARS_SLOT);
-        sprite(STARS_SLOT, true)?
+        None
     };
+    Ok(Some(Sprite {
+        x: part(SPRITE_X, SPRITE_X_FRACTION)?,
+        y: part(SPRITE_Y, SPRITE_Y_FRACTION)?,
+        speed,
+    }))
+}
+
+fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
+    let slot = |table, at| slot_word(wram, table, at);
+    let mut used = Vec::new();
+    let mut stars = None;
     let mut drifting: EnumMap<Drifter, Option<Sprite>> = EnumMap::default();
     let mut vortex = None;
-    if turned {
+    if phase == SpritePhase::Rushing {
+        used.push(STARS_SLOT);
+        stars = sprite(wram, STARS_SLOT)?;
+    } else {
         for (kind, at) in DRIFTING_SLOTS {
             used.push(at);
-            drifting[kind] = sprite(at, false)?;
+            drifting[kind] = sprite(wram, at)?;
         }
         used.push(VORTEX_SLOT);
-        if let Some(placed) = sprite(VORTEX_SLOT, false)? {
-            let list = slot(SPRITE_LIST, VORTEX_SLOT)?;
-            let look = VORTEX_LOOKS
-                .iter()
-                .find(|(at, _)| *at == list)
-                .map_or(-1, |&(_, look)| look_code(look));
-            vortex = Some((placed, look));
-        }
+    }
+    if phase == SpritePhase::Turned
+        && let Some(placed) = sprite(wram, VORTEX_SLOT)?
+    {
+        let list = slot(SPRITE_LIST, VORTEX_SLOT)?;
+        let look = VORTEX_LOOKS
+            .iter()
+            .find(|(at, _)| *at == list)
+            .map(|&(_, look)| look);
+        vortex = Some((placed, look_code(look)));
     }
     let mut drawn = Vec::new();
     for at in drawn_slots(wram)? {
         let y = slot(SPRITE_Y, at)?;
-        let code = match (turned, at) {
-            (false, STARS_SLOT) => kind(Appearance::RushingStars),
-            (true, VORTEX_SLOT) => match vortex {
-                Some((_, 0)) => kind(Appearance::Vortex(VortexLook::First)),
-                Some((_, 1)) => kind(Appearance::Vortex(VortexLook::Second)),
-                _ => -1,
-            },
-            (true, _) => DRIFTING_SLOTS
-                .iter()
-                .find(|(_, of)| *of == at)
-                .map_or(-1, |&(drifter, _)| kind(Appearance::Drifting(drifter))),
-            (false, _) => -1,
-        };
+        let code = phase.drawn_kind(at, vortex);
         let [x, y] = [slot(SPRITE_X, at)?, y].map(|whole| i64::from(whole.cast_signed()));
         drawn.push([code, x, y]);
     }

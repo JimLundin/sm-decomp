@@ -37,11 +37,20 @@ struct DisplayVectors {
     vector: Vec<DisplayVector>,
 }
 
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(from = "bool")]
+enum Blank {
+    Lit,
+    Forced,
+}
+
+types::stored_choice!(Blank, false => Lit, true => Forced);
+
 #[derive(serde::Deserialize)]
 struct DisplayVector {
     scene_origin: Option<[i16; 2]>,
     origin: [i16; 2],
-    blank: bool,
+    blank: Blank,
 }
 
 fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
@@ -76,7 +85,11 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
                 render::budget::Rules::REFERENCE,
             );
             flight::publish(&mut video, &report).unwrap();
-            (report.view == FlightView::StationTiles).then_some(report)
+            if report.view == FlightView::StationTiles {
+                Some(report)
+            } else {
+                None
+            }
         })
         .unwrap();
 
@@ -84,5 +97,5 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     assert_eq!(video.committed.mode7.centre, case.origin);
     assert_eq!(video.committed.mode, BgMode(1));
     assert_eq!(video.committed.mode7.select, Mode7Select(0));
-    assert_eq!(video.committed.is_forced_blank(), case.blank);
+    assert_eq!(video.committed.is_forced_blank(), bool::from(case.blank));
 }

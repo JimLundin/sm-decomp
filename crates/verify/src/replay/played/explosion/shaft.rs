@@ -119,10 +119,13 @@ fn raster_opening(
 pub(crate) fn check(
     production: &Production,
     output: &owner::Output,
-    previous: &FrameRecord,
-    current: &FrameRecord,
-    cut: u64,
+    observed: crate::replay::departure::ReceivingCut<'_>,
 ) -> Result<(), Outcome> {
+    let crate::replay::departure::ReceivingCut {
+        previous,
+        current,
+        cut,
+    } = observed;
     if explosion::pending(current)? || explosion::pending(previous)? {
         let shaft = production
             .blackout()

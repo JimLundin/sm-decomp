@@ -223,19 +223,7 @@ pub(crate) fn check(
         }
         let oam = &carry.video.memory.oam;
         if matches!(&run.scene, Scene::Station(_)) {
-            let (low, high) = record
-                .oam
-                .split_at_checked(512)
-                .ok_or_else(|| data_failure(Some(cut), "departure OAM"))?;
-            let shown = crate::replay::explosion::visible(
-                oam.low.iter().map(|e| [e.x, e.y, e.tile, e.attributes]),
-                &oam.high,
-            );
-            if shown
-                != crate::replay::explosion::visible(low.as_chunks::<4>().0.iter().copied(), high)
-            {
-                return Err(differs("oam"));
-            }
+            station_oam(oam, record, cut)?;
         } else if let Some(i) = oam
             .low
             .iter()
@@ -256,6 +244,28 @@ pub(crate) fn check(
         {
             return Err(differs("palette"));
         }
+    }
+    Ok(())
+}
+
+fn station_oam(
+    oam: &game::state::video::Oam,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let (low, high) = record
+        .oam
+        .split_at_checked(512)
+        .ok_or_else(|| data_failure(Some(cut), "departure OAM"))?;
+    let shown = crate::replay::explosion::visible(
+        oam.low.iter().map(|e| [e.x, e.y, e.tile, e.attributes]),
+        &oam.high,
+    );
+    if shown != crate::replay::explosion::visible(low.as_chunks::<4>().0.iter().copied(), high) {
+        return Err(Outcome::Difference {
+            cut,
+            field: "departure.oam".into(),
+        });
     }
     Ok(())
 }
