@@ -219,7 +219,7 @@ impl PlayingIntro {
 }
 
 impl Actors {
-    pub(super) fn scene_turn(
+    fn scene_turn(
         &mut self,
         frame: &FrameAwaitingReply<'_>,
         input: (Set<ControllerButton>, ActorBeat),
