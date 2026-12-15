@@ -12,7 +12,9 @@ use crate::ceres::fight_picture::{
 };
 use crate::ceres::fight_ribs::FightRibs;
 use crate::ceres::fight_wings::FightWings;
-use crate::ceres::flight::{Bound, Fight, HoverRuns, Ruled, STILL, Speed, Steered, flown};
+use crate::ceres::flight::{
+    Bound, Fight, HoverRuns, Ruled, STILL, Speed, Steered, flown, hover, short_of, slowed,
+};
 use crate::ceres::flight_tail::{FlightTail, TAIL_SEGMENTS, TailSwish};
 use crate::ceres::flyby::{self, GetawayEffects};
 use crate::ceres::getaway::GetawayBackdrop;
@@ -32,6 +34,8 @@ const PLACE: Pair<Px> = Pair {
 };
 
 const NO_FRACTION: Pair<u8> = Pair { x: 0, y: 0 };
+const RISE_PULL: Speed = Wrapping(16);
+const SLOWS_ABOVE: Px = Wrapping(112);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CeresRidley {
@@ -297,7 +301,7 @@ impl CeresRidley {
         rules: &Rules,
         picture: FightPictureInputs,
     ) -> RidleyRun {
-        match phase.rule(self.position, self.speed, self.hover_runs, fight, random) {
+        match self.flight_rule(phase, fight, random) {
             Ruled::PullAway => self
                 .pulls_away(random, her, rules)
                 .ordinary_picture(picture),
@@ -316,6 +320,28 @@ impl CeresRidley {
                     ridley: run.ridley.figure_stepped(),
                     ..run
                 }
+            }
+        }
+    }
+
+    fn flight_rule(&self, phase: FlightPhase, fight: Fight, random: u16) -> Ruled {
+        let (position, speed, hover_runs) = (self.position, self.speed, self.hover_runs);
+        match phase {
+            FlightPhase::TakingOff => Ruled::FliesOn(Steered::flying(phase, STILL, hover_runs)),
+            FlightPhase::Rising => {
+                let speed = Pair {
+                    y: speed.y - RISE_PULL,
+                    ..speed
+                };
+                Ruled::FliesOn(if short_of(position.y, SLOWS_ABOVE) {
+                    slowed(position.y, speed, hover_runs)
+                } else {
+                    Steered::flying(phase, speed, hover_runs)
+                })
+            }
+            FlightPhase::Slowing => Ruled::FliesOn(slowed(position.y, speed, hover_runs)),
+            FlightPhase::Hovering => {
+                fight.hover_rule(|| hover(position, speed, hover_runs, random))
             }
         }
     }
