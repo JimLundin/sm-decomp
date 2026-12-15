@@ -358,8 +358,7 @@ impl CeresRidley {
             .flight_tail
             .unwrap_or_else(|| FlightTail::comes_loose(self.position));
         let swish = tail.run(
-            moved.position,
-            curl,
+            (moved.position, curl),
             CeresAim {
                 phase: steered.phase,
                 random,
@@ -368,7 +367,7 @@ impl CeresRidley {
         );
         let tail_places = tail.places();
         let hit = tail_hit(
-            steered.phase.tangible(),
+            steered.phase,
             her,
             tail_places[TAIL_SEGMENTS - 1],
             rules.tail_reach,
@@ -424,7 +423,7 @@ impl CeresRidley {
     }
 
     fn tail_hit(&self, her: Option<&Her>, rules: &Rules) -> Option<Hit> {
-        tail_hit(self.phase.tangible(), her, self.tail()?, rules.tail_reach)
+        tail_hit(self.phase, her, self.tail()?, rules.tail_reach)
     }
 
     #[must_use]

@@ -80,7 +80,7 @@ pub use figure::{Figure, FigureLook};
 pub use flight::{Bound, Fight, HIS_POINT, HoverRuns, Speed};
 pub use flight_tail::{
     FlightTail, LagCount, SwingLag, SwingPace, SwingWay, SwishRuns, TAIL_SEGMENTS, TailAngle,
-    TailLength, TailMark, TailSegment, TailSwish,
+    TailLength, TailMark, TailSegment, TailStretch, TailSwing, TailSwish,
 };
 pub use flyby::{
     FlybyBabyLook, FlybyContent, FlybyFrame, FlybyPath, FlybyTransform, FlybyZoom, GetawayEffects,

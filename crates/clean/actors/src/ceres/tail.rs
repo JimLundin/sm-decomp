@@ -5,6 +5,7 @@ use types::bounded_quantity;
 use types::{Hit, Pair, PushFrames, Px, Side};
 
 use crate::ceres::her::Her;
+use crate::ceres::ridley_phase::RidleyPhase;
 
 const TIP_RIGHT: Px = Wrapping(32);
 const TIP_DOWN: Px = Wrapping(16);
@@ -41,14 +42,16 @@ impl TailCurl {
     }
 }
 
-pub fn tail_hit(tangible: bool, her: Option<&Her>, tip: Pair<Px>, reach: u8) -> Option<Hit> {
-    let her = her.filter(|her| tangible && her.unprotected())?;
+pub fn tail_hit(phase: RidleyPhase, her: Option<&Her>, tip: Pair<Px>, reach: u8) -> Option<Hit> {
+    let her = her.filter(|her| phase.tangible() && her.unprotected())?;
     let gap = Pair {
         x: (her.position.x - tip.x).0.cast_signed(),
         y: (her.position.y - tip.y).0.cast_signed(),
     };
-    let in_reach = within(gap.x, her.body.x, reach) && within(gap.y, her.body.y, reach);
-    in_reach.then_some(Hit {
+    if !within(gap.x, her.body.x, reach) || !within(gap.y, her.body.y, reach) {
+        return None;
+    }
+    Some(Hit {
         side: if gap.x >= 0 { Side::Right } else { Side::Left },
         push: PUSH,
     })

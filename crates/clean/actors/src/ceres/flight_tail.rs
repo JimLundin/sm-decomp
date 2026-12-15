@@ -94,7 +94,7 @@ impl SwishRuns {
         } else {
             Bounded::LOWEST
         };
-        swish.then_some(TailSwish)
+        if swish { Some(TailSwish) } else { None }
     }
 }
 
@@ -107,13 +107,57 @@ impl TailSwish {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TailStretch {
+    Growing,
+    Restoring,
+}
+
+impl From<bool> for TailStretch {
+    fn from(enabled: bool) -> Self {
+        if enabled {
+            Self::Growing
+        } else {
+            Self::Restoring
+        }
+    }
+}
+
+impl From<TailStretch> for bool {
+    fn from(mode: TailStretch) -> Self {
+        mode == TailStretch::Growing
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TailSwing {
+    Swinging,
+    Holding,
+}
+
+impl From<bool> for TailSwing {
+    fn from(enabled: bool) -> Self {
+        if enabled {
+            Self::Swinging
+        } else {
+            Self::Holding
+        }
+    }
+}
+
+impl From<TailSwing> for bool {
+    fn from(mode: TailSwing) -> Self {
+        mode == TailSwing::Swinging
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TailSegment {
-    pub swinging: bool,
+    pub swing: TailSwing,
     pub lag: SwingLag,
     pub way: SwingWay,
     pub angle: TailAngle,
     pub length: TailLength,
-    pub stretching: bool,
+    pub stretch: TailStretch,
     pub offset: Pair<i16>,
     pub place: Pair<Px>,
 }
@@ -124,7 +168,11 @@ pub struct TailMark(TailAngle);
 impl TailMark {
     #[must_use]
     pub fn new(angle: TailAngle) -> Option<Self> {
-        CeresAim::valid_mark(angle.0).then_some(Self(angle))
+        if CeresAim::valid_mark(angle.0) {
+            Some(Self(angle))
+        } else {
+            None
+        }
     }
 
     #[must_use]
@@ -151,12 +199,12 @@ impl FlightTail {
             swish: SwishRuns(Bounded::LOWEST),
             segments: REST_LENGTHS.map(|length| {
                 let segment = TailSegment {
-                    swinging: true,
+                    swing: TailSwing::Swinging,
                     lag: SwingLag::Counting(LagCount(Bounded::constant::<INITIAL_LAG>())),
                     way: SwingWay::Ahead,
                     angle: TailAngle(angle),
                     length: TailLength(length),
-                    stretching: false,
+                    stretch: TailStretch::Restoring,
                     offset: Pair { x: 0, y: 0 },
                     place: place_at_rest(position),
                 };
@@ -173,8 +221,7 @@ impl FlightTail {
 
     pub(crate) fn run(
         &mut self,
-        position: Pair<Px>,
-        curl: TailCurl,
+        (position, curl): (Pair<Px>, TailCurl),
         aim: CeresAim,
         her: Option<&Her>,
     ) -> Option<TailSwish> {
@@ -186,38 +233,37 @@ impl FlightTail {
         }
         let mut preceding = None;
         let mut passed_way = None;
+        let mut parent_place = place_at_rest(position);
         for ((segment, rest), cap) in self.segments.iter_mut().zip(REST_LENGTHS).zip(CAPS) {
-            if let Some(way) = passed_way.take() {
-                segment.swinging = true;
-                segment.way = way;
-            }
-            if swings
-                && (!segment.swinging
-                    || (segment.ready(curl, self.pace, &mut passed_way)
-                        && segment.swing(self.pace, self.mark, preceding)))
-            {
-                segment.bend(preceding);
-            }
-            segment.link(preceding.map_or_else(|| place_at_rest(position), |parent| parent.place));
-            if preceding.is_some() {
-                segment.resize(rest, cap);
-            }
+            step_segment(
+                segment,
+                (&mut passed_way, preceding),
+                (aim.phase, curl, self.pace, self.mark),
+                (parent_place, rest, cap),
+            );
+            parent_place = segment.place;
             preceding = Some(*segment);
         }
         swish
     }
 
     fn aim_or_recover(&mut self, position: Pair<Px>, aim: CeresAim, her: Option<&Her>) {
+        let recovery_pace = if matches!(her, Some(her) if her.position.x.0 >= RECOVERY_X) {
+            SwingPace::Quick
+        } else {
+            SwingPace::Slow
+        };
         let base = &mut self.segments;
-        if base.iter().all(|segment| !segment.swinging) {
-            base[0].swinging = true;
+        if base
+            .iter()
+            .all(|segment| segment.swing == TailSwing::Holding)
+        {
+            base[0].swing = TailSwing::Swinging;
             self.mark = None;
-            self.pace = if her.is_some_and(|her| her.position.x.0 >= RECOVERY_X) {
-                SwingPace::Quick
-            } else {
-                SwingPace::Slow
-            };
-        } else if base.iter().all(|segment| segment.swinging)
+            self.pace = recovery_pace;
+        } else if base
+            .iter()
+            .all(|segment| segment.swing == TailSwing::Swinging)
             && let Some(mark) = her.and_then(|her| aim.mark(position, base[0].place, her.position))
             && mark < base[0].angle.0
         {
@@ -227,8 +273,30 @@ impl FlightTail {
     }
 }
 
+fn step_segment(
+    segment: &mut TailSegment,
+    (passed_way, preceding): (&mut Option<SwingWay>, Option<TailSegment>),
+    (phase, curl, pace, mark): (RidleyPhase, TailCurl, SwingPace, Option<TailMark>),
+    (parent_place, rest, cap): (Pair<Px>, u16, u16),
+) {
+    if let Some(way) = passed_way.take() {
+        segment.swing = TailSwing::Swinging;
+        segment.way = way;
+    }
+    if phase != RidleyPhase::GETAWAY_START
+        && (segment.swing == TailSwing::Holding
+            || (segment.ready(curl, pace, passed_way) && segment.swing(pace, mark, preceding)))
+    {
+        segment.bend(preceding);
+    }
+    segment.link(parent_place);
+    if preceding.is_some() {
+        segment.resize(rest, cap);
+    }
+}
+
 impl TailSegment {
-    const fn ready(
+    fn ready(
         &mut self,
         curl: TailCurl,
         pace: SwingPace,
@@ -238,12 +306,8 @@ impl TailSegment {
             return true;
         };
         if count.get() < curl.get() {
-            self.lag = SwingLag::Counting(
-                match LagCount::new(count.get().saturating_add(pace.units())) {
-                    Some(count) => count,
-                    None => LagCount(Bounded::HIGHEST),
-                },
-            );
+            let next = LagCount::new(count.get().saturating_add(pace.units()));
+            self.lag = SwingLag::Counting(next.unwrap_or(LagCount(Bounded::HIGHEST)));
             return false;
         }
         self.lag = SwingLag::Passed;
@@ -255,25 +319,26 @@ impl TailSegment {
         let pace = u16::from(pace.units());
         if self.way == SwingWay::Back {
             let next = self.angle.0.wrapping_add(pace);
-            self.angle = if next.wrapping_sub(BACK_LIMIT.0).cast_signed() < 0 {
-                TailAngle(next)
-            } else {
-                self.way = SwingWay::Ahead;
-                BACK_LIMIT
-            };
+            self.swing_back(next);
             return true;
         }
-        let limit = mark.map_or(FORWARD_LIMIT, TailMark::angle);
-        self.stretching |= mark.is_some();
+        let limit = if let Some(mark) = mark {
+            self.stretch = TailStretch::Growing;
+            mark.angle()
+        } else {
+            FORWARD_LIMIT
+        };
         let next = self.angle.0.wrapping_sub(pace);
         if next.wrapping_sub(1).wrapping_sub(limit.0).cast_signed() >= 0 {
             self.angle = TailAngle(next);
             return true;
         }
         self.way = SwingWay::Back;
-        if mark.is_some() && !preceding.is_some_and(|parent| parent.swinging) {
+        if mark.is_some()
+            && !matches!(preceding, Some(parent) if parent.swing == TailSwing::Swinging)
+        {
             self.angle = limit;
-            self.swinging = false;
+            self.swing = TailSwing::Holding;
             self.lag = SwingLag::Counting(LagCount(Bounded::LOWEST));
             return false;
         }
@@ -281,11 +346,20 @@ impl TailSegment {
         true
     }
 
+    const fn swing_back(&mut self, next: u16) {
+        if next.wrapping_sub(BACK_LIMIT.0).cast_signed() < 0 {
+            self.angle = TailAngle(next);
+            return;
+        }
+        self.way = SwingWay::Ahead;
+        self.angle = BACK_LIMIT;
+    }
+
     fn bend(&mut self, preceding: Option<Self>) {
-        let angle = self
-            .angle
-            .0
-            .wrapping_add(preceding.map_or(0, |parent| parent.angle.0));
+        let mut angle = self.angle.0;
+        if let Some(parent) = preceding {
+            angle = angle.wrapping_add(parent.angle.0);
+        }
         let length = self.length.0 / PIXEL;
         self.offset = Pair {
             x: projected(angle, length),
@@ -301,8 +375,8 @@ impl TailSegment {
     }
 
     fn resize(&mut self, rest: u16, cap: u16) {
-        if self.stretching {
-            self.stretching = self.length.0 <= STRETCH_THRESHOLD;
+        if self.stretch == TailStretch::Growing {
+            self.stretch = (self.length.0 <= STRETCH_THRESHOLD).into();
             self.length.0 = self.length.0.saturating_add(GROWTH).min(cap);
         } else if self.length.0 > rest {
             self.length.0 = self.length.0.saturating_sub(SHRINKAGE);

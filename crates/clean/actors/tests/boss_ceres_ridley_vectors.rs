@@ -1942,13 +1942,13 @@ impl TailSegmentRow {
                 WayRow::Ahead => SwingWay::Ahead,
                 WayRow::Back => SwingWay::Back,
             },
-            swinging: self.swinging,
+            swing: self.swinging.into(),
             lag: match self.lag {
                 LagRow::Counting(n) => SwingLag::Counting(LagCount::new(n).expect("lag 0 to 30")),
                 LagRow::Passed(PassedRow::Passed) => SwingLag::Passed,
             },
             length: TailLength::new(self.length).expect("length at most 24 px"),
-            stretching: self.stretching,
+            stretch: self.stretching.into(),
             offset: Pair { x, y },
             place: point(self.place),
         }
