@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use types::room_cell::{DoorMark, DoorPlace};
+use types::room_cell::{DoorMark, DoorPlace, RoomMarkFlag};
 
 pub mod cell;
 pub mod slope;
@@ -101,7 +101,7 @@ pub(crate) fn door_bts(mark: DoorMark) -> Option<u8> {
     let place = u8::try_from(mark.door.0)
         .ok()
         .filter(|&place| place < DOOR_FLAG)?;
-    Some(place | if mark.flag { DOOR_FLAG } else { 0 })
+    Some(place | if bool::from(mark.flag) { DOOR_FLAG } else { 0 })
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -195,7 +195,11 @@ impl BlockKind {
             0x8 => Self::Solid(raw),
             0x9 => Self::Door(DoorMark {
                 door: DoorPlace(u16::from_le_bytes([bts & !DOOR_FLAG, 0])),
-                flag: bts & DOOR_FLAG != 0,
+                flag: if bts & DOOR_FLAG == 0 {
+                    RoomMarkFlag::Clear
+                } else {
+                    RoomMarkFlag::Set
+                },
             }),
             0xa => Self::Spike(raw),
             0xb => Self::Special(PlmChoice::from_bts(bts)),

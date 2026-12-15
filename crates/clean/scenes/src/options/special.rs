@@ -22,8 +22,8 @@ pub fn special_settings(
         return back_to_options();
     }
     match cursor {
-        SpecialItem::WeaponReset => settings.weapon_reset = !settings.weapon_reset,
-        SpecialItem::Moonwalk => settings.moonwalk = !settings.moonwalk,
+        SpecialItem::WeaponReset => settings.weapon_reset = settings.weapon_reset.switched(),
+        SpecialItem::Moonwalk => settings.moonwalk = settings.moonwalk.switched(),
         SpecialItem::End => return back_to_options(),
     }
     OptionsStage::Special(cursor)

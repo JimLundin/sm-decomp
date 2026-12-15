@@ -253,8 +253,8 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
             } else {
                 Language::Japanese
             },
-            moonwalk: read(raw, 33) != 0,
-            weapon_reset: read(raw, 36) != 0,
+            moonwalk: (read(raw, 33) != 0).into(),
+            weapon_reset: (read(raw, 36) != 0).into(),
         },
         energy: supply(16, 17),
         reserves: supply(26, 25),
@@ -369,8 +369,8 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     }
     for (index, value) in [
         (32, profile.settings.language == Language::Japanese),
-        (33, profile.settings.moonwalk),
-        (36, profile.settings.weapon_reset),
+        (33, profile.settings.moonwalk.into()),
+        (36, profile.settings.weapon_reset.into()),
     ] {
         if value != (read(raw, index) != 0) {
             write(raw, index, u16::from(value));

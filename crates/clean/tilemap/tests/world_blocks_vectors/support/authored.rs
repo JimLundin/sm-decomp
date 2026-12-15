@@ -10,7 +10,7 @@ use tilemap::{
     RoomContent, RoomWorld, SlopeShapes,
 };
 use types::room_cell::{
-    CellKind, DoorPlace, Mark, RoomCell, ShapeNumber, SlopeMark, TerrainGeometry,
+    CellKind, DoorPlace, Mark, RoomCell, RoomMarkFlag, ShapeNumber, SlopeMark, TerrainGeometry,
 };
 use types::{
     Block, Cell, DoorwayId, Fixed, GridCell, Heading, Pair, Parts, Span, SpanLength, SpanWay, Way,
@@ -760,7 +760,12 @@ impl TerrainRoomRow {
         let shapes = SlopeShapes(self.terrain.iter().map(TerrainRow::shape).collect());
         for row in &self.cells {
             let target = cells.get_mut(cell(row.at)).unwrap();
-            shapes.place(target, ShapeNumber(row.shape), flip(&row.flip), false)?;
+            shapes.place(
+                target,
+                ShapeNumber(row.shape),
+                flip(&row.flip),
+                RoomMarkFlag::Clear,
+            )?;
         }
         Ok(cells)
     }

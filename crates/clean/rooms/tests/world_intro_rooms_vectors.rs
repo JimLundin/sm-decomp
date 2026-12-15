@@ -5,7 +5,7 @@ use core::num;
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 use serde::Deserialize;
-use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell, StandInWay};
+use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell, RoomMarkFlag, StandInWay};
 use types::supplies::{Ammo, Selectable};
 use types::{Buttons, Flip, Look, Pair, Picture, Position, Px, button, fixed};
 
@@ -110,7 +110,7 @@ fn mark(name: &str) -> Mark {
         "reach-mark" => Mark::Reach(-2),
         "door-mark" => Mark::Door(DoorMark {
             door: DoorPlace(5),
-            flag: true,
+            flag: RoomMarkFlag::Set,
         }),
         other => panic!("unknown mark {other}"),
     }

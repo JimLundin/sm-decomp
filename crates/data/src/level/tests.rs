@@ -41,7 +41,7 @@ fn each_bts_is_typed_for_its_block_type() {
         BlockKind::new(0x9, 3),
         BlockKind::Door(DoorMark {
             door: DoorPlace(3),
-            flag: false
+            flag: RoomMarkFlag::Clear
         })
     );
     assert_eq!(
@@ -104,7 +104,7 @@ fn assert_plain_cell_roundtrip(word: u16, bts: u8) {
         (
             Some(Mark::Slope(SlopeMark {
                 geometry: TerrainGeometry::Quarters([[false; 2]; 2]),
-                flag: bts & 32 != 0,
+                flag: RoomMarkFlag::from(bts & 32 != 0),
             })),
             Some(slope),
         )
@@ -129,7 +129,7 @@ fn the_first_authored_place_past_the_cartridge_range_is_kept_as_a_door_key() {
     let authored = Block {
         kind: BlockKind::Door(DoorMark {
             door: DoorPlace(128),
-            flag: true,
+            flag: RoomMarkFlag::Set,
         }),
         ..Block::default()
     };
@@ -139,7 +139,7 @@ fn the_first_authored_place_past_the_cartridge_range_is_kept_as_a_door_key() {
         room_cell.mark,
         types::room_cell::Mark::Door(DoorMark {
             door: DoorPlace(128),
-            flag: true
+            flag: RoomMarkFlag::Set
         })
     );
     assert_eq!(cell::packed_mark(&room_cell.mark, None), None);
@@ -168,7 +168,7 @@ fn replacing_a_slope_kind_keeps_its_packed_mark() {
             source,
             Some(Mark::Slope(SlopeMark {
                 geometry,
-                flag: mark & 0x20 != 0,
+                flag: RoomMarkFlag::from(mark & 0x20 != 0),
             })),
         )
         .unwrap();

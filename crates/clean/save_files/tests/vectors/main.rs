@@ -317,16 +317,16 @@ fn settings_named(names: &[String]) -> Settings {
         } else {
             Language::English
         },
-        weapon_reset: on("weapon_reset"),
-        moonwalk: on("moonwalk"),
+        weapon_reset: on("weapon_reset").into(),
+        moonwalk: on("moonwalk").into(),
     }
 }
 
 fn settings_names(settings: Settings) -> Vec<String> {
     [
         (settings.language == Language::Japanese, "japanese"),
-        (settings.weapon_reset, "weapon_reset"),
-        (settings.moonwalk, "moonwalk"),
+        (settings.weapon_reset.into(), "weapon_reset"),
+        (settings.moonwalk.into(), "moonwalk"),
     ]
     .into_iter()
     .filter(|&(on, _)| on)

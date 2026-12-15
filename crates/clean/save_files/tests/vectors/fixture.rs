@@ -153,8 +153,8 @@ fn no_gear() -> Gear {
 fn settings_word(settings: Settings) -> u16 {
     [
         (settings.language == Language::Japanese, JAPANESE),
-        (settings.weapon_reset, WEAPON_RESET),
-        (settings.moonwalk, MOONWALK),
+        (settings.weapon_reset.into(), WEAPON_RESET),
+        (settings.moonwalk.into(), MOONWALK),
     ]
     .into_iter()
     .filter(|&(on, _)| on)
@@ -168,8 +168,8 @@ fn settings_of(word: u16) -> Settings {
         } else {
             Language::Japanese
         },
-        weapon_reset: word & WEAPON_RESET != 0,
-        moonwalk: word & MOONWALK != 0,
+        weapon_reset: (word & WEAPON_RESET != 0).into(),
+        moonwalk: (word & MOONWALK != 0).into(),
     }
 }
 

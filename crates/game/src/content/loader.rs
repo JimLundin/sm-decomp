@@ -527,7 +527,7 @@ pub fn resolved_slope(
         return Ok(None);
     };
     slopes
-        .resolve(ShapeNumber(mark.shape), mark.flip(), mark.bit5)
+        .resolve(ShapeNumber(mark.shape), mark.flip(), mark.bit5.into())
         .map(Some)
         .map_err(|_| ContentFault::Slope)
 }

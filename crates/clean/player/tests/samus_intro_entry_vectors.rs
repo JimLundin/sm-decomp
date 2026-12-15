@@ -9,7 +9,7 @@ use player::intro_entry::state::{
 };
 use player::intro_entry::{IntroEntryRules, IntroEntryState, IntroInput, receive};
 use serde::Deserialize;
-use types::options::Settings;
+use types::options::{Settings, SpecialSetting};
 use types::save_files::{Binding, Control, ControlBindings};
 use types::supplies::{Ammo, Selectable, Stock};
 use types::{ControllerButton, Facing, Fixed, Parts, Position};
@@ -85,7 +85,7 @@ struct FileRecord {
     missile_capacity: u16,
     other_supplies: [u16; 6],
     bindings: ControlMapNames,
-    moonwalk: bool,
+    moonwalk: SpecialSetting,
 }
 
 #[derive(Deserialize)]
@@ -120,7 +120,7 @@ struct StateFields {
     other_supplies: Option<[u16; 6]>,
     bindings: Option<ControlMapNames>,
     saved_bindings: Option<ControlMapNames>,
-    moonwalk: Option<bool>,
+    moonwalk: Option<SpecialSetting>,
     created: Option<Created>,
 }
 
@@ -252,7 +252,7 @@ fn blank_state() -> IntroEntryState {
         missile_capacity: 0,
         other_supplies: [0; 6],
         bindings: ["X", "A", "B", "Y", "Select", "L", "R"].map(str::to_owned),
-        moonwalk: false,
+        moonwalk: SpecialSetting::Off,
     });
     let mut state = IntroEntryState {
         supplies: blank.supplies,

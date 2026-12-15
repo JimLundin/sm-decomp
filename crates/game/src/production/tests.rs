@@ -77,17 +77,17 @@ pub(super) fn empty_world() -> world::MovementWorld {
 
 pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCell {
     use types::room_cell::{
-        CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingMark, SlopeMark,
-        TerrainGeometry,
+        CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingMark, RoomMarkFlag,
+        SlopeMark, TerrainGeometry,
     };
     let mark = match kind {
         CellKind::Door => Some(Mark::Door(DoorMark {
             door: DoorPlace(0),
-            flag: false,
+            flag: RoomMarkFlag::Clear,
         })),
         CellKind::Slope => Some(Mark::Slope(SlopeMark {
             geometry: TerrainGeometry::Quarters([[true; 2]; 2]),
-            flag: false,
+            flag: RoomMarkFlag::Clear,
         })),
         CellKind::StandIn(_) => Some(Mark::Reach(0)),
         CellKind::Reacting(_) => Some(Mark::Reacting(ReactingMark {

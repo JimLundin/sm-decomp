@@ -1,4 +1,4 @@
-use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell};
+use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell, RoomMarkFlag};
 use types::serde::{Deserialize, Serialize};
 use types::{Cell, DoorwayId};
 
@@ -45,7 +45,9 @@ impl RoomCells {
         for (door, at) in footprint_cells {
             let cell = self.get_mut(at).ok_or(DoorRefusal::Outside(at))?;
             cell.kind = CellKind::Door;
-            let flag = matches!(cell.mark, Mark::Door(mark) if mark.door == door && mark.flag);
+            let flag = RoomMarkFlag::from(
+                matches!(cell.mark, Mark::Door(mark) if mark.door == door && mark.flag == RoomMarkFlag::Set),
+            );
             cell.mark = Mark::Door(DoorMark { door, flag });
         }
         Ok(())

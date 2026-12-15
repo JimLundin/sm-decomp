@@ -4,7 +4,7 @@ use super::*;
 fn door_marks_can_key_shared_content() {
     let mark = DoorMark {
         door: DoorPlace(128),
-        flag: true,
+        flag: RoomMarkFlag::Set,
     };
     let marks = std::collections::HashSet::from([mark]);
     assert!(marks.contains(&mark));

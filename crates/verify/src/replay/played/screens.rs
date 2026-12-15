@@ -393,8 +393,12 @@ fn settings(pairs: &mut Pairs, wram: &[u8], settings: Settings) -> Result<(), Ou
     let japanese = settings.language == Language::Japanese;
     for (field, at, on) in [
         ("options.japanese", JAPANESE_TEXT, japanese),
-        ("options.weapon-reset", WEAPON_RESET, settings.weapon_reset),
-        ("options.moonwalk", MOONWALK, settings.moonwalk),
+        (
+            "options.weapon-reset",
+            WEAPON_RESET,
+            settings.weapon_reset.into(),
+        ),
+        ("options.moonwalk", MOONWALK, settings.moonwalk.into()),
     ] {
         let observed = word(wram, at)?;
         pairs.push(field, i64::from(observed), i64::from(on));

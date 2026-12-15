@@ -60,7 +60,7 @@ pub enum Mark {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct DoorMark {
     pub door: DoorPlace,
-    pub flag: bool,
+    pub flag: RoomMarkFlag,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -69,7 +69,26 @@ pub struct DoorPlace(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SlopeMark {
     pub geometry: TerrainGeometry,
-    pub flag: bool,
+    pub flag: RoomMarkFlag,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum RoomMarkFlag {
+    Clear,
+    Set,
+}
+
+impl From<bool> for RoomMarkFlag {
+    fn from(set: bool) -> Self {
+        if set { Self::Set } else { Self::Clear }
+    }
+}
+
+impl From<RoomMarkFlag> for bool {
+    fn from(flag: RoomMarkFlag) -> Self {
+        matches!(flag, RoomMarkFlag::Set)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

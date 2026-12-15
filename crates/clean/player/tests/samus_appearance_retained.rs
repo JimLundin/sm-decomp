@@ -11,7 +11,7 @@ use player::appearance::{
 };
 use player::pose::{Action, Aim, Gun, Legs, Pose, Sprite};
 use render::{Colour, RowColours};
-use types::item_controls::{ItemControlAnswer, ItemControlOutcome};
+use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemSwitchEligibility};
 use types::{Body, Facing, Item, QueueAllowance, Set, WholeEnergy, ZERO, set_of};
 
 const fn upright(action: Action) -> Figure {
@@ -417,7 +417,7 @@ fn item_controls_play_on_from_her_initialization() {
         item_controls: ItemControlOutcome::Ran(ItemControlAnswer {
             before: None,
             after: None,
-            eligible: true,
+            eligibility: ItemSwitchEligibility::CanSwitch,
         }),
         ..frame(inputs(standing, standing), [FramePart::Initialization])
     };

@@ -15,8 +15,32 @@ pub enum ItemControlOutcome {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ItemSwitchEligibility {
+    CanSwitch,
+    CannotSwitch,
+}
+
+impl From<bool> for ItemSwitchEligibility {
+    fn from(eligible: bool) -> Self {
+        if eligible {
+            Self::CanSwitch
+        } else {
+            Self::CannotSwitch
+        }
+    }
+}
+
+impl From<ItemSwitchEligibility> for bool {
+    fn from(eligibility: ItemSwitchEligibility) -> Self {
+        matches!(eligibility, ItemSwitchEligibility::CanSwitch)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemControlAnswer {
-    pub eligible: bool,
+    #[serde(rename = "eligible")]
+    pub eligibility: ItemSwitchEligibility,
     pub before: Option<Selectable>,
     pub after: Option<Selectable>,
 }

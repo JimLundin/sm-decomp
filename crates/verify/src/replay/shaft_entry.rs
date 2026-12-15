@@ -267,7 +267,7 @@ fn verify_slope(
     };
     let source = source.ok_or_else(|| data_failure(None, "shaft packed slope source"))?;
     let resolved = slopes
-        .resolve(ShapeNumber(source.shape), source.flip(), source.bit5)
+        .resolve(ShapeNumber(source.shape), source.flip(), source.bit5.into())
         .map_err(|_| data_failure(None, "shaft packed slope shape"))?;
     if *live != resolved {
         return Err(data_failure(None, "shaft packed slope geometry or flag"));
@@ -337,7 +337,7 @@ pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
 #[cfg(test)]
 mod tests {
     use super::*;
-    use types::room_cell::{CellKind, RoomCell, TerrainGeometry};
+    use types::room_cell::{CellKind, RoomCell, RoomMarkFlag, TerrainGeometry};
 
     #[test]
     fn shaft_grid_projection_checks_the_resolved_mark_even_after_a_seal() {
@@ -359,7 +359,9 @@ mod tests {
             }])),
             ..State::default()
         };
-        let mark = slopes.resolve(ShapeNumber(4), source.flip(), true).unwrap();
+        let mark = slopes
+            .resolve(ShapeNumber(4), source.flip(), RoomMarkFlag::Set)
+            .unwrap();
         let original = RoomCell {
             kind: CellKind::Solid,
             look: types::Look::default(),
@@ -372,7 +374,7 @@ mod tests {
         );
         for changed in [
             types::room_cell::SlopeMark {
-                flag: false,
+                flag: RoomMarkFlag::Clear,
                 ..mark
             },
             types::room_cell::SlopeMark {
