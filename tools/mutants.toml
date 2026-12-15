@@ -856,8 +856,8 @@ name = "played-countdown-expiry-inverted"
 rule = "interface-hud/CountdownRunsOut"
 responsibility = "played"
 file = "crates/verify/src/replay/played/hud.rs"
-before = "expiry(answer == CountdownExpiry::Expired)"
-after = "expiry(answer != CountdownExpiry::Expired)"
+before = "i64::from(answer == CountdownExpiry::Expired)"
+after = "i64::from(answer != CountdownExpiry::Expired)"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
