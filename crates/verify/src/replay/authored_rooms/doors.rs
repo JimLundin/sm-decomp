@@ -348,67 +348,64 @@ impl DoorCase {
         let through = going.door.doorway;
         let arrival = room_loading::arrival(&rooms.world, through).unwrap();
         assert_eq!(Some(arrival.way), expected.travel);
-        self.follow(
-            rooms,
-            expected,
-            start,
-            &rooms::doors::Inputs {
-                doorway: Some(arrival),
-                ..inputs
-            },
-            &rules,
-        )
+        let passage = rooms::doors::Inputs {
+            doorway: Some(arrival),
+            ..inputs
+        };
+        self.follow((rooms, expected), start, |cut| {
+            cut.doors()
+                .clone()
+                .step(cut.scene.clone(), &passage, &rules)
+        })
     }
 
     fn follow(
         &self,
-        rooms: &Rooms,
-        expected: &Transition,
+        (rooms, expected): (&Rooms, &Transition),
         start: rooms::doors::Exports,
-        inputs: &rooms::doors::Inputs<'_>,
-        rules: &rooms::doors::Rules,
+        step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
     ) -> Vec<rooms::doors::Exports> {
         let mut cuts = vec![start];
         let mut built = None;
-        for _ in 0..1024 {
-            let cut = cuts.last().unwrap();
-            let placing = matches!(
+        let load = |id| super::load_through(rooms, id).unwrap().id;
+        let placing = |cut: &rooms::doors::Exports| {
+            matches!(
                 cut.doors(),
                 rooms::doors::Doors::Passing(rooms::doors::Passage {
                     phase: rooms::doors::Phase::Arriving { placed: false, .. },
                     ..
                 })
-            );
-            let cut = cut.doors().clone().step(cut.scene.clone(), inputs, rules);
-            if let Some(id) = cut.report.load {
-                built = Some(super::load_through(rooms, id).unwrap().id);
-            }
-            if placing {
-                let target = usize::from(built.unwrap().0);
-                assert_eq!(Some(&self.arrivals[target].room), expected.room.as_ref());
-                let spawn = position(expected.position.unwrap());
-                assert_eq!(cut.scene.her, spawn);
-                assert_eq!(
-                    cut.scene.seen,
-                    Pair {
-                        x: spawn.x.pixel(),
-                        y: spawn.y.pixel()
-                    }
-                );
-                let next = cut.doors().clone().step(cut.scene.clone(), inputs, rules);
-                let (a, b) = (cut.scene.her, next.scene.her);
-                match expected.travel.unwrap() {
-                    Heading::Left => assert!(b.x < a.x),
-                    Heading::Up => assert!(b.y < a.y),
-                    Heading::Right => assert!(b.x > a.x),
-                    Heading::Down => assert!(b.y > a.y),
-                }
-                cuts.extend([cut, next]);
-                return cuts;
-            }
+            )
+        };
+        while cuts.len() <= 1024 && !placing(cuts.last().unwrap()) {
+            let cut = step(cuts.last().unwrap());
+            built = cut.report.load.map(load).or(built);
             cuts.push(cut);
         }
-        panic!("passage did not place Samus");
+        assert!(cuts.len() <= 1024, "passage did not place Samus");
+        let cut = step(cuts.last().unwrap());
+        let built = cut.report.load.map(load).or(built);
+        let target = usize::from(built.unwrap().0);
+        assert_eq!(Some(&self.arrivals[target].room), expected.room.as_ref());
+        let spawn = position(expected.position.unwrap());
+        assert_eq!(cut.scene.her, spawn);
+        assert_eq!(
+            cut.scene.seen,
+            Pair {
+                x: spawn.x.pixel(),
+                y: spawn.y.pixel()
+            }
+        );
+        let next = step(&cut);
+        let (a, b) = (cut.scene.her, next.scene.her);
+        match expected.travel.unwrap() {
+            Heading::Left => assert!(b.x < a.x),
+            Heading::Up => assert!(b.y < a.y),
+            Heading::Right => assert!(b.x > a.x),
+            Heading::Down => assert!(b.y > a.y),
+        }
+        cuts.extend([cut, next]);
+        cuts
     }
 }
 
