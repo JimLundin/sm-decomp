@@ -35,7 +35,11 @@ impl HudState {
         }
         let highlight_moved = self.highlight(pictures);
         self.one_shot_flash(rules, pictures, inputs.frame);
-        (highlight_moved && inputs.muted_by.is_none()).then_some(HudEvent::Click)
+        if highlight_moved && inputs.muted_by.is_none() {
+            Some(HudEvent::Click)
+        } else {
+            None
+        }
     }
 
     pub(crate) fn energy_gauge(
@@ -53,18 +57,17 @@ impl HudState {
         let empty_tank = Tile::new(pictures.empty_tank, EMPTY_TANK_COLOURS);
         let tanks = usize::from(supplies.energy_capacity.get() / ENERGY_PER_TANK);
         let full = usize::from(now / ENERGY_PER_TANK);
-        for (tank, &place) in TANKS.iter().enumerate().take(tanks) {
-            self.grid
-                .set(place, if tank < full { full_tank } else { empty_tank });
+        let tank_tiles = iter::repeat_n(full_tank, full).chain(iter::repeat(empty_tank));
+        for (&place, tile) in TANKS.iter().take(tanks).zip(tank_tiles) {
+            self.grid.set(place, tile);
         }
     }
 
     fn ammo_counts(&mut self, pictures: &HudPictures, ammunition: &EnumMap<Ammo, Stock>) {
-        for (ammo, stock) in ammunition {
-            if stock.capacity != 0
-                && mem::replace(&mut self.shown.ammo[ammo], stock.count) != stock.count
-            {
-                self.draw_number(pictures, ammo_digits(ammo), stock.count);
+        for (ammo, stock) in ammunition.iter().filter(|(_, stock)| stock.capacity != 0) {
+            match mem::replace(&mut self.shown.ammo[ammo], stock.count) {
+                shown if shown == stock.count => (),
+                _changed => self.draw_number(pictures, ammo_digits(ammo), stock.count),
             }
         }
     }
@@ -94,10 +97,10 @@ impl HudState {
 
     fn icon_appears(&mut self, pictures: &HudPictures, item: Selectable) {
         let top_left = icon_top_left(item);
-        let shows_blank_picture = self
-            .grid
-            .get(top_left)
-            .is_some_and(|tile| tile.look.picture == pictures.blank);
+        let shows_blank_picture = matches!(
+            self.grid.get(top_left),
+            Some(tile) if tile.look.picture == pictures.blank
+        );
         if shows_blank_picture {
             self.write(laid(top_left, pictures.icons.of(item)), PLAIN);
         }
@@ -114,10 +117,12 @@ impl HudState {
         if selected == self.shown.highlighted {
             return false;
         }
-        for (icon, colours) in [(selected, HIGHLIGHTED), (self.shown.highlighted, PLAIN)] {
-            if let Some(item) = icon {
-                self.colour_icon(pictures, item, colours);
-            }
+        let icons = [(selected, HIGHLIGHTED), (self.shown.highlighted, PLAIN)];
+        for (item, colours) in icons
+            .into_iter()
+            .filter_map(|(icon, colours)| Some((icon?, colours)))
+        {
+            self.colour_icon(pictures, item, colours);
         }
         self.shown.highlighted = selected;
         true
@@ -135,8 +140,9 @@ impl HudState {
     fn colour_icon(&mut self, pictures: &HudPictures, item: Selectable, colours: ColourSet) {
         let blank_cell = pictures.blank_cell();
         for (place, _) in laid(icon_top_left(item), pictures.icons.of(item)) {
-            if let Some(tile) = self.grid.get(place).filter(|&tile| tile != blank_cell) {
-                self.grid.set(place, tile.in_colours(colours));
+            match self.grid.get(place) {
+                Some(tile) if tile != blank_cell => self.grid.set(place, tile.in_colours(colours)),
+                Some(_) | None => (),
             }
         }
     }

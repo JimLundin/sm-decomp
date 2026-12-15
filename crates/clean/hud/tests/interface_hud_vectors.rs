@@ -584,10 +584,10 @@ mod shape {
             let (column, row) = text.split_once(',').ok_or_else(bad)?;
             let column: i32 = column.trim().parse().map_err(|_| bad())?;
             let row: i32 = row.trim().parse().map_err(|_| bad())?;
-            if !(0..COLUMNS).contains(&column) || !(0..ROWS).contains(&row) {
-                return Err(bad());
+            match ((0..COLUMNS).contains(&column), (0..ROWS).contains(&row)) {
+                (true, true) => Ok(Self { column, row }),
+                _ => Err(bad()),
             }
-            Ok(Self { column, row })
         }
     }
 
@@ -615,22 +615,17 @@ mod shape {
         fn try_from(text: String) -> Result<Self, String> {
             let bad = || format!("bad cell {text}");
             let (number, rest) = text.split_once(':').ok_or_else(bad)?;
-            let mut chars = rest.chars();
-            let colours = chars
-                .next()
-                .and_then(|c| c.to_digit(10))
-                .and_then(|c| u8::try_from(c).ok())
-                .and_then(ColourSet::new)
-                .ok_or_else(bad)?;
-            Ok(Self(Tile::new(look(number, chars.as_str())?, colours)))
+            let (colours, flips) = rest.split_at_checked(1).ok_or_else(bad)?;
+            let colours = colours.parse().map_err(|_| bad())?;
+            let colours = ColourSet::new(colours).ok_or_else(bad)?;
+            Ok(Self(Tile::new(look(number, flips)?, colours)))
         }
     }
 
     fn look(number: &str, flips: &str) -> Result<Look, String> {
-        let picture = u16::from_str_radix(number, 16)
-            .ok()
-            .and_then(Picture::new)
-            .ok_or_else(|| format!("no picture {number}"))?;
+        let no_picture = || format!("no picture {number}");
+        let picture = u16::from_str_radix(number, 16).map_err(|_| no_picture())?;
+        let picture = Picture::new(picture).ok_or_else(no_picture)?;
         Ok(Look {
             picture,
             flip: flip(flips)?,
@@ -663,12 +658,11 @@ mod shape {
     impl TryFrom<String> for EventIn {
         type Error = String;
         fn try_from(text: String) -> Result<Self, String> {
-            if text == "Click" {
-                return Ok(Self(HudEvent::Click));
-            }
-            let item = text
-                .strip_prefix("Switched:")
-                .ok_or_else(|| format!("unknown event {text}"))?;
+            let item = match text.strip_prefix("Switched:") {
+                Some(item) => item,
+                None if text == "Click" => return Ok(Self(HudEvent::Click)),
+                None => return Err(format!("unknown event {text}")),
+            };
             let item = ItemName::deserialize(
                 serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(item),
             )
@@ -725,13 +719,13 @@ mod convert {
     use super::shape::{ItemControlsIn, ItemOutcomeIn, SelectionIn, SelectionModeIn};
 
     use super::shape::{
-        AfterIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn, CountdownExpected,
-        CountdownFrameIn, CountdownIn, CountdownPictureIn, CountdownStepIn, CurrentCountdownIn,
-        DormantIn, DrawIn, DropWhatIn, DropWhenIn, DroppedIn, Equipment, FigureName, FiguresIn,
-        IconsIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn, MovedByIn, MuteIn, OpeningPlaceIn,
-        PictureIn, PicturesIn, PlaceIn, PlacedFigureIn, PlacingIn, PreviewPlaceIn, RoomIn, RulesIn,
-        SelectIn, ShownIn, ShownPictureIn, StartupIn, StartupObservedIn, StepIn, TileIn, UnshownIn,
-        VectorFile, VectorIn,
+        AfterIn, AtStartIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn,
+        CountdownExpected, CountdownFrameIn, CountdownIn, CountdownPictureIn, CountdownStepIn,
+        CurrentCountdownIn, DormantIn, DrawIn, DropWhatIn, DropWhenIn, DroppedIn, Equipment,
+        FigureName, FiguresIn, HudPlaceIn, IconsIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn,
+        MovedByIn, MuteIn, OpeningPlaceIn, PictureIn, PicturesIn, PlaceIn, PlacedFigureIn,
+        PlacingIn, PreviewPlaceIn, RoomIn, RulesIn, SelectIn, ShownIn, ShownPictureIn, StartupIn,
+        StartupObservedIn, StepIn, TileIn, UnshownIn, VectorFile, VectorIn,
     };
 
     const HUD_ROWS: i32 = 3;
@@ -831,16 +825,16 @@ mod convert {
         }
 
         fn run_at_every_frame(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
-            for frame in 0..=u8::MAX {
-                let problems = self.run_at(Some(FrameCount(frame)), pictures)?;
-                if !problems.is_empty() {
-                    return Ok(problems
-                        .into_iter()
-                        .map(|problem| format!("at frame {frame}: {problem}"))
-                        .collect());
-                }
+            let first_failing = (0..=u8::MAX)
+                .map(|frame| (frame, self.run_at(Some(FrameCount(frame)), pictures)))
+                .find(|(_, run)| !matches!(run, Ok(problems) if problems.is_empty()));
+            match first_failing {
+                None => Ok(Vec::new()),
+                Some((frame, run)) => Ok(run?
+                    .into_iter()
+                    .map(|problem| format!("at frame {frame}: {problem}"))
+                    .collect()),
             }
-            Ok(Vec::new())
         }
 
         fn run_at(
@@ -869,11 +863,12 @@ mod convert {
                 (Some(_), None) => Some(expected.selection),
                 (Some(_), Some(given)) => Some(selection(given.selection.item(), given.one_shot)?),
             };
-            if after_controls != expected_controls {
-                problems.push(format!(
+            match after_controls {
+                same if same == expected_controls => (),
+                different => problems.push(format!(
                     "selection after the controls: expected {expected_controls:?}, got \
-                     {after_controls:?}"
-                ));
+                     {different:?}"
+                )),
             }
             Ok(problems)
         }
@@ -883,68 +878,71 @@ mod convert {
             frame: Option<FrameCount>,
             new_area: Option<&'a MapCellSet>,
         ) -> Result<Step<'a>, String> {
+            let inputs = &self.inputs;
             match (self.step, frame) {
-                (StepIn::Frame, Some(frame)) => {
-                    frame_inputs(frame, &self.inputs).map(Step::FrameOfPlay)
-                }
+                (StepIn::Frame, Some(frame)) => frame_inputs(frame, inputs).map(Step::FrameOfPlay),
                 (StepIn::Frame, None) => Err("a Frame step has a frame".to_owned()),
-                (StepIn::BossEvent, None) => boss_event(&self.inputs),
-                (StepIn::OutOfPlay, None) => {
-                    out_of_play(&self.inputs, new_area).map(Step::OutOfPlay)
-                }
-                (StepIn::BossEvent | StepIn::OutOfPlay, Some(_)) => {
-                    Err("only a Frame step has a frame".to_owned())
-                }
+                (StepIn::BossEvent, None) => boss_event(inputs),
+                (StepIn::OutOfPlay, None) => out_of_play(inputs, new_area).map(Step::OutOfPlay),
+                (_, Some(_)) => Err("only a Frame step has a frame".to_owned()),
             }
         }
     }
 
     impl CountdownIn {
         pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
-            let map = HerMap {
-                pictures: MapPictures::filled(pictures.map_blank),
-                charted: MapCellSet::default(),
-            };
-            let energy = self.energy.unwrap_or(WholeEnergy::ZERO);
-            let capacity = WholeEnergy::new(COUNTDOWN_CAPACITY).ok_or("capacity out of range")?;
-            let energy_inputs = InputsIn {
-                energy: Some([energy, capacity]),
-                facing: Some(Facing::Screen),
-                ..InputsIn::default()
-            };
-            let mut inputs = frame_inputs(FrameCount(0), &energy_inputs)?;
             let mut hud = countdown_fixture(pictures)?;
             hud.countdown = current_countdown(&self.before)?;
-            let mut problems = Vec::new();
-            let mut refused = false;
-            for (index, frame) in self.frames.iter().enumerate() {
-                if refused {
-                    return Err(format!("frame {index} follows a refused frame"));
-                }
-                let played = match frame.step {
-                    None => play_frame(&mut hud, frame, &mut inputs, pictures, &map)?,
-                    Some(CountdownStepIn::OutOfPlay) => Some(passage_step(&mut hud, frame)?),
-                };
-                refused = played.is_none();
-                let expected = frame_outputs(frame)?;
-                if played != expected {
-                    problems.push(format!(
-                        "frame {index}: expected {expected:?}, got {played:?}"
-                    ));
-                }
-            }
-            if refused != (self.expected == CountdownExpected::Unsupported) {
-                problems.push(format!("expected {:?}, refused: {refused}", self.expected));
-            }
+            let mut problems = play_frames(self, &mut hud, pictures)?;
             let after = current_countdown(&self.after)?;
-            if hud.countdown != after {
-                problems.push(format!(
-                    "countdown after: expected {after:?}, got {:?}",
-                    hud.countdown
-                ));
+            match hud.countdown {
+                same if same == after => (),
+                different => problems.push(format!(
+                    "countdown after: expected {after:?}, got {different:?}"
+                )),
             }
             Ok(problems)
         }
+    }
+
+    fn play_frames(
+        case: &CountdownIn,
+        hud: &mut HudState,
+        pictures: &HudPictures,
+    ) -> Result<Vec<String>, String> {
+        let map = HerMap {
+            pictures: MapPictures::filled(pictures.map_blank),
+            charted: MapCellSet::default(),
+        };
+        let energy = case.energy.unwrap_or(WholeEnergy::ZERO);
+        let capacity = WholeEnergy::new(COUNTDOWN_CAPACITY).ok_or("capacity out of range")?;
+        let energy_inputs = InputsIn {
+            energy: Some([energy, capacity]),
+            facing: Some(Facing::Screen),
+            ..InputsIn::default()
+        };
+        let mut inputs = frame_inputs(FrameCount(0), &energy_inputs)?;
+        let mut problems = Vec::new();
+        let mut refused = false;
+        for (index, frame) in case.frames.iter().enumerate() {
+            let played = match (refused, frame.step) {
+                (true, _) => return Err(format!("frame {index} follows a refused frame")),
+                (false, None) => play_frame(hud, frame, &mut inputs, pictures, &map)?,
+                (false, Some(CountdownStepIn::OutOfPlay)) => Some(passage_step(hud, frame)?),
+            };
+            refused = played.is_none();
+            let expected = frame_outputs(frame)?;
+            match played {
+                same if same == expected => (),
+                different => problems.push(format!(
+                    "frame {index}: expected {expected:?}, got {different:?}"
+                )),
+            }
+        }
+        if refused != (case.expected == CountdownExpected::Unsupported) {
+            problems.push(format!("expected {:?}, refused: {refused}", case.expected));
+        }
+        Ok(problems)
     }
 
     impl StartupIn {
@@ -963,12 +961,8 @@ mod convert {
                 &fresh_supplies(capacity),
             );
             let after = &self.after;
-            let mut grid = opening.lower_rows;
-            for (place, tile) in &after.replaced {
-                grid.set(place.place(), tile.0);
-            }
             let expected = HudState {
-                grid,
+                grid: with_cells(opening.lower_rows, &after.replaced),
                 shown: shown(&after.shown),
                 selection: selection(after.selection.item(), after.one_shot)?,
                 explored: cell_set(&after.explored)?,
@@ -976,11 +970,12 @@ mod convert {
                 countdown: current_countdown(&after.countdown)?,
             };
             let mut problems = differences(&expected, &state, &[], &[]);
-            if (upper_row == opening.upper_row) != after.upper_row_equal {
-                problems.push(format!(
-                    "upper row: expected equal {}, got {upper_row:?}",
+            match upper_row {
+                row if (row == opening.upper_row) == after.upper_row_equal => (),
+                row => problems.push(format!(
+                    "upper row: expected equal {}, got {row:?}",
                     after.upper_row_equal
-                ));
+                )),
             }
             Ok(problems)
         }
@@ -1034,15 +1029,16 @@ mod convert {
         };
         for (place, tile) in cells {
             let Pair { x, y } = place.place();
-            if y == 0 {
-                let column = usize::try_from(x).map_err(|_| format!("no column {x}"))?;
-                opening.upper_row[column] = tile.0;
-            } else {
-                let below_upper_row = Pair {
-                    x,
-                    y: y.saturating_sub(1),
-                };
-                opening.lower_rows.set(below_upper_row, tile.0);
+            let column = usize::try_from(x).map_err(|_| format!("no column {x}"))?;
+            match y {
+                0 => opening.upper_row[column] = tile.0,
+                row => opening.lower_rows.set(
+                    Pair {
+                        x,
+                        y: row.saturating_sub(1),
+                    },
+                    tile.0,
+                ),
             }
         }
         Ok(opening)
@@ -1073,18 +1069,20 @@ mod convert {
         }
 
         fn window_colours(grid: &HudGrid) -> [[Option<ColourSet>; 5]; 3] {
-            std::array::from_fn(|row| {
-                std::array::from_fn(|column| {
-                    let x = i32::try_from(column).expect("a window column");
-                    let y = i32::try_from(row).expect("a window row");
-                    grid.get(Pair {
-                        x: x.saturating_add(WINDOW_LEFT),
-                        y,
-                    })
-                    .map(|tile| tile.colours)
-                })
-            })
+            std::array::from_fn(|row| window_row(grid, row))
         }
+    }
+
+    fn window_row(grid: &HudGrid, row: usize) -> [Option<ColourSet>; 5] {
+        std::array::from_fn(|column| {
+            let x = i32::try_from(column).expect("a window column");
+            let y = i32::try_from(row).expect("a window row");
+            grid.get(Pair {
+                x: x.saturating_add(WINDOW_LEFT),
+                y,
+            })
+            .map(|tile| tile.colours)
+        })
     }
 
     const WINDOW_LEFT: i32 = 26;
@@ -1101,12 +1099,11 @@ mod convert {
             .iter()
             .find(|record| record.held_through.is_some())
             .ok_or("no record of the setup")?;
-        for record in observed {
-            if record.before >= record.after
-                || record.held_through.is_some_and(|held| held < record.after)
-            {
-                return Err(format!("{}: its cuts are out of order", record.id));
-            }
+        if let Some(record) = observed.iter().find(|record| {
+            record.before >= record.after
+                || matches!(record.held_through, Some(held) if held < record.after)
+        }) {
+            return Err(format!("{}: its cuts are out of order", record.id));
         }
         let model = setup_from_record(setup, pictures)?;
         let recorded = setup.recorded(&model.grid)?;
@@ -1129,19 +1126,21 @@ mod convert {
             .iter()
             .filter(|record| record.held_through.is_none())
         {
-            if Some(play.before) != setup.held_through {
-                problems.push(format!(
+            match setup.held_through {
+                Some(held) if held == play.before => (),
+                Some(_) | None => problems.push(format!(
                     "{}: doesn't begin where the setup is held to",
                     play.id
-                ));
+                )),
             }
             let mut carried = setup.recorded(&model.grid)?;
             carried.explored = cell_set(&play.explored)?;
-            if play.recorded(&model.grid)? != carried {
-                problems.push(format!(
+            match play.recorded(&model.grid)? {
+                recorded if recorded == carried => (),
+                _ => problems.push(format!(
                     "{}: the setup's State isn't carried into play",
                     play.id
-                ));
+                )),
             }
         }
         Ok(problems)
@@ -1154,14 +1153,16 @@ mod convert {
         let rules = Rules::reference();
         let mut preview = [[PreviewCell::Empty; 5]; 3];
         let mut lit = false;
-        for (row, colours) in preview.iter_mut().zip(&setup.preview_colours) {
-            for (cell, colour) in row.iter_mut().zip(colours) {
-                match colour.number() {
-                    EXPLORED_COLOURS => *cell = PreviewCell::Shows(pictures.map_blank),
-                    CHARTED_COLOURS => {}
-                    BLINK_COLOURS => lit = true,
-                    other => return Err(format!("{}: no window colours {other}", setup.id)),
-                }
+        let cells = preview
+            .iter_mut()
+            .zip(&setup.preview_colours)
+            .flat_map(|(row, colours)| row.iter_mut().zip(colours));
+        for (cell, colour) in cells {
+            match colour.number() {
+                EXPLORED_COLOURS => *cell = PreviewCell::Shows(pictures.map_blank),
+                CHARTED_COLOURS => (),
+                BLINK_COLOURS => lit = true,
+                other => return Err(format!("{}: no window colours {other}", setup.id)),
             }
         }
         let frame = if lit {
@@ -1345,31 +1346,29 @@ mod convert {
                 .as_ref()
                 .map_or(*file_pieces, figure_pieces);
             let expected = self.expected_layout()?;
-            let mut problems = Vec::new();
-            let Some(picture) = picture_if_placed(&self.picture)? else {
-                if self.expected != Some(CountdownExpected::Unsupported) {
-                    problems.push("the picture was refused".to_owned());
-                }
-                if expected.is_some() {
-                    return Err("a refused picture has no figures".to_owned());
-                }
-                return Ok(problems);
+            let refusal_expected = self.expected == Some(CountdownExpected::Unsupported);
+            let picture = picture_if_placed(&self.picture)?;
+            let (picture, mut problems) = match (picture, refusal_expected, &expected) {
+                (None, _, Some(_)) => return Err("a refused picture has no figures".into()),
+                (None, true, None) => return Ok(Vec::new()),
+                (None, false, None) => return Ok(vec!["the picture was refused".to_owned()]),
+                (Some(picture), true, _) => (picture, vec!["expected the picture refused".into()]),
+                (Some(picture), false, _) => (picture, Vec::new()),
             };
-            if self.expected == Some(CountdownExpected::Unsupported) {
-                problems.push("expected the picture refused".to_owned());
-            }
             let laid: Laid = picture
                 .layout(&pieces)
                 .map(|laid| (laid.figures.to_vec(), laid.colours.number(), laid.draw));
-            if laid != expected {
-                problems.push(format!("expected {expected:?}, got {laid:?}"));
+            match laid {
+                same if same == expected => (),
+                different => problems.push(format!("expected {expected:?}, got {different:?}")),
             }
             Ok(problems)
         }
 
         fn expected_layout(&self) -> Result<Laid, String> {
-            match (self.figures.as_slice(), self.colours, self.draw.as_ref()) {
-                ([], None, None) => Ok(None),
+            let given = (self.figures.as_slice(), self.colours, self.draw.as_ref());
+            let (colours, count) = match given {
+                ([], None, None) => return Ok(None),
                 (
                     [_, ..],
                     Some(colours),
@@ -1377,27 +1376,27 @@ mod convert {
                         placing: PlacingIn::Capped,
                         count,
                     }),
-                ) => {
-                    let figures = self
-                        .figures
-                        .iter()
-                        .map(
-                            |PlacedFigureIn {
-                                 figure: name,
-                                 at: [x, y],
-                             }| {
-                                Ok(PlacedFigure {
-                                    figure: figure(*name)?,
-                                    at: Pair { x: *x, y: *y },
-                                })
-                            },
-                        )
-                        .collect::<Result<_, String>>()?;
-                    Ok(Some((figures, colours, Draw::Capped(Pieces(*count)))))
-                }
-                _ => Err("a layout gives its figures, colours and draw, or none".to_owned()),
-            }
+                ) => (colours, *count),
+                _ => return Err("a layout gives its figures, colours and draw, or none".into()),
+            };
+            let figures = self
+                .figures
+                .iter()
+                .map(placed_figure)
+                .collect::<Result<_, String>>()?;
+            Ok(Some((figures, colours, Draw::Capped(Pieces(count)))))
         }
+    }
+
+    fn placed_figure(given: &PlacedFigureIn) -> Result<PlacedFigure, String> {
+        let PlacedFigureIn {
+            figure: name,
+            at: [x, y],
+        } = given;
+        Ok(PlacedFigure {
+            figure: figure(*name)?,
+            at: Pair { x: *x, y: *y },
+        })
     }
 
     fn current_countdown(given: &CurrentCountdownIn) -> Result<Countdown, String> {
@@ -1430,22 +1429,20 @@ mod convert {
 
     fn countdown_fixture(pictures: &HudPictures) -> Result<HudState, String> {
         let mut hud = state(&BeforeIn::default(), pictures)?;
-        for y in 0..HUD_ROWS {
-            for x in 0..HUD_COLUMNS {
-                let number = u16::try_from(y.wrapping_mul(HUD_COLUMNS).wrapping_add(x))
-                    .expect("invented cell");
-                hud.grid.set(
-                    Pair { x, y },
-                    hud::Tile::new(
-                        Look {
-                            picture: hud::Picture::new(number).expect("invented picture"),
-                            flip: hud::Flip::Both,
-                        },
-                        hud::ColourSet::new(u8::try_from(number % 8).expect("palette"))
-                            .expect("invented colours"),
-                    ),
-                );
-            }
+        for at in hud_cells() {
+            let number = u16::try_from(at.y.wrapping_mul(HUD_COLUMNS).wrapping_add(at.x))
+                .expect("invented cell");
+            hud.grid.set(
+                at,
+                hud::Tile::new(
+                    Look {
+                        picture: hud::Picture::new(number).expect("invented picture"),
+                        flip: hud::Flip::Both,
+                    },
+                    hud::ColourSet::new(u8::try_from(number % 8).expect("palette"))
+                        .expect("invented colours"),
+                ),
+            );
         }
         hud.shown.energy = 299;
         hud.shown.ammo =
@@ -1667,14 +1664,14 @@ mod convert {
             mother_brain_falls,
             energy: now,
             supplies,
-            collected: inputs.collected.and_then(ItemName::item),
-            muted_by: inputs.muted_by.and_then(|mute| match mute {
+            collected: inputs.collected.unwrap_or(ItemName::None).item(),
+            muted_by: match inputs.muted_by.unwrap_or(MuteIn::None) {
                 MuteIn::None => None,
                 MuteIn::Grapple => Some(Mute::Grapple),
                 MuteIn::SpinJump => Some(Mute::SpinJump),
                 MuteIn::TimeStopped => Some(Mute::TimeStopped),
                 MuteIn::WallJump => Some(Mute::WallJump),
-            }),
+            },
             dropped_before_status_bar,
             dropped_after_status_bar,
             countdown: CountdownInputs {
@@ -1686,7 +1683,12 @@ mod convert {
     }
 
     fn stock_at_start(inputs: &InputsIn, at_end: &EnumMap<Ammo, Stock>) -> StockAtStart {
-        let given = inputs.at_start.as_ref();
+        let unchanged = AtStartIn {
+            missiles: None,
+            super_missiles: None,
+            power_bombs: None,
+        };
+        let given = inputs.at_start.as_ref().unwrap_or(&unchanged);
         let count = |ammo: Ammo, at_start: Option<[u16; 2]>| {
             at_start.map_or(at_end[ammo].count, |[count, _capacity]| count)
         };
@@ -1699,11 +1701,9 @@ mod convert {
         }
         StockAtStart {
             counts: enum_map! {
-                Ammo::Missiles => count(Ammo::Missiles, given.and_then(|stock| stock.missiles)),
-                Ammo::SuperMissiles =>
-                    count(Ammo::SuperMissiles, given.and_then(|stock| stock.super_missiles)),
-                Ammo::PowerBombs =>
-                    count(Ammo::PowerBombs, given.and_then(|stock| stock.power_bombs)),
+                Ammo::Missiles => count(Ammo::Missiles, given.missiles),
+                Ammo::SuperMissiles => count(Ammo::SuperMissiles, given.super_missiles),
+                Ammo::PowerBombs => count(Ammo::PowerBombs, given.power_bombs),
             },
             equipped,
         }
@@ -1749,8 +1749,12 @@ mod convert {
         }
         let runs = mini_map.runs.unwrap_or(true);
         let falls = mini_map.mother_brain_falls.unwrap_or(false);
+        let no_room = RoomIn {
+            cell: [0, 0],
+            blocks: None,
+        };
         let room = mini_map.room.as_ref();
-        let blocks = room.and_then(|room| room.blocks);
+        let &RoomIn { cell, blocks } = room.unwrap_or(&no_room);
         if runs && (mini_map.position.is_none() || blocks.is_none()) {
             return Err("a running mini-map has a position and a room's blocks".to_owned());
         }
@@ -1764,10 +1768,16 @@ mod convert {
             turned_on: mini_map.turned_on.unwrap_or(false),
             position: Pair { x, y },
             room: Room {
-                cell: point(room.map_or([0, 0], |room| room.cell)),
+                cell: point(cell),
                 blocks: Pair { x: across, y: down },
             },
-            map_collected: mini_map.map.as_ref().is_some_and(|map| map.collected),
+            map_collected: matches!(
+                mini_map.map,
+                Some(MapIn {
+                    collected: true,
+                    ..
+                })
+            ),
         };
         Ok((inputs, falls))
     }
@@ -1777,12 +1787,16 @@ mod convert {
             pictures: MapPictures::filled(pictures.map_blank),
             charted: MapCellSet::default(),
         };
-        let Some(MapIn {
-            collected: _,
-            pictures: cells,
-            charted,
-            beyond,
-        }) = mini_map.and_then(|mini_map| mini_map.map.as_ref())
+        let Some(MiniMapIn {
+            map:
+                Some(MapIn {
+                    collected: _,
+                    pictures: cells,
+                    charted,
+                    beyond,
+                }),
+            ..
+        }) = mini_map
         else {
             return Ok(map);
         };
@@ -1811,10 +1825,11 @@ mod convert {
 
     fn state(before: &BeforeIn, pictures: &HudPictures) -> Result<HudState, String> {
         let mut grid = HudGrid::filled(pictures.blank_cell());
-        for (y, row) in (0..).zip(before.hud.iter().flatten()) {
-            for (x, &tile) in (0..).zip(&row.0) {
-                grid.set(Pair { x, y }, tile);
-            }
+        let cells = (0..)
+            .zip(before.hud.iter().flatten())
+            .flat_map(|(y, row)| (0..).zip(row.0).map(move |(x, tile)| (Pair { x, y }, tile)));
+        for (at, tile) in cells {
+            grid.set(at, tile);
         }
         Ok(HudState {
             grid,
@@ -1826,11 +1841,15 @@ mod convert {
         })
     }
 
-    fn expected_state(after: &AfterIn, before: &HudState) -> Result<HudState, String> {
-        let mut grid = before.grid;
-        for (place, tile) in &after.changed {
+    fn with_cells(mut grid: HudGrid, cells: &BTreeMap<HudPlaceIn, TileIn>) -> HudGrid {
+        for (place, tile) in cells {
             grid.set(place.place(), tile.0);
         }
+        grid
+    }
+
+    fn expected_state(after: &AfterIn, before: &HudState) -> Result<HudState, String> {
+        let grid = with_cells(before.grid, &after.changed);
         let item = after
             .selection
             .map_or_else(|| before.selection.item(), ItemName::item);
@@ -1867,9 +1886,10 @@ mod convert {
                 stock,
             );
             let after = self.after.selection()?;
-            let expected_event = self
-                .switched
-                .then(|| HudEvent::Switched { item: after.item() });
+            let expected_event = match after.item() {
+                item if self.switched => Some(HudEvent::Switched { item }),
+                Some(_) | None => None,
+            };
             assert_eq!(selected, after, "{}: selection after controls", self.id);
             assert_eq!(event, expected_event, "{}: switch event", self.id);
             self.check_later_drop(&mut selected)?;
@@ -1878,27 +1898,26 @@ mod convert {
         }
 
         fn check_later_drop(&self, selected: &mut Selection) -> Result<(), String> {
-            match (self.later_drop, &self.end_selection) {
-                (Some(drop), Some(end)) => {
-                    selected.apply_drop(drop_of(drop));
-                    assert_eq!(
-                        *selected,
-                        end.selection()?,
-                        "{}: selection after drop",
-                        self.id
-                    );
-                    Ok(())
-                }
-                (None, None) => Ok(()),
-                _ => Err("a later drop and its end selection must be given together".to_owned()),
-            }
+            let (drop, end) = match (self.later_drop, &self.end_selection) {
+                (Some(drop), Some(end)) => (drop, end),
+                (None, None) => return Ok(()),
+                _ => return Err("a later drop and its end selection must be given together".into()),
+            };
+            selected.apply_drop(drop_of(drop));
+            assert_eq!(
+                *selected,
+                end.selection()?,
+                "{}: selection after drop",
+                self.id
+            );
+            Ok(())
         }
     }
 
     impl SelectionIn {
         fn selection(&self) -> Result<Selection, String> {
             selection(
-                self.item.and_then(ItemName::item),
+                self.item.unwrap_or(ItemName::None).item(),
                 matches!(self.mode, Some(SelectionModeIn::OneShot)),
             )
         }
@@ -1914,8 +1933,8 @@ mod convert {
                     after,
                 } => ItemControlOutcome::Ran(ItemControlAnswer {
                     eligible,
-                    before: before.and_then(ItemName::item),
-                    after: after.and_then(ItemName::item),
+                    before: before.unwrap_or(ItemName::None).item(),
+                    after: after.unwrap_or(ItemName::None).item(),
                 }),
             }
         }
@@ -1967,10 +1986,10 @@ mod convert {
         let mut set = MapCellSet::default();
         for &cell in cells {
             let at = point(cell);
-            if set.get(at).is_none() {
-                return Err(format!("no map cell {cell:?}"));
+            match set.get(at) {
+                Some(_) => set.insert(at),
+                None => return Err(format!("no map cell {cell:?}")),
             }
-            set.insert(at);
         }
         Ok(set)
     }
@@ -2026,20 +2045,22 @@ mod convert {
     }
 
     fn grid_differences(expected: &HudGrid, actual: &HudGrid) -> Vec<String> {
-        let mut problems = Vec::new();
-        for y in 0..HUD_ROWS {
-            for x in 0..HUD_COLUMNS {
-                let at = Pair { x, y };
-                if expected.get(at) != actual.get(at) {
-                    problems.push(format!(
-                        "cell {x},{y}: expected {:?}, got {:?}",
-                        expected.get(at),
-                        actual.get(at)
-                    ));
-                }
-            }
-        }
-        problems
+        hud_cells()
+            .filter(|&at| expected.get(at) != actual.get(at))
+            .map(|at| {
+                format!(
+                    "cell {},{}: expected {:?}, got {:?}",
+                    at.x,
+                    at.y,
+                    expected.get(at),
+                    actual.get(at)
+                )
+            })
+            .collect()
+    }
+
+    fn hud_cells() -> impl Iterator<Item = Place> {
+        (0..HUD_ROWS).flat_map(|y| (0..HUD_COLUMNS).map(move |x| Pair { x, y }))
     }
 
     fn cell_list(cells: &MapCellSet) -> Vec<[i32; 2]> {
