@@ -13,6 +13,7 @@ from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.result import Ok
+from std.schema import JsonValue
 
 from sm_tools.ci.core.replay_data import PINS
 from sm_tools.ci.core.steps import (
@@ -48,27 +49,27 @@ from sm_tools.shell.worktree_lock import build_lock
 lazy from sm_tools.ci.core.replay_data import Pins
 
 
-class CacheRecord(TypedDict, closed=True):
+class CacheRecord(TypedDict, extra_items=JsonValue):
     id: int
     key: str
     created_at: Annotated[str, Field(alias="createdAt")]
 
 
-class RunRecord(TypedDict, closed=True):
+class RunRecord(TypedDict, extra_items=JsonValue):
     head_branch: NotRequired[str | None]
 
 
-class ArtifactRecord(TypedDict, closed=True):
+class ArtifactRecord(TypedDict, extra_items=JsonValue):
     id: int
     expired: NotRequired[bool]
     workflow_run: NotRequired[RunRecord]
 
 
-class ArtifactListing(TypedDict, closed=True):
+class ArtifactListing(TypedDict, extra_items=JsonValue):
     artifacts: NotRequired[Sequence[ArtifactRecord]]
 
 
-class UnitRecord(TypedDict, closed=True):
+class UnitRecord(TypedDict, extra_items=JsonValue):
     record: str
     status: str
     language: NotRequired[str]
