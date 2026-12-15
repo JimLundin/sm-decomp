@@ -82,7 +82,9 @@ impl<'e, 'o> Counted<'e, 'o> {
     fn end(self) -> Result<(), Error> {
         let format = self.encoder.format;
         let len = format.length(self.count)?;
-        let (len, _) = len.split_at(format.length_width());
+        let (len, _) = len
+            .split_at_checked(format.length_width())
+            .ok_or_else(length_overflow)?;
         let slot = self
             .encoder
             .out
@@ -142,7 +144,9 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
 
     fn serialize_bytes(self, value: &[u8]) -> Result<(), Error> {
         let len = self.format.length(value.len())?;
-        let (len, _) = len.split_at(self.format.length_width());
+        let (len, _) = len
+            .split_at_checked(self.format.length_width())
+            .ok_or_else(length_overflow)?;
         self.out.extend_from_slice(len);
         self.out.extend_from_slice(value);
         Ok(())
