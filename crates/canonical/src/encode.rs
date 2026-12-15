@@ -2,22 +2,54 @@ use serde::ser::{self, Serialize};
 
 use crate::Error;
 
-pub fn to_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, Error> {
+#[derive(Clone, Copy)]
+pub(crate) enum Format {
+    Checkpoint,
+    Identity,
+}
+
+impl Format {
+    const fn length_width(self) -> usize {
+        match self {
+            Self::Checkpoint => 4,
+            Self::Identity => 8,
+        }
+    }
+
+    fn length(self, len: usize) -> Result<[u8; 8], Error> {
+        let len = match self {
+            Self::Checkpoint => u64::from(u32::try_from(len).unwrap_or(u32::MAX)),
+            Self::Identity => u64::try_from(len).map_err(|_| length_overflow())?,
+        };
+        Ok(len.to_le_bytes())
+    }
+}
+
+pub(crate) fn to_bytes<T: Serialize + ?Sized>(value: &T, format: Format) -> Result<Vec<u8>, Error> {
     let mut out = Vec::new();
-    value.serialize(&mut Encoder { out: &mut out })?;
+    value.serialize(&mut Encoder {
+        out: &mut out,
+        format,
+    })?;
     Ok(out)
 }
 
-fn length(len: usize) -> [u8; 4] {
-    u32::try_from(len).unwrap_or(u32::MAX).to_le_bytes()
-}
-
-fn tag(index: u32) -> u8 {
-    u8::try_from(index).unwrap_or(u8::MAX)
+fn length_overflow() -> Error {
+    Error::Custom(String::from("the length exceeds the identity format"))
 }
 
 struct Encoder<'o> {
     out: &'o mut Vec<u8>,
+    format: Format,
+}
+
+impl Encoder<'_> {
+    fn tag(&mut self, index: u32) {
+        match self.format {
+            Format::Checkpoint => self.out.push(u8::try_from(index).unwrap_or(u8::MAX)),
+            Format::Identity => self.out.extend_from_slice(&index.to_le_bytes()),
+        }
+    }
 }
 
 struct Counted<'e, 'o> {
@@ -29,7 +61,9 @@ struct Counted<'e, 'o> {
 impl<'e, 'o> Counted<'e, 'o> {
     fn start(encoder: &'e mut Encoder<'o>) -> Self {
         let at = encoder.out.len();
-        encoder.out.extend_from_slice(&[0; 4]);
+        encoder
+            .out
+            .resize(at.saturating_add(encoder.format.length_width()), 0);
         Self {
             encoder,
             at,
@@ -38,18 +72,23 @@ impl<'e, 'o> Counted<'e, 'o> {
     }
 
     fn element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        self.count = self.count.saturating_add(1);
+        self.count = match self.encoder.format {
+            Format::Checkpoint => self.count.saturating_add(1),
+            Format::Identity => self.count.checked_add(1).ok_or_else(length_overflow)?,
+        };
         value.serialize(&mut *self.encoder)
     }
 
     fn end(self) -> Result<(), Error> {
-        let len = length(self.count);
+        let format = self.encoder.format;
+        let len = format.length(self.count)?;
+        let (len, _) = len.split_at(format.length_width());
         let slot = self
             .encoder
             .out
             .get_mut(self.at..self.at.saturating_add(len.len()))
             .ok_or_else(|| Error::Custom(String::from("a length's place is gone")))?;
-        slot.copy_from_slice(&len);
+        slot.copy_from_slice(len);
         Ok(())
     }
 }
@@ -102,7 +141,9 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
     }
 
     fn serialize_bytes(self, value: &[u8]) -> Result<(), Error> {
-        self.out.extend_from_slice(&length(value.len()));
+        let len = self.format.length(value.len())?;
+        let (len, _) = len.split_at(self.format.length_width());
+        self.out.extend_from_slice(len);
         self.out.extend_from_slice(value);
         Ok(())
     }
@@ -131,7 +172,7 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
         index: u32,
         _variant: &'static str,
     ) -> Result<(), Error> {
-        self.out.push(tag(index));
+        self.tag(index);
         Ok(())
     }
 
@@ -150,7 +191,7 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
         _variant: &'static str,
         value: &T,
     ) -> Result<(), Error> {
-        self.out.push(tag(index));
+        self.tag(index);
         value.serialize(self)
     }
 
@@ -173,7 +214,7 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
         _variant: &'static str,
         _len: usize,
     ) -> Result<Self, Error> {
-        self.out.push(tag(index));
+        self.tag(index);
         Ok(self)
     }
 
@@ -192,7 +233,7 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
         _variant: &'static str,
         _len: usize,
     ) -> Result<Self, Error> {
-        self.out.push(tag(index));
+        self.tag(index);
         Ok(self)
     }
 
@@ -315,5 +356,23 @@ impl ser::SerializeStructVariant for &mut Encoder<'_> {
 
     fn end(self) -> Result<(), Error> {
         Ok(())
+    }
+}
+
+#[cfg(all(test, target_pointer_width = "64"))]
+mod tests {
+    use super::{Counted, Encoder, Format};
+
+    #[test]
+    fn counted_identity_length_keeps_bits_above_u32() {
+        let mut bytes = Vec::new();
+        let mut encoder = Encoder {
+            out: &mut bytes,
+            format: Format::Identity,
+        };
+        let mut counted = Counted::start(&mut encoder);
+        counted.count = 0x1_0000_0000;
+        assert!(counted.end().is_ok());
+        assert_eq!(bytes, [0, 0, 0, 0, 1, 0, 0, 0]);
     }
 }

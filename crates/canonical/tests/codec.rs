@@ -1,4 +1,4 @@
-use canonical::{DecodeError, from_bytes, to_bytes, try_to_bytes};
+use canonical::{DecodeError, from_bytes, to_bytes, try_identity_bytes, try_to_bytes};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,6 +117,35 @@ fn encoding_is_byte_exact() {
     assert_eq!(to_bytes(&Marker), [0u8; 0]);
     assert_eq!(try_to_bytes(&Marker).unwrap(), [0u8; 0]);
     assert_eq!(to_bytes(&std::marker::PhantomData::<u16>), [0u8; 0]);
+}
+
+#[test]
+fn identity_encodes_collection_lengths() {
+    use std::collections::BTreeMap;
+
+    let value = ("a", vec![()], BTreeMap::from([(3_u8, 4_u8)]));
+    let expected = [
+        1, 0, 0, 0, 0, 0, 0, 0, b'a', 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3, 4,
+    ];
+    assert_eq!(try_identity_bytes(&value).unwrap(), expected);
+}
+
+#[test]
+fn identity_keeps_high_variant_indices_distinct() {
+    struct Variant(u32);
+
+    impl Serialize for Variant {
+        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.serialize_unit_variant("Variant", self.0, "Unit")
+        }
+    }
+
+    let lower = Variant(255);
+    let higher = Variant(256);
+    assert_eq!(to_bytes(&lower), [255]);
+    assert_eq!(to_bytes(&higher), [255]);
+    assert_eq!(try_identity_bytes(&lower).unwrap(), [255, 0, 0, 0]);
+    assert_eq!(try_identity_bytes(&higher).unwrap(), [0, 1, 0, 0]);
 }
 
 #[test]
@@ -263,6 +292,7 @@ fn a_skipped_field_is_refused_by_the_fallible_encoder() {
         note: None,
     };
     assert!(try_to_bytes(&skipped).is_err());
+    assert!(try_identity_bytes(&skipped).is_err());
     let encoding = to_bytes(&skipped);
     assert_eq!(encoding, [0u8; 0]);
     assert!(matches!(

@@ -11,7 +11,11 @@ pub fn to_bytes<T: Serialize>(value: &T) -> Vec<u8> {
 }
 
 pub fn try_to_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, EncodeError> {
-    encode::to_bytes(value).map_err(EncodeError)
+    encode::to_bytes(value, encode::Format::Checkpoint).map_err(EncodeError)
+}
+
+pub fn try_identity_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, EncodeError> {
+    encode::to_bytes(value, encode::Format::Identity).map_err(EncodeError)
 }
 
 pub fn from_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
