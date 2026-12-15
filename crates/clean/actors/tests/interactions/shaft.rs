@@ -143,14 +143,14 @@ struct SavedEffect {
 impl SavedEffect {
     fn effect(self) -> ActiveEffect {
         assert_eq!(self.frame.is_some(), self.remaining.is_some());
-        let cursor = self
-            .frame
-            .zip(self.remaining)
-            .map_or(WAITING, |(frame, hold)| Cursor {
+        let cursor = match self.frame.zip(self.remaining) {
+            Some((frame, hold)) => Cursor {
                 at: At::On(StepIndex(frame)),
                 hold,
                 counter: None,
-            });
+            },
+            None => WAITING,
+        };
         ActiveEffect {
             burst: Arrival {
                 kind: self.kind,
@@ -251,7 +251,7 @@ impl Clips {
 fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
     let mut pool = pool.clone();
     for slot in &mut pool.0 {
-        if slot.is_some_and(|effect| !mounted.mounts(effect.burst.kind)) {
+        if matches!(slot, Some(effect) if !mounted.mounts(effect.burst.kind)) {
             *slot = None;
         }
     }
