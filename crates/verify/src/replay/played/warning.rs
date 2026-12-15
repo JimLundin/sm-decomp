@@ -208,7 +208,7 @@ fn held_clock(
     .collect())
 }
 
-fn admitted_state(
+const fn admitted_state(
     station: &played::station::State,
 ) -> Option<actors::ceres::ceres_warning::WarningState> {
     if let Some(state) = station.warning {
