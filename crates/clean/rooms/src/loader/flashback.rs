@@ -7,17 +7,39 @@ use crate::loader::content::FlashbackRooms;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlashbackLoad {
     pub start: RoomStart,
-    pub done: bool,
+    pub done: FlashbackLoadProgress,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum FlashbackLoadProgress {
+    Waiting,
+    Placed,
+}
+
+impl From<bool> for FlashbackLoadProgress {
+    fn from(placed: bool) -> Self {
+        if placed { Self::Placed } else { Self::Waiting }
+    }
+}
+
+impl From<FlashbackLoadProgress> for bool {
+    fn from(progress: FlashbackLoadProgress) -> Self {
+        progress == FlashbackLoadProgress::Placed
+    }
 }
 
 impl FlashbackLoad {
     #[must_use]
     pub const fn new(start: RoomStart) -> Self {
-        Self { start, done: false }
+        Self {
+            start,
+            done: FlashbackLoadProgress::Waiting,
+        }
     }
 
     pub fn turn(&mut self, rooms: &FlashbackRooms, her: &mut IntroActor) -> Option<CollisionGrid> {
-        if self.done {
+        if self.done == FlashbackLoadProgress::Placed {
             return None;
         }
         let start = self.start;
@@ -25,7 +47,7 @@ impl FlashbackLoad {
         let mut grid = content.clone();
         show_intro_room(&mut grid, RoomCue::Opens { start, content });
         place_samus_in_intro_room(her, start);
-        self.done = true;
+        self.done = FlashbackLoadProgress::Placed;
         Some(grid)
     }
 }

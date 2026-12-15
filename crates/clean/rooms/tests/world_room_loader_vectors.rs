@@ -20,9 +20,10 @@ use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, Ro
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
     BeamColours, Belonging, ConditionalVersion, DoorwayPlan, EachSuitColours, Entrance,
-    FlashbackLoad, FlashbackRooms, HerColours, LoadTurn, LoaderContent, NamedPlace, PlayRoom,
-    PopulationWorkStarts, RoomId, RoomLoad, RoomLoadEvent, RoomLoadOutput, RoomPlan, RoomVersion,
-    SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan, VersionSetup,
+    FlashbackLoad, FlashbackLoadProgress, FlashbackRooms, HazePlacement, HerColours, LoadTurn,
+    LoaderContent, NamedPlace, PlayRoom, PopulationWorkStarts, RoomId, RoomLoad, RoomLoadEvent,
+    RoomLoadOutput, RoomPlan, RoomVersion, SpeciesRow, StartPlace, StartPlacePlan, Tileset,
+    TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -96,7 +97,7 @@ struct Before {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HazeSetupRecord {
-    places_haze: bool,
+    places_haze: HazePlacement,
     seal_top: Option<[u16; 2]>,
 }
 
@@ -517,7 +518,7 @@ fn calm(cells_name: &str) -> VersionPlan {
         species: species_rows(&[("Drone", "DroneOwner")]),
         population: population(&["Drone"]),
         setup: VersionSetup::Nothing,
-        places_ceres_haze: false,
+        haze: HazePlacement::None,
         music: room_music(NONE, NONE),
     }
 }
@@ -900,7 +901,7 @@ fn doorway_plan(room: &str, rule: DoorRule) -> DoorwayPlan {
     DoorwayPlan {
         room: room_id(room),
         rule,
-        items_dark: false,
+        items_dark: rooms::doors::ItemVisibility::Visible,
     }
 }
 
@@ -997,7 +998,7 @@ fn with_hazy(content: &LoaderContent, setup: &HazeSetupRecord) -> LoaderContent 
     let mut content = content.clone();
     let hazy = faulty(VersionPlan {
         setup: sealed_setup(setup.seal_top),
-        places_ceres_haze: setup.places_haze,
+        haze: setup.places_haze,
         ..calm("CalmCells")
     });
     content.rooms.insert(room_id("Hazy"), hazy);
@@ -1293,7 +1294,7 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
         owners.intro_grid = load
             .turn(&content.flashbacks, &mut owners.intro_her)
             .expect("a flashback opens its grid");
-        assert!(load.done);
+        assert_eq!(load.done, FlashbackLoadProgress::Placed);
         return outcome;
     }
     let sets = owner_sets();

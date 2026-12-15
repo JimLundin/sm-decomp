@@ -17,9 +17,9 @@ use render::{
     TileSet,
 };
 use rooms::loader::{
-    BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HerColours,
-    LoaderContent, NamedPlace, RoomId, RoomPlan, SpeciesRow, StartPlace, StartPlacePlan,
-    TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
+    BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HazePlacement,
+    HerColours, LoaderContent, NamedPlace, RoomId, RoomPlan, SpeciesRow, StartPlace,
+    StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::ShaftVersion;
 use tilemap::{
@@ -197,7 +197,7 @@ fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
             let plan = DoorwayPlan {
                 room: RoomId(doorway.room.0),
                 rule: doorway.rule,
-                items_dark: lighting == Some(world::ItemLighting::Dark),
+                items_dark: (lighting == Some(world::ItemLighting::Dark)).into(),
             };
             (doorway.id, plan)
         })
@@ -319,12 +319,12 @@ fn version_plan(
             })
             .collect(),
         population: population(version),
-        places_ceres_haze: matches!(
-            version.setup,
+        haze: match version.setup {
             world::RoomSetup::CeresHaze
-                | world::RoomSetup::CeresHazeDoorShut { .. }
-                | world::RoomSetup::CeresRidleyHaze
-        ),
+            | world::RoomSetup::CeresHazeDoorShut { .. }
+            | world::RoomSetup::CeresRidleyHaze => HazePlacement::Ceres,
+            _ => HazePlacement::None,
+        },
         setup: match version.setup.closing_anchor() {
             Some([x, y]) => VersionSetup::Shaft {
                 version: ShaftVersion::Escape,

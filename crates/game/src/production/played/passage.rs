@@ -575,5 +575,5 @@ pub(super) const fn doors_inputs<'a>(
 pub(super) const OUT_OF_PLAY: FrameOfPlay<'static> = FrameOfPlay {
     reached: &[],
     door_cells: &[],
-    here_dark: false,
+    here_dark: rooms::doors::ItemVisibility::Visible,
 };

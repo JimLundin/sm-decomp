@@ -13,7 +13,7 @@ use types::{Area, BossKind, DoorwayId, Pair, Position};
 use crate::doors::{DoorCell, RoomLoadCompletion, RoomMusic};
 use crate::landing_load::LoadPhase;
 use crate::loader::content::{
-    LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionPlan, VersionSetup,
+    HazePlacement, LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionPlan, VersionSetup,
 };
 use crate::loader::request::{RoomLoad, RoomLoadRefusal, RoomVersion};
 use crate::loader::resolve::{Chosen, RoomAndEntrance};
@@ -128,7 +128,11 @@ impl LoadTurn<'_> {
         let target = self.with_colours_laid(&before_families.target, families_then_suit)?;
 
         let haze = self.ceres_haze(chosen.plan);
-        let mut events = room.make_ready(&entering, chosen, self.load, haze);
+        let mut events = self.make_ready(room, &entering, chosen);
+        events.extend(haze.map(RoomLoadEvent::Haze));
+        if let RoomLoad::Passage { doorway, .. } = self.load {
+            events.push(RoomLoadEvent::CapBehindHer(doorway));
+        }
         *room.palettes = Palettes {
             current: before_families.current,
             target,
@@ -167,13 +171,11 @@ impl LoadTurn<'_> {
     }
 
     fn ceres_haze(&self, plan: &VersionPlan) -> Option<HazeColour> {
-        plan.places_ceres_haze.then(|| {
-            if self.ridley_beaten() {
-                HazeColour::Red
-            } else {
-                HazeColour::Blue
-            }
-        })
+        match plan.haze {
+            HazePlacement::None => None,
+            HazePlacement::Ceres if self.ridley_beaten() => Some(HazeColour::Red),
+            HazePlacement::Ceres => Some(HazeColour::Blue),
+        }
     }
 
     fn colours_before_families(
@@ -213,6 +215,56 @@ impl LoadTurn<'_> {
         }
         Ok(laid)
     }
+
+    fn make_ready(
+        &self,
+        room: &mut PlayRoom<'_>,
+        entering: &RoomAndEntrance<'_>,
+        chosen: Chosen<'_>,
+    ) -> Vec<RoomLoadEvent> {
+        let mut events = Vec::new();
+        if let RoomLoad::Start { .. } = self.load {
+            *room.view = split_ended(*room.view);
+            events.push(RoomLoadEvent::LetGo(Belonging::LineEffects));
+        }
+        *room.view = affine_off(*room.view);
+        let plan = chosen.plan;
+        let built = chosen.built;
+        room.blocks.cells = built.cells;
+        room.blocks.start_screens(built.size, &plan.screens);
+        plan.blocks.clone_into(room.blocks_content);
+        plan.slopes.clone_into(room.packed_slopes);
+        *room.door_cells = built.door_cells;
+        plan.music.clone_into(room.music);
+        *room.camera = built.camera;
+        events.push(RoomLoadEvent::RoomBuilt(chosen.destination));
+        if let Some(place) = entering.place {
+            events.push(RoomLoadEvent::StartPlaced {
+                her: place.her,
+                view: place.view,
+            });
+        }
+        room.map_room(entering.room);
+        events.push(RoomLoadEvent::Uploads {
+            tileset: plan.tileset,
+            patches: plan.patches.clone(),
+        });
+
+        room.blocks.places = Places::default();
+        events.extend(GO_WITH_THE_REST.map(RoomLoadEvent::LetGo));
+        room.blocks.lay_placements(&plan.placements);
+        if let Some((_, entered)) = entering.doorway {
+            *room.view = after_door_setup(*room.view, entered.rule);
+        }
+        let setup = match plan.setup {
+            VersionSetup::Nothing => None,
+            VersionSetup::Shaft { version, door_top } => {
+                start_room_setup(version, door_top, &mut room.blocks.cells)
+            }
+        };
+        events.extend(setup.map(RoomLoadEvent::SetUp));
+        events
+    }
 }
 
 fn step_random(random: &mut RandomSequence, times: u16) {
@@ -222,61 +274,6 @@ fn step_random(random: &mut RandomSequence, times: u16) {
 }
 
 impl PlayRoom<'_> {
-    fn make_ready(
-        &mut self,
-        entering: &RoomAndEntrance<'_>,
-        chosen: Chosen<'_>,
-        load: RoomLoad,
-        haze: Option<HazeColour>,
-    ) -> Vec<RoomLoadEvent> {
-        let mut events = Vec::new();
-        if let RoomLoad::Start { .. } = load {
-            *self.view = split_ended(*self.view);
-            events.push(RoomLoadEvent::LetGo(Belonging::LineEffects));
-        }
-        *self.view = affine_off(*self.view);
-        let plan = chosen.plan;
-        let built = chosen.built;
-        self.blocks.cells = built.cells;
-        self.blocks.start_screens(built.size, &plan.screens);
-        plan.blocks.clone_into(self.blocks_content);
-        plan.slopes.clone_into(self.packed_slopes);
-        *self.door_cells = built.door_cells;
-        plan.music.clone_into(self.music);
-        *self.camera = built.camera;
-        events.push(RoomLoadEvent::RoomBuilt(chosen.destination));
-        if let Some(place) = entering.place {
-            events.push(RoomLoadEvent::StartPlaced {
-                her: place.her,
-                view: place.view,
-            });
-        }
-        self.map_room(entering.room);
-        events.push(RoomLoadEvent::Uploads {
-            tileset: plan.tileset,
-            patches: plan.patches.clone(),
-        });
-
-        self.blocks.places = Places::default();
-        events.extend(GO_WITH_THE_REST.map(RoomLoadEvent::LetGo));
-        self.blocks.lay_placements(&plan.placements);
-        if let Some((_, entered)) = entering.doorway {
-            *self.view = after_door_setup(*self.view, entered.rule);
-        }
-        let setup = match plan.setup {
-            VersionSetup::Nothing => None,
-            VersionSetup::Shaft { version, door_top } => {
-                start_room_setup(version, door_top, &mut self.blocks.cells)
-            }
-        };
-        events.extend(setup.map(RoomLoadEvent::SetUp));
-        events.extend(haze.map(RoomLoadEvent::Haze));
-        if let RoomLoad::Passage { doorway, .. } = load {
-            events.push(RoomLoadEvent::CapBehindHer(doorway));
-        }
-        events
-    }
-
     fn map_room(&mut self, plan: &RoomPlan) {
         *self.map = hud::Room {
             cell: Pair {

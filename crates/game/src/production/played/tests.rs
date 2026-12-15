@@ -533,7 +533,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
         phase: rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)),
         door: rooms::doors::Door {
             doorway: types::DoorwayId(0),
-            items_dark: false,
+            items_dark: rooms::doors::ItemVisibility::Visible,
         },
         arrival: None,
         slide_frames: 0,

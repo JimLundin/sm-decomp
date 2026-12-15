@@ -238,7 +238,7 @@ fn origin(
 const PASSING: rooms::doors::FrameOfPlay<'static> = rooms::doors::FrameOfPlay {
     reached: &[],
     door_cells: &[],
-    here_dark: false,
+    here_dark: rooms::doors::ItemVisibility::Visible,
 };
 
 fn read(wram: &[u8], offset: u16) -> Result<u16, Outcome> {

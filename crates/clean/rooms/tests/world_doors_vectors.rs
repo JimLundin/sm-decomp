@@ -21,7 +21,7 @@ use types::{Cell, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Tou
 
 const UNNAMED_DOOR: Door = Door {
     doorway: DoorwayId(1),
-    items_dark: false,
+    items_dark: rooms::doors::ItemVisibility::Visible,
 };
 const UNNAMED_DOOR_RECORD: DoorRecord = door_record(UNNAMED_DOOR);
 
@@ -96,7 +96,7 @@ const fn contents(name: ContentsName) -> ContentsProgress {
 #[serde(deny_unknown_fields)]
 struct DoorRecord {
     doorway: u16,
-    items_dark: bool,
+    items_dark: rooms::doors::ItemVisibility,
 }
 
 impl PassageRecord {
@@ -219,7 +219,7 @@ struct InputsRecord {
     reached: Vec<ReachRecord>,
     #[serde(default)]
     doors: Vec<DoorCellRecord>,
-    here_dark: Option<bool>,
+    here_dark: Option<rooms::doors::ItemVisibility>,
     done: Option<bool>,
     turn_ready: Option<bool>,
     publishes: Option<bool>,
@@ -269,7 +269,7 @@ enum ReachWay {
 struct DoorCellRecord {
     cell: [u16; 2],
     doorway: Option<u16>,
-    items_dark: Option<bool>,
+    items_dark: Option<rooms::doors::ItemVisibility>,
     nowhere: Option<bool>,
 }
 
@@ -640,7 +640,9 @@ impl PlayRecords {
                     leads: match (door.doorway, door.nowhere) {
                         (Some(doorway), None) => Leads::Doorway {
                             doorway: DoorwayId(doorway),
-                            items_dark: door.items_dark.unwrap_or(false),
+                            items_dark: door
+                                .items_dark
+                                .unwrap_or(rooms::doors::ItemVisibility::Visible),
                         },
                         (None, Some(true)) if door.items_dark.is_none() => Leads::Nowhere,
                         _ => panic!("a door cell leads to a doorway or nowhere"),
@@ -734,7 +736,9 @@ fn inputs<'a>(
         play: FrameOfPlay {
             reached: &play.reached,
             door_cells: &play.door_cells,
-            here_dark: record.here_dark.unwrap_or(false),
+            here_dark: record
+                .here_dark
+                .unwrap_or(rooms::doors::ItemVisibility::Visible),
         },
         turn_ready,
         publishes,

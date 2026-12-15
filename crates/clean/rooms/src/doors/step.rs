@@ -1,6 +1,7 @@
 use render::Palettes;
 use types::{Heading, Position, Set, px, set_of};
 
+use crate::doors::ItemVisibility;
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::io::{
@@ -237,8 +238,8 @@ fn leave(palettes: &mut Palettes, report: &mut Report, door: Door, inputs: &Inpu
 
 fn kept_lit(door: Door, timer_running: bool) -> Set<ColourGroup> {
     let mut kept = set_of([ColourGroup::Lit]);
-    kept[ColourGroup::Icon] = !door.items_dark;
-    kept[ColourGroup::Timer] = !door.items_dark && timer_running;
+    kept[ColourGroup::Icon] = !door.items_dark.is_dark();
+    kept[ColourGroup::Timer] = !door.items_dark.is_dark() && timer_running;
     kept
 }
 
@@ -322,9 +323,9 @@ impl Phase {
         runs
     }
 
-    fn draws_timer(self, items_dark: bool) -> bool {
+    fn draws_timer(self, items_dark: ItemVisibility) -> bool {
         match self {
-            Self::Quieting { asked: false } => !items_dark,
+            Self::Quieting { asked: false } => !items_dark.is_dark(),
             Self::Arriving { n, .. } => n == WorkFrames::LOWEST,
             Self::Quieting { asked: true }
             | Self::Darkening(_)
@@ -338,8 +339,8 @@ impl Phase {
 }
 
 impl SlideScreen {
-    const fn below_the_hud(items_dark: bool) -> Self {
-        if items_dark {
+    const fn below_the_hud(items_dark: ItemVisibility) -> Self {
+        if items_dark.is_dark() {
             Self::Sprites
         } else {
             Self::FrontAndSprites

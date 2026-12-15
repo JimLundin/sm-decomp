@@ -4,7 +4,7 @@ use rooms::doors::FadeTime;
 
 const START: Passage = Passage::through(rooms::doors::Door {
     doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
-    items_dark: false,
+    items_dark: rooms::doors::ItemVisibility::Visible,
 });
 
 #[test]

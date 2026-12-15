@@ -4,7 +4,7 @@ use session::progress::{Condition, EnteredRoom, Progress, RoomStates, Version};
 use tilemap::{DoorContact, Placement, RoomCells, ScreensAtStart, ScreensSize};
 use types::{DoorwayId, Pair};
 
-use crate::doors::{DoorCell, Unlisted};
+use crate::doors::DoorCell;
 use crate::loader::content::{
     DoorwayPlan, LoaderContent, RoomPlan, StartPlacePlan, Tileset, VersionPlan,
 };
@@ -39,10 +39,6 @@ pub struct Chosen<'c> {
     pub tileset: &'c Tileset,
     pub built: BuiltRoom,
     pub colours: ContentsColours<'c>,
-}
-
-const fn refuse_if(refused: bool, refusal: RoomLoadRefusal) -> Result<(), RoomLoadRefusal> {
-    if refused { Err(refusal) } else { Ok(()) }
 }
 
 fn doorway(
@@ -108,12 +104,17 @@ fn every_part_and_family_taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal
         .placements
         .iter()
         .any(|placement| matches!(placement, Placement::OtherPart));
-    refuse_if(part_not_taken, RoomLoadRefusal::PartNotTaken)?;
+    if part_not_taken {
+        return Err(RoomLoadRefusal::PartNotTaken);
+    }
     let family_not_taken = plan
         .population
         .iter()
         .any(|entry| matches!(entry.family, ActorFamily::Other(_)));
-    refuse_if(family_not_taken, RoomLoadRefusal::FamilyNotTaken)
+    if family_not_taken {
+        return Err(RoomLoadRefusal::FamilyNotTaken);
+    }
+    Ok(())
 }
 
 impl<'c> RoomAndEntrance<'c> {
@@ -150,10 +151,12 @@ impl<'c> RoomAndEntrance<'c> {
         };
         let entered = entered_by.map(|id| doorway(content, id)).transpose()?;
         let plan = room(content, room_id)?;
-        let into_other = entered.is_some_and(|(_, leads)| leads.room != room_id);
-        refuse_if(into_other, RoomLoadRefusal::DoorwayIntoOtherRoom)?;
-        let place_unknown = matches!(entrance, Entrance::Place(_)) && place.is_none();
-        refuse_if(place_unknown, RoomLoadRefusal::UnknownStartPlace)?;
+        if matches!(entered, Some((_, leads)) if leads.room != room_id) {
+            return Err(RoomLoadRefusal::DoorwayIntoOtherRoom);
+        }
+        if matches!(entrance, Entrance::Place(_)) && place.is_none() {
+            return Err(RoomLoadRefusal::UnknownStartPlace);
+        }
         Ok(Self {
             room_id,
             room: plan,
@@ -214,9 +217,9 @@ impl<'c> RoomAndEntrance<'c> {
     ) -> Result<BuiltRoom, RoomLoadRefusal> {
         let Pair { x: across, y: down } = self.room.size;
         let own_screens = usize::from(across).saturating_mul(usize::from(down));
-        let preset_off_size =
-            matches!(&plan.screens, ScreensAtStart::Preset(own) if own.len() != own_screens);
-        refuse_if(preset_off_size, RoomLoadRefusal::ScreensNotRoomSize)?;
+        if matches!(&plan.screens, ScreensAtStart::Preset(own) if own.len() != own_screens) {
+            return Err(RoomLoadRefusal::ScreensNotRoomSize);
+        }
         let size = Pair {
             x: usize::from(across),
             y: usize::from(down),
@@ -232,32 +235,7 @@ impl<'c> RoomAndEntrance<'c> {
             .slope_shapes
             .place_packed(&mut cells, &plan.slopes)
             .map_err(RoomLoadRefusal::SlopeNotPlaced)?;
-        let every_cell = (0..cells.cells().len()).filter_map(|count| cells.cell_at(count));
-        let contacts = cells
-            .door_contacts(&plan.blocks, every_cell)
-            .map_err(RoomLoadRefusal::DoorCellRefused)?;
-        let exit_alone = plan.blocks.doors.iter().any(|exit| {
-            !contacts.iter().any(|contact| match *contact {
-                DoorContact::NoPassage(place) | DoorContact::Passage { place, .. } => {
-                    place == exit.key
-                }
-                DoorContact::NotDoor => false,
-            })
-        });
-        refuse_if(exit_alone, RoomLoadRefusal::ExitWithoutDoorCell)?;
-        let dark_beyond = |exit| {
-            content
-                .doorways
-                .get(&exit)
-                .map(|doorway| doorway.items_dark)
-                .ok_or(exit)
-        };
-        let door_cells = DoorCell::of_room(&cells, &plan.blocks, dark_beyond).map_err(
-            |unlisted| match unlisted {
-                Unlisted::Refused(refusal) => RoomLoadRefusal::DoorCellRefused(refusal),
-                Unlisted::Beyond(exit) => RoomLoadRefusal::ExitToUnknownDoorway(exit),
-            },
-        )?;
+        let door_cells = door_cells(&cells, plan, content)?;
         Ok(BuiltRoom {
             cells,
             size: held,
@@ -265,4 +243,34 @@ impl<'c> RoomAndEntrance<'c> {
             door_cells,
         })
     }
+}
+
+fn door_cells(
+    cells: &RoomCells,
+    plan: &VersionPlan,
+    content: &LoaderContent,
+) -> Result<Vec<DoorCell>, RoomLoadRefusal> {
+    let contacts = cells
+        .room_door_contacts(&plan.blocks)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(RoomLoadRefusal::DoorCellRefused)?;
+    if plan.blocks.doors.iter().any(|exit| {
+        !contacts.iter().any(|&(_, contact)| {
+            matches!(contact, DoorContact::NoPassage(place) | DoorContact::Passage { place, .. } if place == exit.key)
+        })
+    }) {
+        return Err(RoomLoadRefusal::ExitWithoutDoorCell);
+    }
+    let dark_beyond = |exit| {
+        content
+            .doorways
+            .get(&exit)
+            .map(|doorway| doorway.items_dark)
+            .ok_or(RoomLoadRefusal::ExitToUnknownDoorway(exit))
+    };
+    let mut door_cells = Vec::new();
+    for contact in contacts {
+        door_cells.extend(DoorCell::from_contact(contact, dark_beyond)?);
+    }
+    Ok(door_cells)
 }

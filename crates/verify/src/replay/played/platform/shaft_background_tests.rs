@@ -22,7 +22,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         },
         door: Door {
             doorway: DoorwayId(0),
-            items_dark: false,
+            items_dark: rooms::doors::ItemVisibility::Visible,
         },
         arrival: None,
         slide_frames: 0,

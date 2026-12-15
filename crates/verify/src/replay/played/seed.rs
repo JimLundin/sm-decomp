@@ -274,7 +274,7 @@ pub(crate) fn return_fetch(
     }
     let door = rooms::doors::Door {
         doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
-        items_dark: (read(0x07b3)? | read(0x07b1)?) & 1 != 0,
+        items_dark: ((read(0x07b3)? | read(0x07b1)?) & 1 != 0).into(),
     };
     let arrival = room_loading::arrival(world, RIDLEY_TO_ESCAPE_58).map_err(|_| bad())?;
     let passage = Passage {

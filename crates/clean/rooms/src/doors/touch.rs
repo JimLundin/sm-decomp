@@ -2,13 +2,13 @@ use serde::{Deserialize, Serialize};
 use tilemap::{DoorContact, DoorRefusal, RoomCells, RoomContent};
 use types::{Cell, DoorwayId, Touch};
 
-use crate::doors::passage::Door;
+use crate::doors::passage::{Door, ItemVisibility};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Leads {
     Doorway {
         doorway: DoorwayId,
-        items_dark: bool,
+        items_dark: ItemVisibility,
     },
     Nowhere,
 }
@@ -29,21 +29,29 @@ impl DoorCell {
     pub fn of_room<E>(
         cells: &RoomCells,
         content: &RoomContent,
-        mut dark_beyond: impl FnMut(DoorwayId) -> Result<bool, E>,
+        mut dark_beyond: impl FnMut(DoorwayId) -> Result<ItemVisibility, E>,
     ) -> Result<Vec<Self>, Unlisted<E>> {
         let mut listed = Vec::new();
-        for at in (0..cells.cells().len()).filter_map(|count| cells.cell_at(count)) {
-            let leads = match cells.door_contact(content, at).map_err(Unlisted::Refused)? {
-                DoorContact::Passage { exit, .. } => Leads::Doorway {
-                    doorway: exit,
-                    items_dark: dark_beyond(exit).map_err(Unlisted::Beyond)?,
-                },
-                DoorContact::NoPassage(_) => Leads::Nowhere,
-                DoorContact::NotDoor => continue,
-            };
-            listed.push(Self { cell: at, leads });
+        for contact in cells.room_door_contacts(content) {
+            let contact = contact.map_err(Unlisted::Refused)?;
+            listed.extend(Self::from_contact(contact, &mut dark_beyond).map_err(Unlisted::Beyond)?);
         }
         Ok(listed)
+    }
+
+    pub(crate) fn from_contact<E>(
+        (cell, contact): (Cell, DoorContact),
+        mut dark_beyond: impl FnMut(DoorwayId) -> Result<ItemVisibility, E>,
+    ) -> Result<Option<Self>, E> {
+        let leads = match contact {
+            DoorContact::Passage { exit, .. } => Leads::Doorway {
+                doorway: exit,
+                items_dark: dark_beyond(exit)?,
+            },
+            DoorContact::NoPassage(_) => Leads::Nowhere,
+            DoorContact::NotDoor => return Ok(None),
+        };
+        Ok(Some(Self { cell, leads }))
     }
 }
 
@@ -51,7 +59,7 @@ impl DoorCell {
 pub struct FrameOfPlay<'a> {
     pub reached: &'a [Touch],
     pub door_cells: &'a [DoorCell],
-    pub here_dark: bool,
+    pub here_dark: ItemVisibility,
 }
 
 impl FrameOfPlay<'_> {
@@ -60,11 +68,11 @@ impl FrameOfPlay<'_> {
         let (doorway, dark_there) = self.last_doorway_reached()?;
         Some(Door {
             doorway,
-            items_dark: self.here_dark || dark_there,
+            items_dark: (self.here_dark.is_dark() || dark_there.is_dark()).into(),
         })
     }
 
-    fn last_doorway_reached(&self) -> Option<(DoorwayId, bool)> {
+    fn last_doorway_reached(&self) -> Option<(DoorwayId, ItemVisibility)> {
         self.reached
             .iter()
             .rev()
