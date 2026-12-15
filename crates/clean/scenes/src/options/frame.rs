@@ -7,8 +7,9 @@ pub enum FileStart {
     NoWay,
 }
 
-impl From<Option<Settings>> for FileStart {
-    fn from(file: Option<Settings>) -> Self {
+impl FileStart {
+    #[must_use]
+    pub const fn of(file: Option<Settings>) -> Self {
         match file {
             Some(settings) => Self::Starts(settings),
             None => Self::NoWay,
