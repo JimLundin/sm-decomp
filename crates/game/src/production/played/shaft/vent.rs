@@ -9,8 +9,7 @@ use render::budget::Placing;
 pub fn append(
     batch: &mut NmiBatch,
     pictures: &VentPictures,
-    facing: VentFacing,
-    figure: PuffFigure,
+    (facing, figure): (VentFacing, PuffFigure),
     position: ScreenPoint,
 ) -> Result<(), Refusal> {
     let figures = match facing {

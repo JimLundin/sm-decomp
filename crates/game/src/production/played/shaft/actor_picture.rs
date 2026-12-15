@@ -5,6 +5,7 @@ use actors::ceres::picture::{
 use actors::ceres::{
     ActorPosition, MountedVent, MountedVentParticipation, OverlayTurn, PuffFigure, VentFacing,
 };
+use effects::quake::ActorShake;
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px};
 
@@ -36,13 +37,10 @@ pub(in crate::production::played) const fn room_point(point: Pair<Px>) -> RoomPo
 impl ActorPictures {
     pub(in crate::production::played) fn resolve(
         clocks: &mut Clocks,
-        overlay: OverlayTurn,
-        radius: u16,
+        (overlay, radius): (OverlayTurn, u16),
         vents: impl Iterator<Item = (MountedVent, (ActorPosition, Participation))>,
-        views: (PreScrollView, DrawView),
-        refresh: bool,
+        (before, draw, refresh): (PreScrollView, DrawView, ActorShake),
     ) -> Self {
-        let (before, draw) = views;
         let shown = overlay.figure.map(|centre| {
             (
                 ShaftActor::Overlay {
@@ -54,37 +52,13 @@ impl ActorPictures {
         });
         let picture = ActorDrawVisit::schedule(Participation::Ran, shown, before)
             .and_then(|visit| visit.draw(&mut clocks.overlay, draw));
-        if refresh {
+        if refresh.asked() {
             clocks.overlay.refresh(Participation::Ran);
         }
         let vents = vents
             .zip(&mut clocks.vents)
-            .filter_map(|((vent, (position, turn)), slot)| {
-                let request = vent.vent.shown_puff_figure().and_then(|figure| {
-                    let narrow = |value: i32| {
-                        let [lo, hi, ..] = value.to_le_bytes();
-                        i16::from_le_bytes([lo, hi])
-                    };
-                    let actor = ShaftActor::Vent {
-                        position,
-                        mount: room_point(vent.vent.position),
-                        offset: Displacement {
-                            dx: narrow(vent.offset.0.x),
-                            dy: narrow(vent.offset.0.y),
-                        },
-                    };
-                    let visit = ActorDrawVisit::schedule(
-                        turn,
-                        Some((actor, FigureId(u16::from(figure.get())))),
-                        before,
-                    )?;
-                    let request = visit.draw(&mut slot.clock, draw)?;
-                    Some((vent.vent.facing, figure, request))
-                });
-                if refresh {
-                    slot.clock.refresh(turn);
-                }
-                request
+            .filter_map(|((vent, at), slot)| {
+                vent_picture(vent, at, &mut slot.clock, (before, draw, refresh))
             })
             .collect();
         Self {
@@ -92,6 +66,38 @@ impl ActorPictures {
             vents,
         }
     }
+}
+
+fn vent_picture(
+    vent: MountedVent,
+    (position, turn): (ActorPosition, Participation),
+    clock: &mut ActorClock,
+    (before, draw, refresh): (PreScrollView, DrawView, ActorShake),
+) -> Option<(VentFacing, PuffFigure, FigureRequest)> {
+    let request = vent.vent.shown_puff_figure().and_then(|figure| {
+        let narrow = |value: i32| {
+            let [lo, hi, ..] = value.to_le_bytes();
+            i16::from_le_bytes([lo, hi])
+        };
+        let actor = ShaftActor::Vent {
+            position,
+            mount: room_point(vent.vent.position),
+            offset: Displacement {
+                dx: narrow(vent.offset.0.x),
+                dy: narrow(vent.offset.0.y),
+            },
+        };
+        let visit = ActorDrawVisit::schedule(
+            turn,
+            Some((actor, FigureId(u16::from(figure.get())))),
+            before,
+        )?;
+        Some((vent.vent.facing, figure, visit.draw(clock, draw)?))
+    });
+    if refresh.asked() {
+        clock.refresh(turn);
+    }
+    request
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

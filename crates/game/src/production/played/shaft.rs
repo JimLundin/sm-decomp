@@ -4,17 +4,18 @@ pub mod vent;
 use super::{Fault, Rules, station};
 use crate::production::shaft;
 use actors::actor::Participation;
-use actors::ceres::TiltDirection;
+use actors::ceres::picture::ElevatorAtStart;
 use actors::ceres::{
     EarlierShaftPose, ElevatorLock, MountedVent, MountedVentParticipation, OverlayTurn,
     PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftRotationMode, ShaftView,
     StartShaftRotation, TiltSample, TiltTrack, turn_shaft, turn_shaft_overlay,
 };
 use core::num::Wrapping;
+use rooms::doors::PassagePublication;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
 
 mod burst;
-mod composition;
+pub(super) mod composition;
 pub(crate) mod dust;
 
 pub use burst::{BurstArt, ShaftEffects};
@@ -26,7 +27,7 @@ pub struct EscapeShaft {
     pub rotation: ShaftRotation,
     pub vents: Vec<MountedVent>,
     pub actor_clocks: actor_picture::Clocks,
-    pub locked: bool,
+    pub locked: ElevatorAtStart,
 }
 
 pub type Track = [TiltSample; data::assets::shaft::ROTATION_SAMPLES];
@@ -60,11 +61,7 @@ impl EscapeShaft {
             rotation: ShaftRotation {
                 mode: ShaftRotationMode::Still,
                 next,
-                direction: if entry.rotation.reverse {
-                    TiltDirection::Backward
-                } else {
-                    TiltDirection::Forward
-                },
+                direction: crate::exact::shaft_picture::tilt(entry.rotation.reverse),
                 hold: entry.rotation.hold,
                 view: ShaftView {
                     matrix: transform.matrix,
@@ -76,7 +73,7 @@ impl EscapeShaft {
             },
             actor_clocks: actor_picture::Clocks::placed(vents.len()),
             vents,
-            locked: false,
+            locked: ElevatorAtStart::Unlocked,
         })
     }
 
@@ -100,8 +97,7 @@ impl EscapeShaft {
     pub(super) fn run_vent(
         &mut self,
         index: usize,
-        camera: Pair<types::Px>,
-        her: Option<&actors::ceres::Her>,
+        (camera, her): (Pair<types::Px>, Option<&actors::ceres::Her>),
         rules: &Rules,
     ) -> Option<MountedVentParticipation> {
         let view = self.rotation.view;
@@ -116,8 +112,7 @@ impl EscapeShaft {
         &mut self,
         start: Option<StartShaftRotation>,
         track: &Track,
-        samus: &player::movement::Samus,
-        earlier: player::pose::Pose,
+        (samus, earlier): (&player::movement::Samus, player::pose::Pose),
     ) -> Result<Option<ElevatorLock>, Fault> {
         let track = TiltTrack::new(track).ok_or(Fault::Escape)?;
         let standing = |side| {
@@ -135,7 +130,7 @@ impl EscapeShaft {
         } else {
             EarlierShaftPose::Other
         };
-        let placement = (!self.locked).then_some(ShaftPlacement {
+        let placement = self.locked.before_reach(|| ShaftPlacement {
             centre: Pair {
                 x: samus.position.x.pixel(),
                 y: samus.position.y.pixel(),
@@ -145,22 +140,23 @@ impl EscapeShaft {
             earlier_pose,
         });
         let turn = turn_shaft(&mut self.rotation, start, track, placement);
-        self.locked |= turn.elevator.is_some();
+        self.locked = self.locked.reached(turn.elevator);
         Ok(turn.elevator)
     }
 
     pub(super) fn update_entry(
         &self,
         entry: &mut crate::production::shaft_entry::State,
-        publishes: bool,
+        publishes: PassagePublication,
     ) {
         entry.view.room.transform.matrix = self.rotation.view.matrix;
         entry.view.rotation.sample = i16::try_from(self.rotation.next)
             .unwrap_or_default()
             .saturating_sub(i16::try_from(Self::CENTRE_SAMPLE).unwrap_or_default());
-        entry.view.rotation.reverse = self.rotation.direction == TiltDirection::Backward;
+        entry.view.rotation.reverse =
+            crate::exact::shaft_picture::direction(self.rotation.direction);
         entry.view.rotation.hold = self.rotation.hold;
-        if publishes {
+        if matches!(publishes, PassagePublication::Publishes) {
             entry.displayed = entry.view.transform();
         }
     }

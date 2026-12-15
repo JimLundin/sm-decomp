@@ -86,10 +86,55 @@ pub fn encode(batch: &mut NmiBatch, draws: Vec<ShaftDraw>, content: &Content) ->
             }
             ShaftSprite::Body(body) => body.write(batch)?,
             ShaftSprite::Vent(facing, figure, origin) => {
-                vent::append(batch, vent_art, facing, figure, point(origin))
+                vent::append(batch, vent_art, (facing, figure), point(origin))
                     .map_err(Fault::Sprites)?;
             }
         }
     }
     Ok(())
+}
+
+pub const fn tilt(
+    direction: rooms::shaft_entry::state::RotationDirection,
+) -> actors::ceres::TiltDirection {
+    use actors::ceres::TiltDirection;
+    use rooms::shaft_entry::state::RotationDirection as Rotation;
+    match direction {
+        Rotation::Clockwise => TiltDirection::Forward,
+        Rotation::Counterclockwise => TiltDirection::Backward,
+    }
+}
+
+pub const fn direction(
+    tilt: actors::ceres::TiltDirection,
+) -> rooms::shaft_entry::state::RotationDirection {
+    use actors::ceres::TiltDirection;
+    use rooms::shaft_entry::state::RotationDirection;
+    match tilt {
+        TiltDirection::Forward => RotationDirection::Clockwise,
+        TiltDirection::Backward => RotationDirection::Counterclockwise,
+    }
+}
+
+pub mod saved_direction {
+    use rooms::shaft_entry::state::RotationDirection;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(
+        &direction: &RotationDirection,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        matches!(direction, RotationDirection::Counterclockwise).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<RotationDirection, D::Error> {
+        let reverse = bool::deserialize(deserializer)?;
+        Ok(if reverse {
+            RotationDirection::Counterclockwise
+        } else {
+            RotationDirection::Clockwise
+        })
+    }
 }

@@ -47,11 +47,22 @@ impl TryFrom<HazeColour> for Haze {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rotation {
     pub sample: i16,
-    pub reverse: bool,
+    #[serde(with = "crate::exact::shaft_picture::saved_direction")]
+    pub reverse: RotationDirection,
     pub hold: u16,
+}
+
+impl Default for Rotation {
+    fn default() -> Self {
+        Self {
+            sample: 0,
+            reverse: RotationDirection::Clockwise,
+            hold: 0,
+        }
+    }
 }
 
 impl Rotation {
@@ -59,7 +70,7 @@ impl Rotation {
         match seed.sample {
             RotationSample::Centre => Ok(Self {
                 sample: 0,
-                reverse: matches!(seed.next, RotationDirection::Counterclockwise),
+                reverse: seed.next,
                 hold: seed.hold.0,
             }),
             RotationSample::OffCentre => Err(super::room_loading::LoadFault::ShaftSeed),

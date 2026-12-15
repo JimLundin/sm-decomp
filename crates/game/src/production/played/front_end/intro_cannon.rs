@@ -21,10 +21,7 @@ impl Cannon {
     pub(super) fn inputs(
         &self,
         actor: &rooms::Actor,
-        ((pad, previous), mode): (
-            (rooms::DemoPad, w1::ShootPress),
-            types::weapons::UpdateMode,
-        ),
+        ((pad, previous), mode): ((rooms::DemoPad, w1::ShootPress), types::weapons::UpdateMode),
         content: &missiles::Content,
     ) -> Result<PreparedInput, Fault> {
         let body = &actor.samus.movement;

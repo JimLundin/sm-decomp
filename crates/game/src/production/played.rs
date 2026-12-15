@@ -334,12 +334,12 @@ impl State {
             super::camera_semantic::frame(&samus, her.outcome.as_ref(), &room, inputs.camera_frame);
         let camera = self.camera.step(&rules.camera, &frame);
         let (body, shaft_picture) = self.play_body_picture(
-            &her,
-            health,
-            camera.position(),
-            &enemies,
-            (inputs, passing.work_begun.began()),
-            content,
+            (&her, health, camera.position()),
+            (
+                &enemies,
+                actors::ceres::picture::ShaftRoute::Play(passing.work_begun.began().into()),
+            ),
+            (inputs, content),
         )?;
         let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
         let early_map_position = her.after_moves();
@@ -381,10 +381,19 @@ impl State {
         self.queue_ridley_ribs(&enemies, content)?;
         let sprites = self.assemble_play_picture(
             &mut enemies,
-            (&hud_state, &hud_outputs),
-            (camera.position(), body),
-            (shaft_picture, &mut her),
-            (draw_shake, shaken.actor_shake.asked()),
+            (
+                &hud_state,
+                shaft_picture,
+                shaft::composition::PictureFrame {
+                    view: camera.position(),
+                    shake: draw_shake,
+                    refresh: shaken.actor_shake,
+                    timer: hud_outputs.countdown.picture,
+                    body,
+                    held_body: None,
+                    samus_turn: Some(&mut her),
+                },
+            ),
             content,
         )?;
         enemies.shake_ridley(shaken.actor_shake.asked());
@@ -460,7 +469,7 @@ impl State {
 
     fn finish_room_actors(&mut self, enemies: &mut station::Enemies, publishes: bool) {
         if let Some(shaft) = &enemies.shaft {
-            shaft.update_entry(&mut self.passage.room.entry, publishes);
+            shaft.update_entry(&mut self.passage.room.entry, publishes.into());
         }
         self.station.ran(enemies);
     }
@@ -479,11 +488,16 @@ impl State {
         self.frame = self.frame.after(finishing, random);
     }
 
-    fn elevator_locked(&self) -> bool {
+    fn elevator_lock(&self) -> actors::ceres::picture::ElevatorAtStart {
         self.station
             .escape_shaft
             .as_ref()
-            .is_some_and(|shaft| shaft.locked)
+            .map(|shaft| shaft.locked)
+            .unwrap_or(actors::ceres::picture::ElevatorAtStart::Unlocked)
+    }
+
+    fn elevator_locked(&self) -> bool {
+        self.elevator_lock().is_locked()
     }
 
     fn play_actors_and_samus(
@@ -538,7 +552,7 @@ impl State {
         };
         let track = content.shaft_track.as_ref().ok_or(Fault::Escape)?;
         let start = enemies.shaft_actors.and_then(|turn| turn.start_rotation);
-        let reach = shaft.late_turn(start, track, samus, self.samus.movement.choices.latest)?;
+        let reach = shaft.late_turn(start, track, (samus, self.samus.movement.choices.latest))?;
         if let Some(reach) = reach {
             let clip = match reach.animation {
                 actors::ceres::ElevatorAnimation::StartStanding => {
@@ -618,7 +632,7 @@ impl State {
             .clock_picture
             .play(&content.clock_figures, countdown, passing.publishes)
             .ok_or(Fault::Hud)?;
-        self.prepare_passage_shaft_picture(&mut enemies, view, moved, inputs, content)?;
+        self.prepare_passage_shaft_picture(&mut enemies, (view, moved, inputs), content)?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;
         self.station.pad_and_cover = pad_and_cover;

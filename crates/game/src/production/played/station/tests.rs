@@ -131,7 +131,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         vents: Vec::new(),
         actor_clocks: super::shaft::actor_picture::Clocks::placed(0),
         effects: super::shaft::ShaftEffects::default(),
-        locked: false,
+        locked: actors::ceres::picture::ElevatorAtStart::Unlocked,
     });
     let mut random = room.frame.random;
     let mut palette = room.palette.clone();
