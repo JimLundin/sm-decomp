@@ -1,9 +1,10 @@
 use crate::pose::{Action, Aim, Gun, Legs, Pose};
 use types::{Body, Facing, Hit, PushFrames, Side};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(from = "bool", into = "bool")]
 pub enum PushStart {
+    #[default]
     NoPush,
     Started,
 }

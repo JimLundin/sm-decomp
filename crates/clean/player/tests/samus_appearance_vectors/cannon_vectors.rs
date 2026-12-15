@@ -1,3 +1,4 @@
+use super::{CannonReadiness, Preservation};
 use player::appearance::{
     AppearanceFrame, AppearanceRules, AppearanceState, CannonDelay, FramePart, HurtCount,
 };
@@ -21,7 +22,7 @@ pub struct CannonHistory {
     pub(super) _entries: Vec<String>,
     initial_delay: u8,
     #[serde(default)]
-    preserve_other_appearance: bool,
+    preserve_other_appearance: Preservation,
     steps: Vec<HistoryStep>,
 }
 
@@ -57,7 +58,7 @@ struct HistoryStep {
     world_paused: Option<bool>,
     event: Option<UnrelatedEvent>,
     expected_delay: u8,
-    expected_may_follow: bool,
+    expected_may_follow: CannonReadiness,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -262,7 +263,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     let mut drawn = appearance.cannon.may_follow();
     for (at, step) in history.steps.iter().enumerate() {
         step.validate();
-        if history.preserve_other_appearance {
+        if history.preserve_other_appearance == Preservation::Preserve {
             appearance = alone(appearance, step, &format!("{id} step {at}"));
         } else if step.kind == Operation::EarlyControls {
             panic!("{id} step {at}: expected early controls only where other appearance is kept");
@@ -294,12 +295,13 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         );
         assert_eq!(
             delay.may_follow(),
-            step.expected_may_follow,
+            bool::from(step.expected_may_follow),
             "{id} step {at}: expected readiness as `expected_may_follow` gives it"
         );
         if step.kind == Operation::Draw {
             assert_eq!(
-                drawn, step.expected_may_follow,
+                drawn,
+                bool::from(step.expected_may_follow),
                 "{id} step {at}: expected the picture to read readiness as the frame left it"
             );
         }

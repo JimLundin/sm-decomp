@@ -158,36 +158,32 @@ struct ObservationChanges {
     items: Option<Vec<String>>,
     suit: Option<Suit>,
     room_colours: Option<String>,
-    water_present: Option<bool>,
-    lava_present: Option<bool>,
+    water_present: Option<super::Presence>,
+    lava_present: Option<super::Presence>,
     grapple: Option<String>,
-    stored_glow: Option<bool>,
-    weapon_charging: Option<bool>,
-    override_colours: Option<bool>,
-    special_colours: Option<bool>,
-    speed_glow: Option<bool>,
-    hit_colour_pulse: Option<bool>,
+    stored_glow: Option<super::Presence>,
+    weapon_charging: Option<super::Presence>,
+    override_colours: Option<super::Presence>,
+    special_colours: Option<super::Presence>,
+    speed_glow: Option<super::Presence>,
+    hit_colour_pulse: Option<super::Presence>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "the vector format supplies independent owner facts as flags"
-)]
 #[derive(Clone)]
 struct Observations {
     suit: Suit,
     room_colours: String,
-    water_present: bool,
-    lava_present: bool,
+    water_present: super::Presence,
+    lava_present: super::Presence,
     grapple: String,
-    stored_glow: bool,
-    weapon_charging: bool,
-    override_colours: bool,
-    special_colours: bool,
-    speed_glow: bool,
-    hit_colour_pulse: bool,
+    stored_glow: super::Presence,
+    weapon_charging: super::Presence,
+    override_colours: super::Presence,
+    special_colours: super::Presence,
+    speed_glow: super::Presence,
+    hit_colour_pulse: super::Presence,
 }
 
 const UNAVAILABLE: &str = "Unavailable";
@@ -236,19 +232,19 @@ impl Observations {
             room_colours: reading(&self.room_colours),
             levels: Reading::Read(
                 [
-                    (LiquidLevel::Water, self.water_present),
-                    (LiquidLevel::Lava, self.lava_present),
+                    (LiquidLevel::Water, self.water_present.into()),
+                    (LiquidLevel::Lava, self.lava_present.into()),
                 ]
                 .into_iter()
                 .collect(),
             ),
             effects: Reading::Read(
                 [
-                    (ColourEffect::StoredGlow, self.stored_glow),
-                    (ColourEffect::WeaponCharging, self.weapon_charging),
-                    (ColourEffect::OverrideColours, self.override_colours),
-                    (ColourEffect::SpecialColours, self.special_colours),
-                    (ColourEffect::SpeedGlow, self.speed_glow),
+                    (ColourEffect::StoredGlow, self.stored_glow.into()),
+                    (ColourEffect::WeaponCharging, self.weapon_charging.into()),
+                    (ColourEffect::OverrideColours, self.override_colours.into()),
+                    (ColourEffect::SpecialColours, self.special_colours.into()),
+                    (ColourEffect::SpeedGlow, self.speed_glow.into()),
                 ]
                 .into_iter()
                 .collect(),
@@ -257,7 +253,11 @@ impl Observations {
     }
 
     fn hurt_count(&self) -> HurtCount {
-        let frames = if self.hit_colour_pulse { PULSING } else { 0 };
+        let frames = if self.hit_colour_pulse == super::Presence::Present {
+            PULSING
+        } else {
+            0
+        };
         HurtCount::new(frames).expect("expected a hurt count in range")
     }
 }
@@ -298,29 +298,10 @@ fn start(vectors: &ColourVectors, history: &History, hurt: HurtCount) -> Kept {
     })
 }
 
-fn play_frame(
-    mut kept: Kept,
-    inputs: &VectorInputs,
-    opportunity: PaletteOpportunity,
-    updates: &[PaletteUpdate],
-    vectors: &ColourVectors,
-    library: &Library,
-) -> (Kept, FrameOutputs) {
-    for update in updates {
-        let colours = vectors.palette(&update.colours);
-        match update.bank {
-            Bank::Current => kept.palettes.current = colours,
-            Bank::Target => kept.palettes.target = colours,
-        }
-    }
-    let frame = AppearanceFrame {
-        palette: opportunity,
-        ..frame(inputs, Set::default())
-    };
+fn play_frame(kept: Kept, frame: &AppearanceFrame, library: &Library) -> (Kept, FrameOutputs) {
     let content = library.without_clips();
-    let (appearance, outputs) =
-        update(kept.appearance, &frame, &content, &AppearanceRules::VANILLA)
-            .expect("expected a frame without movement to read no clip");
+    let (appearance, outputs) = update(kept.appearance, frame, &content, &AppearanceRules::VANILLA)
+        .expect("expected a frame without movement to read no clip");
     let after = restored(&Kept {
         appearance,
         palettes: kept.palettes,
@@ -383,11 +364,14 @@ fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
     }
     let inputs = frame_inputs(&history.pose_after, &history.items);
     let (after, outputs) = play_frame(
-        before.clone(),
-        &inputs,
-        opportunity,
-        &history.palette_updates,
-        vectors,
+        Kept {
+            appearance: before.appearance,
+            palettes: expected_palettes.clone(),
+        },
+        &AppearanceFrame {
+            palette: opportunity,
+            ..frame(&inputs, Set::default())
+        },
         library,
     );
     assert_eq!(
@@ -449,8 +433,14 @@ fn every_refusal_boundary_leaves_everything() {
             let inputs = boundary_case(history, replacement);
             let (opportunity, hurt) = vectors.opportunity(history, replacement);
             let before = start(vectors, history, hurt);
-            let (after, outputs) =
-                play_frame(before.clone(), &inputs, opportunity, &[], vectors, &library);
+            let (after, outputs) = play_frame(
+                before.clone(),
+                &AppearanceFrame {
+                    palette: opportunity,
+                    ..frame(&inputs, Set::default())
+                },
+                &library,
+            );
             assert_eq!(
                 outputs.dry_colours,
                 Some(boundary.outcome.expected()),

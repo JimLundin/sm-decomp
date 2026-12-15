@@ -1,3 +1,4 @@
+use super::{BodyLookup, Drawn, SpriteFlip};
 use core::num;
 
 use player::appearance::{
@@ -31,7 +32,7 @@ enum Size {
 }
 
 #[derive(Clone, Copy, Deserialize)]
-struct Piece(i32, i32, u16, u8, Size, u8, bool, bool);
+struct Piece(i32, i32, u16, u8, Size, u8, SpriteFlip, SpriteFlip);
 
 impl Piece {
     const fn style(self) -> ObjectStyle {
@@ -44,8 +45,8 @@ impl Piece {
             },
             priority: self.5,
             flips: Pair {
-                x: self.6,
-                y: self.7,
+                x: !matches!(self.6, SpriteFlip::Normal),
+                y: !matches!(self.7, SpriteFlip::Normal),
             },
         }
     }
@@ -86,8 +87,8 @@ struct Chest {
     tile: u16,
     palette: u8,
     priority: u8,
-    flip_x: bool,
-    flip_y: bool,
+    flip_x: SpriteFlip,
+    flip_y: SpriteFlip,
 }
 
 #[derive(Deserialize)]
@@ -113,8 +114,8 @@ impl Art {
                 palette: chest.palette,
                 priority: chest.priority,
                 flips: Pair {
-                    x: chest.flip_x,
-                    y: chest.flip_y,
+                    x: chest.flip_x.into(),
+                    y: chest.flip_y.into(),
                 },
             }),
             lower: self.lower.as_ref().map(map),
@@ -172,7 +173,7 @@ pub struct BodyPictureVector {
     art: Vec<Art>,
     draws: Option<Vec<Draw>>,
     #[serde(default)]
-    missing: bool,
+    missing: BodyLookup,
 }
 
 pub const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
@@ -204,7 +205,7 @@ impl BodyPictureVector {
                 },
             }),
         };
-        let expected = if self.missing {
+        let expected = if self.missing == BodyLookup::Missing {
             assert!(
                 self.draws.is_none(),
                 "{}: a missing look has no draws",
@@ -283,8 +284,8 @@ pub struct PassageVector {
     protection: ProtectionFrames,
     push: PushFrames,
     parity: Parity,
-    ordinary: bool,
-    held: bool,
+    ordinary: Drawn,
+    held: Drawn,
 }
 
 const HELD_LOOK: &str = "Upright Running Right Forward";
@@ -293,7 +294,16 @@ const HELD_LOOK: &str = "Upright Running Right Forward";
 fn passage_body_vectors() {
     let (file, _) = read_file();
     let look = Look(HELD_LOOK.to_owned(), 1).look();
-    let piece = Piece(-8, -16, 1, 0, Size::Large, 2, false, false);
+    let piece = Piece(
+        -8,
+        -16,
+        1,
+        0,
+        Size::Large,
+        2,
+        SpriteFlip::Normal,
+        SpriteFlip::Normal,
+    );
     let content = ArtContent {
         pictures: Vec::from([(
             look,
@@ -331,12 +341,12 @@ fn passage_body_vectors() {
         let (id, source) = (&vector.id, &vector.source);
         assert_eq!(
             bodies.ordinary.is_some(),
-            vector.ordinary,
+            bool::from(vector.ordinary),
             "{id} ({source}): her ordinary body"
         );
         assert_eq!(
             !bodies.held.is_empty(),
-            vector.held,
+            bool::from(vector.held),
             "{id} ({source}): her held body"
         );
         assert_eq!(

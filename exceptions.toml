@@ -27,21 +27,9 @@ rule = "clippy::unwrap_used"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 
 [[exception]]
-path = "crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs"
-rule = "clippy::struct_excessive_bools"
-count = 1
-reason = "the vector format supplies independent owner facts as flags"
-
-[[exception]]
 path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
 rule = "clippy::print_stdout"
 reason = "report how many vectors each appearance test executed"
-
-[[exception]]
-path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
-rule = "clippy::struct_excessive_bools"
-count = 1
-reason = "the vector file gives each of these inputs as a flag of its own"
 
 [[exception]]
 path = "crates/clean/player/tests/samus_movement_vectors.rs"

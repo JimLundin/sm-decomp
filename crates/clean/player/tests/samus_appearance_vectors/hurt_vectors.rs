@@ -32,10 +32,10 @@ pub struct HurtVector {
     pub(super) _entries: Vec<String>,
     parts: Vec<HurtPart>,
     before: Before,
-    energy_fell: bool,
-    push_started: bool,
+    energy_fell: super::EnergyChange,
+    push_started: player::movement::PushStart,
     #[serde(default)]
-    cinematic: bool,
+    cinematic: player::movement::MovementCinematic,
     pose_after: Option<PoseAfter>,
     #[serde(default)]
     items: Vec<String>,
@@ -105,7 +105,7 @@ pub struct DrawnEnergyVector {
     before: Drawn,
     energy: u16,
     #[serde(default)]
-    push_started: bool,
+    push_started: player::movement::PushStart,
     after: Drawn,
 }
 
@@ -208,18 +208,24 @@ fn observations(grapple: GrappleActivity, unavailable: &[Unavailable]) -> Palett
     })
 }
 
-fn hurt_frame(
-    id: &str,
-    parts: &[HurtPart],
+fn hurt_inputs(
     given: &VectorInputs,
     figure: Figure,
-    push_started: bool,
-    palette: PaletteOpportunity,
+    push: player::movement::PushStart,
 ) -> AppearanceFrame {
     let mut frame = frame(given, Set::default());
     frame.inputs.figure = figure;
     frame.inputs.figure_after = figure;
-    frame.inputs.moves[MoveEvent::PushStarted] = push_started;
+    frame.inputs.moves[MoveEvent::PushStarted] = push == player::movement::PushStart::Started;
+    frame
+}
+
+fn hurt_frame(
+    id: &str,
+    parts: &[HurtPart],
+    mut frame: AppearanceFrame,
+    palette: PaletteOpportunity,
+) -> AppearanceFrame {
     for &part in parts {
         let once = |had: &mut bool| {
             assert!(!*had, "{id}: expected {part:?} once");
@@ -278,7 +284,7 @@ fn run(vector: &HurtVector, library: &Library) {
         ..VectorInputs::default()
     };
     let energy = whole_energy(given.energy);
-    let kept = if vector.energy_fell {
+    let kept = if vector.energy_fell == super::EnergyChange::Fell {
         whole_energy(given.energy.saturating_add(1))
     } else {
         energy
@@ -293,9 +299,7 @@ fn run(vector: &HurtVector, library: &Library) {
     let frame = hurt_frame(
         id,
         &vector.parts,
-        &given,
-        figure,
-        vector.push_started,
+        hurt_inputs(&given, figure, vector.push_started),
         observations(grapple, &vector.unavailable),
     );
     let content = hurt_content(figure, library);
@@ -358,9 +362,7 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
     let frame = hurt_frame(
         id,
         &vector.parts,
-        &given,
-        figure,
-        vector.push_started,
+        hurt_inputs(&given, figure, vector.push_started),
         observations(GrappleActivity::Dormant, &[]),
     );
     let content = hurt_content(figure, library);
