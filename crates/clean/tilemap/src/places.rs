@@ -10,14 +10,14 @@ use crate::content::RoomContent;
 use crate::drawing::{Drawing, Line};
 use crate::inputs::ScreenChange;
 use crate::report::Report;
-use crate::rules::{Change, FirstStep, Start};
+use crate::rules::{Change, FirstStep, ReactionCapacity, Start};
 use crate::screens::Screens;
 
-struct Room<'a> {
-    cells: &'a mut RoomCells,
-    content: &'a RoomContent,
-    report: &'a mut Report,
-    drawing: Drawing,
+pub(crate) struct Room<'a> {
+    pub(crate) cells: &'a mut RoomCells,
+    pub(crate) content: &'a RoomContent,
+    pub(crate) report: &'a mut Report,
+    pub(crate) drawing: Drawing,
 }
 
 const REACTION_CAPACITY: u8 = 40;
@@ -147,8 +147,12 @@ impl Places {
         highest_free.map(|place| *place = occupant).is_some()
     }
 
-    pub(crate) fn full(&self) -> bool {
-        !self.0.contains(&Place::Free)
+    pub(crate) fn capacity(&self) -> ReactionCapacity {
+        if self.0.contains(&Place::Free) {
+            ReactionCapacity::Available
+        } else {
+            ReactionCapacity::Full
+        }
     }
 
     pub(crate) fn hold_until_run(&mut self) -> bool {
@@ -180,21 +184,7 @@ impl Places {
         }
     }
 
-    pub(crate) fn run(
-        &mut self,
-        cells: &mut RoomCells,
-        content: &RoomContent,
-        screens: &mut Screens,
-        report: &mut Report,
-        drawing: Drawing,
-        others: &OtherParts,
-    ) {
-        let mut room = Room {
-            cells,
-            content,
-            report,
-            drawing,
-        };
+    pub(crate) fn run(&mut self, mut room: Room<'_>, screens: &mut Screens, others: &OtherParts) {
         for (index, place) in self.0.iter_mut().enumerate().rev() {
             match place {
                 Place::Free => (),
@@ -214,8 +204,7 @@ const REGROW_HOLD: Frames = Frames::ONE;
 
 impl Running {
     pub(crate) fn started(
-        name: &ReactionName,
-        reaction: &Reaction,
+        (name, reaction): (&ReactionName, &Reaction),
         start: Start,
         cell: Cell,
         kind: ReactingKind,

@@ -706,7 +706,7 @@ fn slope(at: [u16; 2], shape: u16) -> PackedSlopes {
         at: cell(at),
         shape: ShapeNumber(shape),
         flip: Flip::None,
-        flag: false,
+        flag: false.into(),
     }]))
 }
 

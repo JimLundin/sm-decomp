@@ -8,9 +8,10 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tilemap::{
     Answer, Becomes, Blocks, Direction, DoorExit, DoorLeads, Family, Frame, Meeting, OtherParts,
-    OwnStep, PLACE_COUNT, PatternCell, PatternLine, Place, PlaceNumber, Places, Reaction, Report,
-    Request, RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
-    ScreensSize, Script, ScrollReaction, SoundRequest, State, SurfaceDepth, Touched, View,
+    OwnStep, PLACE_COUNT, PackedSlope, PatternCell, PatternLine, Place, PlaceNumber, Places,
+    Reaction, Report, Request, RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT,
+    ScreenChange, Screens, ScreensSize, Script, ScrollReaction, SoundRequest, State, SurfaceDepth,
+    Touched, View,
 };
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::room_cell::{
@@ -61,6 +62,21 @@ fn room_marks_keep_the_saved_boolean_flag() {
             }
         );
         assert_eq!(round_trip(slope), slope);
+    }
+}
+
+#[test]
+fn packed_slopes_read_and_write_the_saved_boolean_flag() {
+    for (flag, boolean) in [(RoomMarkFlag::Clear, false), (RoomMarkFlag::Set, true)] {
+        let saved = format!("shape = 4\nflip = \"None\"\nflag = {boolean}\n[at]\nx = 1\ny = 2");
+        let slope: PackedSlope = toml::from_str(&saved).unwrap();
+        assert_eq!(slope.flag, flag);
+        let written = toml::to_string(&slope).unwrap();
+        assert!(
+            written
+                .lines()
+                .any(|line| line == format!("flag = {boolean}"))
+        );
     }
 }
 

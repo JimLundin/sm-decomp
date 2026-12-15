@@ -1628,13 +1628,18 @@ impl DrawingRun {
         }
         put(&mut self.places, number, place);
     }
+}
 
-    fn other_at(&mut self, labels: &Labels, number: usize, transfers: u32, rows: &[LineRow]) {
-        self.others.draws.push(OtherDraw {
-            place: PlaceNumber::new(number).expect("a place"),
-            transfers,
-            lines: lines(labels, rows),
-        });
+fn other_draw(
+    labels: &Labels,
+    number: usize,
+    transfers: Option<u32>,
+    rows: &[LineRow],
+) -> OtherDraw {
+    OtherDraw {
+        place: PlaceNumber::new(number).expect("a place"),
+        transfers: transfers.unwrap_or(0),
+        lines: lines(labels, rows),
     }
 }
 
@@ -1655,7 +1660,9 @@ fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
             DrawRow::Step(rows) => run.step_at(labels, number, rows),
             DrawRow::Other(row) => {
                 let rows = row.lines.as_deref().unwrap_or_default();
-                run.other_at(labels, number, row.transfers.unwrap_or(0), rows);
+                run.others
+                    .draws
+                    .push(other_draw(labels, number, row.transfers, rows));
                 put(&mut run.places, number, Place::OtherPart);
             }
         }
@@ -1666,7 +1673,9 @@ fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
     for draw in frame.draws_by_place.iter().flatten() {
         let rows = draw.lines.as_deref().unwrap_or_default();
         if draw.other.is_some() {
-            run.other_at(labels, draw.place, draw.transfers.unwrap_or(0), rows);
+            run.others
+                .draws
+                .push(other_draw(labels, draw.place, draw.transfers, rows));
         } else {
             assert!(draw.transfers.is_none(), "transfers are another part's");
             run.step_at(labels, draw.place, rows);
