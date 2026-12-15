@@ -22,7 +22,8 @@ use tilemap::{
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody,
-    ReactingKind, ReactingMark, ReactionName, ReactsTo, RoomCell, SlopeMark, StandInWay,
+    ReactingKind, ReactingMark, ReactionName, ReactsTo, RoomCell, RoomMarkFlag, SlopeMark,
+    StandInWay,
 };
 use types::{
     Block, Cell, Flip, GridCell, Heading, Look, MetAs, Pair, Picture, ScreenKind, Set, Slope,
@@ -1107,7 +1108,7 @@ fn slope_mark(names: &Names, row: &CellRow) -> Option<Mark> {
     let shape = row.shape.as_deref()?;
     Some(Mark::Slope(SlopeMark {
         geometry: names.shapes[shape].oriented(flip(row.flip.as_deref().unwrap_or_default())),
-        flag: row.spare.unwrap_or(false),
+        flag: RoomMarkFlag::from(row.spare.unwrap_or(false)),
     }))
 }
 
@@ -1139,7 +1140,7 @@ fn mark(names: &Names, row: &CellRow) -> Mark {
         ((false, Some(reach), None, false), None) => Mark::Reach(reach),
         ((false, None, Some(door), false), None) => Mark::Door(DoorMark {
             door: DoorPlace(door),
-            flag: row.flag.unwrap_or(false),
+            flag: RoomMarkFlag::from(row.flag.unwrap_or(false)),
         }),
         ((false, None, None, true), None) => slope_mark(names, row).expect("a slope's shape"),
         ((false, None, None, false), None) => Mark::Number(number),

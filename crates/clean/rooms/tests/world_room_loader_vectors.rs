@@ -36,7 +36,9 @@ use tilemap::{
     DoorExit, DoorLeads, PackedSlope, PackedSlopes, Place, Placement, Places, RoomCells,
     RoomContent, SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize, SlopeShape, SlopeShapes,
 };
-use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell, ShapeNumber, StandInWay};
+use types::room_cell::{
+    CellKind, DoorMark, DoorPlace, Mark, RoomCell, RoomMarkFlag, ShapeNumber, StandInWay,
+};
 use types::{
     Area, Beam, BossKind, Cell, DoorwayId, Flip, Item, Look, Pair, Picture, ScreenKind, Set, Side,
     set_of,
@@ -675,7 +677,7 @@ fn with_cells(cells: &mut RoomCells, at: [u16; 2], mark: Mark) {
 fn door_mark(place: u16) -> Mark {
     Mark::Door(DoorMark {
         door: DoorPlace(place),
-        flag: false,
+        flag: RoomMarkFlag::Clear,
     })
 }
 

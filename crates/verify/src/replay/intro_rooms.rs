@@ -565,7 +565,7 @@ pub(crate) fn opening_fields(
     ));
     actual.push(quantity(
         "intro-actor.moonwalk",
-        i64::from(actors.entry.settings.moonwalk),
+        i64::from(bool::from(actors.entry.settings.moonwalk)),
     ));
     expected.push(recorded_controls(wram, "intro-actor.buttons", 0x09b2)?);
     actual.push(played_controls("intro-actor.buttons", actors.buttons())?);

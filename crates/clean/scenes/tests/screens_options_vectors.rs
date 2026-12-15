@@ -11,7 +11,7 @@ use scenes::options::{
 use scenes::options::{FileStart, MenuBegins, MenuSound, begin, step};
 use serde::Deserialize;
 use types::file_select::Slot;
-use types::options::{FileBegins, Language, Settings};
+use types::options::{FileBegins, Language, Settings, SpecialSetting};
 use types::{ControllerButton, Set};
 
 #[derive(Deserialize)]
@@ -51,8 +51,8 @@ struct After {
     mosaic: Option<u8>,
     begins: Option<String>,
     japanese: Option<bool>,
-    moonwalk: Option<bool>,
-    weapon_reset: Option<bool>,
+    moonwalk: Option<SpecialSetting>,
+    weapon_reset: Option<SpecialSetting>,
 }
 
 #[derive(Deserialize, Default)]
@@ -63,9 +63,9 @@ struct Input {
     #[serde(default)]
     japanese: bool,
     #[serde(default)]
-    moonwalk: bool,
+    moonwalk: SpecialSetting,
     #[serde(default)]
-    weapon_reset: bool,
+    weapon_reset: SpecialSetting,
 }
 
 #[derive(Deserialize)]
@@ -78,8 +78,8 @@ struct Before {
     mosaic: Option<u8>,
     begins: Option<String>,
     japanese: bool,
-    moonwalk: bool,
-    weapon_reset: bool,
+    moonwalk: SpecialSetting,
+    weapon_reset: SpecialSetting,
 }
 
 fn vectors() -> Vec<Vector> {
@@ -508,6 +508,23 @@ fn every_vector_names_its_entries() {
             !vector.entries.is_empty(),
             "{}: names its entries",
             vector.id
+        );
+    }
+}
+
+#[test]
+fn saved_special_settings_preserve_each_switch() {
+    for (weapon_reset, moonwalk) in [(false, false), (false, true), (true, false), (true, true)] {
+        let saved: toml::Table = toml::from_str(&format!(
+            "language = 'English'\nweapon_reset = {weapon_reset}\nmoonwalk = {moonwalk}"
+        ))
+        .expect("saved player settings");
+        let settings: Settings = saved.clone().try_into().expect("both switches load");
+        assert_eq!(settings.weapon_reset == SpecialSetting::On, weapon_reset);
+        assert_eq!(settings.moonwalk == SpecialSetting::On, moonwalk);
+        assert_eq!(
+            toml::Table::try_from(settings).expect("both switches save"),
+            saved
         );
     }
 }

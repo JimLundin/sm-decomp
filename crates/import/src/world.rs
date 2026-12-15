@@ -324,7 +324,7 @@ fn door_footprints(
         door.footprint.push(world::DoorCellPlacement {
             version,
             cell,
-            flag: mark.flag,
+            flag: mark.flag.into(),
         });
         block.kind = BlockKind::default();
     }

@@ -102,9 +102,10 @@ impl HistoryStep {
                 .item_after
                 .expect("expected the identity the controls leave")
                 .0,
-            eligible: self
+            eligibility: self
                 .eligible
-                .expect("expected whether the controls may switch"),
+                .expect("expected whether the controls may switch")
+                .into(),
         }
     }
 

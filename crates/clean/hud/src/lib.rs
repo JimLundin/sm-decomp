@@ -42,6 +42,8 @@ pub use rules::{Alternation, Boss, Rules};
 pub use state::{HudState, MiniMapPower, Selection, Shown};
 pub use step::FrameOutputs;
 pub use tile::{ColourSet, HudGrid, Tile};
-pub use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemControls};
+pub use types::item_controls::{
+    ItemControlAnswer, ItemControlOutcome, ItemControls, ItemSwitchEligibility,
+};
 pub use types::supplies::{Ammo, Selectable};
 pub use types::{Flip, Look, Pair, Picture, Screen};

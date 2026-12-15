@@ -8,7 +8,7 @@ use scenes::intro::IntroContent;
 use scenes::title::TitleStage;
 use shared_random::{RandomNumber, RandomSequence};
 use types::file_select::Slot;
-use types::options::{FileBegins, Settings};
+use types::options::{FileBegins, Settings, SpecialSetting};
 use types::{ControllerButton, Set};
 
 const NONE_WAITS: sound::MusicReply = sound::MusicReply {
@@ -790,7 +790,7 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsStage, WayOut};
     let moonwalk = Settings {
-        moonwalk: true,
+        moonwalk: SpecialSetting::On,
         ..Settings::default()
     };
     let (mut state, mut cartridge, format) = options_with_run(OptionsState {

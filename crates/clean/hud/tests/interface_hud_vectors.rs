@@ -1956,7 +1956,7 @@ mod convert {
                     before,
                     after,
                 } => ItemControlOutcome::Ran(ItemControlAnswer {
-                    eligible,
+                    eligibility: eligible.into(),
                     before: before.unwrap_or(ItemName::None).item(),
                     after: after.unwrap_or(ItemName::None).item(),
                 }),

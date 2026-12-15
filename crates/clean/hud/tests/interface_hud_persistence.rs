@@ -246,7 +246,7 @@ fn check_switch_outcome(outcome: hud::ItemControlOutcome, after: Selectable) {
     assert_eq!(
         outcome,
         hud::ItemControlOutcome::Ran(hud::ItemControlAnswer {
-            eligible: true,
+            eligibility: hud::ItemSwitchEligibility::CanSwitch,
             before: Some(Selectable::Ammo(Ammo::Missiles)),
             after: Some(after),
         })
@@ -373,4 +373,26 @@ fn generic_grid_retains_copy_full_extents_and_outside_behavior() {
     let empty = Grid::<bool, 0, 0>::default();
     let decoded: Grid<bool, 0, 0> = toml::from_str(&toml::to_string(&empty).unwrap()).unwrap();
     assert_eq!(decoded, empty);
+}
+
+#[test]
+fn saved_item_eligibility_keeps_the_selection_independent() {
+    use hud::{ItemControlAnswer, ItemSwitchEligibility};
+
+    for (wire, eligibility) in [
+        (false, ItemSwitchEligibility::CannotSwitch),
+        (true, ItemSwitchEligibility::CanSwitch),
+    ] {
+        let saved: toml::Table = toml::from_str(&format!("eligible = {wire}")).unwrap();
+        let answer: ItemControlAnswer = saved.clone().try_into().unwrap();
+        assert_eq!(
+            answer,
+            ItemControlAnswer {
+                eligibility,
+                before: None,
+                after: None
+            }
+        );
+        assert_eq!(toml::Table::try_from(answer).unwrap(), saved);
+    }
 }

@@ -13,7 +13,7 @@ use types::{
 };
 
 use tilemap::{SlopeShape, SlopeShapes};
-use types::room_cell::ShapeNumber;
+use types::room_cell::{RoomMarkFlag, ShapeNumber};
 
 use super::movement::{Pad, PoseChange, advance, fixed_value};
 
@@ -358,7 +358,7 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
             cells.get_mut(types::Cell { x, y }).unwrap(),
             key,
             types::Flip::None,
-            false,
+            RoomMarkFlag::Clear,
         )
         .unwrap();
     MovementWorld::new(cells, world.content().clone(), world.enemies().to_vec()).unwrap()

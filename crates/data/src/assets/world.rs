@@ -11,7 +11,7 @@ use crate::level::{Block, BlockKind, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};
 use types::DoorwayId;
-use types::room_cell::{DoorMark, DoorPlace};
+use types::room_cell::{DoorMark, DoorPlace, RoomMarkFlag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Door {
@@ -197,7 +197,7 @@ impl Room {
                 .filter(|block| !matches!(block.kind, BlockKind::Door(_)))?;
             block.kind = BlockKind::Door(DoorMark {
                 door: DoorPlace(u16::try_from(place).ok()?),
-                flag: placement.flag,
+                flag: RoomMarkFlag::from(placement.flag),
             });
         }
         Some(level)

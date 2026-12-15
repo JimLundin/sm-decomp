@@ -5,7 +5,8 @@ use core::num;
 use crate::block_program::Reaction;
 use crate::cells::RoomCells;
 use types::room_cell::{
-    CellKind, DoorPlace, Mark, ReactionName, RoomCell, ShapeNumber, SlopeMark, TerrainGeometry,
+    CellKind, DoorPlace, Mark, ReactionName, RoomCell, RoomMarkFlag, ShapeNumber, SlopeMark,
+    TerrainGeometry,
 };
 use types::serde::{Deserialize, Serialize};
 use types::{Cell, DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor};
@@ -124,7 +125,7 @@ impl SlopeShapes {
         cell: &mut RoomCell,
         shape: ShapeNumber,
         flip: Flip,
-        flag: bool,
+        flag: RoomMarkFlag,
     ) -> Result<(), MissingShape> {
         stamp(cell, self.resolve(shape, flip, flag)?);
         Ok(())
@@ -141,7 +142,7 @@ impl SlopeShapes {
             .map(|slope| {
                 cells.get(slope.at).ok_or(SlopeRefusal::Outside(slope.at))?;
                 let mark = self
-                    .resolve(slope.shape, slope.flip, slope.flag)
+                    .resolve(slope.shape, slope.flip, slope.flag.into())
                     .map_err(SlopeRefusal::MissingShape)?;
                 Ok((slope.at, mark))
             })
@@ -154,7 +155,7 @@ impl SlopeShapes {
         &self,
         shape: ShapeNumber,
         flip: Flip,
-        flag: bool,
+        flag: RoomMarkFlag,
     ) -> Result<SlopeMark, MissingShape> {
         let shape = self.0.get(&shape).ok_or(MissingShape(shape))?;
         Ok(SlopeMark {

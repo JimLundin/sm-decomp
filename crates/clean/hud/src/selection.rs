@@ -1,4 +1,6 @@
-use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemControls};
+use types::item_controls::{
+    ItemControlAnswer, ItemControlOutcome, ItemControls, ItemSwitchEligibility,
+};
 
 use crate::events::HudEvent;
 use crate::her_control::{MovedBy, she_can_switch};
@@ -40,14 +42,13 @@ impl Selection {
             return (ItemControlOutcome::Skipped, None);
         }
         let before = self.item();
-        let eligible = she_can_switch(moved_by, controls.facing);
-        let switched = if eligible {
-            self.respond_to_controls(controls, stock)
-        } else {
-            None
+        let eligibility = she_can_switch(moved_by, controls.facing);
+        let switched = match eligibility {
+            ItemSwitchEligibility::CanSwitch => self.respond_to_controls(controls, stock),
+            ItemSwitchEligibility::CannotSwitch => None,
         };
         let answer = ItemControlAnswer {
-            eligible,
+            eligibility,
             before,
             after: self.item(),
         };

@@ -17,9 +17,27 @@ struct PassageWork {
     source: Source,
     entries: Vec<String>,
     before: RandomSequence,
-    work_begun: bool,
+    #[serde(rename = "work_begun")]
+    turn: PassageTurn,
     after: RandomSequence,
     continues: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(from = "bool")]
+enum PassageTurn {
+    StartWork,
+    Continue,
+}
+
+impl From<bool> for PassageTurn {
+    fn from(work_begun: bool) -> Self {
+        if work_begun {
+            Self::StartWork
+        } else {
+            Self::Continue
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -63,7 +81,7 @@ fn passage_work_frames() -> Result<(), Box<dyn std::error::Error>> {
             assert_eq!(*saved, work.before, "{id}: before continues {previous}");
         }
         let mut sequence: RandomSequence = toml::from_str(&toml::to_string(&work.before)?)?;
-        if work.work_begun {
+        if matches!(work.turn, PassageTurn::StartWork) {
             let drawn = work_start_draw(&mut sequence);
             assert_eq!(drawn, sequence.number, "{id}: drawn");
         }

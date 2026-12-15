@@ -1,6 +1,7 @@
 use super::*;
 use crate::rom::Rom;
 use std::collections::{BTreeMap, BTreeSet};
+use types::room_cell::RoomMarkFlag;
 
 fn room_bank(offset: u16) -> usize {
     usize::from(offset & 0x7fff) | 0x78000
@@ -140,7 +141,7 @@ fn the_door_list_holds_each_place_a_door_block_names() {
         room.conditional[0].state.layers.layer1[0].kind,
         data::level::BlockKind::Door(types::room_cell::DoorMark {
             door: types::room_cell::DoorPlace(1),
-            flag: true,
+            flag: RoomMarkFlag::Set,
         })
     );
     assert_eq!(

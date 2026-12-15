@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use types::item_controls::ItemControlOutcome;
+use types::item_controls::{ItemControlOutcome, ItemSwitchEligibility};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum Remaining {
@@ -46,7 +46,7 @@ impl CannonDelay {
             ItemControlOutcome::Skipped => return self,
             ItemControlOutcome::Ran(answer) => answer,
         };
-        if !answer.eligible {
+        if answer.eligibility == ItemSwitchEligibility::CannotSwitch {
             return self;
         }
         if answer.before != answer.after {
