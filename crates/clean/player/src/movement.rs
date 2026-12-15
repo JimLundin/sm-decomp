@@ -37,7 +37,7 @@ pub use run::{Carry, Dashing, Run};
 pub use samus::{Choices, Outcome, Samus, Seat, StandingAnimation, WallTest};
 pub use situation::UnknownPose;
 pub use step::MovementMoves;
-pub use tick::MovementFrame;
+pub use tick::{ElevatorMotion, MovementCinematic, MovementFrame};
 pub use touchdown::{FloorResponse, FloorResponseKind};
 pub use types::{Hit, PushFrames};
 pub use vertical::{Phase, Vertical};

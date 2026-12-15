@@ -1,19 +1,61 @@
+use crate::appearance::SpinTurn;
 use crate::movement::getaway::GetawaySlowdown;
 use crate::movement::rules::MovementRules;
 use crate::pose::{ClipEnd, Pose};
+use serde::{Deserialize, Serialize};
 use types::{Buttons, Fixed, Item, Parity, Radius, Set, Touch, World};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum MovementCinematic {
+    Active,
+    #[default]
+    Inactive,
+}
+
+impl From<bool> for MovementCinematic {
+    fn from(active: bool) -> Self {
+        if active { Self::Active } else { Self::Inactive }
+    }
+}
+
+impl From<MovementCinematic> for bool {
+    fn from(cinematic: MovementCinematic) -> Self {
+        cinematic == MovementCinematic::Active
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ElevatorMotion {
+    Moving,
+    #[default]
+    Held,
+}
+
+impl From<bool> for ElevatorMotion {
+    fn from(moving: bool) -> Self {
+        if moving { Self::Moving } else { Self::Held }
+    }
+}
+
+impl From<ElevatorMotion> for bool {
+    fn from(elevator: ElevatorMotion) -> Self {
+        elevator == ElevatorMotion::Moving
+    }
+}
 
 pub struct MovementFrame<'a> {
     pub view_left: types::Px,
     pub getaway_slowdown: GetawaySlowdown,
     pub getaway_carry: Fixed,
     pub sprite_before_movement: crate::pose::Sprite,
-    pub cinematic_active: bool,
+    pub cinematic: MovementCinematic,
     pub pad: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
-    pub spin_turned_far: bool,
-    pub elevator_moving: bool,
+    pub spin_turn: SpinTurn,
+    pub elevator: ElevatorMotion,
     pub parity: Parity,
     pub animation_ends: Option<ClipEnd>,
     pub cannon_heading: &'a dyn Fn(Pose) -> Option<crate::pose::FiringDirection>,

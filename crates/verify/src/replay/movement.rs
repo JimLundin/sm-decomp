@@ -14,7 +14,6 @@ use player::movement::{
     Run, Samus, Seat, Vertical,
 };
 use player::pose::{Action, Pose};
-use serde::Deserialize;
 use types::{Buttons, Fixed, Item, Parity, Position, Radius, Set, Side, Turn, ZERO};
 
 fn word(wram: &[u8], source: WramWord) -> Result<u16, Outcome> {
@@ -228,31 +227,7 @@ fn knockback(wram: &[u8]) -> Result<Knockback, Outcome> {
     })
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-pub(crate) enum Cinematic {
-    Active,
-    Inactive,
-}
-
-impl From<bool> for Cinematic {
-    fn from(active: bool) -> Self {
-        if active { Self::Active } else { Self::Inactive }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-pub(crate) enum Elevator {
-    Moving,
-    Held,
-}
-
-impl From<bool> for Elevator {
-    fn from(moving: bool) -> Self {
-        if moving { Self::Moving } else { Self::Held }
-    }
-}
+pub(crate) use player::movement::{ElevatorMotion as Elevator, MovementCinematic as Cinematic};
 
 pub struct Input {
     pub sprite: player::pose::Sprite,
@@ -270,12 +245,12 @@ impl Input {
     pub(crate) const fn stimuli(&self) -> game::production::MovementInputs {
         game::production::MovementInputs {
             sprite_before_movement: self.sprite,
-            cinematic_active: matches!(self.cinematic, Cinematic::Active),
+            cinematic: self.cinematic,
             pad: self.pad,
             pressed: self.pressed,
             items: self.items,
-            spin_turned_far: self.ahead.turned_far,
-            elevator_moving: matches!(self.elevator, Elevator::Moving),
+            spin_turn: self.ahead.spin_turn,
+            elevator: self.elevator,
             parity: self.parity,
             animation_ends: self.ahead.end,
         }

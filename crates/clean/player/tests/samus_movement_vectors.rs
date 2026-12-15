@@ -32,12 +32,12 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
         sprite_before_movement: vector
             .sprite_before_movement
             .unwrap_or(player::pose::Sprite::Plain),
-        cinematic_active: vector.cinematic_active,
+        cinematic: vector.cinematic_active,
         pad: step.pad,
         pressed: step.pressed,
         items: vector.items.iter().map(|i| (i.model(), true)).collect(),
-        spin_turned_far: step.spin_turned_far,
-        elevator_moving: vector.world.elevator_moving,
+        spin_turn: step.spin_turned_far,
+        elevator: vector.world.elevator_moving,
         parity: vector.frame.model(),
         animation_ends: step.animation_ends,
         cannon_heading: &headings,
@@ -234,7 +234,7 @@ struct Vector {
     next_pose: Option<PoseTable>,
     sprite_before_movement: Option<player::pose::Sprite>,
     #[serde(default)]
-    cinematic_active: bool,
+    cinematic_active: player::movement::MovementCinematic,
     #[serde(default)]
     frame: ParityName,
     pad: Vec<ButtonName>,
@@ -243,7 +243,7 @@ struct Vector {
     pressed: Vec<ButtonName>,
     animation_ends: Option<EndName>,
     #[serde(default)]
-    spin_turned_far: bool,
+    spin_turned_far: player::appearance::SpinTurn,
     cannon_heading: Option<player::pose::FiringDirection>,
     previous_cannon_heading: Option<player::pose::FiringDirection>,
     hit: Option<HitTable>,
@@ -332,7 +332,7 @@ struct FrameTable {
     pressed: Vec<ButtonName>,
     animation_ends: Option<EndName>,
     #[serde(default)]
-    spin_turned_far: bool,
+    spin_turned_far: player::appearance::SpinTurn,
     cannon_heading: Option<player::pose::FiringDirection>,
     previous_cannon_heading: Option<player::pose::FiringDirection>,
     hit: Option<HitTable>,
@@ -491,7 +491,7 @@ struct WorldTable {
     #[serde(default)]
     enemies: Vec<EnemyTable>,
     #[serde(default)]
-    elevator_moving: bool,
+    elevator_moving: player::movement::ElevatorMotion,
     #[serde(default)]
     cells: Vec<CellTable>,
     #[serde(default)]
@@ -1857,7 +1857,7 @@ struct Step {
     pad: Buttons,
     pressed: Buttons,
     animation_ends: Option<ClipEnd>,
-    spin_turned_far: bool,
+    spin_turned_far: player::appearance::SpinTurn,
     hit: Option<Hit>,
 }
 
@@ -1982,12 +1982,12 @@ fn run(vector: &Vector) -> Vec<String> {
             sprite_before_movement: vector
                 .sprite_before_movement
                 .unwrap_or(player::pose::Sprite::Plain),
-            cinematic_active: vector.cinematic_active,
+            cinematic: vector.cinematic_active,
             pad: step.pad,
             pressed: step.pressed,
             items,
-            spin_turned_far: step.spin_turned_far,
-            elevator_moving: vector.world.elevator_moving,
+            spin_turn: step.spin_turned_far,
+            elevator: vector.world.elevator_moving,
             parity,
             animation_ends: step.animation_ends,
             cannon_heading: &cannon_heading,
@@ -3021,12 +3021,12 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: ZERO,
         sprite_before_movement: player::pose::Sprite::Plain,
-        cinematic_active: false,
+        cinematic: player::movement::MovementCinematic::Inactive,
         pad: step.pad,
         pressed: step.pressed,
         items: Set::default(),
-        spin_turned_far: step.spin_turned_far,
-        elevator_moving: false,
+        spin_turn: step.spin_turned_far,
+        elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
         animation_ends: step.animation_ends,
         cannon_heading: &cannon,
@@ -3381,12 +3381,12 @@ fn getaway_frame() -> MovementFrame<'static> {
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: ZERO,
         sprite_before_movement: player::pose::Sprite::Plain,
-        cinematic_active: false,
+        cinematic: player::movement::MovementCinematic::Inactive,
         pad: Buttons(0),
         pressed: Buttons(0),
         items: Set::default(),
-        spin_turned_far: false,
-        elevator_moving: false,
+        spin_turn: player::appearance::SpinTurn::NotFarEnough,
+        elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
         animation_ends: None,
         cannon_heading: &|_| None,

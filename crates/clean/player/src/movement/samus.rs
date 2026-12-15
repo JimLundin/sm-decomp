@@ -193,7 +193,7 @@ impl Samus {
     }
 
     pub(crate) fn rides_the_elevator(&self, f: &MovementFrame) -> bool {
-        self.pose.facing == Facing::Screen && f.elevator_moving
+        self.pose.facing == Facing::Screen && f.elevator == crate::movement::ElevatorMotion::Moving
     }
 
     pub(crate) fn bounds<W: World>(&self, t: &mut Tick<W>) -> Bounds {

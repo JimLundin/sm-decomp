@@ -21,7 +21,7 @@ mod state;
 mod touchdown;
 mod update;
 
-pub use ahead::Ahead;
+pub use ahead::{Ahead, SpinTurn};
 pub use body::{
     BodyContent, BodyDraw, BodyDrawing, BodyLook, ChestPiece, MissingLook, RotatingView,
     ScreenPiece, StepPicture,
