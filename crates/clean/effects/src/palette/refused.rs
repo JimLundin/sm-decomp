@@ -20,13 +20,14 @@ pub fn check_state(
     if state.places.len() != usize::from(rules.places.get()) {
         return Err(Unsupported::WrongPlaceCount(state.places.len()));
     }
-    state
+    match state
         .places
         .iter()
         .position(|place| !is_valid(*place, content))
-        .map_or(Ok(()), |index| {
-            Err(Unsupported::InvalidPlace(index.saturating_add(1)))
-        })
+    {
+        Some(index) => Err(Unsupported::InvalidPlace(index.saturating_add(1))),
+        None => Ok(()),
+    }
 }
 
 pub fn check_requests(content: &EffectContent, requests: &[Request]) -> Result<(), Unsupported> {
@@ -37,25 +38,28 @@ pub fn check_requests(content: &EffectContent, requests: &[Request]) -> Result<(
             Request::StopAll => None,
         })
         .find(|effect| !content.contains_key(effect));
-    unknown.map_or(Ok(()), |effect| Err(Unsupported::UnknownEffect(effect)))
+    match unknown {
+        Some(effect) => Err(Unsupported::UnknownEffect(effect)),
+        None => Ok(()),
+    }
 }
 
 fn is_valid(place: Place, content: &EffectContent) -> bool {
     match place {
         Place::Free => true,
-        Place::Running(running) => content
-            .get(&running.effect)
-            .is_some_and(|effect| progress_fits(running, effect)),
+        Place::Running(running) => matches!(
+            content.get(&running.effect),
+            Some(effect) if progress_fits(running, effect)
+        ),
     }
 }
 
 fn progress_fits(running: RunningEffect, effect: &ColourEffect) -> bool {
-    running
-        .samples_shown
-        .checked_sub(1)
-        .map_or(running.frames_left == 0, |before_last| {
-            effect
-                .sample_after(before_last)
-                .is_some_and(|last| running.frames_left < last.duration().get())
-        })
+    match running.samples_shown.checked_sub(1) {
+        Some(before_last) => matches!(
+            effect.sample_after(before_last),
+            Some(last) if running.frames_left < last.duration().get()
+        ),
+        None => running.frames_left == 0,
+    }
 }

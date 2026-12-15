@@ -110,12 +110,10 @@ impl Effects {
     }
 
     fn reference(&self, name: &str) -> ColourEffectRef {
-        match name {
-            "Missing" => MISSING,
-            _ => *self
-                .names
-                .get(name)
-                .unwrap_or_else(|| panic!("no effect {name}")),
+        match (name, self.names.get(name)) {
+            ("Missing", _) => MISSING,
+            (_, Some(reference)) => *reference,
+            (_, None) => panic!("no effect {name}"),
         }
     }
 
@@ -163,10 +161,10 @@ fn read_file() -> VectorFile {
 }
 
 fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
-    let rules = vector
-        .rules
-        .as_ref()
-        .map_or(Rules::REFERENCE, |row| Rules { places: row.places });
+    let rules = match &vector.rules {
+        Some(row) => Rules { places: row.places },
+        None => Rules::REFERENCE,
+    };
     let requests: Vec<Request> = vector
         .requests
         .iter()

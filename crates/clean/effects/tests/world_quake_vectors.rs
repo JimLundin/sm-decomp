@@ -109,7 +109,10 @@ impl Vector {
             kind: start.kind,
             frames: QuakeDuration(start.frames),
         });
-        let stop = (self.stop == Some(true)).then_some(ShakeOrder::Stop);
+        let stop = match self.stop {
+            Some(true) => Some(ShakeOrder::Stop),
+            Some(false) | None => None,
+        };
         start.into_iter().chain(stop).collect()
     }
 
@@ -121,13 +124,14 @@ impl Vector {
     }
 
     fn expected_outcome(&self) -> Outcome {
-        self.effects.map_or(Outcome::NoOpportunity, |effects| {
-            Outcome::Updated(Effects {
+        match self.effects {
+            Some(effects) => Outcome::Updated(Effects {
                 front: effects.front,
                 back: effects.back,
                 actors_asked: effects.actors,
-            })
-        })
+            }),
+            None => Outcome::NoOpportunity,
+        }
     }
 
     fn run(&self, state: &mut State) -> TestResult {
