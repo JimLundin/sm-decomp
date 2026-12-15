@@ -53,9 +53,9 @@ WORKTREE: Final = (
 )
 PYTHON_ADD: Final = (
     "import sys; from pathlib import Path;"
-    " from sm_tools.lane.shell.worktree import add;"
+    " from sm_tools.lane.shell.worktree import add, build_resources;"
     " sys.exit(add('landing', path=Path(sys.argv[1]), base='main',"
-    " seed=Path(sys.argv[2]), repo=Path(sys.argv[3])))"
+    " resources=build_resources(Path(sys.argv[2])), repo=Path(sys.argv[3])))"
 )
 MOVE: Final = "home issue move sm-decomp {} status in-progress"
 ASSIGN: Final = "home issue assign sm-decomp {}"

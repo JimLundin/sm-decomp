@@ -11,7 +11,7 @@ from pathlib import Path
 from shutil import copy2, copytree, disk_usage, rmtree
 from subprocess import CalledProcessError, TimeoutExpired
 from tempfile import mkdtemp
-from typing import Final
+from typing import Final, final
 lazy from collections.abc import (
     Iterable,
     Iterator,
@@ -21,6 +21,7 @@ lazy from collections.abc import (
 
 from checks.runtime import process
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 from std.result import Err, Ok, each, partitioned
 lazy from std.result import Result
 
@@ -400,19 +401,33 @@ def inspected(
             yield build_usage(checkout, repo=repo, lane=True)
 
 
-def capped(path: Path, *, repo: Path, seed: Path) -> str | None:
-    checkouts = lane_checkouts(repo, seed=seed)
+@final
+@record
+class BuildResources:
+    seed: Path
+    limits: Limits
+
+
+def build_resources(seed: Path | None = None) -> BuildResources:
+    return BuildResources(
+        seed=seed or seed_dir(),
+        limits=Limits(
+            reserve=limit("SM_LANE_RESERVE_GB", default=RESERVE_GB),
+            lane=limit("SM_LANE_BUILD_GB", default=LANE_GB),
+            most=limit("SM_LANE_MAX", default=LANE_MAX),
+        ),
+    )
+
+
+def capped(path: Path, *, repo: Path, resources: BuildResources) -> str | None:
+    checkouts = lane_checkouts(repo, seed=resources.seed)
     targets = FrozenList(
         checkout for checkout in checkouts if target_of(checkout)
     )
     reason = short_of(
         free_bytes(path),
         builds=len(targets),
-        limits=Limits(
-            reserve=limit("SM_LANE_RESERVE_GB", default=RESERVE_GB),
-            lane=limit("SM_LANE_BUILD_GB", default=LANE_GB),
-            most=limit("SM_LANE_MAX", default=LANE_MAX),
-        ),
+        limits=resources.limits,
     )
     return (
         refusal(reason, builds=FrozenList(inspected(targets, repo=repo)))
@@ -477,7 +492,9 @@ def status(repo: Path, *, seed: Path) -> int:
     return 0
 
 
-def add(branch: str, *, path: Path, base: str, seed: Path, repo: Path) -> int:
+def add(
+    branch: str, *, path: Path, base: str, resources: BuildResources, repo: Path
+) -> int:
     found = git(
         str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"
     )
@@ -485,7 +502,9 @@ def add(branch: str, *, path: Path, base: str, seed: Path, repo: Path) -> int:
     common = Path(found.stdout.strip())
     with (common / ADD_LOCK).open("a+b") as lock:
         flock(lock, LOCK_EX)
-        return add_and_seed(branch, path=path, base=base, seed=seed, repo=repo)
+        return add_and_seed(
+            branch, path=path, base=base, resources=resources, repo=repo
+        )
 
 
 def tracked(root: Path, *arguments: str) -> FrozenList[str]:
@@ -515,11 +534,17 @@ def date_since(root: Path, seed: str) -> str:
 
 
 def add_and_seed(
-    branch: str, *, path: Path, base: str, seed: Path, repo: Path
+    branch: str,
+    *,
+    path: Path,
+    base: str,
+    resources: BuildResources,
+    repo: Path,
 ) -> int:
-    if refused := capped(path, repo=repo, seed=seed):
+    if refused := capped(path, repo=repo, resources=resources):
         complain(refused)
         return 3
+    seed = resources.seed
     added = git(
         str(repo), "worktree", "add", "-q", "-b", branch, str(path), base
     )
@@ -692,13 +717,15 @@ def add_lane(
     branch: str, *, path: Path, base: str, issues: Sequence[int]
 ) -> int:
     repo = Path.cwd()
-    seed = seed_dir()
-    if issues and (refused := capped(path, repo=repo, seed=seed)):
+    resources = build_resources()
+    if issues and (refused := capped(path, repo=repo, resources=resources)):
         complain(refused)
         return 3
     if not claim_all(issues):
         return 1
-    if added := add(branch, path=path, base=base, seed=seed, repo=repo):
+    if added := add(
+        branch, path=path, base=base, resources=resources, repo=repo
+    ):
         return added
     if issues:
         _ = issues_path(path).write_text(
