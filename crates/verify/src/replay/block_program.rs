@@ -126,24 +126,7 @@ fn native_block_import_runs_to_retirement() {
         );
         assert!(matches!(cell.mark, Mark::Reacting(_)));
         let place = &state.places.0[tilemap::PLACE_COUNT - 1];
-        if turn == 51 {
-            assert_eq!(*place, Place::Free);
-        } else {
-            let Place::Running(running) = place else {
-                panic!("no running place at turn {turn}");
-            };
-            let next = shows
-                .iter()
-                .map(|(cut, _)| *cut)
-                .chain([50, 51])
-                .find(|cut| *cut > turn)
-                .unwrap();
-            assert_eq!(
-                usize::from(running.cursor.hold.get()),
-                next - turn,
-                "{turn}"
-            );
-        }
+        assert_place(place, turn, &shows);
         if turn == 4 {
             assert_eq!(report.sounds.len(), 1);
             assert_eq!(report.sounds[0].sound, "BlockCrumbles");
@@ -152,4 +135,25 @@ fn native_block_import_runs_to_retirement() {
             assert!(report.sounds.is_empty(), "{turn}");
         }
     }
+}
+
+fn assert_place(place: &Place, turn: usize, shows: &[(usize, types::Look)]) {
+    if turn == 51 {
+        assert_eq!(*place, Place::Free);
+        return;
+    }
+    let Place::Running(running) = place else {
+        panic!("no running place at turn {turn}");
+    };
+    let next = shows
+        .iter()
+        .map(|(cut, _)| *cut)
+        .chain([50, 51])
+        .find(|cut| *cut > turn)
+        .unwrap();
+    assert_eq!(
+        usize::from(running.cursor.hold.get()),
+        next.checked_sub(turn).unwrap(),
+        "{turn}"
+    );
 }

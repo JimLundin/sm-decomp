@@ -1,7 +1,7 @@
-use data::plm::PlmKind;
+use data::plm::{PlmEntry, PlmKind};
 use data::room::RoomKey;
 use import::rom::{Lorom, Rom, RomAddress};
-use import::room::decode;
+use import::room::{Room, decode};
 use session::progress::Supply;
 use session::progress::{LocationId, Pickup};
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,7 +11,7 @@ use types::{Beam, Item};
 fn player_rom() -> Rom {
     let path = std::env::var_os("SM_ROM").expect("SM_ROM required for content checks");
     let image = std::fs::read(path).expect("player ROM readable");
-    Rom::new(image).unwrap_or_else(|_| panic!("player ROM identity"))
+    Rom::new(image).expect("player ROM identity")
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
 fn word(rom: Lorom<'_>, bank: u8, offset: u16) -> u16 {
     let bytes = rom
         .read(RomAddress::new(bank, offset), 2)
-        .unwrap_or_else(|_| panic!("content word unavailable"));
+        .expect("content word unavailable");
     u16::from_le_bytes(bytes.try_into().expect("content word width"))
 }
 
@@ -62,7 +62,7 @@ fn pickup(rom: Lorom<'_>, header: u16) -> Pickup {
     let list = word(rom, 0x84, header.wrapping_add(2));
     let bytes = rom
         .read(RomAddress::new(0x84, list), 0x100)
-        .unwrap_or_else(|_| panic!("item content unavailable"));
+        .expect("item content unavailable");
     let start = bytes
         .windows(4)
         .position(|part| part == [0x99, 0x88, 0xDD, 0x8B])
@@ -130,41 +130,46 @@ fn population(image: Lorom<'_>) -> Population {
             continue;
         }
         let key = RoomKey::from_room_pointer(pointer);
-        let room = decode(image, key).unwrap_or_else(|_| panic!("room content unavailable"));
+        let room = decode(image, key).expect("room content unavailable");
         seen.insert(pointer);
         rooms.push(key);
-        for (_, state) in room.states() {
-            for entry in &state.plms.entries {
-                let (PlmKind::Item(_, argument) | PlmKind::Unmodelled { argument, .. }) =
-                    entry.kind
-                else {
-                    continue;
-                };
-                if !(0xEED7..=0xEFCF).contains(&entry.kind.id()) {
-                    continue;
-                }
-                let item = pickup(image, entry.kind.id());
-                if let Some(previous) = items.insert(LocationId(argument), item) {
-                    assert!(previous == item, "one pickup kind per location");
-                }
-            }
+        for entry in room.states().flat_map(|(_, state)| &state.plms.entries) {
+            collect_pickup(image, *entry, &mut items);
         }
-        for place in 0_u16..64 {
-            let door = word(
-                image,
-                0x8F,
-                room.doors.at.offset.wrapping_add(place.wrapping_mul(2)),
-            );
-            if !(0x88FC..0xAC00).contains(&door) {
-                break;
-            }
-            let destination = word(image, 0x83, door);
-            if destination != 0 {
-                todo.push(destination);
-            }
-        }
+        collect_destinations(image, &room, &mut todo);
     }
     Population { rooms, items }
+}
+
+fn collect_pickup(image: Lorom<'_>, entry: PlmEntry, items: &mut BTreeMap<LocationId, Pickup>) {
+    let (PlmKind::Item(_, argument) | PlmKind::Unmodelled { argument, .. }) = entry.kind else {
+        return;
+    };
+    let kind = entry.kind.id();
+    if !(0xEED7..=0xEFCF).contains(&kind) {
+        return;
+    }
+    let item = pickup(image, kind);
+    if let Some(previous) = items.insert(LocationId(argument), item) {
+        assert!(previous == item, "one pickup kind per location");
+    }
+}
+
+fn collect_destinations(image: Lorom<'_>, room: &Room, todo: &mut Vec<u16>) {
+    for place in 0_u16..64 {
+        let door = word(
+            image,
+            0x8F,
+            room.doors.at.offset.wrapping_add(place.wrapping_mul(2)),
+        );
+        if !(0x88FC..0xAC00).contains(&door) {
+            break;
+        }
+        let destination = word(image, 0x83, door);
+        if destination != 0 {
+            todo.push(destination);
+        }
+    }
 }
 
 #[test]
@@ -176,7 +181,7 @@ fn all_room_versions_decode() {
         keys.iter()
             .map(|&key| {
                 decode(rom.lorom(), key)
-                    .unwrap_or_else(|_| panic!("room version content"))
+                    .expect("room version content")
                     .states()
                     .count()
             })
