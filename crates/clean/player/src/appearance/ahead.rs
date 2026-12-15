@@ -12,21 +12,7 @@ pub enum SpinTurn {
     FarEnough,
 }
 
-impl From<bool> for SpinTurn {
-    fn from(turned_far: bool) -> Self {
-        if turned_far {
-            Self::FarEnough
-        } else {
-            Self::NotFarEnough
-        }
-    }
-}
-
-impl From<SpinTurn> for bool {
-    fn from(turn: SpinTurn) -> Self {
-        turn == SpinTurn::FarEnough
-    }
-}
+types::stored_choice!(SpinTurn, false => NotFarEnough, true => FarEnough);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Ahead {
