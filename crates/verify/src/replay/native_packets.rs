@@ -1,5 +1,4 @@
 use super::audio::AudioPacket;
-use super::health_tail::HealthPacket;
 use super::index::{Case, InputProvider, Start};
 use super::result::Outcome;
 use super::sender_offer::SenderPacket;
@@ -10,7 +9,6 @@ use serde::{Deserialize, Serialize};
 pub enum NativePacket {
     Sender(SenderPacket),
     Audio(AudioPacket),
-    Health(HealthPacket),
 }
 
 impl NativePacket {
@@ -18,14 +16,12 @@ impl NativePacket {
         match self {
             Self::Sender(packet) => packet.valid(),
             Self::Audio(packet) => packet.valid(),
-            Self::Health(packet) => packet.valid(),
         }
     }
 
     pub(crate) fn applies_to(&self, case: &Case) -> bool {
         match self {
             Self::Audio(_) => case.inputs == InputProvider::NativeFrameInputs,
-            Self::Health(_) => case.inputs == InputProvider::NativeHealthTailInputs,
             Self::Sender(_) => {
                 matches!(case.start, Start::NativeSenderOffer { .. })
                     || case.inputs == InputProvider::NativeTouchdownInputs
@@ -49,12 +45,6 @@ impl Case {
         Ok(packet)
     }
 
-    pub(crate) fn health_packet(&self) -> Result<&HealthPacket, Outcome> {
-        let NativePacket::Health(packet) = self.native_packet()? else {
-            return Err(super::data_failure(None, "native health packet"));
-        };
-        Ok(packet)
-    }
     pub(crate) fn audio_packet(&self) -> Result<&AudioPacket, Outcome> {
         let NativePacket::Audio(packet) = self.native_packet()? else {
             return Err(super::data_failure(None, "native audio packet"));

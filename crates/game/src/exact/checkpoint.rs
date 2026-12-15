@@ -11,7 +11,6 @@ pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
         OwnedState::IntroRooms(state) => (canonical::to_bytes(state), None),
         OwnedState::Flashback(state) => (canonical::to_bytes(state), None),
         OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
-        OwnedState::HealthTail(state) => (canonical::to_bytes(state), None),
         OwnedState::Zebes(state) => (canonical::to_bytes(state), None),
         OwnedState::Audio(state) => (canonical::to_bytes(state), None),
         OwnedState::MovementTouchdown(state) => (canonical::to_bytes(state), None),
@@ -46,7 +45,6 @@ pub fn restore_seed(
         ProductionContent::Departure(_) => ProductionSeed::Departure(decode(state)?),
         ProductionContent::LandingSite(_) => ProductionSeed::LandingSite(decode(state)?),
         ProductionContent::Zebes(_) => ProductionSeed::Zebes(decode(state)?),
-        ProductionContent::HealthTail(_) => ProductionSeed::HealthTail(decode(state)?),
         ProductionContent::MovementTouchdown(..) => {
             ProductionSeed::MovementTouchdown(decode(state)?)
         }

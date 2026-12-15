@@ -909,8 +909,8 @@ impl<'a> Run<'a> {
                 .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail output"))?;
             let (expected_tail, actual_tail) =
                 observed.played(&self.state, health, previous_shown)?;
-            expected.extend(expected_tail);
-            actual.extend(actual_tail);
+            compare(&expected_tail, &actual_tail)
+                .map_err(|fault| comparison_failure(frame.cut, fault))?;
         }
         self.compare_ordinary_outputs(&frame, &outputs)?;
         self.compare_room_publications(&outputs, &frame, (&mut expected, &mut actual))?;

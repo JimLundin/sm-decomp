@@ -248,9 +248,7 @@ fn selected_floor<'a>(
 
 fn metadata_matches(case: &Case, result: &CaseResult) -> bool {
     let start_cut = match case.start {
-        Start::CacheCut { frame }
-        | Start::NativeRecord { frame, .. }
-        | Start::PlayedContinuation { frame, .. } => Some(frame),
+        Start::CacheCut { frame } | Start::PlayedContinuation { frame, .. } => Some(frame),
         Start::NativeOpportunity { .. }
         | Start::NativeSeed { .. }
         | Start::NativeSenderOffer { .. }

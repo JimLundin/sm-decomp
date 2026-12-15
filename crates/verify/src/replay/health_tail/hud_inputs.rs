@@ -9,7 +9,8 @@ use serde::Deserialize;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 use types::{Facing, Pair, WholeEnergy};
 
-use super::{Window, WramTape};
+use super::tests::WramTape;
+use crate::replay::index::Window;
 use crate::replay::{data_failure, hud, index::FixtureFile, result::Outcome};
 
 #[derive(Deserialize)]

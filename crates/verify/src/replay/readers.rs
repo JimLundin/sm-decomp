@@ -35,7 +35,6 @@ pub(crate) enum InputReader {
     Discovery(CutTape<game::production::played::discovery::Frame>),
     LandingSite(CutTape<game::production::played::landing_site::Work>),
     EarlyMap(Box<super::early_map::InputTape>),
-    HealthTail(super::health_tail::Inputs),
     SenderOffer(Vec<sound::Offer>),
     MovementTouchdown(Box<super::movement_touchdown::Inputs>),
     NativeSearch(Box<super::native_search::Inputs>),
@@ -52,7 +51,6 @@ pub(crate) enum ExpectedReader {
     Intro(super::played::intro::indexed::Expected),
     RecordedCuts(CutTape<ExpectedCut>),
     EarlyMap(Box<super::early_map::Expectations>),
-    HealthTail(Vec<super::health_tail::Expected>),
     SenderOffer(Vec<Observation>),
     MovementTouchdown(super::movement_touchdown::Expected),
     NativeSearch(super::native_search::Expected),
@@ -73,7 +71,6 @@ pub(crate) enum ActualReader {
     Discovery,
     LandingSite,
     EarlyMap { carry_cut: u64 },
-    HealthTail,
     SenderOffer(sound::SoundGroup),
     MovementTouchdown(Option<Box<game::production::movement_touchdown::Outputs>>),
     NativeSearch(Option<Box<player::movement::Outcome>>),
@@ -173,9 +170,6 @@ impl InputReader {
                 .map_err(|fault| super::production_failure(cut, fault)),
             Self::EarlyMap(inputs) => inputs.advance(production, cut),
             Self::IntroRooms(inputs) => inputs.advance(production, cut),
-            Self::HealthTail(inputs) => inputs
-                .advance(production, cut)
-                .map(ProductionOutputs::HealthTail),
             Self::MovementTouchdown(inputs) => inputs.advance(production, cut),
             Self::SenderOffer(offers) => super::sender_offer::advance(production, offers, cut),
             Self::NativeSearch(inputs) => inputs.advance(production, cut),
@@ -304,11 +298,6 @@ impl ActualReader {
                 super::landing_site::actual(production)
             }
             (
-                Self::HealthTail,
-                InputReader::HealthTail(_),
-                ProductionOutputs::HealthTail(outputs),
-            ) => super::health_tail::actual(production, outputs),
-            (
                 Self::MovementTouchdown(retained),
                 InputReader::MovementTouchdown(_),
                 ProductionOutputs::MovementTouchdown(outputs),
@@ -384,7 +373,6 @@ impl ActualReader {
                 super::early_map::CarryProjection::from(cut == *carry_cut),
             ),
             Self::IntroRooms { missiles } => super::intro_rooms::actual(production, *missiles),
-            Self::HealthTail => super::health_tail::initial(production),
             Self::SenderOffer(group) => super::sender_offer::actual(production, *group),
             Self::MovementTouchdown(_) => super::movement_touchdown::initial(production),
             Self::NativeSearch(_) => super::touched_cells::initial(),
@@ -427,7 +415,6 @@ impl ExpectedReader {
             Self::Blackout(tape) => tape.at(cut).cloned(),
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
             Self::EarlyMap(expected) => expected.read(cut),
-            Self::HealthTail(expected) => super::health_tail::Expected::read(expected, cut),
             Self::MovementTouchdown(expected) => expected.read(cut),
             Self::SenderOffer(fields) => Ok(ExpectedCut {
                 fields: fields.clone(),

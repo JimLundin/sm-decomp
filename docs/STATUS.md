@@ -718,23 +718,19 @@ rule names the fault whose log records its kill and a restored pass. Rules
 without that evidence appear as `unknown`. Omitting the logs lists the whole catalogue with
 unknown coverage. A fault without a rule assignment contributes only to the unassigned count.
 
-## Scoped Ceres tail contact
+## Ceres tail contact
 
-The indexed health/ceres-tail-drawing-gauge case starts from the authenticated native cut
-992 and plays the next two frames whole. Each frame's borrowed inputs are Ridley's tail impact
-(an eligible hit on the first frame, worth the energy the record observes it deliver, and none
-on the second), the clock and equipment that admit
-the frame, and the HUD's neighbours. Each frame plays Health once
-(`player::health::State::play_frame`), commits Drawing's energy history from the frame's Health,
-and plays the HUD's one frame of play, its status bar reading the frame's whole energy. Each
-cut compares Health's complete State, Drawing's energy history, the gauge's shown energy and
-redraw, the Warning request, the protection Drawing reads and all sixteen CPU gauge words
-against independent observations. Reads inside the frame are not compared. A protected repeat
-of the hit and a stale gauge with current shown energy are separate constructed controls.
+The played run of `chain-any-0006-E0B5` compares the authenticated Health and HUD
+observations on cuts 993 and 994. It compares complete Health State, Drawing's energy
+history, the protection Drawing reads, the Warning request, the HUD's shown energy and
+refresh, and all sixteen CPU gauge words. The first frame delivers the eligible tail hit.
+The next frame carries the result through Health, Drawing and the status bar without another
+hit. Required controlled witnesses exercise a repeated eligible offer against carried
+protection, dormant mini-map operands, and equal energy with a stale gauge.
 
-The actor's geometry and hit selection, the Warning receiver, and Drawing's hurt-flash and
-rendering producers require separate admission. The scope includes two auxiliary cuts and
-adds no played-alone frames.
+The retired scoped case had two scope-specific byte restores. The played run and its
+continuations from observed origins 992 and 993 check gameplay at both cuts. Complete
+played State byte restores of these windows belong to the shared production checkpoint.
 
 ## Scoped sender offers
 

@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "08dfb889d5a626d317c70431d5624b57fcb47db5af19d0746cc0b761e913c7c0"
+index_sha256 = "f9bc22a9fa41350e8fd43064cbc016d5eb7a9b5608abff949d253ff9e7b37592"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -804,24 +804,6 @@ replies = 0
 null_cuts = 0
 null_fields = 1
 restorations = 1
-pending_boundaries = 0
-pending_restorations = 0
-
-[[case]]
-id = "health/ceres-tail-drawing-gauge"
-claim = "behaviour"
-expected = { status = "pass" }
-observation_sha256 = "43c329ddc13e967ef054892bb4631e0d281217e1dee234696294ae8bf49fba2e"
-
-[case.counts]
-cuts = 2
-fields = 18
-outputs = 36
-publications = 0
-replies = 0
-null_cuts = 0
-null_fields = 11
-restorations = 2
 pending_boundaries = 0
 pending_restorations = 0
 

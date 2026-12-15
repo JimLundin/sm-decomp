@@ -14,7 +14,6 @@ pub mod connected;
 mod content;
 mod entries;
 pub mod escape_departure;
-pub mod health_tail;
 pub mod hud;
 pub mod intro_missile_scope;
 mod movement;
@@ -54,7 +53,6 @@ pub enum Scope {
     Zebes,
     Flashback,
     Discovery,
-    HealthTail,
     MovementTouchdown,
     Audio,
     WeaponsContact,
@@ -75,7 +73,6 @@ pub enum ProductionSeed {
     Zebes(Box<zebes::Alone>),
     Flashback(Box<flashback::EncounterState>),
     Discovery(Box<discovery::DiscoveryState>),
-    HealthTail(Box<health_tail::State>),
     MovementTouchdown(Box<movement_touchdown::State>),
     Audio(Box<sound::State>),
     WeaponsContact(Box<projectiles::State>),
@@ -95,7 +92,6 @@ pub enum AdvanceInput<'a> {
     Departure(departure::Input),
     LandingSite(landing_site::Work),
     Zebes(zebes::Cut),
-    HealthTail(&'a health_tail::Frame),
     MovementTouchdown(movement_touchdown::Input<'a>),
     Audio {
         offers: &'a [sound::Offer],
@@ -127,7 +123,6 @@ pub enum ProductionOutputs {
     Discovery(discovery::Publication),
     LandingSite,
     Zebes(Box<zebes::Output>),
-    HealthTail(health_tail::Output),
     MovementTouchdown(Box<movement_touchdown::Outputs>),
     Audio,
     WeaponsContact(weapons::WeaponsOutputs),
@@ -151,7 +146,6 @@ pub enum AdmissionFault {
     MissingPose(player::pose::Pose),
     ConflictingPose(player::pose::Pose),
     MovementTouchdownFigure,
-    HealthTailOrigin,
     Audio(audio::Fault),
     Weapons(crate::weapons_projectiles_bridge::Fault),
     Appearance(ClipFault),
@@ -169,7 +163,6 @@ pub enum Unsupported {
     LandingSite(landing_site::Fault),
     Zebes(zebes::Fault),
     WeaponImpactSound,
-    HealthTailFrame,
     MissingInput(Scope),
     MissingSystemInput(System),
     PoseContent(player::pose::Pose),
@@ -346,7 +339,6 @@ impl Production {
             OwnedState::IntroRooms(_) => Scope::IntroRooms,
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
-            OwnedState::HealthTail(_) => Scope::HealthTail,
             OwnedState::MovementTouchdown(_) => Scope::MovementTouchdown,
             OwnedState::Audio(_) => Scope::Audio,
             OwnedState::WeaponsContact(_) => Scope::WeaponsContact,
@@ -454,7 +446,6 @@ impl Production {
             | OwnedState::Escape(_)
             | OwnedState::Blackout(_)
             | OwnedState::Zebes(_)
-            | OwnedState::HealthTail(_)
             | OwnedState::WeaponsContact(_)
             | OwnedState::IntroMissiles(_)
             | OwnedState::Systems { .. }

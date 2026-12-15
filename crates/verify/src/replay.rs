@@ -114,9 +114,7 @@ pub fn run(case: &Case, sources: &Sources) -> CaseResult {
         kind: case.kind,
         row: case.row.clone(),
         start_cut: match case.start {
-            Start::CacheCut { frame }
-            | Start::NativeRecord { frame, .. }
-            | Start::PlayedContinuation { frame, .. } => Some(frame),
+            Start::CacheCut { frame } | Start::PlayedContinuation { frame, .. } => Some(frame),
             Start::NativeOpportunity { .. }
             | Start::NativeSeed { .. }
             | Start::NativeSenderOffer { .. }

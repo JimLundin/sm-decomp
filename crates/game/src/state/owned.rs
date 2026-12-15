@@ -10,7 +10,6 @@ pub enum OwnedState {
     Zebes(Box<crate::production::played::zebes::Alone>),
     Flashback(Box<scenes::flashback::EncounterState>),
     Discovery(Box<scenes::discovery::state::DiscoveryState>),
-    HealthTail(Box<crate::production::health_tail::State>),
     MovementTouchdown(Box<crate::production::movement_touchdown::State>),
     Audio(Box<sound::State>),
     WeaponsContact(Box<projectiles::State>),

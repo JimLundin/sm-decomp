@@ -77,14 +77,6 @@ fn admit_standalone(
             OwnedState::Zebes(state)
         }
         (
-            ProductionSeed::HealthTail(state),
-            ProductionContent::HealthTail(content),
-            ProductionRules::HealthTail(_),
-        ) => {
-            state.validate(content)?;
-            OwnedState::HealthTail(state)
-        }
-        (
             ProductionSeed::Audio(state),
             ProductionContent::Audio(content),
             ProductionRules::Audio,
@@ -185,12 +177,6 @@ fn advance(
             ProductionRules::Blackout,
             AdvanceInput::Blackout(cut),
         ) => state.output(content, cut)?,
-        (
-            OwnedState::HealthTail(state),
-            ProductionContent::HealthTail(content),
-            ProductionRules::HealthTail(rules),
-            AdvanceInput::HealthTail(input),
-        ) => ProductionOutputs::HealthTail(state.advance(content, rules, input)?),
         (
             OwnedState::WeaponsContact(state),
             ProductionContent::WeaponsContact(content),
