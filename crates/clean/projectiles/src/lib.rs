@@ -5,14 +5,15 @@
 )]
 mod domain;
 pub use domain::{
-    Axis, BeamSpeed, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary, Contact,
-    ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event, ExhaustAppearance, ExhaustFrame,
-    ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition, FlickerPhase, Frame, FrameHold,
-    FrameWord, Heading, Inheritance, IntroFightUpdate, IntroPictures, MissileCandidate,
-    MissileContent, MissileLaunch, MissileSupply, MovementDistance, Muzzle, MuzzleAim, Offset,
-    PictureId, PictureIntent, PictureIntents, PixelFraction, PowerBeam, Radius, RoomScreens,
-    SamusCentre, ScreenCentre, ScreenOrigin, ShotBody, ShotCount, ShotKind, ShotSlot, ShotState,
-    State, TrailAppearanceId, UpdateInput, WeaponContent, World,
+    Axis, BeamSpeed, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary,
+    Contact, ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event, ExhaustAppearance,
+    ExhaustFrame, ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition, FlickerPhase, Frame,
+    FrameHold, FrameWord, Heading, Inheritance, IntroFightUpdate, IntroPictures, MissileCandidate,
+    MissileContent, MissileLaunch, MissileRelease, MissileSelection, MissileSupply,
+    MovementDistance, Muzzle, MuzzleAim, Offset, PictureId, PictureIntent, PictureIntents,
+    PixelFraction, PowerBeam, Radius, RoomScreens, SamusCentre, ScreenCentre, ScreenOrigin,
+    ShotBody, ShotCount, ShotKind, ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput,
+    WeaponContent, World,
 };
 use types::Pair;
 use types::weapons::UpdateMode;
@@ -93,11 +94,11 @@ impl ShotBody {
         }
     }
 }
-pub fn update_spacing(cooldown: &mut FrameWord, mode: UpdateMode, time_stopped: bool) {
+pub fn update_spacing(cooldown: &mut FrameWord, mode: UpdateMode, clock: CannonClock) {
     if mode == UpdateMode::ShotsOnly {
         return;
     }
-    cooldown.0 = if time_stopped {
+    cooldown.0 = if !clock.running() {
         FROZEN_HOLD
     } else if cooldown.0.cast_signed() > 0 {
         cooldown.0.wrapping_sub(1)
@@ -193,7 +194,10 @@ pub fn prepare_shot(
     content: &PowerBeam,
     events: &mut Vec<Event>,
 ) -> Option<ShotSlot> {
-    let slot = reserve_shot(state, input.shoot)?;
+    if !input.shoot || !cannon_available(state) {
+        return None;
+    }
+    let slot = reserve_shot(state);
     let Some((heading, centre)) = cannon_origin(input) else {
         state.count.0 = state.count.0.wrapping_sub(1);
         return None;
@@ -261,13 +265,10 @@ fn first_radius(clips: &ClipLibrary, clip: &ClipId) -> Pair<Radius> {
     };
     frame.radius
 }
-fn reserve_shot(state: &mut State, shoot: bool) -> Option<ShotSlot> {
-    if !shoot || !cannon_available(state) {
-        return None;
-    }
+fn reserve_shot(state: &mut State) -> ShotSlot {
     state.count.0 = state.count.0.wrapping_add(1);
     state.cooldown = FrameWord(1);
-    Some(first_zero_damage_slot(state).unwrap_or(ShotSlot::Slot4))
+    first_zero_damage_slot(state).unwrap_or(ShotSlot::Slot4)
 }
 const fn cannon_available(state: &State) -> bool {
     state.count.0.wrapping_sub(SLOT_COUNT).cast_signed() < 0 && state.cooldown.0 & LOW_BYTE == 0
@@ -297,7 +298,18 @@ pub struct EdgeGeometry {
     pub leading: u16,
     pub start: u16,
     pub span_minus_one: u16,
-    pub requested: bool,
+}
+impl EdgeGeometry {
+    #[must_use]
+    pub const fn requested(self, screens: u16) -> bool {
+        self.span_minus_one < MAX_SPAN
+            && self
+                .leading
+                .wrapping_shr(BYTE_BITS)
+                .wrapping_sub(screens)
+                .cast_signed()
+                < 0
+    }
 }
 #[must_use]
 pub fn edge_geometry(
@@ -305,7 +317,6 @@ pub fn edge_geometry(
     radius: Pair<Radius>,
     speed: BeamSpeed,
     axis: Axis,
-    screens: u16,
 ) -> EdgeGeometry {
     let (along, perpendicular, r, across) = match axis {
         Axis::Horizontal => (centre.x, centre.y, radius.x, radius.y),
@@ -322,51 +333,44 @@ pub fn edge_geometry(
         .wrapping_sub(1)
         .wrapping_sub(start & CELL_MASK)
         .wrapping_shr(CELL_BITS);
-    let requested = span_minus_one < MAX_SPAN
-        && leading
-            .wrapping_shr(BYTE_BITS)
-            .wrapping_sub(screens)
-            .cast_signed()
-            < 0;
     EdgeGeometry {
         leading,
         start,
         span_minus_one,
-        requested,
     }
 }
-pub fn contact_edge(
-    body: &ShotBody,
-    slot: ShotSlot,
-    axis: Axis,
-    room: RoomScreens,
-    world: &mut impl World,
-) -> bool {
-    let centre = body.centre();
-    let (speed, screens) = match axis {
-        Axis::Horizontal => (body.speed.x, room.0.x),
-        Axis::Vertical => (body.speed.y, room.0.y),
-    };
-    let edge = edge_geometry(centre, body.radius, speed, axis, screens);
-    if !edge.requested {
-        return false;
+impl ShotBody {
+    fn contact(&self, slot: ShotSlot, axis: Axis, room: RoomScreens) -> Option<Contact> {
+        let centre = self.centre();
+        let (speed, screens) = match axis {
+            Axis::Horizontal => (self.speed.x, room.0.x),
+            Axis::Vertical => (self.speed.y, room.0.y),
+        };
+        let edge = edge_geometry(centre, self.radius, speed, axis);
+        if !edge.requested(screens) {
+            return None;
+        }
+        Some(Contact {
+            slot,
+            heading: self.heading,
+            axis,
+            centre,
+            radius: self.radius,
+            leading_boundary: edge.leading,
+            perpendicular_start: edge.start,
+            cell_count: edge.span_minus_one.wrapping_add(1),
+        })
     }
-    let contact = Contact {
-        slot,
-        heading: body.heading,
-        axis,
-        centre,
-        radius: body.radius,
-        leading_boundary: edge.leading,
-        perpendicular_start: edge.start,
-        cell_count: edge.span_minus_one.wrapping_add(1),
-    };
-    let mut blocked = true;
-    for cell in 0..contact.cell_count {
-        let response = world.contact_cell(&contact, cell);
-        blocked &= response == ContactResponse::Blocks;
+}
+impl Contact {
+    fn blocked(&self, world: &mut impl World) -> bool {
+        let mut blocked = true;
+        for cell in 0..self.cell_count {
+            let response = world.contact_cell(self, cell);
+            blocked &= response == ContactResponse::Blocks;
+        }
+        blocked
     }
-    blocked
 }
 pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: &ClipId, events: &mut Vec<Event>) {
     let ShotState::Flying { body, .. } = shot else {
@@ -385,66 +389,6 @@ pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: &ClipId, events:
     body.remaining_hold = FrameWord(1);
     *shot = ShotState::Impact { body: body.clone() };
     events.push(Event::ImpactSound(slot));
-}
-fn motion_axis(
-    shot: &mut ShotState,
-    slot: ShotSlot,
-    axis: Axis,
-    content: &PowerBeam,
-    room: RoomScreens,
-    world: &mut impl World,
-    events: &mut Vec<Event>,
-) {
-    let ShotState::Flying { body, .. } = shot else {
-        return;
-    };
-    let aims = body.heading.axes();
-    match axis {
-        Axis::Horizontal if aims.x != 0 => body.position.x.move_by(body.speed.x),
-        Axis::Vertical if aims.y != 0 => body.position.y.move_by(body.speed.y),
-        Axis::Horizontal | Axis::Vertical => return,
-    }
-    if contact_edge(body, slot, axis, room, world) {
-        burst(shot, slot, &content.impact_clip, events);
-    }
-}
-pub fn muzzle_contact(
-    shot: &mut ShotState,
-    slot: ShotSlot,
-    input: &UpdateInput,
-    content: &PowerBeam,
-    world: &mut impl World,
-    events: &mut Vec<Event>,
-) {
-    if let ShotState::Flying { body, .. } = shot {
-        body.speed = Pair {
-            x: BeamSpeed(if body.heading == Heading::Left { -1 } else { 0 }),
-            y: BeamSpeed(0),
-        };
-    }
-    motion_axis(
-        shot,
-        slot,
-        Axis::Horizontal,
-        content,
-        input.room,
-        world,
-        events,
-    );
-    motion_axis(
-        shot,
-        slot,
-        Axis::Vertical,
-        content,
-        input.room,
-        world,
-        events,
-    );
-    if let ShotState::Flying { body, .. } = shot {
-        body.position.x = FixedPosition::from_parts(body.position.x.integer(), PixelFraction(0));
-        body.position.y = FixedPosition::from_parts(body.position.y.integer(), PixelFraction(0));
-        body.speed = inherited_motion(body.heading, input.inheritance);
-    }
 }
 pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &mut Vec<Event>) {
     body.trail.0 = body.trail.0.wrapping_sub(1);
@@ -526,12 +470,8 @@ struct UpdatePass<'a, W> {
 }
 impl<'a, W: World> UpdatePass<'a, W> {
     fn run(mut self, state: &mut State, fire: impl FnOnce(&mut Self, &mut State)) -> Vec<Event> {
-        update_spacing(
-            &mut state.cooldown,
-            self.input.mode,
-            self.input.time_stopped,
-        );
-        let running = !self.input.time_stopped;
+        update_spacing(&mut state.cooldown, self.input.mode, self.input.clock);
+        let running = self.input.clock.running();
         match self.input.mode {
             UpdateMode::CannonAndShots if running => self.fire_and_move(state, fire),
             UpdateMode::CannonAndShots => {}
@@ -555,92 +495,112 @@ impl<'a, W: World> UpdatePass<'a, W> {
         }
     }
     fn update_slot(&mut self, state: &mut State, slot: ShotSlot) {
-        let State {
-            cooldown,
-            count,
-            slots,
-            exhaust,
-        } = state;
-        let shot = &mut slots[slot];
-        let Some(kind) = shot.body().map(|body| body.kind) else {
+        let Some(kind) = state.slots[slot].body().map(|body| body.kind) else {
             return;
         };
         let Some(clips) = self.clips(kind) else {
             return;
         };
-        let removed = match shot {
+        let removed = match &state.slots[slot] {
             ShotState::Flying { consumed: true, .. } => {
-                remove_shot(shot, count);
+                remove_shot(&mut state.slots[slot], &mut state.count);
                 true
             }
             ShotState::Flying { .. } => {
                 match kind {
-                    ShotKind::Beam => self.fly_beam(shot, slot),
-                    ShotKind::Missile(_) => self.fly_missile(shot, slot, cooldown, exhaust),
+                    ShotKind::Beam => self.fly_beam(&mut state.slots[slot], slot),
+                    ShotKind::Missile(_) => self.fly_missile(state, slot),
                 }
-                remove_outside_lifetime_view(shot, count, self.input.camera)
+                remove_outside_lifetime_view(
+                    &mut state.slots[slot],
+                    &mut state.count,
+                    self.input.camera,
+                )
             }
             ShotState::Free { .. } | ShotState::Impact { .. } => false,
         };
         if removed {
             return;
         }
+        let shot = &mut state.slots[slot];
         if let Some(body) = shot.body_mut()
             && update_clip(body, clips)
         {
-            remove_shot(shot, count);
+            remove_shot(shot, &mut state.count);
         }
     }
     fn fly_beam(&mut self, shot: &mut ShotState, slot: ShotSlot) {
-        let Self {
-            input,
-            beam,
-            rules,
-            world,
-            events,
-            ..
-        } = self;
         if let ShotState::Flying { body, .. } = shot {
-            update_trail(body, slot, *rules, events);
-            accelerate(body, *rules);
+            update_trail(body, slot, self.rules, &mut self.events);
+            accelerate(body, self.rules);
         }
+        self.move_beam(shot, slot);
+    }
+    fn move_beam(&mut self, shot: &mut ShotState, slot: ShotSlot) {
         for axis in [Axis::Horizontal, Axis::Vertical] {
-            motion_axis(shot, slot, axis, beam, input.room, *world, events);
+            self.move_axis(shot, slot, axis);
         }
     }
-    fn fly_missile(
-        &mut self,
-        shot: &mut ShotState,
-        slot: ShotSlot,
-        cooldown: &mut FrameWord,
-        exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
-    ) {
+    fn move_axis(&mut self, shot: &mut ShotState, slot: ShotSlot, axis: Axis) {
+        let ShotState::Flying { body, .. } = shot else {
+            return;
+        };
+        let aims = body.heading.axes();
+        match axis {
+            Axis::Horizontal if aims.x != 0 => body.position.x.move_by(body.speed.x),
+            Axis::Vertical if aims.y != 0 => body.position.y.move_by(body.speed.y),
+            Axis::Horizontal | Axis::Vertical => return,
+        }
+        if let Some(contact) = body.contact(slot, axis, self.input.room)
+            && contact.blocked(self.world)
+        {
+            burst(shot, slot, &self.beam.impact_clip, &mut self.events);
+        }
+    }
+    fn muzzle_contact(&mut self, shot: &mut ShotState, slot: ShotSlot) {
+        let ShotState::Flying { body, .. } = shot else {
+            return;
+        };
+        body.speed = Pair {
+            x: BeamSpeed(if body.heading == Heading::Left { -1 } else { 0 }),
+            y: BeamSpeed(0),
+        };
+        self.move_beam(shot, slot);
+        if let ShotState::Flying { body, .. } = shot {
+            body.position.x =
+                FixedPosition::from_parts(body.position.x.integer(), PixelFraction(0));
+            body.position.y =
+                FixedPosition::from_parts(body.position.y.integer(), PixelFraction(0));
+            body.speed = inherited_motion(body.heading, self.input.inheritance);
+        }
+    }
+    fn fly_missile(&mut self, state: &mut State, slot: ShotSlot) {
+        let shot = &mut state.slots[slot];
         let (ShotState::Flying { body, .. }, Some(missile)) = (&mut *shot, self.missile) else {
             return;
         };
-        missile_exhaust(body, slot, exhaust, missile, &mut self.events);
+        self.events
+            .extend(missile_exhaust(body, slot, &mut state.exhaust, missile));
         missile_travel(body, self.input.inheritance);
         let centre = body.centre();
         if width_admits_contact(centre.x, self.input.room.0.x)
             && self.world.contact_point(slot, centre) == ContactResponse::Blocks
         {
-            missile_burst(shot, cooldown, &missile.impact_clip);
+            missile_burst(shot, &mut state.cooldown, &missile.impact_clip);
         }
     }
     fn launch_beam(&mut self, state: &mut State) {
-        let Self {
-            input,
-            beam,
-            world,
-            events,
-            ..
-        } = self;
-        let Some(slot) = prepare_shot(state, &input.cannon, beam, events) else {
+        let Some(slot) = prepare_shot(state, &self.input.cannon, self.beam, &mut self.events)
+        else {
             return;
         };
-        muzzle_contact(&mut state.slots[slot], slot, input, beam, *world, events);
+        self.muzzle_contact(&mut state.slots[slot], slot);
         if matches!(state.slots[slot], ShotState::Impact { .. }) {
-            remove_outside_lifetime_view(&mut state.slots[slot], &mut state.count, input.camera);
+            remove_outside_lifetime_view(
+                &mut state.slots[slot],
+                &mut state.count,
+                self.input.camera,
+            );
         }
     }
     fn release_missile(
@@ -651,7 +611,11 @@ impl<'a, W: World> UpdatePass<'a, W> {
     ) {
         let cannon = &self.input.cannon;
         let fresh = cannon.new_press || cannon.previous_new_press;
-        if !(supply.eligible && supply.selected && fresh && cannon_available(state)) {
+        if !(supply.release == MissileRelease::Allowed
+            && supply.selection != MissileSelection::Unselected
+            && fresh
+            && cannon_available(state))
+        {
             return;
         }
         state.cooldown = FrameWord(1);
@@ -676,7 +640,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         if cannon.pending_aim.is_some() {
             self.events.push(Event::PendingAimConsumed);
         }
-        if supply.ammo == 1 || supply.cancel_after_shot {
+        if supply.ammo == 1 || supply.selection == MissileSelection::OneShot {
             self.events.push(Event::ClearSelection);
         }
     }
@@ -753,27 +717,26 @@ pub fn encounter_hit(state: &mut State, slot: ShotSlot, missile: &MissileContent
         &missile.impact_clip,
     )
 }
-pub fn missile_exhaust(
+fn missile_exhaust(
     body: &mut ShotBody,
     slot: ShotSlot,
     exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
     missile: &MissileContent,
-    events: &mut Vec<Event>,
-) {
+) -> Option<Event> {
     body.trail.0 = body.trail.0.wrapping_sub(1);
     if body.trail.0 != 0 {
-        return;
+        return None;
     }
     body.trail = FrameWord(EXHAUST_INTERVAL);
     let centre = body.centre();
-    events.push(Event::PuffRequest {
-        slot,
-        centre,
-        appearance: body.trail_appearance.clone(),
-    });
     if let Some(appearance) = &body.trail_appearance {
         place_puff(exhaust, centre, appearance, missile);
     }
+    Some(Event::PuffRequest {
+        slot,
+        centre,
+        appearance: body.trail_appearance.clone(),
+    })
 }
 fn place_puff(
     exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
@@ -831,80 +794,90 @@ fn remove_outside_lifetime_view(
     outside
 }
 #[must_use]
-pub fn update(
-    state: &mut State,
-    input: &UpdateInput,
-    beam: &PowerBeam,
-    rules: Rules,
-    world: &mut impl World,
-) -> Vec<Event> {
-    let pass = UpdatePass {
-        input,
-        beam,
-        missile: None,
-        rules,
-        world,
-        events: Vec::new(),
-    };
-    pass.run(state, UpdatePass::launch_beam)
+pub struct BeamTurn<'a, W>(UpdatePass<'a, W>);
+impl<'a, W: World> BeamTurn<'a, W> {
+    pub const fn new(
+        input: &'a UpdateInput,
+        beam: &'a PowerBeam,
+        rules: Rules,
+        world: &'a mut W,
+    ) -> Self {
+        Self(UpdatePass {
+            input,
+            beam,
+            missile: None,
+            rules,
+            world,
+            events: Vec::new(),
+        })
+    }
+    pub fn update(self, state: &mut State) -> Vec<Event> {
+        self.0.run(state, UpdatePass::launch_beam)
+    }
 }
+
 #[must_use]
-pub fn update_intro_fight(
-    state: &mut State,
-    input: &UpdateInput,
-    supply: MissileSupply,
-    content: &WeaponContent,
-    rules: Rules,
-    world: &mut impl World,
-) -> IntroFightUpdate {
-    let pass = intro_fight_pass(input, content, rules, world);
-    let events = pass.run(state, |pass, state| {
-        pass.release_missile(state, supply, &content.missile);
-    });
-    IntroFightUpdate {
-        events,
-        candidates: missile_candidates(state),
+pub struct IntroFightTurn<'a, W> {
+    pass: UpdatePass<'a, W>,
+    missile: &'a MissileContent,
+}
+impl<'a, W: World> IntroFightTurn<'a, W> {
+    pub const fn new(
+        input: &'a UpdateInput,
+        content: &'a WeaponContent,
+        rules: Rules,
+        world: &'a mut W,
+    ) -> Self {
+        Self {
+            pass: UpdatePass {
+                input,
+                beam: &content.beam,
+                missile: Some(&content.missile),
+                rules,
+                world,
+                events: Vec::new(),
+            },
+            missile: &content.missile,
+        }
+    }
+
+    pub fn update(self, state: &mut State, supply: MissileSupply) -> IntroFightUpdate {
+        let Self { pass, missile } = self;
+        let events = pass.run(state, |pass, state| {
+            pass.release_missile(state, supply, missile);
+        });
+        IntroFightUpdate {
+            events,
+            candidates: missile_candidates(state),
+        }
     }
 }
-const fn intro_fight_pass<'a, W: World>(
-    input: &'a UpdateInput,
-    content: &'a WeaponContent,
-    rules: Rules,
-    world: &'a mut W,
-) -> UpdatePass<'a, W> {
-    UpdatePass {
-        input,
-        beam: &content.beam,
-        missile: Some(&content.missile),
-        rules,
-        world,
-        events: Vec::new(),
-    }
-}
+
 #[derive(Debug)]
 #[must_use = "the Discovery release continues its weapons turn with this"]
 pub struct SpacedWeaponsTurn {
     spaced: (),
 }
 pub fn space_discovery_release(state: &mut State) -> SpacedWeaponsTurn {
-    update_spacing(&mut state.cooldown, UpdateMode::CannonAndShots, false);
+    update_spacing(
+        &mut state.cooldown,
+        UpdateMode::CannonAndShots,
+        CannonClock::Running,
+    );
     SpacedWeaponsTurn { spaced: () }
 }
 impl SpacedWeaponsTurn {
     #[must_use]
     pub fn continue_release(
         self,
+        turn: IntroFightTurn<'_, impl World>,
         state: &mut State,
-        input: &UpdateInput,
         supply: MissileSupply,
-        content: &WeaponContent,
-        rules: Rules,
-        world: &mut impl World,
     ) -> IntroFightUpdate {
         let Self { spaced: () } = self;
-        let mut pass = intro_fight_pass(input, content, rules, world);
+        let IntroFightTurn { mut pass, missile } = turn;
         pass.fire_and_move(state, |pass, state| {
-            pass.release_missile(state, supply, &content.missile);
+            pass.release_missile(state, supply, missile);
         });
         IntroFightUpdate {
             events: pass.events,

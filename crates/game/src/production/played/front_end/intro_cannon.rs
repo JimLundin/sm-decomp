@@ -38,7 +38,7 @@ impl Cannon {
         Ok((
             w1::UpdateInput {
                 mode,
-                time_stopped: false,
+                clock: w1::CannonClock::Running,
                 cannon: w1::CannonInput {
                     shoot: pad.held.any(button::SHOOT),
                     new_press: pad.pressed.any(button::SHOOT),

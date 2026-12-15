@@ -103,7 +103,7 @@ fn state(x: u16, radius: u8) -> beam::State {
 fn input() -> beam::UpdateInput {
     beam::UpdateInput {
         mode: types::weapons::UpdateMode::ShotsOnly,
-        time_stopped: false,
+        clock: beam::CannonClock::Running,
         cannon: beam::CannonInput {
             shoot: false,
             new_press: false,
@@ -356,9 +356,8 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
                 },
                 beam::BeamSpeed(1024),
                 beam::Axis::Horizontal,
-                1,
             )
-            .requested
+            .requested(1)
         );
         let (mut production, _, _) = admit(state(x, radius));
         let saved = production.save().unwrap();

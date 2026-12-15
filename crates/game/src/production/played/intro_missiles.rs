@@ -118,12 +118,9 @@ impl SpacedRelease {
         world: &mut impl w1::World,
     ) -> Prepared {
         let output = self.turn.continue_release(
+            w1::IntroFightTurn::new(input, &content.model, w1::Rules::REFERENCE, world),
             &mut self.state,
-            input,
             missile_supply(stock, selected, eligible),
-            &content.model,
-            w1::Rules::REFERENCE,
-            world,
         );
         Prepared {
             state: self.state,
@@ -134,10 +131,9 @@ impl SpacedRelease {
 
 fn missile_supply(stock: Stock, selection: Selection, eligible: bool) -> w1::MissileSupply {
     w1::MissileSupply {
-        eligible,
-        selected: selection.item() == Some(ITEM),
+        release: w1::MissileRelease::from(eligible),
+        selection: w1::MissileSelection::from_selection(selection.item(), selection.one_shot()),
         ammo: stock.count,
-        cancel_after_shot: selection.one_shot().is_some(),
     }
 }
 
@@ -151,14 +147,8 @@ pub fn prepare(
     world: &mut impl w1::World,
 ) -> Prepared {
     let mut state = state.clone();
-    let output = w1::update_intro_fight(
-        &mut state,
-        input,
-        missile_supply(stock, selection, eligible),
-        &content.model,
-        rules,
-        world,
-    );
+    let output = w1::IntroFightTurn::new(input, &content.model, rules, world)
+        .update(&mut state, missile_supply(stock, selection, eligible));
     Prepared { state, output }
 }
 

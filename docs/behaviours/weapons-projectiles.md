@@ -126,17 +126,19 @@ maps and identifiers; the model handles every valid combination, including zero 
 Cells: hold, picture, radius, trail appearance
 
 
-Frame inputs also give update mode `CannonAndShots` or `ShotsOnly`, `time_stopped`, `shoot`, `new_press`, `previous_new_press`, the current and
-previous muzzle descriptors, `moving_muzzle`, `pending_aim`, her centre, left/right/up/down
-movement distances as whole and fractional words, camera position and camera vertical fractional
-speed. Pending aim consumption is returned as an output; the caller remembers shoot history.
-`shoot` means held shoot after weapon and pose eligibility: standing, running, jumping without spinning,
-crouching, falling, moonwalking or stopped by a wall may fire this power beam; spin jump,
-wall jump cannot fire. Knockback cannot fire. A pose change's input is eligible when it is a crouch/stand
-transition or an aiming transition; morphing suppresses it, as does unmorphing. Ground, jump and fall turns permit the ordinary cannon only while pending aim is present. Grabbed poses use
-their muzzle descriptor. The caller supplies whether the uncharged power-beam path applies;
-the item selection alone does not decide it. Active grapple suppresses this input.
-Those decisions are caller inputs, not something inferred from velocity or raw pose numbers.
+Frame inputs also give update mode `CannonAndShots` or `ShotsOnly`, the cannon clock, `shoot`,
+`new_press`, `previous_new_press`, the current and previous muzzle descriptors, `moving_muzzle`,
+`pending_aim`, her centre, left/right/up/down movement distances as whole and fractional words,
+camera position and camera vertical fractional speed. Pending aim consumption is returned as an
+output; the caller remembers shoot history. `shoot` means held shoot after weapon and pose
+eligibility: standing, running, jumping without spinning, crouching, falling, moonwalking or
+stopped by a wall may fire this power beam; spin jump, wall jump cannot fire. Knockback cannot
+fire. A pose change's input is eligible when it is a crouch/stand transition or an aiming
+transition; morphing suppresses it, as does unmorphing. Ground, jump and fall turns permit the
+ordinary cannon only while pending aim is present. Grabbed poses use their muzzle descriptor.
+The caller supplies whether the uncharged power-beam path applies; the item selection alone does
+not decide it. Active grapple suppresses this input. Those decisions are caller inputs, not
+something inferred from velocity or raw pose numbers.
 
 `World` receives a shot slot, heading, axis, centre, leading boundary, perpendicular start and
 cell count. It supplies an ordered `Blocks` or `Passes` response for each cell in the span,
@@ -475,7 +477,7 @@ encounter's burst request.
   - `NewlyCreated` (`State::newly_created`)
   - `ShotContact` (`Axis`, `Contact`, `ContactResponse`, `Event`, `Radius`, `RoomScreens`,
     `ShotSlot::DESCENDING`, `World`)
-  - `ShotSpacing` (`FrameWord`, `UpdateInput`)
+  - `ShotSpacing` (`CannonClock`, `FrameWord`, `UpdateInput`)
 - [src/lib.rs](../../crates/clean/projectiles/src/lib.rs)
   - `BeamPictures` (`UpdatePass<'a, W>::clips`, `UpdatePass<'a, W>::update_slot`, `update_clip`)
   - `BeamTrail` (`Rules`, `UpdatePass<'a, W>::fly_beam`, `update_trail`)
@@ -496,15 +498,16 @@ encounter's burst request.
     `offset_word`, `place_puff`)
   - `MissileRelease` (`MISSILE_PROTECTION`, `MISSILE_SPACING`, module, `UpdatePass<'a,
     W>::release_missile`, `cannon_available`, `first_radius`, `first_zero_damage_slot`,
-    `missile_body`, `update_intro_fight`)
+    `missile_body`, `IntroFightTurn::update`)
   - `MissileTravel` (`LEFT_SPEED_GAIN`, `MISSILE_LAUNCH_BASE`, `UpdatePass<'a, W>::fly_missile`,
     `missile_candidates`, `missile_travel`, `width_admits_contact`)
-  - `MuzzleContact` (`FixedPosition::fraction`, `UpdatePass<'a, W>::launch_beam`, `muzzle_contact`,
-    `prepared_body`)
+  - `MuzzleContact` (`FixedPosition::fraction`, `UpdatePass::launch_beam`,
+    `UpdatePass::muzzle_contact`, `prepared_body`)
   - `NewlyCreated`
   - `ShotContact` (`EdgeGeometry`, `ShotBody::centre`, `UpdatePass`, `UpdatePass<'a, W>::fly_beam`,
-    `UpdatePass<'a, W>::update_slots`, `burst`, `contact_edge`, `edge_geometry`)
-  - `ShotSpacing` (`UpdatePass<'a, W>::run`, `update`, `update_spacing`,
+    `UpdatePass<'a, W>::update_slots`, `burst`, `ShotBody::contact`, `Contact::blocked`,
+    `edge_geometry`)
+  - `ShotSpacing` (`UpdatePass<'a, W>::run`, `BeamTurn::update`, `update_spacing`,
     `space_discovery_release`, `SpacedWeaponsTurn`)
   - `MissileRelease` (`SpacedWeaponsTurn::continue_release`, `UpdatePass::fire_and_move`)
 - [src/tests.rs](../../crates/clean/projectiles/src/tests.rs)

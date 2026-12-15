@@ -4,6 +4,7 @@ use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use types::Pair;
+use types::supplies::{Ammo, Selectable};
 use types::weapons::UpdateMode;
 
 pub const EXHAUST_POSITIONS: usize = 18;
@@ -256,18 +257,65 @@ pub struct CannonInput {
     pub centre: SamusCentre,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MissileRelease {
+    Allowed,
+    Held,
+}
+impl From<bool> for MissileRelease {
+    fn from(eligible: bool) -> Self {
+        if eligible { Self::Allowed } else { Self::Held }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MissileSelection {
+    Unselected,
+    Selected,
+    OneShot,
+}
+impl MissileSelection {
+    #[must_use]
+    pub const fn from_selection(item: Option<Selectable>, one_shot: Option<Selectable>) -> Self {
+        match item {
+            Some(Selectable::Ammo(Ammo::Missiles)) if one_shot.is_some() => Self::OneShot,
+            Some(Selectable::Ammo(Ammo::Missiles)) => Self::Selected,
+            _ => Self::Unselected,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissileSupply {
-    pub eligible: bool,
-    pub selected: bool,
+    pub release: MissileRelease,
+    pub selection: MissileSelection,
     pub ammo: u16,
-    pub cancel_after_shot: bool,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(test, derive(Deserialize), serde(from = "bool"))]
+pub enum CannonClock {
+    #[default]
+    Running,
+    Stopped,
+}
+impl CannonClock {
+    #[must_use]
+    pub const fn running(self) -> bool {
+        matches!(self, Self::Running)
+    }
+}
+impl From<bool> for CannonClock {
+    fn from(stopped: bool) -> Self {
+        if stopped {
+            Self::Stopped
+        } else {
+            Self::Running
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RoomScreens(pub Pair<u16>);
 #[derive(Clone, Debug)]
 pub struct UpdateInput {
     pub mode: UpdateMode,
-    pub time_stopped: bool,
+    pub clock: CannonClock,
     pub cannon: CannonInput,
     pub inheritance: Inheritance,
     pub camera: ScreenOrigin,
@@ -425,9 +473,16 @@ pub struct Contact {
     pub cell_count: u16,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Deserialize), serde(from = "bool"))]
 pub enum ContactResponse {
     Blocks,
     Passes,
+}
+#[cfg(test)]
+impl From<bool> for ContactResponse {
+    fn from(blocked: bool) -> Self {
+        if blocked { Self::Blocks } else { Self::Passes }
+    }
 }
 pub trait World {
     fn contact_cell(&mut self, contact: &Contact, cell: u16) -> ContactResponse;
