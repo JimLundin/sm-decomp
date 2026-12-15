@@ -340,11 +340,8 @@ impl State {
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
-        let Frame {
-            inputs,
-            passing,
-            hud,
-        } = turn;
+        let inputs = turn.inputs;
+        let passing = turn.passing;
         let room = self.ordinary_room(inputs)?;
         let mut random = self.frame.drawn(passing);
         let mut palette = self.palette.clone();
@@ -365,10 +362,9 @@ impl State {
             ),
             (inputs, content),
         )?;
-        let hud = warning::countdown_input(hud, enemies.warning.as_ref())?;
         let early_map_position = her.after_moves();
         let (hud_state, hud_outputs) = self.hud_frame(
-            &hud,
+            &warning::countdown_input(turn.hud, enemies.warning.as_ref())?,
             hud::PostMoveHud {
                 pose: samus.pose,
                 position_before_pose_fit: early_map_position,
@@ -505,15 +501,14 @@ impl State {
         self.frame = self.frame.after(finishing, random);
     }
 
-    fn elevator_lock(&self) -> actors::ceres::picture::ElevatorAtStart {
-        self.station
-            .escape_shaft
-            .as_ref()
-            .map(|shaft| shaft.locked)
-            .unwrap_or(actors::ceres::picture::ElevatorAtStart::Unlocked)
+    const fn elevator_lock(&self) -> actors::ceres::picture::ElevatorAtStart {
+        let Some(shaft) = &self.station.escape_shaft else {
+            return actors::ceres::picture::ElevatorAtStart::Unlocked;
+        };
+        shaft.locked
     }
 
-    fn elevator_locked(&self) -> bool {
+    const fn elevator_locked(&self) -> bool {
         self.elevator_lock().is_locked()
     }
 
