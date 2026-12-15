@@ -85,6 +85,7 @@ paths = [
     "tools/src/sm_tools/shell/process.py",
     "tools/src/sm_tools/ci",
     "tools/src/sm_tools/repository/core/cargo_graph.py",
+    "tools/src/sm_tools/repository/shell/cargo_graph.py",
     "tools/src/sm_tools/repository/core/rust.py",
     "tools/src/sm_tools/repository/shell/inventory.py",
     "tools/src/sm_tools/shell/decoding.py",
