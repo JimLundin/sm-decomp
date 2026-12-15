@@ -129,13 +129,17 @@ impl Samus {
             items: frame.items,
             animation_ends: frame.animation_ends,
             speed: start.run.speed,
-            airborne: match contact {
-                Some(contact) => contact.rises(),
-                None => !self.vertical.on_ground(),
-            },
+            airborne: self.airborne_after(contact),
             met,
         };
         moment.choose(start.pose, situation)
+    }
+
+    const fn airborne_after(&self, contact: Option<Contact>) -> bool {
+        let Some(contact) = contact else {
+            return !self.vertical.on_ground();
+        };
+        contact.rises()
     }
 
     fn step_forward<W: World>(

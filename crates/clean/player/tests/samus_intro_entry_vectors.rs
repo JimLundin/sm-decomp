@@ -244,6 +244,13 @@ fn rules(vector: &Vector) -> IntroEntryRules {
     rules
 }
 
+fn continued_state(vector: &Vector, results: &HashMap<String, IntroEntryState>) -> IntroEntryState {
+    let Some(continued) = &vector.continues else {
+        return blank_state();
+    };
+    results[continued]
+}
+
 fn blank_state() -> IntroEntryState {
     let blank = file(&FileRecord {
         energy: 0,
@@ -286,16 +293,16 @@ fn players_map(state: &mut IntroEntryState) -> &mut ControlBindings {
 }
 
 fn creation_value(creation: Option<Creation>) -> Created {
-    match creation {
-        Some(c) => Created::Made(CreatedRecord {
-            centre: position_words(Creation::CENTRE),
-            pose: facing_name(Creation::FACING).to_owned(),
-            energy: c.energy,
-            selection: selection_name(Creation::SELECTION).to_owned(),
-            radius: [Creation::RADIUS.x.0, Creation::RADIUS.y.0],
-        }),
-        None => Created::Nothing(NoneWord::None),
-    }
+    let Some(creation) = creation else {
+        return Created::Nothing(NoneWord::None);
+    };
+    Created::Made(CreatedRecord {
+        centre: position_words(Creation::CENTRE),
+        pose: facing_name(Creation::FACING).to_owned(),
+        energy: creation.energy,
+        selection: selection_name(Creation::SELECTION).to_owned(),
+        radius: [Creation::RADIUS.x.0, Creation::RADIUS.y.0],
+    })
 }
 
 fn restore(state: &mut IntroEntryState, before: &StateFields) {
@@ -425,10 +432,7 @@ fn every_vector_passes() {
     let mut results: HashMap<String, IntroEntryState> = HashMap::new();
     let mut failures = Vec::new();
     for vector in vectors() {
-        let start = match &vector.continues {
-            Some(continued) => results[continued],
-            None => blank_state(),
-        };
+        let start = continued_state(&vector, &results);
         let (mut state, creation) = run(&vector, start);
         failures.extend(
             mismatches(&mut state, creation, &vector.after)

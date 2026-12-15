@@ -193,16 +193,7 @@ impl State {
         let ahead = crate::appearance::Ahead::of(&self.appearance, start, content.appearance)?;
         let mut samus = self.movement;
         let mut missing_body = None;
-        let mut body = |pose: Pose| {
-            let Some(radius) = content.movement.radius(pose) else {
-                missing_body = Some(pose);
-                return Pair {
-                    x: Wrapping(0),
-                    y: Wrapping(0),
-                };
-            };
-            radius
-        };
+        let mut body = |pose: Pose| body_or_missing(content.movement, pose, &mut missing_body);
         let heading = |pose| content.movement.cannon_heading(pose);
         let frame = MovementFrame {
             sprite_before_movement: start.sprite,
@@ -232,10 +223,21 @@ impl State {
         {
             return Err(Unplayed::Body(pose));
         }
-        match missing_body {
-            Some(pose) => Err(Unplayed::Body(pose)),
-            None => Ok((samus, outcome)),
+        if let Some(pose) = missing_body {
+            return Err(Unplayed::Body(pose));
         }
+        Ok((samus, outcome))
+    }
+}
+
+fn body_or_missing(poses: &impl HerPoses, pose: Pose, missing: &mut Option<Pose>) -> Radius {
+    if let Some(radius) = poses.radius(pose) {
+        return radius;
+    }
+    *missing = Some(pose);
+    Pair {
+        x: Wrapping(0),
+        y: Wrapping(0),
     }
 }
 
@@ -305,17 +307,17 @@ impl PlayerReport {
 
     #[must_use]
     pub fn touchdown_moves(&self) -> AppearanceMoves {
-        match &self.outcome {
-            Some(outcome) => outcome.touchdown_moves(self.samus.position),
-            None => AppearanceMoves::Held,
-        }
+        let Some(outcome) = &self.outcome else {
+            return AppearanceMoves::Held;
+        };
+        outcome.touchdown_moves(self.samus.position)
     }
 
     #[must_use]
-    pub fn after_moves(&self) -> Position {
-        match &self.outcome {
-            Some(outcome) => outcome.position_after_moves,
-            None => self.samus.position,
-        }
+    pub const fn after_moves(&self) -> Position {
+        let Some(outcome) = &self.outcome else {
+            return self.samus.position;
+        };
+        outcome.position_after_moves
     }
 }

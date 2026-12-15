@@ -834,7 +834,7 @@ fn run(vector: &Vector, library: &Library) -> Option<String> {
         asked(&outputs),
         outputs.contact,
         outputs.dry_colours,
-        outputs.cannon_may_follow,
+        after.cannon.may_follow(),
     );
     if expected == actual {
         return None;

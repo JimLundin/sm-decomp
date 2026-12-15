@@ -31,9 +31,9 @@ impl AppearanceState {
         figure: Figure,
         content: &impl AppearanceContent,
     ) -> Result<Figure, MissingClip> {
-        match placement {
-            Some(placement) => self.stand(placement.figure, placement.standing_clip(), content),
-            None => Ok(figure),
-        }
+        let Some(placement) = placement else {
+            return Ok(figure);
+        };
+        self.stand(placement.figure, placement.standing_clip(), content)
     }
 }

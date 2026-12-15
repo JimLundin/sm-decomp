@@ -7,7 +7,7 @@ use crate::appearance::inputs::Inputs;
 use crate::appearance::rules::AppearanceRules;
 use crate::appearance::run::{boosting_lap_stage, hold_on, next_stage, stride};
 use crate::appearance::sounds::{Sound, Spin};
-use crate::appearance::state::{Animation, Laps, LapsLeft, Playhead, RunDown};
+use crate::appearance::state::{Animation, LapsLeft, Playhead, RunDown};
 
 pub struct ClipPlay<'a> {
     pub inputs: &'a Inputs,
@@ -50,7 +50,11 @@ impl ClipPlay<'_> {
             return (animation.with_playhead(playhead), None);
         }
         if let Some(laps) = animation.laps_left.after_lap() {
-            return self.counted_lap(animation, laps, at, control);
+            let counted = Animation {
+                laps_left: LapsLeft::WithBooster(laps),
+                ..animation
+            };
+            return self.follow(counted, at, control);
         }
         let new_stage = next_stage(animation.stage);
         let starts_boosting =
@@ -71,20 +75,6 @@ impl ClipPlay<'_> {
             None
         };
         (next_lap, sound)
-    }
-
-    fn counted_lap(
-        &self,
-        animation: Animation,
-        laps: Laps,
-        at: Step,
-        control: Control,
-    ) -> (Animation, Option<Sound>) {
-        let counted = Animation {
-            laps_left: LapsLeft::WithBooster(laps),
-            ..animation
-        };
-        self.follow(counted, at, control)
     }
 
     fn lap_start(&self, pace: &Pace) -> Playhead {

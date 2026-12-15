@@ -27,12 +27,15 @@ pub enum RunDown {
 
 impl Playhead {
     pub(crate) fn on(step: Step, hold: Option<Hold>, slowdowns: &[ClipSlowdown]) -> Self {
-        let time_left = match hold {
-            Some(hold) => slowdowns
-                .iter()
-                .fold(hold.frames(), |left, &slowdown| left.slowed(slowdown)),
-            None => Frames::NONE,
+        let Some(hold) = hold else {
+            return Self {
+                step,
+                time_left: Frames::NONE,
+            };
         };
+        let time_left = slowdowns
+            .iter()
+            .fold(hold.frames(), |left, &slowdown| left.slowed(slowdown));
         Self { step, time_left }
     }
 

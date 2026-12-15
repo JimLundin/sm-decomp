@@ -98,23 +98,25 @@ const fn on_screen(point: RoomPoint) -> Pair<i16> {
 }
 
 impl BodyDrawing {
+    fn projected_centre(&self) -> RoomPoint {
+        let Some(rotating) = self.rotating else {
+            return self.centre;
+        };
+        let projected = rotating
+            .view
+            .project(widened(self.centre), widened(rotating.pivot));
+        Pair {
+            x: room_pixels(projected.x),
+            y: room_pixels(projected.y),
+        }
+    }
+
     pub fn picture(&self, content: &impl BodyContent) -> Result<Vec<BodyDraw>, MissingLook> {
         let picture = content
             .step_picture(&self.look)
             .ok_or(MissingLook(self.look))?;
         let centre = less(self.centre, self.layer_origin);
-        let drawn_centre = if let Some(rotating) = self.rotating {
-            let projected = rotating
-                .view
-                .project(widened(self.centre), widened(rotating.pivot));
-            let projected = Pair {
-                x: room_pixels(projected.x),
-                y: room_pixels(projected.y),
-            };
-            less(projected, self.layer_origin)
-        } else {
-            centre
-        };
+        let drawn_centre = less(self.projected_centre(), self.layer_origin);
         let art_origin = Pair {
             y: drawn_centre.y + room_pixels(i64::from(picture.displacement.0)),
             ..drawn_centre

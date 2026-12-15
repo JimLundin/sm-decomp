@@ -151,15 +151,10 @@ impl Axis {
     }
 
     fn lead(&self) -> Px {
-        edge(
-            match self.terrain_target {
-                Some(target) => target,
-                None => self.to(),
-            }
-            .pixel(),
-            self.ra,
-            self.heading,
-        )
+        let Some(target) = self.terrain_target else {
+            return edge(self.to().pixel(), self.ra, self.heading);
+        };
+        edge(target.pixel(), self.ra, self.heading)
     }
 
     fn put(&self, by: Px, sub: u16, stop: Option<Stop>) -> Moved {
@@ -397,10 +392,10 @@ impl<W: World> Tick<'_, W> {
             Probe::Blocks => None,
             Probe::Enemies | Probe::Walk | Probe::Move | Probe::NearWall => self.enemies(&a),
         };
-        match enemy_stop {
-            Some(stopped) => Ok(stopped),
-            None => self.terrain_move(a),
+        if let Some(stopped) = enemy_stop {
+            return Ok(stopped);
         }
+        self.terrain_move(a)
     }
 
     pub(crate) fn shove_sideways(

@@ -122,10 +122,10 @@ enum ScrewAttackPremise {
 }
 
 impl ScrewAttackPremise {
-    const fn holds(self, screw_attack_on: bool) -> bool {
+    fn holds(self, items: &Set<Item>) -> bool {
         match self {
             Self::Either => true,
-            Self::SwitchedOff => !screw_attack_on,
+            Self::SwitchedOff => !items[Item::ScrewAttack],
         }
     }
 }
@@ -145,11 +145,11 @@ const ADMITTED_DRY_MOVEMENTS: &[(Action, ScrewAttackPremise)] = &[
     (Action::Spinning, ScrewAttackPremise::SwitchedOff),
 ];
 
-fn admits_dry_movement(figure: Figure, screw_attack_on: bool) -> bool {
+fn admits_dry_movement(figure: Figure, items: &Set<Item>) -> bool {
     figure.pose.body == ADMITTED_BODY
-        && ADMITTED_DRY_MOVEMENTS.iter().any(|&(action, premise)| {
-            action == figure.pose.action && premise.holds(screw_attack_on)
-        })
+        && ADMITTED_DRY_MOVEMENTS
+            .iter()
+            .any(|&(action, premise)| action == figure.pose.action && premise.holds(items))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -185,7 +185,7 @@ impl PaletteObservations {
     fn admit_ordinary_reset(
         &self,
         figure: Figure,
-        screw_attack_on: bool,
+        items: &Set<Item>,
         hurt: HurtCount,
     ) -> Result<bool, Unrecognized> {
         let suit = self.pulse.suit.read()?;
@@ -193,7 +193,7 @@ impl PaletteObservations {
         let room_colours = self.room_colours.read()?;
         let levels = self.levels.read()?;
         let effects = self.effects.read()?;
-        Ok(admits_dry_movement(figure, screw_attack_on)
+        Ok(admits_dry_movement(figure, items)
             && !hurt.pulsing()
             && suit == Suit::Power
             && room_colours == RoomColours::Standard
@@ -227,11 +227,10 @@ pub fn ordinary_dry_colours(
     inputs: &Inputs,
     hurt: HurtCount,
 ) -> (ColourSequences, Option<DryColourOutcome>) {
-    let screw_attack_on = inputs.items[Item::ScrewAttack];
     let PaletteOpportunity::Observed(observed) = opportunity else {
         return (sequences, None);
     };
-    match observed.admit_ordinary_reset(inputs.figure_after, screw_attack_on, hurt) {
+    match observed.admit_ordinary_reset(inputs.figure_after, &inputs.items, hurt) {
         Ok(true) => (ORDINARY_READY, Some(Ok(DryColourReset::Applied))),
         Ok(false) => (sequences, Some(Ok(DryColourReset::Refused))),
         Err(unrecognized) => (sequences, Some(Err(unrecognized))),

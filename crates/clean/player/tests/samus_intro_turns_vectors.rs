@@ -180,7 +180,12 @@ const UNPROVIDED_POSE: Pose = Pose {
 };
 
 fn state_before(before: &Before) -> IntroTurnsState {
-    let remembered = |pose: Option<PoseName>| pose.map(PoseName::pose).unwrap_or(UNPROVIDED_POSE);
+    let remembered = |pose: Option<PoseName>| {
+        let Some(pose) = pose else {
+            return UNPROVIDED_POSE;
+        };
+        pose.pose()
+    };
     IntroTurnsState {
         radius: radius(before.radius.unwrap_or(UNPROVIDED_RADIUS)),
         poses: PoseHistory {
@@ -193,11 +198,10 @@ fn state_before(before: &Before) -> IntroTurnsState {
 
 fn turn(state: &mut IntroTurnsState, operation: &Turn, vector: &Vector) {
     let id = &vector.id;
-    let entry_pose = vector
-        .before
-        .pose
-        .expect(&format!("{id}: a turn has her pose at entry"))
-        .pose();
+    let Some(entry_pose) = vector.before.pose else {
+        panic!("{id}: a turn has her pose at entry");
+    };
+    let entry_pose = entry_pose.pose();
     let body = EntryBody {
         pose: entry_pose,
         radius: operation.entry_body,

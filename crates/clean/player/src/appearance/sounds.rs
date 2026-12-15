@@ -143,7 +143,7 @@ pub fn spin_start(inputs: &Inputs) -> Option<Sound> {
 }
 
 #[must_use]
-pub fn at_the_door(inputs: &Inputs) -> Option<Sound> {
+pub const fn at_the_door(inputs: &Inputs) -> Option<Sound> {
     if inputs.figure_after.pose.action.spins() {
         return Some(Sound::SpinEnded);
     }
@@ -155,7 +155,7 @@ pub fn at_the_door(inputs: &Inputs) -> Option<Sound> {
 }
 
 #[must_use]
-pub fn spin_end(kept: Action, inputs: &Inputs) -> Option<Sound> {
+pub const fn spin_end(kept: Action, inputs: &Inputs) -> Option<Sound> {
     if kept.spins() && !inputs.figure_after.pose.action.spins() {
         Some(Sound::SpinEnded)
     } else {
