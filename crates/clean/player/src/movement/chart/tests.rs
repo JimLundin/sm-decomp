@@ -9,13 +9,16 @@ use types::button::{DOWN, PAD, SIDES, UP};
 use types::{Body, Buttons, Facing, Fixed, Item, Set, ZERO, px};
 
 fn situations() -> Vec<&'static Situation> {
-    let mut all: Vec<&'static Situation> = Vec::new();
-    for class in CLASSES {
-        if !all.iter().any(|s| ::core::ptr::eq(*s, class.is)) {
-            all.push(class.is);
-        }
-    }
-    all
+    CLASSES
+        .iter()
+        .enumerate()
+        .filter(|(index, class)| {
+            !CLASSES[..*index]
+                .iter()
+                .any(|earlier| ::core::ptr::eq(earlier.is, class.is))
+        })
+        .map(|(_, class)| class.is)
+        .collect()
 }
 
 fn every_outcome() -> Vec<(&'static Next, String)> {
@@ -297,12 +300,15 @@ fn ties(s: &'static Situation) -> Vec<(Vec<RowId>, String)> {
 
 #[test]
 fn every_tie_is_decided() {
-    let mut failures: Vec<(Vec<RowId>, String)> = Vec::new();
-    for found in situations().into_iter().flat_map(ties) {
-        if !failures.iter().any(|f| f.0 == found.0) {
-            failures.push(found);
-        }
-    }
+    let failures = situations().into_iter().flat_map(ties).fold(
+        Vec::<(Vec<RowId>, String)>::new(),
+        |mut failures, found| {
+            if !failures.iter().any(|failure| failure.0 == found.0) {
+                failures.push(found);
+            }
+            failures
+        },
+    );
     assert!(
         failures.is_empty(),
         "{} ties left undecided:\n{}",

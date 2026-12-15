@@ -1042,9 +1042,11 @@ fn every_vector_passes() {
         let start = continued_start(vector, &mut carried);
         let doors_before = start.0.clone();
         let stepped = vector.step(start);
-        for difference in differences(vector, &doors_before, &stepped) {
-            failures.push(format!("{}: {difference}", vector.id));
-        }
+        failures.extend(
+            differences(vector, &doors_before, &stepped)
+                .into_iter()
+                .map(|difference| format!("{}: {difference}", vector.id)),
+        );
         carried.insert(vector.id.clone(), stepped.carried());
     }
     assert!(
@@ -1286,9 +1288,11 @@ fn every_contents_step_offers_each_opportunity_once() {
         let mut input = inputs(&record, &play, [ColourGroup::Other; PALETTE_SLOTS]);
         input.contents = step.observed;
         let exports = doors.step(contents_scene(), &input, &Rules::default());
-        for difference in contents_differences(step, &exports) {
-            failures.push(format!("{}: {difference}", step.id));
-        }
+        failures.extend(
+            contents_differences(step, &exports)
+                .into_iter()
+                .map(|difference| format!("{}: {difference}", step.id)),
+        );
         previous = Some(exports.into_parts().0);
     }
     assert!(

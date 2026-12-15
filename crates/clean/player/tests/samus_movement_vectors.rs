@@ -2509,12 +2509,12 @@ fn every_distance_history() {
         let differ = travels
             .into_iter()
             .filter(|(_, expected, actual)| expected.as_ref() != Some(actual));
-        for (field, expected, actual) in differ {
-            misses.push(format!(
+        misses.extend(differ.map(|(field, expected, actual)| {
+            format!(
                 "{} ({}): {field} expected {expected:?}, actual {actual}",
                 history.id, history.source
-            ));
-        }
+            )
+        }));
     }
     assert!(
         misses.is_empty(),
@@ -4166,10 +4166,9 @@ impl TryFrom<PoseTable> for BodilessPose {
     type Error = &'static str;
 
     fn try_from(table: PoseTable) -> Result<Self, Self::Error> {
-        if table.radius.is_some() {
-            Err("a creation's or a stand's pose gives no radius")
-        } else {
-            Ok(Self(table.pose()))
+        match table.radius {
+            Some(_) => Err("a creation's or a stand's pose gives no radius"),
+            None => Ok(Self(table.pose())),
         }
     }
 }

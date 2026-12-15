@@ -66,9 +66,9 @@ fn state() -> HudState {
             explored.set(at(x, y), x.wrapping_mul(3).wrapping_add(y) % 5 == 0);
         }
     }
-    explored.insert(at(31, 30));
-    explored.insert(at(32, 31));
-    explored.insert(at(63, 31));
+    for cell in [at(31, 30), at(32, 31), at(63, 31)] {
+        explored.set(cell, true);
+    }
     HudState {
         grid,
         shown: Shown {

@@ -361,11 +361,10 @@ impl PictureVector {
         names
             .into_iter()
             .map(|(name, figure)| {
-                let pieces = self
-                    .figures
-                    .get(&name)
-                    .map(|rows| rows.iter().map(PieceRow::piece).collect())
-                    .unwrap_or_default();
+                let pieces = match self.figures.get(&name) {
+                    Some(rows) => rows.iter().map(PieceRow::piece).collect(),
+                    None => Vec::new(),
+                };
                 (figure, pieces)
             })
             .collect()

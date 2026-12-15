@@ -56,10 +56,15 @@ struct RunFields {
 
 impl RunFields {
     const fn gives_unencoded_words(&self) -> bool {
-        self.directions.is_some()
-            || self.reserve_mode.is_some()
-            || self.spare_supply_word.is_some()
-            || self.unnamed_gear.is_some()
+        !matches!(
+            (
+                &self.directions,
+                &self.reserve_mode,
+                &self.spare_supply_word,
+                &self.unnamed_gear
+            ),
+            (None, None, None, None)
+        )
     }
 
     fn apply_unencoded(&self, profile: &mut PlayerProfile) {
@@ -939,7 +944,13 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
         cleared: Some(cleared_slots(before, after)),
         selection: Some([after.selection.slot_word, after.selection.check_word]),
         active: Some(active_name(state.active)),
-        run: Some(if state.run.is_some() { "ready" } else { "none" }.to_owned()),
+        run: Some(
+            match state.run {
+                Some(_) => "ready",
+                None => "none",
+            }
+            .to_owned(),
+        ),
         pending: Some(pending_name(state.pending)),
         settings: state
             .run

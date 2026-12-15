@@ -579,13 +579,14 @@ impl<'r> DoorRun<'r> {
     }
 
     fn reopened(&self, stage: &DoorStage, fresh: RoomCells) -> SavedDoorRoom {
-        if stage.restore.is_some() {
-            toml::from_str::<SavedDoorRoom>(self.checkpoint.as_deref().unwrap()).unwrap()
-        } else {
-            SavedDoorRoom {
+        match stage.restore {
+            Some(_) => {
+                toml::from_str::<SavedDoorRoom>(self.checkpoint.as_deref().unwrap()).unwrap()
+            }
+            None => SavedDoorRoom {
                 cells: fresh,
                 content: self.content.clone(),
-            }
+            },
         }
     }
 
