@@ -780,8 +780,8 @@ name = "played-flight-music-reversed"
 rule = "screens-flight/FlightIsMadeReady"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "Some(step(state, scene, music, rules, sprite_budget))"
-after = "let mut report = step(state, scene, music, rules, sprite_budget); report.music.reverse(); Some(report)"
+before = "Some(scene.step(state, music))"
+after = "let mut report = scene.step(state, music); report.music.reverse(); Some(report)"
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
@@ -798,14 +798,14 @@ name = "played-flight-vortex-first-show-held"
 rule = "screens-flight/VortexAlternates"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let report = played(flight, end, scene, rules, sprite_budget);"
+before = "let report = played(flight, end, scene);"
 after = '''let mut delayed = scene.clone();
-                if let Some(types::program::Step::Show { hold, .. }) = delayed.vortex.0.first_mut() {
+                if let Some(types::program::Step::Show { hold, .. }) = delayed.scene.vortex.0.first_mut() {
                     if let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1)) {
                         *hold = longer;
                     }
                 }
-                let report = played(flight, end, &delayed, rules, sprite_budget);'''
+                let report = played(flight, end, &delayed);'''
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
@@ -1710,9 +1710,9 @@ name = "discovery-return-skips-final-room-turn"
 rule = "screens-discovery/DiscoveryRoomTurn"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
-before = "let report = self.encounter.step(state, &mut room, request, cut)?;"
-after = """let cut = if request == Some(DiscoveryRequest::FinishDiscovery) { CutEnd::Unfinished } else { cut };
-        let report = self.encounter.step(state, &mut room, request, cut)?;"""
+before = ".step(state, &mut room, cut.request, cut.end)?;"
+after = """.step(state, &mut room, cut.request,
+            if cut.request == Some(DiscoveryRequest::FinishDiscovery) { CutEnd::Unfinished } else { cut.end })?;"""
 case = "discovery/egg-to-page-three"
 
 [[fault]]
@@ -2420,8 +2420,10 @@ case = "played any-fly-to-ceres 0 802"
 name = "sprite-budget-flight-table-shrinks"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let report = played(flight, end, scene, rules, sprite_budget);"
-after = "let report = played(flight, end, scene, rules, budget::Rules { slots: budget::TableSize::new(64).unwrap_or(sprite_budget.slots) });"
+before = "let report = played(flight, end, scene);"
+after = """let mut reduced = scene.clone();
+                reduced.sprite_budget.slots = render::budget::TableSize::new(64).unwrap_or(scene.sprite_budget.slots);
+                let report = played(flight, end, &reduced);"""
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]

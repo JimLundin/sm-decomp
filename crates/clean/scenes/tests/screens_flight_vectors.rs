@@ -19,8 +19,8 @@ use scenes::flight::state::{
     StarRush, TypedLetter, VortexLook, VortexProgram, VortexSprite,
 };
 use scenes::flight::{
-    Appearance, DrawnSprite, FlightReport, FlightView, PlaneOverflow, RandomDraws, Rules, State,
-    hands_on, step,
+    Appearance, DrawnSprite, Flight, FlightReport, FlightView, PlaneOverflow, RandomDraws, Rules,
+    State, hands_on,
 };
 use serde::Deserialize;
 use sound::{
@@ -674,7 +674,12 @@ fn run(vector: &Vector) -> Vec<String> {
             .as_ref()
             .expect("a frame's vector has a before"),
     );
-    let report = step(&mut actual, &scene, &music, rules, budget::Rules::REFERENCE);
+    let report = Flight {
+        scene,
+        rules,
+        sprite_budget: budget::Rules::REFERENCE,
+    }
+    .step(&mut actual, &music);
     assert_eq!(transform(actual.pose), report.plane, "{}", vector.id);
     let mut differences = Vec::new();
     if actual != expected {
@@ -746,11 +751,12 @@ fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
 fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     let mut differences = Vec::new();
     if let Some(wanted) = output.done
-        && wanted != report.done
+        && wanted != report.arrived()
     {
         differences.push(format!(
             "done: expected {:?}, got {}",
-            output.done, report.done
+            output.done,
+            report.arrived()
         ));
     }
     if let Some(typed) = output.typed.as_ref() {
@@ -914,6 +920,14 @@ fn check_picture(
     );
 }
 
+fn reference_flight(scene: Scene) -> Flight {
+    Flight {
+        scene,
+        rules: Rules::REFERENCE,
+        sprite_budget: budget::Rules::REFERENCE,
+    }
+}
+
 #[test]
 fn flight_display_selects_picture() {
     let mut scene = scene(None);
@@ -926,15 +940,8 @@ fn flight_display_selects_picture() {
     });
     let mut state = State::begins();
     let origin = whole([56, 24]);
-    let mut finish = |queue: &MusicReply| {
-        step(
-            &mut state,
-            &scene,
-            queue,
-            Rules::REFERENCE,
-            budget::Rules::REFERENCE,
-        )
-    };
+    let scene = reference_flight(scene);
+    let mut finish = |queue: &MusicReply| scene.step(&mut state, queue);
     let waiting = queue_status(true);
     let ready = queue_status(false);
     for _ in 0..2 {
@@ -1002,7 +1009,7 @@ fn flight_display_selects_picture() {
         PlaneOverflow::Cleared,
         ScreenRow::Blanked,
     );
-    assert!(last.done);
+    assert!(last.arrived());
     assert_eq!(last.plane, transform(PlanePose::CLEARED));
 }
 
@@ -1019,19 +1026,14 @@ fn vortex_spends_its_hold_outside_the_view() {
     scene.turn.vortex = Some(placement(&(10, 383, 65536, false)));
     let mut state = State::begins();
     state.stage = FlightStage::RushingIn;
+    let scene = reference_flight(scene);
 
     for (show, remaining, x) in [
         (first, hold, 11),
         (first, Frames::ONE, 12),
         (second, Frames::ONE, 13),
     ] {
-        let picture = step(
-            &mut state,
-            &scene,
-            &queue_status(false),
-            Rules::REFERENCE,
-            budget::Rules::REFERENCE,
-        );
+        let picture = scene.step(&mut state, &queue_status(false));
         let vortex = state.sprites.vortex.unwrap();
         assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
         assert_eq!(vortex.motion.place.x, part(x, "0000"));
@@ -1050,13 +1052,8 @@ fn station_keeps_the_imported_origin() {
     state.brightness = ScreenLight::FULL;
     state.pose.zoom = PlaneZoom::held(8160);
     let ready = queue_status(false);
-    let flying = step(
-        &mut state,
-        &scene,
-        &ready,
-        Rules::REFERENCE,
-        budget::Rules::REFERENCE,
-    );
+    let scene = reference_flight(scene);
+    let flying = scene.step(&mut state, &ready);
     check_picture(
         &flying,
         FlightView::GunshipPlane,
@@ -1064,13 +1061,7 @@ fn station_keeps_the_imported_origin() {
         PlaneOverflow::Transparent,
         ScreenRow::Shown,
     );
-    let station = step(
-        &mut state,
-        &scene,
-        &ready,
-        Rules::REFERENCE,
-        budget::Rules::REFERENCE,
-    );
+    let station = scene.step(&mut state, &ready);
     check_picture(
         &station,
         FlightView::StationTiles,

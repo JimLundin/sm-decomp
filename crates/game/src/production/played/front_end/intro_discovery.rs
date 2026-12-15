@@ -44,8 +44,10 @@ impl DiscoveryRoom {
         let mut encounter = discovery::DiscoveryState::dormant();
         let publication = art.turn(
             &mut encounter,
-            discovery::CutEnd::Unfinished,
-            Some(discovery::DiscoveryRequest::StartDiscovery),
+            discovery::Cut {
+                end: discovery::CutEnd::Unfinished,
+                request: Some(discovery::DiscoveryRequest::StartDiscovery),
+            },
             || Err(Fault::IntroRoomTurn),
         )?;
         Ok(Self {
@@ -70,8 +72,10 @@ impl DiscoveryRoom {
         let mut sounds = Vec::new();
         let publication = art.turn(
             &mut self.encounter,
-            discovery::CutEnd::Finished,
-            frame.finish,
+            discovery::Cut {
+                end: discovery::CutEnd::Finished,
+                request: frame.finish,
+            },
             || {
                 sounds =
                     advance_room(&mut self.playback, (room, owners), frame, (motion, content))?;

@@ -1,4 +1,5 @@
 use super::{DiscoveryOrder, DiscoveryState, ExpectedCut, FrameRecord, Observation, Pair, word};
+use actors::actor::Participation;
 use game::{intent::SpriteDraw, state::video::NmiBatch};
 use scenes::discovery::DiscoveryReply;
 use scenes::discovery::state::{
@@ -40,7 +41,11 @@ impl Native {
         } else {
             DiscoveryReply::Playing
         };
-        let room = RoomTurn::from(finished && word(prev, 0x1a57) != 0);
+        let room = if finished && word(prev, 0x1a57) != 0 {
+            Participation::Ran
+        } else {
+            Participation::Skipped
+        };
         fields.extend(effects(offers.into_iter(), reply, room));
         fields.push(picture(if finished { Some(native_oam(r)?) } else { None }));
         Some(ExpectedCut {
@@ -322,22 +327,10 @@ pub(crate) fn state(owner: &DiscoveryState) -> Vec<Observation> {
     ])
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RoomTurn {
-    Held,
-    Ran,
-}
-
-impl From<bool> for RoomTurn {
-    fn from(ran: bool) -> Self {
-        if ran { Self::Ran } else { Self::Held }
-    }
-}
-
 pub(crate) fn effects(
     sounds: impl Iterator<Item = (u16, u16)>,
     reply: DiscoveryReply,
-    room: RoomTurn,
+    room: Participation,
 ) -> [Observation; 3] {
     let mut offers = Vec::new();
     for (sound, allowance) in sounds {
@@ -350,7 +343,10 @@ pub(crate) fn effects(
             "page-three",
             Vec::from([u8::from(reply == DiscoveryReply::ReadyForPageThree)]),
         ),
-        field("room-turn", Vec::from([u8::from(room == RoomTurn::Ran)])),
+        field(
+            "room-turn",
+            Vec::from([u8::from(room == Participation::Ran)]),
+        ),
     ]
 }
 

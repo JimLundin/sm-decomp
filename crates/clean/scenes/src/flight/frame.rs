@@ -63,39 +63,59 @@ pub struct FlightReport {
     pub typed: Option<TypedLetter>,
     pub brightness: ScreenLight,
     pub music: Vec<MusicRequest>,
-    pub done: bool,
+    pub completion: Completion,
 }
 
-pub fn step(
-    state: &mut State,
-    scene: &Scene,
-    music: &MusicReply,
-    rules: Rules,
-    sprite_budget: budget::Rules,
-) -> FlightReport {
-    let random_draws = random_draws(state.stage);
-    advance_vortex(&mut state.sprites, &scene.vortex);
-    let StageEvents {
-        typed,
-        music: requests,
-    } = advance(state, scene, music, rules);
-    if state.stage == FlightStage::RushingIn {
-        rush(&mut state.sprites, &mut state.pose.scroll);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Completion {
+    Flying,
+    Arrived,
+}
+
+impl FlightReport {
+    #[must_use]
+    pub const fn arrived(&self) -> bool {
+        matches!(self.completion, Completion::Arrived)
     }
-    drift(&mut state.sprites);
-    let (sprites, sprite_frame) = drawn(&state.sprites, scene, sprite_budget);
-    FlightReport {
-        plane: transform(state.pose),
-        view: FlightView::for_stage(state.stage),
-        origin: scene.origin,
-        flash: state.flash,
-        sprites,
-        sprite_frame,
-        random_draws,
-        typed,
-        brightness: state.brightness,
-        music: requests,
-        done: state.stage == FlightStage::Done,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Flight {
+    pub scene: Scene,
+    pub rules: Rules,
+    pub sprite_budget: budget::Rules,
+}
+
+impl Flight {
+    pub fn step(&self, state: &mut State, music: &MusicReply) -> FlightReport {
+        let random_draws = random_draws(state.stage);
+        advance_vortex(&mut state.sprites, &self.scene.vortex);
+        let StageEvents {
+            typed,
+            music: requests,
+        } = advance(state, &self.scene, music, self.rules);
+        if state.stage == FlightStage::RushingIn {
+            rush(&mut state.sprites, &mut state.pose.scroll);
+        }
+        drift(&mut state.sprites);
+        let (sprites, sprite_frame) = drawn(&state.sprites, &self.scene, self.sprite_budget);
+        FlightReport {
+            plane: transform(state.pose),
+            view: FlightView::for_stage(state.stage),
+            origin: self.scene.origin,
+            flash: state.flash,
+            sprites,
+            sprite_frame,
+            random_draws,
+            typed,
+            brightness: state.brightness,
+            music: requests,
+            completion: if state.stage == FlightStage::Done {
+                Completion::Arrived
+            } else {
+                Completion::Flying
+            },
+        }
     }
 }
 

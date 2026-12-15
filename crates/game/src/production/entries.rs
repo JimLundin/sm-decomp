@@ -182,9 +182,12 @@ fn advance(
             ProductionContent::WeaponsContact(content),
             ProductionRules::WeaponsContact(rules),
             AdvanceInput::WeaponsContactDrawing { shot, drawing },
-        ) => ProductionOutputs::WeaponsContactDrawing(Box::new(
-            super::weapons::advance_with_drawing(state, shot, content, *rules, drawing)?,
-        )),
+        ) => {
+            let weapons = super::weapons::advance(state, shot, content, *rules)?;
+            ProductionOutputs::WeaponsContactDrawing(Box::new(super::weapons::draw_flying(
+                state, weapons, content, drawing,
+            )?))
+        }
         (
             OwnedState::Progress(state),
             ProductionContent::Progress,

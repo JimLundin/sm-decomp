@@ -142,34 +142,41 @@ impl QuietBeamWorld {
         &self,
         centre: types::Pair<u16>,
         radius: types::Pair<beam::Radius>,
-        speed: types::Pair<beam::BeamSpeed>,
-        rules: beam::Rules,
+        travel: types::Pair<u32>,
     ) -> Result<(), ProductionFault> {
         if radius.x.0 > MAX_SAFE_RADIUS || radius.y.0 > MAX_SAFE_RADIUS {
             return Err(unsupported(Unsupported::BeamSpan));
         }
-        for (position, radius, speed, blocks) in [
-            (centre.x, radius.x, speed.x, self.width),
-            (centre.y, radius.y, speed.y, self.height),
-        ] {
-            let magnitude = u32::from(speed.0.unsigned_abs())
-                .saturating_add(u32::from(rules.acceleration.0.unsigned_abs()));
-            let displacement = magnitude
-                .min(MAX_SPEED_MAGNITUDE)
-                .div_ceil(SPEED_UNITS_PER_PIXEL)
-                .saturating_add(1);
-            let margin = u32::from(radius.0).saturating_add(displacement).max(1);
+        let axes = [
+            (centre.x, radius.x, travel.x, self.width),
+            (centre.y, radius.y, travel.y, self.height),
+        ];
+        for (position, radius, travel, blocks) in axes {
+            let margin = u32::from(radius.0).saturating_add(travel).max(1);
             let position = u32::from(position);
             let end = u32::from(blocks)
                 .checked_mul(u32::from(BLOCK_PIXELS))
                 .ok_or_else(|| unsupported(Unsupported::BeamWorld))?;
-            if position.checked_sub(margin).is_none()
-                || position.checked_add(margin).is_none_or(|high| high >= end)
-            {
-                return Err(unsupported(Unsupported::BeamContinuation));
-            }
+            let low = position.checked_sub(margin);
+            let high = position.checked_add(margin).filter(|&high| high < end);
+            low.zip(high)
+                .ok_or_else(|| unsupported(Unsupported::BeamContinuation))?;
         }
         Ok(())
+    }
+}
+
+fn travel(speed: types::Pair<beam::BeamSpeed>, acceleration: beam::BeamSpeed) -> types::Pair<u32> {
+    let pixels = |axis: beam::BeamSpeed| {
+        u32::from(axis.0.unsigned_abs())
+            .saturating_add(u32::from(acceleration.0.unsigned_abs()))
+            .min(MAX_SPEED_MAGNITUDE)
+            .div_ceil(SPEED_UNITS_PER_PIXEL)
+            .saturating_add(1)
+    };
+    types::Pair {
+        x: pixels(speed.x),
+        y: pixels(speed.y),
     }
 }
 
@@ -198,12 +205,14 @@ fn largest_radius(content: &PowerContent) -> types::Pair<beam::Radius> {
 fn validate_geometry(
     state: &beam::State,
     input: &beam::UpdateInput,
-    content: &PowerContent,
-    rules: beam::Rules,
     world: &QuietBeamWorld,
+    geometry: BeamGeometry,
 ) -> Result<(), ProductionFault> {
     world.validate_room(input.room)?;
-    let largest = largest_radius(content);
+    let BeamGeometry {
+        largest,
+        acceleration,
+    } = geometry;
     for shot in state.slots.values() {
         if let Some(body) = shot.body() {
             let radius = types::Pair {
@@ -216,8 +225,7 @@ fn validate_geometry(
                     y: body.position.y.integer(),
                 },
                 radius,
-                body.speed,
-                rules,
+                travel(body.speed, acceleration),
             )?;
         }
     }
@@ -229,11 +237,19 @@ fn validate_geometry(
         world.envelope(
             centre.0,
             largest,
-            beam::inherited_motion(heading, input.inheritance),
-            rules,
+            travel(
+                beam::inherited_motion(heading, input.inheritance),
+                acceleration,
+            ),
         )?;
     }
     Ok(())
+}
+
+#[derive(Clone, Copy)]
+struct BeamGeometry {
+    largest: types::Pair<beam::Radius>,
+    acceleration: beam::BeamSpeed,
 }
 
 struct CandidateWorld<'a> {
@@ -260,16 +276,15 @@ impl beam::World for CandidateWorld<'_> {
             beam::Axis::Horizontal => (perpendicular, Some(along)),
             beam::Axis::Vertical => (Some(along), perpendicular),
         };
-        if ordinal >= contact.cell_count
-            || contact.cell_count > MAX_CONTACT_CELLS
-            || row.is_none_or(|row| row >= self.geometry.height)
-            || column.is_none_or(|column| column >= self.geometry.width)
-        {
+        if ordinal >= contact.cell_count || contact.cell_count > MAX_CONTACT_CELLS {
             self.fault
                 .get_or_insert_with(|| unsupported(Unsupported::BeamContinuation));
             return beam::ContactResponse::Passes;
         }
-        let Some((row, column)) = row.zip(column) else {
+        let coordinates = row
+            .filter(|&row| row < self.geometry.height)
+            .zip(column.filter(|&column| column < self.geometry.width));
+        let Some((row, column)) = coordinates else {
             self.fault
                 .get_or_insert_with(|| unsupported(Unsupported::BeamContinuation));
             return beam::ContactResponse::Passes;
@@ -286,31 +301,34 @@ impl beam::World for CandidateWorld<'_> {
 
 pub(super) fn advance(
     state: &mut beam::State,
-    input: &beam::UpdateInput,
+    shot: Opportunity<'_>,
     content: &PowerContent,
     rules: beam::Rules,
-    world: &QuietBeamWorld,
-    opportunities: &[DoorOpportunity],
 ) -> Result<WeaponsOutputs, ProductionFault> {
-    let events = update(state, input, content, rules, world)?;
-    let contacts = opportunities
+    let events = update(state, shot, content, rules)?;
+    let contacts = shot
+        .contacts
         .iter()
         .map(|&opportunity| contact(state, opportunity))
         .collect();
     Ok(WeaponsOutputs { events, contacts })
 }
 
-pub(super) fn update(
+fn update(
     state: &mut beam::State,
-    input: &beam::UpdateInput,
+    shot: Opportunity<'_>,
     content: &PowerContent,
     rules: beam::Rules,
-    world: &QuietBeamWorld,
 ) -> Result<Vec<beam::Event>, ProductionFault> {
+    let Opportunity { input, world, .. } = shot;
+    let geometry = BeamGeometry {
+        largest: largest_radius(content),
+        acceleration: rules.acceleration,
+    };
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;
-    validate_geometry(state, input, content, rules, world)?;
+    validate_geometry(state, input, world, geometry)?;
     let mut candidate_world = CandidateWorld {
         geometry: world,
         fault: None,
@@ -323,7 +341,7 @@ pub(super) fn update(
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;
-    validate_geometry(state, input, content, rules, world)?;
+    validate_geometry(state, input, world, geometry)?;
     Ok(events)
 }
 
@@ -332,17 +350,6 @@ pub(super) fn contact(state: &mut beam::State, opportunity: DoorOpportunity) -> 
         opportunity,
         consumed: state.contact_door(opportunity.conditions, opportunity.door),
     }
-}
-
-pub(super) fn advance_with_drawing(
-    state: &mut beam::State,
-    shot: Opportunity<'_>,
-    content: &PowerContent,
-    rules: beam::Rules,
-    drawing: FlyingDraw<'_>,
-) -> Result<ShotDrawingOutputs, ProductionFault> {
-    let weapons = advance(state, shot.input, content, rules, shot.world, shot.contacts)?;
-    draw_flying(state, weapons, content, drawing)
 }
 
 pub(super) fn draw_flying(

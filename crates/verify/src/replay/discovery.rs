@@ -198,7 +198,7 @@ fn actual_fields(
         fields.extend(observations::effects(
             sounds,
             DiscoveryReply::Playing,
-            observations::RoomTurn::Held,
+            actors::actor::Participation::Skipped,
         ));
         fields.push(observations::picture(None));
         return Ok(fields);
@@ -206,7 +206,7 @@ fn actual_fields(
     fields.extend(observations::effects(
         sounds,
         publication.reply,
-        observations::RoomTurn::from(publication.room_ran),
+        publication.room,
     ));
     let drawing = observations::draw(publication)?;
     fields.push(observations::picture(drawing));
