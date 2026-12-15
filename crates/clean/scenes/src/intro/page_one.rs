@@ -38,7 +38,7 @@ pub fn page_one_is_made_ready(
 }
 
 pub const fn page_one_loads(state: &mut IntroState, music: &MusicReply) {
-    if !music.waiting {
+    if !music.waiting.is_waiting() {
         state.stage = IntroStage::PageOneBrightens;
         state.fade = SLOW_BRIGHTENS.begins();
         place_page(state, PageScript::One);

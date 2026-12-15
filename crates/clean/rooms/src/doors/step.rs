@@ -260,7 +260,7 @@ fn music(started: bool, her: &mut Position, inputs: &Inputs, report: &mut Report
     if started {
         *her = placement::stepped_clear(*her);
         Phase::Brightening(FadeTime::START)
-    } else if inputs.music_reply.waiting {
+    } else if inputs.music_reply.waiting.is_waiting() {
         Phase::Music { started: false }
     } else {
         report

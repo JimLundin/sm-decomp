@@ -894,7 +894,7 @@ fn frame_inputs(inputs: Option<&Inputs>) -> FrameInputs {
     FrameInputs {
         pressed: given(|inputs| inputs.press),
         music: MusicReply {
-            waiting: given(|inputs| inputs.track_waits),
+            waiting: sound::MusicWaiting::from(given(|inputs| inputs.track_waits)),
             set: None,
             track: MusicHeard::Silence,
         },

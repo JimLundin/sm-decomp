@@ -158,21 +158,58 @@ impl MusicCountdown {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MusicReply {
-    pub waiting: bool,
+    pub waiting: MusicWaiting,
     pub set: Option<MusicSet>,
     pub track: MusicHeard,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MusicWaiting {
+    Ready,
+    Pending,
+}
+
+impl MusicWaiting {
+    #[must_use]
+    pub const fn is_waiting(self) -> bool {
+        matches!(self, Self::Pending)
+    }
+}
+
+impl From<bool> for MusicWaiting {
+    fn from(waiting: bool) -> Self {
+        if waiting { Self::Pending } else { Self::Ready }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MusicService {
+    Skip,
+    Run,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MusicEffectStep {
+    Skip,
+    Run,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MusicPass {
-    pub service: bool,
-    pub effect_step: bool,
+    pub service: MusicService,
+    pub effect_step: MusicEffectStep,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MusicEffects {
+    Held,
+    Unheld,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MusicPassReport {
     pub selection: Option<MusicChange>,
-    pub effects_held: bool,
+    pub effects_held: MusicEffects,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -223,7 +260,7 @@ impl MusicRequestState {
     #[must_use]
     pub fn reply(&self) -> MusicReply {
         MusicReply {
-            waiting: !(self.waiting.is_empty() && self.left_behind.is_empty()),
+            waiting: (!(self.waiting.is_empty() && self.left_behind.is_empty())).into(),
             set: self.set.clone(),
             track: self.track.clone(),
         }
@@ -256,7 +293,7 @@ impl MusicRequestState {
     }
 
     fn serve(&mut self, pass: MusicPass) -> Option<MusicChange> {
-        if pass.service {
+        if pass.service == MusicService::Run {
             self.oldest_counts_down()
         } else {
             None
@@ -303,17 +340,14 @@ impl MusicRequestState {
         self.countdown = MusicCountdown::NotStarted;
     }
 
-    const fn effect_step(&mut self, pass: MusicPass) -> bool {
-        pass.effect_step && self.effects_held()
-    }
-
-    const fn effects_held(&mut self) -> bool {
-        match self.hold.less_one() {
-            Some(left) => {
-                self.hold = left;
-                true
-            }
-            None => false,
+    const fn effect_step(&mut self, pass: MusicPass) -> MusicEffects {
+        if matches!(pass.effect_step, MusicEffectStep::Run)
+            && let Some(left) = self.hold.less_one()
+        {
+            self.hold = left;
+            MusicEffects::Held
+        } else {
+            MusicEffects::Unheld
         }
     }
 }

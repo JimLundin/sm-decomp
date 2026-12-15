@@ -654,9 +654,9 @@ fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReadin
 
 const USUAL_PASSES: u16 = 8;
 
-const fn music_reply(waiting: bool) -> MusicReply {
+fn music_reply(waiting: bool) -> MusicReply {
     MusicReply {
-        waiting,
+        waiting: sound::MusicWaiting::from(waiting),
         set: None,
         track: MusicHeard::Silence,
     }

@@ -679,7 +679,7 @@ fn music_reply(record: Option<&MusicReplyRecord>) -> MusicReply {
     let set = record.and_then(|record| record.set.as_deref());
     let track = record.and_then(|record| record.track.as_deref());
     MusicReply {
-        waiting: waiting.unwrap_or(false),
+        waiting: sound::MusicWaiting::from(waiting.unwrap_or(false)),
         set: set_named(set.unwrap_or(CURRENT_SET)),
         track: heard(track.unwrap_or(CURRENT_TRACK)),
     }

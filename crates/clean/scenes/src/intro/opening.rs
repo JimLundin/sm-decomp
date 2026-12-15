@@ -48,7 +48,7 @@ pub fn intro_begins(state: &mut IntroState, report: &mut IntroReport) {
 }
 
 pub const fn opening_loads(state: &mut IntroState, music: &MusicReply) {
-    if !music.waiting {
+    if !music.waiting.is_waiting() {
         state.stage = IntroStage::OpeningBrightens;
         state.fade = SLOW_BRIGHTENS.begins();
     }
@@ -77,7 +77,7 @@ pub fn first_tune(state: &mut IntroState, report: &mut IntroReport) {
 }
 
 pub const fn second_tune_loads(state: &mut IntroState, music: &MusicReply) {
-    if !music.waiting {
+    if !music.waiting.is_waiting() {
         state.stage = IntroStage::SecondTune;
         state.wait = StageWait::SECOND_TUNE;
     }
