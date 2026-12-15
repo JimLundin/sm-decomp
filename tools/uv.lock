@@ -73,7 +73,7 @@ wheels = [
 [[package]]
 name = "checks"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=00c99195631463bbc4daf20ffb1bb012a4b11949#00c99195631463bbc4daf20ffb1bb012a4b11949" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=ce5a6127493f33a2f47a68f2d0a0d4a90bef09c2#ce5a6127493f33a2f47a68f2d0a0d4a90bef09c2" }
 dependencies = [
     { name = "defusedxml" },
     { name = "librarian" },
@@ -282,7 +282,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=097f8bb7e2b1abc9c5f7100bb9623e4a47316f43#097f8bb7e2b1abc9c5f7100bb9623e4a47316f43" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=7854e9cbea30fab8eb454f76fc4db4a61a3640f0#7854e9cbea30fab8eb454f76fc4db4a61a3640f0" }
 dependencies = [
     { name = "packaging" },
     { name = "pydantic" },
@@ -679,13 +679,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "checks", git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=00c99195631463bbc4daf20ffb1bb012a4b11949" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=097f8bb7e2b1abc9c5f7100bb9623e4a47316f43" },
+    { name = "checks", git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=ce5a6127493f33a2f47a68f2d0a0d4a90bef09c2" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=7854e9cbea30fab8eb454f76fc4db4a61a3640f0" },
     { name = "markdown-it-py", specifier = "==4.3.0" },
     { name = "msgspec", specifier = "==0.23.0" },
     { name = "pydantic" },
-    { name = "standards-python", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=00c99195631463bbc4daf20ffb1bb012a4b11949" },
-    { name = "standards-rust", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=00c99195631463bbc4daf20ffb1bb012a4b11949" },
+    { name = "standards-python", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=ce5a6127493f33a2f47a68f2d0a0d4a90bef09c2" },
+    { name = "standards-rust", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=ce5a6127493f33a2f47a68f2d0a0d4a90bef09c2" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
     { name = "tomli-w" },
     { name = "tree-sitter", specifier = "==0.27.0" },
@@ -716,7 +716,7 @@ wheels = [
 [[package]]
 name = "standards-python"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=00c99195631463bbc4daf20ffb1bb012a4b11949#00c99195631463bbc4daf20ffb1bb012a4b11949" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=ce5a6127493f33a2f47a68f2d0a0d4a90bef09c2#ce5a6127493f33a2f47a68f2d0a0d4a90bef09c2" }
 dependencies = [
     { name = "checks" },
     { name = "librarian" },
@@ -728,7 +728,7 @@ dependencies = [
 [[package]]
 name = "standards-rust"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=00c99195631463bbc4daf20ffb1bb012a4b11949#00c99195631463bbc4daf20ffb1bb012a4b11949" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=ce5a6127493f33a2f47a68f2d0a0d4a90bef09c2#ce5a6127493f33a2f47a68f2d0a0d4a90bef09c2" }
 dependencies = [
     { name = "checks" },
     { name = "librarian" },
