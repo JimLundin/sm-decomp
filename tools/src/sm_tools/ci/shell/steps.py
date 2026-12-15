@@ -5,14 +5,13 @@ from pathlib import Path
 from queue import SimpleQueue
 from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
-from typing import Annotated, final
+from typing import Annotated, NotRequired, TypedDict
 from zipfile import ZipFile
 lazy from collections.abc import Mapping, Sequence
 
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
-from std.record import record
 from std.result import Ok
 
 from sm_tools.ci.core.replay_data import PINS
@@ -49,32 +48,32 @@ from sm_tools.shell.worktree_lock import build_lock
 lazy from sm_tools.ci.core.replay_data import Pins
 
 
-@final
-@record
-class CacheRecord:
+class CacheRecord(TypedDict, closed=True):
     id: int
     key: str
     created_at: Annotated[str, Field(alias="createdAt")]
 
 
-@final
-@record
-class RunRecord:
-    head_branch: str | None = None
+class RunRecord(TypedDict, closed=True):
+    head_branch: NotRequired[str | None]
 
 
-@final
-@record
-class ArtifactRecord:
+class ArtifactRecord(TypedDict, closed=True):
     id: int
-    expired: bool = False
-    workflow_run: RunRecord = RunRecord()
+    expired: NotRequired[bool]
+    workflow_run: NotRequired[RunRecord]
 
 
-@final
-@record
-class ArtifactListing:
-    artifacts: Sequence[ArtifactRecord] = ()
+class ArtifactListing(TypedDict, closed=True):
+    artifacts: NotRequired[Sequence[ArtifactRecord]]
+
+
+class UnitRecord(TypedDict, closed=True):
+    record: str
+    status: str
+    language: NotRequired[str]
+    check: NotRequired[str]
+    errors: NotRequired[Sequence[str] | None]
 
 
 def variable(name: str) -> str:
@@ -91,9 +90,15 @@ def appended(name: str, text: str) -> None:
 
 
 def unit_of(line: str) -> Unit | None:
-    match decoded_json(line, schema=Unit):
+    match decoded_json(line, UnitRecord):
         case Ok(unit):
-            return unit
+            return Unit(
+                record=unit.get("record"),
+                status=unit.get("status"),
+                language=unit.get("language", ""),
+                check=unit.get("check", ""),
+                errors=unit.get("errors"),
+            )
         case _:
             return None
 
@@ -101,7 +106,7 @@ def unit_of(line: str) -> Unit | None:
 def check_environment(
     *, token_timeout: float = GH_SECONDS
 ) -> FrozenOrderedDict[str, str]:
-    environment = FrozenOrderedDict(os.environ)
+    environment = FrozenOrderedDict.of(os.environ)
     if any(environment.get(name) for name in ("GH_TOKEN", "GITHUB_TOKEN")):
         return environment
     try:
@@ -109,7 +114,7 @@ def check_environment(
     except OSError, TimeoutExpired, UnicodeError:
         return environment
     if found.returncode == 0 and (token := found.stdout.strip()):
-        return FrozenOrderedDict({**environment, "GH_TOKEN": token})
+        return FrozenOrderedDict.of({**environment, "GH_TOKEN": token})
     return environment
 
 
@@ -277,7 +282,7 @@ def nightly_checks(standards: str, base: str, *, destination: Path) -> int:
     status = supplied(
         lambda leased: streamed(
             *NIGHTLY_TESTS,
-            env=FrozenOrderedDict({
+            env=FrozenOrderedDict.of({
                 **proof_environment(destination, environment=leased),
                 "PROPTEST_CASES": "1024",
             }),
@@ -358,6 +363,10 @@ def api(path: str, *arguments: str) -> bytes:
     return response.stdout
 
 
+def branch(run: RunRecord | None) -> str | None:
+    return run.get("head_branch") if run is not None else None
+
+
 def artifacts(listing: bytes) -> FrozenList[Artifact]:
     found = json_bytes(listing, ArtifactListing)
     entries = decoded(
@@ -365,11 +374,11 @@ def artifacts(listing: bytes) -> FrozenList[Artifact]:
     )
     return FrozenList(
         Artifact(
-            id=found.id,
-            expired=found.expired,
-            branch=found.workflow_run.head_branch,
+            id=found.get("id"),
+            expired=found.get("expired", False),
+            branch=branch(found.get("workflow_run")),
         )
-        for found in entries.artifacts
+        for found in entries.get("artifacts", ())
     )
 
 
@@ -397,7 +406,11 @@ def caches(listing: bytes) -> FrozenList[Cache]:
     listed = json_bytes(listing, Sequence[CacheRecord])
     entries = decoded(listed, "ci-steps: the cache listing", refusal=SystemExit)
     return FrozenList(
-        Cache(id=found.id, key=found.key, created_at=found.created_at)
+        Cache(
+            id=found.get("id"),
+            key=found.get("key"),
+            created_at=found.get("created_at"),
+        )
         for found in entries
     )
 

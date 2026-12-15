@@ -57,7 +57,7 @@ def execute(
     selection = Selection(
         revision=head.stdout.strip(),
         name=name,
-        inputs=FrozenOrderedDict(inputs)
+        inputs=FrozenOrderedDict.of(inputs)
         if inputs is not None
         else installed_inputs(root, environment=environment),
         jobs=FrozenList(jobs),

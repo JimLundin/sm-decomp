@@ -2,7 +2,7 @@ import hashlib
 import sys
 from argparse import ArgumentParser
 from pathlib import Path
-from typing import Annotated, Literal, final
+from typing import Annotated, Literal, NotRequired, TypedDict, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from pydantic import Field
@@ -47,9 +47,7 @@ class SnapshotRow:
     noncomment_lines: int
 
 
-@final
-@record
-class RequirementRow:
+class RequirementRow(TypedDict, closed=True):
     source_path: str
     identity: str
     source_sha256: Sha256
@@ -57,17 +55,13 @@ class RequirementRow:
     meaning: str
 
 
-@final
-@record
-class PriorDocument:
+class PriorDocument(TypedDict, extra_items=TomlValue):
     source: str
     snapshot: Sequence[SnapshotRow]
-    requirement: Sequence[RequirementRow] = ()
+    requirement: NotRequired[Sequence[RequirementRow]]
 
 
-@final
-@record
-class ClaimRow:
+class ClaimRow(TypedDict, extra_items=TomlValue):
     source_path: str
     identity: str
     source_sha256: Sha256
@@ -76,30 +70,26 @@ class ClaimRow:
     reason: str
     witness_case_ids: Sequence[str]
     lost_observations: Sequence[str]
-    test_ids: Sequence[str] = ()
+    test_ids: NotRequired[Sequence[str]]
 
 
-@final
-@record
-class CheckRow:
+class CheckRow(TypedDict, extra_items=TomlValue):
     id: str
     status: str
     receipt_sha256: Sha256
 
 
-@final
-@record
-class TransitionDocument:
+class TransitionDocument(TypedDict, extra_items=TomlValue):
     format: Annotated[int, Field(ge=1, le=1)]
     source: str
     status: Literal["reviewed"]
     review_sha256: Sha256
     claim: Sequence[ClaimRow]
-    development_check: Sequence[CheckRow] = ()
+    development_check: NotRequired[Sequence[CheckRow]]
 
 
 def document[T](path: str, source: str, *, schema: type[T]) -> T:
-    return decoded(decoded_toml(source, schema=schema), path)
+    return decoded(decoded_toml(source, schema), path)
 
 
 def snapshot_entries(
@@ -110,7 +100,7 @@ def snapshot_entries(
         if isinstance(value, Mapping):
             yield from snapshot_entries(value, f"{identity}.")
             continue
-        count = decoded(validated(value, schema=int), identity)
+        count = decoded(validated(value, int), identity)
         yield identity, FrozenList((count,))
 
 
@@ -119,9 +109,7 @@ def toml_entries(path: str, source: str) -> FrozenList[Entry]:
     try:
         listed = values.get("row")
         if listed is not None:
-            rows = decoded(
-                validated(listed, schema=list[dict[str, TomlValue]]), "row"
-            )
+            rows = decoded(validated(listed, list[dict[str, TomlValue]]), "row")
             return FrozenList(
                 entry
                 for row in rows
@@ -131,11 +119,11 @@ def toml_entries(path: str, source: str) -> FrozenList[Entry]:
                         for key, value in row.items()
                         if key != "row"
                     ),
-                    f"{decoded(validated(row.get('row'), schema=str), 'row')}/",
+                    f"{decoded(validated(row.get('row'), str), 'row')}/",
                 )
             )
         tables = decoded(
-            validated(values, schema=dict[str, dict[str, TomlValue]]), "table"
+            validated(values, dict[str, dict[str, TomlValue]]), "table"
         )
         return FrozenList(
             entry
@@ -208,20 +196,20 @@ def snapshot(row: SnapshotRow) -> Snapshot:
 
 def historical_claim(row: RequirementRow | ClaimRow) -> HistoricalClaim:
     return HistoricalClaim(
-        key=(row.source_path, row.identity),
-        digest=row.source_sha256,
-        counts=FrozenList(row.before_values),
+        key=(row.get("source_path"), row.get("identity")),
+        digest=row.get("source_sha256"),
+        counts=FrozenList(row.get("before_values")),
     )
 
 
 def prior_claims(path: str, source: str) -> PriorClaims:
     values = document(path, source, schema=PriorDocument)
     return PriorClaims(
-        source=values.source,
-        snapshots=FrozenList(snapshot(row) for row in values.snapshot),
+        source=values.get("source"),
+        snapshots=FrozenList(snapshot(row) for row in values.get("snapshot")),
         requirements=FrozenList(
-            Requirement(claim=historical_claim(row), meaning=row.meaning)
-            for row in values.requirement
+            Requirement(claim=historical_claim(row), meaning=row.get("meaning"))
+            for row in values.get("requirement", ())
         ),
     )
 
@@ -229,21 +217,21 @@ def prior_claims(path: str, source: str) -> PriorClaims:
 def transition_ledger(path: str, source: str) -> Transition:
     values = document(path, source, schema=TransitionDocument)
     return Transition(
-        source=values.source,
+        source=values.get("source"),
         claims=FrozenList(
             Disposition(
                 claim=historical_claim(row),
-                kind=row.disposition,
-                reason=row.reason,
-                witnesses=FrozenList(row.witness_case_ids),
-                losses=FrozenList(row.lost_observations),
-                checks=FrozenList(row.test_ids),
+                kind=row.get("disposition"),
+                reason=row.get("reason"),
+                witnesses=FrozenList(row.get("witness_case_ids")),
+                losses=FrozenList(row.get("lost_observations")),
+                checks=FrozenList(row.get("test_ids", ())),
             )
-            for row in values.claim
+            for row in values.get("claim")
         ),
         checks=FrozenList(
-            DevelopmentCheck(id=row.id, status=row.status)
-            for row in values.development_check
+            DevelopmentCheck(id=row.get("id"), status=row.get("status"))
+            for row in values.get("development_check", ())
         ),
     )
 

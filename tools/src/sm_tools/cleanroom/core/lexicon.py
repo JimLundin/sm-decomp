@@ -122,7 +122,7 @@ class Plain:
         )
 
     def contents(self, salt: str) -> tuple[FrozenOrderedDict[str, str], str]:
-        files = FrozenOrderedDict({
+        files = FrozenOrderedDict.of({
             "addresses": "".join(
                 f"{value:016x}\n"
                 for value in sorted(

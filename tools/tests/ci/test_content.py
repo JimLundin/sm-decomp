@@ -83,7 +83,7 @@ def test_content_fails_when_the_installed_rom_is_missing(
     install = tmp_path / "install"
     install.mkdir()
     _ = (install / INSTALLED).write_text(stamp(PINS), encoding="utf-8")
-    variables = FrozenOrderedDict({
+    variables = FrozenOrderedDict.of({
         "SM_CACHE": str(install / "cache"),
         "SM_ROM": str(install / "sm.smc"),
     })
@@ -95,6 +95,6 @@ def test_content_fails_when_the_installed_rom_is_missing(
     done = run(
         *command,
         cwd=str(tmp_path),
-        env=FrozenOrderedDict({**environ, **variables}),
+        env=FrozenOrderedDict.of({**environ, **variables}),
     )
     assert done.returncode == 3

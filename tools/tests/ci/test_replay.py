@@ -167,7 +167,7 @@ def installed_fakes(root: Path, *, reviewed: bool = True) -> Path:
     )
     scenarios = root / "scenarios/replay"
     scenarios.mkdir(parents=True)
-    files = FrozenOrderedDict({
+    files = FrozenOrderedDict.of({
         "prior-claims.toml": PRIOR,
         "transition.toml": LEDGER
         if reviewed
@@ -206,7 +206,7 @@ def replay(
         *(("SM_REPLAY_BIN",) if actual_build else ()),
         *(("SM_CACHE",) if not cached else ()),
     )
-    environment = FrozenOrderedDict({
+    environment = FrozenOrderedDict.of({
         **FrozenOrderedDict(
             (name, value)
             for name, value in environ.items()
@@ -216,10 +216,10 @@ def replay(
         **(
             FrozenOrderedDict()
             if actual_build
-            else FrozenOrderedDict({"SM_REPLAY_BIN": str(root / "replay")})
+            else FrozenOrderedDict.of({"SM_REPLAY_BIN": str(root / "replay")})
         ),
         **(
-            FrozenOrderedDict({"SM_CACHE": str(root / "recorded-cache")})
+            FrozenOrderedDict.of({"SM_CACHE": str(root / "recorded-cache")})
             if cached
             else FrozenOrderedDict()
         ),
@@ -265,7 +265,7 @@ def test_propagates_the_check_status(tmp_path: Path) -> None:
             tmp_path,
             "case",
             CASE,
-            overrides=FrozenOrderedDict({"REPLAY_STATUS": "19"}),
+            overrides=FrozenOrderedDict.of({"REPLAY_STATUS": "19"}),
         ).returncode
         == 19
     )
@@ -338,7 +338,7 @@ def test_a_failed_shard_fails_before_merging(
         tmp_path,
         "baseline",
         str(receipt),
-        overrides=FrozenOrderedDict({"FAILING_SHARD": "1/3"}),
+        overrides=FrozenOrderedDict.of({"FAILING_SHARD": "1/3"}),
     )
     assert done.returncode != 0
     lines = done.stdout.splitlines()
@@ -358,7 +358,7 @@ def test_a_failed_witness_fails_with_its_log(
         tmp_path,
         "baseline",
         str(receipt),
-        overrides=FrozenOrderedDict({"WITNESS_STATUS": "101"}),
+        overrides=FrozenOrderedDict.of({"WITNESS_STATUS": "101"}),
     )
     assert done.returncode != 0
     lines = done.stdout.splitlines()
@@ -397,7 +397,7 @@ def test_three_shards_run_unless_chosen_and_never_more_than_the_cases(
     chosen: str, cases: int, expected: int
 ) -> None:
     assert (
-        shards(FrozenOrderedDict({"SM_REPLAY_SHARDS": chosen}), cases=cases)
+        shards(FrozenOrderedDict.of({"SM_REPLAY_SHARDS": chosen}), cases=cases)
         == expected
     )
 
@@ -414,7 +414,7 @@ def test_every_shard_is_checked_and_merged_in_order(
         tmp_path,
         "baseline",
         str(receipt),
-        overrides=FrozenOrderedDict({"SM_REPLAY_SHARDS": chosen}),
+        overrides=FrozenOrderedDict.of({"SM_REPLAY_SHARDS": chosen}),
     )
     assert done.returncode == 0, done.stderr
     assert receipt.read_text() == "".join(
@@ -430,7 +430,7 @@ def test_a_failed_listing_starts_nothing(tmp_path: Path) -> None:
             tmp_path,
             "baseline",
             str(receipt),
-            overrides=FrozenOrderedDict({"LIST_STATUS": "29"}),
+            overrides=FrozenOrderedDict.of({"LIST_STATUS": "29"}),
         ).returncode
         == 29
     )
@@ -457,7 +457,7 @@ def test_runner_retains_a_failing_cases_observed_receipt(
             CASE,
             "--write",
             str(observed),
-            overrides=FrozenOrderedDict({"REPLAY_STATUS": "19"}),
+            overrides=FrozenOrderedDict.of({"REPLAY_STATUS": "19"}),
         ).returncode
         == 19
     )

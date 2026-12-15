@@ -2,7 +2,7 @@ import sys
 from functools import reduce
 from pathlib import Path
 from subprocess import PIPE, STDOUT, Popen
-from typing import final
+from typing import NotRequired, TypedDict, final
 lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
@@ -11,56 +11,47 @@ from std.record import record
 from std.result import Ok
 
 
-@final
-@record
-class Finding:
+class Finding(TypedDict, closed=True):
     rule: str
     message: str
-    path: str | None = None
-    line: int | None = None
-
-    def text(self) -> str:
-        location = (
-            f"{self.path}:{self.line}" if self.path and self.line else self.path
-        )
-        prefix = f"{location}: " if location else ""
-        return f"{prefix}[{self.rule}] {self.message}"
+    path: NotRequired[str | None]
+    line: NotRequired[int | None]
 
 
-@final
-@record
-class Reason:
+def finding_text(found: Finding) -> str:
+    path, line = found.get("path"), found.get("line")
+    location = f"{path}:{line}" if path and line else path
+    prefix = f"{location}: " if location else ""
+    return f"{prefix}[{found.get('rule')}] {found.get('message')}"
+
+
+class Reason(TypedDict, closed=True):
     text: str
-    fix: str | None = None
+    fix: NotRequired[str | None]
 
 
-@final
-@record
-class Log:
+class Log(TypedDict, closed=True):
     log: str
 
 
-@final
-@record
-class Record:
+class Record(TypedDict, closed=True):
     record: str
-    language: str = ""
-    check: str = ""
-    status: str = ""
-    logged: Log | None = None
-    reason: Reason | None = None
-    findings: Sequence[Finding] = ()
-    errors: Sequence[str] = ()
+    language: NotRequired[str]
+    check: NotRequired[str]
+    status: NotRequired[str]
+    logged: NotRequired[Log | None]
+    reason: NotRequired[Reason | None]
+    findings: NotRequired[Sequence[Finding]]
+    errors: NotRequired[Sequence[str]]
 
 
 def diagnostics(found: Record) -> Iterator[str]:
-    yield from found.errors
-    if found.reason is not None:
-        yield found.reason.text
-        if found.reason.fix:
-            yield f"fix: {found.reason.fix}"
-    for finding in found.findings:
-        yield finding.text()
+    yield from found.get("errors", ())
+    if (reason := found.get("reason")) is not None:
+        yield reason.get("text")
+        if fix := reason.get("fix"):
+            yield f"fix: {fix}"
+    yield from map(finding_text, found.get("findings", ()))
 
 
 @final
@@ -74,7 +65,7 @@ class Check:
 def record_of(line: str) -> Record | None:
     if not line.startswith("{"):
         return None
-    match decoded_json(line, schema=Record):
+    match decoded_json(line, Record):
         case Ok(found):
             return found
         case _:
@@ -97,19 +88,25 @@ class Report:
         )
 
     def measured(self, found: Record) -> Report:
-        if found.record != "check":
+        if found.get("record") != "check":
             return self
         key = Check(
-            language=found.language, name=found.check, outcome=found.status
+            language=found.get("language", ""),
+            name=found.get("check", ""),
+            outcome=found.get("status", ""),
         )
         count = self.totals.get(key, 0)
         reported = Report(
             seen=self.seen,
             totals=self.totals | FrozenOrderedDict(((key, count + 1),)),
         )
-        if count == 0 and found.status == "failed" and found.logged is not None:
+        if (
+            count == 0
+            and key.outcome == "failed"
+            and (logged := found.get("logged"))
+        ):
             return reported.emit(
-                f"{found.language} {found.check}: log at {found.logged.log}"
+                f"{key.language} {key.name}: log at {logged.get('log')}"
             )
         return reported
 

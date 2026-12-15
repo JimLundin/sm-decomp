@@ -130,7 +130,7 @@ def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -
             "AB120",
         )
     )
-    assert hits == FrozenOrderedDict({
+    assert hits == FrozenOrderedDict.of({
         "0xAB12": ((1, Class.ADDRESS_KNOWN),),
         "0xab12": ((1, Class.ADDRESS_KNOWN),),
         "AB12": ((1, Class.ADDRESS_KNOWN),),

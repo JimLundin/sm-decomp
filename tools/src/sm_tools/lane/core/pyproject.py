@@ -1,33 +1,23 @@
-from typing import final
+from typing import TypedDict
 
-from std.record import record
+from std.schema import TomlValue
 
 
-@final
-@record
-class DependencyPin:
+class DependencyPin(TypedDict, extra_items=TomlValue):
     rev: str
 
 
-@final
-@record
-class UvSources:
+class UvSources(TypedDict, extra_items=TomlValue):
     checks: DependencyPin
 
 
-@final
-@record
-class UvConfig:
+class UvConfig(TypedDict, extra_items=TomlValue):
     sources: UvSources
 
 
-@final
-@record
-class ToolConfig:
+class ToolConfig(TypedDict, extra_items=TomlValue):
     uv: UvConfig
 
 
-@final
-@record
-class Pyproject:
+class Pyproject(TypedDict, extra_items=TomlValue):
     tool: ToolConfig

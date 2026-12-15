@@ -231,13 +231,13 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
     both = Policy(
         denied=policy.denied,
         approved=policy.approved,
-        model_crates=FrozenOrderedDict({"demo": "demo", "other": "demo"}),
+        model_crates=FrozenOrderedDict.of({"demo": "demo", "other": "demo"}),
     )
     assert not tags(demo, both)
     other = Policy(
         denied=policy.denied,
         approved=policy.approved,
-        model_crates=FrozenOrderedDict({"other": "demo"}),
+        model_crates=FrozenOrderedDict.of({"other": "demo"}),
     )
     assert refused(tags(demo, other), "vector-read")
 

@@ -92,7 +92,7 @@ DOCUMENT_HEADING: Final = "# Replay progress and runner receipts\n\n"
 
 def rendered(markdown: str) -> str:
     renderer = MarkdownIt(
-        "commonmark", FrozenOrderedDict({"html": False})
+        "commonmark", FrozenOrderedDict.of({"html": False})
     ).enable("table")
     html = renderer.renderer
     if not isinstance(html, RendererHTML):

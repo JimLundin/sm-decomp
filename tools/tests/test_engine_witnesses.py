@@ -138,7 +138,9 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     detail = receipt.with_name("receipt.toml.details") / f"{digest}.toml"
     contents = detail.read_text(encoding="utf-8")
     assert (
-        FrozenList(row.outcome for row in witness_detail(detail).witness)
+        FrozenList(
+            row.get("outcome") for row in witness_detail(detail).get("witness")
+        )
         == case.outcomes
     )
     commands = (tmp_path / "libtest-commands.log").read_text(encoding="utf-8")
@@ -161,7 +163,7 @@ def witness_run(tmp_path: Path, *, case: Case) -> Path:
         tmp_path / "cargo-bin",
         stdout=artifact("verify#1", "verify", binary, kind="lib"),
     )
-    environment = FrozenOrderedDict({
+    environment = FrozenOrderedDict.of({
         "CARGO": str(cargo),
         "SM_WITNESS_TEST": "selected",
     })

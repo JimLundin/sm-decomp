@@ -12,6 +12,18 @@ wheels = [
 ]
 
 [[package]]
+name = "anyio"
+version = "4.16.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "idna" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a1/98/7e457a3b014976887a050561955c0b76e1e7e2d6e27b78ecef2ef80518f2/anyio-4.16.0.tar.gz", hash = "sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb", size = 310971, upload-time = "2026-11-01T11:20:07.282Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl", hash = "sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026", size = 134521, upload-time = "2026-11-01T11:20:05.59Z" },
+]
+
+[[package]]
 name = "basedpyright"
 version = "1.40.2"
 source = { registry = "https://pypi.org/simple" }
@@ -61,7 +73,7 @@ wheels = [
 [[package]]
 name = "checks"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=1d3319f614501cc40494f5fc450f485614172c09#1d3319f614501cc40494f5fc450f485614172c09" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=d574526854b8a71d7238d617d8463d8ed65a79ea#d574526854b8a71d7238d617d8463d8ed65a79ea" }
 dependencies = [
     { name = "defusedxml" },
     { name = "librarian" },
@@ -215,6 +227,15 @@ wheels = [
 ]
 
 [[package]]
+name = "idna"
+version = "3.22"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f4/93/83426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02/idna-3.22.tar.gz", hash = "sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed", size = 227462, upload-time = "2026-12-10T23:00:32.737Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl", hash = "sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4", size = 70668, upload-time = "2026-12-10T23:00:31.536Z" },
+]
+
+[[package]]
 name = "import-linter"
 version = "2.17"
 source = { registry = "https://pypi.org/simple" }
@@ -261,11 +282,12 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=7368daaf633ff6d947f31aa2eac42cfbbcf6568d#7368daaf633ff6d947f31aa2eac42cfbbcf6568d" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=f58dac31d806bbbd8b0ada84f99bf7011c4c22e2#f58dac31d806bbbd8b0ada84f99bf7011c4c22e2" }
 dependencies = [
+    { name = "packaging" },
     { name = "pydantic" },
     { name = "pygit2" },
-    { name = "std" },
+    { name = "std", extra = ["shell"] },
     { name = "tree-sitter" },
     { name = "tree-sitter-python" },
     { name = "tree-sitter-rust" },
@@ -657,14 +679,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "checks", git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=1d3319f614501cc40494f5fc450f485614172c09" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=7368daaf633ff6d947f31aa2eac42cfbbcf6568d" },
+    { name = "checks", git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=d574526854b8a71d7238d617d8463d8ed65a79ea" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=f58dac31d806bbbd8b0ada84f99bf7011c4c22e2" },
     { name = "markdown-it-py", specifier = "==4.3.0" },
     { name = "msgspec", specifier = "==0.23.0" },
     { name = "pydantic" },
-    { name = "standards-python", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=1d3319f614501cc40494f5fc450f485614172c09" },
-    { name = "standards-rust", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=1d3319f614501cc40494f5fc450f485614172c09" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
+    { name = "standards-python", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=d574526854b8a71d7238d617d8463d8ed65a79ea" },
+    { name = "standards-rust", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=d574526854b8a71d7238d617d8463d8ed65a79ea" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
     { name = "tomli-w" },
     { name = "tree-sitter", specifier = "==0.27.0" },
     { name = "tree-sitter-rust", specifier = "==0.24.2" },
@@ -694,7 +716,7 @@ wheels = [
 [[package]]
 name = "standards-python"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=1d3319f614501cc40494f5fc450f485614172c09#1d3319f614501cc40494f5fc450f485614172c09" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=d574526854b8a71d7238d617d8463d8ed65a79ea#d574526854b8a71d7238d617d8463d8ed65a79ea" }
 dependencies = [
     { name = "checks" },
     { name = "librarian" },
@@ -706,7 +728,7 @@ dependencies = [
 [[package]]
 name = "standards-rust"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=1d3319f614501cc40494f5fc450f485614172c09#1d3319f614501cc40494f5fc450f485614172c09" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=d574526854b8a71d7238d617d8463d8ed65a79ea#d574526854b8a71d7238d617d8463d8ed65a79ea" }
 dependencies = [
     { name = "checks" },
     { name = "librarian" },
@@ -719,9 +741,15 @@ dependencies = [
 [[package]]
 name = "std"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b#410d883b4f7fe77433eeec6f9f904348d48d275b" }
+source = { git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599#ed032cab787fa2300e2b072044a1f4db820f9599" }
 dependencies = [
+    { name = "anyio" },
+]
+
+[package.optional-dependencies]
+shell = [
     { name = "pydantic" },
+    { name = "tomli-w" },
 ]
 
 [[package]]

@@ -20,15 +20,18 @@ from sm_tools.ci.core.steps import (
     stale_caches,
 )
 from sm_tools.ci.shell.replay_data import FILE_DIGESTS, file_digests, sha256
-from sm_tools.ci.shell.steps import artifacts, caches, unit_of
+from sm_tools.ci.shell.steps import artifacts, caches, pinned_tool, unit_of
 from sm_tools.shell.process import timed
 
 
 def line(check: str, status: str, *, language: str = "python") -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "record": "check",
             "check": check,
+            "kind": "check",
+            "reason": None,
+            "logged": None,
             "language": language,
             "scope": ".",
             "key": None,
@@ -41,7 +44,13 @@ def line(check: str, status: str, *, language: str = "python") -> str:
 
 def terminal(status: str) -> str:
     return dumps(
-        FrozenOrderedDict({"record": "run", "status": status, "errors": ()}),
+        FrozenOrderedDict.of({
+            "record": "run",
+            "status": status,
+            "errors": (),
+            "logs": "/fixture",
+            "indexing": FrozenOrderedDict.of({"refreshes": 1, "seconds": 0.25}),
+        }),
         default=dict,
     )
 
@@ -96,7 +105,7 @@ from sm_tools.ci.shell import steps
 raise SystemExit({instruction})
 """,
         cwd=str(root),
-        env=FrozenOrderedDict({**environ, **variables}),
+        env=FrozenOrderedDict.of({**environ, **variables}),
     )
 
 
@@ -121,7 +130,7 @@ touch '{invoked}'
     done = command(
         tmp_path,
         "steps.verify()",
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "GITHUB_OUTPUT": str(report),
             "STANDARDS": "/s",
             "GH_TOKEN": "fixture",
@@ -154,7 +163,7 @@ def test_commands_use_the_current_standards_cli() -> None:
 def required_environment(
     root: Path, install: Path
 ) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "PATH": pathsep.join((str(root), environ.get("PATH", ""))),
         "SM_REPLAY_DATA": str(install),
         "SM_REPLAY_BIN": "stale-binary",
@@ -194,7 +203,7 @@ assert "GITHUB_TOKEN" not in environment
         "-c",
         probe,
         timeout=5,
-        env=FrozenOrderedDict({
+        env=FrozenOrderedDict.of({
             "PATH": pathsep.join((str(tmp_path), environ.get("PATH", "")))
         }),
     )
@@ -273,7 +282,12 @@ def test_required_checks_stop_before_running_with_missing_inputs(
 def cache(
     number: int, key: str, created: str
 ) -> FrozenOrderedDict[str, object]:
-    return FrozenOrderedDict({"id": number, "key": key, "createdAt": created})
+    return FrozenOrderedDict.of({
+        "id": number,
+        "key": key,
+        "createdAt": created,
+        "sizeInBytes": 4,
+    })
 
 
 def listed(*entries: FrozenOrderedDict[str, object]) -> bytes:
@@ -301,16 +315,17 @@ def test_no_caches_are_stale_without_the_saved_key() -> None:
 def artifact(
     number: int, branch: str | None, *, expired: bool = False
 ) -> FrozenOrderedDict[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "id": number,
         "expired": expired,
-        "workflow_run": FrozenOrderedDict({"head_branch": branch}),
+        "name": "runner-receipts",
+        "workflow_run": FrozenOrderedDict.of({"head_branch": branch, "id": 42}),
     })
 
 
 def test_latest_receipts_is_mains_first_unexpired_artifact() -> None:
     listing = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "total_count": 3,
             "artifacts": FrozenList((
                 artifact(5, "feature"),
@@ -331,3 +346,24 @@ def test_malformed_github_listing_exits_cleanly(
 ) -> None:
     with pytest.raises(SystemExit):
         _ = decode(b"null")
+
+
+def test_tool_pin_lookup_ignores_other_pins(tmp_path: Path) -> None:
+    pins = tmp_path / "tools.env"
+    _ = pins.write_text("UV=0.11.0\nNEXTEST=0.9.120\n", encoding="utf-8")
+    assert pinned_tool(str(tmp_path), "NEXTEST") == "0.9.120"
+    assert pinned_tool(str(tmp_path), "JSCPD") is None
+    _ = pins.write_bytes(b"\xff")
+    assert pinned_tool(str(tmp_path), "NEXTEST") is None
+
+
+def test_gh_artifact_refuses_an_invalid_branch() -> None:
+    with pytest.raises(SystemExit):
+        _ = artifacts(
+            b'{"artifacts":[{"id":3,"workflow_run":{"head_branch":17}}]}'
+        )
+
+
+def test_gh_cache_refuses_an_invalid_id() -> None:
+    with pytest.raises(SystemExit):
+        _ = caches(b'[{"id":"4","key":"new","createdAt":"2026-12-06"}]')

@@ -114,9 +114,7 @@ class VectorDocument(TypedDict, extra_items=TomlValue):
 
 
 def converted[T](value: object, schema: type[T], *, origin: str) -> T:
-    return decoded(
-        validated(value, schema=schema), origin, refusal=CannotProbeError
-    )
+    return decoded(validated(value, schema), origin, refusal=CannotProbeError)
 
 
 def vectors(text: str) -> FrozenList[TomlTable]:
@@ -268,13 +266,13 @@ def with_rules(lines: Sequence[str], *, rules: TomlTable) -> FrozenList[str]:
 def expected_row(
     row: TomlTable, *, probe_id: str, rules: TomlTable, keep_rules: bool
 ) -> TomlTable:
-    renamed_row = FrozenOrderedDict({**row, "id": probe_id})
+    renamed_row = FrozenOrderedDict.of({**row, "id": probe_id})
     if keep_rules:
         return renamed_row
     kept = FrozenOrderedDict(
         (key, value) for key, value in renamed_row.items() if key != "rules"
     )
-    return FrozenOrderedDict({**kept, "rules": rules}) if rules else kept
+    return FrozenOrderedDict.of({**kept, "rules": rules}) if rules else kept
 
 
 def same_but_rows(
@@ -282,8 +280,8 @@ def same_but_rows(
 ) -> bool:
     found = loaded.get("vector")
     return (
-        FrozenOrderedDict(loaded)
-        == FrozenOrderedDict({**original, "vector": found})
+        FrozenOrderedDict.of(loaded)
+        == FrozenOrderedDict.of({**original, "vector": found})
         and isinstance(found, list)
         and FrozenList(cast("list[TomlTable]", found)) == FrozenList(rows)
     )
@@ -485,7 +483,7 @@ def passes(
     chosen = FrozenOrderedDict(
         ((VECTOR_FILE, str(vector_file)),) if vector_file is not None else ()
     )
-    env = FrozenOrderedDict({**without_vector_file(os.environ), **chosen})
+    env = FrozenOrderedDict.of({**without_vector_file(os.environ), **chosen})
     try:
         result = output(
             *test_command(str(executable), selection=selection),

@@ -116,9 +116,9 @@ def run(
     verify.mkdir(parents=True)
     package = f"path+{verify.as_uri()}#verify@1"
     metadata = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "packages": FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "id": package,
                     "manifest_path": str(verify / "Cargo.toml"),
                 }),
@@ -145,7 +145,7 @@ def run(
             f"print({built!r})"
         ),
     )
-    environment = FrozenOrderedDict({
+    environment = FrozenOrderedDict.of({
         "CARGO": str(cargo),
         "CHECKOUT": str(root),
         "SM_CACHE": "cache",

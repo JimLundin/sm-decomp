@@ -468,9 +468,12 @@ def replay_timing(case: str, *, replay: Replay) -> str:
 
 def crash_receipt(case: str, *, status: int) -> Receipt:
     canonical = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "id": case,
-            "outcome": FrozenOrderedDict({"status": "crash", "exit": status}),
+            "outcome": FrozenOrderedDict.of({
+                "status": "crash",
+                "exit": status,
+            }),
         }),
         sort_keys=True,
         separators=(",", ":"),

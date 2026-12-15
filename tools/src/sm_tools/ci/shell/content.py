@@ -53,7 +53,7 @@ def run(
         description="Run the content tests with pinned replay data.",
     )
     _ = parser.parse_args(args)
-    settings = FrozenOrderedDict(environment)
+    settings = FrozenOrderedDict.of(environment)
     cache = settings.get("SM_CACHE")
     if status := check_cache(cache, ROOT):
         return status
