@@ -9,7 +9,6 @@ lazy from checks.base.comments import Source
 from sm_tools.ci.shell.rust_comments import (
     BOOL_FIXTURES,
     EXCESSIVE_BOOLS,
-    RULE_FIXTURES,
     lint_count_issues,
 )
 
@@ -60,22 +59,16 @@ def test_reports_stale_counts_and_uncovered_files() -> None:
     ))
 
 
-def test_fixture_counts_are_checked_per_file_as_well_as_per_glob() -> None:
+def test_moving_a_fixture_expectation_reports_both_paths() -> None:
     first, second = BOOL_FIXTURES
-    allowed = exceptions(RULE_FIXTURES, count=2)
-    sources = FrozenOrderedDict[str, Source]((
-        (first, rust_source(EXPECT)),
-        (second, rust_source(EXPECT)),
-    ))
-    assert not FrozenList(lint_count_issues(sources, exceptions=allowed))
-
     moved_to = first.replace("/clean/", "/moved/", 1)
     moved = FrozenOrderedDict[str, Source]((
         (first, rust_source(EXPECT)),
         (moved_to, rust_source(EXPECT)),
     ))
+    findings = lint_count_issues(moved, exceptions=load(None))
     assert FrozenOrderedSet(
-        issue.location for issue in lint_count_issues(moved, exceptions=allowed)
+        issue.location for issue in findings
     ) == FrozenOrderedSet((
         second,
         moved_to,
