@@ -173,7 +173,11 @@ impl CountdownPlace {
     pub fn new(subpixels: Pair<u16>) -> Option<Self> {
         let across = (MIDDLE.0.x..=CORNER.0.x).contains(&subpixels.x);
         let down = (CORNER.0.y..=MIDDLE.0.y).contains(&subpixels.y);
-        (across && down).then_some(Self(subpixels))
+        if across && down {
+            Some(Self(subpixels))
+        } else {
+            None
+        }
     }
 
     #[must_use]
@@ -221,7 +225,11 @@ impl PicturePlace {
         let corner = CORNER.whole_pixels().0;
         let across = (middle.x..=corner.x).contains(&pixels.x);
         let down = (corner.y..=middle.y).contains(&pixels.y);
-        (across && down).then_some(Self(pixels))
+        if across && down {
+            Some(Self(pixels))
+        } else {
+            None
+        }
     }
 
     #[must_use]
@@ -306,9 +314,10 @@ pub enum CountdownPicture {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PassageDraws {
-    pub sprites: bool,
-    pub countdown: bool,
+pub enum PassageDraws {
+    Countdown,
+    OtherSprites,
+    Nothing,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -351,10 +360,10 @@ impl Countdown {
 
     #[must_use]
     pub const fn passage_picture(self, doors_draw: PassageDraws) -> CountdownPicture {
-        match (doors_draw.countdown, doors_draw.sprites) {
-            (true, _) => self.picture(),
-            (false, true) => CountdownPicture::Absent,
-            (false, false) => CountdownPicture::Kept,
+        match doors_draw {
+            PassageDraws::Countdown => self.picture(),
+            PassageDraws::OtherSprites => CountdownPicture::Absent,
+            PassageDraws::Nothing => CountdownPicture::Kept,
         }
     }
 

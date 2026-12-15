@@ -180,7 +180,7 @@ pub(super) fn hud_frame() -> HudFrame {
         buttons: (SelectButton::NotPressed, CancelButton::NotPressed),
         stock_at_start: StockAtStart {
             counts: enum_map::EnumMap::from_fn(|_| 0),
-            equipped: hud::Equipped::default(),
+            equipped: types::Set::default(),
         },
         map_collected: false,
         countdown: CountdownRuns::MaintainCountdown,

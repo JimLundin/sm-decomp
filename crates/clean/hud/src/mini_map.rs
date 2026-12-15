@@ -2,12 +2,14 @@ use serde::{Deserialize, Serialize};
 use types::{Look, Pair, Picture, Screen};
 
 use crate::grid::{Place, at, plus};
-use crate::inputs::{FrameCount, FrameInputs, MiniMapInputs};
+use crate::inputs::{
+    AreaMap, FrameCount, FrameInputs, MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall,
+};
 use crate::layout::{HER_CELL, WINDOW_REACH};
-use crate::map::HerMap;
 use crate::pictures::HudPictures;
 use crate::rules::{Boss, Rules};
 use crate::state::{HudState, MiniMapPower};
+use crate::step::{HudContent, HudLook};
 use crate::tile::{BLINK, CHARTED, EXPLORED, Tile};
 
 const SCREEN_PX: u16 = 256;
@@ -115,32 +117,26 @@ fn window() -> impl Iterator<Item = (Place, Place)> {
 }
 
 impl HudState {
-    pub(crate) const fn mini_map_turned_on(&mut self, turned_on: bool) {
-        if turned_on {
+    pub(crate) const fn mini_map_turned_on(&mut self, turned_on: MiniMapWake) {
+        if matches!(turned_on, MiniMapWake::TurnOn) {
             self.mini_map = MiniMapPower::On;
         }
     }
 
-    pub(crate) fn mini_map_turn(
-        &mut self,
-        rules: &Rules,
-        pictures: &HudPictures,
-        map: &HerMap,
-        inputs: &FrameInputs,
-    ) {
+    pub(crate) fn mini_map_turn(&mut self, content: HudContent<'_>, inputs: &FrameInputs) {
         let mini_map = &inputs.mini_map;
         self.mini_map_turned_on(mini_map.turned_on);
-        if inputs.mother_brain_falls {
-            self.boss_blanks_the_map(rules, pictures, Boss::MotherBrain, mini_map.room.cell);
+        if inputs.mother_brain_falls == MotherBrainFall::Falls {
+            self.boss_blanks_the_map(content.look, Boss::MotherBrain, mini_map.room.cell);
         }
         if self.mini_map_updates(mini_map) {
-            self.explore_and_draw_mini_map(rules, pictures, map, mini_map, inputs.frame);
+            self.explore_and_draw_mini_map(content, mini_map, inputs.frame);
         }
     }
 
     fn mini_map_updates(&self, inputs: &MiniMapInputs) -> bool {
         let blocks = inputs.room.blocks;
-        inputs.runs
+        inputs.runs == MiniMapTurn::Runs
             && self.mini_map == MiniMapPower::On
             && inputs.position.x / BLOCK_PX < blocks.x
             && inputs.position.y / BLOCK_PX < blocks.y
@@ -148,9 +144,7 @@ impl HudState {
 
     fn explore_and_draw_mini_map(
         &mut self,
-        rules: &Rules,
-        pictures: &HudPictures,
-        map: &HerMap,
+        content: HudContent<'_>,
         inputs: &MiniMapInputs,
         frame: FrameCount,
     ) {
@@ -158,28 +152,29 @@ impl HudState {
         self.explored.insert(her);
         let reading = reading(her.x);
         for (place, offset) in window() {
-            let cell = self.window_cell(map, inputs, pictures, reading, plus(her, offset));
-            self.grid.set(place, cell.tile(pictures));
+            let cell =
+                self.window_cell(content, inputs.map_collected, (reading, plus(her, offset)));
+            self.grid.set(place, cell.tile(content.look.pictures));
         }
-        if let WindowCell::Explored(look) = self.window_cell(map, inputs, pictures, reading, her)
-            && is_diagonal(look.picture, pictures.diagonal)
+        if let WindowCell::Explored(look) =
+            self.window_cell(content, inputs.map_collected, (reading, her))
+            && is_diagonal(look.picture, content.look.pictures.diagonal)
         {
             self.explored.insert(plus(her, ABOVE));
         }
-        self.her_blink(rules, frame);
+        self.her_blink(content.look.rules, frame);
     }
 
     pub(crate) fn draw_opening_preview(
         &mut self,
-        rules: &Rules,
-        pictures: &HudPictures,
+        look: HudLook<'_>,
         preview: &OpeningPreview,
         frame: FrameCount,
     ) {
         for ((place, _), cell) in window().zip(preview.as_flattened()) {
-            self.grid.set(place, cell.window_cell().tile(pictures));
+            self.grid.set(place, cell.window_cell().tile(look.pictures));
         }
-        self.her_blink(rules, frame);
+        self.her_blink(look.rules, frame);
     }
 
     fn her_blink(&mut self, rules: &Rules, frame: FrameCount) {
@@ -190,39 +185,31 @@ impl HudState {
         }
     }
 
-    pub fn boss_blanks_the_map(
-        &mut self,
-        rules: &Rules,
-        pictures: &HudPictures,
-        boss: Boss,
-        room: Place,
-    ) {
+    pub fn boss_blanks_the_map(&mut self, look: HudLook<'_>, boss: Boss, room: Place) {
         for (place, _) in window() {
-            self.grid.set(place, WindowCell::Blank.tile(pictures));
+            self.grid.set(place, WindowCell::Blank.tile(look.pictures));
         }
-        rules.boss_screens[boss]
-            .iter()
-            .map(|&screen| screen_cell(room, screen))
-            .for_each(|cell| self.explored.insert(cell));
+        for &screen in &look.rules.boss_screens[boss] {
+            self.explored.insert(screen_cell(room, screen));
+        }
         self.mini_map = MiniMapPower::Off;
     }
 
     fn window_cell(
         &self,
-        map: &HerMap,
-        inputs: &MiniMapInputs,
-        pictures: &HudPictures,
-        reading: Reading,
-        seen: Place,
+        content: HudContent<'_>,
+        area_map: AreaMap,
+        (reading, seen): (Reading, Place),
     ) -> WindowCell {
         let state = plus(seen, reading.state);
-        let look = map
+        let look = content
+            .map
             .pictures
             .get(plus(seen, reading.picture))
-            .unwrap_or(pictures.map_blank);
+            .unwrap_or(content.look.pictures.map_blank);
         if self.explored.contains(state) {
             WindowCell::Explored(look)
-        } else if inputs.map_collected && map.charted.contains(state) {
+        } else if area_map == AreaMap::Collected && content.map.charted.contains(state) {
             WindowCell::Charted(look)
         } else {
             WindowCell::Blank

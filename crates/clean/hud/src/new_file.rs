@@ -6,9 +6,8 @@ use crate::countdown::Countdown;
 use crate::inputs::FrameCount;
 use crate::map::MapCellSet;
 use crate::mini_map::OpeningPreview;
-use crate::pictures::HudPictures;
-use crate::rules::Rules;
 use crate::state::{HudState, MiniMapPower, Selection, Shown};
+use crate::step::HudLook;
 use crate::tile::{HudGrid, Tile};
 
 pub type UpperRow = [Tile; 32];
@@ -25,14 +24,22 @@ pub struct NewFileHud {
     pub state: HudState,
 }
 
+#[derive(Clone, Copy)]
+pub struct OpeningHud<'a> {
+    pub opening: &'a OpeningFrame,
+    pub preview: &'a OpeningPreview,
+    pub frame: FrameCount,
+}
+
 impl HudState {
     #[must_use]
     pub fn new_file(
-        rules: &Rules,
-        pictures: &HudPictures,
-        opening: &OpeningFrame,
-        preview: &OpeningPreview,
-        frame: FrameCount,
+        look: HudLook<'_>,
+        OpeningHud {
+            opening,
+            preview,
+            frame,
+        }: OpeningHud<'_>,
         fresh_energy: WholeEnergy,
         fresh_supplies: &Supplies,
     ) -> NewFileHud {
@@ -44,8 +51,8 @@ impl HudState {
             mini_map: MiniMapPower::On,
             countdown: Countdown::Dormant,
         };
-        state.energy_gauge(pictures, fresh_energy, fresh_supplies);
-        state.draw_opening_preview(rules, pictures, preview, frame);
+        state.energy_gauge(look.pictures, fresh_energy, fresh_supplies);
+        state.draw_opening_preview(look, preview, frame);
         NewFileHud {
             upper_row: opening.upper_row,
             state,

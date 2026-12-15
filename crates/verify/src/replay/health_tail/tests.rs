@@ -148,7 +148,10 @@ fn dormant_off_map_inputs_preserve_the_native_gauge_and_map() {
         };
         map.room.cell = types::Pair { x: 55, y: 22 };
         map.room.blocks = types::Pair { x: 1, y: 1 };
-        map.map_collected = !map.map_collected;
+        map.map_collected = match map.map_collected {
+            ::hud::AreaMap::Collected => ::hud::AreaMap::Uncollected,
+            ::hud::AreaMap::Uncollected => ::hud::AreaMap::Collected,
+        };
     }
     let mut dormant_inputs = InputReader::HealthTail(inputs);
     for cut in schedule {

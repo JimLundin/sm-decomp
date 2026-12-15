@@ -34,8 +34,7 @@ impl Selection {
     pub fn run_item_controls(
         &mut self,
         decision: ItemControls,
-        controls: Controls,
-        moved_by: MovedBy,
+        (controls, moved_by): (Controls, MovedBy),
         stock: StockAtStart,
     ) -> (ItemControlOutcome, Option<HudEvent>) {
         if decision == ItemControls::Skipped {

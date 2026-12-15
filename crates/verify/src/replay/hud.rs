@@ -3,9 +3,9 @@ use enum_map::enum_map;
 use game::production::hud::TilemapFault;
 use hud::{
     Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, CountdownInputs,
-    CountdownPlace, CountdownRuns, Equipped, Flip, FrameCount, HerMap, HudGrid, HudPictures,
-    HudState, Icons, Look, MapCellSet, MapPictures, MiniMapPower, MovedBy, Mute, Pair, Picture,
-    Place, Room, SelectButton, Selectable, Selection, Shown, StockAtStart, Tile,
+    CountdownPlace, CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudPictures, HudState, Icons,
+    Look, MapCellSet, MapPictures, MiniMapPower, MovedBy, Mute, Pair, Picture, Place, Room,
+    SelectButton, Selectable, Selection, Shown, StockAtStart, Tile,
 };
 use std::path::Path;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
@@ -305,10 +305,7 @@ pub(crate) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
             Ammo::SuperMissiles => word(start, 0x09ca)?,
             Ammo::PowerBombs => word(start, 0x09ce)?,
         },
-        equipped: Equipped {
-            grapple_beam: equipment & 0x4000 != 0,
-            x_ray_scope: equipment & 0x8000 != 0,
-        },
+        equipped: enum_map::enum_map! { types::Item::GrappleBeam => equipment & 0x4000 != 0, types::Item::XRayScope => equipment & 0x8000 != 0, _ => false },
     })
 }
 

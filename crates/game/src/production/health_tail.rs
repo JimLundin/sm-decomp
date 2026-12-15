@@ -137,9 +137,13 @@ impl State {
         let mut hud = prior.clone();
         let outputs = hud
             .frame_of_play(
-                rules,
-                &content.pictures,
-                &content.map,
+                hud::HudContent {
+                    look: hud::HudLook {
+                        rules,
+                        pictures: &content.pictures,
+                    },
+                    map: &content.map,
+                },
                 &FrameInputs { energy, ..*input },
             )
             .map_err(|_| missing())?;

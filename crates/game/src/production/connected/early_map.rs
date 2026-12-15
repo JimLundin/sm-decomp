@@ -35,9 +35,13 @@ pub(super) fn play(
     };
     let outputs = state
         .frame_of_play(
-            input.rules,
-            input.pictures,
-            input.map,
+            hud::HudContent {
+                look: hud::HudLook {
+                    rules: input.rules,
+                    pictures: input.pictures,
+                },
+                map: input.map,
+            },
             &FrameInputs {
                 mini_map,
                 ..input.hud

@@ -1,6 +1,6 @@
 use enum_map::EnumMap;
 use types::supplies::{Ammo, Selectable, Supplies};
-use types::{Facing, Pair, WholeEnergy};
+use types::{Facing, Item, Pair, Set, WholeEnergy};
 
 use crate::countdown::{CountdownInputs, PassageDraws};
 use crate::grid::Place;
@@ -10,16 +10,10 @@ use crate::map::MapCellSet;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FrameCount(pub u8);
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Equipped {
-    pub grapple_beam: bool,
-    pub x_ray_scope: bool,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StockAtStart {
     pub counts: EnumMap<Ammo, u16>,
-    pub equipped: Equipped,
+    pub equipped: Set<Item>,
 }
 
 impl StockAtStart {
@@ -27,8 +21,8 @@ impl StockAtStart {
     pub fn has(&self, item: Selectable) -> bool {
         match item {
             Selectable::Ammo(ammo) => self.counts[ammo] != 0,
-            Selectable::GrappleBeam => self.equipped.grapple_beam,
-            Selectable::XRayScope => self.equipped.x_ray_scope,
+            Selectable::GrappleBeam => self.equipped[Item::GrappleBeam],
+            Selectable::XRayScope => self.equipped[Item::XRayScope],
         }
     }
 }
@@ -67,13 +61,46 @@ pub struct Room {
     pub blocks: Pair<u16>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum MiniMapTurn {
+    Held,
+    Runs,
+}
+
+types::stored_choice!(MiniMapTurn, false => Held, true => Runs);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MiniMapWake {
+    Unchanged,
+    TurnOn,
+}
+
+types::stored_choice!(MiniMapWake, false => Unchanged, true => TurnOn);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AreaMap {
+    Uncollected,
+    Collected,
+}
+
+types::stored_choice!(AreaMap, false => Uncollected, true => Collected);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MotherBrainFall {
+    NoFall,
+    Falls,
+}
+
+types::stored_choice!(MotherBrainFall, false => NoFall, true => Falls);
+
 #[derive(Clone, Copy, Debug)]
 pub struct MiniMapInputs {
-    pub runs: bool,
-    pub turned_on: bool,
+    pub runs: MiniMapTurn,
+    pub turned_on: MiniMapWake,
     pub position: Pair<u16>,
     pub room: Room,
-    pub map_collected: bool,
+    pub map_collected: AreaMap,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -90,7 +117,7 @@ pub struct FrameInputs {
     pub moved_by: MovedBy,
     pub controls: Controls,
     pub mini_map: MiniMapInputs,
-    pub mother_brain_falls: bool,
+    pub mother_brain_falls: MotherBrainFall,
     pub energy: WholeEnergy,
     pub supplies: Supplies,
     pub collected: Option<Selectable>,
@@ -108,7 +135,7 @@ pub enum NewArea<'cells> {
 
 #[derive(Clone, Copy, Debug)]
 pub struct OutOfPlayInputs<'cells> {
-    pub mini_map_turned_on: bool,
+    pub mini_map_turned_on: MiniMapWake,
     pub new_area: NewArea<'cells>,
     pub dropped: Dropped,
     pub doors_draw: PassageDraws,

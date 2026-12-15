@@ -164,11 +164,15 @@ impl super::State {
     ) -> Result<hud::NewFileHud, Fault> {
         let (opening, preview) = content.opening_hud.as_ref().ok_or(Fault::HudStartup)?;
         Ok(hud::HudState::new_file(
-            &rules.hud,
-            &content.hud,
-            opening,
-            preview,
-            self.frame.count,
+            hud::HudLook {
+                rules: &rules.hud,
+                pictures: &content.hud,
+            },
+            hud::OpeningHud {
+                opening,
+                preview,
+                frame: self.frame.count,
+            },
             self.health.energy.whole,
             &self.progress.inventory.supplies,
         ))
