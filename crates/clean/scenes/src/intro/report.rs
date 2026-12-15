@@ -103,7 +103,7 @@ pub struct IntroReport {
 
 impl IntroReport {
     pub fn equipment_changes(&self) -> impl Iterator<Item = Equipment> + '_ {
-        self.events.iter().filter_map(IntroEvent::equipment_change)
+        self.events.iter().copied().filter_map(equipment_change)
     }
 
     #[must_use]
@@ -121,11 +121,9 @@ impl IntroReport {
     }
 }
 
-impl IntroEvent {
-    const fn equipment_change(&self) -> Option<Equipment> {
-        let Self::EquipmentSet(equipment) = self else {
-            return None;
-        };
-        Some(*equipment)
-    }
+const fn equipment_change(event: IntroEvent) -> Option<Equipment> {
+    let IntroEvent::EquipmentSet(equipment) = event else {
+        return None;
+    };
+    Some(equipment)
 }
