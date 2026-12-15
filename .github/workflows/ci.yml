@@ -179,9 +179,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/tools
+      - name: Report changes in engine design
+        if: github.event_name == 'pull_request'
+        env:
+          DESIGN_BASE: ${{ github.event.pull_request.base.sha }}
+        run: uv run --locked --project tools design "$DESIGN_BASE"
       - name: Fetch the checks notes that hold each commit's figures
         run: git fetch -q --no-tags origin '+refs/notes/checks:refs/notes/checks'
-      - uses: ./.github/actions/tools
       - uses: ./.github/actions/scc
       # The newest unexpired receipts artifact from main; the section says so when there is none.
       - name: Download main's latest runner receipts

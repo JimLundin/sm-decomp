@@ -75,6 +75,8 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   Both run `ci-steps required` for the source guards and the fresh fixture-backed replay
   baseline, required witnesses, content tests, and faults.
   See [BUILDING](../../../docs/BUILDING.md).
+- Read the design changes in the pull request's `codebase-report` job summary, or run
+  `uv run --locked --project tools design BASE`. Explain increases in review. They pass CI.
 - Hand the branch over as it is when `git merge-tree --write-tree origin/main HEAD` exits 0: the
   landing picks it onto `main`. Rebase only to resolve a conflict it names, then run the narrow
   checks again.
