@@ -29,6 +29,19 @@ struct Reached {
     cell: Xy<u16>,
     way: Way,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum MovementSkip {
+    Absent,
+    Present,
+}
+
+impl From<bool> for MovementSkip {
+    fn from(present: bool) -> Self {
+        if present { Self::Present } else { Self::Absent }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Receipt {
@@ -37,7 +50,7 @@ struct Receipt {
     source_start: u64,
     source_completion: u64,
     video_frame: u64,
-    movement_skip_present: bool,
+    movement_skip_present: MovementSkip,
     #[serde(default)]
     movement_skip: Option<IgnoredAny>,
     #[serde(rename = "work")]
@@ -138,7 +151,7 @@ pub(super) fn expected(
         || receipt.source_start != coordinates.source_start_index
         || receipt.source_completion != coordinates.source_completion_index
         || receipt.video_frame != coordinates.video_frame
-        || receipt.movement_skip_present != receipt.movement_skip.is_some()
+        || receipt.movement_skip_present != MovementSkip::from(receipt.movement_skip.is_some())
     {
         return Err(data_failure(None, "touched cells expectation coordinates"));
     }
@@ -151,16 +164,22 @@ pub(super) fn expected(
 
 pub(super) fn difference(field: &str, expected: &[u8], actual: &[u8]) -> Option<String> {
     match field {
-        REACHED => first_difference(expected, actual, |expected: &Reached, actual| {
-            axis(&expected.cell, &actual.cell)
-                .map(|axis| format!(".cell{axis}"))
-                .or_else(|| (expected.way != actual.way).then(|| String::from(".way")))
-        }),
+        REACHED => first_difference(expected, actual, reached_difference),
         INSIDE => first_difference(expected, actual, |expected: &Xy<u16>, actual| {
             axis(expected, actual).map(String::from)
         }),
         _ => None,
     }
+}
+
+fn reached_difference(expected: &Reached, actual: &Reached) -> Option<String> {
+    if let Some(axis) = axis(&expected.cell, &actual.cell) {
+        return Some(format!(".cell{axis}"));
+    }
+    if expected.way != actual.way {
+        return Some(String::from(".way"));
+    }
+    None
 }
 
 const fn axis(expected: &Xy<u16>, actual: &Xy<u16>) -> Option<&'static str> {

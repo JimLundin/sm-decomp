@@ -43,9 +43,12 @@ impl<'a> Packet<'a> {
         use super::index::{fixture_component, pinned_directory};
         let (path, sha256, coordinates) = case.start.native_opportunity()?;
         let projection = case.expectations.projection.as_ref()?;
-        (pinned_directory(&projection.directory, &projection.sha256)
-            && fixture_component(&projection.member))
-        .then_some(Self {
+        if !pinned_directory(&projection.directory, &projection.sha256)
+            || !fixture_component(&projection.member)
+        {
+            return None;
+        }
+        Some(Self {
             path,
             sha256,
             coordinates,
@@ -77,7 +80,8 @@ pub(super) fn pinned(root: &Path, pins: &str, name: &str) -> Result<Vec<u8>, Out
     let wanted = pins
         .lines()
         .filter_map(|line| line.split_once("  "))
-        .find_map(|(hash, path)| (path == name).then_some(hash))
+        .find(|(_, path)| *path == name)
+        .map(|(hash, _)| hash)
         .ok_or_else(|| data_failure(None, "native search member declaration"))?;
     let bytes = std::fs::read(root.join(name))
         .map_err(|_| data_failure(None, "native search member file"))?;
@@ -177,32 +181,26 @@ impl Inputs {
                 }
                 .into(),
             )
-            .map_err(|fault| {
-                let outside = matches!(
-                    fault,
-                    ProductionFault::Movement(Unmoved::Refused(Refused {
-                        reason: tilemap::MotionRefusal::Outside,
-                        ..
-                    }))
-                );
-                if outside {
-                    Outcome::Unsupported {
-                        cut: Some(cut),
-                        dependency: "native movement query outside independently admitted grid"
-                            .to_owned(),
-                    }
-                } else {
-                    movement::advance_failure(
-                        cut,
-                        initial_pose,
-                        "native search body content",
-                        fault,
-                    )
-                }
-            })?;
+            .map_err(|fault| advance_failure(cut, initial_pose, fault))?;
         *production = candidate;
         Ok(outputs)
     }
+}
+
+fn advance_failure(cut: u64, initial_pose: player::pose::Pose, fault: ProductionFault) -> Outcome {
+    if matches!(
+        fault,
+        ProductionFault::Movement(Unmoved::Refused(Refused {
+            reason: tilemap::MotionRefusal::Outside,
+            ..
+        }))
+    ) {
+        return Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: "native movement query outside independently admitted grid".to_owned(),
+        };
+    }
+    movement::advance_failure(cut, initial_pose, "native search body content", fault)
 }
 
 impl Expected {

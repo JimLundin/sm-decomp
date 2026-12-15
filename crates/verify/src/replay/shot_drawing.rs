@@ -124,7 +124,7 @@ impl Actor {
 }
 
 pub(super) fn valid_slots(slots: &[u8]) -> bool {
-    slots.last().is_some_and(|slot| *slot < 32) && slots.iter().is_sorted_by(|a, b| a < b)
+    matches!(slots.last(), Some(slot) if *slot < 32) && slots.iter().is_sorted_by(|a, b| a < b)
 }
 
 impl InputCut {
@@ -136,17 +136,24 @@ impl InputCut {
     ) -> Result<Tape<Self>, Outcome> {
         let tape = load(case, root, file, |input: &Self| input.cut)?;
         for cut in case.cache_window()?.cuts {
-            if !tape
-                .at(cut)?
-                .actor
-                .iter()
-                .map(|actor| actor.slot)
-                .eq(slots.iter().copied())
-            {
-                return Err(data_failure(Some(cut), "incomplete watched door roster"));
-            }
+            tape.at(cut)?.require_slots(slots)?;
         }
         Ok(tape)
+    }
+
+    fn require_slots(&self, slots: &[u8]) -> Result<(), Outcome> {
+        if self
+            .actor
+            .iter()
+            .map(|actor| actor.slot)
+            .eq(slots.iter().copied())
+        {
+            return Ok(());
+        }
+        Err(data_failure(
+            Some(self.cut),
+            "incomplete watched door roster",
+        ))
     }
 
     pub(super) fn ordinary(
@@ -173,20 +180,19 @@ impl InputCut {
     }
 
     pub(super) fn advance(
-        tape: &Tape<Self>,
+        &self,
         wram: &[u8],
         content: &weapons::Content,
-        cut: u64,
         production: &mut game::production::Production,
     ) -> Result<game::production::ProductionOutputs, Outcome> {
-        let observed = tape.at(cut)?;
-        let input = observed.ordinary(wram, content)?;
-        if !observed.scoped_insertion_cursor_bytes.is_multiple_of(4) {
+        let cut = self.cut;
+        let input = self.ordinary(wram, content)?;
+        if !self.scoped_insertion_cursor_bytes.is_multiple_of(4) {
             return Err(data_failure(Some(cut), "scoped shot insertion cursor"));
         }
-        let [x, y] = observed.draw_camera;
+        let [x, y] = self.draw_camera;
         let batch = NmiBatch {
-            sprites: SlotsUsed(observed.scoped_insertion_cursor_bytes / 4),
+            sprites: SlotsUsed(self.scoped_insertion_cursor_bytes / 4),
             ..NmiBatch::default()
         };
         production
@@ -197,7 +203,7 @@ impl InputCut {
                     contacts: &input.opportunities,
                 },
                 drawing: FlyingDraw {
-                    phase: if observed.draw_flicker_odd {
+                    phase: if self.draw_flicker_odd {
                         beam::FlickerPhase::Odd
                     } else {
                         beam::FlickerPhase::Even

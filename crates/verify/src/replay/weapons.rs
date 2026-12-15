@@ -316,12 +316,11 @@ fn observed_slot(
         .iter()
         .find(|places| places.id == id)
         .ok_or_else(|| data_failure(None, "weapons clip observation"))?;
-    let cursor = places
-        .frames
-        .iter()
-        .position(|at| *at == pointer)
-        .or_else(|| (pointer == places.end).then_some(places.frames.len()))
-        .ok_or_else(|| data_failure(None, "weapons cursor observation"))?;
+    let cursor = match places.frames.iter().position(|at| *at == pointer) {
+        Some(at) => at,
+        None if pointer == places.end => places.frames.len(),
+        None => return Err(data_failure(None, "weapons cursor observation")),
+    };
     let body = beam::ShotBody {
         kind: beam::ShotKind::Beam,
         position: beam::Axes {
@@ -415,9 +414,7 @@ fn project(state: &beam::State) -> Vec<Observation> {
                 bytes.push(0);
                 bytes.extend(body.clip.0.as_bytes());
                 bytes.push(0);
-                if let Some(picture) = &body.picture {
-                    bytes.extend(picture.0.as_bytes());
-                }
+                bytes.extend(body.picture.iter().flat_map(|picture| picture.0.bytes()));
                 bytes.push(0);
             }
         }
