@@ -24,7 +24,7 @@ pub use types::{QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, Verti
 
 pub use travel::{Direction, DirectionalTravels, TravelDistance, TravelKind, TravelledDistances};
 
-pub use chart::{Choice, Decider, Moment};
+pub use chart::{AimStep, AnimationHandover, Choice, Decider, Moment, PoseSupport};
 pub use created::NewSamus;
 pub use getaway::{DeferredMotion, Getaway, GetawaySlowdown};
 pub use jump_held::{DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld};

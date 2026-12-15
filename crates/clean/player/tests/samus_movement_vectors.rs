@@ -2097,7 +2097,7 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
         items,
         animation_ends,
         speed: step.speed_x.unwrap_or(STILL).size,
-        airborne: step.in_the_air(met),
+        support: step.in_the_air(met).into(),
         met,
     };
     let mut misses = Vec::new();
@@ -2126,7 +2126,11 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
 }
 
 fn proposed(c: player::movement::Choice) -> (Pose, Vec<Effect>, bool) {
-    (c.pose, c.effects.to_vec(), c.aim_step)
+    (
+        c.pose,
+        c.effects.to_vec(),
+        c.aim_step == player::movement::AimStep::StepsForward,
+    )
 }
 
 #[test]

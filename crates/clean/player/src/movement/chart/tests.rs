@@ -80,7 +80,7 @@ fn a_pose_no_situation_names_is_reported() {
         items: Set::default(),
         animation_ends: None,
         speed: ZERO,
-        airborne: false,
+        support: super::PoseSupport::Grounded,
         met: None,
     };
     assert_eq!(still.next_pose(pose), Err(UnknownPose(pose)));
@@ -222,7 +222,12 @@ fn no_two_rows_share_an_identity() {
 
 const MOVING: Fixed = Wrapping(0x1_0000);
 
-const MOTIONS: [(bool, Fixed); 4] = [(false, ZERO), (false, MOVING), (true, ZERO), (true, MOVING)];
+const MOTIONS: [(super::PoseSupport, Fixed); 4] = [
+    (super::PoseSupport::Grounded, ZERO),
+    (super::PoseSupport::Grounded, MOVING),
+    (super::PoseSupport::Airborne, ZERO),
+    (super::PoseSupport::Airborne, MOVING),
+];
 
 const EVERY_MET: [Option<Met>; 6] = [
     None,
@@ -245,7 +250,7 @@ fn moments() -> Vec<Moment> {
         .into_iter()
         .flat_map(|motion| ITEMS_READ.map(|item| (motion, item)));
     motions
-        .flat_map(|((airborne, speed), item)| {
+        .flat_map(|((support, speed), item)| {
             let items: Set<Item> = item.iter().map(|&i| (i, true)).collect();
             EVERY_MET.map(|met| Moment {
                 pad: Buttons(0),
@@ -253,7 +258,7 @@ fn moments() -> Vec<Moment> {
                 items,
                 animation_ends: None,
                 speed,
-                airborne,
+                support,
                 met,
             })
         })

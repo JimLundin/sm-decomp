@@ -1,4 +1,4 @@
-use crate::movement::chart::{Choice, Moment};
+use crate::movement::chart::{AimStep, AnimationHandover, Choice, Moment};
 use crate::movement::collide::{Probe, Stop};
 use crate::movement::fit::{Fitted, crouched};
 use crate::movement::getaway::Getaway;
@@ -18,7 +18,7 @@ use types::{Body, Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, ZERO, 
 
 pub struct PoseChange {
     pub pose: Option<crate::pose::Pose>,
-    pub handed_over: bool,
+    pub handed_over: AnimationHandover,
     pub placed: Option<Fixed>,
     pub pending_aim: Option<FiringDirection>,
     pub floor_response: Option<FloorResponse>,
@@ -71,7 +71,7 @@ impl Samus {
             choice: chosen,
             contact,
         } = selection;
-        let stepped = if chosen.aim_step {
+        let stepped = if chosen.aim_step == AimStep::StepsForward {
             self.step_forward(start, chosen, t)?
         } else {
             chosen
@@ -129,7 +129,7 @@ impl Samus {
             items: frame.items,
             animation_ends: frame.animation_ends,
             speed: start.run.speed,
-            airborne: self.airborne_after(contact),
+            support: self.airborne_after(contact).into(),
             met,
         };
         moment.choose(start.pose, situation)
@@ -167,7 +167,10 @@ impl Samus {
         chosen: Choice,
         t: &mut Tick<W>,
     ) -> Asked<(Choice, Fitted), W> {
-        if chosen.handed_over || chosen.pose == self.pose || chosen.pose.facing == Facing::Screen {
+        if chosen.handed_over == AnimationHandover::HandedOver
+            || chosen.pose == self.pose
+            || chosen.pose.facing == Facing::Screen
+        {
             return Ok((chosen, Fitted::Taken));
         }
         let fitted = if chosen.pose.action == Action::Morphing && !t.frame.items[Item::MorphBall] {
