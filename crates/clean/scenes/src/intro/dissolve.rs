@@ -136,17 +136,25 @@ pub fn dissolve_frame(
             Move::Dim => &sets.dims,
             Move::Brighten => &sets.brightens,
         };
-        for &index in members {
-            if let Some(colour) = state.colours.colour_mut(index) {
-                *colour = moved(*colour, way);
-            }
+        move_colours(&mut state.colours, members, way);
+    }
+    let mut colours = shown(&state.colours);
+    if count == 0 {
+        state.stage = crossing.settles_on();
+        dissolve_ends(crossing, &mut report.events);
+        if matches!(crossing, Crossing::OutOfDelivery | Crossing::ToText) {
+            caret_colours_shown(content, &mut colours);
         }
     }
-    let mut shown = shown(&state.colours);
-    if count == 0 {
-        dissolve_ends(state, crossing, content, &mut shown, report);
+    report.colours = Some(colours);
+}
+
+fn move_colours(colours: &mut FadingColours, members: &[u8], way: Move) {
+    for &index in members {
+        if let Some(colour) = colours.colour_mut(index) {
+            *colour = moved(*colour, way);
+        }
     }
-    report.colours = Some(shown);
 }
 
 fn moved(colour: FadingColour, way: Move) -> FadingColour {
@@ -160,34 +168,22 @@ fn moved(colour: FadingColour, way: Move) -> FadingColour {
     FadingColour { levels, ..colour }
 }
 
-fn dissolve_ends(
-    state: &mut IntroState,
-    crossing: Crossing,
-    content: &IntroContent,
-    shown: &mut Palette,
-    report: &mut IntroReport,
-) {
-    state.stage = crossing.settles_on();
+fn dissolve_ends(crossing: Crossing, events: &mut Vec<IntroEvent>) {
     match crossing {
-        Crossing::IntoFight => report.events.extend([
+        Crossing::IntoFight => events.extend([
             IntroEvent::TextCleared,
             IntroEvent::Layout(PictureLayout::PlainFight),
             IntroEvent::FlashingLightsBegin,
         ]),
-        Crossing::IntoDiscovery | Crossing::IntoDelivery | Crossing::ToScene => {
-            report.events.extend([
-                IntroEvent::TextCleared,
-                IntroEvent::Layout(PictureLayout::PlainScene),
-            ]);
-        }
-        Crossing::OutOfFight | Crossing::OutOfDiscovery => report
-            .events
-            .push(IntroEvent::Layout(PictureLayout::PlainText)),
-        Crossing::OutOfDelivery | Crossing::ToText => {
-            report
-                .events
-                .push(IntroEvent::Layout(PictureLayout::PlainText));
-            caret_colours_shown(content, shown);
+        Crossing::IntoDiscovery | Crossing::IntoDelivery | Crossing::ToScene => events.extend([
+            IntroEvent::TextCleared,
+            IntroEvent::Layout(PictureLayout::PlainScene),
+        ]),
+        Crossing::OutOfFight
+        | Crossing::OutOfDiscovery
+        | Crossing::OutOfDelivery
+        | Crossing::ToText => {
+            events.push(IntroEvent::Layout(PictureLayout::PlainText));
         }
     }
 }

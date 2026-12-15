@@ -1,9 +1,9 @@
-use crate::intro::state::{FightHide, FightVisibility, IntroStage, IntroState, PageScript};
+use crate::intro::state::{FightHide, FightVisibility, IntroStage, IntroState};
 use serde::{Deserialize, Serialize};
 
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::Crossing;
-use crate::intro::passage::{text_gives_way, text_returns};
+use crate::intro::passage::{ReturnPage, text_gives_way, text_returns};
 use crate::intro::report::{FlashbackRequest, IntroEvent, IntroReport};
 use crate::intro::scene::return_cued;
 
@@ -38,11 +38,5 @@ pub fn fight_signals(state: &mut IntroState, reply: FightReply, report: &mut Int
 }
 
 pub fn page_two_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
-    text_returns(
-        state,
-        Crossing::OutOfFight,
-        PageScript::Two,
-        content,
-        report,
-    );
+    text_returns(state, ReturnPage::Two, content, report);
 }

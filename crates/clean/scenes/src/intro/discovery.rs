@@ -1,9 +1,9 @@
-use crate::intro::state::{IntroStage, IntroState, PageScript, Pan};
+use crate::intro::state::{IntroStage, IntroState, Pan};
 use serde::{Deserialize, Serialize};
 
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::Crossing;
-use crate::intro::passage::{text_gives_way, text_returns};
+use crate::intro::passage::{ReturnPage, text_gives_way, text_returns};
 use crate::intro::report::{DiscoveryRequest, IntroEvent, IntroReport, ScenePicture};
 use crate::intro::scene::return_cued;
 
@@ -36,11 +36,5 @@ pub fn discovery_signals(state: &mut IntroState, reply: DiscoveryReply, report: 
 }
 
 pub fn page_three_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
-    text_returns(
-        state,
-        Crossing::OutOfDiscovery,
-        PageScript::Three,
-        content,
-        report,
-    );
+    text_returns(state, ReturnPage::Three, content, report);
 }

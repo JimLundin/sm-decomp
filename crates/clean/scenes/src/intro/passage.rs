@@ -30,13 +30,24 @@ pub fn text_gives_way(
     dissolve_begins(state, content, black, report);
 }
 
+#[derive(Clone, Copy)]
+pub enum ReturnPage {
+    Two,
+    Three,
+    Four,
+}
+
 pub fn text_returns(
     state: &mut IntroState,
-    crossing: Crossing,
-    page: PageScript,
+    page: ReturnPage,
     content: &IntroContent,
     report: &mut IntroReport,
 ) {
+    let (crossing, page) = match page {
+        ReturnPage::Two => (Crossing::OutOfFight, PageScript::Two),
+        ReturnPage::Three => (Crossing::OutOfDiscovery, PageScript::Three),
+        ReturnPage::Four => (Crossing::OutOfDelivery, PageScript::Four),
+    };
     state.stage = crossing.stage();
     begin_page(state, page, content);
     report.events.extend([
