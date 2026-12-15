@@ -120,9 +120,11 @@ fn lead(bytes: &[u8]) -> Result<::camera::LeadSetting, Outcome> {
 
 pub(super) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
     let changed = word(before, 0x0941)? != word(after, 0x0941)?;
+    let time_stopped = word(after, 0x0a78)? != 0;
+    let lead_set = if changed { Some(lead(after)?) } else { None };
     Ok(CameraFrame {
-        time_stopped: word(after, 0x0a78)? != 0,
-        lead_set: changed.then(|| lead(after)).transpose()?,
+        time_stopped,
+        lead_set,
     })
 }
 
@@ -223,30 +225,25 @@ pub(super) fn seed_inputs(
     geometry: game::production::world::MovementWorld,
 ) -> Result<connected::inputs::Inputs, Outcome> {
     dry_and_bound(seed, seed, seed)?;
-    held_inputs(
-        seed,
-        items,
-        appearance::activities(seed)?,
-        geometry,
-        camera_input(seed)?,
-    )
-}
-
-pub(super) fn held_inputs(
-    seed: &[u8],
-    items: types::Set<types::Item>,
-    activities: types::Set<player::appearance::Activity>,
-    geometry: game::production::world::MovementWorld,
-    camera: CameraInputs,
-) -> Result<connected::inputs::Inputs, Outcome> {
-    Ok(AppearanceInputs::seed(seed)?.inputs(
-        appearance::energy(seed)?,
+    let activities = appearance::activities(seed)?;
+    let camera = camera_input(seed)?;
+    Ok(AppearanceInputs::seed(seed)?.inputs(HeldTurn {
+        energy: appearance::energy(seed)?,
         items,
         activities,
         geometry,
         camera,
-        camera_frame(seed, seed)?,
-    ))
+        camera_frame: camera_frame(seed, seed)?,
+    }))
+}
+
+pub(super) struct HeldTurn {
+    pub energy: types::WholeEnergy,
+    pub items: types::Set<types::Item>,
+    pub activities: types::Set<player::appearance::Activity>,
+    pub geometry: game::production::world::MovementWorld,
+    pub camera: CameraInputs,
+    pub camera_frame: CameraFrame,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -268,15 +265,15 @@ impl AppearanceInputs {
         })
     }
 
-    pub(super) fn inputs(
-        self,
-        energy: types::WholeEnergy,
-        items: types::Set<types::Item>,
-        activities: types::Set<player::appearance::Activity>,
-        geometry: game::production::world::MovementWorld,
-        camera: CameraInputs,
-        camera_frame: CameraFrame,
-    ) -> connected::inputs::Inputs {
+    pub(super) fn inputs(self, held: HeldTurn) -> connected::inputs::Inputs {
+        let HeldTurn {
+            energy,
+            items,
+            activities,
+            geometry,
+            camera,
+            camera_frame,
+        } = held;
         connected::inputs::Inputs {
             held: types::Buttons::default(),
             pressed: types::Buttons::default(),
@@ -320,31 +317,8 @@ impl Inputs {
         {
             return Err(data_failure(None, "connected reviewed scope"));
         }
-        let mut files = BTreeMap::new();
-        for member in manifest.file {
-            if Path::new(&member.path)
-                .components()
-                .any(|part| !matches!(part, std::path::Component::Normal(_)))
-            {
-                return Err(data_failure(None, "connected member path"));
-            }
-            let bytes = std::fs::read(root.join(&member.path))
-                .map_err(|_| data_failure(None, "connected current source"))?;
-            if Sha256::of(&bytes)
-                != Sha256::try_from(member.sha256.as_str())
-                    .map_err(|_| data_failure(None, "connected member pin"))?
-                || files.insert(member.path, bytes).is_some()
-            {
-                return Err(data_failure(None, "connected member pin"));
-            }
-        }
-        let mut steps = BTreeMap::new();
-        for op in manifest.opportunity {
-            let inputs = step(&op, &files, content)?;
-            if steps.insert(op.cut, inputs).is_some() {
-                return Err(data_failure(None, "connected unique opportunity"));
-            }
-        }
+        let mut files = source_files(&root, manifest.file)?;
+        let steps = opportunities(manifest.opportunity, &files, content)?;
         if steps.keys().copied().collect::<Vec<_>>()
             != (manifest.initial_cut.saturating_add(1)..=manifest.last_cut).collect::<Vec<_>>()
         {
@@ -390,6 +364,43 @@ impl Inputs {
     }
 }
 
+fn source_files(root: &Path, members: Vec<File>) -> Result<BTreeMap<String, Vec<u8>>, Outcome> {
+    let mut files = BTreeMap::new();
+    for member in members {
+        if Path::new(&member.path)
+            .components()
+            .any(|part| !matches!(part, std::path::Component::Normal(_)))
+        {
+            return Err(data_failure(None, "connected member path"));
+        }
+        let bytes = std::fs::read(root.join(&member.path))
+            .map_err(|_| data_failure(None, "connected current source"))?;
+        if Sha256::of(&bytes)
+            != Sha256::try_from(member.sha256.as_str())
+                .map_err(|_| data_failure(None, "connected member pin"))?
+            || files.insert(member.path, bytes).is_some()
+        {
+            return Err(data_failure(None, "connected member pin"));
+        }
+    }
+    Ok(files)
+}
+
+fn opportunities(
+    records: Vec<Opportunity>,
+    files: &BTreeMap<String, Vec<u8>>,
+    content: &Content,
+) -> Result<BTreeMap<u64, connected::inputs::Inputs>, Outcome> {
+    let mut steps = BTreeMap::new();
+    for op in records {
+        let inputs = step(&op, files, content)?;
+        if steps.insert(op.cut, inputs).is_some() {
+            return Err(data_failure(None, "connected unique opportunity"));
+        }
+    }
+    Ok(steps)
+}
+
 #[derive(Debug, Deserialize, serde::Serialize)]
 pub(super) enum Chosen {
     Spin,
@@ -404,17 +415,21 @@ pub(super) struct Choices {
 
 impl From<player::movement::Choices> for Choices {
     fn from(choices: player::movement::Choices) -> Self {
-        const fn class(pose: player::pose::Pose) -> Chosen {
-            if pose.action.spins() {
-                Chosen::Spin
-            } else {
-                Chosen::Other
-            }
-        }
         Self {
-            latest: class(choices.latest),
-            before: choices.before.map_or(Chosen::Other, class),
+            latest: classify(Some(choices.latest)),
+            before: classify(choices.before),
         }
+    }
+}
+
+const fn classify(pose: Option<player::pose::Pose>) -> Chosen {
+    let Some(pose) = pose else {
+        return Chosen::Other;
+    };
+    if pose.action.spins() {
+        Chosen::Spin
+    } else {
+        Chosen::Other
     }
 }
 
@@ -503,10 +518,20 @@ pub(super) fn actual(
     ] {
         fields.push(Observation::quantity(
             movement::travel_field(direction),
-            movement.map_or(0, |out| i64::from(out.travelled[direction].0.0)),
+            travelled(movement, direction),
         ));
     }
     Ok(fields)
+}
+
+fn travelled(
+    outcome: Option<&player::movement::Outcome>,
+    direction: player::movement::Direction,
+) -> i64 {
+    let Some(outcome) = outcome else {
+        return 0;
+    };
+    i64::from(outcome.travelled[direction].0.0)
 }
 
 #[cfg(test)]
