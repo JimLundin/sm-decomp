@@ -14,6 +14,7 @@ use player::movement::{
     Run, Samus, Seat, Vertical,
 };
 use player::pose::{Action, Pose};
+use serde::Deserialize;
 use types::{Buttons, Fixed, Item, Parity, Position, Radius, Set, Side, Turn, ZERO};
 
 fn word(wram: &[u8], source: WramWord) -> Result<u16, Outcome> {
@@ -227,14 +228,39 @@ fn knockback(wram: &[u8]) -> Result<Knockback, Outcome> {
     })
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+pub(super) enum Cinematic {
+    Active,
+    Inactive,
+}
+
+impl From<bool> for Cinematic {
+    fn from(active: bool) -> Self {
+        if active { Self::Active } else { Self::Inactive }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Elevator {
+    Moving,
+    Held,
+}
+
+impl From<bool> for Elevator {
+    fn from(moving: bool) -> Self {
+        if moving { Self::Moving } else { Self::Held }
+    }
+}
+
 pub struct Input {
     pub sprite: player::pose::Sprite,
-    pub cinematic: bool,
+    pub(super) cinematic: Cinematic,
     pub pad: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
     pub ahead: player::appearance::Ahead,
-    pub elevator: bool,
+    elevator: Elevator,
     pub parity: Parity,
     pub world: MovementWorld,
 }
@@ -243,12 +269,12 @@ impl Input {
     pub(super) const fn stimuli(&self) -> game::production::MovementInputs {
         game::production::MovementInputs {
             sprite_before_movement: self.sprite,
-            cinematic_active: self.cinematic,
+            cinematic_active: matches!(self.cinematic, Cinematic::Active),
             pad: self.pad,
             pressed: self.pressed,
             items: self.items,
             spin_turned_far: self.ahead.turned_far,
-            elevator_moving: self.elevator,
+            elevator_moving: matches!(self.elevator, Elevator::Moving),
             parity: self.parity,
             animation_ends: self.ahead.end,
         }
@@ -309,10 +335,20 @@ pub(super) struct Borrowed {
     pub held: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
-    pub cinematic: bool,
-    pub elevator: bool,
+    cinematic: Cinematic,
+    elevator: Elevator,
     pub parity: Parity,
     pub world: MovementWorld,
+}
+
+impl Borrowed {
+    pub(super) const fn in_cinematic(&self) -> bool {
+        matches!(self.cinematic, Cinematic::Active)
+    }
+
+    pub(super) const fn riding_elevator(&self) -> bool {
+        matches!(self.elevator, Elevator::Moving)
+    }
 }
 
 pub(super) fn borrowed(
@@ -324,8 +360,8 @@ pub(super) fn borrowed(
         held: pad(word(current, source::JOYPAD1_LASTKEYS)?),
         pressed: pad(word(current, source::JOYPAD1_NEWKEYS)?),
         items: items(word(current, source::EQUIPPED_ITEMS)?),
-        cinematic: word(current, source::CINEMATIC_ACTIVE)? != 0,
-        elevator: word(current, source::ELEVATOR_STATUS)? != 0,
+        cinematic: Cinematic::from(word(current, source::CINEMATIC_ACTIVE)? != 0),
+        elevator: Elevator::from(word(current, source::ELEVATOR_STATUS)? != 0),
         parity: if word(current, source::NMI_FRAME_COUNTER_WORD)? & 1 == 0 {
             Parity::Even
         } else {
@@ -376,10 +412,7 @@ pub(super) fn input_at(
                 time_left: player::appearance::Frames(timer),
             },
             stage,
-            laps_left: player::appearance::Laps::new(laps).map_or(
-                player::appearance::LapsLeft::WithoutBooster,
-                player::appearance::LapsLeft::WithBooster,
-            ),
+            laps_left: observed_laps(laps),
         },
         ..player::appearance::AppearanceState::initialized(super::appearance::energy(wram)?)
     };
@@ -387,12 +420,12 @@ pub(super) fn input_at(
         .map_err(|_| unsupported("actual movement pose animation content"))?;
     Ok(Input {
         sprite: observed_figure.figure.sprite,
-        cinematic: word(wram, source::CINEMATIC_ACTIVE)? != 0,
+        cinematic: Cinematic::from(word(wram, source::CINEMATIC_ACTIVE)? != 0),
         pad: pad(word(wram, source::JOYPAD1_LASTKEYS)?),
         pressed: pad(word(wram, source::JOYPAD1_NEWKEYS)?),
         items: items(word(wram, source::EQUIPPED_ITEMS)?),
         ahead,
-        elevator: word(wram, source::ELEVATOR_STATUS)? != 0,
+        elevator: Elevator::from(word(wram, source::ELEVATOR_STATUS)? != 0),
         parity: if word(wram, source::NMI_FRAME_COUNTER_WORD)? & 1 == 0 {
             Parity::Even
         } else {
@@ -400,6 +433,13 @@ pub(super) fn input_at(
         },
         world: world(world_wram, content)?,
     })
+}
+
+const fn observed_laps(laps: u8) -> player::appearance::LapsLeft {
+    let Some(laps) = player::appearance::Laps::new(laps) else {
+        return player::appearance::LapsLeft::WithoutBooster;
+    };
+    player::appearance::LapsLeft::WithBooster(laps)
 }
 
 fn world(wram: &[u8], content: &Content) -> Result<MovementWorld, Outcome> {
@@ -559,25 +599,11 @@ pub(super) fn expected_cut(
     case: &super::index::Case,
     cut: u64,
 ) -> Result<super::readers::ExpectedCut, Outcome> {
-    let outputs_selected = case.expectations.output_cut.is_none_or(|at| at == cut);
+    let outputs_selected = !matches!(case.expectations.output_cut, Some(at) if at != cut);
     let semantics = expected(wram, &case.expectations.fields)?;
     let mut fields = semantics.clone();
     if outputs_selected {
-        if let Some(super::recorded::Witness::WallCells { wall, reached, .. }) =
-            case.ordinary_witness()
-        {
-            for output in &case.expectations.outputs {
-                if output == WALL_TEST {
-                    fields.push(self::wall(*wall));
-                } else if output == REACHED {
-                    fields.push(self::reached(reached));
-                } else {
-                    fields.extend(expected(wram, std::slice::from_ref(output))?);
-                }
-            }
-        } else {
-            fields.extend(expected(wram, &case.expectations.outputs)?);
-        }
+        append_outputs(&mut fields, wram, case)?;
     }
     Ok(super::readers::ExpectedCut {
         fields,
@@ -590,6 +616,26 @@ pub(super) fn expected_cut(
         },
         replies: 0,
     })
+}
+
+fn append_outputs(
+    fields: &mut Vec<Observation>,
+    wram: &[u8],
+    case: &super::index::Case,
+) -> Result<(), Outcome> {
+    let Some(super::recorded::Witness::WallCells { wall, reached, .. }) = case.ordinary_witness()
+    else {
+        fields.extend(expected(wram, &case.expectations.outputs)?);
+        return Ok(());
+    };
+    for output in &case.expectations.outputs {
+        match output.as_str() {
+            WALL_TEST => fields.push(self::wall(*wall)),
+            REACHED => fields.push(self::reached(reached)),
+            _ => fields.extend(expected(wram, std::slice::from_ref(output))?),
+        }
+    }
+    Ok(())
 }
 
 pub fn expected(wram: &[u8], selected: &[impl AsRef<str>]) -> Result<Vec<Observation>, Outcome> {

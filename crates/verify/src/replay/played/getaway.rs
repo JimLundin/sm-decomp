@@ -29,7 +29,7 @@ struct Opportunity {
 
 fn input(wram: &[u8], content: &movement::Content) -> Result<Opportunity, Outcome> {
     let borrowed = movement::borrowed(wram, wram, content)?;
-    if borrowed.cinematic || borrowed.elevator {
+    if borrowed.in_cinematic() || borrowed.riding_elevator() {
         return Err(data_failure(None, "scoped dry room movement"));
     }
     let mut inputs = connected::seed_inputs(wram, borrowed.items, borrowed.world)?;
