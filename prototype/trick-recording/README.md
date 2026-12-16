@@ -46,11 +46,17 @@ target/verify/examples/landing_pair prototype/trick-recording/magnet-stairs.toml
   "$PAIR/lsnes.toml" "$PAIR/cache"
 ```
 
-On predicate failure the reader writes a TOML receipt and exits 1. For controls, use a recipe
-copy and substitute the stock row for the candidate, reduce both PC lists to the upright entry,
-or swap both row IDs and the expected cuts. To check unavailable coverage, use a cache copy
-without the candidate's `hits.txt`. To check covered but absent, retain only the candidate trace's
-watch header. The [landing receipt](evidence/landing.toml) lists the first failure in each run.
+On predicate failure the reader writes a TOML receipt and exits 1. Run the controls against
+the full capture and save each receipt:
+
+```sh
+uv run --locked --project tools python prototype/trick-recording/check_landing.py \
+  "$PAIR" "$PAIR/controls"
+```
+
+The controls substitute the stock candidate, reduce both PC lists to the upright entry, swap
+the rows and cuts, remove the watch trace, and preserve its coverage header with no hits.
+The [landing receipt](evidence/landing.toml) lists the first failure in each run.
 
 ## Storage and verification
 
