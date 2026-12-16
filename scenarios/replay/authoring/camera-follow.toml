@@ -1,0 +1,23 @@
+case = "camera/unchanged-centre-follow"
+control_row = "item-morph-ball"
+candidate_case = "trial/divergent-camera-follow"
+description = "Ordinary camera follow after a divergent Morph Ball input sequence."
+candidate_row = "camera-branch-4"
+cut = 1233
+predecessor_wram_sha256 = "0584c9c2075919ee6872e3871f359ac92adeeb5e255b2e05078a8fb645d5e3ee"
+preceding_record_sha256 = "846ee0f7523885b357e3f86ec918d0a5ed195fe10f841861f2b0217433c84a7b"
+candidate_pad_sha256 = "1cc900485697d38f41ac30062f5e82a39de084935afb6389d54f0dbe32b4832f"
+
+[criterion]
+first_control_difference = "camera.view.x.pixel"
+first_step_difference = "camera.view.y.fraction"
+
+[edit]
+operation = "oppose-dominant-horizontal"
+reference_samples = [816, 860]
+edit_samples = [816, 860]
+changed_samples = 44
+
+[trial_floor]
+observation_sha256 = "f31965a15719653492c6d6023c494a0b3151983b43c646319662bdf284cc8cd0"
+counts = { cuts = 1, fields = 9, outputs = 0, publications = 0, replies = 0, null_cuts = 0, null_fields = 4, restorations = 1, pending_boundaries = 0, pending_restorations = 0 }
