@@ -695,5 +695,5 @@ The replay index defines witness coverage and the committed baseline defines rev
 count and observation obligations. Every declared cut is accounted for. An expected unsupported
 boundary remains unsupported rather than a successful case. Missing data, empty comparisons
 and unreached outputs do not establish exactness. Meaningful planted faults establish whether a
-witness can distinguish incorrect behaviour. The transition ledger names replacement claims and
-reviewed losses. [STATUS](../STATUS.md) gives current commands and report sources.
+witness can distinguish incorrect behaviour. [STATUS](../STATUS.md) gives current commands and
+report sources.

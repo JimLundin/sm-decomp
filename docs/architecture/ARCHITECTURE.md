@@ -232,8 +232,7 @@ index to measured results, counts and observation digests. An expected unsupport
 can meet a baseline obligation but remains unsupported, never a successful gameplay case.
 Missing data, zero comparisons and absent output fields do not establish equality.
 
-There is no other acceptance executor; the retired ones and their reviewed losses are in
-[the replay transition](../../scenarios/replay/transition.toml). Meaningful production/provider
+Production and provider
 mutants test whether indexed witnesses detect faults.
 
 ### 11.6 What isn't compared, by name

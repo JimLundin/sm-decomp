@@ -1,8 +1,0 @@
-[[exception]]
-path = "src/sm_tools/ci/shell/check_replay_transition.py"
-rule = "unused"
-names = [
-    "CheckRow.receipt_sha256",
-    "TransitionDocument.review_sha256",
-]
-reason = "the decoder reads the historical claims and transition ledger through these schema fields"
