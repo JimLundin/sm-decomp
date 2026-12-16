@@ -10,7 +10,6 @@ from sm_tools.ci.shell.replay_data import sha256
 from sm_tools.oracle.shell.native_pair import (
     Edit,
     Lock,
-    LockRow,
     branch_pads,
     copy_pinned,
 )
@@ -21,7 +20,7 @@ from sm_tools.oracle.shell.record_camera import (
     follow_case,
     stock_case,
 )
-from sm_tools.oracle.shell.recording import INDEX, capture, write_lock
+from sm_tools.oracle.shell.recording import INDEX, LockRow, capture, write_lock
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import read, seed_start
 from std.collections import FrozenList, FrozenOrderedDict
