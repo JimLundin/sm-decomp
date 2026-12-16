@@ -1,3 +1,4 @@
+use crate::corpus::{InputPin, RowError};
 use crate::lock::Sha256;
 use crate::record::{Beam, Cut, FrameRecord, Hit, Pad};
 use crate::{OracleError, OracleId, Start, Streams};
@@ -249,37 +250,31 @@ impl NativeSeed {
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
-        Self::read_checked(path, None)
+        Self::read_checked(path, None).map_err(|error| error.to_string())
     }
 
     pub(crate) fn read_pinned(
         path: &Path,
         state: Sha256,
         words: Option<Sha256>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, RowError> {
         Self::read_checked(path, Some((state, words)))
     }
 
-    fn read_checked(path: &Path, pins: Option<(Sha256, Option<Sha256>)>) -> Result<Self, String> {
+    fn read_checked(path: &Path, pins: Option<(Sha256, Option<Sha256>)>) -> Result<Self, RowError> {
         let state = std::fs::read(path)
             .map_err(|error| format!("native seed {}: {error}", path.display()))?;
         if matches!(pins, Some((pin, _)) if Sha256::of(&state) != pin) {
-            return Err(format!(
-                "{}: seed pin differs from the lock",
-                path.display()
-            ));
+            return Err(RowError::Pin(InputPin::Seed));
         }
         let words_path = Self::words_path(path);
         let bytes = match std::fs::read(&words_path) {
             Ok(bytes) => Some(bytes),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(format!("{}: {error}", words_path.display())),
+            Err(error) => return Err(format!("{}: {error}", words_path.display()).into()),
         };
         if matches!(pins, Some((_, pin)) if bytes.as_deref().map(Sha256::of) != pin) {
-            return Err(format!(
-                "{}: edit pin differs from the lock",
-                words_path.display()
-            ));
+            return Err(RowError::Pin(InputPin::SeedWords));
         }
         let mut words = Vec::new();
         if let Some(bytes) = bytes {
