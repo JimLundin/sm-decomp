@@ -57,8 +57,24 @@ fn compare(
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let [full, short, start, predecessor, control, candidate, watch] = args.as_slice() else {
+    let [
+        full,
+        short,
+        start,
+        predecessor,
+        control,
+        candidate,
+        watch,
+        options @ ..,
+    ] = args.as_slice()
+    else {
         return Err("compare_rebased FULL SHORT START PREDECESSOR CONTROL CANDIDATE WATCH".into());
+    };
+    let short_candidate = match options {
+        [] => Some(candidate.as_str()),
+        [flag, row] if flag == "--short-candidate" => Some(row.as_str()),
+        [flag] if flag == "--stock-only" => None,
+        _ => return Err("expected --short-candidate ROW or --stock-only".into()),
     };
     let full = Path::new(full);
     let short = Path::new(short);
@@ -93,9 +109,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     lsnes::decode(&std::fs::read(predecessor)?, &mut raw).map_err(|error| error.to_string())?;
     compare(&expected, raw, "native predecessor")?;
 
-    for id in [control, candidate] {
+    let rows = std::iter::once((control.as_str(), control.as_str()))
+        .chain(short_candidate.map(|row| (candidate.as_str(), row)));
+    for (id, short_id) in rows {
         let mut expected = open(full, id)?;
-        let mut actual = open(short, id)?;
+        let mut actual = open(short, short_id)?;
         if expected.watched() != actual.watched() || expected.recorder() != actual.recorder() {
             return Err(format!("{id} resumed watch coverage or recorder differs").into());
         }

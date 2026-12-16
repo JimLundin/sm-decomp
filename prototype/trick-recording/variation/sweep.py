@@ -105,6 +105,8 @@ def execute(args):
         for row in rows:
             print(f"{row.duration:4}  {row.id}")
         return 0
+    if args.landing_evidence is not None and adapter.__name__ != "stair_case":
+        raise ValueError("Landing evidence is only available for the stairs plan")
     if args.jobs < 1:
         raise ValueError("Worker count must be positive")
     tools = args.tools.resolve() if args.tools else build()
@@ -122,12 +124,20 @@ def execute(args):
         cipher_env(data / "sm.smc")
 
         if adapter.__name__ == "stair_case":
+            binding = None
+            if args.landing_evidence is not None:
+                from stair_native import Evidence, build_comparator
+
+                binding = Evidence.from_generated(args.landing_evidence.resolve())
+                if args.tools is None:
+                    build_comparator(tools)
+            replay = args.replay.resolve() if args.replay else tools / "replay"
             control = adapter.prepare_control(
                 source, root / "stock", data, tools, stock, edited
             )
 
             def compare(folder, duration):
-                return adapter.check(
+                observed = adapter.check(
                     control,
                     folder,
                     data,
@@ -135,6 +145,11 @@ def execute(args):
                     duration,
                     plan.first_cut,
                     plan.last_cut,
+                )
+                if binding is None:
+                    return observed
+                return binding.compare(
+                    folder, observed, duration, plan.last_cut, data, tools, replay
                 )
         else:
 
@@ -191,6 +206,9 @@ def main():
     )
     parser.add_argument(
         "--replay", type=Path, help="select the production replay binary"
+    )
+    parser.add_argument(
+        "--landing-evidence", type=Path, help="output directory from normalize_cut31.py"
     )
     try:
         return execute(parser.parse_args())

@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 from typing import NotRequired, TypedDict
 
 from msgspec.toml import decode
-from sm_tools.oracle.core.record_caches import Recording, corpus_command
 from sm_tools.ci.shell.replay_data import sha256 as file_hash
+from sm_tools.oracle.core.record_caches import Recording, corpus_command
 from sm_tools.oracle.shell.recording import LockRow, capture, write_lock
 from tomli_w import dumps
 
@@ -65,15 +65,26 @@ class Receipt(TypedDict):
     candidate: Observation
 
 
+class Production(TypedDict):
+    case: str
+    row: str
+    cut: int
+    observation_sha256: str
+    counts: dict[str, int]
+
+
 class CaseResult(TypedDict):
     status: str
-    reason: str
+    reason: NotRequired[str]
     observation: str
     input_sha256: str
     recording_sha256: str
     watch_sha256: NotRequired[str]
     landing_frame: NotRequired[int]
     evidence_failure: NotRequired[str]
+    production: NotRequired[Production]
+    cut: NotRequired[int]
+    field: NotRequired[str]
 
 
 def inputs(source: Path) -> tuple[bytes, bytes]:
