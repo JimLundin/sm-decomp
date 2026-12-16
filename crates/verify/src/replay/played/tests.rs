@@ -267,6 +267,13 @@ fn warning_defeat_is_carried_by_production() {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum Verdict {
+    Held,
+    Deviated,
+}
+
 #[derive(serde::Serialize)]
 struct ReviewedRun<'a> {
     row: &'a str,
@@ -279,7 +286,7 @@ struct ReviewedRun<'a> {
     first_deviation: Option<u64>,
     unowned: Vec<&'static str>,
     seed_held: &'static [&'static str],
-    holds: bool,
+    verdict: Verdict,
 }
 
 fn review_run<'a>(
@@ -296,41 +303,52 @@ fn review_run<'a>(
         Stop::At(run.outcome.clone())
     };
     let played = super::play(sources, &run.row, run.start, run.end);
-    let (observed_held, observed_outcome, unowned, seed_held, first_deviation, holds) = match played
-    {
-        Ok(report) => {
-            let unowned = [
-                listed.unowned(Admits::Borrowed, report.borrowed),
-                listed.unowned(Admits::SeedHeld, report.seed_held),
-                listed.unowned(Admits::Masked, report.masked),
-            ]
-            .concat();
-            let at_boundary = report.held == run.held && report.stop == expected;
-            let first_deviation = (!at_boundary)
-                .then(|| {
+    let (observed_held, observed_outcome, unowned, seed_held, first_deviation, verdict) =
+        match played {
+            Ok(report) => {
+                let unowned = [
+                    listed.unowned(Admits::Borrowed, report.borrowed),
+                    listed.unowned(Admits::SeedHeld, report.seed_held),
+                    listed.unowned(Admits::Masked, report.masked),
+                ]
+                .concat();
+                let at_boundary = report.held == run.held && report.stop == expected;
+                let first_deviation = if at_boundary {
+                    None
+                } else {
                     run.start
-                        .checked_add(run.held.min(report.held))?
-                        .checked_add(1)
-                })
-                .flatten();
-            let holds = at_boundary
-                && unowned.is_empty()
-                && (run.origin != Origin::PowerOn || report.seed_held.is_empty());
-            let outcome = match report.stop {
-                Stop::End => Outcome::Pass,
-                Stop::At(outcome) => outcome,
-            };
-            (
-                Some(report.held),
+                        .checked_add(run.held.min(report.held))
+                        .and_then(|held| held.checked_add(1))
+                };
+                let holds = at_boundary
+                    && unowned.is_empty()
+                    && (run.origin != Origin::PowerOn || report.seed_held.is_empty());
+                let outcome = match report.stop {
+                    Stop::End => Outcome::Pass,
+                    Stop::At(outcome) => outcome,
+                };
+                (
+                    Some(report.held),
+                    outcome,
+                    unowned,
+                    report.seed_held,
+                    first_deviation,
+                    if holds {
+                        Verdict::Held
+                    } else {
+                        Verdict::Deviated
+                    },
+                )
+            }
+            Err(outcome) => (
+                None,
                 outcome,
-                unowned,
-                report.seed_held,
-                first_deviation,
-                holds,
-            )
-        }
-        Err(outcome) => (None, outcome, Vec::new(), [].as_slice(), None, false),
-    };
+                Vec::new(),
+                [].as_slice(),
+                None,
+                Verdict::Deviated,
+            ),
+        };
     ReviewedRun {
         row: &run.row,
         start: run.start,
@@ -342,7 +360,7 @@ fn review_run<'a>(
         first_deviation,
         unowned,
         seed_held,
-        holds,
+        verdict,
     }
 }
 
@@ -390,9 +408,12 @@ fn reviewed_runs_hold() {
             observed.reviewed_held,
             observed.reviewed_outcome,
             observed.first_deviation,
-            if observed.holds { "HOLDS" } else { "DIFFERS" }
+            match observed.verdict {
+                Verdict::Held => "HOLDS",
+                Verdict::Deviated => "DIFFERS",
+            }
         ));
-        if !observed.holds {
+        if observed.verdict == Verdict::Deviated {
             wrong.push(name);
         }
         receipt.run.push(observed);
