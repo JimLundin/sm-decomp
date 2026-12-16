@@ -60,6 +60,8 @@ def terminal(status: str) -> str:
 PASSED: Final = (
     line("lint", "recorded"),
     terminal("passed"),
+    line("format", "recorded", language="typescript"),
+    terminal("passed"),
     line("format", "recorded", language="rust"),
     terminal("passed"),
 )
@@ -423,7 +425,15 @@ checks = ["lint", "test"]
 """,
         encoding="utf-8",
     )
-    added = run("git", "add", "checks.toml", cwd=str(root))
+    dashboard = root / "dashboard"
+    dashboard.mkdir()
+    _ = (dashboard / "package.json").write_text(
+        '{"private":true}', encoding="utf-8"
+    )
+    _ = (dashboard / "package-lock.json").write_text(
+        '{"lockfileVersion":3,"packages":{"":{}}}', encoding="utf-8"
+    )
+    added = run("git", "add", "checks.toml", "dashboard", cwd=str(root))
     assert added.returncode == 0, added.stderr
     committed = run(
         "git",

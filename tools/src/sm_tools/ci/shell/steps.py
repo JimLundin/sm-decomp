@@ -226,6 +226,15 @@ def run_checks(
     *,
     cwd: Path | None,
 ) -> int:
+    checkout = cwd or Path.cwd()
+    if installed_ui := streamed(
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        cwd=checkout / "dashboard",
+        env=environment,
+    ):
+        return installed_ui
     status = stream_checks(
         checks_command(standards, "run"), cwd=cwd, env=environment
     )
@@ -598,7 +607,7 @@ def configured_step(command: str, arguments: ReadableSequence[str]) -> int:
 
 def main() -> int:
     match FrozenList(sys.argv[1:]):
-        case ["part", "." | "tools" as part]:
+        case ["part", "." | "tools" | "dashboard" as part]:
             return check_part(variable("STANDARDS"), part)
         case ["checks" | "required" as command, *arguments]:
             return configured_step(command, arguments)
