@@ -66,10 +66,9 @@ def main() -> int:
     revision_root = output("git", "rev-parse", "--show-toplevel", cwd=cwd)
     root = Path(command_text(revision_root, "git", root=cwd).strip())
     dashboard = root / "dashboard"
-    status = streamed(
+    if status := streamed(
         "npm", "run", "build", "--", "--outDir", str(site), cwd=dashboard
-    )
-    if status:
+    ):
         return status
     destination = site / "replay.json"
     _ = destination.write_text(snapshot(root) + "\n", encoding="utf-8")
