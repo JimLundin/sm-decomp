@@ -1,0 +1,30 @@
+format = 1
+
+[[cases]]
+id = "trial/divergent-camera-follow"
+kind = "scoped"
+row = "camera-branch-4"
+start_cut = 1232
+end_cut = 1233
+observation_sha256 = "f31965a15719653492c6d6023c494a0b3151983b43c646319662bdf284cc8cd0"
+limits = ["one ordinary follow externally scheduled", "movement centre and unchanged pose externally observed; no placement supplied", "scroll producer externally observed", "gameplay update scheduling and other room writers unproved", "screen reads past the captured 50-byte run unsupported", "downstream weapons receipt consumption and pixels omitted"]
+
+[cases.counts]
+cuts = 1
+fields = 9
+outputs = 0
+publications = 0
+replies = 0
+null_cuts = 0
+null_fields = 4
+restorations = 1
+pending_boundaries = 0
+pending_restorations = 0
+
+[cases.outcome]
+status = "pass"
+
+[baseline]
+passed_cases = 1
+held_boundary_cases = 0
+unsupported_cases = 0
