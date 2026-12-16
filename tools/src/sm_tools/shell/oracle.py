@@ -12,9 +12,7 @@ lazy from sm_tools.oracle.shell import (
     relock,
 )
 
-USAGE: Final = (
-    "usage: oracle {relock,record-caches,record-case,record-movie,movie-inputs} [ARG ...]"
-)
+USAGE: Final = "usage: oracle {relock,record-caches,record-case,record-movie,movie-inputs} [ARG ...]"
 
 
 def dispatch(arguments: ReadableSequence[str]) -> int:
@@ -22,21 +20,22 @@ def dispatch(arguments: ReadableSequence[str]) -> int:
         case ["relock", *args]:
             return relock.run(args, environment=environ)
         case ["record-case", *args]:
-            return record_case.run(args)
+            command = record_case.run
         case ["record-movie", *args]:
-            return record_movie.run(args)
+            command = record_movie.run
         case ["record-caches", *args]:
             return record_caches.batch(
                 args, stdin=stdin, environment=record_caches.AMBIENT
             )
         case ["movie-inputs", *args]:
-            return movie_inputs.run(args)
+            command = movie_inputs.run
         case ["--help"] | ["-h"]:
             _ = stdout.write(f"{USAGE}\n")
             return 0
         case _:
             _ = stderr.write(f"{USAGE}\n")
             return 2
+    return command(args)
 
 
 def main() -> int:

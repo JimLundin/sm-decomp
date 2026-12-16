@@ -485,8 +485,8 @@ criterion passed. A candidate must also qualify as one ordinary follow step unde
 existing borrowed movement and room contracts. Providers with other input or fixture
 requirements use their own admission and authoring paths.
 
-A qualifying recording creates a candidate index in the private run directory under
-`target/recordings`. Omit `predecessor_wram_sha256` to discover the reference digest
+A qualifying recording creates a candidate index in the private run directory and prints its path.
+Omit `predecessor_wram_sha256` to discover the reference digest
 during authoring. Omit `[trial_floor]` to run the new case and retain its raw engine
 comparison receipt for review. With a supplied floor the command verifies the resulting
 observation digest and counts. The included floor is a trial expectation and requires
@@ -525,8 +525,7 @@ movie, pads, native state and frame records in private storage.
 
 Add `--check-through CUT` to record and compare just the prefix through the given cut
 using production played replay. The reference receipt includes the full movie and
-imported stream hashes as well as the captured prefix hash. The `played.toml` receipt
-records the row and
+imported stream hashes as well as the captured prefix hash. The played.toml receipt records the row,
 window, held cuts, stop and declared borrowed or masked observations. Supply
 `--played-sha256 HASH` to verify a reviewed receipt. The movie can still be captured
 when the checked window reaches an unsupported production boundary.
