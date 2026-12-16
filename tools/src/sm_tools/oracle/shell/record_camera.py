@@ -99,13 +99,13 @@ def catalogue(
     index = read(INDEX, schema=Index)
     cases = index.get("case")
     stock = stock_case(index, recipe.get("case"))
-    case_id = recipe.get("candidate_case")
-    if any(case.get("id") == case_id for case in cases):
+    candidate_case = recipe.get("candidate_case")
+    if any(case.get("id") == candidate_case for case in cases):
         message = "duplicate_case"
         raise ValueError(message)
     authored = follow_case(
         stock,
-        identity=case_id,
+        identity=candidate_case,
         row=recipe.get("candidate_row"),
         cut=recipe.get("cut"),
         predecessor=predecessor,
@@ -122,15 +122,17 @@ def catalogue(
             }),
         )
     )
-    reviewed = recipe.get("trial_floor")
-    if reviewed is None:
+    trial_floor = recipe.get("trial_floor")
+    if trial_floor is None:
         return index_path, None
     baseline = read(BASELINE, schema=Baseline)
+    observation_sha256 = trial_floor.get("observation_sha256")
     floor = FrozenOrderedDict.of({
-        "id": case_id,
+        "id": candidate_case,
         "claim": "behaviour",
         "expected": FrozenOrderedDict.of({"status": "pass"}),
-        **reviewed,
+        "observation_sha256": observation_sha256,
+        "counts": trial_floor.get("counts"),
     })
     baseline_path = index_path.with_name("trial-baseline.toml")
     raised(
@@ -160,7 +162,7 @@ class Reference(TypedDict, closed=True):
 def qualify_reference(reference: Path, recipe: Recipe) -> str:
     observed = read(reference, schema=Reference)
     predecessor = observed.get("preceding_wram_sha256")
-    pin = recipe.get("predecessor_wram_sha256")
+    predecessor_wram_sha256 = recipe.get("predecessor_wram_sha256")
     criterion = recipe.get("criterion")
     trajectory_changed = "changed_from_control" in observed
     matches_control = observed.get("changed_from_control") == criterion.get(
@@ -169,7 +171,10 @@ def qualify_reference(reference: Path, recipe: Recipe) -> str:
     matches_step = observed.get("changed_from_predecessor") == criterion.get(
         "first_step_difference"
     )
-    pinned = pin is None or predecessor == pin
+    pinned = (
+        predecessor_wram_sha256 is None
+        or predecessor == predecessor_wram_sha256
+    )
     admissible = "step_refusal" not in observed
     refusal = next(
         (
@@ -217,7 +222,8 @@ def capture_pair(segment: Segment, lock: Path, *, candidate: str) -> None:
 def record(
     segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None
 ) -> int:
-    if recipe.get("control_row") != segment.row:
+    control_row = recipe.get("control_row")
+    if control_row != segment.row:
         message = "control_row"
         raise ValueError(message)
     edit = recipe.get("edit")
