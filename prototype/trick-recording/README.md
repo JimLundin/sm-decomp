@@ -80,3 +80,58 @@ commands above give the candidate its own row ID.
 Re-record during authoring or provenance checks. A developer iterating on Camera can reuse
 the frozen private cache for repeated short engine comparisons. The normal and scheduled CI
 routes retain their current behavior on this evidence branch.
+
+## Repeat the native observer trial
+
+The original movement recorder is in the [encrypted observer archive](https://github.com/JimLundin/sm-decomp/releases/download/ci-data/movement-touchdown-observer-v1-1d7098846ee01726.tar.xz.enc),
+SHA-256 `1d7098846ee01726ab74cd6643eb5ee3bb9bd77b261c28c7d1a04babd59e3c76`.
+The archive carries its original reproduction instructions. Open it in private storage.
+Apply [linux-cut31.patch](linux-cut31.patch) with `patch -p1` from the extracted
+`movement-touchdown-observer-v1` directory. The changed hooks cover cuts 0 through 32.
+
+Set `PAIR` to the output of the landing command, `REPO` to the checkout root, `ROM`
+to the installed local ROM, and `PROBE` to the patched observer directory. From Bash:
+
+```sh
+umask 077
+args=(--rom "$ROM" --server "$REPO/tools/oracle/lsnes_server.lua"
+      --seed "$PAIR/seeds/any-boundary/0003.lss"
+      --pads "$PAIR/pads/trial-magnet-stairs-early-landing.pads"
+      --lsnes "$(command -v lsnes)")
+xvfb-run -a python3 "$PROBE/capture.py" "${args[@]}" --plain --out "$PAIR/plain"
+xvfb-run -a python3 "$PROBE/capture.py" "${args[@]}" --out "$PAIR/instrumented"
+cmp "$PAIR/plain/cuts.sha256" "$PAIR/instrumented/cuts.sha256"
+```
+
+The observer saw Movement entry, pre-fit, soft offer, Contact ingress, dry graphics clear
+and vertical stop. The preceding cut and offer ingress had an empty Contact queue. The next
+Contact service on cut 31 saw one Land with zero intervening offers. The locked-load source
+on cut 0 also had an offer and a service. All 33 complete cut hashes matched between the
+plain and instrumented runs. [Bracket receipt](evidence/contact-bracket.txt)
+
+The separate [v17 sender archive](https://github.com/JimLundin/sm-decomp/releases/download/ci-data/m0-gameplay-sound-deed3fab55b6d610.tar.xz.enc)
+provides historical observations and readers. To register the cut-31 production witness,
+qualify the Linux master-clock layout, prefetch/execute timing, previous service end,
+sender progress and producer flags. Normalize fresh Movement, Appearance and Contact evidence
+under the candidate row, then replay the actual transition and its restoration.
+
+## Check the local iteration path
+
+In the camera run directory, set `REPLAY` to the compiled replay binary and `DATA` to
+the replay installation. Both selected cases can share the fresh read-only cache.
+
+```sh
+index=scenarios/replay/index.toml
+floor=scenarios/replay/trial-baseline.toml
+selection=(--baseline "$floor" --case camera/unchanged-centre-follow --case trial/divergent-camera-follow)
+data=(--rom "$DATA/sm.smc" --native "$DATA/native" --cache cache --bundle .)
+"$REPLAY" check "$index" "${selection[@]}" "${data[@]}" --write serial.toml
+"$REPLAY" check "$index" "${selection[@]}" "${data[@]}" --shard 0/2 --write left.toml & a=$!
+"$REPLAY" check "$index" "${selection[@]}" "${data[@]}" --shard 1/2 --write right.toml & b=$!
+wait "$a" && wait "$b" &&
+  "$REPLAY" merge "$index" "${selection[@]}" --receipt left.toml --receipt right.toml --write merged.toml
+```
+
+The timings in [local-shards.toml](evidence/local-shards.toml) cover eight warm runs
+of these two explicit case IDs, including launching the workers. First-build and lsnes
+recording time are excluded. Each merged receipt equalled its single-process equivalent.
