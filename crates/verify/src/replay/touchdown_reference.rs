@@ -1,4 +1,6 @@
-use super::{Sources, data_failure, movement, readers::record, result::Outcome, row_cache};
+use super::{
+    Sources, data_failure, failure_text, movement, readers::record, result::Outcome, row_cache,
+};
 use crate::source::{
     JOYPAD1_LASTKEYS, JOYPAD1_NEWKEYS, SAMUS_POSE, SAMUS_PREV_MOVEMENT_TYPE2, SAMUS_X_POS,
     SAMUS_X_SUBPOS, SAMUS_Y_POS, SAMUS_Y_SPEED, SAMUS_Y_SUBPOS, SAMUS_Y_SUBSPEED,
@@ -67,7 +69,7 @@ fn read(sources: &Sources, row: &str, cut: u64) -> Result<Reference, Outcome> {
 }
 
 pub fn write(sources: &Sources, row: &str, cut: u64, output: &Path) -> Result<(), String> {
-    let reference = read(sources, row, cut).map_err(|error| format!("{error:?}"))?;
+    let reference = read(sources, row, cut).map_err(|error| failure_text(&error))?;
     let text =
         toml::to_string(&reference).map_err(|_| "touchdown reference encoding".to_owned())?;
     File::create_new(output)
