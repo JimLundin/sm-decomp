@@ -6,6 +6,7 @@ from typing import NamedTuple
 CAPTURE_CUTS = 33
 CLOCK_BYTES = 128
 CONTACT_INGRESS = 0x80914D
+CONTACT_COMMON_ENTRY = 0x809155
 SERVICE_DISPATCH = 0x828A00
 SERVICE_END = 0x828A03
 SERVICE_ENTRIES = (0x828A2C, 0x828A55, 0x828A6C, 0x828A7C, 0x828A90)
@@ -165,16 +166,22 @@ def qualify(folder: Path) -> QualifiedTrace:
         )
 
     offers = [index for index, event in enumerate(events) if event.pc == CONTACT_INGRESS]
+    common = [index for index, event in enumerate(events) if event.pc == CONTACT_COMMON_ENTRY]
     exec_clocks = [phase(raw) for raw in records(folder / "offer-exec-clocks.bin", CLOCK_BYTES)]
     flags = [unpack_from("<HHH", raw) for raw in records(folder / "offer-flags.bin", 6)]
-    require(len(offers) == len(exec_clocks) == len(flags), "Contact ingress stream counts")
+    require(
+        len(offers) == len(common) == len(exec_clocks) == len(flags),
+        "Contact ingress stream counts",
+    )
     require([events[index].cut for index in offers] == [0, 10, 31], "Contact ingress cuts")
     services = contact_services(events)
     print(f"Qualified Linux clock against CPU beam at {len(events)} prefetch boundaries")
     print("Cut 30 holds Down with no newly pressed buttons")
 
     qualified = []
-    for index, exec_clock, (disabled, game_state, explosion) in zip(offers, exec_clocks, flags):
+    for index, enqueue, exec_clock, (disabled, game_state, explosion) in zip(
+        offers, common, exec_clocks, flags
+    ):
         cut = events[index].cut
         exec_ticks = starts[cut] + elapsed(boundaries[cut], exec_clock)
         next_id, after = next(
@@ -188,10 +195,16 @@ def qualify(folder: Path) -> QualifiedTrace:
             events[after].cut == cut and exec_ticks < times[after],
             "next Contact service cut or order",
         )
-        require(not any(index < other < after for other in offers), "intervening Contact offer")
+        require(index < enqueue < after and events[enqueue].cut == cut, "Contact common entry order")
+        cue = events[index].accumulator & 255
+        require(
+            events[enqueue].accumulator == (cue << 8) | 6,
+            "Contact cue and six-cue allowance",
+        )
+        require(not any(enqueue < other < after for other in common), "intervening Contact offer")
         require(not contact_queue(contexts[index]), "Contact ingress FIFO")
         require(
-            contact_queue(contexts[after]) == (events[index].accumulator & 255,),
+            contact_queue(contexts[after]) == (cue,),
             "Contact service FIFO",
         )
         require(
@@ -221,7 +234,7 @@ def qualify(folder: Path) -> QualifiedTrace:
             require(next_id == 0, "Contact service before locked-load offer")
         qualified.append(
             ContactOffer(
-                cut, events[index].accumulator & 255, starts[cut], times[index], exec_ticks,
+                cut, cue, starts[cut], times[index], exec_ticks,
                 next_id, times[after], previous_id, previous_end,
             )
         )

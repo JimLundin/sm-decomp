@@ -50,6 +50,7 @@ mod sender_offer;
 mod shaft;
 mod shaft_entry;
 mod shot_drawing;
+pub mod touchdown_reference;
 mod touched_cells;
 mod weapons;
 mod zebes;

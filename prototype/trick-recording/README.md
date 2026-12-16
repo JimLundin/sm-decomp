@@ -136,7 +136,9 @@ vertical speed at the accepted response, and the separate Appearance opportunity
 Set `PAIR` to the directory from `run.py`, `ROM` to the installed ROM, and `OUT`
 to a new path under a private directory. From the repository root, download the
 encrypted evidence to `PAIR`. The normalizer checks the archive, cut and cache digests,
-writes the pinned fixtures, and builds a local index entry for the candidate.
+reads the two boundaries through `replay touchdown-reference`, and writes the pinned
+fixtures and a local index entry for the candidate. The reference reader writes only
+the named boundary observations to a private temporary file.
 
 ```sh
 umask 077
