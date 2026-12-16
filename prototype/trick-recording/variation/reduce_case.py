@@ -6,7 +6,11 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 from plan import read_plan, variants
-from sm_tools.ci.shell.replay_data import cipher_env, held_installation, installed
+from sm_tools.ci.shell.replay_data import (
+    cipher_env,
+    held_installation,
+    installed,
+)
 from sm_tools.oracle.shell.recording import build
 from sm_tools.shell.checkout import ROOT
 from tomli_w import dumps
