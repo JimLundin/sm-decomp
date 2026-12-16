@@ -383,23 +383,23 @@ fn camera_reference(args: &[String]) -> Result<String, String> {
     };
     match args {
         [option, lock, cache, candidate, first, last] if option == "--window" => {
-            let reference = replay::camera_reference::window(
-                Path::new(lock),
-                Path::new(cache),
-                candidate,
-                cut(first)?,
-                cut(last)?,
-            )?;
+            let sources = Sources {
+                lock: lock.into(),
+                cache: cache.into(),
+                ..Sources::default()
+            };
+            let reference =
+                replay::camera_reference::window(&sources, candidate, cut(first)?, cut(last)?)?;
             toml::to_string(&reference).map_err(|_| "camera reference encoding".to_owned())
         }
         [lock, cache, control, candidate, at] => {
-            let reference = replay::camera_reference::compare(
-                Path::new(lock),
-                Path::new(cache),
-                control,
-                candidate,
-                cut(at)?,
-            )?;
+            let sources = Sources {
+                lock: lock.into(),
+                cache: cache.into(),
+                ..Sources::default()
+            };
+            let reference =
+                replay::camera_reference::compare(&sources, control, candidate, cut(at)?)?;
             toml::to_string(&reference).map_err(|_| "camera reference encoding".to_owned())
         }
         _ => Err(USAGE.to_owned()),
