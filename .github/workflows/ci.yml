@@ -7,7 +7,7 @@ name: CI
 # nightly runs also exercise all Rust tests with the fixture environment,
 # detect new Rust clones, scan Python duplication, measure Python mutations,
 # and count Python lines. On main the job uploads
-# runner receipts for the codebase report. The figures job appends the pushed
+# runner receipts for the reviewed checks. The figures job appends the pushed
 # commit's figures to its note. A dispatched target selects one replay case or
 # verify library test.
 on:
@@ -112,7 +112,6 @@ jobs:
       - name: Run the replay checks, source guards, and nightly tests
         if: github.event_name == 'schedule' || inputs.nightly
         run: uv run --project tools --locked ci-steps required --nightly
-      # The Pages job builds the receipt section from main's latest runner receipts (#1336).
       - name: Keep main's runner receipts
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         uses: actions/upload-artifact@v7
@@ -173,10 +172,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      # Reads main's runner receipts artifact.
-      actions: read
     steps:
-      # The trend walks main's first-parent history and reads each commit's figures (#1259).
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -187,30 +183,15 @@ jobs:
         env:
           DESIGN_BASE: ${{ github.event.pull_request.base.sha }}
         run: uv run --locked --project tools design "$DESIGN_BASE"
-      - name: Fetch the checks notes that hold each commit's figures
-        if: github.ref == 'refs/heads/main'
-        run: git fetch -q --no-tags origin '+refs/notes/checks:refs/notes/checks'
-      - uses: ./.github/actions/scc
-        if: github.ref == 'refs/heads/main'
-      # The newest unexpired receipts artifact from main; the section says so when there is none.
-      - name: Download main's latest runner receipts
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: uv run --project tools --locked ci-steps receipts
-      - name: Build the React preview
-        if: github.ref != 'refs/heads/main'
+      - name: Build the project dashboard
         run: |
           npm ci --ignore-scripts --prefix dashboard
-          uv run --project tools --locked replay-overview
-      - name: Build the project dashboard
-        if: github.ref == 'refs/heads/main'
-        run: uv run --project tools --locked codebase-report "$RUNNER_TEMP/site" --receipts "$RECEIPTS"
+          uv run --project tools --locked codebase-report "$RUNNER_TEMP/site"
       - uses: actions/upload-artifact@v7
         if: github.ref != 'refs/heads/main'
         with:
           name: project-dashboard
-          path: dashboard/dist
+          path: ${{ runner.temp }}/site
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'

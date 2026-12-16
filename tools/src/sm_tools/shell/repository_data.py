@@ -31,10 +31,8 @@ from sm_tools.repository.core.data import (
     IndexCase,
     Milestone,
     PlayedRun,
-    ReceiptResult,
     ReplayCaseId,
     RunDetails,
-    RunnerReceipt,
     RunOutcome,
     Stretch,
 )
@@ -148,43 +146,6 @@ class MovieProgress(TypedDict, extra_items=TomlValue):
     run: FrozenList[RunRow]
     stretch: FrozenList[StretchRow]
     admitted: NotRequired[FrozenList[AdmittedRow]]
-
-
-@final
-@record
-class ResultRow:
-    name: str
-    outcome: Literal["passed", "failed", "incomplete"]
-    receipts: FrozenList[str] = FrozenList()
-
-
-@final
-@record
-class ReceiptRow:
-    revision: Annotated[str, Field(pattern=r"^[0-9a-f]{40}\z")]
-    selection: str
-    passed: bool
-    inputs: FrozenOrderedDict[str, str]
-    build: FrozenList[ResultRow] = FrozenList()
-    job: FrozenList[ResultRow] = FrozenList()
-
-
-def receipt_result(row: ResultRow) -> ReceiptResult:
-    return ReceiptResult(
-        name=row.name, outcome=row.outcome, receipts=row.receipts
-    )
-
-
-def read_receipt(path: Path) -> RunnerReceipt:
-    row = read(path, schema=ReceiptRow)
-    return RunnerReceipt(
-        revision=row.revision,
-        selection=row.selection,
-        passed=row.passed,
-        inputs=row.inputs,
-        build=FrozenList(map(receipt_result, row.build)),
-        job=FrozenList(map(receipt_result, row.job)),
-    )
 
 
 def milestone_of(row: MilestoneRow) -> Milestone:

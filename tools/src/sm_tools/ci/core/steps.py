@@ -1,13 +1,12 @@
 from dataclasses import replace
 from functools import reduce
 from typing import Final, final
-lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 lazy from std.collections import OrderedSequence, ReadableSequence
 
-USAGE: Final = """usage: ci-steps verify | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | receipts | current
+USAGE: Final = """usage: ci-steps verify | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current
        ci-steps prune-caches FAMILY KEY
 
 verify: query Librarian for the configured checks and write the missing count to GITHUB_OUTPUT.
@@ -19,11 +18,8 @@ required: run the base-sensitive guards and the checks that read installed repla
   Python mutation checks, and count Python lines.
 duplication: check for new Rust clones against BASE, default origin/main.
 summary: say how to reproduce the run.
-receipts: download main's newest unexpired runner receipts and name their folder in GITHUB_ENV.
 current: write current=true to GITHUB_OUTPUT when GITHUB_SHA is still main's head.
 prune-caches: delete the cache family's caches on main created before the cache KEY."""
-RECEIPTS: Final = "runner-receipts"
-MAIN: Final = "main"
 VERIFY_ERROR: Final = (
     "::error::checks verify returned an incomplete or failed result"
 )
@@ -76,14 +72,6 @@ class Cache:
     id: int
     key: str
     created_at: str
-
-
-@final
-@record
-class Artifact:
-    id: int
-    expired: bool
-    branch: str | None
 
 
 LANGUAGES: Final = FrozenOrderedSet(("python", "rust", "typescript"))
@@ -198,14 +186,6 @@ def stale_caches(
     if saved is None:
         return FrozenList()
     return FrozenList(cache.id for cache in caches if cache.created_at < saved)
-
-
-def from_main(artifact: Artifact) -> bool:
-    return not artifact.expired and artifact.branch == MAIN
-
-
-def latest_receipts(artifacts: Iterable[Artifact]) -> int | None:
-    return next((found.id for found in artifacts if from_main(found)), None)
 
 
 def reproduce(sha: str, run_id: str) -> str:

@@ -1,13 +1,11 @@
 import os
 import sys
-from io import BytesIO
 from pathlib import Path
 from queue import SimpleQueue
 from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
 from typing import Annotated, Final, NotRequired, TypedDict
-from zipfile import ZipFile
-lazy from collections.abc import Callable, Iterator
+lazy from collections.abc import Callable
 
 from checks.runtime.installed_tools import read_pins
 from pydantic import Field
@@ -27,17 +25,14 @@ from sm_tools.ci.core.steps import (
     GUARDS,
     NIGHTLY_TESTS,
     PROOF_OVERRIDES,
-    RECEIPTS,
     REPLAY,
     TOOLS,
     USAGE,
     VERIFY_ERROR,
-    Artifact,
     Cache,
     Unit,
     checks_command,
     duplication_command,
-    latest_receipts,
     missing_checks,
     reproduce,
     stale_caches,
@@ -63,20 +58,6 @@ class CacheRecord(TypedDict, extra_items=JsonValue):
     created_at: Annotated[str, Field(alias="createdAt")]
 
 
-class RunRecord(TypedDict, extra_items=JsonValue):
-    head_branch: NotRequired[str | None]
-
-
-class ArtifactRecord(TypedDict, extra_items=JsonValue):
-    id: int
-    expired: NotRequired[bool]
-    workflow_run: NotRequired[RunRecord]
-
-
-class ArtifactListing(TypedDict, extra_items=JsonValue):
-    artifacts: NotRequired[FrozenList[ArtifactRecord]]
-
-
 class UnitRecord(TypedDict, extra_items=JsonValue):
     record: str
     status: str
@@ -87,10 +68,6 @@ class UnitRecord(TypedDict, extra_items=JsonValue):
 
 def variable(name: str) -> str:
     return os.environ.get(name, "")
-
-
-def temp(name: str) -> Path:
-    return Path(variable("RUNNER_TEMP")) / name
 
 
 def appended(name: str, text: str) -> None:
@@ -507,38 +484,6 @@ def api(path: str, *arguments: str) -> bytes:
     return response.stdout
 
 
-def branch(run: RunRecord | None) -> str | None:
-    return run.get("head_branch") if run is not None else None
-
-
-def artifacts(listing: bytes) -> Iterator[Artifact]:
-    found = json_bytes(listing, ArtifactListing)
-    entries = decoded(
-        found, "ci-steps: the artifact listing", refusal=SystemExit
-    )
-    return (
-        Artifact(
-            id=found.get("id"),
-            expired=found.get("expired", False),
-            branch=branch(found.get("workflow_run")),
-        )
-        for found in entries.get("artifacts", ())
-    )
-
-
-def receipts() -> int:
-    folder = temp("receipts")
-    folder.mkdir(parents=True, exist_ok=True)
-    listing = api(f"actions/artifacts?name={RECEIPTS}&per_page=100")
-    found = latest_receipts(artifacts(listing))
-    if found is not None:
-        archive = api(f"actions/artifacts/{found}/zip")
-        with ZipFile(BytesIO(archive)) as zipped:
-            zipped.extractall(folder)
-    appended("GITHUB_ENV", f"RECEIPTS={folder}\n")
-    return 0
-
-
 def current() -> int:
     head = api("git/ref/heads/main", "--jq", ".object.sha")
     if head.decode().strip() == variable("GITHUB_SHA"):
@@ -615,7 +560,7 @@ def main() -> int:
             return duplication(
                 variable("STANDARDS"), next(iter(bases), "origin/main")
             )
-        case ["verify" | "summary" | "receipts" | "current" as command]:
+        case ["verify" | "summary" | "current" as command]:
             return simple_step(command)
         case ["prune-caches", family, key]:
             return prune_caches(family, key)
@@ -627,7 +572,6 @@ def simple_step(command: object) -> int:
     handlers = FrozenOrderedDict.of({
         "verify": verify,
         "summary": summary,
-        "receipts": receipts,
         "current": current,
     })
     match command:

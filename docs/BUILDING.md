@@ -120,8 +120,7 @@ Each selection writes its build and job outcomes under target/engine-runs/. Set
 `SM_RUN_RECEIPTS` for a separate output directory or `SM_RUN_RECEIPT` to retain one run
 at a chosen path. CI uploads receipts from its job's temporary directory. Detailed receipts
 live beside each receipt in its `.details` directory, named by their SHA-256 digest.
-CI on main uploads the receipts it writes as the `runner-receipts` artifact, and the dashboard
-shows those from main's latest upload.
+CI on main uploads the receipts it writes as the `runner-receipts` artifact.
 
 Locally, `uv run --locked --project tools run case ID` builds the verifier
 from the checkout and checks the case. Use `--write FILE` to keep the observed case receipt,
@@ -271,52 +270,19 @@ Rebuild the salted scanner data with
 ## Project dashboard
 
 CI publishes the dashboard to [GitHub Pages](https://jimlundin.github.io/sm-decomp/) on pushes
-to `main`. Pull requests provide the React overview in the `project-dashboard` artifact.
-Build the preview from the repository root with the pinned Node version on PATH:
+to `main`. Pull requests provide the same built site in the `project-dashboard` artifact.
+From the repository root, with the pinned Node on PATH and `STANDARDS` exported, run:
 
 ```sh
 npm ci --ignore-scripts --prefix dashboard
 uv run --locked --project tools ci-steps part dashboard
-uv run --locked --project tools replay-overview
+uv run --locked --project tools codebase-report target/pages/sm-decomp
+python3 -m http.server --bind 127.0.0.1 --directory target/pages 8000
 ```
 
-Serve the contents of `dashboard/dist` at `/sm-decomp/` over HTTP. The build includes
-the JavaScript, stylesheet and measured replay snapshot. To build the dashboard currently
-published on main, run this command and open target/site/index.html in a browser.
-
-```sh
-uv run --locked --project tools codebase-report target/site
-```
-
-The report builds without compiling: the replay progress section comes from the committed
-`scenarios/replay/movie-progress.toml`, the milestone in `docs/architecture/domains.toml` and
-the room seeds, which verify's lock test checks against the lock.
-The runner receipts section reads the receipts in the folder `--receipts` names. CI passes the
-folder from main's latest `runner-receipts` artifact; without one the section says there are none.
-The trend beneath the frontier walks the first-parent history of HEAD and reads the
-`figures held=H alone=A decisions=D` line in each commit's note on refs/notes/checks. CI on
-`main` is its only writer: on each push to `main` its `figures` job runs
-`uv run --project tools --locked figures "$GITHUB_SHA"`, which appends the line to that commit's
-note unless the note already holds one, and merges origin's notes before each push retry.
-Pull requests and scheduled runs record nothing, and commits from before the first measured one
-are not backfilled. The trend starts at the first commit with figures and shows a commit without
-them as a gap; fetch the notes first to see it locally.
-
-The report counts tracked text at HEAD. The pinned `scc` classifies lines, including prose and
-configuration. Other UTF-8 text appears under `Other text` with each nonblank line counted as
-content. The language view uses the repository total. The code map shows each child's share of
-the selected directory.
-
-The HTML embeds one JSON object in `script#repository`. It records the commit once. Each key in
-`tree` is a basename. Directories contain their children and file arrays follow `fileFields`:
-language, physical lines, code, comments and blanks. To try another presentation in a browser,
-read the tree with `JSON.parse(document.getElementById("repository").textContent)`.
-
-The replay progress reads the milestone in [domains.toml](architecture/domains.toml), the
-reviewed played runs and stretches of [movie-progress.toml](../scenarios/replay/movie-progress.toml)
-and the lock. The headline shows frames held from power-on, frames held from a later seed and
-frames still open. A stretch earns a tick when a single run from power-on covers it. The verify
-test `the_committed_runs_agree_with_the_lock` checks the played runs against the lock and seeds.
+Open `http://127.0.0.1:8000/sm-decomp/`. Python measures the reviewed power-on
+run in `scenarios/replay/movie-progress.toml` against the movie manifest and the
+milestone's end seed. React loads the resulting replay.json alongside the built assets.
 
 ## Credits and licence
 
