@@ -1,9 +1,9 @@
-mod text;
-
 use core::fmt;
+use std::collections::HashSet;
 
+use serde::Deserialize;
 use sha2::Digest as _;
-use text::{Line, Value};
+use toml::Spanned;
 
 pub const FORMAT: u64 = 2;
 
@@ -44,14 +44,13 @@ impl TryFrom<&str> for Sha256 {
     type Error = ErrorKind;
 
     fn try_from(text: &str) -> Result<Self, Self::Error> {
-        let bad = || ErrorKind::BadSha256(text.to_owned());
         let digits: Vec<u8> = text
             .bytes()
             .map(hex_digit)
             .collect::<Option<_>>()
-            .ok_or_else(bad)?;
+            .ok_or(ErrorKind::BadSha256)?;
         if digits.len() != 64 {
-            return Err(bad());
+            return Err(ErrorKind::BadSha256);
         }
         let mut bytes = [0; 32];
         for (byte, [high, low]) in bytes.iter_mut().zip(digits.as_chunks::<2>().0) {
@@ -92,14 +91,13 @@ impl TryFrom<&str> for Start {
         if text == "power-on" {
             return Ok(Self::PowerOn);
         }
-        let bad = || ErrorKind::BadStart(text.to_owned());
-        let (capture, index) = text.split_once(':').ok_or_else(bad)?;
+        let (capture, index) = text.split_once(':').ok_or(ErrorKind::BadStart)?;
         if capture.is_empty() || !index.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Err(bad());
+            return Err(ErrorKind::BadStart);
         }
         Ok(Self::Seed {
             capture: capture.to_owned(),
-            index: index.parse().map_err(|_| bad())?,
+            index: index.parse().map_err(|_| ErrorKind::BadStart)?,
         })
     }
 }
@@ -142,38 +140,20 @@ pub struct Lock {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorKind {
-    Syntax(&'static str),
+    InvalidToml,
     Format(u64),
-    UnknownKey(String),
-    DuplicateKey(String),
-    MissingKey(&'static str),
-    WrongType {
-        key: String,
-        expected: &'static str,
-        found: &'static str,
-    },
-    UnknownSection(String),
-    BadSha256(String),
-    BadStart(String),
+    BadSha256,
+    BadStart,
     DuplicateRow(RowId),
 }
 
 impl fmt::Display for ErrorKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Syntax(what) => write!(formatter, "syntax: {what}"),
+            Self::InvalidToml => formatter.write_str("invalid TOML or lock fields"),
             Self::Format(format) => write!(formatter, "format {format}, expected {FORMAT}"),
-            Self::UnknownKey(key) => write!(formatter, "unknown key `{key}`"),
-            Self::DuplicateKey(key) => write!(formatter, "duplicate key `{key}`"),
-            Self::MissingKey(key) => write!(formatter, "missing key `{key}`"),
-            Self::WrongType {
-                key,
-                expected,
-                found,
-            } => write!(formatter, "`{key}` is a {found}, expected a {expected}"),
-            Self::UnknownSection(name) => write!(formatter, "unknown section `[[{name}]]`"),
-            Self::BadSha256(text) => write!(formatter, "not a SHA-256: `{text}`"),
-            Self::BadStart(text) => write!(formatter, "not a start: `{text}`"),
+            Self::BadSha256 => formatter.write_str("invalid SHA-256"),
+            Self::BadStart => formatter.write_str("invalid start"),
             Self::DuplicateRow(id) => write!(formatter, "row `{id}` entered twice"),
         }
     }
@@ -193,245 +173,141 @@ impl fmt::Display for LockError {
 
 impl std::error::Error for LockError {}
 
-struct Section {
-    line: usize,
-    pairs: Vec<(usize, String, Value)>,
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Document {
+    format: Spanned<u64>,
+    oracle: Spanned<OracleFields>,
+    #[serde(default)]
+    bundles: Vec<Spanned<BundleFields>>,
+    #[serde(default, rename = "row")]
+    rows: Vec<Spanned<RowFields>>,
 }
 
-impl Section {
-    const fn new(line: usize) -> Self {
-        Self {
-            line,
-            pairs: Vec::new(),
-        }
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OracleFields {
+    emulator: String,
+    version: String,
+    server: String,
+    fixes: Vec<String>,
+}
 
-    fn push(&mut self, line: usize, key: String, value: Value) -> Result<(), LockError> {
-        if self.pairs.iter().any(|(_, known, _)| *known == key) {
-            return Err(LockError {
-                line,
-                kind: ErrorKind::DuplicateKey(key),
-            });
-        }
-        self.pairs.push((line, key, value));
-        Ok(())
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BundleFields {
+    name: String,
+    sha256: String,
+}
 
-    const fn error(&self, kind: ErrorKind) -> LockError {
-        LockError {
-            line: self.line,
-            kind,
-        }
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RowFields {
+    id: String,
+    start: String,
+    seed_record: Option<String>,
+    seed_words: Option<String>,
+    pads: String,
+    frames: u64,
+}
 
-    fn take(&mut self, key: &str) -> Option<(usize, Value)> {
-        let found = self.pairs.iter().position(|(_, known, _)| known == key)?;
-        let (line, _, value) = self.pairs.remove(found);
-        Some((line, value))
-    }
+impl TryFrom<RowFields> for Row {
+    type Error = ErrorKind;
 
-    fn optional<T>(
-        &mut self,
-        key: &str,
-        convert: impl FnOnce(&str, Value) -> Result<T, ErrorKind>,
-    ) -> Result<Option<T>, LockError> {
-        self.take(key)
-            .map(|(line, value)| convert(key, value).map_err(|kind| LockError { line, kind }))
-            .transpose()
-    }
-
-    fn required<T>(
-        &mut self,
-        key: &'static str,
-        convert: impl FnOnce(&str, Value) -> Result<T, ErrorKind>,
-    ) -> Result<T, LockError> {
-        self.optional(key, convert)?
-            .ok_or_else(|| self.error(ErrorKind::MissingKey(key)))
-    }
-
-    fn finish(self) -> Result<(), LockError> {
-        match self.pairs.into_iter().next() {
-            Some((line, key, _)) => Err(LockError {
-                line,
-                kind: ErrorKind::UnknownKey(key),
-            }),
-            None => Ok(()),
-        }
+    fn try_from(fields: RowFields) -> Result<Self, Self::Error> {
+        let pin = |value: &str| Sha256::try_from(value);
+        Ok(Self {
+            id: RowId(fields.id),
+            start: Start::try_from(fields.start.as_str())?,
+            seed_record: fields.seed_record.as_deref().map(pin).transpose()?,
+            seed_words: fields.seed_words.as_deref().map(pin).transpose()?,
+            pads: pin(&fields.pads)?,
+            frames: FrameCount(fields.frames),
+        })
     }
 }
 
-fn wrong(key: &str, expected: &'static str, value: &Value) -> ErrorKind {
-    ErrorKind::WrongType {
-        key: key.to_owned(),
-        expected,
-        found: value.kind(),
-    }
+fn lock_error(text: &str, offset: usize, kind: ErrorKind) -> LockError {
+    let prefix = text.as_bytes().get(..offset).unwrap_or_default();
+    let line = prefix.iter().filter(|&&byte| byte == b'\n').count() + 1;
+    LockError { line, kind }
 }
 
-fn string(key: &str, value: Value) -> Result<String, ErrorKind> {
-    match value {
-        Value::Str(text) => Ok(text),
-        other @ (Value::Int(_) | Value::Array(_) | Value::Table(_)) => {
-            Err(wrong(key, "string", &other))
-        }
-    }
+fn converted<T, U>(
+    text: &str,
+    value: Spanned<T>,
+    decode: impl FnOnce(T) -> Result<U, ErrorKind>,
+) -> Result<U, LockError> {
+    let offset = value.span().start;
+    decode(value.into_inner()).map_err(|kind| lock_error(text, offset, kind))
 }
 
-fn integer(key: &str, value: Value) -> Result<u64, ErrorKind> {
-    match value {
-        Value::Int(number) => Ok(number),
-        other @ (Value::Str(_) | Value::Array(_) | Value::Table(_)) => {
-            Err(wrong(key, "integer", &other))
-        }
-    }
-}
-
-fn array(key: &str, value: Value) -> Result<Vec<Value>, ErrorKind> {
-    match value {
-        Value::Array(items) => Ok(items),
-        other @ (Value::Str(_) | Value::Int(_) | Value::Table(_)) => {
-            Err(wrong(key, "array", &other))
-        }
-    }
-}
-
-fn table(key: &str, value: Value) -> Result<Vec<(String, Value)>, ErrorKind> {
-    match value {
-        Value::Table(pairs) => Ok(pairs),
-        other @ (Value::Str(_) | Value::Int(_) | Value::Array(_)) => {
-            Err(wrong(key, "table", &other))
-        }
-    }
-}
-
-fn strings(key: &str, value: Value) -> Result<Vec<String>, ErrorKind> {
-    array(key, value)?
+fn header(
+    text: &str,
+    oracle: Spanned<OracleFields>,
+    bundles: Vec<Spanned<BundleFields>>,
+) -> Result<Header, LockError> {
+    let oracle = converted(text, oracle, |fields| {
+        Ok(Oracle {
+            emulator: fields.emulator,
+            version: fields.version,
+            server: Sha256::try_from(fields.server.as_str())?,
+            fixes: fields.fixes,
+        })
+    })?;
+    let bundles = bundles
         .into_iter()
-        .map(|item| string(key, item))
-        .collect()
-}
-
-fn sha256(key: &str, value: Value) -> Result<Sha256, ErrorKind> {
-    Sha256::try_from(string(key, value)?.as_str())
-}
-
-fn inline_section(line: usize, key: &str, value: Value) -> Result<Section, LockError> {
-    let mut section = Section::new(line);
-    let pairs = table(key, value).map_err(|kind| LockError { line, kind })?;
-    for (key, value) in pairs {
-        section.push(line, key, value)?;
-    }
-    Ok(section)
-}
-
-fn header(mut section: Section) -> Result<Header, LockError> {
-    let format = section.required("format", integer)?;
-    if format != FORMAT {
-        return Err(section.error(ErrorKind::Format(format)));
-    }
-    let (line, value) = section
-        .take("oracle")
-        .ok_or_else(|| section.error(ErrorKind::MissingKey("oracle")))?;
-    let mut fields = inline_section(line, "oracle", value)?;
-    let oracle = Oracle {
-        emulator: fields.required("emulator", string)?,
-        version: fields.required("version", string)?,
-        server: fields.required("server", sha256)?,
-        fixes: fields.required("fixes", strings)?,
-    };
-    fields.finish()?;
-    let bundles = match section.take("bundles") {
-        None => Vec::new(),
-        Some((line, value)) => array("bundles", value)
-            .map_err(|kind| LockError { line, kind })?
-            .into_iter()
-            .map(|item| {
-                let mut fields = inline_section(line, "bundles", item)?;
-                let bundle = Bundle {
-                    name: fields.required("name", string)?,
-                    sha256: fields.required("sha256", sha256)?,
-                };
-                fields.finish().map(|()| bundle)
+        .map(|bundle| {
+            converted(text, bundle, |fields| {
+                Ok(Bundle {
+                    name: fields.name,
+                    sha256: Sha256::try_from(fields.sha256.as_str())?,
+                })
             })
-            .collect::<Result<_, _>>()?,
-    };
-    section.finish()?;
+        })
+        .collect::<Result<_, _>>()?;
     Ok(Header { oracle, bundles })
 }
 
-fn row(mut section: Section) -> Result<Row, LockError> {
-    let row = Row {
-        id: RowId(section.required("id", string)?),
-        start: section.required("start", |key, value| {
-            Start::try_from(string(key, value)?.as_str())
-        })?,
-        seed_record: section.optional("seed_record", sha256)?,
-        seed_words: section.optional("seed_words", sha256)?,
-        pads: section.required("pads", sha256)?,
-        frames: FrameCount(section.required("frames", integer)?),
-    };
-    section.finish()?;
-    Ok(row)
-}
-
-fn push_line(
-    head: &mut Section,
-    rows: &mut Vec<Section>,
-    number: usize,
-    parsed: Option<Line>,
-) -> Result<(), LockError> {
-    match parsed {
-        None => {}
-        Some(Line::ArrayHead(name)) if name == "row" => rows.push(Section::new(number)),
-        Some(Line::ArrayHead(name)) => {
-            return Err(LockError {
-                line: number,
-                kind: ErrorKind::UnknownSection(name),
-            });
-        }
-        Some(Line::Pair { key, value }) => {
-            rows.last_mut().unwrap_or(head).push(number, key, value)?;
-        }
-    }
-    Ok(())
-}
-
-fn push_row(parsed: &mut Vec<Row>, row: Row, line: usize) -> Result<(), LockError> {
-    if parsed.iter().any(|known| known.id == row.id) {
-        return Err(LockError {
-            line,
-            kind: ErrorKind::DuplicateRow(row.id),
-        });
-    }
-    parsed.push(row);
-    Ok(())
+fn rows(text: &str, fields: Vec<Spanned<RowFields>>) -> Result<Vec<Row>, LockError> {
+    let mut ids = HashSet::with_capacity(fields.len());
+    fields
+        .into_iter()
+        .map(|entry| {
+            converted(text, entry, |fields| {
+                let row = Row::try_from(fields)?;
+                if !ids.insert(row.id.clone()) {
+                    return Err(ErrorKind::DuplicateRow(row.id));
+                }
+                Ok(row)
+            })
+        })
+        .collect()
 }
 
 impl Lock {
     pub fn read(path: &std::path::Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path)
             .map_err(|error| format!("{}: {error}", path.display()))?;
-        Self::parse(&text).map_err(|error| format!("{}: {error:?}", path.display()))
+        Self::parse(&text).map_err(|error| format!("{}: {error}", path.display()))
     }
 
     pub fn parse(text: &str) -> Result<Self, LockError> {
-        let mut head = Section::new(0);
-        let mut rows: Vec<Section> = Vec::new();
-        for (index, source) in text.lines().enumerate() {
-            let number = index.saturating_add(1);
-            let parsed = text::line(source).map_err(|kind| LockError { line: number, kind })?;
-            push_line(&mut head, &mut rows, number, parsed)?;
-        }
-        let header = header(head)?;
-        let mut parsed = Vec::with_capacity(rows.len());
-        for section in rows {
-            let line = section.line;
-            let row = row(section)?;
-            push_row(&mut parsed, row, line)?;
+        let document: Document = toml::from_str(text).map_err(|error| {
+            let offset = error.span().map_or(0, |span| span.start);
+            lock_error(text, offset, ErrorKind::InvalidToml)
+        })?;
+        let format = *document.format.get_ref();
+        if format != FORMAT {
+            return Err(lock_error(
+                text,
+                document.format.span().start,
+                ErrorKind::Format(format),
+            ));
         }
         Ok(Self {
-            header,
-            rows: parsed,
+            header: header(text, document.oracle, document.bundles)?,
+            rows: rows(text, document.rows)?,
         })
     }
 

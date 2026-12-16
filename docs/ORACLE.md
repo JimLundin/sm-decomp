@@ -181,8 +181,9 @@ frames = 477
 A row from a derived seed also pins its edits with `seed_words`. `server` is the SHA-256 of the
 `lsnes_server.lua` the oracle is built with, and capture refuses a lock that pins another. It
 checks the emulator, version and fixes too before it plays a row. `oracle_record::lock::Lock`
-reads the file for capture and replay, and refuses an unknown key, a key given twice or a row
-entered twice. The lock holds nothing a run produces. The record cache in §6 holds the runs.
+reads the file for capture and replay. The oracle header and bundle entries can use inline or
+ordinary TOML tables. An unknown key, a key given twice or a row entered twice fails validation.
+The lock holds nothing a run produces. The record cache in §6 holds the runs.
 
 ## 5. The re-lock (RELOCK §3)
 
