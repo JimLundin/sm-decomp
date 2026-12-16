@@ -1,0 +1,7 @@
+pairs = 8
+selected_cases = 2
+workers = 2
+serial_and_merged_receipts_equal = true
+median_single_process_ms = 22.32
+median_two_workers_ms = 15.12
+median_merge_ms = 6.23
