@@ -5,7 +5,7 @@ from plan import Plan, effective_pads, variants
 
 
 def test_only_edited_prefix_changes_and_duplicate_streams_run_once():
-    stock = b"0100\n0101\n0100\n0000\n"
+    stock = b"0100\n0001\n0100\n0000\n"
     edited = b"0100\n0201\n0200\n0000\n"
     plan = Plan("movement/soft-touchdown-57", 24, 24, 26, (0, 1, 2), 3)
     rows = list(variants(plan, stock, edited, origin=24, editable=(24, 27)))

@@ -41,18 +41,8 @@ def case_for(identity):
     raise ValueError(f"No variation adapter for case {identity}")
 
 
-def checked_row(adapter, args, plan, source, tools, data, root, variant):
-    folder = root / variant.id
-    result = adapter.check(
-        source,
-        folder,
-        data,
-        tools,
-        variant.duration,
-        plan.first_cut,
-        plan.last_cut,
-        args.replay,
-    )
+def checked_row(check, root, variant):
+    result = check(root / variant.id, variant.duration)
     if isinstance(result, dict):
         row = result.copy()
     else:
@@ -125,11 +115,39 @@ def execute(args):
             raise ValueError("Replay data installation unavailable")
         cipher_env(data / "sm.smc")
 
-        def check(variant):
-            return checked_row(adapter, args, plan, source, tools, data, root, variant)
+        if adapter.__name__ == "stair_case":
+            control = adapter.prepare_control(
+                source, root / "stock", data, tools, stock, edited
+            )
+
+            def compare(folder, duration):
+                return adapter.check(
+                    control,
+                    folder,
+                    data,
+                    tools,
+                    duration,
+                    plan.first_cut,
+                    plan.last_cut,
+                )
+        else:
+
+            def compare(folder, duration):
+                return adapter.check(
+                    source,
+                    folder,
+                    data,
+                    tools,
+                    duration,
+                    plan.first_cut,
+                    plan.last_cut,
+                    args.replay,
+                )
 
         with ThreadPoolExecutor(min(args.jobs, len(rows))) as workers:
-            results = list(workers.map(check, rows))
+            results = list(
+                workers.map(lambda variant: checked_row(compare, root, variant), rows)
+            )
     receipt = {
         "case": plan.case,
         "first_cut": plan.first_cut,
