@@ -2,7 +2,6 @@
 
 import argparse
 import os
-import re
 import struct
 import subprocess
 import sys
@@ -11,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
+
+from tomli_w import dumps
 
 from run import (
     BASELINE,
@@ -33,11 +34,6 @@ CAMERA_WORDS = (0x0911, 0x090F, 0x0915, 0x0913, 0x0B10, 0x0B12, 0x0B14, 0x0B16, 
 
 def toml_hash(data):
     return sha256(data).hexdigest()
-
-
-def case_block(text, case):
-    blocks = text.split("\n[[case]]\n")[1:]
-    return next(block for block in blocks if block.startswith(f'id = "{case}"\n'))
 
 
 def memory_at(directory, cut):
@@ -117,41 +113,66 @@ def catalogue(folder, recipe, preceding):
     case = recipe["case"]
     candidate = recipe["candidate_case"]
     cut = recipe["cut"]
-    index_text = INDEX.read_text()
-    original = case_block(index_text, case)
-    source = tomllib.loads(original)
-    block = original.replace(case, candidate).replace(
-        recipe["control_row"], recipe["candidate_row"]
+    require(cut > 0, "camera replay needs a preceding cut")
+    index_data = tomllib.loads(INDEX.read_text())
+    original = next(item for item in index_data["case"] if item["id"] == case)
+    require(original["row"] == recipe["control_row"], "camera source row differs")
+    witness = original["ordinary_witness"]
+    index_data["case"].append(
+        {
+            **original,
+            "id": candidate,
+            "row": recipe["candidate_row"],
+            "start": {**original["start"], "frame": cut - 1},
+            "end": {**original["end"], "cut_inclusive": cut},
+            "ordinary_witness": {
+                **witness,
+                "source": {
+                    **witness["source"],
+                    "row": recipe["candidate_row"],
+                    "cut": cut,
+                    "preceding_wram_sha256": toml_hash(preceding),
+                },
+            },
+        }
     )
-    for old, new in [
-        (source["start"]["frame"], cut - 1),
-        (source["end"]["cut_inclusive"], cut),
-    ]:
-        block = re.sub(rf"(?<= = ){old}\b", str(new), block)
-    block = re.sub(
-        r'preceding_wram_sha256 = "[0-9a-f]+"',
-        f'preceding_wram_sha256 = "{toml_hash(preceding)}"',
-        block,
-    )
-    index_text += "\n[[case]]\n" + block
     index = folder / INDEX.relative_to(ROOT)
     index.parent.mkdir(parents=True)
-    index.write_text(index_text)
+    index.write_text(dumps(index_data))
     baseline = index.with_name("trial-baseline.toml")
-    baseline_text = BASELINE.read_text()
-    baseline_text = re.sub(
-        r'(?m)^index_sha256 = "[0-9a-f]+"$',
-        f'index_sha256 = "{sha256(index.read_bytes()).hexdigest()}"',
-        baseline_text,
+    baseline_data = tomllib.loads(BASELINE.read_text())
+    baseline_data["index_sha256"] = toml_hash(index.read_bytes())
+    baseline_data["case"].append(
+        {
+            "id": candidate,
+            "claim": "behaviour",
+            "expected": {"status": "pass"},
+            **recipe["trial_floor"],
+        }
     )
-    floor = recipe["trial_floor"]
-    baseline_text += (
-        f'\n[[case]]\nid = "{candidate}"\nclaim = "behaviour"\nexpected = {{ status = "pass" }}\n'
-        f'observation_sha256 = "{floor["observation_sha256"]}"\n\n[case.counts]\n'
-        + "".join(f"{key} = {value}\n" for key, value in floor["counts"].items())
-    )
-    baseline.write_text(baseline_text)
+    baseline.write_text(dumps(baseline_data))
     return index, baseline
+
+
+def check_command(replay, folder, data, cache, case):
+    index = folder / INDEX.relative_to(ROOT)
+    return [
+        replay,
+        "check",
+        index,
+        "--baseline",
+        index.with_name("trial-baseline.toml"),
+        "--case",
+        case,
+        "--rom",
+        data / "sm.smc",
+        "--cache",
+        cache,
+        "--native",
+        data / "native",
+        "--bundle",
+        folder,
+    ]
 
 
 def run(recipe, args, data):
@@ -217,7 +238,7 @@ def run(recipe, args, data):
         toml_hash(before[:wram_len]) == recipe["predecessor_wram_sha256"],
         "candidate predecessor pin differs",
     )
-    index, baseline = catalogue(folder, recipe, before[:wram_len])
+    catalogue(folder, recipe, before[:wram_len])
     case = recipe["candidate_case"]
 
     def check(name, cache_dir, case_id, passing):
@@ -225,21 +246,7 @@ def run(recipe, args, data):
         with (folder / f"{name}.log").open("wb") as log:
             result = subprocess.run(
                 [
-                    tools / "replay",
-                    "check",
-                    index,
-                    "--baseline",
-                    baseline,
-                    "--case",
-                    case_id,
-                    "--rom",
-                    rom,
-                    "--cache",
-                    cache_dir,
-                    "--native",
-                    data / "native",
-                    "--bundle",
-                    folder,
+                    *check_command(tools / "replay", folder, data, cache_dir, case_id),
                     "--write",
                     receipt,
                 ],
@@ -286,18 +293,34 @@ def run(recipe, args, data):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--check",
+        type=Path,
+        metavar="RUN",
+        help="check the one engine step against a prepared recording",
+    )
+    mode.add_argument(
         "--bundle", type=Path, help="already unpacked pinned recording inputs"
     )
     args = parser.parse_args()
     recipe = tomllib.loads(Path(__file__).with_name("camera.toml").read_text())
     with held_installation(installed()) as data:
         require(data is not None, "replay data installation missing")
+        if args.check is not None:
+            folder = args.check.resolve()
+            override = os.environ.get("SM_REPLAY_BIN")
+            replay = Path(override).resolve() if override else build() / "replay"
+            command = check_command(
+                replay, folder, data, folder / "cache", recipe["candidate_case"]
+            )
+            return subprocess.run(command, cwd=folder, check=False).returncode
         run(recipe, args, data)
+        return 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

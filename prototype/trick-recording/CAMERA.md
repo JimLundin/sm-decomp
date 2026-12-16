@@ -27,3 +27,15 @@ The candidate compares 9 fields at one changing cut, with 4 null fields,
 at that cut while preserving the branch predecessor and borrowed producers
 fails on `camera.view.x.pixel` at cut 1233. Replaying the original branch
 cache restores the candidate receipt.
+
+To iterate on engine code, prepare the reference once. Use the run directory printed
+by the authoring command for every subsequent check:
+
+```sh
+uv run --locked --project tools python prototype/trick-recording/camera.py --check "$CAMERA_RUN"
+```
+
+This rebuilds the checkout's native tools as needed, restores Camera from cut 1232
+and compares its step at cut 1233 with the saved reference. It needs the installed
+ROM and the prepared case and cache. It does not start lsnes. Set `SM_REPLAY_BIN`
+to run an already built replay executable, including a selectable fault build.
