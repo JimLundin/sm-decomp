@@ -322,6 +322,7 @@ impl InputProvider {
 #[serde(deny_unknown_fields, bound(deserialize = "Input: Deserialize<'de>"))]
 pub struct Case<Input = Borrowed> {
     pub id: CaseId,
+    pub description: String,
     pub kind: CaseKind,
     pub row: String,
     pub start: Start,
@@ -410,6 +411,7 @@ struct IndexDocument {
 fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
     let Case {
         id,
+        description,
         kind,
         row,
         start,
@@ -433,6 +435,7 @@ fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
     } = declared;
     Some(Case {
         id,
+        description,
         kind,
         row,
         start,
@@ -745,6 +748,8 @@ impl Case {
             && case.inputs != InputProvider::NativeSearchInputs)
             || !played_window_valid(case)
             || case.id.0.is_empty()
+            || case.description.trim().is_empty()
+            || case.description.contains(['\r', '\n'])
             || case.row.is_empty()
             || (case.rules.is_empty() && case.inputs != InputProvider::Unavailable)
             || case.profile != "reference"

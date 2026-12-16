@@ -627,6 +627,7 @@ phase = "at finished drawing publication"
 
 [[case]]
 id = "movement/D-inherited-cut"
+description = "Compare how far Samus actually travels in each direction on one ordinary movement turn."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 155 }
@@ -650,6 +651,7 @@ claim = "prior-cut membership and geometry observed; current actor-selection upd
 
 [[case]]
 id = "movement/W15"
+description = "Carry Samus through two cuts approaching the Morph Ball and hold the unsupported contact with its item cell."
 kind = "scoped"
 row = "item-morph-ball"
 start = { source = "cache-cut", frame = 814 }
@@ -690,6 +692,7 @@ claim = "upstream changing producers external; current actor-selection update an
 
 [[case]]
 id = "audio/native-control"
+description = "Follow the opening room's song and sound service, comparing requests and replies as they are published."
 kind = "scoped"
 row = "native-control"
 start = { source = "native-seed", path = "control.local.toml", sha256 = "7b7eb9f99ad4e148889376e154aff5e8f30fe887d01f105ecb864c6c74d1aa52" }
@@ -708,6 +711,7 @@ operation = "native-audio-frame"
 claim = "CPU producers, the CPU's frame timing and the audio clock outside case (T1)"
 [[case]]
 id = "audio/native-expire-prefix"
+description = "Compare opening music and sound service up to the last cut before the recorded repeat-count intervention."
 kind = "scoped"
 row = "native-expire"
 start = { source = "native-seed", path = "expire.local.toml", sha256 = "45113c87404d46760293702be222f3efa53e1404df6a1c8367c7b7f0a00728b7" }
@@ -726,6 +730,7 @@ operation = "native-audio-frame"
 claim = "CPU producers, the CPU's frame timing and the audio clock outside case (T1)"
 [[case]]
 id = "weapons-contact/M0-four-searches"
+description = "Track the first power shot from firing to contact and compare which actor consumes it."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 156 }
@@ -754,6 +759,7 @@ claim = "bounded original watch validates ordered slots0 then1 and immutable pre
 
 [[case]]
 id = "weapons-contact/M0-power-shot-drawing"
+description = "Follow a power shot through flight, trail request, door contact and removal, comparing its inserted sprite entries."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 156 }
@@ -781,6 +787,7 @@ claim = "independent enclosing draw context supplies insertion authority; only a
 
 [[case]]
 id = "camera/unchanged-centre-follow"
+description = "Compare the view and remembered centre, including fractions, on a follow turn with unchanged movement inputs."
 kind = "scoped"
 row = "item-morph-ball"
 start = { source = "cache-cut", frame = 1215 }
@@ -804,6 +811,7 @@ claim = "prior facts admitted only while independently captured movement and roo
 
 [[case]]
 id = "appearance/standing-clip"
+description = "Check the animation step, remaining time, boost stage and laps as Samus stands still on dry ground."
 kind = "scoped"
 row = "samus-input-poses"
 start = { source = "cache-cut", frame = 434 }
@@ -823,6 +831,7 @@ claim = "unchanged figure, equipment and zero slowdown certify preceding-cut val
 
 [[case]]
 id = "progress/planet-awake-recorded"
+description = "Apply the observed planet-awake event and compare the resulting run progress."
 kind = "scoped"
 row = "event-zebes-awake"
 start = { source = "cache-cut", frame = 151 }
@@ -842,6 +851,7 @@ claim = "fixed PlanetAwake setter identity from approved decode notes; no result
 
 [[case]]
 id = "blocks/missing-requests"
+description = "Hold the unsupported block-reaction boundary when the independent seed and ordered requests are unavailable."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 0 }
@@ -857,6 +867,7 @@ limits = ["independent complete block seed and ordered reaction requests unavail
 
 [[case]]
 id = "audio-sender/missing-service-inputs"
+description = "Hold the unsupported sender-service boundary when the independent queue seed and service inputs are unavailable."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 0 }
@@ -872,6 +883,7 @@ limits = ["independent CPU sender seed and ordered queue/service inputs unavaila
 
 [[case]]
 id = "appearance/dry-colours-opening-actions"
+description = "Hold the unsupported palette-update boundary after the admitted opening frames."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 8 }
@@ -887,6 +899,7 @@ limits = ["actual palette opportunities past the admitted opening returns unavai
 
 [[case]]
 id = "integrated/missing-dependency-closure"
+description = "Hold the unsupported boundary when movement and audio cannot be advanced together from this seed."
 kind = "integrated"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 0 }
@@ -902,6 +915,7 @@ limits = ["complete production dependency closure unavailable", "boundary holds 
 
 [[case]]
 id = "movement-native-occupied-first-search"
+description = "Compare the complete ordered reached and inside cells from a native movement search with occupied space."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-opportunity", path = "native-search-inputs-v1", sha256 = "2adee318fb765d39da0fcb85a16a326de3c84522946df2b37811fe52782a880c", video_frame = 9233, source_start_index = 424, source_completion_index = 4283 }
@@ -933,6 +947,7 @@ claim = "Fixed existing typed converters and player ROM content supply the clean
 
 [[case]]
 id = "movement-native-enemy-stop-terrain-absence"
+description = "Compare which cells the movement search reaches and skips when an enemy stops the rightward move before the terrain search."
 kind = "scoped"
 row = "derived-chain-any-0003-touch"
 start = { source = "native-opportunity", path = "native-search-order-v1", sha256 = "e6e41959d1d4ee9b9f8c811642849a18bc23a6a1df91f0acbedda613d2b1de73", video_frame = 9233, source_start_index = 424, source_completion_index = 4052 }
@@ -964,6 +979,7 @@ claim = "Native drawing-queue changes are retained. Idempotent zero SPEED_BOOSTE
 
 [[case]]
 id = "sender-offer/native-00"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 0 }
@@ -984,6 +1000,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-01"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 1 }
@@ -1004,6 +1021,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-02"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 2 }
@@ -1024,6 +1042,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-03"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 3 }
@@ -1044,6 +1063,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-04"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 4 }
@@ -1064,6 +1084,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-05"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 5 }
@@ -1084,6 +1105,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-06"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 6 }
@@ -1104,6 +1126,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-07"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 7 }
@@ -1124,6 +1147,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-08"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 8 }
@@ -1144,6 +1168,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-09"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 9 }
@@ -1164,6 +1189,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-10"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 10 }
@@ -1184,6 +1210,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-11"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 11 }
@@ -1204,6 +1231,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-12"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 12 }
@@ -1224,6 +1252,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-13"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 13 }
@@ -1244,6 +1273,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-14"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 14 }
@@ -1264,6 +1294,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-15"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 15 }
@@ -1284,6 +1315,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-16"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 16 }
@@ -1304,6 +1336,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-17"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 17 }
@@ -1324,6 +1357,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/native-18"
+description = "Play the recorded cue offer and compare the queue and its service progress when that group next receives service."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "native-sender-offer", source_id = 18 }
@@ -1344,6 +1378,7 @@ claim = "ordered captured ingress and complete selected sender start"
 
 [[case]]
 id = "sender-offer/ordered-pair"
+description = "Check that two Contact cues append to the starting queue in offer order."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
@@ -1373,6 +1408,7 @@ claim = "fixed semantic queue and ordered offers"
 
 [[case]]
 id = "sender-offer/repeat-at-five"
+description = "Check that a repeated cue can fill the sixth queue slot."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
@@ -1402,6 +1438,7 @@ claim = "fixed semantic queue and ordered offers"
 
 [[case]]
 id = "sender-offer/deny-at-six"
+description = "Check that an offer leaves a full queue intact."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
@@ -1431,6 +1468,7 @@ claim = "fixed semantic queue and ordered offers"
 
 [[case]]
 id = "sender-offer/deny-smaller-limit"
+description = "Check that an offer at its reduced queue limit leaves the queue intact."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
@@ -1460,6 +1498,7 @@ claim = "fixed semantic queue and ordered offers"
 
 [[case]]
 id = "sender-offer/deny-disabled"
+description = "Check that disabled sound suppresses the offered cue and preserves the queue."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
@@ -1489,6 +1528,7 @@ claim = "fixed semantic queue and ordered offers"
 
 [[case]]
 id = "sender-offer/deny-demo"
+description = "Check that demo sound suppression preserves the queue."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
@@ -1518,6 +1558,7 @@ claim = "fixed semantic queue and ordered offers"
 
 [[case]]
 id = "sender-offer/deny-explosion"
+description = "Check that explosion sound suppression preserves the queue."
 kind = "scoped"
 row = "constructed-sender-queue"
 end = { cut_inclusive = 0 }
@@ -1547,6 +1588,7 @@ claim = "fixed semantic queue and ordered offers"
 
 [[case]]
 id = "movement/soft-touchdown-57"
+description = "Follow Samus's first soft landing in Magnet Stairs and compare the floor response, Contact queue and graphics clear."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 56 }
@@ -1572,6 +1614,7 @@ claim = "Movement selects the response and publishes the cue, allowance and dist
 
 [[case]]
 id = "movement/soft-touchdown-124"
+description = "Check the later Magnet Stairs landing independently, including the floor response, Contact queue and graphics clear."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 123 }
@@ -1597,6 +1640,7 @@ claim = "Movement selects the response and publishes the cue, allowance and dist
 
 [[case]]
 id = "intro/flashback-from-page-one"
+description = "Track the page-one handoff into the fight and the return to page two, comparing scene state and publications."
 kind = "scoped"
 row = "any-intro-0568"
 start = { source = "cache-cut", frame = 1650 }
@@ -1628,6 +1672,7 @@ claim = "the intro consumes the independently observed encounter cue"
 
 [[case]]
 id = "intro-rooms/fight-first-turn"
+description = "Compare the initial fight room grid, Samus placement and frame count across its first two cuts."
 kind = "scoped"
 row = "any-intro-0568"
 start = { source = "cache-cut", frame = 1650 }
@@ -1660,6 +1705,7 @@ claim = "The turn retains the appearance inputs from the page origin."
 
 [[case]]
 id = "intro-rooms/discovery-first-turn"
+description = "Compare the discovery room grid, Samus placement and frame count across its first two cuts."
 kind = "scoped"
 row = "any-intro-2219"
 start = { source = "cache-cut", frame = 1297 }
@@ -1692,6 +1738,7 @@ claim = "The turn retains the appearance inputs from the page origin."
 
 [[case]]
 id = "flashback/zebes-encounter"
+description = "Play the flashback fight through its return to page two, comparing the brain, rings, bursts and published picture."
 kind = "scoped"
 row = "any-intro-2219"
 start = { source = "cache-cut", frame = 0 }
@@ -1728,6 +1775,7 @@ claim = "The camera positions the encounter drawing."
 
 [[case]]
 id = "screens-playback/intro-demos"
+description = "Carry the fight and discovery demos in sequence and compare their pad changes, timing and release to Samus."
 kind = "scoped"
 row = "any-intro-0568"
 start = { source = "cache-cut", frame = 1650 }
@@ -1771,6 +1819,7 @@ claim = "The witness takes whole X from the movement owner for the approach cue.
 
 [[case]]
 id = "weapons/intro-ordinary-missiles"
+description = "Follow the intro fight's missiles through firing, flight and impact, comparing stock, effects, sound offers and sprites."
 kind = "scoped"
 row = "any-intro-2219"
 start = { source = "cache-cut", frame = 0 }
@@ -1806,6 +1855,7 @@ claim = "An interrupted draw prepares output for the next completed publication.
 
 [[case]]
 id = "movement/falling-aim"
+description = "Check that Down selects and retains downward aim, Up takes precedence, and releasing Up returns forward aim."
 kind = "scoped"
 row = "samus-ceres-push"
 start = { source = "cache-cut", frame = 904 }
@@ -1828,6 +1878,7 @@ claim = "Movement carries its own state from the seed and selects the pose. Expe
 
 [[case]]
 id = "movement/falling-drawn-forward"
+description = "Check that releasing Shoot while falling leaves Samus in the forward falling pose with her cannon drawn."
 kind = "scoped"
 row = "item-charge-beam"
 start = { source = "cache-cut", frame = 40 }
@@ -1850,6 +1901,7 @@ claim = "Movement carries its own state from the seed and selects the pose. Expe
 
 [[case]]
 id = "movement/falling-down-kraid"
+description = "Check that releasing Down preserves Samus's downward falling pose in the Kraid recording."
 kind = "scoped"
 row = "boss-kraid-defeated"
 start = { source = "cache-cut", frame = 801 }
@@ -1872,6 +1924,7 @@ claim = "Movement carries its own state from the seed and selects the pose. Expe
 
 [[case]]
 id = "movement/escape-leap-landing"
+description = "Compare the floor response, pose, position and speed when Samus lands from a backward escape leap."
 kind = "scoped"
 row = "chain-any-0010-DF8D"
 start = { source = "cache-cut", frame = 86 }
@@ -1894,6 +1947,7 @@ claim = "Movement computes the floor and accepts the landing pose against the in
 
 [[case]]
 id = "ridley/ordinary-picture"
+description = "Compare the prepared and published fight pictures as the door, baby, Ridley and Samus draw into the same sprite table."
 kind = "scoped"
 row = "chain-any-0006-E0B5"
 start = { source = "cache-cut", frame = 608 }
@@ -1913,6 +1967,7 @@ claim = "The room advances its carried State and appends through production. The
 
 [[case]]
 id = "ridley/alternate-rise-hit"
+description = "Follow Ridley's rising tail through its hit and compare the tail path, sound offer and Samus's reaction."
 kind = "integrated"
 row = "samus-ceres-push"
 start = { source = "cache-cut", frame = 866 }
@@ -1932,6 +1987,7 @@ claim = "The played room draws its own random number and calculates actor runs a
 
 [[case]]
 id = "ridley/alternate-hover-hit"
+description = "Follow Ridley's hovering tail through its sweep and hit and compare the tail path, sound offer and Samus's reaction."
 kind = "integrated"
 row = "samus-ceres-push"
 start = { source = "cache-cut", frame = 926 }
@@ -1951,6 +2007,7 @@ claim = "The played room draws its own random number and calculates actor runs a
 
 [[case]]
 id = "intro/discovery-through-examination"
+description = "Track the intro from the discovery start through delivery, page four and examination, comparing scene state and publications."
 kind = "scoped"
 row = "any-intro-2219"
 start = { source = "cache-cut", frame = 1297 }
@@ -1986,6 +2043,7 @@ claim = "Only the intro consumes the externally observed cue"
 
 [[case]]
 id = "ridley/alternate-offscreen-retreat"
+description = "Follow Ridley's retreat off screen and compare his tail, Samus's reactions, and the backdrop walls and colours."
 kind = "integrated"
 row = "samus-ceres-push"
 start = { source = "cache-cut", frame = 993 }
@@ -2005,6 +2063,7 @@ claim = "The played room draws its own random number and calculates the body, ta
 
 [[case]]
 id = "discovery/egg-to-page-three"
+description = "Watch the egg hatch, the baby emerge and follow, and page three take over, comparing sound offers and the published picture."
 kind = "scoped"
 row = "any-intro-2219"
 start = { source = "cache-cut", frame = 1297 }
@@ -2037,6 +2096,7 @@ claim = "The camera places the encounter sprites on screen."
 
 [[case]]
 id = "blackout/elevator-through-dispatch"
+description = "Follow the elevator stop, locked room turns and departure dispatch, comparing the timer, battery and scene requests."
 kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 163 }
@@ -2060,6 +2120,7 @@ claim = "timing chooses when production resumes the carried room batch and save"
 
 [[case]]
 id = "blackout/pending-room-publication"
+description = "Restore the unfinished room turn and check that its queued picture and palette publish before departure."
 kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 239 }
@@ -2079,6 +2140,7 @@ claim = "the cartridge and queued graphics finish from the one suspended seed"
 
 [[case]]
 id = "ridley/alternate-flyby"
+description = "Compare Ridley's flyby picture, colours, sound, quake and pending shove as he crosses the room."
 kind = "scoped"
 row = "samus-ceres-push"
 start = { source = "cache-cut", frame = 1156 }
@@ -2098,6 +2160,7 @@ claim = "Only the seed supplies initial display memory. Production supplies the 
 
 [[case]]
 id = "colour-effects/flight-to-zebes"
+description = "Check when the departure flight starts and stops each colour effect and compare the resulting palette."
 kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 1004 }
@@ -2121,6 +2184,7 @@ claim = "The seed's places are read from the record. The station's explosion sce
 
 [[case]]
 id = "explosion/dark-light-and-draws"
+description = "Follow the station's dark wait, navigation light and bursts, comparing draw order and when the picture publishes."
 kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 241 }
@@ -2148,6 +2212,7 @@ claim = "The seed's carried owners are read from the request cut's record. The b
 
 [[case]]
 id = "departure/dispatch-to-load"
+description = "Carry the station explosion and flight into Loading, checking the random state, cleared entry door and load handoff."
 kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 241 }
@@ -2175,6 +2240,7 @@ claim = "The seed's carried owners, the entry door among them, are read from the
 
 [[case]]
 id = "landing-site/receiving-prefix"
+description = "Check the opening Crateria load cuts for the carried state, layout, display and video transfers."
 kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 2123 }
@@ -2205,6 +2271,7 @@ claim = "VRAM, random state, palette, energy, destination and finished work are 
 
 [[case]]
 id = "movement/getaway-shove-door"
+description = "Check that the locked door stops Samus's leftward shove and compare movement and appearance on the first ordinary turn."
 kind = "scoped"
 row = "chain-any-0006-E0B5"
 start = { source = "cache-cut", frame = 1261 }
@@ -2228,6 +2295,7 @@ claim = "The collision queries use prior room blocks, the interactive roster and
 
 [[case]]
 id = "movement/getaway-shove-floor-and-wall"
+description = "Compare Samus's movement and animation as the floor limits her descent and a wall stops the rightward shove."
 kind = "scoped"
 row = "samus-ceres-push"
 start = { source = "cache-cut", frame = 1261 }
@@ -2251,6 +2319,7 @@ claim = "The collision queries use prior room blocks, the interactive roster and
 
 [[case]]
 id = "ridley/alternate-warning"
+description = "Follow the warning from its first picture through text, glow and fade to the running countdown, comparing sound offers."
 kind = "scoped"
 row = "samus-ceres-push"
 start = { source = "cache-cut", frame = 1270 }
@@ -2270,6 +2339,7 @@ claim = "The seed admits the room; platform opportunities have no warning phase 
 
 [[case]]
 id = "appearance/elevator-standing-picture"
+description = "Check Samus's standing sprite entries and tile strips as the elevator room prepares and publishes her picture."
 kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 164 }
@@ -2293,6 +2363,7 @@ claim = "timing selects when the prepared body publishes; expected pictures and 
 
 [[case]]
 id = "appearance/elevator-standing-suspended"
+description = "Check that Samus's prepared picture holds through the suspended cut and publishes at the next requested NMI."
 kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 239 }
@@ -2312,6 +2383,7 @@ claim = "the same room and NMI path continues its single admitted pending pictur
 
 [[case]]
 id = "audio-sender/shaft-bursts"
+description = "Compare shaft burst offers, suppressed hall offers, and the Ambient queue and request service."
 kind = "integrated"
 row = "chain-any-0006-E0B5"
 start = { source = "played-continuation", seed = 1690, frame = 2869 }
@@ -2335,6 +2407,7 @@ claim = "The carried passage drives sound permission and the shaft actor drives 
 
 [[case]]
 id = "enemy-interactions/shaft-actor-picture"
+description = "Follow hall and shaft actors through preparation and publication, comparing effect clocks, slots and sprite entries."
 kind = "integrated"
 row = "chain-any-0010-DF8D"
 start = { source = "played-continuation", seed = 0, frame = 224 }
@@ -2354,6 +2427,7 @@ claim = "The sole hall origin admits the room and controller. Later records supp
 
 [[case]]
 id = "doors/placement-music"
+description = "Check that the passage requests the room's music set, then Ridley's placement silence, then the room track."
 kind = "scoped"
 row = "chain-any-0005-E06B"
 start = { source = "played-continuation", seed = 0, frame = 178 }

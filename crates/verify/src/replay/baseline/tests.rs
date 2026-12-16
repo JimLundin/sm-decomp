@@ -51,6 +51,7 @@ lock = "invented-lock.toml"
 
 [[case]]
 id = "blocks/invented"
+description = "Hold the unsupported block reaction boundary."
 kind = "scoped"
 row = "invented-row"
 start = { source = "cache-cut", frame = 0 }
