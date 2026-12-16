@@ -1,5 +1,7 @@
 import tarfile
 from argparse import ArgumentParser
+from dataclasses import asdict
+from json import dumps
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Final, final
@@ -8,6 +10,7 @@ from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
 from markdown_it.tree import SyntaxTreeNode
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 from std.result import Err
 lazy from std.collections import OrderedSequence, ReadableSequence
 
@@ -15,6 +18,8 @@ from sm_tools.ci.core.codebase import (
     admitted_markdown,
     embedded_tree,
     frontier_markdown,
+    held_alone,
+    percent,
     receipts_markdown,
     stretch_table,
     timeline_markdown,
@@ -22,12 +27,11 @@ from sm_tools.ci.core.codebase import (
 from sm_tools.ci.core.trend import trend_markdown
 from sm_tools.ci.shell.report_charts import ReportRenderer
 from sm_tools.ci.shell.trend import main_history
+from sm_tools.repository.core.progress import by_tag, owned
 from sm_tools.repository.shell.inventory import inventory, pinned_scc
 from sm_tools.repository.shell.progress import (
     read_admitted,
-    read_by_tag,
     read_movie,
-    read_owned,
     read_progress,
 )
 from sm_tools.shell.decoding import command_text
@@ -51,25 +55,54 @@ def read_receipts(folder: Path | None) -> OrderedSequence[RunnerReceipt]:
     )
 
 
+@final
+@record
+class Dashboard:
+    markdown: str
+    replay: str
+    trend: str
+    receipts: str
+
+
 def sections(
     source: Path, receipts: Path | None, *, trend: ReadableSequence[Point]
-) -> str:
+) -> Dashboard:
     progress = read_progress(source)
     admitted = read_admitted(source)
     movie = read_movie(source, progress.movie)
-    return "\n".join((
+    held, alone = held_alone(progress, admitted=admitted)
+    frames = movie.get("frames")
+    replay = dumps(
+        FrozenOrderedDict.of({
+            "progress": asdict(progress),
+            "movieFrames": frames,
+            "category": movie.get("category"),
+            "moviePercent": percent(progress.consecutive_frames, total=frames),
+            "milestoneHeld": held,
+            "milestoneAlone": alone,
+            "inputs": FrozenList(map(asdict, admitted)),
+        }),
+        separators=(",", ":"),
+        default=dict,
+    ).replace("<", "\\u003c")
+    history = trend_markdown(trend)
+    runs = receipts_markdown(read_receipts(receipts))
+    markdown = "\n".join((
         frontier_markdown(
             progress,
             admitted=admitted,
-            movie_frames=movie.get("frames"),
+            movie_frames=frames,
             category=movie.get("category"),
         ),
-        trend_markdown(trend),
+        history,
         timeline_markdown(progress, admitted=admitted),
         stretch_table(progress, admitted=admitted),
-        admitted_markdown(read_owned(source), tags=read_by_tag(source)),
-        receipts_markdown(read_receipts(receipts)),
+        admitted_markdown(owned(admitted), tags=by_tag(admitted)),
+        runs,
     ))
+    return Dashboard(
+        markdown=markdown, replay=replay, trend=history, receipts=runs
+    )
 
 
 def archived(
@@ -130,17 +163,20 @@ def rendered(markdown: str) -> str:
     return html.render(tokens, renderer.options, environment)
 
 
-def written(destination: Path, markdown: str, *, tree: str) -> None:
-    progress = rendered(markdown)
+def written(destination: Path, report: Dashboard, *, tree: str) -> None:
     template = (
         Path(__file__).with_name("report.html").read_text(encoding="utf-8")
     )
-    page = template.replace("<!-- replay progress -->", progress).replace(
-        "<!-- repository data -->", tree
+    page = (
+        template
+        .replace("<!-- trend -->", rendered(report.trend))
+        .replace("<!-- receipts -->", rendered(report.receipts))
+        .replace("<!-- replay data -->", report.replay)
+        .replace("<!-- repository data -->", tree)
     )
     destination.mkdir(parents=True, exist_ok=True)
     _ = (destination / "report.md").write_text(
-        DOCUMENT_HEADING + markdown, encoding="utf-8", newline="\n"
+        DOCUMENT_HEADING + report.markdown, encoding="utf-8", newline="\n"
     )
     _ = (destination / "index.html").write_text(
         page, encoding="utf-8", newline="\n"
@@ -168,11 +204,11 @@ def main(argv: ReadableSequence[str] | None = None) -> int:
     with TemporaryDirectory() as place:
         source, paths = archived(root, Path(place), revision=revision)
         repository = inventory(source, scc=scc, paths=paths, revision=revision)
-        markdown = sections(
+        report = sections(
             source, arguments.receipts, trend=main_history(root, revision)
         )
     tree = embedded_tree(repository)
     if isinstance(tree, Err):
         raise SystemExit(tree.error)
-    written(destination, markdown, tree=tree.value)
+    written(destination, report, tree=tree.value)
     return 0

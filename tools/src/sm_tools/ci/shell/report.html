@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>sm-decomp · Project dashboard</title>
+<title>Replay atlas · sm-decomp</title>
 <script>
 "use strict";
 // The chosen theme is a per-viewer preference; without storage the page follows the system.
@@ -45,9 +45,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
   outline: 3px solid var(--focus); outline-offset: 2px;
 }
 header { padding: 1.1rem 0; border-bottom: 1px solid var(--rule); }
-header, header nav, .crumbs, .totals, .figures { display: flex; flex-wrap: wrap; align-items: center; }
+header, .crumbs, .totals, .figures { display: flex; flex-wrap: wrap; align-items: center; }
 header { justify-content: space-between; gap: .4rem 1rem; }
-header nav { gap: .15rem 1rem; }
 .theme { display: inline-flex; gap: .25rem; align-items: center; font-size: .85rem; color: var(--muted); }
 .theme button { min-height: 2.75rem; padding: 0 .65rem; border: 1px solid var(--rule); border-radius: .35rem;
   background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
@@ -58,7 +57,6 @@ h1, h2, h3, p { margin: 0; }
 h1 { font: 500 clamp(2.1rem, 5vw, 4.1rem)/1.1 "Baskervville", Georgia, serif; letter-spacing: -.045em; }
 h2 { font: 500 clamp(1.55rem, 2.5vw, 2.1rem)/1.2 "Baskervville", Georgia, serif; letter-spacing: -.025em; }
 h3 { font-size: 1.1rem; }
-.intro { padding: clamp(1.5rem, 4vw, 3rem) 0; }
 .totals { align-items: start; margin: 1.2rem 0 0; gap: .85rem clamp(1.3rem, 4vw, 3.4rem); }
 dt, .hint, .portion, .count { color: var(--muted); }
 dt { font-size: .8rem; }
@@ -90,11 +88,10 @@ button.row .name { color: var(--accent); }
 .crumbs button { border: 0; padding: 0 .2rem; background: none; cursor: pointer;
   text-decoration: underline; font: inherit; overflow-wrap: anywhere; }
 .crumbs span { min-width: 0; overflow-wrap: anywhere; }
-#progress { margin-top: 1.1rem; }
-#progress { overflow-wrap: anywhere; }
-#progress p, #progress h3 { margin: .8rem 0; }
-#progress table { width: 100%; border-collapse: collapse; font-size: .91rem; }
-#progress td, #progress th { padding: .5rem .3rem; text-align: left; border-top: 1px solid var(--rule); }
+#evidence { overflow-wrap: anywhere; }
+#evidence p, #evidence h3 { margin: .8rem 0; }
+#evidence table { width: 100%; border-collapse: collapse; font-size: .91rem; }
+#evidence td, #evidence th { padding: .5rem .3rem; text-align: left; border-top: 1px solid var(--rule); }
 .chart { display: inline-flex; align-items: end; height: .8em; background: var(--wash);
   vertical-align: baseline; overflow: hidden; border-radius: .15em; }
 .chart.plot { width: min(100%, 12rem); }
@@ -117,38 +114,140 @@ p > .plot:only-child { width: min(100%, 36rem); height: 1rem; }
 .chart .level-7 { height: 87.5%; }
 @media (max-width: 54rem) {
   .panels { grid-template-columns: minmax(0, 1fr); }
-  #progress table, #progress tbody { display: block; }
-  #progress thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #progress tr { display: block; padding: .75rem 0; border-top: 1px solid var(--rule); }
-  #progress td { display: block; border: 0; padding: .1rem 0; }
-  #progress td:first-child { font-weight: 620; }
-  #progress td + td::before { content: attr(data-label); display: block;
+  #evidence table, #evidence tbody { display: block; }
+  #evidence thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #evidence tr { display: block; padding: .75rem 0; border-top: 1px solid var(--rule); }
+  #evidence td { display: block; border: 0; padding: .1rem 0; }
+  #evidence td:first-child { font-weight: 620; }
+  #evidence td + td::before { content: attr(data-label); display: block;
     color: var(--muted); font-size: .8em; }
 }
 @media (max-width: 30rem) {
   header { display: block; padding: .45rem 0; }
-  header nav { font-size: .9rem; }
   .totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+[hidden] { display: none !important; }
+.views { display: flex; flex-wrap: wrap; gap: .2rem; border-bottom: 1px solid var(--rule); padding: .5rem 0; }
+.views a { padding: .45rem .85rem; border-radius: .35rem; text-decoration: none; font-size: .91rem; }
+.views a[aria-current="page"] { background: var(--ink); color: var(--panel); font-weight: 650; }
+.view { padding-top: clamp(1.2rem, 3.3vw, 2.6rem); overflow-wrap: anywhere; }
+.view > h1 { margin: 0 0 1.2rem; }
+.view > section + section, .secondary, .view > .panels { margin-top: 1rem; }
+.overview { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; }
+.overview section { padding: clamp(1rem, 3vw, 2rem); }
+.overview h2, label { font: 650 .88rem/1.4 "Inter", system-ui, sans-serif; letter-spacing: .01em; }
+.movie-card { color: #e9f5ec; background: #15362e; border-color: #15362e; }
+.movie-card h2 { color: #bcdbcb; }
+#movie-percent { display: block; margin: .45rem 0 .15rem; font: 500 clamp(3.5rem, 8vw, 6.2rem)/1 Georgia, serif; letter-spacing: -.06em; }
+.movie-track, .stretch-track, .mini-track { overflow: hidden; border-radius: .25rem; }
+.movie-track { height: 1.2rem; margin: 1.65rem 0 .45rem; background: repeating-linear-gradient(110deg,#345448 0 2px,#24483b 2px 7px); }
+.movie-track i { display: block; height: 100%; background: #a6edbc; }
+.axis, .measure-label, .stretch-header, .pager, footer, .run-head { display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; }
+.axis, .measure-label, .run-meta, footer { font-size: .82rem; }
+.axis, .run-meta, footer { color: var(--muted); }
+.movie-card .axis { color: #bcdbcb; }
+.milestone-name, .detail-number { margin: .4rem 0 .65rem; font: 500 clamp(1.5rem, 3vw, 2.3rem)/1.15 Georgia, serif; letter-spacing: -.025em; }
+.milestone-card a, .secondary a { display: inline-block; margin-top: .75rem; }
+.measure { margin: .8rem 0; }
+.measure-label { align-items: center; flex-wrap: wrap; gap: .25rem; }
+.mini-track { display: block; height: .48rem; background: var(--wash); margin: .36rem 0; }
+.mini-track i { display: block; background: var(--played); height: 100%; }
+.lede { margin: -.45rem 0 1.2rem; color: var(--muted); max-width: 64ch; }
+.view label { display: block; margin-bottom: .4rem; }
+select, input { max-width: 100%; padding: .65rem; border: 1px solid var(--rule); border-radius: .35rem; background: var(--panel); color: var(--ink); font: inherit; }
+input { width: min(100%, 32rem); }
+select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); }
+.stretch-track { display: flex; gap: 2px; height: 1.4rem; margin: 1.15rem 0 .3rem; background: var(--panel); }
+.stretch-track button { flex-basis: 0; padding: 0; min-width: 2px; border: 0; background: var(--rule); cursor: pointer; }
+.stretch-track button:hover, .stretch-track button[aria-pressed="true"] { background: var(--played); }
+.stretch-track button:focus-visible { outline-offset: -3px; }
+.stretch-header { margin: 1.4rem 0 .2rem; flex-wrap: wrap; }
+.stretch-bars { display: grid; gap: 1.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.run-head { flex-wrap: wrap; }
+.run-row summary { display: block; }
+.run-row summary strong::before { content: "▸ "; color: var(--accent); }
+.run-row[open] summary strong::before { content: "▾ "; }
+.run-row[open] > p { margin-top: .55rem; }
+.run-row, #input-list li { padding: .8rem 0; border-top: 1px solid var(--rule); }
+.run-row .mini-track { max-width: 32rem; }
+.filters, .pager { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
+.filters button, .pager button { padding: .5rem .8rem; font: inherit; background: var(--panel); border: 1px solid var(--rule); border-radius: .35rem; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
+.pager { justify-content: flex-start; align-items: center; }
+.pager button:disabled { color: var(--muted); cursor: default; }
+#input-list { padding: 0; margin: 0; list-style: none; }
+#input-list small { display: flex; flex-wrap: wrap; gap: .7rem; color: var(--muted); }
+.receipt-detail { background: var(--panel); padding: 1rem; border: 1px solid var(--rule); border-radius: .7rem; margin: 1rem 0; }
+footer { border-top: 1px solid var(--rule); margin: 1.5rem 0 0; padding: .9rem 0; }
+@media (max-width: 48rem) {
+  .overview { grid-template-columns: 1fr; }
+  .views a { padding: .4rem .55rem; }
+  .stretch-bars { grid-template-columns: 1fr; gap: 0; }
 }
 </style>
 </head>
 <body>
 <header>
   <a class="project" href="https://github.com/JimLundin/sm-decomp">sm-decomp</a>
-  <nav aria-label="Sections"><a href="#languages">Languages</a><a href="#map">Code map</a><a href="#progress">Replay progress</a></nav>
   <div class="theme" role="group" aria-label="Colour theme"><span>Theme</span><button type="button" data-theme-choice="system">System</button><button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button></div>
 </header>
+<nav class="views" aria-label="Dashboard views">
+  <a href="#progress">Overview</a><a href="#journey">Movie explorer</a><a href="#inputs">Recorded inputs</a><a href="#evidence">Evidence</a><a href="#repository-view">Codebase</a>
+</nav>
 <main>
-  <div class="intro">
-    <h1>Project dashboard</h1>
+  <noscript><p>Enable JavaScript to explore replay progress, or <a href="report.md">read the full report</a>.</p></noscript>
+  <div id="progress" class="view" hidden>
+    <h1 tabindex="-1">Replay progress</h1>
+    <div class="overview">
+      <section class="movie-card">
+        <h2 id="movie-title"></h2>
+        <strong id="movie-percent"></strong>
+        <p id="movie-count"></p>
+        <div class="movie-track" aria-hidden="true"><i id="movie-fill"></i></div>
+        <div class="axis"><span>Power-on</span><span id="movie-end"></span></div>
+      </section>
+      <section class="milestone-card">
+        <h2>Current milestone</h2><p class="milestone-name" id="milestone-name"></p>
+        <div id="milestone-bars"></div>
+        <a href="#journey">Explore the stretches →</a>
+      </section>
+    </div>
+    <div class="overview secondary">
+      <section><h2>Where the replay stops</h2><p class="detail-number" id="stop-frame"></p><p id="stop-description"></p><p class="hint" id="stop-reason"></p></section>
+      <section><h2>What the replay borrows</h2><p class="detail-number" id="borrowed-count"></p>
+        <p>These inputs come from the recording while the replay runs.</p><a href="#inputs">Inspect recorded inputs →</a></section>
+    </div>
+  </div>
+  <div id="journey" class="view" hidden>
+    <h1 tabindex="-1">Movie explorer</h1><p class="lede" id="journey-caption"></p>
+    <section><label for="stretch-picker">Milestone stretch</label><select id="stretch-picker"></select>
+      <div class="stretch-track" id="stretch-track" role="group" aria-label="Choose a stretch on the milestone timeline"></div>
+      <div class="axis"><span>Frame 1</span><span id="stretch-end"></span></div>
+      <div class="stretch-header"><h2 id="stretch-name"></h2><a id="stretch-issue"></a></div>
+      <p id="stretch-frames"></p><div class="stretch-bars" id="stretch-bars"></div>
+    </section>
+    <section><h2>Replay runs in this stretch</h2><p class="hint">Each bar locates the frames held in this stretch. Open a run for its full frame range and outcome.</p><div id="run-list"></div><div id="run-pager" class="pager"></div></section>
+  </div>
+  <div id="inputs" class="view" hidden>
+    <h1 tabindex="-1">Recorded inputs</h1><p class="lede">Inspect what each replay borrows, what its seed supplies, and what the comparison leaves out.</p>
+    <div id="input-kinds" class="filters" role="group" aria-label="Input categories"></div>
+    <section><label for="input-search">Search inputs, issues or domain tags</label><input type="search" id="input-search" placeholder="e.g. audio or #1049">
+      <p id="input-count" class="hint" role="status"></p><ul id="input-list"></ul><div id="input-pager" class="pager"></div>
+    </section>
+  </div>
+  <div id="evidence" class="view" hidden>
+    <h1 tabindex="-1">Evidence</h1>
+    <section><!-- trend --></section>
+    <details class="receipt-detail"><summary>CI runner receipts</summary><!-- receipts --></details>
+    <a href="report.md">Open the full Markdown report</a>
+  </div>
+  <div id="repository-view" class="view" hidden>
+    <h1 tabindex="-1">Codebase</h1>
     <dl class="totals">
       <div><dt>Physical lines</dt><dd id="lines"></dd></div>
       <div><dt>Tracked text files</dt><dd id="files"></dd></div>
       <div><dt>Languages and formats</dt><dd id="formats"></dd></div>
-      <div><dt>Source commit</dt><dd><a id="revision"></a></dd></div>
     </dl>
-  </div>
-  <noscript>Enable JavaScript to explore the language counts and code map.</noscript>
   <div class="panels">
     <section id="languages" aria-labelledby="language-title">
       <h2 id="language-title">Lines by language</h2>
@@ -162,11 +261,10 @@ p > .plot:only-child { width: min(100%, 36rem); height: 1rem; }
       <div class="list" id="children"></div>
     </section>
   </div>
-  <section id="progress" aria-labelledby="progress-title">
-    <h2 id="progress-title">Replay progress</h2>
-    <!-- replay progress -->
-  </section>
+  </div>
 </main>
+<footer><span>Super Metroid decompilation</span><a id="revision"></a></footer>
+<script type="application/json" id="replay"><!-- replay data --></script>
 <script type="application/json" id="repository"><!-- repository data --></script>
 <script>
 "use strict";
@@ -274,6 +372,177 @@ for (const button of document.querySelectorAll("[data-theme-choice]")) {
   };
 }
 applyTheme(storedTheme());
+const replay = JSON.parse(document.getElementById("replay").textContent);
+const progress = replay.progress;
+const byId = id => document.getElementById(id);
+const number = value => format.format(value);
+const fraction = (value, total) => total > 0 ? Math.min(100, Math.max(0, 100 * value / total)) : 0;
+
+function issueLink(issue) {
+  const link = element("a", "#" + issue);
+  link.href = "https://github.com/JimLundin/sm-decomp/issues/" + encodeURIComponent(issue);
+  return link;
+}
+
+function track(value, total, offset = 0) {
+  const bar = element("span", undefined, "mini-track");
+  const fill = element("i");
+  fill.style.marginLeft = fraction(offset, total) + "%";
+  fill.style.width = fraction(value, total) + "%";
+  bar.setAttribute("aria-hidden", "true");
+  bar.append(fill);
+  return bar;
+}
+
+function comparison(label, held, total) {
+  const block = element("div", undefined, "measure");
+  const caption = element("div", undefined, "measure-label");
+  caption.append(element("span", label), element("strong", number(held) + " / " + number(total)));
+  block.append(caption, track(held, total));
+  return block;
+}
+
+byId("movie-title").textContent = "Full " + replay.category + " movie";
+byId("movie-percent").textContent = replay.moviePercent;
+byId("movie-count").textContent = number(progress.consecutive_frames) + " of " + number(replay.movieFrames) + " frames replayed continuously from power-on.";
+byId("movie-fill").style.width = fraction(progress.consecutive_frames, replay.movieFrames) + "%";
+byId("movie-end").textContent = "Frame " + number(replay.movieFrames);
+byId("milestone-name").textContent = progress.name;
+byId("milestone-bars").append(comparison("From power-on", replay.milestoneHeld, progress.total),
+  comparison("Without borrowed inputs", replay.milestoneAlone, progress.total));
+const borrowed = replay.inputs.filter(entry => entry.kind === "borrowed");
+byId("borrowed-count").textContent = number(borrowed.length) + " recorded inputs";
+const stop = progress.stop;
+byId("stop-frame").textContent = stop ? "Frame " + number(stop.frame) : "No recorded stop";
+const stopDescriptions = {unsupported: "The replay reached a behaviour the engine does not support yet.",
+  difference: "The engine and the recording first disagree here."};
+byId("stop-description").textContent = stop ? (stopDescriptions[stop.status] || stop.status) :
+  progress.consecutive_frames ? "The power-on run held through its last requested frame." : "No frames held from power-on yet.";
+byId("stop-reason").textContent = stop?.reason || "";
+if (stop?.issue) byId("stop-reason").append(" ", issueLink(stop.issue));
+
+function paginate(items, page, render, list, controls, changePage) {
+  const size = 6;
+  list.replaceChildren(...items.slice(page * size, (page + 1) * size).map(render));
+  controls.replaceChildren();
+  if (items.length <= size) return;
+  const pages = Math.ceil(items.length / size);
+  function button(label, target) {
+    const control = element("button", label);
+    control.disabled = target < 0 || target >= pages;
+    control.onclick = () => {
+      changePage(target);
+      const buttons = controls.querySelectorAll("button");
+      (Array.from(buttons).find(b => b.textContent === label && !b.disabled) || controls.querySelector("button:enabled"))?.focus();
+    };
+    return control;
+  }
+  const status = element("span", "Page " + (page + 1) + " of " + pages);
+  status.setAttribute("role", "status");
+  controls.append(button("Previous", page - 1), status, button("Next", page + 1));
+}
+
+const stretches = progress.stretches;
+const picker = byId("stretch-picker");
+for (const [index, part] of stretches.entries()) {
+  const {name, frames: [first, last]} = part.stretch;
+  picker.add(new Option(name, index));
+  const segment = element("button");
+  segment.style.flexGrow = last - first + 1;
+  segment.title = name + " · frames " + number(first) + "–" + number(last);
+  segment.setAttribute("aria-label", segment.title);
+  segment.onclick = () => { picker.selectedIndex = index; showStretch(); };
+  byId("stretch-track").append(segment);
+}
+byId("journey-caption").textContent = progress.name + " · " + number(progress.total) + " frames in " + number(stretches.length) + " stretches.";
+byId("stretch-end").textContent = "Frame " + number(progress.total);
+
+function showStretch(page = 0) {
+  const part = stretches[picker.selectedIndex];
+  if (!part) {
+    byId("stretch-name").textContent = "No stretches recorded";
+    return;
+  }
+  const {name, frames: [first, last], issue} = part.stretch;
+  const length = last - first + 1;
+  for (const [index, segment] of Array.from(byId("stretch-track").children).entries()) {
+    segment.setAttribute("aria-pressed", String(index === picker.selectedIndex));
+  }
+  byId("stretch-name").textContent = name;
+  byId("stretch-frames").textContent = "Frames " + number(first) + "–" + number(last) + " · " + number(length) + " frames";
+  byId("stretch-issue").href = issueLink(issue).href;
+  byId("stretch-issue").textContent = "Work issue #" + issue;
+  byId("stretch-bars").replaceChildren(comparison("Held from power-on", part.from_power_on, length),
+    comparison("Held from any starting point", part.passing, length));
+  const runs = progress.runs.filter(run =>
+    (run.frames && run.frames[0] <= last && first <= run.frames[1]) ||
+    (run.outcome.status !== "pass" && first <= run.stop_frame && run.stop_frame <= last));
+  paginate(runs, page, run => {
+    const row = element("details", undefined, "run-row");
+    const summary = element("summary");
+    const head = element("span", undefined, "run-head");
+    head.append(element("strong", run.row), element("span", run.power_on ? "Power-on" : "Seed at frame " + number(run.seed_frame), "run-meta"));
+    const start = run.frames ? Math.max(first, run.frames[0]) : first;
+    const end = run.frames ? Math.min(last, run.frames[1]) : first - 1;
+    const held = Math.max(0, end - start + 1);
+    const span = held ? "Frames " + number(start) + "–" + number(end) : "No held frames here";
+    const outcome = run.outcome.status === "pass" ? "Held through the requested end" :
+      "Stopped at frame " + number(run.stop_frame) + " · " + (run.outcome.details.dependency || run.outcome.details.field || run.outcome.status);
+    summary.append(head, track(held, length, start - first), element("span", span, "run-meta"));
+    const interval = run.frames ? "Held across the movie from frame " + number(run.frames[0]) + " to " + number(run.frames[1]) + "." : "This run held no frames.";
+    row.append(summary, element("p", interval + " " + outcome + ".", "run-meta"));
+    return row;
+  }, byId("run-list"), byId("run-pager"), showStretch);
+  if (!runs.length) byId("run-list").textContent = "No recorded run reaches this stretch.";
+}
+const nextStretch = stretches.findIndex(part => part.from_power_on < part.stretch.frames[1] - part.stretch.frames[0] + 1);
+picker.selectedIndex = nextStretch < 0 ? stretches.length - 1 : nextStretch;
+picker.onchange = () => showStretch();
+showStretch();
+
+const kinds = new Map([["borrowed", "Borrowed during replay"], ["seed-held", "Set at the start"], ["masked", "Excluded from comparison"]]);
+let selectedKind = "borrowed";
+function showInputs(page = 0) {
+  for (const button of byId("input-kinds").children) button.setAttribute("aria-pressed", String(button.value === selectedKind));
+  const query = byId("input-search").value.trim().toLowerCase();
+  const matches = replay.inputs.filter(entry => entry.kind === selectedKind &&
+    [entry.item, ...entry.tags, ...entry.issues.map(issue => "#" + issue)].join(" ").toLowerCase().includes(query));
+  byId("input-count").textContent = matches.length ? number(matches.length) + " matching entries" : "No matching entries.";
+  paginate(matches, page, entry => {
+    const item = element("li");
+    const links = element("small");
+    links.append(...entry.issues.map(issueLink), ...entry.tags.map(tag => element("span", "Domain " + tag)));
+    item.append(element("p", entry.item), links);
+    return item;
+  }, byId("input-list"), byId("input-pager"), showInputs);
+}
+for (const [kind, label] of kinds) {
+  const count = replay.inputs.filter(entry => entry.kind === kind).length;
+  const button = element("button", label + " · " + number(count));
+  button.value = kind;
+  button.onclick = () => { selectedKind = kind; showInputs(); };
+  byId("input-kinds").append(button);
+}
+byId("input-search").oninput = () => showInputs();
+showInputs();
+
+function navigate(focus) {
+  const fragment = location.hash.slice(1);
+  const legacyCode = ["map", "languages"].includes(fragment);
+  const panel = legacyCode ? byId("repository-view") : byId(fragment);
+  const active = panel?.classList.contains("view") ? panel : byId("progress");
+  for (const view of document.querySelectorAll(".view")) view.hidden = view !== active;
+  for (const link of document.querySelectorAll(".views a")) {
+    if (link.hash === "#" + active.id) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  document.title = active.querySelector("h1").textContent + " · sm-decomp";
+  if (focus) active.querySelector("h1").focus({preventScroll: true});
+  if (legacyCode) byId(fragment).scrollIntoView();
+  else window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", () => navigate(true));
+navigate(false);
 </script>
 </body>
 </html>
