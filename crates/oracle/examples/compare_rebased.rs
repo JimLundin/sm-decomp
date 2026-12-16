@@ -1,5 +1,3 @@
-//! Check a bounded native continuation against the original landing recordings.
-
 use oracle_record::cache::Cache;
 use oracle_record::lock::{Frame, Lock, RowId};
 use oracle_record::{FrameRecord, codec, lsnes};
@@ -90,7 +88,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         .find(|entry| entry.frame == before)
         .ok_or("missing predecessor cut")?;
     let mut expected = base.record(&entry)?;
-    // The raw native predecessor has no trace sidecar. The prefix comparison checks its hits.
     expected.hits.clear();
     let mut raw = lsnes::blank();
     lsnes::decode(&std::fs::read(predecessor)?, &mut raw).map_err(|error| error.to_string())?;
