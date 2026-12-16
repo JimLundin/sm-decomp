@@ -18,3 +18,36 @@ first_landing_frame = [
 ]
 horizon = 57
 equal_record_hashes = true
+
+[camera]
+first_cut = 1350
+last_cut = 1351
+durations = [
+    0,
+    1,
+    44,
+]
+engine = [
+    "match",
+    "match",
+    "match",
+]
+workers = [
+    1,
+    3,
+]
+results_sha256 = "a83d927ee5458fa8a848599f6b04b2f919fa18fe1a18e206d413280d63a49b51"
+
+[reduction]
+production_fault = "discard horizontal camera subpixels after following"
+trials = 5
+initial_hold = 44
+final_hold = 1
+initial_cuts = [
+    1350,
+    1351,
+]
+final_cut = 1350
+field = "camera.view.x.fraction"
+second_checkout_fault = "difference camera.view.x.fraction 1350"
+second_checkout_restored = "match"

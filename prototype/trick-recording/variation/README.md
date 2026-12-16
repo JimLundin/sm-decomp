@@ -35,8 +35,9 @@ uv run --locked --project tools oracle vary run "$V/camera.toml" "$CAMERA_RUN" -
 ```
 
 Listing reads the pinned pads and prints their effective SHA-256 hashes without starting the
-emulator. Set INPUT_SHA to a full ID from that plan's listing. Each distinct stream runs once
-in plan order. The budget bounds enumeration. For iterations with prebuilt binaries, pass
+emulator. Set INPUT_SHA to a full ID from that plan's listing. Each distinct stream gets one result
+in plan order. The stair recorder verifies the stock control before evaluating each variation.
+The budget bounds enumeration. For iterations with prebuilt binaries, pass
 `--tools DIRECTORY` containing oracle, replay and (for stairs) examples/landing_pair.
 
 Each run writes results.toml and one subdirectory per input under the printed private
@@ -60,3 +61,4 @@ A selected camera variant can be replayed repeatedly against a changed engine us
 `oracle vary reduce --replay-case "$RUN/$INPUT_SHA"`. The private case contains the
 ordinary catalogue, pinned input and cached original. Replay reads that recording without
 running lsnes. See [reducing a difference](REDUCTION.md) for the fault trial and export.
+The [trial receipt](result.toml) records the measured outcomes.

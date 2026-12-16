@@ -199,7 +199,7 @@ def main() -> int:
                 result.field or "",
                 result.cut if result.cut is not None else "",
             )
-            return 0 if result.status == "match" else 1
+            return {"match": 0, "difference": 1}.get(result.status, 2)
 
         selected = None
         if args.from_sweep is not None:
@@ -258,4 +258,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except (OSError, ValueError) as error:
-        raise SystemExit(str(error)) from error
+        print(error, file=sys.stderr)
+        raise SystemExit(3) from error
