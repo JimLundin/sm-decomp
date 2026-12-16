@@ -1,4 +1,6 @@
-use super::{append_digest, camera, compare::Observation, readers::record, result::Outcome};
+use super::{
+    append_digest, camera, compare::Observation, failure_text, readers::record, result::Outcome,
+};
 use crate::cache::Cache;
 use crate::lock::{Lock, RowId, Sha256};
 use serde::Serialize;
@@ -53,7 +55,7 @@ fn open(lock: &Lock, root: &Path, id: &str) -> Result<Cache, String> {
 }
 
 fn expected(wram: &[u8]) -> Result<Vec<Observation>, String> {
-    camera::expected(wram).map_err(|error| format!("{error:?}"))
+    camera::expected(wram).map_err(|error| failure_text(&error))
 }
 
 fn reference(
@@ -65,20 +67,21 @@ fn reference(
     let preceding = cut
         .checked_sub(1)
         .ok_or_else(|| "camera requires a preceding cut".to_owned())?;
-    let prior = record(candidate, preceding).map_err(|error| format!("{error:?}"))?;
-    let current = record(candidate, cut).map_err(|error| format!("{error:?}"))?;
+    let prior = record(candidate, preceding).map_err(|error| failure_text(&error))?;
+    let current = record(candidate, cut).map_err(|error| failure_text(&error))?;
     let step_refusal = camera::validate_step(&prior.wram, &current.wram).err();
     let before = expected(&prior.wram)?;
     let after = expected(&current.wram)?;
-    let start = digest.len();
-    append_digest(digest, cut, &after);
+    let mut cut_bytes = Vec::new();
+    append_digest(&mut cut_bytes, cut, &after);
+    digest.extend_from_slice(&cut_bytes);
     Ok(Reference {
         cut,
         preceding_wram_sha256: Sha256::of(&prior.wram).to_string(),
         changed_from_control: control.and_then(|stock| first_change(&after, stock)),
         changed_from_predecessor: first_change(&after, &before),
         step_refusal,
-        observation_sha256: Sha256::of(&digest[start..]).to_string(),
+        observation_sha256: Sha256::of(&cut_bytes).to_string(),
         fields: after.len(),
         changes: changes(&before, &after),
     })
@@ -94,7 +97,7 @@ pub fn compare(
     let lock = Lock::read(lock_path).map_err(|_| "invalid camera lock".to_owned())?;
     let mut control = open(&lock, root, control)?;
     let mut candidate = open(&lock, root, candidate)?;
-    let stock = record(&mut control, cut).map_err(|error| format!("{error:?}"))?;
+    let stock = record(&mut control, cut).map_err(|error| failure_text(&error))?;
     reference(
         &mut candidate,
         cut,
