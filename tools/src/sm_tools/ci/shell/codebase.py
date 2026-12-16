@@ -27,11 +27,12 @@ from sm_tools.ci.core.codebase import (
 from sm_tools.ci.core.trend import trend_markdown
 from sm_tools.ci.shell.report_charts import ReportRenderer
 from sm_tools.ci.shell.trend import main_history
-from sm_tools.repository.core.progress import by_tag, owned
 from sm_tools.repository.shell.inventory import inventory, pinned_scc
 from sm_tools.repository.shell.progress import (
     read_admitted,
+    read_by_tag,
     read_movie,
+    read_owned,
     read_progress,
 )
 from sm_tools.shell.decoding import command_text
@@ -97,7 +98,7 @@ def sections(
         history,
         timeline_markdown(progress, admitted=admitted),
         stretch_table(progress, admitted=admitted),
-        admitted_markdown(owned(admitted), tags=by_tag(admitted)),
+        admitted_markdown(read_owned(source), tags=read_by_tag(source)),
         runs,
     ))
     return Dashboard(
