@@ -91,7 +91,7 @@ def run(recipe_file, args, data):
             else inputs(stock_lock, folder=Path(temp), rom=rom)
         )
         segment = Segment(row=row, lock=stock_lock, data=data, tools=tools, folder=folder)
-        lock = prepare(segment, source, recipe, output=folder / "lsnes.toml")
+        lock = prepare(segment, source, recipe=recipe, output=folder / "lsnes.toml")
     cache = segment.cache
     capture_pair(tools, rom, folder, cache, recipe)
     require(

@@ -9,7 +9,7 @@ from std.result import raised
 from std.schema import TomlValue
 
 from sm_tools.ci.shell.replay_data import sha256
-from sm_tools.oracle.shell.native_pair import NativePair, prepare
+from sm_tools.oracle.shell.native_pair import Edit, prepare
 from sm_tools.oracle.shell.recording import (
     BASELINE,
     INDEX,
@@ -17,6 +17,7 @@ from sm_tools.oracle.shell.recording import (
     Segment,
     write_toml,
 )
+from sm_tools.repository.core.data import ReplayCaseId
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import read
 
@@ -31,7 +32,11 @@ class Criterion(TypedDict, closed=True):
     first_step_difference: str
 
 
-class Recipe(NativePair, closed=True):
+class Recipe(TypedDict, closed=True):
+    candidate_row: str
+    preceding_record_sha256: str
+    candidate_pad_sha256: str
+    edit: NotRequired[Edit]
     case: str
     control_row: str
     candidate_case: str
@@ -43,7 +48,7 @@ class Recipe(NativePair, closed=True):
 
 
 class Case(TypedDict, extra_items=TomlValue):
-    id: str
+    id: ReplayCaseId
     row: str
     ordinary_witness: NotRequired[FrozenOrderedDict[str, TomlValue]]
 
@@ -94,7 +99,7 @@ def follow_case(
 
 
 def catalogue(
-    folder: Path, recipe: Recipe, *, predecessor: str
+    folder: Path, recipe: Recipe, *, cut: int, predecessor: str
 ) -> tuple[Path, Path | None]:
     index = read(INDEX, schema=Index)
     cases = index.get("case")
@@ -107,10 +112,12 @@ def catalogue(
         stock,
         identity=candidate_case,
         row=recipe.get("candidate_row"),
-        cut=recipe.get("cut"),
+        cut=cut,
         predecessor=predecessor,
     )
-    authored |= FrozenOrderedDict.of({"description": recipe.get("description")})
+    named = authored | FrozenOrderedDict.of({
+        "description": recipe.get("description")
+    })
     index_path = folder / INDEX.relative_to(ROOT)
     index_path.parent.mkdir(parents=True, exist_ok=True)
     raised(
@@ -118,13 +125,23 @@ def catalogue(
             index_path,
             FrozenOrderedDict.of({
                 **index,
-                "case": FrozenList((*cases, authored)),
+                "case": FrozenList((*cases, named)),
             }),
         )
     )
-    trial_floor = recipe.get("trial_floor")
-    if trial_floor is None:
-        return index_path, None
+    match recipe.get("trial_floor"):
+        case None:
+            return index_path, None
+        case trial_floor:
+            pass
+    return index_path, write_floor(
+        index_path, candidate_case=candidate_case, trial_floor=trial_floor
+    )
+
+
+def write_floor(
+    index_path: Path, *, candidate_case: str, trial_floor: Floor
+) -> Path:
     baseline = read(BASELINE, schema=Baseline)
     observation_sha256 = trial_floor.get("observation_sha256")
     floor = FrozenOrderedDict.of({
@@ -145,7 +162,7 @@ def catalogue(
             }),
         )
     )
-    return index_path, baseline_path
+    return baseline_path
 
 
 class Reference(TypedDict, closed=True):
@@ -220,7 +237,7 @@ def capture_pair(segment: Segment, lock: Path, *, candidate: str) -> None:
 
 
 def record(
-    segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None
+    segment: Segment, source: Path, *, recipe: Recipe, pads: Path | None
 ) -> int:
     control_row = recipe.get("control_row")
     if control_row != segment.row:
@@ -235,23 +252,24 @@ def record(
     lock = prepare(
         segment,
         source,
-        recipe,
+        recipe=recipe,
         pads=pads,
         output=segment.folder / segment.lock.relative_to(ROOT),
     )
     capture_pair(segment, lock, candidate=recipe.get("candidate_row"))
-    return check_pair(segment, lock, recipe)
+    return check_pair(segment, lock, recipe=recipe)
 
 
-def check_pair(segment: Segment, lock: Path, recipe: Recipe) -> int:
-    candidate = recipe.get("candidate_row")
-    control = segment.replay(
+def check_pair(segment: Segment, lock: Path, *, recipe: Recipe) -> int:
+    return segment.replay(
         FrozenList((recipe.get("case"),)),
         bundle=segment.folder,
         receipt="control.toml",
-    )
-    if control:
-        return control
+    ) or check_reference(segment, lock, recipe=recipe)
+
+
+def check_reference(segment: Segment, lock: Path, *, recipe: Recipe) -> int:
+    candidate = recipe.get("candidate_row")
     reference = segment.folder / "camera-reference.toml"
     result = run(
         (
@@ -266,11 +284,19 @@ def check_pair(segment: Segment, lock: Path, recipe: Recipe) -> int:
         stdout=PIPE,
         check=False,
     )
-    if result.returncode:
-        return result.returncode
-    _ = reference.write_bytes(result.stdout)
+    return result.returncode or register_reference(
+        segment, reference, recipe=recipe, evidence=result.stdout
+    )
+
+
+def register_reference(
+    segment: Segment, reference: Path, *, recipe: Recipe, evidence: bytes
+) -> int:
+    _ = reference.write_bytes(evidence)
     predecessor = qualify_reference(reference, recipe)
-    index, baseline = catalogue(segment.folder, recipe, predecessor=predecessor)
+    index, baseline = catalogue(
+        segment.folder, recipe, cut=recipe.get("cut"), predecessor=predecessor
+    )
     return segment.replay(
         FrozenList((recipe.get("candidate_case"),)),
         bundle=segment.folder,

@@ -1,8 +1,8 @@
 from hashlib import sha256
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import NotRequired, ReadOnly, TypedDict
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.schema import TomlValue
 
 from sm_tools.oracle.core.record_caches import ROW
@@ -17,7 +17,7 @@ class Edit(TypedDict, closed=True):
     changed_samples: int
 
 
-class NativePair(TypedDict):
+class NativePair(TypedDict, extra_items=ReadOnly[TomlValue]):
     candidate_row: str
     preceding_record_sha256: str
     candidate_pad_sha256: str
@@ -36,27 +36,25 @@ def branch_pads(source: bytes, edit: Edit) -> bytes:
     samples = FrozenList(source.splitlines(keepends=True))
     start, end = edit.get("reference_samples")
     first, stop = edit.get("edit_samples")
-    if not 0 <= start <= first < stop <= end < len(samples):
+    if start < 0 or not start <= first < stop <= end or end >= len(samples):
         message = "pad_edit_window"
         raise ValueError(message)
     axes = FrozenList(int(word, 16) & 0x300 for word in samples[start:end])
     direction = 0x200 if axes.count(0x100) >= axes.count(0x200) else 0x100
-    edited = FrozenList(
-        (int(word, 16) & ~0x300) | direction for word in samples[first:stop]
-    )
-    changed = sum(
-        new != int(old, 16)
-        for new, old in zip(edited, samples[first:stop], strict=True)
-    )
+    words = FrozenList(int(word, 16) for word in samples[first:stop])
+    changes = FrozenList((word, (word & ~0x300) | direction) for word in words)
+    changed = sum(old != new for old, new in changes)
     if changed != edit.get("changed_samples"):
         message = "pad_edit_count"
         raise ValueError(message)
-    replacement = FrozenList(f"{word:04x}\n".encode("ascii") for word in edited)
+    replacement = FrozenList(
+        f"{new:04x}\n".encode("ascii") for _, new in changes
+    )
     return b"".join((*samples[:first], *replacement, *samples[stop:]))
 
 
 def copy_pinned(
-    source: Path, folder: Path, part: Path, digest: str, reason: str
+    source: Path, folder: Path, *, part: Path, digest: str, reason: str
 ) -> bytes:
     original = source / part
     data = original.read_bytes()
@@ -92,7 +90,7 @@ def candidate_pads(
 
 
 def copy_start(
-    segment: Segment, source: Path, stock: LockRow, *, preceding: str
+    segment: Segment, source: Path, *, stock: LockRow, preceding: str
 ) -> None:
     name, number = seed_start(
         segment.lock, identity=segment.row, start=stock.get("start")
@@ -101,17 +99,21 @@ def copy_start(
         message = "seed_name"
         raise ValueError(message)
     seed = Path("seeds") / name / f"{number:04d}.lss"
-    pin = stock.get("seed_record")
-    if pin is None:
-        message = "native_seed_required"
-        raise ValueError(message)
-    _ = copy_pinned(source, segment.folder, seed, pin, "seed_pin")
+    match stock.get("seed_record"):
+        case None:
+            message = "native_seed_required"
+            raise ValueError(message)
+        case pin:
+            pass
+    _ = copy_pinned(
+        source, segment.folder, part=seed, digest=pin, reason="seed_pin"
+    )
     _ = copy_pinned(
         source,
         segment.folder,
-        seed.with_suffix(".record"),
-        preceding,
-        "seed_record_pin",
+        part=seed.with_suffix(".record"),
+        digest=preceding,
+        reason="seed_record_pin",
     )
 
 
@@ -134,19 +136,26 @@ def stock_row(segment: Segment, candidate: str) -> LockRow:
 def prepare(
     segment: Segment,
     source: Path,
-    recipe: NativePair,
     *,
+    recipe: NativePair,
     output: Path,
     pads: Path | None = None,
 ) -> Path:
     candidate = recipe.get("candidate_row")
     stock = stock_row(segment, candidate)
     copy_start(
-        segment, source, stock, preceding=recipe.get("preceding_record_sha256")
+        segment,
+        source,
+        stock=stock,
+        preceding=recipe.get("preceding_record_sha256"),
     )
     pad = Path("pads") / f"{segment.row}.pads"
     data = copy_pinned(
-        source, segment.folder, pad, stock.get("pads"), "source_pad_pin"
+        source,
+        segment.folder,
+        part=pad,
+        digest=stock.get("pads"),
+        reason="source_pad_pin",
     )
     if len(data.splitlines()) != stock.get("frames") + 1:
         message = "preview_pad"
@@ -160,5 +169,8 @@ def prepare(
     return write_lock(
         output,
         template=segment.lock,
-        rows=(stock, {**stock, "id": candidate, "pads": digest}),
+        rows=(
+            stock,
+            FrozenOrderedDict.of({**stock, "id": candidate, "pads": digest}),
+        ),
     )

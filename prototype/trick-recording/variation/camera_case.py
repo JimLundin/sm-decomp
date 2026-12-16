@@ -146,13 +146,13 @@ def prepare_capture(
     pin = row.get("seed_record")
     if pin is None:
         raise ValueError("camera variation requires a native seed")
-    copy_pinned(source, folder, seed, pin, "camera seed pin differs")
+    copy_pinned(source, folder, part=seed, digest=pin, reason="camera seed pin differs")
     copy_pinned(
         source,
         folder,
-        seed.with_suffix(".record"),
-        value["preceding_record_sha256"],
-        "camera seed record pin differs",
+        part=seed.with_suffix(".record"),
+        digest=value["preceding_record_sha256"],
+        reason="camera seed record pin differs",
     )
     identity = value["candidate_row"]
     folder.joinpath("pads").mkdir()

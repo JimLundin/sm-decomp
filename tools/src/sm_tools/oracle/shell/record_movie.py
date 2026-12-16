@@ -1,16 +1,16 @@
+import hashlib
+import subprocess
 from argparse import ArgumentParser
-from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
 from subprocess import CalledProcessError
-from subprocess import run as process
 from sys import stderr, stdout
 from tempfile import TemporaryDirectory
 from typing import TypedDict, final
 from zipfile import BadZipFile
 
 from std.collections import FrozenOrderedDict, ReadableSequence
-from std.record import record as value_record
+from std.record import record
 from std.result import Err, catching, raised
 from std.schema import TomlValue
 
@@ -18,9 +18,7 @@ from sm_tools.ci.shell.replay_data import (
     cipher_env,
     held_installation,
     installed,
-)
-from sm_tools.ci.shell.replay_data import (
-    sha256 as file_sha256,
+    sha256,
 )
 from sm_tools.oracle.core.movie_inputs import inputs_text
 from sm_tools.oracle.core.record_caches import ROW
@@ -59,7 +57,7 @@ def check_window(segment: Segment, through: int, *, pin: str | None) -> int:
     index.parent.mkdir(parents=True, exist_ok=True)
     _ = copyfile(INDEX, index)
     receipt = segment.folder / "played.toml"
-    result = process(
+    result = subprocess.run(
         (
             segment.tools / "replay",
             "played",
@@ -79,19 +77,26 @@ def check_window(segment: Segment, through: int, *, pin: str | None) -> int:
         ),
         check=False,
     )
-    if result.returncode:
-        return result.returncode
+    return result.returncode or verify_played(
+        receipt, row=segment.row, through=through, pin=pin
+    )
+
+
+def verify_played(
+    receipt: Path, *, row: str, through: int, pin: str | None
+) -> int:
     observed = read(receipt, schema=Played)
+    stop = observed.get("stop")
     if (
-        observed.get("row") != segment.row
+        observed.get("row") != row
         or observed.get("start") != 0
         or observed.get("end") != through
         or observed.get("held") != through
-        or observed.get("stop").get("status") != "end"
+        or stop.get("status") != "end"
     ):
         message = f"movie_played_window ({receipt})"
         raise ValueError(message)
-    digest = file_sha256(receipt)
+    digest = sha256(receipt)
     if pin is not None and digest != pin:
         message = "movie_played_pin"
         raise ValueError(message)
@@ -100,7 +105,7 @@ def check_window(segment: Segment, through: int, *, pin: str | None) -> int:
 
 
 @final
-@value_record
+@record
 class MoviePrefix:
     frames: int
     pads: bytes
@@ -114,7 +119,9 @@ def pinned_prefix(options: Arguments, rom: Path) -> MoviePrefix:
     if available < 1:
         message = "movie must include a frame and a look-ahead sample"
         raise ValueError(message)
-    full_pad_digest = sha256(inputs_text(samples).encode("ascii")).hexdigest()
+    full_pad_digest = hashlib.sha256(
+        inputs_text(samples).encode("ascii")
+    ).hexdigest()
     if full_pad_digest != options.pads_sha256:
         message = f"movie_pad_pin (imported SHA-256 {full_pad_digest})"
         raise ValueError(message)
@@ -124,14 +131,14 @@ def pinned_prefix(options: Arguments, rom: Path) -> MoviePrefix:
         raise ValueError(message)
     frames = through + 1 if through is not None else available
     pads = inputs_text(samples[: frames + 1]).encode("ascii")
-    digest = sha256(pads).hexdigest()
+    digest = hashlib.sha256(pads).hexdigest()
     return MoviePrefix(
         frames=frames, pads=pads, digest=digest, full_digest=full_pad_digest
     )
 
 
 def capture_movie(
-    options: Arguments, data: Path, movie: MoviePrefix
+    options: Arguments, data: Path, *, movie: MoviePrefix
 ) -> Segment:
     row = options.row
     folder = private_run(row)
@@ -140,12 +147,12 @@ def capture_movie(
         folder / template.relative_to(ROOT),
         template=template,
         rows=(
-            {
+            FrozenOrderedDict.of({
                 "id": row,
                 "start": "power-on",
                 "pads": movie.digest,
                 "frames": movie.frames,
-            },
+            }),
         ),
     )
     pad_file = folder / "pads" / f"{row}.pads"
@@ -156,9 +163,9 @@ def capture_movie(
         lock=lock,
         data=data,
         tools=build(
-            targets="oracle"
-            if options.check_through is None
-            else "oracle-and-replay"
+            targets="oracle-and-replay"
+            if options.check_through is not None
+            else "oracle"
         ),
         folder=folder,
     )
@@ -167,7 +174,7 @@ def capture_movie(
     return segment
 
 
-def record(options: Arguments, *, data: Path | None) -> int:
+def record_movie(options: Arguments, *, data: Path | None) -> int:
     if data is None:
         message = "Install replay data or set SM_REPLAY_DATA"
         raise ValueError(message)
@@ -178,7 +185,7 @@ def record(options: Arguments, *, data: Path | None) -> int:
     rom = data / "sm.smc"
     _ = cipher_env(rom)
     movie = pinned_prefix(options, rom)
-    segment = capture_movie(options, data, movie)
+    segment = capture_movie(options, data, movie=movie)
     receipt = segment.folder / "reference.toml"
     raised(
         write_toml(
@@ -189,16 +196,16 @@ def record(options: Arguments, *, data: Path | None) -> int:
                 "frames": movie.frames,
                 "pads_sha256": movie.digest,
                 "movie_pads_sha256": movie.full_digest,
-                "movie_sha256": file_sha256(options.movie),
+                "movie_sha256": sha256(options.movie),
             }),
         )
     )
     _ = stdout.write(f"Reference: {receipt}\n")
     through = options.check_through
     return (
-        0
-        if through is None
-        else check_window(segment, through, pin=options.played_sha256)
+        check_window(segment, through, pin=options.played_sha256)
+        if through is not None
+        else 0
     )
 
 
@@ -214,7 +221,7 @@ def run(args: ReadableSequence[str]) -> int:
         parser.error("--played-sha256 requires --check-through")
     with held_installation(installed()) as data:
         result = catching(OSError, ValueError, CalledProcessError, BadZipFile)(
-            record
+            record_movie
         )(options, data=data)
     if isinstance(result, Err):
         _ = stderr.write(f"record-movie: {result.error}\n")

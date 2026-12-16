@@ -84,10 +84,12 @@ def record_selected(
         )
         if camera is not None:
             recipe = read(camera, schema=record_camera.Recipe)
-            if tuple(cases) != (recipe.get("case"),):
+            if FrozenList(cases) != FrozenList((recipe.get("case"),)):
                 message = "Select the camera recipe's control case"
                 raise ValueError(message)
-            return record_camera.record(segment, source, recipe, pads=pads)
+            return record_camera.record(
+                segment, source, recipe=recipe, pads=pads
+            )
         segment.record(lock=lock, bundle=source, temp=temp, row=row)
         return segment.replay(cases, bundle=source, receipt="receipt.toml")
 
