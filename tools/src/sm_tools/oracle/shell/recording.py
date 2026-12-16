@@ -1,9 +1,8 @@
-import subprocess
 import tarfile
 from os import environ
 from pathlib import Path
 from shutil import which
-from subprocess import DEVNULL
+from subprocess import DEVNULL, run
 from sys import stdout
 from tempfile import TemporaryDirectory, mkdtemp
 from typing import Final, Literal, NotRequired, TypedDict, final
@@ -51,21 +50,19 @@ def pinned_archive(lock: Path, store: Path) -> Path:
     if not archive.exists():
         with TemporaryDirectory(dir=store) as directory:
             fresh = Path(directory) / name
-            _ = subprocess.run(
-                FrozenList(
-                    (
-                        "gh",
-                        "release",
-                        "download",
-                        "ci-data",
-                        "--repo",
-                        "JimLundin/sm-decomp",
-                        "--pattern",
-                        name,
-                        "--dir",
-                        directory,
-                    )
-                ),
+            _ = run(
+                FrozenList((
+                    "gh",
+                    "release",
+                    "download",
+                    "ci-data",
+                    "--repo",
+                    "JimLundin/sm-decomp",
+                    "--pattern",
+                    name,
+                    "--dir",
+                    directory,
+                )),
                 check=True,
             )
             if sha256(fresh) != pin.get("sha256"):
@@ -82,7 +79,7 @@ def inputs(lock: Path, *, folder: Path, rom: Path) -> Path:
     cache = Path(environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     archive = pinned_archive(lock, cache / "sm-decomp/recordings")
     plain = folder / "inputs.tar.gz"
-    _ = subprocess.run(
+    _ = run(
         decrypting(str(archive), str(plain)), env=cipher_env(rom), check=True
     )
     with tarfile.open(plain, "r:gz") as tar:
@@ -102,10 +99,16 @@ class LockRow(TypedDict, extra_items=TomlValue):
     seed_record: NotRequired[str]
 
 
-def write_lock(output: Path, *, template: Path, rows: ReadableSequence[LockRow]) -> Path:
+def write_lock(
+    output: Path, *, template: Path, rows: ReadableSequence[LockRow]
+) -> Path:
     source = read(template, schema=ReplayLock)
     document = FrozenOrderedDict[str, TomlValue]((
-        *((key, value) for key, value in source.items() if key not in {"row", "bundles"}),
+        *(
+            (key, value)
+            for key, value in source.items()
+            if key not in {"row", "bundles"}
+        ),
         ("row", FrozenList(rows)),
     ))
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -133,9 +136,11 @@ def build(
         raise ValueError(message)
     target = Path(environ.get("CARGO_TARGET_DIR") or ROOT / "target").resolve()
     verify = (
-        ("-p", "verify", "--bin", "replay") if targets == "oracle-and-replay" else ()
+        ("-p", "verify", "--bin", "replay")
+        if targets == "oracle-and-replay"
+        else ()
     )
-    _ = subprocess.run(
+    _ = run(
         (
             cargo,
             "build",
@@ -195,7 +200,7 @@ def capture(command: ReadableSequence[str], *, temp: Path, row: str) -> None:
         message = "Install lsnes rr2-beta23 or set SM_LSNES"
         raise ValueError(message)
     prefix = () if environ.get("DISPLAY") else ("xvfb-run", "-a")
-    result = subprocess.run(
+    result = run(
         (*prefix, *command),
         stdout=DEVNULL,
         stderr=DEVNULL,
@@ -222,6 +227,17 @@ def capture(command: ReadableSequence[str], *, temp: Path, row: str) -> None:
 
 @final
 @record
+class ReplayCatalogue:
+    index: Path = INDEX
+    baseline: Path | None = BASELINE
+    cwd: Path = ROOT
+
+
+STOCK_CATALOGUE: Final = ReplayCatalogue()
+
+
+@final
+@record
 class Segment:
     row: str
     lock: Path
@@ -237,7 +253,9 @@ class Segment:
         command = corpus_command(
             FrozenList((str(self.tools / "oracle"),)),
             recording=Recording(
-                lock=str(lock), rom=str(self.data / "sm.smc"), bundle=str(bundle)
+                lock=str(lock),
+                rom=str(self.data / "sm.smc"),
+                bundle=str(bundle),
             ),
             cache=str(self.cache),
             row=row,
@@ -253,18 +271,17 @@ class Segment:
         *,
         bundle: Path,
         receipt: str,
-        index: Path = INDEX,
-        baseline: Path | None = BASELINE,
-        cwd: Path = ROOT,
+        catalogue: ReplayCatalogue = STOCK_CATALOGUE,
     ) -> int:
         flags = FrozenList(arg for case in cases for arg in ("--case", case))
         destination = self.folder / receipt
+        baseline = catalogue.baseline
         floor = ("--baseline", baseline) if baseline is not None else ()
-        result = subprocess.run(
+        result = run(
             (
                 self.tools / "replay",
                 "check" if baseline is not None else "run",
-                index,
+                catalogue.index,
                 *floor,
                 *flags,
                 "--rom",
@@ -278,7 +295,7 @@ class Segment:
                 "--write",
                 destination,
             ),
-            cwd=cwd,
+            cwd=catalogue.cwd,
             check=False,
         )
         if destination.exists():

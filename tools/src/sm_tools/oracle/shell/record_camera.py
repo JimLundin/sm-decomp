@@ -10,7 +10,13 @@ from std.schema import TomlValue
 
 from sm_tools.ci.shell.replay_data import sha256
 from sm_tools.oracle.shell.native_pair import NativePair, prepare
-from sm_tools.oracle.shell.recording import BASELINE, INDEX, Segment, write_toml
+from sm_tools.oracle.shell.recording import (
+    BASELINE,
+    INDEX,
+    ReplayCatalogue,
+    Segment,
+    write_toml,
+)
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import read
 
@@ -51,7 +57,9 @@ class Baseline(TypedDict, extra_items=TomlValue):
 
 
 def stock_case(index: Index, identity: str) -> Case:
-    (stock,) = FrozenList(case for case in index.get("case") if case.get("id") == identity)
+    (stock,) = FrozenList(
+        case for case in index.get("case") if case.get("id") == identity
+    )
     return stock
 
 
@@ -69,7 +77,10 @@ def follow_case(
         **stock,
         "id": identity,
         "row": row,
-        "start": FrozenOrderedDict.of({"source": "cache-cut", "frame": cut - 1}),
+        "start": FrozenOrderedDict.of({
+            "source": "cache-cut",
+            "frame": cut - 1,
+        }),
         "end": FrozenOrderedDict.of({"cut_inclusive": cut}),
         "ordinary_witness": FrozenOrderedDict.of({
             "kind": "camera-follow",
@@ -105,32 +116,31 @@ def catalogue(
     raised(
         write_toml(
             index_path,
-            FrozenOrderedDict.of({**index, "case": FrozenList((*cases, authored))}),
+            FrozenOrderedDict.of({
+                **index,
+                "case": FrozenList((*cases, authored)),
+            }),
         )
     )
     reviewed = recipe.get("trial_floor")
     if reviewed is None:
         return index_path, None
     baseline = read(BASELINE, schema=Baseline)
-    floor = FrozenOrderedDict.of(
-        {
-            "id": case_id,
-            "claim": "behaviour",
-            "expected": FrozenOrderedDict.of({"status": "pass"}),
-            **reviewed,
-        }
-    )
+    floor = FrozenOrderedDict.of({
+        "id": case_id,
+        "claim": "behaviour",
+        "expected": FrozenOrderedDict.of({"status": "pass"}),
+        **reviewed,
+    })
     baseline_path = index_path.with_name("trial-baseline.toml")
     raised(
         write_toml(
             baseline_path,
-            FrozenOrderedDict.of(
-                {
-                    **baseline,
-                    "index_sha256": sha256(index_path),
-                    "case": FrozenList((*baseline.get("case"), floor)),
-                }
-            ),
+            FrozenOrderedDict.of({
+                **baseline,
+                "index_sha256": sha256(index_path),
+                "case": FrozenList((*baseline.get("case"), floor)),
+            }),
         )
     )
     return index_path, baseline_path
@@ -161,51 +171,41 @@ def qualify_reference(reference: Path, recipe: Recipe) -> str:
     )
     pinned = pin is None or predecessor == pin
     admissible = "step_refusal" not in observed
-    satisfied = pinned and admissible and matches_control and matches_step
+    refusal = next(
+        (
+            reason
+            for matched, reason in (
+                (pinned, "predecessor_pin"),
+                (admissible, "camera_step_refused"),
+                (matches_control, "camera_control_difference"),
+                (matches_step, "camera_step_difference"),
+            )
+            if not matched
+        ),
+        None,
+    )
     raised(
         write_toml(
             reference,
-            FrozenOrderedDict.of(
-                {
-                    **observed,
-                    "known_case_reproduced": True,
-                    "trajectory_diverged": trajectory_changed,
-                    "criterion_satisfied": satisfied,
-                }
-            ),
+            FrozenOrderedDict.of({
+                **observed,
+                "known_case_reproduced": True,
+                "trajectory_diverged": trajectory_changed,
+                "criterion_satisfied": refusal is None,
+            }),
         )
     )
-    if not pinned:
-        raise ValueError("predecessor_pin")
-    if not admissible:
-        raise ValueError("camera_step_refused")
-    if not matches_control:
-        raise ValueError("camera_control_difference")
-    if not matches_step:
-        raise ValueError("camera_step_difference")
+    if refusal is not None:
+        raise ValueError(refusal)
     return predecessor
 
 
-def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None) -> int:
-    if recipe.get("control_row") != segment.row:
-        raise ValueError("control_row")
-    edit = recipe.get("edit")
-    if edit is not None:
-        _, stop = edit.get("edit_samples")
-        if stop >= recipe.get("cut"):
-            raise ValueError("edit_overlaps_cut")
-    lock = prepare(
-        segment,
-        source,
-        recipe,
-        pads=pads,
-        output=segment.folder / segment.lock.relative_to(ROOT),
-    )
-    candidate = recipe.get("candidate_row")
-
+def capture_pair(segment: Segment, lock: Path, *, candidate: str) -> None:
     def capture_row(row: str) -> None:
         with TemporaryDirectory(dir=segment.folder) as temp:
-            segment.record(lock=lock, bundle=segment.folder, temp=Path(temp), row=row)
+            segment.record(
+                lock=lock, bundle=segment.folder, temp=Path(temp), row=row
+            )
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         stock = pool.submit(capture_row, segment.row)
@@ -213,8 +213,36 @@ def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None)
         stock.result()
         changed.result()
 
+
+def record(
+    segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None
+) -> int:
+    if recipe.get("control_row") != segment.row:
+        message = "control_row"
+        raise ValueError(message)
+    edit = recipe.get("edit")
+    if edit is not None:
+        _, stop = edit.get("edit_samples")
+        if stop >= recipe.get("cut"):
+            message = "edit_overlaps_cut"
+            raise ValueError(message)
+    lock = prepare(
+        segment,
+        source,
+        recipe,
+        pads=pads,
+        output=segment.folder / segment.lock.relative_to(ROOT),
+    )
+    capture_pair(segment, lock, candidate=recipe.get("candidate_row"))
+    return check_pair(segment, lock, recipe)
+
+
+def check_pair(segment: Segment, lock: Path, recipe: Recipe) -> int:
+    candidate = recipe.get("candidate_row")
     control = segment.replay(
-        FrozenList((recipe.get("case"),)), bundle=segment.folder, receipt="control.toml"
+        FrozenList((recipe.get("case"),)),
+        bundle=segment.folder,
+        receipt="control.toml",
     )
     if control:
         return control
@@ -241,7 +269,7 @@ def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None)
         FrozenList((recipe.get("candidate_case"),)),
         bundle=segment.folder,
         receipt="candidate.toml",
-        index=index,
-        baseline=baseline,
-        cwd=segment.folder,
+        catalogue=ReplayCatalogue(
+            index=index, baseline=baseline, cwd=segment.folder
+        ),
     )
