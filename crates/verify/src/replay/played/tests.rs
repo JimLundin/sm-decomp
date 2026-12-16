@@ -267,11 +267,95 @@ fn warning_defeat_is_carried_by_production() {
     }
 }
 
+#[derive(serde::Serialize)]
+struct ReviewedRun<'a> {
+    row: &'a str,
+    start: u64,
+    end: u64,
+    reviewed_held: u64,
+    reviewed_outcome: &'a super::Outcome,
+    observed_held: Option<u64>,
+    observed_outcome: super::Outcome,
+    first_deviation: Option<u64>,
+    unowned: Vec<&'static str>,
+    seed_held: &'static [&'static str],
+    holds: bool,
+}
+
+fn review_run<'a>(
+    listed: &super::declarations::Listed,
+    run: &'a super::declarations::Listing,
+    sources: &super::Sources,
+) -> ReviewedRun<'a> {
+    use super::declarations::{Admits, Origin};
+    use super::{Outcome, Stop};
+
+    let expected = if run.outcome == Outcome::Pass {
+        Stop::End
+    } else {
+        Stop::At(run.outcome.clone())
+    };
+    let played = super::play(sources, &run.row, run.start, run.end);
+    let (observed_held, observed_outcome, unowned, seed_held, first_deviation, holds) = match played
+    {
+        Ok(report) => {
+            let unowned = [
+                listed.unowned(Admits::Borrowed, report.borrowed),
+                listed.unowned(Admits::SeedHeld, report.seed_held),
+                listed.unowned(Admits::Masked, report.masked),
+            ]
+            .concat();
+            let at_boundary = report.held == run.held && report.stop == expected;
+            let first_deviation = (!at_boundary)
+                .then(|| {
+                    run.start
+                        .checked_add(run.held.min(report.held))?
+                        .checked_add(1)
+                })
+                .flatten();
+            let holds = at_boundary
+                && unowned.is_empty()
+                && (run.origin != Origin::PowerOn || report.seed_held.is_empty());
+            let outcome = match report.stop {
+                Stop::End => Outcome::Pass,
+                Stop::At(outcome) => outcome,
+            };
+            (
+                Some(report.held),
+                outcome,
+                unowned,
+                report.seed_held,
+                first_deviation,
+                holds,
+            )
+        }
+        Err(outcome) => (None, outcome, Vec::new(), [].as_slice(), None, false),
+    };
+    ReviewedRun {
+        row: &run.row,
+        start: run.start,
+        end: run.end,
+        reviewed_held: run.held,
+        reviewed_outcome: &run.outcome,
+        observed_held,
+        observed_outcome,
+        first_deviation,
+        unowned,
+        seed_held,
+        holds,
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn reviewed_runs_hold() {
-    use super::declarations::{Admits, Listed, Listing, PATH};
-    use super::{Outcome, Stop};
+    use super::declarations::{Listed, Listing, PATH};
+
+    #[derive(serde::Serialize)]
+    struct Receipt<'a> {
+        format: u16,
+        run: Vec<ReviewedRun<'a>>,
+    }
 
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let listed = Listed::read(root).unwrap();
@@ -288,52 +372,34 @@ fn reviewed_runs_hold() {
         "SM_PLAYED names no run of {PATH}: {unknown:?}"
     );
     let sources = sources();
+    let mut receipt = Receipt {
+        format: 1,
+        run: Vec::new(),
+    };
     let mut wrong = Vec::new();
     for run in &listed.run {
         if !asked.is_empty() && !asked.iter().any(|asked| selects(asked, run)) {
             continue;
         }
-        let expected = if run.outcome == Outcome::Pass {
-            Stop::End
-        } else {
-            Stop::At(run.outcome.clone())
-        };
-        let played = super::play(&sources, &run.row, run.start, run.end);
-        if let Ok(report) = &played {
-            let unowned = [
-                listed.unowned(Admits::Borrowed, report.borrowed),
-                listed.unowned(Admits::SeedHeld, report.seed_held),
-                listed.unowned(Admits::Masked, report.masked),
-            ]
-            .concat();
-            assert_eq!(
-                unowned,
-                Vec::<&str>::new(),
-                "{}: items {PATH} names no owner for: {unowned:?}",
-                run.name()
-            );
-        }
-        let holds = matches!(&played, Ok(report)
-            if report.held == run.held && report.stop == expected
-                && (run.origin != super::declarations::Origin::PowerOn || report.seed_held.is_empty()));
-        let seen = match &played {
-            Ok(report) => format!(
-                "held={} stop={:?} seed_held={}",
-                report.held,
-                report.stop,
-                report.seed_held.len()
-            ),
-            Err(outcome) => format!("refused={outcome:?}"),
-        };
+        let observed = review_run(&listed, run, &sources);
         let name = run.name();
         diagnostic(format_args!(
-            "PLAYED {name} {seen} reviewed held={} stop={expected:?} {}",
-            run.held,
-            if holds { "HOLDS" } else { "DIFFERS" }
+            "PLAYED {name} held={:?} outcome={:?} reviewed held={} outcome={:?} first_deviation={:?} {}",
+            observed.observed_held,
+            observed.observed_outcome,
+            observed.reviewed_held,
+            observed.reviewed_outcome,
+            observed.first_deviation,
+            if observed.holds { "HOLDS" } else { "DIFFERS" }
         ));
-        if !holds {
+        if !observed.holds {
             wrong.push(name);
         }
+        receipt.run.push(observed);
+    }
+    if let Some(path) = std::env::var_os("SM_PLAYED_RECEIPT") {
+        let text = toml::to_string(&receipt).unwrap();
+        std::fs::write(path, text).unwrap();
     }
     assert!(
         wrong.is_empty(),

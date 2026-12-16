@@ -407,9 +407,13 @@ def nightly_checks(standards: str, base: str, *, destination: Path) -> int:
             }),
         )
 
+    played = streamed(
+        *TOOLS, "run", "played", env=proof_environment(destination)
+    )
     status = supplied(run_nightly_tests, destination=destination)
     return (
-        status
+        played
+        or status
         or duplication(standards, base)
         or duplication(standards, None, language="python")
         or stream_checks(

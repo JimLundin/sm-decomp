@@ -6,6 +6,8 @@ from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 lazy from std.collections import OrderedSequence, ReadableSequence
 
+from sm_tools.ci.core.replay_selection import PLAYED_TEST
+
 USAGE: Final = """usage: ci-steps verify | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current
        ci-steps prune-caches FAMILY KEY
 
@@ -14,8 +16,8 @@ part: run the checks of the named part.
 checks: run the configured checks and verify their recorded passes.
   With --isolated --source-only, run without the private Rust test inputs.
 required: run the base-sensitive guards and the checks that read installed replay data.
-  With --nightly also run all Rust tests with the replay data, Rust and Python duplication,
-  Python mutation checks, and count Python lines.
+  With --nightly also run the reviewed played runs, the remaining Rust tests with the replay
+  data, Rust and Python duplication, Python mutation checks, and count Python lines.
 duplication: check for new Rust clones against BASE, default origin/main.
 summary: say how to reproduce the run.
 current: write current=true to GITHUB_OUTPUT when GITHUB_SHA is still main's head.
@@ -41,6 +43,8 @@ PROOF_OVERRIDES: Final = FrozenList((
     "RUSTUP_TOOLCHAIN",
     "SM_REPLAY_BIN",
     "SM_REPLAY_CASE",
+    "SM_PLAYED",
+    "SM_PLAYED_RECEIPT",
     "SM_RUN_RECEIPT",
     "SM_SEARCH_EXPECT_FAULT",
 ))
@@ -53,6 +57,8 @@ NIGHTLY_TESTS: Final = FrozenList((
     "--no-fail-fast",
     "--run-ignored",
     "all",
+    "-E",
+    f"not (package(verify) & test(={PLAYED_TEST}))",
 ))
 
 

@@ -14,6 +14,7 @@ lazy from std.collections import (
 )
 
 from sm_tools.ci.core.replay_data import LOCK
+from sm_tools.ci.core.replay_selection import PLAYED_TEST
 from sm_tools.ci.core.witnesses import single_test
 from sm_tools.ci.shell.witnesses import witness_completion
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
@@ -23,7 +24,6 @@ from sm_tools.shell.git import git
 from sm_tools.shell.process import tee
 lazy from sm_tools.core.engine_runner import CargoPackageId, Receipt
 
-TEST: Final = "replay::played::tests::reviewed_runs_hold"
 RANGE: Final = re.compile(r"([^/\s]+)/([0-9]+)-([0-9]+)")
 REQUIRED: Final = ("SM_CACHE", "SM_ROM")
 
@@ -63,30 +63,39 @@ def reviewed_job(
     selectors: ReadableSequence[str],
     environment: ReadableMapping[str, str],
 ) -> Job:
-    test_environment = FrozenOrderedDict.of({
-        **environment,
-        "SM_PLAYED": " ".join(selectors),
-    })
-
     def reviewed(
-        paths: ReadableMapping[BuildRequest, Path], _scratch: Path
+        paths: ReadableMapping[BuildRequest, Path], scratch: Path
     ) -> JobResult:
+        detail = scratch / "reviewed.toml"
+        test_environment = FrozenOrderedDict.of({
+            **environment,
+            "SM_PLAYED": " ".join(selectors),
+            "SM_PLAYED_RECEIPT": str(detail),
+        })
         status, text = tee(
             artifact(paths, request=request),
-            *single_test(TEST, "--ignored"),
+            *single_test(PLAYED_TEST, "--ignored"),
             "--nocapture",
             cwd=str(verify),
             env=test_environment,
         )
         result = catching(ValueError)(witness_completion)(
-            TEST, status, stdout=text
+            PLAYED_TEST, status, stdout=text
         )
         if isinstance(result, Err):
             _ = sys.stderr.write(
-                f"played: {TEST} did not complete as the one test\n"
+                f"played: {PLAYED_TEST} did not complete as the one test\n"
             )
             return JobResult(outcome="incomplete")
-        return JobResult(outcome="passed" if result.value.passed else "failed")
+        if result.value.passed and not detail.is_file():
+            _ = sys.stderr.write("played: the reviewed test wrote no receipt\n")
+            return JobResult(outcome="incomplete")
+        return JobResult(
+            outcome="passed" if result.value.passed else "failed",
+            receipts=FrozenList((detail,))
+            if detail.is_file()
+            else FrozenList(),
+        )
 
     return Job(
         name="reviewed",
