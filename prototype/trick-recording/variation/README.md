@@ -1,10 +1,10 @@
 # Controller input variations
 
-The case recipes for [Magnet Stairs](../magnet-stairs.toml) and [Morph Ball
-camera follow](../camera.toml) pin the source controller stream and edit.
-Prepare the private source directories using [SHORTEN](../SHORTEN.md) and
-[CAMERA](../CAMERA.md). The sweep uses the installed replay data and pinned
-lsnes. Run these commands from the checkout root.
+The [Magnet Stairs](../magnet-stairs.toml) and [Morph Ball camera follow][camera-recipe]
+recipes pin the source controller stream and edit. Prepare the private source directories
+using [SHORTEN](../SHORTEN.md) and the [camera authoring guide][camera-authoring].
+The sweep uses the installed replay data and pinned lsnes. Run these commands from
+the checkout root.
 
 ```sh
 V=prototype/trick-recording/variation
@@ -43,9 +43,10 @@ row order, inputs, observations, or verdicts.
   the observation window using that exact stream. At each declared cut, the
   ordinary camera case restores the immediately preceding camera state,
   borrows the original movement and room producers, and checks nine facts
-  through the production camera step. The receipt includes the original
-  transition of each changed fact as a digest, independently of the native
-  verdict. Holds 43 and 44 both admit the cut at 1233. The stock and one-frame
+  through the production camera step. The Rust camera reader supplies the predecessor
+  pin, observation digest, and before-and-after digest for every changed
+  field. Passing replay receipts must match that cut's observation digest and
+  field count. Holds 43 and 44 both admit the cut at 1233. The stock and one-frame
   holds report unsupported borrowed producers at that cut.
 
 A sweep exits 0 for all matches, 1 for a named difference, 2 for unsupported
@@ -89,3 +90,6 @@ uv run --locked --project tools python "$V/reduce_case.py" --replay-case "$CASE"
 Use `--replay-bin "$FAULT_REPLAY"` for a separately built native fault binary.
 A normal build passes the saved case. Keep the case directory and all raw
 inputs, saves, and recordings in private storage.
+
+[camera-recipe]: ../../../scenarios/replay/authoring/camera-follow.toml
+[camera-authoring]: ../../../docs/ORACLE.md#author-an-ordinary-camera-follow-case

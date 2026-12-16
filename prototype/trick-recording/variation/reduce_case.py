@@ -1,6 +1,5 @@
 import argparse
 import os
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,8 +7,8 @@ from tempfile import mkdtemp
 
 from plan import read_plan, variants
 from sm_tools.ci.shell.replay_data import cipher_env, held_installation, installed
-from sm_tools.oracle.shell.record_case import ROOT, build
-from sweep import case_for
+from sm_tools.oracle.shell.recording import build
+from sm_tools.shell.checkout import ROOT
 from tomli_w import dumps
 
 
@@ -133,8 +132,7 @@ def trial_receipt(trial: Trial) -> dict[str, object]:
 
 
 def main() -> int:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from camera_case import check, replay_case
+    import camera_case
 
     os.umask(0o077)
     parser = argparse.ArgumentParser(
@@ -166,7 +164,7 @@ def main() -> int:
         tools = args.tools.resolve() if args.tools else build()
         replay = args.replay_bin.resolve() if args.replay_bin else tools / "replay"
         if args.replay_case is not None:
-            result = replay_case(args.replay_case.resolve(), data, replay)
+            result = camera_case.replay_case(args.replay_case.resolve(), data, replay)
             print(
                 result.status,
                 result.field or "",
@@ -177,19 +175,20 @@ def main() -> int:
             return 1 if result.status == "difference" else 2
 
         plan = read_plan(args.plan)
-        if plan.case != "camera/unchanged-centre-follow":
+        recipe = camera_case.recipe()
+        if plan.case != recipe["case"]:
             raise ValueError("the reducer requires a camera variation plan")
-        recipe, adapter, origin = case_for(plan.case)
-        stock, edited = adapter.inputs(args.source.resolve())
+        edit = camera_case.edit_for(recipe)
+        stock, edited = camera_case.inputs(args.source.resolve())
         holds = tuple(
             variant.duration
             for variant in variants(
                 plan,
                 stock,
                 edited,
-                origin=origin,
-                editable=recipe.edit.edit_samples,
-                operation=recipe.edit.operation,
+                origin=0,
+                editable=edit["edit_samples"],
+                operation=edit["operation"],
             )
         )
         cipher_env(data / "sm.smc")
@@ -200,7 +199,7 @@ def main() -> int:
 
         def run(duration: int, window: Window) -> Trial:
             folder = root / f"hold-{duration}-{window.first}-{window.last}"
-            result = check(
+            result = camera_case.check(
                 args.source.resolve(),
                 folder,
                 data,
