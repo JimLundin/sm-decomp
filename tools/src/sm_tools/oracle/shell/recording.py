@@ -41,8 +41,8 @@ class CaptureSources(TypedDict, extra_items=TomlValue):
 
 
 def pinned_archive(lock: Path, store: Path) -> Path:
-    (pin,) = read(lock, schema=CaptureSources)["bundles"]
-    name = pin["name"]
+    (pin,) = read(lock, schema=CaptureSources).get("bundles")
+    name = pin.get("name")
     if Path(name).name != name:
         message = "Invalid recording bundle name"
         raise ValueError(message)
@@ -68,11 +68,11 @@ def pinned_archive(lock: Path, store: Path) -> Path:
                 ),
                 check=True,
             )
-            if sha256(fresh) != pin["sha256"]:
+            if sha256(fresh) != pin.get("sha256"):
                 message = "Downloaded recording bundle differs from the lock"
                 raise ValueError(message)
             _ = fresh.replace(archive)
-    elif sha256(archive) != pin["sha256"]:
+    elif sha256(archive) != pin.get("sha256"):
         message = "Cached recording bundle differs from the lock"
         raise ValueError(message)
     return archive
@@ -161,13 +161,13 @@ def selected(tools: Path, cases: ReadableSequence[str]) -> tuple[str, Path]:
         str(tools / "replay"), index=str(INDEX), baseline=str(BASELINE)
     )
     known = FrozenOrderedDict(
-        (str(case.id), case.declaration["row"]) for case in catalog.cases
+        (str(case.id), case.declaration.get("row")) for case in catalog.cases
     )
     for identity in cases:
         if identity not in known:
             message = f"Unknown replay case: {identity}"
             raise ValueError(message)
-    rows = FrozenOrderedSet(known[identity] for identity in cases)
+    rows = FrozenOrderedSet(known.get(identity) for identity in cases)
     if len(rows) != 1:
         message = "Select cases sharing a single recording row"
         raise ValueError(message)

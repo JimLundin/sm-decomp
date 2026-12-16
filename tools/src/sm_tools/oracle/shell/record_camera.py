@@ -54,20 +54,22 @@ def catalogue(
     folder: Path, recipe: Recipe, *, predecessor: str
 ) -> tuple[Path, Path | None]:
     index = read(INDEX, schema=Index)
-    cases = index["case"]
-    (stock,) = FrozenList(case for case in cases if case["id"] == recipe["case"])
+    cases = index.get("case")
+    (stock,) = FrozenList(
+        case for case in cases if case.get("id") == recipe.get("case")
+    )
     witness = stock.get("ordinary_witness")
     if not (witness is not None and witness.get("kind") == "camera-follow"):
         raise ValueError("camera_follow_provider_required")
-    cut = recipe["cut"]
+    cut = recipe.get("cut")
     if not cut > 0:
         raise ValueError("camera_predecessor_required")
-    case_id = recipe["candidate_case"]
-    if not all(case["id"] != case_id for case in cases):
+    case_id = recipe.get("candidate_case")
+    if not all(case.get("id") != case_id for case in cases):
         raise ValueError("duplicate_case")
-    row = recipe["candidate_row"]
+    row = recipe.get("candidate_row")
     description = (
-        {"description": recipe["description"]} if "description" in stock else {}
+        {"description": recipe.get("description")} if "description" in stock else {}
     )
     authored = FrozenOrderedDict.of(
         {
@@ -119,7 +121,7 @@ def catalogue(
                 {
                     **baseline,
                     "index_sha256": sha256(index_path),
-                    "case": FrozenList((*baseline["case"], floor)),
+                    "case": FrozenList((*baseline.get("case"), floor)),
                 }
             ),
         )
@@ -133,65 +135,17 @@ class Reference(TypedDict, extra_items=TomlValue):
     changed_from_predecessor: NotRequired[str]
 
 
-def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None) -> int:
-    if not recipe["control_row"] == segment.row:
-        raise ValueError("control_row")
-    edit = recipe.get("edit")
-    if edit is not None:
-        _, stop = edit["edit_samples"]
-        if stop >= recipe["cut"]:
-            raise ValueError("edit_overlaps_cut")
-    lock = prepare(
-        segment,
-        source,
-        recipe,
-        pads=pads,
-        output=segment.folder / segment.lock.relative_to(ROOT),
-    )
-    candidate = recipe["candidate_row"]
-
-    def capture_row(row: str) -> None:
-        with TemporaryDirectory(dir=segment.folder) as temp:
-            segment.record(lock=lock, bundle=segment.folder, temp=Path(temp), row=row)
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        stock = pool.submit(capture_row, segment.row)
-        changed = pool.submit(capture_row, candidate)
-        stock.result()
-        changed.result()
-
-    control = segment.replay(
-        FrozenList((recipe["case"],)), bundle=segment.folder, receipt="control.toml"
-    )
-    if control:
-        return control
-    reference = segment.folder / "camera-reference.toml"
-    result = run(
-        (
-            segment.tools / "replay",
-            "camera-reference",
-            lock,
-            segment.cache,
-            segment.row,
-            candidate,
-            str(recipe["cut"]),
-        ),
-        stdout=PIPE,
-        check=False,
-    )
-    if result.returncode:
-        return result.returncode
-    _ = reference.write_bytes(result.stdout)
+def qualify_reference(reference: Path, recipe: Recipe) -> str:
     observed = read(reference, schema=Reference)
-    predecessor = observed["preceding_wram_sha256"]
+    predecessor = observed.get("preceding_wram_sha256")
     pin = recipe.get("predecessor_wram_sha256")
-    criterion = recipe["criterion"]
+    criterion = recipe.get("criterion")
     trajectory_changed = "changed_from_control" in observed
-    matches_control = (
-        observed.get("changed_from_control") == criterion["first_control_difference"]
+    matches_control = observed.get("changed_from_control") == criterion.get(
+        "first_control_difference"
     )
-    matches_step = (
-        observed.get("changed_from_predecessor") == criterion["first_step_difference"]
+    matches_step = observed.get("changed_from_predecessor") == criterion.get(
+        "first_step_difference"
     )
     pinned = pin is None or predecessor == pin
     admissible = "step_refusal" not in observed
@@ -217,9 +171,62 @@ def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None)
         raise ValueError("camera_control_difference")
     if not matches_step:
         raise ValueError("camera_step_difference")
+    return predecessor
+
+
+def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None) -> int:
+    if recipe.get("control_row") != segment.row:
+        raise ValueError("control_row")
+    edit = recipe.get("edit")
+    if edit is not None:
+        _, stop = edit.get("edit_samples")
+        if stop >= recipe.get("cut"):
+            raise ValueError("edit_overlaps_cut")
+    lock = prepare(
+        segment,
+        source,
+        recipe,
+        pads=pads,
+        output=segment.folder / segment.lock.relative_to(ROOT),
+    )
+    candidate = recipe.get("candidate_row")
+
+    def capture_row(row: str) -> None:
+        with TemporaryDirectory(dir=segment.folder) as temp:
+            segment.record(lock=lock, bundle=segment.folder, temp=Path(temp), row=row)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        stock = pool.submit(capture_row, segment.row)
+        changed = pool.submit(capture_row, candidate)
+        stock.result()
+        changed.result()
+
+    control = segment.replay(
+        FrozenList((recipe.get("case"),)), bundle=segment.folder, receipt="control.toml"
+    )
+    if control:
+        return control
+    reference = segment.folder / "camera-reference.toml"
+    result = run(
+        (
+            segment.tools / "replay",
+            "camera-reference",
+            lock,
+            segment.cache,
+            segment.row,
+            candidate,
+            str(recipe.get("cut")),
+        ),
+        stdout=PIPE,
+        check=False,
+    )
+    if result.returncode:
+        return result.returncode
+    _ = reference.write_bytes(result.stdout)
+    predecessor = qualify_reference(reference, recipe)
     index, baseline = catalogue(segment.folder, recipe, predecessor=predecessor)
     return segment.replay(
-        FrozenList((recipe["candidate_case"],)),
+        FrozenList((recipe.get("candidate_case"),)),
         bundle=segment.folder,
         receipt="candidate.toml",
         index=index,
