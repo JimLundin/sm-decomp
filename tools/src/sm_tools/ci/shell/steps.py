@@ -457,14 +457,18 @@ def required_checks(standards: str, *, nightly: bool, destination: Path) -> int:
     for name in GUARDS:
         if status := streamed(*TOOLS, name, "origin/main"):
             return status
+    played = (
+        streamed(*TOOLS, "run", "played", env=environment) if nightly else 0
+    )
     for arguments in REPLAY:
         if status := streamed(*TOOLS, "run", *arguments, env=environment):
             return status
-    return (
+    status = (
         nightly_checks(standards, base, destination=destination)
         if nightly
         else 0
     )
+    return played or status
 
 
 def summary() -> int:

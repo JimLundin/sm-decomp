@@ -61,9 +61,10 @@ even when every source check already has a recorded pass. Reinstall replay data
 with `replay-data fetch` if the installation predates the file manifest.
 
 Nightly CI reruns all configured source checks in a checkout with private temporary notes.
-It also runs the full Rust suite including ignored tests with the fixture environment
-and 1,024 proptest cases, detects new Rust clones, scans Python duplication, measures
-Python mutations, and counts Python lines. The clone detector
+It checks every reviewed played run through `run played` before the ordinary fixture checks.
+It runs the remaining Rust tests, including ignored tests, with the fixture environment and
+1,024 proptest cases. It detects new Rust clones, scans Python duplication, measures Python
+mutations, and counts Python lines. The clone detector
 covers Rust including tests and requires at least 70 tokens across eight lines. After fetching
 origin/main, check a branch locally with:
 
@@ -121,6 +122,10 @@ Each selection writes its build and job outcomes under target/engine-runs/. Set
 at a chosen path. CI uploads receipts from its job's temporary directory. Detailed receipts
 live beside each receipt in its `.details` directory, named by their SHA-256 digest.
 CI on main uploads the receipts it writes as the `runner-receipts` artifact.
+Nightly runs and dispatches with `nightly=true` publish `played-receipts` with the observed
+and reviewed cut counts and outcomes. The run log names a changed boundary's earliest
+deviation. Run `uv run --locked --project tools run played ROW/START-END` for one
+reviewed played run, or omit the selector for the entire reviewed list.
 
 Locally, `uv run --locked --project tools run case ID` builds the verifier
 from the checkout and checks the case. Use `--write FILE` to keep the observed case receipt,

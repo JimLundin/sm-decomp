@@ -24,6 +24,20 @@ behaviour obligations require completed comparisons, and boundary obligations th
 Unsupported result.
 
 ```sh
+uv run --locked --project tools run selected --rule samus-movement/TouchdownRequests
+uv run --locked --project tools run selected --path crates/clean/player/src/movement/travel.rs
+uv run --locked --project tools run selected --case doors/placement-music \
+  --case movement/D-inherited-cut --jobs 2 --write target/selected.toml
+```
+
+The local runner uses installed fixtures and builds the verifier once. The default is one
+worker. Use `--jobs N` to run independent shards concurrently, up to one worker per selected
+case. Each worker plays its cases sequentially. After every shard holds, the runner merges
+receipts against the same selection. A reviewed Unsupported boundary counts separately from a
+behaviour pass. A failed comparison includes the observed outcome and a one-case reproduction.
+Path selection uses the code map's declared relevance for that repository-relative file.
+
+```sh
 REPLAY=target/verify/replay
 INDEX=scenarios/replay/index.toml
 $REPLAY list "$INDEX" --rule samus-movement/TravelledDistances

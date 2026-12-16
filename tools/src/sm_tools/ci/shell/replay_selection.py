@@ -1,13 +1,14 @@
 import os
 import sys
 from argparse import ArgumentParser
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import partial
 from pathlib import Path
 from queue import SimpleQueue
 from shlex import join
 from subprocess import CompletedProcess
 from typing import final
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -36,6 +37,8 @@ from sm_tools.shell import process, run_context
 from sm_tools.shell.engine_runner import Job, JobResult, publish
 from sm_tools.shell.git import git
 from sm_tools.shell.replay_binary import replay_build, verify_package
+lazy from sm_tools.repository.core.report import options as map_options
+lazy from sm_tools.repository.shell.report import map_value, read_report
 
 
 def extract_write(
@@ -190,52 +193,8 @@ def run_case(
     ).execute(checkout)
 
 
-def baseline_parts(
-    binary: str,
-    scratch: Path,
-    *,
-    environment: ReadableMapping[str, str],
-    count: int,
-    witness: Callable[[], JobResult],
-) -> tuple[JobResult, FrozenList[str]]:
-    with ThreadPoolExecutor(max_workers=count + 1) as pool:
-        witnessed = pool.submit(witness)
-        checked = FrozenList(
-            pool.submit(
-                process.output,
-                *compare(
-                    environment,
-                    binary=binary,
-                    selection=("--all",),
-                    extra=(
-                        "--shard",
-                        f"{shard}/{count}",
-                        "--write",
-                        shard_receipt(scratch, shard=shard),
-                    ),
-                ),
-                env=environment,
-            )
-            for shard in range(count)
-        )
-        failed = FrozenList(
-            failure
-            for shard, future in enumerate(checked)
-            if (failure := shard_failure(shard, future.result())) is not None
-        )
-        witnesses = witnessed.result()
-    passed = witnesses.outcome == "passed" and not failed
-    details = FrozenList((
-        *witnesses.receipts,
-        *(
-            detail
-            for shard in range(count)
-            if (detail := Path(shard_receipt(scratch, shard=shard))).is_file()
-        ),
-    ))
-    return JobResult(
-        outcome="passed" if passed else "failed", receipts=details
-    ), failed
+def drain[T](queue: SimpleQueue[T]) -> Iterator[T]:
+    return (queue.get_nowait() for _ in range(queue.qsize()))
 
 
 def shown(text: str) -> None:
@@ -250,7 +209,7 @@ def shard_failure(shard: int, result: CompletedProcess[bytes]) -> str | None:
     return last_line(label, log=log) if result.returncode else None
 
 
-def baseline_preflight(
+def checked_preflight(
     checkout: Path, environment: ReadableMapping[str, str]
 ) -> int:
     if status := check_cache(environment.get("SM_CACHE"), checkout):
@@ -261,35 +220,66 @@ def baseline_preflight(
     return 0
 
 
+@catching(ValueError, OSError)
+def native_selection(
+    selection: FrozenList[str], *, binary: str
+) -> FrozenList[str]:
+    match selection:
+        case ["--path", path]:
+            query = map_value(map_options(("map", INDEX, "--path", path)))
+            report = read_report(query, binary=binary)
+            return FrozenList(
+                item
+                for view in report.cases
+                for item in ("--case", view.case.id)
+            )
+        case _:
+            return selection
+
+
 @final
-class Baseline:
+@record
+class WitnessRun:
+    job: Job
+    log: SimpleQueue[str]
+
+
+@final
+@record
+class SelectedCases:
+    flags: FrozenList[str]
+    workers: int
+
+
+@final
+class CheckedReplay:
     def __init__(
         self,
         *,
-        observed: Path,
+        observed: Path | None,
         environment: ReadableMapping[str, str],
         builds: ReadableSequence[BuildRequest],
-        witness: Job,
-        witness_log: SimpleQueue[str],
+        witness: WitnessRun | None = None,
+        selected: SelectedCases | None = None,
     ) -> None:
         self.observed = observed
         self.environment = environment
         self.builds = FrozenList(builds)
         self.witness = witness
-        self.witness_log = witness_log
+        self.selected = selected
         self.statuses = SimpleQueue[int]()
         self.shard_failures = SimpleQueue[OrderedSequence[str]]()
 
     def run_witnesses(
-        self, artifacts: ReadableMapping[BuildRequest, Path], scratch: Path
+        self,
+        witness: WitnessRun,
+        artifacts: ReadableMapping[BuildRequest, Path],
+        scratch: Path,
     ) -> JobResult:
         location = scratch / "witnesses"
         location.mkdir()
-        result = self.witness.run(artifacts, location)
-        lines = FrozenList(
-            self.witness_log.get_nowait()
-            for _ in range(self.witness_log.qsize())
-        )
+        result = witness.job.run(artifacts, location)
+        lines = FrozenList(drain(witness.log))
         shown(
             part_report(
                 "witnesses",
@@ -300,6 +290,62 @@ class Baseline:
         self.shard_failures.put(failures(lines))
         return result
 
+    def check_parts(
+        self,
+        binary: str,
+        scratch: Path,
+        *,
+        count: int,
+        selection: ReadableSequence[str],
+        witness: Callable[[], JobResult] | None,
+    ) -> tuple[JobResult, FrozenList[str]]:
+        def check(shard: int) -> tuple[int, CompletedProcess[bytes]]:
+            result = process.output(
+                *compare(
+                    self.environment,
+                    binary=binary,
+                    selection=selection,
+                    extra=(
+                        "--shard",
+                        f"{shard}/{count}",
+                        "--write",
+                        shard_receipt(scratch, shard=shard),
+                    ),
+                ),
+                env=self.environment,
+            )
+            return shard, result
+
+        with ThreadPoolExecutor(
+            max_workers=count + int(witness is not None)
+        ) as pool:
+            witnessed = pool.submit(witness) if witness is not None else None
+            checked = FrozenList(
+                pool.submit(check, shard) for shard in range(count)
+            )
+            failed = FrozenList(
+                failure
+                for future in as_completed(checked)
+                if (failure := shard_failure(*future.result())) is not None
+            )
+            witnesses = (
+                witnessed.result() if witnessed else JobResult(outcome="passed")
+            )
+        passed = witnesses.outcome == "passed" and not failed
+        details = FrozenList((
+            *witnesses.receipts,
+            *(
+                detail
+                for shard in range(count)
+                if (
+                    detail := Path(shard_receipt(scratch, shard=shard))
+                ).is_file()
+            ),
+        ))
+        return JobResult(
+            outcome="passed" if passed else "failed", receipts=details
+        ), failed
+
     def merge_parts(
         self,
         binary: str,
@@ -307,14 +353,22 @@ class Baseline:
         scratch: Path,
         count: int,
         parts: JobResult,
+        selection: ReadableSequence[str],
     ) -> JobResult:
         detail = scratch / "baseline.toml"
-        command = merge(binary, logs=scratch, receipt=str(detail), count=count)
+        command = merge(
+            binary,
+            logs=scratch,
+            receipt=str(detail),
+            count=count,
+            selection=selection,
+        )
         status = output(process.output(*command, env=self.environment))
         self.statuses.put(status)
         if status or not detail.is_file():
             return JobResult(outcome="failed", receipts=parts.receipts)
-        publish(self.observed, detail.read_bytes())
+        if self.observed is not None:
+            publish(self.observed, detail.read_bytes())
         return JobResult(
             outcome="passed",
             receipts=FrozenList((*parts.receipts, detail)),
@@ -326,36 +380,62 @@ class Baseline:
         binary = self.environment.get("SM_REPLAY_BIN") or built_binary(
             artifacts, self.builds
         )
-        listed = process.output(binary, "list", INDEX, env=self.environment)
+        flags = self.selected.flags if self.selected else FrozenList(("--all",))
+        resolved = native_selection(flags, binary=binary)
+        if isinstance(resolved, Err):
+            _ = sys.stderr.write(f"replay: {resolved.error}\n")
+            return JobResult(outcome="failed")
+        selection = resolved.value
+        listing = () if selection == ("--all",) else selection
+        listed = process.output(
+            binary, "list", INDEX, *listing, env=self.environment
+        )
         if listed.returncode:
             self.statuses.put(output(listed))
             return JobResult(outcome="failed")
-        count = shards(self.environment, cases=len(listed.stdout.splitlines()))
+        cases = len(listed.stdout.splitlines())
+        count = (
+            min(self.selected.workers, cases)
+            if self.selected is not None
+            else shards(self.environment, cases=cases)
+        )
+        if not count:
+            shown("replay: selection has no cases")
+            return JobResult(outcome="failed")
 
-        def run_witnesses() -> JobResult:
-            return self.run_witnesses(artifacts, scratch)
-
-        parts, failed = baseline_parts(
+        parts, failed = self.check_parts(
             binary,
             scratch,
-            environment=self.environment,
             count=count,
-            witness=run_witnesses,
+            selection=selection,
+            witness=(
+                partial(self.run_witnesses, self.witness, artifacts, scratch)
+                if self.witness is not None
+                else None
+            ),
         )
         self.shard_failures.put(failed)
         if parts.outcome != "passed":
             return parts
         return self.merge_parts(
-            binary, scratch=scratch, count=count, parts=parts
+            binary,
+            scratch=scratch,
+            count=count,
+            parts=parts,
+            selection=selection,
         )
 
     def execute(self, checkout: Path) -> int:
+        name = "baseline" if self.witness is not None else "selected"
+        witness_builds = (
+            self.witness.job.builds if self.witness is not None else ()
+        )
         result = run_context.execute(
-            "baseline",
+            name,
             jobs=(
                 Job(
-                    name="baseline",
-                    builds=FrozenList((*self.builds, *self.witness.builds)),
+                    name=name,
+                    builds=FrozenList((*self.builds, *witness_builds)),
                     run=self.run,
                 ),
             ),
@@ -365,17 +445,12 @@ class Baseline:
         if result.passed:
             return 0
         if named := FrozenList((
-            *failures(
-                FrozenList(
-                    self.witness_log.get_nowait()
-                    for _ in range(self.witness_log.qsize())
-                )
-            ),
             *(
-                line
-                for _ in range(self.shard_failures.qsize())
-                for line in self.shard_failures.get_nowait()
+                failures(FrozenList(drain(self.witness.log)))
+                if self.witness is not None
+                else ()
             ),
+            *(line for group in drain(self.shard_failures) for line in group),
         )):
             shown(failed_line(named))
         return exit_code(self.statuses)
@@ -390,7 +465,7 @@ def run_baseline(
         if environment is not None
         else FrozenOrderedDict.of(os.environ)
     )
-    if status := baseline_preflight(checkout, settings):
+    if status := checked_preflight(checkout, settings):
         return status
     package = verify_package(checkout, settings)
     builds = replay_build(checkout, package=package, environment=settings)
@@ -398,12 +473,11 @@ def run_baseline(
     witness = job(
         checkout, package, target="", log=log.put, environment=settings
     )
-    return Baseline(
+    return CheckedReplay(
         observed=Path(receipt),
         environment=settings,
         builds=builds,
-        witness=witness,
-        witness_log=log,
+        witness=WitnessRun(job=witness, log=log),
     ).execute(checkout)
 
 
@@ -416,6 +490,59 @@ class BaselineArguments:
 class CaseArguments:
     name: str = ""
     raw: bool = False
+
+
+@final
+class SelectionArguments:
+    rule: str | None = None
+    path: str | None = None
+    case: ReadableSequence[str] | None = None
+    jobs: int = 1
+    write: Path | None = None
+
+
+def selected(
+    args: ReadableSequence[str], *, environment: ReadableMapping[str, str]
+) -> int:
+    parser = ArgumentParser(prog="run selected", allow_abbrev=False)
+    group = parser.add_mutually_exclusive_group(required=True)
+    _ = group.add_argument("--rule")
+    _ = group.add_argument("--path")
+    _ = group.add_argument("--case", action="append")
+    _ = parser.add_argument("--jobs", type=int, default=1)
+    _ = parser.add_argument("--write", type=Path)
+    parsed = parser.parse_args(args, namespace=SelectionArguments())
+    if parsed.jobs < 1:
+        parser.error("--jobs must be positive")
+    checkout = Path.cwd()
+    if status := checked_preflight(checkout, environment):
+        return status
+    selection = selection_flags(parsed)
+    builds = (
+        FrozenList[BuildRequest]()
+        if environment.get("SM_REPLAY_BIN")
+        else replay_build(
+            checkout,
+            package=verify_package(checkout, environment),
+            environment=environment,
+        )
+    )
+    return CheckedReplay(
+        observed=parsed.write,
+        environment=environment,
+        builds=builds,
+        selected=SelectedCases(flags=selection, workers=parsed.jobs),
+    ).execute(checkout)
+
+
+def selection_flags(parsed: SelectionArguments) -> FrozenList[str]:
+    if parsed.rule is not None:
+        return FrozenList(("--rule", parsed.rule))
+    if parsed.path is not None:
+        return FrozenList(("--path", parsed.path))
+    return FrozenList(
+        item for case in parsed.case or () for item in ("--case", case)
+    )
 
 
 def baseline(
