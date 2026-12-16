@@ -10,7 +10,8 @@ from tempfile import mkdtemp
 import msgspec
 from plan import read_plan, variants
 from sm_tools.ci.shell.replay_data import cipher_env, held_installation, installed
-from sm_tools.oracle.shell.record_case import ROOT, build
+from sm_tools.oracle.shell.recording import build
+from sm_tools.shell.checkout import ROOT
 from tomli_w import dumps
 
 
@@ -25,19 +26,24 @@ class Recipe(msgspec.Struct):
 
 
 def case_for(identity):
-    parent = Path(__file__).resolve().parent.parent
-    for name in ("magnet-stairs", "camera"):
-        recipe = msgspec.toml.decode(
-            (parent / f"{name}.toml").read_bytes(), type=Recipe
+    import camera_case
+
+    camera = camera_case.recipe()
+    if camera["case"] == identity:
+        edit = camera_case.edit_for(camera)
+        return camera_case, 0, edit["edit_samples"], edit["operation"]
+
+    path = Path(__file__).resolve().parents[1] / "magnet-stairs.toml"
+    stairs = msgspec.toml.decode(path.read_bytes(), type=Recipe)
+    if stairs.case == identity:
+        import stair_case
+
+        return (
+            stair_case,
+            stairs.edit.edit_samples[0],
+            stairs.edit.edit_samples,
+            stairs.edit.operation,
         )
-        if recipe.case == identity:
-            if name == "camera":
-                import camera_case
-
-                return recipe, camera_case, 0
-            import stair_case
-
-            return recipe, stair_case, recipe.edit.edit_samples[0]
     raise ValueError(f"No variation adapter for case {identity}")
 
 
@@ -77,7 +83,7 @@ def checked_row(check, root, variant):
 
 def execute(args):
     plan = read_plan(args.plan)
-    recipe, adapter, origin = case_for(plan.case)
+    adapter, origin, editable, operation = case_for(plan.case)
     source = args.source.resolve()
     stock, edited = adapter.inputs(source)
     rows = list(
@@ -86,8 +92,8 @@ def execute(args):
             stock,
             edited,
             origin=origin,
-            editable=recipe.edit.edit_samples,
-            operation=recipe.edit.operation,
+            editable=editable,
+            operation=operation,
         )
     )
     if args.variant:
