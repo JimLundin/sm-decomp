@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory, mkdtemp
 from run import capture_pair, check_landing, require
 from sm_tools.ci.shell.replay_data import held_installation, installed, sha256
 from sm_tools.oracle.shell.native_pair import branch_pads
-from sm_tools.oracle.shell.recording import ROOT, capture, lock_header
+from sm_tools.oracle.shell.recording import ROOT, capture, write_lock
 
 RECIPE = Path(__file__).with_name("magnet-stairs.toml")
 STOCK_LOCK = ROOT / "scenarios/locks/lsnes.toml"
@@ -131,7 +131,7 @@ def checkpoint(folder, state, pads, tools, rom, control, start):
 
 
 def write_inputs(folder, recipe, pads, native, start):
-    header = lock_header(STOCK_LOCK)
+    rows = []
     event = recipe["event"]
     predicate = event["predicate"]
     text = (
@@ -151,13 +151,15 @@ def write_inputs(folder, recipe, pads, native, start):
         require(start < stop < len(samples), "cut or preview outside source stream")
         path = folder / "pads" / f"{identity}.pads"
         path.write_bytes(b"".join(samples[start : stop + 1]))
-        header += (
-            f'\n[[row]]\nid = "{identity}"\nstart = "short-landing:0"\n'
-            f'seed_record = "{seed_pin}"\npads = "{sha256(path)}"\n'
-            f"frames = {stop - start}\n"
-        )
+        rows.append({
+            "id": identity,
+            "start": "short-landing:0",
+            "seed_record": seed_pin,
+            "pads": sha256(path),
+            "frames": stop - start,
+        })
         text += f"{role}_cut = {last - start}\n"
-    (folder / "lsnes.toml").write_text(header)
+    write_lock(folder / "lsnes.toml", template=STOCK_LOCK, rows=rows)
     (folder / "recipe.toml").write_text(text)
 
 

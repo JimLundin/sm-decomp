@@ -9,7 +9,7 @@ from typing import NotRequired, TypedDict
 from msgspec.toml import decode
 from sm_tools.oracle.core.record_caches import Recording, corpus_command
 from sm_tools.ci.shell.replay_data import sha256 as file_hash
-from sm_tools.oracle.shell.recording import capture, lock_header
+from sm_tools.oracle.shell.recording import LockRow, capture, write_lock
 from tomli_w import dumps
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -28,14 +28,6 @@ EDITED_PADS = "5dc834b43d9ab2b16dcd5b2467109d281fb8e9b61ce83325cf07039cffa5ce6c"
 PREDECESSOR = "84922ec5c4e75f9e84960f04572eda4207c7d0637be85bcdf8a9c3031067aac1"
 CONTROL_RECORD = "463a1bddf933be7d1d1efb7be544883062376a9bfcf4f8e37ad43c903b9deb9d"
 CONTROL_HITS = "51b27c875283173fc24c7295f7a0fa166bc2bdd8b4f52e034a6d8175761b67b6"
-
-
-class LockRow(TypedDict):
-    id: str
-    start: str
-    seed_record: str
-    pads: str
-    frames: int
 
 
 class Lock(TypedDict):
@@ -192,7 +184,7 @@ def prepare_control(
     (folder / "seeds").symlink_to(source / "seeds", target_is_directory=True)
     (folder / "pads").mkdir()
     (folder / "pads" / f"{CONTROL}.pads").write_bytes(stock)
-    write_lock(folder, [row])
+    write_lock(folder / "lsnes.toml", template=STOCK_LOCK, rows=[row])
     record(tools, data, folder, CONTROL, recipe["event"]["watch"])
     cache = folder / "cache" / CONTROL
     require(
@@ -201,12 +193,6 @@ def prepare_control(
         "stairs recording does not reproduce the qualified stock control",
     )
     return Control(source, folder, stock, edited, row, recipe)
-
-
-def write_lock(folder: Path, rows: list[LockRow]) -> Path:
-    lock = folder / "lsnes.toml"
-    lock.write_text(lock_header(STOCK_LOCK) + "\n" + dumps({"row": rows}))
-    return lock
 
 
 def check(
@@ -244,7 +230,7 @@ def check(
     (output / stock_path).symlink_to(control.folder / stock_path)
     if not reuse_stock:
         (output / "pads" / f"{candidate}.pads").write_bytes(captured)
-    lock_path = write_lock(output, rows)
+    lock_path = write_lock(output / "lsnes.toml", template=STOCK_LOCK, rows=rows)
     recipe_path = output / "recipe.toml"
     recipe_path.write_text(dumps(recipe))
     cache = output / "cache"

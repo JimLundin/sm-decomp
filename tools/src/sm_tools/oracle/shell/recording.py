@@ -6,7 +6,7 @@ from shutil import which
 from subprocess import DEVNULL
 from sys import stdout
 from tempfile import TemporaryDirectory, mkdtemp
-from typing import Final, Literal, TypedDict, final
+from typing import Final, Literal, NotRequired, TypedDict, final
 
 from std.collections import (
     FrozenList,
@@ -15,7 +15,7 @@ from std.collections import (
     ReadableSequence,
 )
 from std.record import record
-from std.result import catching
+from std.result import catching, raised
 from std.schema import TomlValue
 from tomli_w import dumps
 
@@ -94,11 +94,23 @@ INDEX: Final = ROOT / "scenarios/replay/index.toml"
 BASELINE: Final = INDEX.with_name("baseline.toml")
 
 
-def lock_header(template: Path) -> str:
-    lock = read(template, schema=ReplayLock)
-    return dumps(FrozenOrderedDict(
-        (key, value) for key, value in lock.items() if key not in {"row", "bundles"}
+class LockRow(TypedDict, extra_items=TomlValue):
+    id: str
+    start: str
+    pads: str
+    frames: int
+    seed_record: NotRequired[str]
+
+
+def write_lock(output: Path, *, template: Path, rows: ReadableSequence[LockRow]) -> Path:
+    source = read(template, schema=ReplayLock)
+    document = FrozenOrderedDict[str, TomlValue]((
+        *((key, value) for key, value in source.items() if key not in {"row", "bundles"}),
+        ("row", rows),
     ))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    raised(write_toml(output, document))
+    return output
 
 
 def private_run(row: str) -> Path:
