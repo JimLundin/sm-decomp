@@ -4,15 +4,24 @@ from typing import Final
 
 from std.collections import FrozenList, ReadableSequence
 
-lazy from sm_tools.oracle.shell import movie_inputs, record_caches, relock
+lazy from sm_tools.oracle.shell import (
+    movie_inputs,
+    record_caches,
+    record_case,
+    relock,
+)
 
-USAGE: Final = "usage: oracle {relock,record-caches,movie-inputs} [ARG ...]"
+USAGE: Final = (
+    "usage: oracle {relock,record-caches,record-case,movie-inputs} [ARG ...]"
+)
 
 
 def dispatch(arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
         case ["relock", *args]:
             return relock.run(args, environment=environ)
+        case ["record-case", *args]:
+            return record_case.run(args)
         case ["record-caches", *args]:
             return record_caches.batch(
                 args, stdin=stdin, environment=record_caches.AMBIENT
