@@ -49,11 +49,11 @@ uv run --locked --project tools python prototype/trick-recording/repeat.py "$SHO
 ```
 
 The command needs the installed ROM, pinned emulator, and the short directory's
-`seeds/`, `pads/`, `recipe.toml`, `lsnes.toml`, and `equivalence.toml`. An
+seeds/, pads/, recipe.toml, lsnes.toml, and equivalence.toml. An
 inputs-only copy of those files can reproduce the pair from a fresh private directory.
 The two rows run in parallel. The command compares both recordings with their frozen
 cache and ordered watch digests, runs the named landing predicate, and writes a fresh
-`outcome.toml` under the printed output directory.
+outcome.toml under the printed output directory.
 
 During preparation the predicate runs on the full source before cutting the prefix,
 then on the short pair. This checks that a landing omitted by the checkpoint cannot
