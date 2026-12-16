@@ -5,10 +5,10 @@ from os import environ
 from pathlib import Path
 from shlex import join
 from shutil import which
-from subprocess import PIPE, STDOUT, CalledProcessError, Popen
+from subprocess import DEVNULL, CalledProcessError
 from sys import stderr, stdout
 from tempfile import TemporaryDirectory, mkdtemp
-from typing import IO, Final, TypedDict, final
+from typing import Final, TypedDict, final
 
 from std.collections import (
     FrozenList,
@@ -170,30 +170,29 @@ def capture(command: ReadableSequence[str], *, temp: Path, row: str) -> None:
         message = "Install lsnes rr2-beta23 or set SM_LSNES"
         raise ValueError(message)
     prefix = () if environ.get("DISPLAY") else ("xvfb-run", "-a")
-    with Popen(
+    result = subprocess.run(
         (*prefix, *command),
-        stdout=PIPE,
-        stderr=STDOUT,
-        text=True,
-        errors="replace",
+        stdout=DEVNULL,
+        stderr=DEVNULL,
+        check=False,
         env=FrozenOrderedDict((
             *environ.items(),
             ("SM_LSNES", lsnes),
             ("TMPDIR", str(temp)),
         )),
-    ) as recorder:
-        lines: IO[str] | None = recorder.stdout
-        refusals = ("pad pin differs", "seed pin differs", "edit pin differs")
-        faults = FrozenList(
-            refusal
-            for line in lines or ()
-            for refusal in refusals
-            if refusal in line
-        )
-        if recorder.wait():
-            reason = next(iter(faults), "capture failed")
-            message = f"{row}: {reason}"
-            raise ValueError(message)
+    )
+    if result.returncode:
+        match result.returncode:
+            case 65:
+                reason = "pad pin differs"
+            case 66:
+                reason = "seed pin differs"
+            case 67:
+                reason = "edit pin differs"
+            case status:
+                reason = f"capture failed (exit {status})"
+        message = f"{row}: {reason}"
+        raise ValueError(message)
 
 
 @final

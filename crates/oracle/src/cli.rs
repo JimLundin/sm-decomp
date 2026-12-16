@@ -344,7 +344,7 @@ fn seed_write_report(word: crate::lsnes::WramWord, plain: &[u8], derived: &[u8])
 pub fn main(arguments: &[String]) -> i32 {
     match arguments.split_first() {
         Some((command, rest)) if command == "movie" => or_exit(movie(rest)),
-        Some((command, rest)) if command == "corpus" => or_exit(corpus(rest)),
+        Some((command, rest)) if command == "corpus" => return or_exit(corpus(rest)),
         Some((command, rest)) if command == "trace" => trace(rest),
         Some((command, rest)) if command == "measure" => measure(rest),
         Some((command, rest)) if command == "derive-seed" => derive_seed(rest),
@@ -557,7 +557,7 @@ impl CorpusWatch<'_> {
     }
 }
 
-fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
+fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
     let requests::CorpusRequest {
         rom,
         lock,
@@ -599,11 +599,15 @@ fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
         .filter(|(position, _)| shard.includes(*position))
         .map(|(_, row)| row)
         .take(limit);
+    let mut pin_failure = None;
     for row in entries {
         let id = &row.id.0;
         let sources = match crate::corpus::Sources::read(&bundle, row) {
             Ok(sources) => sources,
             Err(error) => {
+                if let crate::corpus::RowError::Pin(pin) = &error {
+                    pin_failure = Some(*pin);
+                }
                 failed += 1;
                 println!("{id}: {error}");
                 continue;
@@ -662,12 +666,17 @@ fn corpus(arguments: &[String]) -> Result<(), requests::RequestError> {
             frames as f64 / seconds
         );
     }
+    if failed == 1
+        && let Some(pin) = pin_failure
+    {
+        return Ok(pin as i32);
+    }
     if failed != 0 {
         return Err(requests::RequestError::Invalid(format!(
             "{failed} rows failed"
         )));
     }
-    Ok(())
+    Ok(0)
 }
 
 const FIRST_TRACE_FRAME: usize = 0;

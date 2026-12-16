@@ -15,8 +15,17 @@ pub struct RowRun {
     pub seconds: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(i32)]
+pub enum InputPin {
+    Pads = 65,
+    Seed = 66,
+    SeedWords = 67,
+}
+
 #[derive(Debug)]
 pub enum RowError {
+    Pin(InputPin),
     Source(String),
     Oracle(OracleError),
 }
@@ -24,6 +33,7 @@ pub enum RowError {
 impl core::fmt::Display for RowError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
+            Self::Pin(pin) => write!(f, "not run: {pin:?} pin differs from the lock"),
             Self::Source(reason) => write!(f, "not run: {reason}"),
             Self::Oracle(error) => write!(f, "failed: {error}"),
         }
@@ -52,7 +62,7 @@ impl Sources {
         let path = bundle.join("pads").join(format!("{}.pads", row.id));
         let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         if Sha256::of(&bytes) != row.pads {
-            return Err(format!("{}: pad pin differs from the lock", path.display()).into());
+            return Err(RowError::Pin(InputPin::Pads));
         }
         let text =
             std::str::from_utf8(&bytes).map_err(|error| format!("{}: {error}", path.display()))?;
