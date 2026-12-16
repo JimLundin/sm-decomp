@@ -159,13 +159,7 @@ fn run(args: &[String]) -> Result<String, String> {
         _ => return Err(USAGE.to_owned()),
     };
     let mut options = options(rest)?;
-    if command != Operation::List
-        && options.selection == Selection::Filtered
-        && options.ids.is_empty()
-        && options.rule.is_none()
-    {
-        return Err("select --all, --case or --rule explicitly".to_owned());
-    }
+    require_selection(command, &options)?;
     let snapshot = replay::read_index(Path::new(index_path))
         .map_err(|fault| format!("case index: {fault:?}"))?;
     let baseline = options
@@ -238,6 +232,17 @@ fn run(args: &[String]) -> Result<String, String> {
         std::fs::write(path, &output).map_err(|_| "receipt write failed".to_owned())?;
     }
     Ok(output)
+}
+
+fn require_selection(command: Operation, options: &Options) -> Result<(), String> {
+    if command != Operation::List
+        && options.selection == Selection::Filtered
+        && options.ids.is_empty()
+        && options.rule.is_none()
+    {
+        return Err("select --all, --case or --rule explicitly".to_owned());
+    }
+    Ok(())
 }
 
 fn baseline_failure(output: &str, fault: &BaselineFault) -> String {
