@@ -13,8 +13,8 @@ uv run --locked --project tools python prototype/trick-recording/camera.py
 Each command resolves a stock case in the validated catalogue, checks the ROM, original pads,
 native save and preceding frame record, and applies the input edit in its TOML recipe.
 Sample ranges are half-open. Both recordings include one look-ahead sample.
-The control and candidate have different row IDs and pad pins. Each command writes into a
-fresh private directory under `target/recordings`.
+The control and candidate have different row IDs and pad pins. Each command prints the path of
+its fresh private recording directory.
 
 ## Local iteration
 
@@ -27,7 +27,7 @@ fresh private directory under `target/recordings`.
 
 | Assignment | Evidence to return |
 | --- | --- |
-| Reproduce the first upright soft landing earlier and at a different whole-pixel X. | `run.py` records both 345-frame rows. The native decoder locates the first upright response in each watched trace, requires the cue handler and soft offer in order on the requested cut, and compares X at the two landing cut boundaries. `control.toml` checks the approved stock case. `oracle-outcome.toml` records original-game results for the pair. See [landing receipt](evidence/landing.toml). |
+| Reproduce the first upright soft landing earlier and at a different whole-pixel X. | `run.py` records both 345-frame rows. The native decoder locates the first upright response in each watched trace, requires the cue handler and soft offer in order on the requested cut, and compares X at the two landing cut boundaries. The run writes control.toml for the approved stock case and oracle-outcome.toml for the original-game results. See [landing receipt](evidence/landing.toml). |
 | Verify a changed ordinary camera follow. | `camera.py` records both Morph Ball rows. Its scratch index appends a candidate with a pinned predecessor. Send the stock, candidate, negative, and restored TOML receipts. The experiment's frozen comparison floor and edit are in [camera.toml](camera.toml). See [camera proof](CAMERA.md). |
 
 The six landing edits cover samples 24–29. At the stock landing cut 57 and candidate cut 31
@@ -41,7 +41,7 @@ must differ at the two landing boundaries.
 The TOML receipt records the two input pins, watch coverage, event cuts, and first failed
 condition. `known_case_reproduced` means the reviewed stock control reproduced its oracle
 event and cut. A shorter recording can satisfy the predicate from its own shared predecessor.
-The indexed production check has its own `control.toml` receipt.
+The indexed production check writes control.toml.
 `trajectory_diverged` compares the first upright responses by cut and whole-pixel X when both
 are observed from the same predecessor. `criterion_satisfied` reports the complete predicate.
 Absent comparisons are omitted. Full Magnet Stairs route completion has no witness in this trial.
