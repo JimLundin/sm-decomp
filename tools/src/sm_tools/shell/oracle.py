@@ -43,14 +43,12 @@ def dispatch(arguments: ReadableSequence[str]) -> int:
             )
         case ["movie-inputs", *args]:
             return movie_inputs.run(args)
+        case ["--help"] | ["-h"]:
+            stream, status = stdout, 0
         case _:
-            help_requested = len(arguments) == 1 and arguments[0] in {
-                "--help",
-                "-h",
-            }
-            stream = stdout if help_requested else stderr
-            _ = stream.write(f"{USAGE}\n")
-            return 0 if help_requested else 2
+            stream, status = stderr, 2
+    _ = stream.write(f"{USAGE}\n")
+    return status
 
 
 def main() -> int:
