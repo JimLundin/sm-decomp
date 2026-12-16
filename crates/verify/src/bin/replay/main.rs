@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 use verify::replay::{
     self, Sources,
+    baseline::BaselineFault,
     index::{Case, CaseId, CaseKind},
     played::{Report, Stop, lag_schedule},
     result::CaseResult,
@@ -231,7 +232,7 @@ fn run(args: &[String]) -> Result<String, String> {
         let ids: Vec<_> = selected.iter().map(|case| case.id.clone()).collect();
         let summary = baseline
             .check_selected(&ids, &results)
-            .map_err(|fault| format!("{output}\nreplay baseline: {fault:?}"))?;
+            .map_err(|fault| baseline_failure(&output, &fault))?;
         output.push_str("\n[baseline]\n");
         output.push_str(
             &toml::to_string(&summary).map_err(|_| "baseline summary encoding".to_owned())?,
@@ -244,6 +245,31 @@ fn run(args: &[String]) -> Result<String, String> {
         std::fs::write(path, &output).map_err(|_| "receipt write failed".to_owned())?;
     }
     Ok(output)
+}
+
+fn baseline_failure(output: &str, fault: &BaselineFault) -> String {
+    let ids = match fault {
+        BaselineFault::MissingCase(id)
+        | BaselineFault::DuplicateCase(id)
+        | BaselineFault::InvalidClaim(id)
+        | BaselineFault::Metadata(id)
+        | BaselineFault::Result(id)
+        | BaselineFault::Counts(id) => vec![id],
+        BaselineFault::Digest(changed) => changed.iter().map(|item| &item.id).collect(),
+        BaselineFault::Missing
+        | BaselineFault::Syntax
+        | BaselineFault::IndexPin
+        | BaselineFault::Empty => Vec::new(),
+    };
+    let mut report = format!("{output}\nreplay baseline: {fault:?}");
+    for id in ids {
+        let quoted = id.0.replace('\'', "'\\''");
+        let _ = write!(
+            report,
+            "\nReproduce with uv run --locked --project tools run case '{quoted}'"
+        );
+    }
+    report
 }
 
 fn in_shard(ordinal: usize, shard: Option<(usize, usize)>) -> bool {

@@ -13,6 +13,7 @@ lazy from std.collections import ReadableMapping, ReadableSequence
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.ci.core.replay_selection import shards
 from tests.receipts import SavedResult, saved_receipt
+from tests.test_report_map import CATALOG, MAP
 
 SEPARATOR: Final = "\x1f"
 FAKE: Final = f"""#!{executable}
@@ -68,6 +69,9 @@ if role == "required-witnesses":
 if args[0] == "list":
     print("\\n".join(f"case-{{n}}" for n in range(int(os.environ["FAKE_CASES"]))))
     sys.exit(status("LIST_STATUS"))
+if args[0] == "catalog":
+    sys.stdout.buffer.write(Path("catalog.toml").read_bytes())
+    sys.exit(0)
 if args[0] == "check" and "--shard" in args:
     shard = after("--shard")
     Path(after("--write")).write_text(shard + "\\n")
@@ -85,9 +89,11 @@ sys.exit(87)
 """
 CONSOLE: Final = (
     "from sys import argv; "
-    "from sm_tools.ci.shell.replay_selection import baseline, case; "
+    "from sm_tools.ci.shell.replay_selection import baseline, case, selected; "
+    "from os import environ; "
     "action, *arguments = argv[1:]; "
-    "raise SystemExit((case if action == 'case' else baseline)(arguments))"
+    "raise SystemExit(selected(arguments, environment=environ) if action == 'selected' "
+    "else (case if action == 'case' else baseline)(arguments))"
 )
 INDEX: Final = "scenarios/replay/index.toml"
 CHECK: Final = FrozenList(("replay", "check", INDEX))
@@ -306,6 +312,70 @@ def test_a_failed_shard_fails_before_merging(
     *_, last = lines
     assert last == "Failed 1: shard-1: shard 1/3 log"
     assert not receipt.exists()
+
+
+def test_rule_selection_builds_once_and_merges_the_same_cases(
+    tmp_path: Path,
+) -> None:
+    log = installed_fakes(tmp_path)
+    receipt = tmp_path / "receipt.toml"
+    selection = ("--rule", "world-camera/FollowingHer")
+    done = replay(
+        tmp_path,
+        "selected",
+        *selection,
+        "--jobs",
+        "8",
+        "--write",
+        str(receipt),
+        actual_build=True,
+        overrides=FrozenOrderedDict.of({"FAKE_CASES": "3"}),
+    )
+    assert done.returncode == 0, done.stderr
+    metadata, build, listed, *rest, merged = calls(log)
+    assert metadata[:2] == ("cargo", "metadata")
+    assert build[:2] == ("cargo", "build")
+    assert listed == ("replay", "list", INDEX, *selection)
+    assert FrozenList(sorted(after(call, "--shard") for call in rest)) == (
+        "0/3",
+        "1/3",
+        "2/3",
+    )
+    assert all(call[:5] == (*CHECK, *selection) for call in rest)
+    assert merged[:5] == ("replay", "merge", INDEX, *selection)
+    assert receipt.read_text() == "0/3\n1/3\n2/3\n"
+
+
+def test_path_selection_uses_the_built_catalog(tmp_path: Path) -> None:
+    log = installed_fakes(tmp_path)
+    _ = (tmp_path / "catalog.toml").write_bytes(CATALOG.read_bytes())
+    _ = (tmp_path / "scenarios/replay/code-map.toml").write_text(MAP)
+    for target in (
+        "src/travel.rs",
+        "src/contact.rs",
+        "src/adapter.rs",
+        "docs/contact.md",
+    ):
+        path = tmp_path / target
+        path.parent.mkdir(exist_ok=True)
+        path.touch()
+    done = replay(
+        tmp_path, "selected", "--path", "src/travel.rs", actual_build=True
+    )
+    assert done.returncode == 0, done.stderr
+    metadata, build, catalog, listed, checked, merged = calls(log)
+    assert metadata[:2] == ("cargo", "metadata")
+    assert build[:2] == ("cargo", "build")
+    assert catalog == (
+        "replay",
+        "catalog",
+        INDEX,
+        "scenarios/replay/baseline.toml",
+    )
+    selection = ("--case", "scoped/travel", "--case", "integrated/held")
+    assert listed == ("replay", "list", INDEX, *selection)
+    assert checked[:7] == (*CHECK, *selection)
+    assert merged[:7] == ("replay", "merge", INDEX, *selection)
 
 
 def test_a_failed_witness_fails_with_its_log(

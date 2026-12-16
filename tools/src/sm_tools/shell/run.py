@@ -14,6 +14,7 @@ lazy from sm_tools.faults.shell import check_mutants
 lazy from sm_tools.lane.shell import played_selection
 
 USAGE: Final = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW ...]
+           | selected (--rule RULE | --case ID ... | --path FILE) [--jobs N] [--write FILE]
            | witnesses [TEST] | faults [build] | vectors [DOMAIN ...]
            | content"""
 
@@ -30,20 +31,28 @@ def usage(arguments: ReadableSequence[str]) -> int:
 
 def dispatch(arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
-        case ["baseline", *args]:
-            command = replay_selection.baseline
         case ["case", *args] if "--raw" in args:
             return replay_selection.case(args)
-        case ["case", *args]:
-            command = replay_selection.case
-        case ["played", *args]:
-            command = played_selection.run
-        case ["witnesses", *args]:
-            command = witnesses.run
         case ["faults", *args]:
             return check_mutants.faults(args)
         case ["vectors", *args]:
             return adjusted_vectors_run.run_vectors(args)
+        case _:
+            return dispatch_installed(arguments)
+
+
+def dispatch_installed(arguments: ReadableSequence[str]) -> int:
+    match FrozenList(arguments):
+        case ["baseline", *args]:
+            command = replay_selection.baseline
+        case ["case", *args]:
+            command = replay_selection.case
+        case ["selected", *args]:
+            command = replay_selection.selected
+        case ["played", *args]:
+            command = played_selection.run
+        case ["witnesses", *args]:
+            command = witnesses.run
         case ["content", *args]:
             command = content.run
         case _:

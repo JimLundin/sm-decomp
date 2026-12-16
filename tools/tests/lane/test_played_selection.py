@@ -53,6 +53,7 @@ def test_reviewed_selection_requires_the_exact_test_to_finish(
             f'[ "$1" = "{TEST}" ] && [ "$2" = --exact ] && [ "$3" = --ignored ] && [ "$6" = --nocapture ] || exit 7',
             '[ "$SM_PLAYED" = "row-a row-b/1-3" ] || exit 8',
             '[ "$PWD" = "$CHECKOUT/crates/verify" ] || exit 9',
+            'printf "%s\n" "format = 1" > "$SM_PLAYED_RECEIPT"',
             'printf "%s\\n" "PLAYED row-a/0-5 held=4 reviewed held=4 HOLDS" >&2',
             f"printf '%s' '{scenario.harness}'",
             f"exit {scenario.status}",
@@ -69,6 +70,8 @@ def test_reviewed_selection_requires_the_exact_test_to_finish(
     (job,) = receipt.jobs
     assert job.outcome == scenario.outcome
     assert job.name == "reviewed"
+    if scenario.outcome != "incomplete":
+        assert len(job.receipts) == 1
 
 
 def test_diagnostic_range_uses_the_native_binary_and_its_own_job(
