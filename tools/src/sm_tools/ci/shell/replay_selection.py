@@ -29,7 +29,6 @@ from sm_tools.ci.core.replay_selection import (
     shards,
 )
 from sm_tools.ci.core.witnesses import failures
-from sm_tools.ci.shell.check_replay_transition import check
 from sm_tools.ci.shell.replay_data import check_cache
 from sm_tools.ci.shell.witnesses import job
 from sm_tools.core.engine_runner import BuildRequest, failed_line
@@ -64,17 +63,6 @@ def built_binary(
             return str(path)
         case _:
             raise KeyError(builds)
-
-
-def preflight(
-    extra: ReadableSequence[str], *, raw: bool, checkout: Path
-) -> int:
-    if not raw:
-        return check(checkout)
-    if "--baseline" in extra:
-        message = "a raw case cannot compare with a baseline"
-        raise ValueError(message)
-    return 0
 
 
 def reproduction(name: str, extra: ReadableSequence[str], *, raw: bool) -> str:
@@ -173,8 +161,9 @@ def run_case(
     environment: ReadableMapping[str, str] | None = None,
 ) -> int:
     checkout = Path.cwd()
-    if status := preflight(extra, raw=raw, checkout=checkout):
-        return status
+    if raw and "--baseline" in extra:
+        message = "a raw case cannot compare with a baseline"
+        raise ValueError(message)
     settings = (
         environment
         if environment is not None
@@ -269,7 +258,7 @@ def baseline_preflight(
     if missing := missing_input(environment):
         _ = sys.stderr.write(f"{missing}\n")
         return 2
-    return check(checkout)
+    return 0
 
 
 @final

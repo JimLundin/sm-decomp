@@ -14,9 +14,9 @@ other project documents, with its later decisions governing superseded decision 
 
 Every required indexed replay holds its reviewed outcome, observation digest and counts, and
 every other check passes, recorded by the landing's run of the standards' runners or run in CI
-for the units without a pass (MODEL decision 39). Historical claim changes are explicit in the
-reviewed replay transition. The root alone lands on main with `uv run --locked --project tools
-lane land`, by fast-forward onto a head whose recorded passes CI confirmed: one change, or a
+for the units without a pass (MODEL decision 39). Review changes to replay coverage with the
+index and baseline. The root alone lands on main with `uv run --locked --project tools lane land`
+by fast-forward onto a head whose recorded passes CI confirmed: one change, or a
 batch of independently reviewed changes, each kept as its own commits, sharing one CI run (Jim,
 2026-11-25); no merge commits or force pushes. It alone uploads to ci-data and posts to issues;
 lanes publish only their own branch ([landing](../.agents/skills/root/SKILL.md#landing)). The

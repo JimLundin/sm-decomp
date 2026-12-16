@@ -1,9 +1,9 @@
 # Status: how to measure it
 
-Acceptance is indexed production replay (MODEL §1 decisions 32 and 33). The committed
-[index](../scenarios/replay/index.toml), [baseline](../scenarios/replay/baseline.toml) and
-[transition ledger](../scenarios/replay/transition.toml) define witnesses, exact obligations and
-reviewed replacement/loss dispositions. What counts as progress toward the headline milestone is
+The [replay index](../scenarios/replay/index.toml) defines each case's recording, scope,
+borrowed inputs and observations. The [baseline](../scenarios/replay/baseline.toml) holds its
+reviewed outcome, counts and observation digest (MODEL §1 decisions 32 and 33).
+What counts as progress toward the headline milestone is
 [MODEL §6](architecture/MODEL.md#6-how-progress-is-measured). The dashboard shows the progress.
 [BUILDING](BUILDING.md#project-dashboard) describes how CI generates it. The cases read the
 record cache described in [ORACLE §6](ORACLE.md#6-commands).
@@ -452,9 +452,6 @@ there is compared only by the required witness `locked_shaft_publishes_timer_the
 power-on run compares the battery of save-files/power-on-through-ceres at every cut the case
 compared except the boot's memory test, cuts 262 to 271, where the played runs borrow the battery.
 The required witness `boot_memory_test_writes_the_battery_the_record_holds` compares those cuts.
-The
-[transition](../scenarios/replay/transition.toml) names each retired case and the runs that
-replace it.
 
 The indexed cases still inside that span each compare something no played run does:
 
@@ -645,20 +642,6 @@ the baby. The frame's draw of the random number is in the loop, and the number b
 carried in play, where it is compared, and borrowed only through a passage; the Haze fields, and the Random fields through a passage, are covered only by their models' vectors
 until their owners join the loop. Weapons, Contact,
 the sound queue and the Ceres door actor at the opening shot wait for the loop in the same way.
-The [transition](../scenarios/replay/transition.toml) records each retired frame case, the
-owners its cut-level fields wait for and the indexed cases that still witness part of it.
-
-The played-alone run, once indexed for M0, accounts for the row's earlier claims. It covers
-42 transition claims on `chain-any-0003-DFD7`: the floor and free-run floor of each of
-`samus-movement`, `samus-appearance`, `world-camera`, `interface-hud`, `play-time`,
-`boss-ceres-ridley`, `weapons-projectiles`, `enemy-interactions` and `audio-transport`; the
-fourteen camera receipt floors; the three lockstep entries; and the seven CI requirements,
-`ordinary/*` at 183 cuts and `movement/M0-*` at 181. It also covers the seven matching
-prior-claim requirements. Each is accounted for once the run holds through the cuts it claims.
-Claims past cut 184 need the lag cuts as borrowed inputs: `interface-hud` at 225, and
-`play-time`, `boss-ceres-ridley`, `weapons-projectiles` and the receipt frame count at 341 or
-more. The row's `run-progress`, `world-blocks`, `world-doors`, `uncompared` and stream-gate
-entries don't depend on the played-alone run.
 
 ## The shaft actor picture
 
@@ -869,8 +852,7 @@ The comparisons run outside the indexed baseline counts and digests.
 
 Nine, sixteen and two scope-specific byte restorations retired with the respective ordinary and
 early Map cases. Complete played State byte restores of these windows belong to the shared
-production checkpoint. The replay transition records the retired scopes and their comparison
-windows.
+production checkpoint.
 
 ## Scoped ordinary power shot and drawing
 

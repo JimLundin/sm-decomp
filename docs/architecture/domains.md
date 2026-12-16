@@ -334,9 +334,8 @@ Each rung is a target stretch, not a sum of successful scoped cases. The selecte
 plan declares required gameplay results and named presentation behaviours. Their timing must
 match the original. Current reporting separates scoped,
 integrated and whole-movie evidence and keeps expected Unsupported boundaries distinct from
-completed behaviour. Borrowed sources, excluded consumers and lost historical claims remain
-visible in the [replay index](../../scenarios/replay/index.toml) and the
-[transition ledger](../../scenarios/replay/transition.toml).
+completed behaviour. Each case names its borrowed sources and excluded consumers in the
+[replay index](../../scenarios/replay/index.toml).
 
 **The milestone's order of work.** Each night picks work for the lowest rung not yet reached,
 the first step whose prerequisites hold. Within the rung's needs in [domains.toml](domains.toml),
