@@ -12,13 +12,14 @@ from run import (
     ROOT,
     build,
     build_reader,
+    capture_pair,
     check_landing,
     cipher_env,
     held_installation,
     installed,
     require,
 )
-from shorten import RECIPE, capture_pair, sha256
+from shorten import RECIPE, sha256
 
 
 def repeat(bundle, data):
