@@ -1,6 +1,5 @@
 cuts_sha256 = "5a449249968825d561dfae855e8699edcfaea9b58eb910684623ca829b9fecef"
 observation_sha256 = "5f2a19ec2ad869aa4e5402d5f118e328d9712e64fd27b18162efaec2b3a9a7de"
-description = "Alternate Magnet Stairs soft touchdown with Down held at the predecessor."
 
 [counts]
 cuts = 1
