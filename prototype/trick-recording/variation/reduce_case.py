@@ -184,23 +184,15 @@ def main() -> int:
         parser.error(
             "a sweep failure needs --source and supplies its own hold and window"
         )
-    selected = None
-    window = Window(
-        args.first if args.first is not None else 1233,
-        args.last if args.last is not None else 1233,
-    )
-    duration = args.duration if args.duration is not None else 44
-    if args.from_sweep is not None:
-        recipe = msgspec.toml.decode(RECIPE.read_bytes(), type=CameraIdentity)
-        selected, window = selected_failure(args.from_sweep, args.variant, recipe.case)
-        duration = selected.duration
-
     with held_installation(installed()) as data:
         if data is None:
             raise ValueError("replay data installation missing")
-        tools = args.tools.resolve() if args.tools else build()
-        replay = args.replay_bin.resolve() if args.replay_bin else tools / "replay"
         if args.replay_case is not None:
+            if args.replay_bin is not None:
+                replay = args.replay_bin.resolve()
+            else:
+                tools = args.tools.resolve() if args.tools else build()
+                replay = tools / "replay"
             result = replay_case(args.replay_case.resolve(), data, replay)
             print(
                 result.status,
@@ -209,6 +201,22 @@ def main() -> int:
             )
             return 0 if result.status == "match" else 1
 
+        selected = None
+        if args.from_sweep is not None:
+            recipe = msgspec.toml.decode(RECIPE.read_bytes(), type=CameraIdentity)
+            selected, window = selected_failure(
+                args.from_sweep, args.variant, recipe.case
+            )
+            duration = selected.duration
+        else:
+            if any(value is None for value in (args.duration, args.first, args.last)):
+                parser.error(
+                    "--source needs --duration, --first and --last or a sweep failure"
+                )
+            duration = args.duration
+            window = Window(args.first, args.last)
+        tools = args.tools.resolve() if args.tools else build()
+        replay = args.replay_bin.resolve() if args.replay_bin else tools / "replay"
         cipher_env(data / "sm.smc")
         scratch = ROOT / "target" / "recordings"
         scratch.mkdir(parents=True, exist_ok=True)
