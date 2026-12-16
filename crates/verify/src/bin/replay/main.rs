@@ -12,7 +12,7 @@ use verify::replay::{
 
 mod catalog;
 
-const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK [--native NATIVE] [--lag-schedule TOML | --write-lag-schedule TOML] (END may pass ROW into its continuation rows)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
+const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK [--native NATIVE] [--write RECEIPT] [--lag-schedule TOML | --write-lag-schedule TOML] (END may pass ROW into its continuation rows)\n       replay camera-reference LOCK CACHE CONTROL CANDIDATE CUT\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Selection {
@@ -140,6 +140,17 @@ fn run(args: &[String]) -> Result<String, String> {
             return catalog::read(Path::new(index), Path::new(baseline));
         }
         [command, rest @ ..] if command == "played" => return played(rest),
+        [command, lock, cache, control, candidate, cut] if command == "camera-reference" => {
+            let cut = cut.parse().map_err(|_| "invalid camera cut".to_owned())?;
+            let reference = replay::camera_reference::compare(
+                Path::new(lock),
+                Path::new(cache),
+                control,
+                candidate,
+                cut,
+            )?;
+            return toml::to_string(&reference).map_err(|_| "camera reference encoding".to_owned());
+        }
         _ => {}
     }
     let [command, index_path, rest @ ..] = args else {
@@ -359,6 +370,7 @@ fn played(args: &[String]) -> Result<String, String> {
     };
     let mut schedule = None;
     let mut census = None;
+    let mut receipt = None;
     let mut remaining = rest;
     while let [flag, value, tail @ ..] = remaining {
         let path = PathBuf::from(value);
@@ -369,6 +381,7 @@ fn played(args: &[String]) -> Result<String, String> {
             "--lag-schedule" if schedule.is_none() => schedule = Some(path),
             "--write-lag-schedule" if census.is_none() => census = Some(path),
             "--native" => sources.native = path,
+            "--write" if receipt.is_none() => receipt = Some(path),
             _ => return Err(USAGE.to_owned()),
         }
         remaining = tail;
@@ -389,6 +402,9 @@ fn played(args: &[String]) -> Result<String, String> {
         return Err(USAGE.to_owned());
     }
     if let Some(path) = census {
+        if receipt.is_some() {
+            return Err("--write requires playing the window".to_owned());
+        }
         let schedule =
             lag_schedule::census(&sources).map_err(|outcome| format!("lag census: {outcome:?}"))?;
         let text = schedule
@@ -404,6 +420,7 @@ fn played(args: &[String]) -> Result<String, String> {
             lag_schedule::Schedule::parse(&text).map_err(|outcome| format!("{outcome:?}"))?;
         let report = replay::played::play_scheduled(&sources, &schedule)
             .map_err(|outcome| format!("played: {outcome:?}"))?;
+        write_played_receipt(receipt.as_deref(), end, &report)?;
         let output = played_receipt(&report);
         if report.stop != Stop::End || report.held != lag_schedule::LAST {
             return Err(output);
@@ -412,6 +429,7 @@ fn played(args: &[String]) -> Result<String, String> {
     }
     let report = replay::played::play(&sources, row, start, end)
         .map_err(|outcome| format!("played: {outcome:?}"))?;
+    write_played_receipt(receipt.as_deref(), end, &report)?;
     Ok(played_receipt(&report))
 }
 
@@ -422,6 +440,26 @@ fn wait_receipt(schedule: &lag_schedule::Schedule, text: &str) -> Result<String,
     Ok(format!(
         "[declared_recorded_waits]\nschedule_sha256 = \"{sha256}\"\n{counts}"
     ))
+}
+
+fn write_played_receipt(path: Option<&Path>, end: u64, report: &Report) -> Result<(), String> {
+    let Some(path) = path else {
+        return Ok(());
+    };
+    #[derive(serde::Serialize)]
+    struct Receipt<'a> {
+        format: u16,
+        end: u64,
+        #[serde(flatten)]
+        report: &'a Report,
+    }
+    let text = toml::to_string(&Receipt {
+        format: 1,
+        end,
+        report,
+    })
+    .map_err(|_| "played receipt encoding failed".to_owned())?;
+    std::fs::write(path, text).map_err(|_| "played receipt write failed".to_owned())
 }
 
 fn played_receipt(report: &Report) -> String {

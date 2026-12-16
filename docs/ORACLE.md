@@ -438,7 +438,7 @@ The behaviour decode notes record when the game reads them and what the replay c
 | Samus's tile definitions and upload order | [Bank 92](https://patrickjohnston.org/bank/92), per-frame definitions at `$92:8000`. [Bank 80](https://patrickjohnston.org/bank/80), uploads at `$80:9376`. |
 | Samus's suit, visor and beam palettes | [Bank 91](https://patrickjohnston.org/bank/91), visor at `$91:D83F` and suit at `$91:DEE6`. [Bank 90](https://patrickjohnston.org/bank/90), beam at `$90:ACCD`. The suit and visor colours are in [bank 9B](https://patrickjohnston.org/bank/9B). |
 
-### Record a reference by replay case ID (prototype)
+### Record a reference by replay case ID
 
 With the replay data installed and lsnes rr2-beta23 on PATH or in `SM_LSNES`,
 run this from the checkout. Headless capture uses `xvfb-run`.
@@ -456,3 +456,76 @@ Cases in one invocation share one recorded row. Each invocation creates a fresh 
 under target/recordings with the captured row and comparison receipt. Required watch sites
 come from the installed reference's watch header. Cases needing additional capture rows or
 new native fixtures need separate authoring work.
+
+
+### Author an ordinary camera follow case
+
+Use the saved-start recipe with the same installation and lsnes setup.
+
+```sh
+uv run --locked --project tools oracle record-case camera/unchanged-centre-follow \
+  --camera scenarios/replay/authoring/camera-follow.toml
+```
+
+The recipe pins the native predecessor, pad stream and retained cut. Its half-open edit
+range changes 44 horizontal samples before the compared window from cut 1232 through
+1233. To supply a native start's controller input, omit the recipe's `[edit]` table and pass
+`--pads FILE` with the complete stream plus look-ahead sample. Set the recipe's
+candidate pad hash to the supplied file's SHA-256. Use `--bundle DIRECTORY` to restore
+an unpacked copy of the original ROM-keyed input bundle or a private directory holding
+the pinned stock pads and native save and record.
+
+The command freshly records control and candidate. It first checks the original case's
+approved floor. The camera reference then compares the original game's named camera
+fields against the stock stream at the same cut and against the candidate's preceding
+cut. The supplied criterion names the first differing field in each comparison. The
+reference receipt records each difference, the predecessor digest and whether the
+criterion passed. A candidate must also qualify as one ordinary follow step under the
+existing borrowed movement and room contracts. Providers with other input or fixture
+requirements use their own admission and authoring paths.
+
+A qualifying recording creates a candidate index in the private run directory under
+`target/recordings`. Omit `predecessor_wram_sha256` to discover the reference digest
+during authoring. Omit `[trial_floor]` to run the new case and retain its raw engine
+comparison receipt for review. With a supplied floor the command verifies the resulting
+observation digest and counts. The included floor is a trial expectation and requires
+review before any case or floor enters the required index.
+
+For repeated engine checks, build `replay` with `cargo build --locked --profile verify
+-p verify --bin replay`. Set `REPLAY` to that binary's absolute path, `DATA` to the
+installed replay data directory and `CAMERA_RUN` to the printed recording directory.
+
+```sh
+cd "$CAMERA_RUN"
+"$REPLAY" check scenarios/replay/index.toml \
+  --baseline scenarios/replay/trial-baseline.toml --case trial/divergent-camera-follow \
+  --rom "$DATA/sm.smc" --native "$DATA/native" --cache cache --bundle . \
+  --write candidate-check.toml
+```
+
+This restores at cut 1232 and runs the single production Camera step at 1233 using the
+prepared cache. A production build with the Camera step skipped reports
+`camera.view.y.fraction` at cut 1233. The original binary reproduces the candidate digest.
+
+### Record a supported movie from power-on
+
+```sh
+uv run --locked --project tools oracle record-movie "$MOVIE" \
+  --row my-recording --pads-sha256 "$PAD_SHA256"
+```
+
+The command uses the movie importer, with the same supported formats and start checks.
+Use the imported stream's SHA-256 after normalizing its line endings to LF. The last
+imported sample supplies the capture's look-ahead. The private run holds a lock, pads,
+cache and reference receipt. The presence of this reference allows authoring before
+a corresponding production case exists. Preserve the movie and its input pin to
+recreate the reference on a second checkout with the matching ROM and oracle. Keep the
+movie, pads, native state and frame records in private storage.
+
+Add `--check-through CUT` to record and compare just the prefix through the given cut
+using production played replay. The reference receipt includes the full movie and
+imported stream hashes as well as the captured prefix hash. The `played.toml` receipt
+records the row and
+window, held cuts, stop and declared borrowed or masked observations. Supply
+`--played-sha256 HASH` to verify a reviewed receipt. The movie can still be captured
+when the checked window reaches an unsupported production boundary.
