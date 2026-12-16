@@ -20,7 +20,7 @@ resumes stock input. Other buttons, samples outside the edit, and the final
 preview are preserved. The SHA-256 of the complete resulting stream identifies
 the variant. Equivalent streams appear once. Pass `--variant FULL_SHA256` to
 run one row or `--jobs 1` to run the plan serially. For each run the receipt is
-`results.toml` in the printed private directory. Worker count does not affect
+results.toml in the printed private directory. Worker count does not affect
 row order, inputs, observations, or verdicts.
 
 ## What is compared
@@ -73,7 +73,7 @@ retain unsupported engine verdicts. The original landing frame is reported
 separately from the production verdict and counts.
 
 When supplying `--tools`, the directory needs the `oracle` and `replay` binaries,
-`examples/landing_pair`, and `examples/compare_rebased` built from this checkout.
+plus the landing_pair and compare_rebased binaries in its examples subdirectory.
 
 ## Reduce and replay a camera counterexample
 
@@ -96,7 +96,7 @@ unsupported even when its original recording establishes that distinction.
 
 The reducer first shortens the observation window, then tries the shorter
 positive holds in the plan at that window. It records every probe and why it
-stopped in `reduction.toml`. It saves the winning inputs, checkpoint,
+stopped in reduction.toml. It saves the winning inputs, checkpoint,
 reference, and generated ordinary catalogue into the printed case directory.
 The checkpoint-to-observation path still includes the input edit. The reduced
 camera observation window restores from the variant's record at cut 1232.
