@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/ci/test_replay_data.py::test_wrong_rom_is_refused_before_any_key_use

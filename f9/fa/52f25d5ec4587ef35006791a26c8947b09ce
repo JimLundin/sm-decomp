@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/index/tests.rs::current_indexes_require_each_consumed_native_declaration

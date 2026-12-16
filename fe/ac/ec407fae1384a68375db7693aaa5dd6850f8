@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::animation_handover_bypasses_fit_at_every_supplied_target_height

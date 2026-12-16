@@ -1,0 +1,1 @@
+python structure tools/tests/cleanroom/test_scan.py::test_a_lexicon_with_a_bad_hash_is_unreadable

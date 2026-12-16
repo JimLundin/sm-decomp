@@ -1,0 +1,1 @@
+python structure tools/tests/cleanroom/test_adjusted_vectors_run.py::test_selective_replacement_preserves_nested_unrelated_overrides

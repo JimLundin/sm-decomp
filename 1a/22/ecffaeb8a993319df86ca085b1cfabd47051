@@ -1,0 +1,1 @@
+rust lint crates/clean/types/src/room_cell/tests.rs::door_marks_can_key_shared_content

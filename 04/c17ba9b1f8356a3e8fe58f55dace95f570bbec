@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/witnesses/tests.rs::indexes_declare_every_played_witness_table

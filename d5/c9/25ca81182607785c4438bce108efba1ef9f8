@@ -1,0 +1,1 @@
+rust lint crates/canonical/src/decode.rs::Decoder as Deserializer.deserialize_newtype_struct

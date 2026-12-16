@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/connected/world.rs::Guard as World.solid_enemies

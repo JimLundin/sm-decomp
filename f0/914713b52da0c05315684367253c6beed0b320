@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/weapons.rs::post_update_continuation_failure_discards_movement_and_trail_publication

@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::arrival_names_each_way_and_keeps_screen_coordinates_and_fractional_speed

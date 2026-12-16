@@ -1,0 +1,1 @@
+rust lint crates/clean/sound/tests/audio_transport_example.rs::admission_refuses_a_group_without_its_history_or_its_own_cues

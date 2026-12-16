@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/ci/test_crate_rules.py::test_crate_inventory_requires_a_row_for_each_member

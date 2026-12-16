@@ -1,0 +1,1 @@
+rust lint crates/data/src/level/tests.rs::each_bts_is_typed_for_its_block_type

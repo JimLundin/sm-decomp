@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_progress_page.py::test_the_movies_cells_draw_each_frame_once_in_order

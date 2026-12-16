@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/flyby_scope/tests.rs::flyby_restores_both_native_paths_through_the_warning_handoff

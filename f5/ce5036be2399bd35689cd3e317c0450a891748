@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_state.rs::knockback_round_trips_within_its_range

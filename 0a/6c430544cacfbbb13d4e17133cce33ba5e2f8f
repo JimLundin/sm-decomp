@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/lsnes/tests.rs::the_trace_splits_its_hits_at_each_cut

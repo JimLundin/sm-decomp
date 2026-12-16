@@ -1,0 +1,1 @@
+python purity tools/tests/cleanroom/test_adjusted_vectors_run.py::test_a_domain_in_another_crate_selects_its_own_vector_target

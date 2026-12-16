@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating

@@ -1,0 +1,1 @@
+rust lint crates/oracle_record/src/codec/tests.rs::a_record_decodes_to_itself

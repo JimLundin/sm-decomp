@@ -1,0 +1,1 @@
+python lint tools/tests/cleanroom/test_box_relay.py::PREFIX

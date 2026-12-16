@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/index/tests.rs::connected_packets_bind_the_reviewed_scope_independently_of_the_case_name

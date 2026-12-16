@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_box_relay.py::test_a_body_that_is_not_a_json_object_is_refused

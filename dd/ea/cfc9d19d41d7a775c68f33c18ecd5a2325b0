@@ -1,0 +1,1 @@
+rust lint crates/clean/session/tests/run_progress_vectors/support/mod.rs::impl Default for State

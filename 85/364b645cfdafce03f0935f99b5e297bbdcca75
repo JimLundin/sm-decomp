@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/samus/getaway_tests.rs::the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position

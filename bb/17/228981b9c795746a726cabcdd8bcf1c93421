@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/cli/tests.rs::corpus_missing_operands_and_compatibility_are_rejected

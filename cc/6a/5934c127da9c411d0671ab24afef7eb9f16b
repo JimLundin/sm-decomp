@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/ci/test_mechanisms.py::test_a_row_for_a_gone_module_fails

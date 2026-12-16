@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/weapons.rs::actual_solid_cells_block_only_when_every_contact_cell_blocks

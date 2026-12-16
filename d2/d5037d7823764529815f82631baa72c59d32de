@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/explosion/tests.rs::power_on_reaches_the_landing_site_before_the_rom_bank_boundary

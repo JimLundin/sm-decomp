@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/camera/tests.rs::seed_keeps_distinct_view_and_remembered_fractions

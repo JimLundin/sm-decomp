@@ -1,0 +1,1 @@
+rust lint crates/clean/projectiles/src/lib.rs::UpdatePass.update_slots

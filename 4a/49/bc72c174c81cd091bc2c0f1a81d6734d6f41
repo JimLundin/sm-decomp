@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/save_files/tests.rs::checkpoint_wire_preserves_the_save_state

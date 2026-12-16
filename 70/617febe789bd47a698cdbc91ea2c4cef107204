@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/cli/tests.rs::movie_lag_log_and_positions_only_report_the_compared_fields

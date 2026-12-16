@@ -1,0 +1,1 @@
+rust lint crates/clean/hud/src/tile.rs::u8 as From.from

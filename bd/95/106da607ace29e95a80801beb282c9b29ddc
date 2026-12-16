@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/tests/screens_blackout_journey.rs::out_of_range_values_are_refused

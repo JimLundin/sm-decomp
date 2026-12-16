@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/rom_tables/records.rs::u8 as From.from

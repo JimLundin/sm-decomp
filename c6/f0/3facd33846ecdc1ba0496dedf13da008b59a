@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/tests.rs::fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump

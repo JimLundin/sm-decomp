@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/hud/tests.rs::the_locked_hud_refuses_a_frame_with_a_selection

@@ -1,0 +1,1 @@
+rust lint crates/canonical/tests/codec.rs::a_boxed_state_rejects_invalid_or_incomplete_bytes

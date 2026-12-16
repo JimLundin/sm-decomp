@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/blackout/tests.rs::stored_shaft_and_fade_tags_restore_distinct_room_phases

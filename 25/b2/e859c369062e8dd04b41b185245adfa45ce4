@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::a_vector_missing_a_body_is_refused

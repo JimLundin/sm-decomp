@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::every_registered_doorway_and_tileset_has_one_place

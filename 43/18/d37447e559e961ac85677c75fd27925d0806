@@ -1,0 +1,1 @@
+rust lint crates/clean/camera/tests/world_camera_vectors.rs::a_room_is_built_only_from_a_run_that_holds_it

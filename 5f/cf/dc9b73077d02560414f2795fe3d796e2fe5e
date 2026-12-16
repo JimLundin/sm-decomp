@@ -1,0 +1,1 @@
+rust lint crates/clean/player/src/movement/chart/tests.rs::no_two_rows_share_an_identity

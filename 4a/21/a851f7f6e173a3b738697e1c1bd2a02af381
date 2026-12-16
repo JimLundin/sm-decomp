@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/index/tests.rs::witnessed_records_require_an_explicit_source_after_renaming

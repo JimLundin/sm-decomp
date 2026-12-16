@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/oam/tests.rs::room_effects_hide_vertical_overruns_without_reordering_pieces

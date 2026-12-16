@@ -1,0 +1,1 @@
+rust lint crates/import/src/compression/tests.rs::output_past_a_bank_is_too_long

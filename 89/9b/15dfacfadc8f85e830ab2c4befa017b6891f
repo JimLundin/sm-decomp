@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::ordinary_call_delivers_outputs_and_comparison_checks_transport_fields

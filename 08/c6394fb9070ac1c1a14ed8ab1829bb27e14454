@@ -1,0 +1,1 @@
+rust lint crates/import/src/intro/tests.rs::an_instruction_the_intro_does_not_use_is_refused

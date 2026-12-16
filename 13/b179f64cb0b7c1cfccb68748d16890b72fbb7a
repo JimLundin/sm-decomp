@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/src/options/stage/tests.rs::a_block_size_grows_and_shrinks_stopping_at_either_end

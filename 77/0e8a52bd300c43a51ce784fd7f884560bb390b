@@ -1,0 +1,1 @@
+rust lint crates/import/src/enemy/tests.rs::the_species_map_gives_dense_ids_in_load_order

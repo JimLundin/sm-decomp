@@ -1,0 +1,1 @@
+rust lint crates/clean/render/src/light/tests.rs::a_step_that_reaches_the_end_shows_the_end_light

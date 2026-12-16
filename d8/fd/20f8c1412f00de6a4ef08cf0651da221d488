@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/connected/tests.rs::connected_marked_contact_and_first_wrap_have_complete_publications

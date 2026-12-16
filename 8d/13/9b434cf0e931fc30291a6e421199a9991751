@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/seed.rs::door_reached

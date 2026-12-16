@@ -1,0 +1,1 @@
+rust lint crates/import/src/projectile/tests.rs::every_heading_and_aim_descriptor_is_named

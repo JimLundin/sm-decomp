@@ -1,0 +1,1 @@
+rust lint crates/clean/hud/src/selection.rs::Selection.cycle

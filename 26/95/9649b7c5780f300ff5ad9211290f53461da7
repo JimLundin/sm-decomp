@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/oam/tests.rs::a_sprite_frame_writes_its_pieces_and_hides_the_rest

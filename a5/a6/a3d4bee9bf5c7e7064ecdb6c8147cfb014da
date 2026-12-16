@@ -1,0 +1,1 @@
+rust lint crates/verify/src/bin/replay/map/tests.rs::borrowed_stimuli_are_not_added_to_witnessed_rules_or_expectations

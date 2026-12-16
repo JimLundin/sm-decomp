@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/sprite_budget/tests.rs::a_leftover_write_past_a_full_table_is_refused

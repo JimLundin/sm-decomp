@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/departure/tests.rs::checkpoint_restores_tank_progress_and_asks_for_the_next_fill

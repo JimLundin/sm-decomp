@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/explosion/tests.rs::owned_shaft_uses_the_existing_movie_coordinates

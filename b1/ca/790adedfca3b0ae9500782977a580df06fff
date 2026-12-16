@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/lsnes.rs::Cause as Display.fmt

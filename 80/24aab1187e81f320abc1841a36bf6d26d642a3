@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/connected/tests.rs::a_refused_frame_is_outside_the_family_and_an_unknown_pose_is_the_movements

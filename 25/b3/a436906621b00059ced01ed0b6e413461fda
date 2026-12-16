@@ -1,0 +1,1 @@
+rust lint crates/import/src/projectile/tests.rs::malformed_content_is_refused_by_kind

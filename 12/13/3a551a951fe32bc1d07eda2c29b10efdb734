@@ -1,0 +1,1 @@
+rust lint crates/game/src/state/video.rs::u8 as From.from

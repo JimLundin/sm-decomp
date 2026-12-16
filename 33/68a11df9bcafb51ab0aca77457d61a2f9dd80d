@@ -1,0 +1,1 @@
+rust lint crates/vector_file/src/spec/tests.rs::every_entry_checked_by_vectors_cited_passes

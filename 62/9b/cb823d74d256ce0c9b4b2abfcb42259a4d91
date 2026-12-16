@@ -1,0 +1,1 @@
+rust lint crates/import/src/level/tests.rs::a_pointer_below_8000_generates_the_areas

@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/samus/getaway_tests.rs::leftward_travel_survives_the_floor_and_restores_through_the_side_stop

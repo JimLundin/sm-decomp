@@ -1,0 +1,1 @@
+python types tools/tests/cleanroom/test_import.py::test_a_build_script_the_rules_miss_runs_in_the_box_and_writes_nothing_on_the_host

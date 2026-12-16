@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_adjusted_vectors_run.py::test_a_probe_id_collision_is_refused

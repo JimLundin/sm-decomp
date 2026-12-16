@@ -1,0 +1,1 @@
+rust lint crates/canonical/src/lib.rs::impl Error for Error

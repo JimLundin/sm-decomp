@@ -1,0 +1,1 @@
+rust lint crates/verify/src/bin/replay/map/tests.rs::symlink_cannot_escape_repository_root

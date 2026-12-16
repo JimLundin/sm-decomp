@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/cli/tests.rs::movie_missing_and_malformed_operands_return_errors

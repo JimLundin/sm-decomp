@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/tests.rs::armed_jump_is_spent_before_the_active_draw_counts

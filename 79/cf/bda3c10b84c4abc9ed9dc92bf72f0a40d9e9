@@ -1,0 +1,1 @@
+rust lint crates/import/src/room/tests.rs::a_state_index_counts_the_conditional_states_then_the_default

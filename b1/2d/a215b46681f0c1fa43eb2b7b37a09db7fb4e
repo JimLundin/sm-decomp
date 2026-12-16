@@ -1,0 +1,1 @@
+python immutability tools/tests/cleanroom/test_import.py::test_the_import_refuses_a_commit_without_the_role_trailer

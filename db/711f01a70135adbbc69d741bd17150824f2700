@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/camera/tests.rs::a_held_frame_reads_her_as_her_motion_last_left_her

@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refused

@@ -1,0 +1,1 @@
+rust lint crates/import/src/audio/effect/tests.rs::cue_directory_slots_cannot_supply_part_lists

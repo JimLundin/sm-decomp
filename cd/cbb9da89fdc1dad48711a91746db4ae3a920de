@@ -1,0 +1,1 @@
+python immutability tools/tests/ci/test_crate_rules.py::CRATE_TABLE

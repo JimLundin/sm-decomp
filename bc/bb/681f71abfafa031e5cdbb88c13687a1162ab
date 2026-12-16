@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/connected.rs::dry_and_bound

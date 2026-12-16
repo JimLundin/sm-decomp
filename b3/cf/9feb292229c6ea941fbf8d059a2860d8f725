@@ -1,0 +1,1 @@
+python types tools/tests/ci/test_mechanisms.py::test_specs_are_the_markdown_files_directly_under_behaviours

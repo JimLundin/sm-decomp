@@ -1,0 +1,1 @@
+rust lint crates/clean/projectiles/src/tests.rs::intro_fight_lock_shots_only_hit_and_hide

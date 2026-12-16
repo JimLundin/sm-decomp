@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/corpus/tests.rs::a_row_reads_the_pinned_native_seed_and_pads_without_movies

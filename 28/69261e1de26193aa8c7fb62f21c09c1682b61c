@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_volume.py::test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files

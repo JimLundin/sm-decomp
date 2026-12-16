@@ -1,0 +1,1 @@
+rust lint crates/clean/render/src/plane/tests.rs::all_angle_and_zoom_combinations_obey_the_matrix_rule

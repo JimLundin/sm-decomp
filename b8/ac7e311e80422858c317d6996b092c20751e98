@@ -1,0 +1,1 @@
+rust lint crates/clean/player/src/appearance/placement.rs::impl StandingPlacement

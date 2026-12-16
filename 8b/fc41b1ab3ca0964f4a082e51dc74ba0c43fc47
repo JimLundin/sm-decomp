@@ -1,0 +1,1 @@
+rust lint crates/game/src/state/sram.rs::Unused as Default.default

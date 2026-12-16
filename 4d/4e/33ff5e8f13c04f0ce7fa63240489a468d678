@@ -1,0 +1,1 @@
+rust lint crates/verify/src/tests.rs::source_reads_reject_truncation_and_preserve_endianness

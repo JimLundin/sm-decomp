@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/passage.rs::State.load_whole_at_seed

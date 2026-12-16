@@ -1,0 +1,1 @@
+python purity tools/tests/cleanroom/test_import.py::test_an_area_crate_s_extended_row_says_a_clean_crate_reads_it

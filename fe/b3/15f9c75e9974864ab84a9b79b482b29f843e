@@ -1,0 +1,1 @@
+rust lint crates/clean/camera/tests/world_camera_state.rs::checkpoint_preserves_all_five_quantities

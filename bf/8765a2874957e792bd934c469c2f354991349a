@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/platform/tests.rs::a_polling_read_reports_only_buttons_that_went_down

@@ -1,0 +1,1 @@
+rust lint crates/clean/camera/tests/world_camera_state.rs::every_lead_setting_and_reading_can_be_restored

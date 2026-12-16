@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_progress_page.py::test_a_run_that_borrows_nothing_shows_the_figures_equal

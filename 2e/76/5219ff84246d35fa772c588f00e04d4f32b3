@@ -1,0 +1,1 @@
+rust lint crates/clean/actors/tests/boss_ceres_ridley_vectors.rs::every_labelled_vector_names_a_behaviour

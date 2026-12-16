@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/src/intro/state.rs::ColourSet as TryFrom.try_from

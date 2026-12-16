@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/flight/displayed_plane/tests.rs::affine_registers_are_compared_when_the_oracle_displays_the_plane

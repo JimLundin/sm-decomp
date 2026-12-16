@@ -1,0 +1,1 @@
+python lint tools/tests/faults/outcomes.py::accepted

@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/tilemap/exposure/tests.rs::a_wrapped_size_of_zero_leaves_the_channel_at_the_wrapped_source

@@ -1,0 +1,1 @@
+python structure tools/tests/faults/test_check_mutants.py::test_cargo_reported_artifact_is_required_and_respects_its_location

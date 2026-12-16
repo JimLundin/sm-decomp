@@ -1,0 +1,1 @@
+rust lint crates/clean/sound/src/admission.rs::sends_own_cues

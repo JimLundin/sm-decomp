@@ -1,0 +1,1 @@
+rust lint crates/vector_file/src/spec/tests.rs::an_entry_is_a_heading_with_a_kind_line

@@ -1,0 +1,1 @@
+rust lint crates/clean/actors/tests/boss_ceres_ridley_vectors.rs::wing_save_rejects_out_of_range_or_incomplete_clocks

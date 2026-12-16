@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::position_after_moves_is_compared_apart_from_the_step

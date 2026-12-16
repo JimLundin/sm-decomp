@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/native_search/tests.rs::native_search_null_and_one_cell_omission_are_distinct

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/declarations/lock/tests.rs::the_committed_runs_agree_with_the_lock

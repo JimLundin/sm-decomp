@@ -1,0 +1,1 @@
+rust lint crates/verify/src/bin/replay/map/tests.rs::committed_inventory_has_valid_targets_and_every_required_case

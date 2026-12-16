@@ -1,0 +1,1 @@
+python structure tools/tests/cleanroom/test_box_relay.py::test_the_relay_exits_with_its_parent

@@ -1,0 +1,1 @@
+rust lint crates/vector_file/src/spec/tests.rs::a_repeated_id_fails

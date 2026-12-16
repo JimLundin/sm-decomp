@@ -1,0 +1,1 @@
+rust lint crates/clean/types/src/bounded/tests.rs::a_positive_word_holds_1_to_65535_and_never_0

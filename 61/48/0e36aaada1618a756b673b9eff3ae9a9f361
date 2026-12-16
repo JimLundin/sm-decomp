@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_box_relay.py::test_a_file_a_document_or_an_upload_is_refused

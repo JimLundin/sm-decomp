@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/entries.rs::progress_carries_ordered_world_reports_through_a_checkpoint

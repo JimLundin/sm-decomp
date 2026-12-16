@@ -1,0 +1,1 @@
+rust lint crates/import/src/blocks/tests.rs::an_empty_pattern_line_is_refused

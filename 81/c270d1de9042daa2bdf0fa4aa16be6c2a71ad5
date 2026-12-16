@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_scan.py::test_the_command_takes_a_lexicon_and_needs_operands

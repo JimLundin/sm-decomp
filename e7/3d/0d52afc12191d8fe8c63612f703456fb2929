@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/shaft/burst/tests.rs::the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames

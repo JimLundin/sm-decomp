@@ -1,0 +1,1 @@
+rust lint crates/clean/rooms/tests/world_room_loader_spec.rs::each_entry_is_checked_as_the_spec_says

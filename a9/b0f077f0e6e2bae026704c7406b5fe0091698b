@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_health_vectors.rs::excess_fractional_loss_clears_nonzero_starting_fraction

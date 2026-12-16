@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/blackout/tests.rs::standing_rows_and_oam_wait_for_publication_across_a_checkpoint

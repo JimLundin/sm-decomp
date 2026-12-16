@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/departure/observations/tests.rs::the_pending_byte_needs_a_unique_visible_write_frontier

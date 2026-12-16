@@ -1,0 +1,1 @@
+python purity tools/src/sm_tools/faults/core/selectable_faults.py::named_error

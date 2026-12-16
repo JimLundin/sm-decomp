@@ -1,0 +1,1 @@
+rust lint crates/data/src/room.rs::DoorKey.from_door_pointer

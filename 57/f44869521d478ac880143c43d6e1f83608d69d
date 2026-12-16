@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/room_bg1.rs::State.apply_passage_view

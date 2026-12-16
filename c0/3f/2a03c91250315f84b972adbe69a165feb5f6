@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/baseline/tests.rs::exact_receipt_metadata_and_observation_atoms_are_required

@@ -1,0 +1,1 @@
+rust lint crates/clean/player/src/movement/rows.rs::Effect.follows_the_change_of_action

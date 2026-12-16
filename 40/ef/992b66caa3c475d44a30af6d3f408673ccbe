@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs::colour_sequences_restore_only_in_range

@@ -1,0 +1,1 @@
+rust lint crates/clean/render/src/colour_effects.rs::ColourSample as TryFrom.try_from

@@ -1,0 +1,1 @@
+rust lint crates/oracle_record/src/cache/tests.rs::a_malformed_hit_names_its_line

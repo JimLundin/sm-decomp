@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/ridley_warning_art.rs::imported_warning_art_matches_native_transfers

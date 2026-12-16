@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/native_search.rs::pinned

@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/blackout/tests.rs::an_unpublished_departure_cannot_be_admitted_as_finished

@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/direct_dma.rs::Transfer.drain

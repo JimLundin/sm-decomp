@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/borrowed/tests.rs::index_with_operations_edited

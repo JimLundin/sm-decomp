@@ -1,0 +1,1 @@
+rust lint crates/import/src/blocks/tests.rs::imported_first_wait_uses_the_same_range_as_a_show

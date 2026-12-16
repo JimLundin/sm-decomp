@@ -1,0 +1,1 @@
+python structure tools/tests/ci/test_content.py::test_content_fails_when_the_installed_rom_is_missing

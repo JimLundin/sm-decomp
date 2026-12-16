@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/ci/test_replay_data.py::test_sealed_rom_is_decrypted_with_its_key_before_the_install

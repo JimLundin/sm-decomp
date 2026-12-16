@@ -1,0 +1,1 @@
+rust lint crates/import/src/compression/tests.rs::sliding_copy_overlaps_its_own_output

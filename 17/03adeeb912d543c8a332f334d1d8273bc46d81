@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/tests.rs::the_bottom_half_handlers_follow_the_movement_type

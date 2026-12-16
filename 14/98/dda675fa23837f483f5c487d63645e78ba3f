@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/cli/tests.rs::a_lag_log_of_another_version_order_or_length_is_refused_without_its_contents

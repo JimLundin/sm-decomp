@@ -1,0 +1,1 @@
+rust lint crates/vector_file/src/tests.rs::a_domain_cannot_leave_the_vectors_folder

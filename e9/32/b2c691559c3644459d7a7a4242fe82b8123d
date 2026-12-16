@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::every_registered_room_has_one_place

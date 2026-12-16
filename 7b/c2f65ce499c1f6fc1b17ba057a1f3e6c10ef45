@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_import.py::test_host_git_reads_no_attributes_from_outside_the_repository

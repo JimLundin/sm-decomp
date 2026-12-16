@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/baseline/tests.rs::boundary_credit_requires_an_unsupported_result

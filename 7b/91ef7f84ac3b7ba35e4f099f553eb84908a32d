@@ -1,0 +1,1 @@
+rust lint crates/import/src/actors/tests.rs::a_ceres_door_actor_is_named_by_its_first_parameter_and_no_other_value_imports

@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/src/intro/state.rs::Vec as From.from

@@ -1,0 +1,1 @@
+rust lint crates/clean/render/src/plane/tests.rs::plane_zoom_stays_in_range

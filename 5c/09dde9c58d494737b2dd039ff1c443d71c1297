@@ -1,0 +1,1 @@
+python lint tools/src/sm_tools/cleanroom/core/rules.py::approval_row

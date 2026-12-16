@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/lib.rs::impl Error for OracleError

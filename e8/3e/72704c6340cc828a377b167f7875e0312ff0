@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/tests/screens_playback_vectors.rs::every_recorded_timeline_snapshot_has_invented_holds

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/declarations/tests.rs::an_admitted_item_names_its_issues

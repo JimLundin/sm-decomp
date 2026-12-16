@@ -1,0 +1,1 @@
+rust lint crates/clean/actors/src/ceres/roar.rs::impl FigureLength for TimedRoarFigure

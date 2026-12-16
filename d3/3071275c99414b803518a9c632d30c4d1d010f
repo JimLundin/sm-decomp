@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_game_ledgers.py::test_each_literal_is_named_by_its_items_and_tests_zero_and_one_are_left_out

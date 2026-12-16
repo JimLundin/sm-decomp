@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/ci/test_receipts_section.py::test_a_failed_selection_names_what_did_not_pass

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/samus/tests.rs::push_exit_in_air_requires_the_preceding_rise_and_no_floor_stop

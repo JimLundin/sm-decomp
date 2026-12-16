@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/health_tail/tests.rs::every_health_tail_frame_restores_exactly

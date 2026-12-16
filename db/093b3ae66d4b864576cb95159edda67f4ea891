@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_replay.py::test_stops_at_a_failed_transition_check

@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/continuation.rs::stopped_camera_carries_fractional_receipt_through_checkpoint

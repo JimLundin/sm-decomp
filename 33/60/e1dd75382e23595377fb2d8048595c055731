@@ -1,0 +1,1 @@
+rust lint crates/clean/projectiles/src/tests.rs::[T; N] as Expect.check

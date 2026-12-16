@@ -1,0 +1,1 @@
+rust lint crates/import/src/projectile/tests.rs::vanilla_import_reconstructs_every_imported_field_without_printing_content

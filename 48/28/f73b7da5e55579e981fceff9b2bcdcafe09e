@@ -1,0 +1,1 @@
+rust lint crates/clean/actors/tests/enemy_interactions_state.rs::restored_effect_continues_at_its_stored_frame

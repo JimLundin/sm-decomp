@@ -1,0 +1,1 @@
+rust lint crates/import/src/start/tests.rs::a_list_that_is_not_whole_entries_or_has_no_end_is_refused

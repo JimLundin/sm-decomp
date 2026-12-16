@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/direct_dma/tests.rs::selected_read_at_the_end_of_the_available_span_is_refused_atomically

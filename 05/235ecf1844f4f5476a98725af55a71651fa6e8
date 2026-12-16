@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/rom_tables/tiles/tests.rs::a_definition_is_a_long_source_and_two_sizes

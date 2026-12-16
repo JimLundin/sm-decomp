@@ -1,0 +1,1 @@
+python unused-tests tools/tests/ci/test_engine_size.py::test_code_bytes_group_by_crate_and_count_only_sized_symtab_functions

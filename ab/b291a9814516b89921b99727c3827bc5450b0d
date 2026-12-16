@@ -1,0 +1,1 @@
+rust lint crates/game/src/commit.rs::Video.upload_oam_and_cgram

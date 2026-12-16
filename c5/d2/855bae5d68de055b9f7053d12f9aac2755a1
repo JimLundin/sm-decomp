@@ -1,0 +1,1 @@
+rust lint crates/clean/rooms/tests/world_doors_vectors.rs::independent_signals_preserve_the_slide_wait_and_restarts

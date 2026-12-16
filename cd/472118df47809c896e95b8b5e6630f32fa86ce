@@ -1,0 +1,1 @@
+python lint tools/tests/faults/test_selectable_mutants.py::parallel_lines

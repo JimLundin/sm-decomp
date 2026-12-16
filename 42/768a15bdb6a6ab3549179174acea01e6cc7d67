@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/platform/tests.rs::a_button_held_through_the_seed_is_not_pressed_on_the_first_cut

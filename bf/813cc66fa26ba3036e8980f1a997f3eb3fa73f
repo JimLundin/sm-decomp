@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/blackout/live_room.rs::LiveRoom.needs_final_room_work

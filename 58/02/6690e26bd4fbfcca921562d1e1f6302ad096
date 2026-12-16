@@ -1,0 +1,1 @@
+python purity tools/src/sm_tools/faults/core/check_mutants.py::rule_coverage

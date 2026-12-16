@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/declarations.rs::is_domain_tag

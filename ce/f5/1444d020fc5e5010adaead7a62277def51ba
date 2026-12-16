@@ -1,0 +1,1 @@
+rust lint crates/clean/hud/src/status_bar.rs::HudState.draw_status_bar

@@ -1,0 +1,1 @@
+rust lint crates/data/src/assets/fingerprint/tests.rs::equal_content_has_one_fingerprint_and_a_changed_record_another

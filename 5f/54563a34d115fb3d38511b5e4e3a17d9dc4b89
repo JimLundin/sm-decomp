@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/ci/test_codebase.py::test_admitted_items_render_under_their_linked_issue

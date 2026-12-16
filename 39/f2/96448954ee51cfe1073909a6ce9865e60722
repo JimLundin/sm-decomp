@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/intro/tests.rs::the_intro_ends_returning_the_equipment_and_then_hands_on

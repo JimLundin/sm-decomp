@@ -1,0 +1,1 @@
+python lint tools/tests/cleanroom/test_export.py::test_the_exported_manifest_reads_as_cargo_writes_it

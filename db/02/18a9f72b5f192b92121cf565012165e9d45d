@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::a_room_without_mounted_vents_may_be_entered_any_way

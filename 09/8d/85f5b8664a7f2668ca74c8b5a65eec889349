@@ -1,0 +1,1 @@
+rust lint crates/canonical/tests/codec.rs::a_box_is_transparent

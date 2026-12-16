@@ -1,0 +1,1 @@
+rust lint crates/clean/actors/tests/boss_ceres_ridley_wait.rs::a_door_counts_its_wait_down_and_steps_at_the_final_frame

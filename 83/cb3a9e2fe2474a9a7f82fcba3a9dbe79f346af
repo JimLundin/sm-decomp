@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/tilemap/exposure/tests.rs::bg2_reads_its_own_buffers_after_bg1

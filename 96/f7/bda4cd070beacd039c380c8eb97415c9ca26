@@ -1,0 +1,1 @@
+rust lint crates/clean/actors/tests/interactions/composition.rs::passage_selects_the_starting_lock_and_hold_does_not_visit_contributors

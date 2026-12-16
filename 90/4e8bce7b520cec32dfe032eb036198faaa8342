@@ -1,0 +1,1 @@
+rust lint crates/vector_file/tests/plane_spec.rs::each_plane_and_flight_display_entry_is_checked_as_the_spec_says

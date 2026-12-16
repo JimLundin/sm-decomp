@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/ridley_ribs.rs::decode_clock

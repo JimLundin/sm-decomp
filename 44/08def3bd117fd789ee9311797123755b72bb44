@@ -1,0 +1,1 @@
+python purity tools/tests/lane/test_worktree.py::test_prune_takes_a_lane_the_root_fixed_at_landing

@@ -1,0 +1,1 @@
+rust lint crates/oracle_record/src/cache/tests.rs::an_index_gives_its_pins_and_frames

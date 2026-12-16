@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/ci/test_game_ledgers.py::test_an_added_bridge_literal_fails_even_after_rewriting_the_ledger

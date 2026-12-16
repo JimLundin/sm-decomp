@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/landing_load/tests.rs::explored_cells_round_trip_through_squares

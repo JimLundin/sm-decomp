@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/src/sm_tools/oracle/shell/record_caches.py::cache_reader

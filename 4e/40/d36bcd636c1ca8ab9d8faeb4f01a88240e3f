@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/authored_rooms.rs::redirection_and_sealing_follow_the_reached_door_cells

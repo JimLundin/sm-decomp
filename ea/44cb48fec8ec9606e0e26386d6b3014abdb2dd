@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/departure/tests.rs::the_tank_request_updates_health_without_adding_energy_to_progress

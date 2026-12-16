@@ -1,0 +1,1 @@
+rust lint crates/verify/src/lock/tests.rs::the_committed_lsnes_lock_reads

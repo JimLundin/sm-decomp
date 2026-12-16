@@ -1,0 +1,1 @@
+python lint tools/tests/cleanroom/test_box_relay.py::test_every_server_tool_is_refused

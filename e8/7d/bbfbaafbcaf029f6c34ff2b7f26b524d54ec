@@ -1,0 +1,1 @@
+rust lint crates/data/src/assets/music.rs::tests.every_row_has_its_place

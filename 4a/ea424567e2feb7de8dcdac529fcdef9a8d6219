@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/world/tests.rs::a_stand_in_chain_that_loops_is_refused

@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_steps.py::test_verified_without_a_rom_suite_writes_no_rom_line

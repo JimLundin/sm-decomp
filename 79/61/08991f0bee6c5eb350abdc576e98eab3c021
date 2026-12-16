@@ -1,0 +1,1 @@
+rust lint crates/clean/render/src/sprite/order.rs::SpriteFrameOrder as TryFrom.try_from

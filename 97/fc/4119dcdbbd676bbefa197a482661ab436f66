@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/blackout/tests.rs::a_restored_save_publishes_the_room_before_dispatching_once

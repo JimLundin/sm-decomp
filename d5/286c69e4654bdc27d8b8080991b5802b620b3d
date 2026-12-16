@@ -1,0 +1,1 @@
+rust lint crates/data/src/blocks/tests.rs::a_cell_past_its_tables_is_refused_by_its_kind

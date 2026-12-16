@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/tests.rs::ceres_rows_played_back_to_back

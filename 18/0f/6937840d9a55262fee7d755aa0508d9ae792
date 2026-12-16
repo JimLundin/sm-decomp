@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/borrowed/escape/tests.rs::checking_the_admitted_origin_rejects_the_other_valid_standing_contract

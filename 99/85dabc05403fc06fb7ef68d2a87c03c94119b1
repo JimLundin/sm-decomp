@@ -1,0 +1,1 @@
+rust lint crates/import/src/compression/tests.rs::a_copy_past_the_output_is_an_unwritten_reference

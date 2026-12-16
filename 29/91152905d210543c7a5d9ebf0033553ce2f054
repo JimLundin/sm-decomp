@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/ridley_ribs/tests.rs::restored_ribs_queue_publishes_two_complete_rows

@@ -1,0 +1,1 @@
+python structure tools/tests/ci/test_game_ledgers.py::test_the_literal_scope_includes_outer_bridges_and_leaves_out_encoding_and_state

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/movement/tests.rs::prior_roster_preserves_occurrences_and_stops_before_unrelated_words

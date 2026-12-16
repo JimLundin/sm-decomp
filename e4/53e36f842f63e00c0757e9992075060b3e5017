@@ -1,0 +1,1 @@
+rust lint crates/verify/src/bin/replay/tests.rs::check_selected_movie_preserves_the_reviewed_boundary

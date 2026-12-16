@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/tests/screens_explosion_vectors.rs::imported_asteroid_motion_wraps_a_negative_fraction_after_addition

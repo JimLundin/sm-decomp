@@ -1,0 +1,1 @@
+python immutability tools/tests/lane/test_worktree.py::test_add_refuses_even_if_a_prune_candidate_cannot_be_inspected

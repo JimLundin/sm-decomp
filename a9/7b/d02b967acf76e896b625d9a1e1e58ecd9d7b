@@ -1,0 +1,1 @@
+rust lint crates/game/src/commit.rs::Video.commit_registers

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/native_search/tests.rs::native_search_actual_query_refusal_retains_complete_state_and_output

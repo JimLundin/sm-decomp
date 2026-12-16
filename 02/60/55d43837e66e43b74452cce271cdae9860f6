@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/index/tests.rs::a_misspelled_flag_name_fails_the_reader_that_checks_it

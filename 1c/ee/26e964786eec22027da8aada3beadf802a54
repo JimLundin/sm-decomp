@@ -1,0 +1,1 @@
+rust lint crates/import/src/compression/tests.rs::direct_copy_takes_length_plus_one_bytes

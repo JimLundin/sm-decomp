@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/tests/world_blocks_saved.rs::a_place_number_constructs_and_loads_at_both_ends

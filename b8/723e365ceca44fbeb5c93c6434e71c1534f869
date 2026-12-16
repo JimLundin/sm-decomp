@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_run.py::test_the_box_asks_the_relay_for_the_name_scan

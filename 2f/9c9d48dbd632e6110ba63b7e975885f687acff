@@ -1,0 +1,1 @@
+rust lint crates/clean/render/src/plane/tests.rs::scroll_wraps_in_both_directions

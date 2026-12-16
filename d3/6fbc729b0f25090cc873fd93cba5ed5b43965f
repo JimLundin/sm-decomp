@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/runner/tests.rs::a_divergent_checkpoint_runs_its_own_suffix_in_capture_order

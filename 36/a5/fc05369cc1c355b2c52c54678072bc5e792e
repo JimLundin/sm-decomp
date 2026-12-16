@@ -1,0 +1,1 @@
+python structure tools/tests/ci/test_replay_data.py::test_good_asset_installs_its_trees

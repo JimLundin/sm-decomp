@@ -1,0 +1,1 @@
+rust lint crates/oracle_record/src/game.rs::is_wait_site

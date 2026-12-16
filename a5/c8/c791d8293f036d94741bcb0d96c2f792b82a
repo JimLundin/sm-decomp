@@ -1,0 +1,1 @@
+python purity tools/tests/cleanroom/test_adjusted_vectors_run.py::test_a_model_that_ignores_the_rule_fails_before_any_probe

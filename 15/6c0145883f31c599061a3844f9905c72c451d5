@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/rom_tables/animation/tests.rs::a_wall_jump_reaches_past_its_first_end_and_a_list_without_one_fails

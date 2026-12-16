@@ -1,0 +1,1 @@
+rust lint crates/clean/player/src/health.rs::State.apply_ring_protection

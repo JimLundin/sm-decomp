@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/baseline/tests.rs::a_validated_pair_requires_each_selected_case_exactly_once

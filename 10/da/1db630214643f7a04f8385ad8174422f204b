@@ -1,0 +1,1 @@
+python purity tools/tests/cleanroom/test_adjusted_vectors_run.py::test_exact_selection_requires_one_named_nonignored_completed_test

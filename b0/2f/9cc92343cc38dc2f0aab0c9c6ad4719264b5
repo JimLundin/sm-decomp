@@ -1,0 +1,1 @@
+python types tools/tests/cleanroom/test_refusal.py::test_a_scan_line_it_cannot_read_names_no_detail

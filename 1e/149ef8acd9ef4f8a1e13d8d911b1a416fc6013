@@ -1,0 +1,1 @@
+rust lint crates/verify/src/bin/replay/map/tests.rs::combined_selectors_intersect_and_unrelated_cases_fail

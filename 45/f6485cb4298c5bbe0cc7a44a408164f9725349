@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/camera/tests.rs::changing_borrowed_producer_rejects_but_camera_outputs_do_not_admit_inputs

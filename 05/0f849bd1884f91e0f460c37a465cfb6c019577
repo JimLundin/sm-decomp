@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/samus/tests.rs::grounded_leap_keeps_its_footing_until_the_first_leap_move

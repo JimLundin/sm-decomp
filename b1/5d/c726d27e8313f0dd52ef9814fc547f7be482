@@ -1,0 +1,1 @@
+python types tools/tests/cleanroom/test_run.py::test_the_cli_loads_no_settings_mcp_servers_or_commands_of_its_own

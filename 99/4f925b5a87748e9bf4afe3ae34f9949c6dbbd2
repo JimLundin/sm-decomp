@@ -1,0 +1,1 @@
+python types tools/tests/ci/test_trend.py::test_the_trend_shows_only_the_latest_commits

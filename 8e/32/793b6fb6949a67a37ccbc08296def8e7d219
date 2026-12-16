@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/departure/observations.rs::observed_sprite_transfer

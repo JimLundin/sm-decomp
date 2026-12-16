@@ -1,0 +1,1 @@
+python structure tools/tests/ci/test_crate_rules.py::test_the_neighbours_of_each_form_pass

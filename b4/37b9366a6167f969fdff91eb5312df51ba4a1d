@@ -1,0 +1,1 @@
+rust lint crates/import/src/intro/tests.rs::a_repeat_with_no_count_set_ahead_is_refused

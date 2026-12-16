@@ -1,0 +1,1 @@
+python lint tools/src/sm_tools/oracle/core/relock.py::derivations

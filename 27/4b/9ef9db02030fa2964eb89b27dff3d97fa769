@@ -1,0 +1,1 @@
+rust lint crates/vector_file/src/spec/tests.rs::an_entry_no_vector_cites_fails

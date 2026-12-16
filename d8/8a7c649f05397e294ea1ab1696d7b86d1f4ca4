@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/weapons.rs::reached_unsupported_cell_discards_prior_query_motion_and_trail

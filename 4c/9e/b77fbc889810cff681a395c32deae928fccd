@@ -1,0 +1,1 @@
+python immutability tools/tests/ci/test_receipts_section.py::test_each_selection_is_a_row_with_its_linked_revision

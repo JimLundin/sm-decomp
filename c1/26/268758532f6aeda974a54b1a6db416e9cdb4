@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/checkpoint/tests.rs::work_frames_past_the_last_frame_are_refused

@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/room_video.rs::RoomVideo.prepare_shaft_bg2_scroll

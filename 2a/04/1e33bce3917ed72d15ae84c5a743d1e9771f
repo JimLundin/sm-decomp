@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_appearance_vectors/cannon_vectors.rs::strict_cannon_parser_rejects_unknown_fields_and_names

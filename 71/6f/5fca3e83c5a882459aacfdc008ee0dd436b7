@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/touched_cells.rs::Xy

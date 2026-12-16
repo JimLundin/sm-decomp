@@ -1,0 +1,1 @@
+rust lint crates/data/src/spritemap/tests.rs::a_spritemap_entry_is_a_figure_piece

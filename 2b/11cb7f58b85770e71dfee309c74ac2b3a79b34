@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/src/discovery/encounter.rs::Encounter.room_turn_pending

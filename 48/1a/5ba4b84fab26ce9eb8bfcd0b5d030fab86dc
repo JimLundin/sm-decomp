@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/samus/getaway_tests.rs::a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact

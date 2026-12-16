@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/lsnes/tests.rs::the_committed_lock_pins_the_server_this_build_runs

@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::every_loaded_doorway_preserves_its_arrival_content

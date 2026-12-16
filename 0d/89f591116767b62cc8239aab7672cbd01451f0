@@ -1,0 +1,1 @@
+rust lint crates/canonical/tests/codec.rs::bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors

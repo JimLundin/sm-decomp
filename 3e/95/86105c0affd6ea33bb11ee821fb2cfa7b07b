@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/src/block_program.rs::Reaction.first_wait_of

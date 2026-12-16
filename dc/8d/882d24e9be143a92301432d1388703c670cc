@@ -1,0 +1,1 @@
+python purity tools/tests/cleanroom/test_scan.py::test_routes_are_caught

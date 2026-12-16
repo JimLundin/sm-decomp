@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_replay_data.py::test_check_reads_the_install_through_the_symlink
