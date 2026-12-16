@@ -246,12 +246,13 @@ def replay_case(folder: Path, data: Path, replay: Path) -> CameraResult:
             )
         receipt = msgspec.toml.decode(path.read_bytes(), type=ReplayReceipt)
     reports = {case.id: case for case in receipt.cases}
+    declared = manifest["cases"]
     camera.require(
-        len(reports) == len(receipt.cases)
-        and set(reports) == set(manifest["cases"]),
+        len(reports) == len(receipt.cases) == len(declared)
+        and set(reports) == set(declared),
         "camera replay receipt cases differ",
     )
-    cuts = tuple(verdict(reports[name]) for name in manifest["cases"])
+    cuts = tuple(verdict(reports[name]) for name in declared)
     match_only = all(cut.status == "match" for cut in cuts)
     camera.require(
         (completed.returncode == 0) == match_only, "camera replay exit differs"
