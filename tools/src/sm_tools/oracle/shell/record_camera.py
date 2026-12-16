@@ -50,49 +50,56 @@ class Baseline(TypedDict, extra_items=TomlValue):
     case: FrozenList[FrozenOrderedDict[str, TomlValue]]
 
 
+def stock_case(index: Index, identity: str) -> Case:
+    (stock,) = FrozenList(case for case in index.get("case") if case.get("id") == identity)
+    return stock
+
+
+def follow_case(
+    stock: Case, *, identity: str, row: str, cut: int, predecessor: str
+) -> FrozenOrderedDict[str, TomlValue]:
+    witness = stock.get("ordinary_witness")
+    if witness is None or witness.get("kind") != "camera-follow":
+        message = "camera_follow_provider_required"
+        raise ValueError(message)
+    if cut < 1:
+        message = "camera_predecessor_required"
+        raise ValueError(message)
+    return FrozenOrderedDict.of({
+        **stock,
+        "id": identity,
+        "row": row,
+        "start": FrozenOrderedDict.of({"source": "cache-cut", "frame": cut - 1}),
+        "end": FrozenOrderedDict.of({"cut_inclusive": cut}),
+        "ordinary_witness": FrozenOrderedDict.of({
+            "kind": "camera-follow",
+            "source": FrozenOrderedDict.of({
+                "row": row,
+                "cut": cut,
+                "preceding_wram_sha256": predecessor,
+            }),
+        }),
+    })
+
+
 def catalogue(
     folder: Path, recipe: Recipe, *, predecessor: str
 ) -> tuple[Path, Path | None]:
     index = read(INDEX, schema=Index)
     cases = index.get("case")
-    (stock,) = FrozenList(
-        case for case in cases if case.get("id") == recipe.get("case")
-    )
-    witness = stock.get("ordinary_witness")
-    if not (witness is not None and witness.get("kind") == "camera-follow"):
-        raise ValueError("camera_follow_provider_required")
-    cut = recipe.get("cut")
-    if not cut > 0:
-        raise ValueError("camera_predecessor_required")
+    stock = stock_case(index, recipe.get("case"))
     case_id = recipe.get("candidate_case")
-    if not all(case.get("id") != case_id for case in cases):
-        raise ValueError("duplicate_case")
-    row = recipe.get("candidate_row")
-    description = (
-        {"description": recipe.get("description")} if "description" in stock else {}
+    if any(case.get("id") == case_id for case in cases):
+        message = "duplicate_case"
+        raise ValueError(message)
+    authored = follow_case(
+        stock,
+        identity=case_id,
+        row=recipe.get("candidate_row"),
+        cut=recipe.get("cut"),
+        predecessor=predecessor,
     )
-    authored = FrozenOrderedDict.of(
-        {
-            **stock,
-            "id": case_id,
-            **description,
-            "row": row,
-            "start": FrozenOrderedDict.of({"source": "cache-cut", "frame": cut - 1}),
-            "end": FrozenOrderedDict.of({"cut_inclusive": cut}),
-            "ordinary_witness": FrozenOrderedDict.of(
-                {
-                    "kind": "camera-follow",
-                    "source": FrozenOrderedDict.of(
-                        {
-                            "row": row,
-                            "cut": cut,
-                            "preceding_wram_sha256": predecessor,
-                        }
-                    ),
-                }
-            ),
-        }
-    )
+    authored |= FrozenOrderedDict.of({"description": recipe.get("description")})
     index_path = folder / INDEX.relative_to(ROOT)
     index_path.parent.mkdir(parents=True, exist_ok=True)
     raised(
@@ -129,8 +136,13 @@ def catalogue(
     return index_path, baseline_path
 
 
-class Reference(TypedDict, extra_items=TomlValue):
+class Reference(TypedDict, closed=True):
+    cut: int
     preceding_wram_sha256: str
+    observation_sha256: str
+    fields: int
+    changes: FrozenOrderedDict[str, str]
+    step_refusal: NotRequired[FrozenOrderedDict[str, TomlValue]]
     changed_from_control: NotRequired[str]
     changed_from_predecessor: NotRequired[str]
 

@@ -106,7 +106,7 @@ def write_lock(output: Path, *, template: Path, rows: ReadableSequence[LockRow])
     source = read(template, schema=ReplayLock)
     document = FrozenOrderedDict[str, TomlValue]((
         *((key, value) for key, value in source.items() if key not in {"row", "bundles"}),
-        ("row", rows),
+        ("row", FrozenList(rows)),
     ))
     output.parent.mkdir(parents=True, exist_ok=True)
     raised(write_toml(output, document))
