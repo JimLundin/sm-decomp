@@ -1,5 +1,20 @@
 use super::{CaseId, Index, IndexFault};
 const INDEX: &str = include_str!("../../../../../scenarios/replay/index.toml");
+
+#[test]
+fn blank_or_multiline_descriptions_cannot_be_listed_as_segments() {
+    let valid = Index::parse(INDEX).unwrap();
+    let case = valid.cases.first().unwrap();
+    for description in [" ", "first line\nsecond line"] {
+        let mut unlistable = case.clone();
+        unlistable.description = description.to_owned();
+        assert_eq!(
+            unlistable.validate(),
+            Err(IndexFault::InvalidCase(case.id.clone()))
+        );
+    }
+}
+
 #[test]
 fn selections_take_every_case_and_refuse_empty_duplicate_or_unknown_ones() {
     let index = Index::parse(INDEX).unwrap();

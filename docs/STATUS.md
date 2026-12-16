@@ -1,8 +1,10 @@
 # Status: how to measure it
 
-The [replay index](../scenarios/replay/index.toml) defines each case's recording, scope,
-borrowed inputs and observations. The [baseline](../scenarios/replay/baseline.toml) holds its
-reviewed outcome, counts and observation digest (MODEL §1 decisions 32 and 33).
+The [replay index](../scenarios/replay/index.toml) describes why each segment is checked and
+declares its recording row, start, inclusive end, borrowed inputs and observations. The
+[baseline](../scenarios/replay/baseline.toml) holds its reviewed outcome, counts and observation
+digest (MODEL §1 decisions 32 and 33). Add or retire a segment by changing the current index,
+its baseline and any affected rule-to-code links together. Git keeps the earlier comparisons.
 What counts as progress toward the headline milestone is
 [MODEL §6](architecture/MODEL.md#6-how-progress-is-measured). The dashboard shows the progress.
 [BUILDING](BUILDING.md#project-dashboard) describes how CI generates it. The cases read the
@@ -783,7 +785,9 @@ The checkpoints restore each disjoint window from its own starting owners.
 
 The Python `report map` command joins the typed index and validated reviewed baseline with
 [rule-to-code metadata](../scenarios/replay/code-map.toml). It executes no replay and needs no
-ROM or cache. Each rule declares model and adapter files; navigation targets point to its
+ROM or cache. Use `replay list` to see the case descriptions at a glance and `report map` to see
+their recording, start and end cuts, observation fields and reviewed outcomes. Each rule declares
+model and adapter files; navigation targets point to its
 specification and to the replay and import code around it. Targets are existing
 repository-relative files, without line or symbol claims. The complete mapping is validated
 before filtering: missing, duplicate, unknown and dangling entries fail even when the query
@@ -802,6 +806,7 @@ Run from the repository root with the `INDEX` defined above:
 ```sh
 uv run --locked --project tools report map "$INDEX"
 uv run --locked --project tools report map "$INDEX" --case movement/W15
+uv run --locked --project tools report map "$INDEX" --rule samus-movement/TouchdownRequests
 uv run --locked --project tools report map "$INDEX" --rule samus-movement/TravelledDistances
 uv run --locked --project tools report map "$INDEX" --path crates/clean/player/src/movement/travel.rs
 uv run --locked --project tools report map "$INDEX" --mapping scenarios/replay/code-map.toml \
@@ -820,9 +825,9 @@ outcomes, counts and observation digests; they are reviewed obligations, not fre
 Borrowed providers, phases, fields and limits stay in the declaration and do not become rule
 proof. File links express declared relevance, not exhaustive impact or measured coverage.
 
-The default query shows all indexed cases, including three empty-rule boundaries with empty code
-links. A travel-file query includes the scoped witness and the integrated held Unsupported
-boundary. A boundary's rule references do not make it a passing behaviour proof.
+The default query shows every indexed case. A travel-file query includes the scoped witness and
+the integrated held Unsupported boundary. Read `reviewed_requirement.claim` and
+`reviewed_requirement.expected` to tell a behaviour pass from a held Unsupported boundary.
 Mapping queries never select or skip landing checks; the complete index remains required.
 
 Cache cuts are local to the named record row: W15 starts at cut 814 and compares cuts 815
