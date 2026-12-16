@@ -37,7 +37,7 @@ from sm_tools.shell import process, run_context
 from sm_tools.shell.engine_runner import Job, JobResult, publish
 from sm_tools.shell.git import git
 from sm_tools.shell.replay_binary import replay_build, verify_package
-lazy from sm_tools.repository.core.report import options as map_options
+lazy from sm_tools.repository.core import report
 lazy from sm_tools.repository.shell.report import map_value, read_report
 
 
@@ -222,26 +222,26 @@ def checked_preflight(
 
 @catching(ValueError, OSError)
 def native_selection(
-    selection: FrozenList[str], *, binary: str
-) -> FrozenList[str]:
+    selection: ReadableSequence[str], *, binary: str
+) -> OrderedSequence[str]:
     match selection:
         case ["--path", path]:
-            query = map_value(map_options(("map", INDEX, "--path", path)))
-            report = read_report(query, binary=binary)
+            query = map_value(report.options(("map", INDEX, "--path", path)))
+            mapped = read_report(query, binary=binary)
             return FrozenList(
                 item
-                for view in report.cases
+                for view in mapped.cases
                 for item in ("--case", view.case.id)
             )
         case _:
-            return selection
+            return FrozenList(selection)
 
 
 @final
-@record
 class WitnessRun:
-    job: Job
-    log: SimpleQueue[str]
+    def __init__(self, *, job: Job, log: SimpleQueue[str]) -> None:
+        self.job = job
+        self.log = log
 
 
 @final
@@ -274,6 +274,7 @@ class CheckedReplay:
         self,
         witness: WitnessRun,
         artifacts: ReadableMapping[BuildRequest, Path],
+        *,
         scratch: Path,
     ) -> JobResult:
         location = scratch / "witnesses"
@@ -409,7 +410,9 @@ class CheckedReplay:
             count=count,
             selection=selection,
             witness=(
-                partial(self.run_witnesses, self.witness, artifacts, scratch)
+                partial(
+                    self.run_witnesses, self.witness, artifacts, scratch=scratch
+                )
                 if self.witness is not None
                 else None
             ),
@@ -517,7 +520,7 @@ def selected(
     checkout = Path.cwd()
     if status := checked_preflight(checkout, environment):
         return status
-    selection = selection_flags(parsed)
+    selection = FrozenList(selection_flags(parsed))
     builds = (
         FrozenList[BuildRequest]()
         if environment.get("SM_REPLAY_BIN")
@@ -535,14 +538,12 @@ def selected(
     ).execute(checkout)
 
 
-def selection_flags(parsed: SelectionArguments) -> FrozenList[str]:
+def selection_flags(parsed: SelectionArguments) -> Iterator[str]:
     if parsed.rule is not None:
-        return FrozenList(("--rule", parsed.rule))
+        return iter(("--rule", parsed.rule))
     if parsed.path is not None:
-        return FrozenList(("--path", parsed.path))
-    return FrozenList(
-        item for case in parsed.case or () for item in ("--case", case)
-    )
+        return iter(("--path", parsed.path))
+    return (item for case in parsed.case or () for item in ("--case", case))
 
 
 def baseline(
