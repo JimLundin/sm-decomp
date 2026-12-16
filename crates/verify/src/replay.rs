@@ -10,6 +10,7 @@ mod blackout;
 mod block_program;
 mod borrowed;
 mod camera;
+pub mod camera_reference;
 mod cartridge;
 mod ceres;
 mod colour_effects;

@@ -2,8 +2,6 @@
 
 import argparse
 import os
-import re
-import shutil
 import subprocess
 import sys
 import tomllib
@@ -17,85 +15,17 @@ from sm_tools.ci.shell.replay_data import (
     installed,
     sha256,
 )
-from sm_tools.oracle.shell.record_case import (
+from sm_tools.oracle.shell.native_pair import prepare, require
+from sm_tools.oracle.shell.recording import (
     BASELINE,
     INDEX,
     ROOT,
+    Segment,
     build,
     capture,
     inputs,
     selected,
 )
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
-
-
-def branch_pads(source, edit):
-    samples = source.splitlines(keepends=True)
-    start, end = edit["reference_samples"]
-    first, stop = edit["edit_samples"]
-    require(
-        edit["operation"] == "oppose-dominant-horizontal", "unknown input operation"
-    )
-    require(0 <= start <= first < stop <= end < len(samples), "invalid sample interval")
-    axes = [int(word, 16) & 0x300 for word in samples[start:end]]
-    direction = 0x200 if axes.count(0x100) >= axes.count(0x200) else 0x100
-    changed = 0
-    for i in range(first, stop):
-        old = int(samples[i], 16)
-        new = (old & ~0x300) | direction
-        samples[i] = f"{new:04x}\n".encode("ascii")
-        changed += new != old
-    require(changed == edit["changed_samples"], "edit count differs")
-    return b"".join(samples)
-
-
-def prepare(recipe, folder, source, stock_lock, row):
-    candidate = recipe["candidate_row"]
-    require(
-        re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", candidate) and row != candidate,
-        "invalid candidate row",
-    )
-    lock_text = stock_lock.read_text()
-    pins = tomllib.loads(lock_text)
-    pin = next(item for item in pins["row"] if item["id"] == row)
-    require(
-        all(item["id"] != candidate for item in pins["row"]),
-        "candidate shadows a stock row",
-    )
-    require("seed_words" not in pin, "recipe requires an unedited native seed")
-    name, number = pin["start"].split(":")
-    seed = Path("seeds") / name / f"{int(number):04d}.lss"
-    for part, digest in [
-        (seed, pin["seed_record"]),
-        (seed.with_suffix(".record"), recipe["preceding_record_sha256"]),
-    ]:
-        require(sha256(source / part) == digest, "native start pin differs")
-        (folder / part).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source / part, folder / part)
-    pad = Path("pads") / f"{row}.pads"
-    require(sha256(source / pad) == pin["pads"], "source pad pin differs")
-    data = (source / pad).read_bytes()
-    require(len(data.splitlines()) == pin["frames"] + 1, "missing preview pad")
-    (folder / "pads").mkdir()
-    (folder / pad).write_bytes(data)
-    edited = folder / "pads" / f"{candidate}.pads"
-    edited.write_bytes(branch_pads(data, recipe["edit"]))
-    require(
-        sha256(edited) == recipe["candidate_pad_sha256"], "candidate pad pin differs"
-    )
-    header = lock_text.split("bundles =", 1)[0]
-    for identity, pad_pin in [(row, pin["pads"]), (candidate, sha256(edited))]:
-        header += (
-            f'\n[[row]]\nid = "{identity}"\nstart = "{pin["start"]}"\n'
-            f'seed_record = "{pin["seed_record"]}"\npads = "{pad_pin}"\nframes = {pin["frames"]}\n'
-        )
-    lock = folder / "lsnes.toml"
-    lock.write_text(header)
-    return lock
 
 
 def build_reader(tools):
@@ -143,7 +73,8 @@ def run(recipe_file, args, data):
             if args.bundle
             else inputs(stock_lock, folder=Path(temp), rom=rom)
         )
-        lock = prepare(recipe, folder, source, stock_lock, row)
+        segment = Segment(row=row, lock=stock_lock, data=data, tools=tools, folder=folder)
+        lock = prepare(segment, source, recipe, output=folder / "lsnes.toml")
     cache = folder / "cache"
     watch = ",".join(f"{pc:x}" for pc in recipe["event"]["watch"])
 

@@ -8,11 +8,12 @@ lazy from sm_tools.oracle.shell import (
     movie_inputs,
     record_caches,
     record_case,
+    record_movie,
     relock,
 )
 
 USAGE: Final = (
-    "usage: oracle {relock,record-caches,record-case,movie-inputs} [ARG ...]"
+    "usage: oracle {relock,record-caches,record-case,record-movie,movie-inputs} [ARG ...]"
 )
 
 
@@ -22,6 +23,8 @@ def dispatch(arguments: ReadableSequence[str]) -> int:
             return relock.run(args, environment=environ)
         case ["record-case", *args]:
             return record_case.run(args)
+        case ["record-movie", *args]:
+            return record_movie.run(args)
         case ["record-caches", *args]:
             return record_caches.batch(
                 args, stdin=stdin, environment=record_caches.AMBIENT

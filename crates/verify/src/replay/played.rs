@@ -114,13 +114,14 @@ pub const BORROWED: &[&str] = &[
     "the escape countdown's start: the timer set between two records, at the time the second holds, until the station's boss raises it",
 ];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "status", content = "outcome", rename_all = "kebab-case")]
 pub enum Stop {
     End,
     At(Outcome),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Report {
     pub row: String,
     pub start: u64,

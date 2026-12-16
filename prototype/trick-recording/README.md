@@ -7,7 +7,8 @@ bundle from ci-data. Both commands accept `--bundle DIR` for an unpacked copy.
 
 ```sh
 uv run --locked --project tools python prototype/trick-recording/run.py
-uv run --locked --project tools python prototype/trick-recording/camera.py
+uv run --locked --project tools oracle record-case camera/unchanged-centre-follow \
+  --camera scenarios/replay/authoring/camera-follow.toml
 ```
 
 Each command resolves a stock case in the validated catalogue, checks the ROM, original pads,
@@ -20,7 +21,7 @@ its fresh private recording directory.
 
 | To check | Reuse the prepared input |
 | --- | --- |
-| Camera in the engine | `camera.py --check "$CAMERA_RUN"` restores the recorded predecessor and runs one production step. [Camera commands](CAMERA.md) |
+| Camera in the engine | `replay check` restores the recorded predecessor and runs one production step. [Camera commands](../../docs/ORACLE.md#author-an-ordinary-camera-follow-case) |
 | The two landings in the original game | `shorten.py --pair "$PAIR"` creates a shared native checkpoint once. `repeat.py "$SHORT"` then plays 34 original frames and 8 changed frames. [Landing commands](SHORTEN.md) |
 
 ## What an agent can demonstrate
@@ -28,7 +29,7 @@ its fresh private recording directory.
 | Assignment | Evidence to return |
 | --- | --- |
 | Reproduce the first upright soft landing earlier and at a different whole-pixel X. | `run.py` records both 345-frame rows. The native decoder locates the first upright response in each watched trace, requires the cue handler and soft offer in order on the requested cut, and compares X at the two landing cut boundaries. The run writes control.toml for the approved stock case and oracle-outcome.toml for the original-game results. See [landing receipt](evidence/landing.toml). |
-| Verify a changed ordinary camera follow. | `camera.py` records both Morph Ball rows. Its scratch index appends a candidate with a pinned predecessor. Send the stock, candidate, negative, and restored TOML receipts. The experiment's frozen comparison floor and edit are in [camera.toml](camera.toml). See [camera proof](CAMERA.md). |
+| Verify a changed ordinary camera follow. | `oracle record-case --camera` records both Morph Ball rows. Its scratch index appends a candidate with a pinned predecessor. The [camera recipe](../../scenarios/replay/authoring/camera-follow.toml) declares the frozen floor, edit and criterion. See [Camera authoring](../../docs/ORACLE.md#author-an-ordinary-camera-follow-case). |
 
 The six landing edits cover samples 24–29. At the stock landing cut 57 and candidate cut 31
 the original game executes the same class of landing at different X positions.

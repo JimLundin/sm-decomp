@@ -1,0 +1,219 @@
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from subprocess import PIPE, run
+from tempfile import TemporaryDirectory
+from typing import NotRequired, TypedDict
+
+from std.collections import FrozenList, FrozenOrderedDict
+from std.schema import TomlValue
+from tomli_w import dumps
+
+from sm_tools.ci.shell.replay_data import sha256
+from sm_tools.oracle.shell.native_pair import NativePair, prepare, require
+from sm_tools.oracle.shell.recording import BASELINE, INDEX, Segment
+from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.repository_data import read
+
+
+class Floor(TypedDict, closed=True):
+    observation_sha256: str
+    counts: FrozenOrderedDict[str, int]
+
+
+class Criterion(TypedDict, closed=True):
+    first_control_difference: str
+    first_step_difference: str
+
+
+class Recipe(NativePair, closed=True):
+    case: str
+    control_row: str
+    candidate_case: str
+    description: str
+    cut: int
+    predecessor_wram_sha256: NotRequired[str]
+    criterion: Criterion
+    trial_floor: NotRequired[Floor]
+
+
+class Case(TypedDict, extra_items=TomlValue):
+    id: str
+    row: str
+    ordinary_witness: NotRequired[FrozenOrderedDict[str, TomlValue]]
+
+
+class Index(TypedDict, extra_items=TomlValue):
+    case: FrozenList[Case]
+
+
+class Baseline(TypedDict, extra_items=TomlValue):
+    case: FrozenList[FrozenOrderedDict[str, TomlValue]]
+
+
+def catalogue(
+    folder: Path, recipe: Recipe, *, predecessor: str
+) -> tuple[Path, Path | None]:
+    index = read(INDEX, schema=Index)
+    cases = index["case"]
+    (stock,) = FrozenList(case for case in cases if case["id"] == recipe["case"])
+    witness = stock.get("ordinary_witness")
+    require(
+        witness is not None and witness.get("kind") == "camera-follow",
+        "camera_follow_provider_required",
+    )
+    cut = recipe["cut"]
+    require(cut > 0, "camera_predecessor_required")
+    case_id = recipe["candidate_case"]
+    require(all(case["id"] != case_id for case in cases), "duplicate_case")
+    row = recipe["candidate_row"]
+    description = (
+        {"description": recipe["description"]} if "description" in stock else {}
+    )
+    authored = FrozenOrderedDict.of(
+        {
+            **stock,
+            "id": case_id,
+            **description,
+            "row": row,
+            "start": FrozenOrderedDict.of({"source": "cache-cut", "frame": cut - 1}),
+            "end": FrozenOrderedDict.of({"cut_inclusive": cut}),
+            "ordinary_witness": FrozenOrderedDict.of(
+                {
+                    "kind": "camera-follow",
+                    "source": FrozenOrderedDict.of(
+                        {
+                            "row": row,
+                            "cut": cut,
+                            "preceding_wram_sha256": predecessor,
+                        }
+                    ),
+                }
+            ),
+        }
+    )
+    index_path = folder / INDEX.relative_to(ROOT)
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    _ = index_path.write_text(
+        dumps(FrozenOrderedDict.of({**index, "case": FrozenList((*cases, authored))})),
+        encoding="utf-8",
+    )
+    reviewed = recipe.get("trial_floor")
+    if reviewed is None:
+        return index_path, None
+    baseline = read(BASELINE, schema=Baseline)
+    floor = FrozenOrderedDict.of(
+        {
+            "id": case_id,
+            "claim": "behaviour",
+            "expected": FrozenOrderedDict.of({"status": "pass"}),
+            **reviewed,
+        }
+    )
+    baseline_path = index_path.with_name("trial-baseline.toml")
+    _ = baseline_path.write_text(
+        dumps(
+            FrozenOrderedDict.of(
+                {
+                    **baseline,
+                    "index_sha256": sha256(index_path),
+                    "case": FrozenList((*baseline["case"], floor)),
+                }
+            )
+        ),
+        encoding="utf-8",
+    )
+    return index_path, baseline_path
+
+
+class Reference(TypedDict, extra_items=TomlValue):
+    preceding_wram_sha256: str
+    changed_from_control: NotRequired[str]
+    changed_from_predecessor: NotRequired[str]
+
+
+def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None) -> int:
+    require(recipe["control_row"] == segment.row, "control_row")
+    edit = recipe.get("edit")
+    if edit is not None:
+        require(edit["edit_samples"][1] <= recipe["cut"] - 1, "edit_overlaps_cut")
+    lock = prepare(
+        segment,
+        source,
+        recipe,
+        pads=pads,
+        output=segment.folder / segment.lock.relative_to(ROOT),
+    )
+    candidate = recipe["candidate_row"]
+
+    def capture_row(row: str) -> None:
+        with TemporaryDirectory(dir=segment.folder) as temp:
+            segment.record(lock=lock, bundle=segment.folder, temp=Path(temp), row=row)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        stock = pool.submit(capture_row, segment.row)
+        changed = pool.submit(capture_row, candidate)
+        stock.result()
+        changed.result()
+
+    control = segment.replay(
+        FrozenList((recipe["case"],)), bundle=segment.folder, receipt="control.toml"
+    )
+    if control:
+        return control
+    reference = segment.folder / "camera-reference.toml"
+    result = run(
+        (
+            segment.tools / "replay",
+            "camera-reference",
+            lock,
+            segment.cache,
+            segment.row,
+            candidate,
+            str(recipe["cut"]),
+        ),
+        stdout=PIPE,
+        check=False,
+    )
+    if result.returncode:
+        return result.returncode
+    _ = reference.write_bytes(result.stdout)
+    observed = read(reference, schema=Reference)
+    predecessor = observed["preceding_wram_sha256"]
+    pin = recipe.get("predecessor_wram_sha256")
+    criterion = recipe["criterion"]
+    trajectory_changed = "changed_from_control" in observed
+    matches_control = (
+        observed.get("changed_from_control") == criterion["first_control_difference"]
+    )
+    matches_step = (
+        observed.get("changed_from_predecessor") == criterion["first_step_difference"]
+    )
+    pinned = pin is None or predecessor == pin
+    admissible = "step_refusal" not in observed
+    satisfied = pinned and admissible and matches_control and matches_step
+    _ = reference.write_text(
+        dumps(
+            FrozenOrderedDict.of(
+                {
+                    **observed,
+                    "known_case_reproduced": True,
+                    "trajectory_diverged": trajectory_changed,
+                    "criterion_satisfied": satisfied,
+                }
+            )
+        ),
+        encoding="utf-8",
+    )
+    require(pinned, "predecessor_pin")
+    require(admissible, "camera_step_refused")
+    require(matches_control, "camera_control_difference")
+    require(matches_step, "camera_step_difference")
+    index, baseline = catalogue(segment.folder, recipe, predecessor=predecessor)
+    return segment.replay(
+        FrozenList((recipe["candidate_case"],)),
+        bundle=segment.folder,
+        receipt="candidate.toml",
+        index=index,
+        baseline=baseline,
+        cwd=segment.folder,
+    )

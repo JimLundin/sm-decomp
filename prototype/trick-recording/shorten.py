@@ -11,9 +11,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
-from run import branch_pads, check_landing, require
+from run import check_landing
 from sm_tools.ci.shell.replay_data import held_installation, installed, sha256
-from sm_tools.oracle.shell.record_case import ROOT, capture
+from sm_tools.oracle.shell.native_pair import branch_pads, require
+from sm_tools.oracle.shell.recording import ROOT, capture
 
 RECIPE = Path(__file__).with_name("magnet-stairs.toml")
 STOCK_LOCK = ROOT / "scenarios/locks/lsnes.toml"
