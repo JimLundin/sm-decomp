@@ -134,7 +134,6 @@ class AdmittedRow:
 
 class MovieRow(TypedDict, extra_items=TomlValue):
     id: Named
-    category: Named
     frames: Annotated[int, Field(gt=0)]
 
 
