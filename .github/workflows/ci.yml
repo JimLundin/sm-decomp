@@ -85,6 +85,8 @@ jobs:
         env:
           SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
         run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
+      - name: Install the dashboard dependencies
+        run: npm ci --ignore-scripts --prefix dashboard
       - name: Find the units without a recorded pass
         if: github.event_name != 'schedule' && !inputs.nightly
         id: verify
@@ -186,22 +188,29 @@ jobs:
           DESIGN_BASE: ${{ github.event.pull_request.base.sha }}
         run: uv run --locked --project tools design "$DESIGN_BASE"
       - name: Fetch the checks notes that hold each commit's figures
+        if: github.ref == 'refs/heads/main'
         run: git fetch -q --no-tags origin '+refs/notes/checks:refs/notes/checks'
       - uses: ./.github/actions/scc
+        if: github.ref == 'refs/heads/main'
       # The newest unexpired receipts artifact from main; the section says so when there is none.
       - name: Download main's latest runner receipts
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run --project tools --locked ci-steps receipts
+      - name: Build the React preview
+        if: github.ref != 'refs/heads/main'
+        run: |
+          npm ci --ignore-scripts --prefix dashboard
+          uv run --project tools --locked replay-overview
       - name: Build the project dashboard
+        if: github.ref == 'refs/heads/main'
         run: uv run --project tools --locked codebase-report "$RUNNER_TEMP/site" --receipts "$RECEIPTS"
       - uses: actions/upload-artifact@v7
         if: github.ref != 'refs/heads/main'
         with:
           name: project-dashboard
-          path: |
-            ${{ runner.temp }}/site/index.html
-            ${{ runner.temp }}/site/report.md
+          path: dashboard/dist
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'

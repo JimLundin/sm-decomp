@@ -1,0 +1,171 @@
+:root {
+  color-scheme: dark;
+  font-family: "Inter", system-ui, sans-serif;
+  background: #0b1418;
+  color: #edf3ef;
+  line-height: 1.5;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  width: min(100% - 40px, 980px);
+  margin: auto;
+  padding: 22px 0 40px;
+}
+header,
+footer,
+.label,
+.frame,
+.metrics article > p:first-of-type {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #c8d3cf;
+  font-size: 0.9rem;
+}
+.sigil {
+  color: #ff9955;
+  font-size: 2rem;
+}
+.divider,
+.caption {
+  color: #a6b9b8;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 42px 0;
+  border-block: 1px solid #35474c;
+  margin: 14px 0 0;
+}
+.label {
+  font-size: 0.79rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #ffb476;
+  margin: 0 0 8px;
+}
+h1 {
+  font-size: clamp(2rem, 5.7vw, 4.4rem);
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+  max-width: 70%;
+  margin: 0;
+}
+.orbit {
+  position: absolute;
+  right: -7%;
+  bottom: -138%;
+  width: 52%;
+  aspect-ratio: 1;
+  z-index: -1;
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(174deg, transparent 0 6px, #10202455 7px 8px),
+    radial-gradient(circle at 28% 12%, #f7aa65, #985737 24%, #382b2a 48%, #0b1418 68%);
+  border: 1px solid #c5885f;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 25px 0;
+  gap: 16px;
+}
+article,
+.stop {
+  padding: 21px 25px;
+  border: 1px solid #35474c;
+  background: #111f24;
+}
+h2 {
+  font-size: 1.2rem;
+  line-height: 1.25;
+  margin: 0;
+}
+strong {
+  display: block;
+  font-size: clamp(2rem, 4.5vw, 3.4rem);
+  color: #8ce8ca;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+progress {
+  width: 100%;
+  height: 7px;
+  appearance: none;
+  border: 0;
+  background: #304344;
+  color: #83debd;
+}
+progress::-webkit-progress-bar {
+  background: #304344;
+}
+progress::-webkit-progress-value {
+  background: #83debd;
+}
+progress::-moz-progress-bar {
+  background: #83debd;
+}
+p {
+  margin: 8px 0 0;
+}
+.caption {
+  font-size: 0.9rem;
+}
+.stop {
+  border-left: 3px solid #eea363;
+}
+.frame {
+  color: #f8bb86;
+  font-size: 0.9rem;
+}
+footer {
+  margin-top: 17px;
+  font-size: 0.85rem;
+}
+a {
+  color: #9ce2d3;
+  text-underline-offset: 0.25em;
+}
+@media (max-width: 600px) {
+  main {
+    width: calc(100% - 32px);
+    padding-top: 6px;
+  }
+  .hero {
+    padding: 19px 0;
+  }
+  .orbit {
+    bottom: -77%;
+    right: -18%;
+  }
+  .metrics {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    margin: 12px 0;
+  }
+  article,
+  .stop {
+    padding: 12px 15px;
+  }
+}
+details {
+  margin-top: 10px;
+  font-size: 0.91rem;
+}
+summary {
+  cursor: pointer;
+  color: #9ce2d3;
+}
+details a {
+  display: inline-block;
+  margin: 6px 12px 0 0;
+}

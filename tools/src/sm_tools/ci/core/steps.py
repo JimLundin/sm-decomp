@@ -7,7 +7,7 @@ from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 lazy from std.collections import OrderedSequence, ReadableSequence
 
-USAGE: Final = """usage: ci-steps verify | part .|tools | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | receipts | current
+USAGE: Final = """usage: ci-steps verify | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | receipts | current
        ci-steps prune-caches FAMILY KEY
 
 verify: query Librarian for the configured checks and write the missing count to GITHUB_OUTPUT.
@@ -86,7 +86,7 @@ class Artifact:
     branch: str | None
 
 
-LANGUAGES: Final = FrozenOrderedSet(("python", "rust"))
+LANGUAGES: Final = FrozenOrderedSet(("python", "rust", "typescript"))
 
 
 @final

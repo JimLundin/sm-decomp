@@ -271,10 +271,18 @@ Rebuild the salted scanner data with
 ## Project dashboard
 
 CI publishes the dashboard to [GitHub Pages](https://jimlundin.github.io/sm-decomp/) on pushes
-to `main`. Pull requests provide the same HTML as the `project-dashboard` workflow artifact,
-with report.md beside it: the replay progress, admitted items and runner receipts sections
-as Markdown. To build a local copy, run this command and open target/site/index.html in a
-browser.
+to `main`. Pull requests provide the React overview in the `project-dashboard` artifact.
+Build the preview from the repository root with the pinned Node version on PATH:
+
+```sh
+npm ci --ignore-scripts --prefix dashboard
+uv run --locked --project tools ci-steps part dashboard
+uv run --locked --project tools replay-overview
+```
+
+Serve the contents of `dashboard/dist` at `/sm-decomp/` over HTTP. The build includes
+the JavaScript, stylesheet and measured replay snapshot. To build the dashboard currently
+published on main, run this command and open target/site/index.html in a browser.
 
 ```sh
 uv run --locked --project tools codebase-report target/site

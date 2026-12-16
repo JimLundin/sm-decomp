@@ -8,6 +8,10 @@ test-files = ["SM_ROM", "SM_LOCK"]
 test-trees = ["SM_CACHE", "SM_AUDIO_NATIVE", "SM_CONNECTED_SOURCE", "SM_SEARCH_PACKET", "SM_TOUCH_PACKET"]
 
 [[part]]
+language = "typescript"
+path = "dashboard"
+
+[[part]]
 language = "python"
 path = "tools"
 checks = [
