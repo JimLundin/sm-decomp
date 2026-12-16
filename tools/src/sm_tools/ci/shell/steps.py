@@ -203,13 +203,11 @@ def run_checks(
     *,
     cwd: Path | None,
 ) -> int:
-    checkout = cwd or Path.cwd()
-    if installed_ui := streamed(
-        "npm",
-        "ci",
-        "--ignore-scripts",
-        cwd=checkout / "dashboard",
-        env=environment,
+    dashboard = (cwd or Path.cwd()) / "dashboard"
+    if dashboard.is_dir() and (
+        installed_ui := streamed(
+            "npm", "ci", "--ignore-scripts", cwd=dashboard, env=environment
+        )
     ):
         return installed_ui
     status = stream_checks(
