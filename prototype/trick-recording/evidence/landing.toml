@@ -1,23 +1,66 @@
 case = "movement/soft-touchdown-57"
+predicate = "first_upright_soft_touchdown_earlier_v1"
+required_watch = [0x91f010, 0x91f046, 0x91f08f, 0x91f09d]
+required_sequence = [0x91f010, 0x91f046, 0x91f08f]
 frames_per_recording = 345
 changed_samples = 6
 independent_capture_pairs = 2
 control_cut = 57
 candidate_cut = 31
+known_case_reproduced = true
+trajectory_diverged = true
+candidate_earlier = true
 landing_x_differs = true
+criterion_satisfied = true
 
 [[recording]]
 row = "chain-any-0003-DFD7"
+start = "any-boundary:3"
+seed_record_sha256 = "90b25979a68dae59584027e2f704ace73ffde9074b4fc0c2968b26a782968046"
+pads_sha256 = "ad91a7921f59b738bc7a18226490893d4e5497aa6b4888b7b9a1216101517276"
 "lean.bin" = "0ebc26d6d6315b30323097876502bad7e76a0141110e256c3860a29621566b93"
 "lean.txt" = "320a0ebdb74c5032bdfc1e61318bea46e343a8a07330779a5985fec296dbe82d"
 "hits.txt" = "d9256732748f62cb968a07177de79212b6423b439c3f9582aa5931fbccfd661c"
 
 [[recording]]
 row = "trial-magnet-stairs-early-landing"
+start = "any-boundary:3"
+seed_record_sha256 = "90b25979a68dae59584027e2f704ace73ffde9074b4fc0c2968b26a782968046"
+pads_sha256 = "f11be82e230feeee44183fa7afc4c2d514a2bdf32b2fe16d5ea2990c2bf5aaf7"
 "lean.bin" = "c6863b84e5feb90041ca6ce2b3d4ee33b1eeec9e84f31cba1131ee686c869543"
 "lean.txt" = "f9d21fae74db11d750d3e0a218fadcf85117ad4112a6249a7cd49cb935fdc48a"
 "hits.txt" = "74b51ef3da04d8bdf47e4eea41020e8e6da1f5a3aba86ce5b064fb0de0fab0d7"
 
-[negative_controls]
-stock_substituted_for_candidate = "expected landing at 31, observed at 57"
-missing_watch = "refused"
+[negative_controls.stock_substituted_for_candidate]
+first_failure = "unexpected_cut"
+failure_side = "candidate"
+expected_cut = 31
+observed_cut = 57
+known_case_reproduced = true
+trajectory_diverged = false
+criterion_satisfied = false
+
+[negative_controls.missing_watch]
+first_failure = "missing_watch"
+failure_side = "candidate"
+known_case_reproduced = true
+criterion_satisfied = false
+
+[negative_controls.watched_entry_absent]
+first_failure = "upright_entry_absent"
+failure_side = "candidate"
+known_case_reproduced = true
+criterion_satisfied = false
+
+[negative_controls.entry_only_recipe]
+first_failure = "predicate_definition"
+known_case_reproduced = false
+criterion_satisfied = false
+
+[negative_controls.reversed]
+first_failure = "candidate_not_earlier"
+control_cut = 31
+candidate_cut = 57
+known_case_reproduced = false
+trajectory_diverged = true
+criterion_satisfied = false
