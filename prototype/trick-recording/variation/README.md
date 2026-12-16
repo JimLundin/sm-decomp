@@ -34,10 +34,8 @@ row order, inputs, observations, or verdicts.
   The stock recording is captured once per sweep and shared among workers.
   The short inputs directory can omit prepared caches. An engine verdict on
   occurrence, cut, and landing position needs a native fixture bound to each
-  variant's recorded origin. The full-row landing proof at cuts 30 through 31 has a
-  different row and cut numbering from the short recording at local cuts 6 through 7.
-  The sweep does not bind a short variant to the full-row fixture. Its original
-  observations carry an unsupported engine verdict. [Prototype receipt](result.toml)
+  variant's recorded origin. With no native evidence supplied the engine
+  verdict is unsupported. [Original-game receipt](result.toml)
 - Camera follow restores the pinned Morph Ball recording checkpoint before
   applying the horizontal edit at sample 816. The oracle captures through
   the observation window using that exact stream. At each declared cut, the
@@ -53,6 +51,29 @@ A sweep exits 0 for all matches, 1 for a named difference, 2 for unsupported
 or insufficient evidence, and 3 for input or execution errors. For camera,
 the receipt retains each cut's verdict and the first named difference, when
 present. Unsupported cuts are visible even when another cut has a difference.
+
+## Compare qualified stairs variants in production
+
+First generate the full-pair native fixtures with
+[normalize_cut31.py](../README.md#replay-cut-31-in-production). Set
+`LANDING_OUT` to its output directory. The stock case uses the native fixtures
+from the installed replay data.
+
+```sh
+uv run --locked --project tools python "$V/sweep.py" run "$V/stairs.toml" "$SHORT" \
+  --landing-evidence "$LANDING_OUT" --jobs 3
+```
+
+The optional binding verifies the original full pair against its inputs and cache
+pins. It checks the effective pad stream including preview and maps the short
+checkpoint, frames, and watch traces to the original cuts. It then generates a
+fresh production receipt for each qualified variant. Hold 0 uses the catalogue
+case at cut 57, and hold 6 uses the scoped candidate at cut 31. Other holds
+retain unsupported engine verdicts. The original landing frame is reported
+separately from the production verdict and counts.
+
+When supplying `--tools`, the directory needs the `oracle` and `replay` binaries,
+`examples/landing_pair`, and `examples/compare_rebased` built from this checkout.
 
 ## Reduce and replay a camera counterexample
 
