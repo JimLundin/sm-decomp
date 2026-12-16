@@ -7,23 +7,22 @@ import sys
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from tempfile import TemporaryDirectory, mkdtemp
+from tempfile import TemporaryDirectory
 
 from sm_tools.ci.shell.replay_data import (
     cipher_env,
     held_installation,
     installed,
-    sha256,
 )
+from sm_tools.oracle.core.record_caches import Recording, corpus_command
 from sm_tools.oracle.shell.native_pair import prepare, require
 from sm_tools.oracle.shell.recording import (
-    BASELINE,
-    INDEX,
     ROOT,
     Segment,
     build,
     capture,
     inputs,
+    private_run,
     selected,
 )
 
@@ -55,6 +54,21 @@ def check_landing(reader, recipe, lock, cache, destination):
         subprocess.run([reader, recipe, lock, cache], stdout=receipt, check=True)
 
 
+def capture_pair(tools, rom, bundle, cache, recipe):
+    source = Recording(lock=str(bundle / "lsnes.toml"), bundle=str(bundle), rom=str(rom))
+    watches = ",".join(f"{pc:x}" for pc in recipe["event"]["watch"])
+
+    def record(row):
+        command = corpus_command(
+            [str(tools / "oracle")], recording=source, cache=str(cache), row=row, watches=watches
+        )
+        with TemporaryDirectory(dir=cache.parent) as temp:
+            capture(command, temp=Path(temp), row=row)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(record, [recipe["control_row"], recipe["candidate_row"]]))
+
+
 def run(recipe_file, args, data):
     recipe = tomllib.loads(recipe_file.read_text())
     rom = data / "sm.smc"
@@ -63,9 +77,7 @@ def run(recipe_file, args, data):
     row, stock_lock = selected(tools, [recipe["case"]])
     require(row == recipe["control_row"], "source case row differs")
     reader = build_reader(tools)
-    dest = ROOT / "target/recordings"
-    dest.mkdir(parents=True, exist_ok=True)
-    folder = Path(mkdtemp(prefix="landing-pair-", dir=dest))
+    folder = private_run("landing-pair")
     print(f"Run directory: {folder}", flush=True)
     with TemporaryDirectory(dir=folder) as temp:
         source = (
@@ -75,50 +87,11 @@ def run(recipe_file, args, data):
         )
         segment = Segment(row=row, lock=stock_lock, data=data, tools=tools, folder=folder)
         lock = prepare(segment, source, recipe, output=folder / "lsnes.toml")
-    cache = folder / "cache"
-    watch = ",".join(f"{pc:x}" for pc in recipe["event"]["watch"])
-
-    def record(identity):
-        command = [
-            str(tools / "oracle"),
-            "corpus",
-            str(rom),
-            str(lock),
-            str(folder),
-            "--only",
-            identity,
-            "--cache",
-            str(cache),
-            "--watch-pcs",
-            watch,
-        ]
-        with TemporaryDirectory(dir=folder) as temp:
-            capture(command, temp=Path(temp), row=identity)
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        list(pool.map(record, [row, recipe["candidate_row"]]))
-    subprocess.run(
-        [
-            tools / "replay",
-            "check",
-            INDEX,
-            "--baseline",
-            BASELINE,
-            "--case",
-            recipe["case"],
-            "--rom",
-            rom,
-            "--cache",
-            cache,
-            "--native",
-            data / "native",
-            "--bundle",
-            folder,
-            "--write",
-            folder / "control.toml",
-        ],
-        check=True,
-        cwd=ROOT,
+    cache = segment.cache
+    capture_pair(tools, rom, folder, cache, recipe)
+    require(
+        segment.replay([recipe["case"]], bundle=folder, receipt="control.toml") == 0,
+        "stock landing replay differs",
     )
     check_landing(reader, recipe_file, lock, cache, folder / "oracle-outcome.toml")
     print((folder / "oracle-outcome.toml").read_text(), end="")

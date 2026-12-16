@@ -7,14 +7,13 @@ import shutil
 import subprocess
 import sys
 import tomllib
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
-from run import check_landing
+from run import capture_pair, check_landing
 from sm_tools.ci.shell.replay_data import held_installation, installed, sha256
 from sm_tools.oracle.shell.native_pair import branch_pads, require
-from sm_tools.oracle.shell.recording import ROOT, capture
+from sm_tools.oracle.shell.recording import ROOT, capture, lock_header
 
 RECIPE = Path(__file__).with_name("magnet-stairs.toml")
 STOCK_LOCK = ROOT / "scenarios/locks/lsnes.toml"
@@ -132,7 +131,7 @@ def checkpoint(folder, state, pads, tools, rom, control, start):
 
 
 def write_inputs(folder, recipe, pads, native, start):
-    header = STOCK_LOCK.read_text().split("bundles =", 1)[0]
+    header = lock_header(STOCK_LOCK)
     event = recipe["event"]
     predicate = event["predicate"]
     text = (
@@ -160,33 +159,6 @@ def write_inputs(folder, recipe, pads, native, start):
         text += f"{role}_cut = {last - start}\n"
     (folder / "lsnes.toml").write_text(header)
     (folder / "recipe.toml").write_text(text)
-
-
-def capture_pair(tools, rom, bundle, cache, recipe):
-    watch = ",".join(f"{pc:x}" for pc in recipe["event"]["watch"])
-
-    def record(identity):
-        with TemporaryDirectory(dir=cache.parent) as temp:
-            capture(
-                [
-                    str(tools / "oracle"),
-                    "corpus",
-                    str(rom),
-                    str(bundle / "lsnes.toml"),
-                    str(bundle),
-                    "--only",
-                    identity,
-                    "--cache",
-                    str(cache),
-                    "--watch-pcs",
-                    watch,
-                ],
-                temp=Path(temp),
-                row=identity,
-            )
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        list(pool.map(record, [recipe["control_row"], recipe["candidate_row"]]))
 
 
 def run(pair, tools, rom, start):
