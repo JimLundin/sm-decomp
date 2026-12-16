@@ -1,6 +1,6 @@
 from hashlib import sha256
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict
+from typing import NotRequired, TypedDict
 
 from std.collections import FrozenList
 from std.schema import TomlValue
@@ -11,7 +11,7 @@ from sm_tools.shell.repository_data import read, seed_start
 
 
 class Edit(TypedDict, closed=True):
-    operation: Literal["oppose-dominant-horizontal"]
+    operation: str
     reference_samples: tuple[int, int]
     edit_samples: tuple[int, int]
     changed_samples: int
@@ -29,6 +29,10 @@ class Lock(TypedDict, extra_items=TomlValue):
 
 
 def branch_pads(source: bytes, edit: Edit) -> bytes:
+    operation = edit.get("operation")
+    if operation != "oppose-dominant-horizontal":
+        message = "pad_edit_operation"
+        raise ValueError(message)
     samples = FrozenList(source.splitlines(keepends=True))
     start, end = edit.get("reference_samples")
     first, stop = edit.get("edit_samples")
