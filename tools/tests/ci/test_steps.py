@@ -283,8 +283,8 @@ if [ "$6" = played ]; then exit 17; fi
     )
     expected = (
         *(" ".join((*TOOLS, name, "origin/main")) for name in GUARDS),
-        *(" ".join((*TOOLS, "run", *arguments)) for arguments in REPLAY),
         *((" ".join((*TOOLS, "run", "played")),) if nightly else ()),
+        *(" ".join((*TOOLS, "run", *arguments)) for arguments in REPLAY),
     )
     variables = required_environment(tmp_path, install)
     instruction = (
