@@ -605,9 +605,10 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
         let sources = match crate::corpus::Sources::read(&bundle, row) {
             Ok(sources) => sources,
             Err(error) => {
-                if let crate::corpus::RowError::Pin(pin) = &error {
-                    pin_failure = Some(*pin);
-                }
+                pin_failure = match &error {
+                    crate::corpus::RowError::Pin(pin) => Some(*pin),
+                    _ => pin_failure,
+                };
                 failed += 1;
                 println!("{id}: {error}");
                 continue;
