@@ -21,18 +21,15 @@ applyTheme(storedTheme());
 </script>
 <style>
 :root {
-  /* Each colour is light-dark(light, dark). The test holds every text, focus and mark pair to its
-     contrast floor in both. Run types differ by shape as well: seeded spans are hatched and a stop
-     is a bar, so they read apart without relying on colour. The frontier and timeline sections
-     (#1257, #1294) draw with --played, --seeded and --stop. */
   color-scheme: light dark;
-  --paper: light-dark(#f5f5ef, #0f1714); --panel: light-dark(#fffefa, #17221d);
-  --ink: light-dark(#172d26, #e3efe7); --muted: light-dark(#52655c, #a3b8aa);
-  --rule: light-dark(#d3dcd3, #34473c); --accent: light-dark(#09664d, #8ad9ae);
-  --wash: light-dark(#e2efe4, #243a2e); --bar: light-dark(#3f8a67, #6fbf8f);
-  --focus: light-dark(#a8571a, #f2a65e);
-  --played: light-dark(#2f7353, #6fbf8f); --seeded: light-dark(#6d8f7c, #8fa89a);
-  --stop: light-dark(#a04a1f, #ef8f5a);
+  --paper: light-dark(#e5e8f1, #0b0b18); --panel: light-dark(#f8f8fc, #171729);
+  --ink: light-dark(#202038, #f3f1ff); --muted: light-dark(#4d506a, #b8bad0);
+  --rule: light-dark(#a5a8be, #444661); --accent: light-dark(#89305a, #ff92bd);
+  --wash: light-dark(#dce0ec, #282a42); --bar: light-dark(#147467, #56d8ba);
+  --focus: light-dark(#884400, #ffbf5d); --played: light-dark(#007163, #70e6bb);
+  --seeded: light-dark(#535598, #aaa7fa); --stop: light-dark(#97491a, #ffb663);
+  --display: "Barlow Condensed", "Arial Narrow", "DejaVu Sans Condensed", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "DejaVu Sans Mono", monospace;
   font: 100%/1.55 "Inter", system-ui, sans-serif; color: var(--ink); background: var(--paper);
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -44,18 +41,18 @@ a { text-underline-offset: .18em; }
 a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
   outline: 3px solid var(--focus); outline-offset: 2px;
 }
-header { padding: 1.1rem 0; border-bottom: 1px solid var(--rule); }
+header { padding: .95rem 0; border-bottom: 2px solid var(--rule); }
 header, .crumbs, .totals, .figures { display: flex; flex-wrap: wrap; align-items: center; }
 header { justify-content: space-between; gap: .4rem 1rem; }
 .theme { display: inline-flex; gap: .25rem; align-items: center; font-size: .85rem; color: var(--muted); }
-.theme button { min-height: 2.75rem; padding: 0 .65rem; border: 1px solid var(--rule); border-radius: .35rem;
+.theme button { min-height: 2.75rem; padding: 0 .65rem; border: 1px solid var(--rule); border-radius: 2px;
   background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 .theme button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
 header a, .crumbs button { display: inline-flex; align-items: center; min-height: 2.75rem; }
-.project { font: 650 1rem ui-monospace, monospace; color: var(--ink); text-decoration: none; }
+.project { gap: .7rem; text-transform: uppercase; letter-spacing: .09em; font: 800 1.15rem var(--display); color: var(--ink); text-decoration: none; }
 h1, h2, h3, p { margin: 0; }
-h1 { font: 500 clamp(2.1rem, 5vw, 4.1rem)/1.1 "Baskervville", Georgia, serif; letter-spacing: -.045em; }
-h2 { font: 500 clamp(1.55rem, 2.5vw, 2.1rem)/1.2 "Baskervville", Georgia, serif; letter-spacing: -.025em; }
+h1 { font: 850 clamp(1.9rem, 4.8vw, 3.8rem)/1.05 var(--display); letter-spacing: -.035em; text-transform: uppercase; }
+h2 { font: 750 clamp(1.25rem, 2.5vw, 1.7rem)/1.2 var(--display); }
 h3 { font-size: 1.1rem; }
 .totals { align-items: start; margin: 1.2rem 0 0; gap: .85rem clamp(1.3rem, 4vw, 3.4rem); }
 dt, .hint, .portion, .count { color: var(--muted); }
@@ -64,7 +61,7 @@ dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .totals dd { font-size: 1.25rem; }
 .totals a { font: .95rem ui-monospace, monospace; }
 .panels { display: grid; grid-template-columns: minmax(0, .96fr) minmax(0, 1.12fr); gap: 1.1rem; }
-section { min-width: 0; border: 1px solid var(--rule); border-radius: .7rem; background: var(--panel);
+section { min-width: 0; border: 1px solid var(--rule); border-radius: 2px; background: var(--panel);
   padding: clamp(.85rem, 2vw, 1.5rem); scroll-margin-top: 1rem; }
 .hint { font-size: .88rem; margin: .45rem 0 .85rem; }
 .list { max-height: 32rem; overflow: auto; padding: 0 .3rem .3rem; scrollbar-width: thin; }
@@ -128,25 +125,35 @@ p > .plot:only-child { width: min(100%, 36rem); height: 1rem; }
 }
 [hidden] { display: none !important; }
 .views { display: flex; flex-wrap: wrap; gap: .2rem; border-bottom: 1px solid var(--rule); padding: .5rem 0; }
-.views a { padding: .45rem .85rem; border-radius: .35rem; text-decoration: none; font-size: .91rem; }
-.views a[aria-current="page"] { background: var(--ink); color: var(--panel); font-weight: 650; }
+.views a { padding: .45rem .85rem; border-radius: 2px; text-decoration: none; font-size: .91rem; }
+.views a[aria-current="page"] { background: var(--ink); color: var(--panel); box-shadow: inset 0 -3px var(--accent); font-weight: 700; }
 .view { padding-top: clamp(1.2rem, 3.3vw, 2.6rem); overflow-wrap: anywhere; }
 .view > h1 { margin: 0 0 1.2rem; }
 .view > section + section, .secondary, .view > .panels { margin-top: 1rem; }
 .overview { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; }
 .overview section { padding: clamp(1rem, 3vw, 2rem); }
-.overview h2, label { font: 650 .88rem/1.4 "Inter", system-ui, sans-serif; letter-spacing: .01em; }
-.movie-card { color: #e9f5ec; background: #15362e; border-color: #15362e; }
-.movie-card h2 { color: #bcdbcb; }
-#movie-percent { display: block; margin: .45rem 0 .15rem; font: 500 clamp(3.5rem, 8vw, 6.2rem)/1 Georgia, serif; letter-spacing: -.06em; }
-.movie-track, .stretch-track, .mini-track { overflow: hidden; border-radius: .25rem; }
-.movie-track { height: 1.2rem; margin: 1.65rem 0 .45rem; background: repeating-linear-gradient(110deg,#345448 0 2px,#24483b 2px 7px); }
-.movie-track i { display: block; height: 100%; background: #a6edbc; }
+.overview h2, label { font: 700 .82rem/1.4 var(--mono); letter-spacing: .065em; text-transform: uppercase; }
+.movie-card { position: relative; isolation: isolate; color: #f5efff; background-color: #14132a;
+  background-image: linear-gradient(90deg, #171429 15%, transparent 88%),
+    linear-gradient(#31304b 1px, transparent 1px), linear-gradient(90deg, #31304b 1px, transparent 1px);
+  background-size: auto, 18px 18px, 18px 18px; border-color: #63516e; }
+.movie-card h2 { color: #ff9dc6; }
+#movie-percent { display: block; margin: .45rem 0; color: #ffcd78;
+  font: 800 clamp(3rem, 7.4vw, 5.7rem)/1.05 var(--mono); letter-spacing: -.085em; font-variant-numeric: tabular-nums; }
+.visor { position: absolute; right: clamp(1rem, 3vw, 2rem); top: 1.25rem; width: clamp(70px, 10vw, 118px);
+  height: auto; image-rendering: pixelated; z-index: -1; filter: drop-shadow(4px 4px #0b0b17); }
+.movie-card h2, #movie-percent { max-width: calc(100% - clamp(78px, 11vw, 134px)); }
+.movie-track, .stretch-track, .mini-track { overflow: hidden; border-radius: 1px; }
+.movie-track { height: 1.25rem; margin: 1.5rem 0 .5rem; position: relative;
+  background: #34304b; border: 2px solid #aca0be; }
+.movie-track i { display: block; height: 100%; background: linear-gradient(#ffd4eb 0 25%, #ff82bd 25% 78%, #bc467e 78%); }
+.movie-track::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), #19162c calc(5% - 2px) 5%); }
 .axis, .measure-label, .stretch-header, .pager, footer, .run-head { display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; }
 .axis, .measure-label, .run-meta, footer { font-size: .82rem; }
 .axis, .run-meta, footer { color: var(--muted); }
-.movie-card .axis { color: #bcdbcb; }
-.milestone-name, .detail-number { margin: .4rem 0 .65rem; font: 500 clamp(1.5rem, 3vw, 2.3rem)/1.15 Georgia, serif; letter-spacing: -.025em; }
+.movie-card .axis { color: #d0c5dc; }
+.milestone-name, .detail-number { margin: .4rem 0 .65rem; font: 750 clamp(1.4rem, 2.8vw, 2rem)/1.15 var(--display); letter-spacing: -.025em; }
 .milestone-card a, .secondary a { display: inline-block; margin-top: .75rem; }
 .measure { margin: .8rem 0; }
 .measure-label { align-items: center; flex-wrap: wrap; gap: .25rem; }
@@ -154,7 +161,7 @@ p > .plot:only-child { width: min(100%, 36rem); height: 1rem; }
 .mini-track i { display: block; background: var(--played); height: 100%; }
 .lede { margin: -.45rem 0 1.2rem; color: var(--muted); max-width: 64ch; }
 .view label { display: block; margin-bottom: .4rem; }
-select, input { max-width: 100%; padding: .65rem; border: 1px solid var(--rule); border-radius: .35rem; background: var(--panel); color: var(--ink); font: inherit; }
+select, input { max-width: 100%; padding: .65rem; border: 1px solid var(--rule); border-radius: 2px; background: var(--panel); color: var(--ink); font: inherit; }
 input { width: min(100%, 32rem); }
 select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); }
 .stretch-track { display: flex; gap: 2px; height: 1.4rem; margin: 1.15rem 0 .3rem; background: var(--panel); }
@@ -171,14 +178,37 @@ select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); }
 .run-row, #input-list li { padding: .8rem 0; border-top: 1px solid var(--rule); }
 .run-row .mini-track { max-width: 32rem; }
 .filters, .pager { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
-.filters button, .pager button { padding: .5rem .8rem; font: inherit; background: var(--panel); border: 1px solid var(--rule); border-radius: .35rem; cursor: pointer; }
+.filters button, .pager button { padding: .5rem .8rem; font: inherit; background: var(--panel); border: 1px solid var(--rule); border-radius: 2px; cursor: pointer; }
 .filters button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
 .pager { justify-content: flex-start; align-items: center; }
 .pager button:disabled { color: var(--muted); cursor: default; }
 #input-list { padding: 0; margin: 0; list-style: none; }
 #input-list small { display: flex; flex-wrap: wrap; gap: .7rem; color: var(--muted); }
-.receipt-detail { background: var(--panel); padding: 1rem; border: 1px solid var(--rule); border-radius: .7rem; margin: 1rem 0; }
+.receipt-detail { background: var(--panel); padding: 1rem; border: 1px solid var(--rule); border-radius: 2px; margin: 1rem 0; }
 footer { border-top: 1px solid var(--rule); margin: 1.5rem 0 0; padding: .9rem 0; }
+header, .views, footer { font-family: var(--mono); }
+.project-mark { display: inline-block; width: 1.5rem; height: 1.25rem; background: var(--stop);
+  clip-path: polygon(0 0, 100% 0, 100% 24%, 60% 35%, 48% 100%, 33% 92%, 37% 43%, 0 30%); }
+.project-suffix { color: var(--muted); font: 500 .8rem var(--mono); letter-spacing: 0; }
+.views a { font-size: .84rem; }
+.views a:hover, .filters button:hover, .pager button:enabled:hover { outline: 1px solid var(--muted); outline-offset: -1px; }
+section, .receipt-detail { box-shadow: inset 0 2px var(--wash), 2px 2px 0 var(--rule); }
+.overview section { border-top: 3px solid var(--seeded); }
+.overview .movie-card { border-top-color: #f58ab9; box-shadow: inset 0 2px #352941, 2px 2px 0 var(--rule); }
+.overview .stop-card { border-top-color: var(--stop); }
+.overview .milestone-card { border-top-color: var(--played); }
+.overview .milestone-card h2 { color: var(--played); }
+.stop-card h2 { color: var(--stop); }
+.measure-label strong, .axis, .run-meta, #stop-frame, #borrowed-count { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.stretch-track { border: 1px solid var(--rule); padding: 2px; background: var(--paper); }
+.stretch-track button[aria-pressed="true"] { box-shadow: inset 0 -3px var(--ink); }
+@media (max-width: 30rem) {
+  header { display: flex; }
+  .theme { gap: .15rem; }
+  .theme button { padding: 0 .45rem; }
+  .views a { font-size: .78rem; }
+  .visor { top: 1rem; }
+}
 @media (max-width: 48rem) {
   .overview { grid-template-columns: 1fr; }
   .views a { padding: .4rem .55rem; }
@@ -188,7 +218,7 @@ footer { border-top: 1px solid var(--rule); margin: 1.5rem 0 0; padding: .9rem 0
 </head>
 <body>
 <header>
-  <a class="project" href="https://github.com/JimLundin/sm-decomp">sm-decomp</a>
+  <a class="project" href="https://github.com/JimLundin/sm-decomp"><span class="project-mark" aria-hidden="true"></span>Super Metroid <span class="project-suffix">/ decomp</span></a>
   <div class="theme" role="group" aria-label="Colour theme"><span>Theme</span><button type="button" data-theme-choice="system">System</button><button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button></div>
 </header>
 <nav class="views" aria-label="Dashboard views">
@@ -200,6 +230,7 @@ footer { border-top: 1px solid var(--rule); margin: 1.5rem 0 0; padding: .9rem 0
     <h1 tabindex="-1">Replay progress</h1>
     <div class="overview">
       <section class="movie-card">
+        <img class="visor" alt="" src="data:image/png;base64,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">
         <h2 id="movie-title"></h2>
         <strong id="movie-percent"></strong>
         <p id="movie-count"></p>
@@ -213,7 +244,7 @@ footer { border-top: 1px solid var(--rule); margin: 1.5rem 0 0; padding: .9rem 0
       </section>
     </div>
     <div class="overview secondary">
-      <section><h2>Where the replay stops</h2><p class="detail-number" id="stop-frame"></p><p id="stop-description"></p><p class="hint" id="stop-reason"></p></section>
+      <section class="stop-card"><h2>Where the replay stops</h2><p class="detail-number" id="stop-frame"></p><p id="stop-description"></p><p class="hint" id="stop-reason"></p></section>
       <section><h2>What the replay borrows</h2><p class="detail-number" id="borrowed-count"></p>
         <p>These inputs come from the recording while the replay runs.</p><a href="#inputs">Inspect recorded inputs →</a></section>
     </div>
