@@ -156,7 +156,7 @@ def catalogue(folder, recipe, preceding):
 def check_command(replay, folder, data, cache, case):
     index = folder / INDEX.relative_to(ROOT)
     return [
-        replay,
+        *replay,
         "check",
         index,
         "--baseline",
@@ -245,7 +245,9 @@ def run(recipe, args, data):
         with (folder / f"{name}.log").open("wb") as log:
             result = subprocess.run(
                 [
-                    *check_command(tools / "replay", folder, data, cache_dir, case_id),
+                    *check_command(
+                        [tools / "replay"], folder, data, cache_dir, case_id
+                    ),
                     "--write",
                     receipt,
                 ],
@@ -317,7 +319,24 @@ def main():
         if args.check is not None:
             folder = args.check.resolve()
             override = os.environ.get("SM_REPLAY_BIN")
-            replay = Path(override).resolve() if override else build() / "replay"
+            if override:
+                replay = [Path(override).resolve()]
+            else:
+                replay = [
+                    os.environ.get("CARGO") or "cargo",
+                    "run",
+                    "--quiet",
+                    "--locked",
+                    "--manifest-path",
+                    ROOT / "Cargo.toml",
+                    "--profile",
+                    "verify",
+                    "--package",
+                    "verify",
+                    "--bin",
+                    "replay",
+                    "--",
+                ]
             command = check_command(
                 replay, folder, data, folder / "cache", recipe["candidate_case"]
             )

@@ -450,6 +450,6 @@ the validated replay catalogue, downloads the lock's encrypted input bundle with
 first use, checks its digest and opens it in a temporary private directory. Use `--bundle DIR`
 to supply an already unpacked input bundle. The native oracle checks pad and seed pins.
 Cases in one invocation share one recorded row. Each invocation creates a fresh private run
-under `target/recordings` with the captured row and comparison receipt. Required watch sites
+under target/recordings with the captured row and comparison receipt. Required watch sites
 come from the installed reference's watch header. Cases needing additional capture rows or
 new native fixtures need separate authoring work.

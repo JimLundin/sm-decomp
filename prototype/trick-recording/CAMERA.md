@@ -11,7 +11,7 @@ The script uses the release input bundle from the stock lock. For an offline run
 pass `--bundle DIRECTORY` with an already unpacked copy. The script verifies
 the ROM, source pads, seed and seed record, edited pads, and candidate predecessor
 against their pins. Raw inputs, caches and logs stay in the mode-0700 run
-directory under `target/recordings/`.
+directory under target/recordings.
 
 The branch changes 44 horizontal samples in `[816, 860)`, before the compared
 1232–1233 window. It records stock and candidate afresh with the same native
@@ -35,7 +35,7 @@ by the authoring command for every subsequent check:
 uv run --locked --project tools python prototype/trick-recording/camera.py --check "$CAMERA_RUN"
 ```
 
-This rebuilds the checkout's native tools as needed, restores Camera from cut 1232
+This rebuilds the checkout's replay binary as needed, restores Camera from cut 1232
 and compares its step at cut 1233 with the saved reference. It needs the installed
 ROM and the prepared case and cache. It does not start lsnes. Set `SM_REPLAY_BIN`
 to run an already built replay executable, including a selectable fault build. Add
