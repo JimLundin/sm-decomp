@@ -10,9 +10,8 @@ from typing import TypedDict, final
 from zipfile import BadZipFile
 
 from std.collections import FrozenOrderedDict, ReadableSequence
-from std.result import Err, catching
+from std.result import Err, catching, raised
 from std.schema import TomlValue
-from tomli_w import dumps
 
 from sm_tools.ci.shell.replay_data import (
     cipher_env,
@@ -31,6 +30,7 @@ from sm_tools.oracle.shell.recording import (
     build,
     lock_header,
     private_run,
+    write_toml,
 )
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import read
@@ -135,14 +135,15 @@ def record(options: Arguments, *, data: Path | None) -> int:
         row=row,
         lock=lock,
         data=data,
-        tools=build(replay=through is not None),
+        tools=build(targets="oracle" if through is None else "oracle-and-replay"),
         folder=folder,
     )
     with TemporaryDirectory(dir=folder) as temp:
         segment.record(lock=lock, bundle=folder, temp=Path(temp), row=row)
     receipt = folder / "reference.toml"
-    _ = receipt.write_text(
-        dumps(
+    raised(
+        write_toml(
+            receipt,
             FrozenOrderedDict.of(
                 {
                     "row": row,
@@ -152,9 +153,8 @@ def record(options: Arguments, *, data: Path | None) -> int:
                     "movie_pads_sha256": full_pad_digest,
                     "movie_sha256": file_sha256(options.movie),
                 }
-            )
-        ),
-        encoding="utf-8",
+            ),
+        )
     )
     _ = stdout.write(f"Reference: {receipt}\n")
     return (

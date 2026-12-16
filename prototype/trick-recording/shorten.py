@@ -10,9 +10,9 @@ import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
-from run import capture_pair, check_landing
+from run import capture_pair, check_landing, require
 from sm_tools.ci.shell.replay_data import held_installation, installed, sha256
-from sm_tools.oracle.shell.native_pair import branch_pads, require
+from sm_tools.oracle.shell.native_pair import branch_pads
 from sm_tools.oracle.shell.recording import ROOT, capture, lock_header
 
 RECIPE = Path(__file__).with_name("magnet-stairs.toml")
