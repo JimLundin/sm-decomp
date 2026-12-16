@@ -1,17 +1,23 @@
+import subprocess
+import tarfile
 from argparse import ArgumentParser
 from os import environ
 from pathlib import Path
 from shlex import join
 from shutil import which
 from subprocess import PIPE, STDOUT, CalledProcessError, Popen
-from subprocess import run as execute
 from sys import stderr, stdout
-from tarfile import open as open_tar
 from tempfile import TemporaryDirectory, mkdtemp
 from typing import IO, Final, TypedDict, final
 
-from std.collections import FrozenList, ReadableSequence
-from std.record import record as fields
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
+from std.record import record
+from std.result import Err, catching
 from std.schema import TomlValue
 
 from sm_tools.ci.core.replay_data import decrypting
@@ -54,7 +60,7 @@ def pinned_archive(lock: Path, store: Path) -> Path:
     if not archive.exists():
         with TemporaryDirectory(dir=store) as directory:
             fresh = Path(directory) / name
-            _ = execute(
+            _ = subprocess.run(
                 FrozenList((
                     "gh",
                     "release",
@@ -83,10 +89,10 @@ def inputs(lock: Path, *, folder: Path, rom: Path) -> Path:
     cache = Path(environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     archive = pinned_archive(lock, cache / "sm-decomp/recordings")
     plain = folder / "inputs.tar.gz"
-    _ = execute(
+    _ = subprocess.run(
         decrypting(str(archive), str(plain)), env=cipher_env(rom), check=True
     )
-    with open_tar(plain, "r:gz") as tar:
+    with tarfile.open(plain, "r:gz") as tar:
         tar.extractall(folder, filter="data")
     return folder / BUNDLE
 
@@ -101,7 +107,7 @@ def build() -> Path:
         message = "Cargo is required to build the recording tools"
         raise ValueError(message)
     target = Path(environ.get("CARGO_TARGET_DIR") or ROOT / "target").resolve()
-    _ = execute(
+    _ = subprocess.run(
         (
             cargo,
             "build",
@@ -129,12 +135,14 @@ def selected(tools: Path, cases: ReadableSequence[str]) -> tuple[str, Path]:
     catalog = query_catalog(
         str(tools / "replay"), index=str(INDEX), baseline=str(BASELINE)
     )
-    known = {str(case.id): case.declaration["row"] for case in catalog.cases}
+    known = FrozenOrderedDict(
+        (str(case.id), case.declaration["row"]) for case in catalog.cases
+    )
     for identity in cases:
         if identity not in known:
             message = f"Unknown replay case: {identity}"
             raise ValueError(message)
-    rows = {known[identity] for identity in cases}
+    rows = FrozenOrderedSet(known[identity] for identity in cases)
     if len(rows) != 1:
         message = "Select cases sharing a single recording row"
         raise ValueError(message)
@@ -168,24 +176,28 @@ def capture(command: ReadableSequence[str], *, temp: Path, row: str) -> None:
         stderr=STDOUT,
         text=True,
         errors="replace",
-        env={**environ, "SM_LSNES": lsnes, "TMPDIR": str(temp)},
+        env=FrozenOrderedDict((
+            *environ.items(),
+            ("SM_LSNES", lsnes),
+            ("TMPDIR", str(temp)),
+        )),
     ) as recorder:
-        reason = "capture failed"
         lines: IO[str] | None = recorder.stdout
-        for line in lines or ():
-            for refusal in (
-                "pad pin differs",
-                "seed pin differs",
-                "edit pin differs",
-            ):
-                if refusal in line:
-                    reason = refusal
+        refusals = ("pad pin differs", "seed pin differs", "edit pin differs")
+        faults = FrozenList(
+            refusal
+            for line in lines or ()
+            for refusal in refusals
+            if refusal in line
+        )
         if recorder.wait():
+            reason = next(iter(faults), "capture failed")
             message = f"{row}: {reason}"
             raise ValueError(message)
 
 
-@fields
+@final
+@record
 class Segment:
     row: str
     lock: Path
@@ -210,9 +222,9 @@ class Segment:
         _ = stdout.write(f"Recording {self.row} in {self.folder}\n")
         _ = stdout.flush()
         capture(command, temp=temp, row=self.row)
-        flags = tuple(arg for case in cases for arg in ("--case", case))
+        flags = FrozenList(arg for case in cases for arg in ("--case", case))
         receipt = self.folder / "receipt.toml"
-        result = execute(
+        result = subprocess.run(
             (
                 self.tools / "replay",
                 "check",
@@ -239,7 +251,7 @@ class Segment:
         return result.returncode
 
 
-def record(
+def record_selected(
     cases: ReadableSequence[str], *, data: Path | None, bundle: Path | None
 ) -> int:
     if data is None:
@@ -283,13 +295,15 @@ def run(args: ReadableSequence[str]) -> int:
         help="use a previously unpacked recording input bundle",
     )
     options = parser.parse_args(args, namespace=Arguments())
-    try:
-        with held_installation(installed()) as data:
-            return record(
-                FrozenList(dict.fromkeys(options.cases)),
-                data=data,
-                bundle=options.bundle,
-            )
-    except (OSError, ValueError, CalledProcessError) as error:
-        _ = stderr.write(f"record-case: {error}\n")
+    with held_installation(installed()) as data:
+        result = catching(OSError, ValueError, CalledProcessError)(
+            record_selected
+        )(
+            FrozenList(FrozenOrderedSet(options.cases)),
+            data=data,
+            bundle=options.bundle,
+        )
+    if isinstance(result, Err):
+        _ = stderr.write(f"record-case: {result.error}\n")
         return 1
+    return result.value
