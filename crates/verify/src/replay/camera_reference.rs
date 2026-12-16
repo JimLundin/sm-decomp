@@ -1,11 +1,11 @@
 use super::{
-    append_digest, camera, compare::Observation, failure_text, readers::record, result::Outcome,
+    Sources, append_digest, camera, compare::Observation, failure_text, readers::record,
+    result::Outcome, row_cache,
 };
 use crate::cache::Cache;
-use crate::lock::{Lock, RowId, Sha256};
+use crate::lock::Sha256;
 use serde::Serialize;
 use std::collections::BTreeMap;
-use std::path::Path;
 
 #[derive(Serialize)]
 pub struct Reference {
@@ -47,13 +47,6 @@ fn changes(prior: &[Observation], current: &[Observation]) -> BTreeMap<String, S
         .collect()
 }
 
-fn open(lock: &Lock, root: &Path, id: &str) -> Result<Cache, String> {
-    let row = lock
-        .row(&RowId(id.to_owned()))
-        .ok_or_else(|| "unknown camera row".to_owned())?;
-    Cache::open(root, row).map_err(|_| "camera cache does not match lock".to_owned())
-}
-
 fn expected(wram: &[u8]) -> Result<Vec<Observation>, String> {
     camera::expected(wram).map_err(|error| failure_text(&error))
 }
@@ -88,15 +81,13 @@ fn reference(
 }
 
 pub fn compare(
-    lock_path: &Path,
-    root: &Path,
+    sources: &Sources,
     control: &str,
     candidate: &str,
     cut: u64,
 ) -> Result<Reference, String> {
-    let lock = Lock::read(lock_path).map_err(|_| "invalid camera lock".to_owned())?;
-    let mut control = open(&lock, root, control)?;
-    let mut candidate = open(&lock, root, candidate)?;
+    let mut control = row_cache(sources, control, cut).map_err(|error| failure_text(&error))?;
+    let mut candidate = row_cache(sources, candidate, cut).map_err(|error| failure_text(&error))?;
     let stock = record(&mut control, cut).map_err(|error| failure_text(&error))?;
     reference(
         &mut candidate,
@@ -106,18 +97,12 @@ pub fn compare(
     )
 }
 
-pub fn window(
-    lock_path: &Path,
-    root: &Path,
-    candidate: &str,
-    first: u64,
-    last: u64,
-) -> Result<Window, String> {
+pub fn window(sources: &Sources, candidate: &str, first: u64, last: u64) -> Result<Window, String> {
     if first == 0 || first > last {
         return Err("invalid camera window".to_owned());
     }
-    let lock = Lock::read(lock_path).map_err(|_| "invalid camera lock".to_owned())?;
-    let mut candidate = open(&lock, root, candidate)?;
+    let mut candidate =
+        row_cache(sources, candidate, last).map_err(|error| failure_text(&error))?;
     let mut digest = Vec::new();
     let cuts = (first..=last)
         .map(|cut| reference(&mut candidate, cut, None, &mut digest))
