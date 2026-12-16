@@ -215,7 +215,7 @@ def run(pair, tools, rom, start):
         cwd=ROOT,
         check=True,
     )
-    (folder / "equivalence.toml").write_text(
+    equivalence = (
         f"first_original_cut = {start}\n"
         f"checkpoint_steps = {start + 1}\n"
         f"predecessor_original_cut = {start - 1}\n"
@@ -223,6 +223,12 @@ def run(pair, tools, rom, start):
         f"control_frames = {recipe['event']['control_cut'] + 1 - start}\n"
         f"candidate_frames = {recipe['event']['candidate_cut'] + 1 - start}\n"
     )
+    for role, identity in (("control", control), ("candidate", candidate)):
+        equivalence += f"\n[{role}]\n"
+        for name in ("lean.bin", "lean.txt", "hits.txt"):
+            digest = sha256(folder / "cache" / identity / name)
+            equivalence += f'"{name}" = "{digest}"\n'
+    (folder / "equivalence.toml").write_text(equivalence)
 
 
 def main():

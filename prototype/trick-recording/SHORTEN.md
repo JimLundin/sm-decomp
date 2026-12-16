@@ -19,8 +19,8 @@ preview immediately after each last cut. Both streams load the same checkpoint.
 
 | Row | Original cuts, inclusive | Local cuts, inclusive | Steps | Preview sample |
 | --- | --- | --- | ---: | ---: |
-| Stock | 24–57 | 0–33 | 34 | 58 |
-| Candidate | 24–31 | 0–7 | 8 | 32 |
+| Stock | 24 through 57 | 0 through 33 | 34 | 58 |
+| Candidate | 24 through 31 | 0 through 7 | 8 | 32 |
 
 The verifier compares the original rows at every common prefix cut, checks the raw checkpoint
 predecessor against original cut 23, and compares every decoded short record and ordered watched
@@ -31,7 +31,8 @@ checked in the original prefix.
 
 `lsnes.toml` pins the new checkpoint and pads. `recipe.toml` gives the landing checker local cut
 numbers. `equivalence.toml` records the conversion to original cut numbers and pins the native
-predecessor. The command writes the equivalence receipt after the comparison succeeds.
+predecessor and each row's cache and watch files. The command writes the equivalence receipt
+after the comparison succeeds.
 
 Reusing the checkpoint takes 42 emulator steps for the two captures. Building and proving it
 once takes 25 additional steps plus a comparison with the existing full recordings. Capturing
