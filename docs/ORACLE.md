@@ -288,6 +288,9 @@ recorded again with watches has the same records byte for byte, and
 
 **Making the record cache.** `oracle corpus ROM LOCK BUNDLE --cache CACHE --only ROW` plays
 the row's frame pads from its native seed and writes `lean.txt` last.
+When one row fails an input pin, the exit status identifies the mismatch. Status 65 means
+the controller stream, 66 the native save, and 67 its work-RAM edits. For multiple failed
+rows, the command prints each refusal and returns its general failure status.
 `uv run --locked --project tools oracle record-caches ROWS BUNDLE ROM CACHE [JOBS]` runs the
 capture for a list of rows with eight lsnes processes by default. It builds `cache-check` and
 skips a row when `cache-check` accepts the existing cache for the lsnes the oracle would

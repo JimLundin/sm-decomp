@@ -37,13 +37,18 @@ fn a_row_reads_the_pinned_native_seed_and_pads_without_movies() {
     std::fs::write(&pad_path, b"0000\n0002\n").unwrap();
     assert!(matches!(
         Sources::read(&bundle, row),
-        Err(RowError::Source(_))
+        Err(RowError::Pin(InputPin::Pads))
     ));
     std::fs::write(&pad_path, pads).unwrap();
     std::fs::remove_file(&words_path).unwrap();
     assert!(matches!(
         Sources::read(&bundle, row),
-        Err(RowError::Source(_))
+        Err(RowError::Pin(InputPin::SeedWords))
+    ));
+    std::fs::write(seed_dir.join("0003.lss"), b"another state").unwrap();
+    assert!(matches!(
+        Sources::read(&bundle, row),
+        Err(RowError::Pin(InputPin::Seed))
     ));
     std::fs::remove_dir_all(bundle).unwrap();
 }
