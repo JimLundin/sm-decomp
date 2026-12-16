@@ -1,0 +1,7 @@
+case = "camera/unchanged-centre-follow"
+operation = "oppose-dominant-horizontal"
+edit_sample = 816
+first_cut = 1233
+last_cut = 1233
+durations = [0, 1, 43, 44]
+budget = 4
