@@ -11,8 +11,6 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
-from tomli_w import dumps
-
 from run import (
     BASELINE,
     INDEX,
@@ -27,6 +25,7 @@ from run import (
     require,
     selected,
 )
+from tomli_w import dumps
 
 # The nine camera fields projected by verify/src/replay/camera.rs.
 CAMERA_WORDS = (0x0911, 0x090F, 0x0915, 0x0913, 0x0B10, 0x0B12, 0x0B14, 0x0B16, 0x0DA8)
@@ -303,7 +302,15 @@ def main():
     mode.add_argument(
         "--bundle", type=Path, help="already unpacked pinned recording inputs"
     )
+    parser.add_argument(
+        "--write",
+        type=Path,
+        metavar="RECEIPT",
+        help="save the result of --check, including a failing result",
+    )
     args = parser.parse_args()
+    if args.write is not None and args.check is None:
+        parser.error("--write requires --check")
     recipe = tomllib.loads(Path(__file__).with_name("camera.toml").read_text())
     with held_installation(installed()) as data:
         require(data is not None, "replay data installation missing")
@@ -314,6 +321,8 @@ def main():
             command = check_command(
                 replay, folder, data, folder / "cache", recipe["candidate_case"]
             )
+            if args.write is not None:
+                command.extend(["--write", args.write.resolve()])
             return subprocess.run(command, cwd=folder, check=False).returncode
         run(recipe, args, data)
         return 0

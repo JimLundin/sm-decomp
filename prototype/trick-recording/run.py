@@ -98,13 +98,7 @@ def prepare(recipe, folder, source, stock_lock, row):
     return lock
 
 
-def run(recipe_file, args, data):
-    recipe = tomllib.loads(recipe_file.read_text())
-    rom = data / "sm.smc"
-    cipher_env(rom)
-    tools = build()
-    row, stock_lock = selected(tools, [recipe["case"]])
-    require(row == recipe["control_row"], "source case row differs")
+def build_reader(tools):
     target = tools.parent
     subprocess.run(
         [
@@ -123,6 +117,22 @@ def run(recipe_file, args, data):
         cwd=ROOT,
         check=True,
     )
+    return tools / "examples/landing_pair"
+
+
+def check_landing(reader, recipe, lock, cache, destination):
+    with destination.open("xb") as receipt:
+        subprocess.run([reader, recipe, lock, cache], stdout=receipt, check=True)
+
+
+def run(recipe_file, args, data):
+    recipe = tomllib.loads(recipe_file.read_text())
+    rom = data / "sm.smc"
+    cipher_env(rom)
+    tools = build()
+    row, stock_lock = selected(tools, [recipe["case"]])
+    require(row == recipe["control_row"], "source case row differs")
+    reader = build_reader(tools)
     dest = ROOT / "target/recordings"
     dest.mkdir(parents=True, exist_ok=True)
     folder = Path(mkdtemp(prefix="landing-pair-", dir=dest))
@@ -179,9 +189,7 @@ def run(recipe_file, args, data):
         check=True,
         cwd=ROOT,
     )
-    reader = tools / "examples/landing_pair"
-    with (folder / "oracle-outcome.toml").open("w") as receipt:
-        subprocess.run([reader, recipe_file, lock, cache], stdout=receipt, check=True)
+    check_landing(reader, recipe_file, lock, cache, folder / "oracle-outcome.toml")
     print((folder / "oracle-outcome.toml").read_text(), end="")
 
 

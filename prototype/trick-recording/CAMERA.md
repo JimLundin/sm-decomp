@@ -38,4 +38,5 @@ uv run --locked --project tools python prototype/trick-recording/camera.py --che
 This rebuilds the checkout's native tools as needed, restores Camera from cut 1232
 and compares its step at cut 1233 with the saved reference. It needs the installed
 ROM and the prepared case and cache. It does not start lsnes. Set `SM_REPLAY_BIN`
-to run an already built replay executable, including a selectable fault build.
+to run an already built replay executable, including a selectable fault build. Add
+`--write RECEIPT.toml` to retain the native result even when it reports a difference.
