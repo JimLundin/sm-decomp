@@ -2,12 +2,9 @@ from typing import Final
 lazy from pathlib import Path
 
 from std.collections import FrozenList
-lazy from std.collections import OrderedSequence
 
 from sm_tools.repository.core.progress import (
-    by_tag,
     measure,
-    owned,
     stretch_gap,
     unowned,
 )
@@ -24,7 +21,7 @@ from sm_tools.shell.repository_data import (
     stretch_of,
 )
 lazy from sm_tools.repository.core.data import Admitted, Milestone
-lazy from sm_tools.repository.core.progress import Owned, Progress, Tagged
+lazy from sm_tools.repository.core.progress import Progress
 lazy from sm_tools.shell.repository_data import MovieRow, RoomSeedRow
 
 MOVIE_PROGRESS: Final = "scenarios/replay/movie-progress.toml"
@@ -104,11 +101,3 @@ def read_admitted(root: Path) -> FrozenList[Admitted]:
             message = f"{path}: {entry.item}: {why}"
             raise RepositoryDataError(message=message)
     return admitted
-
-
-def read_owned(root: Path) -> OrderedSequence[Owned]:
-    return owned(read_admitted(root))
-
-
-def read_by_tag(root: Path) -> OrderedSequence[Tagged]:
-    return by_tag(read_admitted(root))

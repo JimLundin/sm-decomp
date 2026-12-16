@@ -10,7 +10,7 @@ record cache described in [ORACLE §6](ORACLE.md#6-commands).
 
 The dashboard also reports consecutive frames held from power-on as a share of the full movie.
 The numerator is the longest reviewed power-on run in the played runs file. Seeded runs contribute
-to stretch coverage and the movie timeline. The denominator comes from the milestone's movie ID
+to stretch coverage. The denominator comes from the milestone's movie ID
 in [the movie manifest](../movies/manifest.toml). Generate the dashboard with
 `uv run --locked --project tools codebase-report target/site`.
 

@@ -1,11 +1,10 @@
 from functools import reduce
 from itertools import pairwise
 from typing import final
-lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList
 from std.record import record
-lazy from std.collections import OrderedSequence, ReadableSequence
+lazy from std.collections import ReadableSequence
 
 lazy from .data import (
     Admitted,
@@ -223,22 +222,6 @@ def stretch_gap(
     return None
 
 
-@final
-@record
-class Owned:
-    issue: int
-    borrowed: FrozenList[str]
-    seed_held: FrozenList[str]
-    masked: FrozenList[str] = FrozenList()
-
-
-@final
-@record
-class Tagged:
-    tag: str
-    masked: FrozenList[str]
-
-
 def unowned(entry: Admitted) -> str | None:
     if entry.kind == "masked":
         return (
@@ -249,52 +232,3 @@ def unowned(entry: Admitted) -> str | None:
     if entry.tags:
         return "only a masked item may name a domain tag"
     return None if entry.issues else "an item names no issues"
-
-
-def _items(
-    admitted: ReadableSequence[Admitted], *, issue: int, kind: str
-) -> Iterator[str]:
-    return (
-        entry.item
-        for entry in admitted
-        if entry.kind == kind and issue in entry.issues
-    )
-
-
-def owned(admitted: ReadableSequence[Admitted]) -> OrderedSequence[Owned]:
-    issues = sorted(
-        FrozenOrderedSet(issue for entry in admitted for issue in entry.issues)
-    )
-    return FrozenList(
-        Owned(
-            issue=issue,
-            borrowed=FrozenList(_items(admitted, issue=issue, kind="borrowed")),
-            seed_held=FrozenList(
-                _items(admitted, issue=issue, kind="seed-held")
-            ),
-            masked=FrozenList(_items(admitted, issue=issue, kind="masked")),
-        )
-        for issue in issues
-    )
-
-
-def by_tag(admitted: ReadableSequence[Admitted]) -> OrderedSequence[Tagged]:
-    tags = sorted(
-        FrozenOrderedSet(
-            tag
-            for entry in admitted
-            if entry.kind == "masked"
-            for tag in entry.tags
-        )
-    )
-    return FrozenList(
-        Tagged(
-            tag=tag,
-            masked=FrozenList(
-                entry.item
-                for entry in admitted
-                if entry.kind == "masked" and tag in entry.tags
-            ),
-        )
-        for tag in tags
-    )

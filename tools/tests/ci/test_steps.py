@@ -3,7 +3,6 @@ from os import environ, pathsep
 from pathlib import Path
 from sys import executable
 from typing import Final
-lazy from collections.abc import Callable
 
 import pytest
 from checks.runtime.process import ProcessResult, run
@@ -16,12 +15,11 @@ from sm_tools.ci.core.steps import (
     REPLAY,
     TOOLS,
     checks_command,
-    latest_receipts,
     missing_checks,
     stale_caches,
 )
 from sm_tools.ci.shell.replay_data import FILE_DIGESTS, file_digests, sha256
-from sm_tools.ci.shell.steps import artifacts, caches, unit_of
+from sm_tools.ci.shell.steps import caches, unit_of
 from sm_tools.shell.process import timed
 from sm_tools.shell.tool_pins import standalone_version
 
@@ -346,42 +344,6 @@ def test_no_caches_are_stale_without_the_saved_key() -> None:
     assert not stale_caches(caches(listing), "cargo-checks-missing")
 
 
-def artifact(
-    number: int, branch: str | None, *, expired: bool = False
-) -> FrozenOrderedDict[str, object]:
-    return FrozenOrderedDict.of({
-        "id": number,
-        "expired": expired,
-        "name": "runner-receipts",
-        "workflow_run": FrozenOrderedDict.of({"head_branch": branch, "id": 42}),
-    })
-
-
-def test_latest_receipts_is_mains_first_unexpired_artifact() -> None:
-    listing = dumps(
-        FrozenOrderedDict.of({
-            "total_count": 3,
-            "artifacts": FrozenList((
-                artifact(5, "feature"),
-                artifact(4, "main", expired=True),
-                artifact(3, "main"),
-                artifact(2, "main"),
-            )),
-        }),
-        default=dict,
-    ).encode()
-    assert latest_receipts(artifacts(listing)) == 3
-    assert latest_receipts(artifacts(b'{"artifacts": []}')) is None
-
-
-@pytest.mark.parametrize("decode", FrozenList((artifacts, caches)))
-def test_malformed_github_listing_exits_cleanly(
-    decode: Callable[[bytes], object],
-) -> None:
-    with pytest.raises(SystemExit):
-        _ = decode(b"null")
-
-
 def write_nextest_pin(folder: Path, version: str) -> None:
     _ = (folder / "checks.toml").write_text(
         f'[tools.NEXTEST]\nversion = "{version}"\ninstall = "cargo install cargo-nextest"\n',
@@ -395,13 +357,6 @@ def test_tool_pin_lookup_ignores_other_pins(tmp_path: Path) -> None:
     assert standalone_version(tmp_path, "SCC") is None
     _ = (tmp_path / "checks.toml").write_bytes(b"\xff")
     assert standalone_version(tmp_path, "NEXTEST") is None
-
-
-def test_gh_artifact_refuses_an_invalid_branch() -> None:
-    with pytest.raises(SystemExit):
-        _ = artifacts(
-            b'{"artifacts":[{"id":3,"workflow_run":{"head_branch":17}}]}'
-        )
 
 
 def test_gh_cache_refuses_an_invalid_id() -> None:

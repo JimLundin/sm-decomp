@@ -20,23 +20,6 @@ start = { frame = 0 }
 """
 
 
-def test_receipt_rejects_an_unknown_field_in_a_job(tmp_path: Path) -> None:
-    path = tmp_path / "played.toml"
-    _ = path.write_text(
-        """revision = "0123456789abcdef0123456789abcdef01234567"
-selection = "played"
-passed = true
-inputs = {}
-[[job]]
-name = "played"
-outcome = "passed"
-receipt = "misspelled"
-"""
-    )
-    with pytest.raises(repository_data.RepositoryDataError):
-        _ = repository_data.read_receipt(path)
-
-
 @pytest.mark.parametrize(
     ("field", "replacement"),
     FrozenList((

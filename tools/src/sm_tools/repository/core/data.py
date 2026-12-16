@@ -2,7 +2,6 @@ from typing import Literal, NewType, final
 
 from std.collections import FrozenList
 from std.record import record
-lazy from std.collections import FrozenOrderedDict
 
 type Status = Literal[
     "pass", "difference", "unsupported", "data-failure", "checkpoint-failure"
@@ -113,22 +112,3 @@ class Admitted:
     item: str
     issues: FrozenList[int] = FrozenList()
     tags: FrozenList[str] = FrozenList()
-
-
-@final
-@record
-class ReceiptResult:
-    name: str
-    outcome: Literal["passed", "failed", "incomplete"]
-    receipts: FrozenList[str] = FrozenList()
-
-
-@final
-@record
-class RunnerReceipt:
-    revision: str
-    selection: str
-    passed: bool
-    inputs: FrozenOrderedDict[str, str]
-    build: FrozenList[ReceiptResult] = FrozenList()
-    job: FrozenList[ReceiptResult] = FrozenList()
