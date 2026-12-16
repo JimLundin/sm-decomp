@@ -98,13 +98,18 @@ DOCUMENT_HEADING: Final = "# Replay progress and runner receipts\n\n"
 
 def label_columns(table: SyntaxTreeNode) -> None:
     header, *rows = (node for node in table.walk() if node.type == "tr")
+    captions = FrozenOrderedDict(
+        enumerate(
+            node.content for node in header.walk() if node.type == "inline"
+        )
+    )
     for row in rows:
-        for label, cell in zip(header.children, row.children, strict=True):
-            if cell.nester_tokens is not None:
-                (caption,) = label.children
-                cell.nester_tokens.opening.attrSet(
-                    "data-label", caption.content
-                )
+        for column, cell in enumerate(row.children):
+            if cell.nester_tokens is None:
+                continue
+            cell.nester_tokens.opening.attrSet(
+                "data-label", captions.get(column, "")
+            )
 
 
 def rendered(markdown: str) -> str:
