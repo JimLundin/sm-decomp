@@ -1,5 +1,6 @@
 [[case]]
 id = "movement/soft-touchdown-31"
+description = "Alternate Magnet Stairs soft touchdown with Down held at the predecessor."
 kind = "scoped"
 row = "trial-magnet-stairs-early-landing"
 rules = [
