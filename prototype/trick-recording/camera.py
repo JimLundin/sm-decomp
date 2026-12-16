@@ -108,32 +108,36 @@ def replace_observations(directory, captured, stock):
     (directory / "lean.txt").write_text("\n".join(lines) + "\n")
 
 
+def camera_witness(original, identity, row, cut, preceding):
+    require(cut > 0, "camera replay needs a preceding cut")
+    witness = original["ordinary_witness"]
+    return {
+        **original,
+        "id": identity,
+        "row": row,
+        "start": {**original["start"], "frame": cut - 1},
+        "end": {**original["end"], "cut_inclusive": cut},
+        "ordinary_witness": {
+            **witness,
+            "source": {
+                **witness["source"],
+                "row": row,
+                "cut": cut,
+                "preceding_wram_sha256": toml_hash(preceding),
+            },
+        },
+    }
+
+
 def catalogue(folder, recipe, preceding):
     case = recipe["case"]
     candidate = recipe["candidate_case"]
     cut = recipe["cut"]
-    require(cut > 0, "camera replay needs a preceding cut")
     index_data = tomllib.loads(INDEX.read_text())
     original = next(item for item in index_data["case"] if item["id"] == case)
     require(original["row"] == recipe["control_row"], "camera source row differs")
-    witness = original["ordinary_witness"]
     index_data["case"].append(
-        {
-            **original,
-            "id": candidate,
-            "row": recipe["candidate_row"],
-            "start": {**original["start"], "frame": cut - 1},
-            "end": {**original["end"], "cut_inclusive": cut},
-            "ordinary_witness": {
-                **witness,
-                "source": {
-                    **witness["source"],
-                    "row": recipe["candidate_row"],
-                    "cut": cut,
-                    "preceding_wram_sha256": toml_hash(preceding),
-                },
-            },
-        }
+        camera_witness(original, candidate, recipe["candidate_row"], cut, preceding)
     )
     index = folder / INDEX.relative_to(ROOT)
     index.parent.mkdir(parents=True)
