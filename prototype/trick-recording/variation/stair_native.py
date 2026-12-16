@@ -1,14 +1,16 @@
 """Bind a short landing capture to a production case on the qualified full pair."""
 
 import subprocess
-import tomllib
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
+from typing import Self, TypedDict
 
+import msgspec
 from msgspec.toml import decode
 from shorten import RECIPE, require, verified_inputs
 from sm_tools.ci.shell.replay_data import sha256 as file_hash
+from sm_tools.oracle.shell.native_pair import NativePair
 from sm_tools.oracle.shell.recording import BASELINE, INDEX
 from sm_tools.shell.checkout import ROOT
 from stair_case import (
@@ -29,8 +31,54 @@ SEED = Path("seeds/short-landing/0000.lss")
 TARGETS = {0: (CONTROL, STOCK, 57), 6: (EDITED, CANDIDATE, 31)}
 
 
-def read(path: Path) -> dict:
-    return tomllib.loads(path.read_text())
+class GeneratedIndex(msgspec.Struct, frozen=True):
+    lock: str
+
+
+class Event(TypedDict):
+    watch: list[int]
+
+
+class FullPair(NativePair):
+    control_row: str
+    event: Event
+
+
+class FullRecordingPins(msgspec.Struct, frozen=True):
+    recording: list[dict[str, str]]
+
+
+class LandingFloor(msgspec.Struct, frozen=True):
+    observation_sha256: str
+    counts: dict[str, int]
+
+
+class BaselineCase(LandingFloor):
+    id: str
+
+
+class BaselineFile(msgspec.Struct, frozen=True):
+    case: list[BaselineCase]
+
+
+class Outcome(msgspec.Struct, frozen=True):
+    status: str
+    cut: int | None = None
+    field: str | None = None
+    dependency: str | None = None
+    source: str | None = None
+
+
+class NativeCase(LandingFloor):
+    id: str
+    row: str
+    start_cut: int
+    end_cut: int
+    outcome: Outcome
+
+
+class NativeReceipt(msgspec.Struct, frozen=True):
+    cases: list[NativeCase]
 
 
 def build_comparator(tools: Path) -> None:
@@ -61,18 +109,19 @@ class Evidence:
     watch: str
 
     @classmethod
-    def from_generated(cls, directory: Path) -> "Evidence":
-        source = read(directory / "index.toml")
-        lock = Path(source["lock"])
+    def from_generated(cls, directory: Path) -> Self:
+        source = decode((directory / "index.toml").read_bytes(), type=GeneratedIndex)
+        lock = Path(source.lock)
         require(
             lock.is_absolute() and lock.name == "lsnes.toml",
             "expected full-pair lock path",
         )
         pair = lock.parent
-        recipe = read(RECIPE)
+        recipe = decode(RECIPE.read_bytes(), type=FullPair)
         _, pads = verified_inputs(pair, recipe)
-        landing = read(TRIAL / "evidence/landing.toml")
-        for row in landing["recording"]:
+        ledger = TRIAL / "evidence/landing.toml"
+        landing = decode(ledger.read_bytes(), type=FullRecordingPins)
+        for row in landing.recording:
             for name in ("lean.bin", "lean.txt", "hits.txt"):
                 require(
                     file_hash(pair / "cache" / row["row"] / name) == row[name],
@@ -152,9 +201,11 @@ class Evidence:
         index = folder / "production-index.toml"
         lock = dumps({"lock": str(self.pair / "lsnes.toml")}).strip()
         index.write_text(
-            INDEX.read_text().replace('lock = "scenarios/locks/lsnes.toml"', lock, 1)
+            INDEX.read_text(encoding="utf-8").replace(
+                'lock = "scenarios/locks/lsnes.toml"', lock, 1
+            )
             + "\n"
-            + (TRIAL / "cut31-case.toml").read_text()
+            + (TRIAL / "cut31-case.toml").read_text(encoding="utf-8")
         )
         receipt = folder / "production.toml"
         fixtures = self.fixtures if case == CANDIDATE else data / "native"
@@ -186,60 +237,69 @@ class Evidence:
                 "status": "insufficient-evidence",
                 "reason": "native landing receipt missing",
             }
-        [observed] = read(receipt)["cases"]
+        [observed] = decode(receipt.read_bytes(), type=NativeReceipt).cases
         require(
-            observed["id"] == case
-            and observed["row"] == row
-            and observed["start_cut"] == cut - 1
-            and observed["end_cut"] == cut,
+            observed.id == case
+            and observed.row == row
+            and observed.start_cut == cut - 1
+            and observed.end_cut == cut,
             "native landing receipt origin differs",
         )
-        outcome = observed["outcome"]
-        status = outcome["status"]
         require(
-            (process.returncode == 0) == (status == "pass"),
+            (process.returncode == 0) == (observed.outcome.status == "pass"),
             "native landing exit differs from receipt",
         )
-        result = {
-            **result,
-            "production": {
-                "case": case,
-                "row": row,
-                "cut": cut,
-                "observation_sha256": observed["observation_sha256"],
-                "counts": observed["counts"],
-            },
-        }
-        if status == "pass":
-            expected = (
-                read(TRIAL / "evidence/cut31.toml")
-                if case == CANDIDATE
-                else next(
-                    item for item in read(BASELINE)["case"] if item["id"] == STOCK
-                )
-            )
+        return landing_verdict(result, observed)
+
+
+def known_floor(case: str) -> LandingFloor:
+    if case == CANDIDATE:
+        return decode((TRIAL / "evidence/cut31.toml").read_bytes(), type=LandingFloor)
+    baseline = decode(BASELINE.read_bytes(), type=BaselineFile)
+    return next(item for item in baseline.case if item.id == STOCK)
+
+
+def landing_verdict(result: CaseResult, observed: NativeCase) -> CaseResult:
+    result = {
+        **result,
+        "production": {
+            "case": observed.id,
+            "row": observed.row,
+            "cut": observed.end_cut,
+            "observation_sha256": observed.observation_sha256,
+            "counts": observed.counts,
+        },
+    }
+    outcome = observed.outcome
+    match outcome.status:
+        case "pass":
+            expected = known_floor(observed.id)
             require(
-                observed["observation_sha256"] == expected["observation_sha256"]
+                observed.observation_sha256 == expected.observation_sha256
                 and all(
-                    observed["counts"][key] == count
-                    for key, count in expected["counts"].items()
+                    observed.counts.get(key) == count
+                    for key, count in expected.counts.items()
                 ),
                 "native landing receipt coverage differs",
             )
             result["status"] = "match"
             result.pop("reason", None)
-        elif status == "difference":
-            result.update(
-                status="difference", cut=outcome["cut"], field=outcome["field"]
+        case "difference":
+            require(
+                outcome.cut is not None and outcome.field is not None,
+                "native landing difference missing its cut or field",
             )
+            result.update(status="difference", cut=outcome.cut, field=outcome.field)
             result.pop("reason", None)
-        elif status == "unsupported":
-            result["reason"] = outcome["dependency"]
-        else:
-            result.update(
-                status="insufficient-evidence", reason=outcome.get("source", status)
+        case "unsupported":
+            result["reason"] = (
+                outcome.dependency or "native landing dependency unavailable"
             )
-        return result
+        case _:
+            result.update(
+                status="insufficient-evidence", reason=outcome.source or outcome.status
+            )
+    return result
 
 
 def verify_window(row: LockRow, pads: Path, seed: Path, full: bytes, end: int) -> None:

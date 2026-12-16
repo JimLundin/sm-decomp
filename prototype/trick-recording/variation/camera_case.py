@@ -114,9 +114,7 @@ def source_row(value: Recipe) -> LockRow:
     return row
 
 
-def read_inputs(
-    source: Path, value: Recipe, row: LockRow
-) -> tuple[bytes, bytes]:
+def read_inputs(source: Path, value: Recipe, row: LockRow) -> tuple[bytes, bytes]:
     stock = (source / "pads" / f"{row['id']}.pads").read_bytes()
     if bytes_sha256(stock).hexdigest() != row["pads"]:
         raise ValueError("camera source pad pin differs")
@@ -163,7 +161,14 @@ def prepare_capture(
     return write_lock(
         folder / LOCK_PATH,
         template=ROOT / LOCK_PATH,
-        rows=({**row, "id": identity, "pads": bytes_sha256(bounded).hexdigest(), "frames": end + 1},),
+        rows=(
+            {
+                **row,
+                "id": identity,
+                "pads": bytes_sha256(bounded).hexdigest(),
+                "frames": end + 1,
+            },
+        ),
     )
 
 
@@ -197,7 +202,9 @@ def capture_reference(
     return reference
 
 
-def verify_reference_pin(value: Recipe, reference: ReferenceWindow, input_sha256: str) -> None:
+def verify_reference_pin(
+    value: Recipe, reference: ReferenceWindow, input_sha256: str
+) -> None:
     if input_sha256 != value["candidate_pad_sha256"]:
         return
     pinned_cut = next(
@@ -210,7 +217,10 @@ def verify_reference_pin(value: Recipe, reference: ReferenceWindow, input_sha256
     floor = value.get("trial_floor")
     if predecessor is not None and pinned_cut["preceding_wram_sha256"] != predecessor:
         raise ValueError("camera authored predecessor pin differs")
-    if floor is not None and pinned_cut["observation_sha256"] != floor["observation_sha256"]:
+    if (
+        floor is not None
+        and pinned_cut["observation_sha256"] != floor["observation_sha256"]
+    ):
         raise ValueError("camera authored observation pin differs")
 
 
@@ -251,7 +261,9 @@ def verdict(case: ReplayCase, reference: Reference) -> CutResult:
                 )
             if case["observation_sha256"] != reference["observation_sha256"]:
                 return CutResult(
-                    "insufficient-evidence", cut, reason="camera observation digest differs"
+                    "insufficient-evidence",
+                    cut,
+                    reason="camera observation digest differs",
                 )
             return CutResult(
                 "match",
