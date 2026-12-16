@@ -14,6 +14,29 @@ to stretch coverage. The denominator comes from the milestone's movie ID
 in [the movie manifest](../movies/manifest.toml). Generate the dashboard with
 `uv run --locked --project tools codebase-report target/site`.
 
+## Evidence from earlier changes
+
+The replay checks whether unused sprite slots disappear at the end of a frame.
+Two cases gained this check together at `433d2486f1`. One compares the fight picture in
+[Ridley's room][fight]. The other compares actors and effects on the way into the
+[return shaft][shaft]. Both cases [passed at that revision][baseline]. Each case names
+the parts of the picture it compares.
+
+Adding the Ceres steam vent changed 88 lines in the two files that run and verify a frame.
+The frame owner added 33 and deleted 14. The replay runner added 27 and deleted 14.
+The [vent change][vent] added one actor kind, used for several placements.
+Reproduce the two file counts with:
+
+```sh
+git diff --numstat 176d34b7d1^ 176d34b7d1 -- \
+  crates/game/src/production/played.rs crates/verify/src/replay/played.rs
+```
+
+[fight]: https://github.com/JimLundin/sm-decomp/blob/433d2486f1/scenarios/replay/index.toml#L1559
+[shaft]: https://github.com/JimLundin/sm-decomp/blob/433d2486f1/scenarios/replay/index.toml#L1923
+[baseline]: https://github.com/JimLundin/sm-decomp/blob/433d2486f1/scenarios/replay/baseline.toml
+[vent]: https://github.com/JimLundin/sm-decomp/commit/176d34b7d1
+
 ## Running indexed replay
 
 What the index and baseline oblige is
