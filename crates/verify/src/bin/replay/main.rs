@@ -13,7 +13,7 @@ use verify::replay::{
 
 mod catalog;
 
-const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK [--native NATIVE] [--write RECEIPT] [--lag-schedule TOML | --write-lag-schedule TOML] (END may pass ROW into its continuation rows)\n       replay camera-reference LOCK CACHE CONTROL CANDIDATE CUT\n       replay camera-reference --window LOCK CACHE CANDIDATE FIRST LAST\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
+const USAGE: &str = "replay catalog INDEX BASELINE\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK [--native NATIVE] [--write RECEIPT] [--lag-schedule TOML | --write-lag-schedule TOML] (END may pass ROW into its continuation rows)\n       replay camera-reference LOCK CACHE CONTROL CANDIDATE CUT\n       replay camera-reference --window LOCK CACHE CANDIDATE FIRST LAST\n       replay touchdown-reference LOCK CACHE ROW CUT --write PRIVATE_TOML\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Selection {
@@ -142,6 +142,9 @@ fn run(args: &[String]) -> Result<String, String> {
         }
         [command, rest @ ..] if command == "played" => return played(rest),
         [command, args @ ..] if command == "camera-reference" => return camera_reference(args),
+        [command, args @ ..] if command == "touchdown-reference" => {
+            return touchdown_reference(args);
+        }
         _ => {}
     }
     let [command, index_path, rest @ ..] = args else {
@@ -401,6 +404,25 @@ fn camera_reference(args: &[String]) -> Result<String, String> {
         }
         _ => Err(USAGE.to_owned()),
     }
+}
+
+fn touchdown_reference(args: &[String]) -> Result<String, String> {
+    let [lock, cache, row, cut, flag, output] = args else {
+        return Err(USAGE.to_owned());
+    };
+    if flag != "--write" {
+        return Err(USAGE.to_owned());
+    }
+    let cut = cut
+        .parse()
+        .map_err(|_| "invalid touchdown cut".to_owned())?;
+    let sources = Sources {
+        lock: lock.into(),
+        cache: cache.into(),
+        ..Sources::default()
+    };
+    replay::touchdown_reference::write(&sources, row, cut, Path::new(output))?;
+    Ok(String::new())
 }
 
 fn played(args: &[String]) -> Result<String, String> {
