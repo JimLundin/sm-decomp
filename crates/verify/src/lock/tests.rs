@@ -62,34 +62,38 @@ fn the_header_reads_its_bundles_and_comments() {
 }
 
 #[test]
+fn ordinary_toml_tables_produce_the_same_lock_as_inline_tables() {
+    let document: toml::Table = toml::from_str(FIXTURE).unwrap();
+    let standard = toml::to_string_pretty(&document).unwrap();
+    assert!(standard.lines().any(|line| line == "[oracle]"));
+    assert_eq!(Lock::parse(&standard).unwrap(), fixture());
+}
+
+#[test]
 fn the_reader_is_strict() {
     let cases: [(&str, &str, ErrorKind); 8] = [
         ("format = 2", "format = 3", ErrorKind::Format(3)),
         (
             "frames = 1500\n",
             "frames = 1500\nticks = 1490\n",
-            ErrorKind::UnknownKey("ticks".to_owned()),
+            ErrorKind::InvalidToml,
         ),
         (
             "frames = 1500\n",
             "frames = 1500\nframes = 1500\n",
-            ErrorKind::DuplicateKey("frames".to_owned()),
+            ErrorKind::InvalidToml,
         ),
         (
             "fixes = [\"fix-a\"] }",
             "fixes = [\"fix-a\"], patches = [] }",
-            ErrorKind::UnknownKey("patches".to_owned()),
+            ErrorKind::InvalidToml,
         ),
-        (
-            "pads = \"3333",
-            "pads = \"333X",
-            ErrorKind::BadSha256(format!("333X{}", "3".repeat(60))),
-        ),
-        ("frames = 1500\n", "", ErrorKind::MissingKey("frames")),
+        ("pads = \"3333", "pads = \"333X", ErrorKind::BadSha256),
+        ("frames = 1500\n", "", ErrorKind::InvalidToml),
         (
             "start = \"capture-a:3\"",
             "start = \"capture-a\"",
-            ErrorKind::BadStart("capture-a".to_owned()),
+            ErrorKind::BadStart,
         ),
         (
             "id = \"row-beta\"",
@@ -103,12 +107,29 @@ fn the_reader_is_strict() {
     }
     assert_eq!(
         error(&FIXTURE.replacen("[[row]]", "[[scenario]]", 1)),
-        ErrorKind::UnknownSection("scenario".to_owned())
+        ErrorKind::InvalidToml
     );
-    assert!(matches!(
+    assert_eq!(
         error(&FIXTURE.replacen("start = \"power-on\"", "start = \"power\\on\"", 1)),
-        ErrorKind::Syntax(_)
-    ));
+        ErrorKind::InvalidToml
+    );
+}
+
+#[test]
+fn malformed_values_are_omitted_from_diagnostics() {
+    for invalid in [
+        "pads = \"invalid-pin-do-not-print\"",
+        "pads = { unexpected = \"invalid-pin-do-not-print\" }",
+    ] {
+        let text = FIXTURE.replacen(
+            "pads = \"3333333333333333333333333333333333333333333333333333333333333333\"",
+            invalid,
+            1,
+        );
+        let fault = Lock::parse(&text).unwrap_err();
+        assert!(!fault.to_string().contains("invalid-pin-do-not-print"));
+        assert!(!format!("{fault:?}").contains("invalid-pin-do-not-print"));
+    }
 }
 
 #[test]
