@@ -351,7 +351,7 @@ adapter passes those rows to the intro.
 
 Keep the script identity, place, hold and repeat comparisons across that projection. Preserve
 the staged room turn's script place on interruption and compare its resumed result as before.
-A changed observation digest requires the reviewed replay transition even if both projections
+A changed observation digest requires baseline review even if both projections
 denote the same cuts and values. The two-signal fixture uses invented content. It checks the
 order of two signals in a single turn and that the caret replaced by the page waits for its
 next turn. Cases E1 to E3, B1 and P5 to P8 anchor the recorded hold, repeat, placement,

@@ -45,10 +45,9 @@ and the question goes to Jim with the entry, the vector and both values.
 
 
 [MODEL §1 decisions 32 and 33](../architecture/MODEL.md#1-the-goal-and-what-is-exact) are the
-source of truth for indexed production replay and removal policy. The one-time replacement
-of previous acceptance definitions is recorded in `scenarios/replay/transition.toml`, with
-exact prior claims in `scenarios/replay/prior-claims.toml`. Both ledgers are pruned once the
-witness-shaped frame cases retire.
+source of truth for indexed production replay and removal policy. Add or retire cases in
+the replay index and update the reviewed baseline in the same change. Git history keeps the
+former comparisons and the review records any loss of coverage.
 
 A replacement of production or acceptance requires a bounded work plan and independent review of:
 
@@ -63,7 +62,7 @@ A replacement of production or acceptance requires a bounded work plan and indep
   any coverage loss identified for review rather than hidden by deleting a check.
 
 Current indexed requirements remain in force until an explicit replacement is reviewed and
-landed. Its transition records which claims remain, which are replaced or retired and why,
+landed. The change records which claims remain, which are replaced or retired and why,
 and the measured replacement proof. Scoped cases
 prove only their stated scope; full-engine and milestone claims still need integrated replay.
 Vectors, unit tests and localisation checks remain useful development evidence. Required

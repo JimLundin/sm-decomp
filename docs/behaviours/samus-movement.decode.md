@@ -2521,8 +2521,8 @@ records holds as the notes above give it; no record holds the position at the ma
 **Harness note.** Nothing the spec removed is compared. `movement-native-occupied-first-search`
 and `movement-native-enemy-stop-terrain-absence` compare `movement.reached.complete` and
 `movement.inside`; movement/soft-touchdown-57 and `-124` compare position, vertical speed,
-the floor response, the sender offer and the graphics. The replay transition records the
-request, work, test, skip, body-fit and floor-clip fields they no longer compare. The mini-map's
+the floor response, the sender offer and the graphics. Request, work, test, skip, body-fit and
+floor-clip fields fall outside those comparisons. The mini-map's
 early read takes `her position after her moves` from the step's output.
 
 ## Ceres rows: the spin's choices, a spin's skid ending, the straight jump's let-go (#738)
