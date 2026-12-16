@@ -11,18 +11,18 @@ use std::io::Write as _;
 use std::path::Path;
 
 #[derive(Serialize)]
-struct Motion {
-    x_fp16: u32,
-    y_fp16: u32,
-    vertical_speed_fp16: u32,
+struct MotionFp16 {
+    x: u32,
+    y: u32,
+    vertical_speed: u32,
 }
 
-impl Motion {
+impl MotionFp16 {
     fn read(wram: &[u8]) -> Result<Self, Outcome> {
         Ok(Self {
-            x_fp16: movement::fixed(wram, SAMUS_X_POS, SAMUS_X_SUBPOS)?.0,
-            y_fp16: movement::fixed(wram, SAMUS_Y_POS, SAMUS_Y_SUBPOS)?.0,
-            vertical_speed_fp16: movement::fixed(wram, SAMUS_Y_SPEED, SAMUS_Y_SUBSPEED)?.0,
+            x: movement::fixed(wram, SAMUS_X_POS, SAMUS_X_SUBPOS)?.0,
+            y: movement::fixed(wram, SAMUS_Y_POS, SAMUS_Y_SUBPOS)?.0,
+            vertical_speed: movement::fixed(wram, SAMUS_Y_SPEED, SAMUS_Y_SUBSPEED)?.0,
         })
     }
 }
@@ -33,7 +33,7 @@ struct Entry {
     pressed: u16,
     pose: u16,
     previous_action: u8,
-    motion: Motion,
+    motion: MotionFp16,
 }
 
 impl Entry {
@@ -44,7 +44,7 @@ impl Entry {
             pressed: JOYPAD1_NEWKEYS.read(wram).map_err(fail)?,
             pose: SAMUS_POSE.read(wram).map_err(fail)?,
             previous_action: SAMUS_PREV_MOVEMENT_TYPE2.read(wram).map_err(fail)?,
-            motion: Motion::read(wram)?,
+            motion: MotionFp16::read(wram)?,
         })
     }
 }
@@ -52,7 +52,7 @@ impl Entry {
 #[derive(Serialize)]
 struct Reference {
     preceding: Entry,
-    endpoint: Motion,
+    endpoint: MotionFp16,
 }
 
 fn read(sources: &Sources, row: &str, cut: u64) -> Result<Reference, Outcome> {
@@ -64,7 +64,7 @@ fn read(sources: &Sources, row: &str, cut: u64) -> Result<Reference, Outcome> {
     let after = record(&mut cache, cut)?;
     Ok(Reference {
         preceding: Entry::read(&before.wram, preceding)?,
-        endpoint: Motion::read(&after.wram)?,
+        endpoint: MotionFp16::read(&after.wram)?,
     })
 }
 

@@ -48,10 +48,10 @@ class LandingReceipt(TypedDict):
     recording: list[dict[str, str]]
 
 
-class Motion(TypedDict):
-    x_fp16: int
-    y_fp16: int
-    vertical_speed_fp16: int
+class MotionFp16(TypedDict):
+    x: int
+    y: int
+    vertical_speed: int
 
 
 class Preceding(TypedDict):
@@ -59,12 +59,12 @@ class Preceding(TypedDict):
     pressed: int
     pose: int
     previous_action: int
-    motion: Motion
+    motion: MotionFp16
 
 
 class Reference(TypedDict):
     preceding: Preceding
-    endpoint: Motion
+    endpoint: MotionFp16
 
 
 class FilePin(TypedDict):
@@ -164,11 +164,11 @@ def movement_inputs(preceding: Preceding, entry: bytes, contact: ContactOffer) -
     require(preceding["pose"] == word(entry, 0x0A1C), "predecessor and Movement entry pose")
     motion = preceding["motion"]
     require(
-        (motion["x_fp16"], motion["y_fp16"]) == centre(entry),
+        (motion["x"], motion["y"]) == centre(entry),
         "predecessor and Movement entry position",
     )
     require(
-        motion["vertical_speed_fp16"] == vertical_speed(entry),
+        motion["vertical_speed"] == vertical_speed(entry),
         "predecessor and Movement entry speed",
     )
     actors = solid_actors(entry)
@@ -197,7 +197,7 @@ def movement_inputs(preceding: Preceding, entry: bytes, contact: ContactOffer) -
 
 
 def movement_expected(
-    capture: Path, trace: QualifiedTrace, endpoint: Motion, entry: bytes, contact: ContactOffer
+    capture: Path, trace: QualifiedTrace, endpoint: MotionFp16, entry: bytes, contact: ContactOffer
 ) -> dict[str, object]:
     offsets = [int(value) for value in (capture / "event-fields.txt").read_text().split()]
     require(len(offsets) == len(set(offsets)), "duplicate event field")
@@ -218,10 +218,10 @@ def movement_expected(
     _, x, sub_x, y, sub_y = at(0x91F010, 0x0AF6, 0x0AF8, 0x0AFA, 0x0AFC)
     after_x, after_y = (x << 16) | sub_x, (y << 16) | sub_y
     require(
-        (after_x, after_y) == (endpoint["x_fp16"], endpoint["y_fp16"]),
+        (after_x, after_y) == (endpoint["x"], endpoint["y"]),
         "accepted position and native endpoint",
     )
-    require(endpoint["vertical_speed_fp16"] == 0, "native endpoint vertical speed")
+    require(endpoint["vertical_speed"] == 0, "native endpoint vertical speed")
     _, whole, fraction = at(0x91F078, 0x0B2E, 0x0B2C)
     require(whole < 5 and fraction != 0, "soft landing speed")
     require(at(0x91F0AD, 0x0AF0, 0x0AF2)[1:] == (0, 0), "dry graphics slots")
