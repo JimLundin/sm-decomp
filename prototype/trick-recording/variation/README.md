@@ -34,8 +34,8 @@ row order, inputs, observations, or verdicts.
   The stock recording is captured once per sweep and shared among workers.
   The short inputs directory can omit prepared caches. An engine verdict on
   occurrence, cut, and landing position needs a native fixture bound to each
-  variant's recorded origin. The full-row landing proof at cuts 30–31 has a
-  different row and cut numbering from the short recording at local cuts 6–7.
+  variant's recorded origin. The full-row landing proof at cuts 30 through 31 has a
+  different row and cut numbering from the short recording at local cuts 6 through 7.
   The sweep does not bind a short variant to the full-row fixture. Its original
   observations carry an unsupported engine verdict. [Prototype receipt](result.toml)
 - Camera follow restores the pinned Morph Ball recording checkpoint before
