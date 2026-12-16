@@ -69,9 +69,7 @@ def variants(
         strict=True,
     ):
         left, right = int(stock_sample, 16), int(edited_sample, 16)
-        if left != right and (
-            (left ^ right) != 0x300 or (left & 0x300) not in (0x100, 0x200)
-        ):
+        if (left ^ right) & ~0x300:
             raise ValueError(
                 "Prepared variation changes buttons outside horizontal direction"
             )

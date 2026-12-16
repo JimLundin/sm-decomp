@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -78,7 +79,7 @@ class CaseResult(TypedDict):
     observation: str
     input_sha256: str
     recording_sha256: str
-    watch_sha256: str
+    watch_sha256: NotRequired[str]
     landing_frame: NotRequired[int]
     evidence_failure: NotRequired[str]
 
@@ -112,12 +113,14 @@ def case_result(
 ) -> CaseResult:
     result: CaseResult = {
         "status": "unsupported",
-        "reason": "native_landing_fixture_missing",
+        "reason": "native_landing_fixture_for_short_row_missing",
         "observation": "insufficient",
         "input_sha256": input_hash,
         "recording_sha256": file_hash(candidate_cache / "lean.bin"),
-        "watch_sha256": file_hash(candidate_cache / "hits.txt"),
     }
+    hits = candidate_cache / "hits.txt"
+    if hits.is_file():
+        result["watch_sha256"] = file_hash(hits)
     failure = observation.get("failure")
     landing = observation.get("landing")
     if landing is not None and failure in (None, "unexpected_cut"):
@@ -171,57 +174,88 @@ def qualified_control(source: Path) -> tuple[LockRow, LandingRecipe]:
     return control, recipe
 
 
+@dataclass(frozen=True)
+class Control:
+    source: Path
+    folder: Path
+    stock: bytes
+    edited: bytes
+    row: LockRow
+    recipe: LandingRecipe
+
+
+def prepare_control(
+    source: Path, folder: Path, data: Path, tools: Path, stock: bytes, edited: bytes
+) -> Control:
+    row, recipe = qualified_control(source)
+    folder.mkdir()
+    (folder / "seeds").symlink_to(source / "seeds", target_is_directory=True)
+    (folder / "pads").mkdir()
+    (folder / "pads" / f"{CONTROL}.pads").write_bytes(stock)
+    write_lock(folder, [row])
+    record(tools, data, folder, CONTROL, recipe["event"]["watch"])
+    cache = folder / "cache" / CONTROL
+    require(
+        file_hash(cache / "lean.bin") == CONTROL_RECORD
+        and file_hash(cache / "hits.txt") == CONTROL_HITS,
+        "stairs recording does not reproduce the qualified stock control",
+    )
+    return Control(source, folder, stock, edited, row, recipe)
+
+
+def write_lock(folder: Path, rows: list[LockRow]) -> Path:
+    lock = folder / "lsnes.toml"
+    header, _, _ = STOCK_LOCK.read_text().partition("bundles =")
+    lock.write_text(header + dumps({"row": rows}))
+    return lock
+
+
 def check(
-    source: Path,
+    control: Control,
     output: Path,
     data: Path,
     tools: Path,
     duration: int,
     start: int,
     end: int,
-    replay: Path | None = None,
 ) -> CaseResult:
     require(start == FIRST_CUT <= end <= LAST_CUT, "stairs window outside pinned cuts")
     require(0 <= duration <= MAX_HOLD, "stairs duration outside pinned edit")
-    stock, edited = inputs(source)
-    pads = effective_pads(stock, edited, start=0, duration=duration)
+    pads = effective_pads(control.stock, control.edited, start=0, duration=duration)
     input_hash = sha256(pads).hexdigest()
     frames = end - start + 1
     captured = b"".join(pads.splitlines(keepends=True)[: frames + 1])
-    control, recipe = qualified_control(source)
-    candidate = f"hold-{duration}"
-    rows = [
-        control,
-        {
-            **control,
-            "id": candidate,
-            "pads": sha256(captured).hexdigest(),
-            "frames": frames,
-        },
-    ]
-    recipe["candidate_row"] = candidate
-    output.mkdir(parents=True, exist_ok=True, mode=0o700)
-    (output / "seeds").symlink_to(
-        (source / "seeds").resolve(), target_is_directory=True
-    )
+    reuse_stock = duration == 0 and end == LAST_CUT
+    candidate = CONTROL if reuse_stock else f"hold-{duration}"
+    rows = [control.row]
+    if not reuse_stock:
+        rows.append(
+            {
+                **control.row,
+                "id": candidate,
+                "pads": sha256(captured).hexdigest(),
+                "frames": frames,
+            }
+        )
+    recipe = {**control.recipe, "candidate_row": candidate}
+    output.mkdir()
+    (output / "seeds").symlink_to(control.source / "seeds", target_is_directory=True)
     (output / "pads").mkdir()
-    (output / "pads" / f"{CONTROL}.pads").write_bytes(stock)
-    (output / "pads" / f"{candidate}.pads").write_bytes(captured)
-    lock_path = output / "lsnes.toml"
-    header, _, _ = STOCK_LOCK.read_text().partition("bundles =")
-    lock_path.write_text(header + dumps({"row": rows}))
+    stock_path = Path("pads") / f"{CONTROL}.pads"
+    (output / stock_path).symlink_to(control.folder / stock_path)
+    if not reuse_stock:
+        (output / "pads" / f"{candidate}.pads").write_bytes(captured)
+    lock_path = write_lock(output, rows)
     recipe_path = output / "recipe.toml"
     recipe_path.write_text(dumps(recipe))
     cache = output / "cache"
     cache.mkdir()
-    watch = recipe["event"]["watch"]
-    record(tools, data, output, CONTROL, watch)
-    require(
-        file_hash(cache / CONTROL / "lean.bin") == CONTROL_RECORD
-        and file_hash(cache / CONTROL / "hits.txt") == CONTROL_HITS,
-        "stairs recording does not reproduce the qualified stock control",
+    stock_cache = Path("cache") / CONTROL
+    (output / stock_cache).symlink_to(
+        control.folder / stock_cache, target_is_directory=True
     )
-    record(tools, data, output, candidate, watch)
+    if not reuse_stock:
+        record(tools, data, output, candidate, control.recipe["event"]["watch"])
     process = subprocess.run(
         [tools / "examples/landing_pair", recipe_path, lock_path, cache],
         capture_output=True,

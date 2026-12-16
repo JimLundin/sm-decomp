@@ -31,8 +31,12 @@ row order, inputs, observations, or verdicts.
   frame or qualified absence through the end of the contiguous window.
   Missing watch or cut coverage yields insufficient evidence. Through cut
   57 the seven durations give landing frames 57, 57, 57, 57, 57, 57 and 31.
-  The native landing fixture is required for an engine verdict on occurrence,
-  cut, and landing position. With the fixture missing, the original
+  The stock recording is captured once per sweep and shared among workers.
+  The short inputs directory can omit prepared caches. An engine verdict on
+  occurrence, cut, and landing position needs a native fixture bound to each
+  variant's recorded origin. The full-row landing proof at cuts 30–31 has a
+  different row and cut numbering from the short recording at local cuts 6–7.
+  The sweep does not bind a short variant to the full-row fixture. Its original
   observations carry an unsupported engine verdict. [Prototype receipt](result.toml)
 - Camera follow restores the pinned Morph Ball recording checkpoint before
   applying the horizontal edit at sample 816. The oracle captures through
