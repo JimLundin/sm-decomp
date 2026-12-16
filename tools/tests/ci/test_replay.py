@@ -83,34 +83,6 @@ if args[0] == "merge":
     sys.exit(0)
 sys.exit(87)
 """
-TRANSITION: Final = "REPLAY TRANSITION OK: 1 historical claims accounted for"
-SOURCE: Final = "fixture"
-DIGEST: Final = "a" * 64
-CLAIM: Final = f"""source_path = "content-tests.rs"
-source_sha256 = "{DIGEST}"
-identity = "content/pose"
-before_values = [1]
-"""
-PRIOR: Final = f"""source = "{SOURCE}"
-snapshot = []
-[[requirement]]
-{CLAIM}meaning = "pose content integrity"
-"""
-LEDGER: Final = f"""format = 1
-source = "{SOURCE}"
-status = "reviewed"
-review_sha256 = "{DIGEST}"
-[[claim]]
-{CLAIM}disposition = "internal"
-reason = "content test retained"
-witness_case_ids = []
-test_ids = ["pose"]
-lost_observations = []
-[[development_check]]
-id = "pose"
-status = "pass"
-receipt_sha256 = "{DIGEST}"
-"""
 CONSOLE: Final = (
     "from sys import argv; "
     "from sm_tools.ci.shell.replay_selection import baseline, case; "
@@ -154,7 +126,7 @@ def inputs(root: Path) -> FrozenList[str]:
     ))
 
 
-def installed_fakes(root: Path, *, reviewed: bool = True) -> Path:
+def installed_fakes(root: Path) -> Path:
     for role in ("replay", "required-witnesses", "cargo"):
         fake = root / role
         _ = fake.write_text(FAKE, encoding="utf-8")
@@ -169,15 +141,9 @@ def installed_fakes(root: Path, *, reviewed: bool = True) -> Path:
     )
     scenarios = root / "scenarios/replay"
     scenarios.mkdir(parents=True)
-    files = FrozenOrderedDict.of({
-        "prior-claims.toml": PRIOR,
-        "transition.toml": LEDGER
-        if reviewed
-        else LEDGER.replace('status = "reviewed"', 'status = "draft"'),
-        "baseline.toml": "format = 1\ncase = []\n",
-    })
-    for path, text in files.items():
-        _ = (scenarios / path).write_text(text, encoding="utf-8")
+    _ = (scenarios / "baseline.toml").write_text(
+        "format = 1\ncase = []\n", encoding="utf-8"
+    )
     initialized = run("git", "init", "-q", cwd=str(root))
     assert initialized.returncode == 0, initialized.stderr
     committed = run(
@@ -251,11 +217,10 @@ def calls(log: Path) -> Iterator[FrozenList[str]]:
     )
 
 
-def test_checks_one_case_after_the_transition_claims(tmp_path: Path) -> None:
+def test_checks_one_case_against_the_reviewed_baseline(tmp_path: Path) -> None:
     log = installed_fakes(tmp_path)
     done = replay(tmp_path, "case", CASE)
     assert done.returncode == 0, done.stderr
-    assert done.stdout.startswith(TRANSITION + "\n")
     (check,) = calls(log)
     assert check[:-1] == (*CHECK, "--case", CASE, *inputs(tmp_path), "--write")
 
@@ -273,19 +238,11 @@ def test_propagates_the_check_status(tmp_path: Path) -> None:
     )
 
 
-def test_stops_at_a_failed_transition_check(tmp_path: Path) -> None:
-    log = installed_fakes(tmp_path, reviewed=False)
-    assert replay(tmp_path, "case", CASE).returncode == 1
-    assert not FrozenList(calls(log))
-
-
-def test_merges_every_shard_after_one_transition_check(tmp_path: Path) -> None:
+def test_merges_every_checked_shard(tmp_path: Path) -> None:
     log = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
     done = replay(tmp_path, "baseline", str(receipt))
     assert done.returncode == 0, done.stderr
-    assert done.stdout.startswith(TRANSITION + "\n")
-    assert done.stdout.count(TRANSITION) == 1
     assert receipt.read_text() == "0/3\n1/3\n2/3\n"
     made = FrozenList(calls(log))
     checks = FrozenList(call for call in made if call[:3] == CHECK[:3])
@@ -370,18 +327,6 @@ def test_a_failed_witness_fails_with_its_log(
     assert last == (
         "Failed 1: TEST FAILURE test::first at crates/verify/src/replay/first.rs:3:5"
     )
-    assert not receipt.exists()
-
-
-def test_a_failed_transition_check_starts_nothing(
-    tmp_path: Path,
-) -> None:
-    log = installed_fakes(tmp_path, reviewed=False)
-    receipt = tmp_path / "receipt"
-    done = replay(tmp_path, "baseline", str(receipt))
-    assert done.returncode == 1
-    assert not done.stdout
-    assert not FrozenList(calls(log))
     assert not receipt.exists()
 
 
@@ -480,7 +425,7 @@ def test_runner_retains_a_failing_cases_observed_receipt(
 def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
     tmp_path: Path,
 ) -> None:
-    log = installed_fakes(tmp_path, reviewed=False)
+    log = installed_fakes(tmp_path)
     options = FrozenList((
         "--cache",
         "debug-cache",
@@ -510,7 +455,6 @@ def test_case_builds_and_uses_the_selected_artifact(tmp_path: Path) -> None:
     log = installed_fakes(tmp_path)
     done = replay(tmp_path, "case", CASE, actual_build=True)
     assert done.returncode == 0, done.stderr
-    assert done.stdout.startswith(TRANSITION + "\n")
     metadata, build, check = calls(log)
     assert metadata[:2] == ("cargo", "metadata")
     assert build[:2] == ("cargo", "build")

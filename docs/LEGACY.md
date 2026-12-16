@@ -2,8 +2,7 @@
 
 This register names current differences from the original and proof limits. Add or remove a
 difference in the same change as the implementation. Replay case limits name narrower witness
-claims; removed gameplay's former claims are in the
-[replay transition](../scenarios/replay/transition.toml).
+claims.
 
 ## Audio transport production inputs
 

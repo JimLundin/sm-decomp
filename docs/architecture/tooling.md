@@ -88,7 +88,6 @@ planted fault is also the fault its replacement must fail on.
 | Clean-room mirror | Delete, with the import's entry-point refusal and the scan's mirror classes. | Its two findings were resolved without a model change: one by restoring the old row order (`7896835ed`), one by adding a second decode source (`4dd8a58cd`). |
 | `rust-comments` | Keep. It calls the standards' comment rule and adds the project query that permits `// Spec: <Entry>.` at the start of a visible function and requires that marker for a `comment` exception. Use the standards' exceptions unit for the shared rule once that unit can run here. | Past catches after the rule landed, removed from code, not excepted: `885f5c6f4` says it removes flagged comments; `cac6819b7`, `d9bd0c392`, `2b65bb539`, `51a15a901` and `f76078338` follow the same pattern without saying so. Planted: the doc comment `51a15a901` removed from world_doors, and an ordinary comment inside a marker file's function. Both fail rust-comments alone, and the second passes the shared rule and the standards' unit. |
 | `prereview` | Keep the 100-column width and the Markdown dash rule. Delete the commit-message dash rule, and the backticked repository path rule with its planned-path marker: the standards' doc-links unit checks backticked paths. | Width: `d968e5cb8`, `c95dcaa65` and `2bfe207c8` each record prereview refusing long lines, and `b4df5f368` names the width and path rules. Path: `02d35bc42` fixed a backticked path to a removed file; that path planted again in the decode fails doc-links, which reads every tracked Markdown file. Planted: a 153-column line and an em dash each fail prereview alone. The Markdown dash rule has only the plant. No commit message has carried a dash since well before the rule, so its rule shows no catch. |
-| `check-replay-transition` | Keep in part: a claim's named witness case must still be in the baseline. Delete the passing-witness, snapshot pin and count, classification, disposition vocabulary and internal rules. Transition and prior-claim ledgers shrink to the claims that name witness cases. | No past catch. Planted: sender-offer/deny-at-six retired from the index and baseline without a transition row fails this check alone. A witness turned from pass to unsupported is likely also caught by the replay suite, so it is not shown sole. The rest has neither. Shrinking the record changes what MODEL decisions 32 and 33 keep, which is Jim's decision. |
 | `faults-manifest` | Keep in part: each fault's anchor matches its file exactly once. Keep one copy, the commit-tier suite, and drop the pytest duplicate. Delete the witness, catalogue-rule, required-owner and admissible-source rules. | Real anchor repairs (`9285b2759`, `33ba4bdff`, `4a0286e1c`), though none records which copy found them. Planted: a behaviour-preserving edit to the anchored line in weapons production fails the suite at the commit tier while clippy, game's tests and every other suite pass. The witness and catalogue rules are also run by the step-tier faults suite, so they are not sole. The rest has no evidence. |
 | `adjusted-missing` | Keep. | Planted: a world-camera entry switched to Parameter with no vector fails this check alone; the adjusted-vectors suite lists it and passes. The world-blocks gap (#949) came from the same rule while it only listed, and was fixed with eight vectors. |
 
@@ -160,7 +159,6 @@ call those binaries.
 | --- | --- |
 | `adjusted-vectors-run` | `run vectors [DOMAIN ...]` for the step suite. Move `--missing` to `check adjusted-missing [DOMAIN ...]` for the suite and observer. Validate owner and probe selection in `run vectors`. The ownership-only query stays private unless a caller needs it. |
 | `check-mutants` | `run faults`, `run faults build`, `check faults-manifest`, and `report rule-coverage [LOG ...]` for the step suite, fault authors, commit suite and evidence report respectively. |
-| `check-replay-transition` | `check replay-transition` for replay preflight. Select the model root in the caller and pass a fixture root directly in tests. Drop the public `--root` override. |
 | `ci-steps` | `run ci STEP` for the workflow's run steps (#1416): `verify`, `checks`, `required`, `duplication`, `summary`, `receipts`, `current` and `prune-caches`, so each step runs one command. |
 | `codebase-report` | `report dashboard DEST` writes the Pages artifact for CI using the same report document as the other views. |
 | `land` | `lane land NAME LANES...` for the root. `--title` and `--body-file` describe the PR, `--after` orders stacked landings and `--dry-run` proves a batch locally. |
@@ -206,7 +204,7 @@ value and zero. A captured example or a generated receipt cannot become its own 
 | Replay `baseline.toml` | Rust replay baseline reader, Python transition and fault checks via `tools manifest baseline` | Keep the independent reviewed floor with its index digest. The checked runner and shard merge require a matching index digest and case floors. Join by ID for display only after checking the pin. |
 | Replay `code-map.toml` | Python `report map` | The report checks the rule-to-file mapping and joins it to the validated replay catalog. Rust reads the index once, checks the baseline against those exact bytes and returns expanded declarations and reviewed floors. |
 | Replay played.toml, stretches.toml | Rust played declarations, verify progress and its stretch reader | One movie progress document with separate run and stretch tables. A run declares proof over cuts. A stretch names a display interval. Only observed continuous runs from power-on advance the frontier. |
-| Replay `prior-claims.toml`, `transition.toml`, `held-state-transition.toml` | Python transition check reads the frozen source and reviewed dispositions. STATUS links the held-state comparison for people. | Keep independent historical inputs. The 35,181-line transition records 2,905 claim dispositions. Share a claim identity and counts type across source and dispositions. Retain the separate held-state evidence with its before and after receipt pins. |
+| Replay `held-state-transition.toml` | STATUS links the held-state comparison. | Keep its before and after receipt pins. |
 | `crates/verify/required-witnesses.toml` | Python required-witness selector | Keep the grouped exact libtest names as the runner's witness selection. The Rust replay index has its own played-witness declarations. |
 | `docs/architecture/domains.toml` | Rust progress milestone reader, Python fault coverage via `tools manifest domains` | Keep model registration and milestone membership together. Report and rules query the typed model list. |
 | `scenarios/vectors/`, 42 files, and one adjusted-vector fixture | Domain Rust tests, `vector_file`, verify readers, Python adjusted-vector tools | Keep vectors with their domains and use the same typed header for rule, field and probe selection. Domain payloads retain their own types and invented content. |
@@ -234,7 +232,7 @@ inputs, scopes and floors, update the reviewed index pin and exercise the merged
 movie progress, compare every row, stop and stretch total and exercise the lock check with a
 wrong seed frame. For adjustment metadata, compare probe ownership and selection per domain and
 run the missing and adjusted checks. Each conversion updates writers, readers, tests and references
-together. Frozen historical snapshots keep their original bytes and pins.
+together.
 
 ## Effects in the Python tools
 
@@ -256,8 +254,8 @@ diagnostics. The core receives typed records and applies the repository rules.
 
 The replay index, baseline, domains and lock readers check their own projections of the
 repository documents. The Rust snapshot reader still checks the index pin and floor. The
-Python witnesses, fault manifest and replay transition readers check shape at the shell
-boundary. Their cores check catalogue coverage, witness identity and the reviewed claims.
+Python witness and fault manifest readers check shape at the shell boundary. Their cores
+check catalogue coverage and witness identity.
 The adjusted vector reader keeps the raw TOML values needed to rewrite a probe. The clean-room
 and repository shells decode Cargo manifests and metadata before checking dependencies. A
 malformed dependency definition fails the manifest read even if no member inherits it. Cargo
@@ -266,7 +264,7 @@ dependency table keys outside the supported set are retained for the dependency 
 File and producer names prefix validation refusals. Include array indices and nested keys
 when checking field diagnostics, for example `case[0].rules[0]` for a bad rule in the first
 replay case. Keep evidence checks on typed values. A well-formed SHA-256 can still pin the wrong
-receipt, and a syntactically valid case ID can still leave a historical claim uncovered.
+receipt.
 
 The scc inventory reads Pascal-case CSV headers and uses `msgspec.convert` with
 `strict=False` for counts supplied as text. Its numeric grammar accepts integral decimals
