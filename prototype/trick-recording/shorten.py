@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
-from run import branch_pads, require
+from run import branch_pads, check_landing, require
 from sm_tools.ci.shell.replay_data import held_installation, installed, sha256
 from sm_tools.oracle.shell.record_case import ROOT, capture
 
@@ -84,6 +84,10 @@ def build(tools):
             "oracle",
             "--example",
             "compare_rebased",
+            "-p",
+            "verify",
+            "--example",
+            "landing_pair",
         ],
         cwd=ROOT,
         check=True,
@@ -129,7 +133,7 @@ def checkpoint(folder, state, pads, tools, rom, control, start):
 def write_inputs(folder, recipe, pads, native, start):
     header = STOCK_LOCK.read_text().split("bundles =", 1)[0]
     event = recipe["event"]
-    predicate = event.get("predicate", "first_upright_soft_touchdown_earlier_v1")
+    predicate = event["predicate"]
     text = (
         f'case = "{recipe["case"]}"\n'
         f'control_row = "{recipe["control_row"]}"\n'
@@ -196,6 +200,14 @@ def run(pair, tools, rom, start):
     folder = Path(mkdtemp(prefix="landing-short-", dir=dest))
     print(f"Run directory: {folder}", flush=True)
     control, candidate = recipe["control_row"], recipe["candidate_row"]
+    reader = tools / "examples/landing_pair"
+    check_landing(
+        reader,
+        RECIPE,
+        pair / "lsnes.toml",
+        pair / "cache",
+        folder / "source-outcome.toml",
+    )
     native = checkpoint(folder, state, pads[control], tools, rom, control, start)
     write_inputs(folder, recipe, pads, native, start)
     capture_pair(tools, rom, folder, folder / "cache", recipe)
@@ -214,6 +226,13 @@ def run(pair, tools, rom, start):
         ],
         cwd=ROOT,
         check=True,
+    )
+    check_landing(
+        reader,
+        folder / "recipe.toml",
+        folder / "lsnes.toml",
+        folder / "cache",
+        folder / "short-outcome.toml",
     )
     equivalence = (
         f"first_original_cut = {start}\n"

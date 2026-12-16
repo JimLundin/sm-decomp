@@ -16,11 +16,18 @@ Sample ranges are half-open. Both recordings include one look-ahead sample.
 The control and candidate have different row IDs and pad pins. Each command writes into a
 fresh private directory under `target/recordings`.
 
+## Local iteration
+
+| To check | Reuse the prepared input |
+| --- | --- |
+| Camera in the engine | `camera.py --check "$CAMERA_RUN"` restores the recorded predecessor and runs one production step. [Camera commands](CAMERA.md) |
+| The two landings in the original game | `shorten.py --pair "$PAIR"` creates a shared native checkpoint once. `repeat.py "$SHORT"` then plays 34 original frames and 8 changed frames. [Landing commands](SHORTEN.md) |
+
 ## What an agent can demonstrate
 
 | Assignment | Evidence to return |
 | --- | --- |
-| Reproduce the first upright soft landing earlier and at a different whole-pixel X. | `run.py` records both 345-frame rows. The native decoder locates the first upright response in each watched trace, requires the cue handler and soft offer in order on the requested cut, and compares X at those two events. `control.toml` checks the approved stock case. `oracle-outcome.toml` records original-game results for the pair. See [landing receipt](evidence/landing.toml). |
+| Reproduce the first upright soft landing earlier and at a different whole-pixel X. | `run.py` records both 345-frame rows. The native decoder locates the first upright response in each watched trace, requires the cue handler and soft offer in order on the requested cut, and compares X at the two landing cut boundaries. `control.toml` checks the approved stock case. `oracle-outcome.toml` records original-game results for the pair. See [landing receipt](evidence/landing.toml). |
 | Verify a changed ordinary camera follow. | `camera.py` records both Morph Ball rows. Its scratch index appends a candidate with a pinned predecessor. Send the stock, candidate, negative, and restored TOML receipts. The experiment's frozen comparison floor and edit are in [camera.toml](camera.toml). See [camera proof](CAMERA.md). |
 
 The six landing edits cover samples 24–29. At the stock landing cut 57 and candidate cut 31
