@@ -1,5 +1,5 @@
 use oracle_record::NmiKind;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use std::error::Error;
 use std::io::{self, Write};
 use std::path::Path;
@@ -90,58 +90,74 @@ impl Source {
             failure: None,
         }
     }
+}
 
-    fn observe(&mut self, cache: &mut Cache, server: Sha256) -> Result<(), Box<dyn Error>> {
-        let recorder = cache.recorder();
-        self.lsnes_sha256 = Some(recorder.lsnes.to_string());
-        self.recorded_server_sha256 = Some(recorder.server.to_string());
-        if recorder.server != server {
-            self.failure = Some(Failure::RecorderServer);
+fn observe(source: &mut Source, cache: &mut Cache, server: Sha256) -> Result<(), Box<dyn Error>> {
+    let recorder = cache.recorder();
+    source.lsnes_sha256 = Some(recorder.lsnes.to_string());
+    source.recorded_server_sha256 = Some(recorder.server.to_string());
+    if recorder.server != server {
+        source.failure = Some(Failure::RecorderServer);
+        return Ok(());
+    }
+
+    let watched = cache.watched();
+    let missing_watch: Vec<u32> = REQUIRED_WATCH
+        .into_iter()
+        .filter(|pc| !watched.contains(pc))
+        .collect();
+    source.watched = Some(watched.to_vec());
+    let has_coverage = missing_watch.is_empty();
+    source.missing_watch = Some(missing_watch);
+    if !has_coverage {
+        source.failure = Some(Failure::MissingWatch);
+        return Ok(());
+    }
+
+    for (expected_cut, record) in (0..).zip(cache.records()) {
+        let (cut, record) = record?;
+        if cut.0 != expected_cut {
+            source.failure = Some(Failure::CutCoverage);
             return Ok(());
         }
-
-        let watched = cache.watched();
-        let missing_watch: Vec<u32> = REQUIRED_WATCH
-            .into_iter()
-            .filter(|pc| !watched.contains(pc))
-            .collect();
-        self.watched = Some(watched.to_vec());
-        let has_coverage = missing_watch.is_empty();
-        self.missing_watch = Some(missing_watch);
-        if !has_coverage {
-            self.failure = Some(Failure::MissingWatch);
-            return Ok(());
+        source.checked_through_cut = Some(cut.0);
+        if !record.hits.iter().any(|hit| hit.pc == UPRIGHT_ENTRY) {
+            continue;
         }
+        let landing = Landing {
+            cut: cut.0,
+            whole_pixel_x: SAMUS_X_POS.read(&record.wram)?,
+            events: record
+                .hits
+                .iter()
+                .map(|hit| hit.pc)
+                .filter(|pc| REQUIRED_WATCH.contains(pc))
+                .collect(),
+            requested: Fact::from(record.nmi().map(|nmi| nmi.kind) == Some(NmiKind::Requested)),
+        };
+        source.failure = landing.failure(source.expected_cut);
+        source.landing = Some(landing);
+        return Ok(());
+    }
+    source.failure = Some(Failure::UprightEntryAbsent);
+    Ok(())
+}
 
-        for (expected_cut, record) in (0..).zip(cache.records()) {
-            let (cut, record) = record?;
-            if cut.0 != expected_cut {
-                self.failure = Some(Failure::CutCoverage);
-                return Ok(());
-            }
-            self.checked_through_cut = Some(cut.0);
-            if !record.hits.iter().any(|hit| hit.pc == UPRIGHT_ENTRY) {
-                continue;
-            }
-            let landing = Landing {
-                cut: cut.0,
-                whole_pixel_x: SAMUS_X_POS.read(&record.wram)?,
-                events: record
-                    .hits
-                    .iter()
-                    .map(|hit| hit.pc)
-                    .filter(|pc| REQUIRED_WATCH.contains(pc))
-                    .collect(),
-                requested: record
-                    .nmi()
-                    .is_some_and(|nmi| nmi.kind == NmiKind::Requested),
-            };
-            self.failure = landing.failure(self.expected_cut);
-            self.landing = Some(landing);
-            return Ok(());
-        }
-        self.failure = Some(Failure::UprightEntryAbsent);
-        Ok(())
+#[derive(PartialEq, Eq)]
+enum Fact {
+    True,
+    False,
+}
+
+impl From<bool> for Fact {
+    fn from(observed: bool) -> Self {
+        if observed { Self::True } else { Self::False }
+    }
+}
+
+impl Serialize for Fact {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_bool(*self == Self::True)
     }
 }
 
@@ -151,7 +167,7 @@ struct Landing {
     #[serde(skip_serializing)]
     whole_pixel_x: u16,
     events: Vec<u32>,
-    requested: bool,
+    requested: Fact,
 }
 
 impl Landing {
@@ -160,7 +176,7 @@ impl Landing {
             Some(Failure::HardOffer)
         } else if self.events != ORDERED_EVENTS {
             Some(Failure::EventOrder)
-        } else if !self.requested {
+        } else if self.requested == Fact::False {
             Some(Failure::CutNotRequested)
         } else if self.cut != expected_cut {
             Some(Failure::UnexpectedCut)
@@ -178,11 +194,11 @@ struct Receipt {
     required_watch: [u32; 4],
     required_sequence: [u32; 3],
     oracle_server_sha256: String,
-    known_case_reproduced: bool,
+    known_case_reproduced: Fact,
     trajectory_diverged: Option<bool>,
     candidate_earlier: Option<bool>,
     landing_x_differs: Option<bool>,
-    criterion_satisfied: bool,
+    criterion_satisfied: Fact,
     first_failure: Option<Failure>,
     failure_side: Option<&'static str>,
     control: Source,
@@ -201,8 +217,12 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
 
     if canonical {
         let server = lock.header.oracle.server;
-        control.observe(&mut Cache::open(root, control_row)?, server)?;
-        candidate.observe(&mut Cache::open(root, candidate_row)?, server)?;
+        observe(&mut control, &mut Cache::open(root, control_row)?, server)?;
+        observe(
+            &mut candidate,
+            &mut Cache::open(root, candidate_row)?,
+            server,
+        )?;
     }
     let same_start = control_row.start == candidate_row.start
         && control_row.seed_record == candidate_row.seed_record
@@ -243,11 +263,11 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
         required_watch: REQUIRED_WATCH,
         required_sequence: ORDERED_EVENTS,
         oracle_server_sha256: lock.header.oracle.server.to_string(),
-        known_case_reproduced,
+        known_case_reproduced: Fact::from(known_case_reproduced),
         trajectory_diverged,
         candidate_earlier,
         landing_x_differs,
-        criterion_satisfied: first_failure.is_none(),
+        criterion_satisfied: Fact::from(first_failure.is_none()),
         first_failure,
         failure_side,
         control,
@@ -274,7 +294,7 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
     io::stdout()
         .lock()
         .write_all(toml::to_string_pretty(&receipt)?.as_bytes())?;
-    Ok(if receipt.criterion_satisfied {
+    Ok(if receipt.criterion_satisfied == Fact::True {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
