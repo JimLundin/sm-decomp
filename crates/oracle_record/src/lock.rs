@@ -271,18 +271,16 @@ fn header(
 
 fn rows(text: &str, fields: Vec<Spanned<RowFields>>) -> Result<Vec<Row>, LockError> {
     let mut ids = HashSet::with_capacity(fields.len());
-    fields
-        .into_iter()
-        .map(|entry| {
-            converted(text, entry, |fields| {
-                let row = Row::try_from(fields)?;
-                if !ids.insert(row.id.clone()) {
-                    return Err(ErrorKind::DuplicateRow(row.id));
-                }
-                Ok(row)
-            })
-        })
-        .collect()
+    let mut rows = Vec::with_capacity(fields.len());
+    for entry in fields {
+        let offset = entry.span().start;
+        let row = converted(text, entry, Row::try_from)?;
+        if !ids.insert(row.id.clone()) {
+            return Err(lock_error(text, offset, ErrorKind::DuplicateRow(row.id)));
+        }
+        rows.push(row);
+    }
+    Ok(rows)
 }
 
 impl Lock {
@@ -294,7 +292,7 @@ impl Lock {
 
     pub fn parse(text: &str) -> Result<Self, LockError> {
         let document: Document = toml::from_str(text).map_err(|error| {
-            let offset = error.span().map_or(0, |span| span.start);
+            let offset = error.span().map(|span| span.start).unwrap_or_default();
             lock_error(text, offset, ErrorKind::InvalidToml)
         })?;
         let format = *document.format.get_ref();
