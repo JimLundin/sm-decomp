@@ -1,5 +1,3 @@
-//! Observer-only experiment for the first upright soft landing on a pair of recordings.
-
 use oracle_record::NmiKind;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
