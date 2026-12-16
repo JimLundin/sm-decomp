@@ -269,11 +269,12 @@ fn list(cases: &[&Case]) -> String {
     for case in cases {
         let _ = writeln!(
             output,
-            "{} {:?} {} {}",
+            "{} {:?} {} {}\t{}",
             case.id.0,
             case.kind,
             case.row,
-            case.rules.join(",")
+            case.rules.join(","),
+            case.description
         );
     }
     output
