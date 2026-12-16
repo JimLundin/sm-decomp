@@ -460,15 +460,21 @@ def required_checks(standards: str, *, nightly: bool, destination: Path) -> int:
     played = (
         streamed(*TOOLS, "run", "played", env=environment) if nightly else 0
     )
-    for arguments in REPLAY:
-        if status := streamed(*TOOLS, "run", *arguments, env=environment):
-            return status
+    if status := required_replays(environment):
+        return status
     status = (
         nightly_checks(standards, base, destination=destination)
         if nightly
         else 0
     )
     return played or status
+
+
+def required_replays(environment: ReadableMapping[str, str]) -> int:
+    for arguments in REPLAY:
+        if status := streamed(*TOOLS, "run", *arguments, env=environment):
+            return status
+    return 0
 
 
 def summary() -> int:
