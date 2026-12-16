@@ -1,0 +1,20 @@
+samples = [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+]
+first_landing_frame = [
+    57,
+    57,
+    57,
+    57,
+    57,
+    57,
+    31,
+]
+horizon = 57
+equal_record_hashes = true
