@@ -11,6 +11,7 @@ edit_samples = [24, 30]
 changed_samples = 6
 
 [event]
+predicate = "first_upright_soft_touchdown_earlier_v1"
 # Upright response entry, touchdown cue handler, soft and hard offers.
 # See docs/behaviours/samus-movement.decode.md, TouchdownRequests.
 watch = [0x91f010, 0x91f046, 0x91f08f, 0x91f09d]

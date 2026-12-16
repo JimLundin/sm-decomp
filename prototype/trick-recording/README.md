@@ -24,11 +24,33 @@ fresh private directory under `target/recordings`.
 | Verify a changed ordinary camera follow. | `camera.py` records both Morph Ball rows. Its scratch index appends a candidate with a pinned predecessor. Send the stock, candidate, negative, and restored TOML receipts. The experiment's frozen comparison floor and edit are in [camera.toml](camera.toml). See [camera proof](CAMERA.md). |
 
 The six landing edits cover samples 24–29. At the stock landing cut 57 and candidate cut 31
-the original game executes the same class of landing at different X positions. Substituting
-the stock row for the candidate reports expected cut 31 and observed cut 57. Removing watch
-coverage also refuses the claim. A strong success condition for a different trick may need
-different start and end events, field relations and a bounded search interval. Full Magnet
-Stairs route completion has no witness in this trial.
+the original game executes the same class of landing at different X positions.
+`first_upright_soft_touchdown_earlier_v1` requires watch coverage of all four sites.
+At the first upright entry it requires the entry, cue and soft offer in order, no hard offer,
+and a requested cut matching the recipe. Both cuts use the same pinned predecessor, so cut
+indices can be compared directly. The candidate cut must be earlier and its whole-pixel X
+must differ at the two landing boundaries.
+
+The TOML receipt records the two input pins, watch coverage, event cuts, and first failed
+condition. `known_case_reproduced` means the reviewed stock control reproduced its oracle
+event and cut. A shorter recording can satisfy the predicate from its own shared predecessor.
+The indexed production check has its own `control.toml` receipt.
+`trajectory_diverged` compares the first upright responses by cut and whole-pixel X when both
+are observed from the same predecessor. `criterion_satisfied` reports the complete predicate.
+Absent comparisons are omitted. Full Magnet Stairs route completion has no witness in this trial.
+
+To repeat the comparison on an existing capture, set `PAIR` to its directory and run:
+
+```sh
+target/verify/examples/landing_pair prototype/trick-recording/magnet-stairs.toml \
+  "$PAIR/lsnes.toml" "$PAIR/cache"
+```
+
+On predicate failure the reader writes a TOML receipt and exits 1. For controls, use a recipe
+copy and substitute the stock row for the candidate, reduce both PC lists to the upright entry,
+or swap both row IDs and the expected cuts. To check unavailable coverage, use a cache copy
+without the candidate's `hits.txt`. To check covered but absent, retain only the candidate trace's
+watch header. The [landing receipt](evidence/landing.toml) lists the first failure in each run.
 
 ## Storage and verification
 
