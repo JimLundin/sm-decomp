@@ -58,5 +58,6 @@ outcome.toml under the printed output directory.
 During preparation the predicate runs on the full source before cutting the prefix,
 then on the short pair. This checks that a landing omitted by the checkpoint cannot
 be silently relabeled as the first landing. The run compares X at each landing cut
-boundary. Recording this pair establishes what the original game did. The native
-Movement, Appearance and Contact fixture is still needed for an engine landing check.
+boundary. Recording this pair establishes what the original game did.
+Use the native Movement, Appearance and Contact fixture to check the engine at cut 31.
+[Production replay](README.md#replay-cut-31-in-production)
