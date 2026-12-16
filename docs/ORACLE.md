@@ -452,3 +452,10 @@ Cases in one invocation share one recorded row. Each invocation creates a fresh 
 under target/recordings with the captured row and comparison receipt. Required watch sites
 come from the installed reference's watch header. Cases needing additional capture rows or
 new native fixtures need separate authoring work.
+
+### Vary the inputs of a short replay
+
+`oracle vary list PLAN SOURCE` lists the distinct controller streams before recording.
+`oracle vary run PLAN SOURCE --jobs 3` records each input and compares the supported
+production observations for that input. The plan, source preparation and commands for
+replaying a single failure are in [Replay variations](../prototype/trick-recording/variation/README.md).

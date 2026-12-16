@@ -5,7 +5,7 @@ that run directory, the failing hold and observation window, and the replay
 binary that produced the difference.
 
 ```sh
-uv run --locked --project tools python prototype/trick-recording/variation/reduce_case.py \
+uv run --locked --project tools oracle vary reduce \
   --source "$CAMERA_RUN" --duration 44 --first 1350 --last 1351 \
   --replay-bin "$FAILING_REPLAY"
 ```
@@ -25,8 +25,12 @@ inputs and recorded evidence. Keep that directory private. A second checkout
 with the installed replay data can replay it without the source run or lsnes.
 
 ```sh
-uv run --locked --project tools python prototype/trick-recording/variation/reduce_case.py \
+uv run --locked --project tools oracle vary reduce \
   --replay-case "$SHORT_CASE" --replay-bin "$FAILING_REPLAY"
 ```
 
 Use the corrected replay binary in the same command to check the fix.
+
+Each reduction probe captures the original from its pinned seed through the last cut, with
+one preview input. The reduced window counts the production steps checked. Rechecking
+the saved case restores the recorded predecessor and runs just those steps.
