@@ -33,7 +33,8 @@ def branch_pads(source: bytes, edit: Edit) -> bytes:
     start, end = edit.get("reference_samples")
     first, stop = edit.get("edit_samples")
     if not 0 <= start <= first < stop <= end < len(samples):
-        raise ValueError("pad_edit_window")
+        message = "pad_edit_window"
+        raise ValueError(message)
     axes = FrozenList(int(word, 16) & 0x300 for word in samples[start:end])
     direction = 0x200 if axes.count(0x100) >= axes.count(0x200) else 0x100
     edited = FrozenList(
@@ -43,8 +44,9 @@ def branch_pads(source: bytes, edit: Edit) -> bytes:
         new != int(old, 16)
         for new, old in zip(edited, samples[first:stop], strict=True)
     )
-    if not changed == edit.get("changed_samples"):
-        raise ValueError("pad_edit_count")
+    if changed != edit.get("changed_samples"):
+        message = "pad_edit_count"
+        raise ValueError(message)
     replacement = FrozenList(f"{word:04x}\n".encode("ascii") for word in edited)
     return b"".join((*samples[:first], *replacement, *samples[stop:]))
 
@@ -71,14 +73,58 @@ def candidate_pads(
     elif pads is not None and edit is None:
         candidate = pads.read_bytes()
     else:
-        raise ValueError("choose_embedded_edit_or_supplied_pads")
+        message = "choose_embedded_edit_or_supplied_pads"
+        raise ValueError(message)
     if len(candidate.splitlines()) != frames + 1:
-        raise ValueError("candidate_preview_pad")
+        message = "candidate_preview_pad"
+        raise ValueError(message)
     if candidate == source:
-        raise ValueError("unchanged_pads")
+        message = "unchanged_pads"
+        raise ValueError(message)
     if sha256(candidate).hexdigest() != recipe.get("candidate_pad_sha256"):
-        raise ValueError("candidate_pad_pin")
+        message = "candidate_pad_pin"
+        raise ValueError(message)
     return candidate
+
+
+def copy_start(
+    segment: Segment, source: Path, stock: LockRow, *, preceding: str
+) -> None:
+    name, number = seed_start(
+        segment.lock, identity=segment.row, start=stock.get("start")
+    )
+    if ROW.fullmatch(name) is None:
+        message = "seed_name"
+        raise ValueError(message)
+    seed = Path("seeds") / name / f"{number:04d}.lss"
+    pin = stock.get("seed_record")
+    if pin is None:
+        message = "native_seed_required"
+        raise ValueError(message)
+    _ = copy_pinned(source, segment.folder, seed, pin, "seed_pin")
+    _ = copy_pinned(
+        source,
+        segment.folder,
+        seed.with_suffix(".record"),
+        preceding,
+        "seed_record_pin",
+    )
+
+
+def stock_row(segment: Segment, candidate: str) -> LockRow:
+    lock = read(segment.lock, schema=Lock)
+    rows = lock.get("row")
+    if ROW.fullmatch(candidate) is None:
+        message = "candidate_row"
+        raise ValueError(message)
+    if not all(row.get("id") != candidate for row in rows):
+        message = "duplicate_row"
+        raise ValueError(message)
+    (stock,) = FrozenList(row for row in rows if row.get("id") == segment.row)
+    if "seed_words" in stock:
+        message = "seed_edits_require_separate_evidence"
+        raise ValueError(message)
+    return stock
 
 
 def prepare(
@@ -90,38 +136,21 @@ def prepare(
     pads: Path | None = None,
 ) -> Path:
     candidate = recipe.get("candidate_row")
-    lock = read(segment.lock, schema=Lock)
-    rows = lock.get("row")
-    if ROW.fullmatch(candidate) is None:
-        raise ValueError("candidate_row")
-    if not all(row.get("id") != candidate for row in rows):
-        raise ValueError("duplicate_row")
-    (stock,) = FrozenList(row for row in rows if row.get("id") == segment.row)
-    if "seed_words" in stock:
-        raise ValueError("seed_edits_require_separate_evidence")
-    name, number = seed_start(
-        segment.lock, identity=segment.row, start=stock.get("start")
-    )
-    if ROW.fullmatch(name) is None:
-        raise ValueError("seed_name")
-    seed = Path("seeds") / name / f"{number:04d}.lss"
-    pin = stock.get("seed_record")
-    if pin is None:
-        raise ValueError("native_seed_required")
-    _ = copy_pinned(source, segment.folder, seed, pin, "seed_pin")
-    _ = copy_pinned(
-        source,
-        segment.folder,
-        seed.with_suffix(".record"),
-        recipe.get("preceding_record_sha256"),
-        "seed_record_pin",
+    stock = stock_row(segment, candidate)
+    copy_start(
+        segment, source, stock, preceding=recipe.get("preceding_record_sha256")
     )
     pad = Path("pads") / f"{segment.row}.pads"
-    data = copy_pinned(source, segment.folder, pad, stock.get("pads"), "source_pad_pin")
+    data = copy_pinned(
+        source, segment.folder, pad, stock.get("pads"), "source_pad_pin"
+    )
     if len(data.splitlines()) != stock.get("frames") + 1:
-        raise ValueError("preview_pad")
+        message = "preview_pad"
+        raise ValueError(message)
     edited = segment.folder / "pads" / f"{candidate}.pads"
-    candidate_data = candidate_pads(data, recipe, pads=pads, frames=stock.get("frames"))
+    candidate_data = candidate_pads(
+        data, recipe, pads=pads, frames=stock.get("frames")
+    )
     digest = recipe.get("candidate_pad_sha256")
     _ = edited.write_bytes(candidate_data)
     return write_lock(

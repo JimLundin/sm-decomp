@@ -7,7 +7,9 @@ from sm_tools.shell.repository_data import read
 
 
 def test_catalogue_distinguishes_adjacent_cuts(tmp_path: Path) -> None:
-    recipe = read(ROOT / "scenarios/replay/authoring/camera-follow.toml", schema=Recipe)
+    recipe = read(
+        ROOT / "scenarios/replay/authoring/camera-follow.toml", schema=Recipe
+    )
     stock = next(
         case
         for case in read(INDEX, schema=Index).get("case")
@@ -15,7 +17,9 @@ def test_catalogue_distinguishes_adjacent_cuts(tmp_path: Path) -> None:
     )
     start = stock.get("end")
     assert start == {"cut_inclusive": 1216}
-    index, _ = catalogue(tmp_path, {**recipe, "cut": 1217}, predecessor="0" * 64)
+    index, _ = catalogue(
+        tmp_path, {**recipe, "cut": 1217}, predecessor="0" * 64
+    )
     cases = read(index, schema=Index).get("case")
     assert stock in cases
     candidate = next(

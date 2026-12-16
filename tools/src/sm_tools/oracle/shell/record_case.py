@@ -9,7 +9,11 @@ from typing import final
 from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
 from std.result import Err, catching
 
-from sm_tools.ci.shell.replay_data import cipher_env, held_installation, installed
+from sm_tools.ci.shell.replay_data import (
+    cipher_env,
+    held_installation,
+    installed,
+)
 from sm_tools.oracle.shell import record_camera
 from sm_tools.oracle.shell.recording import (
     Segment,
@@ -29,6 +33,32 @@ class Arguments:
     pads: Path | None = None
 
 
+def print_invocation(
+    cases: ReadableSequence[str],
+    *,
+    bundle: Path | None,
+    camera: Path | None,
+    pads: Path | None,
+) -> None:
+    extra = ("--bundle", str(bundle.resolve())) if bundle else ()
+    camera_args = ("--camera", str(camera.resolve())) if camera else ()
+    pads_args = ("--pads", str(pads.resolve())) if pads else ()
+    invocation = join((
+        "uv",
+        "run",
+        "--locked",
+        "--project",
+        "tools",
+        "oracle",
+        "record-case",
+        *cases,
+        *extra,
+        *camera_args,
+        *pads_args,
+    ))
+    _ = stdout.write(f"Reproduce: {invocation}\n")
+
+
 def record_selected(
     cases: ReadableSequence[str],
     *,
@@ -46,32 +76,17 @@ def record_selected(
     row, lock = selected(tools, cases)
     folder = private_run(row)
     segment = Segment(row=row, lock=lock, data=data, tools=tools, folder=folder)
-    extra = ("--bundle", str(bundle.resolve())) if bundle else ()
-    camera_args = ("--camera", str(camera.resolve())) if camera else ()
-    pads_args = ("--pads", str(pads.resolve())) if pads else ()
-    invocation = join(
-        (
-            "uv",
-            "run",
-            "--locked",
-            "--project",
-            "tools",
-            "oracle",
-            "record-case",
-            *cases,
-            *extra,
-            *camera_args,
-            *pads_args,
-        )
-    )
-    _ = stdout.write(f"Reproduce: {invocation}\n")
+    print_invocation(cases, bundle=bundle, camera=camera, pads=pads)
     with TemporaryDirectory(dir=folder) as directory:
         temp = Path(directory)
-        source = bundle.resolve() if bundle else inputs(lock, folder=temp, rom=rom)
+        source = (
+            bundle.resolve() if bundle else inputs(lock, folder=temp, rom=rom)
+        )
         if camera is not None:
             recipe = read(camera, schema=record_camera.Recipe)
             if tuple(cases) != (recipe.get("case"),):
-                raise ValueError("Select the camera recipe's control case")
+                message = "Select the camera recipe's control case"
+                raise ValueError(message)
             return record_camera.record(segment, source, recipe, pads=pads)
         segment.record(lock=lock, bundle=source, temp=temp, row=row)
         return segment.replay(cases, bundle=source, receipt="receipt.toml")
@@ -91,7 +106,9 @@ def run(args: ReadableSequence[str]) -> int:
     if options.pads is not None and options.camera is None:
         parser.error("--pads requires --camera")
     with held_installation(installed()) as data:
-        result = catching(OSError, ValueError, CalledProcessError)(record_selected)(
+        result = catching(OSError, ValueError, CalledProcessError)(
+            record_selected
+        )(
             FrozenList(FrozenOrderedSet(options.cases)),
             data=data,
             bundle=options.bundle,
