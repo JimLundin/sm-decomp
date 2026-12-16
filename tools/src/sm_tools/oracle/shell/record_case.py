@@ -70,7 +70,7 @@ def record_selected(
         source = bundle.resolve() if bundle else inputs(lock, folder=temp, rom=rom)
         if camera is not None:
             recipe = read(camera, schema=record_camera.Recipe)
-            if tuple(cases) != (recipe["case"],):
+            if tuple(cases) != (recipe.get("case"),):
                 raise ValueError("Select the camera recipe's control case")
             return record_camera.record(segment, source, recipe, pads=pads)
         segment.record(lock=lock, bundle=source, temp=temp, row=row)

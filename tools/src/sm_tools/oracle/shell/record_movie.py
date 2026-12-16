@@ -82,11 +82,11 @@ def check_window(segment: Segment, through: int, *, pin: str | None) -> int:
         return result.returncode
     observed = read(receipt, schema=Played)
     if (
-        observed["row"] != segment.row
-        or observed["start"] != 0
-        or observed["end"] != through
-        or observed["held"] != through
-        or observed["stop"].get("status") != "end"
+        observed.get("row") != segment.row
+        or observed.get("start") != 0
+        or observed.get("end") != through
+        or observed.get("held") != through
+        or observed.get("stop").get("status") != "end"
     ):
         raise ValueError(f"movie_played_window ({receipt})")
     digest = file_sha256(receipt)
