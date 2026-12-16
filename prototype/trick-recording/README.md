@@ -137,6 +137,7 @@ args=(--rom "$ROM" --server "$REPO/tools/oracle/lsnes_server.lua"
 xvfb-run -a python3 "$PROBE/capture.py" "${args[@]}" --plain --out "$PAIR/plain"
 xvfb-run -a python3 "$PROBE/capture.py" "${args[@]}" --out "$PAIR/instrumented"
 cmp "$PAIR/plain/cuts.sha256" "$PAIR/instrumented/cuts.sha256"
+python3 "$REPO/prototype/trick-recording/check_cut31_timing.py" "$PAIR/instrumented"
 ```
 
 The observer saw Movement entry, pre-fit, soft offer, Contact ingress, dry graphics clear
@@ -145,11 +146,55 @@ Contact service on cut 31 saw one Land with zero intervening offers. The locked-
 on cut 0 also had an offer and a service. All 33 complete cut hashes matched between the
 plain and instrumented runs. [Bracket receipt](evidence/contact-bracket.txt)
 
+The timing check normalizes the Linux PPU clock against the CPU beam at 887 traced
+prefetch boundaries. Each of the three Contact offers executes two master ticks after
+prefetch. The cut-30 predecessor holds Down and has no newly pressed Movement controls.
+The predecessor, cut-31 ingress and next Contact service all show Ready progress. The
+sound-disable, demo and explosion gates are clear at ingress. The table gives master
+ticks since the locked load.
+
+| Offer cut | Predecessor | Previous Contact service end | Prefetch | Execute | Next Contact service entry |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | | 81418 | 81420 | 178488 |
+| 31 | 11081660 | 10921162 | 11205658 | 11205660 | 11283668 |
+
 The separate [v17 sender archive](https://github.com/JimLundin/sm-decomp/releases/download/ci-data/m0-gameplay-sound-deed3fab55b6d610.tar.xz.enc)
-provides historical observations and readers. To register the cut-31 production witness,
-qualify the Linux master-clock layout, prefetch/execute timing, previous service end,
-sender progress and producer flags. Normalize fresh Movement, Appearance and Contact evidence
-under the candidate row, then replay the actual transition and its restoration.
+provides the stock observations and cue aliases. The candidate's scoped index pins four
+separate Movement and Contact fixture files and the encrypted native evidence. The
+Movement input records the two live solid actors in roster order. The Movement
+expectation uses the observed terrain-clipped travel, positions before and after fit,
+vertical speed at the accepted response, and the separate Appearance opportunity.
+[Scoped case](cut31-case.toml)
+
+## Replay cut 31 in production
+
+Set `PAIR` to the directory from `run.py`, `ROM` to the installed ROM, and `OUT`
+to a new path under a private directory. From the repository root, download the
+encrypted evidence to `PAIR`. The normalizer checks the archive, cut and cache digests,
+writes the pinned fixtures, and builds a local index entry for the candidate.
+
+```sh
+umask 077
+asset=movement-touchdown-cut31-8bc9f77d5692234c.tar.xz.enc
+gh release download ci-data --pattern "$asset" --dir "$PAIR"
+ARCHIVE="$PAIR/$asset"
+cargo build --locked --profile verify -p verify --bin replay
+uv run --locked --project tools python prototype/trick-recording/normalize_cut31.py \
+  --pair "$PAIR" --rom "$ROM" --archive "$ARCHIVE" --out "$OUT" \
+  --replay target/verify/replay
+```
+
+Add `--fresh-capture "$PAIR/instrumented"` to regenerate the fixtures from a new
+observer run. The archive still supplies the case's origin pin and cue aliases. The
+new native capture must reproduce the same cut digest and each normalized fixture pin.
+The production runner must compare eight named fields, two outputs and one
+restoration from the pre-entry checkpoint. [Comparison receipt](evidence/cut31.toml)
+
+The duration-six window from a later shared checkpoint has a distinct row and cut
+numbering. The [short replay proof](SHORTEN.md) maps its local cut 7 to cut 31 here.
+The short row begins at original cut 24 and its first Contact offer is at local cut 7.
+The sender packet reader requires source zero to be a locked-load offer at cut zero.
+The checked mapping to the full row carries the production comparison for the short window.
 
 ## Check the local iteration path
 

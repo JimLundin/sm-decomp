@@ -98,8 +98,14 @@ impl Borrowed {
 #[derive(Deserialize)]
 enum Control {
     Run,
+    Jump,
+    Shoot,
     Left,
     Right,
+    Up,
+    Down,
+    AimUp,
+    AimDown,
 }
 
 fn controls(controls: Vec<Control>) -> Buttons {
@@ -108,8 +114,14 @@ fn controls(controls: Vec<Control>) -> Buttons {
         .fold(Buttons::default(), |held, control| {
             let button = match control {
                 Control::Run => button::RUN,
+                Control::Jump => button::JUMP,
+                Control::Shoot => button::SHOOT,
                 Control::Left => button::LEFT,
                 Control::Right => button::RIGHT,
+                Control::Up => button::UP,
+                Control::Down => button::DOWN,
+                Control::AimUp => button::AIM_UP,
+                Control::AimDown => button::AIM_DOWN,
             };
             Buttons(held.0 | button.0)
         })
@@ -220,6 +232,9 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let wram = &before.wram;
     let files = case.fixture_pair()?;
     let sender = case.sender_packet()?;
+    if sender.row != case.row {
+        return Err(data_failure(Some(cut), "touchdown sender origin"));
+    }
     let selection = Selection {
         row: &case.row,
         cut,

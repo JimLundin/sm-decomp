@@ -1,0 +1,87 @@
+[[case]]
+id = "movement/soft-touchdown-31"
+kind = "scoped"
+row = "trial-magnet-stairs-early-landing"
+rules = [
+    "samus-movement/MovesAsShePosed",
+    "samus-movement/PoseFitAfterMoves",
+    "samus-movement/AcceptedFloorResponse",
+    "samus-movement/TouchdownRequests",
+    "audio-transport/OfferAcceptance",
+]
+profile = "reference"
+responsibilities = [
+    "movement",
+    "appearance",
+    "audio-sender",
+]
+content = "player-rom-import"
+inputs = "native-touchdown-inputs"
+checkpoints = true
+limits = [
+    "one ordinary Movement opportunity through the Contact offer and separate Appearance publication",
+    "Appearance publishes the clear command for the qualified dry arm with empty atmospheric slots",
+    "the next native Contact service-entry snapshot corroborates the post-offer FIFO; the bracket has no intervening Contact offer or service",
+    "the frame's offer only: no audio turn or service is played, and the rest of the transport is a silent seed the frame never reads",
+    "no native actor candidate visitation or individual terrain cell identities compared",
+]
+
+[case.start]
+source = "cache-cut"
+frame = 30
+
+[case.end]
+cut_inclusive = 31
+
+[case.expectations]
+provider = "native-touchdown-observations"
+fields = [
+    "movement.position.x",
+    "movement.position.y",
+    "movement.vertical_speed",
+    "movement.touchdown.floor_clip",
+    "movement.touchdown.body_fit",
+    "movement.touchdown.floor_response",
+    "sender.queue",
+    "sender.progress",
+]
+outputs = [
+    "sender.touchdown_offer",
+    "appearance.touchdown_graphics",
+]
+
+[case.fixture]
+provider = "native-touchdown-inputs"
+
+[case.fixture.inputs]
+path = "cut31/movement-borrowed.toml"
+sha256 = "a5787348b09a5fa9134a39aa9a8fedbe39c81c0b2536163dd8bf989b896dc46d"
+
+[case.fixture.expected]
+path = "cut31/movement-expected.toml"
+sha256 = "b708ba87514d4818d7820568ad38f853b7b4f9d798c7da097144446ec966cb2b"
+
+[case.native_packet]
+kind = "sender"
+row = "trial-magnet-stairs-early-landing"
+capture_sha256 = "8bc9f77d5692234c3b02346081141ac1f949ea3bdd8ee0c343df2f3bfe8cabb0"
+windows = 3
+simultaneous = []
+
+[case.native_packet.inputs]
+path = "cut31/sender-inputs.toml"
+sha256 = "ff0fa71c8e7f9573ceb7bd453ae49afa88ede9948c193534412c6cff395f880a"
+
+[case.native_packet.expected]
+path = "cut31/sender-expected.toml"
+sha256 = "57a6f6226ae9fc401b0eb65332539a92080058ddc4dc423343f94d910c53951e"
+
+[[case.borrowed]]
+operation = "touchdown-movement-entry"
+provider = "locked predecessor cut and cut31/movement-borrowed.toml"
+claim = "the independently qualified predecessor provides the Movement seed and terrain; the live actor roster replaces the predecessor roster"
+
+[[case.borrowed]]
+operation = "touchdown-sender-ingress"
+provider = "cut31/sender-inputs.toml and the locked Magnet Stairs area"
+claim = "Movement selects the response and publishes the cue, allowance and distinct graphics permission"

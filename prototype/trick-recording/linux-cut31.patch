@@ -8,33 +8,77 @@
 -    "lsnes": "d2324a06e11881592227440790be95b01136a94a89c07fb28299bd8985173323",
 +    "pads": "f11be82e230feeee44183fa7afc4c2d514a2bdf32b2fe16d5ea2990c2bf5aaf7",
 +    "lsnes": "4fb732d2f2cbb82e7d5d0c6a4a0bff9a1b69ddd6c9b8e1341e757dd6ea3286de",
-@@ -39,0 +40,9 @@
+@@ -29 +29,2 @@
+-        assert digest(getattr(args, name)) == expected, name
++        if digest(getattr(args, name)) != expected:
++            raise ValueError(f"Capture input pin: {name}")
+@@ -35 +36,2 @@
+-    assert lua.count(anchor) == lua.count(declaration) == 1
++    if lua.count(anchor) != 1 or lua.count(declaration) != 1:
++        raise ValueError("Capture server hooks differ")
+@@ -39,0 +42,24 @@
 +    predecessor = """
++    if touchdown_cut <= 33 then
++        local cut_path = assert(os.getenv("OH_TOUCHDOWN"))
++        local file = assert(io.open(cut_path .. "/boundary-clocks.bin", "ab"))
++        file:write(region(0x102000000, 64), region(0x103000000, 64))
++        file:close()
++    end
 +    if touchdown_cut == 30 then
 +        local cut_path = assert(os.getenv("OH_TOUCHDOWN"))
 +        local file = assert(io.open(cut_path .. "/predecessor.bin", "wb"))
 +        file:write(region(0x102000000, 64), region(0x103000000, 64), region(0x7E0643, 68))
++        file:write(region(0x7E008B, 2), region(0x7E008F, 2))
 +        file:close()
 +    end
 +"""
 +    lua = lua.replace(declaration, declaration + predecessor)
-@@ -53 +62 @@
++    loaded = "    pending_writes = {}\n"
++    if lua.count(loaded) != 1:
++        raise ValueError("Capture loaded-state hook differs")
++    lua = lua.replace(loaded, loaded + """
++    local file = assert(io.open(assert(os.getenv("OH_TOUCHDOWN")) .. "/loaded-origin.bin", "wb"))
++    file:write(region(0x102000000, 64), region(0x103000000, 64), region(0x7E0643, 68))
++    file:close()
++""")
+@@ -53 +79 @@
 -                             stderr=err, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
 +                             stderr=err, text=True)
-@@ -55 +64 @@
+@@ -55 +81 @@
 -            p.stdin.write("T 0 1 1\n")
 +            p.stdin.write("T 0 1\n")
-@@ -57 +66 @@
+@@ -57 +83 @@
 -            for cut in range(125):
 +            for cut in range(33):
-@@ -71 +80 @@
+@@ -71 +97 @@
 -                if cut in (56, 57, 123, 124):
 +                if cut in (30, 31):
-@@ -80 +89 @@
+@@ -75 +101,2 @@
+-            assert p.wait(timeout=10) == 0
++            if p.wait(timeout=10) != 0:
++                raise ValueError("Emulator exited. See private logs.")
+@@ -80 +107 @@
 -    print("125 cut boundaries, 4 saved endpoint records")
 +    print("33 cut boundaries, 2 saved endpoint records")
 --- a/probe.lua
 +++ b/probe.lua
-@@ -21 +21 @@
+@@ -9 +9 @@
+-    0x91F116, 0x91F136, 0x91F166, 0x91F0A4, 0x91F1EC, 0x828A00, 0x828A2C, 0x828A55, 0x828A6C, 0x828A7C, 0x828A90,
++    0x91F116, 0x91F136, 0x91F166, 0x91F0A4, 0x91F1EC, 0x828A00, 0x828A03, 0x828A2C, 0x828A55, 0x828A6C, 0x828A7C, 0x828A90,
+@@ -18,0 +19,3 @@
++local fields = assert(io.open(touchdown_directory .. "/event-fields.txt", "w"))
++fields:write(table.concat(touchdown_fields, " "), "\n")
++fields:close()
+@@ -21 +24 @@
 -    if touchdown_cut ~= 57 and touchdown_cut ~= 124 then return end
 +    if touchdown_cut > 32 then return end
+@@ -51,0 +55,9 @@
++
++memory.registerexec(BUS + 0x80914D, function()
++    local clock = assert(io.open(touchdown_directory .. "/offer-exec-clocks.bin", "ab"))
++    clock:write(region(0x102000000, 64), region(0x103000000, 64))
++    clock:close()
++    local flags = assert(io.open(touchdown_directory .. "/offer-flags.bin", "ab"))
++    flags:write(region(0x7E05F5, 2), region(0x7E0998, 2), region(0x7E0592, 2))
++    flags:close()
++end)

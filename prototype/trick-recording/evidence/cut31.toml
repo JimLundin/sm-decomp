@@ -1,0 +1,30 @@
+cuts_sha256 = "5a449249968825d561dfae855e8699edcfaea9b58eb910684623ca829b9fecef"
+observation_sha256 = "5f2a19ec2ad869aa4e5402d5f118e328d9712e64fd27b18162efaec2b3a9a7de"
+description = "Alternate Magnet Stairs soft touchdown with Down held at the predecessor."
+
+[counts]
+cuts = 1
+fields = 8
+outputs = 2
+restorations = 1
+null_fields = 1
+
+[faults.offer_allowance_one]
+cut = 31
+field = "sender.touchdown_offer"
+
+[faults.no_contact_submission]
+cut = 31
+field = "sender.queue"
+
+[faults.no_graphics_publication]
+cut = 31
+field = "appearance.touchdown_graphics"
+
+[source_controls.stock_sender_packet]
+status = "data-failure"
+source = "touchdown sender origin"
+
+[source_controls.changed_capture_pin]
+status = "data-failure"
+source = "native Contact ingress header"
