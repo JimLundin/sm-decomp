@@ -6,11 +6,10 @@ from std.collections import FrozenList, FrozenOrderedDict
 from sm_tools.repository.core.data import (
     Milestone,
     PlayedRun,
-    RunDetails,
     RunOutcome,
     Stretch,
 )
-from sm_tools.repository.core.progress import measure
+from sm_tools.repository.core.progress import Stop, measure
 from sm_tools.repository.shell.progress import (
     MOVIE_PROGRESS,
     read_admitted,
@@ -20,42 +19,22 @@ from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import RepositoryDataError
 
 
-def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
+def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
     runs = FrozenList((
         PlayedRun(
-            row="power-on",
             start=0,
             end=12,
             held=4,
-            outcome=RunOutcome(status="unsupported", details=RunDetails(cut=5)),
+            outcome=RunOutcome(status="unsupported", cut=5),
             seed_frame=0,
             power_on=True,
         ),
         PlayedRun(
-            row="overlap",
             start=6,
             end=11,
             held=5,
             outcome=RunOutcome(status="pass"),
             seed_frame=2,
-            power_on=False,
-        ),
-        PlayedRun(
-            row="later",
-            start=1,
-            end=6,
-            held=5,
-            outcome=RunOutcome(status="pass"),
-            seed_frame=8,
-            power_on=False,
-        ),
-        PlayedRun(
-            row="holds-nothing",
-            start=3,
-            end=5,
-            held=0,
-            outcome=RunOutcome(status="difference", details=RunDetails(cut=4)),
-            seed_frame=7,
             power_on=False,
         ),
     ))
@@ -69,20 +48,10 @@ def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
         runs=runs,
     )
 
-    assert (progress.total, progress.from_power_on, progress.passing) == (
-        12,
-        4,
-        11,
+    assert progress.consecutive_frames == 4
+    assert progress.stop == Stop(
+        frame=5, status="unsupported", reason=None, issue=1
     )
-    assert [
-        (part.from_power_on, part.passing) for part in progress.stretches
-    ] == [(4, 5), (0, 6)]
-    assert [(run.frames, run.stop_frame) for run in progress.runs] == [
-        ((1, 4), 5),
-        ((3, 7), 7),
-        ((9, 13), 13),
-        (None, 8),
-    ]
 
 
 def test_report_uses_the_named_end_seed(tmp_path: Path) -> None:
@@ -127,11 +96,7 @@ issue = 1
 
     progress = read_progress(tmp_path)
 
-    assert (progress.total, progress.from_power_on, progress.passing) == (
-        8,
-        5,
-        5,
-    )
+    assert (progress.total, progress.consecutive_frames) == (8, 5)
 
 
 def test_progress_requires_the_held_cut(tmp_path: Path) -> None:

@@ -1,40 +1,15 @@
-from functools import reduce
 from itertools import pairwise
 from typing import final
 
-from std.collections import FrozenList
 from std.record import record
 lazy from std.collections import ReadableSequence
 
 lazy from .data import (
     Admitted,
-    FrameSpan,
     Milestone,
     PlayedRun,
-    RunOutcome,
     Stretch,
 )
-
-
-@final
-@record
-class StretchProgress:
-    stretch: Stretch
-    from_power_on: int
-    passing: int
-
-
-@final
-@record
-class RunProgress:
-    row: str
-    start: int
-    end: int
-    seed_frame: int
-    power_on: bool
-    frames: FrameSpan | None
-    stop_frame: int
-    outcome: RunOutcome
 
 
 @final
@@ -52,71 +27,8 @@ class Progress:
     name: str
     movie: str
     total: int
-    consecutive_frames: int
-    passing: int
-    stretches: FrozenList[StretchProgress]
-    runs: FrozenList[RunProgress]
-    held: FrozenList[FrameSpan] = FrozenList()
-    stop: Stop | None = None
-
-    @property
-    def from_power_on(self) -> int:
-        return min(self.total, self.consecutive_frames)
-
-
-def _run_progress(run: PlayedRun) -> RunProgress:
-    seed = run.seed_frame
-    observed = run.outcome.details.cut
-    cut = observed if observed is not None else run.end
-    return RunProgress(
-        row=run.row,
-        start=run.start,
-        end=run.end,
-        seed_frame=seed,
-        power_on=run.power_on,
-        frames=(seed + 1, seed + run.held) if run.held else None,
-        stop_frame=seed - run.start + cut,
-        outcome=run.outcome,
-    )
-
-
-def _merged(
-    spans: ReadableSequence[FrameSpan], span: FrameSpan
-) -> FrozenList[FrameSpan]:
-    first, last = span
-    if spans:
-        ((start, end),) = spans[-1:]
-        if first <= end + 1:
-            return FrozenList((*spans[:-1], (start, max(end, last))))
-    return FrozenList((*spans, span))
-
-
-def _union(runs: ReadableSequence[RunProgress]) -> FrozenList[FrameSpan]:
-    return reduce(
-        _merged,
-        sorted(run.frames for run in runs if run.frames is not None),
-        FrozenList[FrameSpan](),
-    )
-
-
-def count(spans: ReadableSequence[FrameSpan], *, first: int, last: int) -> int:
-    return sum(
-        max(0, min(end, last) - max(start, first) + 1) for start, end in spans
-    )
-
-
-def _stretch_progress(
-    stretch: Stretch,
-    *,
-    from_power_on: int,
-    passing: ReadableSequence[FrameSpan],
-) -> StretchProgress:
-    first, last = stretch.frames
-    return StretchProgress(
-        stretch=stretch,
-        from_power_on=max(0, min(last, from_power_on) - first + 1),
-        passing=count(passing, first=first, last=last),
-    )
+    consecutive_frames: int | None
+    stop: Stop | None
 
 
 def _held(run: PlayedRun) -> int:
@@ -124,21 +36,18 @@ def _held(run: PlayedRun) -> int:
 
 
 def _stop(
-    runs: ReadableSequence[PlayedRun], *, stretches: ReadableSequence[Stretch]
+    run: PlayedRun | None, *, stretches: ReadableSequence[Stretch]
 ) -> Stop | None:
-    furthest = max(
-        (run for run in runs if run.power_on),
-        key=_held,
-        default=None,
-    )
-    if furthest is None or furthest.outcome.status == "pass":
+    if run is None or run.outcome.status == "pass":
         return None
-    frame = _run_progress(furthest).stop_frame
-    outcome = furthest.outcome
+    outcome = run.outcome
+    observed = outcome.cut
+    cut = observed if observed is not None else run.end
+    frame = run.seed_frame - run.start + cut
     return Stop(
         frame=frame,
         status=outcome.status,
-        reason=outcome.details.dependency or outcome.details.field,
+        reason=outcome.dependency or outcome.field,
         issue=next(
             (
                 stretch.issue
@@ -159,24 +68,15 @@ def measure(
     stretches: ReadableSequence[Stretch],
     runs: ReadableSequence[PlayedRun],
 ) -> Progress:
-    consecutive = max((run.held for run in runs if run.power_on), default=0)
-    run_progress = FrozenList(_run_progress(run) for run in runs)
-    passing = _union(run_progress)
+    furthest = max(
+        (run for run in runs if run.power_on), key=_held, default=None
+    )
     return Progress(
         name=milestone.name,
         movie=milestone.movie,
         total=total,
-        consecutive_frames=consecutive,
-        passing=count(passing, first=1, last=total),
-        stretches=FrozenList(
-            _stretch_progress(
-                stretch, from_power_on=consecutive, passing=passing
-            )
-            for stretch in stretches
-        ),
-        runs=run_progress,
-        held=passing,
-        stop=_stop(runs, stretches=stretches),
+        consecutive_frames=furthest.held if furthest is not None else None,
+        stop=_stop(furthest, stretches=stretches),
     )
 
 

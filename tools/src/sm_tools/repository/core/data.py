@@ -75,14 +75,6 @@ class Stretch:
     issue: int
 
 
-@final
-@record
-class RunDetails:
-    cut: int | None = None
-    field: str | None = None
-    dependency: str | None = None
-
-
 type RunStatus = Literal["pass", "difference", "unsupported"]
 
 
@@ -90,13 +82,14 @@ type RunStatus = Literal["pass", "difference", "unsupported"]
 @record
 class RunOutcome:
     status: RunStatus
-    details: RunDetails = RunDetails()
+    cut: int | None = None
+    field: str | None = None
+    dependency: str | None = None
 
 
 @final
 @record
 class PlayedRun:
-    row: str
     start: int
     end: int
     held: int

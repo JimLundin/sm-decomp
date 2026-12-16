@@ -72,7 +72,6 @@ class Scenario:
         str, int | str
     ]()
     work_ram_words: FrozenOrderedDict[int, int] = FrozenOrderedDict[int, int]()
-    note: str = ""
 
 
 def special_beam(beam: str) -> Scenario:
@@ -83,11 +82,6 @@ def special_beam(beam: str) -> Scenario:
             "power_bombs": 10,
             "selected_item": "power-bombs",
         }),
-        note=(
-            f"{beam} special beam attack at the landing site: the charge beam"
-            " and one other beam equipped and the power bombs selected, so a"
-            " released charge fires that beam's special attack"
-        ),
     )
 
 
@@ -104,10 +98,6 @@ SCENARIOS: Final = FrozenOrderedDict.of({
             "missiles": 50,
             "max_missiles": 50,
         }),
-        note=(
-            "Retail Metroid ice freeze followed by ordinary missiles;"
-            " no screw attack"
-        ),
     ),
     "coverage-metroid": Scenario(
         base="100-input-phase:317",
@@ -121,7 +111,6 @@ SCENARIOS: Final = FrozenOrderedDict.of({
             "max_energy": 699,
             "reserve_energy": 0,
         }),
-        note="Metroid latch and drain with screw attack unequipped",
     ),
     "coverage-botwoon": Scenario(
         base="low-input-phase:122",
@@ -130,10 +119,6 @@ SCENARIOS: Final = FrozenOrderedDict.of({
             "max_energy": 699,
             "reserve_energy": 0,
         }),
-        note=(
-            "Botwoon spit patterns with enough energy to survive released"
-            " controls"
-        ),
     ),
     "draygon-repel": Scenario(
         base="100-boundary:259",
@@ -142,21 +127,10 @@ SCENARIOS: Final = FrozenOrderedDict.of({
             "reserve_energy": 300,
             "selected_item": "grapple",
         }),
-        note=(
-            "Draygon grab with the grapple ready: the 100% movie's Draygon"
-            " fight with full energy and reserves, so Samus survives his"
-            " whole grab. The grapple-repel recipe reselects the grapple"
-            " before firing it, since the movie words change the item"
-        ),
     ),
     "one-energy-crocomire": Scenario(
         base="100-input-phase:142",
         edits=FrozenOrderedDict.of({"energy": 1, "reserve_energy": 0}),
-        note=(
-            "death at the first hit in Crocomire's room: the movie words now"
-            " play out as on hardware, where Samus is never killed, so the"
-            " death row takes its first hit as fatal"
-        ),
     ),
     "crystal-flash": Scenario(
         base="100-input-phase:305",
@@ -165,51 +139,27 @@ SCENARIOS: Final = FrozenOrderedDict.of({
             "reserve_energy": 0,
             "power_bombs": 11,
         }),
-        note=(
-            "crystal flash conditions at the landing site late in the game:"
-            " under 51 energy, empty reserves and at least ten of each kind"
-            " of ammunition once the bomb is laid"
-        ),
     ),
     "oum-roll": Scenario(
         base="100-input-phase:256",
         edits=FrozenOrderedDict.of({"x": 540, "y": 590}),
-        note="Samus beside the first Oum, which the route never approaches",
     ),
     "tatori-touch": Scenario(
         base="100-input-phase:221",
         edits=FrozenOrderedDict.of({"energy": 999}),
-        note=(
-            "Tatori room with full energy, where the movie arrives with one,"
-            " so Samus survives the turtles' touch"
-        ),
     ),
     "ridley-swoop": Scenario(
         base="100-boundary:118",
         edits=FrozenOrderedDict.of({"energy": 699, "reserve_energy": 200}),
         work_ram_words=FrozenOrderedDict.of({0x0F8C: 9000}),
-        note=(
-            "Ridley fight at half health with full energy: Ridley's health,"
-            " enemy slot 0, down to 9000, where he swoops, which the movie's"
-            " quick fight never sees"
-        ),
     ),
     "wrecked-ship-hand": Scenario(
         base="100-input-phase:211",
         edits=FrozenOrderedDict.of({"x": 1192, "y": 347}),
-        note=(
-            "Samus on the Wrecked Ship Chozo hand in the Bowling Alley after"
-            " Phantoon, which the movie passes"
-        ),
     ),
     "kihunter-wings": Scenario(
         base="100-input-phase:184",
         edits=FrozenOrderedDict.of({"equipped_beams": 0, "x": 232, "y": 187}),
-        note=(
-            "Samus beside a kihunter with the power beam: in the top corridor"
-            " of the Crateria kihunter room beside the left kihunter, so her"
-            " shots wound it without killing it and its wings fall"
-        ),
     ),
     "etecoon-tunnel-jump": Scenario(
         base="100-input-phase:43",
@@ -223,16 +173,6 @@ SCENARIOS: Final = FrozenOrderedDict.of({
             0x1230: 11,
             0x1232: 0xEE3E,
         }),
-        note=(
-            "Samus beside the waiting etecoon at the top of the shaft: Green"
-            " Brinstar's main shaft entered beside the etecoons, the etecoon"
-            " in enemy slot 10 on route 2 moved ahead of her as its last hop"
-            " leaves it, with its X ($11FA), Y ($11FE), instruction list"
-            " ($1212, $A7:E854 hopping facing left) and timer ($1214), run"
-            " speed ($122C), timer ($1230) and function ($1232, $A7:EE3E hop"
-            " until Samus is near). The route never climbs the shaft, so the"
-            " etecoon never shows her the tunnel jump"
-        ),
     ),
     "lower-norfair-hand": Scenario(
         base="100-input-phase:133",
@@ -244,11 +184,6 @@ SCENARIOS: Final = FrozenOrderedDict.of({
             "x": 104,
             "y": 155,
         }),
-        note=(
-            "Samus beside the Lower Norfair Chozo hand with the space jump,"
-            " on the power bomb blocks that cover the acid statue's hand,"
-            " which the route passes before it has the space jump"
-        ),
     ),
     **{
         f"special-beam-{beam}": special_beam(beam)
@@ -257,19 +192,10 @@ SCENARIOS: Final = FrozenOrderedDict.of({
     "dachora": Scenario(
         base="100-input-phase:44",
         edits=FrozenOrderedDict.of({"x": 170, "y": 1691}),
-        note=(
-            "Samus beside the dachora, on the floor of its room entered at"
-            " the top before the route has the speed booster"
-        ),
     ),
     "one-energy-save": Scenario(
         base="any-boundary:110",
         edits=FrozenOrderedDict.of({"energy": 1, "reserve_energy": 0}),
-        note=(
-            "save, then death at the first hit: Samus saves in the any%"
-            " movie's Norfair save room (B167), and the first hit outside"
-            " kills her, so the game over menu reloads the save"
-        ),
     ),
 })
 

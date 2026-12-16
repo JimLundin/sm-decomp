@@ -80,6 +80,8 @@ def test_snapshot_measures_reviewed_frames() -> None:
     assert data.value.get("milestoneFrames") == measured.total
     assert data.value.get("reach") == measured.consecutive_frames
     borrowed = any(row.kind == "borrowed" for row in read_admitted(ROOT))
+    reach = measured.consecutive_frames
+    assert reach is not None
     assert data.value.get("alone") == (
-        0 if borrowed else measured.from_power_on
+        0 if borrowed else min(measured.total, reach)
     )

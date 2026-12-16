@@ -188,7 +188,8 @@ entered twice. The lock holds nothing a run produces. The record cache in §6 ho
 
 Seed cuts produce the native seeds, and pad files determine each row's inputs. The encrypted
 bundle contains the row inputs and seed records. The lock pins that bundle and each row's pad and
-native state files.
+native state files. The [scenario seed catalogue](oracle-scenarios.md) describes what each
+set of edits exercises.
 
 ### Step a1: the cut plan
 
