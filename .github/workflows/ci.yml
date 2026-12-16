@@ -4,7 +4,7 @@ name: CI
 # verifies the configured source checks with Librarian, and runs checks with
 # missing passes. It installs the pinned ROM and replay fixtures for fresh
 # replay, content, and fault checks on every head. Nightly and dispatched
-# nightly runs also exercise all Rust tests with the fixture environment,
+# nightly runs also exercise reviewed played runs and all Rust tests with the fixture environment,
 # detect new Rust clones, scan Python duplication, measure Python mutations,
 # and count Python lines. On main the job uploads
 # runner receipts for the reviewed checks. The figures job appends the pushed
@@ -112,6 +112,16 @@ jobs:
       - name: Run the replay checks, source guards, and nightly tests
         if: github.event_name == 'schedule' || inputs.nightly
         run: uv run --project tools --locked ci-steps required --nightly
+      - name: Keep the nightly played receipts
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: played-receipts
+          path: |
+            ${{ env.SM_RUN_RECEIPTS }}/played.toml
+            ${{ env.SM_RUN_RECEIPTS }}/played.toml.details/*.toml
+          if-no-files-found: warn
+          retention-days: 90
       - name: Keep main's runner receipts
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         uses: actions/upload-artifact@v7

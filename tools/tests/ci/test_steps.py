@@ -257,7 +257,10 @@ def toy_install(install: Path) -> Pins:
     return pins
 
 
-def test_required_checks_repeat_with_verified_inputs(tmp_path: Path) -> None:
+@pytest.mark.parametrize("nightly", FrozenList((False, True)))
+def test_required_checks_repeat_with_verified_inputs(
+    tmp_path: Path, *, nightly: bool
+) -> None:
     initialized = run("git", "init", "-q", cwd=str(tmp_path))
     assert initialized.returncode == 0, initialized.stderr
     write_nextest_pin(tmp_path, "1.2.3")
@@ -275,19 +278,21 @@ if [ "$5" = run ]; then
     [ -z "${{SM_REPLAY_BIN+x}}" ] || exit 92
 fi
 printf '%s\n' "uv $*" >> '{log}'
+if [ "$6" = played ]; then exit 17; fi
 """,
     )
     expected = (
         *(" ".join((*TOOLS, name, "origin/main")) for name in GUARDS),
         *(" ".join((*TOOLS, "run", *arguments)) for arguments in REPLAY),
+        *((" ".join((*TOOLS, "run", "played")),) if nightly else ()),
     )
     variables = required_environment(tmp_path, install)
     instruction = (
-        f"steps.required({str(tmp_path)!r}, nightly=False, pins={pins!r})"
+        f"steps.required({str(tmp_path)!r}, nightly={nightly!r}, pins={pins!r})"
     )
     for _ in range(2):
         done = command(tmp_path, instruction, variables)
-        assert done.returncode == 0, done.stderr
+        assert done.returncode == (17 if nightly else 0), done.stderr
     assert (
         FrozenList(log.read_text(encoding="utf-8").splitlines()) == expected * 2
     )

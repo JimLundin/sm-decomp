@@ -326,12 +326,16 @@ def dump_report(report: Report) -> str:
     return dumps(report_toml(report))
 
 
-def render(query: Options) -> str:
+def read_report(query: Options, *, binary: str | None = None) -> Report:
     root = resolve_root(query.repo)
     baseline_path = source_file(
         query.index, named=query.baseline, default="baseline.toml"
     )
-    catalog = read_catalog(query.index, baseline=baseline_path)
+    catalog = (
+        query_catalog(binary, index=query.index, baseline=baseline_path)
+        if binary is not None
+        else read_catalog(query.index, baseline=baseline_path)
+    )
     mapping_path = source_file(
         query.index, named=query.mapping, default="code-map.toml"
     )
@@ -343,8 +347,13 @@ def render(query: Options) -> str:
     )
     if reason is not None:
         raise MapError(message=reason)
-    report = map_report(catalog, mapping=mapping, selection=query.selection)
-    rendered = dump_report(map_value(report))
+    return map_value(
+        map_report(catalog, mapping=mapping, selection=query.selection)
+    )
+
+
+def render(query: Options) -> str:
+    rendered = dump_report(read_report(query))
     if isinstance(rendered, Err):
         message = "report: Invalid TOML value"
         raise MapError(message=message) from rendered.error

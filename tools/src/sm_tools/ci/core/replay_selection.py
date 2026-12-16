@@ -7,6 +7,7 @@ lazy from std.collections import ReadableMapping, ReadableSequence
 
 INDEX: Final = "scenarios/replay/index.toml"
 BASELINE: Final = "scenarios/replay/baseline.toml"
+PLAYED_TEST: Final = "replay::played::tests::reviewed_runs_hold"
 SHARDS: Final = 3
 DEFAULT_ROM: Final = "rom/sm.smc"
 REQUIRED: Final = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
@@ -85,7 +86,12 @@ def last_line(label: str, *, log: str) -> str:
 
 
 def merge(
-    binary: str, *, logs: PurePath, receipt: str, count: int
+    binary: str,
+    *,
+    logs: PurePath,
+    receipt: str,
+    count: int,
+    selection: ReadableSequence[str],
 ) -> FrozenList[str]:
     receipts = FrozenList(
         argument
@@ -96,7 +102,7 @@ def merge(
         binary,
         "merge",
         INDEX,
-        "--all",
+        *selection,
         "--baseline",
         BASELINE,
         *receipts,
