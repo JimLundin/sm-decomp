@@ -434,3 +434,22 @@ The behaviour decode notes record when the game reads them and what the replay c
 | Samus's sprite maps | [Bank 90](https://patrickjohnston.org/bank/90), draw at `$90:85E2`. [Bank 81](https://patrickjohnston.org/bank/81), compose at `$81:89AE` and `$81:8A5F`. |
 | Samus's tile definitions and upload order | [Bank 92](https://patrickjohnston.org/bank/92), per-frame definitions at `$92:8000`. [Bank 80](https://patrickjohnston.org/bank/80), uploads at `$80:9376`. |
 | Samus's suit, visor and beam palettes | [Bank 91](https://patrickjohnston.org/bank/91), visor at `$91:D83F` and suit at `$91:DEE6`. [Bank 90](https://patrickjohnston.org/bank/90), beam at `$90:ACCD`. The suit and visor colours are in [bank 9B](https://patrickjohnston.org/bank/9B). |
+
+### Record a reference by replay case ID (prototype)
+
+With the replay data installed and lsnes rr2-beta23 on PATH or in `SM_LSNES`,
+run this from the checkout. Headless capture uses `xvfb-run`.
+
+```sh
+uv run --locked --project tools oracle record-case \
+  movement/soft-touchdown-57 movement/soft-touchdown-124
+```
+
+The command builds the checkout's oracle and replay binaries. It resolves the case IDs through
+the validated replay catalogue, downloads the lock's encrypted input bundle with `gh` on
+first use, checks its digest and opens it in a temporary private directory. Use `--bundle DIR`
+to supply an already unpacked input bundle. The native oracle checks pad and seed pins.
+Cases in one invocation share one recorded row. Each invocation creates a fresh private run
+under `target/recordings` with the captured row and comparison receipt. Required watch sites
+come from the installed reference's watch header. Cases needing additional capture rows or
+new native fixtures need separate authoring work.
