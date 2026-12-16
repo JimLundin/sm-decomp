@@ -208,15 +208,17 @@ def qualify(folder: Path) -> QualifiedTrace:
         )
         previous_id = previous_end = None
         if cut:
-            previous_id, before = max(
-                (identity, end) for identity, (_, end) in enumerate(services) if end < index
-            )
+            require(next_id > 0, "preceding Contact service missing")
+            previous_id = next_id - 1
+            _, before = services[previous_id]
             require(
-                events[before].cut == cut - 1 and times[before] <= starts[cut],
+                before < index and events[before].cut == cut - 1 and times[before] <= starts[cut],
                 "previous Contact service order",
             )
             previous_end = times[before]
             print(f"Cut {cut - 1}: previous Contact service end {previous_end}")
+        else:
+            require(next_id == 0, "Contact service before locked-load offer")
         qualified.append(
             ContactOffer(
                 cut, events[index].accumulator & 255, starts[cut], times[index], exec_ticks,
