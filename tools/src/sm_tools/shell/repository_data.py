@@ -32,7 +32,6 @@ from sm_tools.repository.core.data import (
     Milestone,
     PlayedRun,
     ReplayCaseId,
-    RunDetails,
     RunOutcome,
     Stretch,
 )
@@ -160,17 +159,14 @@ def stretch_of(row: StretchRow) -> Stretch:
 def run_of(row: RunRow) -> PlayedRun:
     outcome = row.get("outcome")
     return PlayedRun(
-        row=row.get("row"),
         start=row.get("start"),
         end=row.get("end"),
         held=row.get("held"),
         outcome=RunOutcome(
             status=outcome.get("status"),
-            details=RunDetails(
-                cut=outcome.get("cut"),
-                field=outcome.get("field"),
-                dependency=outcome.get("dependency"),
-            ),
+            cut=outcome.get("cut"),
+            field=outcome.get("field"),
+            dependency=outcome.get("dependency"),
         ),
         seed_frame=row.get("seed_frame"),
         power_on=row.get("power_on"),

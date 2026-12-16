@@ -6,7 +6,7 @@ from typing import final
 
 from std.collections import FrozenOrderedDict
 
-from sm_tools.ci.core.codebase import held_alone, percent
+from sm_tools.ci.core.codebase import percent
 from sm_tools.repository.shell.progress import (
     read_admitted,
     read_movie,
@@ -19,14 +19,14 @@ from sm_tools.shell.process import output, streamed
 def snapshot(root: Path) -> str:
     progress = read_progress(root)
     admitted = read_admitted(root)
-    _, alone = held_alone(progress, admitted=admitted)
     movie = read_movie(root, progress.movie)
     total = movie.get("frames")
     reach = progress.consecutive_frames
-    measured = any(run.power_on for run in progress.runs)
     example = next(
         (entry for entry in admitted if entry.kind == "borrowed"), None
     )
+    independent_limit = 0 if example else progress.total
+    alone = min(reach, independent_limit) if reach is not None else None
     return dumps(
         FrozenOrderedDict.of({
             "borrowed": FrozenOrderedDict.of({
@@ -38,13 +38,13 @@ def snapshot(root: Path) -> str:
             "milestone": progress.name,
             "movieFrames": total,
             "milestoneFrames": progress.total,
-            "reach": reach if measured else None,
+            "reach": reach,
             "reachPercent": percent(reach, total=total)
-            if measured and total
+            if reach is not None and total
             else None,
-            "alone": alone if measured else None,
+            "alone": alone,
             "alonePercent": percent(alone, total=progress.total)
-            if measured and progress.total
+            if alone is not None and progress.total
             else None,
             "stop": asdict(progress.stop) if progress.stop else None,
         }),

@@ -7,8 +7,7 @@ name: CI
 # nightly runs also exercise all Rust tests with the fixture environment,
 # detect new Rust clones, scan Python duplication, measure Python mutations,
 # and count Python lines. On main the job uploads
-# runner receipts for the reviewed checks. The figures job appends the pushed
-# commit's figures to its note. A dispatched target selects one replay case or
+# runner receipts for the reviewed checks. A dispatched target selects one replay case or
 # verify library test.
 on:
   pull_request:
@@ -152,23 +151,8 @@ jobs:
       - name: Summarize fork source checks
         run: printf '%s\n' 'Fork source checks passed. Trusted landing runs the private fixture checks.' >>"$GITHUB_STEP_SUMMARY"
 
-  # Records the pushed commit's figures (cuts held, cuts held alone, game's decisions) in its note
-  # on refs/notes/checks. Each retry starts from the notes currently on origin.
-  # The report runs afterwards so the Pages build shows the commit it describes.
-  figures:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/tools
-      - name: Record the pushed commit's figures
-        run: uv run --project tools --locked figures "$GITHUB_SHA"
-
   codebase-report:
-    # Runs after figures on main, and without it everywhere else, where figures is skipped.
-    needs: figures
-    if: ${{ !cancelled() && (inputs.target == '' || inputs.target == 'codebase-report') }}
+    if: inputs.target == '' || inputs.target == 'codebase-report'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
