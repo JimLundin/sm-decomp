@@ -16,6 +16,8 @@ PAIRS: Final = (
         for ground in ("paper", "panel", "wash")
     ),
     ("panel", "accent", WCAG_TEXT_FLOOR),
+    ("played", "panel", WCAG_TEXT_FLOOR),
+    ("stop", "panel", WCAG_TEXT_FLOOR),
     ("focus", "paper", WCAG_FOCUS_AND_MARK_FLOOR),
     ("focus", "panel", WCAG_FOCUS_AND_MARK_FLOOR),
     ("bar", "wash", WCAG_FOCUS_AND_MARK_FLOOR),
