@@ -113,13 +113,13 @@ def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
 def test_the_document_and_the_page_hold_the_same_sections(
     tmp_path: Path,
 ) -> None:
-    markdown = sections(ROOT, None, trend=())
+    report = sections(ROOT, None, trend=())
 
-    written(tmp_path, markdown, tree='{"tree":{}}')
+    written(tmp_path, report, tree='{"tree":{}}')
 
     document = (tmp_path / "report.md").read_text(encoding="utf-8")
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
-    assert document == DOCUMENT_HEADING + markdown
+    assert document == DOCUMENT_HEADING + report.markdown
     for heading in (
         "Trend over main",
         "Movie timeline",
@@ -128,7 +128,9 @@ def test_the_document_and_the_page_hold_the_same_sections(
         "Runner receipts",
     ):
         assert f"### {heading}\n" in document
-        assert f"<h3>{heading}</h3>" in page
+    assert report.replay in page
+    assert "<h3>Trend over main</h3>" in page
+    assert "<h3>Runner receipts</h3>" in page
     assert '<script type="application/json" id="repository">{"tree":{}}' in page
     assert document.index("### Movie timeline") < document.index(
         "### By stretch"
