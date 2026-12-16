@@ -407,13 +407,9 @@ def nightly_checks(standards: str, base: str, *, destination: Path) -> int:
             }),
         )
 
-    played = streamed(
-        *TOOLS, "run", "played", env=proof_environment(destination)
-    )
     status = supplied(run_nightly_tests, destination=destination)
     return (
-        played
-        or status
+        status
         or duplication(standards, base)
         or duplication(standards, None, language="python")
         or stream_checks(
@@ -461,13 +457,17 @@ def required_checks(standards: str, *, nightly: bool, destination: Path) -> int:
     for name in GUARDS:
         if status := streamed(*TOOLS, name, "origin/main"):
             return status
+    played = (
+        streamed(*TOOLS, "run", "played", env=environment) if nightly else 0
+    )
     if status := required_replays(environment):
         return status
-    return (
+    status = (
         nightly_checks(standards, base, destination=destination)
         if nightly
         else 0
     )
+    return played or status
 
 
 def required_replays(environment: ReadableMapping[str, str]) -> int:
