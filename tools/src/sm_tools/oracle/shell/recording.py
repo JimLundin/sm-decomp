@@ -11,6 +11,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     ReadableSequence,
 )
 from std.record import record
@@ -27,7 +28,7 @@ from sm_tools.oracle.core.record_caches import ROW, Recording, corpus_command
 from sm_tools.oracle.core.relock import BUNDLE
 from sm_tools.repository.shell.report import query_catalog
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.repository_data import ReplayLock, read
+from sm_tools.shell.repository_data import LockRowId, ReplayLock, read
 
 
 class BundlePin(TypedDict, closed=True):
@@ -92,7 +93,7 @@ BASELINE: Final = INDEX.with_name("baseline.toml")
 
 
 class LockRow(TypedDict, extra_items=TomlValue):
-    id: str
+    id: LockRowId
     start: str
     pads: str
     frames: int
@@ -100,7 +101,10 @@ class LockRow(TypedDict, extra_items=TomlValue):
 
 
 def write_lock(
-    output: Path, *, template: Path, rows: ReadableSequence[LockRow]
+    output: Path,
+    *,
+    template: Path,
+    rows: ReadableSequence[LockRow | FrozenOrderedDict[str, TomlValue]],
 ) -> Path:
     source = read(template, schema=ReplayLock)
     document = FrozenOrderedDict[str, TomlValue]((
@@ -123,8 +127,8 @@ def private_run(row: str) -> Path:
 
 
 @catching(OSError, TypeError, ValueError)
-def write_toml(path: Path, document: FrozenOrderedDict[str, TomlValue]) -> None:
-    _ = path.write_text(dumps(document), encoding="utf-8")
+def write_toml(path: Path, document: OrderedMapping[str, TomlValue]) -> None:
+    _ = path.write_text(dumps(FrozenOrderedDict.of(document)), encoding="utf-8")
 
 
 def build(
