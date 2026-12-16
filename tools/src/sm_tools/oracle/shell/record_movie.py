@@ -28,7 +28,7 @@ from sm_tools.oracle.shell.recording import (
     INDEX,
     Segment,
     build,
-    lock_header,
+    write_lock,
     private_run,
     write_toml,
 )
@@ -119,14 +119,10 @@ def record(options: Arguments, *, data: Path | None) -> int:
     digest = sha256(pads).hexdigest()
     folder = private_run(row)
     template = ROOT / "scenarios/locks/lsnes.toml"
-    header = lock_header(template)
-    lock = folder / template.relative_to(ROOT)
-    lock.parent.mkdir(parents=True, exist_ok=True)
-    _ = lock.write_text(
-        header
-        + f'\n\n[[row]]\nid = "{row}"\nstart = "power-on"\n'
-        + f'pads = "{digest}"\nframes = {frames}\n',
-        encoding="utf-8",
+    lock = write_lock(
+        folder / template.relative_to(ROOT),
+        template=template,
+        rows=({"id": row, "start": "power-on", "pads": digest, "frames": frames},),
     )
     pad_file = folder / "pads" / f"{row}.pads"
     pad_file.parent.mkdir()

@@ -6,7 +6,7 @@ from std.collections import FrozenList
 from std.schema import TomlValue
 
 from sm_tools.oracle.core.record_caches import ROW
-from sm_tools.oracle.shell.recording import Segment, lock_header
+from sm_tools.oracle.shell.recording import LockRow, Segment, write_lock
 from sm_tools.shell.repository_data import read, seed_start
 
 
@@ -22,14 +22,6 @@ class NativePair(TypedDict):
     preceding_record_sha256: str
     candidate_pad_sha256: str
     edit: NotRequired[Edit]
-
-
-class LockRow(TypedDict, extra_items=TomlValue):
-    id: str
-    start: str
-    pads: str
-    frames: int
-    seed_record: NotRequired[str]
 
 
 class Lock(TypedDict, extra_items=TomlValue):
@@ -123,11 +115,8 @@ def prepare(
     if not digest == recipe["candidate_pad_sha256"]:
         raise ValueError("candidate_pad_pin")
     _ = edited.write_bytes(candidate_data)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    row_text = "".join(
-        f'\n[[row]]\nid = "{name}"\nstart = "{stock["start"]}"\n'
-        + f'seed_record = "{pin}"\npads = "{pad_pin}"\nframes = {stock["frames"]}\n'
-        for name, pad_pin in ((segment.row, stock["pads"]), (candidate, digest))
+    return write_lock(
+        output,
+        template=segment.lock,
+        rows=(stock, {**stock, "id": candidate, "pads": digest}),
     )
-    _ = output.write_text(lock_header(segment.lock) + row_text, encoding="utf-8")
-    return output
