@@ -1,0 +1,40 @@
+--- a/capture.py
++++ b/capture.py
+@@ -12 +12 @@
+-    "server": "7e2b31f101a7208fcae6ef755ebaa69de0873c59b0dbfa1db358213fbdf25d8e",
++    "server": "181bf15b54e211f8980334db77efd4a4f2694e5e2667484f416f24e29bd56966",
+@@ -14,2 +14,2 @@
+-    "pads": "ad91a7921f59b738bc7a18226490893d4e5497aa6b4888b7b9a1216101517276",
+-    "lsnes": "d2324a06e11881592227440790be95b01136a94a89c07fb28299bd8985173323",
++    "pads": "f11be82e230feeee44183fa7afc4c2d514a2bdf32b2fe16d5ea2990c2bf5aaf7",
++    "lsnes": "4fb732d2f2cbb82e7d5d0c6a4a0bff9a1b69ddd6c9b8e1341e757dd6ea3286de",
+@@ -39,0 +40,9 @@
++    predecessor = """
++    if touchdown_cut == 30 then
++        local cut_path = assert(os.getenv("OH_TOUCHDOWN"))
++        local file = assert(io.open(cut_path .. "/predecessor.bin", "wb"))
++        file:write(region(0x102000000, 64), region(0x103000000, 64), region(0x7E0643, 68))
++        file:close()
++    end
++"""
++    lua = lua.replace(declaration, declaration + predecessor)
+@@ -53 +62 @@
+-                             stderr=err, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
++                             stderr=err, text=True)
+@@ -55 +64 @@
+-            p.stdin.write("T 0 1 1\n")
++            p.stdin.write("T 0 1\n")
+@@ -57 +66 @@
+-            for cut in range(125):
++            for cut in range(33):
+@@ -71 +80 @@
+-                if cut in (56, 57, 123, 124):
++                if cut in (30, 31):
+@@ -80 +89 @@
+-    print("125 cut boundaries, 4 saved endpoint records")
++    print("33 cut boundaries, 2 saved endpoint records")
+--- a/probe.lua
++++ b/probe.lua
+@@ -21 +21 @@
+-    if touchdown_cut ~= 57 and touchdown_cut ~= 124 then return end
++    if touchdown_cut > 32 then return end

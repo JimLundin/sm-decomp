@@ -1,0 +1,5 @@
+Plain/instrumented matching cuts 33
+Predecessor cut 30 Contact FIFO entries 0
+Ingress cut 0, next Contact service cut 0, FIFO entries 0 to 1, intervening offers 0
+Ingress cut 31, next Contact service cut 31, FIFO entries 0 to 1, intervening offers 0
+Cut 31 next Contact service FIFO contains Land
