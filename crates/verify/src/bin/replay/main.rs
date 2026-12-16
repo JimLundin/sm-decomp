@@ -141,17 +141,7 @@ fn run(args: &[String]) -> Result<String, String> {
             return catalog::read(Path::new(index), Path::new(baseline));
         }
         [command, rest @ ..] if command == "played" => return played(rest),
-        [command, lock, cache, control, candidate, cut] if command == "camera-reference" => {
-            let cut = cut.parse().map_err(|_| "invalid camera cut".to_owned())?;
-            let reference = replay::camera_reference::compare(
-                Path::new(lock),
-                Path::new(cache),
-                control,
-                candidate,
-                cut,
-            )?;
-            return toml::to_string(&reference).map_err(|_| "camera reference encoding".to_owned());
-        }
+        [command, args @ ..] if command == "camera-reference" => return camera_reference(args),
         _ => {}
     }
     let [command, index_path, rest @ ..] = args else {
@@ -382,6 +372,21 @@ fn receipt(results: &[CaseResult]) -> Result<String, String> {
     .map_err(|_| "receipt encoding failed".to_owned())
 }
 
+fn camera_reference(args: &[String]) -> Result<String, String> {
+    let [lock, cache, control, candidate, cut] = args else {
+        return Err(USAGE.to_owned());
+    };
+    let cut = cut.parse().map_err(|_| "invalid camera cut".to_owned())?;
+    let reference = replay::camera_reference::compare(
+        Path::new(lock),
+        Path::new(cache),
+        control,
+        candidate,
+        cut,
+    )?;
+    toml::to_string(&reference).map_err(|_| "camera reference encoding".to_owned())
+}
+
 fn played(args: &[String]) -> Result<String, String> {
     let [row, start, end, rest @ ..] = args else {
         return Err(USAGE.to_owned());
@@ -469,9 +474,6 @@ fn wait_receipt(schedule: &lag_schedule::Schedule, text: &str) -> Result<String,
 }
 
 fn write_played_receipt(path: Option<&Path>, end: u64, report: &Report) -> Result<(), String> {
-    let Some(path) = path else {
-        return Ok(());
-    };
     #[derive(serde::Serialize)]
     struct Receipt<'a> {
         format: u16,
@@ -479,6 +481,9 @@ fn write_played_receipt(path: Option<&Path>, end: u64, report: &Report) -> Resul
         #[serde(flatten)]
         report: &'a Report,
     }
+    let Some(path) = path else {
+        return Ok(());
+    };
     let text = toml::to_string(&Receipt {
         format: 1,
         end,

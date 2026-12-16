@@ -23,7 +23,7 @@ from sm_tools.shell.repository_data import read
 
 @final
 class Arguments:
-    cases: tuple[str, ...] = ()
+    cases: ReadableSequence[str] = FrozenList()
     bundle: Path | None = None
     camera: Path | None = None
     pads: Path | None = None

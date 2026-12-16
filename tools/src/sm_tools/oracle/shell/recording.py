@@ -6,7 +6,7 @@ from shutil import which
 from subprocess import DEVNULL
 from sys import stdout
 from tempfile import TemporaryDirectory, mkdtemp
-from typing import Final, TypedDict, final
+from typing import Final, Literal, TypedDict, final
 
 from std.collections import (
     FrozenList,
@@ -15,6 +15,7 @@ from std.collections import (
     ReadableSequence,
 )
 from std.record import record
+from std.result import catching
 from std.schema import TomlValue
 from tomli_w import dumps
 
@@ -106,13 +107,22 @@ def private_run(row: str) -> Path:
     return Path(mkdtemp(prefix=f"{row}-", dir=out))
 
 
-def build(*, replay: bool = True) -> Path:
+@catching(OSError, TypeError, ValueError)
+def write_toml(path: Path, document: FrozenOrderedDict[str, TomlValue]) -> None:
+    _ = path.write_text(dumps(document), encoding="utf-8")
+
+
+def build(
+    *, targets: Literal["oracle", "oracle-and-replay"] = "oracle-and-replay"
+) -> Path:
     cargo = which(environ.get("CARGO") or "cargo")
     if cargo is None:
         message = "Cargo is required to build the recording tools"
         raise ValueError(message)
     target = Path(environ.get("CARGO_TARGET_DIR") or ROOT / "target").resolve()
-    verify = ("-p", "verify", "--bin", "replay") if replay else ()
+    verify = (
+        ("-p", "verify", "--bin", "replay") if targets == "oracle-and-replay" else ()
+    )
     _ = subprocess.run(
         (
             cargo,

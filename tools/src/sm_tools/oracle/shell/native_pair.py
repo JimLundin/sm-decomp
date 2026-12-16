@@ -36,16 +36,12 @@ class Lock(TypedDict, extra_items=TomlValue):
     row: FrozenList[LockRow]
 
 
-def require(condition: bool, reason: str) -> None:
-    if not condition:
-        raise ValueError(reason)
-
-
 def branch_pads(source: bytes, edit: Edit) -> bytes:
     samples = FrozenList(source.splitlines(keepends=True))
     start, end = edit["reference_samples"]
     first, stop = edit["edit_samples"]
-    require(0 <= start <= first < stop <= end < len(samples), "pad_edit_window")
+    if not 0 <= start <= first < stop <= end < len(samples):
+        raise ValueError("pad_edit_window")
     axes = FrozenList(int(word, 16) & 0x300 for word in samples[start:end])
     direction = 0x200 if axes.count(0x100) >= axes.count(0x200) else 0x100
     edited = FrozenList(
@@ -55,7 +51,8 @@ def branch_pads(source: bytes, edit: Edit) -> bytes:
         new != int(old, 16)
         for new, old in zip(edited, samples[first:stop], strict=True)
     )
-    require(changed == edit["changed_samples"], "pad_edit_count")
+    if not changed == edit["changed_samples"]:
+        raise ValueError("pad_edit_count")
     replacement = FrozenList(f"{word:04x}\n".encode("ascii") for word in edited)
     return b"".join((*samples[:first], *replacement, *samples[stop:]))
 
@@ -65,7 +62,8 @@ def copy_pinned(
 ) -> bytes:
     original = source / part
     data = original.read_bytes()
-    require(sha256(data).hexdigest() == digest, reason)
+    if not sha256(data).hexdigest() == digest:
+        raise ValueError(reason)
     destination = folder / part
     destination.parent.mkdir(parents=True, exist_ok=True)
     _ = destination.write_bytes(data)
@@ -83,12 +81,16 @@ def prepare(
     candidate = recipe["candidate_row"]
     lock = read(segment.lock, schema=Lock)
     rows = lock["row"]
-    require(ROW.fullmatch(candidate) is not None, "candidate_row")
-    require(all(row["id"] != candidate for row in rows), "duplicate_row")
+    if not ROW.fullmatch(candidate) is not None:
+        raise ValueError("candidate_row")
+    if not all(row["id"] != candidate for row in rows):
+        raise ValueError("duplicate_row")
     (stock,) = FrozenList(row for row in rows if row["id"] == segment.row)
-    require("seed_words" not in stock, "seed_edits_require_separate_evidence")
+    if not "seed_words" not in stock:
+        raise ValueError("seed_edits_require_separate_evidence")
     name, number = seed_start(segment.lock, identity=segment.row, start=stock["start"])
-    require(ROW.fullmatch(name) is not None, "seed_name")
+    if not ROW.fullmatch(name) is not None:
+        raise ValueError("seed_name")
     seed = Path("seeds") / name / f"{number:04d}.lss"
     pin = stock.get("seed_record")
     if pin is None:
@@ -103,7 +105,8 @@ def prepare(
     )
     pad = Path("pads") / f"{segment.row}.pads"
     data = copy_pinned(source, segment.folder, pad, stock["pads"], "source_pad_pin")
-    require(len(data.splitlines()) == stock["frames"] + 1, "preview_pad")
+    if not len(data.splitlines()) == stock["frames"] + 1:
+        raise ValueError("preview_pad")
     edited = segment.folder / "pads" / f"{candidate}.pads"
     edit = recipe.get("edit")
     if pads is None and edit is not None:
@@ -112,12 +115,13 @@ def prepare(
         candidate_data = pads.read_bytes()
     else:
         raise ValueError("choose_embedded_edit_or_supplied_pads")
-    require(
-        len(candidate_data.splitlines()) == stock["frames"] + 1, "candidate_preview_pad"
-    )
-    require(candidate_data != data, "unchanged_pads")
+    if not len(candidate_data.splitlines()) == stock["frames"] + 1:
+        raise ValueError("candidate_preview_pad")
+    if not candidate_data != data:
+        raise ValueError("unchanged_pads")
     digest = sha256(candidate_data).hexdigest()
-    require(digest == recipe["candidate_pad_sha256"], "candidate_pad_pin")
+    if not digest == recipe["candidate_pad_sha256"]:
+        raise ValueError("candidate_pad_pin")
     _ = edited.write_bytes(candidate_data)
     output.parent.mkdir(parents=True, exist_ok=True)
     row_text = "".join(

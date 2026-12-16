@@ -15,7 +15,7 @@ from sm_tools.ci.shell.replay_data import (
     installed,
 )
 from sm_tools.oracle.core.record_caches import Recording, corpus_command
-from sm_tools.oracle.shell.native_pair import prepare, require
+from sm_tools.oracle.shell.native_pair import prepare
 from sm_tools.oracle.shell.recording import (
     ROOT,
     Segment,
@@ -25,6 +25,11 @@ from sm_tools.oracle.shell.recording import (
     private_run,
     selected,
 )
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
 
 
 def build_reader(tools):

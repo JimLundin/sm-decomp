@@ -9,13 +9,13 @@ from typing import NotRequired, TypedDict
 from msgspec.toml import decode
 from sm_tools.oracle.core.record_caches import Recording, corpus_command
 from sm_tools.ci.shell.replay_data import sha256 as file_hash
-from sm_tools.oracle.shell.native_pair import require
 from sm_tools.oracle.shell.recording import capture, lock_header
 from tomli_w import dumps
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from plan import effective_pads
+from run import require
 from shorten import RECIPE, STOCK_LOCK
 
 FIRST_CUT = 24

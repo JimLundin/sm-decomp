@@ -5,12 +5,12 @@ from tempfile import TemporaryDirectory
 from typing import NotRequired, TypedDict
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import raised
 from std.schema import TomlValue
-from tomli_w import dumps
 
 from sm_tools.ci.shell.replay_data import sha256
-from sm_tools.oracle.shell.native_pair import NativePair, prepare, require
-from sm_tools.oracle.shell.recording import BASELINE, INDEX, Segment
+from sm_tools.oracle.shell.native_pair import NativePair, prepare
+from sm_tools.oracle.shell.recording import BASELINE, INDEX, Segment, write_toml
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import read
 
@@ -57,14 +57,14 @@ def catalogue(
     cases = index["case"]
     (stock,) = FrozenList(case for case in cases if case["id"] == recipe["case"])
     witness = stock.get("ordinary_witness")
-    require(
-        witness is not None and witness.get("kind") == "camera-follow",
-        "camera_follow_provider_required",
-    )
+    if not (witness is not None and witness.get("kind") == "camera-follow"):
+        raise ValueError("camera_follow_provider_required")
     cut = recipe["cut"]
-    require(cut > 0, "camera_predecessor_required")
+    if not cut > 0:
+        raise ValueError("camera_predecessor_required")
     case_id = recipe["candidate_case"]
-    require(all(case["id"] != case_id for case in cases), "duplicate_case")
+    if not all(case["id"] != case_id for case in cases):
+        raise ValueError("duplicate_case")
     row = recipe["candidate_row"]
     description = (
         {"description": recipe["description"]} if "description" in stock else {}
@@ -93,9 +93,11 @@ def catalogue(
     )
     index_path = folder / INDEX.relative_to(ROOT)
     index_path.parent.mkdir(parents=True, exist_ok=True)
-    _ = index_path.write_text(
-        dumps(FrozenOrderedDict.of({**index, "case": FrozenList((*cases, authored))})),
-        encoding="utf-8",
+    raised(
+        write_toml(
+            index_path,
+            FrozenOrderedDict.of({**index, "case": FrozenList((*cases, authored))}),
+        )
     )
     reviewed = recipe.get("trial_floor")
     if reviewed is None:
@@ -110,17 +112,17 @@ def catalogue(
         }
     )
     baseline_path = index_path.with_name("trial-baseline.toml")
-    _ = baseline_path.write_text(
-        dumps(
+    raised(
+        write_toml(
+            baseline_path,
             FrozenOrderedDict.of(
                 {
                     **baseline,
                     "index_sha256": sha256(index_path),
                     "case": FrozenList((*baseline["case"], floor)),
                 }
-            )
-        ),
-        encoding="utf-8",
+            ),
+        )
     )
     return index_path, baseline_path
 
@@ -132,10 +134,13 @@ class Reference(TypedDict, extra_items=TomlValue):
 
 
 def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None) -> int:
-    require(recipe["control_row"] == segment.row, "control_row")
+    if not recipe["control_row"] == segment.row:
+        raise ValueError("control_row")
     edit = recipe.get("edit")
     if edit is not None:
-        require(edit["edit_samples"][1] <= recipe["cut"] - 1, "edit_overlaps_cut")
+        _, stop = edit["edit_samples"]
+        if stop >= recipe["cut"]:
+            raise ValueError("edit_overlaps_cut")
     lock = prepare(
         segment,
         source,
@@ -191,8 +196,9 @@ def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None)
     pinned = pin is None or predecessor == pin
     admissible = "step_refusal" not in observed
     satisfied = pinned and admissible and matches_control and matches_step
-    _ = reference.write_text(
-        dumps(
+    raised(
+        write_toml(
+            reference,
             FrozenOrderedDict.of(
                 {
                     **observed,
@@ -200,14 +206,17 @@ def record(segment: Segment, source: Path, recipe: Recipe, *, pads: Path | None)
                     "trajectory_diverged": trajectory_changed,
                     "criterion_satisfied": satisfied,
                 }
-            )
-        ),
-        encoding="utf-8",
+            ),
+        )
     )
-    require(pinned, "predecessor_pin")
-    require(admissible, "camera_step_refused")
-    require(matches_control, "camera_control_difference")
-    require(matches_step, "camera_step_difference")
+    if not pinned:
+        raise ValueError("predecessor_pin")
+    if not admissible:
+        raise ValueError("camera_step_refused")
+    if not matches_control:
+        raise ValueError("camera_control_difference")
+    if not matches_step:
+        raise ValueError("camera_step_difference")
     index, baseline = catalogue(segment.folder, recipe, predecessor=predecessor)
     return segment.replay(
         FrozenList((recipe["candidate_case"],)),
