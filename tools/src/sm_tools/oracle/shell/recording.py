@@ -16,6 +16,7 @@ from std.collections import (
 )
 from std.record import record
 from std.schema import TomlValue
+from tomli_w import dumps
 
 from sm_tools.ci.core.replay_data import decrypting
 from sm_tools.ci.shell.replay_data import (
@@ -26,7 +27,7 @@ from sm_tools.oracle.core.record_caches import ROW, Recording, corpus_command
 from sm_tools.oracle.core.relock import BUNDLE
 from sm_tools.repository.shell.report import query_catalog
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.repository_data import read
+from sm_tools.shell.repository_data import ReplayLock, read
 
 
 class BundlePin(TypedDict, closed=True):
@@ -93,8 +94,10 @@ BASELINE: Final = INDEX.with_name("baseline.toml")
 
 
 def lock_header(template: Path) -> str:
-    header, _, _ = template.read_text(encoding="utf-8").partition("\nbundles =")
-    return header
+    lock = read(template, schema=ReplayLock)
+    return dumps(FrozenOrderedDict(
+        (key, value) for key, value in lock.items() if key not in {"row", "bundles"}
+    ))
 
 
 def private_run(row: str) -> Path:
