@@ -2,14 +2,14 @@
 
 From the repository root, use the same installed replay data and lsnes rr2-beta23 as the
 landing pair recorder. Start with the private directory printed by
-`prototype/trick-recording/run.py`.
+[run.py](run.py).
 
 ```sh
 uv run --locked --project tools python prototype/trick-recording/shorten.py --pair "$PAIR"
 ```
 
 The command checks the supplied full pair against the stock lock and the landing recipe.
-It writes a fresh private directory under `target/recordings`. The original pair is read
+It writes a fresh private directory under target/recordings. The original pair is read
 in place and remains available for a new equivalence check.
 
 The stock input first differs from the candidate at sample 24. The movie ladder saves the
@@ -29,8 +29,8 @@ frame, CPU registers, cut metadata, memories, PPU fields and APU log keep their 
 The native predecessor file carries the record without a trace sidecar. Its watched events are
 checked in the original prefix.
 
-`lsnes.toml` pins the new checkpoint and pads. `recipe.toml` gives the landing checker local cut
-numbers. `equivalence.toml` records the conversion to original cut numbers and pins the native
+lsnes.toml pins the new checkpoint and pads. recipe.toml gives the landing checker local cut
+numbers. equivalence.toml records the conversion to original cut numbers and pins the native
 predecessor and each row's cache and watch files. The command writes the equivalence receipt
 after the comparison succeeds.
 
