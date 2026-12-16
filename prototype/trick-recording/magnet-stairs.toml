@@ -1,0 +1,19 @@
+case = "movement/soft-touchdown-57"
+control_row = "chain-any-0003-DFD7"
+candidate_row = "trial-magnet-stairs-early-landing"
+preceding_record_sha256 = "6e7d49fea5866adc665024dbe4746d3e6664ce1aae19c9545ce41a43e088473f"
+candidate_pad_sha256 = "f11be82e230feeee44183fa7afc4c2d514a2bdf32b2fe16d5ea2990c2bf5aaf7"
+
+[edit]
+operation = "oppose-dominant-horizontal"
+reference_samples = [24, 48]
+edit_samples = [24, 30]
+changed_samples = 6
+
+[event]
+# Upright response entry, touchdown cue handler, soft and hard offers.
+# See docs/behaviours/samus-movement.decode.md, TouchdownRequests.
+watch = [0x91f010, 0x91f046, 0x91f08f, 0x91f09d]
+sequence = [0x91f010, 0x91f046, 0x91f08f]
+control_cut = 57
+candidate_cut = 31
