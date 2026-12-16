@@ -1,9 +1,7 @@
 import type { ReactElement } from "react";
 import type { Replay } from "./replay.ts";
 
-const question = "What does the replay borrow?";
-const explanation =
-  "Independent credit begins when the run needs no recorded inputs beyond the movie’s controller inputs.";
+const question = "Which input does the run borrow?";
 
 export const BorrowedInput = ({
   input,
@@ -12,8 +10,7 @@ export const BorrowedInput = ({
 }): ReactElement => (
   <details>
     <summary>{question}</summary>
-    <p>{explanation}</p>
-    <p>{`One borrowed input is ${input.item}.`}</p>
+    <p>{input.item}</p>
     {input.issues.map((issue) => (
       <a
         key={issue}
