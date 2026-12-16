@@ -103,6 +103,24 @@ command = ["uv", "run", "-q", "--locked", "--project", "tools", "cleanroom", "ch
 tools = ["PYTHON"]
 
 [[check]]
+name = "replay-map"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "report", "map", "scenarios/replay/index.toml"]
+tools = ["PYTHON"]
+packages = ["verify"]
+paths = [
+    "scenarios/replay/index.toml",
+    "scenarios/replay/baseline.toml",
+    "scenarios/replay/code-map.toml",
+    "crates",
+    "docs/behaviours",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+    "tools/src/sm_tools/repository",
+    "tools/src/sm_tools/shell",
+    "tools/src/sm_tools/core",
+]
+
+[[check]]
 name = "faults-manifest"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "check-mutants", "validate"]
 packages = ["verify"]
