@@ -1,144 +1,178 @@
 import argparse
 import os
 import subprocess
-import tempfile
-import tomllib
+import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from pathlib import Path
-from hashlib import sha256
+from tempfile import mkdtemp
+
+import msgspec
+from plan import read_plan, variants
+from sm_tools.ci.shell.replay_data import cipher_env, held_installation, installed
+from sm_tools.oracle.shell.record_case import ROOT, build
 from tomli_w import dumps
 
-from sm_tools.ci.shell.replay_data import installed
-from sm_tools.oracle.shell.record_case import capture
 
-repo = Path.cwd()
-
-os.umask(0o077)
-parser = argparse.ArgumentParser(
-    description="Measure the first soft landing for seven durations of the same input edit."
-)
-parser.add_argument("short_pair", type=Path, help="directory produced by shorten.py")
-parser.add_argument(
-    "--tools",
-    type=Path,
-    default=repo / "target/verify",
-    help="built oracle and examples/landing_pair directory",
-)
-args = parser.parse_args()
-source = args.short_pair.resolve()
-tools = args.tools.resolve()
-recipe = tomllib.loads((source / "recipe.toml").read_text())
-lock = (source / "lsnes.toml").read_text()
-rows = tomllib.loads(lock)["row"]
-base, edited = rows
-control = base["id"]
+class Edit(msgspec.Struct):
+    edit_samples: tuple[int, int]
+    operation: str
 
 
-def pads(row):
-    b = (source / "pads" / (row["id"] + ".pads")).read_bytes()
-    assert sha256(b).hexdigest() == row["pads"]
-    return b.splitlines(keepends=True)
+class Recipe(msgspec.Struct):
+    case: str
+    edit: Edit
 
 
-stock, branch = pads(base), pads(edited)
-assert all(
-    int(a, 16) != int(b, 16) and (int(a, 16) ^ int(b, 16)) & ~0x300 == 0
-    for a, b in zip(stock[:6], branch[:6])
-)
-root = repo / "target/variation-issue"
-root.mkdir(parents=True, exist_ok=True)
-out = Path(tempfile.mkdtemp(prefix="sweep-", dir=root))
-rom = installed() / "sm.smc"
-watch = ",".join(f"{pc:x}" for pc in recipe["event"]["watch"])
-offset = tomllib.loads((source / "equivalence.toml").read_text())["first_original_cut"]
+def case_for(identity):
+    parent = Path(__file__).resolve().parent.parent
+    for name in ("magnet-stairs", "camera"):
+        recipe = msgspec.toml.decode(
+            (parent / f"{name}.toml").read_bytes(), type=Recipe
+        )
+        if recipe.case == identity:
+            if name == "camera":
+                import camera_case
+
+                return recipe, camera_case, 0
+            import stair_case
+
+            return recipe, stair_case, recipe.edit.edit_samples[0]
+    raise ValueError(f"No variation adapter for case {identity}")
 
 
-assert offset == 24 and len(stock) == 35 and len(branch) >= 7
-
-
-def run(duration, label):
-    row = f"hold-{duration}"
-    d = out / label / row
-    (d / "pads").mkdir(parents=True)
-    (d / "seeds").symlink_to(source / "seeds", target_is_directory=True)
-    (d / "cache").mkdir()
-    (d / "cache" / control).symlink_to(
-        source / "cache" / control, target_is_directory=True
+def checked_row(adapter, args, plan, source, tools, data, root, variant):
+    folder = root / variant.id
+    result = adapter.check(
+        source,
+        folder,
+        data,
+        tools,
+        variant.duration,
+        plan.first_cut,
+        plan.last_cut,
+        args.replay,
     )
-    data = b"".join(branch[:duration] + stock[duration:])
-    (d / "pads" / (row + ".pads")).write_bytes(data)
-    newrow = f'[[row]]\nid = "{row}"\nstart = "{base["start"]}"\nseed_record = "{base["seed_record"]}"\npads = "{sha256(data).hexdigest()}"\nframes = {base["frames"]}\n'
-    (d / "lsnes.toml").write_text(
-        lock.split("[[row]]")[0] + "[[row]]" + lock.split("[[row]]")[1] + newrow
-    )
-    capture(
-        [
-            str(tools / "oracle"),
-            "corpus",
-            str(rom),
-            str(d / "lsnes.toml"),
-            str(d),
-            "--only",
-            row,
-            "--cache",
-            str(d / "cache"),
-            "--watch-pcs",
-            watch,
-        ],
-        temp=d,
-        row=row,
-    )
-    changed = {**recipe, "candidate_row": row}
-    (d / "recipe.toml").write_text(dumps(changed))
-    p = subprocess.run(
-        [
-            tools / "examples/landing_pair",
-            d / "recipe.toml",
-            d / "lsnes.toml",
-            d / "cache",
-        ],
-        stdout=subprocess.PIPE,
-        check=False,
-    )
-    r = tomllib.loads(p.stdout.decode())
-    cand = r["candidate"]
-    assert r["control"]["landing"]["cut"] == recipe["event"]["control_cut"]
-    assert cand["watched"] == recipe["event"]["watch"]
-    assert (p.returncode == 0) == r["criterion_satisfied"]
-    landing = cand.get("landing")
-    if landing is None:
-        assert cand["failure"] == "upright_entry_absent"
-        first = None
+    if isinstance(result, dict):
+        row = result.copy()
     else:
-        assert landing["requested"] and landing["events"] == recipe["event"]["sequence"]
-        first = landing["cut"] + offset
-    return (
-        duration,
-        first,
-        sha256(data).hexdigest(),
-        sha256((d / "cache" / row / "lean.bin").read_bytes()).hexdigest(),
-    )
-
-
-def sweep(jobs, label):
-    with ThreadPoolExecutor(jobs) as pool:
-        return list(pool.map(lambda n: run(n, label), range(7)))
-
-
-parallel = sweep(3, "parallel")
-serial = sweep(1, "serial")
-assert parallel == serial
-for duration, first_landing, *_ in serial:
-    print(duration, first_landing)
-print("serial_equals_parallel=true")
-print("Receipt directory:", out)
-(out / "safe.toml").write_text(
-    dumps(
-        {
-            "samples": list(range(7)),
-            "first_landing_frame": [f if f is not None else -1 for _, f, *_ in serial],
-            "horizon": 57,
-            "equal_record_hashes": True,
+        row = {
+            name: value
+            for name in (
+                "status",
+                "input_sha256",
+                "reference_sha256",
+                "recording_sha256",
+                "cut",
+                "field",
+                "reason",
+            )
+            if (value := getattr(result, name)) is not None
         }
+        row["original"] = result.original
+        row["cuts"] = [
+            {k: v for k, v in asdict(cut).items() if v is not None}
+            for cut in result.cuts
+        ]
+    if (
+        row["status"]
+        not in {"match", "difference", "unsupported", "insufficient-evidence"}
+        or row["input_sha256"] != variant.id
+    ):
+        raise ValueError(
+            "Case result disagrees with the selected input or verdict contract"
+        )
+    return {"duration": variant.duration, **row}
+
+
+def execute(args):
+    plan = read_plan(args.plan)
+    recipe, adapter, origin = case_for(plan.case)
+    source = args.source.resolve()
+    stock, edited = adapter.inputs(source)
+    rows = list(
+        variants(
+            plan,
+            stock,
+            edited,
+            origin=origin,
+            editable=recipe.edit.edit_samples,
+            operation=recipe.edit.operation,
+        )
     )
-)
+    if args.variant:
+        rows = [row for row in rows if row.id == args.variant]
+        if not rows:
+            raise ValueError("Variant ID does not occur in the plan")
+    if args.action == "list":
+        print("hold  input SHA-256")
+        for row in rows:
+            print(f"{row.duration:4}  {row.id}")
+        return 0
+    if args.jobs < 1:
+        raise ValueError("Worker count must be positive")
+    tools = args.tools.resolve() if args.tools else build()
+    if not args.tools and adapter.__name__ == "stair_case":
+        from run import build_reader
+
+        build_reader(tools)
+    recordings = ROOT / "target/recordings"
+    recordings.mkdir(mode=0o700, parents=True, exist_ok=True)
+    root = Path(mkdtemp(prefix="variations-", dir=recordings))
+    print(f"Run directory: {root}", flush=True)
+    with held_installation(installed()) as data:
+        if data is None:
+            raise ValueError("Replay data installation unavailable")
+        cipher_env(data / "sm.smc")
+
+        def check(variant):
+            return checked_row(adapter, args, plan, source, tools, data, root, variant)
+
+        with ThreadPoolExecutor(min(args.jobs, len(rows))) as workers:
+            results = list(workers.map(check, rows))
+    receipt = {
+        "case": plan.case,
+        "first_cut": plan.first_cut,
+        "last_cut": plan.last_cut,
+        "variant": results,
+    }
+    (root / "results.toml").write_text(dumps(receipt))
+    for row in results:
+        fact = row.get("field", row.get("observation", ""))
+        frame = row.get("cut", row.get("landing_frame", ""))
+        print(row["duration"], row["status"], fact, frame, row.get("reason", ""))
+    if any(row["status"] == "difference" for row in results):
+        return 1
+    return (
+        2
+        if any(
+            row["status"] in {"unsupported", "insufficient-evidence"} for row in results
+        )
+        else 0
+    )
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(
+        description="Enumerate or run short replay variations."
+    )
+    parser.add_argument("action", choices=("list", "run"))
+    parser.add_argument("plan", type=Path, help="variation plan TOML")
+    parser.add_argument("source", type=Path, help="prepared recording directory")
+    parser.add_argument("--variant", help="select one complete input SHA-256 from list")
+    parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument(
+        "--tools", type=Path, help="use this prebuilt verify profile directory"
+    )
+    parser.add_argument(
+        "--replay", type=Path, help="select the production replay binary"
+    )
+    try:
+        return execute(parser.parse_args())
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        parser.exit(3, f"{error}\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
