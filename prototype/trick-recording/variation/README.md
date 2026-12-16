@@ -48,7 +48,7 @@ reports an invalid plan, missing installation, failed capture or other run error
 
 | Case | Input edit | Original observation | Engine comparison |
 | --- | --- | --- | --- |
-| Magnet Stairs | Hold the changed direction for 0 through 6 frames from sample 24 | First soft landing at frame 57 for holds 0–5, frame 31 for hold 6 | Unsupported until the native landing fixture exists |
+| Magnet Stairs | Hold the changed direction for 0 through 6 frames from sample 24 | First soft landing at frame 57 for holds 0 through 5, frame 31 for hold 6 | Unsupported until the native landing fixture exists |
 | Morph Ball camera | Hold for 0, 1 or 44 frames from sample 816 | Nine camera fields from each input's own recording at cuts 1350 and 1351 | One production camera step per cut, restored from the recorded predecessor |
 
 The camera catalogue declares the borrowed movement and room inputs. Each cut checks

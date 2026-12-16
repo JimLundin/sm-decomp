@@ -458,4 +458,5 @@ new native fixtures need separate authoring work.
 `oracle vary list PLAN SOURCE` lists the distinct controller streams before recording.
 `oracle vary run PLAN SOURCE --jobs 3` records each input and compares the supported
 production observations for that input. The plan, source preparation and commands for
-replaying a single failure are in [Replay variations](../prototype/trick-recording/variation/README.md).
+replaying a single failure are in
+[Replay variations](../prototype/trick-recording/variation/README.md).
