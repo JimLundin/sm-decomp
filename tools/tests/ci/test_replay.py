@@ -332,7 +332,9 @@ def test_rule_selection_builds_once_and_merges_the_same_cases(
         overrides=FrozenOrderedDict.of({"FAKE_CASES": "3"}),
     )
     assert done.returncode == 0, done.stderr
-    metadata, build, listed, *rest, merged = calls(log)
+    made = FrozenList(calls(log))
+    metadata, build, listed = made[:3]
+    *rest, merged = made[3:]
     assert metadata[:2] == ("cargo", "metadata")
     assert build[:2] == ("cargo", "build")
     assert listed == ("replay", "list", INDEX, *selection)
@@ -363,7 +365,9 @@ def test_path_selection_uses_the_built_catalog(tmp_path: Path) -> None:
         tmp_path, "selected", "--path", "src/travel.rs", actual_build=True
     )
     assert done.returncode == 0, done.stderr
-    metadata, build, catalog, listed, checked, merged = calls(log)
+    made = FrozenList(calls(log))
+    metadata, build, catalog = made[:3]
+    listed, checked, merged = made[3:]
     assert metadata[:2] == ("cargo", "metadata")
     assert build[:2] == ("cargo", "build")
     assert catalog == (
