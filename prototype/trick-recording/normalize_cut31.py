@@ -11,7 +11,6 @@ from tomli_w import dumps
 from sm_tools.ci.core.replay_data import decrypting
 from sm_tools.ci.shell.replay_data import cipher_env, sha256
 
-from camera import memory_at
 from check_cut31_timing import ContactOffer, QualifiedTrace, qualify, require
 
 HERE = Path(__file__).resolve().parent
@@ -47,6 +46,25 @@ class Evidence(TypedDict):
 
 class LandingReceipt(TypedDict):
     recording: list[dict[str, str]]
+
+
+class Motion(TypedDict):
+    x_fp16: int
+    y_fp16: int
+    vertical_speed_fp16: int
+
+
+class Preceding(TypedDict):
+    held: int
+    pressed: int
+    pose: int
+    previous_action: int
+    motion: Motion
+
+
+class Reference(TypedDict):
+    preceding: Preceding
+    endpoint: Motion
 
 
 class FilePin(TypedDict):
@@ -89,20 +107,27 @@ class Receipt(TypedDict):
     cases: list[ObservedCase]
 
 
-def word(memory: bytes | bytearray, at: int) -> int:
+def word(memory: bytes, at: int) -> int:
     return unpack_from("<H", memory, at)[0]
 
 
-def fixed(memory: bytes | bytearray, at: int) -> int:
+def fixed(memory: bytes, at: int) -> int:
     return (word(memory, at) << 16) | word(memory, at + 2)
 
 
-def centre(memory: bytes | bytearray) -> tuple[int, int]:
+def centre(memory: bytes) -> tuple[int, int]:
     return fixed(memory, 0x0AF6), fixed(memory, 0x0AFA)
 
 
-def vertical_speed(memory: bytes | bytearray) -> int:
+def vertical_speed(memory: bytes) -> int:
     return (word(memory, 0x0B2E) << 16) | word(memory, 0x0B2C)
+
+
+def facing(memory: bytes) -> str:
+    names = {4: "Left", 8: "Right"}
+    direction = word(memory, 0x0A1E) & 255
+    require(direction in names, "Movement entry direction")
+    return names[direction]
 
 
 def solid_actors(memory: bytes) -> list[dict[str, object]]:
@@ -123,9 +148,9 @@ def solid_actors(memory: bytes) -> list[dict[str, object]]:
     raise ValueError("Unterminated native actor roster")
 
 
-def movement_inputs(preceding: bytearray, entry: bytes, contact: ContactOffer) -> dict[str, object]:
+def movement_inputs(preceding: Preceding, entry: bytes, contact: ContactOffer) -> dict[str, object]:
     require(
-        (word(preceding, 0x008B), word(preceding, 0x008F)) == (0x0400, 0),
+        (preceding["held"], preceding["pressed"]) == (0x0400, 0),
         "cut-30 held and pressed controls",
     )
     require(
@@ -133,13 +158,17 @@ def movement_inputs(preceding: bytearray, entry: bytes, contact: ContactOffer) -
         "Movement entry vertical phase or cinematic state",
     )
     require(
-        word(entry, 0x0A1E) >> 8 == word(preceding, 0x0A22) >> 8 == 2,
+        word(entry, 0x0A1E) >> 8 == preceding["previous_action"] == 2,
         "current and prior pose actions",
     )
-    require(word(preceding, 0x0A1C) == word(entry, 0x0A1C), "predecessor and Movement entry pose")
-    require(centre(preceding) == centre(entry), "predecessor and Movement entry position")
+    require(preceding["pose"] == word(entry, 0x0A1C), "predecessor and Movement entry pose")
+    motion = preceding["motion"]
     require(
-        vertical_speed(preceding) == vertical_speed(entry),
+        (motion["x_fp16"], motion["y_fp16"]) == centre(entry),
+        "predecessor and Movement entry position",
+    )
+    require(
+        motion["vertical_speed_fp16"] == vertical_speed(entry),
         "predecessor and Movement entry speed",
     )
     actors = solid_actors(entry)
@@ -151,7 +180,7 @@ def movement_inputs(preceding: bytearray, entry: bytes, contact: ContactOffer) -
         "room_terrain_source_cut": CUT - 1,
         "held": ["Down"],
         "pressed": [],
-        "facing": {4: "Left", 8: "Right"}[word(entry, 0x0A1E) & 255],
+        "facing": facing(entry),
         "current_action": "NormalJumping",
         "previous_action": "NormalJumping",
         "prior_selected_sprite": "Plain",
@@ -168,7 +197,7 @@ def movement_inputs(preceding: bytearray, entry: bytes, contact: ContactOffer) -
 
 
 def movement_expected(
-    capture: Path, trace: QualifiedTrace, endpoint: bytearray, entry: bytes, contact: ContactOffer
+    capture: Path, trace: QualifiedTrace, endpoint: Motion, entry: bytes, contact: ContactOffer
 ) -> dict[str, object]:
     offsets = [int(value) for value in (capture / "event-fields.txt").read_text().split()]
     require(len(offsets) == len(set(offsets)), "duplicate event field")
@@ -188,8 +217,11 @@ def movement_expected(
     require(((moved_y << 16) | moved_sub_y) == before_y, "floor clip ending position")
     _, x, sub_x, y, sub_y = at(0x91F010, 0x0AF6, 0x0AF8, 0x0AFA, 0x0AFC)
     after_x, after_y = (x << 16) | sub_x, (y << 16) | sub_y
-    require((after_x, after_y) == centre(endpoint), "accepted position and native endpoint")
-    require(vertical_speed(endpoint) == 0, "native endpoint vertical speed")
+    require(
+        (after_x, after_y) == (endpoint["x_fp16"], endpoint["y_fp16"]),
+        "accepted position and native endpoint",
+    )
+    require(endpoint["vertical_speed_fp16"] == 0, "native endpoint vertical speed")
     _, whole, fraction = at(0x91F078, 0x0B2E, 0x0B2C)
     require(whole < 5 and fraction != 0, "soft landing speed")
     require(at(0x91F0AD, 0x0AF0, 0x0AF2)[1:] == (0, 0), "dry graphics slots")
@@ -227,7 +259,7 @@ def sender_fixtures(
         if alias["group"] == 3 and alias["name"] in names
     }
     require(
-        [kinds[row.cue] for row in trace.offers] == ["Footstep", "Footstep", "Land"],
+        [kinds.get(row.cue) for row in trace.offers] == ["Footstep", "Footstep", "Land"],
         "observed Contact cues",
     )
     header = {
@@ -283,20 +315,27 @@ def sender_fixtures(
 
 
 def fixture_payloads(
-    pair: Path, recorded: Path, aliases: Path, capture_sha256: str
+    args: Namespace, recorded: Path, aliases: Path, capture_sha256: str, scratch: Path
 ) -> dict[str, dict[str, object]]:
     trace = qualify(recorded)
     [contact] = [row for row in trace.offers if row.cut == CUT]
-    row_cache = pair / "cache" / ROW
+    row_cache = args.pair / "cache" / ROW
     receipt = cast(LandingReceipt, tomllib.loads((HERE / "evidence/landing.toml").read_text()))
     [recording] = [row for row in receipt["recording"] if row["row"] == ROW]
     for name in ("lean.bin", "lean.txt", "hits.txt"):
         require(sha256(row_cache / name) == recording[name], f"candidate cache pin: {name}")
-    preceding, _, _, _ = memory_at(row_cache, CUT - 1)
-    endpoint, _, _, _ = memory_at(row_cache, CUT)
+    reference = scratch / "reference.toml"
+    run(
+        [
+            args.replay.resolve(), "touchdown-reference", args.pair / "lsnes.toml",
+            args.pair / "cache", ROW, str(CUT), "--write", reference,
+        ],
+        check=True,
+    )
+    boundaries = cast(Reference, tomllib.loads(reference.read_text()))
     entry = (recorded / "owner-31-90a337.bin").read_bytes()
-    borrowed = movement_inputs(preceding, entry, contact)
-    movement = movement_expected(recorded, trace, endpoint, entry, contact)
+    borrowed = movement_inputs(boundaries["preceding"], entry, contact)
+    movement = movement_expected(recorded, trace, boundaries["endpoint"], entry, contact)
     sender_input, sender_expected = sender_fixtures(trace, aliases, capture_sha256)
     header = {"schema": 1, "row": ROW}
     return {
@@ -307,9 +346,9 @@ def fixture_payloads(
     }
 
 
-def install(args: Namespace, recorded: Path, aliases: Path, case: Case) -> None:
+def install(args: Namespace, recorded: Path, aliases: Path, case: Case, scratch: Path) -> None:
     sender = case["native_packet"]
-    payloads = fixture_payloads(args.pair, recorded, aliases, sender["capture_sha256"])
+    payloads = fixture_payloads(args, recorded, aliases, sender["capture_sha256"], scratch)
     output = args.out / "native" / "cut31"
     output.mkdir(mode=0o700, parents=True)
     for pair in (case["fixture"], sender):
@@ -361,7 +400,7 @@ def main() -> None:
     for name in ("pair", "archive", "rom", "out"):
         parser.add_argument(f"--{name}", required=True, type=Path)
     parser.add_argument("--fresh-capture", type=Path)
-    parser.add_argument("--replay", type=Path)
+    parser.add_argument("--replay", type=Path, default=Path("target/verify/replay"))
     args = parser.parse_args()
     declaration = (HERE / "cut31-case.toml").read_text()
     [case] = cast(CaseFile, tomllib.loads(declaration))["case"]
@@ -378,10 +417,9 @@ def main() -> None:
         pinned_capture = scratch / "cut31-native"
         recorded = args.fresh_capture or pinned_capture
         require(sha256(recorded / "cuts.sha256") == evidence["cuts_sha256"], "native cut digest")
-        install(args, recorded, pinned_capture / "effect-aliases.local.toml", case)
+        install(args, recorded, pinned_capture / "effect-aliases.local.toml", case, scratch)
     write_index(args, declaration)
-    if args.replay is not None:
-        replay(args, evidence)
+    replay(args, evidence)
 
 
 if __name__ == "__main__":

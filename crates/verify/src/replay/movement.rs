@@ -21,7 +21,7 @@ fn word(wram: &[u8], source: WramWord) -> Result<u16, Outcome> {
         .read(wram)
         .map_err(|_| data_failure(None, source.name))
 }
-fn fixed(wram: &[u8], pixel: WramWord, sub: WramWord) -> Result<Fixed, Outcome> {
+pub(super) fn fixed(wram: &[u8], pixel: WramWord, sub: WramWord) -> Result<Fixed, Outcome> {
     Ok(types::fixed(Wrapping(word(wram, pixel)?), word(wram, sub)?))
 }
 fn unsupported(dependency: &str) -> Outcome {
