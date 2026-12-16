@@ -387,7 +387,7 @@ class CheckedReplay:
             _ = sys.stderr.write(f"replay: {resolved.error}\n")
             return JobResult(outcome="failed")
         selection = resolved.value
-        listing = () if selection == ("--all",) else selection
+        listing = selection if self.selected is not None else ()
         listed = process.output(
             binary, "list", INDEX, *listing, env=self.environment
         )
