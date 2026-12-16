@@ -6,6 +6,7 @@ from typing import Final, final
 
 from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
+from markdown_it.tree import SyntaxTreeNode
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 lazy from std.collections import OrderedSequence, ReadableSequence
@@ -14,12 +15,12 @@ from sm_tools.ci.core.codebase import (
     admitted_markdown,
     embedded_tree,
     frontier_markdown,
-    progress_markdown,
     receipts_markdown,
     stretch_table,
     timeline_markdown,
 )
 from sm_tools.ci.core.trend import trend_markdown
+from sm_tools.ci.shell.report_charts import ReportRenderer
 from sm_tools.ci.shell.trend import main_history
 from sm_tools.repository.shell.inventory import inventory, pinned_scc
 from sm_tools.repository.shell.progress import (
@@ -64,7 +65,6 @@ def sections(
             category=movie.get("category"),
         ),
         trend_markdown(trend),
-        progress_markdown(progress),
         timeline_markdown(progress, admitted=admitted),
         stretch_table(progress, admitted=admitted),
         admitted_markdown(read_owned(source), tags=read_by_tag(source)),
@@ -96,18 +96,33 @@ def archived(
 DOCUMENT_HEADING: Final = "# Replay progress and runner receipts\n\n"
 
 
+def label_columns(table: SyntaxTreeNode) -> None:
+    header, *rows = (node for node in table.walk() if node.type == "tr")
+    for row in rows:
+        for label, cell in zip(header.children, row.children, strict=True):
+            if cell.nester_tokens is not None:
+                (caption,) = label.children
+                cell.nester_tokens.opening.attrSet(
+                    "data-label", caption.content
+                )
+
+
 def rendered(markdown: str) -> str:
     renderer = MarkdownIt(
-        "commonmark", FrozenOrderedDict.of({"html": False})
+        "commonmark",
+        FrozenOrderedDict.of({"html": False}),
+        renderer_cls=ReportRenderer,
     ).enable("table")
     html = renderer.renderer
     if not isinstance(html, RendererHTML):
         message = "Markdown renderer is not configured for HTML"
         raise TypeError(message)
     environment = dict[str, object]()
-    return html.render(
-        renderer.parse(markdown, environment), renderer.options, environment
-    )
+    tokens = renderer.parse(markdown, environment)
+    for table in SyntaxTreeNode(tokens).children:
+        if table.type == "table":
+            label_columns(table)
+    return html.render(tokens, renderer.options, environment)
 
 
 def written(destination: Path, markdown: str, *, tree: str) -> None:

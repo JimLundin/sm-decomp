@@ -144,6 +144,15 @@ def test_the_trend_shows_only_the_latest_commits() -> None:
     assert f"The {TREND_COMMITS} commits" in trend
 
 
+def test_all_recent_commits_can_be_unmeasured() -> None:
+    older = Point(commit="base", figures=Figures(held=1, alone=0, decisions=1))
+    recent = FrozenList(
+        Point(commit=str(i), figures=None) for i in range(TREND_COMMITS)
+    )
+    trend = trend_markdown(FrozenList((older, *recent)))
+    assert trend.count(f"`{GAP * TREND_COMMITS}` | — | — | — |") == 3
+
+
 def test_an_unknown_value_list_is_all_gaps() -> None:
     assert sparkline((None, None)) == GAP * 2
 

@@ -298,10 +298,10 @@ def _stretch_row(
     alone = 0 if borrowing else part.passing
     issue = part.stretch.issue
     return (
-        f"| {name}<br>{first:,} to {last:,} | "
+        f"| {name} ({first:,} to {last:,}) | "
         f"`{_place(part.stretch, total=total)}` | "
         f"`{bar(part.from_power_on, total=frames, cells=STRETCH_CELLS)}`"
-        f"{mark}<br>"
+        f"{mark} "
         f"{share(part.from_power_on, total=frames)} | "
         f"{share(part.passing, total=frames)} | "
         f"{share(alone, total=frames)} | "
@@ -374,18 +374,20 @@ def frontier_markdown(
     )
     held, alone = held_alone(progress, admitted=admitted)
     total = progress.total
+    movie_held = progress.consecutive_frames
     figures = (
+        f"### Full {category} movie\n\n"
+        f"**{movie_held:,} of {movie_frames:,}** consecutive frames from power-on "
+        f"({percent(movie_held, total=movie_frames)}).\n\n"
+        f"`{bar(movie_held, total=movie_frames, cells=MOVIE_CELLS)}`\n\n"
         f"### {progress.name}\n\n"
-        f"- **{held:,} of {total:,}** cuts held from power-on\n"
-        f"- **{alone:,} of {total:,}** cuts held from power-on with nothing "
-        "borrowed\n"
-        f"- **{progress.consecutive_frames:,} of {movie_frames:,}** consecutive frames "
-        f"from power-on in the full {category} movie "
-        f"({percent(progress.consecutive_frames, total=movie_frames)})\n\n"
+        f"- **{held:,} of {total:,}** cuts held from power-on ({percent(held, total=total)})\n"
+        f"- **{alone:,} of {total:,}** cuts held from power-on with nothing borrowed\n\n"
     )
     stop = _stop_text(progress.stop, total=total, held=held)
+    summary = figures + progress_markdown(progress) + stop
     if not borrowed:
-        return figures + stop + "The run borrows nothing from the records.\n"
+        return summary + "The run borrows nothing from the records.\n"
     items = "".join(
         f"- {entry.item} ({_issue_links(entry.issues)})\n" for entry in borrowed
     )
@@ -393,7 +395,7 @@ def frontier_markdown(
         f"The run borrows {len(borrowed)} inputs from the records, each "
         "with the issue that owns removing it:\n\n"
     )
-    return figures + stop + lead + items
+    return summary + lead + items
 
 
 PLAYED_ALONE: Final = "█"
@@ -554,21 +556,13 @@ def progress_markdown(progress: Progress) -> str:
     drawn = headline(
         progress.held, total=total, from_power_on=progress.from_power_on
     )
-    intro = (
-        f"The milestone is **{progress.name}** in the {progress.movie}% "
-        "movie. A frame passes when the engine, playing alone from a recorded "
-        "seed on the movie's pads, matches every compared field at its "
-        "cut.\n\n"
+    return (
+        f"Across all seeds, **{share(progress.passing, total=total)}** milestone "
+        "frames match every compared field. Overlapping frames count once.\n\n"
+        f"`{drawn}`\n\n"
+        f"`{FROM_POWER_ON}` From power-on · `{FROM_A_SEED}` From a later seed · "
+        f"`{UNHELD}` Still open\n\n"
     )
-    shares = (
-        f"{percent(progress.from_power_on, total=total)} · "
-        f"{percent(progress.passing, total=total)}"
-    )
-    legend = (
-        f"`{FROM_POWER_ON}` held continuously from power-on · `{FROM_A_SEED}` "
-        f"passes from a later seed · `{UNHELD}` doesn't pass yet\n\n"
-    )
-    return f"{intro}```text\n{drawn}  {shares}\n```\n\n{legend}"
 
 
 RECEIPTS_HEADING: Final = (

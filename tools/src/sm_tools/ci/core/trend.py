@@ -102,6 +102,8 @@ def _decisions(figures: Figures | None) -> int | None:
 
 def _row(name: str, values: ReadableSequence[int | None]) -> str:
     known = FrozenList(value for value in values if value is not None)
+    if not known:
+        return f"| {name} | `{sparkline(values)}` | — | — | — |\n"
     first = next(iter(known))
     latest = next(reversed(known))
     return (

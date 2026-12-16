@@ -17,6 +17,7 @@ from sm_tools.ci.core.codebase import (
     stretch_table,
     timeline_markdown,
 )
+from sm_tools.ci.shell.codebase import rendered
 from sm_tools.repository.core.data import (
     Admitted,
     Milestone,
@@ -155,14 +156,14 @@ def test_only_continuous_power_on_completion_earns_a_tick() -> None:
     )
     partial = table(FrozenList((from_power_on(150), seeded)))
     boot = next(row for row in partial.splitlines() if row.startswith("| Boot"))
-    assert "`&nbsp;✓<br>100 / 100 (100.0%) |" in boot
+    assert "`&nbsp;✓ 100 / 100 (100.0%) |" in boot
     assert boot.endswith(
         "| [#1](https://github.com/JimLundin/sm-decomp/issues/1) |"
     )
-    assert "| **Title**<br>101 to 300 |" in partial
+    assert "| **Title** (101 to 300) |" in partial
     assert partial.count("&nbsp;✓") == 1
     none = table(FrozenList((seeded,)))
-    assert "| **Boot**<br>1 to 100 |" in none
+    assert "| **Boot** (1 to 100) |" in none
     assert "&nbsp;✓" not in none
     whole = table(FrozenList((from_power_on(400),)))
     assert "**" not in whole
@@ -187,8 +188,8 @@ def test_a_stretch_is_drawn_where_it_lies_in_the_movie() -> None:
 def _counted(cells: ReadableSequence[str]) -> FrozenList[str]:
     match FrozenList(cell.strip() for cell in cells):
         case [_, _, _, power_on, *held, _, _]:
-            _, _, frames = power_on.rpartition("<br>")
-            return FrozenList((frames, *held))
+            _, _, frames = power_on.rpartition("`")
+            return FrozenList((frames.strip(), *held))
         case _:
             return FrozenList()
 
@@ -266,7 +267,9 @@ def test_the_stretches_cover_the_milestone_back_to_back(
 def test_the_committed_stretches_render_without_cargo() -> None:
     assert stretch_gap(three(), total=400) is None
     progress = read_progress(ROOT)
-    assert progress_markdown(progress).startswith("The milestone is **")
+    assert f"{progress.passing:,} / {progress.total:,}" in progress_markdown(
+        progress
+    )
     table = stretch_table(progress, admitted=read_admitted(ROOT))
     assert table.startswith("### By stretch\n")
     assert table.count("/issues/") == len(progress.stretches)
@@ -316,8 +319,8 @@ def test_the_headline_shows_both_figures_and_each_borrowed_input() -> None:
         FrozenList((stopped(401), from_power_on(150))),
         FrozenList((LAG, SOUND, MASKED)),
     )
-    assert page.startswith("### Through Ceres\n\n")
-    assert "- **400 of 400** cuts held from power-on\n" in page
+    assert "### Through Ceres\n\n" in page
+    assert "- **400 of 400** cuts held from power-on (100.0%)\n" in page
     assert (
         "- **0 of 400** cuts held from power-on with nothing borrowed" in page
     )
@@ -335,16 +338,15 @@ def test_the_headline_shows_both_figures_and_each_borrowed_input() -> None:
 
 def test_full_movie_frontier_counts_beyond_the_milestone() -> None:
     page = frontier(FrozenList((from_power_on(600),)), FrozenList())
+    assert page.startswith("### Full any% movie\n")
+    assert "`" + "█" * 16 + "░" * 24 + "`" in page
     assert "**400 of 400** cuts held from power-on" in page
-    assert (
-        "**600 of 1,500** consecutive frames from power-on in the full any% movie (40.0%)"
-        in page
-    )
+    assert "**600 of 1,500** consecutive frames from power-on (40.0%)" in page
 
 
 def test_a_run_that_borrows_nothing_shows_the_figures_equal() -> None:
     page = frontier(FrozenList((stopped(151),)), FrozenList((MASKED,)))
-    assert "- **150 of 400** cuts held from power-on\n" in page
+    assert "- **150 of 400** cuts held from power-on (37.5%)\n" in page
     assert "- **150 of 400** cuts held from power-on with nothing" in page
     assert (
         "It stops at frame 151 (unsupported: the next room), work in [#2]"
@@ -371,17 +373,17 @@ def test_the_committed_headline_names_the_milestone_and_its_borrowing() -> None:
         movie_frames=movie.get("frames"),
         category=movie.get("category"),
     )
-    assert page.startswith(f"### {progress.name}\n")
+    assert f"### {progress.name}\n" in page
     held = progress.from_power_on
     assert (
-        f"**{held:,} of {progress.total:,}** cuts held from power-on\n" in page
+        f"**{held:,} of {progress.total:,}** cuts held from power-on (" in page
     )
     borrowed = FrozenList(
         entry for entry in admitted if entry.kind == "borrowed"
     )
     alone = 0 if borrowed else held
     assert f"**{alone:,} of {progress.total:,}** cuts held" in page
-    assert page.count("\n- ") == 3 + len(borrowed)
+    assert page.count("\n- ") == 2 + len(borrowed)
 
 
 def timeline(
@@ -472,3 +474,12 @@ def test_the_committed_timeline_draws_every_run() -> None:
     first, *rest = spans(page)
     assert len(rest) == len(progress.runs) - 1
     assert first.startswith(("█", "▒"))
+
+
+def test_the_html_charts_fit_their_cells_and_keep_the_frame_counts() -> None:
+    page = rendered(table(FrozenList((from_power_on(50),))))
+    assert 'data-label="From power-on"' in page
+    assert "50 / 100 (50.0%)" in page
+    assert 'class="level-8" style="flex-grow:10"' in page
+    assert 'class="empty" style="flex-grow:10"' in page
+    assert "█" not in page
