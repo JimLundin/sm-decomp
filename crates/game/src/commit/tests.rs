@@ -2,9 +2,9 @@ use data::assets::samus::{SpriteSheet, TileUpload, TilesId};
 use data::dma::{Graphics, GraphicsRef};
 
 use crate::state::video::{
-    BBusRegister, Brightness, Colour, ColourWrite, DmaChannel, DmaControl, FixedColour, Registers,
-    RomWords, SamusTileUploads, Scroll, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer,
-    VramWord,
+    BBusRegister, Brightness, CgramWord, ColourWrite, DmaChannel, DmaControl, FixedColour,
+    Registers, RomWords, SamusTileUploads, Scroll, VRAM_WORDS, Video, VramSource, VramStep,
+    VramTransfer, VramWord,
 };
 
 fn words(words: Vec<u16>) -> VramSource {
@@ -190,14 +190,14 @@ fn a_part_2_of_size_0_and_an_empty_queue_transfer_nothing_more() {
 #[test]
 fn the_palette_buffer_and_mirrors_commit() {
     let mut video = Video::default();
-    video.batch.cgram[5] = Colour(0x7FFF);
+    video.batch.cgram[5] = CgramWord(0x8000);
     video.batch.registers = Registers {
         brightness: Brightness(15),
         ..Registers::default()
     };
     video.upload_oam_and_cgram();
     video.commit_registers();
-    assert_eq!(video.memory.cgram[5], Colour(0x7FFF));
+    assert_eq!(video.memory.cgram[5], CgramWord(0x8000));
     assert_eq!(video.committed.brightness, Brightness(15));
 }
 

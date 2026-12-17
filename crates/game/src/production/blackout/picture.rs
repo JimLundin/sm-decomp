@@ -1,7 +1,7 @@
 use super::Fault;
 use crate::production::hud::CountdownFigures;
 use crate::state::video::{
-    BgMode, CGRAM_COLOURS, Colour, Layer, NmiBatch, Registers, Video, VramWord,
+    BgMode, CGRAM_COLOURS, CgramWord, Layer, NmiBatch, Registers, Video, VramWord,
 };
 use data::assets::countdown::Figures;
 use hud::CountdownPicture;
@@ -52,7 +52,7 @@ pub(super) fn draw(
         .collect())
 }
 
-pub(super) fn colours(cgram: &[Colour; CGRAM_COLOURS]) -> Result<render::Palette, Fault> {
+pub(super) fn colours(cgram: &[CgramWord; CGRAM_COLOURS]) -> Result<render::Palette, Fault> {
     let mut palette = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
     for (slot, word) in palette.0.iter_mut().zip(cgram) {
         *slot = render::Colour::new(word.0).ok_or(Fault::Picture)?;

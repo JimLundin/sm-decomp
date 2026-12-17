@@ -12,8 +12,9 @@ pub const CGRAM_COLOURS: usize = 256;
 pub const OAM_SPRITES: usize = 128;
 pub const OAM_HIGH_BYTES: usize = OAM_SPRITES / 4;
 
+/// A raw CGRAM or palette-buffer word, including bit 15.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Colour(pub u16);
+pub struct CgramWord(pub u16);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VramWord(pub u16);
@@ -46,7 +47,7 @@ impl Default for Oam {
 pub struct VideoMemory {
     pub vram: Vec<u16>,
     #[serde(with = "serde_big_array::BigArray")]
-    pub cgram: [Colour; CGRAM_COLOURS],
+    pub cgram: [CgramWord; CGRAM_COLOURS],
     pub oam: Oam,
 }
 
@@ -54,7 +55,7 @@ impl Default for VideoMemory {
     fn default() -> Self {
         Self {
             vram: vec![0; VRAM_WORDS],
-            cgram: [Colour::default(); CGRAM_COLOURS],
+            cgram: [CgramWord::default(); CGRAM_COLOURS],
             oam: Oam::default(),
         }
     }
@@ -679,7 +680,7 @@ pub struct NmiBatch {
     pub oam: Oam,
     pub sprites: render::budget::SlotsUsed,
     #[serde(with = "serde_big_array::BigArray")]
-    pub cgram: [Colour; CGRAM_COLOURS],
+    pub cgram: [CgramWord; CGRAM_COLOURS],
     pub vram: Vec<VramTransfer>,
     pub samus_tiles: SamusTileUploads,
     pub standing_strips: StandingStrips,
@@ -693,7 +694,7 @@ impl Default for NmiBatch {
             fixed_colour: [ColourWrite::default(); 3],
             oam: Oam::default(),
             sprites: NO_SLOTS,
-            cgram: [Colour::default(); CGRAM_COLOURS],
+            cgram: [CgramWord::default(); CGRAM_COLOURS],
             vram: Vec::new(),
             samus_tiles: SamusTileUploads::default(),
             standing_strips: StandingStrips::default(),
