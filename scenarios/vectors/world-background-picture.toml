@@ -1,12 +1,16 @@
 # Test vectors for docs/behaviours/world-background-picture.md.
 #
-# View, previous_view, step and offsets are whole pixels. Signed inputs denote wraps.
-# phase defaults to Play. Before and FirstArrival display the old tiled form.
-# Input lines contain an axis and edge distance. Placed lines contain that axis and
-# the first picture-space block coordinates. Omitted lines, alignment and anchor
-# are empty, zero, and absent respectively. A shaft departure records its aligned
-# view separately. Back scroll is offered only when turning is true and shake is present.
-# Compare after_alignment for every case, and after_anchor and back if supplied.
+# Position pairs are whole pixels. Signed inputs denote wraps.
+# old_front is the passage offer to keep the old tiled front. It defaults to false.
+# service_view belongs to the front lines, and back_view and back_shake admit a separate
+# back preparation. aligned_start and prior_front_scroll supply horizontal realignment.
+# Input lines contain an axis and edge distance. Placed lines contain the axis and first
+# picture-space block coordinates. Alignment, anchor and prepared back scroll default to
+# zero, absent, and zero. back denotes a new preparation and publishable is the scroll
+# available if the publisher chooses to publish on this cut.
+# A vector.cut sequence carries all three quantities; restore round-trips them before
+# A cut with publish = true checks what a caller publishes from that offer.
+# the marked cut. That cut has no fresh back preparation and checks the publishable value.
 
 [[vector]]
 id = "P-left-record"
@@ -14,20 +18,21 @@ source = "recorded"
 entries = ["SlideKeepsTheFrontAligned", "LinesGoToTheFrontPicture", "ShaftBackgroundTravels"]
 row = "chain-any-0010-DF8D"
 frame = 170
-front = "Turning"
-phase = "Before"
-view = [252, 512]
-previous_view = [0, 0]
-step = [-4, 0]
 alignment = [256, 512]
 after_alignment = [0, 0]
 lines = [["Column", 0]]
 placed = [["Column", 15, 32]]
 shaft_departure = [256, 512]
 after_anchor = [256, 512]
-turning = true
-shake = [0, 0]
 back = [65532, 0]
+destination_form = "Turning"
+old_front = true
+service_view = [252, 512]
+aligned_start = [256, 512]
+prior_front_scroll = [256, 512]
+back_view = [252, 512]
+back_shake = [0, 0]
+publishable = [65532, 0]
 
 [[vector]]
 id = "P-right-record"
@@ -35,15 +40,15 @@ source = "recorded"
 entries = ["SlideKeepsTheFrontAligned", "LinesGoToTheFrontPicture"]
 row = "area-norfair"
 frame = 177
-front = "Tiled"
-phase = "Before"
-view = [-252, 256]
-previous_view = [0, 0]
-step = [4, 0]
 alignment = [3840, 8704]
 after_alignment = [4096, 8448]
 lines = [["Column", 16]]
 placed = [["Column", 256, 544]]
+destination_form = "Tiled"
+old_front = true
+service_view = [-252, 256]
+aligned_start = [-256, 256]
+prior_front_scroll = [3840, 8704]
 
 [[vector]]
 id = "P-shaft-next-record"
@@ -51,142 +56,151 @@ source = "recorded"
 entries = ["ShaftBackgroundTravels"]
 row = "chain-any-0010-DF8D"
 frame = 175
-view = [236, 512]
 anchor = [256, 512]
-turning = true
-shake = [0, 0]
 after_alignment = [0, 0]
 after_anchor = [256, 512]
 back = [65516, 0]
+destination_form = "Turning"
+back_view = [236, 512]
+back_shake = [0, 0]
+publishable = [65516, 0]
+old_front = true
+service_view = [236, 512]
+lines = [["Column", 0]]
+placed = [["Column", 14, 32]]
 
 [[vector]]
 id = "P-alignment-wrap"
 source = "constructed"
 entries = ["SlideKeepsTheFrontAligned", "LinesGoToTheFrontPicture"]
-front = "Tiled"
-phase = "Before"
-view = [12, 32]
-previous_view = [4, 16]
-step = [-4, 0]
 alignment = [3, 8]
 after_alignment = [65527, 65528]
 lines = [["Column", 0]]
 placed = [["Column", 0, 1]]
+destination_form = "Tiled"
+old_front = true
+service_view = [12, 32]
+aligned_start = [16, 32]
+prior_front_scroll = [7, 24]
 
 [[vector]]
 id = "P-front-both"
 source = "constructed"
 entries = ["LinesGoToTheFrontPicture"]
-front = "Tiled"
-view = [-4, 47]
 alignment = [0, 1]
 after_alignment = [0, 1]
 lines = [["Column", 0], ["Row", 15]]
 placed = [["Column", 4095, 3], ["Row", 4095, 18]]
+destination_form = "Tiled"
+service_view = [-4, 47]
 
 [[vector]]
 id = "P-turning"
 source = "constructed"
 entries = ["LinesGoToTheFrontPicture"]
-front = "Turning"
-phase = "Play"
-view = [16, 0]
 after_alignment = [0, 0]
 lines = [["Column", 16]]
 placed = []
+destination_form = "Turning"
+service_view = [16, 0]
 
 [[vector]]
 id = "P-old-before"
 source = "constructed"
 entries = ["LinesGoToTheFrontPicture"]
-front = "Turning"
-phase = "Before"
-view = [16, 0]
 after_alignment = [0, 0]
 lines = [["Column", 16]]
 placed = [["Column", 17, 0]]
+destination_form = "Turning"
+old_front = true
+service_view = [16, 0]
 
 [[vector]]
 id = "P-old-first-arrival"
 source = "constructed"
 entries = ["LinesGoToTheFrontPicture"]
-front = "Turning"
-phase = "FirstArrival"
-view = [16, 0]
 after_alignment = [0, 0]
 lines = [["Column", 16]]
 placed = [["Column", 17, 0]]
+destination_form = "Turning"
+old_front = true
+service_view = [16, 0]
 
 [[vector]]
 id = "P-turning-after-arrival"
 source = "constructed"
 entries = ["LinesGoToTheFrontPicture"]
-front = "Turning"
-phase = "LaterArrival"
-view = [16, 0]
 after_alignment = [0, 0]
 lines = [["Column", 16]]
 placed = []
+destination_form = "Turning"
+service_view = [16, 0]
 
 [[vector]]
 id = "P-shaft-quake"
 source = "constructed"
 entries = ["ShaftBackgroundTravels"]
-view = [4, 29]
 anchor = [16, 32]
 after_alignment = [0, 0]
 after_anchor = [16, 32]
-turning = true
-shake = [-3, 4]
 back = [65521, 1]
+destination_form = "Turning"
+back_view = [4, 29]
+back_shake = [-3, 4]
+publishable = [65521, 1]
 
 [[vector]]
 id = "P-shaft-unset"
 source = "constructed"
 entries = ["ShaftBackgroundTravels"]
-view = [4, 29]
 after_alignment = [0, 0]
-turning = true
-shake = [0, 0]
 back = []
+destination_form = "Turning"
+back_view = [4, 29]
+back_shake = [0, 0]
 
 [[vector]]
 id = "P-shaft-no-pass"
 source = "constructed"
 entries = ["ShaftBackgroundTravels"]
-view = [4, 29]
 anchor = [16, 32]
 after_alignment = [0, 0]
 after_anchor = [16, 32]
-turning = true
 back = []
+destination_form = "Turning"
+publishable = [0, 0]
 
 [[vector]]
 id = "P-other-left"
 source = "constructed"
 entries = ["ShaftBackgroundTravels", "SlideKeepsTheFrontAligned"]
-front = "Tiled"
-phase = "Before"
-view = [12, 32]
-previous_view = [16, 32]
-step = [-4, 0]
 after_alignment = [0, 0]
-turning = true
-shake = [0, 0]
 back = []
+destination_form = "Turning"
+old_front = true
+aligned_start = [16, 32]
+prior_front_scroll = [16, 32]
+back_view = [12, 32]
+back_shake = [0, 0]
 
 [[vector]]
 id = "P-shaft-old-front"
 source = "recorded"
-entries = ["LinesGoToTheFrontPicture"]
+entries = ["LinesGoToTheFrontPicture", "ShaftBackgroundTravels"]
 row = "chain-any-0010-DF8D"
 frame = 219
-front = "Turning"
-phase = "FirstArrival"
-view = [60, 512]
 after_alignment = [0, 0]
 lines = [["Column", 0]]
 placed = [["Column", 3, 32]]
+destination_form = "Turning"
+old_front = true
+service_view = [60, 512]
+anchor = [256, 512]
+after_anchor = [256, 512]
+back_view = [60, 512]
+back_shake = [0, 0]
+back = [65340, 0]
+publishable = [65340, 0]
 
 [[vector]]
 id = "P-shaft-turning-front"
@@ -194,12 +208,11 @@ source = "recorded"
 entries = ["LinesGoToTheFrontPicture"]
 row = "chain-any-0010-DF8D"
 frame = 223
-front = "Turning"
-phase = "LaterArrival"
-view = [44, 512]
 after_alignment = [0, 0]
 lines = [["Column", 0]]
 placed = []
+destination_form = "Turning"
+service_view = [44, 512]
 
 [[vector]]
 id = "P-ordinary-turning"
@@ -207,8 +220,75 @@ source = "recorded"
 entries = ["LinesGoToTheFrontPicture"]
 row = "chain-any-0001-DF45"
 frame = 156
-front = "Turning"
-view = [0, 18]
 after_alignment = [0, 0]
 lines = [["Row", 15]]
 placed = []
+destination_form = "Turning"
+service_view = [0, 18]
+
+[[vector]]
+id = "P-prior-shaken-scroll"
+source = "constructed"
+entries = ["SlideKeepsTheFrontAligned"]
+destination_form = "Tiled"
+alignment = [16, 32]
+prior_front_scroll = [73, 94]
+aligned_start = [64, 96]
+after_alignment = [9, 65534]
+
+[[vector]]
+id = "P-restore-live"
+source = "constructed"
+entries = ["LinesGoToTheFrontPicture", "ShaftBackgroundTravels"]
+alignment = [19, 65520]
+anchor = [256, 512]
+prepared = [65532, 1]
+
+[[vector.cut]]
+destination_form = "Turning"
+old_front = true
+service_view = [240, 527]
+lines = [["Column", 0]]
+back_view = [244, 516]
+back_shake = [2, -1]
+after_alignment = [19, 65520]
+after_anchor = [256, 512]
+placed = [["Column", 16, 31]]
+back = [65526, 3]
+publishable = [65526, 3]
+
+[[vector.cut]]
+restore = true
+destination_form = "Turning"
+old_front = true
+service_view = [244, 528]
+lines = [["Row", 15]]
+after_alignment = [19, 65520]
+after_anchor = [256, 512]
+placed = [["Row", 16, 47]]
+publishable = [65526, 3]
+publish = true
+published = [65526, 3]
+
+[[vector]]
+id = "P-picture-limit"
+source = "constructed"
+entries = ["LinesGoToTheFrontPicture"]
+destination_form = "Tiled"
+service_view = [-1, -1]
+after_alignment = [0, 0]
+lines = [["Column", 16], ["Row", 15]]
+placed = [["Column", 4111, 4095], ["Row", 4095, 4110]]
+
+[[vector]]
+id = "P-back-tiled-destination"
+source = "constructed"
+entries = ["ShaftBackgroundTravels"]
+destination_form = "Tiled"
+anchor = [256, 512]
+after_anchor = [256, 512]
+back_view = [240, 512]
+back_shake = [0, 0]
+prepared = [65000, 12]
+publishable = [65000, 12]
+after_alignment = [0, 0]
