@@ -1,11 +1,12 @@
 use crate::intro::state::{BabyScript, CaretScript, EyesScript, PageScript};
 use enum_map::{Enum, EnumMap};
 use render::{Colour, Palette};
+use serde::Serialize;
 use types::{Pair, Px};
 
 use crate::intro::script::Script;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize)]
 pub enum Dissolve {
     IntoFight,
     OutOfFight,
@@ -13,19 +14,19 @@ pub enum Dissolve {
     ToText,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct DissolveSets {
     pub dims: Vec<u8>,
     pub brightens: Vec<u8>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct IndexedColour {
     pub index: u8,
     pub colour: Colour,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct IntroContent {
     pub pages: EnumMap<PageScript, Script>,
     pub eyes: EnumMap<EyesScript, Script>,
