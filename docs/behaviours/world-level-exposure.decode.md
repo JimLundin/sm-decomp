@@ -9,6 +9,13 @@ spec is [world-level-exposure](world-level-exposure.md).
 | LinesAsTheViewMoves | `$80:A3A0` and `$80:A3AB` calculate the scrolls and call `$80:A3DF` for moving backgrounds. `$80:A4BB` through `A527` converts pixels to blocks. At `$80:A3E1` through `A416` and `$80:A44E` through `A480` the new layer-1 axis is compared to the last serviced axis, stored, and the lead block source is selected. The signed pixel-block coordinates are sign-extended after division. The two updates are separate when both axes change. |
 | FirstSlideLine | `$80:AD2F` through `AD9D` aligns and sets off to the right and left. `$80:AE0C` through `AE28` snapshots the aligned layer blocks, then the horizontal arm makes the previous x block one short of the edge in the direction of travel. `$80:AE7E` and `AEC2` take the first slide step. The preparation, down and up arms are at `$80:AD17` through `AD2E` and `$80:AD9E` through `AE07`. `$80:AE4E` through `AE75` installs the final destination after a slide step on its finishing call. |
 
+## Base code retiring
+
+In game, `production/played/room_bg1.rs` currently combines passage admission
+(`prepare_passage_bg1`), horizontal departure (`start_horizontal_bg1`), ordinary requests
+(`prepare_bg1`), and level-space coordinate selection (parts of `block_at` and `edge`).
+The corresponding front placement and encoding boundaries are in the picture decoder.
+
 ## RAM and cuts
 
 - View before the next step: whole pixels `$0911/$0915` and fractions `$090F/$0913`.
@@ -32,7 +39,7 @@ spec is [world-level-exposure](world-level-exposure.md).
 ## Reference proof and replay handoff
 
 The private observer program `reference.py` uses `records.py` to decode lean records. It matches
-all 14 line vectors. On 23,603
+all 17 line vectors over 18 cuts. On 23,603
 consecutive same-room ordinary pairs with one gameplay turn between cuts, the after pair
 matches 23,603 times. A do-nothing model that leaves the serviced pair at its prior values
 matches 21,189. Of 1,720 changing cuts selected with both custom axes off, the last source pair
@@ -53,9 +60,12 @@ the first differing production cut and check publication, before gating the inte
 Replay should carry the serviced pair from seed and compare it on ordinary and passage turns,
 including cuts where no new line is offered, and compare the ordered line report separately
 from publication. A seed may read the initial pair. Successor observations must supply
-expectations only. For native diagonal order, use per-axis descriptor changes or writer hits
-for the column, then the last source pair for the row. Tile words are not needed for these
-vectors. Extending the witness to the encoded line can compare only the touched portions and
+expectations only. Constructed `L-restore-pending` round-trips the retained pair across
+a placement-only cut. `L-slide-final-placement` exercises two distinct positions on the same
+cut. The original services the movement before the carried view's snap, even though the
+current base's proxy would suppress that service. For native diagonal order, use per-axis
+descriptor changes or writer hits for the column, then the last source pair for the row.
+The vectors compare blocks. An encoded-line witness can compare the touched portions and
 the named publication cut, with art sourced from the existing importer rather than a vector.
 
 At `chain-any-0010-DF8D` cut 170 and `area-norfair` cut 177 the left and right departure
