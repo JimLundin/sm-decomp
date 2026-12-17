@@ -1,8 +1,9 @@
 use core::num::Wrapping;
 
+use collision::radii_overlap;
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::{Hit, Pair, PushFrames, Px, Side};
+use types::{Hit, Hitbox, Pair, PushFrames, Px, Side};
 
 use crate::ceres::her::Her;
 use crate::ceres::ridley_phase::RidleyPhase;
@@ -44,21 +45,19 @@ impl TailCurl {
 
 pub fn tail_hit(phase: RidleyPhase, her: Option<&Her>, tip: Pair<Px>, reach: u8) -> Option<Hit> {
     let her = her.filter(|her| phase.tangible() && her.unprotected())?;
-    let gap = Pair {
-        x: (her.position.x - tip.x).0.cast_signed(),
-        y: (her.position.y - tip.y).0.cast_signed(),
+    let reach = Wrapping(u16::from(reach));
+    let tip_box = Hitbox {
+        centre: tip,
+        radius: Pair { x: reach, y: reach },
     };
-    if !within(gap.x, her.body.x, reach) || !within(gap.y, her.body.y, reach) {
+    if !radii_overlap(her.hitbox(), tip_box) {
         return None;
     }
+    let gap = (her.position.x - tip.x).0.cast_signed();
     Some(Hit {
-        side: if gap.x >= 0 { Side::Right } else { Side::Left },
+        side: if gap >= 0 { Side::Right } else { Side::Left },
         push: PUSH,
     })
-}
-
-fn within(gap: i16, half: Px, reach: u8) -> bool {
-    u32::from(gap.unsigned_abs()) < u32::from(half.0).saturating_add(u32::from(reach))
 }
 
 pub fn place_at_rest(ridley: Pair<Px>) -> Pair<Px> {

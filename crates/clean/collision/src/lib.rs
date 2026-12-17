@@ -1,7 +1,11 @@
 #![cfg(not(doctest))]
 
 use serde::{Deserialize, Serialize};
-use types::{Hitbox, Px};
+use types::Hitbox;
+
+mod overlap;
+
+pub use overlap::{ContactEdges, edges_touch, radii_overlap, wrapped_radii_overlap};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProtectionFrames(pub u16);
@@ -57,23 +61,9 @@ pub enum ContactShot {
     Power { figure: Hitbox, consumed: bool },
 }
 
-const SIGN_BIT: u16 = 0x8000;
-
-const fn axis_overlap(shot_centre: Px, door_centre: Px, shot_radius: Px, door_radius: Px) -> bool {
-    let (shot_radius, door_radius) = (shot_radius.0, door_radius.0);
-    let delta = shot_centre.0.wrapping_sub(door_centre.0);
-    let distance = if delta & SIGN_BIT != 0 {
-        delta.wrapping_neg()
-    } else {
-        delta
-    };
-    distance < shot_radius || distance.wrapping_sub(shot_radius) < door_radius
-}
-
 #[must_use]
 pub const fn overlaps_door(shot: Hitbox, door: Hitbox) -> bool {
-    axis_overlap(shot.centre.x, door.centre.x, shot.radius.x, door.radius.x)
-        && axis_overlap(shot.centre.y, door.centre.y, shot.radius.y, door.radius.y)
+    radii_overlap(shot, door)
 }
 
 #[must_use]

@@ -1,6 +1,7 @@
 use crate::movement::refused::{Asked, Question, Refused};
 use crate::movement::tick::MovementTurn;
 use crate::movement::travel::TravelDistance;
+use collision::wrapped_radii_overlap;
 use core::num::Wrapping;
 use types::{
     Block, Cell, Fixed, GridCell, Heading, Hitbox, Pair, Parity, Parts, Position, Px, Radius,
@@ -184,7 +185,8 @@ impl Axis {
     }
 
     fn enemy(&self, e: Hitbox) -> Option<Moved> {
-        let ((ea, ec), (era, erc)) = (e.centre.along(self.heading), e.radius.along(self.heading));
+        let (ea, _) = e.centre.along(self.heading);
+        let (era, _) = e.radius.along(self.heading);
         let gap = self.ahead(ea) - era - self.ra;
         let push = if grows(self.heading) {
             self.from.sub() | self.dist.sub()
@@ -192,10 +194,11 @@ impl Axis {
             self.to().sub()
         } != 0;
         let reach = self.to().pixel() + if push { onward(self.heading) } else { NONE };
-        let near = |a: Px, b: Px, sum: Px| (a - b).0.cast_signed().unsigned_abs() < sum.0;
-        let reached =
-            near(reach, ea, self.ra + era) && near(self.across.pixel(), ec, self.rc + erc);
-        if !reached || below_zero(gap) {
+        let body = Hitbox {
+            centre: Pair::from_along(self.heading, reach, self.across.pixel()),
+            radius: Pair::from_along(self.heading, self.ra, self.rc),
+        };
+        if !wrapped_radii_overlap(body, e) || below_zero(gap) {
             return None;
         }
         let mut moved = self.put(gap, self.from.sub(), Some(Stop::Enemy));
