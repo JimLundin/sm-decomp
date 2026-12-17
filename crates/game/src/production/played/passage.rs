@@ -96,7 +96,7 @@ pub struct Passing {
     pub start: super::arrival::Readiness,
 }
 
-pub use session::mode::WorkStart;
+pub use session::modes::WorkStart;
 
 impl Passing {
     #[must_use]

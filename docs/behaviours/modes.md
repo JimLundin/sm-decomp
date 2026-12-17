@@ -23,9 +23,9 @@ at a replay cut. A replay seed's initial mode is supplied by the caller.
 
 | Quantity | Domain type and unit | Read by |
 | --- | --- | --- |
-| Current scene | `ModeKind`, one of the scenes named in the table below | All entries |
-| Scene end | Optional `SceneEnd`, one typed report at the hand-on point | All entries |
-| Next scene | Optional `ModeKind`, the incoming owner for work after the report | output |
+| Current scene | `Mode`, one of the scenes named in the table below | All entries |
+| Scene end | Optional `ModeEnd`, one typed report at the hand-on point | All entries |
+| Next scene | Optional `Mode`, the incoming owner for work after the report | output |
 
 The current scene is the mode portion of World state and can be restored by the caller.
 The mode model keeps no additional state. Scene names and report names in the following table

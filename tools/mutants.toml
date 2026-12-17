@@ -2453,12 +2453,12 @@ case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
 name = "game-mode-intro-delays-flight"
-rule = "game-mode/FlightAfterIntro"
+rule = "modes/FlightAfterIntro"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
 before = '''    let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));'''
 after = '''    let _ = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
-    let end = (before == scenes::intro::state::IntroStage::Done).then_some(session::mode::SceneEnd::IntroFinished);'''
+    let end = (before == scenes::intro::state::IntroStage::Done).then_some(session::modes::ModeEnd::IntroFinished);'''
 case = "played any-power-on 0 15196"
 
 [[fault]]

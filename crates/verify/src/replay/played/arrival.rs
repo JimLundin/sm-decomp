@@ -2,7 +2,7 @@ use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
-use game::production::played::{self, front_end::ModeKind};
+use game::production::played::{self, front_end::Mode};
 use oracle_record::{Cut, FrameRecord};
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
@@ -21,12 +21,12 @@ const LEVEL: u8 = 0x0F;
 pub(crate) fn handoff(
     previous: &FrameRecord,
     current: &FrameRecord,
-) -> Result<Option<ModeKind>, Outcome> {
+) -> Result<Option<Mode>, Outcome> {
     let before = word(&previous.wram, source::GAME_STATE)?;
     let after = word(&current.wram, source::GAME_STATE)?;
     Ok(match (before, after) {
-        (FADING_IN, after) if PLAYING.contains(&after) => Some(ModeKind::Rooms),
-        (before, LOCKED) if before != LOCKED => Some(ModeKind::Blackout),
+        (FADING_IN, after) if PLAYING.contains(&after) => Some(Mode::Rooms),
+        (before, LOCKED) if before != LOCKED => Some(Mode::Blackout),
         _ => None,
     })
 }
