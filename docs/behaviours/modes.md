@@ -57,15 +57,16 @@ Admission may prepare an entry on the report cut without stepping the incoming o
 | Options | NewFileReady ([OptionsLeave](screens-options.md#optionsleave)) | Intro takes `scenes::intro::HandOn` (add), below. | Admit 568; first scene work 569 in the witnessed run [C-hand-on-intro]. |
 | Intro | IntroFinished ([IntroEnds](screens-intro.md#introends)) | `scenes::flight::HandOn` (add) receives the carried finished-frame count and `shared_random::RandomSequence`. | Admit 7512; first work 7513 [C-hand-on-ceres-flight]. |
 | FlightToCeres | CeresFlightFinished ([FlightEnds](screens-flight.md#flightends)) | `scenes::arrival::HandOn` (add) receives the final `render::light::ScreenLight`. | End 8314; admit and first work on 8315 [C-hand-on-arrival]. |
-| Arrival | ArrivalFinished ([PlayBegins](screens-arrival.md#playbegins)) | `play::RoomEntry` (add) receives the loaded `rooms::State`. The world carries player and run state beside it. Arrival publishes its final light through render. | Admit 8537 after the last fade; first work 8538 [C-hand-on-rooms]. |
+| Arrival | ArrivalFinished ([PlayBegins](screens-arrival.md#playbegins)) | `play::RoomEntry` (add) receives the already loaded room as an opaque carried value. The world carries player and run state beside it. Arrival publishes its final light through render. | Admit 8537 after the last fade; first work 8538 [C-hand-on-rooms]. |
 | Rooms | ElevatorLocked ([ElevatorStopsSamus](screens-blackout.md#elevatorstopssamus)) | `scenes::blackout::Surroundings` receives the elevator observation and carried room facts. | Admit on the reach at 13236; first locked room work 13237 [C-hand-on-blackout]. |
 | Blackout | StationDispatched ([DepartureHandoff](screens-blackout.md#departurehandoff)) | `scenes::explosion::HandOn` (add) receives the blackout report and carried run, as in the [departure rows](screens-departure.md). | 13314, same cut [C-hand-on-station]. |
 | Station | ZebesFlightReady ([SceneBlacksOut](screens-explosion.md#sceneblacksout)) | `scenes::zebes::HandOn` (add) receives the inherited run and Landing Site destination. | End 14076; admit and first work on 14077 [C-hand-on-zebes-flight]. |
 | FlightToZebes | LandingLoadReady ([LandingSiteLoadBegins](screens-zebes.md#landingsiteloadbegins)) | `rooms::LandingLoadEntry` (add) receives `rooms::NamedStart` and `Option<types::DoorwayId>`. | Admit 15195; first new work on 15196 [C-hand-on-load]. |
 | LandingLoad | none in this round | The loader owns any further room entry. | [Departure loader rows](screens-departure.md#scenetakesthecut). |
 
-The arrival-to-play entry carries an already loaded room.
-[#1352](https://github.com/JimLundin/sm-decomp/issues/1352) owns entry installation.
+The arrival-to-play entry forwards the already loaded room opaquely, as in
+C-hand-on-rooms. [#1352](https://github.com/JimLundin/sm-decomp/issues/1352) owns the concrete
+room entry and its installation.
 The room frame starts on the opportunity the table gives it, using #1025's order.
 
 The Options-to-Intro entry is `scenes::intro::HandOn` (add in `scenes::intro`).
