@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use types::WholeEnergy;
 
+use crate::modes::WorkStart;
+
 pub use types::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
 
 #[derive(Debug)]
@@ -49,8 +51,8 @@ impl Clock {
 }
 
 #[must_use]
-pub const fn after_work(time: PlayTime, energy: WholeEnergy, work_begun: bool) -> PlayTime {
-    if work_begun && energy.get() > 0 {
+pub const fn after_work(time: PlayTime, energy: WholeEnergy, work_begun: WorkStart) -> PlayTime {
+    if work_begun.began() && energy.get() > 0 {
         Clock::restore(time).advance(QualifiedOpportunity)
     } else {
         time
