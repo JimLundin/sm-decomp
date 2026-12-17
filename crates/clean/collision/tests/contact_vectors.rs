@@ -240,17 +240,16 @@ fn radius_rules_keep_their_distinct_boundaries() {
     let radii = [0_u16, 1, 2, 0x7fff, 0x8000, 0x8001, u16::MAX];
     for delta in distances {
         let gap = delta.cast_signed().unsigned_abs();
-        for a in radii {
+        let pairs = radii.into_iter().flat_map(|a| radii.map(|b| (a, b)));
+        for (a, b) in pairs {
             let body = figure([delta, delta], [a, a]);
-            for b in radii {
-                let other = figure([0, 0], [b, b]);
-                let door_rule = gap < a || gap.wrapping_sub(a) < b;
-                let tail_rule = u32::from(gap) < u32::from(a) + u32::from(b);
-                let movement_rule = gap < a.wrapping_add(b);
-                assert_eq!(radii_overlap(body, other), door_rule);
-                assert_eq!(radii_overlap(body, other), tail_rule);
-                assert_eq!(wrapped_radii_overlap(body, other), movement_rule);
-            }
+            let other = figure([0, 0], [b, b]);
+            let door_rule = gap < a || gap.wrapping_sub(a) < b;
+            let tail_rule = u32::from(gap) < u32::from(a) + u32::from(b);
+            let movement_rule = gap < a.wrapping_add(b);
+            assert_eq!(radii_overlap(body, other), door_rule);
+            assert_eq!(radii_overlap(body, other), tail_rule);
+            assert_eq!(wrapped_radii_overlap(body, other), movement_rule);
         }
     }
 }
