@@ -470,7 +470,8 @@ encounter's burst request.
   - `BeamVisibility` (`DrawView`, `FlickerPhase`, `PictureId`, `PictureIntent`, `PictureIntents`,
     `ScreenCentre`, `ScreenOrigin`, `ShotSlot::even`, `ShotState::body`)
   - `CannonOrigin` (`CannonInput`, `Muzzle`, `MuzzleAim`, `Offset`, `SamusCentre`)
-  - `CinematicMissilePictures` (`ExhaustIntent`, `ExhaustPuff`, `IntroPictures`)
+  - `CinematicMissilePictures` (`ExhaustIntent`, `ExhaustPuff`, `IntroPictures`,
+    `IntroPresentation`)
   - `EndingShot` (`ShotState`, `State`, `State::consume`)
   - `FlyingBeam` (`BeamSpeed`, `FixedPosition`, `Heading::axes`)
   - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `PowerBeam`, `ShotBody`, `ShotCount`,
@@ -494,7 +495,8 @@ encounter's burst request.
   - `BeamTrail` (`Rules`, `UpdatePass<'a, W>::fly_beam`, `update_trail`)
   - `BeamVisibility` (`pictures`, `screen_centre`)
   - `CannonOrigin` (`cannon_origin`, `offset_word`, `prepare_shot`)
-  - `CinematicMissilePictures` (`VISIBLE_SCREEN_END`, `age_puff`, `intro_pictures`)
+  - `CinematicMissilePictures` (`VISIBLE_SCREEN_END`, `age_puff`, `intro_pictures`,
+    `intro_presentation`)
   - `EndingShot` (`UpdatePass<'a, W>::update_slot`, `remove_shot`)
   - `FlyingBeam` (`FixedPosition::integer`, `FixedPosition::move_by`, `Rules`, `UpdatePass<'a,
     W>::fly_beam`, `accelerate`)
