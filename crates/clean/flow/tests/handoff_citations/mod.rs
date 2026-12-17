@@ -1,9 +1,7 @@
 use std::collections::BTreeSet;
 
-const HANDOFFS: &str = "flow-handoffs";
-
 pub fn handoff_citations() -> Result<Vec<String>, String> {
-    vector_file::spec::cited(&vector_file::read(HANDOFFS)?)
+    vector_file::spec::cited(&vector_file::read("flow-handoffs")?)
 }
 
 pub fn spec_ids(spec: &str) -> Result<BTreeSet<String>, String> {
@@ -13,9 +11,9 @@ pub fn spec_ids(spec: &str) -> Result<BTreeSet<String>, String> {
         .collect())
 }
 
-pub fn cited_by(spec: &str, domain: &str) -> Result<Vec<String>, String> {
+pub fn cited_by(spec: &str, vectors: &str) -> Result<Vec<String>, String> {
     let ids = spec_ids(spec)?;
-    let mut cited = vector_file::spec::cited(&vector_file::read(domain)?)?;
+    let mut cited = vector_file::spec::cited(vectors)?;
     cited.extend(
         handoff_citations()?
             .into_iter()

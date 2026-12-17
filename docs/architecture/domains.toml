@@ -179,7 +179,7 @@ crate = "player"
 
 [[model]]
 name = "screens-departure"
-crate = "scenes"
+crate = "flow"
 
 [[model]]
 name = "samus-intro-turns"
@@ -187,6 +187,10 @@ crate = "player"
 
 [[model]]
 name = "modes"
+crate = "flow"
+
+[[model]]
+name = "running-frame"
 crate = "session"
 
 [[model]]
