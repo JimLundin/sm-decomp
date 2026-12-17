@@ -113,17 +113,64 @@ pub(super) fn validate(
     Ok(())
 }
 
+#[derive(Default)]
 pub(super) struct FrameWork<'a> {
-    pub(super) content: &'a Content,
-    pub(super) rules: &'a Rules,
-    pub(super) borrowed: Borrowed<'a>,
+    movement: Option<(
+        &'a mut player::movement::Samus,
+        &'a super::MovementContent,
+        &'a MovementRules,
+    )>,
+    appearance: Option<(
+        &'a mut appearance::AppearanceState,
+        &'a AppearanceContent,
+        &'a appearance::AppearanceRules,
+    )>,
+    camera: Option<(&'a mut camera::Camera, &'a camera::Rules)>,
 }
 
-impl FrameWork<'_> {
+impl<'a> FrameWork<'a> {
+    pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
+        Self {
+            movement: world
+                .movement
+                .as_mut()
+                .zip(content.movement.as_deref())
+                .map(|(state, content)| (state, content, &rules.movement)),
+            appearance: world
+                .appearance
+                .as_mut()
+                .zip(content.appearance.as_deref())
+                .map(|(state, content)| (state, content, &rules.appearance)),
+            camera: world.camera.as_mut().map(|state| (state, &rules.camera)),
+        }
+    }
+
+    pub(super) fn movement(
+        state: &'a mut player::movement::Samus,
+        content: &'a super::MovementContent,
+        rules: &'a MovementRules,
+        frame: MovementFrame<'_>,
+    ) -> Result<player::movement::Outcome, ProductionFault> {
+        let work = Self {
+            movement: Some((state, content, rules)),
+            ..Self::default()
+        };
+        let borrowed = Borrowed {
+            movement: Some(frame),
+            ..Borrowed::default()
+        };
+        work.advance(
+            Selection::from_fn(|system| system == System::Movement),
+            borrowed,
+        )?
+        .movement
+        .ok_or(ProductionFault::WrongScope)
+    }
+
     pub(super) fn advance(
-        &self,
-        world: &mut State,
+        mut self,
         selection: Selection,
+        borrowed: Borrowed<'_>,
     ) -> Result<Bus, ProductionFault> {
         let mut bus = Bus::default();
         for system in ROOM_ORDER
@@ -131,59 +178,49 @@ impl FrameWork<'_> {
             .copied()
             .filter(|system| selection[*system])
         {
-            step(system, world, self, &mut bus)?;
+            self.step(system, borrowed, &mut bus)?;
         }
         Ok(bus)
     }
-}
 
-fn step(
-    system: System,
-    world: &mut State,
-    work: &FrameWork<'_>,
-    bus: &mut Bus,
-) -> Result<(), ProductionFault> {
-    let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
-    match system {
-        System::Movement => {
-            let (Some(state), Some(content)) =
-                (world.movement.as_mut(), work.content.movement.as_deref())
-            else {
-                return Err(ProductionFault::WrongScope);
-            };
-            let frame = work.borrowed.movement.ok_or(missing)?;
-            bus.movement = Some(
-                movement::advance_scoped(
-                    state,
-                    (content, &work.rules.movement),
-                    &frame.inputs,
-                    &frame.world.room(),
-                )?
-                .map_err(ProductionFault::Movement)?,
-            );
+    fn step(
+        &mut self,
+        system: System,
+        borrowed: Borrowed<'_>,
+        bus: &mut Bus,
+    ) -> Result<(), ProductionFault> {
+        let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
+        match system {
+            System::Movement => {
+                let (state, content, rules) =
+                    self.movement.take().ok_or(ProductionFault::WrongScope)?;
+                let frame = borrowed.movement.ok_or(missing)?;
+                bus.movement = Some(
+                    movement::advance_scoped(
+                        state,
+                        (content, rules),
+                        &frame.inputs,
+                        &frame.world.room(),
+                    )?
+                    .map_err(ProductionFault::Movement)?,
+                );
+            }
+            System::Appearance => {
+                let (state, content, rules) =
+                    self.appearance.take().ok_or(ProductionFault::WrongScope)?;
+                let frame = borrowed.appearance.ok_or(missing)?;
+                bus.appearance = Some(
+                    animation::play(state, content, rules, frame)
+                        .map_err(ProductionFault::Appearance)?,
+                );
+            }
+            System::Camera => {
+                let (state, rules) = self.camera.take().ok_or(ProductionFault::WrongScope)?;
+                super::camera_semantic::step(state, rules, borrowed.camera.ok_or(missing)?);
+            }
         }
-        System::Appearance => {
-            let (Some(state), Some(content)) = (
-                world.appearance.as_mut(),
-                work.content.appearance.as_deref(),
-            ) else {
-                return Err(ProductionFault::WrongScope);
-            };
-            let frame = work.borrowed.appearance.ok_or(missing)?;
-            bus.appearance = Some(
-                animation::play(state, content, &work.rules.appearance, frame)
-                    .map_err(ProductionFault::Appearance)?,
-            );
-        }
-        System::Camera => {
-            let Some(state) = world.camera.as_mut() else {
-                return Err(ProductionFault::WrongScope);
-            };
-            let frame = work.borrowed.camera.ok_or(missing)?;
-            super::camera_semantic::step(state, &work.rules.camera, frame);
-        }
+        Ok(())
     }
-    Ok(())
 }
 
 impl super::Production {

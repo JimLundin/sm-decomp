@@ -63,13 +63,15 @@ pub(super) fn advance(
             Unsupported::MovementTouchdownCurrent,
         ));
     }
-    let movement = super::movement::advance_scoped(
+    let movement = super::systems::FrameWork::movement(
         &mut state.movement,
-        (content, rules),
-        &input.movement,
-        &input.world.room(),
-    )?
-    .map_err(ProductionFault::Movement)?;
+        content,
+        rules,
+        super::MovementFrame {
+            inputs: input.movement,
+            world: input.world,
+        },
+    )?;
     let figure = Figure {
         pose: state.movement.pose,
         sprite: movement.sprite,
