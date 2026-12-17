@@ -478,6 +478,12 @@ opportunity uses the preceding gate before the encounter may hide her. A wait fo
 already-produced work frame must preserve the prepared pictures and avoid another projectile,
 cannon or exhaust update.
 
+The constructed `W-missile-presentation-clip-change` case starts one visit before the first
+exhaust picture completes. The first visit presents the last hold of that picture. The second
+presents the next picture with the same two flying missiles still ahead of exhaust. The invented
+content has a three-visit first hold and a two-visit second hold. The case checks the two output
+batches as well as the retained exhaust age.
+
 ### Reference evidence
 
 The independent Python reference imports authored controls and content from local assets. It

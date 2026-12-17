@@ -15,6 +15,8 @@ W1 work. These rules replace the corresponding flight, firing and presentation b
 old projectile owner. [NewlyCreated](#newlycreated) replaces game's own choice of a new
 Samus's shots: `Actor::created` in `crates/game/src/production/played/intro_rooms.rs` makes them
 by the room/elevator reset with zero fractions it picks itself.
+[CinematicMissilePictures](#cinematicmissilepictures) replaces the sequencing in `draw_twice` in
+`crates/game/src/production/played/intro_missiles.rs`.
 
 **Neighbours.** Samus movement supplies her integer centre, her preceding movement distances,
 pose change aim and whether the muzzle uses its moving offset. The pose content supplier
@@ -360,6 +362,11 @@ before drawing. The intro may hide Samus and shots on the same beat after both u
 hidden beat skips the entire weapons step and presentation. A presentation skipped after work
 also skips exhaust aging. There is no implicit weapon reset at either the lock or the hide.
 The intro owns the display boundary, and the demo owns the choice of update mode.
+On a visible presentation the intro supplies `projectiles::ScreenOrigin` once, after the
+encounter hit has been applied and the intro has decided to draw Samus. The projectile
+presentation supplies two ordered batches of `projectiles::IntroPictures` for drawing after
+Samus. Each batch's missiles precede its exhaust. Game resolves the picture intents against
+the sprite sheet and publishes the batches in their given order.
 
 Additional carried quantities are available for save and restore with the shared State.
 
@@ -440,11 +447,17 @@ encounter's burst request.
 - summary: The intro draws flying missiles and exhaust.
 - params: visible screen interval 0..256 px.
 - switch: Fixed
-- visible intro weapon presentation → visit the flying-missile and exhaust producer twice, at the caller's two drawing opportunities. Each visit emits live flying pictures in descending ShotSlot order on either flicker phase, with the same vertical view check as BeamVisibility. Each visit draws its exhaust after its missiles [W-missile-draw-first, W-missile-draw-twice].
+- visible intro weapon presentation → return two successive batches from one presentation.
+  Each visit emits live flying pictures in descending ShotSlot order on either flicker phase,
+  with the same vertical view check as BeamVisibility. Each batch puts its exhaust after its
+  missiles. The second visit begins with the exhaust left by the first visit
+  [W-missile-draw-first, W-missile-draw-twice, W-missile-presentation-clip-change].
 - an exhaust position is visited → advance its hold and clip by one visit and remove it on completion. Draw surviving puffs in descending position order when both screen coordinates are in the visible interval [W-missile-draw-first, W-missile-draw-twice, W-missile-draw-retire, W-missile-draw-clip].
 - an impact remains live → each intro visit omits the impact picture. Existing exhaust remains eligible and ages [W-missile-draw-impact].
 - When the intro hides Samus and her shots, skip weapon presentation [W-missile-draw-hidden].
-- checked: oracle (W-missile-draw-first, W-missile-draw-twice, W-missile-draw-retire, W-missile-draw-clip, W-missile-draw-impact, W-missile-draw-hidden)
+- checked: oracle (W-missile-draw-first, W-missile-draw-twice, W-missile-draw-retire,
+  W-missile-draw-clip, W-missile-draw-impact, W-missile-draw-hidden,
+  W-missile-presentation-clip-change)
 
 ## Source references
 
