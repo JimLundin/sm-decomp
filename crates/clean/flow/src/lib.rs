@@ -1,1 +1,3 @@
-//! Clean mode selection and scene handoffs.
+#![cfg(not(doctest))]
+
+pub mod modes;

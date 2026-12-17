@@ -6,6 +6,9 @@ license.workspace = true
 publish.workspace = true
 description = "Clean room gameplay scheduling"
 
+[dependencies]
+save_files = { path = "../save_files" }
+
 [lib]
 doctest = false
 
