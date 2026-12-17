@@ -1,6 +1,6 @@
 use super::super::*;
 use crate::production::weapons::ActorSlotIdentity;
-use crate::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld};
+use crate::production::weapons::{ActorOccurrence, DoorOpportunity, Opportunity, QuietBeamWorld};
 
 use crate::weapons_projectiles_bridge::{PowerContent, clip_id, firing_direction, heading};
 use data::assets::{projectile as asset, samus};
@@ -177,19 +177,23 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
         let world = ordinary_world(bottom);
         let input = input();
         let (mut production, _, _) = admit(state(128, 2));
-        let ProductionOutputs::WeaponsContact(output) = production
-            .advance(AdvanceInput::WeaponsContact {
-                input: &input,
-                world: &world,
-                contacts: &[],
-            })
+        let ProductionOutputs::Systems(bus) = production
+            .advance(
+                Opportunity {
+                    input: &input,
+                    world: &world,
+                    contacts: &[],
+                }
+                .into(),
+            )
             .unwrap()
         else {
             panic!("weapons output")
         };
-        let OwnedState::WeaponsContact(held) = production.state() else {
-            panic!("weapons scope")
+        let Some(ProjectileOutputs::Contact(output)) = bus.projectiles else {
+            panic!("projectile contact")
         };
+        let held = production.world().unwrap().projectiles.as_deref().unwrap();
         assert_eq!(
             matches!(
                 held.slots[beam::ShotSlot::Slot0],
@@ -221,22 +225,34 @@ fn reached_unsupported_cell_discards_prior_query_motion_and_trail() {
     let (mut production, _, _) = admit(state(128, 2));
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(AdvanceInput::WeaponsContact {
-            input: &input,
-            world: &world,
-            contacts: &[]
-        }),
+        production.advance(
+            Opportunity {
+                input: &input,
+                world: &world,
+                contacts: &[]
+            }
+            .into()
+        ),
         Err(ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld))
     );
     assert_eq!(production.save().unwrap(), saved);
 }
 
 fn admit(state: beam::State) -> (Production, ProductionContent, ProductionRules) {
-    let content = ProductionContent::WeaponsContact(Box::new(content()));
-    let rules = ProductionRules::WeaponsContact(beam::Rules::REFERENCE);
+    let content = ProductionContent::Systems(Box::new(Content {
+        projectiles: Some(Box::new(content())),
+        ..Content::default()
+    }));
+    let rules = ProductionRules::Systems(Box::default());
     (
         Production::admit(
-            OwnedState::WeaponsContact(Box::new(state)),
+            OwnedState::Systems {
+                world: Box::new(State {
+                    projectiles: Some(Box::new(state)),
+                    ..State::default()
+                }),
+                selection: Selection::from_fn(|system| system == System::Projectiles),
+            },
             content.clone(),
             rules.clone(),
         )
@@ -286,15 +302,21 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         opportunity(2, door(200)),
         opportunity(3, door(132)),
     ];
-    let ProductionOutputs::WeaponsContact(output) = production
-        .advance(AdvanceInput::WeaponsContact {
-            input: &input,
-            world: &world,
-            contacts: &contacts,
-        })
+    let ProductionOutputs::Systems(bus) = production
+        .advance(
+            Opportunity {
+                input: &input,
+                world: &world,
+                contacts: &contacts,
+            }
+            .into(),
+        )
         .unwrap()
     else {
         panic!("weapons output");
+    };
+    let Some(ProjectileOutputs::Contact(output)) = bus.projectiles else {
+        panic!("projectile contact")
     };
     assert_eq!(
         output
@@ -329,9 +351,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
             appearance: None
         }]
     );
-    let OwnedState::WeaponsContact(held) = production.state() else {
-        panic!("weapons scope");
-    };
+    let held = production.world().unwrap().projectiles.as_deref().unwrap();
     let beam::ShotState::Flying { body, consumed } = &held.slots[beam::ShotSlot::Slot0] else {
         panic!("retained shot");
     };
@@ -339,24 +359,28 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
     assert_eq!(body.position.x.integer(), 132);
     let mut restored = Production::restore(&production.save().unwrap(), content, rules).unwrap();
     let next = production
-        .advance(AdvanceInput::WeaponsContact {
-            input: &input,
-            world: &world,
-            contacts: &[],
-        })
+        .advance(
+            Opportunity {
+                input: &input,
+                world: &world,
+                contacts: &[],
+            }
+            .into(),
+        )
         .unwrap();
     assert_eq!(
-        restored.advance(AdvanceInput::WeaponsContact {
-            input: &input,
-            world: &world,
-            contacts: &[]
-        }),
+        restored.advance(
+            Opportunity {
+                input: &input,
+                world: &world,
+                contacts: &[]
+            }
+            .into()
+        ),
         Ok(next)
     );
     assert_eq!(production.state(), restored.state());
-    let OwnedState::WeaponsContact(held) = production.state() else {
-        panic!("weapons scope");
-    };
+    let held = production.world().unwrap().projectiles.as_deref().unwrap();
     assert!(matches!(
         held.slots[beam::ShotSlot::Slot0],
         beam::ShotState::Free { .. }
@@ -387,11 +411,14 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
         let (mut production, _, _) = admit(state(x, radius));
         let saved = production.save().unwrap();
         assert_eq!(
-            production.advance(AdvanceInput::WeaponsContact {
-                input: &input,
-                world: &world,
-                contacts: &[]
-            }),
+            production.advance(
+                Opportunity {
+                    input: &input,
+                    world: &world,
+                    contacts: &[]
+                }
+                .into()
+            ),
             Err(ProductionFault::Unsupported(reason))
         );
         assert_eq!(production.save().unwrap(), saved);
@@ -405,11 +432,14 @@ fn post_update_continuation_failure_discards_movement_and_trail_publication() {
     let world = world();
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(AdvanceInput::WeaponsContact {
-            input: &input,
-            world: &world,
-            contacts: &[],
-        }),
+        production.advance(
+            Opportunity {
+                input: &input,
+                world: &world,
+                contacts: &[],
+            }
+            .into()
+        ),
         Err(ProductionFault::Unsupported(Unsupported::BeamContinuation))
     );
     assert_eq!(production.save().unwrap(), saved);
@@ -423,11 +453,14 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
     input.room.0.x = 2;
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(AdvanceInput::WeaponsContact {
-            input: &input,
-            world: &world,
-            contacts: &[]
-        }),
+        production.advance(
+            Opportunity {
+                input: &input,
+                world: &world,
+                contacts: &[]
+            }
+            .into()
+        ),
         Err(ProductionFault::Unsupported(Unsupported::BeamWorld))
     );
     assert_eq!(production.save().unwrap(), saved);
@@ -437,11 +470,14 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
     input.cannon.muzzle.aim = beam::MuzzleAim::Aimed(beam::Heading::Right);
     input.cannon.centre.0.x = 255;
     assert_eq!(
-        production.advance(AdvanceInput::WeaponsContact {
-            input: &input,
-            world: &world,
-            contacts: &[]
-        }),
+        production.advance(
+            Opportunity {
+                input: &input,
+                world: &world,
+                contacts: &[]
+            }
+            .into()
+        ),
         Err(ProductionFault::Unsupported(Unsupported::BeamContinuation))
     );
     assert_eq!(production.save().unwrap(), saved);
@@ -449,7 +485,7 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
 
 #[test]
 fn wrapping_flying_picture_refuses_the_entire_opportunity() {
-    use crate::production::weapons::{FlyingDraw, Opportunity};
+    use crate::production::weapons::FlyingDraw;
     use crate::state::video::NmiBatch;
     use render::budget::SlotsUsed;
 
@@ -459,18 +495,21 @@ fn wrapping_flying_picture_refuses_the_entire_opportunity() {
         sprites: SlotsUsed(127),
         ..NmiBatch::default()
     };
-    let result = production.advance(AdvanceInput::WeaponsContactDrawing {
-        shot: Opportunity {
-            input: &input(),
-            world: &world(),
-            contacts: &[opportunity(0, door(132))],
-        },
-        drawing: FlyingDraw {
-            phase: beam::FlickerPhase::Odd,
-            view: &beam::DrawView::Normal(beam::ScreenOrigin(types::Pair { x: 0, y: 0 })),
-            batch: &batch,
-        },
-    });
+    let result = production.advance(
+        ProjectileFrame {
+            shot: Opportunity {
+                input: &input(),
+                world: &world(),
+                contacts: &[opportunity(0, door(132))],
+            },
+            drawing: Some(FlyingDraw {
+                phase: beam::FlickerPhase::Odd,
+                view: &beam::DrawView::Normal(beam::ScreenOrigin(types::Pair { x: 0, y: 0 })),
+                batch: &batch,
+            }),
+        }
+        .into(),
+    );
     assert_eq!(
         result,
         Err(ProductionFault::Unsupported(Unsupported::BeamDrawing))

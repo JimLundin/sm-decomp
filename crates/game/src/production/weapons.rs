@@ -38,14 +38,14 @@ pub struct WeaponsOutputs {
     pub contacts: Vec<DoorReceipt>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Opportunity<'a> {
     pub input: &'a beam::UpdateInput,
     pub world: &'a QuietBeamWorld,
     pub contacts: &'a [DoorOpportunity],
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct FlyingDraw<'a> {
     pub phase: beam::FlickerPhase,
     pub view: &'a beam::DrawView,
