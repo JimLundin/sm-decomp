@@ -1746,8 +1746,9 @@ name = "played-ceres-arrival-save-waits-for-finished-cut"
 rule = "save-files/ArrivalSaves"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/cartridge.rs"
-before = '''(SaveWork::Saved, CutEnd::Unfinished) => self.payload_only(owner.state)?,'''
-after = '''(SaveWork::Saved, CutEnd::Unfinished) => return Ok(()),'''
+before = '''        if let SaveWork::Inspected(report) = work {'''
+after = '''        if work == SaveWork::PayloadWritten { return Ok(()); }
+        if let SaveWork::Inspected(report) = work {'''
 case = "played any-power-on 0 8315"
 
 [[fault]]
