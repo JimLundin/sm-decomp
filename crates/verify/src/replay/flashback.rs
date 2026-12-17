@@ -3,12 +3,9 @@ mod inputs;
 
 use super::intro_sources::{self, Join};
 use super::{Sources, compare::Observation, data_failure, index::Case, readers, result::Outcome};
-use game::{
-    production::{
-        Production, ProductionContent, ProductionRules, ProductionSeed,
-        played::flashback::{EncounterState, Publication, RoomBackgroundY, Rules, publish_flash},
-    },
-    state::owned::OwnedState,
+use game::production::{
+    OwnedState, Production, ProductionContent, ProductionRules,
+    played::flashback::{EncounterState, Publication, RoomBackgroundY, Rules, publish_flash},
 };
 #[cfg(test)]
 use import::rom::Rom;
@@ -66,7 +63,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let content = ProductionContent::Flashback(Box::new(art));
     let rules = ProductionRules::Flashback(Rules::REFERENCE);
     let production = Production::admit(
-        ProductionSeed::Flashback(Box::new(EncounterState::before_encounter(RoomBackgroundY(
+        OwnedState::Flashback(Box::new(EncounterState::before_encounter(RoomBackgroundY(
             0,
         )))),
         content,

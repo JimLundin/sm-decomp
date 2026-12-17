@@ -2,10 +2,10 @@ use game::production::escape_departure::State as Escape;
 use game::production::played::zebes::Cut;
 use game::production::played::zebes::{Alone, Colours, Flow, Output, Rules, SceneSeed, State};
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
-    ProductionRules, ProductionSeed, Unsupported,
+    AdvanceInput, OwnedState, Production, ProductionContent, ProductionFault, ProductionOutputs,
+    ProductionRules, Unsupported,
 };
-use game::state::owned::OwnedState;
+
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
 use render::light::{FadeCount, ScreenLight};
@@ -136,7 +136,7 @@ fn admit(
     cut: u64,
 ) -> Result<Production, Outcome> {
     Production::admit(
-        ProductionSeed::Escape(Box::new(Escape::Zebes(Box::new(state)))),
+        OwnedState::Escape(Box::new(Escape::Zebes(Box::new(state)))),
         ProductionContent::Zebes(Box::new(content)),
         ProductionRules::Zebes(Rules::REFERENCE),
     )

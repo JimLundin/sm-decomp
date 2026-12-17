@@ -1,81 +1,67 @@
 use super::escape_departure::State as Escape;
 use super::{
-    AdmissionFault, AdvanceInput, ProductionContent, ProductionFault, ProductionOutputs,
-    ProductionRules, ProductionSeed, Unsupported,
+    AdmissionFault, AdvanceInput, OwnedState, ProductionContent, ProductionFault,
+    ProductionOutputs, ProductionRules, Unsupported,
 };
-use crate::state::owned::OwnedState;
 
-pub(super) fn admit(
-    seed: ProductionSeed,
+pub(super) fn validate(
+    state: &OwnedState,
     content: &ProductionContent,
     rules: &ProductionRules,
-) -> Result<OwnedState, AdmissionFault> {
-    Ok(match (seed, content, rules) {
+) -> Result<(), AdmissionFault> {
+    match (state, content, rules) {
         (
-            ProductionSeed::Escape(state),
+            OwnedState::Escape(state),
             ProductionContent::Departure(content),
             ProductionRules::Departure(_),
         ) => {
             let Escape::Departure(run) = state.as_ref() else {
                 return Err(AdmissionFault::WrongScope);
             };
-            run.validate(content).map_err(AdmissionFault::Departure)?;
-            OwnedState::Escape(state)
+            run.validate(content).map_err(AdmissionFault::Departure)
         }
         (
-            ProductionSeed::Escape(state),
+            OwnedState::Escape(state),
             ProductionContent::Escape(content),
             ProductionRules::Departure(_),
-        ) => {
-            state.validate(content)?;
-            OwnedState::Escape(state)
-        }
+        ) => state.validate(content),
         (
-            ProductionSeed::Blackout(state),
+            OwnedState::Blackout(state),
             ProductionContent::Blackout(content),
             ProductionRules::Blackout,
-        ) => {
-            state.validate(content).map_err(AdmissionFault::Blackout)?;
-            OwnedState::Blackout(state)
-        }
-        (seed, content, rules) => admit_standalone(seed, content, rules)?,
-    })
+        ) => state.validate(content).map_err(AdmissionFault::Blackout),
+        (seed, content, rules) => validate_standalone(seed, content, rules),
+    }
 }
 
-fn admit_standalone(
-    seed: ProductionSeed,
+fn validate_standalone(
+    state: &OwnedState,
     content: &ProductionContent,
     rules: &ProductionRules,
-) -> Result<OwnedState, AdmissionFault> {
-    Ok(match (seed, content, rules) {
-        (ProductionSeed::Intro(state), ProductionContent::Intro(_), ProductionRules::Intro(_)) => {
-            OwnedState::Intro(state)
+) -> Result<(), AdmissionFault> {
+    match (state, content, rules) {
+        (OwnedState::Intro(_), ProductionContent::Intro(_), ProductionRules::Intro(_))
+        | (OwnedState::Discovery(_), ProductionContent::Discovery(_), ProductionRules::Discovery)
+        | (OwnedState::Progress(_), ProductionContent::Progress, ProductionRules::Progress(_)) => {
+            Ok(())
         }
         (
-            ProductionSeed::IntroRooms(state),
+            OwnedState::IntroRooms(_),
             ProductionContent::IntroRooms(content),
             ProductionRules::IntroRooms(_),
-        ) => {
-            content.movement.validate()?;
-            OwnedState::IntroRooms(state)
-        }
+        ) => content.movement.validate(),
         (
-            ProductionSeed::Discovery(state),
-            ProductionContent::Discovery(_),
-            ProductionRules::Discovery,
-        ) => OwnedState::Discovery(state),
-        (
-            ProductionSeed::Escape(state),
+            OwnedState::Escape(state),
             ProductionContent::LandingSite(_),
             ProductionRules::LandingSite,
         ) => {
             let Escape::LandingSite(_) = state.as_ref() else {
                 return Err(AdmissionFault::WrongScope);
             };
-            OwnedState::Escape(state)
+            Ok(())
         }
         (
-            ProductionSeed::Escape(state),
+            OwnedState::Escape(state),
             ProductionContent::Zebes(content),
             ProductionRules::Zebes(_),
         ) => {
@@ -85,24 +71,13 @@ fn admit_standalone(
             flight
                 .flight
                 .validate(content)
-                .map_err(AdmissionFault::Zebes)?;
-            OwnedState::Escape(state)
+                .map_err(AdmissionFault::Zebes)
         }
-        (
-            ProductionSeed::Audio(state),
-            ProductionContent::Audio(content),
-            ProductionRules::Audio,
-        ) => {
-            super::audio::validate(&state, content)?;
-            OwnedState::Audio(state)
+        (OwnedState::Audio(state), ProductionContent::Audio(content), ProductionRules::Audio) => {
+            super::audio::validate(state, content)
         }
-        (
-            ProductionSeed::Progress(state),
-            ProductionContent::Progress,
-            ProductionRules::Progress(_),
-        ) => OwnedState::Progress(state),
-        _ => return Err(AdmissionFault::WrongScope),
-    })
+        _ => Err(AdmissionFault::WrongScope),
+    }
 }
 
 pub(super) fn advance_scene(

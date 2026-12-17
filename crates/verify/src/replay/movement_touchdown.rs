@@ -4,8 +4,8 @@ use std::{
 };
 
 use game::production::{
-    AdvanceInput, MovementInputs, Production, ProductionContent, ProductionOutputs,
-    ProductionRules, ProductionSeed,
+    AdvanceInput, MovementInputs, OwnedState, Production, ProductionContent, ProductionOutputs,
+    ProductionRules,
     movement_touchdown::{Input, State},
     world::MovementWorld,
 };
@@ -302,7 +302,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     );
     let rules = ProductionRules::MovementTouchdown(player::movement::MovementRules::default());
     let production = Production::admit(
-        ProductionSeed::MovementTouchdown(Box::new(state)),
+        OwnedState::MovementTouchdown(Box::new(state)),
         content,
         rules,
     )

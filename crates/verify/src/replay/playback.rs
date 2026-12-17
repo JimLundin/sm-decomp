@@ -10,9 +10,9 @@ use game::production::playback::{
     Authority, CrossfadeCount, Cut, CutReport, Handoff, ScenePhase, SceneStart, WholeX, buttons,
 };
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
+    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
 };
-use game::state::owned::OwnedState;
+
 use import::rom::{Lorom, RomAddress};
 use types::playback::{PadSample, TimelinePlace};
 
@@ -51,7 +51,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             "prior page with no demo or actors",
         ));
     }
-    let production = Production::admit(ProductionSeed::Playback(ScenePhase::Off), content, rules)
+    let production = Production::admit(OwnedState::Playback(ScenePhase::Off), content, rules)
         .map_err(|_| data_failure(Some(origin), "playback origin admission"))?;
     rows.require_watch(SAMUS_POSE_UPDATE);
     let native = NativeTimelines::read(rom.lorom())?;
@@ -518,7 +518,7 @@ pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outco
 #[test]
 fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
     let mut production = Production::admit(
-        ProductionSeed::Playback(ScenePhase::Off),
+        OwnedState::Playback(ScenePhase::Off),
         ProductionContent::Playback(
             data::assets::playback::ScenePad {
                 battle: Vec::new(),

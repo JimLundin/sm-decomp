@@ -1,7 +1,7 @@
 use super::super::*;
 use crate::production::weapons::ActorSlotIdentity;
 use crate::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld};
-use crate::state::owned::OwnedState;
+
 use crate::weapons_projectiles_bridge::{PowerContent, clip_id, firing_direction, heading};
 use data::assets::{projectile as asset, samus};
 use player::pose::FiringDirection;
@@ -236,7 +236,7 @@ fn admit(state: beam::State) -> (Production, ProductionContent, ProductionRules)
     let rules = ProductionRules::WeaponsContact(beam::Rules::REFERENCE);
     (
         Production::admit(
-            ProductionSeed::WeaponsContact(Box::new(state)),
+            OwnedState::WeaponsContact(Box::new(state)),
             content.clone(),
             rules.clone(),
         )

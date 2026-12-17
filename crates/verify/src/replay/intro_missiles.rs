@@ -8,11 +8,10 @@ use super::{
 };
 use game::{
     production::{
-        Production, ProductionContent, ProductionRules, ProductionSeed,
+        OwnedState, Production, ProductionContent, ProductionRules,
         intro_missile_scope::{Output, State},
         played::intro_missiles::{Content, ITEM},
     },
-    state::owned::OwnedState,
     weapons_projectiles_bridge::PowerContent,
 };
 use hud::Selection;
@@ -87,7 +86,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     })
 }
 
-fn seed(frame: &FrameRecord) -> Result<ProductionSeed, Outcome> {
+fn seed(frame: &FrameRecord) -> Result<OwnedState, Outcome> {
     if !inputs::starts_demo(frame)? || word(frame, 0x0ccc)? != 0 || word(frame, 0x0cce)? != 0 {
         return Err(data_failure(
             Some(frame.index),
@@ -121,7 +120,7 @@ fn seed(frame: &FrameRecord) -> Result<ProductionSeed, Outcome> {
             ));
         }
     };
-    Ok(ProductionSeed::IntroMissiles(Box::new(State {
+    Ok(OwnedState::IntroMissiles(Box::new(State {
         weapons: Box::new(w1::State::reset(fractions)),
         stock: Stock {
             count: word(frame, 0x09c6)?,

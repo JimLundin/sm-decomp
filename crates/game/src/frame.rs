@@ -194,7 +194,10 @@ impl super::Production {
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {
         Self::admit(
-            super::ProductionSeed::Systems(Box::new(world), selection),
+            super::OwnedState::Systems {
+                world: Box::new(world),
+                selection,
+            },
             super::ProductionContent::Systems(Box::new(content)),
             super::ProductionRules::Systems(Box::new(rules)),
         )

@@ -18,10 +18,10 @@ use data::assets::samus::{
 use data::level::{Block, cell};
 use data::pose::PoseId;
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
-    ProductionSeed, played::intro_rooms as rooms,
+    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
+    played::intro_rooms as rooms,
 };
-use game::state::owned::OwnedState;
+
 use hud::{Ammo, Selectable, Selection};
 use import::rom::Rom;
 use player::pose::Pose;
@@ -126,7 +126,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         rooms: rooms::State::new(actor, Some(backed_grid(previous)?)),
         finished_frames: clock,
     };
-    let seeded = ProductionSeed::IntroRooms(Box::new(state));
+    let seeded = OwnedState::IntroRooms(Box::new(state));
     let production = Production::admit(seeded, production_content, rules)
         .map_err(|_| data_failure(Some(origin), "intro room production admission"))?;
     let waiting = byte(previous, 0x0644)?.wrapping_sub(byte(previous, 0x0645)?) & 15;

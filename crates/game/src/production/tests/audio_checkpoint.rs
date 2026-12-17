@@ -1,6 +1,4 @@
-use super::{
-    AdmissionFault, Production, ProductionContent, ProductionRules, ProductionSeed, fixtures,
-};
+use super::{AdmissionFault, OwnedState, Production, ProductionContent, ProductionRules, fixtures};
 use sound::{
     CueId, EchoWrites, EffectPitch, EffectVoiceId, LivePart, MusicalPitch, PartState, Playback,
     ReleaseMemory, Request, SoundGroup, State,
@@ -45,7 +43,7 @@ fn music_content() -> ProductionContent {
 
 fn admit(state: State, content: ProductionContent) -> Production {
     Production::admit(
-        ProductionSeed::Audio(Box::new(state)),
+        OwnedState::Audio(Box::new(state)),
         content,
         ProductionRules::Audio,
     )
@@ -139,7 +137,7 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
     state.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
     assert!(matches!(
         Production::admit(
-            ProductionSeed::Audio(Box::new(state.clone())),
+            OwnedState::Audio(Box::new(state.clone())),
             music_content(),
             ProductionRules::Audio,
         ),

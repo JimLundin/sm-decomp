@@ -9,8 +9,8 @@ use super::readers::{
 };
 use super::{Sources, data_failure, production_failure, result::Outcome};
 use game::production::{
-    self, AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
-    ProductionSeed, blackout,
+    self, AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs,
+    ProductionRules, blackout,
 };
 #[cfg(test)]
 use import::rom::Rom;
@@ -131,13 +131,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         scoped_supplies: Some(seed::supplies(&previous)?),
     }));
     let rules = ProductionRules::Blackout;
-    let production = Production::admit(ProductionSeed::Blackout(Box::new(state)), content, rules)
+    let production = Production::admit(OwnedState::Blackout(Box::new(state)), content, rules)
         .map_err(|why| {
-        data_failure(
-            Some(frame),
-            &format!("blackout admission {}", crate::replay::failure_text(&why)),
-        )
-    })?;
+            data_failure(
+                Some(frame),
+                &format!("blackout admission {}", crate::replay::failure_text(&why)),
+            )
+        })?;
     let schedule: Vec<_> = (frame.saturating_add(1)..=case.end.cut_inclusive).collect();
     let mut inputs = Vec::new();
     let mut expected = Vec::new();

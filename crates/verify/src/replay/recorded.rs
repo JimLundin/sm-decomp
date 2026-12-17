@@ -10,10 +10,10 @@ use super::{Sources, appearance, camera, data_failure, production_failure, progr
 use crate::cache::Cache;
 use game::production::escape_departure::State as Escape;
 use game::production::{
-    AdvanceInput, Borrowed, Content as WorldContent, FrameInput, Production, ProductionContent,
-    ProductionOutputs, ProductionRules, ProductionSeed, Selection, System,
+    AdvanceInput, Borrowed, Content as WorldContent, FrameInput, OwnedState, Production,
+    ProductionContent, ProductionOutputs, ProductionRules, Selection, System,
 };
-use game::state::owned::OwnedState;
+
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -164,7 +164,7 @@ impl Eq for Actual {}
 struct Recipe {
     source: Context,
     actual: Actual,
-    seed: ProductionSeed,
+    seed: OwnedState,
     content: ProductionContent,
     rules: ProductionRules,
 }
@@ -176,7 +176,7 @@ fn weapons_recipe(
     cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
     let content = Arc::new(weapons::Content::load(&sources.rom)?);
-    let seed = ProductionSeed::WeaponsContact(Box::new(weapons::seed(wram, &content)?));
+    let seed = OwnedState::WeaponsContact(Box::new(weapons::seed(wram, &content)?));
     let production_content = ProductionContent::WeaponsContact(Box::new(content.weapons.clone()));
     let (source, actual) = if case.inputs == InputProvider::ScopedShotDrawingInputs {
         let fixtures = case.fixture_pair()?;
@@ -253,10 +253,10 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
     Ok(Recipe {
         source: Context::Appearance(content.clone()),
         actual: Actual::Appearance(content),
-        seed: ProductionSeed::Systems(
-            Box::new(world),
-            Selection::from_fn(|system| system == System::Appearance),
-        ),
+        seed: OwnedState::Systems {
+            world: Box::new(world),
+            selection: Selection::from_fn(|system| system == System::Appearance),
+        },
         content: ProductionContent::Systems(Box::new(clips)),
         rules: ProductionRules::Systems(Box::default()),
     })
@@ -280,10 +280,10 @@ fn recipe(
             (
                 Context::Camera,
                 Actual::Camera,
-                ProductionSeed::Systems(
-                    Box::new(world),
-                    Selection::from_fn(|system| system == System::Camera),
-                ),
+                OwnedState::Systems {
+                    world: Box::new(world),
+                    selection: Selection::from_fn(|system| system == System::Camera),
+                },
                 ProductionContent::Systems(Box::default()),
                 ProductionRules::Systems(Box::default()),
             )
@@ -301,7 +301,7 @@ fn recipe(
             (
                 Context::ColourEffects(flight.clone()),
                 Actual::ColourEffects,
-                ProductionSeed::Escape(Box::new(Escape::Zebes(Box::new(state)))),
+                OwnedState::Escape(Box::new(Escape::Zebes(Box::new(state)))),
                 ProductionContent::Zebes(Box::new((*flight).clone())),
                 ProductionRules::Zebes(game::production::played::zebes::Rules::REFERENCE),
             )
@@ -328,7 +328,7 @@ fn recipe(
         [Responsibility::Progress] => (
             Context::Progress,
             Actual::Progress,
-            ProductionSeed::Progress(Box::new(progress::decode(wram)?)),
+            OwnedState::Progress(Box::new(progress::decode(wram)?)),
             ProductionContent::Progress,
             ProductionRules::Progress(session::progress::Rules::reference()),
         ),

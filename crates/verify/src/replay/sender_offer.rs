@@ -3,8 +3,8 @@ use std::num::NonZeroU8;
 use std::path::Path;
 
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
-    ProductionSeed, audio,
+    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
+    audio,
 };
 use serde::{Deserialize, Serialize};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
@@ -569,7 +569,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let content = ProductionContent::Audio(Box::new(audio::Content::silent()));
     let rules = ProductionRules::Audio;
     let production = Production::admit(
-        ProductionSeed::Audio(Box::new(silent_transport(group, seed))),
+        OwnedState::Audio(Box::new(silent_transport(group, seed))),
         content,
         rules,
     )
