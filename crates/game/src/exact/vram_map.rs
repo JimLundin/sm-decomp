@@ -58,18 +58,17 @@ pub(crate) enum StationTarget {
 }
 
 pub(crate) const fn place(layout: VideoLayout) -> VramWord {
-    use VideoLayout::*;
+    use VideoLayout::{LandingLoad, RidleyRibs, RidleyWarning, Room, Station, Zebes};
 
     VramWord(match layout {
         Room(RoomTarget::Tileset) | Station(StationTarget::UpperMap) => 0,
         Room(RoomTarget::Bg1Map) | RidleyWarning(WarningTarget::Map) => 0x5000,
         Room(RoomTarget::OverlayMap) => 0x5800,
-        Room(RoomTarget::SpritePage)
+        Room(RoomTarget::SpritePage | RoomTarget::SamusTop(Half::First))
         | RidleyWarning(WarningTarget::Tiles)
         | LandingLoad(LandingTarget::SpritePage)
         | Zebes(ZebesTarget::Tiles)
-        | Station(StationTarget::SpritePage)
-        | Room(RoomTarget::SamusTop(Half::First)) => 0x6000,
+        | Station(StationTarget::SpritePage) => 0x6000,
         Room(RoomTarget::ShaftPlatform) => 0x060e,
         Room(RoomTarget::ShaftOverlay) => 0x7000,
         Room(RoomTarget::EnemySheet) => 0x6c00,
@@ -89,6 +88,7 @@ pub(crate) fn index(layout: VideoLayout) -> usize {
     usize::from(place(layout).0)
 }
 
+#[derive(Clone, Copy)]
 pub(crate) enum RoomRegion {
     ShaftBg2Staging,
     StandardBg3,
