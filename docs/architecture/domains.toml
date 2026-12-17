@@ -189,6 +189,10 @@ crate = "player"
 name = "modes"
 crate = "session"
 
+[[model]]
+name = "flow-handoffs"
+crate = "flow"
+
 # Wave 0
 
 [[domain]]
