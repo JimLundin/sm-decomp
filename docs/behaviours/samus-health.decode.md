@@ -515,7 +515,7 @@ loss and warning are zero. Compare the complete decoded Health State in
 State only. The next-cut vector leaves draw protection unobserved.
 
 The scoped flashback/zebes-encounter replay checks the contact output. The required witness
-`replay::played::explosion::tests::power_on_reaches_the_landing_site_before_the_rom_bank_boundary`
+`replay::played::power_on::tests::power_on_holds_flashback_protection`
 compares `intro-actor.protection` via `opening_fields`, including cuts 2387 and 2388.
 Use the indexed cases and the witness through production. No new field mask is required.
 

@@ -23,6 +23,20 @@ fn first_requested_nmi_programs_oam_dma() {
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
+fn power_on_holds_flashback_protection() {
+    const FLASHBACK_RING_NEXT_CUT: u64 = 2_388;
+    let sources = super::super::tests::sources();
+    let ending = super::super::play(&sources, "any-power-on", 0, FLASHBACK_RING_NEXT_CUT).unwrap();
+    assert_eq!(
+        (ending.held, ending.stop),
+        (FLASHBACK_RING_NEXT_CUT, super::super::Stop::End)
+    );
+    let no_seed: &[&str] = &[];
+    assert_eq!(ending.seed_held, no_seed);
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
 fn shaft_carries_completed_hdma_until_the_vblank_reload() {
     use crate::replay::landing_site::channel;
     use game::state::video::Video;
