@@ -164,6 +164,16 @@ pub enum Finishing {
     Restarts(SlideScreen),
 }
 
+impl Finishing {
+    #[must_use]
+    pub const fn after_shaft_publication(self, publication: Option<PassagePublication>) -> Self {
+        match publication {
+            Some(PassagePublication::Held) => Self::Overrun,
+            Some(PassagePublication::Publishes) | None => self,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
     pub passing: DoorActivity,

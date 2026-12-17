@@ -471,18 +471,16 @@ impl State {
         self.station.ran(enemies);
     }
 
-    const fn finish_room_frame(
+    fn finish_room_frame(
         &mut self,
         finishing: rooms::doors::Finishing,
         timing: Timing,
         random: shared_random::RandomSequence,
     ) {
-        let finishing = if self.station.escape_shaft.is_some() && !timing.publishes() {
-            rooms::doors::Finishing::Overrun
-        } else {
-            finishing
-        };
-        self.frame = self.frame.after(finishing, random);
+        let shaft_publication = self.station.escape_shaft.as_ref().map(|_| timing.publishes);
+        self.frame = self
+            .frame
+            .after(finishing.after_shaft_publication(shaft_publication), random);
         self.play_time = session::play_time::after_work(
             self.play_time,
             self.health.energy.whole,
