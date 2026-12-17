@@ -340,14 +340,23 @@ fn review_run<'a>(
                     },
                 )
             }
-            Err(outcome) => (
-                None,
-                outcome,
-                Vec::new(),
-                [].as_slice(),
-                None,
-                Verdict::Deviated,
-            ),
+            Err(outcome) => {
+                let first_deviation = match &outcome {
+                    Outcome::Difference { cut, .. } | Outcome::CheckpointFailure { cut } => {
+                        Some(*cut)
+                    }
+                    Outcome::DataFailure { cut, .. } | Outcome::Unsupported { cut, .. } => *cut,
+                    Outcome::Pass => None,
+                };
+                (
+                    None,
+                    outcome,
+                    Vec::new(),
+                    [].as_slice(),
+                    first_deviation,
+                    Verdict::Deviated,
+                )
+            }
         };
     ReviewedRun {
         row: &run.row,
