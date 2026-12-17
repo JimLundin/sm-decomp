@@ -58,7 +58,6 @@ pub enum Scope {
     WeaponsContact,
     IntroMissiles,
     Systems,
-    Progress,
 }
 
 pub enum AdvanceInput<'a> {
@@ -87,7 +86,6 @@ pub enum AdvanceInput<'a> {
         drawing: weapons::FlyingDraw<'a>,
     },
     Systems(FrameInput<'a>),
-    Progress(&'a [session::progress::Report]),
     Missing(Scope),
 }
 
@@ -108,7 +106,6 @@ pub enum ProductionOutputs {
     WeaponsContact(weapons::WeaponsOutputs),
     WeaponsContactDrawing(Box<weapons::ShotDrawingOutputs>),
     Systems(Box<Bus>),
-    Progress(session::progress::Asked),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -339,7 +336,6 @@ impl Production {
             OwnedState::WeaponsContact(_) => Scope::WeaponsContact,
             OwnedState::IntroMissiles(_) => Scope::IntroMissiles,
             OwnedState::Systems { .. } => Scope::Systems,
-            OwnedState::Progress(_) => Scope::Progress,
         }
     }
 
@@ -446,8 +442,7 @@ impl Production {
             | OwnedState::Blackout(_)
             | OwnedState::WeaponsContact(_)
             | OwnedState::IntroMissiles(_)
-            | OwnedState::Systems { .. }
-            | OwnedState::Progress(_) => None,
+            | OwnedState::Systems { .. } => None,
         }
     }
 

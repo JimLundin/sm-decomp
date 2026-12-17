@@ -300,9 +300,15 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     let mut production = Production::admit_world(
         State {
             camera: Some(camera),
+            progress: Some(session::progress::Progress::default()),
             ..appearance.world().unwrap().clone()
         },
-        Selection::from_fn(|system| matches!(system, System::Appearance | System::Camera)),
+        Selection::from_fn(|system| {
+            matches!(
+                system,
+                System::Appearance | System::Camera | System::Progress
+            )
+        }),
         *content,
         Rules::default(),
     )
@@ -318,12 +324,25 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
 
     let room = camera_room();
     let camera_frame = stopped_camera(&camera, &room);
+    let borrowed = Borrowed {
+        appearance: Some(&frame),
+        camera: Some(&camera_frame),
+        ..Borrowed::default()
+    };
+    assert_eq!(
+        production.advance(AdvanceInput::Systems(FrameInput { borrowed })),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Progress)
+        )),
+    );
+    assert_eq!(production.save().unwrap(), saved);
+
+    let reports = [session::progress::Report::ZebetiteDestroyed];
     let ProductionOutputs::Systems(bus) = production
         .advance(AdvanceInput::Systems(FrameInput {
             borrowed: Borrowed {
-                appearance: Some(&frame),
-                camera: Some(&camera_frame),
-                ..Borrowed::default()
+                progress: Some(&reports),
+                ..borrowed
             },
         }))
         .unwrap()
@@ -331,7 +350,9 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
         panic!("selected system publications")
     };
     assert!(bus.appearance.is_some());
+    assert_eq!(bus.progress, Some(session::progress::Asked::Nothing));
     let world = production.world().unwrap();
+    assert_eq!(world.progress.as_ref().unwrap().zebetites.get(), 1);
     assert_eq!(
         world.camera.unwrap().vertical_fraction(),
         camera::VerticalFraction(0x8000)

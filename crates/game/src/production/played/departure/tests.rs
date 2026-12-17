@@ -27,7 +27,8 @@ fn the_tank_request_updates_health_without_adding_energy_to_progress() {
             },
             location: None,
         }],
-    );
+    )
+    .unwrap();
     assert_eq!(room.progress, expected);
     assert_eq!(room.health, health.refilled(capacity));
 }
@@ -35,13 +36,20 @@ fn the_tank_request_updates_health_without_adding_energy_to_progress() {
 #[test]
 fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
     use crate::production::{
-        AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
+        Bus, Content, Production, ProductionContent, ProductionOutputs, ProductionRules, Selection,
+        System,
     };
-    let content = ProductionContent::Progress;
-    let rules = ProductionRules::Progress(Rules::reference());
-    let mut first = Production::admit(
-        OwnedState::Progress(Box::default()),
-        content.clone(),
+    let rules = crate::production::Rules {
+        progress: Rules::reference(),
+        ..crate::production::Rules::default()
+    };
+    let mut first = Production::admit_world(
+        crate::State {
+            progress: Some(session::progress::Progress::default()),
+            ..crate::State::default()
+        },
+        Selection::from_fn(|system| system == System::Progress),
+        Content::default(),
         rules.clone(),
     )
     .unwrap();
@@ -52,21 +60,27 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
         },
         location: None,
     }];
-    let first_output = first.advance(AdvanceInput::Progress(&pickup)).unwrap();
+    let first_output = first.advance(pickup.as_slice().into()).unwrap();
     let checkpoint = first.save().unwrap();
-    let mut restored = Production::restore(&checkpoint, content, rules).unwrap();
-    assert_eq!(restored.state(), first.state());
+    let mut restored = Production::restore(
+        &checkpoint,
+        ProductionContent::Systems(Box::default()),
+        ProductionRules::Systems(Box::new(rules)),
+    )
+    .unwrap();
+    assert_eq!(restored.world(), first.world());
+    let fill = |energy| {
+        ProductionOutputs::Systems(Box::new(Bus {
+            progress: Some(session::progress::Asked::FillEnergy(
+                WholeEnergy::new(energy).unwrap(),
+            )),
+            ..Bus::default()
+        }))
+    };
+    assert_eq!(first_output, fill(199));
     assert_eq!(
-        first_output,
-        ProductionOutputs::Progress(session::progress::Asked::FillEnergy(
-            WholeEnergy::new(199).unwrap()
-        ))
-    );
-    assert_eq!(
-        restored.advance(AdvanceInput::Progress(&pickup)).unwrap(),
-        ProductionOutputs::Progress(session::progress::Asked::FillEnergy(
-            WholeEnergy::new(299).unwrap()
-        ))
+        restored.advance(pickup.as_slice().into()).unwrap(),
+        fill(299)
     );
 }
 

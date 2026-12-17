@@ -41,8 +41,7 @@ fn validate_standalone(
 ) -> Result<(), AdmissionFault> {
     match (state, content, rules) {
         (OwnedState::Intro(_), ProductionContent::Intro(_), ProductionRules::Intro(_))
-        | (OwnedState::Discovery(_), ProductionContent::Discovery(_), ProductionRules::Discovery)
-        | (OwnedState::Progress(_), ProductionContent::Progress, ProductionRules::Progress(_)) => {
+        | (OwnedState::Discovery(_), ProductionContent::Discovery(_), ProductionRules::Discovery) => {
             Ok(())
         }
         (
@@ -193,12 +192,6 @@ fn advance(
                 state, weapons, content, drawing,
             )?))
         }
-        (
-            OwnedState::Progress(state),
-            ProductionContent::Progress,
-            ProductionRules::Progress(rules),
-            AdvanceInput::Progress(reports),
-        ) => ProductionOutputs::Progress(state.apply(rules, reports)),
         (
             OwnedState::Audio(state),
             ProductionContent::Audio(content),

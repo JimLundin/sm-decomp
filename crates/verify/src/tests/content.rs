@@ -191,9 +191,7 @@ fn all_room_versions_decode() {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn all_placed_items_count_a_hundred_percent() {
-    use game::production::{
-        AdvanceInput, OwnedState, Production, ProductionContent, ProductionRules,
-    };
+    use game::production::{Content, Production, Selection, System};
 
     use session::progress::{Progress, Report, Rules};
     let rom = player_rom();
@@ -224,11 +222,17 @@ fn all_placed_items_count_a_hundred_percent() {
             tank(Supply::Ammo(Ammo::PowerBombs), 10, 5)
         ])
     );
-    let rules = Rules::reference();
-    let mut production = Production::admit(
-        OwnedState::Progress(Box::default()),
-        ProductionContent::Progress,
-        ProductionRules::Progress(rules),
+    let mut production = Production::admit_world(
+        game::State {
+            progress: Some(Progress::default()),
+            ..game::State::default()
+        },
+        Selection::from_fn(|system| system == System::Progress),
+        Content::default(),
+        game::production::Rules {
+            progress: Rules::reference(),
+            ..game::production::Rules::default()
+        },
     )
     .unwrap();
     let reports: Vec<_> = population
@@ -239,12 +243,8 @@ fn all_placed_items_count_a_hundred_percent() {
             location: Some(location),
         })
         .collect();
-    production
-        .advance(AdvanceInput::Progress(&reports))
-        .unwrap();
-    let OwnedState::Progress(progress) = production.state() else {
-        panic!("progress owner")
-    };
+    production.advance(reports.as_slice().into()).unwrap();
+    let progress = production.world().unwrap().progress.as_ref().unwrap();
     assert_eq!(progress.inventory.item_percentage(&Rules::reference()), 100);
-    assert_ne!(**progress, Progress::default());
+    assert_ne!(*progress, Progress::default());
 }
