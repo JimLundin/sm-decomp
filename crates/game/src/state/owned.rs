@@ -7,7 +7,6 @@ pub enum OwnedState {
     Playback(types::playback::ScenePhase),
     Flashback(Box<scenes::flashback::EncounterState>),
     Discovery(Box<scenes::discovery::state::DiscoveryState>),
-    MovementTouchdown(Box<crate::production::movement_touchdown::State>),
     IntroMissiles(Box<crate::production::intro_missile_scope::State>),
     Systems {
         world: Box<crate::State>,

@@ -9,7 +9,6 @@ pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
         OwnedState::IntroRooms(state) => (canonical::to_bytes(state), None),
         OwnedState::Flashback(state) => (canonical::to_bytes(state), None),
         OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
-        OwnedState::MovementTouchdown(state) => (canonical::to_bytes(state), None),
         OwnedState::IntroMissiles(state) => (canonical::to_bytes(state), None),
         OwnedState::Systems { world, selection } => (canonical::to_bytes(world), Some(*selection)),
         OwnedState::Intro(_) => return None,
@@ -66,7 +65,6 @@ pub fn restore_seed(
             OwnedState::Escape(Box::new(Escape::LandingSite(decode(state)?)))
         }
         ProductionContent::Zebes(_) => OwnedState::Escape(Box::new(Escape::Zebes(decode(state)?))),
-        ProductionContent::MovementTouchdown(..) => OwnedState::MovementTouchdown(decode(state)?),
         ProductionContent::Systems(_) => OwnedState::Systems {
             world: decode(state)?,
             selection: selection.ok_or(AdmissionFault::WrongScope)?,

@@ -4,9 +4,8 @@ use std::{
 };
 
 use game::production::{
-    AdvanceInput, MovementInputs, OwnedState, Production, ProductionContent, ProductionOutputs,
-    ProductionRules,
-    movement_touchdown::{Input, State},
+    Bus, Content, MovementInputs, Production, ProductionOutputs, Rules, System,
+    movement_touchdown::{Input, Publication},
     world::MovementWorld,
 };
 use player::appearance::Figure;
@@ -30,6 +29,20 @@ mod observations;
 #[cfg(test)]
 mod tests;
 pub(crate) use observations::{actual, initial};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Outputs {
+    pub movement: player::movement::Outcome,
+    pub publications: Vec<Publication>,
+}
+
+pub(crate) fn outputs(bus: Bus, cut: u64) -> Result<Outputs, Outcome> {
+    let missing = || data_failure(Some(cut), "touchdown outputs");
+    Ok(Outputs {
+        movement: bus.movement.ok_or_else(missing)?,
+        publications: bus.touchdown.ok_or_else(missing)?,
+    })
+}
 
 #[derive(Deserialize)]
 struct Fixture<T> {
@@ -182,13 +195,16 @@ impl Inputs {
             return Err(data_failure(Some(cut), "touchdown opportunity schedule"));
         }
         owner
-            .advance(AdvanceInput::MovementTouchdown(Input {
-                movement: self.movement,
-                world: &self.world,
-                suppression: self.suppression,
-                audio: sender_offer::offers_only(),
-                graphics_area: self.air,
-            }))
+            .advance(
+                Input {
+                    movement: self.movement,
+                    world: &self.world,
+                    suppression: self.suppression,
+                    audio: sender_offer::offers_only(),
+                    graphics_area: self.air,
+                }
+                .into(),
+            )
             .map_err(|fault| production_failure(cut, fault))
     }
 }
@@ -285,28 +301,20 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         suppression: owned_contact.current,
         air: super::appearance::air(wram)?,
     };
-    let state = State {
-        movement: samus,
-        figure: Figure {
+    let state = game::State {
+        movement: Some(samus),
+        figure: Some(Figure {
             pose: samus.pose,
             sprite: preceding.sprite,
-        },
-        audio: Box::new(sender_offer::silent_transport(
+        }),
+        audio: Some(Box::new(sender_offer::silent_transport(
             sound::SoundGroup::Contact,
             owned_contact.seed,
-        )),
+        ))),
+        ..game::State::default()
     };
-    let content = ProductionContent::MovementTouchdown(
-        content.movement,
-        Box::new(game::production::audio::Content::silent()),
-    );
-    let rules = ProductionRules::MovementTouchdown(player::movement::MovementRules::default());
-    let production = Production::admit(
-        OwnedState::MovementTouchdown(Box::new(state)),
-        content,
-        rules,
-    )
-    .map_err(|_| data_failure(Some(start), "touchdown production admission"))?;
+    let production = admit_world(state, content.movement)
+        .map_err(|_| data_failure(Some(start), "touchdown production admission"))?;
     Ok(AdmittedCase {
         production,
         inputs: InputReader::MovementTouchdown(Box::new(inputs)),
@@ -320,4 +328,23 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         actual: ActualReader::MovementTouchdown(None),
         schedule: Vec::from([cut]),
     })
+}
+
+fn admit_world(
+    state: game::State,
+    movement: game::production::MovementContent,
+) -> Result<Production, game::production::AdmissionFault> {
+    let content = Content {
+        movement: Some(Box::new(movement)),
+        audio: Some(Box::new(game::production::audio::Content::silent())),
+        ..Content::default()
+    };
+    Production::admit_world(
+        state,
+        game::production::Selection::from_fn(|system| {
+            matches!(system, System::Movement | System::Audio)
+        }),
+        content,
+        Rules::default(),
+    )
 }

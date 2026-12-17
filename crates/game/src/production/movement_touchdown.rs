@@ -1,40 +1,38 @@
 use super::audio::Content as AudioContent;
-use super::{AdmissionFault, MovementContent, MovementInputs, ProductionFault, Unsupported};
+use super::{
+    AdvanceInput, Borrowed, FrameInput, MovementFrame, MovementInputs, ProductionFault, Unsupported,
+};
 use player::appearance::{Air, Figure, LandingAtmosphereCleared, UnsupportedAir};
-use serde::{Deserialize, Serialize};
 use sound::frame::FrameCadence;
 use sound::{CueId, Offer, OfferCurrent, QueueAllowance};
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct State {
-    pub movement: player::movement::Samus,
-    pub figure: player::appearance::Figure,
-    pub audio: Box<sound::State>,
-}
-
-impl State {
-    pub(super) fn validate(
-        &self,
-        content: &MovementContent,
-        audio: &AudioContent,
-    ) -> Result<(), AdmissionFault> {
-        content.validate()?;
-        if self.figure.pose != self.movement.pose {
-            return Err(AdmissionFault::MovementTouchdownFigure);
-        }
-        if content.radius(self.movement.pose).is_none() {
-            return Err(AdmissionFault::MissingPose(self.movement.pose));
-        }
-        super::audio::validate(&self.audio, audio)
-    }
-}
-
+#[derive(Clone, Copy, Debug)]
 pub struct Input<'a> {
     pub movement: MovementInputs,
     pub world: &'a super::world::MovementWorld,
     pub suppression: OfferCurrent,
     pub audio: FrameCadence,
     pub graphics_area: Air,
+}
+
+impl<'a> Input<'a> {
+    pub(super) const fn movement_frame(self) -> MovementFrame<'a> {
+        MovementFrame {
+            inputs: self.movement,
+            world: self.world,
+        }
+    }
+}
+
+impl<'a> From<Input<'a>> for AdvanceInput<'a> {
+    fn from(input: Input<'a>) -> Self {
+        Self::Systems(FrameInput {
+            borrowed: Borrowed {
+                touchdown: Some(input),
+                ..Borrowed::default()
+            },
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,34 +44,14 @@ pub enum Publication {
     Graphics(LandingAtmosphereCleared),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Outputs {
-    pub movement: player::movement::Outcome,
-    pub publications: Vec<Publication>,
-}
-
-pub(super) fn advance(
-    state: &mut State,
-    (content, rules): (&MovementContent, &player::movement::MovementRules),
-    audio: &AudioContent,
-    input: &Input<'_>,
-) -> Result<Outputs, ProductionFault> {
-    if input.movement.sprite_before_movement != state.figure.sprite {
-        return Err(ProductionFault::Unsupported(
-            Unsupported::MovementTouchdownCurrent,
-        ));
-    }
-    let movement = super::systems::FrameWork::movement(
-        &mut state.movement,
-        content,
-        rules,
-        super::MovementFrame {
-            inputs: input.movement,
-            world: input.world,
-        },
-    )?;
+pub(super) fn publish(
+    (samus, previous): (&player::movement::Samus, &mut Figure),
+    movement: &player::movement::Outcome,
+    (audio, content): (&mut sound::State, &AudioContent),
+    input: Input<'_>,
+) -> Result<Vec<Publication>, ProductionFault> {
     let figure = Figure {
-        pose: state.movement.pose,
+        pose: samus.pose,
         sprite: movement.sprite,
     };
     let permission = input.suppression.permission();
@@ -86,14 +64,7 @@ pub(super) fn advance(
             ))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    super::systems::FrameWork::audio(
-        &mut state.audio,
-        audio,
-        super::AudioFrame {
-            offers: &offers,
-            cadence: input.audio,
-        },
-    )?;
+    super::audio::play(audio, content, &offers, input.audio);
     let mut publications: Vec<_> = offers
         .iter()
         .map(|offer| Publication::Contact {
@@ -102,15 +73,12 @@ pub(super) fn advance(
         })
         .collect();
     let cleared = movement
-        .touchdown_moves(state.movement.position)
+        .touchdown_moves(samus.position)
         .landing_atmosphere(input.graphics_area, figure)
         .map_err(|UnsupportedAir| {
             ProductionFault::Unsupported(Unsupported::MovementTouchdownAir)
         })?;
     publications.extend(cleared.map(Publication::Graphics));
-    state.figure = figure;
-    Ok(Outputs {
-        movement,
-        publications,
-    })
+    *previous = figure;
+    Ok(publications)
 }

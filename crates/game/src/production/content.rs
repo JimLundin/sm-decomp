@@ -76,7 +76,6 @@ pub enum ProductionContent {
     Departure(Box<super::played::departure::Content>),
     LandingSite(Box<data::assets::landing_site::Graphics>),
     Zebes(Box<data::assets::zebes::Zebes>),
-    MovementTouchdown(MovementContent, Box<super::audio::Content>),
     Systems(Box<super::Content>),
 }
 
@@ -93,7 +92,6 @@ pub enum ProductionRules {
     Departure(super::played::departure::Rules),
     LandingSite,
     Zebes(crate::production::played::zebes::Rules),
-    MovementTouchdown(player::movement::MovementRules),
     Systems(Box<super::Rules>),
 }
 
