@@ -149,7 +149,7 @@ platform keeps the existing picture losslessly across the integration boundary.
 - checked: oracle (R-setup-251, R-dark-243); constructed (D-flight-starts, D-loader-opens)
 
 ### StationDisplay
-- kind: presentation and timing
+- kind: output and timing
 - summary: the station opens in darkness, prepares its plane and sprites while blank, and
   then publishes its scene pictures.
 - switch: Fixed
