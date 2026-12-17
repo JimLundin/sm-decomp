@@ -65,6 +65,8 @@ add it or remove it. The original game running in the emulator is the reference.
     [Visibility and ownership](PROCESS.md#who-sees-what)
 - **44** Express the game and machine as observable behaviour. Preserve quantities, timing and
     order a consumer can distinguish. Keep the original program's structure outside the model.
+    The Zebes flight and Landing Site scenes describe the visible picture. The encoder in
+    `game::exact` maps each description to hardware register settings.
 - **45** Gameplay results and named presentation behaviours must match on the frames they occur.
     Byte differences diagnose a discrepancy. The selected behaviour determines acceptance.
 - **46** Power-on through Ceres may take the movie's pads and a declared lag schedule. Report which
