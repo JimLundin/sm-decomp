@@ -1,3 +1,4 @@
+use crate::exact::vram_map::{StationTarget, VideoLayout::Station, index};
 use data::assets::art::{Cell, TILE_SIDE, Tile, TileSheet};
 
 #[must_use]
@@ -50,14 +51,15 @@ pub(crate) fn station_pages(
     graphics: &[u8],
     sprites: &[u8],
 ) -> Option<()> {
-    let words = vram.get_mut(..map.len())?;
+    let start = index(Station(StationTarget::UpperMap));
+    let words = vram.get_mut(start..start.checked_add(map.len())?)?;
     if words.len() != graphics.len() || !sprites.len().is_multiple_of(2) {
         return None;
     }
     for ((word, &map), &tile) in words.iter_mut().zip(map).zip(graphics) {
         *word = u16::from_le_bytes([map, tile]);
     }
-    let words = vram.get_mut(0x6000..)?;
+    let words = vram.get_mut(index(Station(StationTarget::SpritePage))..)?;
     if words.len() != sprites.len() / 2 {
         return None;
     }

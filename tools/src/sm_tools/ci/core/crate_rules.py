@@ -30,6 +30,7 @@ COLOUR_OWNERS: Final = FrozenOrderedSet[str]((
     "crates/clean/render/src/palette.rs",
     "crates/game/src/state/video.rs",
 ))
+VRAM_MAP: Final = "crates/game/src/exact/vram_map.rs"
 REPLAY: Final = "crates/verify/src/replay"
 FAILURE_TEXT: Final = "failure_text"
 LEDGER: Final = "tools/ledgers/crate-dependencies.toml"
@@ -363,6 +364,53 @@ def skipped(node: Node) -> bool:
     )
 
 
+def raw_vram_place(node: Node) -> bool:
+    if node.type == "range_expression":
+        # Four-digit hexadecimal bounds in game are reserved for VRAM ranges.
+        return any(hex_width(child) == OFFSET_DIGITS for child in node.named_children)
+    if (
+        node.type != "call_expression"
+        or last_segment(node.child_by_field_name("function")) != "VramWord"
+    ):
+        return False
+    args = node.child_by_field_name("arguments")
+    return args is not None and any(
+        getattr(unwrapped(arg), "type", "") == "integer_literal"
+        for arg in args.named_children
+    )
+
+
+def vram_places(path: str, *, node: Node) -> Iterator[Finding]:
+    if node.type in COMMENTS or (node.type in ITEMS and marked_test(node)):
+        return
+    if raw_vram_place(node):
+        yield Finding(
+            path=PurePosixPath(path),
+            line=node.start_point.row + 1,
+            rule="VRAM placement",
+            detail="use game::exact::vram_map for literal word addresses and ranges",
+        )
+    for child in node.named_children:
+        yield from vram_places(path, node=child)
+
+
+def vram_findings(trees: ReadableMapping[str, Node]) -> Iterator[Finding]:
+    game = "crates/game/src/"
+    tested = FrozenList(
+        module
+        for path, root in trees.items()
+        if path.startswith(game)
+        for module in test_modules(path, root=root)
+    )
+    for path, root in trees.items():
+        if not path.startswith(game) or path == VRAM_MAP or holds_tests(path):
+            continue
+        module = path.removesuffix(".rs")
+        if any(module == test or module.startswith(f"{test}/") for test in tested):
+            continue
+        yield from vram_places(path, node=root)
+
+
 def debug_text(path: str, *, node: Node) -> Iterator[Finding]:
     if skipped(node):
         return
@@ -421,6 +469,7 @@ def source_findings(texts: ReadableMapping[str, str]) -> FrozenList[Finding]:
                     for found in rust_findings(path, root=root)
                 ),
                 *replay_findings(trees),
+                *vram_findings(trees),
             ),
             key=_finding_order,
         )

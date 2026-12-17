@@ -4,6 +4,9 @@ use crate::exact::art::planar_4bpp;
 use crate::exact::direct_dma::{Transfer, TransferPosition};
 use crate::exact::shaft_picture::{self, ShaftDraw};
 use crate::exact::tilemap::TileQueue;
+use crate::exact::vram_map::{
+    RoomRegion, RoomTarget, VideoLayout::Room, index, place, room_region,
+};
 use crate::intent::{OverlayRows, SpriteDraw, TileWrite};
 use crate::production::blackout::Platform;
 use crate::production::hud;
@@ -24,15 +27,6 @@ use serde::{Deserialize, Serialize};
 use types::{Parts, Position};
 
 const SHADOW_WORDS: usize = 1024;
-const SHAFT_BG2_STAGING: core::ops::Range<usize> = 0x0800..0x0c00;
-
-const STANDARD_BG3: core::ops::Range<usize> = 0x4000..0x4800;
-
-const OPENING_HUD: core::ops::Range<usize> = 0x5800..0x5880;
-
-const OVERLAY_START: usize = 0x7000;
-const OVERLAY_END: usize = 0x7200;
-const PLATFORM_START: VramWord = VramWord(0x060e);
 const OVERLAY_PALETTE: u8 = 7;
 
 pub struct ShaftOverlay;
@@ -43,7 +37,10 @@ impl ShaftOverlay {
         if video.memory.vram.len() != VRAM_WORDS {
             return None;
         }
-        let words = video.memory.vram.get_mut(OVERLAY_START..OVERLAY_END)?;
+        let words = video
+            .memory
+            .vram
+            .get_mut(room_region(RoomRegion::ShaftOverlay))?;
         let bytes: &[u8; OVERLAY_BYTES] = &content.overlay;
         for (word, &source) in words.iter_mut().zip(bytes.as_chunks::<2>().0) {
             *word = u16::from_le_bytes(source);
@@ -67,7 +64,6 @@ impl ShaftOverlay {
     }
 }
 
-const ENEMY_SHEET_DESTINATION: usize = 0x6c00;
 const ENEMY_SHEET_BYTES: usize = 0x2800;
 const ENEMY_UPLOAD_BYTES: usize = 0x0800;
 
@@ -216,7 +212,7 @@ impl RoomVideo {
         self.pending_platform = turn.lights.and_then(|lights| lights.platform).map(|look| {
             let [first, second] = art.platform;
             Platform {
-                start: PLATFORM_START,
+                start: place(Room(RoomTarget::ShaftPlatform)),
                 tiles: match look {
                     AlternatingLook::First => first,
                     AlternatingLook::Second => second,
@@ -287,7 +283,7 @@ impl RoomVideo {
         };
         let start = *queued;
         let end = start.checked_add(ENEMY_UPLOAD_BYTES)?;
-        let to = u16::try_from(ENEMY_SHEET_DESTINATION.checked_add(start / 2)?).ok()?;
+        let to = u16::try_from(index(Room(RoomTarget::EnemySheet)).checked_add(start / 2)?).ok()?;
         let from = ENEMY_TILE_BUFFER.advanced(u16::try_from(start).ok()?);
         let source = source.get(start..end)?;
         self.video.batch.vram.push(VramTransfer {
@@ -313,14 +309,14 @@ impl RoomVideo {
 
     #[must_use]
     pub fn uploaded_enemy_tiles(&self) -> Option<&[u16]> {
-        let end =
-            ENEMY_SHEET_DESTINATION.checked_add(self.enemy_uploads.as_ref()?.queued_bytes() / 2)?;
-        self.video.memory.vram.get(ENEMY_SHEET_DESTINATION..end)
+        let start = index(Room(RoomTarget::EnemySheet));
+        let end = start.checked_add(self.enemy_uploads.as_ref()?.queued_bytes() / 2)?;
+        self.video.memory.vram.get(start..end)
     }
 
     pub(super) fn queue_beam_tiles(&mut self, from: BusAddress, words: &[u16]) {
         self.video.batch.vram.push(VramTransfer {
-            to: VramWord(0x6300),
+            to: place(Room(RoomTarget::BeamTiles)),
             step: VramStep::Row,
             source: VramSource::Words {
                 from,
@@ -331,7 +327,7 @@ impl RoomVideo {
 
     pub(super) fn queue_overlay_tiles(&mut self, bytes: &[u8; OVERLAY_BYTES]) {
         self.video.batch.vram.push(VramTransfer {
-            to: VramWord(0x7000),
+            to: place(Room(RoomTarget::ShaftOverlay)),
             step: VramStep::Row,
             source: VramSource::Words {
                 from: OVERLAY_SOURCE,
@@ -375,10 +371,12 @@ impl RoomVideo {
         if self.standard_objects.is_some() {
             return None;
         }
-        let background = graphics.background.get(..STANDARD_BG3.len())?;
+        let background = graphics
+            .background
+            .get(..room_region(RoomRegion::StandardBg3).len())?;
         let mut transfer = Transfer::new(
             graphics.sprite_source,
-            VramWord(0x6000),
+            place(Room(RoomTarget::SpritePage)),
             graphics.sprite_length,
         );
         transfer
@@ -391,7 +389,7 @@ impl RoomVideo {
         self.video
             .memory
             .vram
-            .get_mut(STANDARD_BG3)?
+            .get_mut(room_region(RoomRegion::StandardBg3))?
             .copy_from_slice(background);
         transfer.project_channel(self.video.dma.get_mut(VRAM_CHANNEL)?);
         self.standard_objects = Some(transfer);
@@ -406,9 +404,14 @@ impl RoomVideo {
         if !trailing.is_empty() {
             return None;
         }
-        let vram = self.video.memory.vram.get_mut(..source.len())?;
+        let start = index(Room(RoomTarget::Tileset));
+        let vram = self
+            .video
+            .memory
+            .vram
+            .get_mut(start..start.checked_add(source.len())?)?;
         let shadow = source
-            .get(SHAFT_BG2_STAGING)
+            .get(room_region(RoomRegion::ShaftBg2Staging))
             .map(|words| words.iter().copied().map(u16::from_le_bytes).collect());
         for (word, &pair) in vram.iter_mut().zip(source) {
             *word = u16::from_le_bytes(pair);
@@ -424,7 +427,11 @@ impl RoomVideo {
 
     pub(super) fn opening_hud(&mut self, opening: &::hud::NewFileHud) -> Option<()> {
         let lower = hud::entries(&opening.state).ok()?;
-        let words = self.video.memory.vram.get_mut(OPENING_HUD)?;
+        let words = self
+            .video
+            .memory
+            .vram
+            .get_mut(room_region(RoomRegion::OpeningHud))?;
         let upper = opening
             .upper_row
             .iter()
@@ -529,7 +536,10 @@ impl RoomVideo {
     #[must_use]
     pub fn standard_bg3(&self) -> Option<&[u16]> {
         self.standard_objects?;
-        self.video.memory.vram.get(STANDARD_BG3)
+        self.video
+            .memory
+            .vram
+            .get(room_region(RoomRegion::StandardBg3))
     }
 }
 

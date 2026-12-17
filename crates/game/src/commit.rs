@@ -1,3 +1,4 @@
+use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP};
 use crate::samus_appearance_bridge::elevator::Art as StandingArt;
 use data::assets::samus::{SpriteSheet, TileUpload};
 use data::dma::{Graphics, GraphicsRef};
@@ -10,8 +11,6 @@ use crate::state::video::{
 
 const VRAM_ADDRESS_MASK: usize = VRAM_WORDS - 1;
 
-const SAMUS_TOP_TILES: [VramWord; 2] = [VramWord(0x6000), VramWord(0x6100)];
-const SAMUS_BOTTOM_TILES: [VramWord; 2] = [VramWord(0x6080), VramWord(0x6180)];
 const OAM_BYTES: usize = 544;
 const OAM_CHANNEL: usize = 0;
 pub(crate) const VRAM_CHANNEL: usize = 1;
@@ -79,11 +78,8 @@ impl Video {
     pub(crate) fn publish_standing_strips(&mut self, art: &StandingArt) -> StandingStrips {
         let strips = self.batch.standing_strips;
         let transfers = [
-            (SAMUS_TOP_TILES, [strips.upper_first, strips.upper_second]),
-            (
-                SAMUS_BOTTOM_TILES,
-                [strips.lower_first, strips.lower_second],
-            ),
+            (SAMUS_TOP, [strips.upper_first, strips.upper_second]),
+            (SAMUS_BOTTOM, [strips.lower_first, strips.lower_second]),
         ];
         let Some(channel) = self.dma.get_mut(VRAM_CHANNEL) else {
             return StandingStrips::default();
@@ -105,10 +101,7 @@ impl Video {
 
     pub fn transfer_samus_tiles(&mut self, sheet: &SpriteSheet, sources: &[BusAddress]) {
         let queued = self.batch.samus_tiles;
-        let uploads = [
-            (queued.top, SAMUS_TOP_TILES),
-            (queued.bottom, SAMUS_BOTTOM_TILES),
-        ];
+        let uploads = [(queued.top, SAMUS_TOP), (queued.bottom, SAMUS_BOTTOM)];
         for (upload, source, destinations) in
             uploads
                 .into_iter()

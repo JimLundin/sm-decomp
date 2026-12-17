@@ -1,10 +1,10 @@
-use crate::state::video::{NmiBatch, VramSource, VramStep, VramTransfer, VramWord};
+use crate::exact::vram_map::RIDLEY_RIBS;
+use crate::state::video::{NmiBatch, VramSource, VramStep, VramTransfer};
 use data::assets::ridley_ribs::Strips;
 
 pub fn queue(batch: &mut NmiBatch, strips: &Strips) {
-    let destinations = [VramWord(0x7220), VramWord(0x7320)];
     batch.vram.extend(
-        destinations
+        RIDLEY_RIBS
             .into_iter()
             .zip(strips)
             .map(|(to, strip)| VramTransfer {

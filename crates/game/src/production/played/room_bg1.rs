@@ -97,7 +97,7 @@ impl super::State {
         expose(
             &mut self.room_video.video.batch.level,
             &exposure,
-            VramWord(0),
+            VramWord::default(),
             looks,
         );
     }

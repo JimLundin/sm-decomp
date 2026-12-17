@@ -13,3 +13,4 @@ pub mod ridley_warning;
 pub mod save_files;
 pub(crate) mod shaft_picture;
 pub mod tilemap;
+pub(crate) mod vram_map;
