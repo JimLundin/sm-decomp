@@ -1,8 +1,8 @@
-use super::passage::Passing;
+use super::passage::{Passing, Timing};
 use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
 use actors::ceres::PadAndCover;
-use rooms::doors::{Finishing, PassageWork};
+use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{ArrivalScene, LoadingNews, Start};
 use serde::{Deserialize, Serialize};
@@ -62,9 +62,9 @@ impl State {
         passing: &Passing,
         finishing: Finishing,
     ) -> frame::State {
-        let random = if passing.work_begun.began() && self.preparation == Begun::Not {
+        let random = if passing.timing.work_begun.began() && self.preparation == Begun::Not {
             self.preparation = Begun::UnderWay;
-            frame::draw(passing.random.unwrap_or(frame.random))
+            frame::draw(passing.admitted.random.unwrap_or(frame.random))
         } else {
             frame.random
         };
@@ -79,12 +79,12 @@ impl super::State {
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
-        let news = news(passing.start);
-        if !passing.work_done.is_ready() && news != types::Set::default() {
+        let news = news(passing.admitted.start);
+        if !passing.timing.work_done.is_ready() && news != types::Set::default() {
             return Err(Fault::ArrivalNews);
         }
         let mut arrival = self.arrival.arrival;
-        let report = if passing.work_done.is_ready() {
+        let report = if passing.timing.work_done.is_ready() {
             Some(
                 self.arrival_scene(content, rules)
                     .step(&mut arrival, news, &self.palette.target),
@@ -103,13 +103,13 @@ impl super::State {
         {
             return Err(Fault::HudStartup);
         }
-        self.prepare_graphics(passing.start, passing.work_done, content)?;
+        self.prepare_graphics(passing.admitted.start, &passing.timing, content)?;
         if let Some(opening) = &opening {
             self.room_video
                 .opening_hud(opening)
                 .ok_or(Fault::HudStartup)?;
         }
-        self.room_video.video.publish_oam(passing.publishes);
+        self.room_video.video.publish_oam(passing.timing.publishes);
         self.arrival.arrival = arrival;
         if let Some(up) = status_bar_up {
             self.palette.target.0 = up.goal.0;
@@ -126,10 +126,10 @@ impl super::State {
             self.station.pad_and_cover =
                 PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover;
             self.palette.current.0 = arrived.colours.0;
-            self.prepare_room_palette(passing.publishes);
+            self.prepare_room_palette(&passing.timing);
         }
         let doors = rooms::doors::Report {
-            finishing: passing.work_done.finishing(),
+            finishing: passing.timing.work_done.finishing(),
             ..rooms::doors::Report::play()
         };
         self.frame = self
@@ -197,7 +197,7 @@ impl super::State {
     fn prepare_graphics(
         &mut self,
         readiness: Readiness,
-        work_done: PassageWork,
+        timing: &Timing,
         content: &Content,
     ) -> Result<(), Fault> {
         match readiness {
@@ -224,7 +224,7 @@ impl super::State {
                     .finish_standard_objects(&graphics.sprites)
                     .ok_or(Fault::ArrivalGraphics)?;
             }
-            Readiness::BeamGraphics if work_done.is_ready() => {
+            Readiness::BeamGraphics if timing.work_done.is_ready() => {
                 let (from, words) = content
                     .graphics
                     .as_deref()
@@ -239,13 +239,13 @@ impl super::State {
                     .ok_or(Fault::ArrivalGraphics)?;
                 self.room_video.initialize_effects();
             }
-            Readiness::EnemyGraphics if work_done.is_ready() => {
+            Readiness::EnemyGraphics if timing.work_done.is_ready() => {
                 self.room_video
                     .queue_enemy_tiles()
                     .ok_or(Fault::ArrivalGraphics)?;
                 self.room_video.publish(None)?;
             }
-            Readiness::EnemyActors if work_done.is_ready() => {
+            Readiness::EnemyActors if timing.work_done.is_ready() => {
                 self.prepare_actor_graphics(content)?;
             }
             Readiness::BeamGraphics | Readiness::EnemyGraphics | Readiness::EnemyActors => {

@@ -1,3 +1,4 @@
+use rooms::doors::PassagePublication;
 pub(super) mod actor_picture;
 pub mod vent;
 
@@ -11,7 +12,6 @@ use actors::ceres::{
     StartShaftRotation, TiltSample, TiltTrack, turn_shaft, turn_shaft_overlay,
 };
 use core::num::Wrapping;
-use rooms::doors::PassagePublication;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
 
 mod burst;
@@ -147,7 +147,7 @@ impl EscapeShaft {
     pub(super) fn update_entry(
         &self,
         entry: &mut crate::production::shaft_entry::State,
-        publishes: PassagePublication,
+        timing: &super::passage::Timing,
     ) {
         entry.view.room.transform.matrix = self.rotation.view.matrix;
         entry.view.rotation.sample = i16::try_from(self.rotation.next)
@@ -156,7 +156,7 @@ impl EscapeShaft {
         entry.view.rotation.reverse =
             crate::exact::shaft_picture::direction(self.rotation.direction);
         entry.view.rotation.hold = self.rotation.hold;
-        if matches!(publishes, PassagePublication::Publishes) {
+        if matches!(timing.publishes, PassagePublication::Publishes) {
             entry.displayed = entry.view.transform();
         }
     }

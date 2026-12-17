@@ -1,4 +1,4 @@
-use super::passage::Passing;
+use super::passage::{Passing, Timing};
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use actors::actor::{ActorClock, Participation};
 use actors::ceres::ceres_warning::WarningState;
@@ -36,8 +36,8 @@ impl Running<'_> {
         }
     }
 
-    fn warning_mode(self, work: super::passage::WorkStart) -> actors::ceres::WarningTurnMode {
-        (matches!(self, Self::Play(_)) && work.began()).into()
+    fn warning_mode(self, timing: &Timing) -> actors::ceres::WarningTurnMode {
+        (matches!(self, Self::Play(_)) && timing.work_begun.began()).into()
     }
 }
 
@@ -210,7 +210,7 @@ impl super::State {
 
     pub(super) fn enemies(
         &self,
-        (running, passing): (Running<'_>, &Passing),
+        (running, timing): (Running<'_>, &Timing),
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<Enemies, Fault> {
@@ -239,7 +239,7 @@ impl super::State {
         let mut turns = Turns {
             state: self,
             running,
-            passing,
+            timing,
             random: *random,
             drawn,
             content,
@@ -401,7 +401,7 @@ fn show_colours(
 struct Turns<'a> {
     state: &'a super::State,
     running: Running<'a>,
-    passing: &'a Passing,
+    timing: &'a Timing,
     random: shared_random::RandomSequence,
     drawn: u16,
     content: &'a Content,
@@ -485,10 +485,7 @@ impl OwnTurns for Turns<'_> {
         match warning::run(
             state,
             content,
-            (
-                self.state.frame,
-                self.running.warning_mode(self.passing.work_begun),
-            ),
+            (self.state.frame, self.running.warning_mode(self.timing)),
             (&self.state.passage.doors, &self.state.palette),
         ) {
             Ok(output) => {
@@ -595,16 +592,16 @@ impl super::State {
         content: &Content,
         rules: &Rules,
     ) -> Result<FlybyOutput, Fault> {
-        if !passing.work_begun.began()
-            || !passing.work_done.is_ready()
+        if !passing.timing.work_begun.began()
+            || !passing.timing.work_done.is_ready()
             || self.passage.doors != rooms::doors::Doors::Play
         {
             return Err(Fault::RidleyGetawayPush);
         }
-        let mut random = self.frame.drawn(passing);
+        let mut random = self.frame.drawn(&passing.timing, passing.admitted.random);
         let mut palette = self.palette.clone();
         let mut enemies = self.enemies(
-            (Running::Play(None), passing),
+            (Running::Play(None), &passing.timing),
             (content, rules),
             (&mut random, &mut palette),
         )?;

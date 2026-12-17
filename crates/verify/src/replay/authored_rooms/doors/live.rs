@@ -196,21 +196,25 @@ fn watched_footprint(case: &DoorCase, point: [u16; 2]) -> bool {
 fn passing() -> played::passage::Passing {
     use played::{arrival, passage, room_tiles};
     passage::Passing {
-        work_begun: true.into(),
-        contents: rooms::doors::ContentsProgress::BeforeSet,
-        work_done: true.into(),
-        publishes: true.into(),
-        enemy_tiles: passage::EnemyTileTransfer::Waiting,
-        shaft_background: room_tiles::ShaftBackground::Pending,
-        shaft_raster: passage::ShaftRaster::Pending,
-        room_hdma: passage::RoomHdma::Hold,
-        audio: passage::PassageAudio {
-            shaft_reply: None,
-            sounds_sent: true.into(),
-            music: crate::replay::music_request::READY_IN_SILENCE,
+        timing: passage::Timing {
+            work_begun: true.into(),
+            work_done: true.into(),
+            publishes: true.into(),
         },
-        random: None,
-        start: arrival::Readiness::NotYet,
+        admitted: passage::Admitted {
+            contents: rooms::doors::ContentsProgress::BeforeSet,
+            enemy_tiles: passage::EnemyTileTransfer::Waiting,
+            shaft_background: room_tiles::ShaftBackground::Pending,
+            shaft_raster: passage::ShaftRaster::Pending,
+            room_hdma: passage::RoomHdma::Hold,
+            audio: passage::PassageAudio {
+                shaft_reply: None,
+                sounds_sent: true.into(),
+                music: crate::replay::music_request::READY_IN_SILENCE,
+            },
+            random: None,
+            start: arrival::Readiness::NotYet,
+        },
     }
 }
 

@@ -1,8 +1,8 @@
+use super::passage::Timing;
 use super::{Fault, warning::Output};
 use crate::exact::ridley_warning;
 use render::Colour;
 use render::Palettes;
-use rooms::doors::PassagePublication;
 
 pub(super) fn publish(vram: &mut Vec<u16>, warning: Option<&Output>) -> Result<(), Fault> {
     let Some(warning) =
@@ -40,16 +40,12 @@ impl Default for TextColours {
 }
 
 impl TextColours {
-    pub fn advance(
-        &mut self,
-        palette: &Palettes,
-        publishes: PassagePublication,
-    ) -> Result<(), Fault> {
+    pub fn advance(&mut self, palette: &Palettes, timing: &Timing) -> Result<(), Fault> {
         self.live = [
             row(palette, ENGLISH).ok_or(Fault::RidleyWarning)?,
             row(palette, HEADING).ok_or(Fault::RidleyWarning)?,
         ];
-        if publishes.publishes() {
+        if timing.publishes() {
             self.published = self.live;
         }
         Ok(())

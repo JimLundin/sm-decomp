@@ -470,21 +470,25 @@ pub(super) fn play_with(
 
 pub(super) fn passing() -> Passing {
     Passing {
-        enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
-        shaft_background: super::room_tiles::ShaftBackground::Pending,
-        shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
-        room_hdma: crate::production::played::passage::RoomHdma::Hold,
-        work_begun: true.into(),
-        contents: rooms::doors::ContentsProgress::BeforeSet,
-        work_done: true.into(),
-        publishes: true.into(),
-        audio: passage::PassageAudio {
-            shaft_reply: None,
-            sounds_sent: true.into(),
-            music: MUSIC_READY,
+        timing: Timing {
+            work_begun: true.into(),
+            work_done: true.into(),
+            publishes: true.into(),
         },
-        random: None,
-        start: arrival::Readiness::NotYet,
+        admitted: Admitted {
+            enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
+            shaft_background: super::room_tiles::ShaftBackground::Pending,
+            shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
+            room_hdma: crate::production::played::passage::RoomHdma::Hold,
+            contents: rooms::doors::ContentsProgress::BeforeSet,
+            audio: passage::PassageAudio {
+                shaft_reply: None,
+                sounds_sent: true.into(),
+                music: MUSIC_READY,
+            },
+            random: None,
+            start: arrival::Readiness::NotYet,
+        },
     }
 }
 
@@ -562,8 +566,8 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     let rules = rules();
     let mut passing = passing();
 
-    passing.work_done = false.into();
-    passing.publishes = false.into();
+    passing.timing.work_done = false.into();
+    passing.timing.publishes = false.into();
     state
         .step(
             Frame {
@@ -578,9 +582,9 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert!(matches!(state.passage.doors, Doors::Passing(_)));
     assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
 
-    passing.work_done = true.into();
-    passing.publishes = true.into();
-    passing.work_begun = false.into();
+    passing.timing.work_done = true.into();
+    passing.timing.publishes = true.into();
+    passing.timing.work_begun = false.into();
     state
         .step(
             Frame {
@@ -596,7 +600,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
     assert_eq!(state.samus.movement.jump_held.frames.0, 0);
 
-    passing.work_begun = true.into();
+    passing.timing.work_begun = true.into();
     let mut input = inputs(JUMP);
     input.pressed = Buttons::default();
     state

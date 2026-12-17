@@ -102,7 +102,7 @@ pub(crate) fn compare(
     } {
         compare_ridley_hdma(room, frame.current, field, frame.cut)?;
     }
-    if matches!(passing.start, Readiness::StandardBackground { .. })
+    if matches!(passing.admitted.start, Readiness::StandardBackground { .. })
         || (trace.departure_layout.contains(frame.place) && room.standard_bg3().is_some())
     {
         compare_gameplay_tile_layout(room, frame.current, frame.cut)?;
@@ -112,10 +112,12 @@ pub(crate) fn compare(
         compare_shaft_bg2_scroll(&room.video, frame.current, frame.cut)?;
     }
     compare_shaft_raster(room, frame.current, expected, actual);
-    if passing.enemy_tiles == game::production::played::passage::EnemyTileTransfer::Published {
+    if passing.admitted.enemy_tiles
+        == game::production::played::passage::EnemyTileTransfer::Published
+    {
         compare_door_enemy_tiles(room, frame.current, expected, actual)?;
     }
-    compare_arrival(room, passing.start, frame, (expected, actual))
+    compare_arrival(room, passing.admitted.start, frame, (expected, actual))
 }
 
 fn compare_live_overlay(
