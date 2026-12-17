@@ -190,6 +190,7 @@ name = "hud"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "player",
  "render",
  "serde",
  "serde-big-array",

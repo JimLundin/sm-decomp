@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use ::hud::{
-    Ammo, CancelButton, Controls, CountdownInputs, Dropped, FrameCount, FrameInputs, MiniMapInputs,
-    MovedBy, Room, SelectButton, StockAtStart,
+    Ammo, CancelButton, ClickContext, Controls, CountdownInputs, Dropped, FrameCount, FrameInputs,
+    MiniMapInputs, MovedBy, Room, SelectButton, StockAtStart,
 };
 use enum_map::EnumMap;
 use serde::Deserialize;
@@ -277,7 +277,7 @@ fn inputs(
         },
         mother_brain_falls: (map.events.mother_brain_falls == Event::Occurred).into(),
         collected: None,
-        muted_by: None,
+        click_context: ClickContext::Unrestricted,
         dropped_before_status_bar: dropped(dropped_before),
         dropped_after_status_bar: dropped(dropped_after),
         countdown,

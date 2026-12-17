@@ -6,7 +6,7 @@
 
 use enum_map::enum_map;
 use hud::{
-    Ammo, BegunCountdown, CancelButton, ColourSet, Controls, Countdown, CountdownAge,
+    Ammo, BegunCountdown, CancelButton, ClickContext, ColourSet, Controls, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Dropped, FinishedFrames, Flip, FrameCount,
     FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
     MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, Room, Rules, SelectButton, Selectable,
@@ -194,7 +194,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
             },
         },
         collected: None,
-        muted_by: None,
+        click_context: ClickContext::Unrestricted,
         dropped_before_status_bar: Dropped::Nothing,
         dropped_after_status_bar: Dropped::Nothing,
         countdown: CountdownInputs {
@@ -299,7 +299,7 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
             },
         },
         collected: None,
-        muted_by: None,
+        click_context: ClickContext::Unrestricted,
         dropped_before_status_bar: Dropped::Selection,
         dropped_after_status_bar: Dropped::Nothing,
         countdown: CountdownInputs {
