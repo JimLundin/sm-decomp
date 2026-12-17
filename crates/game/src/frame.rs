@@ -167,6 +167,26 @@ impl<'a> FrameWork<'a> {
         .ok_or(ProductionFault::WrongScope)
     }
 
+    pub(super) fn camera(
+        mut camera: camera::Camera,
+        rules: &camera::Rules,
+        frame: &camera::Frame<'_>,
+    ) -> Result<camera::Camera, ProductionFault> {
+        let work = FrameWork {
+            camera: Some((&mut camera, rules)),
+            ..FrameWork::default()
+        };
+        let borrowed = Borrowed {
+            camera: Some(frame),
+            ..Borrowed::default()
+        };
+        work.advance(
+            Selection::from_fn(|system| system == System::Camera),
+            borrowed,
+        )?;
+        Ok(camera)
+    }
+
     pub(super) fn advance(
         mut self,
         selection: Selection,

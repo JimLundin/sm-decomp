@@ -30,6 +30,7 @@ EXACT: Final = PurePosixPath("crates/game/src/exact")
 CONTENT: Final = PurePosixPath("crates/game/src/content")
 ADAPTERS: Final = FrozenOrderedSet((
     PurePosixPath("crates/game/src/production.rs"),
+    PurePosixPath("crates/game/src/frame.rs"),
     PurePosixPath(PLAYED_RUNNER),
 ))
 OWNER_FOLDERS: Final = FrozenList((
@@ -39,7 +40,7 @@ OWNER_FOLDERS: Final = FrozenList((
     PLAYED_RUNNER_OWNERS,
 ))
 OUTSIDE: Final = (
-    "fault source is outside game's production, exact or content code, "
+    "fault source is outside game's frame runner, production, exact or content code, "
     "or verify's played runner"
 )
 NOT_RUST: Final = "fault source must be Rust"
