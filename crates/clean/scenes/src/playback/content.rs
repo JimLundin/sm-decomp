@@ -27,7 +27,7 @@ impl ScenePad {
         let turns = timeline.iter().try_fold(0_u32, |total, hold| {
             total.checked_add(u32::from(hold.turns.get()))
         });
-        turns.is_some_and(|turns| place.progress.0 <= turns)
+        turns.iter().any(|&turns| place.progress.0 <= turns)
             && place
                 .last
                 .pressed
