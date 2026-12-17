@@ -158,3 +158,9 @@ The single-step camera cases and a seed read her going backwards from the words 
 and report no leap. A played run and the connected loop take the skid, the moonwalk, the push and
 the leap from samus-movement's outputs and State.
 
+## Content and comparison limits
+
+- **Scroll areas past the room's table.** The camera reads the supplied run of screens below
+  the room, then treats absent screens as closed. The original can read neighbouring RAM
+  beyond that run. Admission must supply any retained scroll memory needed by a case;
+  missing room-loading history is not simulated.

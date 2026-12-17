@@ -264,7 +264,8 @@ behaviour.
   `MainBoss`.
 - **Location and door ids past 511.** `$80:818E` takes any id below 8000h; an id of 512 or more
   reaches past its table (location ids into the doors' bits, door ids into `D8F0`). The game's
-  populations use ids below 100h. The importer refuses larger ones; not modelled (a LEGACY entry
+  populations use ids below 100h. The importer refuses larger ones; not modelled (a the integration
+  register entry
   if a hack needs it).
 - **The tanks don't cap.** A missile tank adds its amount to the count whatever the count is; the
   count never exceeds the capacity in play only because the capacity grows by the same amount.
@@ -285,7 +286,7 @@ behaviour.
     `$89FB` ammunition tanks) ends in `JSL $85:8080`, which doesn't return until the message box
     has gone (about 6 s; it spins on `$85:8136`, wait for lag frame). A second item PLM touched
     in the same frame runs its pickup in the same PLM pass, but only after the box closes, and
-    the oracle records one record per video frame, lag or not (ORACLE §2), so the two reports
+    the oracle records one record per video frame, lag or not, so the two reports
     land hundreds of records apart, whatever the content. Over the 44 cached rows, 14 frames
     take a pickup (`frames.py -v`), each alone in its frame.
   - **Leaving an area and the map on arrival are frames apart.** `$82:DF99` (leaving, on a door

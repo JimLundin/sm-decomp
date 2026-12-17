@@ -1,9 +1,9 @@
-specs = "docs"
+specs = "docs/behaviours"
 
 [[part]]
 language = "rust"
 path = "."
-checks = ["format", "lint", "test", "workflows", "doc-links"]
+checks = ["format", "lint", "test", "workflows", "doc-links", "markdown"]
 test-files = ["SM_ROM", "SM_LOCK"]
 test-trees = ["SM_CACHE", "SM_AUDIO_NATIVE", "SM_CONNECTED_SOURCE", "SM_SEARCH_PACKET", "SM_TOUCH_PACKET"]
 
@@ -18,6 +18,7 @@ checks = [
     "exceptions",
     "workflows",
     "doc-links",
+    "markdown",
     "glossary",
     "mode",
     "parts",
@@ -84,6 +85,7 @@ tools = ["PYTHON"]
 paths = [
     "Cargo.toml",
     "Cargo.lock",
+    "tools/ledgers/crate-dependencies.toml",
     "crates",
     "tools/pyproject.toml",
     "tools/uv.lock",

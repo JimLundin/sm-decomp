@@ -4,9 +4,9 @@ lazy from collections.abc import Iterator
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok
 
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
+from sm_tools.ci.shell.crate_rules import InventoryError, dependencies
 from sm_tools.repository.shell.cargo_graph import read_graph
 
 GAME: Final = "crates/game/src/state.rs"
@@ -202,62 +202,45 @@ WORKSPACE: Final = """{
     ]}
 }"""
 
-CRATE_TABLE: Final = """Intro.
-
-| Crate | Owns | Workspace dependencies |
-| --- | --- | --- |
-| `engine` | Runs the game. | `types` |
-| `types` | Shared types. | none |
-
-After.
-"""
+CRATE_TABLE: Final = b'engine = ["types"]\ntypes = []\n'
 
 
-def inventory(readme: str) -> Iterator[str]:
-    reported = inventory_findings(read_graph(WORKSPACE), readme=readme)
-    assert isinstance(reported, Ok)
-    return (found.detail for found in reported.value)
+def inventory(data: bytes) -> Iterator[str]:
+    found = inventory_findings(read_graph(WORKSPACE), table=dependencies(data))
+    return (finding.detail for finding in found)
 
 
 def test_crate_inventory_matches_workspace_member_edges() -> None:
-    assert FrozenList(inventory(CRATE_TABLE)) == FrozenList()
+    assert not FrozenList(inventory(CRATE_TABLE))
 
 
 def test_crate_inventory_requires_a_row_for_each_member() -> None:
-    missing = CRATE_TABLE.replace("| `types` | Shared types. | none |\n", "")
-    assert FrozenList(inventory(missing)) == FrozenList((
+    assert FrozenList(inventory(b'engine = ["types"]')) == (
         "missing row for types",
-    ))
-    extra = CRATE_TABLE.replace(
-        "\n\nAfter", "\n| `gone` | Old. | none |\n\nAfter"
     )
-    assert FrozenList(inventory(extra)) == FrozenList(("stale row for gone",))
+    assert FrozenList(inventory(CRATE_TABLE + b"gone = []")) == (
+        "stale row for gone",
+    )
 
 
 def test_crate_inventory_rejects_missing_and_stale_dependencies() -> None:
-    missing = CRATE_TABLE.replace("| `types` |\n", "| none |\n")
-    stale = CRATE_TABLE.replace("| none |", "| `engine` |")
-    assert FrozenList(inventory(missing)) == FrozenList((
+    assert FrozenList(inventory(b"engine = []\ntypes = []")) == (
         "engine is missing types",
-    ))
-    assert FrozenList(inventory(stale)) == FrozenList((
+    )
+    assert FrozenList(inventory(b'engine = ["types"]\ntypes = ["engine"]')) == (
         "types has stale dependency engine",
-    ))
+    )
 
 
 @pytest.mark.parametrize(
-    "readme",
+    "data",
     FrozenList((
-        "no table",
-        CRATE_TABLE.replace("| --- | --- | --- |", "| - |"),
-        CRATE_TABLE.replace("`types` | Shared", "types | Shared"),
-        CRATE_TABLE.replace("| `types` |\n", "| `types`, `types` |\n"),
-        CRATE_TABLE.replace(
-            "\n\nAfter", "\n| `types` | Again. | none |\n\nAfter"
-        ),
+        b"invalid",
+        b"engine = 12",
+        b'engine = ["types", "types"]',
+        b"types = []\ntypes = []",
     )),
 )
-def test_an_unreadable_crate_table_is_an_error(readme: str) -> None:
-    reported = inventory_findings(read_graph(WORKSPACE), readme=readme)
-    assert isinstance(reported, Err)
-    assert "crates/README.md" in reported.error
+def test_an_unreadable_crate_inventory_is_an_error(data: bytes) -> None:
+    with pytest.raises(InventoryError):
+        _ = dependencies(data)

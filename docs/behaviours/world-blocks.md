@@ -44,7 +44,7 @@ first step's index `FirstStep::index` (`rules.rs`). The importer supplies the sa
 to the block owner and to the native import witness. This replaces the duplicate step and
 pattern types in `data::blocks` and the flat pattern decoder in `import::blocks`.
 
-**Shared room cells.** [Shared checked ranges](../cleanroom/MECHANISMS.md#checked-ranges)
+**Shared room cells.** [Shared checked ranges](cleanroom/MECHANISMS.md#checked-ranges)
 describe the program counts and the reaction place number. `DoorCells` and `SlopeCells`
 describe live room cells.
 Movement reads their answers through the shared `GridCell`, `Span` and `World` interface.
@@ -284,7 +284,7 @@ repeats nothing. A vector's script has no go on from or repeat step either, so t
 "The shared steps' cases" check those steps.
 
 The shared program's `Frames` and `Times` each use a
-[checked range](../cleanroom/MECHANISMS.md#checked-ranges). They hold positive words for,
+[checked range](cleanroom/MECHANISMS.md#checked-ranges). They hold positive words for,
 respectively, frames of a hold and repetitions. A hold of 1 is spent by the next run. A
 repeat with 1 left goes on without a count (`TheScriptsRun`).
 
@@ -1040,7 +1040,7 @@ the camera brings the cell into view again.
 - **The elevators (R1):** the signal an elevator takes from a door cell that leads nowhere as she
   meets it.
 - **Items (W3):** an item's cell, and what she meets of it
-  ([domains](../architecture/domains.md), W3).
+  ([domain plan](../architecture/domains.toml), W3).
 
 ## 9. The room's cells to her motion
 
@@ -1092,7 +1092,8 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 - `BombBlock` or `TouchBlock` → answered per touch: her motion asks this domain at each touch
   (`AnswersToHerMotion`, `BlocksMarkedNothing`, `FullPlacesLetHerThrough`) [C-meets-answered]
 - A `TouchBlock` marked `Other` → its part answers it, as `BlocksMarkedNothing` says; an item's
-  cell is W3's ([domains](../architecture/domains.md), W3), which this domain hands the touch and
+  cell is W3's ([domain plan](../architecture/domains.toml), W3), which this domain hands the touch
+  and
   the cell [C-meets-answered]
 - `Door` → `DoorCells`; `Slope` → `SlopeCells`; `StandInAcross` or `StandInDown` → `StandIns`
   [C-door-leads, C-slope-stepped, C-stand-in-across]
@@ -1126,7 +1127,8 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   their exit. Replacing the sealed cell with its door cell makes it active again [C-door-wide].
 - A door mark that names no door of the room's list → solid to her motion, wherever it lies in
   a span, and the room doesn't refuse it; its door contact is refused
-  ([LEGACY](../LEGACY.md), [C-door-past-the-list, C-door-past-the-list-span]).
+  ([the domain gap notes](world-blocks.gaps.md), [C-door-past-the-list,
+  C-door-past-the-list-span]).
 - Restoring a current-build checkpoint restores the live cells that determine door contact.
   The same subsequent questions and inputs give the same collision and passage at the
   following cuts [C-door-wide].
@@ -1172,7 +1174,8 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 - Her motion follows a stand-in to the cell it stands for, and on if that is a stand-in too, to a
   cell of another kind or one that stands for none.
 - A stand-in that names a cell outside the room, or a chain that comes back to its start: the
-  room's loading refuses the room (R2; [LEGACY](../LEGACY.md), "A stand-in chain that loops"), so
+  room's loading refuses the room (R2; [the domain gap notes](world-blocks.gaps.md), "A stand-in
+  chain that loops"), so
   this domain never meets one.
 - checked: oracle (the harness's cases); constructed.
 

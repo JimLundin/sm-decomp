@@ -103,7 +103,8 @@ The camera's screen kind is the shared `ScreenKind` of `types`, which the blocks
 cells write: the camera has no kind of its own. The room's loading can leave a screen that is none
 of the three: in the run past a room's own screens (`BelowTheRoom`), and in a room whose list of
 screens is shorter than the room, whose last screens are then read from whatever follows the list
-(docs/LEGACY.md). The camera tells only `Closed` and `Short` from the rest, at every screen it
+(docs/behaviours/world-camera.gaps.md). The camera tells only `Closed` and `Short` from the rest, at
+every screen it
 reads, so such a screen is `Open` to it, and it reaches the camera as `Open`.
 
 **Each scroll area's kind.** The room's content names each screen's scroll area red, blue or
@@ -633,7 +634,8 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
    whatever that screen is). Two ways would let the value change the view: a move down that crosses
    into the last row of one of the largest rooms, and a camera another domain left outside the
    room, above it (its top in the 256th row, C-edge-down-from-above-short) or right of it, past
-   what `ScreensRunOn` runs on to. No record does either (docs/LEGACY.md, "Scroll areas past the
+   what `ScreensRunOn` runs on to. No record does either (docs/behaviours/world-camera.gaps.md,
+   "Scroll areas past the
    room's table").
 2. The lead settings other than `Ahead` have constructed vectors only: no recorded row meets the
    bosses that set them; a Crocomire or Kraid segment would promote them.

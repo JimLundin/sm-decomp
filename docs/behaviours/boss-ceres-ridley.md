@@ -176,7 +176,7 @@ the engine carries from one frame to the next, saves and restores, and sets when
 part-way, so a caller can build a door in any phase with any wait this spec allows and read both
 back: a vector's `before` builds it and its `after` reads it.
 
-`Wait` uses a [checked range](../cleanroom/MECHANISMS.md#checked-ranges). It loads as a
+`Wait` uses a [checked range](cleanroom/MECHANISMS.md#checked-ranges). It loads as a
 positive word, so a caller can restore any wait from 1 to 65,535. The waits the door starts
 are at most the largest of the poll, the hold, the slam's hold and 2. A wait of 1 runs out
 on the next run (`Waiting`).

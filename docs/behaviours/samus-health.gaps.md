@@ -38,3 +38,9 @@ This bounded [spec](samus-health.md) does not complete H1.
    energy periodically. Health's one-frame step gives back neither. An integrated Health-to-Appearance read needs an "energy as animated" output
    carrying that value, or it is Unsupported. No integrated caller reads it today:
    the Appearance cases borrow energy.
+
+## Content and comparison limits
+
+- **Energy and reserve capacity bounds.** Both saturate at the whole-energy limit of 32767.
+  The original adds to 16-bit capacity words. Normal game pickups fit in the typed domain.
+  See [Tanks](run-progress.md#tanks).

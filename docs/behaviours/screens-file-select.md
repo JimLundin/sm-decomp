@@ -271,7 +271,7 @@ select's [C-two-dark-second].
 
 ## Open gaps
 
-The [gap list](screens-file-select.gaps.md) names what this spec does not yet state.
+There are no open integration gaps.
 
 ## Source references
 

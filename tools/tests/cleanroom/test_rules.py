@@ -36,13 +36,20 @@ def refused(found: ReadableSequence[str], tag: str) -> bool:
     return any(f": {tag}: " in finding for finding in found)
 
 
-def test_the_clean_fixture_passes() -> None:
-    assert not tags(FIXTURES / "clean")
+def test_the_clean_fixture_passes(demo: Path) -> None:
+    assert not tags(demo)
 
 
-def test_every_other_fixture_is_refused_by_its_tag() -> None:
+def test_every_other_fixture_is_refused_by_its_tag(tmp_path: Path) -> None:
+    other = tmp_path / "include-path__other-spec"
+    _ = copytree(FIXTURES / other.name, other)
+    spec = other / "docs/behaviours/other.md"
+    spec.parent.mkdir(parents=True, exist_ok=True)
+    _ = spec.write_text("# Other\n", encoding="utf-8")
     fixtures = FrozenList(
-        path for path in sorted(FIXTURES.iterdir()) if "__" in path.name
+        other if path.name == other.name else path
+        for path in sorted(FIXTURES.iterdir())
+        if "__" in path.name
     )
     unrefused = FrozenList(
         path.name for path in fixtures if not refused(tags(path), tag_of(path))
@@ -60,6 +67,11 @@ def tag_of(fixture: Path) -> str:
 def demo(tmp_path: Path) -> Path:
     root = tmp_path / "root"
     _ = copytree(FIXTURES / "clean", root)
+    spec = root / "docs/behaviours/demo.md"
+    spec.parent.mkdir(parents=True, exist_ok=True)
+    _ = spec.write_text(
+        "### Walk\n- checked: original only\n", encoding="utf-8"
+    )
     return root
 
 
@@ -251,8 +263,8 @@ def cleanroom(*args: str) -> tuple[str, bool]:
     return ran.stdout.decode(), bool(ran.returncode)
 
 
-def test_the_command_reports_and_fails_on_findings() -> None:
-    clean, failed_clean = cleanroom("check", str(FIXTURES / "clean"))
+def test_the_command_reports_and_fails_on_findings(demo: Path) -> None:
+    clean, failed_clean = cleanroom("check", str(demo))
     found, failed = cleanroom("check", str(FIXTURES / "lints-key__missing"))
     assert (clean, failed_clean) == ("rules: 0 findings\n", False)
     assert failed

@@ -107,7 +107,7 @@ Not compared, and why:
   cut 18). These are AF5 content and E1's sprite list, and their spec is the next piece. They
   can be seen only at the lit cuts 18 to 166, which are compared without the picture. The root
   rules that those cuts count as played on the comparisons this spec makes, and the claim and
-  STATUS list the picture as not compared until its spec lands.
+  the replay case declare that the picture is outside its scope.
 - The other display registers, set at cut 5: `obsel` (the sprite tile base), `bgmode`, and
   `tm` (main screen: sprites only). These are left to the picture's owners.
 - `$05B8` (every NMI counted) and `$05BA`/`$05BB` (the lag counts): no gameplay rule in this

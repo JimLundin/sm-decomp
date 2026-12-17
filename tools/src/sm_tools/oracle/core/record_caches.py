@@ -7,7 +7,7 @@ lazy from std.collections import ReadableSequence
 
 USAGE: Final = """usage: oracle record-caches ROWS BUNDLE ROM CACHE [JOBS]
 
-Records the lockstep record cache (docs/ORACLE.md section 6) of the rows in ROWS, one row id a
+Records the lockstep record cache of the rows in ROWS, one row id a
 line, `#` starting a comment, `-` for standard input. BUNDLE is the decrypted relock bundle's
 relock-v2-lsnes/ directory, ROM the unheadered ROM, and each row is written to CACHE/<row>/.
 JOBS rows record at once, 8 by default, each one lsnes process.

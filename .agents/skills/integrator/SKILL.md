@@ -7,13 +7,15 @@ description: The sm-decomp integrator role. Wire an imported clean model into th
 
 The model arrives on the implementer's lane branch, built from the spec alone. You make the engine
 run it and prove it matches the real game. This is step 9 of [the
-round](../../../docs/cleanroom/PROCESS.md#a-round). The clean crates are the implementer's, and you
+round](../../../docs/behaviours/cleanroom/PROCESS.md#a-round). The clean crates are the
+implementer's, and you
 never edit one, not even a mechanical fix that another crate forced: report it to the root, who
 makes mechanical fixes after the check and sends the rest to an implementer. When the model needs a
 change, report it as a finding for the next round.
 
 The game code you write is platform code
-([PROCESS](../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)): the content loader, the
+([PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#game-holds-the-platform)): the content
+loader, the
 loop runner over the clean schedule, the encoders and the outputs. Each rule of what the player
 sees or hears, and when, comes from a model; where the wiring needs one that no model gives, you
 return a typed Unsupported and report a finding that goes back to a clean round.
@@ -35,7 +37,8 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    report the gap to the root, naming the clean crate that should give it. Where the wiring would
    need a conversion between near-duplicate types, a second copy of state or an adapter around an
    interface that can't say what the model needs, report a finding for the shared type in
-   [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) or the model output that removes it (MODEL
+   [MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md) or the model output that removes
+   it (MODEL
    §1 decision 38). Game gains no decision from a round (decision 43): add no `match` that
    converts one clean type into another. Done when
    `uv run --locked --project tools game-boundary origin/main` passes: it refuses a new module in

@@ -106,7 +106,7 @@ A request is a change and a delay:
 | --- | --- | --- |
 | a named delay | `MusicPasses`, passes, 8 to 32,768 | `OldestCountsDown` |
 
-`MusicPasses` uses the [shared checked range](../cleanroom/MECHANISMS.md#checked-ranges). The
+`MusicPasses` uses the [shared checked range](cleanroom/MECHANISMS.md#checked-ranges). The
 game raises any shorter delay to 8, so 8 is its least. Its most is 32,768 because a longer one
 never comes due in the game: its countdown starts over each pass and the music never changes.
 
@@ -137,7 +137,7 @@ place. No sender does this. These are the rows the senders below use:
 | --- | --- | --- |
 | waiting requests | list of `MusicRequest`, oldest first, 0 to 8 | `RequestsWaitInOrder`, `TheEighthPlace`, `OldestCountsDown`, `TheReply` |
 | requests left behind | list of `MusicRequest`, oldest first, 0 to 8 | `TheEighthPlace`, `TheReply` |
-| countdown | `MusicCountdown`: `NotStarted`, or `Left(n)`, the passes left for the oldest waiting request, `n` 1 to 32,768; a row of the planned wait in frames, `types::wait` ([engine](../architecture/engine.md), #1161) | `OldestCountsDown` |
+| countdown | `MusicCountdown`: `NotStarted`, or `Left(n)`, the passes left for the oldest waiting request, `n` 1 to 32,768; a row of the planned wait in frames, `types::wait` ([shared mechanisms](cleanroom/MECHANISMS.md), #1161) | `OldestCountsDown` |
 | current set | `MusicSet`, or none before the first set loads | `TheReply`; the passage's `ArrivingMusic` |
 | current track | `MusicTrack`, or silence | `TheReply`; the passage's `ArrivingMusic` |
 | effect hold | `MusicEffectHold`, passes, 0 to 8; a row of the planned wait in frames, `types::wait` (#1161) | `ChangesHoldTheEffects` |

@@ -1,8 +1,20 @@
 # sm-decomp
 
-**The goal** is to model Super Metroid's behaviour, all of it, as named behaviours, so each one can be reproduced exactly, adjusted (the space jump timing), added (respin) or removed (lag). In the end only this engine runs. The emulator, running the original, unmodified ROM, is the oracle that proves the vanilla behaviours exact: every compared frame cut and output byte matches.
+A Rust engine for Super Metroid. The first milestone replays the movie from power-on through
+Ceres with gameplay and presentation matching the unmodified game at each frame cut.
+Supply your own unheadered Japan/USA ROM at rom/sm.smc. From the repository root run
 
-[Open the project dashboard](https://jimlundin.github.io/sm-decomp/)
-for full-movie replay reach, independent milestone progress and the current stop.
+```sh
+cargo build --release -p app
+uv run --locked --project tools replay-data fetch rom/sm.smc "${TEMP:-/tmp}/collab/replay-data/current"
+uv run --locked --project tools run case movement/D-inherited-cut
+uv run --locked --project tools run played
+```
 
-[Build and check the project](docs/BUILDING.md).
+The [dashboard](https://jimlundin.github.io/sm-decomp/) shows current reach and the first stop.
+The [replay index](scenarios/replay/index.toml) declares each case's inputs and scope.
+[Clean-room behaviour specifications](docs/behaviours/) define the rules.
+
+Original contributions are [MIT licensed](LICENSE). Super Metroid is a Nintendo trademark.
+Reference sources include [lsnes](https://tasvideos.org/EmulatorResources/Lsnes) and
+[Patrick Johnston's bank logs](https://patrickjohnston.org/bank/).

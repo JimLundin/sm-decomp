@@ -62,6 +62,11 @@ def classes(lex: Lexicon, src: str) -> OrderedSequence[Class]:
 
 
 def test_the_clean_fixtures_pass(lexicon: Lexicon) -> None:
+    assert not classes(
+        lexicon,
+        "Samus builds speed while running. A spin jump next to a wall lets her kick away. "
+        "The morph ball bounces twice when it lands. Both feet follow a slope.",
+    )
     found = FrozenList(
         scan_path(lexicon, ROOT / "tools/tests/data/cleanroom/scan_fixtures")
     )

@@ -45,13 +45,15 @@ Inputs the engine reads as observed, each with its timing unproved (#1000):
   water nor a lava surface (`$195E` and `$1962` negative), else other air, which the model
   refuses. That these surfaces are what the touchdown's clear reads is unproved.
 
-The getaway's body is the scene's to give (LEGACY, "Ceres station: her body in the getaway").
+The getaway's body is the scene's to give (the domain gap notes, "Ceres station: her body in the
+getaway").
 
 ## What is left
 
 1. **Poses outside the domain.** The model keeps a step only in the domain's poses; in another
    pose (the shinespark's, the grapple's, the x-ray scope's, knockback, the drained fall) her
-   animation stands still and has no frame to draw, and a record in one doesn't decode (LEGACY,
+   animation stands still and has no frame to draw, and a record in one doesn't decode (the
+   integration register,
    "Samus's animation timing in the engine"). The engine reaches none of them: samus-movement's
    model chooses only the domain's poses, and the engine runs no other pose's writer. They come
    with the domains that own those poses (spec §7).
@@ -64,7 +66,8 @@ The getaway's body is the scene's to give (LEGACY, "Ceres station: her body in t
 ## What other domains own
 
 Each reaches the model as an input those domains give, or leaves it as an output they read. The
-engine has none of them yet, so the bridge gives the input a domain would (LEGACY, "Samus's
+engine has none of them yet, so the bridge gives the input a domain would (the domain gap notes,
+"Samus's
 animation timing in the engine"):
 
 - **The liquids:** the step slowdown, the start slowdown and whether she is submerged: 0, 0 and not
@@ -73,7 +76,7 @@ animation timing in the engine"):
   waiting.
 - **The boost's readers:** the shinespark, the echoes, her glow, the blocks a boost breaks and the
   enemies she touches read the boost stage the engine now keeps; none of them reads it yet
-  (LEGACY, "The blocks' askers the engine doesn't have yet").
+  (the domain gap notes, "The blocks' askers the engine doesn't have yet").
 
 ## What is compared
 
@@ -143,3 +146,39 @@ The blackout scheduler must keep this pending drawing through interruptions and 
 it with the final room work. The timer and mounted vent drawings remain their owners'
 contributions to the room's object buffer. General movement pictures and special drawing
 effects remain open.
+
+## Drawing after a decrease in Health
+
+In the scoped Ceres tail, Drawing commits its energy history from each frame's Health, but no
+producer compares that history with the frame's energy for the hurt flash. The flash state,
+its readers and the visible flash stay outside the production scope.
+
+## Samus's turns in the intro rooms
+
+Game runs her turn, health tick and shots while the fight is visible. It supplies the fight
+model with flipped frame parity and writes the ring hit's protection and push. The fight
+adapter prepares cannon inputs before movement and appearance, then updates the cannon
+and shots after the room turn returns.
+
+## Ceres station: her body in the getaway
+
+From Ridley's getaway on (`chain-any-0006-E0B5` from cut 1158), game draws no ordinary body in
+Ridley's room: the scene gives her body a drawing only while the station is calm and Ridley is
+present. The original goes on drawing her: from cut 1159 it rewrites her art origin (`$0B04`,
+`$0B06`) on 390 cuts of the row, cuts 1263-1264 among them, where her flyby shove moves it from
+30 to 29. Samus-appearance draws whatever drawing has her body (§16, §17). Which drawings have it
+is the scene's picture order, so the body goes back when Ridley's picture order (#1008) gives her
+body a drawing in the getaway. No played comparison covers the body's slots there, so the
+replay doesn't see the difference.
+
+## Content and comparison limits
+
+- **Samus spritemaps with a zero pointer or past the table.**
+  `data::pose::spritemap` returns no map for these pointers. The original reads a pointer or
+  count from neighbouring data or work RAM. No reachable vanilla animation selects one.
+- **Samus's animation timing spec's defined domain.** Five waiting sounds at boost start,
+  a clip end without its required pose handover, and an `again` or `branch` target or a rest
+  successor that is not a shown step are outside the clean animation contract. The original may
+  continue
+  through neighbouring bytes. The five-sound case can occur in vanilla; see
+  [the animation input domain](samus-appearance.md#15-the-inputs-domain).

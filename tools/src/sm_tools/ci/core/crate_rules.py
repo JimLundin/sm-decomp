@@ -1,7 +1,5 @@
 import re
 from enum import Enum, auto
-from functools import partial
-from itertools import takewhile
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
 lazy from collections.abc import Iterator
@@ -9,7 +7,6 @@ lazy from re import Pattern
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-from std.result import Err, Ok, collected
 from tree_sitter import Node, Parser
 lazy from std.collections import (
     OrderedMapping,
@@ -17,7 +14,6 @@ lazy from std.collections import (
     ReadableMapping,
     ReadableSequence,
 )
-lazy from std.result import Result
 
 from sm_tools.repository.core.rust import (
     COMMENTS,
@@ -36,9 +32,7 @@ COLOUR_OWNERS: Final = FrozenOrderedSet[str]((
 ))
 REPLAY: Final = "crates/verify/src/replay"
 FAILURE_TEXT: Final = "failure_text"
-README: Final = "crates/README.md"
-TABLE_HEADER: Final = "| Crate | Owns | Workspace dependencies |"
-TABLE_DIVIDER: Final = "| --- | --- | --- |"
+LEDGER: Final = "tools/ledgers/crate-dependencies.toml"
 LISTS: Final = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
 TYPED: Final = FrozenOrderedSet((
     "parameter",
@@ -433,65 +427,6 @@ def source_findings(texts: ReadableMapping[str, str]) -> FrozenList[Finding]:
     )
 
 
-def table_name(cell: str) -> Result[str, str]:
-    name = cell.strip().removeprefix("`").removesuffix("`")
-    if not name or f"`{name}`" != cell.strip() or "`" in name or "|" in name:
-        return Err(f"{README}: invalid crate name {cell}")
-    return Ok(name)
-
-
-type CrateRow = tuple[str, FrozenOrderedSet[str]]
-type CrateTable = FrozenOrderedDict[str, FrozenOrderedSet[str]]
-
-
-def _listed(dependencies: str) -> Result[FrozenList[str], str]:
-    if dependencies.strip() == "none":
-        return Ok(FrozenList[str]())
-    return collected(map(table_name, dependencies.split(",")))
-
-
-def _named_row(crate: str, *, listed: ReadableSequence[str]) -> CrateRow:
-    return crate, FrozenOrderedSet(listed)
-
-
-def _crate_row(
-    listed: ReadableSequence[str], *, name: str
-) -> Result[CrateRow, str]:
-    if len(FrozenOrderedSet(listed)) != len(listed):
-        return Err(f"{README}: {name.strip()} lists a dependency twice")
-    return table_name(name) >> partial(_named_row, listed=listed)
-
-
-def table_row(line: str) -> Result[CrateRow, str]:
-    match line.removeprefix("|").removesuffix("|").split("|"):
-        case [name, _, dependencies]:
-            return _listed(dependencies) >> partial(_crate_row, name=name)
-        case _:
-            return Err(f"{README}: invalid crate row {line}")
-
-
-def _in_table(line: str) -> bool:
-    return line.startswith("|")
-
-
-def _table(rows: ReadableSequence[CrateRow]) -> Result[CrateTable, str]:
-    table = FrozenOrderedDict(rows)
-    if len(table) != len(rows):
-        return Err(f"{README}: duplicate crate row")
-    return Ok(table)
-
-
-def documented(readme: str) -> Result[CrateTable, str]:
-    lines = readme.splitlines()
-    if TABLE_HEADER not in lines:
-        return Err(f"{README}: missing crate table")
-    start = lines.index(TABLE_HEADER) + 1
-    if lines[start : start + 1] != [TABLE_DIVIDER]:
-        return Err(f"{README}: missing crate table")
-    rows = collected(map(table_row, takewhile(_in_table, lines[start + 1 :])))
-    return rows >> _table
-
-
 def workspace(graph: Graph) -> OrderedMapping[str, FrozenOrderedSet[str]]:
     members = FrozenOrderedDict(
         (node.id, node.name)
@@ -513,16 +448,10 @@ def workspace(graph: Graph) -> OrderedMapping[str, FrozenOrderedSet[str]]:
 
 
 def inventory_findings(
-    graph: Graph, *, readme: str
-) -> Result[FrozenList[Finding], str]:
-    expected = workspace(graph)
-    return documented(readme) >> partial(_inventory, expected=expected)
-
-
-def _inventory(
-    table: CrateTable, *, expected: OrderedMapping[str, FrozenOrderedSet[str]]
+    graph: Graph, *, table: ReadableMapping[str, FrozenOrderedSet[str]]
 ) -> FrozenList[Finding]:
-    path, rule = README, "crate inventory"
+    expected = workspace(graph)
+    path, rule = LEDGER, "crate inventory"
     return FrozenList((
         *(
             Finding(

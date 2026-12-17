@@ -1,4 +1,4 @@
-# The whole-game plan of domains.md (§3 the domains, §4 the waves) as data: the
+# The domain and wave plan: the
 # milestone the dashboard counts frames over and the rungs toward it. The root
 # changes a domain's `status` in the commit that lands a round when its work starts or its queue
 # empties.
@@ -16,7 +16,7 @@
 #
 # [[platform]]: platform work outside the clean room (hardware formats, assets, timing, tools),
 # in lanes, not rounds. `before` names the plan items that wait for it: the asset formats
-# (docs/architecture/assets.md) come before the domains that consume their content, and the
+# come before the domains that consume their content, and the
 # milestone or a rung that needs one of those needs the format too.
 
 [[model]]
@@ -551,7 +551,7 @@ wave = 3
 lanes = 6
 
 # Wave 4: the movie's next stretches: items and their messages, the enemy families and the
-# bosses. domains.md estimates the enemy families at 25-30 rounds; B0, the phase tables, is
+# bosses. The plan estimates the enemy families at 25-30 rounds; B0, the phase tables, is
 # designed within B1 and B2.
 
 [[domain]]
@@ -687,7 +687,7 @@ rounds = 1
 # power-on to the frame of its seed any-opening:7, after the flight to Zebes and before the
 # Landing Site loads (Jim, 2026-11-12), with nothing fed back but a declared lag schedule
 # (decision 46), so T1 is not among its needs. The plan items its stretch
-# touches, each for what lsnes showed the stretch running (domains.md §4, with the frames);
+# touches, each for what lsnes showed the stretch running;
 # Ceres's own enemies and enemy projectiles are B8's.
 
 [milestone]
@@ -700,10 +700,10 @@ needs = [
     "AF5", "R2", "R2a", "V2",
 ]
 
-# The ladder toward the milestone (domains.md §4): shorter stretches of the same movie, each
+# The ladder toward the milestone: shorter stretches of the same movie, each
 # played alone from its first seed, that can be reached before the whole milestone; the report
 # checks each rung's needs against the plan and its seeds against the recorded seeds. Each rung's
-# needs are a first estimate from domains.md §4's table; a session's planning corrects them from
+# needs are estimates; a session's planning corrects them from
 # what the stretch's rows show.
 
 [[rung]]

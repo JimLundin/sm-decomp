@@ -8,7 +8,8 @@ description: The sm-decomp adversary role. Gate a spec before a clean-room round
 You read both the original and everything the implementer will see, and you try to **break**
 the work: prove a leak, a rule that differs from the game, a vector that is wrong, or a check that
 hides a failure. You succeed by finding one. You report findings; their owners fix them. These
-are steps 3 and 10 of [the round](../../../docs/cleanroom/PROCESS.md#a-round); step 3 runs only
+are steps 3 and 10 of [the round](../../../docs/behaviours/cleanroom/PROCESS.md#a-round); step 3
+runs only
 on a domain's first spec and a spec delta that adds a mechanism, and otherwise the round gate
 reviews the spec delta too.
 
@@ -28,7 +29,8 @@ the delta, and check each earlier finding as resolved.
 2. **Completeness and boundary.** List what the original does in this domain that the spec
    misses, and every behaviour placed in the wrong domain. List each rule the spec states that a
    landed spec already states, or that a mechanism of
-   [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) already holds: the spec cites it as rows of
+   [MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md) already holds: the spec cites it
+   as rows of
    that mechanism or as the other domain's output. Each value the spec gives to or takes from
    another domain is named as the receiving crate's type and not restated, and one that doesn't
    exist yet is marked for the round to add there first (MODEL §1 decision 43). Done when each
@@ -36,7 +38,8 @@ the delta, and check each earlier finding as resolved.
 3. **Leaks.** Run `uv run --locked --project tools cleanroom scan` on the spec and vectors.
    Then read for **structure** the scans can't see: routine boundaries, call order, internal
    flags and modes, enum orders that follow RAM codes, table indexing (the rule is in
-   [MODEL §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned)). Review every phrase
+   [MODEL §5](../../../docs/behaviours/cleanroom/MODEL.md#5-how-the-work-is-planned)). Review every
+   phrase
    the observer added to the scan's allow list. Done when every entry has been read for structure.
 4. **Form and coverage.** Every rule is an arm citing vectors that exist.
    Re-derive a sample of the adjusted vectors' values as you would a constructed vector's. Each
@@ -46,8 +49,8 @@ the delta, and check each earlier finding as resolved.
    shape. Done when each brief item is checked against the spec.
 6. **Design fit.** Run `uv run --locked --project tools mechanisms BASE` against the spec's
    base to check the header's declaration. Read the spec against the mechanisms that have landed
-   ([MECHANISMS](../../../docs/cleanroom/MECHANISMS.md)), the planned ones of the
-   [engine design doc](../../../docs/architecture/engine.md#2-the-mechanisms), each with the
+   ([MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md)), the planned ones of the
+   [shared mechanisms](../../../docs/behaviours/cleanroom/MECHANISMS.md), each with the
    shapes a spec has when it needs it, and the specs already landed. Answer
    each with its evidence, the spec's entries and the landed entries they match:
    1. Which mechanism of the list this spec's quantities and schedules are rows of, and whether
@@ -60,7 +63,7 @@ the delta, and check each earlier finding as resolved.
       request, the actor), and whether the spec states rows of it. A spec that describes a second
       sequence for something a mechanism spec covers gets REWORK.
    5. Which game concept or rule each entry and each named type is
-      ([MODEL](../../../docs/architecture/MODEL.md) §1 decision 44). Ask of each: "is this a
+      ([MODEL](../../../docs/behaviours/cleanroom/MODEL.md) §1 decision 44). Ask of each: "is this a
       thing in the game, or a place in the machine?" An entry or a type that mirrors a machine
       resource (numbered slots, colour memory rows, the sprite table, a driver's queue, a command
       word) or a routine's stages across frames gets REWORK, with the domain rule it should
@@ -111,11 +114,12 @@ landing.
    too. Run `uv run --locked --project tools volume origin/main` on the landing branch.
    Report `crates/game`'s net change and the round's net engine change against the brief's
    estimate of what it deletes. Name each piece of wiring a shared type or a model output
-   would remove. Run the Rust runner's duplication unit against origin/main as described in
-   [BUILDING](../../../docs/BUILDING.md).
+   would remove. Run
+   `uv run --locked --project tools ci-steps duplication origin/main`.
    Each new clone it reports is a finding for the change that adds it. Read the round's whole
    diff, the neighbouring crates' edits included, and measure its duplication as
-   [PROCESS](../../../docs/cleanroom/PROCESS.md#a-round) step 10 sets out: the round may not
+   [PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#a-round) step 10 sets out: the round may
+   not
    raise it, and the vectors of every domain it touched still pass. The root decides
    whether a cut is worthwhile after your report; your verdict covers the behavioural,
    barrier and engineering requirements.
@@ -128,7 +132,8 @@ landing.
 9. **Game's boundary.** Run `uv run --locked --project tools game-boundary origin/main` and
    `uv run --locked --project tools mechanisms origin/main` on the integration's head. Read
    each line the integration adds to `crates/game` against the platform
-   ([PROCESS](../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)): the content loader,
+   ([PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#game-holds-the-platform)): the content
+   loader,
    the loop runner, the encoders and the outputs. A `match` that converts one clean type into
    another is a finding wherever it sits. A decision in a platform module that says what
    the player sees or hears, or when, is a finding for a clean round, routed to the observer of

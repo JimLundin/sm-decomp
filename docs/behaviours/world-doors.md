@@ -399,7 +399,7 @@ Cells: phase, frames of work, next phase
 - `BeforeTheSlide(2)` → the view sets off (`SettingOff`) [set-off-right]
 - checked: oracle (18 buildings in the cached rows, each one frame of work, 7 to 18 frames);
   constructed. The original builds the room over three frames of work (this one and `Arriving`'s
-  first two); the cuts between them are LEGACY's ("a passage's room whole on one frame").
+  first two); intermediate cuts are covered in the room loader's gap notes.
 
 ### SettingOff
 - kind: mechanic.

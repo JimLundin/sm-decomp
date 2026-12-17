@@ -90,13 +90,13 @@ bounded_end_steps! {
 }
 ```
 
-[program]: ../behaviours/world-blocks.md#thescriptsrun
-[light]: ../behaviours/screen-light.md#lightfades
-[fade-table]: ../behaviours/screen-light.md#the-fade-table
-[dissolve]: ../behaviours/screens-options.md#dissolve
-[plane-zoom]: ../behaviours/plane.md#planezoomstaysinrange
-[door-cells]: ../behaviours/world-blocks.md#doorcells
-[slope-cells]: ../behaviours/world-blocks.md#slopecells
+[program]: ../world-blocks.md#thescriptsrun
+[light]: ../screen-light.md#lightfades
+[fade-table]: ../screen-light.md#the-fade-table
+[dissolve]: ../screens-options.md#dissolve
+[plane-zoom]: ../plane.md#planezoomstaysinrange
+[door-cells]: ../world-blocks.md#doorcells
+[slope-cells]: ../world-blocks.md#slopecells
 
 ## Shared mechanisms
 
@@ -146,13 +146,13 @@ A scene's clip that only shows pictures for a count of frames is a `scenes::clip
 its shows are `T`, its holds are `program::Frames`, and `clip::run` and `clip::advanced` walk
 it.
 
-A family identifies the part of `Family::Shows` that [a look pack may replace][packs].
+A family identifies the part of `Family::Shows` that a look pack may replace. A pack keeps the
+program steps, holds and signals.
 In `tilemap::block_program`, a replacement names an existing show, line and cell. It
 changes that cell's look. Qualify `program::Family` and `program::Event` at use sites to distinguish them
 from `tilemap::Family` and `types::Event`. Use `Family::Hold` for the show's hold type
 and `Flow::Hold` for the owner's answer.
 
-[packs]: ../architecture/engine.md#3-looks-and-sounds-load-at-runtime
 
 ## Mechanism specs
 
@@ -164,16 +164,16 @@ own rounds or repair lanes.
 
 | Mechanism spec | Module | What it holds | How a spec states its rows | State and specs that use it |
 | --- | --- | --- | --- | --- |
-| [the music request](../behaviours/audio-music-request.md) | `sound::music_request` | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../behaviours/audio-music-request.md#the-senders-rows)) | landed; screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
-| [sprite-draw-list](../behaviours/sprite-draw-list.md) | `render::sprite` | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | screens-flight, screens-explosion |
-| [the room loader](../behaviours/world-room-loader.md) | `rooms` | a room load: its kind, its destination and version, and which of its parts are ready, a passage's on the passage's calls and a start's in one turn | a domain's row: which call or start makes its part ready; an entrance's rule or a version's setup | world-doors, world-shaft-entry, world-intro-rooms, world-landing-load, boss-ceres-ridley |
+| [the music request](../audio-music-request.md) | `sound::music_request` | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../audio-music-request.md#the-senders-rows)) | landed; screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
+| [sprite-draw-list](../sprite-draw-list.md) | `render::sprite` | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | screens-flight, screens-explosion |
+| [the room loader](../world-room-loader.md) | `rooms` | a room load: its kind, its destination and version, and which of its parts are ready, a passage's on the passage's calls and a start's in one turn | a domain's row: which call or start makes its part ready; an entrance's rule or a version's setup | world-doors, world-shaft-entry, world-intro-rooms, world-landing-load, boss-ceres-ridley |
 
 ## Area crate modules
 
 These modules of `actors` and `collision` are a family's or a domain's own, not a shared
 mechanism, so a spec's `Mechanisms:` line doesn't name them. Each family of actors is a module
 of `actors`. `actor` and `effect` become rows of the actor slots and the actor turn when their
-mechanism spec lands ([engine §2](../architecture/engine.md#2-the-mechanisms)).
+mechanism spec lands.
 
 | Module | What it holds | Its specs |
 | --- | --- | --- |

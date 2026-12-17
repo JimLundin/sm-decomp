@@ -12,7 +12,7 @@ lazy from std.collections import (
     ReadableSequence,
 )
 
-LIST: Final = "docs/cleanroom/MECHANISMS.md"
+LIST: Final = "docs/behaviours/cleanroom/MECHANISMS.md"
 SPECS: Final = "docs/behaviours/"
 LABEL: Final = "Mechanisms:"
 CRATES: Final = FrozenList(("types", "render", "actors", "collision"))

@@ -22,3 +22,15 @@ is a named stand-in, whose producers #1000 item 11 assigns.
 
 The boss's room in `meet_the_boss` falls back to her current room's map cell when the doorway
 has no map room (the decode notes' finding 4), a stand-in.
+
+## Content and comparison limits
+
+- **The HUD spec's defined domain.** A missile count past 999, or a super missile or power
+  bomb count past 99, shows its last digits; the original reads past its digit table there and
+  shows other pictures. An unselected one-shot item is not representable.
+  Outside-map cells follow the stated blank, uncharted and unexplored rule, except the named
+  `LastColumnsShift` beyond pictures. Exploring an outside-map cell changes nothing.
+  The original can read adjoining bitmap or map data there. See
+  [the HUD input domain](interface-hud.md#15-the-inputs-domain).
+  The model also applies a map turn-on before a boss blanks the map; the original's result
+  follows actor order when both happen together. No vanilla room holds both actors.

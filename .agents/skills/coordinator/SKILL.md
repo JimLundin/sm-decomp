@@ -6,7 +6,8 @@ description: The sm-decomp group coordinator role. Run one group's rounds in ord
 # Coordinate a group
 
 A group is a set of rounds that share files or depend on each other, such as the rounds that write
-one area crate ([PROCESS](../../../docs/cleanroom/PROCESS.md#what-can-run-at-once)). Groups touch
+one area crate ([PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#what-can-run-at-once)).
+Groups touch
 disjoint files, apart from the named shared registries, so they land without conflicts. You run one
 group so that the root isn't every round's bottleneck. The root keeps the barrier, the confined
 sessions and their checks, the landing, rulings that cross groups, and Jim.
@@ -24,11 +25,13 @@ Your brief names the group and its issues in order, bottom first.
    wording lanes, each on its step's branch, each named by role, branch and the issue it works
    on, which the lane passes to `lane worktree add --issue N` to claim it. Each observer's
    brief names
-   the mechanisms of [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) the domain's rows belong
+   the mechanisms of [MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md) the domain's
+   rows belong
    to, the mechanism spec it is a case of, the domain's area crate, and the landed specs that
    state a shape the domain shares. Each integrator's brief names
    the module of game that runs the domain's stretch of play, and the platform its game code
-   stays in ([PROCESS](../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)). Send a
+   stays in ([PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#game-holds-the-platform)). Send
+   a
    small gate finding back to the lane that made the work, resumed briefly, rather than to a
    fresh lane. Re-read a wording-only fix to a brief or spec yourself; ask for a re-gate only
    when a fix changes a decision, an interface or a vector.
@@ -40,7 +43,7 @@ Your brief names the group and its issues in order, bottom first.
    and the branch it applied to. A ruling that changes a spec still goes to the observer. A
    question that crosses groups goes to the root, and so does each finding that names a shape
    another domain also holds: the root runs it as a mechanism item
-   ([PROCESS](../../../docs/cleanroom/PROCESS.md#one-engine-built-from-shared-mechanisms)).
+   [Round procedure](../../../docs/behaviours/cleanroom/PROCESS.md).
 5. **Restack** when a lower step's code changes: in each worktree above it, bottom up, `git
    rebase --onto <the lower step's new head> <its old head>`, then its narrow checks
    ([lane](../lane/SKILL.md#prove-it)). Resolve a conflict in that worktree before the next

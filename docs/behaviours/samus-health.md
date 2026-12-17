@@ -114,7 +114,7 @@ are the two); neither oracle next-state
 feedback nor a HUD history value may silently supply them. No receipt, opportunity count
 or sound queue is additional State.
 
-`ProtectionFrames` uses a [checked range](../cleanroom/MECHANISMS.md#checked-ranges). It
+`ProtectionFrames` uses a [checked range](cleanroom/MECHANISMS.md#checked-ranges). It
 loads as a byte from 0 to 96. `TailHit` grants 96 frames and `ProtectionTime` spends one
 frame when protection is positive.
 

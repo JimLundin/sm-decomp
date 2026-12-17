@@ -12,8 +12,8 @@ and a third, the intro's demo rooms, that writes the collision grid alone.
 | --- | --- |
 | world-doors' `Squaring` (the line effects end; not the loader's) | `$82:E2F7` loads the door header and deletes the HDMA objects (`$88:82AC`). |
 | PassageLoad, the original's first frame of work (the load's frame) | `$82:E36E`: map explored for an elevator (`$82:DF99`, `$82:DFB6`), the room header (`$82:DE6F`), the state header (`$82:DEF2`, which runs the state conditions), the room's special effects (`$88:82C1`, which clears the mode 7 bit), and the level, scroll and CRE data (`$82:EA73`). |
-| PassageLoad, the original's second (LEGACY's "a passage's room whole on one frame") | `$82:E3C0` places Samus, then decompresses the tileset's tiles to `$7E:2000` and its palettes to the target palettes, and uploads the tiles and the standard BG3 tiles. |
-| PassageLoad, the original's third, over lag frames (the same LEGACY row) | `$82:E4A9`: enemy graphics, the room's music data queued, enemy projectiles, animated tiles, palette FX and PLMs cleared, then `$82:EB6C` (the room's PLMs in order, the door ASM, the room setup ASM), the FX header, the door closing PLM, the beam's tiles and palette, the common sprites', beams' and flashing target colours, enemies loaded and initialised, projectiles reset, Samus's suit target colours, the FX tilemap and the library background; then the wait for the slide at `$82:E526`. |
+| PassageLoad, the original's second (the room loader's gap notes on the passage) | `$82:E3C0` places Samus, then decompresses the tileset's tiles to `$7E:2000` and its palettes to the target palettes, and uploads the tiles and the standard BG3 tiles. |
+| PassageLoad, the original's third, over lag frames | `$82:E4A9`: enemy graphics, the room's music data queued, enemy projectiles, animated tiles, palette FX and PLMs cleared, then `$82:EB6C` (the room's PLMs in order, the door ASM, the room setup ASM), the FX header, the door closing PLM, the beam's tiles and palette, the common sprites', beams' and flashing target colours, enemies loaded and initialised, projectiles reset, Samus's suit target colours, the FX tilemap and the library background; then the wait for the slide at `$82:E526`. |
 | StartLoad | `$82:8000` (game states 6, 1Fh, 28h) runs the preface world-landing-load covers, then `$80:A07B` (start gameplay): `$82:E76B` (headers, tiles, palette), animated tiles cleared, `$88:82C1`, PLMs, projectiles and palette FX cleared, the beam, the common colours, enemies loaded, music queued and waited for, `$82:E7D3` (level, CRE, scrolls, PLMs, door ASM, room setup ASM), FX, library background, layer 2 and the visible room, then door transition function `$82:E737`, the passage's fade in. NMI is disabled from `$80:A09B` to `$80:A106`, so no cut falls inside. |
 | RoomLoadChoosesVersion | `$82:DEF2` through the state header list; run-progress's decode note holds the conditions. |
 | RoomLoadColours | The call at `$82:E4CC` (beam tiles and palette; it writes both palette buffers, which game's `room_loading::contents` follows), `$82:E4D0` (common, beam, flash target rows), `$A0:8A1E` (each enemy's palette to its population row), enemy init AI (Ceres doors and Ridley, boss-ceres-ridley's decode note), the call at `$82:E4E0` (suit). Her beam's colours: `$90:AC8D`/`$90:ACCD` and `$90:ACFC` index the beam palette pointers `$90:C3C9` by the equipped beams `$09A6` & FFFh, so Charge (bit 1000h) never changes them ([bank 90](https://patrickjohnston.org/bank/90)); the importer's `SamusPalettes::beam` clears Charge the same way. The colour sets' rows are in the RAM mapping below. |
@@ -68,15 +68,15 @@ borrowed timing). From the load's cut until `$E4A9`'s work ends (by 234, the sli
 On `rS2` the work has reached `$82:EB6C` at 222: the setup's sealed cells, the placement and
 both line programs, which world-shaft-entry's R-entry-setup compares there.
 
-This is LEGACY's "a passage's room whole on one frame". A case seeded at such a cut takes the
-loader's one turn whole on the observed State, so the State it carries holds the engine's
+The room loader's gap notes describe this difference. A case seeded at such a cut takes the loader's
+one turn whole on the observed State, so the State it carries holds the engine's
 whole room.
 
 **Each sprite set's first colour.** The integrator's comparison of the sprite colours, target
 (`$7E:C300..C3FF`) and screen (`$7E:C100..C1FF`), excludes each sprite row's first colour
 (every 16th word from `$C300` and from `$C100`): a sprite never shows it, and the original lays
 the Ceres doors' colours from colour 1 and his room's from colour 0 where the engine lays by
-owner. LEGACY's "Sprite colours: each set's first colour" names it.
+owner. The room loader's gap notes describe the first colour of each sprite set.
 
 ## RAM mapping of the colours
 

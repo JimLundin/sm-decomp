@@ -3,8 +3,8 @@ import { Metric } from "./metric.tsx";
 import type { ReactElement } from "react";
 import type { Replay } from "./replay.ts";
 
-const progressGuide = "Replay evidence and method";
-const codeGuide = "Crate responsibilities";
+const progressGuide = "Reviewed case outcomes";
+const codeGuide = "Workspace crates";
 const game = "Super Metroid";
 const separator = "/";
 const report = "Replay progress";
@@ -53,10 +53,10 @@ export const Overview = ({ replay }: { readonly replay: Replay }): ReactElement 
       <a href="https://github.com/JimLundin/sm-decomp/blob/main/scenarios/replay/movie-progress.toml">
         {evidence}
       </a>
-      <a href="https://github.com/JimLundin/sm-decomp/blob/main/docs/STATUS.md#evidence-from-earlier-changes">
+      <a href="https://github.com/JimLundin/sm-decomp/blob/main/scenarios/replay/baseline.toml">
         {progressGuide}
       </a>
-      <a href="https://github.com/JimLundin/sm-decomp/blob/main/crates/README.md">{codeGuide}</a>
+      <a href="https://github.com/JimLundin/sm-decomp/tree/main/crates">{codeGuide}</a>
     </footer>
   </main>
 );

@@ -1,22 +1,8 @@
 # Ceres from Ridley's flight to the landing on Zebes: observer survey
 
-For the root, observers and integrators. Not a spec and not part of any export: it names the
-original's routines where they pin a mechanism, as decode notes do. It says what plays from
-Ridley's flight (`chain-any-0006-E0B5` cut 867) to the milestone's frame 15,196, who owns each
-part, what is already specced or played, what is missing, and the order of spec rounds.
-
-## How it was made
-
-Behaviour first, from CI's lean record cache ($TEMP/collab/ci-cache/rows): rows
-`chain-any-0006-E0B5` (from cut 860) to `chain-any-0011-DF45`, read per frame by a scratch reader
-of the lean tier ($TEMP/collab/escape-survey/scripts/, local only): the game state, the room,
-the station's stage, the timer's status, digits and place, the quake's type and frames left, the
-mode 7 flag, the cinematic step, the FX type, every enemy slot's species and first parameter,
-the enemy projectile and PLM slots, the HDMA objects, her handlers, pose, position and energy,
-Ridley's slot (function, position, properties) and the music track. The bank logs
-(https://patrickjohnston.org/bank/: 80, 82, 84, 86, 88, 89, 8B, 8F, 90 and A6; local copies
-$TEMP/collab/escape-survey/ref/) then named the steps. The played runner
-(`replay played`) was run from each row's seed.
+Observer survey of the lean records from `chain-any-0006-E0B5` through `chain-any-0011-DF45`.
+The tables use the original game's names and video-counter coordinates. For the blackout's
+movie coordinates use the [cut mapping](screens-blackout.decode.md#coordinates).
 
 **Frames.** A row's cut `c` is movie frame `seed + c`, as the stretches of
 `scenarios/replay/movie-progress.toml` count them: `chain-any-0006-E0B5` 10,163,
@@ -25,14 +11,6 @@ $TEMP/collab/escape-survey/ref/) then named the steps. The played runner
 milestone, where the game turns to loading the Landing Site). The stretch "The escape"
 (11,773–13,236) starts at room 6's cut 1,610, as she touches its door; the self-destruct
 sequence before it is in the stretch "Ridley's room" (#753).
-
-**Where the run stands.** Played alone, room 6 holds 867 cuts and stops at his take-off
-(`RidleyFlying`). From their seeds, rooms 5 and 4 (0007, 0008) play their whole rows, passages
-included; room 3 (0009) holds 136 cuts and room 2 (0010) 65, each stopping in `movement.pose`
-where a steam puff touches her. The shaft's seed (0011) is taken, and its first frame is refused
-by `Fault::Escape`, the shaft's overlay in the room; a seed in the rotating shaft is refused.
-Each escape row can be worked from its own seed before room 6 joins it (#757's dependency
-note).
 
 ## 1. Room 6 after the tail: Ridley's part 4c (cuts 867–1,609, movie 11,030–11,772)
 
@@ -90,60 +68,3 @@ original-only.
 | 1,430–1,984 (14,503–15,057) | the gunship flies toward Zebes: drifting right, turning left, drifting left (the same plane rule as the flight to Ceres) | same; E4 |
 | 1,985–2,122 (15,058–15,195) | a 64-frame hold, then the scene slides away | same |
 | 2,123 (15,196) | the game turns to loading the Landing Site: the milestone | the next milestone |
-
-## 5. What exists, and what is missing
-
-| Owner | Exists (spec or played) | Missing for this stretch |
-| --- | --- | --- |
-| B8 boss-ceres-ridley | doors incl. `EscapeShakes`, `TheDoorsColours` (escape set), `GetawayWalls`, `LockedIn`; the shaft's pad, cover, beacon and platform before the escape; Ridley placed, waiting, waking (4a); the tail at rest and its hits (4b) | 4c-1a his flight; 4c-1b the tail in flight; 4c-2 retreat; 4c-3 getaway; 4c-4 self-destruct and the escape's start; part 5 steam; part 6 debris and dust; part 7 the shaft in the escape (rumble, explosions, rotation, the beacon in the escape, the elevator reached) |
-| R3 world-quake | the shakes: `QuietQuakePhase`, `ShakeStarts`, `ShakeCountsDown`, `ShakenLayers`, `ShakenActors` | only the getaway's start of the back-layer shake, which B8 4c-3 raises |
-| H2 interface-hud | the countdown: `EscapeCountdown`, `CountdownBegins`, `CountdownWaits`, `CountdownTicks`, `CountdownRunsOut`, `CountdownSlides`, `CountdownShown` | only the start, which B8 4c-4 raises (the played runs take it from the records) |
-| P1 run-progress | `BossesDefeated` (R-ceres-boss), `RoomStates` | the station's stage as State (Calm, Getaway, Escape, plus the shaft rotating) has no owner: today "held from the seed, but where Ridley's placing sets it" (open question 1) |
-| R1 world-doors | passages, the timer drawn through them | the way into the shaft (mode 7 set-up), refused today as a `DoorRule` |
-| R2 room loading | Ceres rooms' versions | placing steam (species refused today as other actors), the shaft's escape set-up (its door's PLM) |
-| W2 world-blocks | block reactions, scroll cells | the PLM that turns the shaft's door into solid blocks during the escape |
-| S2 samus-movement | knockback | pushed out of Ridley's way (3 frames, 1,262–1,264) |
-| S4, samus-appearance, H1 | the hit worth `d`, knockback, hurt colours | nothing new: the tail's hits at 897 and 993 and the puffs' at 0009 137 and 0010 66 |
-| G2 shared-random | `AdvanceRandom` | the steam's and the rumble's extra draws are the consumers' |
-| F4 | screens-flight (to Ceres), screens-arrival | the elevator's end and blackout, the explosion, the flight to Zebes |
-| P2 | — | the save at 13,313 (the spec is P2's first piece of Ceres) |
-| U1 | audio-transport | the requests of the stretch (getaway, music, explosions, silences), compared at frame cuts |
-| E1, E2, E4, T1 | the sprite and tile encoders; screens-flight's plane rule | the timer's sprite; the self-destruct text; the getaway's, the shaft's, the explosion's and the flight's planes; the stretch's lag (borrowed) |
-
-## 6. Proposed order of spec rounds
-
-Ordered as the player meets it (domains.md §4, "Ceres in the order it plays"), each by
-mechanism and verifiable on its own from its row's seed. Rounds on different domains run in
-parallel; the order says which lengthens the back-to-back run first.
-
-The quake's shakes and the countdown are on main; rooms 5 and 4 play whole from their seeds.
-
-| # | Round (domain, piece) | Movie frames | Depends on | Indexed cases and played runs it adds |
-| --- | --- | --- | --- | --- |
-| 1 | B8 part 5: steam | 12,463 on | C1 running and drawing; the shared hit (samus-health's hit worth 0, knockback, hurt colours, on main) | vectors; played: `chain-any-0009-DFD7` 0–168 |
-| 2 | B8 part 6: falling debris and dust (with C1's projectile runner) | 12,828 on | the projectile runner the pad uses | vectors; played: `chain-any-0010-DF8D` 0–111 |
-| 3 | B8 part 7: the shaft in the escape (rumble and explosions, rotation, the beacon in the escape, the elevator reached); with R1's way into the shaft and W2's door-to-blocks PLM as integrator wiring | 12,906–13,236 | 2 (dust clouds), E4 for the plane (compared as the matrix) | vectors; played: `chain-any-0010-DF8D` 112–278 and `chain-any-0011-DF45` 0–163 |
-| 4 | B8 4c-1a: his flight | 11,030 on | 4b | played: room 6 to 896 |
-| 5 | B8 4c-1b: the tail in flight | to 11,156 | 4; 4b, S4, hurt colours | played: room 6 to 993 |
-| 6 | B8 4c-2 and 4c-3: retreat, walls, getaway path; S2's push as a samus-movement amendment in parallel | 11,157–11,432 | 5; R3; E4 | played: room 6 to 1,269 |
-| 7 | B8 4c-4: the self-destruct sequence and the escape's start | 11,433–11,772 | 6; H2 for the countdown; U1 request | played: room 6 to 1,610 and on through the passage into 0007 |
-| 8 | F4: the station's end (elevator reached, blackout) and the save (P2) | 13,237–13,313 | 3 | played: 0011 164–240 |
-| 9 | F4 `screens-explosion`: Ceres goes boom | 13,314–14,076 | screens-flight's plane rule lifted to E4 | a seeded row at the scene's start (cut 241), as the flight to Ceres was |
-| 10 | F4 `screens-zebes`: the flight to Zebes | 14,077–15,196 | 9's lifted plane rule | a seeded row at cut 1,004 |
-
-## 7. Open questions for the root
-
-1. **Who owns the station's stage** (Calm, Getaway, Escape, and the shaft rotating)? It is
-   written by Ridley (getaway, escape start), the shaft's overlay (rotate) and cleared by the
-   explosion's set-up, and read by the doors, the haze's colour, the debris and the shaft.
-   Proposal: P1 carries it as progress State; B8 and F4 raise the events.
-2. **The countdown's start**: B8 4c-4 raises the countdown's start, H2's input event
-   (interface-hud §5.1).
-3. **The elevator's end (gs 20/21)**: B8 part 7 (the shaft decides she made it), or F4 (the
-   station's end, with the blackout and the save)? domains.md puts "the elevator's end" in F4.
-4. **The flight to Zebes and the explosion**: new models (`screens-explosion`,
-   `screens-zebes`) or later pieces of screens-flight? screens-flight's header says its plane
-   rule is to be lifted to E4 when the second scene needs it: that lift is a platform lane
-   before round 9.
-5. **Room 6 joins room 5**: the passage out (1,610–1,776) needs the stage `Escape` and the
-   countdown frozen in a passage, which world-doors already draws; nothing new beyond the self-destruct round.

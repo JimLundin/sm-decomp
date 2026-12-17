@@ -27,7 +27,7 @@ USAGE: Final = """usage: oracle relock plan NATIVE LADDERS
        oracle relock cut PLAN OUT LOGS [cut|realign|derive|check|all] [MOVIE-RUNG...]
        oracle relock ppu-recut OLD PLAN WORK [ROW...]
 
-The lsnes re-lock's seeds (docs/ORACLE.md section 5).
+The lsnes re-lock's seeds.
 
 plan: every seed the lock's rows start from that NATIVE/<capture>/NNNN.lss doesn't hold yet, one
 line a seed, from the room-seed tables, the scenario edit recipes and the ladders

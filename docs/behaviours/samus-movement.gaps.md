@@ -129,3 +129,18 @@ World-doors no longer reports it as a call (#1451), and this spec states no rule
 liquid is read on entering a room. No record has been read for whether her first frame of play
 derives it again. Owner: samus-movement. Settled by: a passage row into a room with liquid,
 compared at the step-clear frame and at her first frame of play.
+
+## Samus's aim after an isolated down press in a fall
+
+On `samus-ceres-push`, the polling cut at 904 newly presses Down. The following game
+frame ends in the downward-aimed falling pose at 905, which polls the release.
+With Down released, the original keeps that pose at 906. The movement chart chooses
+forward aim on the frame with no button held. The alternate played route first differs
+at 906 in `movement.pose`. Its second tail hit is compared from a separate observed
+origin at cut 926.
+
+## Content and comparison limits
+
+- **Samus's motion in the demos.** The clean movement end-of-animation handover follows its
+  play contract. The original demo handler can hand over regardless of a jump on the last
+  frame. Demo integration and movement outside the model's poses remain unsupported.

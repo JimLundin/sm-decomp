@@ -145,7 +145,7 @@ named boundary, failing explicitly if the owner or bytes are missing.
 | `chain-any-0011-DF45:239..241` | The preceding cut provides live progress, the current Ceres area and station, energy 24 of 99, and elapsed time 0:00:51.55. The escape changes destination to Zebes Flight while leaving Ceres/station 0 in the saved location. At 240 (`O`, movie sample 13,312) five payload bytes change and both old checks persist. At 241 (`R`) eight check bytes change. Five nonzero bytes in the Ceres working map do not enter the packed six-area map | Capture the escape state on the blackout handoff and carry the pending check over the interruption. Derive the payload from the live owners and compare the resulting full image. Building the payload from the staged save copy, or leaving the arrival image in place, cannot establish this witness |
 | `chain-any-0011-DF45:242..2123`, `any-zebes-arrival:0` | Every cartridge byte retains the escape output across the explosion and flight and at the start of landing setup. Live energy is 99 by the flight's handoff and the setup changes the live location to Crateria, station 18. Neither becomes the stored restart point | Carry the active slot and cartridge to the landing handoff. Compare the retained image independently of live location and live health. Room loading and the actual Landing Site save are the next milestone |
 
-Use [the replay transition](../cleanroom/PROCESS.md#replay-transition)
+Use [the replay transition](cleanroom/PROCESS.md#replay-transition)
 when adding these cases. The scoped save witness can seed an earlier snapshot
 and supply causal inputs for the other owners. Its comparison reads the
 independent output records. Integrated replay must use live [Health](samus-health.md),

@@ -375,7 +375,7 @@ power_on = false
 # "borrowed" for an input read from the records as the run plays, "seed-held" for a fact the
 # seed's state holds, "masked" for a field the frame comparison leaves out; `item` the Report's
 # text, exactly; `issues` its owning issues. A masked item may name `tags` instead, the Report's
-# domain tags (docs/architecture/domains.md §3), until an issue owns it (Jim, 2026-12-05, #1336);
+# domain tags, until an issue owns it (Jim, 2026-12-05, #1336);
 # a T1 item names #1049. The reviewed runs' test fails when a run admits an item listed nowhere
 # here, a test over the masked lists fails without the ROM, and the report shows the items under
 # their issues and tags.

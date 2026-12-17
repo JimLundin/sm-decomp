@@ -1,8 +1,8 @@
-# The crate plan's dependency rules (ARCHITECTURE §4.2, D1; crates/README.md), held by
+# The crate dependency rules, held by
 # `cargo deny check bans`, the `deny` suite of checks.toml.
 #
 # Each workspace crate is denied to every crate but its wrappers: the crates the table in
-# crates/README.md lets depend on it directly. A crate reached any other way, directly or
+# tools/ledgers/crate-dependencies.toml lets depend on it directly. A crate reached any other way, directly or
 # through another package, fails, so the engine (data, game, app) reaching verify, oracle or
 # tools, game reaching import, and a clean crate reaching anything but `types`, another clean
 # crate whose types it reads and, for its tests, `vector_file` all fail here. A new workspace crate takes its line in the same change
@@ -19,14 +19,14 @@ multiple-versions = "allow"
 deny = [
   { crate = "serde_json", wrappers = [], reason = "JSON is a tooling boundary, and the tooling is Python" },
   # The engine.
-  { crate = "data", wrappers = ["import", "game", "app", "oracle", "verify"], reason = "crates/README.md: only these crates depend on data" },
+  { crate = "data", wrappers = ["import", "game", "app", "oracle", "verify"], reason = "tools/ledgers/crate-dependencies.toml: only these crates depend on data" },
   { crate = "game", wrappers = ["app", "verify"], reason = "rule 2: nothing below app or verify depends on game" },
   # Only the importer knows the ROM's layout: game and data never reach it.
   { crate = "import", wrappers = ["verify"], reason = "rule 2: game, data and app do not depend on import" },
   # The record types are the oracle's and the verifier's (rule 3). No crate depends on oracle or
-  # verify (rule 1): crates/README.md's table holds their dependents, and it lists none.
+  # verify (rule 1): tools/ledgers/crate-dependencies.toml's table holds their dependents, and it lists none.
   { crate = "oracle_record", wrappers = ["oracle", "verify"], reason = "rule 3: the record types are the oracle's and the verifier's" },
-  { crate = "canonical", wrappers = ["data", "import", "game", "verify"], reason = "crates/README.md: the codec's users" },
+  { crate = "canonical", wrappers = ["data", "import", "game", "verify"], reason = "tools/ledgers/crate-dependencies.toml: the codec's users" },
   # The clean crates: each model's callers are listed below. A model depends on `types` and on
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.
   { crate = "types", wrappers = ["data", "game", "import", "verify", "player", "tilemap", "camera", "hud", "actors", "rooms", "projectiles", "effects", "scenes", "sound", "save_files", "render", "session", "collision"], reason = "MODEL §5: the clean room's shared types" },

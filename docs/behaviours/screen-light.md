@@ -48,7 +48,7 @@ value. A screen whose fades step on every frame holds no count; it runs the rule
 0 and leaves the count that comes back. Whether the fade is done is output only.
 
 The level, levels per step and fade count use the
-[shared checked ranges](../cleanroom/MECHANISMS.md#checked-ranges).
+[shared checked ranges](cleanroom/MECHANISMS.md#checked-ranges).
 
 ## The fade table
 

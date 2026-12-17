@@ -193,7 +193,7 @@ rule says what it shows, and no vector or record checks it.
 ### 1.5 The inputs' domain
 
 The spec defines the HUD on these inputs; outside them the original reads past its tables, and
-this spec chooses instead (stated simplifications, docs/LEGACY.md):
+this spec chooses instead (stated simplifications, docs/behaviours/interface-hud.gaps.md):
 
 - a count of missiles past 999, or of super missiles or power bombs past 99, shows its last
   three or two digits (`AmmoCounts`). No vanilla capacity comes near (230, 50 and 50).
@@ -655,7 +655,9 @@ order raised.
   a frame where the mini-map is turned on and her first form falls, the fall has the last word:
   the mini-map is off after it and doesn't update (C-mm-turned-on-and-fall). No vanilla room
   holds both (the one turn-on during play is Crocomire's fall, in another area), so this order
-  is the spec's choice (docs/LEGACY.md). Her cell is explored before the window reads the
+  is the spec's choice (docs/behaviours/interface-hud.gaps.md). Her cell is explored before the
+  window
+  reads the
   explored cells; the cell `DiagonalPicture` adds over hers is explored after, so it shows from
   the next frame; the blink comes last.
 - Where she is: her position after her moves (§1.3). On a frame whose aim step or pose change

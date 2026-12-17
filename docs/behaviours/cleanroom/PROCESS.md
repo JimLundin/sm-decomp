@@ -5,25 +5,25 @@ How one domain of the game goes from the original to a model on `main`. Each dom
 that the model matches the real game. This file is the single source of truth for the order of a
 round, who does each step, and who sees what. The rules it relies on live elsewhere, and are
 linked where they are used:
-- [MODEL §1 decision 43](../architecture/MODEL.md#1-the-goal-and-what-is-exact): the clean
+- [MODEL §1 decision 43](MODEL.md#1-the-goal-and-what-is-exact): the clean
   workspace, area crates, exchanges, mechanism-first specs and the per-round duplication rule;
-- [MODEL §5](../architecture/MODEL.md#5-how-the-work-is-planned): what a leak is, and the spec
+- [MODEL §5](MODEL.md#5-how-the-work-is-planned): what a leak is, and the spec
   template;
 - [DESIGN](DESIGN.md): the coding standards;
 - [MECHANISMS](MECHANISMS.md): the mechanisms the models share, which every spec states its rows
   of and every implementer builds with;
-- [MODEL §4](../architecture/MODEL.md#4-gates-and-lints): the gates and
+- [MODEL §4](MODEL.md#4-gates-and-lints): the gates and
   lints the clean crates are held to.
 
 ## Repair lanes
 
 A change to the clean crates that keeps every behaviour needs no round
-([MODEL §1 decision 42](../architecture/MODEL.md#1-the-goal-and-what-is-exact)). It runs as a
+([MODEL §1 decision 42](MODEL.md#1-the-goal-and-what-is-exact)). It runs as a
 **repair lane**: one type for a concept two crates each define, a domain's State moved out of
 `types`, two copies of a mechanism made one, modules or crates merged, a decision moved from game
 into the clean crate that owns it. A change that needs a new spec entry, a changed vector or a
 new rule is a round. A repair lane is an engineer lane under the
-[lane](../../.agents/skills/lane/SKILL.md) skill, and it:
+[lane](../../../.agents/skills/lane/SKILL.md) skill, and it:
 
 - reads every clean crate, the specs and the vectors, and never the bank logs, the decode notes
   or verify's addresses;
@@ -44,7 +44,7 @@ and the question goes to Jim with the entry, the vector and both values.
 ## Replay transition
 
 
-[MODEL §1 decisions 32 and 33](../architecture/MODEL.md#1-the-goal-and-what-is-exact) are the
+[MODEL §1 decisions 32 and 33](MODEL.md#1-the-goal-and-what-is-exact) are the
 source of truth for indexed production replay and removal policy. Add or retire cases in
 the replay index and update the reviewed baseline in the same change. Git history keeps the
 former comparisons and the review records any loss of coverage.
@@ -77,14 +77,14 @@ the root briefs the rest.
 
 | Role | Does | Skill |
 | --- | --- | --- |
-| root | runs the rounds outside groups: briefs them and the coordinators, keeps one writer per area crate, launches the confined sessions, checks their branches, lands every change, reports to Jim | [root](../../.agents/skills/root/SKILL.md) |
-| coordinator | runs one group's rounds as a stack: briefs and rules inside the group, stages its stack for the root to land | [coordinator](../../.agents/skills/coordinator/SKILL.md) |
-| observer | reads the original; writes the mechanism spec before a domain's first spec, then the domain's spec naming the receiving crate's type for each exchange, the vectors, the decode notes and the reference model; answers gaps | [observer](../../.agents/skills/observer/SKILL.md) |
-| adversary | gates a spec before a round, on its leaks, its exchanges, its mechanism and its names, and a round before it lands | [adversary](../../.agents/skills/adversary/SKILL.md) |
-| implementer | builds the domain from the specs alone in its area crate, extending neighbouring clean crates where the rule is a row of theirs, in a worktree whose settings deny it everything outside its column | [implementer](../../.agents/skills/implementer/SKILL.md) |
-| blind reviewer | reads the round's whole diff cold, the neighbours' edits included, confined, and reviews it as code | [blind-reviewer](../../.agents/skills/blind-reviewer/SKILL.md) |
-| integrator | wires the model into the engine with wiring only, so game gains no decision; wires its indexed replay witnesses; deletes the old code | [integrator](../../.agents/skills/integrator/SKILL.md) |
-| engineer | changes tools, CI or docs outside a round, runs [repair lanes](#repair-lanes), maintains the implementer's development environment, or reviews an assigned architecture question | [engineering task routes](../../AGENTS.md#start-by-task) |
+| root | runs the rounds outside groups: briefs them and the coordinators, keeps one writer per area crate, launches the confined sessions, checks their branches, lands every change, reports to Jim | [root](../../../.agents/skills/root/SKILL.md) |
+| coordinator | runs one group's rounds as a stack: briefs and rules inside the group, stages its stack for the root to land | [coordinator](../../../.agents/skills/coordinator/SKILL.md) |
+| observer | reads the original; writes the mechanism spec before a domain's first spec, then the domain's spec naming the receiving crate's type for each exchange, the vectors, the decode notes and the reference model; answers gaps | [observer](../../../.agents/skills/observer/SKILL.md) |
+| adversary | gates a spec before a round, on its leaks, its exchanges, its mechanism and its names, and a round before it lands | [adversary](../../../.agents/skills/adversary/SKILL.md) |
+| implementer | builds the domain from the specs alone in its area crate, extending neighbouring clean crates where the rule is a row of theirs, in a worktree whose settings deny it everything outside its column | [implementer](../../../.agents/skills/implementer/SKILL.md) |
+| blind reviewer | reads the round's whole diff cold, the neighbours' edits included, confined, and reviews it as code | [blind-reviewer](../../../.agents/skills/blind-reviewer/SKILL.md) |
+| integrator | wires the model into the engine with wiring only, so game gains no decision; wires its indexed replay witnesses; deletes the old code | [integrator](../../../.agents/skills/integrator/SKILL.md) |
+| engineer | changes tools, CI or docs outside a round, runs [repair lanes](#repair-lanes), maintains the implementer's development environment, or reviews an assigned architecture question | [engineering task routes](../../../AGENTS.md#start-by-task) |
 
 **Groups** (Jim, 2026-11-29). A Feature's rounds that share files or depend on each other form
 a group, and so do the rounds that write one area crate. Rounds in different groups touch
@@ -101,7 +101,7 @@ group and records its rulings in the group's section of the coordination log; th
 barrier, launches the confined sessions, lands every stack, and rules across groups.
 
 Every role except the confined two (implementer, blind reviewer) also follows the
-[lane](../../.agents/skills/lane/SKILL.md) skill for its worktree, commits, proof and report.
+[lane](../../../.agents/skills/lane/SKILL.md) skill for its worktree, commits, proof and report.
 
 The implementer can't configure its own environment, so the engineer maintains it. That
 includes making logic-free, mechanical edits to clean crates: manifests, lint configuration,
@@ -132,7 +132,7 @@ findings from review.
 
 ### The deny list
 
-[confined.toml](../../tools/cleanroom/confined.toml) lists the paths each confined role may not
+[confined.toml](../../../tools/cleanroom/confined.toml) lists the paths each confined role may not
 read. The implementer reads the clean crates, `vector_file`, the vector files, the behaviour specs
 without their decode, gaps, survey and source files, DESIGN, MECHANISMS and its own skill. The
 blind reviewer reads the same crates and vector files and its own skill, and no spec or design
@@ -232,7 +232,7 @@ Each step names its owner, what it waits for, and its done-condition.
    44), and checks its design fit,
    the mechanism its quantities and schedules are rows of. That is a landed mechanism of
    [MECHANISMS](MECHANISMS.md), a mechanism spec or a planned one of
-   [engine](../architecture/engine.md). A spec with its own stage machine, fade, list
+   [shared mechanisms](MECHANISMS.md). A spec with its own stage machine, fade, list
    interpreter, slot store, cue or bounded wait uses the shared mechanism or cites an approved
    design issue, and a spec that describes a second sequence for something a mechanism spec
    covers gets REWORK. It also checks each exchange the header names is the receiving crate's
@@ -267,14 +267,16 @@ Each step names its owner, what it waits for, and its done-condition.
    - `git diff --name-only BASE..lane/<domain>-rN` names only manifests and Rust files under
      `src/` and `tests/` of existing clean crates, and each commit ends with `Role: implementer`;
    - `cleanroom check` passes: the code rules of [MODEL
-     §4](../architecture/MODEL.md#4-gates-and-lints) on every clean crate;
+     §4](MODEL.md#4-gates-and-lints) on every clean crate;
    - `cleanroom scan` finds nothing new in the files the branch changed;
    - `cargo clippy --all-targets -- -D warnings` passes on every clean crate.
 
    The root reviews the mirror markers at the start of function bodies under
-   [K10](../architecture/PRINCIPLES.md#coding-principles) and updates the specs' source references
+   [design rules](DESIGN.md) and updates the specs' source references
    from the implementer's report. A new dependency between clean crates gets its `deny.toml` rows,
-   `Cargo.lock` and its row in [crates](../../crates/README.md) in the root's commit after the
+   `Cargo.lock` and its row in
+   [the dependency ledger](../../../tools/ledgers/crate-dependencies.toml) in the root's commit
+   after the
    implementer's. When the spec has Parameter entries and the domain has no rule owners file in
    `tools/cleanroom/adjusted_rule_owners/`, the root commits one, with an owner for each rule.
    A finding goes back to the implementer as a follow-up session in the same worktree: the
@@ -304,7 +306,7 @@ Each step names its owner, what it waits for, and its done-condition.
      decision; it adds no `match` that converts one clean type into another, which no check counts
      yet and the round gate reads for;
    - the narrow checks pass at the head the integrator hands to the gate
-     ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): the relevant part or checks,
+     ([lane](../../../.agents/skills/lane/SKILL.md#prove-it)): the relevant part or checks,
      the affected crates' tests and replay cases, prereview, the required witnesses whose code
      reads a changed item, and the played runs or faults only when the change touches them.
      Landing verifies the full proof (step 11);
@@ -330,16 +332,17 @@ Each step names its owner, what it waits for, and its done-condition.
        step for a game concept or a rule, and gives a finding for one that mirrors a machine
        resource or a routine's steps (decision 44). It reads the model for
        duplication, near-duplicate types and code larger than an explicit form needs, and for a
-       shape the [engine's shared mechanisms](../architecture/engine.md) hold. The integration
+       shape the [shared mechanisms](MECHANISMS.md) hold. The integration
        part reports `crates/game`'s net change and names each piece of wiring that a shared type
        or a model output would remove. The gate reports the round's net engine change from
        `uv run --locked --project tools volume origin/main` against the brief's estimate of what
        the round deletes. Code crammed to save lines is a readability finding.
     5. Duplication is measured on the round's whole diff against its base, and the round may
        not raise it (decision 43). The gate runs the Rust duplication check
-       (`uv run --locked --project tools ci-steps duplication origin/main`,
-       as [BUILDING](../BUILDING.md) shows), which must report no new clone; the `mechanisms`
-       suite, whose domain modules of `types` only shrink; the `copies` suite, which refuses a
+       (`uv run --locked --project tools ci-steps duplication origin/main`), which must report no
+       new clone;
+       the `mechanisms` suite, whose domain modules of `types` only shrink; the `copies` suite,
+       which refuses a
        block game copies from `verify` or `import`; and `uv run --locked --project tools
        game-boundary origin/main`, whose decisions only shrink. It reads the diff
        for what no check counts yet: two types with equal fields, a public name defined twice in
@@ -359,15 +362,16 @@ Each step names its owner, what it waits for, and its done-condition.
        head over.
 11. **Land** (root): the spec, the implementer's commits and the integration of the round together,
     each as its own commits. On the round's branch the root moves a plan domain's `status` in
-    [`docs/architecture/domains.toml`](../architecture/domains.toml) when its work starts or ends.
+    [`docs/architecture/domains.toml`](../../architecture/domains.toml) when its work starts or
+    ends.
     The integration carries `movie-progress.toml` for any run it moved. The root reviews those
     figures in the dashboard (`codebase-report`). The round then lands like any other branch
-    ([landing](../../.agents/skills/root/SKILL.md#landing)), handed over as it is unless
+    ([landing](../../../.agents/skills/root/SKILL.md#landing)), handed over as it is unless
     `git merge-tree` finds a conflict with origin/main. The landing's runners on the combined tree
     are the round's one full proof (decision 39): every unit and suite, the complete reviewed
     baseline with its exact expected Unsupported boundaries and the played runs among its required
     witnesses, and the full fault run. A landing that fails sends the failing change back
-    ([root](../../.agents/skills/root/SKILL.md#landing)). The landing body gives the round's line
+    ([root](../../../.agents/skills/root/SKILL.md#landing)). The landing body gives the round's line
     change for the model, game's wiring and the tests apart, and a line `Milestone: N` naming the
     milestone the round lands in. Report line changes for context (MODEL §1 decision 38).
     The Rust runner's duplication unit flags new Rust clones against origin/main.
@@ -405,12 +409,9 @@ lands. Each item lands with independent review, like other work.
 HEAD` is clean is handed over as it is: the landing picks it onto `main` and runs the full
 proof there. A lane rebases only to resolve a conflict. So before a lane
 starts, its brief lists the files it will change, and lanes running at once
-change disjoint files. A file that most work passes through belongs to one lane at a time:
-`tools/mutants.toml` and STATUS. Other lanes don't edit them; they hand their entries (a planted
-fault, a STATUS paragraph) to the root, who adds them when the lane lands. Put findings specific
-to the [title, file select and options](../replay-findings/title-file-select-and-options.md)
-or the [flight to Ceres](../replay-findings/flight-to-ceres.md) on the corresponding page as
-part of the owner's lane.
+change disjoint files. Give shared files such as `tools/mutants.toml` one writer. The root collects
+other lanes'
+entries at landing. Record scope in each replay case and review its baseline with the index.
 
 Each owner's part of the played loop belongs to the lane that integrates that owner. The
 loop's files take a few lines from each owner's lane: its State field, its faults and its call,
@@ -463,7 +464,7 @@ Each work issue contains:
 - **Outcome and scope:** the concrete change, its current boundary and what remains outside it.
 - **Owner and stage:** the responsible role, the active branch or PR when one exists, and the
   next action. At transfer the root updates these fields from the repository
-  [handoff](../../.agents/skills/handoff/SKILL.md).
+  [handoff](../../../.agents/skills/handoff/SKILL.md).
 - **Dependencies:** the specific input or decision each blocker must supply. A missing contract
   becomes a blocking issue before the lane broadens its scope.
 - **Done when:** observable acceptance conditions and the required checks. State the expected
@@ -517,7 +518,8 @@ whole engine, not one feature, in four areas:
 
 - **the clean domains:** the specs and the clean crates, for shapes two domains each write;
 - **game:** the production entries, the scenes, the frame loop and the encoders;
-- **the asset pipeline:** `data` and `import`, against [assets](../architecture/assets.md);
+- **the asset pipeline:** `data` and `import`, against
+  [asset types](../../../crates/data/src/assets);
 - **the core:** `canonical`, the state and `app`.
 
 **When.** At each milestone boundary, when a rung or the headline milestone is reached (MODEL §1
@@ -526,17 +528,17 @@ one runs before the first Zebes round.
 
 **How.** The root pins one revision and gives each area its own fresh reviewer, under
 [Who sees what](#who-sees-what). Each reviewer uses the home's `deepen` skill and the
-project's [architecture review](../../.agents/skills/architecture-review/SKILL.md), and writes
+project's [architecture review](../../../.agents/skills/architecture-review/SKILL.md), and writes
 the area's review to `$TEMP/collab/reviews/design-review-<area>.md`: the area as it is, the
 target, findings ranked by the lines they save, and a proposed issue for each with its outcome
-and its proof. Each reviewer reads [engine](../architecture/engine.md) first, so a
+and its proof. Each reviewer reads [shared mechanisms](MECHANISMS.md) first, so a
 finding names the mechanism it extends or proposes a new one. Done when each area has its review.
 
 **Its findings become issues.** The root files them under one umbrella Feature issue, as #1170
 is for the first run, each a sub-issue with its blocked-by links.
 - A finding that needs a design gets a proposal with its types and data model in code. Jim
   approves the proposal before any round builds it. The change that records his approval adds
-  the mechanism to [engine](../architecture/engine.md) as planned.
+  the proposed mechanism on its design issue until its module lands.
 - A small finding, one lane's work with no design decision, such as dead code, a rename or one
   conversion, goes to the [standing backlog lane](#what-can-run-at-once).
 
@@ -550,17 +552,6 @@ shared with it. The root compares the two reports on the feature issue: where th
 either pass added, and how the source or trial resolves a disagreement. Each material finding
 gets a disposition, an owner and a check that tells the options apart. When both passes keep the
 existing design, the root records why and closes the review.
-
-**The first run** (2026-11-29 and 2026-11-30) had four reviews, with #1170 as their umbrella:
-1. The three spec design reviews of 2026-11-29 read the clean specs: actors and the world,
-   the screens, and Samus and shared state. They filed #1171 to #1183 and widened #1138 and
-   #1155.
-2. The core review, design-review-core.md, filed #1192 to #1196.
-3. The asset pipeline review, design-review-assets.md, filed #1197 to #1203.
-4. The game review, design-review-game.md, waits on Jim's decision; it overlaps #1193.
-
-Jim approved the proposals of the first three on 2026-11-30, and
-[engine](../architecture/engine.md) lists their mechanisms.
 
 ## Sessions
 
@@ -578,7 +569,7 @@ three parts:
    is killed when its case reports any difference or data failure or the replay crashes, and
    fails the check only when its case still passes. Its manifest entry names the case, never the
    cut or field where it is caught, so a fault that moves to another cut needs no change
-   ([STATUS](../STATUS.md#the-models-gain-over-the-null-model)).
+   ([replay index](../../../scenarios/replay/index.toml)).
 2. **Implementation.** Rounds and lanes run the plan, under the loop below.
 3. **Review.** New scope stops in the last part of the session. The root completes the work already
    in flight under the rule below and writes the session's review on the plan's issue: what landed,

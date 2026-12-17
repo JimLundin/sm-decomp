@@ -208,9 +208,11 @@ replacing the runner and drawing later, on four conditions:
    state's routine (`$82:894F`, Inputs), and in the cached escape frames nothing else steps it
    before the doors run. Before free-running the escape the integrator checks that the engine
    steps it there, and that no enemy earlier in slot order steps it in a room with doors.
-4. **Touch and shots go in LEGACY when the door is wired.** The old runner treats them as
+4. **Touch and shots go in the domain gap notes when the door is wired.** The old runner treats
+   them as
    `open` (`$A0:9758`); the ordinary power shot in M0 row 3 is consumed at frame160; the missing production contact
-   callback must be supplied by [enemy-interactions](enemy-interactions.decode.md), and the difference is listed in `docs/LEGACY.md` in the wiring commit.
+   callback must be supplied by [enemy-interactions](enemy-interactions.decode.md), and the
+   difference is listed in `docs/behaviours/enemy-interactions.gaps.md` in the wiring commit.
 
 The remaining edge is the figure → sprite mapping, which goes in the bridge or AF3.
 
@@ -2061,7 +2063,7 @@ The part-way cuts inside the passage's contents work (`chain-any-0010-DF8D` 222,
 cleared and 10 to 12 left, then the rest at 223; `chain-any-0005-E06B` 183, Ridley in slot 0
 alone, his own placing not yet run: `0FA8` 0, properties `0F86` 2800, until 184's `$A35B`,
 3C00) hold no vector since the spec gives the leaving and the placing whole (decision 44;
-LEGACY's "a passage's room whole on one frame").
+the room loader's gap notes on the passage).
 
 The vectors' positions and her places are invented; phases, waits, random numbers, stages and
 turn counts are the record's.

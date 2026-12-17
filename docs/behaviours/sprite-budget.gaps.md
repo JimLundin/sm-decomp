@@ -27,7 +27,7 @@ caller's typed fault:
 
 - `PastTheReach`: the model refuses a lone sprite or a wrapping picture at the reach.
 - `Unencodable(StrayWrite)`: a wrapping picture's first piece lands Beyond with its X ninth bit
-  or size bit set (the root's ruling; [LEGACY](../LEGACY.md)).
+  or size bit set (see [content and comparison limits](#content-and-comparison-limits)).
 - `LeftoverPastTheEnd`: a producer's leftover X write (`write_clipped_puff_x`, the wall-jump
   dust) once the table is full, where the original's lands in the size settings. The write stays
   with its producer (samus-appearance), which finds the slot by asking the model where a lone
@@ -74,3 +74,15 @@ run game's encoder for the record and for the model alike.
 
 The escape's timer is drawn `Wrapping` for now, where this domain's sources list it among
 `Capped`'s callers. interface-hud's round (#1010) names its placing.
+
+## Content and comparison limits
+
+- **A picture that starts on a full sprite table.** When a wrapping picture's first piece lands
+  past the table's end (`PastTheEndLandsBeyond`) with its X ninth bit or size bit set, the
+  original's writer reads its high-table index from past its bit tables and writes elsewhere in
+  memory. The encoder refuses that draw whole, as `Unencodable::StrayWrite`, a typed
+  Unsupported. With both bits clear the piece lands in the size settings as the original's does.
+  A draw past the table's reach (`PastTheReachRefused`, where the original writes over the
+  table's own count) and a producer's leftover X write once the table is full are refused the
+  same way. No cached row fills the table before such a draw. See the
+  [sprite budget's gaps](sprite-budget.gaps.md).
