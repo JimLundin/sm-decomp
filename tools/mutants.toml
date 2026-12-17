@@ -5,7 +5,6 @@
 [runtime_callers]
 "crates/game/src/production/played/health.rs" = ["health_frame", "energy_the_hit_leaves"]
 "crates/game/src/production/played/frame.rs" = ["after"]
-"crates/game/src/production/played.rs" = ["finish_room_frame"]
 
 [[fault]]
 name = "movement-double-update"
