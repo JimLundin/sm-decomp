@@ -146,7 +146,10 @@ still has the outgoing layer
 configuration. The record checks display shadows. The direct register write paths for
 the two setup cuts come from the source and the current adapter. The 52 sampled
 cuts check 364 fields. The reference holds 364 of 364. Carrying each prior
-cut's fields forward holds 354 of 364.
+cut's fields forward holds 354 of 364. Comparing the carried palette and sprite
+picture with every unfinished running cut from 306 through 332 holds 27 of 27.
+Both are checked together, against the publication at 305. The completed cut
+at 333 changes the combined picture.
 
 Keep the station and flight display encoders. The scheduling output names the opening
 view; the encoder owns register, background and sprite encoding. A lowered sprite

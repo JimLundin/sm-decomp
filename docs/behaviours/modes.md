@@ -21,7 +21,7 @@ and time. The platform supplies work opportunities and publishes what the owners
 
 `flow::modes::ModeEnd` (moved) is the end report the scheduler receives.
 `flow::modes::HandOn` (add) carries the selected incoming owner and when it can take work.
-The routing result carries its existing entry value unchanged. It uses the same
+The routing result carries its supplied entry value unchanged. It uses the same
 carrier for any receiver, leaving the choice of concrete entry type to that receiver.
 A flow-only fixture can select a mode using an invented entry value. Owners below
 flow report exits and receive entry through their own types. Use the named owner's report
@@ -44,24 +44,29 @@ The mode selection table keeps no additional state. The departure rules own thei
 cut readiness and kept entry values. Scene names and report names in the following table
 are distinct typed values. A report is available once, at the producer's hand-on point.
 
-| Scene | End report | Incoming owner and entry payload | First work |
-| --- | --- | --- | --- |
-| PowerOn | BootSettled | Title receives boot's final `render::light::ScreenLight`, the existing input to `scenes::title::TitleState::begun`. Time and random remain with their owners. | Same cut, 271 |
-| Title | FileSelectReady | FileSelect receives the outgoing `render::light::ScreenLight`, the existing input to `scenes::file_select::FileSelectState::begin`. | Next cut, 393 |
-| FileSelect | OptionsReady | Options receives the selected file's settings through `scenes::options::FileStart`; the chosen file stays available. | Next cut, 465 |
-| Options | NewFileReady | Intro receives `scenes::intro::HandOn` (add), specified below. | Admission at the exit cut, 568; the intro owns its first frame policy. |
-| Intro | IntroFinished | FlightToCeres receives the carried finished-frame count and settled random sequence. Flight takes them through its entry, planned as `scenes::flight::HandOn` (add). | Admission at 7512; the outgoing intro supplies the report cut. |
-| FlightToCeres | CeresFlightFinished | Arrival receives flight's final `render::light::ScreenLight` as its entry light. | Following opportunity, 8315 |
-| Arrival | ArrivalFinished | Rooms receives the completed room entry and live player/run state; the entry and installation belong to #1352 and the room loader. | After the final fade cut, 8537 |
-| Rooms | ElevatorLocked | Blackout receives the elevator observation and surrounding room/run facts in `scenes::blackout::Surroundings`. | The elevator reach cut at 13236 belongs to Rooms. The next eligible room work is Blackout's. |
-| Blackout | StationDispatched | Station receives the blackout's departure route and carried run. The [departure rows](screens-departure.md) describe the receiving hand-on. | Same cut, 13314 |
-| Station | ZebesFlightReady | FlightToZebes receives the station's inherited run and destination. | The next cut, shaft 1005 |
-| FlightToZebes | LandingLoadReady | LandingLoad receives the kept `rooms::NamedStart` and entry door. | The next new-work cut, 15196 |
-| LandingLoad | none in this round | Further room entry is owned by the loader. | [Departure loader rows](screens-departure.md#scenetakesthecut) |
+Report means the producer's observable end. Admission selects and carries an incoming
+owner. First work is when that owner can step. The hand-on has one of three work
+opportunities: this cut, the following cut, or the next cut that begins new work.
+Admission may prepare an entry on the report cut without stepping the incoming owner.
 
-The report producers and observation coordinates are documented in the existing entry
-rules and their recorded vectors. A report may arrive while its outgoing
-owner's last picture is still the one published on the cut.
+| Scene | End report and authority | Receiving entry data | Admission and first work |
+| --- | --- | --- | --- |
+| PowerOn | BootSettled ([Settling](screens-boot.md#settling)) | Title takes the final `render::light::ScreenLight` through `scenes::title::TitleState::begun`. | 271, same cut [C-hand-on-title]. |
+| Title | FileSelectReady ([Leaving the title](screens-title.md)) | FileSelect takes `render::light::ScreenLight` through `scenes::file_select::FileSelectState::begin`. | Admit 392; first work 393 [C-hand-on-file-select]. |
+| FileSelect | OptionsReady ([OptionsBegins](screens-options.md#optionsbegins)) | `scenes::options::HandOn` (add) receives the existing `scenes::options::FileStart` plus the retained chosen `save_files::RunSnapshot`. | Admit 464; first work 465 [C-hand-on-options]. |
+| Options | NewFileReady ([OptionsLeave](screens-options.md#optionsleave)) | Intro takes `scenes::intro::HandOn` (add), below. | Admit 568; first scene work 569 in the witnessed run [C-hand-on-intro]. |
+| Intro | IntroFinished ([IntroEnds](screens-intro.md#introends)) | `scenes::flight::HandOn` (add) receives the carried finished-frame count and `shared_random::RandomSequence`. | Admit 7512; first work 7513 [C-hand-on-ceres-flight]. |
+| FlightToCeres | CeresFlightFinished ([FlightEnds](screens-flight.md#flightends)) | `scenes::arrival::HandOn` (add) receives the final `render::light::ScreenLight`. | End 8314; admit and first work on 8315 [C-hand-on-arrival]. |
+| Arrival | ArrivalFinished ([PlayBegins](screens-arrival.md#playbegins)) | `play::RoomEntry` (add) receives the loaded `rooms::State`. The world carries player and run state beside it. Arrival publishes its final light through render. | Admit 8537 after the last fade; first work 8538 [C-hand-on-rooms]. |
+| Rooms | ElevatorLocked ([ElevatorStopsSamus](screens-blackout.md#elevatorstopssamus)) | `scenes::blackout::Surroundings` receives the elevator observation and carried room facts. | Admit on the reach at 13236; first locked room work 13237 [C-hand-on-blackout]. |
+| Blackout | StationDispatched ([DepartureHandoff](screens-blackout.md#departurehandoff)) | `scenes::explosion::HandOn` (add) receives the blackout report and carried run, as in the [departure rows](screens-departure.md). | 13314, same cut [C-hand-on-station]. |
+| Station | ZebesFlightReady ([SceneBlacksOut](screens-explosion.md#sceneblacksout)) | `scenes::zebes::HandOn` (add) receives the inherited run and Landing Site destination. | End 14076; admit and first work on 14077 [C-hand-on-zebes-flight]. |
+| FlightToZebes | LandingLoadReady ([LandingSiteLoadBegins](screens-zebes.md#landingsiteloadbegins)) | `rooms::LandingLoadEntry` (add) receives `rooms::NamedStart` and `Option<types::DoorwayId>`. | Admit 15195; first new work on 15196 [C-hand-on-load]. |
+| LandingLoad | none in this round | The loader owns any further room entry. | [Departure loader rows](screens-departure.md#scenetakesthecut). |
+
+The arrival-to-play entry carries an already loaded room.
+[#1352](https://github.com/JimLundin/sm-decomp/issues/1352) owns entry installation.
+The room frame starts on the opportunity the table gives it, using #1025's order.
 
 The Options-to-Intro entry is `scenes::intro::HandOn` (add in `scenes::intro`).
 It carries the selected `types::options::Settings` (language, weapon reset, moonwalk)
@@ -120,31 +125,43 @@ permissions and consumer implementation to their owning domains.
 - kind: mechanic and timing
 - summary: the new-file choice hands on to the intro as the options screen goes dark.
 - switch: none
-- `Options` with `NewFileReady` → `Intro` [R-intro].
-- checked: oracle (R-intro).
+- `Options` with `NewFileReady` → admit Intro on the join after the leave fade,
+  with the selected settings and chosen profile [R-intro, C-file-intro, C-hand-on-intro].
+- The receiving intro uses the selected settings. The settings still present in the file
+  belong to the unchanged file data. Bindings and directions stay as the file supplied them
+  [C-file-intro].
+- checked: oracle (R-intro); constructed (C-file-intro, C-hand-on-intro).
 
 ### FileStartRoutes
 
 - kind: mechanic and timing
-- summary: the chosen file's restart point selects which owner receives the file and settings.
+- summary: the chosen file's restart point selects who receives the file and settings.
 - switch: Fixed
-- `FileBegins::Intro`, on the start hand-on after the leave fade → Intro with the
-  chosen file and selected settings [R-intro, C-file-intro].
-- `FileBegins::Escape`, on the start hand-on after the leave fade → the saved station explosion,
-  with the same file and settings [C-file-escape].
-- `FileBegins::CeresArrival`, on the start hand-on after the leave fade → the saved Ceres arrival,
-  with the same file and settings [C-file-ceres].
-- `FileBegins::InPlay` when start game is chosen → the saved room entry without a leave fade,
-  with the same file and settings [C-file-in-play]. The menu owns the report timing
-  [OptionsChoice](screens-options.md#optionschoice).
-- An unrecognized destination → save memory offers no start route, so the options menu
-  cannot start and the opportunity is refused [C-file-unknown].
-- The current power-on replay supports the Intro entry. The other three recognized
-  routes select their destination but integration reports Unsupported until the receiver
-  owns saved entry. Back to file select and controller settings are menu exits outside
-  this round [OptionsLeave](screens-options.md#optionsleave).
-- checked: oracle (R-intro); constructed (C-file-intro, C-file-escape, C-file-ceres,
-  C-file-in-play, C-file-unknown).
+- At file select's options opening opportunity, no recognized `FileBegins` from save memory
+  → options admission is Unsupported. There is no menu exit report, the file select state
+  is carried and no menu work runs [C-file-unknown].
+- The menu owns when its `scenes::options::WayOut` is offered, including the fade for Intro,
+  Escape and CeresArrival, and the immediate start path without a fade for InPlay. The
+  receiving flow bridge takes the existing `types::options::FileBegins`, interpreted once
+  from the four start-game menu exits. IntroBegins offers Intro; EscapeBegins offers Escape;
+  CeresBegins offers CeresArrival; PlayContinues offers InPlay. The bridge produces a
+  `flow::modes::ModeEnd` as follows [OptionsLeave](screens-options.md#optionsleave).
+- Intro → `NewFileReady`, using `IntroAfterOptions` [R-intro, C-file-intro].
+- Escape → `SavedEscapeReady`, selecting Station with `scenes::explosion::SavedStart`
+  (add) [C-file-escape].
+- CeresArrival → `SavedArrivalReady`, selecting Arrival with `scenes::arrival::SavedStart`
+  (add) [C-file-ceres].
+- InPlay → `SavedRoomReady`, selecting Rooms with `play::SavedStart` (add)
+  [C-file-in-play]. The start choice skips the fade; the start path offers the
+  hand-on at its dispatch opportunity.
+- The three saved entries carry `save_files::RunSnapshot` and selected
+  `types::options::Settings`. The snapshot keeps the restart location, profile,
+  progress, maps and retained data. The selected settings can differ from those
+  in the profile. Admission to these entries reports Unsupported until #1352
+  owns saved entry. Flow still selects the target and passes the payload unchanged.
+- Back to file select and controller settings remain menu exits outside this round
+  [OptionsLeave](screens-options.md#optionsleave).
+- checked: constructed (C-file-escape, C-file-ceres, C-file-in-play, C-file-unknown).
 
 ### FlightAfterIntro
 
@@ -235,9 +252,10 @@ A scene's report changes the active owner before the next work that belongs to t
 The report cut can still contain the outgoing owner's work. The boot's settling cut admits
 the title's initial state, and the title plays its first finished frame on that same cut. The
 title and file select finish their exit cuts before the next menu plays a frame.
-Options and the intro admit their successors at the exit cut, before
-either successor's next frame. Ceres arrival starts on the opportunity after the flight's
-last cut. The arrival fade's last step and the elevator's reach are work of their outgoing
+Options and the intro admit their successors at the exit cut. Their next scene
+work begins on the following opportunity in the witnessed run. Ceres arrival starts
+on the opportunity after the flight's last cut. The arrival fade's last step and the
+elevator's reach are work of their outgoing
 owners. The blackout dispatches at the start of new work after publishing the last room
 picture, and the station takes that same cut. Station and Zebes flight publish their final
 cuts before the next owner takes its first work.
