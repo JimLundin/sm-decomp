@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::exact::checkpoint::StoredSubtitles;
 use crate::intent::SpriteDraw;
 pub use crate::production::systems::zebes::Cut;
-use crate::state::video::{Colour, NmiBatch, Oam};
+use crate::state::video::{CgramWord, NmiBatch, Oam};
 use render::budget::Placing;
 use types::Pair;
 
@@ -51,8 +51,8 @@ pub struct Colours {
 
 impl Colours {
     #[must_use]
-    pub fn cgram(&self) -> [Colour; render::PALETTE_SLOTS] {
-        self.palette.0.map(|colour| Colour(colour.bits()))
+    pub fn cgram(&self) -> [CgramWord; render::PALETTE_SLOTS] {
+        self.palette.0.map(|colour| CgramWord(colour.bits()))
     }
 }
 

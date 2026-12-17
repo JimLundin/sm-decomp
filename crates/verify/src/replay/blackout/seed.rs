@@ -3,7 +3,7 @@ use crate::replay::{health_tail, hud, save_files::Capture};
 use ::save_files::{BatteryImage, PendingAction, Stored};
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
-use game::state::video::{Colour, Oam, OamEntry, Video, VramWord};
+use game::state::video::{CgramWord, Oam, OamEntry, Video, VramWord};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use render::light::{Level, ScreenLight};
@@ -249,7 +249,7 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
         .cgram
         .iter()
         .copied()
-        .map(Colour)
+        .map(CgramWord)
         .collect::<Vec<_>>()
         .try_into()
         .map_err(|_| bad())?;
@@ -264,7 +264,7 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
             .as_chunks::<2>()
             .0,
     ) {
-        *colour = Colour(u16::from_le_bytes(*bytes));
+        *colour = CgramWord(u16::from_le_bytes(*bytes));
     }
 
     Ok(video)
