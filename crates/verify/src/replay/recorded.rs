@@ -11,7 +11,7 @@ use crate::cache::Cache;
 use game::production::escape_departure::State as Escape;
 use game::production::{
     AdvanceInput, Borrowed, Content as WorldContent, FrameInput, OwnedState, Production,
-    ProductionContent, ProductionOutputs, ProductionRules, Selection, System,
+    ProductionContent, ProductionOutputs, ProductionRules, ProjectileOutputs, Selection, System,
 };
 
 use serde::{Deserialize, Serialize};
@@ -176,8 +176,17 @@ fn weapons_recipe(
     cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
     let content = Arc::new(weapons::Content::load(&sources.rom)?);
-    let seed = OwnedState::WeaponsContact(Box::new(weapons::seed(wram, &content)?));
-    let production_content = ProductionContent::WeaponsContact(Box::new(content.weapons.clone()));
+    let seed = OwnedState::Systems {
+        world: Box::new(game::State {
+            projectiles: Some(Box::new(weapons::seed(wram, &content)?)),
+            ..game::State::default()
+        }),
+        selection: Selection::from_fn(|system| system == System::Projectiles),
+    };
+    let production_content = ProductionContent::Systems(Box::new(WorldContent {
+        projectiles: Some(Box::new(content.weapons.clone())),
+        ..WorldContent::default()
+    }));
     let (source, actual) = if case.inputs == InputProvider::ScopedShotDrawingInputs {
         let fixtures = case.fixture_pair()?;
         (
@@ -219,7 +228,7 @@ fn weapons_recipe(
         actual,
         seed,
         content: production_content,
-        rules: ProductionRules::WeaponsContact(projectiles::Rules::REFERENCE),
+        rules: ProductionRules::Systems(Box::default()),
     })
 }
 
@@ -449,11 +458,14 @@ impl Inputs {
         if let Context::DoorInputs(_, tape) = &self.recipe {
             let input = tape.at(cut)?;
             return production
-                .advance(AdvanceInput::WeaponsContact {
-                    input: &input.update,
-                    world: &input.world,
-                    contacts: &input.opportunities,
-                })
+                .advance(
+                    game::production::weapons::Opportunity {
+                        input: &input.update,
+                        world: &input.world,
+                        contacts: &input.opportunities,
+                    }
+                    .into(),
+                )
                 .map_err(|fault| production_failure(cut, fault));
         }
         let prior = preceding(&mut self.cache, cut)?;
@@ -558,15 +570,10 @@ impl Actual {
     ) -> Result<Vec<Observation>, Outcome> {
         match (self, production.state(), outputs) {
             (
-                Self::Weapons,
-                OwnedState::WeaponsContact(state),
-                ProductionOutputs::WeaponsContact(outputs),
-            ) => Ok(weapons::actual(state, outputs)),
-            (
-                Self::ShotDrawing,
-                OwnedState::WeaponsContact(state),
-                ProductionOutputs::WeaponsContactDrawing(outputs),
-            ) => super::shot_drawing::actual(state, outputs, cut),
+                actual @ (Self::Weapons | Self::ShotDrawing),
+                OwnedState::Systems { world, .. },
+                ProductionOutputs::Systems(bus),
+            ) => actual.projectile(world, bus.projectiles.as_ref(), cut),
             (
                 actual @ (Self::Camera | Self::Appearance(_) | Self::Progress),
                 OwnedState::Systems { .. },
@@ -589,12 +596,39 @@ impl Actual {
         }
     }
 
+    fn projectile(
+        &self,
+        world: &game::State,
+        output: Option<&ProjectileOutputs>,
+        cut: u64,
+    ) -> Result<Vec<Observation>, Outcome> {
+        let state = world
+            .projectiles
+            .as_deref()
+            .ok_or_else(|| data_failure(Some(cut), "recorded projectile state"))?;
+        match (self, output) {
+            (Self::Weapons, Some(ProjectileOutputs::Contact(outputs))) => {
+                Ok(weapons::actual(state, outputs))
+            }
+            (Self::ShotDrawing, Some(ProjectileOutputs::Drawing(outputs))) => {
+                super::shot_drawing::actual(state, outputs, cut)
+            }
+            _ => Err(data_failure(Some(cut), "recorded projectile outputs")),
+        }
+    }
+
     pub fn initial(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
         match (self, production.state()) {
-            (Self::Weapons, OwnedState::WeaponsContact(state)) => Ok(weapons::initial(state)),
-            (Self::ShotDrawing, OwnedState::WeaponsContact(state)) => {
-                Ok(super::shot_drawing::held(state))
-            }
+            (Self::Weapons, OwnedState::Systems { world, .. }) => world
+                .projectiles
+                .as_deref()
+                .map(weapons::initial)
+                .ok_or_else(|| data_failure(None, "recorded projectile state")),
+            (Self::ShotDrawing, OwnedState::Systems { world, .. }) => world
+                .projectiles
+                .as_deref()
+                .map(super::shot_drawing::held)
+                .ok_or_else(|| data_failure(None, "recorded projectile state")),
             (Self::Camera, OwnedState::Systems { world, .. }) => world
                 .camera
                 .as_ref()

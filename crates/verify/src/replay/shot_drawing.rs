@@ -4,7 +4,7 @@ use super::{compare::Observation, data_failure, result::Outcome, weapons};
 use collision::{ContactConditions, DoorContact, ProtectionFrames};
 use game::{
     production::{
-        AdvanceInput,
+        ProjectileFrame,
         weapons::{FlyingDraw, Opportunity, ShotDrawingOutputs},
     },
     state::video::NmiBatch,
@@ -196,22 +196,25 @@ impl InputCut {
             ..NmiBatch::default()
         };
         production
-            .advance(AdvanceInput::WeaponsContactDrawing {
-                shot: Opportunity {
-                    input: &input.update,
-                    world: &input.world,
-                    contacts: &input.opportunities,
-                },
-                drawing: FlyingDraw {
-                    phase: if self.draw_flicker_odd {
-                        beam::FlickerPhase::Odd
-                    } else {
-                        beam::FlickerPhase::Even
+            .advance(
+                ProjectileFrame {
+                    shot: Opportunity {
+                        input: &input.update,
+                        world: &input.world,
+                        contacts: &input.opportunities,
                     },
-                    view: &beam::DrawView::Normal(beam::ScreenOrigin(types::Pair { x, y })),
-                    batch: &batch,
-                },
-            })
+                    drawing: Some(FlyingDraw {
+                        phase: if self.draw_flicker_odd {
+                            beam::FlickerPhase::Odd
+                        } else {
+                            beam::FlickerPhase::Even
+                        },
+                        view: &beam::DrawView::Normal(beam::ScreenOrigin(types::Pair { x, y })),
+                        batch: &batch,
+                    }),
+                }
+                .into(),
+            )
             .map_err(|fault| super::production_failure(cut, fault))
     }
 }

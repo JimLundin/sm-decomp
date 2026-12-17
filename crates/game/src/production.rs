@@ -43,7 +43,8 @@ pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRul
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{
-    AudioFrame, Borrowed, Bus, Content, FrameInput, MovementFrame, Rules, Selection, System,
+    AudioFrame, Borrowed, Bus, Content, FrameInput, MovementFrame, ProjectileFrame,
+    ProjectileOutputs, Rules, Selection, System,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +57,6 @@ pub enum Scope {
     Flashback,
     Discovery,
     MovementTouchdown,
-    WeaponsContact,
     IntroMissiles,
     Systems,
 }
@@ -73,15 +73,6 @@ pub enum AdvanceInput<'a> {
     LandingSite(landing_site::Work),
     Zebes(zebes::Cut),
     MovementTouchdown(movement_touchdown::Input<'a>),
-    WeaponsContact {
-        input: &'a projectiles::UpdateInput,
-        world: &'a weapons::QuietBeamWorld,
-        contacts: &'a [weapons::DoorOpportunity],
-    },
-    WeaponsContactDrawing {
-        shot: weapons::Opportunity<'a>,
-        drawing: weapons::FlyingDraw<'a>,
-    },
     Systems(FrameInput<'a>),
     Missing(Scope),
 }
@@ -99,8 +90,6 @@ pub enum ProductionOutputs {
     LandingSite,
     Zebes(Box<zebes::Output>),
     MovementTouchdown(Box<movement_touchdown::Outputs>),
-    WeaponsContact(weapons::WeaponsOutputs),
-    WeaponsContactDrawing(Box<weapons::ShotDrawingOutputs>),
     Systems(Box<Bus>),
 }
 
@@ -239,13 +228,6 @@ impl Production {
                 ProductionContent::MovementTouchdown(content, audio),
                 ProductionRules::MovementTouchdown(_),
             ) => state.validate(content, audio),
-            (
-                OwnedState::WeaponsContact(state),
-                ProductionContent::WeaponsContact(content),
-                ProductionRules::WeaponsContact(_),
-            ) => content
-                .validate_state(state)
-                .map_err(AdmissionFault::Weapons),
             (seed, content, rules) => entries::validate(seed, content, rules),
         }
     }
@@ -328,7 +310,6 @@ impl Production {
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
             OwnedState::MovementTouchdown(_) => Scope::MovementTouchdown,
-            OwnedState::WeaponsContact(_) => Scope::WeaponsContact,
             OwnedState::IntroMissiles(_) => Scope::IntroMissiles,
             OwnedState::Systems { .. } => Scope::Systems,
         }
@@ -394,25 +375,6 @@ impl Production {
                 audio,
                 &input,
             )?)),
-            (
-                OwnedState::WeaponsContact(state),
-                ProductionContent::WeaponsContact(content),
-                ProductionRules::WeaponsContact(rules),
-                AdvanceInput::WeaponsContact {
-                    input,
-                    world,
-                    contacts,
-                },
-            ) => ProductionOutputs::WeaponsContact(weapons::advance(
-                state,
-                weapons::Opportunity {
-                    input,
-                    world,
-                    contacts,
-                },
-                content,
-                *rules,
-            )?),
             (_, _, _, AdvanceInput::Missing(scope)) if scope == self.scope() => {
                 return Err(ProductionFault::Unsupported(Unsupported::MissingInput(
                     scope,
@@ -435,7 +397,6 @@ impl Production {
             | OwnedState::Discovery(_)
             | OwnedState::Escape(_)
             | OwnedState::Blackout(_)
-            | OwnedState::WeaponsContact(_)
             | OwnedState::IntroMissiles(_) => None,
         }
     }

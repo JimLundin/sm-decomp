@@ -15,6 +15,7 @@ pub enum System {
     Camera,
     Progress,
     Audio,
+    Projectiles,
 }
 
 pub type Selection = EnumMap<System, bool>;
@@ -24,6 +25,7 @@ pub struct Content {
     pub movement: Option<Box<super::MovementContent>>,
     pub appearance: Option<Box<AppearanceContent>>,
     pub audio: Option<Box<super::audio::Content>>,
+    pub projectiles: Option<Box<crate::weapons_projectiles_bridge::PowerContent>>,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -32,6 +34,7 @@ pub struct Rules {
     pub appearance: player::appearance::AppearanceRules,
     pub camera: camera::Rules,
     pub progress: session::progress::Rules,
+    pub projectiles: projectiles::Rules,
 }
 
 impl Default for Rules {
@@ -41,6 +44,7 @@ impl Default for Rules {
             appearance: appearance::AppearanceRules::VANILLA,
             camera: camera::Rules::REFERENCE,
             progress: session::progress::Rules::default(),
+            projectiles: projectiles::Rules::REFERENCE,
         }
     }
 }
@@ -52,6 +56,7 @@ pub struct Borrowed<'a> {
     pub camera: Option<&'a camera::Frame<'a>>,
     pub progress: Option<&'a [session::progress::Report]>,
     pub audio: Option<AudioFrame<'a>>,
+    pub projectiles: Option<ProjectileFrame<'a>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -64,6 +69,39 @@ pub struct MovementFrame<'a> {
 pub struct AudioFrame<'a> {
     pub offers: &'a [sound::Offer],
     pub cadence: sound::frame::FrameCadence,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ProjectileFrame<'a> {
+    pub shot: super::weapons::Opportunity<'a>,
+    pub drawing: Option<super::weapons::FlyingDraw<'a>>,
+}
+
+impl<'a> From<super::weapons::Opportunity<'a>> for super::AdvanceInput<'a> {
+    fn from(shot: super::weapons::Opportunity<'a>) -> Self {
+        ProjectileFrame {
+            shot,
+            drawing: None,
+        }
+        .into()
+    }
+}
+
+impl<'a> From<ProjectileFrame<'a>> for super::AdvanceInput<'a> {
+    fn from(frame: ProjectileFrame<'a>) -> Self {
+        Self::Systems(FrameInput {
+            borrowed: Borrowed {
+                projectiles: Some(frame),
+                ..Borrowed::default()
+            },
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProjectileOutputs {
+    Contact(super::weapons::WeaponsOutputs),
+    Drawing(Box<super::weapons::ShotDrawingOutputs>),
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -109,6 +147,7 @@ pub struct Bus {
     pub movement: Option<player::movement::Outcome>,
     pub appearance: Option<player::appearance::FrameOutputs>,
     pub progress: Option<session::progress::Asked>,
+    pub projectiles: Option<ProjectileOutputs>,
 }
 
 const ROOM_ORDER: &[System] = &[
@@ -117,6 +156,7 @@ const ROOM_ORDER: &[System] = &[
     System::Camera,
     System::Progress,
     System::Audio,
+    System::Projectiles,
 ];
 
 pub(super) fn validate(
@@ -137,6 +177,7 @@ pub(super) fn validate(
             System::Camera => (world.camera.is_some(), true),
             System::Progress => (world.progress.is_some(), true),
             System::Audio => (world.audio.is_some(), content.audio.is_some()),
+            System::Projectiles => (world.projectiles.is_some(), content.projectiles.is_some()),
         };
         if !has_state {
             return Err(AdmissionFault::MissingSystemState(system));
@@ -160,6 +201,14 @@ pub(super) fn validate(
     {
         super::audio::validate(state, content)?;
     }
+    if let Some(content) = content.projectiles.as_deref()
+        && let Some(state) = world.projectiles.as_deref()
+        && selection[System::Projectiles]
+    {
+        content
+            .validate_state(state)
+            .map_err(AdmissionFault::Weapons)?;
+    }
     Ok(())
 }
 
@@ -181,6 +230,11 @@ pub(super) struct FrameWork<'a> {
         &'a session::progress::Rules,
     )>,
     audio: Option<(&'a mut sound::State, &'a super::audio::Content)>,
+    projectiles: Option<(
+        &'a mut projectiles::State,
+        &'a crate::weapons_projectiles_bridge::PowerContent,
+        projectiles::Rules,
+    )>,
 }
 
 impl<'a> FrameWork<'a> {
@@ -202,6 +256,11 @@ impl<'a> FrameWork<'a> {
                 .as_mut()
                 .map(|state| (state, &rules.progress)),
             audio: world.audio.as_deref_mut().zip(content.audio.as_deref()),
+            projectiles: world
+                .projectiles
+                .as_deref_mut()
+                .zip(content.projectiles.as_deref())
+                .map(|(state, content)| (state, content, rules.projectiles)),
         }
     }
 
@@ -347,6 +406,18 @@ impl<'a> FrameWork<'a> {
                 let (state, content) = self.audio.take().ok_or(ProductionFault::WrongScope)?;
                 let frame = borrowed.audio.ok_or(missing)?;
                 super::audio::play(state, content, frame.offers, frame.cadence);
+            }
+            System::Projectiles => {
+                let (state, content, rules) =
+                    self.projectiles.take().ok_or(ProductionFault::WrongScope)?;
+                let frame = borrowed.projectiles.ok_or(missing)?;
+                let weapons = super::weapons::advance(state, frame.shot, content, rules)?;
+                bus.projectiles = Some(match frame.drawing {
+                    Some(drawing) => ProjectileOutputs::Drawing(Box::new(
+                        super::weapons::draw_flying(state, weapons, content, drawing)?,
+                    )),
+                    None => ProjectileOutputs::Contact(weapons),
+                });
             }
         }
         Ok(())

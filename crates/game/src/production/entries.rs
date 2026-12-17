@@ -178,17 +178,6 @@ fn advance(
             ProductionRules::Blackout,
             AdvanceInput::Blackout(cut),
         ) => state.output(content, cut)?,
-        (
-            OwnedState::WeaponsContact(state),
-            ProductionContent::WeaponsContact(content),
-            ProductionRules::WeaponsContact(rules),
-            AdvanceInput::WeaponsContactDrawing { shot, drawing },
-        ) => {
-            let weapons = super::weapons::advance(state, shot, content, *rules)?;
-            ProductionOutputs::WeaponsContactDrawing(Box::new(super::weapons::draw_flying(
-                state, weapons, content, drawing,
-            )?))
-        }
         _ => return Err(ProductionFault::WrongScope),
     })
 }
