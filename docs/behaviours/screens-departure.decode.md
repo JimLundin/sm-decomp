@@ -120,3 +120,42 @@ the refill target.
 The scoped verifier checks `CinematicRandomDraws`, `EntryDoorForgotten` and
 `SceneTakesTheCut`.
 [Scoped replay](../../crates/verify/src/replay/departure/scoped.rs)
+
+## Station display selection (leak 23)
+
+The cut-start state distinguishes setup from running. The first nine station cuts,
+242 through 250, retain the carried view under blank. Setup begins on 251 and its first
+finished publication is 283. Running includes
+unfinished and finished work at 306 and 333. Flight begins with setup lag on 1005,
+following the station end at 1004. The first flight frame finishes on 1014.
+
+Game currently selects `ShipAndSprites` in `station_opening` on setup, including stalled
+setup. `display::opening` selects the affine plane with objects and no secondary screen
+in staged and committed registers, under forced blank. The stage becomes running when
+setup completes, so later cuts go through the station's own picture publication.
+`Carry::start_flight` selects `MosaicPage` in the same display receiver before advancing
+flight. A rejected destination never calls it. The [Bank
+8B](https://patrickjohnston.org/bank/8B/) sources are
+`$8B:C11B..C125`, which finishes the opening wait and calls `$8B:819B` to select the
+station view, and `$8B:C699` calling `$8B:8230` for the flat flight view. The lean
+record checks their display shadows `$0051,$0055,$0058,$005D,$005F,$0069,$006B`:
+Cuts 242 through 250 carry the prior view and forced blank. Cuts 251 through 283
+select the affine plane and sprites with forced blank, including lag at 251. Cuts
+1005 through 1014 select the mosaic page with forced blank. The final station cut at 1004
+still has the outgoing layer
+configuration. The record checks display shadows. The direct register write paths for
+the two setup cuts come from the source and the current adapter. The 52 sampled
+cuts check 364 fields. The reference holds 364 of 364. Carrying each prior
+cut's fields forward holds 354 of 364.
+
+Keep the station and flight display encoders. The scheduling output names the opening
+view; the encoder owns register, background and sprite encoding. A lowered sprite
+payload must preserve the published picture. The current adapter carries game OAM;
+the clean boundary must define the clean representation or carry the picture opaquely
+through the scheduling fixture. A missing lossless representation is a gate finding,
+and production entry migration stays on #1193(c). The known invalid paths are covered
+by refused destination, load before its first new-work opportunity, load continuation
+before open, duplicate open, loader work before Loading and scene work during Loading.
+The positive continuation path has vectors only; the played boundary stops after open.
+The producer never asks to load on an unfinished flight cut. No recorded route exercises
+that invalid combination. The round preserves the existing acceptance boundary.

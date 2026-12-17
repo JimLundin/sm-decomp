@@ -106,3 +106,47 @@ Observer, integrator and gate material. Keep this section outside the export.
   map-position mutant after imports. Plant a stale camera-input fault and require a
   first-camera-field difference in the running window. A pure permutation of independent
   consumers would be a poor fault control.
+
+## Flow migration and saved routes
+
+The options and save-file authorities are [OptionsBegins and OptionsLeave][opts] and
+[StartRoute](save-files.md#startroute). For Intro the last options fade is 567 and the
+joining pass is 568. The InPlay choice enters the start path immediately without the fade;
+the bank note distinguishes entering that path on the press from the subsequent dispatch.
+Escape's saved restart enters the station explosion directly, without an elevator dispatch.
+Its saved entry and starting values have no witness here. Saved Ceres entry differs from
+the witnessed entry after a flight, even though both run Arrival. Saved normal play enters
+the saved room, with no passage through Ceres. Unknown destinations are a constructed
+Unsupported edge at options admission. The original menu path for unknown destinations
+is outside the compared scope. File select again and controller settings are separate
+options exits and have no flow vectors in this migration.
+
+The table moves under the existing `modes` registry ID. The registry supports an explicit
+crate override. Once the flow crate exists, change the `crate` for both `modes` and
+`screens-departure` to `flow`, keeping both IDs and their separate vector files. The
+additional flow handoff file is
+for the confined flow harness. The existing session and scenes parsers keep their
+original inputs in this observer branch.
+The room-order rows and vectors still run under the existing session tests until #1025
+takes them into play. Move their registry association with that work if required.
+This observer branch leaves the registry pointing at the crate that currently exists.
+
+Decision 47 allows the runner to compose scenes and play. The mode-selection and work
+routing contract can be tested with an opaque carried value. It should not require
+constructing a real intro scene or room. The concrete receiving Intro payload attaches
+at the scene boundary as `scenes::intro::HandOn`. A typed enum of every scene's payload
+inside the selector would bind it to individual scene entry shapes. The gate should
+review the entry bridge and the #1193(c) runner together before integration.
+
+## Migration receipt
+
+At naming tip `feee53a776ea3220ba6003461ac183015aecb9d4`, the existing played report
+holds 15,196 cuts and reaches expected Unsupported at cut 15,197 with no first
+deviation. Detail SHA-256:
+`50004880060bf76b3e7904a919e22888e1c0dfa9fa8e7d664de4808b9bf7d4b3`.
+This is the migration baseline. Preserve the existing replay keys
+`game-mode.active` and `game-time.elapsed`. Compare every receipt change and declare any
+rule-label migration. Measure the first differing cut if the receipt moves. Preserve
+the existing fault `game-mode-intro-delays-flight` against
+`played any-power-on 0 15196`. If its adapter moves, replant it against the receiving
+cut, record the actual first difference and restore the control.

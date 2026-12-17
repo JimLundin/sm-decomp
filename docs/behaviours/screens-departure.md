@@ -1,8 +1,11 @@
 # From the elevator to the Landing Site
 
+Area crate: `flow`, module `modes`.
+
 Mechanisms: render::colour_effects, render::palette
 
-Vectors: [screens-departure.toml](../../scenarios/vectors/screens-departure.toml).
+Vectors: [screens-departure.toml](../../scenarios/vectors/screens-departure.toml) and
+[flow-handoffs.toml](../../scenarios/vectors/flow-handoffs.toml).
 
 ## Header
 
@@ -131,3 +134,41 @@ cut is refused [D-loader-waits], is a state a caller can set but a run never rea
 - [game/src/production/played/departure.rs](../../crates/game/src/production/played/departure.rs)
   - `CinematicRandomDraws` (`Run::scene_cut`)
   - `SceneTakesTheCut` (`Fault::Timing`, `Run::load`, `Run::scene_cut`, `hands_on`)
+
+## Scheduling and exchanges in flow
+
+These are the [mode](modes.md) rows for departure. Keep the existing rule IDs and evidence
+as scheduling moves into `flow::modes`.
+
+| Exchange | Receiving type or entry |
+| --- | --- |
+| Blackout dispatch | `flow::modes::ModeEnd::StationDispatched` (moved). Its producer supplies `scenes::blackout::DepartureHandoff` data. `scenes::explosion::HandOn` (add) receives the route, completed count, subtitles, last published colours and sprites, and carried Health. |
+| Station display | `render::CinematicView` (add) receives the opening selection. The scene supplies its finished picture. |
+| Station end | `flow::modes::ModeEnd::ZebesFlightReady` (moved), from the existing station exit report. `scenes::zebes::HandOn` (add) receives the inherited run and destination. |
+| Flight end | `flow::modes::ModeEnd::LandingLoadReady` (moved), from `scenes::zebes::LandingHandoff`. `rooms::LandingLoadEntry` (add) receives `rooms::NamedStart` and the optional entry door. |
+| Clock | `scenes::cut::CutEnd` describes whether a cut finished. The scene reports the count in `scenes::blackout::FinishedPasses`; T1 supplies finished work, including the two frames in station setup. |
+| Random beats | `shared_random::RandomSequence` advances once when flow issues a draw, using the existing sequence rule. |
+| Capacity and refill | `session::progress` carries energy capacity. `player::health::State` receives capacity through its refill operation and owns play start. |
+| Inherited appearance | The receiving Zebes entry gets `render::Palette`, `render::colour_effects::ColourEffectsState` and the last published sprite picture, carried by render. |
+
+### StationDisplay
+- kind: presentation and timing
+- summary: the station opens in darkness, prepares its plane and sprites while blank, and
+  then publishes its scene pictures.
+- switch: Fixed
+- During the dark opening, the display stays black with its carried view. Dark work
+  selects no new view [R-dispatch-242, R-dark-243, D-view-dark].
+- At the start of a setup cut, select the station plane and sprites with no secondary
+  layers. The screen remains blank, including on unfinished setup cuts. A completed
+  setup cut can publish the scene's prepared picture while the scene still holds blank
+  [R-setup-251, R-setup-283, D-view-setup-holds, D-view-setup-finishes].
+- Running station work selects no opening view. Finished work publishes the picture the
+  station supplies, including its light. Unfinished work leaves the last picture
+  in place [D-view-running].
+- The first flight work after the station hands on to the Landing Site selects the
+  flight's flat mosaic page and sprites before the flight's picture appears. A
+  refused destination leaves display selection and publication unchanged
+  [R-flight-1005, D-view-flight, D-view-refused].
+- checked: oracle (R-dispatch-242, R-dark-243, R-setup-251, R-setup-283,
+  R-flight-1005, R-flight-1014);
+  constructed (the six display vectors).
