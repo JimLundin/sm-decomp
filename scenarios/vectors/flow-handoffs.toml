@@ -1,0 +1,106 @@
+# Constructed from the save-file and options menu rules. The settings and file are
+# invented sentinels, so the receiver must get the same pair unchanged.
+[[file_start]]
+id = "C-file-intro"
+entries = ["FileStartRoutes"]
+route = "Intro"
+report = "IntroBegins"
+at = "AfterLeaveFade"
+to = "Intro"
+settings = { language = "Japanese", weapon_reset = true, moonwalk = false }
+file = { energy = 73, equipped = "Ice", control = "X" }
+supported_entry = true
+
+[[file_start]]
+id = "C-file-escape"
+entries = ["FileStartRoutes"]
+route = "Escape"
+report = "EscapeBegins"
+at = "AfterLeaveFade"
+to = "SavedEscape"
+settings = { language = "English", weapon_reset = false, moonwalk = true }
+file = { energy = 27, equipped = "Wave", control = "A" }
+supported_entry = false
+
+[[file_start]]
+id = "C-file-ceres"
+entries = ["FileStartRoutes"]
+route = "CeresArrival"
+report = "CeresBegins"
+at = "AfterLeaveFade"
+to = "SavedCeresArrival"
+settings = { language = "Japanese", weapon_reset = false, moonwalk = true }
+file = { energy = 91, equipped = "None", control = "Y" }
+supported_entry = false
+
+[[file_start]]
+id = "C-file-in-play"
+entries = ["FileStartRoutes"]
+route = "InPlay"
+report = "PlayContinues"
+at = "WithoutLeaveFade"
+to = "SavedRoom"
+settings = { language = "English", weapon_reset = true, moonwalk = true }
+file = { energy = 149, equipped = "Charge", control = "B" }
+supported_entry = false
+
+[[file_start]]
+id = "C-file-unknown"
+entries = ["FileStartRoutes"]
+route = "Unknown"
+report = "NoReport"
+at = "OptionsEntry"
+to = "Refused"
+supported_entry = false
+
+# The scene is classified at the start of the cut. The optional opening is
+# a display selection; a separate observation tells whether a picture appears.
+[[display]]
+id = "D-view-dark"
+entries = ["StationDisplay"]
+station = "Dark"
+finished = true
+opening = "Keep"
+picture = "Black"
+
+[[display]]
+id = "D-view-setup-holds"
+entries = ["StationDisplay"]
+station = "Setup"
+finished = false
+opening = "StationPlaneAndSprites"
+picture = "Black"
+
+[[display]]
+id = "D-view-setup-finishes"
+entries = ["StationDisplay"]
+station = "Setup"
+finished = true
+opening = "StationPlaneAndSprites"
+picture = "Black"
+
+[[display]]
+id = "D-view-running"
+entries = ["StationDisplay"]
+station = "Running"
+finished = true
+opening = "Keep"
+picture = "ScenePicture"
+
+[[display]]
+id = "D-view-flight"
+entries = ["StationDisplay"]
+station = "HandedOff"
+destination = "LandingSite"
+finished = false
+opening = "FlightMosaicPage"
+picture = "Black"
+
+[[display]]
+id = "D-view-refused"
+entries = ["StationDisplay"]
+station = "HandedOff"
+destination = "StationStart"
+finished = false
+opening = "Keep"
+picture = "Unchanged"
