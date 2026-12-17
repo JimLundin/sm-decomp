@@ -16,7 +16,6 @@ pub mod intro_missiles;
 pub mod intro_rooms;
 pub mod landing_site;
 pub mod passage;
-pub mod play_time;
 pub mod quake;
 mod ridley;
 mod ridley_picture;
@@ -410,7 +409,11 @@ impl State {
         self.finish_room_actors(&mut enemies, passing);
         self.quake = quake;
         self.finish_room_frame(report.finishing, passing, random);
-        self.play_time = play_time::after_work(self.play_time, health.state, passing.work_begun);
+        self.play_time = session::play_time::after_work(
+            self.play_time,
+            health.state.energy.whole,
+            passing.work_begun.began(),
+        );
         let next_mode = self
             .after_play(content, rules)?
             .or_else(|| super::scene_mode::rooms_mode(elevator_reach));
