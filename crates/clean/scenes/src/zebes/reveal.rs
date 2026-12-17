@@ -1,4 +1,5 @@
 use crate::zebes::content::ZebesScene;
+use render::CinematicView;
 use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, ScreenLight, Way, fade};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::Pair;
@@ -6,7 +7,7 @@ use types::Pair;
 use crate::zebes::report::{ColourEffectRequest, Requests, StartingPalette};
 use crate::zebes::state::{
     CaptionAge, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, ZebesPicture, ZebesStage,
-    ZebesState, ZebesView,
+    ZebesState,
 };
 
 const SETUP_POSE: PlanePose =
@@ -32,7 +33,7 @@ pub fn begin_reveal(state: &mut ZebesState, scene: &ZebesScene) -> Requests {
             fade: GUNSHIP_APPEARS.begins(),
             beat: QuarterBeat::AFTER_BEAT,
         },
-        view: ZebesView::MosaicPage,
+        view: CinematicView::MosaicPage,
         light: ScreenLight::BLACK,
         mosaic: MosaicWidth::WIDEST,
         pose: SETUP_POSE,
@@ -66,7 +67,7 @@ pub fn reveal(state: &mut ZebesState, scene: &ZebesScene, count: FadeCount, beat
 }
 
 fn planet_appears(state: &mut ZebesState, scene: &ZebesScene) {
-    state.view = ZebesView::ShipAndSprites;
+    state.view = CinematicView::ShipAndSprites;
     state.pictures[ZebesPicture::Planet] = Some(PictureMotion::placed(scene.planet.planet.anchor));
     for (field, placed) in &scene.planet.star_fields {
         state.pictures[ZebesPicture::Stars(field)] = Some(PictureMotion::placed(placed.anchor));

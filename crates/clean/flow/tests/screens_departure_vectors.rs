@@ -1,17 +1,21 @@
 #![cfg(test)]
 
+use flow::modes::{
+    CutEnd, CutTaken, DepartureCut, DepartureScene, DepartureState, LoadAsk, LoadStage, LoaderWork,
+    NextCut, Publication, RandomDraw, SceneReport, StationCuts, StationOpening, StationPhase,
+    StationStage, station_display, take_cut,
+};
+use render::CinematicView;
 use render::colour_effects::ColourEffectRef;
 use render::colour_effects::{ColourEffectsState, Place, RunningEffect};
 use render::{Colour, PALETTE_SLOTS, Palette};
-use rooms::NamedStart;
+use rooms::{LandingLoadEntry, NamedStart};
 use scenes::blackout::FinishedPasses;
-use scenes::departure::{
-    CutEnd, CutTaken, DepartureCut, DepartureScene, DepartureState, EntryDoor, FlightStart,
-    InheritedRun, LoadAsk, LoadOpening, LoadStage, LoaderWork, NextCut, RandomDraw, SceneReport,
-    StationCuts, StationHandsOn, StationStage, take_cut,
-};
+use scenes::zebes::HandOn;
 use scenes::zebes::content::SubtitleChoice;
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer};
+use shared_random::{RandomNumber, RandomSequence, advance_random};
 use types::{DoorwayId, WholeEnergy};
 
 type Health = WholeEnergy;
@@ -154,21 +158,18 @@ const ENTERED_BY: DoorwayId = DoorwayId(7);
 const STATION_COLOUR: u16 = 0x1234;
 const NAVIGATION_LIGHT: ColourEffectRef = ColourEffectRef(3);
 
-const fn door(name: DoorName) -> EntryDoor {
+const fn door(name: DoorName) -> Option<DoorwayId> {
     match name {
-        DoorName::Entered => EntryDoor::Entered(ENTERED_BY),
-        DoorName::None => EntryDoor::NoDoor,
+        DoorName::Entered => Some(ENTERED_BY),
+        DoorName::None => None,
     }
 }
 
-fn door_name(door: EntryDoor) -> DoorName {
-    match door {
-        EntryDoor::Entered(doorway) => {
-            assert_eq!(doorway, ENTERED_BY);
-            DoorName::Entered
-        }
-        EntryDoor::NoDoor => DoorName::None,
-    }
+fn door_name(door: Option<DoorwayId>) -> DoorName {
+    door.map_or(DoorName::None, |doorway| {
+        assert_eq!(doorway, ENTERED_BY);
+        DoorName::Entered
+    })
 }
 
 fn next_cut<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<NextCut>, D::Error> {
@@ -231,16 +232,14 @@ const fn energy(count: u16) -> WholeEnergy {
     WholeEnergy::new(count).expect("a whole-energy count")
 }
 
-fn hands_on(values: &HandsOn) -> StationHandsOn<Health, Origin> {
-    StationHandsOn {
-        run: InheritedRun {
-            finished: FinishedPasses(values.finished),
-            health: energy(values.energy),
-            subtitles: values.subtitles,
-            palette: Box::new(station_palette()),
-            sprites: Origin::Station,
-            places: places(values.places),
-        },
+fn hands_on(values: &HandsOn) -> HandOn<Health, Origin> {
+    HandOn {
+        finished: FinishedPasses(values.finished),
+        health: energy(values.energy),
+        subtitles: values.subtitles,
+        palette: Box::new(station_palette()),
+        sprites: Origin::Station,
+        places: places(values.places),
         destination: values.destination,
     }
 }
@@ -291,15 +290,6 @@ const fn turn_name(taken: &Taken) -> TurnName {
         CutTaken::LoaderOpens(_) => TurnName::LoaderOpens,
         CutTaken::LoaderContinues => TurnName::LoaderContinues,
         CutTaken::Refused => TurnName::Refused,
-    }
-}
-
-const fn draw(taken: &Taken) -> Option<RandomDraw> {
-    match taken {
-        CutTaken::Station(draw) | CutTaken::Flight(draw) | CutTaken::FlightStarts(_, draw) => {
-            Some(*draw)
-        }
-        CutTaken::LoaderOpens(_) | CutTaken::LoaderContinues | CutTaken::Refused => None,
     }
 }
 
@@ -355,8 +345,7 @@ fn check_state(id: &str, after: &After, state: DepartureState) {
     }
 }
 
-fn check_flight(id: &str, expected: &FlightExpected, start: &FlightStart<Health, Origin>) {
-    let run = &start.run;
+fn check_flight(id: &str, expected: &FlightExpected, run: &HandOn<Health, Origin>) {
     assert_eq!(
         run.finished,
         FinishedPasses(expected.finished),
@@ -365,17 +354,14 @@ fn check_flight(id: &str, expected: &FlightExpected, start: &FlightStart<Health,
     assert_eq!(run.health, energy(expected.energy), "{id}: energy");
     assert_eq!(run.subtitles, expected.subtitles, "{id}: subtitles");
     assert_eq!(run.places, places(expected.places), "{id}: places");
-    assert_eq!(start.destination, expected.destination, "{id}: destination");
+    assert_eq!(run.destination, expected.destination, "{id}: destination");
     assert_eq!(expected.colours, Origin::Station, "{id}: colours");
     assert_eq!(*run.palette, station_palette(), "{id}: colours");
     assert_eq!(run.sprites, expected.sprites, "{id}: sprites");
 }
 
-fn check_opening(id: &str, expected: &OpenedFor, opening: LoadOpening) {
-    assert_eq!(
-        opening.destination, expected.destination,
-        "{id}: opened_for"
-    );
+fn check_opening(id: &str, expected: &OpenedFor, opening: LandingLoadEntry) {
+    assert_eq!(opening.start, expected.destination, "{id}: opened_for");
     assert_eq!(
         door_name(opening.entry_door),
         expected.door,
@@ -388,7 +374,7 @@ fn check_outcomes(id: &str, after: &After, taken: &[Taken]) {
     assert_eq!(turns, after.turns, "{id}: turns");
     let draws = taken
         .iter()
-        .filter(|cut| draw(cut) == Some(RandomDraw::Drawn))
+        .filter(|cut| cut.draw() == RandomDraw::Drawn)
         .count();
     assert_eq!(draws, after.draws, "{id}: draws");
     let starts: Vec<_> = taken
@@ -424,16 +410,127 @@ fn vectors() -> Vec<Vector> {
     toml::from_str::<File>(&text).expect("vectors").vector
 }
 
+const SEED: RandomSequence = RandomSequence {
+    number: RandomNumber(0x0061),
+};
+
+fn advanced(draws: usize) -> RandomSequence {
+    let mut sequence = SEED;
+    for _ in 0..draws {
+        advance_random(&mut sequence);
+    }
+    sequence
+}
+
 #[test]
 fn every_vector_passes() {
     for vector in vectors() {
         let mut state = before_state(&vector.before);
+        let mut random = SEED;
         let taken: Vec<Taken> = vector
             .takes
             .iter()
-            .map(|take| take_cut(&mut state, cut(take)))
+            .map(|take| take_cut(&mut state, &mut random, cut(take)))
             .collect();
         check_state(&vector.id, &vector.after, state);
         check_outcomes(&vector.id, &vector.after, &taken);
+        assert_eq!(
+            random,
+            advanced(vector.after.draws),
+            "{}: random",
+            vector.id
+        );
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HandoffsFile {
+    #[serde(rename = "hand_on")]
+    _hand_on: IgnoredAny,
+    #[serde(rename = "file_start")]
+    _file_start: IgnoredAny,
+    display: Vec<DisplayVector>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Opening {
+    Keep,
+    #[serde(untagged)]
+    Select(CinematicView),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum PictureToken {
+    CarriedBlank,
+    PreparedBlank,
+    StationLitBefore,
+    StationLitAfter,
+    FinalStationBlank,
+    FlightBlank,
+    CarriedPicture,
+    FlightPicture,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DisplayVector {
+    id: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    station: StageName,
+    finished: Option<bool>,
+    opening: Opening,
+    previous_picture: PictureToken,
+    published_picture: PictureToken,
+    scene_picture: Option<PictureToken>,
+    destination: Option<NamedStart>,
+}
+
+const fn phase(vector: &DisplayVector) -> StationPhase {
+    match (vector.station, vector.destination) {
+        (StageName::Dark, None) => StationPhase::Stage(StationStage::Dark),
+        (StageName::Setup, None) => StationPhase::Stage(StationStage::Setup),
+        (StageName::Running, None) => StationPhase::Stage(StationStage::Running),
+        (StageName::HandedOff, Some(destination)) => StationPhase::HandedOff(destination),
+        (_, _) => panic!("a hand-off alone names its destination"),
+    }
+}
+
+const fn opening_name(opening: StationOpening) -> Opening {
+    match opening {
+        StationOpening::Keep => Opening::Keep,
+        StationOpening::Select(view) => Opening::Select(view),
+    }
+}
+
+#[test]
+fn every_display_vector_passes() {
+    let text = vector_file::read("flow-handoffs").expect("the hand-off vectors");
+    for vector in toml::from_str::<HandoffsFile>(&text)
+        .expect("hand-offs")
+        .display
+    {
+        let id = &vector.id;
+        let end = if vector
+            .finished
+            .expect("a display cut says whether it finished")
+        {
+            CutEnd::Finished
+        } else {
+            CutEnd::Unfinished
+        };
+        let scene_picture = vector.scene_picture.unwrap_or(vector.previous_picture);
+        let display = station_display(phase(&vector), end, scene_picture);
+        assert_eq!(
+            opening_name(display.opening),
+            vector.opening,
+            "{id}: opening"
+        );
+        let published = match display.publication {
+            Publication::Publish(picture) => picture,
+            Publication::Hold => vector.previous_picture,
+        };
+        assert_eq!(published, vector.published_picture, "{id}: published");
     }
 }

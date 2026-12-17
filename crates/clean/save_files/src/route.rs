@@ -1,5 +1,5 @@
-use crate::state::Destination;
-use types::options::FileBegins;
+use crate::state::{Destination, RunSnapshot};
+use types::options::{FileBegins, Settings};
 
 #[must_use]
 pub const fn file_begins(destination: Destination) -> Option<FileBegins> {
@@ -10,4 +10,10 @@ pub const fn file_begins(destination: Destination) -> Option<FileBegins> {
         Destination::InPlay => Some(FileBegins::InPlay),
         Destination::Unrecognized(_) => None,
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SavedStart {
+    pub run: Box<RunSnapshot>,
+    pub settings: Settings,
 }

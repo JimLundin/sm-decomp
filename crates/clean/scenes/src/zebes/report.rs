@@ -2,7 +2,8 @@ use crate::zebes::content::{DrawingPages, PaletteRef, PixelPoint, SpritePictureR
 use render::colour_effects::ColourEffectRef;
 use render::plane::{PlaneTransform, transform};
 
-use crate::zebes::state::{MosaicWidth, ZebesState, ZebesView};
+use crate::zebes::state::{MosaicWidth, ZebesState};
+use render::CinematicView;
 use render::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,7 +15,7 @@ pub struct SpriteDraw {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ZebesPublication {
-    pub view: ZebesView,
+    pub view: CinematicView,
     pub light: ScreenLight,
     pub mosaic: MosaicWidth,
     pub plane: PlaneTransform,

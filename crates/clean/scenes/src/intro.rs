@@ -3,6 +3,7 @@ mod content;
 mod delivery;
 mod discovery;
 mod dissolve;
+mod entry;
 mod fade;
 mod flashback;
 mod frame;
@@ -19,6 +20,7 @@ pub mod state;
 pub use crate::fade_rhythm::Rules;
 pub use content::{Dissolve, DissolveSets, IndexedColour, IntroContent};
 pub use discovery::DiscoveryReply;
+pub use entry::HandOn;
 pub use flashback::FightReply;
 pub use frame::{
     AdvancePress, EncounterReplies, FrameAwaitingReply, FrameInputs, RoomTurnAwaited,
