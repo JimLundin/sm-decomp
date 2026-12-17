@@ -1,5 +1,6 @@
-#![cfg(test)]
+mod departure_checks;
 
+use departure_checks::{SEED, StageName, cut_end, owner_of, station_underway};
 use flow::modes::{
     Admission, CutEnd, CutOwner, CutTaken, DepartureScene, DepartureState, FirstWork, LoadAsk,
     LoadStage, LoaderWork, Mode, ModeEnd, NextCut, Publication, RandomDraw, SceneObservation,
@@ -14,9 +15,8 @@ use rooms::{LandingLoadEntry, NamedStart};
 use scenes::blackout::FinishedPasses;
 use scenes::zebes::HandOn;
 use scenes::zebes::content::SubtitleChoice;
-use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer};
-use shared_random::{RandomNumber, RandomSequence, advance_random};
+use shared_random::{RandomSequence, advance_random};
 use types::{DoorwayId, WholeEnergy};
 
 type Health = WholeEnergy;
@@ -58,14 +58,6 @@ enum SceneName {
 enum DoorName {
     Entered,
     None,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum StageName {
-    Dark,
-    Setup,
-    Running,
-    HandedOff,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -250,14 +242,6 @@ enum Offered {
     Loader(LoaderWork),
 }
 
-fn cut_end(finished: Option<bool>) -> CutEnd {
-    if finished.expect("a scene cut says whether it finished") {
-        CutEnd::Finished
-    } else {
-        CutEnd::Unfinished
-    }
-}
-
 fn offered(take: &Take) -> Offered {
     if let Some(loader) = take.loader {
         assert!(
@@ -315,16 +299,6 @@ fn take_turn(state: &mut DepartureState, random: &mut RandomSequence, take: &Tak
             let taken = finish_scene_cut(state, random, scheduled, done);
             assert_eq!(owner, owner_of(&taken), "the scheduled owner takes the cut");
             Turn { taken, opening }
-        }
-    }
-}
-
-const fn owner_of(taken: &Taken) -> CutOwner {
-    match taken {
-        CutTaken::Station(_) => CutOwner::Station,
-        CutTaken::FlightStarts(..) | CutTaken::Flight(_) => CutOwner::Flight,
-        CutTaken::LoaderOpens(_) | CutTaken::LoaderContinues | CutTaken::Refused => {
-            CutOwner::Nobody
         }
     }
 }
@@ -456,10 +430,6 @@ fn vectors() -> Vec<Vector> {
     toml::from_str::<File>(&text).expect("vectors").vector
 }
 
-const SEED: RandomSequence = RandomSequence {
-    number: RandomNumber(97),
-};
-
 fn advanced(draws: usize) -> RandomSequence {
     let mut sequence = SEED;
     for _ in 0..draws {
@@ -491,136 +461,6 @@ fn every_vector_passes() {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct HandoffsFile {
-    #[serde(rename = "hand_on")]
-    _hand_on: IgnoredAny,
-    #[serde(rename = "file_start")]
-    _file_start: IgnoredAny,
-    display: Vec<DisplayVector>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum Opening {
-    Keep,
-    #[serde(untagged)]
-    Select(CinematicView),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum PictureToken {
-    CarriedBlank,
-    PreparedBlank,
-    StationLitBefore,
-    StationLitAfter,
-    FinalStationBlank,
-    FlightBlank,
-    CarriedPicture,
-    FlightPicture,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct DisplayVector {
-    id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    station: StageName,
-    finished: Option<bool>,
-    opening: Opening,
-    previous_picture: PictureToken,
-    published_picture: PictureToken,
-    scene_picture: Option<PictureToken>,
-    destination: Option<NamedStart>,
-}
-
-fn display_observation(vector: &DisplayVector) -> SceneObservation<Health, Origin> {
-    let observed = match (vector.station, vector.destination) {
-        (StageName::Dark, None) => StationObservation::Stage(StationStage::Dark),
-        (StageName::Setup, None) => StationObservation::Stage(StationStage::Setup),
-        (StageName::Running, None) => StationObservation::Stage(StationStage::Running),
-        (StageName::HandedOff, Some(destination)) => {
-            StationObservation::HandOnPending(hands_on(&HandsOn {
-                finished: 700,
-                energy: 61,
-                subtitles: SubtitleChoice::EnglishOnly,
-                places: None,
-                destination,
-            }))
-        }
-        (_, _) => panic!("a hand-off alone names its destination"),
-    };
-    SceneObservation::Station(observed)
-}
-
-const fn opening_name(opening: StationOpening) -> Opening {
-    match opening {
-        StationOpening::Keep => Opening::Keep,
-        StationOpening::Select(view) => Opening::Select(view),
-    }
-}
-
-const fn station_underway() -> DepartureState {
-    DepartureState {
-        scene: DepartureScene::Station(StationCuts::Underway),
-        next_cut: NextCut::BeginsNewWork,
-        entry_door: None,
-    }
-}
-
-fn published(publication: Publication<PictureToken>, previous: PictureToken) -> PictureToken {
-    match publication {
-        Publication::Publish(picture) => picture,
-        Publication::Hold => previous,
-    }
-}
-
-#[test]
-fn every_display_vector_passes() {
-    let text = vector_file::read("flow-handoffs").expect("the hand-off vectors");
-    for vector in toml::from_str::<HandoffsFile>(&text)
-        .expect("hand-offs")
-        .display
-    {
-        let id = &vector.id;
-        let end = cut_end(vector.finished);
-        let scene_picture = vector.scene_picture.unwrap_or(vector.previous_picture);
-        let scheduled = schedule_scene_cut(&station_underway(), display_observation(&vector));
-        let display = scheduled
-            .station_display()
-            .expect("the station's cuts select the station's display");
-        assert_eq!(
-            opening_name(display.opening),
-            vector.opening,
-            "{id}: opening"
-        );
-        let mut state = station_underway();
-        let mut random = SEED;
-        let owner = scheduled.owner();
-        let taken = finish_scene_cut(
-            &mut state,
-            &mut random,
-            scheduled,
-            WorkDone::without_request(end),
-        );
-        assert_eq!(owner, owner_of(&taken), "{id}: owner");
-        assert_eq!(
-            display.opening == StationOpening::Select(CinematicView::MosaicPage),
-            matches!(taken, CutTaken::FlightStarts(..)),
-            "{id}: the flight's opening comes with the flight's start"
-        );
-        assert_eq!(
-            published(
-                display.publication(end, scene_picture),
-                vector.previous_picture
-            ),
-            vector.published_picture,
-            "{id}: published"
-        );
-    }
-}
-
 fn check_openings(id: &str, turns: &[Turn]) {
     for turn in turns {
         let flight_opens = turn.opening == Some(StationOpening::Select(CinematicView::MosaicPage));
@@ -638,7 +478,7 @@ fn check_openings(id: &str, turns: &[Turn]) {
     }
 }
 
-const LAST_STATION_PICTURE: PictureToken = PictureToken::FinalStationBlank;
+const LAST_STATION_PICTURE: &str = "final station blank";
 
 #[test]
 fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
@@ -688,8 +528,8 @@ fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
         StationOpening::Select(CinematicView::MosaicPage)
     );
     assert_eq!(
-        first_display.publication(CutEnd::Unfinished, PictureToken::FlightBlank),
-        Publication::<PictureToken>::Hold
+        first_display.publication(CutEnd::Unfinished, "flight blank"),
+        Publication::Hold
     );
     let started = finish_scene_cut(
         &mut state,
@@ -725,7 +565,7 @@ fn a_refused_hand_on_selects_nothing_and_changes_nothing() {
     let display = refused.station_display().expect("the station's display");
     assert_eq!(display.opening, StationOpening::Keep);
     assert_eq!(
-        display.publication(CutEnd::Finished, PictureToken::FlightPicture),
+        display.publication(CutEnd::Finished, "flight picture"),
         Publication::Hold
     );
     let taken = finish_scene_cut(
