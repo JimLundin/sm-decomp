@@ -52,6 +52,7 @@ impl Default for Rules {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Borrowed<'a> {
     pub movement: Option<MovementFrame<'a>>,
+    pub touchdown: Option<super::movement_touchdown::Input<'a>>,
     pub appearance: Option<&'a player::appearance::AppearanceFrame>,
     pub camera: Option<&'a camera::Frame<'a>>,
     pub progress: Option<&'a [session::progress::Report]>,
@@ -145,6 +146,7 @@ impl<'a> From<&'a [session::progress::Report]> for super::AdvanceInput<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bus {
     pub movement: Option<player::movement::Outcome>,
+    pub touchdown: Option<Vec<super::movement_touchdown::Publication>>,
     pub appearance: Option<player::appearance::FrameOutputs>,
     pub progress: Option<session::progress::Asked>,
     pub projectiles: Option<ProjectileOutputs>,
@@ -209,11 +211,23 @@ pub(super) fn validate(
             .validate_state(state)
             .map_err(AdmissionFault::Weapons)?;
     }
+    if let Some(figure) = world.figure {
+        let movement = world
+            .movement
+            .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
+        if !selection[System::Movement] || !selection[System::Audio] {
+            return Err(AdmissionFault::WrongScope);
+        }
+        if figure.pose != movement.pose {
+            return Err(AdmissionFault::MovementTouchdownFigure);
+        }
+    }
     Ok(())
 }
 
 #[derive(Default)]
 pub(super) struct FrameWork<'a> {
+    figure: Option<&'a mut appearance::Figure>,
     movement: Option<(
         &'a mut player::movement::Samus,
         &'a super::MovementContent,
@@ -240,6 +254,7 @@ pub(super) struct FrameWork<'a> {
 impl<'a> FrameWork<'a> {
     pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
         Self {
+            figure: world.figure.as_mut(),
             movement: world
                 .movement
                 .as_mut()
@@ -262,28 +277,6 @@ impl<'a> FrameWork<'a> {
                 .zip(content.projectiles.as_deref())
                 .map(|(state, content)| (state, content, rules.projectiles)),
         }
-    }
-
-    pub(super) fn movement(
-        state: &'a mut player::movement::Samus,
-        content: &'a super::MovementContent,
-        rules: &'a MovementRules,
-        frame: MovementFrame<'_>,
-    ) -> Result<player::movement::Outcome, ProductionFault> {
-        let work = Self {
-            movement: Some((state, content, rules)),
-            ..Self::default()
-        };
-        let borrowed = Borrowed {
-            movement: Some(frame),
-            ..Borrowed::default()
-        };
-        work.advance(
-            Selection::from_fn(|system| system == System::Movement),
-            borrowed,
-        )?
-        .movement
-        .ok_or(ProductionFault::WrongScope)
     }
 
     pub(super) fn camera(
@@ -327,31 +320,17 @@ impl<'a> FrameWork<'a> {
         .ok_or(ProductionFault::WrongScope)
     }
 
-    pub(super) fn audio(
-        state: &'a mut sound::State,
-        content: &'a super::audio::Content,
-        frame: AudioFrame<'_>,
-    ) -> Result<(), ProductionFault> {
-        let work = Self {
-            audio: Some((state, content)),
-            ..Self::default()
-        };
-        let borrowed = Borrowed {
-            audio: Some(frame),
-            ..Borrowed::default()
-        };
-        work.advance(
-            Selection::from_fn(|system| system == System::Audio),
-            borrowed,
-        )?;
-        Ok(())
-    }
-
     pub(super) fn advance(
         mut self,
         selection: Selection,
         borrowed: Borrowed<'_>,
     ) -> Result<Bus, ProductionFault> {
+        if borrowed.touchdown.is_some() != self.figure.is_some()
+            || borrowed.touchdown.is_some()
+                && (borrowed.movement.is_some() || borrowed.audio.is_some())
+        {
+            return Err(ProductionFault::WrongScope);
+        }
         let mut bus = Bus::default();
         for system in ROOM_ORDER
             .iter()
@@ -372,18 +351,7 @@ impl<'a> FrameWork<'a> {
         let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
         match system {
             System::Movement => {
-                let (state, content, rules) =
-                    self.movement.take().ok_or(ProductionFault::WrongScope)?;
-                let frame = borrowed.movement.ok_or(missing)?;
-                bus.movement = Some(
-                    movement::advance_scoped(
-                        state,
-                        (content, rules),
-                        &frame.inputs,
-                        &frame.world.room(),
-                    )?
-                    .map_err(ProductionFault::Movement)?,
-                );
+                bus.movement = Some(self.step_movement(borrowed, missing)?);
             }
             System::Appearance => {
                 let (state, content, rules) =
@@ -402,11 +370,7 @@ impl<'a> FrameWork<'a> {
                 let (state, rules) = self.progress.take().ok_or(ProductionFault::WrongScope)?;
                 bus.progress = Some(state.apply(rules, borrowed.progress.ok_or(missing)?));
             }
-            System::Audio => {
-                let (state, content) = self.audio.take().ok_or(ProductionFault::WrongScope)?;
-                let frame = borrowed.audio.ok_or(missing)?;
-                super::audio::play(state, content, frame.offers, frame.cadence);
-            }
+            System::Audio => self.step_audio(borrowed, bus, missing)?,
             System::Projectiles => {
                 let (state, content, rules) =
                     self.projectiles.take().ok_or(ProductionFault::WrongScope)?;
@@ -419,6 +383,55 @@ impl<'a> FrameWork<'a> {
                     None => ProjectileOutputs::Contact(weapons),
                 });
             }
+        }
+        Ok(())
+    }
+
+    fn step_movement(
+        &mut self,
+        borrowed: Borrowed<'_>,
+        missing: ProductionFault,
+    ) -> Result<player::movement::Outcome, ProductionFault> {
+        let (state, content, rules) = self.movement.as_mut().ok_or(ProductionFault::WrongScope)?;
+        let frame = borrowed
+            .touchdown
+            .map(super::movement_touchdown::Input::movement_frame)
+            .or(borrowed.movement)
+            .ok_or(missing)?;
+        if let Some(figure) = self.figure.as_deref()
+            && frame.inputs.sprite_before_movement != figure.sprite
+        {
+            return Err(ProductionFault::Unsupported(
+                Unsupported::MovementTouchdownCurrent,
+            ));
+        }
+        movement::advance_scoped(state, (content, rules), &frame.inputs, &frame.world.room())?
+            .map_err(ProductionFault::Movement)
+    }
+
+    fn step_audio(
+        &mut self,
+        borrowed: Borrowed<'_>,
+        bus: &mut Bus,
+        missing: ProductionFault,
+    ) -> Result<(), ProductionFault> {
+        let (state, content) = self.audio.take().ok_or(ProductionFault::WrongScope)?;
+        if let Some(input) = borrowed.touchdown {
+            let (samus, ..) = self.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
+            let figure = self
+                .figure
+                .as_deref_mut()
+                .ok_or(ProductionFault::WrongScope)?;
+            let movement = bus.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
+            bus.touchdown = Some(super::movement_touchdown::publish(
+                (samus, figure),
+                movement,
+                (state, content),
+                input,
+            )?);
+        } else {
+            let frame = borrowed.audio.ok_or(missing)?;
+            super::audio::play(state, content, frame.offers, frame.cadence);
         }
         Ok(())
     }

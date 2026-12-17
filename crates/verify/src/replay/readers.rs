@@ -67,7 +67,7 @@ pub(crate) enum ActualReader {
     Discovery,
     LandingSite,
     SenderOffer(sound::SoundGroup),
-    MovementTouchdown(Option<Box<game::production::movement_touchdown::Outputs>>),
+    MovementTouchdown(Option<Box<super::movement_touchdown::Outputs>>),
     NativeSearch(Option<Box<player::movement::Outcome>>),
     Recorded(super::recorded::Actual),
     Audio(data::assets::audio::CueAliases),
@@ -292,8 +292,9 @@ impl ActualReader {
             (
                 Self::MovementTouchdown(retained),
                 InputReader::MovementTouchdown(_),
-                ProductionOutputs::MovementTouchdown(outputs),
+                ProductionOutputs::Systems(bus),
             ) => {
+                let outputs = Box::new(super::movement_touchdown::outputs(*bus, cut)?);
                 let fields = super::movement_touchdown::actual(production, &outputs)?;
                 *retained = Some(outputs);
                 Ok(fields)

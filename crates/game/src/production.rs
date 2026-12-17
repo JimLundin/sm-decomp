@@ -56,7 +56,6 @@ pub enum Scope {
     Playback,
     Flashback,
     Discovery,
-    MovementTouchdown,
     IntroMissiles,
     Systems,
 }
@@ -72,7 +71,6 @@ pub enum AdvanceInput<'a> {
     Departure(departure::Input),
     LandingSite(landing_site::Work),
     Zebes(zebes::Cut),
-    MovementTouchdown(movement_touchdown::Input<'a>),
     Systems(FrameInput<'a>),
     Missing(Scope),
 }
@@ -89,7 +87,6 @@ pub enum ProductionOutputs {
     Discovery(discovery::Publication),
     LandingSite,
     Zebes(Box<zebes::Output>),
-    MovementTouchdown(Box<movement_touchdown::Outputs>),
     Systems(Box<Bus>),
 }
 
@@ -223,11 +220,6 @@ impl Production {
                 ProductionContent::IntroMissiles(_),
                 ProductionRules::IntroMissiles(_),
             ) => Ok(()),
-            (
-                OwnedState::MovementTouchdown(state),
-                ProductionContent::MovementTouchdown(content, audio),
-                ProductionRules::MovementTouchdown(_),
-            ) => state.validate(content, audio),
             (seed, content, rules) => entries::validate(seed, content, rules),
         }
     }
@@ -309,7 +301,6 @@ impl Production {
             OwnedState::IntroRooms(_) => Scope::IntroRooms,
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
-            OwnedState::MovementTouchdown(_) => Scope::MovementTouchdown,
             OwnedState::IntroMissiles(_) => Scope::IntroMissiles,
             OwnedState::Systems { .. } => Scope::Systems,
         }
@@ -364,17 +355,6 @@ impl Production {
                 ProductionRules::Playback,
                 AdvanceInput::Playback(cut),
             ) => ProductionOutputs::Playback(playback::advance(phase, content, cut)),
-            (
-                OwnedState::MovementTouchdown(state),
-                ProductionContent::MovementTouchdown(content, audio),
-                ProductionRules::MovementTouchdown(rules),
-                AdvanceInput::MovementTouchdown(input),
-            ) => ProductionOutputs::MovementTouchdown(Box::new(movement_touchdown::advance(
-                state,
-                (content, rules),
-                audio,
-                &input,
-            )?)),
             (_, _, _, AdvanceInput::Missing(scope)) if scope == self.scope() => {
                 return Err(ProductionFault::Unsupported(Unsupported::MissingInput(
                     scope,
@@ -389,7 +369,6 @@ impl Production {
     pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
-            OwnedState::MovementTouchdown(state) => Some(&state.audio),
             OwnedState::Intro(_)
             | OwnedState::IntroRooms(_)
             | OwnedState::Flashback(_)

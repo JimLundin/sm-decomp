@@ -1,8 +1,8 @@
-use game::production::{
-    Production,
-    movement_touchdown::{Outputs, Publication, State},
-};
-use game::state::owned::OwnedState;
+use game::production::{Production, movement_touchdown::Publication};
+use player::appearance::Figure;
+use player::movement::Samus;
+
+use super::Outputs;
 use player::movement::{Direction, FloorResponseKind};
 use player::pose::Action;
 use serde::Deserialize;
@@ -184,16 +184,19 @@ const fn allowance(allowance: QueueAllowance) -> i64 {
     }
 }
 
-fn state(owner: &Production) -> Result<&State, Outcome> {
-    let OwnedState::MovementTouchdown(state) = owner.state() else {
-        return Err(data_failure(None, "touchdown projection scope"));
-    };
-    Ok(state)
+fn state(owner: &Production) -> Result<(&Samus, Figure, &sound::State), Outcome> {
+    let missing = || data_failure(None, "touchdown projection scope");
+    let world = owner.world().ok_or_else(missing)?;
+    Ok((
+        world.movement.as_ref().ok_or_else(missing)?,
+        world.figure.ok_or_else(missing)?,
+        world.audio.as_deref().ok_or_else(missing)?,
+    ))
 }
 
 pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observation>, Outcome> {
-    let state = state(owner)?;
-    let mut fields = state_fields(state);
+    let (samus, shown_figure, audio) = state(owner)?;
+    let mut fields = state_fields(samus, audio);
     let movement = &outputs.movement;
     fields.push(sequence(
         CLIP,
@@ -206,7 +209,7 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
             i64::from(movement.position_after_moves.y.0),
         ],
     ));
-    let landing = matches!(state.figure.pose.action, Action::Landing(_));
+    let landing = matches!(shown_figure.pose.action, Action::Landing(_));
     fields.push(sequence(
         RESPONSE,
         outputs
@@ -234,7 +237,7 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
                 allowance(issued),
             ]),
             Publication::Graphics(player::appearance::LandingAtmosphereCleared(figure)) => {
-                graphics_calls.extend([index, i64::from(figure == state.figure), 1]);
+                graphics_calls.extend([index, i64::from(figure == shown_figure), 1]);
             }
         }
     }
@@ -244,7 +247,8 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
 }
 
 pub(crate) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = state_fields(state(owner)?);
+    let (samus, _, audio) = state(owner)?;
+    let mut fields = state_fields(samus, audio);
     fields.extend([
         sequence(CLIP, []),
         sequence(FIT, []),
@@ -255,13 +259,13 @@ pub(crate) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
     Ok(fields)
 }
 
-fn state_fields(state: &State) -> Vec<Observation> {
+fn state_fields(samus: &Samus, audio: &sound::State) -> Vec<Observation> {
     let mut fields = body(
-        i64::from(state.movement.position.x.0),
-        i64::from(state.movement.position.y.0),
-        i64::from(state.movement.vertical.speed.0),
+        i64::from(samus.position.x.0),
+        i64::from(samus.position.y.0),
+        i64::from(samus.vertical.speed.0),
     );
-    let contact = &state.audio.senders[SoundGroup::Contact];
+    let contact = &audio.senders[SoundGroup::Contact];
     fields.extend(sender_offer::observations(
         contact.queue.cues(),
         &contact.progress,

@@ -1,11 +1,6 @@
 use super::super::index::Index;
 use super::*;
-use game::production::{
-    ProductionFault, Unsupported,
-    movement_touchdown::{Outputs, Publication},
-    world::MovementWorld,
-};
-use game::state::owned::OwnedState;
+use game::production::{ProductionFault, Unsupported, world::MovementWorld};
 
 fn admitted_windows() -> [AdmittedCase; 2] {
     let cases = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
@@ -43,15 +38,15 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
         };
         let asking = &inputs.world;
         let before = admitted.production.save().unwrap();
-        let wrong_figure = AdvanceInput::MovementTouchdown(Input {
+        let wrong_figure = Input {
             movement: MovementInputs {
                 sprite_before_movement: Sprite::ScrewAttack,
                 ..inputs.movement
             },
             ..opportunity(&inputs, asking)
-        });
+        };
         assert!(matches!(
-            admitted.production.advance(wrong_figure),
+            admitted.production.advance(wrong_figure.into()),
             Err(ProductionFault::Unsupported(
                 Unsupported::MovementTouchdownCurrent
             ))
@@ -71,12 +66,8 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
         );
         let direct = admitted
             .production
-            .advance(AdvanceInput::MovementTouchdown(opportunity(
-                &inputs, asking,
-            )));
-        let resumed = restored.advance(AdvanceInput::MovementTouchdown(opportunity(
-            &inputs, asking,
-        )));
+            .advance(opportunity(&inputs, asking).into());
+        let resumed = restored.advance(opportunity(&inputs, asking).into());
         assert!(direct == resumed, "restored and direct next frames agree");
         assert!(
             restored == admitted.production,
@@ -85,26 +76,19 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
     }
 }
 
-fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outputs> {
-    let OwnedState::MovementTouchdown(before) = owner.state() else {
-        panic!("touchdown owned state");
-    };
-    let contact = &before.audio.senders[sound::SoundGroup::Contact];
+fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Outputs {
+    let before = owner.transport().unwrap();
+    let contact = &before.senders[sound::SoundGroup::Contact];
     let queue = contact.queue.clone();
     let progress = contact.progress.clone();
-    let ProductionOutputs::MovementTouchdown(outputs) = owner
-        .advance(AdvanceInput::MovementTouchdown(input))
-        .unwrap()
-    else {
+    let ProductionOutputs::Systems(bus) = owner.advance(input.into()).unwrap() else {
         panic!("touchdown outputs");
     };
-    let OwnedState::MovementTouchdown(state) = owner.state() else {
-        panic!("touchdown owned state");
-    };
-    let contact = &state.audio.senders[sound::SoundGroup::Contact];
+    let state = owner.transport().unwrap();
+    let contact = &state.senders[sound::SoundGroup::Contact];
     assert_eq!(contact.queue, queue);
     assert_eq!(contact.progress, progress);
-    outputs
+    outputs(*bus, 0).unwrap()
 }
 
 #[test]
