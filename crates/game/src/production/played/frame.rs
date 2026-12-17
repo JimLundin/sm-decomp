@@ -29,7 +29,7 @@ impl State {
 
     pub(super) fn drawn(
         self,
-        timing: &Timing,
+        timing: Timing,
         random: Option<shared_random::RandomSequence>,
     ) -> shared_random::RandomSequence {
         let mut random = random.unwrap_or(self.random);

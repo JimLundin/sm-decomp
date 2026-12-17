@@ -68,7 +68,7 @@ impl Picture {
             named("stroke", i64::from(native::strokes(previous, current)?)),
         ]);
         self.colours
-            .advance(&room.palette, &frame.passing.timing)
+            .advance(&room.palette, frame.passing.timing)
             .map_err(|_| bad())?;
         for (field, slots) in [("english", 81..84), ("heading", 97..100)] {
             fields.push(words(

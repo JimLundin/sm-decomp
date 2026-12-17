@@ -40,7 +40,7 @@ impl Default for TextColours {
 }
 
 impl TextColours {
-    pub fn advance(&mut self, palette: &Palettes, timing: &Timing) -> Result<(), Fault> {
+    pub fn advance(&mut self, palette: &Palettes, timing: Timing) -> Result<(), Fault> {
         self.live = [
             row(palette, ENGLISH).ok_or(Fault::RidleyWarning)?,
             row(palette, HEADING).ok_or(Fault::RidleyWarning)?,

@@ -20,7 +20,7 @@ impl ClockPicture {
         &self,
         figures: &Figures,
         picture: CountdownPicture,
-        timing: &Timing,
+        timing: Timing,
     ) -> Option<Self> {
         let mut drawn = self.clone();
         drawn.prepare(figures, picture)?;

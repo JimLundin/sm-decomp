@@ -493,7 +493,7 @@ pub struct Taken {
     pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
 }
 
-pub(super) fn draws_jump(doors: &Doors, timing: &Timing, report: &rooms::doors::Report) -> bool {
+pub(super) fn draws_jump(doors: &Doors, timing: Timing, report: &rooms::doors::Report) -> bool {
     if doors.brightening() {
         timing.work_begun.began()
     } else {
@@ -547,7 +547,7 @@ impl Taken {
     }
 }
 
-pub(super) const fn enemies_run_before_fade(doors: &Doors, timing: &Timing) -> bool {
+pub(super) const fn enemies_run_before_fade(doors: &Doors, timing: Timing) -> bool {
     timing.work_done.is_ready() && doors.brightening()
 }
 

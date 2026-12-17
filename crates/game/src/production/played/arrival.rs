@@ -103,7 +103,7 @@ impl super::State {
         {
             return Err(Fault::HudStartup);
         }
-        self.prepare_graphics(passing.admitted.start, &passing.timing, content)?;
+        self.prepare_graphics(passing.admitted.start, passing.timing, content)?;
         if let Some(opening) = &opening {
             self.room_video
                 .opening_hud(opening)
@@ -126,7 +126,7 @@ impl super::State {
             self.station.pad_and_cover =
                 PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover;
             self.palette.current.0 = arrived.colours.0;
-            self.prepare_room_palette(&passing.timing);
+            self.prepare_room_palette(passing.timing);
         }
         let doors = rooms::doors::Report {
             finishing: passing.timing.work_done.finishing(),
@@ -197,7 +197,7 @@ impl super::State {
     fn prepare_graphics(
         &mut self,
         readiness: Readiness,
-        timing: &Timing,
+        timing: Timing,
         content: &Content,
     ) -> Result<(), Fault> {
         match readiness {

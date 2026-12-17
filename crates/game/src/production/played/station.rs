@@ -36,7 +36,7 @@ impl Running<'_> {
         }
     }
 
-    fn warning_mode(self, timing: &Timing) -> actors::ceres::WarningTurnMode {
+    fn warning_mode(self, timing: Timing) -> actors::ceres::WarningTurnMode {
         (matches!(self, Self::Play(_)) && timing.work_begun.began()).into()
     }
 }
@@ -210,7 +210,7 @@ impl super::State {
 
     pub(super) fn enemies(
         &self,
-        (running, timing): (Running<'_>, &Timing),
+        (running, timing): (Running<'_>, Timing),
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<Enemies, Fault> {
@@ -401,7 +401,7 @@ fn show_colours(
 struct Turns<'a> {
     state: &'a super::State,
     running: Running<'a>,
-    timing: &'a Timing,
+    timing: Timing,
     random: shared_random::RandomSequence,
     drawn: u16,
     content: &'a Content,
@@ -598,10 +598,10 @@ impl super::State {
         {
             return Err(Fault::RidleyGetawayPush);
         }
-        let mut random = self.frame.drawn(&passing.timing, passing.admitted.random);
+        let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
         let mut palette = self.palette.clone();
         let mut enemies = self.enemies(
-            (Running::Play(None), &passing.timing),
+            (Running::Play(None), passing.timing),
             (content, rules),
             (&mut random, &mut palette),
         )?;
