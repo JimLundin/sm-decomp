@@ -46,7 +46,7 @@ impl FirstPuffWait {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum VentPhase {
     AwaitingFirstPuff(FirstPuffWait),
     Placed(FirstPuffWait),
@@ -74,7 +74,7 @@ impl VentPhase {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Vent {
     pub facing: VentFacing,
     pub position: Pair<Px>,
@@ -184,7 +184,7 @@ impl VentDrawOffset {
     pub const ZERO: Self = Self(Pair { x: 0, y: 0 });
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MountedVent {
     pub vent: Vent,
     pub offset: VentDrawOffset,

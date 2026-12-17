@@ -27,11 +27,20 @@ const REST_LENGTHS: [u16; TAIL_SEGMENTS] = [512, 2048, 2048, 2048, 2048, 2048, 1
 const MAX_LENGTH: u16 = 6144;
 const CAPS: [u16; TAIL_SEGMENTS] = [512, MAX_LENGTH, MAX_LENGTH, 5632, 5632, 4608, 1280];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TailAngle(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "u16")]
 pub struct TailLength(u16);
+
+impl TryFrom<u16> for TailLength {
+    type Error = &'static str;
+
+    fn try_from(value: u16) -> Result<Self, Self::Error> {
+        Self::new(value).ok_or("invalid tail length")
+    }
+}
 
 impl TailLength {
     #[must_use]
@@ -49,7 +58,7 @@ impl TailLength {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SwingPace {
     Slow,
     Quick,
@@ -66,7 +75,7 @@ impl SwingPace {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SwingWay {
     Ahead,
     Back,
@@ -76,7 +85,7 @@ bounded_quantity! {
     pub struct LagCount(Bounded<u8, 0, MAX_LAG>) as u8;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SwingLag {
     Counting(LagCount),
     Passed,
@@ -106,7 +115,7 @@ impl TailSwish {
     pub const QUEUE_LIMIT: u8 = 6;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TailStretch {
     Growing,
     Restoring,
@@ -128,7 +137,7 @@ impl From<TailStretch> for bool {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TailSwing {
     Swinging,
     Holding,
@@ -150,7 +159,7 @@ impl From<TailSwing> for bool {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TailSegment {
     pub swing: TailSwing,
     pub lag: SwingLag,
@@ -162,8 +171,17 @@ pub struct TailSegment {
     pub place: Pair<Px>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "TailAngle")]
 pub struct TailMark(TailAngle);
+
+impl TryFrom<TailAngle> for TailMark {
+    type Error = &'static str;
+
+    fn try_from(value: TailAngle) -> Result<Self, Self::Error> {
+        Self::new(value).ok_or("invalid tail mark")
+    }
+}
 
 impl TailMark {
     #[must_use]
@@ -181,7 +199,7 @@ impl TailMark {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FlightTail {
     pub pace: SwingPace,
     pub mark: Option<TailMark>,

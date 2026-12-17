@@ -2,7 +2,7 @@ use enum_map::Enum;
 
 use crate::ceres::shown::{FigureLength, FigureSequence, NextFigure};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum RidleyLook {
     Rest,
     Open,
@@ -11,7 +11,7 @@ pub enum RidleyLook {
     TakeOff2,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TimedRoarFigure {
     First,
     Second,

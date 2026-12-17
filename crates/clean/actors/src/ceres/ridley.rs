@@ -40,7 +40,7 @@ const NO_FRACTION: Pair<u8> = Pair { x: 0, y: 0 };
 const RISE_PULL: Speed = Wrapping(16);
 const SLOWS_ABOVE: Px = Wrapping(112);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CeresRidley {
     pub phase: RidleyPhase,
     pub look: Option<RidleyLook>,

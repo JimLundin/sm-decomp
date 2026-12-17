@@ -25,10 +25,25 @@ impl PuffFigure {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "StoredPuff")]
 pub struct Puff {
     figure: PuffFigure,
     remaining_hold: u8,
+}
+
+#[derive(Deserialize)]
+struct StoredPuff {
+    figure: PuffFigure,
+    remaining_hold: u8,
+}
+
+impl TryFrom<StoredPuff> for Puff {
+    type Error = &'static str;
+
+    fn try_from(saved: StoredPuff) -> Result<Self, Self::Error> {
+        Self::new(saved.figure, saved.remaining_hold).ok_or("invalid puff hold")
+    }
 }
 
 impl Puff {

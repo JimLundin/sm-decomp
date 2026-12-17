@@ -6,7 +6,8 @@ pub trait NextFigure: FigureLength {
     fn next(self) -> Option<Self>;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(bound(deserialize = "F: serde::Deserialize<'de> + FigureLength"))]
 pub enum FigureSequence<F> {
     Timed(ShownFigure<F>),
     Fifth,
@@ -32,10 +33,28 @@ impl<F: NextFigure> FigureSequence<F> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(
+    try_from = "StoredFigure<F>",
+    bound(deserialize = "F: serde::Deserialize<'de> + FigureLength")
+)]
 pub struct ShownFigure<F> {
     figure: F,
     runs: u8,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredFigure<F> {
+    figure: F,
+    runs: u8,
+}
+
+impl<F: FigureLength> TryFrom<StoredFigure<F>> for ShownFigure<F> {
+    type Error = &'static str;
+
+    fn try_from(saved: StoredFigure<F>) -> Result<Self, Self::Error> {
+        Self::new(saved.figure, saved.runs).ok_or("invalid figure run count")
+    }
 }
 
 impl<F: FigureLength> ShownFigure<F> {
