@@ -1,0 +1,124 @@
+use super::departure_checks::{SEED, StageName, cut_end, owner_of, station_underway};
+use flow::modes::{
+    CutTaken, Publication, SceneObservation, StationObservation, StationOpening, StationStage,
+    WorkDone, finish_scene_cut, schedule_scene_cut,
+};
+use render::CinematicView;
+use render::colour_effects::ColourEffectsState;
+use render::{Colour, PALETTE_SLOTS, Palette};
+use rooms::NamedStart;
+use scenes::blackout::FinishedPasses;
+use scenes::zebes::HandOn;
+use scenes::zebes::content::SubtitleChoice;
+use serde::Deserialize;
+
+fn hands_on(destination: NamedStart) -> HandOn<(), ()> {
+    HandOn {
+        finished: FinishedPasses(700),
+        health: (),
+        subtitles: SubtitleChoice::EnglishOnly,
+        palette: Box::new(Palette([Colour::BLACK; PALETTE_SLOTS])),
+        sprites: (),
+        places: ColourEffectsState { places: Vec::new() },
+        destination,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Opening {
+    Keep,
+    #[serde(untagged)]
+    Select(CinematicView),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum PictureToken {
+    CarriedBlank,
+    PreparedBlank,
+    StationLitBefore,
+    StationLitAfter,
+    FinalStationBlank,
+    FlightBlank,
+    CarriedPicture,
+    FlightPicture,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DisplayVector {
+    id: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    station: StageName,
+    finished: Option<bool>,
+    opening: Opening,
+    previous_picture: PictureToken,
+    published_picture: PictureToken,
+    scene_picture: Option<PictureToken>,
+    destination: Option<NamedStart>,
+}
+
+fn display_observation(vector: &DisplayVector) -> SceneObservation<(), ()> {
+    let observed = match (vector.station, vector.destination) {
+        (StageName::Dark, None) => StationObservation::Stage(StationStage::Dark),
+        (StageName::Setup, None) => StationObservation::Stage(StationStage::Setup),
+        (StageName::Running, None) => StationObservation::Stage(StationStage::Running),
+        (StageName::HandedOff, Some(destination)) => {
+            StationObservation::HandOnPending(hands_on(destination))
+        }
+        (_, _) => panic!("a hand-off alone names its destination"),
+    };
+    SceneObservation::Station(observed)
+}
+
+const fn opening_name(opening: StationOpening) -> Opening {
+    match opening {
+        StationOpening::Keep => Opening::Keep,
+        StationOpening::Select(view) => Opening::Select(view),
+    }
+}
+
+fn published(publication: Publication<PictureToken>, previous: PictureToken) -> PictureToken {
+    match publication {
+        Publication::Publish(picture) => picture,
+        Publication::Hold => previous,
+    }
+}
+
+pub(super) fn check_display(vector: DisplayVector) {
+    let id = &vector.id;
+    let end = cut_end(vector.finished);
+    let scene_picture = vector.scene_picture.unwrap_or(vector.previous_picture);
+    let scheduled = schedule_scene_cut(&station_underway(), display_observation(&vector));
+    let display = scheduled
+        .station_display()
+        .expect("the station's cuts select the station's display");
+    assert_eq!(
+        opening_name(display.opening),
+        vector.opening,
+        "{id}: opening"
+    );
+    let mut state = station_underway();
+    let mut random = SEED;
+    let owner = scheduled.owner();
+    let taken = finish_scene_cut(
+        &mut state,
+        &mut random,
+        scheduled,
+        WorkDone::without_request(end),
+    );
+    assert_eq!(owner, owner_of(&taken), "{id}: owner");
+    assert_eq!(
+        display.opening == StationOpening::Select(CinematicView::MosaicPage),
+        matches!(taken, CutTaken::FlightStarts(..)),
+        "{id}: the flight's opening comes with the flight's start"
+    );
+    assert_eq!(
+        published(
+            display.publication(end, scene_picture),
+            vector.previous_picture
+        ),
+        vector.published_picture,
+        "{id}: published"
+    );
+}
