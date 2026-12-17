@@ -1,8 +1,8 @@
-# Ceres-door contact
+# Box contact
 
 Mechanisms: none
 
-C1, contact. Covers ordinary power shots at Ceres doors.
+C1, contact. Covers shared box contact rules and ordinary power shots at Ceres doors.
 Vectors: [contact.toml](../../scenarios/vectors/contact.toml).
 
 ## Ceres-door beam contact
@@ -79,10 +79,8 @@ tangible shaft wall with a contact figure remains a Box.
 - summary: a beam must cross the edge of the door's box; touching an edge is insufficient.
 - params: none.
 - switch: Fixed.
-- on each axis → take `d = word(shot_centre - door_centre)`; if its signed 16-bit value is negative
-  replace d by `word(-d)`; overlap holds if `d < shot_radius` or `word(d - shot_radius) <
-  door_radius` [C-inside, C-edge, C-y-edge, C-negative, C-wrap, C-half-world, C-zero-radius].
-- both axes overlap → the shot overlaps; either axis fails → it does not [C-y-edge, C-inside].
+- Apply [`RadiiOverlap`](#radiioverlap) to the shot and door boxes → the shot overlaps when
+  both axes pass [C-inside, C-edge, C-y-edge, C-negative, C-wrap, C-half-world, C-zero-radius].
 - checked: constructed (C-inside, C-edge, C-y-edge, C-negative, C-wrap, C-half-world,
   C-zero-radius).
 
@@ -103,10 +101,38 @@ tangible shaft wall with a contact figure remains a Box.
 - checked: constructed (C-inside, C-first, C-skip-free-impact, C-already-consumed, C-miss,
   C-two-doors).
 
+## RadiiOverlap
+
+For each axis, take the difference of the whole-pixel centres modulo 65,536, interpret it as
+signed 16-bit, and take its unsigned magnitude. A difference of −32,768 has magnitude 32,768.
+The axis overlaps when that magnitude is strictly less than the full sum of the two unsigned
+16-bit radii. Both axes must overlap.
+
+The door's `BoxOverlap` and Ridley's [`TailHits`](boss-ceres-ridley.md#tailhits) use this rule.
+
+## WrappedRadiiOverlap
+
+Use the same centre gap as [`RadiiOverlap`](#radiioverlap). For each axis the gap must be
+strictly less than the sum of the radii reduced modulo 65,536. Both axes must overlap.
+
+Samus's [`SolidEnemies`](samus-movement.md#solidenemies) uses this rule for her reach.
+
+## EdgesTouch
+
+On each axis, the body's lower and upper edges are its centre minus and plus its radius,
+respectively, modulo 65,536. Take each edge difference modulo 65,536 and interpret it as
+signed 16-bit. The reach's left edge minus the body's upper x edge and the reach's top edge
+minus the body's upper y edge must be negative. The reach's right edge minus the body's
+lower x edge and the reach's bottom edge minus the body's lower y edge must be zero or positive.
+
+The steam vent's [`PuffTouches`](boss-ceres-ridley.md#pufftouches) uses this rule.
+
 ## Source references
 
 - [src/lib.rs](../../crates/clean/collision/src/lib.rs)
-  - `BoxOverlap` (`SIGN_BIT`, `axis_overlap`, `overlaps_door`)
+  - `BoxOverlap` (`overlaps_door`)
+  - `RadiiOverlap` (`radii_overlap`), `WrappedRadiiOverlap` (`wrapped_radii_overlap`),
+    `EdgesTouch` (`edges_touch`)
   - `ContactAllowed` (`ContactConditions`, `ContactConditions::allowed_box`, `DoorContact`,
     `ProtectionFrames`, `ShotCount`, `consumption`)
   - `FirstPowerShot` (`ContactShot`, `consumption`)
