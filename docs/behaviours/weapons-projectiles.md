@@ -29,6 +29,9 @@ are theirs. AF3 imports muzzle descriptors, damage, clips and pictures in the na
 Drawing supplies `FlickerPhase { Even, Odd }` for the current presentation and a
 `DrawView`: Normal carries `ScreenOrigin`; Rotating carries a complete map from live ShotSlot
 to already transformed `ScreenCentre` pixels, then consumes ordered picture intents; trail effects and sound queues consume requests.
+For a visible intro presentation, the intro supplies `projectiles::ScreenOrigin` and game
+consumes two ordered batches of `projectiles::IntroPictures` as the `SamusShots` layer in the
+[sprite draw list's played intro rows](sprite-draw-list.md).
 Samus is created by samus-intro-entry's creation as the intro begins, at the new game's start
 in Ceres and as the Landing Site load begins; each creator asks this domain for her State as she
 is made (NewlyCreated), with no value of its own.
@@ -362,11 +365,6 @@ before drawing. The intro may hide Samus and shots on the same beat after both u
 hidden beat skips the entire weapons step and presentation. A presentation skipped after work
 also skips exhaust aging. There is no implicit weapon reset at either the lock or the hide.
 The intro owns the display boundary, and the demo owns the choice of update mode.
-On a visible presentation the intro supplies `projectiles::ScreenOrigin` once, after the
-encounter hit has been applied and the intro has decided to draw Samus. The projectile
-presentation supplies two ordered batches of `projectiles::IntroPictures` for drawing after
-Samus. Each batch's missiles precede its exhaust. Game resolves the picture intents against
-the sprite sheet and publishes the batches in their given order.
 
 Additional carried quantities are available for save and restore with the shared State.
 
