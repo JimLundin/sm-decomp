@@ -11,7 +11,7 @@ Vectors: [world-background-picture.toml](../../scenarios/vectors/world-backgroun
 `types::Position`. This can differ from the passage's carried view.
 
 **Destination form.** A load gives `render::level_lines::FrontPicture` (to add), tiled or
-turning. It is the destination room view's form after
+turning, projected from the destination room view's affine enablement after
 [RoomLoadResetsView](world-room-loader.md#roomloadresetsview) and
 [RoomLoadSetsUp](world-room-loader.md#roomloadsetsup). A later room-view change that replaces
 that form gives the new value. The passage can keep the old tiled front for an offer even
@@ -26,13 +26,19 @@ its leftward escape departure leads from the falling-tile room to the elevator. 
 facts hold, the passage gives `render::level_lines::ShaftDeparture` (to add), carrying that
 same aligned start.
 
-**Back preparation.** The current destination picture's scroll preparation gives
-`render::level_lines::BackPreparation` (to add), an optional view in `types::Position` with
-its back shake in `types::Pair<i16>` from [world-quake](world-quake.md). The view is the
-carried room view used for that preparation. A front line offer and back preparation can
-occur together, either can occur alone, and neither gives a publication opportunity. The
-picture hands the encoder its optional new prepared scroll and the back scroll available
-to publish from the carried state. The frame publisher owns whether a cut publishes.
+**Back preparation.** The receiving `render::level_lines::BackPreparation` (to add) takes
+one of two offers. The passage offers the service view of a movement on the qualifying shaft
+slide. The ordinary play runner offers its carried room view when the turn supplies
+[world-quake](world-quake.md)'s effect output, including an output with zero displacement.
+Both views are `types::Position`. Ordinary preparation supplies the effect's back displacement
+in `types::Pair<i16>`, each axis from -3 to 3 px, in the quake's directions. An ordinary turn
+with no quake output, a passage cut with no shaft movement and a room preparation cut without
+either producer give no offer. The shaft-slide offer has zero shake.
+
+**Back output.** `render::level_lines::BackScroll` (to add) gives the encoder an optional newly
+prepared scroll and the optional carried value available to publish. Both use
+`types::Pair<types::Px>`. The platform owns the scroll publication opportunity. On the shaft
+slide, it can publish scroll on a cut where the game's frame completion is still pending.
 
 Mechanisms: none
 
@@ -89,18 +95,21 @@ three, with the prepared back scroll as it stood at the saved cut.
 - summary: the back picture follows the view after the escape slide toward the elevator.
 - kind: mechanic and output.
 - switch: none.
-- checked: oracle (P-left-record, P-shaft-next-record, P-shaft-old-front);
+- checked: oracle (P-left-record, P-shaft-next-record, P-shaft-old-front, P-shaft-passage-hold);
   constructed (P-shaft-quake, P-shaft-unset, P-shaft-no-pass, P-other-left, P-restore-live,
-  P-back-tiled-destination).
+  P-back-tiled-destination, P-ordinary-quiet).
 - params: none.
 - The leftward departure in the station's escape from the falling-tile room to the elevator
   → the passage gives a shaft departure with the aligned start. Take its whole-pixel pair as
   the back anchor. The event belongs to the passage, which has the held doorway and the
   station's escape context. Other leftward departures give no such event.
-- Back preparation for a turning destination, with an anchor → replace prepared back scroll
-  with the preparation view's whole-pixel pair less the anchor plus the back shake, modulo
-  65,536 on each axis, and offer that new value. A shake of zero still prepares scroll.
-  Use the destination form, including on a cut whose front offer keeps the old tiled picture.
+- Each movement offer from that shaft slide with the anchor set → prepare its service view with
+  zero shake, including the departure cut after taking its anchor. This also runs while
+  the old tiled front is in effect. A held slide cut supplies no movement offer.
+- Ordinary back preparation for a turning destination with an anchor → prepare its carried view
+  with the quake displacement. A zero displacement still prepares scroll.
+- To prepare, replace the prepared back scroll with that view's whole-pixel pair less the
+  anchor plus the back shake, modulo 65,536 on each axis, and offer that new value.
 - Other cuts leave the prepared scroll as it was and offer no replacement. When an anchor
   exists, the publisher can use the prepared scroll on any publishing cut, including a cut
   with no replacement. Without an anchor this rule supplies no back scroll to publish.

@@ -11,25 +11,27 @@ spec is [world-level-exposure](world-level-exposure.md).
 
 ## Base code retiring
 
-In game, `production/played/room_bg1.rs` currently combines passage admission
+In game, [room_bg1.rs](../../crates/game/src/production/played/room_bg1.rs) currently combines
+passage admission
 (`prepare_passage_bg1`), horizontal departure (`start_horizontal_bg1`), ordinary requests
 (`prepare_bg1`), and level-space coordinate selection (parts of `block_at` and `edge`).
 The corresponding front placement and encoding boundaries are in the picture decoder.
 
 ## RAM and cuts
 
-- View before the next step: whole pixels `$0911/$0915` and fractions `$090F/$0913`.
-  Current layer block coordinates `$08F7/$08F9` and retained last serviced coordinates
-  `$08FF/$0901`, all little-endian two's complement. The native look-back belongs to the
+- View before the next step: whole pixels `$0911` and `$0915` and fractions `$090F` and `$0913`.
+  Current layer block coordinates `$08F7` and `$08F9` and retained last serviced coordinates
+  `$08FF` and `$0901`, all little-endian two's complement. The native look-back belongs to the
   exposure pass. Door setup and initial room filling can install or bias it, without that being
   an ordinary follow.
-- `$0990/$0992` are shared source coordinates, `$0994/$0996` shared picture coordinates. Those
+- `$0990` and `$0992` are shared source coordinates, `$0994` and `$0996` shared picture
+  coordinates. Those
   have the last writer's coordinates, so when a row and column are both offered expect the row
   in the shared words. Custom BG2 column and row writers `$80:A419` through `A44B` and
   `$80:A483` through `A4B5` can overwrite the same words. Mask the last source pair where either
   corresponding custom layer updater can run, or capture each candidate at the updater call.
-  The ordinary reference comparison selects both custom axes off (both rate bits at `$091B/C`
-  are odd). Layer-specific descriptors are independent of these words.
+  The ordinary reference comparison selects both custom axes off. The rate bytes at `$091B`
+  and `$091C` are both odd. Layer-specific descriptors are independent of these words.
 - `$0998` is the game state, `$05B6` gameplay turn, `$079B` room, `$0791` passage direction,
   and `$0925` slide count. `$0931` indicates the slide ending but can retain the previous
   ending on the first departure cut. Use the canonical door timing admission and the
@@ -38,7 +40,7 @@ The corresponding front placement and encoding boundaries are in the picture dec
 
 ## Reference proof and replay handoff
 
-The private observer program `reference.py` uses `records.py` to decode lean records. It matches
+The private observer model uses its cache reader to decode lean records. It matches
 all 17 line vectors over 18 cuts. On 23,603
 consecutive same-room ordinary pairs with one gameplay turn between cuts, the after pair
 matches 23,603 times. A do-nothing model that leaves the serviced pair at its prior values
