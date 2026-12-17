@@ -812,34 +812,38 @@ impl<'a> Run<'a> {
         };
         let contents = platform.contents_work(fetching.into(), native_contents);
         Ok(played::passage::Passing {
-            work_begun: (finished(previous)
-                && !shaft_native::fetch_retires(&self.state.station, doors))
-            .into(),
-            work_done: contents.ready,
-            contents: contents.progress,
-            publishes: platform.publishes,
-            enemy_tiles: platform::door_enemy_tiles(previous, current),
-            shaft_background: platform::shaft_background(current, doors),
-            shaft_raster: platform::shaft_raster(previous, current)?,
-            room_hdma: platform::room_hdma(previous, current)?,
-            audio: played::passage::PassageAudio {
-                shaft_reply: shaft_sound::reply(
-                    self.witnesses.shaft()?.sound(place),
-                    place.1,
-                    current,
-                ),
-                sounds_sent: sounds_sent(&previous.wram)?.into(),
-                music: music_reply(&previous.wram)?,
+            timing: played::passage::Timing {
+                work_begun: (finished(previous)
+                    && !shaft_native::fetch_retires(&self.state.station, doors))
+                .into(),
+                work_done: contents.ready,
+                publishes: platform.publishes,
             },
-            random: if matches!(doors, Doors::Passing(_))
-                && vent_draws == VentDraws::Unowned
-                && self.state.station.escape_shaft.is_none()
-            {
-                Some(frame::random(&previous.wram)?)
-            } else {
-                None
+            admitted: played::passage::Admitted {
+                contents: contents.progress,
+                enemy_tiles: platform::door_enemy_tiles(previous, current),
+                shaft_background: platform::shaft_background(current, doors),
+                shaft_raster: platform::shaft_raster(previous, current)?,
+                room_hdma: platform::room_hdma(previous, current)?,
+                audio: played::passage::PassageAudio {
+                    shaft_reply: shaft_sound::reply(
+                        self.witnesses.shaft()?.sound(place),
+                        place.1,
+                        current,
+                    ),
+                    sounds_sent: sounds_sent(&previous.wram)?.into(),
+                    music: music_reply(&previous.wram)?,
+                },
+                random: if matches!(doors, Doors::Passing(_))
+                    && vent_draws == VentDraws::Unowned
+                    && self.state.station.escape_shaft.is_none()
+                {
+                    Some(frame::random(&previous.wram)?)
+                } else {
+                    None
+                },
+                start: arrival::start(previous, current)?,
             },
-            start: arrival::start(previous, current)?,
         })
     }
 
@@ -1118,7 +1122,7 @@ impl<'a> Run<'a> {
             passing,
             ..
         } = *frame;
-        let publication = if passing.publishes() {
+        let publication = if passing.timing.publishes() {
             Publication::Requested
         } else {
             Publication::Held
@@ -1161,7 +1165,7 @@ impl<'a> Run<'a> {
                     field: "shaft.elevator-reach".into(),
                 });
             }
-            (Some(scene), None, _) if passing.work_begun.began() => {
+            (Some(scene), None, _) if passing.timing.work_begun.began() => {
                 let standing = game::production::blackout::StandingFrame::from_locked(
                     &self.state.samus,
                     self.state.camera.position(),

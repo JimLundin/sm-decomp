@@ -1,4 +1,4 @@
-use super::passage::Passing;
+use super::passage::Timing;
 use hud::FrameCount;
 use rooms::doors::Finishing;
 
@@ -27,9 +27,13 @@ impl State {
         )
     }
 
-    pub(super) fn drawn(self, passing: &Passing) -> shared_random::RandomSequence {
-        let mut random = passing.random.unwrap_or(self.random);
-        if passing.work_begun.began() {
+    pub(super) fn drawn(
+        self,
+        timing: &Timing,
+        random: Option<shared_random::RandomSequence>,
+    ) -> shared_random::RandomSequence {
+        let mut random = random.unwrap_or(self.random);
+        if timing.work_begun.began() {
             shared_random::work_start_draw(&mut random);
         }
         random

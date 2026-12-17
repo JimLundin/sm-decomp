@@ -77,21 +77,25 @@ impl Run<'_> {
             return Err(data_failure(Some(cut), "complete flyby turn"));
         }
         let passing = played::passage::Passing {
-            work_begun: true.into(),
-            contents: rooms::doors::ContentsProgress::BeforeSet,
-            work_done: true.into(),
-            publishes: true.into(),
-            enemy_tiles: played::passage::EnemyTileTransfer::Waiting,
-            shaft_background: played::room_tiles::ShaftBackground::Pending,
-            shaft_raster: played::passage::ShaftRaster::Pending,
-            room_hdma: played::passage::RoomHdma::Hold,
-            audio: played::passage::PassageAudio {
-                shaft_reply: None,
-                sounds_sent: true.into(),
-                music: crate::replay::music_request::READY_IN_SILENCE,
+            timing: played::passage::Timing {
+                work_begun: true.into(),
+                work_done: true.into(),
+                publishes: true.into(),
             },
-            random: None,
-            start: played::arrival::Readiness::NotYet,
+            admitted: played::passage::Admitted {
+                contents: rooms::doors::ContentsProgress::BeforeSet,
+                enemy_tiles: played::passage::EnemyTileTransfer::Waiting,
+                shaft_background: played::room_tiles::ShaftBackground::Pending,
+                shaft_raster: played::passage::ShaftRaster::Pending,
+                room_hdma: played::passage::RoomHdma::Hold,
+                audio: played::passage::PassageAudio {
+                    shaft_reply: None,
+                    sounds_sent: true.into(),
+                    music: crate::replay::music_request::READY_IN_SILENCE,
+                },
+                random: None,
+                start: played::arrival::Readiness::NotYet,
+            },
         };
         let effects = self
             .state

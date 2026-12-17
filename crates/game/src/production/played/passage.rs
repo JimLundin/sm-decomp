@@ -83,10 +83,20 @@ impl Room {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Passing {
+    pub timing: Timing,
+    pub admitted: Admitted,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Timing {
     pub work_begun: WorkStart,
     pub work_done: PassageWork,
-    pub contents: rooms::doors::ContentsProgress,
     pub publishes: PassagePublication,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Admitted {
+    pub contents: rooms::doors::ContentsProgress,
     pub enemy_tiles: EnemyTileTransfer,
     pub shaft_background: super::room_tiles::ShaftBackground,
     pub shaft_raster: ShaftRaster,
@@ -98,7 +108,7 @@ pub struct Passing {
 
 pub use session::mode::WorkStart;
 
-impl Passing {
+impl Timing {
     #[must_use]
     pub const fn publishes(&self) -> bool {
         self.publishes.publishes()
@@ -248,12 +258,12 @@ impl super::State {
     pub(super) fn passage_video(
         &mut self,
         taken: Option<&Taken>,
-        passing: &Passing,
+        admitted: &Admitted,
         content: &Content,
     ) -> Result<(), Fault> {
         let graphics = content.graphics.as_deref();
         let room = &self.passage.room;
-        match passing.room_hdma {
+        match admitted.room_hdma {
             RoomHdma::Reset => self.room_video.reset_ridley_main_screen(),
             RoomHdma::RidleyMainScreenComplete
                 if room.id == data::assets::world::rooms::CERES_RIDLEY_ROOM =>
@@ -264,7 +274,7 @@ impl super::State {
             }
             RoomHdma::Hold | RoomHdma::RidleyMainScreenComplete => {}
         }
-        let raster_needed = passing.shaft_raster == ShaftRaster::Finished
+        let raster_needed = admitted.shaft_raster == ShaftRaster::Finished
             && room.entry.haze == shaft_entry::Haze::Red
             && room.entry.view.room.has_split();
         let raster = if raster_needed {
@@ -276,13 +286,13 @@ impl super::State {
             self.publish_tileset(tileset, content)?;
         } else {
             self.finish_shaft_background(
-                passing.shaft_background,
+                admitted.shaft_background,
                 graphics
                     .map(|graphics| graphics.shaft_effects.as_slice())
                     .unwrap_or_default(),
             )?;
         }
-        if passing.enemy_tiles == EnemyTileTransfer::Published {
+        if admitted.enemy_tiles == EnemyTileTransfer::Published {
             self.room_video
                 .install_door_enemy_tiles()
                 .ok_or(Fault::DoorEnemyGraphics)?;
@@ -483,9 +493,9 @@ pub struct Taken {
     pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
 }
 
-pub(super) fn draws_jump(doors: &Doors, passing: &Passing, report: &rooms::doors::Report) -> bool {
+pub(super) fn draws_jump(doors: &Doors, timing: &Timing, report: &rooms::doors::Report) -> bool {
     if doors.brightening() {
-        passing.work_begun.began()
+        timing.work_begun.began()
     } else {
         report.runs[rooms::doors::Activity::Drawn]
     }
@@ -537,8 +547,8 @@ impl Taken {
     }
 }
 
-pub(super) const fn enemies_run_before_fade(doors: &Doors, passing: &Passing) -> bool {
-    passing.work_done.is_ready() && doors.brightening()
+pub(super) const fn enemies_run_before_fade(doors: &Doors, timing: &Timing) -> bool {
+    timing.work_done.is_ready() && doors.brightening()
 }
 
 pub(super) fn scene(
@@ -566,14 +576,14 @@ impl Passing {
     ) -> rooms::doors::Inputs<'a> {
         rooms::doors::Inputs {
             play,
-            turn_ready: self.work_done,
-            contents: self.contents,
-            publishes: self.publishes,
-            sounds_sent: self.audio.sounds_sent,
+            turn_ready: self.timing.work_done,
+            contents: self.admitted.contents,
+            publishes: self.timing.publishes,
+            sounds_sent: self.admitted.audio.sounds_sent,
             timer_running,
             doorway: None,
             groups: content.colour_groups,
-            music_reply: &self.audio.music,
+            music_reply: &self.admitted.audio.music,
             room_music,
         }
     }

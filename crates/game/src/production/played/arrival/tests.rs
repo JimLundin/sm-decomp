@@ -1,5 +1,5 @@
 use super::{Begun, Readiness, State};
-use crate::production::played::passage::Passing;
+use crate::production::played::passage::{Admitted, Passing, Timing};
 use crate::production::played::tests::{content, hud_frame, inputs, passing, rules, state};
 use core::num::Wrapping;
 use render::light::{Level, ScreenLight};
@@ -25,11 +25,15 @@ fn frame(
     start: Readiness,
 ) {
     let passing = Passing {
-        work_begun,
-        work_done,
-        publishes: (work_done == rooms::doors::PassageWork::Ready).into(),
-        start,
-        ..passing()
+        timing: Timing {
+            work_begun,
+            work_done,
+            publishes: (work_done == rooms::doors::PassageWork::Ready).into(),
+        },
+        admitted: Admitted {
+            start,
+            ..passing().admitted
+        },
     };
     state
         .step(
@@ -67,10 +71,8 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     let mut content = content();
     state.health.energy.whole = types::WholeEnergy::new(81).unwrap();
     let rules = rules();
-    let mut passing = Passing {
-        start: Readiness::FinalMusicWait,
-        ..passing()
-    };
+    let mut passing = passing();
+    passing.admitted.start = Readiness::FinalMusicWait;
     assert!(
         state
             .prepare(&passing, &content, &rules)
@@ -78,7 +80,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .opening_hud
             .is_none()
     );
-    passing.start = Readiness::NotYet;
+    passing.admitted.start = Readiness::NotYet;
     for _ in 0..19 {
         assert!(
             state
@@ -120,7 +122,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .opening_hud
             .is_none()
     );
-    passing.start = Readiness::Ready;
+    passing.admitted.start = Readiness::Ready;
     assert!(
         state
             .prepare(&passing, &content, &rules)
@@ -139,10 +141,8 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     let mut arriving = preparing();
     arriving.palette.target.0 = [render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS];
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
-    let passing = Passing {
-        start: Readiness::Ready,
-        ..passing()
-    };
+    let mut passing = passing();
+    passing.admitted.start = Readiness::Ready;
     arriving
         .step(
             crate::production::played::Frame {
@@ -199,10 +199,8 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     content.movement = crate::production::MovementContent::unread();
     let mut arriving = preparing();
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
-    let mut passing = Passing {
-        start: Readiness::Ready,
-        ..passing()
-    };
+    let mut passing = passing();
+    passing.admitted.start = Readiness::Ready;
     let step = |state: &mut crate::production::played::State, passing: &Passing| {
         state.step(
             crate::production::played::Frame {
@@ -217,7 +215,7 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     step(&mut arriving, &passing).unwrap();
     assert!(arriving.station.pad_and_cover.holds_her());
     let created = arriving.samus.movement.pose;
-    passing.start = Readiness::NotYet;
+    passing.admitted.start = Readiness::NotYet;
     let mut held = 1;
     while arriving.station.pad_and_cover.holds_her() {
         assert!(held < 600, "the pad lets her go");

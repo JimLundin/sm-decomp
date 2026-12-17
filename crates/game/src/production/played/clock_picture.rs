@@ -3,6 +3,7 @@ use hud::CountdownPicture;
 use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
+use super::passage::Timing;
 use crate::production::hud::CountdownFigures;
 use crate::state::video::NmiBatch;
 
@@ -19,11 +20,11 @@ impl ClockPicture {
         &self,
         figures: &Figures,
         picture: CountdownPicture,
-        publishes: PassagePublication,
+        timing: &Timing,
     ) -> Option<Self> {
         let mut drawn = self.clone();
         drawn.prepare(figures, picture)?;
-        if matches!(publishes, PassagePublication::Publishes) {
+        if matches!(timing.publishes, PassagePublication::Publishes) {
             drawn.publish();
         }
         Some(drawn)
