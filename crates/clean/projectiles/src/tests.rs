@@ -9,7 +9,7 @@ const TEST_POSITION: [u32; 2] = [6_553_600, 13_107_200];
 const TEST_DAMAGE: u16 = 12;
 const TEST_ROOM: [u16; 2] = [4, 4];
 const TEST_SLOTS: usize = 5;
-const SUPPLIED_CASES: usize = 116;
+const SUPPLIED_CASES: usize = 117;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Suite {
@@ -110,6 +110,10 @@ enum Operation {
     CinematicMissileDraw {
         before: Box<IntroDrawBefore>,
         after: IntroDrawAfter,
+    },
+    CinematicMissilePresentation {
+        before: Box<IntroPresentationBefore>,
+        after: IntroPresentationAfter,
     },
     Created {
         before: Box<CreatedBefore>,
@@ -323,6 +327,10 @@ observation!(IntroUpdateAfter {
 });
 observation!(IntroDrawAfter {
     pictures: Vec<(String, u16, u16)>,
+    puffs: Vec<PuffRecord>,
+});
+observation!(IntroPresentationAfter {
+    batches: [Vec<(String, u16, u16)>; 2],
     puffs: Vec<PuffRecord>,
 });
 #[derive(Deserialize, Default)]
@@ -622,6 +630,13 @@ struct IntroUpdateBefore {
 struct IntroDrawBefore {
     view: Option<[u16; 2]>,
     visits: usize,
+    #[serde(flatten)]
+    state: IntroStateRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntroPresentationBefore {
+    view: Option<[u16; 2]>,
     #[serde(flatten)]
     state: IntroStateRecord,
 }
@@ -1228,19 +1243,30 @@ fn intro_draw(r: &IntroDrawBefore) -> Result<IntroDrawAfter, String> {
     let view = ScreenOrigin(axes(r.view.unwrap_or([0, 0])));
     let mut drawn = Vec::new();
     for _ in 0..r.visits {
-        let p = intro_pictures(&mut s, view, &missile);
-        let missiles = p.missiles.into_iter().map(|i| (i.picture, i.screen));
-        let exhaust = p.exhaust.into_iter().map(|i| (i.picture, i.screen));
-        drawn.extend(
-            missiles
-                .chain(exhaust)
-                .map(|(picture, screen)| (picture.0, screen.0.x, screen.0.y)),
-        );
+        drawn.extend(batch_rows(intro_pictures(&mut s, view, &missile)));
     }
     Ok(IntroDrawAfter {
         pictures: Some(drawn),
         puffs: Some(puffs_value(&s, plume_frames(&missile))),
     })
+}
+fn intro_presented(r: &IntroPresentationBefore) -> Result<IntroPresentationAfter, String> {
+    let missile = missile_content();
+    let mut s = intro_state(&r.state, &missile)?;
+    let view = ScreenOrigin(axes(r.view.unwrap_or([0, 0])));
+    let IntroPresentation { first, second } = intro_presentation(&mut s, view, &missile);
+    Ok(IntroPresentationAfter {
+        batches: Some([batch_rows(first), batch_rows(second)]),
+        puffs: Some(puffs_value(&s, plume_frames(&missile))),
+    })
+}
+fn batch_rows(p: IntroPictures) -> Vec<(String, u16, u16)> {
+    let missiles = p.missiles.into_iter().map(|i| (i.picture, i.screen));
+    let exhaust = p.exhaust.into_iter().map(|i| (i.picture, i.screen));
+    missiles
+        .chain(exhaust)
+        .map(|(picture, screen)| (picture.0, screen.0.x, screen.0.y))
+        .collect()
 }
 fn body(r: &BodyRecord) -> Result<ShotBody, String> {
     let mut body = ShotBody {
@@ -2002,6 +2028,9 @@ impl Operation {
                 after.check(&intro_update(before)?, id)
             }
             Self::CinematicMissileDraw { before, after } => after.check(&intro_draw(before)?, id),
+            Self::CinematicMissilePresentation { before, after } => {
+                after.check(&intro_presented(before)?, id)
+            }
             Self::Created { before, after } => same(&**after, &creation(before)?, id),
             Self::Update { before, after } => {
                 let actual = complete(before, rules)?;

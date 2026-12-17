@@ -588,3 +588,10 @@ pub struct IntroPictures {
     pub missiles: Vec<PictureIntent>,
     pub exhaust: Vec<ExhaustIntent>,
 }
+/// One visible intro weapon presentation: two successive visits, each its own ordered batch.
+/// The second batch shows the exhaust as the first visit left it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IntroPresentation {
+    pub first: IntroPictures,
+    pub second: IntroPictures,
+}
