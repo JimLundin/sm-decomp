@@ -45,7 +45,9 @@ and 48 high. Its closing placement is at column 15, row 38, with both counted fr
 - checked: oracle (R-entry-setup), constructed.
 
 The setup carries the HUD mode and the affine outside and mirror settings as they were.
-Scroll comes from the passage as it moves the view. The setup stores the starting hold before
+Scroll comes from the passage as it moves the view.
+[The background picture](world-background-picture.md#shaftbackgroundtravels) anchors the back
+scroll on the qualifying departure. The setup stores the starting hold before
 rotation is enabled, and the room's rotation owns counting from that hold.
 
 ### ShaftViewEnds

@@ -1,0 +1,162 @@
+# Test vectors for docs/behaviours/world-level-exposure.md.
+#
+# old and after are signed block pairs, view and previous_view are whole signed pixels.
+# Lines are ordered pairs of axis label and first room block, followed by the edge distance.
+# An omitted turn is ordinary service. Depart supplies direction. Move checks previous_view
+# and step before servicing; Hold has no movement. Reads are independent of room art.
+
+[[vector]]
+id = "L-right-record"
+source = "recorded"
+entries = ["LinesAsTheViewMoves"]
+row = "chain-0013-92FD"
+frame = 288
+old = [57, 0]
+view = [928, 0]
+after = [58, 0]
+lines = [["Column", 74, 0, 16]]
+
+[[vector]]
+id = "L-left-record"
+source = "recorded"
+entries = ["LinesAsTheViewMoves"]
+row = "chain-0012-91F8"
+frame = 614
+old = [64, 61]
+view = [1023, 979]
+after = [63, 61]
+lines = [["Column", 63, 61, 0]]
+
+[[vector]]
+id = "L-down-record"
+source = "recorded"
+entries = ["LinesAsTheViewMoves"]
+row = "area-brinstar"
+frame = 84
+old = [80, 0]
+view = [1280, 16]
+after = [80, 1]
+lines = [["Row", 80, 16, 15]]
+
+[[vector]]
+id = "L-up-record"
+source = "recorded"
+entries = ["LinesAsTheViewMoves"]
+row = "chain-0012-91F8"
+frame = 419
+old = [64, 64]
+view = [1024, 1023]
+after = [64, 63]
+lines = [["Row", 64, 64, 1]]
+
+[[vector]]
+id = "L-diagonal-record"
+source = "recorded"
+entries = ["LinesAsTheViewMoves"]
+row = "chain-0012-91F8"
+frame = 629
+old = [62, 61]
+view = [989, 975]
+after = [61, 60]
+lines = [["Column", 61, 60, 0], ["Row", 61, 61, 1]]
+
+[[vector]]
+id = "L-view-already-there"
+source = "recorded"
+entries = ["LinesAsTheViewMoves"]
+row = "chain-0232-D5A7"
+frame = 116
+old = [1, 20]
+view = [32, 321]
+previous_view = [32, 321]
+after = [2, 20]
+lines = [["Column", 18, 20, 16]]
+
+[[vector]]
+id = "L-slide-left-record"
+source = "recorded"
+entries = ["FirstSlideLine"]
+row = "chain-any-0010-DF8D"
+frame = 170
+old = [0, 0]
+view = [252, 512]
+turn = "Depart"
+direction = "Left"
+after = [15, 32]
+lines = [["Column", 15, 32, 0]]
+
+[[vector]]
+id = "L-slide-right-record"
+source = "recorded"
+entries = ["FirstSlideLine"]
+row = "area-norfair"
+frame = 177
+old = [0, 0]
+view = [-252, 256]
+turn = "Depart"
+direction = "Right"
+after = [-16, 16]
+lines = [["Column", 0, 16, 16]]
+
+[[vector]]
+id = "L-slide-hold"
+source = "constructed"
+entries = ["FirstSlideLine"]
+old = [12, 2]
+view = [192, 48]
+turn = "Hold"
+after = [12, 2]
+lines = []
+
+[[vector]]
+id = "L-slide-place"
+source = "constructed"
+entries = ["FirstSlideLine"]
+old = [12, 2]
+view = [220, 48]
+turn = "Move"
+previous_view = [192, 32]
+step = [4, 0]
+after = [12, 2]
+lines = []
+
+[[vector]]
+id = "L-slide-follows"
+source = "constructed"
+entries = ["FirstSlideLine"]
+old = [12, 2]
+view = [208, 32]
+turn = "Move"
+previous_view = [204, 32]
+step = [4, 0]
+after = [13, 2]
+lines = [["Column", 29, 2, 16]]
+
+[[vector]]
+id = "L-slide-right-same-block"
+source = "constructed"
+entries = ["FirstSlideLine"]
+old = [1, 2]
+view = [20, 32]
+turn = "Depart"
+direction = "Right"
+after = [1, 2]
+lines = [["Column", 17, 2, 16]]
+
+[[vector]]
+id = "L-same-block"
+source = "constructed"
+entries = ["LinesAsTheViewMoves"]
+old = [2, 2]
+view = [37, 33]
+after = [2, 2]
+lines = []
+
+[[vector]]
+id = "L-many-blocks"
+source = "constructed"
+entries = ["LinesAsTheViewMoves"]
+old = [1, 2]
+view = [78, -1]
+after = [4, -1]
+lines = [["Column", 20, -1, 16], ["Row", 4, 0, 1]]
