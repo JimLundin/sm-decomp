@@ -1,12 +1,13 @@
 use std::{iter, mem};
 
 use enum_map::EnumMap;
+use player::pose::Action;
 use types::supplies::{Ammo, Reserve, ReserveMode, Selectable, Stock, Supplies};
 use types::{Look, WholeEnergy};
 
 use crate::events::HudEvent;
 use crate::grid::Place;
-use crate::inputs::{FrameCount, FrameInputs};
+use crate::inputs::{ClickContext, FrameCount, FrameInputs};
 use crate::layout::{ENERGY_DIGITS, RESERVE_SIGN, TANKS, ammo_digits, icon_top_left, laid};
 use crate::pictures::{HudPictures, rows};
 use crate::rules::Rules;
@@ -18,6 +19,33 @@ use crate::tile::{
 
 const ENERGY_PER_TANK: u16 = 100;
 const DECIMAL: u16 = 10;
+
+const fn allows_click(context: ClickContext) -> bool {
+    match context {
+        ClickContext::Action(Action::Spinning | Action::WallJumping)
+        | ClickContext::Grapple
+        | ClickContext::TimeStopped => false,
+        ClickContext::Unrestricted
+        | ClickContext::Action(
+            Action::AgainstWall
+            | Action::Crouching
+            | Action::Falling
+            | Action::Jumping
+            | Action::Landing(_)
+            | Action::Leaping
+            | Action::Moonwalking
+            | Action::Morphing
+            | Action::Recoiling
+            | Action::Rolling
+            | Action::Running
+            | Action::StandingUp
+            | Action::Still
+            | Action::TakingOff
+            | Action::Turning(_)
+            | Action::Unmorphing,
+        ) => true,
+    }
+}
 
 impl HudState {
     pub(crate) fn draw_status_bar(
@@ -35,7 +63,7 @@ impl HudState {
         }
         let highlight_moved = self.highlight(pictures);
         self.one_shot_flash(rules, pictures, inputs.frame);
-        if highlight_moved && inputs.muted_by.is_none() {
+        if highlight_moved && allows_click(inputs.click_context) {
             Some(HudEvent::Click)
         } else {
             None

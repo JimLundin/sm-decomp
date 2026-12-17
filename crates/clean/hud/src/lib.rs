@@ -30,8 +30,9 @@ pub use figures::{
 pub use grid::{Grid, Place};
 pub use her_control::MovedBy;
 pub use inputs::{
-    AreaMap, CancelButton, Controls, Dropped, FrameCount, FrameInputs, MiniMapInputs, MiniMapTurn,
-    MiniMapWake, MotherBrainFall, Mute, NewArea, OutOfPlayInputs, Room, SelectButton, StockAtStart,
+    AreaMap, CancelButton, ClickContext, Controls, Dropped, FrameCount, FrameInputs, MiniMapInputs,
+    MiniMapTurn, MiniMapWake, MotherBrainFall, NewArea, OutOfPlayInputs, Room, SelectButton,
+    StockAtStart,
 };
 pub use map::{HerMap, MapCellSet, MapPictures};
 pub use mini_map::{OpeningPreview, PreviewCell};

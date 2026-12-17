@@ -4,9 +4,9 @@ use crate::intent::{OverlayRows, TileWrite};
 use crate::production::hud::entries;
 use crate::state::video::NmiBatch;
 use hud::{
-    CancelButton, Controls, CountdownInputs, CountdownPicture, Dropped, FinishedFrames, FrameCount,
-    FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Room, Rules, SelectButton,
-    StockAtStart,
+    CancelButton, ClickContext, Controls, CountdownInputs, CountdownPicture, Dropped,
+    FinishedFrames, FrameCount, FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Room,
+    Rules, SelectButton, StockAtStart,
 };
 use scenes::blackout::{CountdownRuns, LockedStatusBar, Mover};
 use serde::{Deserialize, Serialize};
@@ -83,7 +83,7 @@ impl LockedHud {
             energy: bar.energy,
             supplies: bar.supplies,
             collected: None,
-            muted_by: None,
+            click_context: ClickContext::Unrestricted,
             dropped_before_status_bar: Dropped::Nothing,
             dropped_after_status_bar: Dropped::Nothing,
             countdown: CountdownInputs {

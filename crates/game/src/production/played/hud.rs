@@ -2,11 +2,10 @@ use super::{Content, Fault, Rules};
 use crate::production::ridley;
 use actors::ceres::RidleyPlacing;
 use hud::{
-    CancelButton, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames, FrameInputs,
-    FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea, OutOfPlayInputs, PassageDraws,
+    CancelButton, ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames,
+    FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, PassageDraws,
     SelectButton, StartTime, StockAtStart,
 };
-use player::pose::Action;
 use rooms::doors::Activity;
 use types::{Pair, Parts};
 
@@ -184,26 +183,7 @@ fn hud_inputs(
         energy,
         supplies: state.progress.inventory.supplies,
         collected: None,
-        muted_by: match pose.action {
-            Action::Spinning => Some(Mute::SpinJump),
-            Action::WallJumping => Some(Mute::WallJump),
-            Action::AgainstWall
-            | Action::Crouching
-            | Action::Falling
-            | Action::Jumping
-            | Action::Landing(_)
-            | Action::Leaping
-            | Action::Moonwalking
-            | Action::Morphing
-            | Action::Recoiling
-            | Action::Rolling
-            | Action::Running
-            | Action::StandingUp
-            | Action::Still
-            | Action::TakingOff
-            | Action::Turning(_)
-            | Action::Unmorphing => None,
-        },
+        click_context: ClickContext::Action(pose.action),
         dropped_before_status_bar: Dropped::Nothing,
         dropped_after_status_bar: Dropped::Nothing,
         countdown: CountdownInputs {

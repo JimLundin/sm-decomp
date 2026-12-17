@@ -1,4 +1,5 @@
 use enum_map::EnumMap;
+use player::pose::Action;
 use types::supplies::{Ammo, Selectable, Supplies};
 use types::{Facing, Item, Pair, Set, WholeEnergy};
 
@@ -41,11 +42,11 @@ pub enum CancelButton {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mute {
+pub enum ClickContext {
+    Unrestricted,
+    Action(Action),
     Grapple,
-    SpinJump,
     TimeStopped,
-    WallJump,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,7 +122,7 @@ pub struct FrameInputs {
     pub energy: WholeEnergy,
     pub supplies: Supplies,
     pub collected: Option<Selectable>,
-    pub muted_by: Option<Mute>,
+    pub click_context: ClickContext,
     pub dropped_before_status_bar: Dropped,
     pub dropped_after_status_bar: Dropped,
     pub countdown: CountdownInputs,

@@ -122,7 +122,7 @@ decisions = 0
 decisions = 2
 
 ["crates/game/src/production/played/hud.rs"]
-decisions = 8
+decisions = 5
 
 ["crates/game/src/production/played/intro.rs"]
 decisions = 33
