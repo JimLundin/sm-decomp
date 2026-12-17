@@ -12,7 +12,7 @@ pub(super) enum StageName {
     HandedOff,
 }
 
-pub(super) fn cut_end(finished: Option<bool>) -> CutEnd {
+pub(super) const fn cut_end(finished: Option<bool>) -> CutEnd {
     if finished.expect("a scene cut says whether it finished") {
         CutEnd::Finished
     } else {

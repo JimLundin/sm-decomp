@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 mod departure_checks;
 mod mode_report;
 mod station_display;
@@ -207,6 +209,6 @@ fn a_menu_exit_that_leaves_for_no_file_starts_nothing() {
 #[test]
 fn every_display_vector_passes() {
     for vector in handoffs_file().display {
-        check_display(vector);
+        check_display(&vector);
     }
 }

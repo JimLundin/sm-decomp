@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 mod mode_report;
 
 use flow::modes::{Mode, hand_on};
