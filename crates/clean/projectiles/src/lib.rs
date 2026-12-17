@@ -8,12 +8,12 @@ pub use domain::{
     Axis, BeamSpeed, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary,
     Contact, ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event, ExhaustAppearance,
     ExhaustFrame, ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition, FlickerPhase, Frame,
-    FrameHold, FrameWord, Heading, Inheritance, IntroFightUpdate, IntroPictures, MissileCandidate,
-    MissileContent, MissileLaunch, MissileRelease, MissileSelection, MissileSupply,
-    MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PictureId, PictureIntent,
-    PictureIntents, PixelFraction, PowerBeam, Radius, RoomScreens, SamusCentre, ScreenCentre,
-    ScreenOrigin, ShootButton, ShootPress, ShotBody, ShotConsumption, ShotCount, ShotKind,
-    ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput, WeaponContent, World,
+    FrameHold, FrameWord, Heading, Inheritance, IntroFightUpdate, IntroPictures, IntroPresentation,
+    MissileCandidate, MissileContent, MissileLaunch, MissileRelease, MissileSelection,
+    MissileSupply, MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PictureId,
+    PictureIntent, PictureIntents, PixelFraction, PowerBeam, Radius, RoomScreens, SamusCentre,
+    ScreenCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody, ShotConsumption, ShotCount,
+    ShotKind, ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput, WeaponContent, World,
 };
 use types::Pair;
 use types::weapons::UpdateMode;
@@ -887,6 +887,17 @@ impl SpacedWeaponsTurn {
             candidates: missile_candidates(state),
         }
     }
+}
+/// Presents her missiles and exhaust for one visible intro weapon presentation. The two
+/// visits run in order, so the second begins with the exhaust the first aged.
+pub fn intro_presentation(
+    state: &mut State,
+    view: ScreenOrigin,
+    missile: &MissileContent,
+) -> IntroPresentation {
+    let first = intro_pictures(state, view, missile);
+    let second = intro_pictures(state, view, missile);
+    IntroPresentation { first, second }
 }
 pub fn intro_pictures(
     state: &mut State,
