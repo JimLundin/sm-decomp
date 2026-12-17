@@ -230,18 +230,14 @@ pub fn draw_twice(
     content: &Content,
 ) -> Result<[SpriteDraw; 2], Fault> {
     let mut next = state.clone();
-    let first = draw(&mut next, view, content)?;
-    let second = draw(&mut next, view, content)?;
+    let presentation = w1::intro_presentation(&mut next, view, &content.model.missile);
+    let first = draw(presentation.first, content)?;
+    let second = draw(presentation.second, content)?;
     *state = next;
     Ok([first, second])
 }
 
-fn draw(
-    state: &mut w1::State,
-    view: w1::ScreenOrigin,
-    content: &Content,
-) -> Result<SpriteDraw, Fault> {
-    let pictures = w1::intro_pictures(state, view, &content.model.missile);
+fn draw(pictures: w1::IntroPictures, content: &Content) -> Result<SpriteDraw, Fault> {
     let mut draw = draw_pictures(&content.art.sheet, &pictures.missiles)?;
     for puff in pictures.exhaust {
         let index = picture_index(&puff.picture)?;
