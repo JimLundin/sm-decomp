@@ -13,6 +13,7 @@ pub enum Refusal {
     NoActiveSlot,
     NoRunStarted,
     NothingToComplete,
+    UnfinishedFrame,
 }
 
 impl<F> SaveFiles<F> {

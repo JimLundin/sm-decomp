@@ -16,7 +16,7 @@ pub use boot::BootReport;
 pub use choice::{ChoiceProgress, ChoiceStage, StartData};
 pub use files::{Refusal, SaveFiles};
 pub use format::SaveFormat;
-pub use frames::{FileSelectFrame, FlightFrame, FrameOfWork, SaveWork};
+pub use frames::{FileSelectFrame, FlightFrame, FrameOfWork, SaveFrameEnd, SaveWork};
 pub use menu::MenuReport;
 pub use read::{
     EMPTY_FILE_AREA, EMPTY_FILE_STATION, FileSummary, ReadOutcome, ReadReceipt, integrity_pair,

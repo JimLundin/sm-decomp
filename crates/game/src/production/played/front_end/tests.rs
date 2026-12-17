@@ -846,8 +846,27 @@ fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
     assert_eq!(cartridge, before, "a refused save changes nothing");
     run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::X);
     cartridge.state.run = Some(run);
-    assert_eq!(
-        cartridge.frame_end(&format, hands_on, scenes::cut::CutEnd::Finished),
-        Ok(())
-    );
+    let mut continuous = cartridge.clone();
+    continuous
+        .frame_end(&format, hands_on, scenes::cut::CutEnd::Finished)
+        .unwrap();
+
+    let before = cartridge.state.cartridge.slots[Slot::First].clone();
+    cartridge
+        .frame_end(&format, hands_on, scenes::cut::CutEnd::Unfinished)
+        .unwrap();
+    let partial = &cartridge.state.cartridge.slots[Slot::First];
+    assert_ne!(partial.payload, before.payload);
+    assert_eq!(partial.primary, before.primary);
+    assert_eq!(partial.mirror, before.mirror);
+
+    let pending = cartridge.clone();
+    cartridge
+        .frame_end(&format, hands_on, scenes::cut::CutEnd::Unfinished)
+        .unwrap();
+    assert_eq!(cartridge, pending);
+    cartridge
+        .frame_end(&format, FrameOfWork::Arrival, scenes::cut::CutEnd::Finished)
+        .unwrap();
+    assert_eq!(cartridge, continuous);
 }
