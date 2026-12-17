@@ -1,7 +1,7 @@
 use super::{Answers, Boot, Fault, FrameInput, FrameReport, Screens, Session, State};
 use crate::production::scene_mode;
 use scenes::boot::{CutEnd, Outcome};
-use session::mode::{ModeKind, SceneEnd};
+use session::modes::{Mode, ModeEnd};
 
 pub(super) fn step(
     mut boot: Boot,
@@ -29,13 +29,13 @@ pub(super) fn step(
                 FrameReport {
                     sounds: Vec::new(),
                     ceres_flight: None,
-                    mode: ModeKind::PowerOn,
+                    mode: Mode::PowerOn,
                 },
             ))
         }
         Outcome::TitleBegins => {
-            scene_mode::require(ModeKind::PowerOn, SceneEnd::BootSettled, ModeKind::Title)
-                .ok_or(Fault::SceneEnd)?;
+            scene_mode::require(Mode::PowerOn, ModeEnd::BootSettled, Mode::Title)
+                .ok_or(Fault::ModeEnd)?;
             let (screens, report) =
                 Screens::settled(boot, answers).step(end.work, context, answers)?;
             Ok((State::Screens(screens), report))

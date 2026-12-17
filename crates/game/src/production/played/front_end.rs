@@ -25,8 +25,8 @@ use scenes::intro::IntroContent;
 use scenes::options::OptionsState;
 use scenes::options::WayOut;
 use scenes::title::TitleState;
-pub use session::mode::ModeKind;
-use session::mode::SceneEnd;
+pub use session::modes::Mode;
+use session::modes::ModeEnd;
 use shared_random::RandomSequence;
 use types::options::{FileBegins, Settings};
 use types::{ControllerButton, Set};
@@ -46,7 +46,7 @@ pub struct Boot {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Screens {
     pub screen: Screen,
-    next_owner: Option<ModeKind>,
+    next_owner: Option<Mode>,
     pub counts: Counts,
     oam_dma: DmaChannel,
     pub enemy_staging: super::room_video::EnemyStaging,
@@ -155,14 +155,14 @@ pub enum Sound {
 pub struct FrameReport {
     pub sounds: Vec<Sound>,
     pub ceres_flight: Option<super::flight::Journey>,
-    pub mode: ModeKind,
+    pub mode: Mode,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     Cartridge(crate::production::save_files::Fault),
     CartridgeReceipt,
-    SceneEnd,
+    ModeEnd,
     TwoFinished,
     TitleLeft,
     FileSelectLeft(FileSelectWayOut),
@@ -224,7 +224,7 @@ struct Stepped {
     finished: u16,
     drawn: u16,
     sounds: Vec<Sound>,
-    end: Option<SceneEnd>,
+    end: Option<ModeEnd>,
 }
 
 impl Screens {

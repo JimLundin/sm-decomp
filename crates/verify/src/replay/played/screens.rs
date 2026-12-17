@@ -3,7 +3,7 @@ use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
-use game::production::played::front_end::{ModeKind, Platform, Screen, Screens, Sound};
+use game::production::played::front_end::{Mode, Platform, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
 use scenes::file_select::{FileSelectStage, MenuState};
 use scenes::file_select::{MenuItem, MenuPhase, WayOut as FileSelectWayOut};
@@ -308,14 +308,14 @@ pub(crate) struct Asked {
     pub(crate) played: Vec<[u8; 3]>,
 }
 
-pub(crate) fn expected_mode(wram: &[u8], previous: ModeKind) -> Result<ModeKind, Outcome> {
+pub(crate) fn expected_mode(wram: &[u8], previous: Mode) -> Result<Mode, Outcome> {
     let mode = match word(wram, GAME_STATE)? {
-        TITLE => ModeKind::Title,
-        FILE_SELECT => ModeKind::FileSelect,
-        OPTIONS => ModeKind::Options,
-        INTRO if super::flight::starts(wram)? => ModeKind::FlightToCeres,
-        INTRO => ModeKind::Intro,
-        _ if previous == ModeKind::PowerOn => ModeKind::PowerOn,
+        TITLE => Mode::Title,
+        FILE_SELECT => Mode::FileSelect,
+        OPTIONS => Mode::Options,
+        INTRO if super::flight::starts(wram)? => Mode::FlightToCeres,
+        INTRO => Mode::Intro,
+        _ if previous == Mode::PowerOn => Mode::PowerOn,
         _ => return Err(data_failure(None, "recorded front-end mode")),
     };
     Ok(mode)

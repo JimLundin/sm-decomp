@@ -1,5 +1,5 @@
 # Each take gives the scene and its end report. NoReport represents an absent report.
-# next is the incoming scene, or Unchanged when hand_on returns no scene.
+# next is the incoming scene, or Unchanged when next_mode returns no scene.
 # Each C-no-end take starts in its own scene. The two C-flight-once takes share their scene state.
 
 [[vector]]
@@ -134,7 +134,7 @@ takes = [
     { mode = "LandingLoad", report = "ZebesFlightReady", next = "Unchanged" },
 ]
 
-# Append to game-mode vectors. Recorded rows identify witnessed distinctions. Constructed
+# Append to modes vectors. Recorded rows identify witnessed distinctions. Constructed
 # coordinate values and stage names exercise routing without requiring game content.
 # Order names the schedule selected for each case. The map-equal record compares the map only.
 [[running_frame]]

@@ -45,28 +45,28 @@ enum Phase {
 
 impl Phase {
     fn observed(record: &FrameRecord, row: &str, frame: u64) -> Result<Self, Outcome> {
-        use game::production::played::front_end::ModeKind;
+        use game::production::played::front_end::Mode;
         let front_end = match row {
-            ROW => Some(ModeKind::PowerOn),
-            "any-fly-to-ceres" => Some(ModeKind::FlightToCeres),
-            row if row.starts_with("any-intro-") => Some(ModeKind::Intro),
+            ROW => Some(Mode::PowerOn),
+            "any-fly-to-ceres" => Some(Mode::FlightToCeres),
+            row if row.starts_with("any-intro-") => Some(Mode::Intro),
             _ => None,
         };
         if let Some(mode) = front_end {
             let phase = super::screens::expected_mode(&record.wram, mode)?;
             return match phase {
-                ModeKind::PowerOn => Ok(Self::PowerOn),
-                ModeKind::Title => Ok(Self::Title),
-                ModeKind::FileSelect => Ok(Self::FileSelect),
-                ModeKind::Options => Ok(Self::Options),
-                ModeKind::Intro => Ok(Self::Intro),
-                ModeKind::FlightToCeres => Ok(Self::FlightToCeres),
-                ModeKind::Arrival
-                | ModeKind::Rooms
-                | ModeKind::Blackout
-                | ModeKind::Station
-                | ModeKind::FlightToZebes
-                | ModeKind::LandingLoad => Err(data_failure(Some(frame), "recorded lag phase")),
+                Mode::PowerOn => Ok(Self::PowerOn),
+                Mode::Title => Ok(Self::Title),
+                Mode::FileSelect => Ok(Self::FileSelect),
+                Mode::Options => Ok(Self::Options),
+                Mode::Intro => Ok(Self::Intro),
+                Mode::FlightToCeres => Ok(Self::FlightToCeres),
+                Mode::Arrival
+                | Mode::Rooms
+                | Mode::Blackout
+                | Mode::Station
+                | Mode::FlightToZebes
+                | Mode::LandingLoad => Err(data_failure(Some(frame), "recorded lag phase")),
             };
         }
         let phase = match super::word(&record.wram, source::GAME_STATE)? {
