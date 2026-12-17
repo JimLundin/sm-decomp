@@ -81,6 +81,11 @@ A clean model decides what happens, to whom and when, including draw order. Game
 content, carries state and wires requests. Exact encoding lays out the bytes. The verifier
 selects and compares observations from those same production paths.
 
+The approved dependency order places `game` above `flow`. The `flow` crate calls
+`scenes` for scene work and `play` for room gameplay. The `play` crate steps rooms
+and their populations. Persistent progress and play time live below these crates in
+`session`. [Design decision and implementation issues](https://github.com/JimLundin/sm-decomp/issues/1513)
+
 ## 3. Behaviours are named, catalogued and switchable
 
 The domain spec is the catalogue. Each entry has a stable ID, kind, summary, rule, parameters,
