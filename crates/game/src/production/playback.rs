@@ -1,5 +1,7 @@
 use data::assets::playback as asset;
-pub use scenes::playback::{CrossfadeCount, DemoPad, Handoff, SceneStart, WholeX};
+pub use scenes::playback::{
+    ActorTurn as TurnReport, Authority, CrossfadeCount, DemoPad, Handoff, SceneStart, WholeX,
+};
 use scenes::playback::{PadHold, ScenePad, TurnReadings};
 use types::playback::PadAction;
 pub use types::playback::ScenePhase;
@@ -33,19 +35,10 @@ pub struct Playback {
     phase: ScenePhase,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Authority {
-    Outside,
-    Controlled,
-    BattleLocked,
-    Releasing,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TurnReport {
-    pub pad: Option<DemoPad>,
-    pub handoff: Option<Handoff>,
-    pub authority: Authority,
+impl Content {
+    pub(super) fn accepts_phase(&self, phase: ScenePhase) -> bool {
+        self.0.accepts_phase(phase)
+    }
 }
 
 impl Playback {
@@ -99,43 +92,13 @@ pub(super) fn advance(phase: &mut ScenePhase, content: &Content, cut: Cut) -> Cu
     }
 }
 
-pub(super) fn valid_phase(phase: ScenePhase, content: &Content) -> bool {
-    let (place, timeline) = match phase {
-        ScenePhase::Battle(place) => (place, &content.0.battle),
-        ScenePhase::Approach(place) => (place, &content.0.approach),
-        ScenePhase::Watch(place) => (place, &content.0.watch),
-        ScenePhase::Off | ScenePhase::BattleLocked | ScenePhase::Released => return true,
-    };
-    let turns = timeline.iter().try_fold(0_u32, |total, hold| {
-        total.checked_add(u32::from(hold.turns.get()))
-    });
-    let pad = place.last;
-    turns.iter().any(|&turns| place.progress.0 <= turns)
-        && pad
-            .pressed
-            .iter()
-            .all(|(action, pressed)| !*pressed || pad.held[action])
-}
-
 pub(super) fn actor_turn(
     phase: &mut ScenePhase,
     content: &Content,
     x: WholeX,
     fade: CrossfadeCount,
 ) -> TurnReport {
-    let before = *phase;
-    let report = scenes::playback::play_turn(phase, &content.0, None, Some(&Readings(x, fade)));
-    let authority = match (before, *phase) {
-        (ScenePhase::Off | ScenePhase::Released, _) => Authority::Outside,
-        (ScenePhase::BattleLocked, _) => Authority::BattleLocked,
-        (_, ScenePhase::Released) => Authority::Releasing,
-        _ => Authority::Controlled,
-    };
-    TurnReport {
-        pad: report.pad,
-        handoff: report.handoffs.first().copied(),
-        authority,
-    }
+    scenes::playback::play_actor_turn(phase, &content.0, &Readings(x, fade))
 }
 
 struct Readings(WholeX, CrossfadeCount);
