@@ -12,7 +12,6 @@ pub const CGRAM_COLOURS: usize = 256;
 pub const OAM_SPRITES: usize = 128;
 pub const OAM_HIGH_BYTES: usize = OAM_SPRITES / 4;
 
-/// A raw CGRAM or palette-buffer word, including bit 15.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CgramWord(pub u16);
 
