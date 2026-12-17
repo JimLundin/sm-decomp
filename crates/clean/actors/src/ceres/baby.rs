@@ -32,7 +32,7 @@ impl BabyCry {
     pub const QUEUE_LIMIT: u8 = 6;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum FidgetFigure {
     Zero,
     One,
@@ -54,7 +54,7 @@ impl FidgetFigure {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum GlowFigure {
     Zero,
     One,
@@ -131,7 +131,7 @@ fn following<F: Enum>(figure: F) -> Option<F> {
         .map(F::from_usize)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BabyFigure {
     Fidget(FidgetFigure),
     Glow(GlowFigure),
@@ -192,7 +192,7 @@ const fn fidget_over(random: u16) -> BabyTurn {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BabyRoutine {
     New,
     Showing(ShownFigure<BabyFigure>),
@@ -250,7 +250,7 @@ impl BabyTurn {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Baby {
     pub routine: BabyRoutine,
     pub position: Option<Pair<Px>>,

@@ -26,7 +26,7 @@ impl From<bool> for RidleyPassage {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FlightPhase {
     Hovering,
     Rising,
@@ -34,7 +34,7 @@ pub enum FlightPhase {
     TakingOff,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Attack {
     Fireballs,
     Lunge,
@@ -45,7 +45,7 @@ const AFTER_FIRST_COAST: u8 = 63;
 
 pub type CoastRuns = RemainingTurns<AFTER_FIRST_COAST>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RidleyPhase {
     Attacking(Attack),
     Awake,

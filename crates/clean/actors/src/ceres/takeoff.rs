@@ -11,7 +11,7 @@ pub const LIFT_OFF: Pair<Speed> = Pair {
     y: Wrapping(-352),
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TimedTakeOffFigure {
     First,
     Second,

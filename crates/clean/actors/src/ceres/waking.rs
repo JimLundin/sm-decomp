@@ -63,8 +63,17 @@ pub struct RidleyContent {
     pub flyby: FlybyContent,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "u8")]
 pub struct RemainingTurns<const LONGEST: u8>(u8);
+
+impl<const LONGEST: u8> TryFrom<u8> for RemainingTurns<LONGEST> {
+    type Error = &'static str;
+
+    fn try_from(runs: u8) -> Result<Self, Self::Error> {
+        Self::new(runs).ok_or("invalid remaining turns")
+    }
+}
 
 impl<const LONGEST: u8> RemainingTurns<LONGEST> {
     pub const FULL: Self = Self(LONGEST);
