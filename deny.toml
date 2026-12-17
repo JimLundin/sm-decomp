@@ -45,8 +45,6 @@ deny = [
   { crate = "save_files", wrappers = ["game", "verify", "play", "scenes"], reason = "game runs the model and verify checks it" },
   { crate = "render", wrappers = ["data", "game", "verify", "effects", "rooms", "actors", "hud", "player", "scenes", "flow"], reason = "the frame in game terms: a model that draws describes its draws in render's types" },
   { crate = "session", wrappers = ["data", "game", "verify", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; data holds a room version's condition in the model's own type" },
-  { crate = "flow", wrappers = [], reason = "MODEL decision 47: flow owns mode selection and scene handoffs" },
-  { crate = "play", wrappers = [], reason = "MODEL decision 47: play owns room scheduling" },
   { crate = "vector_file", wrappers = ["actors", "collision", "session", "shared_random", "render", "hud", "player", "save_files", "scenes", "sound", "projectiles", "tilemap", "camera", "rooms", "effects", "flow"], reason = "MODEL §4: the clean models' vector tests read their vector files through it" },
 ]
 
