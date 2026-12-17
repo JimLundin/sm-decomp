@@ -192,9 +192,9 @@ fn all_room_versions_decode() {
 #[ignore = "requires the player's ROM"]
 fn all_placed_items_count_a_hundred_percent() {
     use game::production::{
-        AdvanceInput, Production, ProductionContent, ProductionRules, ProductionSeed,
+        AdvanceInput, OwnedState, Production, ProductionContent, ProductionRules,
     };
-    use game::state::owned::OwnedState;
+
     use session::progress::{Progress, Report, Rules};
     let rom = player_rom();
     let population = population(rom.lorom());
@@ -226,7 +226,7 @@ fn all_placed_items_count_a_hundred_percent() {
     );
     let rules = Rules::reference();
     let mut production = Production::admit(
-        ProductionSeed::Progress(Box::default()),
+        OwnedState::Progress(Box::default()),
         ProductionContent::Progress,
         ProductionRules::Progress(rules),
     )

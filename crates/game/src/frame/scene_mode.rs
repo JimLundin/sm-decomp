@@ -1,5 +1,5 @@
 use super::played::{departure, explosion};
-use super::{ProductionSeed, escape_departure};
+use super::{OwnedState, escape_departure};
 use crate::state::video::Oam;
 use actors::ceres::ElevatorLock;
 use render::light::ScreenLight;
@@ -85,8 +85,8 @@ pub(super) fn rooms_mode(lock: Option<ElevatorLock>) -> Option<ModeKind> {
     hand_on(ModeKind::Rooms, end)
 }
 
-pub(super) fn restore_owner(seed: &mut ProductionSeed) {
-    let ProductionSeed::Escape(state) = seed else {
+pub(super) fn restore_owner(seed: &mut OwnedState) {
+    let OwnedState::Escape(state) = seed else {
         return;
     };
     match state.as_mut() {

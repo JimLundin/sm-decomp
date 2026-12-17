@@ -16,7 +16,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     let samus = played::samus::seed(&prior.wram, &appearance::Content::load(&sources.rom)?)?;
     let (state, content) = first_owners(&prior, &image, samus.movement.position)?;
     let mut production = Production::admit(
-        ProductionSeed::Blackout(Box::new(state)),
+        OwnedState::Blackout(Box::new(state)),
         ProductionContent::Blackout(Box::new(content)),
         ProductionRules::Blackout,
     )

@@ -212,13 +212,13 @@ fn animation() -> (
         ..animation::AppearanceState::initialized(types::WholeEnergy::new(99).unwrap())
     };
     let production = Production::admit(
-        ProductionSeed::Systems(
-            Box::new(State {
+        OwnedState::Systems {
+            world: Box::new(State {
                 appearance: Some(state),
                 ..State::default()
             }),
-            Selection::from_fn(|system| system == System::Appearance),
-        ),
+            selection: Selection::from_fn(|system| system == System::Appearance),
+        },
         content.clone(),
         rules.clone(),
     )

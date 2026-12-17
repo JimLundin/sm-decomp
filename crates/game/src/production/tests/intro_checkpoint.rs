@@ -1,6 +1,6 @@
 use super::{
-    AdmissionFault, Pair, Production, ProductionContent, ProductionRules, ProductionSeed,
-    SaveFault, Scope, Wrapping, movement, played,
+    AdmissionFault, OwnedState, Pair, Production, ProductionContent, ProductionRules, SaveFault,
+    Scope, Wrapping, movement, played,
 };
 use scenes::intro::{DissolveSets, IntroContent, Language, Rules};
 use types::program::Program;
@@ -28,7 +28,7 @@ fn intro_admission_keeps_the_unsupported_checkpoint_boundary() {
     }));
     let rules = ProductionRules::Intro(Rules::REFERENCE);
     let intro = Production::admit(
-        ProductionSeed::Intro(Box::new(played::intro::begins(Language::English).unwrap())),
+        OwnedState::Intro(Box::new(played::intro::begins(Language::English).unwrap())),
         content.clone(),
         rules.clone(),
     )

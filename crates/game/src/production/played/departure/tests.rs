@@ -35,13 +35,12 @@ fn the_tank_request_updates_health_without_adding_energy_to_progress() {
 #[test]
 fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
     use crate::production::{
-        AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
-        ProductionSeed,
+        AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
     };
     let content = ProductionContent::Progress;
     let rules = ProductionRules::Progress(Rules::reference());
     let mut first = Production::admit(
-        ProductionSeed::Progress(Box::default()),
+        OwnedState::Progress(Box::default()),
         content.clone(),
         rules.clone(),
     )

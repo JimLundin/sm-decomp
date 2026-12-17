@@ -4,10 +4,10 @@ use data::assets::countdown::IndirectHdmaStart;
 use game::exact::save_files::Format;
 use game::production::played::{departure, landing_site};
 use game::production::{
-    Production, ProductionContent, ProductionRules, ProductionSeed, blackout as owner,
+    OwnedState, Production, ProductionContent, ProductionRules, blackout as owner,
     escape_departure::{Content, Shaft, State},
 };
-use game::state::owned::OwnedState;
+
 use game::state::video::{DMA_CHANNELS, DmaChannel, Scroll};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::{Cut, FrameRecord, NmiKind};
@@ -69,7 +69,7 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
 
 pub(crate) fn admit_owned(shaft: Shaft, assets: Content, cut: u64) -> Result<Production, Outcome> {
     Production::admit(
-        ProductionSeed::Escape(Box::new(State::Shaft(Box::new(shaft)))),
+        OwnedState::Escape(Box::new(State::Shaft(Box::new(shaft)))),
         ProductionContent::Escape(Box::new(assets)),
         ProductionRules::Departure(departure::Rules::REFERENCE),
     )

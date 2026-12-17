@@ -1,5 +1,5 @@
 use super::*;
-use crate::state::owned::OwnedState;
+
 use core::num::Wrapping;
 use player::pose::Sprite;
 use types::{Pair, Set};
@@ -43,14 +43,14 @@ fn movement_content(width: types::Px) -> MovementContent {
     .unwrap()
 }
 
-fn movement_seed(samus: player::movement::Samus) -> ProductionSeed {
-    ProductionSeed::Systems(
-        Box::new(State {
+fn movement_seed(samus: player::movement::Samus) -> OwnedState {
+    OwnedState::Systems {
+        world: Box::new(State {
             movement: Some(samus),
             ..State::default()
         }),
-        Selection::from_fn(|system| system == System::Movement),
-    )
+        selection: Selection::from_fn(|system| system == System::Movement),
+    }
 }
 
 pub(super) fn movement_frame(

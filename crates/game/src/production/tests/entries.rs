@@ -1,10 +1,9 @@
 use super::super::*;
-use crate::state::owned::OwnedState;
 
 #[test]
 fn progress_carries_ordered_world_reports_through_a_checkpoint() {
     let mut production = Production::admit(
-        ProductionSeed::Progress(Box::default()),
+        OwnedState::Progress(Box::default()),
         ProductionContent::Progress,
         ProductionRules::Progress(session::progress::Rules::default()),
     )

@@ -10,8 +10,8 @@ use game::exact::direct_dma::TransferPosition;
 use game::production::played::departure::{Content, Fault, Input, Rules, Run};
 use game::production::played::landing_site::{self, Work};
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
-    ProductionRules, ProductionSeed, Unsupported,
+    AdvanceInput, OwnedState, Production, ProductionContent, ProductionFault, ProductionOutputs,
+    ProductionRules, Unsupported,
 };
 use oracle_record::FrameRecord;
 use std::path::Path;
@@ -357,16 +357,13 @@ fn admit_seed(path: &Path, record: &FrameRecord) -> Result<(Production, Content)
     Ok((production, content))
 }
 
-pub(crate) fn seed(
-    path: &Path,
-    record: &FrameRecord,
-) -> Result<(ProductionSeed, Content), Outcome> {
+pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(OwnedState, Content), Outcome> {
     let content = departure_content(&crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
     let (carry, departure) = carry::origin(&station, record)?;
     let run = Run::from_station(station, departure, carry);
     Ok((
-        ProductionSeed::Escape(Box::new(Escape::Departure(Box::new(run)))),
+        OwnedState::Escape(Box::new(Escape::Departure(Box::new(run)))),
         content,
     ))
 }

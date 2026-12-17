@@ -10,13 +10,13 @@ use super::{
     result::Outcome,
 };
 use game::production::{
-    Production, ProductionContent, ProductionRules, ProductionSeed,
+    OwnedState, Production, ProductionContent, ProductionRules,
     played::discovery::{
         CutEnd, Discovery, DiscoveryOrder, DiscoveryRequest, DiscoveryState, Frame, Publication,
         RoomView,
     },
 };
-use game::state::owned::OwnedState;
+
 use oracle_record::FrameRecord;
 use scenes::discovery::DiscoveryReply;
 use types::Pair;
@@ -113,7 +113,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let content = ProductionContent::Discovery(Box::new(scene));
     let rules = ProductionRules::Discovery;
     let production = Production::admit(
-        ProductionSeed::Discovery(Box::new(DiscoveryState::dormant())),
+        OwnedState::Discovery(Box::new(DiscoveryState::dormant())),
         content,
         rules,
     )

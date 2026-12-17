@@ -1,14 +1,14 @@
 use crate::production::tests::fixtures;
 use crate::production::{
-    AdmissionFault, AdvanceInput, Production, ProductionContent, ProductionOutputs,
-    ProductionRules, ProductionSeed,
+    AdmissionFault, AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs,
+    ProductionRules,
 };
-use crate::state::owned::OwnedState;
+
 use sound::{CueId, OfferPermission, QueueAllowance, Request, SoundGroup, State};
 
 fn admit(state: State) -> Result<Production, AdmissionFault> {
     Production::admit(
-        ProductionSeed::Audio(Box::new(state)),
+        OwnedState::Audio(Box::new(state)),
         ProductionContent::Audio(Box::new(fixtures::audio_content())),
         ProductionRules::Audio,
     )

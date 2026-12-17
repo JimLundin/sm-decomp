@@ -3,9 +3,11 @@ use self::played::explosion;
 use self::played::flashback;
 use self::played::intro_rooms;
 use self::played::zebes;
+#[cfg(test)]
+use crate::State;
 use crate::exact::checkpoint;
 use crate::exact::checkpoint_identity::{ContentDigest, Identity, RulesDigest};
-use crate::{State, state::owned::OwnedState};
+pub use crate::state::owned::OwnedState;
 use std::sync::Arc;
 
 mod animation;
@@ -57,23 +59,6 @@ pub enum Scope {
     IntroMissiles,
     Systems,
     Progress,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ProductionSeed {
-    Escape(Box<escape_departure::State>),
-    Blackout(Box<blackout::State>),
-    Intro(Box<played::intro::State>),
-    IntroRooms(Box<intro_rooms::Scoped>),
-    Playback(playback::ScenePhase),
-    Flashback(Box<flashback::EncounterState>),
-    Discovery(Box<discovery::DiscoveryState>),
-    MovementTouchdown(Box<movement_touchdown::State>),
-    Audio(Box<sound::State>),
-    WeaponsContact(Box<projectiles::State>),
-    IntroMissiles(Box<intro_missile_scope::State>),
-    Systems(Box<State>, Selection),
-    Progress(Box<session::progress::Progress>),
 }
 
 pub enum AdvanceInput<'a> {
@@ -202,23 +187,23 @@ pub struct Production {
     context: Arc<Context>,
 }
 
-fn admit_playback(
+fn validate_playback(
     phase: playback::ScenePhase,
     content: &playback::Content,
-) -> Result<OwnedState, AdmissionFault> {
+) -> Result<(), AdmissionFault> {
     if !playback::valid_phase(phase, content) {
         return Err(AdmissionFault::Playback);
     }
-    Ok(OwnedState::Playback(phase))
+    Ok(())
 }
 
 impl Production {
     pub fn admit(
-        seed: ProductionSeed,
+        state: OwnedState,
         content: ProductionContent,
         rules: ProductionRules,
     ) -> Result<Self, AdmissionFault> {
-        let state = Self::admit_state(seed, &content, &rules)?;
+        Self::validate_state(&state, &content, &rules)?;
         let identity = Identity::new(&content, &rules)?;
         Ok(Self {
             state,
@@ -230,55 +215,46 @@ impl Production {
         })
     }
 
-    fn admit_state(
-        seed: ProductionSeed,
+    fn validate_state(
+        state: &OwnedState,
         content: &ProductionContent,
         rules: &ProductionRules,
-    ) -> Result<OwnedState, AdmissionFault> {
-        Ok(match (seed, content, rules) {
+    ) -> Result<(), AdmissionFault> {
+        match (state, content, rules) {
             (
-                ProductionSeed::Systems(world, selection),
+                OwnedState::Systems { world, selection },
                 ProductionContent::Systems(content),
                 ProductionRules::Systems(_),
-            ) => {
-                systems::validate(&world, selection, content)?;
-                OwnedState::Systems { world, selection }
-            }
+            ) => systems::validate(world, *selection, content),
             (
-                ProductionSeed::Flashback(state),
-                ProductionContent::Flashback(_),
-                ProductionRules::Flashback(_),
-            ) => OwnedState::Flashback(state),
-            (
-                ProductionSeed::Playback(phase),
+                OwnedState::Playback(phase),
                 ProductionContent::Playback(content),
                 ProductionRules::Playback,
-            ) => admit_playback(phase, content)?,
+            ) => validate_playback(*phase, content),
             (
-                ProductionSeed::IntroMissiles(state),
+                OwnedState::Flashback(_),
+                ProductionContent::Flashback(_),
+                ProductionRules::Flashback(_),
+            )
+            | (
+                OwnedState::IntroMissiles(_),
                 ProductionContent::IntroMissiles(_),
                 ProductionRules::IntroMissiles(_),
-            ) => OwnedState::IntroMissiles(state),
+            ) => Ok(()),
             (
-                ProductionSeed::MovementTouchdown(state),
+                OwnedState::MovementTouchdown(state),
                 ProductionContent::MovementTouchdown(content, audio),
                 ProductionRules::MovementTouchdown(_),
-            ) => {
-                state.validate(content, audio)?;
-                OwnedState::MovementTouchdown(state)
-            }
+            ) => state.validate(content, audio),
             (
-                ProductionSeed::WeaponsContact(state),
+                OwnedState::WeaponsContact(state),
                 ProductionContent::WeaponsContact(content),
                 ProductionRules::WeaponsContact(_),
-            ) => {
-                content
-                    .validate_state(&state)
-                    .map_err(AdmissionFault::Weapons)?;
-                OwnedState::WeaponsContact(state)
-            }
-            (seed, content, rules) => entries::admit(seed, content, rules)?,
-        })
+            ) => content
+                .validate_state(state)
+                .map_err(AdmissionFault::Weapons),
+            (seed, content, rules) => entries::validate(seed, content, rules),
+        }
     }
 
     #[must_use]
@@ -529,6 +505,7 @@ impl Production {
     ) -> Result<OwnedState, AdmissionFault> {
         let mut seed = checkpoint::restore_seed(content, &saved.state, saved.selection)?;
         scene_mode::restore_owner(&mut seed);
-        Self::admit_state(seed, content, rules)
+        Self::validate_state(&seed, content, rules)?;
+        Ok(seed)
     }
 }

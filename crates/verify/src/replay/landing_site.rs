@@ -16,9 +16,9 @@ use game::production::played::landing_site::{
 };
 use game::production::played::zebes::Flow;
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
+    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
 };
-use game::state::owned::OwnedState;
+
 use game::state::video::{
     BBusRegister, ColourWrite, DmaChannel, DmaControl, NmiBatch, Oam, OamEntry, Registers, Video,
     VideoMemory, VramWord,
@@ -119,7 +119,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let content = ProductionContent::LandingSite(Box::new(graphics));
     let rules = ProductionRules::LandingSite;
     let production = Production::admit(
-        ProductionSeed::Escape(Box::new(Escape::LandingSite(Box::new(departure)))),
+        OwnedState::Escape(Box::new(Escape::LandingSite(Box::new(departure)))),
         content,
         rules,
     )

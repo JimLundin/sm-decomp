@@ -1,6 +1,5 @@
 use crate::production::escape_departure::{Cinematics, Shaft, State as Escape};
-use crate::production::{AdmissionFault, ProductionContent, ProductionSeed, Selection};
-use crate::state::owned::OwnedState;
+use crate::production::{AdmissionFault, OwnedState, ProductionContent, Selection};
 
 pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
     Some(match state {
@@ -47,42 +46,37 @@ pub fn restore_seed(
     content: &ProductionContent,
     state: &[u8],
     selection: Option<Selection>,
-) -> Result<ProductionSeed, AdmissionFault> {
+) -> Result<OwnedState, AdmissionFault> {
     Ok(match content {
-        ProductionContent::Escape(_) => {
-            ProductionSeed::Escape(Box::new(restore_live_escape(state)?))
-        }
-        ProductionContent::Blackout(_) => ProductionSeed::Blackout(decode(state)?),
+        ProductionContent::Escape(_) => OwnedState::Escape(Box::new(restore_live_escape(state)?)),
+        ProductionContent::Blackout(_) => OwnedState::Blackout(decode(state)?),
         ProductionContent::IntroRooms(content) => {
             let mut state: Box<crate::production::played::intro_rooms::Scoped> = decode(state)?;
             state
                 .rooms
                 .restore_movement(&content.rooms)
                 .map_err(AdmissionFault::IntroRooms)?;
-            ProductionSeed::IntroRooms(state)
+            OwnedState::IntroRooms(state)
         }
-        ProductionContent::Flashback(_) => ProductionSeed::Flashback(decode(state)?),
-        ProductionContent::Playback(_) => ProductionSeed::Playback(decode(state)?),
-        ProductionContent::IntroMissiles(_) => ProductionSeed::IntroMissiles(decode(state)?),
-        ProductionContent::Discovery(_) => ProductionSeed::Discovery(decode(state)?),
+        ProductionContent::Flashback(_) => OwnedState::Flashback(decode(state)?),
+        ProductionContent::Playback(_) => OwnedState::Playback(decode(state)?),
+        ProductionContent::IntroMissiles(_) => OwnedState::IntroMissiles(decode(state)?),
+        ProductionContent::Discovery(_) => OwnedState::Discovery(decode(state)?),
         ProductionContent::Departure(_) => {
-            ProductionSeed::Escape(Box::new(Escape::Departure(decode(state)?)))
+            OwnedState::Escape(Box::new(Escape::Departure(decode(state)?)))
         }
         ProductionContent::LandingSite(_) => {
-            ProductionSeed::Escape(Box::new(Escape::LandingSite(decode(state)?)))
+            OwnedState::Escape(Box::new(Escape::LandingSite(decode(state)?)))
         }
-        ProductionContent::Zebes(_) => {
-            ProductionSeed::Escape(Box::new(Escape::Zebes(decode(state)?)))
-        }
-        ProductionContent::MovementTouchdown(..) => {
-            ProductionSeed::MovementTouchdown(decode(state)?)
-        }
-        ProductionContent::Audio(_) => ProductionSeed::Audio(decode(state)?),
-        ProductionContent::WeaponsContact(_) => ProductionSeed::WeaponsContact(decode(state)?),
-        ProductionContent::Systems(_) => {
-            ProductionSeed::Systems(decode(state)?, selection.ok_or(AdmissionFault::WrongScope)?)
-        }
-        ProductionContent::Progress => ProductionSeed::Progress(decode(state)?),
+        ProductionContent::Zebes(_) => OwnedState::Escape(Box::new(Escape::Zebes(decode(state)?))),
+        ProductionContent::MovementTouchdown(..) => OwnedState::MovementTouchdown(decode(state)?),
+        ProductionContent::Audio(_) => OwnedState::Audio(decode(state)?),
+        ProductionContent::WeaponsContact(_) => OwnedState::WeaponsContact(decode(state)?),
+        ProductionContent::Systems(_) => OwnedState::Systems {
+            world: decode(state)?,
+            selection: selection.ok_or(AdmissionFault::WrongScope)?,
+        },
+        ProductionContent::Progress => OwnedState::Progress(decode(state)?),
         ProductionContent::Intro(_) => return Err(AdmissionFault::WrongScope),
     })
 }

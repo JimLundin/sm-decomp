@@ -7,9 +7,9 @@ use crate::replay::readers::{
 };
 use crate::replay::{Outcome, Sources, data_failure, production_failure};
 use game::production::{
-    AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
+    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
 };
-use game::state::owned::OwnedState;
+
 use scenes::intro::IntroReport;
 
 pub(crate) struct Inputs {
@@ -130,7 +130,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     }
     let content = ProductionContent::Intro(Box::new(content));
     let rules = ProductionRules::Intro(super::RULES);
-    let production = Production::admit(ProductionSeed::Intro(Box::new(state)), content, rules)
+    let production = Production::admit(OwnedState::Intro(Box::new(state)), content, rules)
         .map_err(|_| data_failure(Some(start), "indexed intro production"))?;
     Ok(AdmittedCase {
         production,
