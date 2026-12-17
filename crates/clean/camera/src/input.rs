@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use types::{Facing, Position};
+use types::{DoorwayId, Facing, Position};
 
 use crate::room::Room;
 
@@ -37,6 +37,14 @@ impl LeadChanges {
         room_build: RoomBuild::Unchanged,
         boss_sets: None,
     };
+
+    #[must_use]
+    pub fn after_passage(room_load: Option<DoorwayId>, boss_sets: Option<LeadSetting>) -> Self {
+        Self {
+            room_build: room_load.is_some().into(),
+            boss_sets,
+        }
+    }
 
     pub(crate) fn applied(self, lead: LeadSetting) -> LeadSetting {
         let built = if self.room_build == RoomBuild::Built {
