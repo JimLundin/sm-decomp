@@ -1176,8 +1176,8 @@ name = "cinematic-missile-second-draw-omitted"
 rule = "weapons-projectiles/CinematicMissilePictures"
 responsibility = "weapons"
 file = "crates/game/src/production/played/intro_missiles.rs"
-before = '''let second = draw(&mut next, view, content)?;'''
-after = '''let second = SpriteDraw::default();'''
+before = '''Ok([first, second])'''
+after = '''Ok([first, { let _ = second; SpriteDraw::default() }])'''
 case = "weapons/intro-ordinary-missiles"
 
 [[fault]]
