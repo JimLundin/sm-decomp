@@ -102,11 +102,10 @@ pub fn play_actor_turn(
     readings: &dyn TurnReadings,
 ) -> ActorTurn {
     let before = *phase;
-    let (pad, handoff) =
-        room_actor_turn(before, scene_pad, readings).map_or((None, None), |issued| {
-            *phase = issued.phase;
-            (Some(issued.pad), issued.finish)
-        });
+    let issued = room_actor_turn(before, scene_pad, readings);
+    if let Some(issued) = &issued {
+        *phase = issued.phase;
+    }
     let authority = match (before, *phase) {
         (ScenePhase::Off | ScenePhase::Released, _) => Authority::Outside,
         (ScenePhase::BattleLocked, _) => Authority::BattleLocked,
@@ -114,8 +113,8 @@ pub fn play_actor_turn(
         _ => Authority::Controlled,
     };
     ActorTurn {
-        pad,
-        handoff,
+        pad: issued.as_ref().map(|issued| issued.pad),
+        handoff: issued.and_then(|issued| issued.finish),
         authority,
     }
 }
