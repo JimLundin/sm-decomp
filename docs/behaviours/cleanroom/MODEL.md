@@ -8,72 +8,72 @@ supersedes an earlier one where they conflict. Decision numbers remain stable fo
 Model each named behaviour of Super Metroid so the player can reproduce it exactly, adjust it,
 add it or remove it. The original game running in the emulator is the reference.
 
-1. Compare at frame cuts. Decision 45 defines acceptance.
-2. Establish a domain's model shape before extending its features.
-3. Drop hardware residue from state and decoding when nothing reads or displays it.
-4. Import assets from the player's ROM at the edge into the engine's own types and layout.
-6. Express player-visible limits in game terms. Each fixed limit needs its own reason.
-8. Delete superseded code. Record retained observable differences with their integration gaps.
-9. Rebuild audio behaviour in the clean room. See decisions 23 and 37.
-12. Use a maintained crate where its model fits the domain.
-13. Vectors may contain RAM observations and invented content. Cases that require real assets
+- **1** Compare at frame cuts. Decision 45 defines acceptance.
+- **2** Establish a domain's model shape before extending its features.
+- **3** Drop hardware residue from state and decoding when nothing reads or displays it.
+- **4** Import assets from the player's ROM at the edge into the engine's own types and layout.
+- **6** Express player-visible limits in game terms. Each fixed limit needs its own reason.
+- **8** Delete superseded code. Record retained observable differences with their integration gaps.
+- **9** Rebuild audio behaviour in the clean room. See decisions 23 and 37.
+- **12** Use a maintained crate where its model fits the domain.
+- **13** Vectors may contain RAM observations and invented content. Cases that require real assets
     use the private replay fixtures.
-14. The first milestone is continuous power-on through Ceres. Decisions 45 and 46 govern it.
-15. Models are total over their declared inputs. The importer validates content and
+- **14** The first milestone is continuous power-on through Ceres. Decisions 45 and 46 govern it.
+- **15** Models are total over their declared inputs. The importer validates content and
     cross-field constraints. Checked types enforce quantity ranges.
-16. Each Parameter entry needs a vector at a setting different from the reference.
-17. Judge each round by replay over carried production state.
-18. Plan against the lowest unmet [rung](../../architecture/domains.toml).
-19. The root decides cuts from independent findings.
-20. Gate a first spec or a new mechanism. Run the session restrictions and scans every round.
+- **16** Each Parameter entry needs a vector at a setting different from the reference.
+- **17** Judge each round by replay over carried production state.
+- **18** Plan against the lowest unmet [rung](../../architecture/domains.toml).
+- **19** The root decides cuts from independent findings.
+- **20** Gate a first spec or a new mechanism. Run the session restrictions and scans every round.
     Use blind review on the first round and when requested.
-21. Game carries each model's state directly. Bridges answer the model's traits.
-22. State each rule once. Refer to its owner from neighbouring specs.
-23. Extract assets only. Rebuild the sound driver and its behaviour from observations.
+- **21** Game carries each model's state directly. Bridges answer the model's traits.
+- **22** State each rule once. Refer to its owner from neighbouring specs.
+- **23** Extract assets only. Rebuild the sound driver and its behaviour from observations.
     Compare the timing of audio events at the declared boundary.
-24. Start only work the lowest unmet rung needs. Report production gain over a held-state step.
-25. A planted fault in production, exact encoding, content or the played verifier must make the
+- **24** Start only work the lowest unmet rung needs. Report production gain over a held-state step.
+- **25** A planted fault in production, exact encoding, content or the played verifier must make the
     relevant witness fail. Keep the clean crates out of fault injection.
-26. Freeze the process once its checks have demonstrated they catch their intended faults.
-27. Keep each session's plan and review on its issue.
-28. Decision 41 governs scheduling.
-29. Each model exposes serializable state for the engine to carry, checkpoint and restore.
-31. Track each bounded outcome, owner, dependencies, status and proof on a work issue.
-32. Each indexed case declares its seed, inputs, content, borrowed stimuli, responsibilities,
+- **26** Freeze the process once its checks have demonstrated they catch their intended faults.
+- **27** Keep each session's plan and review on its issue.
+- **28** Decision 41 governs scheduling.
+- **29** Each model exposes serializable state for the engine to carry, checkpoint and restore.
+- **31** Track each bounded outcome, owner, dependencies, status and proof on a work issue.
+- **32** Each indexed case declares its seed, inputs, content, borrowed stimuli, responsibilities,
     observations and limits. It steps the same production entry as the engine. Never copy the
     next expected outcome into state or derive an input from it. Several cases can witness a
     rule and one case can witness several rules.
-33. Remove the previous gameplay owner and its fallback. Missing required inputs or
+- **33** Remove the previous gameplay owner and its fallback. Missing required inputs or
     capabilities produce a typed Unsupported boundary. Every reviewed case must hold its
     outcome, observation digest and counts.
-34. Prefer reusable, multi-frame witnesses that carry production state, including restoration.
-35. Compare gameplay and named presentation at NMI cuts. Declare timing borrowed from the
+- **34** Prefer reusable, multi-frame witnesses that carry production state, including restoration.
+- **35** Compare gameplay and named presentation at NMI cuts. Declare timing borrowed from the
     recording. T1 owns intra-frame bus ordering.
-37. Compare scenes' outgoing sound requests and the replies gameplay reads at frame cuts.
+- **37** Compare scenes' outgoing sound requests and the replies gameplay reads at frame cuts.
     Borrow audio CPU timing until T1 supplies it. The sequencer is a separate stream.
-38. Review the app and everything it links for duplicate decisions, state, adapters and types.
+- **38** Review the app and everything it links for duplicate decisions, state, adapters and types.
     A mechanism brief names the copies it replaces. Report the net change with `volume REV`.
-39. Landing uses recorded source passes and freshly verified fixtures, baseline, witnesses,
+- **39** Landing uses recorded source passes and freshly verified fixtures, baseline, witnesses,
     content and faults. Nightly CI checks all reviewed played runs and the full Rust suite.
-40. Check existing maintained tools before introducing one.
-41. Sessions follow dependencies and resources. Checkpoint active work before VM deallocation.
-42. A repair lane can reshape clean crates while preserving their behaviour, vectors and
+- **40** Check existing maintained tools before introducing one.
+- **41** Sessions follow dependencies and resources. Checkpoint active work before VM deallocation.
+- **42** A repair lane can reshape clean crates while preserving their behaviour, vectors and
     replay results. [Repair procedure](PROCESS.md#repair-lanes)
-43. A domain belongs to a module of its area crate. Reuse a shared mechanism before specifying
+- **43** A domain belongs to a module of its area crate. Reuse a shared mechanism before specifying
     a domain's rows. The receiver owns its input type. Put a type in `types` when two area
     crates need it. Confined implementers read the clean workspace, specs and vectors.
     [Visibility and ownership](PROCESS.md#who-sees-what)
-44. Express the game and machine as observable behaviour. Preserve quantities, timing and
+- **44** Express the game and machine as observable behaviour. Preserve quantities, timing and
     order a consumer can distinguish. Keep the original program's structure outside the model.
-45. Gameplay results and named presentation behaviours must match on the frames they occur.
+- **45** Gameplay results and named presentation behaviours must match on the frames they occur.
     Byte differences diagnose a discrepancy. The selected behaviour determines acceptance.
-46. Power-on through Ceres may take the movie's pads and a declared lag schedule. Report which
+- **46** Power-on through Ceres may take the movie's pads and a declared lag schedule. Report which
     waits the engine predicts. Independent replay supplies everything beyond the movie pads.
-47. `play` owns the ordered frame of room gameplay and steps populations through one
+- **47** `play` owns the ordered frame of room gameplay and steps populations through one
     interface. `flow` owns mode selection, scheduling play or scenes, and handoffs. A mode
     that stops play leaves its state unstepped. `session` owns persistent progress and time.
     Keep both top crates independent of particular actors and scenes. Game owns the platform.
-48. Use the shared argument and Boolean limits in the native clean Clippy profile.
+- **48** Use the shared argument and Boolean limits in the native clean Clippy profile.
 
 ## 2. Layers
 
