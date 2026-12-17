@@ -1,6 +1,6 @@
 use collision::{
-    ContactConditions, ContactShot, DoorContact, ProtectionFrames, ShotCount, consumption,
-    overlaps_door,
+    ContactConditions, ContactEdges, ContactShot, DoorContact, ProtectionFrames, ShotCount,
+    consumption, edges_touch, overlaps_door, radii_overlap, wrapped_radii_overlap,
 };
 use serde::Deserialize;
 use std::num::Wrapping;
@@ -231,6 +231,54 @@ fn full_word_domains_and_wrapped_large_radii() {
     assert!(!overlaps_door(
         figure([0, 0], [0, 0]),
         figure([0, 0], [0, 0])
+    ));
+}
+
+#[test]
+fn radius_rules_keep_their_distinct_boundaries() {
+    let distances = [0_u16, 1, 2, 0x7fff, 0x8000, 0x8001, u16::MAX];
+    let radii = [0_u16, 1, 2, 0x7fff, 0x8000, 0x8001, u16::MAX];
+    for delta in distances {
+        let gap = delta.cast_signed().unsigned_abs();
+        for a in radii {
+            let body = figure([delta, delta], [a, a]);
+            for b in radii {
+                let other = figure([0, 0], [b, b]);
+                let door_rule = gap < a || gap.wrapping_sub(a) < b;
+                let tail_rule = u32::from(gap) < u32::from(a) + u32::from(b);
+                let movement_rule = gap < a.wrapping_add(b);
+                assert_eq!(radii_overlap(body, other), door_rule);
+                assert_eq!(radii_overlap(body, other), tail_rule);
+                assert_eq!(wrapped_radii_overlap(body, other), movement_rule);
+            }
+        }
+    }
+}
+
+#[test]
+fn puff_edges_keep_their_contact_boundaries_across_zero() {
+    let body = figure([0, 0], [4, 4]);
+    let reaches_left = ContactEdges {
+        left: Wrapping(0xfffb),
+        right: Wrapping(0xfffc),
+        top: Wrapping(0),
+        bottom: Wrapping(1),
+    };
+    assert!(edges_touch(reaches_left, body));
+    assert!(!edges_touch(
+        ContactEdges {
+            right: Wrapping(0xfffb),
+            ..reaches_left
+        },
+        body
+    ));
+    assert!(!edges_touch(
+        ContactEdges {
+            left: Wrapping(4),
+            right: Wrapping(5),
+            ..reaches_left
+        },
+        body
     ));
 }
 

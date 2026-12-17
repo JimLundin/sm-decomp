@@ -7,6 +7,7 @@ publish.workspace = true
 description = "The room's actors: the Ceres station's family and the shaft's actor clocks and effect slots, built from their behaviour specs"
 
 [dependencies]
+collision = { path = "../collision" }
 render = { path = "../render" }
 shared_random = { path = "../shared_random" }
 sound = { path = "../sound" }

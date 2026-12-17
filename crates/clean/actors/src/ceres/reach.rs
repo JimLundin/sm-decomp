@@ -1,6 +1,7 @@
 use core::num::Wrapping;
 
-use types::{Pair, Px, part_below};
+use collision::{ContactEdges, edges_touch};
+use types::{Pair, Px};
 
 use crate::ceres::her::Her;
 use crate::ceres::puff::{PuffFigure, VentFacing};
@@ -67,12 +68,7 @@ const fn facing_reach(facing: VentFacing) -> &'static FacingReach {
 const ONE_PIXEL: Offsets = edges(0, 0, 0, 0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Reach {
-    left: Px,
-    top: Px,
-    right: Px,
-    bottom: Px,
-}
+pub struct Reach(ContactEdges);
 
 impl Reach {
     pub(crate) fn of_puff(figure: PuffFigure, facing: VentFacing, vent: Pair<Px>) -> Option<Self> {
@@ -88,20 +84,15 @@ impl Reach {
 
     fn moved(offsets: Offsets, vent: Pair<Px>) -> Self {
         let at = |position: Px, offset: i16| Wrapping(position.0.wrapping_add_signed(offset));
-        Self {
+        Self(ContactEdges {
             left: at(vent.x, offsets.left),
             top: at(vent.y, offsets.top),
             right: at(vent.x, offsets.right),
             bottom: at(vent.y, offsets.bottom),
-        }
+        })
     }
 
     pub(crate) fn touches(self, her: &Her) -> bool {
-        let Pair { x, y } = her.position;
-        let half = her.body;
-        part_below(self.left.0, (x + half.x).0)
-            && !part_below(self.right.0, (x - half.x).0)
-            && part_below(self.top.0, (y + half.y).0)
-            && !part_below(self.bottom.0, (y - half.y).0)
+        edges_touch(self.0, her.hitbox())
     }
 }

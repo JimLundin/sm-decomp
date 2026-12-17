@@ -182,6 +182,7 @@ mechanism spec lands.
 | `actors::colour` | colour runs for an owner, carried with family placement and Ridley draws | world-room-loader, boss-ceres-ridley |
 | `actors::effect` | the room's 18 slots of stationary bursts and their clips | enemy-interactions |
 | `actors::population` | the population a room load hands the families, its families' closed enum and their answer, a reply or `Unsupported`; giving the population clears the old room's actors, all of them; one row per family hands that family its own entries, and the placed actors become `actors`' own State | world-room-loader, boss-ceres-ridley |
+| `collision::overlap` | the contact rules for full and wrapped radius sums and for four placed edges | contact, boss-ceres-ridley, samus-movement |
 
 ## Domain modules
 

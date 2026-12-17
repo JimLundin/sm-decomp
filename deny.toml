@@ -37,7 +37,7 @@ deny = [
   { crate = "actors", wrappers = ["game", "verify", "rooms", "data"], reason = "MODEL decision 43: clean crates read the model's types; game runs the models and verify checks them; data holds the model's content in the model's own types" },
   { crate = "rooms", wrappers = ["game", "verify", "data", "scenes"], reason = "MODEL decision 43: clean crates read the model's types; data holds the model's content in the model's own types; verify compares the model's State in the model's own types" },
   { crate = "projectiles", wrappers = ["game", "verify"], reason = "game runs the model and verify checks it" },
-  { crate = "collision", wrappers = ["game", "verify", "projectiles"], reason = "game runs the model and verify checks it; projectiles gives its shots to contact in contact's types" },
+  { crate = "collision", wrappers = ["game", "verify", "projectiles", "actors", "player"], reason = "game runs the model and verify checks it; projectiles, actors, and player use its contact rules" },
   { crate = "sound", wrappers = ["game", "verify", "data", "actors", "scenes", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; data holds the model's content in the model's own types" },
   { crate = "effects", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: rooms gives room setup's haze in effects::haze::HazeColour; game runs the model and verify checks it" },
   { crate = "scenes", wrappers = ["game", "verify", "data", "import"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
