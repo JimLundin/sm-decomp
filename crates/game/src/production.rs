@@ -365,12 +365,8 @@ impl Production {
                 ProductionRules::Systems(rules),
                 AdvanceInput::Systems(input),
             ) => ProductionOutputs::Systems(Box::new(
-                systems::FrameWork {
-                    content,
-                    rules,
-                    borrowed: input.borrowed,
-                }
-                .advance(world, *selection)?,
+                systems::FrameWork::systems(world, content, rules)
+                    .advance(*selection, input.borrowed)?,
             )),
             (
                 OwnedState::IntroRooms(state),
