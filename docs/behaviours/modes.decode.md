@@ -121,15 +121,23 @@ Unsupported edge at options admission. The original menu path for unknown destin
 is outside the compared scope. File select again and controller settings are separate
 options exits and have no flow vectors in this migration.
 
-The table moves under the existing `modes` registry ID. The registry supports an explicit
-crate override. Once the flow crate exists, change the `crate` for both `modes` and
-`screens-departure` to `flow`, keeping both IDs and their separate vector files. The
-additional flow handoff file is
-for the confined flow harness. The existing session and scenes parsers keep their
-original inputs in this observer branch.
-The room-order rows and vectors still run under the existing session tests until #1025
-takes them into play. Move their registry association with that work if required.
-This observer branch leaves the registry pointing at the crate that currently exists.
+The table moves under the existing `modes` registry ID. Once the flow crate exists,
+change the `crate` for both `modes` and `screens-departure` to `flow`, keeping their
+IDs and transition/departure vector values. The root's mechanical registry change
+also moves `RunningFrame` and its six vectors to a dedicated registered session model
+so the session check continues to run until #1025 takes it into play. The tools give
+each registry model one crate. The observer branch keeps the existing spec, registry
+and harness associations until the crates and tests move together. The new
+flow-handoffs file is for the confined flow harness.
+
+The mode cut observations are separate from the partly constructed receiving values.
+The first Intro setup work is cut 1 of `any-intro-0568`. Its entry at cut 0 is already
+admitted. The first flight setup work is cut 1 of `any-fly-to-ceres`, after the end
+on its cut 0. The first room work follows the final arrival fade at 8537. The reach
+at 13236 still contains ordinary room work; the subsequent locked pass is the first
+Blackout-owned work. See [the opening join][intro], [flight setup][flight],
+[PlayBegins][arrival], and [LockedRoomPass][blackout]. Receiver tokens in the vectors
+are constructed and do not stand in for a comparison of the real constructed State.
 
 Decision 47 allows the runner to compose scenes and play. The mode-selection and work
 routing contract can be tested with an opaque carried value. It should not require
