@@ -160,10 +160,9 @@ case = "played chain-any-0003-DFD7 0 15"
 name = "connected-camera-omitted"
 rule = "world-camera/FollowingHer"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = '''let camera = self.camera.step(&rules.camera, &frame);'''
-after = '''let _ = frame;
-        let camera = self.camera;'''
+file = "crates/game/src/frame.rs"
+before = "self.step(system, borrowed, &mut bus)?;"
+after = "if system != System::Camera { self.step(system, borrowed, &mut bus)?; }"
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
@@ -192,9 +191,9 @@ case = "played chain-any-0003-DFD7 0 15"
 [[fault]]
 name = "connected-camera-view-reset"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = '''let camera = self.camera.step(&rules.camera, &frame);'''
-after = '''let camera = self.camera.with_view(::camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO })).step(&rules.camera, &frame);'''
+file = "crates/game/src/production/played/camera.rs"
+before = "FrameWork::camera(camera, rules, frame)"
+after = "FrameWork::camera(camera.with_view(::camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO })), rules, frame)"
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]

@@ -214,6 +214,7 @@ pub enum Fault {
     Body(Pose),
     Clip(Figure),
     CameraRoom,
+    CameraTurn,
     Geometry,
     Refused(player::movement::Refused<tilemap::MotionRefusal>),
     Load(LoadFault),
@@ -338,7 +339,7 @@ impl State {
         let pad_and_cover = self.station.pad(&mut samus, rules);
         let frame =
             super::camera_semantic::frame(&samus, her.outcome.as_ref(), &room, inputs.camera_frame);
-        let camera = self.camera.step(&rules.camera, &frame);
+        let camera = camera::follow(self.camera, &rules.camera, &frame)?;
         let (body, shaft_picture) = self.play_body_picture(
             (&her, health, camera.position()),
             (
