@@ -134,8 +134,7 @@ The spec states the first kind; the second is yours to replace.
 - **Machine resources, replaced by the game's concepts:** a table of numbered slots, a row of
   colour memory, a sprite table, a queue with numbered places, a stage counter for a routine
   spread over frames. Model the room's actors, a door's colours, the pieces a frame shows and
-  the music the game asks for, with the order or limit the spec states as a rule
-  ([PRINCIPLES](../architecture/PRINCIPLES.md) P4 and P9).
+  the music the game asks for, with the order or limit the spec states as a rule.
 
 ## Names and docs
 
@@ -151,7 +150,7 @@ The spec states the first kind; the second is yours to replace.
 
 ## What the checks refuse
 
-The [G5 gate](../architecture/MODEL.md#4-gates-and-lints) sets four arguments per function and
+The [G5 gate](MODEL.md#4-gates-and-lints) sets four arguments per function and
 zero direct Boolean parameters or struct fields. Its native Clippy profile also checks nesting at
 five and cognitive complexity at 15. The import checks enforce the following rules:
 

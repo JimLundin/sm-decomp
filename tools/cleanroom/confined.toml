@@ -1,4 +1,4 @@
-# What each confined role may not read (docs/cleanroom/PROCESS.md, Who sees what). Paths are
+# What each confined role may not read (docs/behaviours/cleanroom/PROCESS.md, Who sees what). Paths are
 # gitignore patterns from the top of the round's worktree; `cleanroom launch` makes each a Read
 # deny rule, which Claude Code also gives the Bash sandbox. The manifests, Cargo.lock,
 # rust-toolchain.toml, clippy.toml, rustfmt.toml and .config stay readable: cargo reads them.
@@ -25,11 +25,10 @@ shared = [
     "tools",
     "docs/*.md",
     "docs/architecture",
-    "docs/replay-findings",
     "docs/behaviours/*.*.md",
     "docs/behaviours/*.toml",
-    "docs/cleanroom/PROCESS.md",
-    "crates/README.md",
+    "docs/behaviours/cleanroom/PROCESS.md",
+    "docs/behaviours/cleanroom/MODEL.md",
     "crates/app/src",
     "crates/canonical/src",
     "crates/canonical/tests",
@@ -73,5 +72,5 @@ deny = [".agents/skills/blind-reviewer"]
 deny = [
     ".agents/skills/implementer",
     "docs/behaviours",
-    "docs/cleanroom",
+    "docs/behaviours/cleanroom",
 ]

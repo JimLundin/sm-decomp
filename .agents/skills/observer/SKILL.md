@@ -7,16 +7,17 @@ description: The sm-decomp observer role. Read the original and write a domain's
 
 You read the original so the implementer never has to. The spec you write is all the implementer
 will ever know of the game, so it has to be complete, exact and written in a **player's** terms.
-This is step 1 of [the round](../../../docs/cleanroom/PROCESS.md#a-round).
+This is step 1 of [the round](../../../docs/behaviours/cleanroom/PROCESS.md#a-round).
 
 **You read:** the [bank logs](https://patrickjohnston.org/bank/), the ROM, the oracle's records
 (the record caches, `oracle`, and indexed `replay run` results), the existing specs, the
-mechanisms the models share ([MECHANISMS](../../../docs/cleanroom/MECHANISMS.md)), the engine
+mechanisms the models share ([MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md)), the
+engine
 design doc in `docs/architecture` and the engine's current code for your domain.
 
 ## Write a spec
 
-1. **Scope.** Read your domain's entry in [domains.md](../../../docs/architecture/domains.md) and
+1. **Scope.** Read your domain's entry in [domain plan](../../../docs/architecture/domains.toml) and
    the specs it borders. Done when the spec's header names what the domain reads from other domains,
    what it leaves to them, and the old code it replaces: game's files and items, so the round gate
    can read the integration's net change against them. Each value the domain gives to or takes from
@@ -39,11 +40,13 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    only to pin down exact arithmetic and edge cases the records can't settle. Done when you can
    say, in player terms, every rule the domain follows.
 4. **Write the entries** to the template in [MODEL
-   §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned), in arm form. Group them by
+   §5](../../../docs/behaviours/cleanroom/MODEL.md#5-how-the-work-is-planned), in arm form. Group
+   them by
    what a player sees. Done when every rule is an arm citing the vectors that check it, and every
    quantity has its units, a domain type and **Read by**. A quantity, clock, schedule or state with
    the shape of a mechanism in MECHANISMS is stated as rows of that mechanism. One with the shape
-   of a planned mechanism in [engine](../../../docs/architecture/engine.md#2-the-mechanisms) is
+   of a planned mechanism in [shared mechanisms](../../../docs/behaviours/cleanroom/MECHANISMS.md)
+   is
    stated as its rows, naming the entry and its issue. A rule another landed spec already states
    is cited from that spec, not stated again. A shape another landed spec has and no mechanism
    holds is stated in that spec's form, and your report names it to the root as a mechanism item.
@@ -87,8 +90,8 @@ A gap (from the implementer) or a finding (from an adversary) is answered from t
 2. Amend the entry or its vector, and remove the gap in the same commit.
 3. Re-run the reference model on every vector and re-scan.
 
-Done when each item has a resolution in your report: amended, answered as it stands, or a
-`docs/LEGACY.md` entry for a difference the original can't explain.
+Done when each item has a resolution in your report: amended, answered as it stands, or an entry in
+the domain's gap notes for a difference the original can't explain.
 
 ## The spec's words
 
@@ -96,4 +99,4 @@ A spec says what the game does, never how the original's code does it. **Structu
 perceivable quantities don't. Positions, speeds, timers and counts, and the exact arithmetic on
 them, are the spec's to state. The original's routine boundaries, call order, flags, command words,
 table indexing and names stay in the decode notes. The full rule is in
-[MODEL §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned).
+[MODEL §5](../../../docs/behaviours/cleanroom/MODEL.md#5-how-the-work-is-planned).

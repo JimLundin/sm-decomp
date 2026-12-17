@@ -14,7 +14,7 @@ Mechanisms: render::budget, render::piece
 drawing domain gives, one rule that orders a frame's requests across domains, and one rule that
 counts them against the frame's sprite budget. Its area crate is `render`, in the module
 `render::sprite` that the engine's design plans for sprite pieces and the counted draw
-([engine §2](../architecture/engine.md#2-the-mechanisms), #1161 and #1176). A drawing domain's
+([shared mechanisms](cleanroom/MECHANISMS.md), #1161 and #1176). A drawing domain's
 spec states its rows of this mechanism (its figures, its requests and their layer) and never a
 second sequence of its own.
 
@@ -51,7 +51,7 @@ placing, clip and window, and the order of its own requests within a layer, are 
 domain's: its spec states them as rows here. Which order list a frame uses is the frame owner's.
 Which slot each piece takes, and what a full table does, are the
 [sprite budget](sprite-budget.md)'s; this spec cites its entries and never restates them. The
-colours a colour row holds are [render::palette](../cleanroom/MECHANISMS.md#shared-mechanisms)'s.
+colours a colour row holds are [render::palette](cleanroom/MECHANISMS.md#shared-mechanisms)'s.
 Writing the placed pieces into the console's sprite memory is encoding, and how the screen
 layers a sprite over the backgrounds by its priority is the renderer's.
 

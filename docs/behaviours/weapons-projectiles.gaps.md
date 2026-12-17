@@ -29,3 +29,31 @@ Unresolved wider-row differences remain visible in committed floors and coverage
 masks. R1 masks end those domain free segments; their aggregate held frames are not the
 production one-seed receipt. Generic non-gameplay owner admission remains closed; only the
 separately certified completed entry reference retains ordinary end-frame fields.
+
+## Checked ordinary power beam
+
+The selected weapons/contact recipe holds full clean shot, trail and spacing State, advances
+the existing clean weapons owner and applies ordered current Ceres-door contact opportunities.
+Its quiet geometry capability is intentionally bounded. Borrowed control, aim, camera and actor
+opportunities limit the proof. Required terrain reactions, general actor policy, passage,
+sound delivery or downstream drawing remain unsupported or explicitly excluded. Indexed witnesses
+state the actual compared outputs.
+
+## The exhaust at a creation and a room/elevator reset
+
+The original's creation of Samus and its room/elevator reset both leave the missile exhaust as
+it is, so a puff still alive then goes on aging and drawing. weapons-projectiles clears it at
+both: `NewlyCreated` makes her with no puff in any of the 18 positions, and the reset leaves none
+(Memory a caller holds). The likely case is the reset: a missile fired into a door leaves its
+puffs alive across the passage. The original creates her as the intro begins, as an attract demo
+loads, as the new game begins in Ceres, as the Landing Site load begins, and at every other start
+already on Zebes (a save load, continue after game over); a puff alive when the scene before one
+ends (a death before continue, one demo before the next) would show the difference there. No
+record checks a puff across any of them: the three recorded creations have none
+(W-created-intro, W-created-ceres, W-created-landing), and no vector puts one across a
+reset. See the [decode notes](weapons-projectiles.decode.md#a-newly-created-samus).
+
+## Pending aim comparison
+
+The comparison retains presence and firing direction. It omits the high publication marker
+of the original writer.

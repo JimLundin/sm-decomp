@@ -130,5 +130,5 @@ def wrong_scc(version: str, *, pin: str | None) -> str | None:
         return None
     return (
         f"scc {found} on PATH, but the standards pin SCC={pin};"
-        " install the pin as BUILDING says"
+        " install the pinned scc release"
     )

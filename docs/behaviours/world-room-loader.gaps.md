@@ -23,8 +23,94 @@ establish from the records held, and what would settle it. The spec's Open quest
 | The shaft's packed slopes | The loader lays the room's packed slopes for the shaft's turning; the type is `tilemap::PackedSlopes`, and world-shaft-entry does not state it. Owner: world-shaft-entry. | That spec's row for the slopes it reads. |
 | The door cap behind her | The loader gives an event naming the doorway she came in by; what the cap is and where it goes is not stated. Owner: world-blocks (W2). | World-blocks' cap rows. |
 | The HUD's room on a passage (Open question 11), for the integrator's CI replay | `RoomLoadMapsRoom` changes the HUD's room on the passage load's cut, under the dark screen, as the original's room loading writes the HUD's room fields there; game changes it when the doors hand back to play. The mini-map reads it only in play, so the screen cannot tell; the HUD's state can. **Unconfirmed**: no record or ROM data is installed where the spec was written. Owner: this spec. | A passage row of world-doors' cases: the HUD's four room fields (map X, map Y, width and height in blocks) at the build turn's cut and at each later cut to the first of play. The reading holds when they hold the new room's values from the build turn's cut on. |
-| The boss room's actors at frames 183 and 184 (Open question 12), for the integrator's CI replay | The original's placing is part-way at frame 183 and whole at 184, inside the passage's contents work, where nothing shows. The spec places the population whole on the passage's one call; the harness compares it from the end of the original's contents work on (decode notes' harness note; LEGACY's "a passage's room whole on one frame"). **Unconfirmed**: that 184 is that end on this record; no record read. Owners: this spec and boss-ceres-ridley. | `chain-any-0005-E06B` frames 183 and 184: the door function and slot 0's and slot 1's fields there, read for whether `$E4A9`'s work has ended by 184, where boss-ceres-ridley's S-arrive-ridley reads the list whole. |
+| The boss room's actors at frames 183 and 184 (Open question 12), for the integrator's CI replay | The original's placing is part-way at frame 183 and whole at 184, inside the passage's contents work, where nothing shows. The spec places the population whole on the passage's one call; the harness compares it from the end of the original's contents work on (decode notes' harness note; the room loader's gap notes on the passage). **Unconfirmed**: that 184 is that end on this record; no record read. Owners: this spec and boss-ceres-ridley. | `chain-any-0005-E06B` frames 183 and 184: the door function and slot 0's and slot 1's fields there, read for whether `$E4A9`'s work has ended by 184, where boss-ceres-ridley's S-arrive-ridley reads the list whole. |
 | The run's station stage (Open question 13) | The loader derives `actors::ceres::StationProgress` (the stage and Ridley beaten) from the run at each giving and keeps no copy (§4); `actors` reads no `session` type. `session::progress::Progress` holds Ridley beaten (its defeated bosses) but no stage, so the engine carries the stage beside it, as it carries a frame's turns' results. Owners: boss-ceres-ridley and P1. | The run's record of the station's stage, where P1 places it. |
 | Two copies of the screens' kinds (Open question 14) | The loader hands the version's screens to `tilemap` (its screens) and to the camera (`camera::Room`'s run). A scroll placement changes `tilemap`'s screens only, so the camera's run can differ from them after one, within the room. The loader does not resolve it; the spec no longer claims one copy. Owners: the camera (world-camera) and world-blocks. | One owner keeps the screens' kinds and the other reads them; a vector with a scroll placement changing a screen the camera then reads. |
 | The colours by what they belong to (Open question 15) | The loader hands the room's colours by owner (the room's tiles, her beam, her suit, the flashing and common sprites, each species, each family's own), and `render` lays them into the palette rows. `render::palette`'s types are rows only, and `actors::ColourRun` names a sprite row and a first colour. Owner: `render`, with #1450's palette item. | `render`'s input that takes colours by owner, added before the round's model lays them. |
 | The draws between a passage's load and its actors' placing | `RoomLoadPlacesActors` takes three draws, one per frame of work, between the load and the frame the game places the actors, and none else: so on the 17 cached passages. The shared random spec states the work-start draw. The original runs the room's setup and objects before the actors (Open question 16). Owner: the frame's order. | A passage into a room whose setup or objects draw, read for `$05E5` at the record after `$E4A9`. |
+
+## Room background publication
+
+Ordinary camera movement and continuous door slides queue BG1 block lines from the loaded
+level and tileset. Horizontal door slides re-anchor the incoming view to the carried
+background scroll and publish the first column. Vertical first-slide redraws, room fills,
+and PLM tile writes still need production owners. A line reading beyond the loaded level
+or tile table leaves the physical page carried. Scoped room seeds leave earlier graphics
+unadmitted unless the witness supplies them explicitly.
+
+## Room loading: the tile fetch's upload
+
+At the passage's tile fetch, game uploads the destination version's whole tileset to VRAM from
+word 0, whatever its length. The original always uploads a fixed 0x2800 words to VRAM 0. It
+also uploads words 0x2800..3FFF and the standard BG3 tiles only when the destination room's CRE
+bitset has bit 1 or 2 set. So game writes the tail of a sheet longer than 0x2800 words in a
+room whose bitset asks for none, and it leaves out the CRE half and the BG3 tiles for a room
+whose bitset asks for them. For a sheet shorter than 0x2800 words, the original fills the
+rest from stale work RAM, and game leaves those VRAM words as they were. In the rooms replayed
+today, no compared cut shows any of these differences. Room loading's rule tables (#1023) own
+the rule.
+
+## Colours a room's enemies set as they are placed
+
+A room's loading puts the Ceres doors' colour set for the station's stage into the doors' row
+for every version that loads the Ceres door. The engine places no enemies yet, so this holds
+for every Ceres door alike. Before Ridley's getaway, the door in Ridley's room puts the calm
+set in the row its species loads to instead. No other species' placement changes a colour.
+
+## A passage's room whole on one frame
+
+The engine makes a passage's next room whole on one frame: the frame of work before the view sets
+off, when the passage asks for it (world-doors' `Building`, world-room-loader's `PassageLoad`,
+decision 44). The original builds it over three frames of work under the dark screen: the room,
+its cells and screens on that frame; the tileset and its tile colours on the first frame of the
+slide's work, as she is placed; then the contents, whose work runs over several lag frames of the
+slide, where the actors neither act nor show. The player sees the room only on the slide's dark
+colours and at the fade in. The video encoder (E2) uploads the tileset on the load's frame, two
+frames of work before the original's, and publishes the escape shaft overlay's art there too
+(`chain-any-0010-DF8D` hall/169, where the original publishes it at hall/222). The uploads are
+uncompared, and no played run or witness differs with the tileset uploaded on either frame. The
+encoder also draws the front layer in the mode the screen shows: the old room's until the slide's
+first frame of work, so the slide into the shaft draws its columns tiled.
+From the build frame's cut until the end of the original's contents work (the record's door
+function `$E36E` run, through `$E4A9`'s work), the replay leaves uncompared:
+- the colours the screen heads for: the room's tile colours until the tiles' frame of work has
+  run, and the sprite colours (the species', the families', her suit's, the flashing, common
+  and beam sets) until the contents work has laid them;
+- the colours the screen shows for her beam's set, until the contents work has laid them;
+- the HUD's map, its window and whether it is off: a boss's room turns it off on the build
+  frame, where the original's contents work turns it off when it meets the boss;
+- the old room's actors, part-way cleared or not yet, and the next room's population, part-way
+  placed or not yet begun (`chain-any-0011-DF45` 222 to 225; `chain-any-0005-E06B` 183, where
+  Ridley is listed and his door is not yet);
+- until the contents work reaches the room's setup: the placements, the setup's cells, the
+  old room's belongings let go but her shots, and the view the entrance's rule or the version's
+  setup leaves: the mode request, the affine view, the matrix, the pivot, the rotation seed and
+  the split. On `chain-any-0011-DF45` 222 they are done and compared; on `chain-any-0001-DF45`
+  (world-shaft-entry's `rS1`) the exit setup's view lands at 325, so 296 to 324 leave it out;
+- until the contents work has done them, after the setup: the shared random number after the
+  families' draws, the station's stage the placing sets, her shots in flight cleared and the
+  door cap closing behind her;
+- the tileset's and tile patches' uploads, which the platform times (T1, E2).
+
+The cases this touches are every replay that crosses a passage: the played runs
+`chain-any-0001` to `chain-any-0011`, world-doors' passage rows, world-shaft-entry's
+`rS1` and `rS2`, and the indexed cases seeded inside the contents work (audio-sender/shaft-bursts,
+enemy-interactions/shaft-actor-picture). A case seeded inside that work takes the loader's one
+turn whole on the observed State, so the State it carries from the seed holds the whole room.
+boss-ceres-ridley §22 states the leaving and the placing whole as well.
+
+## Sprite colours: each set's first colour
+
+A sprite shows nothing where its colour is its set's first, so the first colour of each sprite
+colour set is never shown. The original lays some owners' colours from the set's first colour
+(his room's, in Ridley's room) and others from the second (the Ceres doors'), and the engine
+lays each owner's colours without that distinction (world-room-loader's `RoomLoadColours`,
+boss-ceres-ridley's `PopulationColours`). The replay leaves each sprite set's first colour
+uncompared: the sprite target and screen colours exclude it, as do the arrival's colour memory and
+the blackout's in a played run, which carries the colours laid since the arrival
+(world-room-loader's decode notes, harness note).
+
+## Content and comparison limits
+
+- **Tile numbers past the tile tables.** `data::assets::tilesets::Tilesets::block` returns no
+  block outside the imported tables; it does not reproduce reads of neighbouring RAM.

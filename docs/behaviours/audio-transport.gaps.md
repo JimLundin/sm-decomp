@@ -45,3 +45,10 @@ already contain an unfinished turn's writes at a fixed CPU cut, so raw equality 
 committed-history gate. The generator retains these probes separately and decodes every
 ordered history at the seed. Future native turns and every restored continuation additionally
 exercise dormant history when later playback consumes it.
+
+## Native and played inputs
+
+Native cases supply observed CPU offers and service order. A partially completed effect turn
+finishes in the next frame, so replies already published at the cut can differ. The played
+shaft supplies its burst offer and carries the Ambient sender. Its service opportunity and
+reply are replay inputs. Resident SPC state, effect playback and waveform remain unproved.

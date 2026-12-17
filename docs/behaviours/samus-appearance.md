@@ -201,7 +201,7 @@ by step number: its hold `n` is for step `n`, which her running clips number ali
 ### 1.5 The inputs' domain
 
 The spec defines her animation on these inputs; outside them the game's behaviour is outside
-this spec (stated simplifications, docs/LEGACY.md):
+this spec (stated simplifications, docs/behaviours/samus-appearance.gaps.md):
 
 - An `again` or a `branch` goes to a shown step, a `rest` is followed by a shown step, and no
   clip's last step is a shown step, so a clip never moves on past its end.
@@ -216,7 +216,7 @@ this spec (stated simplifications, docs/LEGACY.md):
   within the time left's 0 to 255. The restart's, the fast fall's and the rising frames (§4) are
   1 to 126.
 - Not 5 sounds waiting when she starts boosting (`BoostingLap`): with 5 the game's behaviour is
-  outside this spec (LEGACY).
+  outside this spec (the domain gap notes).
 - The laps left are 1 to the stage's laps with the speed booster, 0 without it or before her
   first dash since initialization (§1.6), when no rule reads them; each stage lasts 1 lap or
   more.
@@ -563,7 +563,7 @@ Cells: kept, step 1
   `w`'s pace's, and the laps left are stage `w`'s [C-boost-quirk-0, C-boost-quirk-2,
   C-boost-quirk-4]
 - The same, 6 or more waiting → stage 3's [C-boost-quirk-6]
-- So 5 waiting is outside the inputs' domain, as §1.5 states (LEGACY).
+- So 5 waiting is outside the inputs' domain, as §1.5 states (the domain gap notes).
 - So with no sound waiting, as on record, the first boosting lap starts on stage 0's first hold
   with stage 0's 1 lap; its other steps show the boosting pace, since her stage is 4
   (`RunPace`), and its lap end starts the next at the boosting pace [C-boosting-first-lap].

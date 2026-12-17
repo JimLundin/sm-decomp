@@ -62,3 +62,8 @@ HUD's video mode (game's encoder). Each domain needs a new-game entry of its own
 Which station a new file starts at is the fresh file's (save-files, #1020), not something the
 ROM's table states. The import fixes it itself (`STATION = 0`, the first of the Ceres station's)
 until save-files hands on the new file's station.
+
+## Ceres arrival: the new game's HUD mode
+
+Game selects small tiles and puts the HUD above the room at new-game setup. The display mode
+still needs a model owner.

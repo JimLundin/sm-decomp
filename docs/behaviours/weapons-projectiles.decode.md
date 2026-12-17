@@ -95,7 +95,7 @@ Neither clear touches the exhaust table. Boot ($80:8482..84AD) clears all of ban
 other routine in banks $80, $81, $82, $8B, $90 or $91 clears $D658; only the spawn ($90:B68B)
 and the ageing ($90:B6C0, $90:B6D8) write it. A puff still alive at a creation or across a
 room/elevator reset would therefore carry on in the original; the clean reset and creation both
-leave none (docs/LEGACY.md). Every recorded creation has none, and the
+leave none (docs/behaviours/weapons-projectiles.gaps.md). Every recorded creation has none, and the
 clean State as she is made has none: a puff from before her creation belongs to a State she no
 longer has.
 
@@ -164,7 +164,8 @@ and asserts that every visited cell is the unconditional Air shot reaction. It o
 visits and one block-kind class (Air), with no impact. It refuses any reaction requiring a
 different W2 rule, and refuses an odd offset; neither happens on this row. The integrator must
 audit existing World for the full continuation, repeated-cell and reaction-order contract.
-If it is incomplete, name the missing W2 capability in gaps/LEGACY; do not claim the contract
+If it is incomplete, name the missing W2 capability in the domain gap notes; do not claim
+the contract
 implemented by delegating it. The constructed W1 vectors use invented ordered World responses,
 never a ROM room or an address-shaped content layout.
 

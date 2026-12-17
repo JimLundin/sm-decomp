@@ -81,4 +81,41 @@ The indexed replay compares native clocks, effect slots and selected
 prepared and published OAM spans. It restores the C1 state and held
 video publication with the surrounding played state carried. Whole OAM
 from earlier ordinary drawing and intra-frame work scheduling are outside
-that claim. [Replay scope](../STATUS.md#the-shaft-actor-picture)
+that claim. [replay index](../../scenarios/replay/index.toml)
+
+## Slots it carries but doesn't run
+
+Production holds no enemy or PLM slots. Independently admitted solid geometry is
+a scoped input, not proof of AI, population changes or lifecycle. Required missing owners fail
+explicitly rather than carrying raw words forward as simulated behaviour.
+
+## Ceres escape boundaries
+
+Game still holds and advances the escape shaft's rotation sample, direction and hold. The
+boss-ceres-ridley seed supplies the centre sample and initial direction and hold. Game also
+selects whether the Ceres room setup places haze and whether it starts red after Ridley's defeat.
+The rotation state and haze selection still need model owners.
+
+The escape shaft publishes the overlay, stationary effects and mounted vents
+through the room's sprite buffer. The indexed shaft picture compares their
+selected OAM spans with the live timer and Samus. From the return hall seed,
+whole OAM at shaft cut 239 differs in 191 bytes in each buffer, first at
+the X byte of slot 64. Physical mode changes during scanout
+and the haze fade have their own owners.
+
+## Ceres Ridley: hits from Samus's shots
+
+Game supplies zero hits to Ridley's fight while Samus's shots lack a producer for that contact.
+The ridley/alternate-hover-hit case reaches the hover that reads this value. The body slot
+witness omits cuts 675 and 867, where the original draws the hurt half of his flash.
+
+## Ceres Ridley: his body's carry reads nine bits
+
+The original's writer adds each body piece's whole stored x word, size flag included, to the
+part's x, and a carry out lowers the piece a line. boss-ceres-ridley's `BodyParts` reads the
+word's nine offset bits only, and game passes those. So a large piece of a part left of the
+screen's edge is not lowered a line when its offset is less than the part's distance from the
+edge. Each of his left looks has 15 to 17 large pieces of 25 to 29. No recorded cut puts his
+body there: in `chain-any-0005-E06B` his body's screen x is 186 to 298, and in
+`chain-any-0006-E0B5` it is from −310 to −230 on every cut it is below 64, where every part is
+left out. It goes when the spec and model read the whole word, queued for the next round.

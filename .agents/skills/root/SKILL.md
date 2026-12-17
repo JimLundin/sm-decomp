@@ -5,19 +5,23 @@ description: The sm-decomp root (coordinator) role. Run the clean-room round ste
 
 # Run the rounds
 
-You run [the round](../../../docs/cleanroom/PROCESS.md#a-round) one step at a time, and you are
+You run [the round](../../../docs/behaviours/cleanroom/PROCESS.md#a-round) one step at a time, and
+you are
 the only role that talks to Jim, writes briefs and lands on `main`. You hold the design and the
 barrier; every other role does one step.
 
 ## Each step
 
-1. **Pick** the next step of the current round from [PROCESS](../../../docs/cleanroom/PROCESS.md)
+1. **Pick** the next step of the current round from
+   [PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md)
    and the queue in the coordination log. A mechanism item (PROCESS step 12) for a shape the
    domain holds runs before the domain's next behaviour round. Done when you can name its owner,
    its input (a branch and hash) and its done-condition.
 2. **Brief** a fresh session for it (below). Done when the brief is saved under
    `~/.cleanroom/briefs/` or sent as the agent's prompt.
-3. **Wait** for its report. Start other work only where [What can run at once](../../../docs/cleanroom/PROCESS.md#what-can-run-at-once) allows and within the limit Jim sets for the session.
+3. **Wait** for its report. Start other work only where
+   [What can run at once](../../../docs/behaviours/cleanroom/PROCESS.md#what-can-run-at-once) allows
+   and within the limit Jim sets for the session.
 4. **Check** the report against the step's done-condition: open the branch and run the cheap
    checks yourself (scan, doc links, the vector count, the runners' lines). Done when every
    claim you relay comes from output you saw.
@@ -29,7 +33,8 @@ barrier; every other role does one step.
    to that record and the first open action.
 
 Jim follows the work on GitHub. When a round changes stage, a check blocks it, or a PR lands,
-update its [work issue](../../../docs/cleanroom/PROCESS.md#work-items) with the current scope,
+update its [work issue](../../../docs/behaviours/cleanroom/PROCESS.md#work-items) with the current
+scope,
 owner, branch or PR, check result and next action. Link each blocked issue to the prerequisite.
 For a combined landing, keep the live proof on one issue and link the others to it. Put the
 landed revision and CI run there when they exist. Send a chat update when Jim asks or when the
@@ -56,12 +61,13 @@ For the two confined roles, the brief is also part of the barrier:
   shape: duplication, a decision that could be a table row, a function doing two jobs, a name
   that misleads.
 - **The shared mechanisms by name.** The brief names each mechanism of
-  [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) that the spec's rows belong to. Each is a
+  [MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md) that the spec's rows belong to.
+  Each is a
   module of the clean crates, so naming it tells the implementer what to build with.
 - **The crates it writes.** The brief names the domain's area crate and module, and the
   neighbouring crates whose mechanisms the spec's rows belong to. Start two rounds at once only
   when those crates are disjoint, and no repair lane writes them
-  ([PROCESS](../../../docs/cleanroom/PROCESS.md#what-can-run-at-once)).
+  ([PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#what-can-run-at-once)).
 - **Shapes, not devices.** A shape item names what the code should express, and leaves how
   to the implementer. Before writing one, sort each thing it names into a **value** or a
   **decision**: a table or a record holds values; a decision stays in the code, written once with
@@ -100,14 +106,17 @@ From the main checkout, with the toolchain's bin directory on `PATH`:
    ordinary phrase that matches the lexicon.
 2. `cleanroom launch implementer lane/<domain>-rN PATH BASE BRIEF`, BASE being the spec's commit
    on the round's branch. It makes the worktree, writes the settings beside it and prints the
-   `claude -p` command ([PROCESS](../../../docs/cleanroom/PROCESS.md#the-deny-list)). Run that
+   `claude -p` command ([PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#the-deny-list)). Run
+   that
    command in the background and read its last message as the report. Start the brief with the
    line "Read .agents/skills/implementer/SKILL.md with the Read tool and follow it." A session
    reads its skill file by path.
-3. Check the branch ([PROCESS](../../../docs/cleanroom/PROCESS.md#a-round), step 7). A round adds
+3. Check the branch ([PROCESS](../../../docs/behaviours/cleanroom/PROCESS.md#a-round), step 7). A
+   round adds
    no crate: add the domain's `[[model]]` entry, with its area crate, on the round's branch
    before the launch. When the branch adds a module to `types`, commit its row under the shared
-   mechanisms of [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) before the checks, with what
+   mechanisms of [MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md) before the checks,
+   with what
    it holds, how a spec states its rows and the specs that use it; the `mechanisms` suite
    refuses the branch until it is listed. Send anything that changes an item's logic back to the
    implementer as a follow-up session: the printed command again, with the new brief.
@@ -141,7 +150,8 @@ hand over narrow-proved heads; the landing's runners on the combined tree are th
 with the complete replay baseline, the played runs among its required witnesses and the full
 fault run.
 
-Before landing a round, complete [PROCESS step 11](../../../docs/cleanroom/PROCESS.md#a-round):
+Before landing a round, complete
+[PROCESS step 11](../../../docs/behaviours/cleanroom/PROCESS.md#a-round):
 update its domain registration and review its figures in the dashboard (`codebase-report`). A lane's bundle goes up
 before its landing: check its SHA-256 with `sha256sum`, `timeout 600 gh release upload ci-data
 FILE`, confirm its size with `gh release view ci-data`, and commit the new pin. Only encrypted

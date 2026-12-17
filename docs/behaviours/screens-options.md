@@ -83,7 +83,7 @@ allows, read it back, carry it forward and restore it. As the menu begins, the S
 file's settings.
 
 The dissolve's `BlockSize` uses the
-[shared checked range](../cleanroom/MECHANISMS.md#checked-ranges) for a byte from 0 to 15.
+[shared checked range](cleanroom/MECHANISMS.md#checked-ranges) for a byte from 0 to 15.
 The dissolve grows or shrinks it as `Dissolve` specifies.
 
 ## Rules

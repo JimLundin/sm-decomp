@@ -118,7 +118,7 @@ Two refusals, from the root's rulings:
   same in each wrapping writer). That reads a pointer from code bytes and makes a stray
   read-modify-write elsewhere in the data bank (a ROM bank for several writers, $92 in
   $81:89AE), only when the piece's X ninth bit or size bit is set. The encoder refuses that
-  case as a typed Unsupported, and the integrator adds a LEGACY entry
+  case as a typed Unsupported, and the integrator adds a gap entry
   naming it. With both bits clear the piece's four bytes land at high-table byte `4k` as usual.
 - **The reach.** A `PastTheReachRefused` refusal becomes a typed Unsupported in the engine: the
   original's write there lands on $0590..$0593, the pointer itself.

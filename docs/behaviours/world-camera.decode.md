@@ -167,7 +167,7 @@ before the next ordinary follow can overwrite it.
 | she skids, she moonwalks, a push moves her, she is in her leap | `0B4A` = 1; movement type `0A1F` low byte 10h; `0A52` ≠ 0; poses 4Fh, 50h (movement type 19h) | samus-movement's outputs and State (`GoingBackwards` works out going backwards from the four: Sources per entry) |
 | rising | `0B36` | = 1 (up), samus-movement's rise state: from the rise's start until `$90:8FDC`/`$90:9046` end it at the start of a frame, so a rise at 0 and the frame whose pull spends the rise (`0B36` = 1 with `0B2E` negative when `$90:9666` reads it) are rising; 0 (none, the moonfall's) and 2 (down) are not. Records: 3 usable spent frames (samus-bomb-jump-vertical 1035, samus-ceres-push 989, samus-grapple-release 325), none decisive; C-rise-spent is |
 | the y a placement put her at, if any | samus-movement's output | its pixel part is what the placements write to `0B14` (the pixel word only; `0B16` is kept); with none, `0B14` is not written. Samus-movement reports it as an option (`placed`), a placement of 0 px included, which the harness's `placement` passes through and the bridge's `settle` writes to `0B14`'s pixel |
-| the room's screens | `$7E:CD20`, 32h bytes, row-major, `07A9` across (`w`), `07AB` down (`h`); the shared `types::ScreenKind` | 0 `Closed` (red), 1 `Short` (blue), 2 `Open` (green), any other byte `Open` (below); the bytes from `w × h` on are the `below` run (index row × `w` + column, the room's rows continued), any value but 0 and 1 read as `Open` (only 0 and 1 are ever tested); past the 32h bytes, the RAM after it (docs/LEGACY.md) |
+| the room's screens | `$7E:CD20`, 32h bytes, row-major, `07A9` across (`w`), `07AB` down (`h`); the shared `types::ScreenKind` | 0 `Closed` (red), 1 `Short` (blue), 2 `Open` (green), any other byte `Open` (below); the bytes from `w × h` on are the `below` run (index row × `w` + column, the room's rows continued), any value but 0 and 1 read as `Open` (only 0 and 1 are ever tested); past the 32h bytes, the RAM after it (docs/behaviours/world-camera.gaps.md) |
 | the aim heights | `07AD` (up scroller), `07AF` (down scroller), from the room header (`$82:DEC1`, `$82:DECA`) | `hn` = `07AD`, `hr` = `07AF`; 70h/A0h or 90h/A0h in the records |
 | a room built | `$88:82C1` runs (the room's building, and a room loaded from a save) | the doors' `load`, or the load |
 | a lead set | `0941` written by Crocomire (`$A4:8ABD` = 2, `$A4:97F6` = 6) and Kraid's room (`$A7:A9E7` = 2), and back to 0 at `$A4:90D8`, `$A4:9B8D`, `$A7:C594`; the tables `$90:963F` (facing right) and `$90:9647` (facing left): 60h/A0h, 40h/50h, 20h/20h, E0h/E0h | 0 in the records but for `boss-kraid-defeated`: 2 (`Near`) at frames 0 to 1036 in `A59F`, then 0 at 1037 with no door; no played run or case reads that row |
@@ -312,7 +312,8 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   is computed from the camera as the frame found it, before the clamp to 0
   (C-settle-reach-from-left); and the left push sums from where the move took the camera, which
   can be `8000` from the aim it stopped on (C-push-left-far). The spec now states them as the
-  original makes them, rather than listing the difference in docs/LEGACY.md: the camera is
+  original makes them, rather than listing the difference in docs/behaviours/world-camera.gaps.md:
+  the camera is
   placed by other domains (doors, the room rules), so a camera outside the room is a State the
   model can be handed, and stating the original costs nothing. search.py and search2.py in
   $TEMP/collab/camera-r2 swap one compare at a time for `before` in model.py; each new
@@ -332,7 +333,8 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
 - **The row of a position above the room** (round 3; adversary 42, A2). Every screen read takes
   the row as the high byte of the 16-bit pixel position (`0916`, or `$14` from `0915` after the
   speed's add, `XBA` of `0915 + 80h` across) and the column likewise, times `07A9` plus the
-  column. So `FFF3` is row FFh: past the room and its below rows, read as `Closed` (docs/LEGACY.md,
+  column. So `FFF3` is row FFh: past the room and its below rows, read as `Closed`
+  (docs/behaviours/world-camera.gaps.md,
   "Scroll areas past the room's table"), and `0933` is 1Fh. C-edge-down-from-above-short: 011F,
   where reading the top as the first row (`Short`) would give 0100.
 - **An aim `8000` away** (adversary 40, S2). The direction is `CMP` ideal, camera, then `BMI`

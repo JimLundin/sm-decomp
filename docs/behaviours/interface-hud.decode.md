@@ -230,7 +230,8 @@ own.
 - **Counts past their cells.** Three digits of a count over 999 read the division's quotient past
   the digit table (`$80:9D8D`): at 10 the next table's first word, past it the timer's code
   (`$80:9DE7`). Two digits past 99 the same. No vanilla capacity reaches it (missiles 230, super
-  missiles and power bombs 50): spec §1.5 shows their last digits instead (docs/LEGACY.md).
+  missiles and power bombs 50): spec §1.5 shows their last digits instead
+  (docs/behaviours/interface-hud.gaps.md).
 - **The map's outer edge.** The window reads past the 64 by 32 map in three places: her cell in row
   31 (or below), the plain window's bottom row; `FirstColumnsShift` with her cell in row 1, the top
   row reads row -1; `LastColumnsShift` with her cell in row 30 or 31, the state comes from row 32 or
@@ -242,7 +243,8 @@ own.
   the left page marks the right page's row 0. The seven area maps draw and chart cells only in
   columns 2 to 57 and rows 1 to 22 (edges.py), so no vanilla room reaches any of these, nor either
   column rule. Spec §1.5 defines every such cell as unexplored, uncharted and blank, and exploring
-  it as doing nothing (docs/LEGACY.md); the column rules themselves are kept, for randomised maps.
+  it as doing nothing (docs/behaviours/interface-hud.gaps.md); the column rules themselves are kept,
+  for randomised maps.
 - **Initialising the HUD** (`$80:9A79`, at `$82:8063`) draws the frame (`$80:988B`, `$80:98CB`),
   the icons of what she has, the counts, zeroes `0A06`..`0A0E` and calls `$90:A8EF`, which jumps
   into the window's drawing with stale `$12`/`$16`/`$22` ("broken" in the bank log). It is the load
@@ -319,190 +321,17 @@ stock as the frame begins from record N; none is in a mask. In R9 to R12 and R15
 the same at N and N+1 (§The whole frame, Reference). The harness already runs every record
 pair, so these are frames it must match by name: a named case that is skipped or masked is a harness defect.
 
-## Round 2's gate, the spec's side (adversary 57, S1-S4)
+## Map and status bar edge cases
 
-What the spec and vectors now state, for the next implementer's shapes:
+Read her own window cell's diagonal branch at `$90:AAF2`. The branch uses the centre column
+of row 1. Her column wraps modulo 64. Keep the explored map's page and the diagonal lookup's
+modulo-512 offset separate. At boss-kraid-defeated 801, distinguish the frame that updates
+the map from the frame that draws it.
 
-- **S1, each boss's screens named by the boss.** `BossBlanksTheMap`'s table has a row per boss,
-  "any other" gone: the inputs name only these seven. Every boss has its own vector, by name:
-  Kraid (C-mm-boss-alone), Draygon (C-mm-boss-draygon), Crocomire (C-mm-boss-across), Phantoon
-  (C-mm-boss-phantoon), Mother Brain (C-mm-boss), Ridley in Norfair (C-mm-boss-ridley) and in
-  Ceres (C-mm-boss-alone-none). A swap of two bosses' screens now fails, except Kraid's with
-  Draygon's, which are equal. The vector test reads the name; its search by screens goes.
-- **S2, the frame's boss is Mother Brain's fall.** Two inputs: `a boss encountered`, a step of
-  its own (the other six bosses), and `Mother Brain falls`, a frame's `bool`, which also turns the
-  mini-map off before its turn (`MiniMapStill`). C-mm-boss is re-keyed as her fall with the
-  mini-map on before (and her energy changed, so the status bar is seen drawn), C-mm-boss-across as
-  Crocomire's room entered.
-- **S3, the one-shot item is the selected item or none.** §1 and the vectors' `one_shot` say so:
-  a `bool` on the selection, never true with none selected. A record whose `0A04` is neither 0
-  nor `09D2` decodes as a defect (§State).
-- **S4, the points the spec backs.** The two blank tests are said once, as differing on purpose,
-  with a vector each way (C-highlight-tinted, C-icon-drawn-tinted); digit d's picture is the d-th
-  of §1.4's digits; the diagonal's test is stated as a modulus, `p mod 512 = d mod 512`; §1.4
-  names colour set 3's roles (the blank's, the digits', the dim sign's, the charted cells'); and
-  `OneShotFlash`'s summary gives the flash's order as its rules do (16 plain, then 16
-  highlighted: adversary 52's N3).
-
-What stays the implementer's: the keying of the bosses' screens (named fields, a total match),
-the form of the two boss inputs, the encoding of the one-shot mark, the picture set's type and
-how the model takes it, the step's name in place of `update_mini_map`, and the wording of the
-docs adversary 57 lists (`DIGITS`, the modulus, `Reading::read_from`'s row, `first_half` per
-user, the colour set's role).
-
-**The switches.** `OneShotFlash`, `HerBlink` and `BossBlanksTheMap` are `switch: **Parameter**`:
-`Rules` holds their values (the flash's and the blink's frames each way, each boss's screens),
-and the reference rules the spec's. `DiagonalPicture` is no longer one: its value is a picture,
-and pictures are content (§1.4), so the importer names it with the others and `Rules` drops it.
-Every other entry is a fixed rule.
-
-## Adversary 79's fixes
-
-- **F2, fresh numbers.** Round 3's first invention kept vanilla patterns: the twins' frame cells
-  were the vanilla label and border plus 300h, the constructed vectors' map pictures their
-  invented numbers plus 100h, the digits and icons vanilla plus one constant (digit d at 1B0h + d
-  against vanilla d − 1), and a vector's id named 228h. migrate.py now draws every picture
-  number afresh: one random bijection on the low nine bits (seed 7, bit 9 kept, so a picture 512
-  from the diagonal stays 512 from it), onto numbers that are neither a vanilla HUD picture, nor
-  one the area maps use, nor one the file used before. The twins' frame cells are the blank. The
-  vector is C-mm-diagonal-512-apart (round 4's name: the diagonal is now the larger number).
-  real_content.py (over real_content_lib.py) now also
-  checks:
-  - the named set for one constant offset shared by three or more pictures;
-  - every HUD cell outside the window for a named picture (so no frame picture survives in any
-    numbering);
-  - the map and HUD numbers for a constant offset that carries nine in ten of them onto vanilla
-    ones;
-  - a vector's map cells against the area maps in place or moved by up to 4 cells either way,
-    under any offset;
-  - ids and comments for a vanilla number.
-
-  The vanilla HUD set is the named pictures and every picture the recorded HUD rows show (47).
-  Round 2's file: 12,137 hits; the gated round-3 file: 131 (4 named offsets, 126 frame cells, the
-  id); the current file: 0.
-- **F3, rules a vector now tells from their absence.** C-sign-lights and C-sign-dims start from
-  the other state of the sign; C-energy-unchanged-stale and C-ammo-unchanged-stale from digits and
-  a tank that the rule would redraw if it ignored the value last shown. mutants.py runs the
-  gate's mutants of model.py: `sign_never` is killed by C-sign-lights and C-sign-dims,
-  `energy_always` by C-energy-unchanged-stale, `ammo_always` by C-ammo-unchanged-stale; without
-  these four vectors none of the three is killed.
-- **F4.** BossBlanksTheMap's arm for Mother Brain's fall is a "So": her fall sets the mini-map's
-  off in the entry's first arm, and MiniMapStill does the rest.
-- **F5, the mini-map's off is State** (the root's ruling): BossBlanksTheMap sets it, MiniMapStill
-  reads it, and the input `the mini-map turned on` clears it before the frame's update (a new arm
-  of MiniMapStill, checked by C-mm-turned-on; `turned_on_ignored` is killed by it alone). The
-  vectors carry it as `mini_map_off` in before and after. §6 names the suppliers of `the mini-map
-  turned on` (doors and the load flow, Crocomire's fight) and of `the mini-map runs` (her
-  control).
-- **F9.** The header points at §6.
-
-## Adversary 83's observer items
-
-- **F4, the diagonal on a cell shown charted.** The test runs only when the explored branch drew
-  her window cell (`$90:AAF2`..`$90:AB05`, inside the explored branch of `$90:AA43`..`$90:AB46`;
-  mm_bytes.py line `if e[k] & 0x8000`). Her window cell shows another cell's state only under
-  the two column rules, so the plain window never tells the two apart. Two new vectors on
-  `LastColumnsShift` at column 62, each with the diagonal as her cell's picture and the map
-  collected: C-mm-diagonal-charted (the cell 32 columns back and a row lower charted, not
-  explored: her window cell shown charted, the cell over hers stays unexplored) and
-  C-mm-diagonal-shifted (that cell explored: the cell over hers joins). `diagonal_on_charted`
-  (adversary 83's mutant) is killed by the first alone, `diagonal_never_shifted` by the second
-  alone; xcheck4.py agrees with both. The spec states it as a "So" of `DiagonalPicture`.
-- **F5, a turn-on and Mother Brain's fall in one frame.** Both are enemy AI, run by the main enemy
-  routine (`$A0:8FD4`, from `$82:8B65`) before the Samus new state handler that runs the mini-map
-  (`$90:E722`, `$82:8B69`): Crocomire's `$A4:90C4` stores 0 to `05F7`, and Mother Brain's
-  `$A9:8809` calls `$90:A7E2`. So the enemy processed later has the last word. No room holds both
-  (Crocomire in Norfair, Mother Brain in Tourian), so §5 chooses the turn-on first, which is the
-  landed model's order, and docs/LEGACY.md lists it. C-mm-turned-on-and-fall (C-mm-turned-on with
-  her fall added: off before, off after, the window blank and her four screens explored, no
-  update) kills `turn_on_after_fall` alone.
-- **F10, boss-kraid-defeated 801: the harness's frames, not the spec.** Record 800 is an overrun
-  (cut `O`: the NMI interrupted the main processing, `wait_entry` none). The frame begun after
-  record 799 ran Select (`8F` holds item select at 799 and still at 800: the overrun's NMI doesn't
-  read the pad) and moved `09D2` from none to missiles before the NMI, and drew the HUD after
-  it: at 800 `09D2` is missiles and `0A0E` none; at 801 both are missiles. Every watched hit of
-  that frame lies in interval 800, none in 801. The harness's pair (799, 800) is skipped (`05B6`
-  equal), and its pair (800, 801) passes the `05B6` test, so it starts from a half-run frame:
-  missiles selected, Select still pressed, and the model moves on to the super missiles. Taken from
-  cut to cut, the frame is (799, 801): from none, Select gives missiles, as recorded. The spec
-  needs nothing, and no LEGACY entry: §Harness now keys the pairs on the cut.
-  - In cache-v2, 177 pairs pass today's tests with an overrun at N (10 rows; boss-phantoon 43,
-    chain-0232-D5A7 72, item-charge-beam 23, boss-kraid-defeated 15, chain-0314-DAE1 15), and
-    only Kraid's 801 mismatches. Joined from cut to cut, each of the 177 frames is a gameplay pair
-    with `05B6` advanced by exactly one (168 over one mid-frame record, 8 over three, 1 over
-    five), so the compared count holds.
-  - The shot's-cancel hit at chain-0314-DAE1 240 is such a frame: record 240 is an overrun, so
-    today the hit falls in the skipped pair (239, 240) and the compared pair (240, 241) doesn't
-    see it. Joined, the frame (239, 241) holds it.
-  - The camera's harness has the same frame rule (`05B6` alone); it is the camera's to check.
-- **One coordinate order.** Every place in the vector file is column first: the HUD's `changed`
-  keys were "row,column" and are now "column,row", as her map's keys and every `[column, row]`
-  value already were (the blind review's item 10). The spec's notation says so. The vector
-  test's reading of `changed` changes with it, the next implementer's.
-- **The blind review's other points** are the implementer's (names, shapes) or the root's,
-  except item 14: §1.3's frame count now says what a lag frame is.
-
-## Adversary 92's fixes
-
-- **A, only her own window cell.** The diagonal test is in row 1's explored branch, at the
-  window's middle column (`$90:AAF2`, `$12` = 3). C-mm-diagonal-beside puts the diagonal on
-  explored cells beside hers and below it, with her own cell another picture and the cell over
-  hers unexplored before and after. It kills `diag_any_column` and `diag_any_row` alone. The
-  "So" now says only her own window cell counts.
-- **B, her column mod 64.** `$90:A94B`..`$90:A955` keep the page bit and the low five bits.
-  C-mm-column-wraps is C-mm-first-columns-0 with her room's cell in column 63 and her in its
-  second screen across: the same cells, her cell column 0. It kills `her_cell_no_wrap`.
-- **C, the room's blocks down.** `$90:A933`..`$90:A93F` return when `0AFA` div 16 ≥ `07A7`.
-  C-mm-outside-below has her y past the blocks and her x inside. It kills `outside_x_only`.
-- **D, the diagonal's own mod 512.** `[pictures].diagonal` is now 2E4 (bit 9 set), and the five
-  diagonal vectors trade 0E4 and 2E4: C-mm-diagonal shows the diagonal's own number, and
-  C-mm-diagonal-512-apart (C-mm-diagonal-512-past before) the number 512 below it. They kill
-  `diag_d_unreduced`. No other vector's explored window cell has the low nine bits E4h.
-- **E, off their usual conditions.** None of these is gated in the original: `$A4:90C4` and
-  `$A9:8809` are enemy AI, whatever her handler; `$90:A7E2` blanks unconditionally; the weapons'
-  stores don't read the switch's gate. C-mm-turned-on-not-running, C-mm-boss-not-running,
-  C-mm-boss-while-off and C-shot-cancels-cannot-switch kill `turn_on_needs_runs`,
-  `fall_needs_runs`, `fall_needs_on` and `shot_cancel_only_switching`, one each alone. The spec
-  says each as a "So".
-- **F,** §Harness: cache-v2's figures, and every cut but `R` folds into its frame.
-- scripts/edit_vectors2.py and scripts/edit_spec2.py in $TEMP/collab/hud-r4 wrote these.
-  vecrun.py: 82 of 82. mutants.py: 17 mutants, each killed; the nine new ones by no vector of
-  the 75-vector file. xcheck4.py: 41 of 43, the two §1.5's choices. real_content.py: 0 hits.
-
-## Round 5 (adversary 95's F1, blind review 4)
-
-- **F1, the blank cell unflipped.** Checked against the bank log (§Findings, the pickup's blank
-  test): the highlight compares each icon cell with the constant word 2C0Fh, flips clear, and
-  recolours with the flips kept. Round 4's model is right and round 3's was wrong; round 4's file
-  couldn't tell them apart, because its blank was unflipped. `[pictures].blank` is now 0B4v
-  (flipped top to bottom), and C-highlight-blank-flipped shows the grapple beam's bottom row over
-  it: the top-left cell shows the blank's picture in the blank's colours with the blank's flip,
-  and takes the highlight, flip kept; the cell beside it is the blank cell and keeps it. The
-  model's mutant `blank_keeps_flips` is killed by it and by C-highlight-blank, and so is the Rust
-  one (`blank_cell` as `Tile::new(self.blank, BLANK_COLOURS)`, applied alone, then reverted).
-  Every cell of the file that showed the blank cell still does (it is unflipped whatever the
-  blank's flips), so no other vector changed.
-- **The other pictures' flips.** The same gap held for the digits, the tanks and the map's blank:
-  every one was unflipped, so a model drawing them without their flips passed (the reference
-  model did). Digit 6 is now 070h, the empty tank 0A2h and the map's blank 088h, and every cell of
-  the file showing one of them drawn gained the same flip (3, 33 and 545 cells), so each vector's
-  outcome is unchanged. C-flips-drawn (C-tanks-empty-row's scene, energy 196 of 299) draws the
-  empty tank and the 6. The mutants `digits_drop_flips`, `tanks_drop_flips` and
-  `map_blank_drops_flips` are killed. The full tank stays unflipped: the landed vector test quotes
-  `full_tank = "0A1"` in its refusals. The original draws its tanks and the window's blank from
-  constant words (3430h, 2831h, 2C1Fh) and its digits from tables; the importer gives each as a
-  picture with its flips, all unflipped in vanilla, and the spec draws each with its flips.
-- **Content with nothing imported** is outside the spec: every rule draws pictures the importer
-  supplies, and the original always has its own. Spec §1.4 says so. A default picture set (every
-  picture 000, unflipped) that lets the engine's tests tick without imported content is a
-  convenience of the engine, not a behaviour: no vector, harness case or gate compares it, and the
-  harness and every compared path import the content (adversary 95, §1).
-- **`turned_on` is a latched event,** not a state (blind review 4, item 8): spec §1.3's row now
-  says it is true on the one frame of play after its cause (or the frame its cause lands in,
-  before the mini-map's turn), false otherwise, and that whether the mini-map is on is the State.
-  The original has no such word: each writer stores 0 to `05F7` at once (§Inputs); the event is
-  the spec's, so that a turn-on outside play, which the State would see only on the next frame, has
-  a frame to land in.
+Boss blanking depends on the named boss and room, including Mother Brain's fall. The mini-map
+off flag is carried state. Turning it on is a latched event. A one-shot item highlights the
+selected item. When comparing highlight flips, test the original blank cell before painting
+the icon. The [HUD vectors](../../scenarios/vectors/interface-hud.toml) use invented art.
 
 ## The selection's writers
 
@@ -664,73 +493,12 @@ the records, with the other domains' values decoded as inputs.
   Carry it across doors: a door's passage is steps outside play (the door's domain resets the
   frame count, an input, and redraws nothing of the HUD). §Ceres's free run gives the figures.
 
-## Ceres's free run (2026-11-12)
+## Interrupted HUD updates
 
-The free run (`verify::harness::free`, `every_domain_runs_free_against_the_cache`) over the
-cached Ceres rows and the opening's (main `4c20c8865`, the CI cache's rows; $TEMP/collab/hud-ceres:
-`free.log`, and `dump/` from a scratch test printing, per pair, the game states, the frame
-counter, `05F7`, the pose, the handlers, the selection, the hits and which declared fields moved).
-Frames are pairs after folding; no row diverged on any field:
-
-| Row | Frames | Held | Segments: masked, skipped |
-| --- | ---: | ---: | --- |
-| chain-any-0001-DF45 | 293 | 249 | 3: 3, 0 |
-| chain-any-0002-DF8D | 163 | 119 | 15: 15, 0 |
-| chain-any-0003-DFD7 (rung M0) | 225 | 181 | 18: 18, 0 |
-| chain-any-0004-E021 | 145 | 101 | 14: 14, 0 |
-| chain-any-0005-E06B | 161 | 94 | 14: 13, 1 |
-| chain-any-0006-E0B5 | 1,653 | 1,609 | 1: 0, 1 |
-| chain-any-0007-E06B | 139 | 95 | 13: 13, 0 |
-| chain-any-0008-E021 | 144 | 99 | 13: 13, 0 |
-| chain-any-0009-DFD7 | 212 | 168 | 36: 35, 1 |
-| chain-any-0010-DF8D | 157 | 111 | 14: 13, 1 |
-| chain-any-0011-DF45 | 2,053 | 163 | 11: 10, 1 |
-| any-power-on, any-intro-*, any-fly-to-ceres | | 0 | no HUD yet (words 0, or 5555h at power-on) |
-| any-ceres-arrival, any-zebes-arrival | | 0 | game states 1Fh, 6 and 7 only |
-
-**What the unheld frames are.** None is a rule's fault; each is the harness's frame rule:
-
-- **The door's passage** (game states 9, Ah, Bh): 44 frames of 0003 (records 181 to 344, 163
-  records), and the like in every chain-any row. The declared fields don't move in any of them,
-  but `05F7` cleared in the passage out of Ridley's room (0006, the door's start `$82:E1C4`).
-  Spec `OutOfPlay` states them; §The harness makes them steps outside play.
-- **The frame that ends with the door's start** (8 at N, 9 at N+1): a full frame of play the
-  harness skipped for N+1's game state; its blink moved the window in 0002, 0007 and 0010.
-- **Ceres's end** (0011): game states 20h and 21h run main gameplay (9 window changes, the
-  blink); 22h, Ceres going up, is a cinematic (1,814 frames, nothing moves).
-- **The game's start** (any-ceres-arrival, any-zebes-arrival): 7, the fade in, runs main gameplay
-  (the window and the explored cells move). The survey omitted the load flow's initializer
-  `$80:9A79` in 1Fh and 6. The fresh Ceres witness covers its own setup (§New-file setup).
-
-**The interim mask** (her position at the mini-map's turn) ended 147 of the 152 segments. With
-it off every row holds in one segment up to its door, but for one frame: chain-any-0005-E06B
-record 37, running right with her pose changing every frame, x 250 at N and 256 at N+1, where
-the window and the explored cells show the cell of her room's first screen: the mini-map read
-her before she crossed. So on these rows the mask hides one real frame and costs 146 re-seeds.
-samus-movement's free run now carries her pose through the engine's pose change; the decode that
-retires the mask (§The harness) takes her position from that model's step, where her moves left
-her before `$90:E738`..`$90:E745` run (the timer handler, her animation, the pose change), and
-record 37 is its check: there she must be in the first screen.
-
-**The fixes, measured.** A scratch prototype of §The harness's frame rule (by N's game state;
-steps outside play carrying the State, the turn-on from `05F7`'s edge; the demo handler
-switching) with the mask off, run over the same rows: every Ceres row held in one segment over
-all its frames (0001 293 of 293, 0003 225 of 225, 0006 1,653 of 1,653 with the passage out of
-Ridley's room, 0011 2,053 of 2,053), but 0005 160 of 161 (record 37); any-ceres-arrival 37 (the
-fade in after the new game's initialisation), any-zebes-arrival 105 of 107 (the load flow's two
-initialisation frames, 40 and 184, diverge, as they must until they are skipped).
-
-**The ladder's measure.** A rung's held share is held frames over the rung's records, and the
-HUD's frames are pairs after folding: on M0 its 225 frames span 344 of the 345 records, so a
-free run that holds every frame shows 65.2 %, as any domain that folds would. Counting the records
-a held frame spans would show it as held (the report's to change).
-
-**The opening.** No HUD is drawn (its words are 0), so no frame is compared. Its scenes write the
-selection (§State; any-intro-2219: missiles from the row's start, none at record 1297), and Samus
-switches under the demo handler there (§Inputs, can switch): spec §6, §7 question 2.
-
-**The escape's timer** is sprites (`$80:9F6C`, `$80:9FB3`, drawn from game states 8, 20h and 21h
-while the timer runs), not the HUD's cells; spec §7 question 3.
+Ceres compares the position at the mini-map's turn. A passage or partial load can interrupt
+its update. Use the frame and field masks above. The opening has no drawn HUD cells. The
+escape countdown uses sprites at `$80:9F6C` and `$80:9FB3` and has separate witnesses below.
+[Current played runs](../../scenarios/replay/movie-progress.toml)
 
 ## Adversary 110's fixes
 
@@ -786,53 +554,7 @@ same. The reference model ($TEMP/collab/hud-fix/ref) drops its separate branch a
 bar on can switch, and C-shot-cancels-cannot-switch still kills it alone (33 mutants, all
 killed).
 
-## Scan
 
-`cargo cleanroom scan docs/behaviours/interface-hud.md scenarios/vectors/interface-hud.toml`: 0 in
-every check (SM_SCAN_DLL_DIR=$TEMP/sm-cleanroom-hud3o). The HUD added only multi-word player
-phrases to tools/cleanroom/scan_allow.txt: `x ray scope`, `ray scope`, `item select`, `item
-cancel`, `missile tank`, `pick up` and `mother brain` (the progress spec, landed first, holds `x ray
-scope`, `ray scope`, `missile tank` and `mother brain` too, so the HUD's own section keeps the other
-three). No single word: the spec is worded so that `hud`, `map`, `area`, `row`, `column` and the
-rest never join a lexicon phrase (the title's comma, the area named `minimap`, "second column, left
-to right", "cells drawn as a diagonal", "the game's opening" for the intro demo).
-
-**The model's scans, ruled at round 1's gate (adversary 52).** The root accepted each hit below for
-this round; none is a leak.
-
-- **The mirror scan's one hit.** `cleanroom mirror` on the model finds 1 of 3 tagged public
-  functions mapping onto one routine: `mini_map::update`, whose first named entry, `Exploring`,
-  resolves to `$90:A91B`. Accepted, because its boundary and order are the spec's own: "the
-  mini-map updates" is `MiniMapStill`'s condition, and §5 gives the order (her cell explored, the
-  window, the diagonal cell after, the blink last). It isn't to be hidden by making it
-  `pub(crate)`: the check is textual, so that would change how the shape looks, not the shape.
-- **The name scan's prose phrases.** "two column", "top left", "column right", "column left", "up
-  one", "down one", "abov below", "draw til", "til blank", "draw item", "room map", "bos room" and
-  "word per" are the spec's own wording in doc comments. Accepted.
-- **The enum-order hit.** tests/support/toml.rs's `Value` (Str, Int, Bool, Array, Table) is a
-  TOML value's kinds; its match with a RAM code table is a coincidence. Accepted.
-- **`AreaMap`**, the one name hit on a type ("area map", 18 uses), is renamed: round 2 calls it
-  `HerMap`.
-- **A count past what its cells hold** stops the session (`HudFault::CountPastCells`), where the
-  old engine left the cell unchanged. Accepted: unreachable in vanilla, whose capacities stop below
-  the cells' reach, and listed in docs/LEGACY.md.
-
-**The model's scans, ruled at round 2's gate (adversary 57).** The root accepted each hit below for
-this round; none is a leak.
-
-- **The name scan's new hit,** "updat mini map", is the step `HudState::update_mini_map`, which
-  replaced round 1's `mini_map::update`. Accepted for round 1's reason: its boundary is
-  `MiniMapStill`'s "the mini-map updates" and its order is §5's. The other hits are round 1's
-  accepted prose phrases and the `Value` enum order. The next round names the step for its entries.
-- **The mirror scan can't see the round's steps.** It finds public functions by the text `pub fn`
-  and `pub const fn`, and round 2 made every rule a `pub(crate)` step on the state, so it reports 0
-  of 0 tagged functions. This is the scan's blind spot, not a hidden shape: an engineer widens it to
-  `pub(crate) fn`, or to every function whose doc names a `Spec:` entry.
-
-**BossBlanksTheMap's per-boss table** was unchecked at round 2: the vector test picked each
-vector's boss by the screens it blanked, so a swap of two bosses' screens passed. Round 3's
-vectors name the boss (`boss` in a "BossEvent" step, `mother_brain_falls` in a frame), one vector
-per boss (§Round 2's gate), so the test reads the name.
 
 ## The escape countdown
 
@@ -988,14 +710,7 @@ $TEMP/collab/retained-time-479/timer-source-review/REGATE.md, SHA256
 semantic observed current status and result only; its source coordinates and receipts are
 private harness evidence, not clean inputs.
 
-### Vectors removed
 
-The admission cases C-countdown-active and C-countdown-expired went: a begun countdown and one
-run out are now the model's (C-countdown-restart, C-countdown-expired-again and the rest).
-C-countdown-presentation-only became C-countdown-shown-dormant (now defined: Pass).
-C-countdown-unknown-scene stays as the one admission case. The format moved from one scene for
-`frames` frames to a list of frames, each with its scene, its count of finished frames, its
-start and its outputs.
 
 ## The whole frame
 
@@ -1189,22 +904,7 @@ and `CountdownShown`'s arms for the elevator and for a door's passage. No entry 
 Parameter; the three Parameter entries (`OneShotFlash`, `HerBlink`, `BossBlanksTheMap`) keep
 their adjusted vectors.
 
-### The old code it replaces
 
-| Game code (main `d54f5895f`) | Spec | Kind |
-| --- | --- | --- |
-| exact/countdown.rs `sprites`: TIME at the place, digit pairs at −28, −4, +20 and +8 within a pair, palette 5 | `CountdownLayout` | behaviour |
-| exact/countdown.rs: `None` past `OAM_SPRITES` | the sprite budget's (#1012) | behaviour, not this domain's |
-| played/hud.rs `hud_inputs`: `can_switch: pose.facing != Facing::Screen`, "the player controls her in this loop" | `who moves her`, `she faces the screen` | behaviour |
-| played/hud.rs `during_elevator`: `PresentationOnly` and the item buttons released while `elevator_locked` | `who moves her` = the elevator; `CountdownShown` | behaviour |
-| played/clock_picture.rs `held_picture`: Begun and the doors' `Activity::Timer` → shown | `CountdownShown`, a step outside play | behaviour |
-| blackout/hud.rs `LockedHud::prepare`: `can_switch: false`, buttons released | `who moves her` = the elevator | behaviour |
-| `health_tail.rs` `Rules::default()`, blackout/hud.rs `Rules::reference()` | no spec change: one admitted `Rules`, held by game and passed to each call | wiring |
-
-The two rule sets are the same value today (`Rules::default()` returns `reference()`). The change
-is that game passes its one admitted profile's HUD rules to every HUD call, as played/hud.rs
-already does. The model has no `impl Default for Rules`: a caller names `Rules::reference()` or
-a profile.
 
 ### Sources per entry
 

@@ -12,7 +12,7 @@ open the room. [Samus at the start of the intro](samus-intro-entry.md) supplies 
 room places. [RememberIntroPose](samus-intro-turns.md#rememberintropose) records her standing-left
 placement in her pose history; whether her clip starts or keeps is samus-appearance's
 [PlacedStandingLeft](samus-appearance.md#placedstandingleft). This covers the collision grid handoff
-and her placement within [room loading](../architecture/domains.md#rooms).
+and her placement within [room loading](world-room-loader.md).
 
 The grid uses the shared `types::room_cell::RoomCell`. The room content supplies the loaded
 cells' kinds and looks. The opening rule determines the marks.

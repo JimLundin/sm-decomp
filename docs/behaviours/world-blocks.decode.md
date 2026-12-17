@@ -327,7 +327,8 @@ Bh, Ch, Fh) reads the reaction each asker gives it from the tables: her touch
   (area 7) are outside the 261. `scan_rooms.py unreached` asks their cells apart: no askers
   disagree and none is refused; the debug room holds every family, the shootable 08h block (a
   power bomb block that grows back) that no other room has among them.
-- **Past a table's end:** the importer refuses them (`docs/LEGACY.md`, "Reacting cells whose
+- **Past a table's end:** the importer refuses them (`docs/behaviours/world-blocks.gaps.md`,
+  "Reacting cells whose
   tables end before their mark"), and no cell of the game is refused: special BTS 50h..7Fh (the
   touch table and the inside jump table have 80 entries; past them the touch reads the area
   tables and the inside jumps into the PLM table as code) and 90h and up (16 per area); a special
@@ -384,7 +385,7 @@ delete themselves at the next pass (`$84:AAE3`), so they hold a place until it a
 | ScrollCells | special air collision `$94:906F`/`$94:909D` and special block collision `$94:90CB`/`$94:9102` (BTS 46h → `$B6FF`); inside reaction `$94:9956` (centre only); the list's pairs written in order, `$84:8B68`..`$8B77`; scroll block touch setup `$84:B393` (search by block index `$84:B39D`, triggered flag `$84:B3A8`, `$1D27` += 2, timer 1; the hang `$84:B3A6`); scroll PLM list `$84:AF86`, process air scroll update `$84:8B55` |
 | CrumbleBlocks | special block collision `$94:90CB`/`$94:9102` → `$94:9139` BTS 0..7; setup `$84:CE37` (`$0B02` = 3) |
 | SpeedBlocks | `$94:9139` BTS Eh/Fh, Brinstar 82h..85h (`$94:91F9`); setup `$84:CDEA` |
-| BombBlocks | bombable collision `$94:932D`/`$94:934C`, `$94:92F9`/`$94:9313` → `$94:936B`, setup `$84:CE83`; bombable shot/bombed/grappled reaction `$94:9FF4`/`$94:9FD6` → `$94:A012`, setup `$84:CEDA` (bomb: `$1D27` += 3 past the list's sound, `$84:CF0C`; the grapple reads a stale `$0DDE`, LEGACY) |
+| BombBlocks | bombable collision `$94:932D`/`$94:934C`, `$94:92F9`/`$94:9313` → `$94:936B`, setup `$84:CE83`; bombable shot/bombed/grappled reaction `$94:9FF4`/`$94:9FD6` → `$94:A012`, setup `$84:CEDA` (bomb: `$1D27` += 3 past the list's sound, `$84:CF0C`; the grapple reads a stale `$0DDE`, the domain gap notes) |
 | ShotBlocks | shootable shot/bombed/grappled reaction `$94:9E73`/`$94:9E55` → `$94:9EA6` BTS 0..7; setups `$84:B3C1`, `$84:CE6B` (no weapon test, so the grapple breaks them too, `$94:A83B`) |
 | SuperMissileBlocks | `$94:9EA6` BTS Ah/Bh; setup `$84:CF67` |
 | PowerBombBlocks | `$94:9EA6` BTS 8/9; setup `$84:CF2E` |
@@ -423,7 +424,7 @@ content is the draw routine's, which the format names by what each cell becomes.
   routines as a shot (`$94:A83B`), so a shot block breaks under it (`$CE6B`, `$B3C1` test no
   weapon) and a cell marked `Nothing` met as `Shot` or `Bomb` holds a place. The bomb, super
   missile and power bomb setups read `$0DDE`, the last projectile handled, which a grapple hit
-  doesn't set (`docs/LEGACY.md`). Special cells don't answer it.
+  doesn't set (`docs/behaviours/world-blocks.gaps.md`). Special cells don't answer it.
 - **A scroll touch on a paused frame.** `$84:B393` sets the trigger and moves the list past its
   sleep at the touch; the update runs only in the next pass, which a paused frame skips, so the
   touch is State there (`C-scroll-paused`, `C-scroll-after-pause`). Each further touch still
@@ -502,12 +503,13 @@ content is the draw routine's, which the format names by what each cell becomes.
   runs `$84:B393` and skips the trigger (79 times).
 - **A scroll cell with no scroll PLM.** The touch's search for the scroll PLM on its block finds
   none and loops for ever (`$84:B3A6`). No room of the game has one (§The importer's scan), so the
-  spec leaves it to the room's loading, which refuses such a room (`docs/LEGACY.md`, "A scroll
+  spec leaves it to the room's loading, which refuses such a room
+  (`docs/behaviours/world-blocks.gaps.md`, "A scroll
   cell with no scroll reaction").
 - **Patterns past the room's edge** carry onto the next or the previous row (the draw adds 2 per
   cell to the block index), or write outside the room past its top or bottom; no block of the game
   sits there (§The importer's scan). The spec states patterns in cells, and the room's loading
-  refuses such a room (`docs/LEGACY.md`, "Patterns past the room's edge").
+  refuses such a room (`docs/behaviours/world-blocks.gaps.md`, "Patterns past the room's edge").
 - **The names.** A pattern cell of type Bh, Ch or Fh becomes the family's block whatever the
   cell was, special air or shootable air included (`$84:861E` writes the level word as it is), so
   the format calls it `Block`, the kind it becomes. The cells a step reports are every cell
@@ -695,7 +697,8 @@ entry as `length × 4 − entry 0 size` = 68 bytes to the other screen's row sta
 (`$84:8ECF`..`$8EF0`): 34 words into a 32-word row. The bottom halves' continuation does the same
 one row down, so its last block's bottom halves land on the next block row's top halves at the
 other screen's column 0 (on-screen cell (16, y + 1) at `vx = 256`). The encoder (E2) reproduces
-it or lists it in LEGACY. No pattern of this domain reaches it: over the draw instructions
+it or lists it in the domain gap notes. No pattern of this domain reaches it: over the draw
+instructions
 `$84:924D`..`$AADE` (403, read back to back from the ROM by
 $TEMP/collab/tile-queue-1011-obs/longest.py) the longest line is 22 cells, Kraid's spike
 clear (`$84:93BF`, PLM `$B7BB`, the boss's part), and the next are 15 (Kraid's ceiling clear,
@@ -751,10 +754,10 @@ doorways are #1022's.
 | Entry | Source |
 | --- | --- |
 | WhatHerMotionMeets | Samus block collision reaction pointers `$94:94D5` (horizontal) and `$94:94F5` (vertical), by the level word's type: 0, 4, 6 `$8F47` (carry clear: she passes); 2 `$9018`/`$901A` (passes; its BTS routine is part 3's); 3 `$906F`/`$909D` and 7 `$92F9`/`$9313` (spawn their PLM, pass); 8, Ch, Eh `$8F49`/`$8F82` (carry set: solid, no spawn); Ah `$904B`/`$905D` (solid; its hurt is part 3's); Bh `$90CB`/`$9102` and Fh `$932D`/`$934C` (spawn the PLM of `$9139`/`$936B` or the area's, and pass on its carry clear: this domain's answer); 1 `$8FBB`/`$8FDA`; 9 `$938B`/`$93CE`; 5 `$9411`, Dh `$9447`. Just after the grapple lets her go, her motion reads other tables (`$94:82E1`, `$94:8301`): types 0 to 7 air (5 included, with no stand-in followed) except a slope, type 1, which is read by its shape (`$94:82A9`/`$82C5`), and 8 to Fh solid, so a door, Bh, Fh and Dh are solid there. That reading is weapons-projectiles' grapple's, out of this spec's scope (§8) |
-| DoorCells | `$94:938B`/`$93CE`: the door's entry at `$8F:[$07B5] + (BTS & 7Fh) × 2`; a destination room header pointer (`$83:0000 + X`) of 8000h or more → carry clear and the passage starts (R1); below 8000h (an elevator's) → solid, and with her pose below 9 it also writes `$0E16` = 1 (`$94:93BD`, `$9400`), the elevator's signal: R1's (§8). A place past the list reads the word after it: `docs/LEGACY.md`, "A door block whose place is past its room's door list" |
+| DoorCells | `$94:938B`/`$93CE`: the door's entry at `$8F:[$07B5] + (BTS & 7Fh) × 2`; a destination room header pointer (`$83:0000 + X`) of 8000h or more → carry clear and the passage starts (R1); below 8000h (an elevator's) → solid, and with her pose below 9 it also writes `$0E16` = 1 (`$94:93BD`, `$9400`), the elevator's signal: R1's (§8). A place past the list reads the word after it: `docs/behaviours/world-blocks.gaps.md`, "A door block whose place is past its room's door list" |
 | SlopeCells | `$94:8FBB`/`$8FDA` and the post-grapple `$94:82A9`/`$82C5`: BTS & 1Fh below 5 → the square table `$94:8E54` (four bytes a shape, bit 7 solid, read at the shape's base plus the column bit plus twice the row bit, the bits flipped by BTS bits 6 and 7); 5 and up → the heights `$94:8B2B` (16 bytes a shape, & 1Fh) and the factor, the second word of `$94:8586`'s entry. BTS bit 5 is unread. The cap at 17 is samus-movement's representation of its `Slope` (heights of 17 and up act alike there) |
 | StandIns | `$94:9411`: BTS 0 → carry clear (air); otherwise the block index plus the sign-extended BTS, a 16-bit add, so it runs on across a row's end; `$94:9447`: the index plus or minus the room width, BTS times. The cell at the new index then reacts as its own type (a chain) |
-| PastTheEdges | `$94:9543` (and `$959E`, `$95F5`): the row, the boundary `>> 4`, low byte, times the room width's low byte (`$4202`/`$4203`, 8 by 8 bits), plus the column (the boundary `>> 4`, 0 to FFFh), then `ASL` into a 16-bit byte offset into `$7F:0002`: so the count wraps at 8000h cells. That is the span's first cell only: each later cell steps the offset in X from the one before, `INX INX` left to right (`$959E`, `$95E4`..`$95EC`), `DEX DEX` right to left (`$95F5`, `$9645`), and `CLC`, `ADC $07A5` twice down a column (`$9543`, `$958D`..`$9595`), so the count never starts again where x or y wraps (the adversary's finding 1 on #1021). The width's low byte (`$4203`) is the width for a room of 1 to 255 cells across, the spec's range. Down a column the second `ADC` takes the first's carry: a step whose first half passes FFFFh leaves an odd byte offset, a word that straddles two cells; the spec's count drops that carry (`docs/LEGACY.md`, "A span that steps past the level's last word"). The level holds 3200h cells; past the room's `w × h` it holds what earlier rooms left, and past 3200h the BTS table and other memory, none of it the room's content: hence outside. The 48 rooms of the cached rows are at most 192 cells across and 192 down, so the low bytes are the room's whole size |
+| PastTheEdges | `$94:9543` (and `$959E`, `$95F5`): the row, the boundary `>> 4`, low byte, times the room width's low byte (`$4202`/`$4203`, 8 by 8 bits), plus the column (the boundary `>> 4`, 0 to FFFh), then `ASL` into a 16-bit byte offset into `$7F:0002`: so the count wraps at 8000h cells. That is the span's first cell only: each later cell steps the offset in X from the one before, `INX INX` left to right (`$959E`, `$95E4`..`$95EC`), `DEX DEX` right to left (`$95F5`, `$9645`), and `CLC`, `ADC $07A5` twice down a column (`$9543`, `$958D`..`$9595`), so the count never starts again where x or y wraps (the adversary's finding 1 on #1021). The width's low byte (`$4203`) is the width for a room of 1 to 255 cells across, the spec's range. Down a column the second `ADC` takes the first's carry: a step whose first half passes FFFFh leaves an odd byte offset, a word that straddles two cells; the spec's count drops that carry (`docs/behaviours/world-blocks.gaps.md`, "A span that steps past the level's last word"). The level holds 3200h cells; past the room's `w × h` it holds what earlier rooms left, and past 3200h the BTS table and other memory, none of it the room's content: hence outside. The 48 rooms of the cached rows are at most 192 cells across and 192 down, so the low bytes are the room's whole size |
 | DrawsByPlace | the PLM handler's one pass from slot 4Eh down (`$84:85C5`..`$85D5`): a slot is a place, and another part's draw is made by its own slot's Process PLM, so the original never gives two draws for one place or one for a place it doesn't hold. Refusing such a frame is the caller's contract (#1011's round gate, 3b) |
 | RoomStart (screens) | world-camera's decode notes, `BelowTheRoom`: `$82:EA73`; a room with a scroll pointer copies 32h bytes (`$82:EB28`..`$EB39`), a preset room fills `w × h` (`$82:EB3D`..`$EB67`) and leaves the rest as the last room left it |
 
@@ -798,7 +801,7 @@ The tools are in $TEMP/collab/world-blocks-1021-notes/tools (lean.py reads a cac
   intro's rooms as solid (`Boundary::Solid`): its default, not the original's. The integrator runs
   the baseline with a probe on any question past an edge, and declares any receipt change that
   `PastTheEdges` brings; the intro's rooms' memory past their rows is the platform's
-  (`docs/LEGACY.md`, "Collision cells below the intro rooms' populated rows").
+  (`docs/behaviours/world-blocks.gaps.md`, "Collision cells below the intro rooms' populated rows").
 
 **The vectors' migration to the room's kinds.** Round #1021 gave every reacting cell of the main
 vectors its specific kind (Jim's ruling on #1038 through the root): a cell named by a reaction
@@ -839,7 +842,7 @@ vectors; a model that answers air everywhere agrees with 11.
 
 ### Authored placement and original room marks
 
-The [room content contract](../architecture/assets.md#31-the-world-rooms-versions-levels-doors-af1)
+The [asset types](../../crates/data/src/assets)
 defines the new content. The original door mark uses seven bits for the list place and keeps
 the remaining flag. Shape marks use five bits for the shape, two for orientation and one
 unused by collision. Use the mapping above to test the cartridge reader. Authored content
@@ -856,7 +859,7 @@ The original mark fixture in room loading exercises both contracts. The
 `building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens` test
 asserts solid through the scoped geometry and `LoadFault::DoorNotListed` through production door
 contact. The `C-door-past-the-list` vector covers the scoped solid answer. Neither check claims
-the original's result after the lookup. The [held difference](../LEGACY.md) applies.
+the original's result after the lookup. The [held difference](world-blocks.gaps.md) applies.
 The indexed vanilla replay keeps its reviewed outcomes, observation digests and counts.
 
 `C-door-wide` builds one authored version of a room. A footprint from a different version

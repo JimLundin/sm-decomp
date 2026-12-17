@@ -8,7 +8,7 @@ report select the next owner. The report's timing comes from its producer.
 
 Mechanisms: none
 
-[World](../architecture/engine.md#the-world-state-world-1193) holds the live scene and its state.
+The world holds the live scene and its state.
 The mode model reads its kind and the scene's end report. Game carries the scene's existing
 typed outputs to their readers, including the chosen file, settings, brightness, room and
 departure destination. The mode model selects the reader. The scenes supply their own values.

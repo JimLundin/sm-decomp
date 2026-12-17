@@ -51,6 +51,8 @@ def test_the_implementer_reads_the_specs_and_not_the_decode_notes() -> None:
     rules = denied(Role.IMPLEMENTER)
 
     assert read_rule("docs/*.md") in rules
+    assert read_rule("docs/behaviours/cleanroom/MODEL.md") in rules
+    assert read_rule("docs/behaviours/cleanroom/PROCESS.md") in rules
     assert read_rule("docs/behaviours/*.*.md") in rules
     assert read_rule("docs/behaviours") not in rules
     assert read_rule(".agents/skills/blind-reviewer") in rules
@@ -61,7 +63,7 @@ def test_the_reviewer_reads_no_spec_or_design() -> None:
     rules = denied(Role.REVIEWER)
 
     assert read_rule("docs/behaviours") in rules
-    assert read_rule("docs/cleanroom") in rules
+    assert read_rule("docs/behaviours/cleanroom") in rules
     assert read_rule(".agents/skills/blind-reviewer") not in rules
 
 

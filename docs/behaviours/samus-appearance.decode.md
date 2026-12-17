@@ -306,7 +306,7 @@ would select the operand's row.
   reads the stored counter `0B3F` = 4 (`$90:8507`..`$90:850F`): the boosting pace (boss-phantoon
   187 → 188, 0301h → 0401h; mutant A of adversary 91 fails 180 harness frames). With 6 or more
   waiting (the early return at `$80:9164`) the high byte is the sound, 3. With 5, X = 0Ah reads `$91:B629` (the pose
-  definitions) as the timer and `$91:B5E8`'s bytes as a pointer: LEGACY.
+  definitions) as the timer and `$91:B5E8`'s bytes as a pointer: the domain gap notes.
 - **The turn's end gives way.** `$90:8370` returns carry clear with no super special request when
   the pad's pose `0A28` is a ground jump, so the frame rests on the F8h byte with the timer at 0,
   and the pad's jump is the pose change (samus-screw-attack 243, 315, 387, 495, 531, 675 and two
@@ -420,31 +420,11 @@ stop alone, whose frame hands her `AgainstWall`, so the clip the frame ends on s
 (`StartingClip`) and the stage goes to 0 as the dash is lost either way. `heading down` is `0B36`
 = 2 at N+1, and `handed over` the decode above.
 
-## Part 2, left for the next round
+## Sources for appearance beyond clip timing
 
-Her sprite from the step outside the elevator contract (`$90:85E2`..`$90:8A4B`, including the
-chest sprite, and the tiles uploads at `$92:8000`), the flicker (`$90:85E2`'s invincibility test), the
-palettes (`$91:D6F7`: the suits, the visor `$91:D83F`, the charge, the screw attack's and the
-speed booster's palettes `$91:D9B2`/`$91:DA5C`, the hurt flash `$91:D8A5`), the atmospheric
-graphics (splashes, dust, `$90:80E6`, `$90:A413`), and the echoes' pictures. Old code:
-`game::samus_drawing` 605, `game::samus_palette` 183, `game::atmospheric` 1,082 (domains.md).
-
-## Scan
-
-`cargo cleanroom scan` on the spec and the vectors: 0 (address-form 0, address-known 0, name 0,
-enum-order 0, ram-field 0, single-routine 0, entry-point 0, route 0).
-`cleanroom mirror` on the spec and these notes: 3 of 22 entries single-routine (13 %, limit
-30 %), 1 unsourced. FootContact,
-CannonItemDelay and CannonReadinessReset each have one source mechanism; the spec states their
-observable rules and leaves the public API form to the implementer.
-
-**Invented content (decision 13).** invented_check.py tokenises the vectors' clips and every
-game clip the importer reads (251) into shown holds and control kinds, and flags a vector clip
-that equals a game clip, has a game clip's shape (its kinds in order, holds ignored), has a game
-clip's holds shifted by a constant, or shares a run of 4 holds with one; it flags a pace that is
-uniform, equals one of the game's six pace lists, differs from one by a constant, keeps one's
-pattern of differences, or shares a run of 4 holds. Round 1's content gave 104 findings; the
-content now gives 0.
+The body and chest draw at `$90:85E2` through `$90:8A4B`, with tile uploads at `$92:8000`.
+The palette writers include the suit at `$91:D6F7`, visor at `$91:D83F`, screw attack and
+booster at `$91:D9B2` and `$91:DA5C`, and hurt flash at `$91:D8A5`.
 
 ## Stride, spin and passage sound opportunities
 
@@ -683,58 +663,11 @@ with the masks named there. No vector compares part-frame work. Indexed replay c
 movement-type map; the harness doesn't compare it yet, and a case that draws reads it from the
 carried State, never from record N+1.
 
-**Vectors.** 189: 99 animation frames, 47 single-rule sound cases, 3 combined frames, 19
-cannon histories (each step a frame's controls, a skip, an initialization, an outside drop, an
-unrelated event or a drawing), 19 palette histories and 2 refusal boundaries, beside the
-`[initialization]` table. In the palette histories `palette_updates` are another producer's
-writes in the reset's frame, and `applications` whether that frame applied the reset. Every
-kind of case names the frame's inputs alike (`pose`, `pose_after`, `items`, `submerged`,
-`cinematic`, ...). Each case keeps the meaning the arms it cites give it:
-
-- the contact cases give her pose and the stride's clip and read her step, time left and stage
-  from `before`; each is a frame with her movement, so `after` shows the stride's clip moving
-  on (to its rest from the contact step) or counting down;
-- the selection cases give her pose and pose after, their clips, and the items as a list; a
-  changed pose with the same action changes her facing, and `C-start-same` keeps one spinning
-  pose with the space jump, so that only the unchanged pose silences it; each is a frame with
-  her movement, so `after` shows her clip playing and the clip of the pose she takes starting
-  (a run to a spin from step 0, a spin or wall jump to a spin from step 1, a run to a run
-  kept), and the two submerged cases are in water (both slowdowns 3);
-- the drawing cases give the kept action in `before` and `after` and her pose; a drawing case
-  whose pose changes is a whole frame with her movement, preparation and drawing, since a frame
-  without her movement keeps her pose: `R-unspin` is the prepared frame it was on record (cut 81
-  prepared her spin, §The prepared movement snapshot), with invented facing and aim and the
-  invented spin and fall clips in place of her animation; `C-end-prepared` is the same frame
-  from a kept run, and `C-end-prepared-replaces` a prepared drawing frame alone, for the
-  preparation's two arms;
-- the passage cases give her pose;
-- `C-initialize` is a frame with her initialization alone, from a State with every quantity
-  changed, which leaves the `[initialization]` State;
-- two more combined frames are whole frames with one set of inputs and their parts, so each
-  takes a pose after her clip's: `C-branch-and-end` falls out of the wall jump (the fall's
-  clip from step 0, held 9), `C-contact-and-start` takes the spin (its clip from step 0, held
-  6), since no single-rule case's pose agrees with the other rule's;
-- the stride's invented clip is a `[clips]` entry with its contact steps, and gains a shown
-  step after its rest (spec §1.5);
-- the palette histories give `pose_after` and `items`, with no position, and no `action` or
-  `screw_attack` observation beside the pose and items.
-
-**Reference model.** $TEMP/collab/appearance-gaps-scratch/reference.py, written from the
-spec's whole-frame rules on the frame's one set of inputs, without the model. It agrees with
-every vector: animation 99/99, opportunities 47/47, frames 3/3, cannon 19/19 (57 steps),
-palette 50/50 (19 histories and 31 refused cases), and the `[initialization]` table. A
-do-nothing model agrees on 0/99, 8/47, 0/3, 7/19 and 31/50. Sixteen planted faults each fail:
-a contact or selection case leaving her animation as it was (28 cases), initialization
-resetting the cannon delay alone (1 frame, C-initialize),
-the end read after the moves (8 vectors), the boosting lap's quirk off (3), no kept rows (4, and the case C-start-other),
-no hand-over slowdown (3), stage 3 silencing contact (1), the frame's sound order reversed (2
-frames), a switch event restarting the delay (4 histories), a drop restarting it (1), the
-frame-end selection in place of the controls' (1, C-cannon-drop-after-change), a screw-attack
-spin admitted (2), other producers' palette writes lost (1), the preparation not keeping her
-action (2), drawing reading her pose as the frame starts in place of the kept action (3) and
-the selection compared by action alone (1, C-start-space-continued). Per-frame record
-agreement for the same rules is stated in §The harness, §Cannon selection readiness and
-§Ordinary dry palette preparation.
+The [vectors](../../scenarios/vectors/samus-appearance.toml) cover clip changes, combined
+movement and drawing, sound opportunities, cannon selection and palette histories. Use
+C-branch-and-end and C-contact-and-start for the order within a turn. C-initialize starts
+with every retained quantity changed. C-cannon-drop-after-change distinguishes the item at
+the controls from the frame-end selection.
 
 ## Cannon selection readiness
 
@@ -1401,7 +1334,8 @@ perframe.py, misses.py, lean.py).
 - The getaway: game's `push_at_draw` is `None` while her flyby motion isn't idle, so
   `ordinary_fight_body` draws no body. The original draws her: in 0006 at cuts 1263-1264 the
   origin follows her (`$0B04` 30, then 29 as X goes 30 to 29). This is a game difference, not a
-  rule; the spec has no getaway exception. The integrator removes it, or lists it in LEGACY if a
+  rule; the spec has no getaway exception. The integrator removes it, or lists it in the integration
+  register if a
   case depends on it, and the body-opportunity owners (#1008, #1013) give her a body on those
   cuts.
 - `TouchdownAtmosphere`'s report replaces `TouchdownGraphics::ClearLandingSlots` in

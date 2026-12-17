@@ -13,8 +13,9 @@ shaped by the **behaviour**, so a developer who reads it learns the game's rules
 
 Your workspace is a worktree on your lane branch. Its settings deny you every file outside your
 material, and a denied read fails. You may read:
-- [DESIGN](../../../docs/cleanroom/DESIGN.md): the design and the coding standards;
-- [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md): the mechanisms the models share, in
+- [DESIGN](../../../docs/behaviours/cleanroom/DESIGN.md): the design and the coding standards;
+- [MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md): the mechanisms the models share,
+  in
   `crates/clean/types` and `crates/clean/render`, which you build with;
 - every spec in `docs/behaviours/` and every vector file in `scenarios/vectors/`: your domain's,
   the mechanism spec it is a case of, and its neighbours';
@@ -46,7 +47,8 @@ clean crates goes in a manifest, and your report names it.
    goes into `crates/clean/types` as a new module named by what it holds, and your report names it.
    Keep tables as data and the logic small. Name each quirk the spec states in one place, with a doc
    saying what it reproduces. Every number in the logic comes from `Rules` or a named constant
-   holding a number the spec gives ([DESIGN](../../../docs/cleanroom/DESIGN.md) lists what the
+   holding a number the spec gives ([DESIGN](../../../docs/behaviours/cleanroom/DESIGN.md) lists
+   what the
    checks refuse).
    Done when the model compiles and every spec entry has code that carries it out.
 4. **Vectors.** Write a test that runs every vector in the vector file through the model, and

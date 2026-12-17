@@ -587,7 +587,8 @@ states them as this mechanism's rows without changing that spec's behaviour.
   The passage publishes the placement music at that opportunity, including on a restored cut.
 - So from that frame on the room is whole: the slide shows it, and her placing, the blocks'
   run as the slide ends, the animated tiles and the fade in read it (world-doors' `Building`).
-  The original builds it over three frames of work; the cuts between them are LEGACY's ("a
+  The original builds it over three frames of work; the cuts between them are the integration
+  register's ("a
   passage's room whole on one frame").
 - checked: constructed (world-doors' `building` and world-shaft-entry's R-exit-built,
   R-entry-setup witness the load on records).
@@ -759,7 +760,7 @@ the passage's: the slide runs on (world-doors' `FinishedFrames`), the room's col
 for the HUD's and its actors neither act nor show (`WhatRuns`), so the player sees none of the
 work's progress, and no lag shows beyond the passage's own course, which world-doors states. The
 room is whole from the load's frame; the original's part-way state at the cuts after it, up to
-the end of its contents work, is LEGACY's ("a passage's room whole on one frame").
+the end of its contents work, is a documented gap in room loading.
 
 ## 7. Open questions
 
@@ -786,7 +787,7 @@ hold the evidence.
    `Passage`. Owner: R1.
 7. The placements and the cells: settled, both are ready in the load's one turn, the
    placements after the cells (§6). The original places them two frames of work apart, under
-   the dark screen; LEGACY's "a passage's room whole on one frame" names the cuts between.
+   the dark screen; the room loader's gap notes identify the intermediate cuts.
 8. A start's suit colours: the start lays her suit's colours as a passage does; no record settles
    it. Owner: this spec, on the arrival records.
 9. A start running its entrance's rule: decided, the start runs the rule of its entrance's
@@ -803,8 +804,7 @@ hold the evidence.
     records.
 12. The boss room's actors at frames 183 and 184 of the boss record: the original's placing
     runs over both frames, inside the passage's contents work, where the player sees nothing.
-    The spec places the population whole on the passage's one load, and LEGACY's "a passage's
-    room whole on one frame" names the difference at those frames. Owner:
+    The spec places the population in a single load. The gap notes record both cuts. Owner:
     this spec, with boss-ceres-ridley's S-arrive-ridley.
 13. Where the run's station stage lives: the loader's turn reads it beside
     `session::progress::Progress`, which holds no stage, and derives

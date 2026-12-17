@@ -50,3 +50,15 @@ parked encoding and the `Capped` stop are exercised by vectors and the budget's 
 
 A step whose picture puts a draw's origin outside rows 0 to 255 is the model's refusal,
 `explosion::Fault::Origin`. The shipped scene never reaches one.
+
+## Ceres blackout and departure
+
+Game asks a copy of the blackout scene for its room pass before drawing the countdown. The
+scene uses the countdown sprites on the same cut that requests their drawing. Game then checks
+that the scene asks for the same pass with those sprites present. Game assigns the ordinary
+pass to the player. The locked HUD reads its stock, room name and explored cells as the last
+ordinary frame left them. The carried blackout witness compares the timer's sprite looks.
+It excludes their positions and the rest of OAM.
+
+The departure setup marks all colour effect slots free before the station begins. No producer
+runs before that setup cut, and the witness stops before the station could read those slots.

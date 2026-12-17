@@ -47,7 +47,7 @@ establish the observable fractional boundary and warning contrast, not extra mod
 Bank logs [A6](https://patrickjohnston.org/bank/A6),
 [A0](https://patrickjohnston.org/bank/A0) and [91](https://patrickjohnston.org/bank/91).
 The trace is checked against the pinned unheadered ROM in
-[ORACLE section 7](../ORACLE.md#7-data-the-rom-bundles-and-the-cipher).
+[ORACLE section 7](../../tools/src/sm_tools/shell/oracle.py).
 
 Ridley's tail check at `$A6:CB0E..CB20` consults tangibility, Samus's protection and
 whether Ridley holds Samus. Its unprotected branch checks tail-tip overlap at
@@ -187,7 +187,7 @@ everything else of Health at zero, Off and none, whatever those words held befor
 - An attract demo's start: with game state 28h (load demo game data), Initialise Samus's own
   test at `$91:E02D..E030` branches to BRANCH_DEMO (`$91:E08B`), after the clearing, so a demo
   reaches the same start with the demo's energy. That is source only: no lock row records the
-  attract demos (domains.md, "Recordings missing"), and the spec keeps a demo Unsupported.
+  attract demos, and the spec keeps a demo Unsupported.
 
 R-intro-creation is `any-intro-0568` cuts 0 (before; the cinematic function is still
 `$A395` and `$0A12` is 0) and 1 (after; the function has moved on and `$0A12` is 99, the

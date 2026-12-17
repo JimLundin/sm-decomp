@@ -1064,9 +1064,22 @@ def test_owners_selects_the_check_and_its_domains(tmp_path: Path) -> None:
 
 
 def test_missing_names_each_parameter_entry_no_vector_adjusts_and_fails(
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    status = adjusted_vectors_run.run(("--missing", "demo"), root=FIXTURES)
+    vectors = (FIXTURES / "scenarios/vectors/demo.toml").read_text()
+    _ = demo(tmp_path, vectors, None)
+    spec = tmp_path / "docs/behaviours/demo.md"
+    _ = spec.write_text(
+        "### Fixed\n- switch: none.\n"
+        "### Inline\n- switch: parameter (the step).\n"
+        "### Table\n- switch: **Parameter**, the margin (params).\n"
+        "### Missing\n- switch: Parameter.\n"
+        "### EmptyInline\n- switch: Parameter.\n"
+        "### EmptyTable\n- switch: Parameter.\n",
+        encoding="utf-8",
+    )
+    status = adjusted_vectors_run.run(("--missing", "demo"), root=tmp_path)
     assert status == 1
     assert capsys.readouterr().out.splitlines() == [
         "adjusted: demo: Missing has no adjusted vector",
