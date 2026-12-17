@@ -1005,7 +1005,11 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
             facts.present = Some(report.receipts.iter().map(ReadReceipt::is_valid).collect());
         }
         SaveWork::Started(start) => facts.begins = Some(begins_name(start.begins())),
-        SaveWork::Nothing | SaveWork::SettingsFollowed | SaveWork::Saved => {}
+        SaveWork::Nothing
+        | SaveWork::SelectionWritten
+        | SaveWork::SettingsFollowed
+        | SaveWork::PayloadWritten
+        | SaveWork::Saved => {}
     }
     if let Some(slot) = state.active {
         let record = &after.slots[slot];

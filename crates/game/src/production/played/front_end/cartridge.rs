@@ -6,7 +6,8 @@ use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use ::save_files::{BatteryImage, PendingAction, ReadReceipt, RunSnapshot, SaveFilesState};
 use player::appearance::{PulseObservations, SoundsWaiting};
 use save_files::{
-    BootReport, ChoiceStage, FileSelectFrame, FrameOfWork, SaveFiles, SaveWork, file_begins,
+    BootReport, FileSelectFrame, FrameOfWork, Refusal, SaveFiles, SaveFrameEnd, SaveWork,
+    file_begins,
 };
 use scenes::cut::CutEnd;
 use scenes::file_select::FileSelectStage;
@@ -89,61 +90,25 @@ impl Cartridge {
         cut: CutEnd,
     ) -> Result<(), Fault> {
         let mut owner = SaveFiles::new(format.clone(), self.state.clone());
-        if self.state.pending != PendingAction::Idle {
-            return self.continue_pending(owner, cut);
-        }
+        let end = match cut {
+            CutEnd::Unfinished => SaveFrameEnd::FirstMilestone,
+            CutEnd::Finished => SaveFrameEnd::Finished,
+        };
         let work = owner
-            .frame_of_work(frame)
-            .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
-        if let (SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
+            .end_frame(frame, end)
+            .map_err(|refusal| match refusal {
+                Refusal::UnfinishedFrame => Fault::CartridgeReceipt,
+                other => Fault::Cartridge(other.into()),
+            })?;
+        if let (SaveWork::PayloadWritten | SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
             writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
         }
-        self.state = match (work, cut) {
-            (SaveWork::Nothing, _) => return Ok(()),
-            (SaveWork::Inspected(_) | SaveWork::SettingsFollowed, CutEnd::Unfinished) => {
-                return Err(Fault::CartridgeReceipt);
-            }
-            (SaveWork::Inspected(report), CutEnd::Finished) => {
-                self.files = inspected_files(report.receipts);
-                self.cursor = Some(report.cursor);
-                owner.state
-            }
-            (
-                SaveWork::Started(_) | SaveWork::Saved | SaveWork::SettingsFollowed,
-                CutEnd::Finished,
-            ) => owner.state,
-            (SaveWork::Started(_), CutEnd::Unfinished) => {
-                let slot = owner.state.active.ok_or(Fault::CartridgeReceipt)?;
-                let mut first = SaveFiles::new(format.clone(), self.state.clone());
-                first
-                    .choose_file(slot, ChoiceStage::SelectionWritten)
-                    .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
-                first.state
-            }
-            (SaveWork::Saved, CutEnd::Unfinished) => self.payload_only(owner.state)?,
-        };
-        Ok(())
-    }
-
-    fn continue_pending(&mut self, mut owner: SaveFiles<Format>, cut: CutEnd) -> Result<(), Fault> {
-        if !cut.is_unfinished() {
-            owner
-                .complete_pending()
-                .map_err(|refusal| Fault::Cartridge(refusal.into()))?;
-            self.state = owner.state;
+        if let SaveWork::Inspected(report) = work {
+            self.files = inspected_files(report.receipts);
+            self.cursor = Some(report.cursor);
         }
+        self.state = owner.state;
         Ok(())
-    }
-
-    fn payload_only(&self, mut saved: SaveFilesState) -> Result<SaveFilesState, Fault> {
-        let slot = saved.active.ok_or(Fault::CartridgeReceipt)?;
-        let before = &self.state.cartridge.slots[slot];
-        let record = &mut saved.cartridge.slots[slot];
-        let pair = record.primary;
-        record.primary = before.primary;
-        record.mirror = before.mirror;
-        saved.pending = PendingAction::Write { slot, pair };
-        Ok(saved)
     }
 }
 
