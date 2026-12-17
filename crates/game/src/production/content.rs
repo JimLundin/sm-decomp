@@ -80,7 +80,6 @@ pub enum ProductionContent {
     Audio(Box<super::audio::Content>),
     WeaponsContact(Box<crate::weapons_projectiles_bridge::PowerContent>),
     Systems(Box<super::Content>),
-    Progress,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -100,7 +99,6 @@ pub enum ProductionRules {
     Audio,
     WeaponsContact(projectiles::Rules),
     Systems(Box<super::Rules>),
-    Progress(session::progress::Rules),
 }
 
 #[derive(Debug, PartialEq, Eq)]

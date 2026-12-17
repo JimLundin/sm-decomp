@@ -214,6 +214,7 @@ pub enum Fault {
     Clip(Figure),
     CameraRoom,
     CameraTurn,
+    ProgressTurn,
     Geometry,
     Refused(player::movement::Refused<tilemap::MotionRefusal>),
     Load(LoadFault),
@@ -403,7 +404,7 @@ impl State {
         self.palette = room.palettes;
         self.prepare_room_palette(*timing);
         self.health = health.state;
-        self.record_warning_progress(enemies.warning.as_ref());
+        self.record_warning_progress(enemies.warning.as_ref())?;
         self.hud = hud_state;
         self.clock_picture = clock_picture;
         self.finish_room_actors(&mut enemies, *timing);

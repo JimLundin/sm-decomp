@@ -95,20 +95,22 @@ impl Output {
 }
 
 impl super::State {
-    pub(super) fn record_warning_progress(&mut self, output: Option<&Output>) {
+    pub(super) fn record_warning_progress(&mut self, output: Option<&Output>) -> Result<(), Fault> {
         let progress = output.and_then(Output::progress_report);
-        self.record_progress(&session::progress::Rules::default(), progress.as_slice());
+        self.record_progress(&session::progress::Rules::default(), progress.as_slice())
     }
 
     pub(super) fn record_progress(
         &mut self,
         rules: &session::progress::Rules,
         reports: &[session::progress::Report],
-    ) {
-        if let session::progress::Asked::FillEnergy(capacity) = self.progress.apply(rules, reports)
-        {
+    ) -> Result<(), Fault> {
+        let asked = super::super::systems::FrameWork::progress(&mut self.progress, rules, reports)
+            .map_err(|_| Fault::ProgressTurn)?;
+        if let session::progress::Asked::FillEnergy(capacity) = asked {
             self.health = self.health.refilled(capacity);
         }
+        Ok(())
     }
 }
 

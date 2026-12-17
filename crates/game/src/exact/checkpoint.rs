@@ -14,7 +14,6 @@ pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
         OwnedState::WeaponsContact(state) => (canonical::to_bytes(state), None),
         OwnedState::IntroMissiles(state) => (canonical::to_bytes(state), None),
         OwnedState::Systems { world, selection } => (canonical::to_bytes(world), Some(*selection)),
-        OwnedState::Progress(state) => (canonical::to_bytes(state), None),
         OwnedState::Intro(_) => return None,
     })
 }
@@ -76,7 +75,6 @@ pub fn restore_seed(
             world: decode(state)?,
             selection: selection.ok_or(AdmissionFault::WrongScope)?,
         },
-        ProductionContent::Progress => OwnedState::Progress(decode(state)?),
         ProductionContent::Intro(_) => return Err(AdmissionFault::WrongScope),
     })
 }

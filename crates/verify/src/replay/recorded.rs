@@ -328,9 +328,18 @@ fn recipe(
         [Responsibility::Progress] => (
             Context::Progress,
             Actual::Progress,
-            OwnedState::Progress(Box::new(progress::decode(wram)?)),
-            ProductionContent::Progress,
-            ProductionRules::Progress(session::progress::Rules::reference()),
+            OwnedState::Systems {
+                world: Box::new(game::State {
+                    progress: Some(progress::decode(wram)?),
+                    ..game::State::default()
+                }),
+                selection: Selection::from_fn(|system| system == System::Progress),
+            },
+            ProductionContent::Systems(Box::default()),
+            ProductionRules::Systems(Box::new(game::production::Rules {
+                progress: session::progress::Rules::reference(),
+                ..game::production::Rules::default()
+            })),
         ),
         _ => return Err(data_failure(None, "recorded production recipe")),
     };
@@ -480,7 +489,7 @@ impl Inputs {
             }
             Context::Progress => {
                 let input = progress::input(&record(&mut self.cache, cut)?);
-                production.advance(AdvanceInput::Progress(&input))
+                production.advance(input.as_slice().into())
             }
             Context::ColourEffects(_) => production.advance(AdvanceInput::Zebes(
                 super::zebes::cadence(&record(&mut self.cache, cut)?),
@@ -559,13 +568,10 @@ impl Actual {
                 ProductionOutputs::WeaponsContactDrawing(outputs),
             ) => super::shot_drawing::actual(state, outputs, cut),
             (
-                actual @ (Self::Camera | Self::Appearance(_)),
+                actual @ (Self::Camera | Self::Appearance(_) | Self::Progress),
                 OwnedState::Systems { .. },
                 ProductionOutputs::Systems(_),
             ) => actual.initial(production),
-            (Self::Progress, OwnedState::Progress(state), ProductionOutputs::Progress(_)) => {
-                Ok(progress::actual(state))
-            }
             (Self::ColourEffects, OwnedState::Escape(state), ProductionOutputs::Zebes(_)) => {
                 zebes_colours(state, Some(cut))
             }
@@ -599,7 +605,11 @@ impl Actual {
                 .as_ref()
                 .map(|state| appearance::actual(state, content))
                 .ok_or_else(|| data_failure(None, "recorded appearance state")),
-            (Self::Progress, OwnedState::Progress(state)) => Ok(progress::actual(state)),
+            (Self::Progress, OwnedState::Systems { world, .. }) => world
+                .progress
+                .as_ref()
+                .map(progress::actual)
+                .ok_or_else(|| data_failure(None, "recorded progress state")),
             (Self::ColourEffects, OwnedState::Escape(state)) => zebes_colours(state, None),
             (Self::Explosion(content), OwnedState::Escape(_)) => {
                 super::explosion::scoped::actual(production, None, content)

@@ -5,4 +5,5 @@ pub struct State {
     pub movement: Option<player::movement::Samus>,
     pub appearance: Option<player::appearance::AppearanceState>,
     pub camera: Option<camera::Camera>,
+    pub progress: Option<session::progress::Progress>,
 }

@@ -71,9 +71,9 @@ case = "appearance/standing-clip"
 name = "progress-reports-omitted"
 rule = "run-progress/EventsHappen"
 responsibility = "progress"
-file = "crates/game/src/production/entries.rs"
-before = '''state.apply(rules, reports)'''
-after = '''{ let _ = reports; state.apply(rules, &[]) }'''
+file = "crates/game/src/frame.rs"
+before = '''state.apply(rules, borrowed.progress.ok_or(missing)?)'''
+after = '''{ let _ = borrowed.progress.ok_or(missing)?; state.apply(rules, &[]) }'''
 case = "progress/planet-awake-recorded"
 
 [[fault]]

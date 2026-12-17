@@ -13,6 +13,7 @@ pub enum System {
     Movement,
     Appearance,
     Camera,
+    Progress,
 }
 
 pub type Selection = EnumMap<System, bool>;
@@ -28,6 +29,7 @@ pub struct Rules {
     pub movement: player::movement::MovementRules,
     pub appearance: player::appearance::AppearanceRules,
     pub camera: camera::Rules,
+    pub progress: session::progress::Rules,
 }
 
 impl Default for Rules {
@@ -36,6 +38,7 @@ impl Default for Rules {
             movement: MovementRules::default(),
             appearance: appearance::AppearanceRules::VANILLA,
             camera: camera::Rules::REFERENCE,
+            progress: session::progress::Rules::default(),
         }
     }
 }
@@ -45,6 +48,7 @@ pub struct Borrowed<'a> {
     pub movement: Option<MovementFrame<'a>>,
     pub appearance: Option<&'a player::appearance::AppearanceFrame>,
     pub camera: Option<&'a camera::Frame<'a>>,
+    pub progress: Option<&'a [session::progress::Report]>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -69,13 +73,30 @@ impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
     }
 }
 
+impl<'a> From<&'a [session::progress::Report]> for super::AdvanceInput<'a> {
+    fn from(reports: &'a [session::progress::Report]) -> Self {
+        Self::Systems(FrameInput {
+            borrowed: Borrowed {
+                progress: Some(reports),
+                ..Borrowed::default()
+            },
+        })
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bus {
     pub movement: Option<player::movement::Outcome>,
     pub appearance: Option<player::appearance::FrameOutputs>,
+    pub progress: Option<session::progress::Asked>,
 }
 
-const ROOM_ORDER: &[System] = &[System::Movement, System::Appearance, System::Camera];
+const ROOM_ORDER: &[System] = &[
+    System::Movement,
+    System::Appearance,
+    System::Camera,
+    System::Progress,
+];
 
 pub(super) fn validate(
     world: &State,
@@ -93,6 +114,7 @@ pub(super) fn validate(
             System::Movement => (world.movement.is_some(), content.movement.is_some()),
             System::Appearance => (world.appearance.is_some(), content.appearance.is_some()),
             System::Camera => (world.camera.is_some(), true),
+            System::Progress => (world.progress.is_some(), true),
         };
         if !has_state {
             return Err(AdmissionFault::MissingSystemState(system));
@@ -126,6 +148,10 @@ pub(super) struct FrameWork<'a> {
         &'a appearance::AppearanceRules,
     )>,
     camera: Option<(&'a mut camera::Camera, &'a camera::Rules)>,
+    progress: Option<(
+        &'a mut session::progress::Progress,
+        &'a session::progress::Rules,
+    )>,
 }
 
 impl<'a> FrameWork<'a> {
@@ -142,6 +168,10 @@ impl<'a> FrameWork<'a> {
                 .zip(content.appearance.as_deref())
                 .map(|(state, content)| (state, content, &rules.appearance)),
             camera: world.camera.as_mut().map(|state| (state, &rules.camera)),
+            progress: world
+                .progress
+                .as_mut()
+                .map(|state| (state, &rules.progress)),
         }
     }
 
@@ -185,6 +215,27 @@ impl<'a> FrameWork<'a> {
             borrowed,
         )?;
         Ok(camera)
+    }
+
+    pub(super) fn progress(
+        state: &'a mut session::progress::Progress,
+        rules: &'a session::progress::Rules,
+        reports: &[session::progress::Report],
+    ) -> Result<session::progress::Asked, ProductionFault> {
+        let work = Self {
+            progress: Some((state, rules)),
+            ..Self::default()
+        };
+        let borrowed = Borrowed {
+            progress: Some(reports),
+            ..Borrowed::default()
+        };
+        work.advance(
+            Selection::from_fn(|system| system == System::Progress),
+            borrowed,
+        )?
+        .progress
+        .ok_or(ProductionFault::WrongScope)
     }
 
     pub(super) fn advance(
@@ -237,6 +288,10 @@ impl<'a> FrameWork<'a> {
             System::Camera => {
                 let (state, rules) = self.camera.take().ok_or(ProductionFault::WrongScope)?;
                 super::camera_semantic::step(state, rules, borrowed.camera.ok_or(missing)?);
+            }
+            System::Progress => {
+                let (state, rules) = self.progress.take().ok_or(ProductionFault::WrongScope)?;
+                bus.progress = Some(state.apply(rules, borrowed.progress.ok_or(missing)?));
             }
         }
         Ok(())
