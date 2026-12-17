@@ -55,16 +55,17 @@ origin, and verifies the configured units. On GitHub HTTPS remotes the runner au
 `ci-steps required` runs the source guards for copies, literals, game boundaries, and shared
 mechanisms against the remote main branch. It checks the installed ROM digest and every cache and
 native fixture against the pinned file manifest written when the encrypted asset was installed.
-It then runs the baseline, required replay witnesses, content tests, and planted faults using the
-checkout's Rust toolchain and the standards' cargo-nextest pin. CI and landing use this command
-even when every source check already has a recorded pass. Reinstall replay data
+It then runs the indexed baseline, focused replay witnesses, content tests, and planted faults
+with the checkout's Rust toolchain and the standards' cargo-nextest pin. CI and landing use
+this command even when every source check already has a recorded pass. Reinstall replay data
 with `replay-data fetch` if the installation predates the file manifest.
 
 Nightly CI reruns all configured source checks in a checkout with private temporary notes.
-It checks every reviewed played run through `run played`, then runs the remaining Rust tests,
-including ignored tests, with the fixture environment and 1,024 proptest cases. It detects new
-Rust clones, scans Python duplication, measures
-Python mutations, and counts Python lines. The clone detector
+It checks every reviewed played run, including continuous power-on, through `run played`
+before the ordinary fixture checks.
+It runs the remaining Rust tests, including ignored tests, with the fixture environment and
+1,024 proptest cases. It detects new Rust clones, scans Python duplication, measures Python
+mutations, and counts Python lines. The clone detector
 covers Rust including tests and requires at least 70 tokens across eight lines. After fetching
 origin/main, check a branch locally with:
 

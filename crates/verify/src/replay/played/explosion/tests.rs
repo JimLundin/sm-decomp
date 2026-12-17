@@ -43,18 +43,6 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     let mut flight = open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
     let flight_seed = flight.record(1004).unwrap();
     crate::replay::zebes::assert_checkpoint_holds_the_admitted_picture(&sources.rom, &flight_seed);
-    let prefix = super::super::play(&sources, "any-power-on", 0, 13_311).unwrap();
-    assert_eq!((prefix.held, prefix.stop), (13_311, Stop::End));
-}
-
-#[test]
-#[ignore = "pinned record cache and player ROM"]
-fn power_on_reaches_the_landing_site_before_the_rom_bank_boundary() {
-    let sources = super::super::tests::sources();
-    let ending = super::super::play(&sources, "any-power-on", 0, 15_196).unwrap();
-    assert_eq!((ending.held, ending.stop), (15_196, super::Stop::End));
-    let no_seed: &[&str] = &[];
-    assert_eq!(ending.seed_held, no_seed);
 }
 
 #[test]

@@ -263,9 +263,10 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     and 2026-11-29). Librarian records the configured checks' passes under keys of the files
     they read, the standards, and the tools. Landing and CI verify these passes and run the
     source checks that need new ones. Both validate the pinned ROM and replay asset's installed
-    file identities and run replay, content, and faults fresh. The nightly also runs the
-    full Rust suite with fixtures, including the ignored tests. It runs the reviewed played runs
-    through the installed-data runner and publishes their outcomes against the declared boundaries.
+    file identities and run the complete indexed replay baseline, focused witnesses, content,
+    and faults fresh. Nightly CI checks every reviewed played declaration, including continuous
+    power-on, and publishes the observed outcomes against their declared boundaries. It also
+    runs the full Rust suite with fixtures, including the ignored tests.
 40. **The community's tools come before our own** (Jim, 2026-11-29). A need that git, cargo,
     GitHub or a maintained community tool already meets (the standards' pinned tools among them,
     such as scc for volume and jscpd for duplication) is met with that tool. The project writes
