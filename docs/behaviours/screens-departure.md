@@ -2,7 +2,7 @@
 
 Area crate: `flow`, module `modes`.
 
-Mechanisms: render::colour_effects, render::palette
+Mechanisms: render::cinematic, render::colour_effects, render::palette
 
 Vectors: [screens-departure.toml](../../scenarios/vectors/screens-departure.toml) and
 [flow-handoffs.toml](../../scenarios/vectors/flow-handoffs.toml).
