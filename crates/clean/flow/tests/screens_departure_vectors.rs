@@ -1,9 +1,10 @@
 #![cfg(test)]
 
 use flow::modes::{
-    CutEnd, CutTaken, DepartureCut, DepartureScene, DepartureState, LoadAsk, LoadStage, LoaderWork,
-    NextCut, Publication, RandomDraw, SceneReport, StationCuts, StationOpening, StationPhase,
-    StationStage, station_display, take_cut,
+    Admission, CutEnd, CutOwner, CutTaken, DepartureScene, DepartureState, FirstWork, LoadAsk,
+    LoadStage, LoaderWork, Mode, ModeEnd, NextCut, Publication, RandomDraw, SceneObservation,
+    StationCuts, StationObservation, StationOpening, StationStage, WorkDone, finish_scene_cut,
+    hand_on, schedule_scene_cut, take_loader_cut,
 };
 use render::CinematicView;
 use render::colour_effects::ColourEffectRef;
@@ -244,42 +245,87 @@ fn hands_on(values: &HandsOn) -> HandOn<Health, Origin> {
     }
 }
 
-fn cut(take: &Take) -> DepartureCut<Health, Origin> {
+enum Offered {
+    Scene(SceneObservation<Health, Origin>, WorkDone),
+    Loader(LoaderWork),
+}
+
+fn cut_end(finished: Option<bool>) -> CutEnd {
+    if finished.expect("a scene cut says whether it finished") {
+        CutEnd::Finished
+    } else {
+        CutEnd::Unfinished
+    }
+}
+
+fn offered(take: &Take) -> Offered {
     if let Some(loader) = take.loader {
         assert!(
             take.finished.is_none() && take.station.is_none(),
             "a loader's cut"
         );
-        return DepartureCut::Loader(match loader {
+        return Offered::Loader(match loader {
             LoaderName::Open => LoaderWork::Open,
             LoaderName::Continue => LoaderWork::Continue,
         });
     }
-    let end = if take.finished.expect("a scene cut says whether it finished") {
-        CutEnd::Finished
-    } else {
-        CutEnd::Unfinished
-    };
-    DepartureCut::Scene(end, report(take))
+    let end = cut_end(take.finished);
+    Offered::Scene(observation(take), work_done(end, take.load_asked))
 }
 
-fn report(take: &Take) -> SceneReport<Health, Origin> {
+fn work_done(end: CutEnd, load_asked: Option<bool>) -> WorkDone {
+    match (end, load_asked.unwrap_or(false)) {
+        (CutEnd::Finished, true) => WorkDone::Finished(LoadAsk::Asked),
+        (CutEnd::Unfinished, true) => panic!("the flight asks only on a cut that finishes"),
+        (_, false) => WorkDone::without_request(end),
+    }
+}
+
+fn observation(take: &Take) -> SceneObservation<Health, Origin> {
     let stage = |stage| {
         assert!(take.hands_on.is_none(), "only a hand-off hands on");
-        SceneReport::Station(stage)
+        SceneObservation::Station(StationObservation::Stage(stage))
     };
     match take.station {
-        None => SceneReport::Flight(if take.load_asked.unwrap_or(false) {
-            LoadAsk::Asked
-        } else {
-            LoadAsk::NotAsked
-        }),
+        None => SceneObservation::Flight,
         Some(StageName::Dark) => stage(StationStage::Dark),
         Some(StageName::Setup) => stage(StationStage::Setup),
         Some(StageName::Running) => stage(StationStage::Running),
-        Some(StageName::HandedOff) => SceneReport::HandedOff(hands_on(
-            take.hands_on.as_ref().expect("a hand-off's values"),
+        Some(StageName::HandedOff) => SceneObservation::Station(StationObservation::HandOnPending(
+            hands_on(take.hands_on.as_ref().expect("a hand-off's values")),
         )),
+    }
+}
+
+struct Turn {
+    taken: Taken,
+    opening: Option<StationOpening>,
+}
+
+fn take_turn(state: &mut DepartureState, random: &mut RandomSequence, take: &Take) -> Turn {
+    match offered(take) {
+        Offered::Loader(work) => Turn {
+            taken: take_loader_cut(state, work),
+            opening: None,
+        },
+        Offered::Scene(observed, done) => {
+            let scheduled = schedule_scene_cut(state, observed);
+            let owner = scheduled.owner();
+            let opening = scheduled.station_display().map(|display| display.opening);
+            let taken = finish_scene_cut(state, random, scheduled, done);
+            assert_eq!(owner, owner_of(&taken), "the scheduled owner takes the cut");
+            Turn { taken, opening }
+        }
+    }
+}
+
+const fn owner_of(taken: &Taken) -> CutOwner {
+    match taken {
+        CutTaken::Station(_) => CutOwner::Station,
+        CutTaken::FlightStarts(..) | CutTaken::Flight(_) => CutOwner::Flight,
+        CutTaken::LoaderOpens(_) | CutTaken::LoaderContinues | CutTaken::Refused => {
+            CutOwner::Nobody
+        }
     }
 }
 
@@ -427,11 +473,13 @@ fn every_vector_passes() {
     for vector in vectors() {
         let mut state = before_state(&vector.before);
         let mut random = SEED;
-        let taken: Vec<Taken> = vector
+        let turns: Vec<Turn> = vector
             .takes
             .iter()
-            .map(|take| take_cut(&mut state, &mut random, cut(take)))
+            .map(|take| take_turn(&mut state, &mut random, take))
             .collect();
+        check_openings(&vector.id, &turns);
+        let taken: Vec<Taken> = turns.into_iter().map(|turn| turn.taken).collect();
         check_state(&vector.id, &vector.after, state);
         check_outcomes(&vector.id, &vector.after, &taken);
         assert_eq!(
@@ -487,20 +535,44 @@ struct DisplayVector {
     destination: Option<NamedStart>,
 }
 
-const fn phase(vector: &DisplayVector) -> StationPhase {
-    match (vector.station, vector.destination) {
-        (StageName::Dark, None) => StationPhase::Stage(StationStage::Dark),
-        (StageName::Setup, None) => StationPhase::Stage(StationStage::Setup),
-        (StageName::Running, None) => StationPhase::Stage(StationStage::Running),
-        (StageName::HandedOff, Some(destination)) => StationPhase::HandedOff(destination),
+fn display_observation(vector: &DisplayVector) -> SceneObservation<Health, Origin> {
+    let observed = match (vector.station, vector.destination) {
+        (StageName::Dark, None) => StationObservation::Stage(StationStage::Dark),
+        (StageName::Setup, None) => StationObservation::Stage(StationStage::Setup),
+        (StageName::Running, None) => StationObservation::Stage(StationStage::Running),
+        (StageName::HandedOff, Some(destination)) => {
+            StationObservation::HandOnPending(hands_on(&HandsOn {
+                finished: 700,
+                energy: 61,
+                subtitles: SubtitleChoice::EnglishOnly,
+                places: None,
+                destination,
+            }))
+        }
         (_, _) => panic!("a hand-off alone names its destination"),
-    }
+    };
+    SceneObservation::Station(observed)
 }
 
 const fn opening_name(opening: StationOpening) -> Opening {
     match opening {
         StationOpening::Keep => Opening::Keep,
         StationOpening::Select(view) => Opening::Select(view),
+    }
+}
+
+const fn station_underway() -> DepartureState {
+    DepartureState {
+        scene: DepartureScene::Station(StationCuts::Underway),
+        next_cut: NextCut::BeginsNewWork,
+        entry_door: None,
+    }
+}
+
+fn published(publication: Publication<PictureToken>, previous: PictureToken) -> PictureToken {
+    match publication {
+        Publication::Publish(picture) => picture,
+        Publication::Hold => previous,
     }
 }
 
@@ -512,25 +584,157 @@ fn every_display_vector_passes() {
         .display
     {
         let id = &vector.id;
-        let end = if vector
-            .finished
-            .expect("a display cut says whether it finished")
-        {
-            CutEnd::Finished
-        } else {
-            CutEnd::Unfinished
-        };
+        let end = cut_end(vector.finished);
         let scene_picture = vector.scene_picture.unwrap_or(vector.previous_picture);
-        let display = station_display(phase(&vector), end, scene_picture);
+        let scheduled = schedule_scene_cut(&station_underway(), display_observation(&vector));
+        let display = scheduled
+            .station_display()
+            .expect("the station's cuts select the station's display");
         assert_eq!(
             opening_name(display.opening),
             vector.opening,
             "{id}: opening"
         );
-        let published = match display.publication {
-            Publication::Publish(picture) => picture,
-            Publication::Hold => vector.previous_picture,
-        };
-        assert_eq!(published, vector.published_picture, "{id}: published");
+        let mut state = station_underway();
+        let mut random = SEED;
+        let owner = scheduled.owner();
+        let taken = finish_scene_cut(
+            &mut state,
+            &mut random,
+            scheduled,
+            WorkDone::without_request(end),
+        );
+        assert_eq!(owner, owner_of(&taken), "{id}: owner");
+        assert_eq!(
+            display.opening == StationOpening::Select(CinematicView::MosaicPage),
+            matches!(taken, CutTaken::FlightStarts(..)),
+            "{id}: the flight's opening comes with the flight's start"
+        );
+        assert_eq!(
+            published(
+                display.publication(end, scene_picture),
+                vector.previous_picture
+            ),
+            vector.published_picture,
+            "{id}: published"
+        );
     }
+}
+
+fn check_openings(id: &str, turns: &[Turn]) {
+    for turn in turns {
+        let flight_opens = turn.opening == Some(StationOpening::Select(CinematicView::MosaicPage));
+        assert_eq!(
+            flight_opens,
+            matches!(turn.taken, CutTaken::FlightStarts(..)),
+            "{id}: the flight's opening comes with the flight's start"
+        );
+        if matches!(turn.taken, CutTaken::Flight(_)) {
+            assert_eq!(
+                turn.opening, None,
+                "{id}: the flight owns its later pictures"
+            );
+        }
+    }
+}
+
+const LAST_STATION_PICTURE: PictureToken = PictureToken::FinalStationBlank;
+
+#[test]
+fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
+    let mut state = station_underway();
+    let mut random = SEED;
+    let last = schedule_scene_cut::<Health, Origin>(
+        &state,
+        SceneObservation::Station(StationObservation::Stage(StationStage::Running)),
+    );
+    assert_eq!(last.owner(), CutOwner::Station);
+    let last_display = last.station_display().expect("the station's display");
+    assert_eq!(last_display.opening, StationOpening::Keep);
+    assert_eq!(
+        last_display.publication(CutEnd::Finished, LAST_STATION_PICTURE),
+        Publication::Publish(LAST_STATION_PICTURE)
+    );
+    let ended = finish_scene_cut(
+        &mut state,
+        &mut random,
+        last,
+        WorkDone::without_request(CutEnd::Finished),
+    );
+    assert_eq!(ended, CutTaken::Station(RandomDraw::Drawn));
+    assert_eq!(state.scene, DepartureScene::Station(StationCuts::Underway));
+
+    let pending = hands_on(&HandsOn {
+        finished: 753,
+        energy: 27,
+        subtitles: SubtitleChoice::WithJapanese,
+        places: Some(PlacesName::LightInPlace3),
+        destination: NamedStart::LandingSite,
+    });
+    let report = hand_on(Mode::Station, ModeEnd::ZebesFlightReady, pending.clone())
+        .expect("the station reports that the flight is ready");
+    assert_eq!(report.owner, Mode::FlightToZebes);
+    assert_eq!(report.opportunity.admission, Admission::FollowingCut);
+    assert_eq!(report.opportunity.first_work, FirstWork::FollowingCut);
+
+    let first = schedule_scene_cut(
+        &state,
+        SceneObservation::Station(StationObservation::HandOnPending(report.entry)),
+    );
+    assert_eq!(first.owner(), CutOwner::Flight);
+    let first_display = first.station_display().expect("the flight's first display");
+    assert_eq!(
+        first_display.opening,
+        StationOpening::Select(CinematicView::MosaicPage)
+    );
+    assert_eq!(
+        first_display.publication(CutEnd::Unfinished, PictureToken::FlightBlank),
+        Publication::<PictureToken>::Hold
+    );
+    let started = finish_scene_cut(
+        &mut state,
+        &mut random,
+        first,
+        WorkDone::without_request(CutEnd::Unfinished),
+    );
+    assert_eq!(started, CutTaken::FlightStarts(pending, RandomDraw::Drawn));
+    assert_eq!(state.scene, DepartureScene::Flight(NamedStart::LandingSite));
+    assert_eq!(random, advanced(2));
+
+    let continued = schedule_scene_cut::<Health, Origin>(&state, SceneObservation::Flight);
+    assert_eq!(continued.owner(), CutOwner::Flight);
+    assert_eq!(continued.station_display(), None);
+}
+
+#[test]
+fn a_refused_hand_on_selects_nothing_and_changes_nothing() {
+    let before = station_underway();
+    let mut state = before;
+    let mut random = SEED;
+    let refused = schedule_scene_cut(
+        &state,
+        SceneObservation::Station(StationObservation::HandOnPending(hands_on(&HandsOn {
+            finished: 700,
+            energy: 61,
+            subtitles: SubtitleChoice::EnglishOnly,
+            places: None,
+            destination: NamedStart::StationStart,
+        }))),
+    );
+    assert_eq!(refused.owner(), CutOwner::Nobody);
+    let display = refused.station_display().expect("the station's display");
+    assert_eq!(display.opening, StationOpening::Keep);
+    assert_eq!(
+        display.publication(CutEnd::Finished, PictureToken::FlightPicture),
+        Publication::Hold
+    );
+    let taken = finish_scene_cut(
+        &mut state,
+        &mut random,
+        refused,
+        WorkDone::without_request(CutEnd::Finished),
+    );
+    assert_eq!(taken, CutTaken::Refused);
+    assert_eq!(state, before);
+    assert_eq!(random, SEED);
 }

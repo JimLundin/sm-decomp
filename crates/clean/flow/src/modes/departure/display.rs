@@ -1,13 +1,6 @@
-use crate::modes::departure::cut::{StationStage, flight_carries};
+use crate::modes::departure::cut::StationStage;
 use render::CinematicView;
-use rooms::NamedStart;
 use scenes::cut::CutEnd;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StationPhase {
-    Stage(StationStage),
-    HandedOff(NamedStart),
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StationOpening {
@@ -22,48 +15,52 @@ pub enum Publication<Picture> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StationDisplay<Picture> {
+enum Publishing {
+    OnFinishedWork,
+    Never,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StationDisplay {
     pub opening: StationOpening,
-    pub publication: Publication<Picture>,
+    publishing: Publishing,
 }
 
-pub fn station_display<Picture>(
-    phase: StationPhase,
-    end: CutEnd,
-    scene_picture: Picture,
-) -> StationDisplay<Picture> {
-    match phase {
-        StationPhase::Stage(StationStage::Setup) => shown(
-            StationOpening::Select(CinematicView::ShipAndSprites),
-            end,
-            scene_picture,
-        ),
-        StationPhase::Stage(StationStage::Running) => {
-            shown(StationOpening::Keep, end, scene_picture)
-        }
-        StationPhase::HandedOff(destination) if flight_carries(destination) => shown(
-            StationOpening::Select(CinematicView::MosaicPage),
-            end,
-            scene_picture,
-        ),
-        StationPhase::Stage(StationStage::Dark) | StationPhase::HandedOff(_) => StationDisplay {
-            opening: StationOpening::Keep,
-            publication: Publication::Hold,
-        },
-    }
-}
-
-fn shown<Picture>(
-    opening: StationOpening,
-    end: CutEnd,
-    scene_picture: Picture,
-) -> StationDisplay<Picture> {
-    let publication = match end {
-        CutEnd::Finished => Publication::Publish(scene_picture),
-        CutEnd::Unfinished => Publication::Hold,
+impl StationDisplay {
+    pub(crate) const UNCHANGED: Self = Self {
+        opening: StationOpening::Keep,
+        publishing: Publishing::Never,
     };
-    StationDisplay {
-        opening,
-        publication,
+
+    pub(crate) const FLIGHT_OPENS: Self = Self {
+        opening: StationOpening::Select(CinematicView::MosaicPage),
+        publishing: Publishing::OnFinishedWork,
+    };
+
+    const SETUP_OPENS: Self = Self {
+        opening: StationOpening::Select(CinematicView::ShipAndSprites),
+        publishing: Publishing::OnFinishedWork,
+    };
+
+    const RUNNING: Self = Self {
+        opening: StationOpening::Keep,
+        publishing: Publishing::OnFinishedWork,
+    };
+
+    pub(crate) const fn of_station(stage: StationStage) -> Self {
+        match stage {
+            StationStage::Dark => Self::UNCHANGED,
+            StationStage::Setup => Self::SETUP_OPENS,
+            StationStage::Running => Self::RUNNING,
+        }
+    }
+
+    pub fn publication<Picture>(self, end: CutEnd, scene_picture: Picture) -> Publication<Picture> {
+        match (self.publishing, end) {
+            (Publishing::OnFinishedWork, CutEnd::Finished) => Publication::Publish(scene_picture),
+            (Publishing::OnFinishedWork, CutEnd::Unfinished) | (Publishing::Never, _) => {
+                Publication::Hold
+            }
+        }
     }
 }
