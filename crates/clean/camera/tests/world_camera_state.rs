@@ -1,7 +1,7 @@
 use camera::{Ascent, Travel, VerticalFraction};
-use camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
+use camera::{Camera, LeadChanges, LeadSetting, Reading, RememberedPosition, ViewPosition};
 use core::num;
-use types::{Pair, fixed};
+use types::{DoorwayId, Pair, fixed};
 
 #[test]
 fn every_receipt_can_be_restored_and_survives_position_placement() {
@@ -130,4 +130,27 @@ fn a_passage_places_the_view_and_her_pixel_and_keeps_the_subpixel_it_saw() {
     assert_eq!(passed.vertical_fraction(), camera.vertical_fraction());
     assert_eq!(passed.lead(), camera.lead());
     assert_eq!(passed.last_read(), camera.last_read());
+}
+
+#[test]
+fn passage_load_resets_lead_before_the_boss_override() {
+    let origin = Pair {
+        x: num::Wrapping(0),
+        y: num::Wrapping(0),
+    };
+    let camera = Camera::restore(
+        ViewPosition(origin),
+        RememberedPosition(origin),
+        VerticalFraction::ZERO,
+        LeadSetting::KeepLeft,
+    );
+    let load = Some(DoorwayId(1));
+    for (load, boss, expected) in [
+        (load, None, LeadSetting::Ahead),
+        (None, None, LeadSetting::KeepLeft),
+        (load, Some(LeadSetting::Near), LeadSetting::Near),
+    ] {
+        let changes = LeadChanges::after_passage(load, boss);
+        assert_eq!(camera.change_lead(changes).lead(), expected);
+    }
 }

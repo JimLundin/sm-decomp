@@ -650,7 +650,12 @@ impl State {
             .map(|placement| placement.upload);
         self.station.passed(&mut enemies, taken);
         let (doors, _, report) = exports.into_parts();
-        self.camera = camera::passage_lead(self.camera, &report, inputs.camera_frame);
+        self.camera = self
+            .camera
+            .change_lead(::camera::LeadChanges::after_passage(
+                report.load,
+                inputs.camera_frame.lead_set,
+            ));
         self.palette = palette;
         self.prepare_room_palette(&passing.timing);
         self.frame = self.frame.after(report.finishing, random);
