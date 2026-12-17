@@ -172,17 +172,19 @@ platform keeps the existing picture losslessly across the integration boundary.
 
 ## Source references
 
-- [src/departure/outcome.rs](../../crates/clean/scenes/src/departure/outcome.rs)
+- [src/modes/departure/outcome.rs](../../crates/clean/flow/src/modes/departure/outcome.rs)
   - `CinematicRandomDraws` (`RandomDraw`)
   - `SceneTakesTheCut` (`CutTaken`)
-- [src/departure/take.rs](../../crates/clean/scenes/src/departure/take.rs)
+- [src/modes/departure/take.rs](../../crates/clean/flow/src/modes/departure/take.rs)
   - `CinematicRandomDraws` (module, `flight_frame`, `station_draw`)
   - `EntryDoorForgotten` (module, `entry_door_kept`)
   - `SceneTakesTheCut` (module, `flight_starts`, `flight_takes`, `loader_accepted`, `loader_cut`,
     `next_cut_after`, `scene_cut`, `station_takes`, `take_cut`)
-- [clean/scenes/src/departure/state.rs](../../crates/clean/scenes/src/departure/state.rs)
-  - `EntryDoorForgotten` (`EntryDoor`)
+- [clean/flow/src/modes/departure/state.rs](../../crates/clean/flow/src/modes/departure/state.rs)
+  - `EntryDoorForgotten` (`DepartureState::entry_door`)
   - `SceneTakesTheCut` (`DepartureScene`, `DepartureState::dispatched`)
+- [display.rs](../../crates/clean/flow/src/modes/departure/display.rs)
+  - `StationDisplay` (`station_display`)
 - [game/src/production/played/departure.rs](../../crates/game/src/production/played/departure.rs)
   - `CinematicRandomDraws` (`Run::scene_cut`)
   - `SceneTakesTheCut` (`Fault::Timing`, `Run::load`, `Run::scene_cut`, `hands_on`)

@@ -226,3 +226,12 @@ elevator's reach are work of their outgoing
 owners. The blackout dispatches at the start of new work after publishing the last room
 picture, and the station takes that same cut. Station and Zebes flight publish their final
 cuts before the next owner takes its first work.
+
+## Source references
+
+- [hand_on.rs](../../crates/clean/flow/src/modes/hand_on.rs)
+  - Mode exits and `SceneContinues` (`exit`, `hand_on`)
+- [file_start.rs](../../crates/clean/flow/src/modes/file_start.rs)
+  - `FileStartRoutes` (`file_start_end`)
+- [leave.rs](../../crates/clean/scenes/src/options/leave.rs)
+  - `FileStartRoutes` (`WayOut::file_begins`)
