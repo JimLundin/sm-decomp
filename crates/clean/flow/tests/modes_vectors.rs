@@ -14,8 +14,6 @@ use types::options::FileBegins;
 #[serde(deny_unknown_fields)]
 struct ModesFile {
     vector: Vec<TakeVector>,
-    #[serde(rename = "running_frame")]
-    _running_frame: IgnoredAny,
 }
 
 #[derive(Deserialize)]

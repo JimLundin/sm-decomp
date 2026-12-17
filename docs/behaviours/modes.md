@@ -1,4 +1,4 @@
-# Which scene plays and how its frame runs
+# Which scene plays
 
 ## Header
 
@@ -15,8 +15,8 @@ Mechanisms: none
 
 Flow owns the mode, the scheduling of work at a hand-on, and the
 [departure rows](screens-departure.md). Those rows preserve the departure's rule IDs and
-evidence while the implementation moves into flow. The [room frame order](#connected-running)
-is carried here as existing evidence for #1025 and belongs in `play`. Session owns progress
+evidence while the implementation moves into flow. The [room frame order](running-frame.md)
+is tracked by #1025 and belongs in `play`. Session owns progress
 and time. The platform supplies work opportunities and publishes what the owners return.
 
 `flow::modes::ModeEnd` (moved) is the end report the scheduler receives.
@@ -77,23 +77,6 @@ control bindings even when options changes a special setting. These are durable 
 [#1017(a)](https://github.com/JimLundin/sm-decomp/issues/1017) owns deriving initial intro
 and actor State, timing, pending work and visibility. Intro entry work depends on that
 issue's cut policy.
-
-### Connected running scope
-
-This entry covers the ordinary running scope with a plain figure and its optional early mini-map.
-It replaces the choice of turn and the values passed between owners in
-production/connected.rs's frame. Game keeps admission and atomic installation
-of each owner's returned state. The scope reads Movement, Appearance and Camera's existing types
-and HUD's existing mini-map input. It leaves geometry, clip rules, following, graphics, sound
-permissions and consumer implementation to their owning domains.
-
-| Quantity | Unit and domain type | Read by |
-| --- | --- | --- |
-| playing figure | one Appearance Figure, as the previous frame left it | Appearance, Movement |
-| early position | one Movement Position, after her moves | mini-map |
-| completed motion | one Movement Outcome and the resulting Samus State | Appearance, Camera |
-| completed turn | one successful connected frame | frame continuation |
-
 
 ## Entries
 
@@ -230,23 +213,6 @@ permissions and consumer implementation to their owning domains.
   mode and the report starts nothing [C-flight-once, C-wrong-owner].
 - checked: constructed (C-no-end, C-flight-once, C-wrong-owner).
 
-### RunningFrame
-
-- kind: mechanic
-- summary: motion, the mini-map and the camera each read her at their own point in the frame.
-- switch: none
-- Ordinary running → Movement gets the playing figure's sprite and the Appearance cues that bear
-  on her movement. Appearance uses that playing figure for the live clip and receives her
-  movement events, dash, descent, vertical speed and newly selected figure. Camera follows
-  with the completed Movement result
-  [R-running, R-running-release, C-moving-and-turning].
-- Early mini-map present → give the map her position after her moves, before any further
-  displacement from aiming or fitting the new figure. Camera still follows completed Movement
-  [R-map-distinct, R-map-equal, C-moving-and-turning].
-- Early mini-map absent → the map has no turn [C-moving-without-map].
-- checked: oracle (R-running, R-running-release, R-map-distinct, R-map-equal); constructed
-  (C-moving-and-turning, C-moving-without-map).
-
 ## Order that matters
 
 A scene's report changes the active owner before the next work that belongs to the receiver.
@@ -260,16 +226,3 @@ elevator's reach are work of their outgoing
 owners. The blackout dispatches at the start of new work after publishing the last room
 picture, and the station takes that same cut. Station and Zebes flight publish their final
 cuts before the next owner takes its first work.
-
-### Connected running
-
-Movement precedes the consumers of its result. The mini-map's earlier reading can be handed to it
-after Movement returns if the early position is preserved. Appearance and Camera can independently
-consume their Movement outputs in this scope. The schedule returns Movement, the optional MiniMap,
-Appearance and Camera in that order. The Appearance cues that Movement uses concern the carried
-figure and clip
-and grant no permission to advance the live Appearance state twice.
-
-The connected scope always reaches its selected owners on an admitted turn. A refusal leaves
-the carried state and completed turn count intact. Admission requires the ordinary running
-family available in this scope. Frame completion and hardware publication are outside this entry.

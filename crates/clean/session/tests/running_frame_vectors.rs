@@ -1,12 +1,9 @@
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 use session::modes::{EarlyMiniMap, RunningTurn, running_frame};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    #[serde(rename = "vector")]
-    _vector: IgnoredAny,
     running_frame: Vec<RunningVector>,
 }
 
@@ -51,7 +48,7 @@ struct RunningVector {
 }
 
 fn read_vectors() -> Result<VectorFile, String> {
-    let text = vector_file::read("modes")?;
+    let text = vector_file::read("running-frame")?;
     toml::from_str(&text).map_err(|error| error.to_string())
 }
 
