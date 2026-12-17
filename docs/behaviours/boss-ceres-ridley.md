@@ -1111,10 +1111,10 @@ movement's reaction in the same frame starts the push.
 - params: the tail's reach, `t` = 14 px (rule `tail_reach`); a rule from 0 to 255. The push
   time, 5 frames. The hit is worth 15 whole energy, his damage in Ceres. Samus-health takes it off (`TailHit`).
 - switch: **Parameter**, the tail's reach (params).
-- Here `dx` and `dy` are her x less the tip's x and her y less the tip's y, each taken mod 2^16
-  as a signed number from −32,768 to 32,767, her position as the frame starts, and `w` and `h`
-  the half-width and half-height of the body she started the frame in.
-- A run, tangible, her protection 0 as the frame starts, `|dx| < w + t` and `|dy| < h + t` →
+- Use [`RadiiOverlap`](contact.md#radiioverlap) for her body as the frame starts and the
+  tail tip with radius `t` on both axes. For push direction, `dx` is her x less the tip's x
+  modulo 65,536, interpreted as signed 16-bit.
+- A run, tangible, her protection 0 as the frame starts, the tail tip overlaps her body →
   the frame's hit, worth 15, push time 5; side `Right` when `dx` ≥ 0, else `Left` [T-hit-left,
   T-hit-right, T-hit-jumping, T-hit-ready, T-reach-x-inside, T-reach-y-inside, T-side-left,
   T-wrap, T-wrap-across, T-wrap-y, T-reach-adjusted, FT-hit-rising, FT-hit-hovering, FT-reach-reference]
@@ -1672,13 +1672,13 @@ hands that worth to samus-health with the hit.
 - params: the push time, 5 frames; the hit's worth, 0 whole energy (handed with the hit to
   samus-health's `Impact`).
 - switch: Fixed.
-- Here `(x, y)` is the vent's position, `(hx, hy)` her position, `w` and `h` her half-width and
-  half-height, and `L`, `T`, `R`, `B` the reach's edges, with the phase the vent started the run
-  in; each difference is taken mod 2^16 as a signed number.
-- A run of a vent in view, its reach not none, her protection 0 as the frame starts, no earlier
-  vent's hit this frame, `L − (hx + w) < 0`, `R − (hx − w) ≥ 0`, `T − (hy + h) < 0` and
-  `B − (hy − h) ≥ 0` → the frame's hit, push time 5, worth 0 whole energy; side `Right` when
-  `hx − x ≥ 0`, else `Left` [ST-hit-left, ST-hit-right, ST-edge-left-in, ST-edge-right-in,
+- Use [`EdgesTouch`](contact.md#edgestouch) for the reach in the phase the vent started the run
+  in and her body as the frame starts. For push direction, `dx` is her x less the vent's x
+  modulo 65,536, interpreted as signed 16-bit.
+- A run of a vent in view, its reach present, her protection 0 as the frame starts, no earlier
+  vent's hit this frame, the reach touches her body → the frame's hit, push time 5, worth
+  0 whole energy. Side `Right` when `dx ≥ 0`, else `Left`
+  [ST-hit-left, ST-hit-right, ST-edge-left-in, ST-edge-right-in,
   ST-edge-top-in, ST-edge-bottom-in, ST-side-level, ST-wrap, ST-placed-touched,
   ST-touch-before-step, ST-second-vent]
 - Otherwise this vent gives no hit: she out of reach on either axis [ST-near-miss,
@@ -1686,9 +1686,6 @@ hands that worth to samus-health with the hit.
   her protection over 0 as the frame starts [ST-protected-room-2, ST-protected-after-hit,
   ST-protected-one], an earlier vent's hit this frame [ST-first-vent], or no reach
   [ST-figure-6, ST-figure-7, ST-waiting-untouched, ST-rest-ends-untouched].
-- So a puff touches her when their boxes share a pixel column and row, her box running from
-  `hx − w` to `hx + w − 1` across and `hy − h` to `hy + h − 1` down; the vent's position, not
-  its puff's, decides the side.
 - checked: oracle (recorded cases ST9 to ST13: the two hits, room 3 at the left and room 2 at
   the right, and every other in-view run of the rows with no hit); constructed (each edge, the
   order of two vents, the wrap).

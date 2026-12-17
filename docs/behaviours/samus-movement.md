@@ -1955,8 +1955,8 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - Moving left or up with the move's end subpixel not 0, or moving right or down with her start's
   subpixel or the move's not 0 → her reach is her box at the move's end pushed 1 px further on;
   otherwise it is her box at the move's end [C-enemy-ahead, C-enemy-down, C-enemy-adjacent]
-- There, the centres closer than the two half-sizes summed on both axes, `|x − ex| < rx + erx`
-  and the same for y → she reaches the enemy [C-enemy-ahead, C-enemy-down]
+- Her reach overlaps the enemy's box by [`WrappedRadiiOverlap`](contact.md#wrappedradiioverlap)
+  → she reaches the enemy [C-enemy-ahead, C-enemy-down]
 - An enemy she reaches is judged from where she starts, by the gap between the boxes on that
   side: the enemy's near side less her near side, the sides being the boxes' edges at centre ±
   half-size, so boxes whose pixels are next to each other have a gap of 0 (downward, her bottom
