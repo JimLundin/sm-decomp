@@ -76,8 +76,12 @@ as scheduling moves into `flow::modes`.
 The departure selector receives observations before issuing any work. The runner supplies
 whether an opportunity begins new work and later reports its completion. The station
 producer classifies its current observable phase as Dark, Setup or Running before work,
-or offers its terminal report and entry on the following cut. Flight supplies its load
-request after its own work. Loader offers Open or Continue as its pending work requires.
+or offers the carried hand-on from its last cut. The last station cut publishes the
+station's final picture and ends with the report that flight is ready. The next cut
+begins with that hand-on pending. Its cut-start observation selects both who takes
+the cut and the opening view. The flight starts only on that following opportunity.
+Flight supplies its load request after its own work. Loader offers Open or Continue
+as its pending work requires.
 These are the existing cut observations in `flow::modes` when the departure rows move.
 Calling code translates producer outputs to those observations. The selector can be
 tested with fixture reports and never inspects a concrete scene state.

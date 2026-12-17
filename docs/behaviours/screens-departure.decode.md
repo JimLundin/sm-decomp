@@ -162,3 +162,24 @@ before open, duplicate open, loader work before Loading and scene work during Lo
 The positive continuation path has vectors only; the played boundary stops after open.
 The producer never asks to load on an unfinished flight cut. No recorded route exercises
 that invalid combination. The round preserves the existing acceptance boundary.
+
+## Station end report and cut-start observation
+
+The last station work is shaft cut 1004. It publishes the outgoing station picture
+and reports `BeginZebesFlight`. The first flight work is the unfinished cut 1005.
+At its beginning, the station's already reported completion and carried entry are
+available. That observation selects flight, its mosaic opening and its first random
+draw together. During setup, the same opening-stage observation selects station
+work and the station's opening view. A refused destination selects neither flight
+work nor a new view.
+
+The legacy broad `SceneReport` API also accepts a station observation or a repeated
+station hand-on while DepartureScene is already Flight. It discards the payload and
+takes an ordinary flight cut with no load request, including the ordinary draw and
+next-work update. No production caller can emit this input: `Run::scene_cut` obtains
+the report from its actual scene, starts flight and installs both copies of the active
+owner on the same successful path, and supplies a flight report on later cuts. Restore
+validates the owner pairing and reconstitutes a pending station hand-on only for a
+completed station that is still carried as Station. Preserve the old result where the
+legacy API remains callable. An owner-specific boundary can exclude the combination.
+This fallback is independent of refusing a wrong-owner mode end.
