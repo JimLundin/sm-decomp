@@ -1,0 +1,17 @@
+[package]
+name = "flow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Clean mode selection and scene handoffs"
+
+[dev-dependencies]
+vector_file = { path = "../../vector_file" }
+toml.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
