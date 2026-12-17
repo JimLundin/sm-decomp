@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 mod departure_checks;
 
 use departure_checks::{SEED, StageName, cut_end, owner_of, station_underway};

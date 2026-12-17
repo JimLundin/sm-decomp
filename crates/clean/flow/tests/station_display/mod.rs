@@ -85,11 +85,11 @@ fn published(publication: Publication<PictureToken>, previous: PictureToken) -> 
     }
 }
 
-pub(super) fn check_display(vector: DisplayVector) {
+pub(super) fn check_display(vector: &DisplayVector) {
     let id = &vector.id;
     let end = cut_end(vector.finished);
     let scene_picture = vector.scene_picture.unwrap_or(vector.previous_picture);
-    let scheduled = schedule_scene_cut(&station_underway(), display_observation(&vector));
+    let scheduled = schedule_scene_cut(&station_underway(), display_observation(vector));
     let display = scheduled
         .station_display()
         .expect("the station's cuts select the station's display");
