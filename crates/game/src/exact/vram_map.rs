@@ -89,7 +89,6 @@ pub(crate) fn index(layout: VideoLayout) -> usize {
     usize::from(place(layout).0)
 }
 
-// Room layouts also have fixed-size regions and paired upload targets.
 pub(crate) enum RoomRegion {
     ShaftBg2Staging,
     StandardBg3,
