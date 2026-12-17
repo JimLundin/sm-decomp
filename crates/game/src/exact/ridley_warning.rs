@@ -1,12 +1,11 @@
 use crate::exact::art::planar_4bpp;
+use crate::exact::vram_map::{VideoLayout::RidleyWarning, WarningTarget, index};
 use crate::state::video::VRAM_WORDS;
 use data::assets::art::Cell;
 use data::assets::ridley_warning::{Letter, Line, Place, SheetPatch};
 use std::ops::Range;
 
 const TILE_WORDS: usize = 16;
-const TILE_BASE: usize = 0x6000;
-const MAP_BASE: usize = 0x5000;
 const MAP_SIDE: usize = 32;
 
 #[must_use]
@@ -15,7 +14,9 @@ pub fn sheet(vram: &mut [u16], patch: &SheetPatch) -> Option<Range<usize>> {
     if first >= 1024 || patch.tiles.0.is_empty() {
         return None;
     }
-    let start = TILE_BASE.checked_add(first.checked_mul(TILE_WORDS)?)? % VRAM_WORDS;
+    let start = index(RidleyWarning(WarningTarget::Tiles))
+        .checked_add(first.checked_mul(TILE_WORDS)?)?
+        % VRAM_WORDS;
     let end = start.checked_add(patch.tiles.0.len().checked_mul(TILE_WORDS)?)?;
     let span = start..end;
     let words = vram.get_mut(span.clone())?;
@@ -55,7 +56,7 @@ fn map_span(place: Place, width: usize) -> Option<Range<usize>> {
     if width == 0 || column.checked_add(width)? > MAP_SIDE || row >= MAP_SIDE {
         return None;
     }
-    let start = MAP_BASE
+    let start = index(RidleyWarning(WarningTarget::Map))
         .checked_add(row.checked_mul(MAP_SIDE)?)?
         .checked_add(column)?;
     Some(start..start.checked_add(width)?)

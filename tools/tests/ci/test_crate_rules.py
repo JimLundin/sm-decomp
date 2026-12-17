@@ -244,3 +244,22 @@ def test_crate_inventory_rejects_missing_and_stale_dependencies() -> None:
 def test_an_unreadable_crate_inventory_is_an_error(data: bytes) -> None:
     with pytest.raises(ValueError, match="crate-dependencies"):
         _ = dependencies(data)
+
+
+def test_vram_placement_is_owned_by_the_map() -> None:
+    text = """
+fn install() {
+    let base = crate::state::video::VramWord(/* tile page */ (0x6000));
+    let start = VramWord(0);
+    let span = 0x5_880..0x6000;
+    let end = ..0x7200;
+    let offset = VramWord(word & 0x7fff);
+}
+#[cfg(test)]
+mod tests {
+    const EXPECTED: VramWord = VramWord(0x7220);
+}
+"""
+    assert FrozenList(lines(text, GAME)) == (3, 4, 5, 6)
+    assert FrozenList(lines(text, "crates/game/src/exact/vram_map.rs")) == FrozenList()
+    assert FrozenList(lines(text, "crates/game/src/exact/tests.rs")) == FrozenList()

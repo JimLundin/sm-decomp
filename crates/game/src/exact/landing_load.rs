@@ -1,3 +1,4 @@
+use crate::exact::vram_map::{LandingTarget, VideoLayout::LandingLoad, place};
 use data::map::MapCells;
 use render::Colour;
 use render::light::{Level, ScreenLight};
@@ -13,15 +14,12 @@ use crate::state::video::{
     Layers, Mosaic, ObjectSelect, Registers, VramWord, Windows,
 };
 
-const HUD_PAGE: VramWord = VramWord(0x4000);
-const SPRITE_PAGE: VramWord = VramWord(0x6000);
-
 #[must_use]
 pub const fn page(destination: UploadDestination) -> VramWord {
-    match destination {
-        UploadDestination::HudPage => HUD_PAGE,
-        UploadDestination::SpritePage => SPRITE_PAGE,
-    }
+    place(LandingLoad(match destination {
+        UploadDestination::HudPage => LandingTarget::HudPage,
+        UploadDestination::SpritePage => LandingTarget::SpritePage,
+    }))
 }
 
 #[must_use]

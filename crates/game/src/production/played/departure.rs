@@ -1,3 +1,4 @@
+use crate::exact::vram_map::{StationTarget, VideoLayout::Station, index};
 mod display;
 use serde::{Deserialize, Serialize};
 
@@ -504,10 +505,10 @@ impl Carry {
             }
             explosion::Pages::Ship(region, map) => crate::exact::art::station_map(
                 &mut self.video.memory.vram,
-                match region {
-                    scenes::explosion::MapRegion::Upper => 0,
-                    scenes::explosion::MapRegion::Lower => 0x300,
-                },
+                index(Station(match region {
+                    scenes::explosion::MapRegion::Upper => StationTarget::UpperMap,
+                    scenes::explosion::MapRegion::Lower => StationTarget::LowerMap,
+                })),
                 map,
             )
             .ok_or(Fault::Drawing)?,

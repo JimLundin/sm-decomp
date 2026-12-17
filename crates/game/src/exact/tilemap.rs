@@ -1,3 +1,4 @@
+use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, place};
 use data::dma::{BusAddress, HUD_TILEMAP_BUFFER};
 
 use crate::intent::{OverlayRows, TileWrite};
@@ -7,8 +8,8 @@ mod exposure;
 
 pub use exposure::{commit_exposures, expose};
 
-pub const BG1_TILEMAP: VramWord = VramWord(0x5000);
-const OVERLAY_TILEMAP: VramWord = VramWord(0x5800);
+pub const BG1_TILEMAP: VramWord = place(Room(RoomTarget::Bg1Map));
+const OVERLAY_TILEMAP: VramWord = place(Room(RoomTarget::OverlayMap));
 const HUD_BUFFER_ROW: u16 = 1;
 const ROW_WORDS: u16 = 0x0020;
 const WORD_BYTES: u16 = 2;
