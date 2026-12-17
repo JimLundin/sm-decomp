@@ -411,7 +411,7 @@ fn vectors() -> Vec<Vector> {
 }
 
 const SEED: RandomSequence = RandomSequence {
-    number: RandomNumber(0x0061),
+    number: RandomNumber(97),
 };
 
 fn advanced(draws: usize) -> RandomSequence {
