@@ -6,7 +6,7 @@ import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
-from sm_tools.ci.shell.crate_rules import InventoryError, dependencies
+from sm_tools.ci.shell.crate_rules import dependencies
 from sm_tools.repository.shell.cargo_graph import read_graph
 
 GAME: Final = "crates/game/src/state.rs"
@@ -242,5 +242,5 @@ def test_crate_inventory_rejects_missing_and_stale_dependencies() -> None:
     )),
 )
 def test_an_unreadable_crate_inventory_is_an_error(data: bytes) -> None:
-    with pytest.raises(InventoryError):
+    with pytest.raises(ValueError, match="crate-dependencies"):
         _ = dependencies(data)
