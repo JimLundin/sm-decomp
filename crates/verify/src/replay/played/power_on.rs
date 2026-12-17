@@ -85,7 +85,7 @@ pub(crate) fn play(
     let mut run = Run::begin(rom, &previous, rows, row)?;
     run.compare_carried_hardware(&previous, 0)?;
     let mut held = 0;
-    let mut previous_mode = front_end::ModeKind::PowerOn;
+    let mut previous_mode = front_end::Mode::PowerOn;
     let mut began = previous.clone();
     for cut in 1..=end {
         let current = rows.record(cut)?;
@@ -340,7 +340,7 @@ impl Run {
         &mut self,
         began: &FrameRecord,
         observed: ObservedCut<'_>,
-    ) -> Result<(front_end::ModeKind, Option<Journey>, ModelWork), Outcome> {
+    ) -> Result<(front_end::Mode, Option<Journey>, ModelWork), Outcome> {
         let ObservedCut {
             previous,
             record,

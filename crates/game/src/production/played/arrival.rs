@@ -6,7 +6,7 @@ use rooms::doors::{Finishing, PassageWork};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{ArrivalScene, LoadingNews, Start};
 use serde::{Deserialize, Serialize};
-use session::mode::ModeKind;
+use session::modes::Mode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
@@ -166,7 +166,7 @@ impl super::State {
         &mut self,
         content: &Content,
         rules: &Rules,
-    ) -> Result<Option<ModeKind>, Fault> {
+    ) -> Result<Option<Mode>, Fault> {
         if self.arrival.arrival.stage != ArrivalStage::FadingIn {
             return Ok(None);
         }

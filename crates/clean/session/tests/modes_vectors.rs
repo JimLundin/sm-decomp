@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use session::mode::{EarlyMiniMap, ModeKind, RunningTurn, SceneEnd, hand_on, running_frame};
+use session::modes::{EarlyMiniMap, Mode, ModeEnd, RunningTurn, next_mode, running_frame};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -67,44 +67,44 @@ struct Take {
     next: String,
 }
 
-fn mode_named(name: &str) -> Result<ModeKind, String> {
+fn mode_named(name: &str) -> Result<Mode, String> {
     Ok(match name {
-        "PowerOn" => ModeKind::PowerOn,
-        "Title" => ModeKind::Title,
-        "FileSelect" => ModeKind::FileSelect,
-        "Options" => ModeKind::Options,
-        "Intro" => ModeKind::Intro,
-        "FlightToCeres" => ModeKind::FlightToCeres,
-        "Arrival" => ModeKind::Arrival,
-        "Rooms" => ModeKind::Rooms,
-        "Blackout" => ModeKind::Blackout,
-        "Station" => ModeKind::Station,
-        "FlightToZebes" => ModeKind::FlightToZebes,
-        "LandingLoad" => ModeKind::LandingLoad,
+        "PowerOn" => Mode::PowerOn,
+        "Title" => Mode::Title,
+        "FileSelect" => Mode::FileSelect,
+        "Options" => Mode::Options,
+        "Intro" => Mode::Intro,
+        "FlightToCeres" => Mode::FlightToCeres,
+        "Arrival" => Mode::Arrival,
+        "Rooms" => Mode::Rooms,
+        "Blackout" => Mode::Blackout,
+        "Station" => Mode::Station,
+        "FlightToZebes" => Mode::FlightToZebes,
+        "LandingLoad" => Mode::LandingLoad,
         _ => return Err(format!("unknown scene: {name}")),
     })
 }
 
-fn report_named(name: &str) -> Result<Option<SceneEnd>, String> {
+fn report_named(name: &str) -> Result<Option<ModeEnd>, String> {
     Ok(Some(match name {
-        "BootSettled" => SceneEnd::BootSettled,
-        "FileSelectReady" => SceneEnd::FileSelectReady,
-        "OptionsReady" => SceneEnd::OptionsReady,
-        "NewFileReady" => SceneEnd::NewFileReady,
-        "IntroFinished" => SceneEnd::IntroFinished,
-        "CeresFlightFinished" => SceneEnd::CeresFlightFinished,
-        "ArrivalFinished" => SceneEnd::ArrivalFinished,
-        "ElevatorLocked" => SceneEnd::ElevatorLocked,
-        "StationDispatched" => SceneEnd::StationDispatched,
-        "ZebesFlightReady" => SceneEnd::ZebesFlightReady,
-        "LandingLoadReady" => SceneEnd::LandingLoadReady,
+        "BootSettled" => ModeEnd::BootSettled,
+        "FileSelectReady" => ModeEnd::FileSelectReady,
+        "OptionsReady" => ModeEnd::OptionsReady,
+        "NewFileReady" => ModeEnd::NewFileReady,
+        "IntroFinished" => ModeEnd::IntroFinished,
+        "CeresFlightFinished" => ModeEnd::CeresFlightFinished,
+        "ArrivalFinished" => ModeEnd::ArrivalFinished,
+        "ElevatorLocked" => ModeEnd::ElevatorLocked,
+        "StationDispatched" => ModeEnd::StationDispatched,
+        "ZebesFlightReady" => ModeEnd::ZebesFlightReady,
+        "LandingLoadReady" => ModeEnd::LandingLoadReady,
         "NoReport" => return Ok(None),
         _ => return Err(format!("unknown report: {name}")),
     }))
 }
 
 fn read_vectors() -> Result<VectorFile, String> {
-    let text = vector_file::read("game-mode")?;
+    let text = vector_file::read("modes")?;
     toml::from_str(&text).map_err(|error| error.to_string())
 }
 
@@ -151,7 +151,7 @@ fn check_takes(vector: &Vector) -> Result<(), String> {
             "Unchanged" => None,
             name => Some(mode_named(name)?),
         };
-        let incoming = hand_on(current, report_named(&take.report)?);
+        let incoming = next_mode(current, report_named(&take.report)?);
         assert_eq!(incoming, expected, "{} take {index}: next", vector.id);
 
         if vector.id == "C-flight-once" {
@@ -161,7 +161,7 @@ fn check_takes(vector: &Vector) -> Result<(), String> {
     if vector.id == "C-flight-once" {
         assert_eq!(
             carried,
-            Some(ModeKind::FlightToCeres),
+            Some(Mode::FlightToCeres),
             "{}: final owner",
             vector.id
         );

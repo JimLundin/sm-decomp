@@ -39,7 +39,7 @@ pub const fn running_frame(early_mini_map: EarlyMiniMap) -> &'static [RunningTur
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ModeKind {
+pub enum Mode {
     PowerOn,
     Title,
     FileSelect,
@@ -55,7 +55,7 @@ pub enum ModeKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SceneEnd {
+pub enum ModeEnd {
     BootSettled,
     FileSelectReady,
     OptionsReady,
@@ -70,19 +70,19 @@ pub enum SceneEnd {
 }
 
 #[must_use]
-pub const fn hand_on(current: ModeKind, report: Option<SceneEnd>) -> Option<ModeKind> {
+pub const fn next_mode(current: Mode, report: Option<ModeEnd>) -> Option<Mode> {
     match (current, report) {
-        (ModeKind::PowerOn, Some(SceneEnd::BootSettled)) => Some(ModeKind::Title),
-        (ModeKind::Title, Some(SceneEnd::FileSelectReady)) => Some(ModeKind::FileSelect),
-        (ModeKind::FileSelect, Some(SceneEnd::OptionsReady)) => Some(ModeKind::Options),
-        (ModeKind::Options, Some(SceneEnd::NewFileReady)) => Some(ModeKind::Intro),
-        (ModeKind::Intro, Some(SceneEnd::IntroFinished)) => Some(ModeKind::FlightToCeres),
-        (ModeKind::FlightToCeres, Some(SceneEnd::CeresFlightFinished)) => Some(ModeKind::Arrival),
-        (ModeKind::Arrival, Some(SceneEnd::ArrivalFinished)) => Some(ModeKind::Rooms),
-        (ModeKind::Rooms, Some(SceneEnd::ElevatorLocked)) => Some(ModeKind::Blackout),
-        (ModeKind::Blackout, Some(SceneEnd::StationDispatched)) => Some(ModeKind::Station),
-        (ModeKind::Station, Some(SceneEnd::ZebesFlightReady)) => Some(ModeKind::FlightToZebes),
-        (ModeKind::FlightToZebes, Some(SceneEnd::LandingLoadReady)) => Some(ModeKind::LandingLoad),
+        (Mode::PowerOn, Some(ModeEnd::BootSettled)) => Some(Mode::Title),
+        (Mode::Title, Some(ModeEnd::FileSelectReady)) => Some(Mode::FileSelect),
+        (Mode::FileSelect, Some(ModeEnd::OptionsReady)) => Some(Mode::Options),
+        (Mode::Options, Some(ModeEnd::NewFileReady)) => Some(Mode::Intro),
+        (Mode::Intro, Some(ModeEnd::IntroFinished)) => Some(Mode::FlightToCeres),
+        (Mode::FlightToCeres, Some(ModeEnd::CeresFlightFinished)) => Some(Mode::Arrival),
+        (Mode::Arrival, Some(ModeEnd::ArrivalFinished)) => Some(Mode::Rooms),
+        (Mode::Rooms, Some(ModeEnd::ElevatorLocked)) => Some(Mode::Blackout),
+        (Mode::Blackout, Some(ModeEnd::StationDispatched)) => Some(Mode::Station),
+        (Mode::Station, Some(ModeEnd::ZebesFlightReady)) => Some(Mode::FlightToZebes),
+        (Mode::FlightToZebes, Some(ModeEnd::LandingLoadReady)) => Some(Mode::LandingLoad),
         _ => None,
     }
 }

@@ -158,7 +158,7 @@ pub struct Outputs {
     pub shaft_actors: Option<actors::ceres::OverlayTurn>,
     pub shaft_sound_offer: Option<sound::Offer>,
     pub elevator_reach: Option<actors::ceres::ElevatorLock>,
-    pub next_mode: Option<session::mode::ModeKind>,
+    pub next_mode: Option<session::modes::Mode>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
     pub steam_hit: Option<types::Hit>,

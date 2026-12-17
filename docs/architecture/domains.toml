@@ -186,7 +186,7 @@ name = "samus-intro-turns"
 crate = "player"
 
 [[model]]
-name = "game-mode"
+name = "modes"
 crate = "session"
 
 # Wave 0
