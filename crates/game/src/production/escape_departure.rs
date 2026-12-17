@@ -7,7 +7,7 @@ use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
 use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
-use session::mode::{ModeKind, SceneEnd};
+use session::modes::{Mode, ModeEnd};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
@@ -127,12 +127,8 @@ impl Shaft {
         content: &departure::Content,
         effects: effects::palette::Rules,
     ) -> Result<Cinematics, departure::Fault> {
-        scene_mode::require(
-            ModeKind::Blackout,
-            SceneEnd::StationDispatched,
-            ModeKind::Station,
-        )
-        .ok_or(departure::Fault::Timing)?;
+        scene_mode::require(Mode::Blackout, ModeEnd::StationDispatched, Mode::Station)
+            .ok_or(departure::Fault::Timing)?;
         let run = &receipt.run;
         if run.destination != NamedStart::LandingSite {
             return Err(departure::Fault::Station(explosion::Fault::State));

@@ -106,7 +106,7 @@ pub struct Admitted {
     pub start: super::arrival::Readiness,
 }
 
-pub use session::mode::WorkStart;
+pub use session::modes::WorkStart;
 
 impl Timing {
     #[must_use]

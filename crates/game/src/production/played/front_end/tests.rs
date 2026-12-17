@@ -339,7 +339,7 @@ fn options_begin() -> State {
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
     };
     State::Screens(Screens {
-        next_owner: Some(session::mode::ModeKind::Options),
+        next_owner: Some(session::modes::Mode::Options),
         screen: Screen::FileSelect(super::FileSelect {
             menu,
             frame: scenes::file_select::FrameOfWork::Ends,
@@ -446,7 +446,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         screen: ScreenLight::Blank(Level::new(7).unwrap()),
     };
     let mut state = State::Screens(Screens {
-        next_owner: Some(session::mode::ModeKind::FileSelect),
+        next_owner: Some(session::modes::Mode::FileSelect),
         screen: Screen::Title(title),
         counts: Counts {
             finished_frames: 5,

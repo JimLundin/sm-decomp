@@ -13,38 +13,38 @@ use scenes::flight::FlightReport;
 use scenes::intro::state::IntroStage;
 use scenes::intro::{Equipment, IntroEvent, IntroReport};
 use scenes::title::TitleStage;
-use session::mode::{ModeKind, SceneEnd, hand_on};
+use session::modes::{Mode, ModeEnd, next_mode};
 
-pub(super) fn require(active: ModeKind, end: SceneEnd, incoming: ModeKind) -> Option<ModeKind> {
-    hand_on(active, Some(end)).filter(|owner| *owner == incoming)
+pub(super) fn require(active: Mode, end: ModeEnd, incoming: Mode) -> Option<Mode> {
+    next_mode(active, Some(end)).filter(|owner| *owner == incoming)
 }
 
-pub(super) const fn title_end(stage: TitleStage) -> Option<SceneEnd> {
+pub(super) const fn title_end(stage: TitleStage) -> Option<ModeEnd> {
     if matches!(stage, TitleStage::FileSelectBegins) {
-        Some(SceneEnd::FileSelectReady)
+        Some(ModeEnd::FileSelectReady)
     } else {
         None
     }
 }
 
-pub(super) const fn file_select_end(stage: FileSelectStage) -> Option<SceneEnd> {
+pub(super) const fn file_select_end(stage: FileSelectStage) -> Option<ModeEnd> {
     match stage {
         FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Out(WayOut::OptionsBegin),
             ..
-        }) => Some(SceneEnd::OptionsReady),
+        }) => Some(ModeEnd::OptionsReady),
         FileSelectStage::Menu(_) | FileSelectStage::Loading(_) => None,
     }
 }
 
-pub(super) fn intro_end(before: IntroStage, report: Option<&IntroReport>) -> Option<SceneEnd> {
+pub(super) fn intro_end(before: IntroStage, report: Option<&IntroReport>) -> Option<ModeEnd> {
     let report = report?;
     if before != IntroStage::Done
         && report
             .events
             .contains(&IntroEvent::EquipmentSet(Equipment::RETURNED))
     {
-        Some(SceneEnd::IntroFinished)
+        Some(ModeEnd::IntroFinished)
     } else {
         None
     }
@@ -58,31 +58,27 @@ pub(super) fn after_flight(report: Option<&FlightReport>) -> Result<Option<Scree
         return Ok(None);
     };
     require(
-        ModeKind::FlightToCeres,
-        SceneEnd::CeresFlightFinished,
-        ModeKind::Arrival,
+        Mode::FlightToCeres,
+        ModeEnd::CeresFlightFinished,
+        Mode::Arrival,
     )
     .map(|_| Some(done.brightness))
     .ok_or(Refused)
 }
 
-pub(super) fn arrival_mode(stage: ArrivalStage) -> Result<Option<ModeKind>, Refused> {
+pub(super) fn arrival_mode(stage: ArrivalStage) -> Result<Option<Mode>, Refused> {
     if matches!(stage, ArrivalStage::Playing) {
-        require(
-            ModeKind::Arrival,
-            SceneEnd::ArrivalFinished,
-            ModeKind::Rooms,
-        )
-        .map(Some)
-        .ok_or(Refused)
+        require(Mode::Arrival, ModeEnd::ArrivalFinished, Mode::Rooms)
+            .map(Some)
+            .ok_or(Refused)
     } else {
         Ok(None)
     }
 }
 
-pub(super) fn rooms_mode(lock: Option<ElevatorLock>) -> Option<ModeKind> {
-    let end = lock.map(|_| SceneEnd::ElevatorLocked);
-    hand_on(ModeKind::Rooms, end)
+pub(super) fn rooms_mode(lock: Option<ElevatorLock>) -> Option<Mode> {
+    let end = lock.map(|_| ModeEnd::ElevatorLocked);
+    next_mode(Mode::Rooms, end)
 }
 
 pub(super) fn restore_owner(seed: &mut OwnedState) {
@@ -127,11 +123,11 @@ pub(super) fn station_work(
 
 pub(super) fn station_handed_on(output: &explosion::Output) -> departure::StationHandoff {
     let end = if output.events.contains(&SceneEvent::BeginZebesFlight) {
-        Some(SceneEnd::ZebesFlightReady)
+        Some(ModeEnd::ZebesFlightReady)
     } else {
         None
     };
-    if hand_on(ModeKind::Station, end) == Some(ModeKind::FlightToZebes) {
+    if next_mode(Mode::Station, end) == Some(Mode::FlightToZebes) {
         departure::StationHandoff::HandedOn
     } else {
         departure::StationHandoff::Waiting
@@ -139,8 +135,8 @@ pub(super) fn station_handed_on(output: &explosion::Output) -> departure::Statio
 }
 
 pub(super) fn load_ask(landing: Option<scenes::zebes::LandingHandoff>) -> LoadAsk {
-    let end = landing.map(|_| SceneEnd::LandingLoadReady);
-    if hand_on(ModeKind::FlightToZebes, end) == Some(ModeKind::LandingLoad) {
+    let end = landing.map(|_| ModeEnd::LandingLoadReady);
+    if next_mode(Mode::FlightToZebes, end) == Some(Mode::LandingLoad) {
         LoadAsk::Asked
     } else {
         LoadAsk::NotAsked

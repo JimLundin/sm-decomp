@@ -56,7 +56,7 @@ use super::{
 use crate::source;
 use game::production::blackout::ReadyForBlank;
 use game::production::played;
-use game::production::played::front_end::ModeKind;
+use game::production::played::front_end::Mode;
 use oracle_record::FrameRecord;
 use platform::{
     Controller, fetch_under_way, fetching_contents, finished, music_reply, parity, polled,
@@ -1139,7 +1139,7 @@ impl<'a> Run<'a> {
             outputs.elevator_reach,
             outputs.next_mode,
         ) {
-            (None, Some(reach), Some(ModeKind::Blackout)) => {
+            (None, Some(reach), Some(Mode::Blackout)) => {
                 let ordinary = self
                     .state
                     .ordinary_hud(super::blackout::seed::unproduced(previous)?)

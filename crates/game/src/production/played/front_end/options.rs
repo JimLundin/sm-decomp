@@ -2,7 +2,7 @@ use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finishe
 use crate::production::played::intro;
 use scenes::options::WayOut;
 use scenes::options::{FileStart, MenuBegins, NextPiece};
-use session::mode::SceneEnd;
+use session::modes::ModeEnd;
 
 pub(super) fn begin(
     file_select: &FileSelect,
@@ -54,7 +54,7 @@ pub(super) fn step(
                 ))),
                 finished,
                 drawn: finished,
-                end: Some(SceneEnd::NewFileReady),
+                end: Some(ModeEnd::NewFileReady),
                 sounds: Vec::new(),
             });
         }

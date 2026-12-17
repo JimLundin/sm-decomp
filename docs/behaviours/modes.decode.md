@@ -1,6 +1,6 @@
 # Which scene plays, decode and replay evidence
 
-Companion to the [mode contract](game-mode.md). Observer and integrator only.
+Companion to the [mode contract](modes.md). Observer and integrator only.
 
 ## Evidence at the joins
 
@@ -61,7 +61,7 @@ adapter. A running scene emits the end report that drives the model.
 
 ## Observer comparison
 
-The private reference applies `hand_on` to the recorded report cut identities. It compares
+The private reference applies `next_mode` to the recorded report cut identities. It compares
 the mode after each cut with the independent phase decoder above. The decoder identifies the
 shared cinematics by their row and entry markers, and the first station work by its draw
 after final room publication. The comparison uses 19 contiguous cached rows over movie cuts
