@@ -9,6 +9,7 @@ mod continuation;
 mod entries;
 pub(super) mod fixtures;
 mod intro_checkpoint;
+mod playback;
 mod weapons;
 
 pub(super) fn movement() -> (Production, ProductionContent, ProductionRules) {

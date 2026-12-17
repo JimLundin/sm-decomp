@@ -449,28 +449,15 @@ fn check_content(id: &str, scene_pad: &ScenePad) {
     }
 }
 
-fn length(timeline: &[PadHold]) -> u32 {
-    timeline
-        .iter()
-        .map(|hold| u32::from(hold.turns.get()))
-        .sum()
-}
-
 #[test]
 fn every_before_state_lies_in_valid_content() {
     let invented = invented();
     for vector in vectors() {
         let scene_pad = scene_pad(&vector, &invented);
         check_content(&vector.id, &scene_pad);
-        let (place, timeline) = match phase(&vector.id, &vector.before) {
-            ScenePhase::Battle(place) => (place, &scene_pad.battle),
-            ScenePhase::Approach(place) => (place, &scene_pad.approach),
-            ScenePhase::Watch(place) => (place, &scene_pad.watch),
-            ScenePhase::Off | ScenePhase::BattleLocked | ScenePhase::Released => continue,
-        };
         assert!(
-            place.progress.0 <= length(timeline),
-            "{}: progress past the timeline",
+            scene_pad.accepts_phase(phase(&vector.id, &vector.before)),
+            "{}: invalid phase",
             vector.id
         );
     }

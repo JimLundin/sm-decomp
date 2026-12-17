@@ -191,7 +191,7 @@ fn validate_playback(
     phase: playback::ScenePhase,
     content: &playback::Content,
 ) -> Result<(), AdmissionFault> {
-    if !playback::valid_phase(phase, content) {
+    if !content.accepts_phase(phase) {
         return Err(AdmissionFault::Playback);
     }
     Ok(())

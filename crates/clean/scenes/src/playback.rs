@@ -3,5 +3,6 @@ mod turn;
 
 pub use content::{PadHold, ScenePad};
 pub use turn::{
-    CrossfadeCount, DemoPad, Handoff, SceneStart, TurnReadings, TurnReport, WholeX, play_turn,
+    ActorTurn, Authority, CrossfadeCount, DemoPad, Handoff, SceneStart, TurnReadings, TurnReport,
+    WholeX, play_actor_turn, play_turn,
 };

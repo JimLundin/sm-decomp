@@ -46,6 +46,21 @@ pub struct TurnReport {
     pub pad: Option<DemoPad>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Authority {
+    Outside,
+    Controlled,
+    BattleLocked,
+    Releasing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ActorTurn {
+    pub pad: Option<DemoPad>,
+    pub handoff: Option<Handoff>,
+    pub authority: Authority,
+}
+
 impl SceneStart {
     fn entered(self) -> ScenePhase {
         match self {
@@ -73,13 +88,36 @@ pub fn play_turn(
         *phase = start.entered();
         handoffs.push(start.handoff());
     }
-    let issued = actor_turn.and_then(|readings| room_actor_turn(*phase, scene_pad, readings));
-    let pad = issued.map(|issued| {
-        *phase = issued.phase;
-        handoffs.extend(issued.finish);
-        issued.pad
-    });
-    TurnReport { handoffs, pad }
+    let actor = actor_turn.map(|readings| play_actor_turn(phase, scene_pad, readings));
+    handoffs.extend(actor.and_then(|actor| actor.handoff));
+    TurnReport {
+        handoffs,
+        pad: actor.and_then(|actor| actor.pad),
+    }
+}
+
+pub fn play_actor_turn(
+    phase: &mut ScenePhase,
+    scene_pad: &ScenePad,
+    readings: &dyn TurnReadings,
+) -> ActorTurn {
+    let before = *phase;
+    let (pad, handoff) =
+        room_actor_turn(before, scene_pad, readings).map_or((None, None), |issued| {
+            *phase = issued.phase;
+            (Some(issued.pad), issued.finish)
+        });
+    let authority = match (before, *phase) {
+        (ScenePhase::Off | ScenePhase::Released, _) => Authority::Outside,
+        (ScenePhase::BattleLocked, _) => Authority::BattleLocked,
+        (_, ScenePhase::Released) => Authority::Releasing,
+        _ => Authority::Controlled,
+    };
+    ActorTurn {
+        pad,
+        handoff,
+        authority,
+    }
 }
 
 struct Issued {
