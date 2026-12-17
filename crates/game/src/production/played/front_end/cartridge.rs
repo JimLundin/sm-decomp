@@ -94,12 +94,13 @@ impl Cartridge {
             CutEnd::Unfinished => SaveFrameEnd::FirstMilestone,
             CutEnd::Finished => SaveFrameEnd::Finished,
         };
-        let work = owner
-            .end_frame(frame, end)
-            .map_err(|refusal| match refusal {
-                Refusal::UnfinishedFrame => Fault::CartridgeReceipt,
-                other => Fault::Cartridge(other.into()),
-            })?;
+        let work = owner.end_frame(frame, end).map_err(|refusal| {
+            if refusal == Refusal::UnfinishedFrame {
+                Fault::CartridgeReceipt
+            } else {
+                Fault::Cartridge(refusal.into())
+            }
+        })?;
         if let (SaveWork::PayloadWritten | SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
             writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
         }
