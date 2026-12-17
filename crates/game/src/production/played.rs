@@ -414,7 +414,7 @@ impl State {
         self.play_time = session::play_time::after_work(
             self.play_time,
             health.state.energy.whole,
-            passing.timing.work_begun.began(),
+            passing.timing.work_begun,
         );
         let next_mode = self
             .after_play(content, rules)?

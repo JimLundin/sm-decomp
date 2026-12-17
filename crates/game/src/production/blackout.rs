@@ -346,7 +346,7 @@ impl State {
             o.run.profile.play_time = session::play_time::after_work(
                 o.run.profile.play_time,
                 o.health.energy.whole,
-                true,
+                session::modes::WorkStart::Began,
             );
         }
         for _ in 0..pass.random_draws {
