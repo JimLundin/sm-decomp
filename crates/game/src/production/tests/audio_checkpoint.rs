@@ -1,4 +1,5 @@
-use super::{AdmissionFault, OwnedState, Production, ProductionContent, ProductionRules, fixtures};
+use super::{AdmissionFault, Production, ProductionRules, fixtures};
+use crate::production::audio::Content;
 use sound::{
     CueId, EchoWrites, EffectPitch, EffectVoiceId, LivePart, MusicalPitch, PartState, Playback,
     ReleaseMemory, Request, SoundGroup, State,
@@ -11,7 +12,7 @@ fn music_history(pitch: u8) -> State {
     state
 }
 
-fn effect_history(pitch: u8) -> (State, ProductionContent) {
+fn effect_history(pitch: u8) -> State {
     let mut state = fixtures::transport();
     let group = SoundGroup::Action;
     let cue = CueId::Beam;
@@ -33,43 +34,36 @@ fn effect_history(pitch: u8) -> (State, ProductionContent) {
         })],
     };
     state.request_lines[group] = request;
-    let content = fixtures::audio_content();
-    (state, ProductionContent::Audio(Box::new(content)))
+    state
 }
 
-fn music_content() -> ProductionContent {
-    ProductionContent::Audio(Box::new(fixtures::audio_content()))
-}
-
-fn admit(state: State, content: ProductionContent) -> Production {
-    Production::admit(
-        OwnedState::Audio(Box::new(state)),
-        content,
-        ProductionRules::Audio,
-    )
-    .unwrap()
+fn admit(state: State, content: Content) -> Production {
+    fixtures::admit_audio(state, content).unwrap()
 }
 
 #[test]
 fn audio_checkpoint_refuses_playback_rules() {
-    let content = music_content();
-    let saved = admit(fixtures::transport(), content.clone())
-        .save()
-        .unwrap();
+    let production = admit(fixtures::transport(), fixtures::audio_content());
+    let saved = production.save().unwrap();
 
     assert_eq!(
-        Production::restore(&saved, content, ProductionRules::Playback),
+        Production::restore(
+            &saved,
+            production.content().clone(),
+            ProductionRules::Playback
+        ),
         Err(AdmissionFault::RulesChanged)
     );
 }
 
 fn check_rejected_pitch(
     [state, alternate]: [State; 2],
-    content: ProductionContent,
+    content: Content,
     [boundary, neighbour, invalid]: [u8; 3],
 ) {
-    let mut saved = admit(state, content.clone()).save().unwrap();
-    let alternate = admit(alternate, content.clone()).save().unwrap();
+    let production = admit(state, content.clone());
+    let mut saved = production.save().unwrap();
+    let alternate = admit(alternate, content).save().unwrap();
     assert_eq!(saved.state.len(), alternate.state.len());
     let changes: Vec<_> = saved
         .state
@@ -85,7 +79,7 @@ fn check_rejected_pitch(
     assert_eq!((*old, *new), (boundary, neighbour));
     saved.state[*offset] = invalid;
     assert_eq!(
-        Production::restore(&saved, content, ProductionRules::Audio).map(|_| ()),
+        production.restore_from(&saved).map(|_| ()),
         Err(AdmissionFault::Checkpoint(canonical::DecodeError::Refused)),
         "restore must refuse pitch {invalid}"
     );
@@ -108,7 +102,7 @@ fn echo_writes_use_the_saved_boolean_encoding() {
 fn restore_refuses_music_pitch_below_minimum() {
     check_rejected_pitch(
         [music_history(19), music_history(20)],
-        music_content(),
+        fixtures::audio_content(),
         [19, 20, 18],
     );
 }
@@ -117,16 +111,18 @@ fn restore_refuses_music_pitch_below_minimum() {
 fn restore_refuses_music_pitch_above_maximum() {
     check_rejected_pitch(
         [music_history(51), music_history(50)],
-        music_content(),
+        fixtures::audio_content(),
         [51, 50, 52],
     );
 }
 
 #[test]
 fn restore_refuses_effect_pitch_above_maximum() {
-    let (state, content) = effect_history(71);
-    let (alternate, _) = effect_history(70);
-    check_rejected_pitch([state, alternate], content, [71, 70, 72]);
+    check_rejected_pitch(
+        [effect_history(71), effect_history(70)],
+        fixtures::audio_content(),
+        [71, 70, 72],
+    );
 }
 
 #[test]
@@ -136,22 +132,17 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
         sound::SenderProgress::AwaitCue(CueId::ShaftExplosion);
     state.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
     assert!(matches!(
-        Production::admit(
-            OwnedState::Audio(Box::new(state.clone())),
-            music_content(),
-            ProductionRules::Audio,
-        ),
+        fixtures::admit_audio(state.clone(), fixtures::audio_content()),
         Err(AdmissionFault::Audio(_)),
     ));
 
     let mut graph = fixtures::audio_content().graph().clone();
     let clip = graph.effects[&CueId::Land].clone();
     graph.effects.insert(CueId::ShaftExplosion, clip);
-    let content = ProductionContent::Audio(Box::new(
-        crate::production::audio::Content::checked(graph, 1, 2).unwrap(),
-    ));
-    let production = admit(state, content.clone());
-    let restored =
-        Production::restore(&production.save().unwrap(), content, ProductionRules::Audio).unwrap();
+    let content = Content::checked(graph, 1, 2).unwrap();
+    let production = admit(state, content);
+    let restored = production
+        .restore_from(&production.save().unwrap())
+        .unwrap();
     assert_eq!(restored, production);
 }

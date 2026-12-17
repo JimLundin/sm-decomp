@@ -607,10 +607,13 @@ pub(crate) fn advance(
         .map(|(_, frame)| frame)
         .ok_or_else(|| super::data_failure(Some(cut), "borrowed audio frame"))?;
     production
-        .advance(game::production::AdvanceInput::Audio {
-            offers: &frame.offers,
-            cadence: frame.cadence,
-        })
+        .advance(
+            game::production::AudioFrame {
+                offers: &frame.offers,
+                cadence: frame.cadence,
+            }
+            .into(),
+        )
         .map_err(|fault| super::production_failure(cut, fault))
 }
 

@@ -43,6 +43,31 @@ pub(in crate::production) fn samus() -> player::movement::Samus {
     }
 }
 
+pub(in crate::production) fn audio_system_content(
+    audio: crate::production::audio::Content,
+) -> crate::production::Content {
+    crate::production::Content {
+        audio: Some(Box::new(audio)),
+        ..crate::production::Content::default()
+    }
+}
+
+pub(in crate::production) fn admit_audio(
+    state: sound::State,
+    content: crate::production::audio::Content,
+) -> Result<crate::production::Production, crate::production::AdmissionFault> {
+    use crate::production::{Production, Rules, Selection, System};
+    Production::admit_world(
+        crate::State {
+            audio: Some(Box::new(state)),
+            ..crate::State::default()
+        },
+        Selection::from_fn(|system| system == System::Audio),
+        audio_system_content(content),
+        Rules::default(),
+    )
+}
+
 pub(in crate::production) fn audio_content() -> crate::production::audio::Content {
     let clip = EffectClip {
         parts: vec![EffectPartContent {

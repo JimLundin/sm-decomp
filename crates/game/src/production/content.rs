@@ -77,7 +77,6 @@ pub enum ProductionContent {
     LandingSite(Box<data::assets::landing_site::Graphics>),
     Zebes(Box<data::assets::zebes::Zebes>),
     MovementTouchdown(MovementContent, Box<super::audio::Content>),
-    Audio(Box<super::audio::Content>),
     WeaponsContact(Box<crate::weapons_projectiles_bridge::PowerContent>),
     Systems(Box<super::Content>),
 }
@@ -96,7 +95,6 @@ pub enum ProductionRules {
     LandingSite,
     Zebes(crate::production::played::zebes::Rules),
     MovementTouchdown(player::movement::MovementRules),
-    Audio,
     WeaponsContact(projectiles::Rules),
     Systems(Box<super::Rules>),
 }

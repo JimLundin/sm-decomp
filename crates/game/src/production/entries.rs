@@ -72,9 +72,6 @@ fn validate_standalone(
                 .validate(content)
                 .map_err(AdmissionFault::Zebes)
         }
-        (OwnedState::Audio(state), ProductionContent::Audio(content), ProductionRules::Audio) => {
-            super::audio::validate(state, content)
-        }
         _ => Err(AdmissionFault::WrongScope),
     }
 }
@@ -191,15 +188,6 @@ fn advance(
             ProductionOutputs::WeaponsContactDrawing(Box::new(super::weapons::draw_flying(
                 state, weapons, content, drawing,
             )?))
-        }
-        (
-            OwnedState::Audio(state),
-            ProductionContent::Audio(content),
-            ProductionRules::Audio,
-            AdvanceInput::Audio { offers, cadence },
-        ) => {
-            super::audio::play(state, content, offers, cadence);
-            ProductionOutputs::Audio
         }
         _ => return Err(ProductionFault::WrongScope),
     })
