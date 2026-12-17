@@ -8,10 +8,10 @@ the checkout root.
 
 ```sh
 V=prototype/trick-recording/variation
-uv run --locked --project tools python "$V/sweep.py" list "$V/stairs.toml" "$SHORT"
-uv run --locked --project tools python "$V/sweep.py" run "$V/stairs.toml" "$SHORT" --jobs 3
-uv run --locked --project tools python "$V/sweep.py" list "$V/camera.toml" "$CAMERA_RUN"
-uv run --locked --project tools python "$V/sweep.py" run "$V/camera.toml" "$CAMERA_RUN" --jobs 3
+uv run --locked --project tools oracle vary list "$V/stairs.toml" "$SHORT"
+uv run --locked --project tools oracle vary run "$V/stairs.toml" "$SHORT" --jobs 3
+uv run --locked --project tools oracle vary list "$V/camera.toml" "$CAMERA_RUN"
+uv run --locked --project tools oracle vary run "$V/camera.toml" "$CAMERA_RUN" --jobs 3
 ```
 
 The plan lists the control and permitted durations in enumeration order. A
@@ -60,7 +60,7 @@ First generate the full-pair native fixtures with
 from the installed replay data.
 
 ```sh
-uv run --locked --project tools python "$V/sweep.py" run "$V/stairs.toml" "$SHORT" \
+uv run --locked --project tools oracle vary run "$V/stairs.toml" "$SHORT" \
   --landing-evidence "$LANDING_OUT" --jobs 3
 ```
 
@@ -83,9 +83,19 @@ assignment in `camera_semantic::step` in
 `cargo build --locked --profile verify -p verify --bin replay`.
 
 ```sh
-uv run --locked --project tools python "$V/reduce_case.py" \
+uv run --locked --project tools oracle vary reduce \
   --source "$CAMERA_RUN" --replay-bin "$FAULT_REPLAY"
 ```
+
+To reduce a difference from a sweep, pass its receipt and input SHA-256.
+
+```sh
+uv run --locked --project tools oracle vary reduce --source "$CAMERA_RUN" \
+  --replay-bin "$FAULT_REPLAY" --from-sweep "$RUN/results.toml" --variant "$INPUT_SHA256"
+```
+
+The reducer checks that the new capture uses the same inputs and that production
+still reports the same first difference before trying shorter holds or cuts.
 
 The reducer begins with hold 44 and cuts 1232 through 1233. It reruns the
 oracle and production comparison for each probe. For this fault it retains
@@ -105,12 +115,33 @@ With the directory and installed replay data in a second checkout, run the
 case without lsnes, the original source directory, or any sweep results.
 
 ```sh
-uv run --locked --project tools python "$V/reduce_case.py" --replay-case "$CASE"
+uv run --locked --project tools oracle vary reduce --replay-case "$CASE"
 ```
 
 Use `--replay-bin "$FAULT_REPLAY"` for a separately built native fault binary.
 A normal build passes the saved case. Keep the case directory and all raw
 inputs, saves, and recordings in private storage.
 
+The [horizontal rounding plan](camera-rounding.toml) exercises cuts 1350 and 1351.
+Select it in place of `camera.toml` to sweep holds 0, 1 and 44. To reproduce
+the [measured one-frame reduction][rounding-reduction] with the original reducer,
+build the replay binary from [the fault base][rounding-fault] with this replacement
+for the assignment in `camera_semantic::step`.
+
+```rust
+let advanced = state.step(rules, frame);
+let view = advanced.position();
+*state = advanced.with_view(camera::ViewPosition(types::Pair {
+    x: types::fixed(view.x.pixel(), 0),
+    y: view.y,
+}));
+```
+
+At that window the stock input matched and both edited holds differed on
+`camera.view.x.fraction` at cut 1350. The [measurement](camera-rounding-result.toml)
+records the restored and faulty outcomes from a second checkout with lsnes disabled.
+
+[rounding-reduction]: https://github.com/JimLundin/sm-decomp/blob/e94146e084085dddfb72472ba7d886f9ac31ac60/prototype/trick-recording/variation/REDUCTION.md
+[rounding-fault]: https://github.com/JimLundin/sm-decomp/tree/cccb1e8cdde015703c883a46fe5421ae2d3fee7a
 [camera-recipe]: ../../../scenarios/replay/authoring/camera-follow.toml
 [camera-authoring]: ../../../docs/ORACLE.md#author-an-ordinary-camera-follow-case

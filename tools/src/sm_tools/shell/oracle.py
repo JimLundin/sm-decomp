@@ -1,5 +1,5 @@
 from os import environ
-from sys import argv, stderr, stdin, stdout
+from sys import argv, executable, stderr, stdin, stdout
 from typing import Final
 
 from std.collections import FrozenList, ReadableSequence
@@ -11,12 +11,33 @@ lazy from sm_tools.oracle.shell import (
     record_movie,
     relock,
 )
+lazy from sm_tools.shell.checkout import ROOT
+lazy from sm_tools.shell.process import streamed
 
-USAGE: Final = "usage: oracle {relock,record-caches,record-case,record-movie,movie-inputs} [ARG ...]"
+USAGE: Final = "usage: oracle {relock,record-caches,record-case,record-movie,movie-inputs,vary} [ARG ...]"
+
+VARIATION_USAGE: Final = "usage: oracle vary {list,run,reduce} [ARG ...]"
+VARIATION: Final = "prototype/trick-recording/variation"
+
+
+def variation(arguments: ReadableSequence[str]) -> int:
+    match FrozenList(arguments):
+        case ["reduce", *args]:
+            return streamed(executable, str(ROOT / VARIATION / "reduce_case.py"), *args)
+        case ["list" | "run", *_]:
+            return streamed(executable, str(ROOT / VARIATION / "sweep.py"), *arguments)
+        case ["--help"] | ["-h"]:
+            _ = stdout.write(f"{VARIATION_USAGE}\n")
+            return 0
+        case _:
+            _ = stderr.write(f"{VARIATION_USAGE}\n")
+            return 2
 
 
 def dispatch(arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
+        case ["vary", *args]:
+            return variation(args)
         case ["relock", *args]:
             return relock.run(args, environment=environ)
         case ["record-case", *args]:
