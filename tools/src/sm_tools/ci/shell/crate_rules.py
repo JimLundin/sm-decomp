@@ -16,24 +16,18 @@ from sm_tools.shell.decoding import decoded, toml_bytes
 from sm_tools.shell.sources import rust_sources
 
 
-class InventoryError(ValueError):
-    pass
-
-
 def dependencies(data: bytes) -> FrozenOrderedDict[str, FrozenOrderedSet[str]]:
     rows = decoded(
         toml_bytes(data, schema=dict[str, list[str]]),
         LEDGER,
-        refusal=InventoryError,
-    )
-    table = FrozenOrderedDict(
-        (name, FrozenOrderedSet(deps)) for name, deps in rows.items()
     )
     for name, deps in rows.items():
-        if len(deps) != len(table[name]):
+        if len(deps) != len(FrozenOrderedSet(deps)):
             message = f"{LEDGER}: {name} lists a dependency twice"
-            raise InventoryError(message)
-    return table
+            raise ValueError(message)
+    return FrozenOrderedDict(
+        (name, FrozenOrderedSet(deps)) for name, deps in rows.items()
+    )
 
 
 @catching(OSError, ValueError)
