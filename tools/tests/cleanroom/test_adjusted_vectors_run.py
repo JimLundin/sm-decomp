@@ -1071,12 +1071,20 @@ def test_missing_names_each_parameter_entry_no_vector_adjusts_and_fails(
     _ = demo(tmp_path, vectors, None)
     spec = tmp_path / "docs/behaviours/demo.md"
     _ = spec.write_text(
-        "### Fixed\n- switch: none.\n"
-        "### Inline\n- switch: parameter (the step).\n"
-        "### Table\n- switch: **Parameter**, the margin (params).\n"
-        "### Missing\n- switch: Parameter.\n"
-        "### EmptyInline\n- switch: Parameter.\n"
-        "### EmptyTable\n- switch: Parameter.\n",
+        """\
+### Fixed
+- switch: none.
+### Inline
+- switch: parameter (the step).
+### Table
+- switch: **Parameter**, the margin (params).
+### Missing
+- switch: Parameter.
+### EmptyInline
+- switch: Parameter.
+### EmptyTable
+- switch: Parameter.
+""",
         encoding="utf-8",
     )
     status = adjusted_vectors_run.run(("--missing", "demo"), root=tmp_path)
