@@ -206,6 +206,11 @@ def prepare_control(
     return Control(source, folder, stock, edited, row, recipe)
 
 
+def validate_window(duration: int, start: int, end: int) -> None:
+    require(start == FIRST_CUT <= end <= LAST_CUT, "stairs window outside pinned cuts")
+    require(0 <= duration <= MAX_HOLD, "stairs duration outside pinned edit")
+
+
 def check(
     control: Control,
     output: Path,
@@ -215,8 +220,7 @@ def check(
     start: int,
     end: int,
 ) -> CaseResult:
-    require(start == FIRST_CUT <= end <= LAST_CUT, "stairs window outside pinned cuts")
-    require(0 <= duration <= MAX_HOLD, "stairs duration outside pinned edit")
+    validate_window(duration, start, end)
     pads = effective_pads(control.stock, control.edited, start=0, duration=duration)
     input_hash = sha256(pads).hexdigest()
     frames = end - start + 1

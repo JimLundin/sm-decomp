@@ -4,6 +4,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from tempfile import mkdtemp
 
@@ -35,7 +36,12 @@ def case_for(identity):
     camera = camera_case.recipe()
     if camera["case"] == identity:
         edit = camera_case.edit_for(camera)
-        return camera_case, 0, edit["edit_samples"], edit["operation"]
+        validate_window = partial(
+            camera_case.validate_window,
+            edit=edit["edit_samples"],
+            frames=camera_case.source_row(camera)["frames"],
+        )
+        return camera_case, 0, edit["edit_samples"], edit["operation"], validate_window
 
     path = Path(__file__).resolve().parents[1] / "magnet-stairs.toml"
     stairs = msgspec.toml.decode(path.read_bytes(), type=Recipe)
@@ -47,6 +53,7 @@ def case_for(identity):
             stairs.edit.edit_samples[0],
             stairs.edit.edit_samples,
             stairs.edit.operation,
+            stair_case.validate_window,
         )
     raise ValueError(f"No variation adapter for case {identity}")
 
@@ -87,7 +94,7 @@ def checked_row(check, root, variant):
 
 def execute(args):
     plan = read_plan(args.plan)
-    adapter, origin, editable, operation = case_for(plan.case)
+    adapter, origin, editable, operation, validate_window = case_for(plan.case)
     source = args.source.resolve()
     stock, edited = adapter.inputs(source)
     rows = list(
@@ -100,6 +107,8 @@ def execute(args):
             operation=operation,
         )
     )
+    for duration in plan.durations:
+        validate_window(duration, plan.first_cut, plan.last_cut)
     if args.variant:
         rows = [row for row in rows if row.id == args.variant]
         if not rows:

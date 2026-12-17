@@ -363,6 +363,16 @@ def replay_case(folder: Path, data: Path, replay: Path) -> CameraResult:
     )
 
 
+def validate_window(
+    duration: int, start: int, end: int, *, edit: tuple[int, int], frames: int
+) -> None:
+    first, stop = edit
+    if not 0 <= duration <= stop - first:
+        raise ValueError("camera edit duration outside recipe")
+    if not first + duration < start <= end < frames:
+        raise ValueError("camera window outside recipe")
+
+
 def check(
     source: Path,
     output: Path,
@@ -375,11 +385,9 @@ def check(
 ) -> CameraResult:
     value = recipe()
     row = source_row(value)
-    first, stop = edit_for(value)["edit_samples"]
-    if not 0 <= duration <= stop - first:
-        raise ValueError("camera edit duration outside recipe")
-    if not first + duration < start <= end < row["frames"]:
-        raise ValueError("camera window outside recipe")
+    edit = edit_for(value)["edit_samples"]
+    validate_window(duration, start, end, edit=edit, frames=row["frames"])
+    first, _ = edit
     stock, edited = read_inputs(source, value, row)
     effective = effective_pads(stock, edited, first, duration)
     folder = output.resolve()
