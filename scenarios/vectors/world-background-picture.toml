@@ -2,8 +2,10 @@
 #
 # Position pairs are whole pixels. Signed inputs denote wraps.
 # old_front is the passage offer to keep the old tiled front. It defaults to false.
-# service_view belongs to the front lines, and back_view and back_shake admit a separate
-# back preparation. aligned_start and prior_front_scroll supply horizontal realignment.
+# service_view belongs to the front lines. back_slide_view is a qualifying passage movement.
+# An ordinary turn supplies ordinary_view and quake_back when its quake output is present.
+# An ordinary view alone carries no preparation offer. aligned_start and prior_front_scroll
+# supply horizontal realignment.
 # Input lines contain an axis and edge distance. Placed lines contain the axis and first
 # picture-space block coordinates. Alignment, anchor and prepared back scroll default to
 # zero, absent, and zero. back denotes a new preparation and publishable is the scroll
@@ -30,8 +32,7 @@ old_front = true
 service_view = [252, 512]
 aligned_start = [256, 512]
 prior_front_scroll = [256, 512]
-back_view = [252, 512]
-back_shake = [0, 0]
+back_slide_view = [252, 512]
 publishable = [65532, 0]
 
 [[vector]]
@@ -61,8 +62,7 @@ after_alignment = [0, 0]
 after_anchor = [256, 512]
 back = [65516, 0]
 destination_form = "Turning"
-back_view = [236, 512]
-back_shake = [0, 0]
+back_slide_view = [236, 512]
 publishable = [65516, 0]
 old_front = true
 service_view = [236, 512]
@@ -143,11 +143,11 @@ entries = ["ShaftBackgroundTravels"]
 anchor = [16, 32]
 after_alignment = [0, 0]
 after_anchor = [16, 32]
-back = [65521, 1]
+back = [65521, 65530]
 destination_form = "Turning"
-back_view = [4, 29]
-back_shake = [-3, 4]
-publishable = [65521, 1]
+ordinary_view = [4, 29]
+quake_back = [-3, -3]
+publishable = [65521, 65530]
 
 [[vector]]
 id = "P-shaft-unset"
@@ -156,8 +156,8 @@ entries = ["ShaftBackgroundTravels"]
 after_alignment = [0, 0]
 back = []
 destination_form = "Turning"
-back_view = [4, 29]
-back_shake = [0, 0]
+ordinary_view = [4, 29]
+quake_back = [0, 0]
 
 [[vector]]
 id = "P-shaft-no-pass"
@@ -169,6 +169,7 @@ after_anchor = [16, 32]
 back = []
 destination_form = "Turning"
 publishable = [0, 0]
+ordinary_view = [4, 29]
 
 [[vector]]
 id = "P-other-left"
@@ -180,8 +181,8 @@ destination_form = "Turning"
 old_front = true
 aligned_start = [16, 32]
 prior_front_scroll = [16, 32]
-back_view = [12, 32]
-back_shake = [0, 0]
+ordinary_view = [12, 32]
+quake_back = [0, 0]
 
 [[vector]]
 id = "P-shaft-old-front"
@@ -197,8 +198,7 @@ old_front = true
 service_view = [60, 512]
 anchor = [256, 512]
 after_anchor = [256, 512]
-back_view = [60, 512]
-back_shake = [0, 0]
+back_slide_view = [60, 512]
 back = [65340, 0]
 publishable = [65340, 0]
 
@@ -249,26 +249,33 @@ destination_form = "Turning"
 old_front = true
 service_view = [240, 527]
 lines = [["Column", 0]]
-back_view = [244, 516]
-back_shake = [2, -1]
+back_slide_view = [240, 527]
 after_alignment = [19, 65520]
 after_anchor = [256, 512]
 placed = [["Column", 16, 31]]
-back = [65526, 3]
-publishable = [65526, 3]
+back = [65520, 15]
+publishable = [65520, 15]
 
 [[vector.cut]]
 restore = true
 destination_form = "Turning"
-old_front = true
-service_view = [244, 528]
-lines = [["Row", 15]]
 after_alignment = [19, 65520]
 after_anchor = [256, 512]
-placed = [["Row", 16, 47]]
-publishable = [65526, 3]
+publishable = [65520, 15]
 publish = true
-published = [65526, 3]
+published = [65520, 15]
+
+[[vector.cut]]
+destination_form = "Turning"
+old_front = true
+service_view = [236, 528]
+lines = [["Row", 15]]
+back_slide_view = [236, 528]
+after_alignment = [19, 65520]
+after_anchor = [256, 512]
+placed = [["Row", 15, 47]]
+back = [65516, 16]
+publishable = [65516, 16]
 
 [[vector]]
 id = "P-picture-limit"
@@ -287,8 +294,36 @@ entries = ["ShaftBackgroundTravels"]
 destination_form = "Tiled"
 anchor = [256, 512]
 after_anchor = [256, 512]
-back_view = [240, 512]
-back_shake = [0, 0]
+ordinary_view = [240, 512]
+quake_back = [0, 0]
 prepared = [65000, 12]
 publishable = [65000, 12]
+after_alignment = [0, 0]
+
+[[vector]]
+id = "P-shaft-passage-hold"
+source = "recorded"
+entries = ["ShaftBackgroundTravels"]
+row = "chain-any-0010-DF8D"
+frame = 171
+destination_form = "Turning"
+old_front = true
+anchor = [256, 512]
+after_anchor = [256, 512]
+prepared = [65532, 0]
+publishable = [65532, 0]
+after_alignment = [0, 0]
+
+[[vector]]
+id = "P-ordinary-quiet"
+source = "constructed"
+entries = ["ShaftBackgroundTravels"]
+destination_form = "Turning"
+anchor = [16, 32]
+after_anchor = [16, 32]
+ordinary_view = [4, 29]
+quake_back = [0, 0]
+prepared = [0, 0]
+back = [65524, 65533]
+publishable = [65524, 65533]
 after_alignment = [0, 0]
