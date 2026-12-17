@@ -409,11 +409,6 @@ impl State {
         self.finish_room_actors(&mut enemies, *timing);
         self.quake = quake;
         self.finish_room_frame(report.finishing, *timing, random);
-        self.play_time = session::play_time::after_work(
-            self.play_time,
-            health.state.energy.whole,
-            timing.work_begun,
-        );
         let next_mode = self
             .after_play(content, rules)?
             .or_else(|| super::scene_mode::rooms_mode(elevator_reach));
@@ -488,6 +483,11 @@ impl State {
             finishing
         };
         self.frame = self.frame.after(finishing, random);
+        self.play_time = session::play_time::after_work(
+            self.play_time,
+            self.health.energy.whole,
+            timing.work_begun,
+        );
     }
 
     const fn elevator_lock(&self) -> actors::ceres::picture::ElevatorAtStart {
