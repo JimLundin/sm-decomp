@@ -364,6 +364,15 @@ def skipped(node: Node) -> bool:
     )
 
 
+def literal_vram_base(node: Node | None) -> bool:
+    node = unwrapped(node)
+    if node is None:
+        return False
+    if node.type == "binary_expression":
+        return literal_vram_base(node.child_by_field_name("left"))
+    return node.type == "integer_literal"
+
+
 def raw_vram_place(node: Node) -> bool:
     if node.type == "range_expression":
         # Four-digit hexadecimal bounds in game are reserved for VRAM ranges.
@@ -375,8 +384,7 @@ def raw_vram_place(node: Node) -> bool:
         return False
     args = node.child_by_field_name("arguments")
     return args is not None and any(
-        getattr(unwrapped(arg), "type", "") == "integer_literal"
-        for arg in args.named_children
+        literal_vram_base(arg) for arg in args.named_children
     )
 
 

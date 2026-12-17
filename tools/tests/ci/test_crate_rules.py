@@ -254,12 +254,13 @@ fn install() {
     let span = 0x5_880..0x6000;
     let end = ..0x7200;
     let offset = VramWord(word & 0x7fff);
+    let calculated = VramWord((0x6000 + word) & 0x7fff);
 }
 #[cfg(test)]
 mod tests {
     const EXPECTED: VramWord = VramWord(0x7220);
 }
 """
-    assert FrozenList(lines(text, GAME)) == (3, 4, 5, 6)
+    assert FrozenList(lines(text, GAME)) == (3, 4, 5, 6, 8)
     assert FrozenList(lines(text, "crates/game/src/exact/vram_map.rs")) == FrozenList()
     assert FrozenList(lines(text, "crates/game/src/exact/tests.rs")) == FrozenList()
