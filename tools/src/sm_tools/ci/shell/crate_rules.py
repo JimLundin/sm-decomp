@@ -3,6 +3,7 @@ from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, catching
+lazy from std.collections import OrderedMapping
 
 from sm_tools.ci.core.crate_rules import (
     LEDGER,
@@ -16,7 +17,7 @@ from sm_tools.shell.decoding import decoded, toml_bytes
 from sm_tools.shell.sources import rust_sources
 
 
-def dependencies(data: bytes) -> FrozenOrderedDict[str, FrozenOrderedSet[str]]:
+def dependencies(data: bytes) -> OrderedMapping[str, FrozenOrderedSet[str]]:
     rows = decoded(
         toml_bytes(data, schema=dict[str, list[str]]),
         LEDGER,
