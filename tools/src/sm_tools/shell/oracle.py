@@ -23,9 +23,13 @@ VARIATION: Final = "prototype/trick-recording/variation"
 def variation(arguments: ReadableSequence[str]) -> int:
     match FrozenList(arguments):
         case ["reduce", *args]:
-            return streamed(executable, str(ROOT / VARIATION / "reduce_case.py"), *args)
+            return streamed(
+                executable, str(ROOT / VARIATION / "reduce_case.py"), *args
+            )
         case ["list" | "run", *_]:
-            return streamed(executable, str(ROOT / VARIATION / "sweep.py"), *arguments)
+            return streamed(
+                executable, str(ROOT / VARIATION / "sweep.py"), *arguments
+            )
         case ["--help"] | ["-h"]:
             _ = stdout.write(f"{VARIATION_USAGE}\n")
             return 0
