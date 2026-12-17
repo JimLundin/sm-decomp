@@ -1088,13 +1088,14 @@ name = "playback-repress-during-hold-lost"
 rule = "screens-playback/DemoPlaysPad"
 responsibility = "playback"
 file = "crates/game/src/production/playback.rs"
-before = "pad: report.pad,"
-after = '''pad: report.pad.map(|mut pad| {
+before = "scenes::playback::play_actor_turn(phase, &content.0, &Readings(x, fade))"
+after = '''let mut report = scenes::playback::play_actor_turn(phase, &content.0, &Readings(x, fade));
+if let Some(pad) = &mut report.pad {
     for (action, fresh) in &mut pad.current.pressed {
         *fresh &= !pad.previous.held[action];
     }
-    pad
-}),'''
+}
+report'''
 case = "screens-playback/intro-demos"
 
 [[fault]]
