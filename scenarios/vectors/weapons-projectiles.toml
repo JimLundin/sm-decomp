@@ -945,6 +945,16 @@ operation = "cinematic_missile_draw"
 before = { visits = 0, shots = [{ slot = 0 }], puffs = [{ slot = 17, x = 18, y = 28, age = 0 }] }
 after = { pictures = [], puffs = [{ slot = 17, x = 18, y = 28, age = 0 }] }
 
+# A visible presentation returns both batches separately in display order. Each batch
+# contains ordered [picture, x, y] triples in screen pixels, missiles before exhaust.
+[[vector]]
+id = "W-missile-presentation-clip-change"
+source = "constructed"
+entries = ["CinematicMissilePictures"]
+operation = "cinematic_missile_presentation"
+before = { shots = [{ slot = 0 }, { slot = 2, x = 1441792 }], puffs = [{ slot = 17, x = 18, y = 28, age = 1 }], view = [2, 3] }
+after = { batches = [[["Dart", 20, 24], ["Dart", 18, 24], ["Air1", 16, 25]], [["Dart", 20, 24], ["Dart", 18, 24], ["Air2", 16, 25]]], puffs = [{ slot = 17, x = 18, y = 28, age = 3 }] }
+
 # created: a newly created Samus (spec NewlyCreated), a creation rather than a frame. before
 # holds the State the creation replaces, in the update operations' state form, with puffs
 # listing occupied exhaust positions as in the cinematic cases; after holds her whole State as
