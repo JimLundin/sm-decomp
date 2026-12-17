@@ -326,9 +326,9 @@ impl State {
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
         let inputs = turn.inputs;
-        let passing = turn.passing;
+        let Passing { timing, admitted } = turn.passing;
         let room = self.ordinary_room(inputs)?;
-        let mut random = self.frame.drawn(&passing.timing, passing.admitted.random);
+        let mut random = self.frame.drawn(*timing, admitted.random);
         let mut palette = self.palette.clone();
         let (mut her, (mut enemies, health)) =
             self.play_actors_and_samus(turn, (content, rules), (&mut random, &mut palette))?;
@@ -343,7 +343,7 @@ impl State {
             (&her, health, camera.position()),
             (
                 &enemies,
-                actors::ceres::picture::ShaftRoute::Play(passing.timing.work_begun.began().into()),
+                actors::ceres::picture::ShaftRoute::Play(timing.work_begun.began().into()),
             ),
             (inputs, content),
         )?;
@@ -357,8 +357,7 @@ impl State {
             },
             (content, rules),
         )?;
-        let clock_picture =
-            self.draw_clock(content, hud_outputs.countdown.picture, &passing.timing)?;
+        let clock_picture = self.draw_clock(content, hud_outputs.countdown.picture, *timing)?;
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
         let elevator_reach =
             self.late_shaft_turn(&mut enemies, (&mut her, &mut samus), (inputs, content))?;
@@ -368,7 +367,7 @@ impl State {
             &her,
             passage::scene(&samus, &camera, &palette),
             &Work {
-                passing,
+                passing: turn.passing,
                 timer: hud::countdown_begun(&hud_state),
                 content,
                 rules,
@@ -391,9 +390,8 @@ impl State {
             content,
         )?;
         enemies.shake_ridley(shaken.actor_shake);
-        let shaft_sound_offer =
-            self.shaft_outputs(enemies.shaft_actors, &doors.report, &passing.admitted)?;
         let (doors, room, report) = doors.into_parts();
+        let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
 
         self.prepare_play_tiles(uploads, content, camera.position());
 
@@ -403,18 +401,18 @@ impl State {
         self.camera = camera;
         self.passage.doors = doors;
         self.palette = room.palettes;
-        self.prepare_room_palette(&passing.timing);
+        self.prepare_room_palette(*timing);
         self.health = health.state;
         self.record_warning_progress(enemies.warning.as_ref());
         self.hud = hud_state;
         self.clock_picture = clock_picture;
-        self.finish_room_actors(&mut enemies, &passing.timing);
+        self.finish_room_actors(&mut enemies, *timing);
         self.quake = quake;
-        self.finish_room_frame(report.finishing, &passing.timing, random);
+        self.finish_room_frame(report.finishing, *timing, random);
         self.play_time = session::play_time::after_work(
             self.play_time,
             health.state.energy.whole,
-            passing.timing.work_begun,
+            timing.work_begun,
         );
         let next_mode = self
             .after_play(content, rules)?
@@ -440,7 +438,7 @@ impl State {
         &self,
         content: &Content,
         countdown: ::hud::CountdownPicture,
-        timing: &Timing,
+        timing: Timing,
     ) -> Result<clock_picture::ClockPicture, Fault> {
         self.clock_picture
             .play(&content.clock_figures, countdown, timing)
@@ -471,7 +469,7 @@ impl State {
         self.prepare_bg1(content, view);
     }
 
-    fn finish_room_actors(&mut self, enemies: &mut station::Enemies, timing: &Timing) {
+    fn finish_room_actors(&mut self, enemies: &mut station::Enemies, timing: Timing) {
         if let Some(shaft) = &enemies.shaft {
             shaft.update_entry(&mut self.passage.room.entry, timing);
         }
@@ -481,7 +479,7 @@ impl State {
     const fn finish_room_frame(
         &mut self,
         finishing: rooms::doors::Finishing,
-        timing: &Timing,
+        timing: Timing,
         random: shared_random::RandomSequence,
     ) {
         let finishing = if self.station.escape_shaft.is_some() && !timing.publishes() {
@@ -518,7 +516,7 @@ impl State {
             self.enemy_contact(content)?
         };
         let enemies = self.enemies(
-            (station::Running::Play(at_start.as_ref()), &passing.timing),
+            (station::Running::Play(at_start.as_ref()), passing.timing),
             (content, rules),
             (random, palette),
         )?;
@@ -590,13 +588,10 @@ impl State {
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
-        let mut random = self.frame.drawn(&passing.timing, passing.admitted.random);
+        let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
         let mut before = self.palette.clone();
-        let early = self.brightening_actors(
-            &passing.timing,
-            (content, rules),
-            (&mut random, &mut before),
-        )?;
+        let early =
+            self.brightening_actors(passing.timing, (content, rules), (&mut random, &mut before))?;
         let mut exports = self.passage_export(&before, passing, (content, rules))?;
         let Scene {
             her,
@@ -608,7 +603,7 @@ impl State {
             Some(enemies) => enemies,
             None if !self.shaft_brightening() && exports.report.runs[Activity::Enemies] => self
                 .enemies(
-                    (station::Running::Passage, &passing.timing),
+                    (station::Running::Passage, passing.timing),
                     (content, rules),
                     (&mut random, &mut palette),
                 )?,
@@ -616,14 +611,14 @@ impl State {
         };
         let mut drawn = self.samus.clone();
         drawn.movement.position = her;
-        if passage::draws_jump(&self.passage.doors, &passing.timing, &exports.report) {
+        if passage::draws_jump(&self.passage.doors, passing.timing, &exports.report) {
             drawn.passage_draw(player::movement::JumpButton::of(inputs.held));
         }
         let mut moved = drawn.movement;
         let pad_and_cover = self.passage_pad(&mut moved, &exports.report, rules);
         let out_of_play = hud::out_of_play(&exports.report);
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
-        let clock_picture = self.draw_clock(content, countdown, &passing.timing)?;
+        let clock_picture = self.draw_clock(content, countdown, passing.timing)?;
         self.prepare_passage_shaft_picture(&mut enemies, (view, moved, inputs), content)?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, &passing.admitted)?;
@@ -657,7 +652,7 @@ impl State {
                 inputs.camera_frame.lead_set,
             ));
         self.palette = palette;
-        self.prepare_room_palette(&passing.timing);
+        self.prepare_room_palette(passing.timing);
         self.frame = self.frame.after(report.finishing, random);
         self.clock_picture = clock_picture;
         self.hud.out_of_play(&out_of_play);
@@ -728,7 +723,7 @@ impl State {
 
     fn brightening_actors(
         &self,
-        timing: &Timing,
+        timing: Timing,
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<Option<station::Enemies>, Fault> {

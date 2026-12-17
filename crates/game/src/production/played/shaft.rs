@@ -1,3 +1,4 @@
+use super::passage::Timing;
 use rooms::doors::PassagePublication;
 pub(super) mod actor_picture;
 pub mod vent;
@@ -147,7 +148,7 @@ impl EscapeShaft {
     pub(super) fn update_entry(
         &self,
         entry: &mut crate::production::shaft_entry::State,
-        timing: &super::passage::Timing,
+        timing: Timing,
     ) {
         entry.view.room.transform.matrix = self.rotation.view.matrix;
         entry.view.rotation.sample = i16::try_from(self.rotation.next)
