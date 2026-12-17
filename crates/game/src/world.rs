@@ -6,4 +6,5 @@ pub struct State {
     pub appearance: Option<player::appearance::AppearanceState>,
     pub camera: Option<camera::Camera>,
     pub progress: Option<session::progress::Progress>,
+    pub audio: Option<Box<sound::State>>,
 }

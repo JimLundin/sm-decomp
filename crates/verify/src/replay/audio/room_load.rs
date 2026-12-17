@@ -2,7 +2,7 @@ use super::{AudioPacket, InputTape, aliases_match, encode};
 use crate::lock::{Lock, RowId, Sha256};
 use crate::replay::{Outcome, Sources, data_failure, read_lock};
 use data::assets::audio::CueAliases;
-use game::production::{OwnedState, ProductionContent, audio};
+use game::production::audio;
 use serde::Deserialize;
 use sound::{ReleaseHistory, Request, SenderProgress, SenderState, SoundGroup, State};
 
@@ -63,7 +63,7 @@ pub(crate) fn admit(
     declaration: &AudioPacket,
     tape: &InputTape,
     tape_hash: &str,
-) -> Result<(OwnedState, ProductionContent, CueAliases), Outcome> {
+) -> Result<(State, audio::Content, CueAliases), Outcome> {
     let image = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "opening Ceres ROM"))?;
     let rom = import::rom::Rom::new(image)
         .map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
@@ -113,9 +113,5 @@ pub(crate) fn admit(
     let aliases = bank.aliases.clone();
     let content = audio::Content::resident(bank)
         .map_err(|_| data_failure(None, "resident audio bank admission"))?;
-    Ok((
-        OwnedState::Audio(Box::new(state)),
-        ProductionContent::Audio(Box::new(content)),
-        aliases,
-    ))
+    Ok((state, content, aliases))
 }

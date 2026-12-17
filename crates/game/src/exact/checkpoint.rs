@@ -9,7 +9,6 @@ pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
         OwnedState::IntroRooms(state) => (canonical::to_bytes(state), None),
         OwnedState::Flashback(state) => (canonical::to_bytes(state), None),
         OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
-        OwnedState::Audio(state) => (canonical::to_bytes(state), None),
         OwnedState::MovementTouchdown(state) => (canonical::to_bytes(state), None),
         OwnedState::WeaponsContact(state) => (canonical::to_bytes(state), None),
         OwnedState::IntroMissiles(state) => (canonical::to_bytes(state), None),
@@ -69,7 +68,6 @@ pub fn restore_seed(
         }
         ProductionContent::Zebes(_) => OwnedState::Escape(Box::new(Escape::Zebes(decode(state)?))),
         ProductionContent::MovementTouchdown(..) => OwnedState::MovementTouchdown(decode(state)?),
-        ProductionContent::Audio(_) => OwnedState::Audio(decode(state)?),
         ProductionContent::WeaponsContact(_) => OwnedState::WeaponsContact(decode(state)?),
         ProductionContent::Systems(_) => OwnedState::Systems {
             world: decode(state)?,

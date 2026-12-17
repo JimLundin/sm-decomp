@@ -42,7 +42,9 @@ use content::Context;
 pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRules};
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
-pub use systems::{Borrowed, Bus, Content, FrameInput, MovementFrame, Rules, Selection, System};
+pub use systems::{
+    AudioFrame, Borrowed, Bus, Content, FrameInput, MovementFrame, Rules, Selection, System,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -54,7 +56,6 @@ pub enum Scope {
     Flashback,
     Discovery,
     MovementTouchdown,
-    Audio,
     WeaponsContact,
     IntroMissiles,
     Systems,
@@ -72,10 +73,6 @@ pub enum AdvanceInput<'a> {
     LandingSite(landing_site::Work),
     Zebes(zebes::Cut),
     MovementTouchdown(movement_touchdown::Input<'a>),
-    Audio {
-        offers: &'a [sound::Offer],
-        cadence: sound::frame::FrameCadence,
-    },
     WeaponsContact {
         input: &'a projectiles::UpdateInput,
         world: &'a weapons::QuietBeamWorld,
@@ -102,7 +99,6 @@ pub enum ProductionOutputs {
     LandingSite,
     Zebes(Box<zebes::Output>),
     MovementTouchdown(Box<movement_touchdown::Outputs>),
-    Audio,
     WeaponsContact(weapons::WeaponsOutputs),
     WeaponsContactDrawing(Box<weapons::ShotDrawingOutputs>),
     Systems(Box<Bus>),
@@ -332,7 +328,6 @@ impl Production {
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
             OwnedState::MovementTouchdown(_) => Scope::MovementTouchdown,
-            OwnedState::Audio(_) => Scope::Audio,
             OwnedState::WeaponsContact(_) => Scope::WeaponsContact,
             OwnedState::IntroMissiles(_) => Scope::IntroMissiles,
             OwnedState::Systems { .. } => Scope::Systems,
@@ -431,7 +426,7 @@ impl Production {
     #[must_use]
     pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
-            OwnedState::Audio(state) => Some(state),
+            OwnedState::Systems { world, .. } => world.audio.as_deref(),
             OwnedState::MovementTouchdown(state) => Some(&state.audio),
             OwnedState::Intro(_)
             | OwnedState::IntroRooms(_)
@@ -441,8 +436,7 @@ impl Production {
             | OwnedState::Escape(_)
             | OwnedState::Blackout(_)
             | OwnedState::WeaponsContact(_)
-            | OwnedState::IntroMissiles(_)
-            | OwnedState::Systems { .. } => None,
+            | OwnedState::IntroMissiles(_) => None,
         }
     }
 

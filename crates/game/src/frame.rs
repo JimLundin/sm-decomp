@@ -14,6 +14,7 @@ pub enum System {
     Appearance,
     Camera,
     Progress,
+    Audio,
 }
 
 pub type Selection = EnumMap<System, bool>;
@@ -22,6 +23,7 @@ pub type Selection = EnumMap<System, bool>;
 pub struct Content {
     pub movement: Option<Box<super::MovementContent>>,
     pub appearance: Option<Box<AppearanceContent>>,
+    pub audio: Option<Box<super::audio::Content>>,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -49,12 +51,19 @@ pub struct Borrowed<'a> {
     pub appearance: Option<&'a player::appearance::AppearanceFrame>,
     pub camera: Option<&'a camera::Frame<'a>>,
     pub progress: Option<&'a [session::progress::Report]>,
+    pub audio: Option<AudioFrame<'a>>,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct MovementFrame<'a> {
     pub inputs: super::MovementInputs,
     pub world: &'a super::world::MovementWorld,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct AudioFrame<'a> {
+    pub offers: &'a [sound::Offer],
+    pub cadence: sound::frame::FrameCadence,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -67,6 +76,17 @@ impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
         Self::Systems(FrameInput {
             borrowed: Borrowed {
                 movement: Some(frame),
+                ..Borrowed::default()
+            },
+        })
+    }
+}
+
+impl<'a> From<AudioFrame<'a>> for super::AdvanceInput<'a> {
+    fn from(frame: AudioFrame<'a>) -> Self {
+        Self::Systems(FrameInput {
+            borrowed: Borrowed {
+                audio: Some(frame),
                 ..Borrowed::default()
             },
         })
@@ -96,6 +116,7 @@ const ROOM_ORDER: &[System] = &[
     System::Appearance,
     System::Camera,
     System::Progress,
+    System::Audio,
 ];
 
 pub(super) fn validate(
@@ -115,6 +136,7 @@ pub(super) fn validate(
             System::Appearance => (world.appearance.is_some(), content.appearance.is_some()),
             System::Camera => (world.camera.is_some(), true),
             System::Progress => (world.progress.is_some(), true),
+            System::Audio => (world.audio.is_some(), content.audio.is_some()),
         };
         if !has_state {
             return Err(AdmissionFault::MissingSystemState(system));
@@ -131,6 +153,12 @@ pub(super) fn validate(
         if movement.pose(samus.pose).is_none() {
             return Err(AdmissionFault::MissingPose(samus.pose));
         }
+    }
+    if let Some(content) = content.audio.as_deref()
+        && let Some(state) = world.audio.as_deref()
+        && selection[System::Audio]
+    {
+        super::audio::validate(state, content)?;
     }
     Ok(())
 }
@@ -152,6 +180,7 @@ pub(super) struct FrameWork<'a> {
         &'a mut session::progress::Progress,
         &'a session::progress::Rules,
     )>,
+    audio: Option<(&'a mut sound::State, &'a super::audio::Content)>,
 }
 
 impl<'a> FrameWork<'a> {
@@ -172,6 +201,7 @@ impl<'a> FrameWork<'a> {
                 .progress
                 .as_mut()
                 .map(|state| (state, &rules.progress)),
+            audio: world.audio.as_deref_mut().zip(content.audio.as_deref()),
         }
     }
 
@@ -238,6 +268,26 @@ impl<'a> FrameWork<'a> {
         .ok_or(ProductionFault::WrongScope)
     }
 
+    pub(super) fn audio(
+        state: &'a mut sound::State,
+        content: &'a super::audio::Content,
+        frame: AudioFrame<'_>,
+    ) -> Result<(), ProductionFault> {
+        let work = Self {
+            audio: Some((state, content)),
+            ..Self::default()
+        };
+        let borrowed = Borrowed {
+            audio: Some(frame),
+            ..Borrowed::default()
+        };
+        work.advance(
+            Selection::from_fn(|system| system == System::Audio),
+            borrowed,
+        )?;
+        Ok(())
+    }
+
     pub(super) fn advance(
         mut self,
         selection: Selection,
@@ -292,6 +342,11 @@ impl<'a> FrameWork<'a> {
             System::Progress => {
                 let (state, rules) = self.progress.take().ok_or(ProductionFault::WrongScope)?;
                 bus.progress = Some(state.apply(rules, borrowed.progress.ok_or(missing)?));
+            }
+            System::Audio => {
+                let (state, content) = self.audio.take().ok_or(ProductionFault::WrongScope)?;
+                let frame = borrowed.audio.ok_or(missing)?;
+                super::audio::play(state, content, frame.offers, frame.cadence);
             }
         }
         Ok(())

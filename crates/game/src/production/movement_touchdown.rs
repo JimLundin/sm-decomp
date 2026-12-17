@@ -86,7 +86,14 @@ pub(super) fn advance(
             ))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    super::audio::play(&mut state.audio, audio, &offers, input.audio);
+    super::systems::FrameWork::audio(
+        &mut state.audio,
+        audio,
+        super::AudioFrame {
+            offers: &offers,
+            cadence: input.audio,
+        },
+    )?;
     let mut publications: Vec<_> = offers
         .iter()
         .map(|offer| Publication::Contact {

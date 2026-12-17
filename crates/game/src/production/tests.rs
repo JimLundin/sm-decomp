@@ -220,10 +220,7 @@ fn wrong_scope_and_missing_input_leave_movement_and_checkpoint_unchanged() {
     let (mut production, _, _) = movement();
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(AdvanceInput::Audio {
-            offers: &[],
-            cadence: fixtures::silent_cadence(),
-        }),
+        production.advance(AdvanceInput::Missing(Scope::Playback)),
         Err(ProductionFault::WrongScope)
     );
     assert_eq!(
@@ -241,7 +238,9 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
     assert_eq!(
         Production::restore(
             &production.save().unwrap(),
-            ProductionContent::Audio(Box::new(fixtures::audio_content())),
+            ProductionContent::Systems(Box::new(fixtures::audio_system_content(
+                fixtures::audio_content(),
+            ))),
             rules.clone()
         ),
         Err(AdmissionFault::ContentChanged)
@@ -250,7 +249,7 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
         Production::restore(
             &production.save().unwrap(),
             content.clone(),
-            ProductionRules::Audio
+            ProductionRules::Playback
         ),
         Err(AdmissionFault::RulesChanged)
     );

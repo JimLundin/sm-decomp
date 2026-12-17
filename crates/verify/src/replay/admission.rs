@@ -4,7 +4,7 @@ use super::result::Outcome;
 use super::{Sources, audio, data_failure, movement};
 use game::production::{
     AdmissionFault, Content, MovementContent, OwnedState, Production, ProductionContent,
-    ProductionRules, Selection, System,
+    ProductionRules, Selection, System, audio::Content as AudioContent,
 };
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
@@ -113,9 +113,8 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
             audio::ProviderFault::Missing => data_failure(None, "native fixture file"),
         })?;
     let (seed, content, aliases) = audio::room_load::admit(sources, packet, &input_tape, sha256)?;
-    let rules = ProductionRules::Audio;
-    let production = Production::admit(seed, content, rules)
-        .map_err(|_| data_failure(None, "production audio admission"))?;
+    let production =
+        admit_audio(seed, content).map_err(|_| data_failure(None, "production audio admission"))?;
     let schedule = input_tape.frames.iter().map(|(cut, _)| *cut).collect();
     Ok(AdmittedCase {
         production,
@@ -124,6 +123,24 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
         inputs: InputReader::Audio(Box::new(input_tape)),
         expected: ExpectedReader::Audio(Box::new(expected_tape)),
     })
+}
+
+pub(crate) fn admit_audio(
+    state: sound::State,
+    audio: AudioContent,
+) -> Result<Production, AdmissionFault> {
+    Production::admit_world(
+        game::State {
+            audio: Some(Box::new(state)),
+            ..game::State::default()
+        },
+        Selection::from_fn(|system| system == System::Audio),
+        Content {
+            audio: Some(Box::new(audio)),
+            ..Content::default()
+        },
+        game::production::Rules::default(),
+    )
 }
 
 pub(crate) fn admit_movement(

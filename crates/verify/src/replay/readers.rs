@@ -298,9 +298,11 @@ impl ActualReader {
                 *retained = Some(outputs);
                 Ok(fields)
             }
-            (Self::SenderOffer(group), InputReader::SenderOffer(_), ProductionOutputs::Audio) => {
-                super::sender_offer::actual(production, *group)
-            }
+            (
+                Self::SenderOffer(group),
+                InputReader::SenderOffer(_),
+                ProductionOutputs::Systems(_),
+            ) => super::sender_offer::actual(production, *group),
             (
                 Self::NativeSearch(retained),
                 InputReader::NativeSearch(_),
@@ -316,7 +318,7 @@ impl ActualReader {
             (Self::Recorded(actual), InputReader::Recorded(_), outputs) => {
                 actual.accept(production, &outputs, cut)
             }
-            (Self::Audio(aliases), InputReader::Audio(_), ProductionOutputs::Audio) => {
+            (Self::Audio(aliases), InputReader::Audio(_), ProductionOutputs::Systems(_)) => {
                 audio::actual(production, aliases)
             }
             (Self::Movement, InputReader::Movement { .. }, ProductionOutputs::Systems(outputs)) => {

@@ -2,10 +2,7 @@ use std::collections::VecDeque;
 use std::num::NonZeroU8;
 use std::path::Path;
 
-use game::production::{
-    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
-    audio,
-};
+use game::production::{AudioFrame, Production, ProductionOutputs, audio};
 use serde::{Deserialize, Serialize};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
 use sound::{
@@ -566,14 +563,9 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             return Err(data_failure(Some(cut), "sender offer start contract"));
         }
     };
-    let content = ProductionContent::Audio(Box::new(audio::Content::silent()));
-    let rules = ProductionRules::Audio;
-    let production = Production::admit(
-        OwnedState::Audio(Box::new(silent_transport(group, seed))),
-        content,
-        rules,
-    )
-    .map_err(|_| data_failure(Some(cut), "sender offer production admission"))?;
+    let production =
+        super::admission::admit_audio(silent_transport(group, seed), audio::Content::silent())
+            .map_err(|_| data_failure(Some(cut), "sender offer production admission"))?;
     Ok(AdmittedCase {
         production,
         inputs: InputReader::SenderOffer(offers),
@@ -589,10 +581,13 @@ pub(crate) fn advance(
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
     production
-        .advance(AdvanceInput::Audio {
-            offers,
-            cadence: offers_only(),
-        })
+        .advance(
+            AudioFrame {
+                offers,
+                cadence: offers_only(),
+            }
+            .into(),
+        )
         .map_err(|fault| production_failure(cut, fault))
 }
 

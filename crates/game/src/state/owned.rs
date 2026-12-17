@@ -8,7 +8,6 @@ pub enum OwnedState {
     Flashback(Box<scenes::flashback::EncounterState>),
     Discovery(Box<scenes::discovery::state::DiscoveryState>),
     MovementTouchdown(Box<crate::production::movement_touchdown::State>),
-    Audio(Box<sound::State>),
     WeaponsContact(Box<projectiles::State>),
     IntroMissiles(Box<crate::production::intro_missile_scope::State>),
     Systems {
