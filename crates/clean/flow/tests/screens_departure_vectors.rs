@@ -522,6 +522,7 @@ fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
         SceneObservation::Station(StationObservation::HandOnPending(report.entry)),
     );
     assert_eq!(first.owner(), CutOwner::Flight);
+    assert_eq!(first.flight_entry(), Some(&pending));
     let first_display = first.station_display().expect("the flight's first display");
     assert_eq!(
         first_display.opening,
@@ -544,6 +545,7 @@ fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
     let continued = schedule_scene_cut::<Health, Origin>(&state, SceneObservation::Flight);
     assert_eq!(continued.owner(), CutOwner::Flight);
     assert_eq!(continued.station_display(), None);
+    assert_eq!(continued.flight_entry(), None);
 }
 
 #[test]
@@ -562,6 +564,7 @@ fn a_refused_hand_on_selects_nothing_and_changes_nothing() {
         }))),
     );
     assert_eq!(refused.owner(), CutOwner::Nobody);
+    assert_eq!(refused.flight_entry(), None);
     let display = refused.station_display().expect("the station's display");
     assert_eq!(display.opening, StationOpening::Keep);
     assert_eq!(

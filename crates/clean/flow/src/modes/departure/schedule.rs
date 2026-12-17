@@ -48,6 +48,14 @@ impl<Health, Sprites> ScheduledCut<Health, Sprites> {
             Taker::Flight(_) => None,
         }
     }
+
+    #[must_use]
+    pub const fn flight_entry(&self) -> Option<&HandOn<Health, Sprites>> {
+        match &self.taker {
+            Taker::FlightStarts(hands_on) => Some(hands_on),
+            Taker::Station { .. } | Taker::Flight(_) | Taker::Refused => None,
+        }
+    }
 }
 
 pub fn schedule_scene_cut<Health, Sprites>(
