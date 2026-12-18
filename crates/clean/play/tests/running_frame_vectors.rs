@@ -1,6 +1,5 @@
 #![cfg(test)]
 
-use core::cell::Cell as Counter;
 use core::num::Wrapping;
 use enum_map::EnumMap;
 use play::{EarlyMiniMap, Player, PlayerTurn, RunningFrame};
@@ -343,15 +342,14 @@ fn player<'a>(
 
 struct CountedPlayerTurn<'a, T> {
     turn: T,
-    player_turns: &'a Counter<u32>,
+    player_turns: &'a mut u32,
 }
 
 impl<T: PlayerTurn> PlayerTurn for CountedPlayerTurn<'_, T> {
     type Refusal = T::Refusal;
 
     fn turn(self, inputs: &PlayerFrame) -> Result<PlayerReport, Self::Refusal> {
-        self.player_turns
-            .set(self.player_turns.get().wrapping_add(1));
+        *self.player_turns = self.player_turns.wrapping_add(1);
         self.turn.turn(inputs)
     }
 }
@@ -392,17 +390,17 @@ fn admitted_frames_route_the_exact_early_and_completed_samples() {
         let early = at(row.early_position.unwrap(), EARLY_FRACTION);
         let completed = at(row.completed_position.unwrap(), COMPLETED_FRACTION);
         let report = reported(&running_from(row.previous_position), early, completed);
-        let player_turns = Counter::new(0);
+        let mut player_turns = 0;
         let frame = RunningFrame {
             player: CountedPlayerTurn {
                 turn: ReportedTurn(report.clone()),
-                player_turns: &player_turns,
+                player_turns: &mut player_turns,
             },
             map: row.map,
         };
         let running = frame.run(&running_right()).unwrap();
 
-        assert_eq!(player_turns.get(), 1, "{id}: one player turn");
+        assert_eq!(player_turns, 1, "{id}: one player turn");
         let map = row.map_position.map(|place| at(place, EARLY_FRACTION));
         assert_eq!(
             running.mini_map(),
@@ -433,11 +431,11 @@ fn a_refused_player_candidate_supplies_nothing() {
         let state = running_from(row.previous_position);
         let clips = Clips::missing();
         let rules = MovementRules::default();
-        let player_turns = Counter::new(0);
+        let mut player_turns = 0;
         let frame = RunningFrame {
             player: CountedPlayerTurn {
                 turn: player(&state, &clips, &rules),
-                player_turns: &player_turns,
+                player_turns: &mut player_turns,
             },
             map: row.map,
         };
@@ -446,7 +444,7 @@ fn a_refused_player_candidate_supplies_nothing() {
             panic!("{id}: expected the carried clip refusal");
         };
         assert_eq!(figure, RUNNING, "{id}: the carried figure");
-        assert_eq!(player_turns.get(), 1, "{id}: one refused player turn");
+        assert_eq!(player_turns, 1, "{id}: one refused player turn");
     }
 }
 
@@ -459,18 +457,21 @@ fn the_real_player_turn_gives_the_appearance_candidate() {
         let expected = player(&state, &clips, &rules)
             .turn(&running_right())
             .unwrap();
-        let player_turns = Counter::new(0);
+        let mut player_turns = 0;
         let frame = RunningFrame {
             player: CountedPlayerTurn {
                 turn: player(&state, &clips, &rules),
-                player_turns: &player_turns,
+                player_turns: &mut player_turns,
             },
             map,
         };
         let running = frame.run(&running_right()).unwrap();
 
-        assert_eq!(player_turns.get(), 1, "{map:?}: one player turn");
-        let early = (map == EarlyMiniMap::Present).then_some(expected.after_moves());
+        assert_eq!(player_turns, 1, "{map:?}: one player turn");
+        let early = match map {
+            EarlyMiniMap::Present => Some(expected.after_moves()),
+            EarlyMiniMap::Absent => None,
+        };
         assert_eq!(running.mini_map(), early, "{map:?}: map");
         assert_ne!(
             expected.appearance, state.appearance,
