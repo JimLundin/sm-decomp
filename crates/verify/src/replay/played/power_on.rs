@@ -883,7 +883,7 @@ impl Run {
 
     fn compare_weapons(
         &self,
-        IntroFrame { intro, counts }: IntroFrame<'_>,
+        IntroFrame { intro, .. }: IntroFrame<'_>,
         observed: ObservedCut<'_>,
         pairs: &mut screens::Pairs,
     ) -> Result<(), Outcome> {
