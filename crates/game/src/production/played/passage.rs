@@ -519,8 +519,11 @@ pub fn load(
             },
             |population| {
                 let placed = answer_population(population, &mut held, ceres_colours);
+                let Ok(supplementary) = actors::admit_supplementary(population) else {
+                    return actors::FamiliesAnswer::Unsupported;
+                };
                 let answer = placed.answer.clone();
-                placing = Some(placed);
+                placing = Some((placed, supplementary));
                 answer
             },
         )
@@ -553,8 +556,8 @@ pub fn load(
     if let Some(destination) = taken.version {
         set_up(room, destination)?;
     }
-    if let Some(placing) = placing {
-        taken.placing(placing, held, &room.entry.view)?;
+    if let Some((placing, supplementary)) = placing {
+        taken.placing(placing, (held, supplementary), &room.entry.view)?;
     }
     Ok(taken)
 }
@@ -581,6 +584,7 @@ pub(super) fn write_jump_history(
 
 pub(super) struct Placed {
     pub(super) actors: StationActors,
+    pub(super) supplementary: actors::SupplementaryActors,
     pub(super) station: actors::ceres::StationProgress,
     pub(super) vents: Vec<actors::ceres::Vent>,
     pub(super) ridley: Option<actors::ceres::RidleyPlacing>,
@@ -591,11 +595,12 @@ impl Taken {
     fn placing(
         &mut self,
         placing: CeresPlacing,
-        actors: StationActors,
+        (actors, supplementary): (StationActors, actors::SupplementaryActors),
         view: &shaft_entry::View,
     ) -> Result<(), Fault> {
         let mut placed = Placed {
             actors,
+            supplementary,
             station: placing.station,
             vents: Vec::new(),
             ridley: None,
