@@ -1,12 +1,16 @@
+from typing import Final
+
 import pytest
+from std.collections import FrozenList
+
 from sm_tools.ci.core.video_write import writes
 
-CALLER = "crates/game/src/production/example.rs"
+CALLER: Final = "crates/game/src/production/example.rs"
 
 
 @pytest.mark.parametrize(
     ("body", "kind", "field"),
-    [
+    (
         ("video.committed.mode7.centre = centre;", "assignment", "committed"),
         (
             "let alias = &mut video; alias.memory.vram[0] |= 1;",
@@ -45,15 +49,13 @@ CALLER = "crates/game/src/production/example.rs"
             "write access",
             "with_snapshot",
         ),
-    ],
+    ),
 )
-def test_video_write_rejects_raw_publication(
-    body: str, kind: str, field: str
-) -> None:
+def test_video_write_rejects_raw_publication(body: str, kind: str, field: str) -> None:
     result = writes(CALLER, f"fn caller() {{\n    {body}\n}}")
-    assert tuple((entry.line, entry.kind, entry.field) for entry in result) == (
-        (2, kind, field),
-    )
+    assert FrozenList(
+        (entry.line, entry.kind, entry.field) for entry in result
+    ) == FrozenList(((2, kind, field),))
 
 
 def test_video_write_allows_shadow_writes_readers_and_encoder_calls() -> None:
@@ -70,23 +72,21 @@ def test_video_write_allows_shadow_writes_readers_and_encoder_calls() -> None:
         }
     """,
     )
-    assert tuple(result) == ()
+    assert FrozenList(result) == FrozenList()
 
 
 @pytest.mark.parametrize(
-    "owner", ["exact/encode/dma.rs", "commit.rs", "production/tests.rs"]
+    "owner", ("exact/encode/dma.rs", "commit.rs", "production/tests.rs")
 )
 def test_video_write_allows_platform_owners_and_fixtures(owner: str) -> None:
     result = writes(
         f"crates/game/src/{owner}",
         "fn write() { video.dma_mut()[0].count = 0; }",
     )
-    assert tuple(result) == ()
+    assert FrozenList(result) == FrozenList()
 
 
-def test_video_storage_accessor_can_return_the_borrow_but_cannot_publish() -> (
-    None
-):
+def test_video_storage_accessor_can_return_the_borrow_but_cannot_publish() -> None:
     result = writes(
         "crates/game/src/state/video.rs",
         """
@@ -98,6 +98,6 @@ def test_video_storage_accessor_can_return_the_borrow_but_cannot_publish() -> (
         }
         """,
     )
-    assert tuple((entry.kind, entry.field) for entry in result) == (
-        ("assignment", "dma"),
+    assert FrozenList((entry.kind, entry.field) for entry in result) == FrozenList(
+        (("assignment", "dma"),)
     )
