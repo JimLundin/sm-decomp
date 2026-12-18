@@ -49,7 +49,7 @@ pub struct Rules {
     pub zebes: flight::Rules,
     pub played: Option<Arc<played::Rules>>,
     pub front_end: Option<front_end::Rules>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip)]
     pub ceres_flight: Option<flight_admission::Rules>,
 }
 
@@ -425,6 +425,38 @@ fn validate_scene(
     }
 }
 
+fn advance_opening(
+    state: Option<&mut ModeState>,
+    context: Option<(&SceneContent, &Rules)>,
+    input: SceneFrame<'_>,
+) -> Result<SceneOutputs, ProductionFault> {
+    match (state, context, input) {
+        (
+            Some(ModeState::FrontEnd(state)),
+            Some((SceneContent::FrontEnd(content), rules)),
+            SceneFrame::FrontEnd(cut),
+        ) => {
+            let rules = rules
+                .front_end
+                .as_ref()
+                .ok_or(ProductionFault::WrongScope)?;
+            state
+                .advance(content, rules, cut)
+                .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))
+        }
+        (
+            Some(ModeState::CeresFlight(state)),
+            Some((SceneContent::CeresFlight(content), rules)),
+            SceneFrame::CeresFlight(cut),
+        ) if rules.ceres_flight == Some(content.rules()) => content
+            .advance(state, cut)
+            .map(|report| SceneOutputs::CeresFlight(report.map(Box::new)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
+        _ => Err(ProductionFault::WrongScope),
+    }
+}
+
 fn validate_escape(state: &Escape, content: &SceneContent) -> Result<(), AdmissionFault> {
     match (state, content) {
         (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(content)) => {
@@ -772,35 +804,13 @@ impl<'a> FrameWork<'a> {
                     .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))
             }
             (
-                Some(ModeState::FrontEnd(state)),
-                Some((SceneContent::FrontEnd(content), rules)),
-                SceneFrame::FrontEnd(cut),
-            ) => {
-                let rules = rules
-                    .front_end
-                    .as_ref()
-                    .ok_or(ProductionFault::WrongScope)?;
-                state
-                    .advance(content, rules, cut)
-                    .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
-                    .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))
-            }
-            (
-                Some(ModeState::CeresFlight(state)),
-                Some((SceneContent::CeresFlight(content), rules)),
-                SceneFrame::CeresFlight(cut),
-            ) if rules.ceres_flight == Some(content.rules()) => content
-                .advance(state, cut)
-                .map(|report| SceneOutputs::CeresFlight(report.map(Box::new)))
-                .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
-            (
                 Some(ModeState::Blackout(state)),
                 Some((SceneContent::Blackout(content), _)),
                 SceneFrame::Blackout(cut),
             ) => state
                 .output(content, cut)
                 .map(|out| SceneOutputs::Blackout(Box::new(out))),
-            _ => Err(ProductionFault::WrongScope),
+            (state, content, input) => advance_opening(state, content, input),
         }
     }
 
