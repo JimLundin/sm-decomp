@@ -150,13 +150,17 @@ impl Drawing {
     fn draw_listed(&mut self, order: &SpriteFrameOrder, requests: &[SpriteDrawRequest<'_>]) {
         let listed = in_frame_order(order, requests, &mut self.frame.missing_layers);
         for (request, drawn) in listed {
-            if window_keeps(drawn) {
-                self.request(request, drawn);
-            } else {
-                self.frame.dropped.push(request);
-            }
+            self.draw_one(request, drawn);
         }
         self.frame.dropped.sort_unstable();
+    }
+
+    fn draw_one(&mut self, request: SpriteRequestIndex, drawn: &SpriteDrawRequest<'_>) {
+        if window_keeps(drawn) {
+            self.request(request, drawn);
+        } else {
+            self.frame.dropped.push(request);
+        }
     }
 
     const fn from_slots(rules: Rules, used: SlotsUsed) -> Self {
