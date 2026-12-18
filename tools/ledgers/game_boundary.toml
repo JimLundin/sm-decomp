@@ -158,7 +158,7 @@ decisions = 1
 decisions = 13
 
 ["crates/game/src/production/played/room_video.rs"]
-decisions = 33
+decisions = 22
 
 ["crates/game/src/production/played/samus.rs"]
 decisions = 5

@@ -1,4 +1,5 @@
 use super::*;
+use crate::exact::enemy_tiles::{ENEMY_SHEET_BYTES, ENEMY_UPLOAD_BYTES};
 use crate::state::video::Scroll;
 use data::assets::art::{TILE_SIDE, Tile};
 use data::assets::landing_site::Fills;
