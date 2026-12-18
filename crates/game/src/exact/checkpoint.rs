@@ -8,7 +8,6 @@ pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
     Some(match state {
         OwnedState::Escape(state) => (escape_bytes(state), None),
         OwnedState::Blackout(state) => (canonical::to_bytes(state), None),
-        OwnedState::Flashback(state) => (canonical::to_bytes(state), None),
         OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
         OwnedState::Systems { world, selection } => (canonical::to_bytes(world), Some(*selection)),
         OwnedState::Intro(_) => return None,
@@ -46,7 +45,6 @@ pub fn restore_seed(
     Ok(match content {
         ProductionContent::Escape(_) => OwnedState::Escape(Box::new(restore_live_escape(state)?)),
         ProductionContent::Blackout(_) => OwnedState::Blackout(decode(state)?),
-        ProductionContent::Flashback(_) => OwnedState::Flashback(decode(state)?),
         ProductionContent::Discovery(_) => OwnedState::Discovery(decode(state)?),
         ProductionContent::Departure(_) => {
             OwnedState::Escape(Box::new(Escape::Departure(decode(state)?)))

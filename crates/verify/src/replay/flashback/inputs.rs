@@ -2,7 +2,7 @@ use super::{data_failure, word};
 use crate::replay::{readers::CutTape, result::Outcome};
 use core::num::Wrapping;
 use game::production::{
-    AdvanceInput, Production, ProductionOutputs,
+    Production, ProductionOutputs, SceneFrame,
     played::flashback::{
         Cut, EncounterTurn, Phase, ReturnDissolve, RoomBackgroundY, RoomPlay, ShotCandidate,
         ShotId, ShotKind,
@@ -195,10 +195,13 @@ impl Inputs {
             }),
         };
         production
-            .advance(AdvanceInput::Flashback(Cut {
-                phase,
-                drawing: input.camera,
-            }))
+            .advance(
+                SceneFrame::Flashback(Cut {
+                    phase,
+                    drawing: input.camera,
+                })
+                .into(),
+            )
             .map_err(|fault| super::super::production_failure(cut, fault))
     }
 }

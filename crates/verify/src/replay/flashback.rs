@@ -4,9 +4,10 @@ mod inputs;
 use super::intro_sources::{self, Join};
 use super::{Sources, compare::Observation, data_failure, index::Case, readers, result::Outcome};
 use game::production::{
-    OwnedState, Production, ProductionContent, ProductionRules,
-    played::flashback::{EncounterState, Publication, RoomBackgroundY, Rules, publish_flash},
+    Production, Rules, SceneContent,
+    played::flashback::{EncounterState, Publication, RoomBackgroundY, publish_flash},
 };
+use game::{IntroState, ModeState};
 #[cfg(test)]
 use import::rom::Rom;
 use oracle_record::FrameRecord;
@@ -60,14 +61,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         },
     )?;
 
-    let content = ProductionContent::Flashback(Box::new(art));
-    let rules = ProductionRules::Flashback(Rules::REFERENCE);
-    let production = Production::admit(
-        OwnedState::Flashback(Box::new(EncounterState::before_encounter(RoomBackgroundY(
-            0,
-        )))),
-        content,
-        rules,
+    let production = Production::admit_scene(
+        ModeState::Intro(IntroState::Flashback(Box::new(
+            EncounterState::before_encounter(RoomBackgroundY(0)),
+        ))),
+        SceneContent::Flashback(Box::new(art)),
+        Rules::default(),
     )
     .map_err(|_| data_failure(None, "flashback production admission"))?;
 
@@ -88,7 +87,9 @@ pub(crate) fn actual(
     output: &Publication,
     cut: Option<u64>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::Flashback(state) = production.state() else {
+    let Some(ModeState::Intro(IntroState::Flashback(state))) =
+        production.world().and_then(|world| world.mode.as_ref())
+    else {
         return Err(data_failure(cut, "flashback owned scope"));
     };
     let mut observations = expected::state(state);

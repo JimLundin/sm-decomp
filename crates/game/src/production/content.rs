@@ -68,7 +68,6 @@ pub enum ProductionContent {
     Blackout(Box<super::blackout::Content>),
     #[serde(skip_serializing)]
     Intro(Box<scenes::intro::IntroContent>),
-    Flashback(Box<data::assets::flashback::Scene>),
     Discovery(Box<super::played::discovery::Discovery>),
     Departure(Box<super::played::departure::Content>),
     LandingSite(Box<data::assets::landing_site::Graphics>),
@@ -81,7 +80,6 @@ pub enum ProductionRules {
     Blackout,
     #[serde(skip_serializing)]
     Intro(scenes::intro::Rules),
-    Flashback(super::played::flashback::Rules),
     Discovery,
     Departure(super::played::departure::Rules),
     LandingSite,

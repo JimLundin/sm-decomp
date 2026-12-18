@@ -61,14 +61,14 @@ pub fn publish_flash(palette: &mut Palette, flash: FlashRow) {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum Phase<'a> {
     Start(RoomBackgroundY),
     Turn(EncounterTurn<'a>),
     Held,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Cut<'a> {
     pub phase: Phase<'a>,
     pub drawing: Option<Pair<Px>>,
