@@ -195,8 +195,8 @@ No selected-save route or timer-expiry admission is added. The outgoing
 projection that flow reads is specified below.
 
 Production proof. Retain the existing indexed observation digests and counts for
-`explosion/dark-light-and-draws` (763 cuts, 1,526 fields, 2,289 outputs and 763 restores)
-and `departure/dispatch-to-load` (1,882 cuts, 5,646 fields and 1,882 restores).
+the explosion/dark-light-and-draws case (763 cuts, 1,526 fields, 2,289 outputs and 763 restores)
+and the departure/dispatch-to-load case (1,882 cuts, 5,646 fields and 1,882 restores).
 Those cases seed the carried owners from the record at 241. Only the joined
 `played chain-any-0011-DF45 239 2124` runs the real blackout receipt into Station
 at 242. Also repeat `played any-power-on` through the same boundary. Compare the
@@ -210,9 +210,9 @@ cut and field, revert the fault, and rerun the passing joined witness.
 
 ## Station producer observation
 
-The previous projection is `crates/game/src/frame/departure.rs::station_observation`
-and `hands_on` at `9a11c68944`. It maps the concrete Station phase and dark count
-to the scheduling report and builds the flight entry from the live Station carries.
+At `9a11c68944`, the departure adapter used `station_observation`
+and `hands_on`. It mapped the concrete Station phase and dark count
+to the scheduling report and built the flight entry from the live Station carries.
 The station's report replaces that phase projection. The flow scheduler continues
 to use its scheduled cut for both work and display. The receiving flight still
 takes the next cut and its existing route check.
