@@ -97,11 +97,19 @@ impl Video {
     }
 
     pub fn process_vram_writes(&mut self, graphics: &Graphics) -> Vec<VramTransfer> {
+        self.service_vram_writes(graphics, crate::exact::encode::display::RoomDisplay::Encode)
+    }
+
+    pub(crate) fn service_vram_writes(
+        &mut self,
+        graphics: &Graphics,
+        display: crate::exact::encode::display::RoomDisplay,
+    ) -> Vec<VramTransfer> {
         let serviced = std::mem::take(&mut self.batch.vram);
         let (dma, memory, _) = self.dma_parts();
         let channel = &mut dma[VRAM_CHANNEL];
         for transfer in &serviced {
-            let (from, bytes) = write_vram(&mut memory.vram, transfer, graphics);
+            let (from, bytes) = write_vram(&mut memory.vram, transfer, graphics, display);
             channel.select_vram();
             channel.transferred(from, bytes);
         }
@@ -215,18 +223,21 @@ fn write_vram(
     vram: &mut [u16],
     transfer: &VramTransfer,
     graphics: &Graphics,
+    display: crate::exact::encode::display::RoomDisplay,
 ) -> (BusAddress, usize) {
     let stride = transfer.step.words();
     match &transfer.source {
         VramSource::Words { from, words } => {
-            write_words(vram, transfer.to, stride, words.iter().copied());
+            display.stage(|| write_words(vram, transfer.to, stride, words.iter().copied()));
             (*from, words.len().wrapping_mul(2))
         }
         VramSource::Content(rom) => {
             let bytes = usize::from(rom.words).wrapping_mul(2);
-            if let Some(words) = rom_words(graphics, rom.from, bytes) {
-                write_words(vram, transfer.to, stride, words);
-            }
+            display.stage(|| {
+                if let Some(words) = rom_words(graphics, rom.from, bytes) {
+                    write_words(vram, transfer.to, stride, words);
+                }
+            });
             (rom.from.into(), bytes)
         }
     }

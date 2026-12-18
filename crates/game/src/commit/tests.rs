@@ -220,3 +220,21 @@ fn the_scroll_keeps_ten_bits_and_coldata_sets_what_it_selects() {
         }
     );
 }
+
+#[test]
+fn discarded_vram_writes_still_service_the_same_transfers() {
+    use crate::exact::encode::display::RoomDisplay;
+
+    let mut encoded = Video::default();
+    encoded.batch.vram = vec![transfer(0x10, VramStep::Row, words(vec![1, 2, 3]))];
+    let mut discarded = encoded.clone();
+    let before = discarded.memory.vram.clone();
+    let graphics = Graphics::default();
+    let expected = encoded.service_vram_writes(&graphics, RoomDisplay::Encode);
+    let actual = discarded.service_vram_writes(&graphics, RoomDisplay::Discard);
+    assert_eq!(actual, expected);
+    assert_eq!(discarded.batch.vram, []);
+    assert_eq!(discarded.dma(), encoded.dma());
+    assert_eq!(discarded.memory.vram, before);
+    assert_ne!(encoded.memory.vram, before);
+}

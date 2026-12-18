@@ -47,7 +47,13 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         let before = background;
         background.advance(shaft_background(&current, &fetching));
         if background != before {
-            background.install_background(&mut video, effects).unwrap();
+            background
+                .install_background(
+                    &mut video,
+                    effects,
+                    game::production::played::RoomDisplay::Encode,
+                )
+                .unwrap();
         }
         compare_shaft_background(trace, (background, &video), &current, cut).unwrap();
         if (225..=227).contains(&cut) {
