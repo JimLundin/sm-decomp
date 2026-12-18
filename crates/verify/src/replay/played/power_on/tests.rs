@@ -488,6 +488,16 @@ fn discovery_frame<'a>(
     }
 }
 
+fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPermissions>> {
+    use super::super::witnesses::IntroPermission;
+    let offer = match cut.checked_sub(first) {
+        Some(0) => IntroPermission::Begin,
+        Some(1) => IntroPermission::RoomAndPublish,
+        _ => return None,
+    };
+    Some(vec![offer.permissions()])
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
@@ -528,17 +538,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
         let finished = observed.finished();
-        let declarations = if cut == *cuts.start() {
-            Some(vec![
-                super::super::witnesses::IntroPermission::Begin.permissions(),
-            ])
-        } else if cut == cuts.start().saturating_add(1) {
-            Some(vec![
-                super::super::witnesses::IntroPermission::RoomAndPublish.permissions(),
-            ])
-        } else {
-            None
-        };
+        let declarations = discovery_entry_cuts(*cuts.start(), cut);
         let answers = super::Borrowed::read(&began, &previous, declarations).unwrap();
         let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
         let advance = |state: &mut super::front_end::State,
