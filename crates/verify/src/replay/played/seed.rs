@@ -348,35 +348,6 @@ pub(crate) fn return_fetch(
     }))
 }
 
-#[cfg(test)]
-pub(crate) fn door_reached(
-    loader: &rooms::loader::LoaderContent,
-    world: &world::World,
-    room: &played::passage::Room,
-    through: types::DoorwayId,
-) -> Result<rooms::doors::Door, Outcome> {
-    let bad = || data_failure(None, "played room doors");
-    let door_cells = room_loading::door_cells(loader, room.id, &room.blocks.cells, &room.content)
-        .map_err(|_| bad())?;
-    let cell = door_cells
-        .iter()
-        .find(|door| {
-            matches!(door.leads, rooms::doors::Leads::Doorway { doorway: d, .. } if d == through)
-        })
-        .ok_or_else(bad)?
-        .cell;
-    rooms::doors::FrameOfPlay {
-        reached: &[types::Touch {
-            cell,
-            way: types::Way::Look,
-        }],
-        door_cells: &door_cells,
-        here_dark: room_loading::items_dark(world, room.id).map_err(|_| bad())?,
-    }
-    .door_gone_through()
-    .ok_or_else(bad)
-}
-
 fn map_room(room: &world::Room) -> hud::Room {
     hud::Room {
         cell: types::Pair {

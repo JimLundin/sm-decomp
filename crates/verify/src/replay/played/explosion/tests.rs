@@ -105,7 +105,7 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         let mut restored = live.restore_from(&saved).unwrap();
         let output = live.advance(SceneFrame::Departure(&input).into()).unwrap();
         if matches!(output.escape(), Some(Output::Explosion(_))) {
-            check_current_palette(&restored, &input, cut)?;
+            check_current_dispatch_owners(&restored, &input, cut)?;
             let replayed = restored
                 .advance(SceneFrame::Departure(&input).into())
                 .unwrap();
@@ -119,7 +119,7 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     panic!("shaft never entered the Station scene");
 }
 
-fn check_current_palette(
+fn check_current_dispatch_owners(
     shaft: &game::production::Production,
     input: &game::production::played::departure::Input,
     cut: u64,
@@ -137,6 +137,24 @@ fn check_current_palette(
     let colour = &mut video.memory.cgram[slot].0;
     *colour ^= 1;
     let expected = *colour;
+    let mut clock = world.frame_clock.unwrap();
+    clock.finished_frames ^= 256;
+    clock.random.number.0 ^= 1;
+    world.frame_clock = Some(clock);
+    if let game::production::played::departure::Input::Shaft {
+        station: game::production::played::explosion::Cut::Finished { frames, .. },
+        ..
+    } = input
+    {
+        clock.finished_frames = clock.finished_frames.wrapping_add(u16::from(*frames));
+    }
+    shared_random::advance_random(&mut clock.random);
+    let cartridge = world.cartridge.as_mut().unwrap();
+    cartridge.state.cartridge.mark.0[0] ^= 1;
+    let cartridge = cartridge.clone();
+    let progress = world.progress.as_mut().unwrap();
+    progress.inventory.supplies.energy_capacity = types::WholeEnergy::new(399).unwrap();
+    let progress = progress.clone();
     let mut live = super::shaft::admit_owned(world, (**content).clone(), cut)?;
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
     for production in [&mut live, &mut restored] {
@@ -150,6 +168,12 @@ fn check_current_palette(
             panic!("station at {cut}");
         };
         assert_eq!(station.model.carried.palette.0[slot].bits(), expected);
+        assert_eq!(production.world().frame_clock, Some(clock));
+        assert_eq!(production.world().progress.as_ref(), Some(&progress));
+        assert_eq!(
+            production.world().cartridge.as_deref(),
+            Some(cartridge.as_ref())
+        );
     }
     assert_eq!(live, restored);
     Ok(())
