@@ -1,0 +1,133 @@
+# Constructed schedule cases. Successful turns return candidate owner inputs.
+# A refusal returns only the refusing owner; the trace records attempted offers.
+
+[[running]]
+id = "C-running-population-and-player"
+entries = ["RunningPopulation"]
+source = "constructed"
+population = true
+player = true
+trace = ["PopulationBeforePlayer", "Player"]
+owner_inputs = "AfterPopulation"
+
+[[running]]
+id = "C-running-player-held"
+entries = ["RunningPopulation"]
+source = "constructed"
+population = true
+player = false
+trace = ["PopulationBeforePlayer"]
+owner_inputs = "AfterPopulation"
+
+[[running]]
+id = "C-running-population-held"
+entries = ["RunningPopulation"]
+source = "constructed"
+population = false
+player = true
+trace = ["Player"]
+owner_inputs = "Carried"
+
+[[running]]
+id = "C-running-both-held"
+entries = ["RunningPopulation"]
+source = "constructed"
+population = false
+player = false
+trace = []
+owner_inputs = "Carried"
+
+[[running]]
+id = "C-running-population-refuses"
+entries = ["RunningPopulation"]
+source = "constructed"
+population = true
+player = true
+refused = "Population"
+trace = ["PopulationBeforePlayer"]
+
+[[running]]
+id = "C-running-player-refuses"
+entries = ["RunningPopulation"]
+source = "constructed"
+population = true
+player = true
+refused = "Player"
+trace = ["PopulationBeforePlayer", "Player"]
+
+[[passage]]
+id = "C-brightening-population"
+entries = ["PassagePopulation"]
+source = "constructed"
+phase = "Brightening"
+work_start = "Began"
+fade_ready = true
+reported_enemies = true
+trace = ["PopulationBeforeExport", "Export"]
+owner_inputs = "PopulationThenExport"
+
+[[passage]]
+id = "C-brightening-continuation"
+entries = ["PassagePopulation"]
+source = "constructed"
+phase = "Brightening"
+work_start = "Continues"
+fade_ready = true
+reported_enemies = true
+trace = ["Export"]
+owner_inputs = "AfterExport"
+
+[[passage]]
+id = "C-passage-after-export"
+entries = ["PassagePopulation"]
+source = "constructed"
+phase = "OtherPassage"
+work_start = "Began"
+fade_ready = false
+reported_enemies = true
+trace = ["Export", "PopulationAfterExport"]
+owner_inputs = "ExportThenPopulation"
+
+[[passage]]
+id = "C-passage-population-held"
+entries = ["PassagePopulation"]
+source = "constructed"
+phase = "OtherPassage"
+work_start = "Continues"
+fade_ready = true
+reported_enemies = false
+trace = ["Export"]
+owner_inputs = "AfterExport"
+
+[[passage]]
+id = "C-passage-early-refusal"
+entries = ["PassagePopulation"]
+source = "constructed"
+phase = "Brightening"
+work_start = "Began"
+fade_ready = false
+reported_enemies = true
+refused = "Population"
+trace = ["PopulationBeforeExport"]
+
+[[passage]]
+id = "C-passage-late-refusal"
+entries = ["PassagePopulation"]
+source = "constructed"
+phase = "OtherPassage"
+work_start = "Continues"
+fade_ready = true
+reported_enemies = true
+refused = "Population"
+trace = ["Export", "PopulationAfterExport"]
+
+[[passage]]
+id = "C-passage-export-refuses"
+entries = ["PassagePopulation"]
+source = "constructed"
+phase = "Brightening"
+work_start = "Began"
+fade_ready = true
+reported_enemies = true
+refused = "Export"
+trace = ["PopulationBeforeExport", "Export"]
