@@ -297,15 +297,17 @@ fn advance(
     content: &played::Content,
     rules: &played::Rules,
 ) -> Result<played::Outputs, played::Fault> {
-    let output = state.step((video, clock, progress), frame, (content, rules))?;
+    let mut output = state.step((video, clock, progress), frame, (content, rules))?;
     if let Some(cartridge) = cartridge.filter(|_| frame.passing.timing.publishes()) {
-        cartridge
-            .frame_end(
+        let work = ::save_files::FrameOfWork::Arrival;
+        let report = cartridge
+            .frame_end_report(
                 &content.cartridge_format,
-                ::save_files::FrameOfWork::Arrival,
+                work,
                 scenes::cut::CutEnd::Finished,
             )
             .map_err(cartridge_fault)?;
+        output.cartridge_work = Some((work, report));
     }
     Ok(output)
 }

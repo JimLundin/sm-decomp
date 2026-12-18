@@ -26,6 +26,7 @@ pub(super) fn step(
                 FrameReport {
                     cartridge_boot: None,
                     discovery: None,
+                    cartridge_work: None,
                     sounds: Vec::new(),
                     ceres_flight: None,
                     mode: Mode::PowerOn,

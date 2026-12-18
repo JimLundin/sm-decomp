@@ -47,12 +47,8 @@ pub(super) fn step(options: Options, work: scenes::menu::FrameEnd) -> Result<Ste
             };
             let (screen, end) = scene_mode::options_file(way, begins, selected, menu.screen)?;
             return Ok(Stepped {
-<<<<<<< HEAD
                 discovery: None,
-                screen: Screen::Intro(Box::new(super::PlayingIntro::begin(begun, &entry))),
-=======
                 screen,
->>>>>>> 51b72615d4 (Arrival: receive a saved Ceres file through ordinary production [exact])
                 finished,
                 drawn: finished,
                 end,
