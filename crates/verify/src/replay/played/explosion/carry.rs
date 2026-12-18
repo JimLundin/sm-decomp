@@ -126,16 +126,9 @@ pub(crate) fn check_placement_and_maps(
 }
 
 pub(crate) fn origin(
-    station: &game::production::played::explosion::State,
+    station: game::production::played::explosion::State,
     record: &FrameRecord,
-) -> Result<
-    (
-        (Carry, flow::modes::DepartureState),
-        Box<game::state::video::Video>,
-        session::progress::Progress,
-    ),
-    Outcome,
-> {
+) -> Result<game::State, Outcome> {
     let (room, door, area, maps, shadow) = room(record)?;
     let carry = Carry {
         room,
@@ -159,12 +152,15 @@ pub(crate) fn origin(
             ..game::state::video::NmiBatch::default()
         },
     );
-    let dispatched = flow::modes::DepartureState::dispatched(door);
-    Ok((
-        (carry, dispatched),
-        Box::new(video),
-        crate::replay::progress::decode(&record.wram)?,
-    ))
+    let departure = flow::modes::DepartureState::dispatched(door);
+    let run = Run::from_station(station, departure, carry);
+    let escape = game::production::escape_departure::State::Departure(Box::new(run));
+    Ok(game::State {
+        mode: Some(game::ModeState::Escape(Box::new(escape))),
+        video: Some(Box::new(video).into()),
+        progress: Some(crate::replay::progress::decode(&record.wram)?),
+        ..game::State::default()
+    })
 }
 
 pub(crate) fn check(

@@ -21,8 +21,7 @@ pub(in crate::replay::played) struct Witness {
 impl Witness {
     pub(in crate::replay::played) fn advance(
         &mut self,
-        cut: u64,
-        frame: played::Frame<'_>,
+        (cut, frame): (u64, played::Frame<'_>),
         room: &RoomAdmission,
         (left, left_video, left_clock, progress, output): (
             &played::State,
@@ -74,16 +73,14 @@ impl Witness {
                 field: "paired.state.progress".into(),
             });
         }
-        compare(cut, left, &self.right, output, &right_output)
+        compare(cut, (left, &self.right), (output, &right_output))
     }
 }
 
 fn compare(
     cut: u64,
-    left: &played::State,
-    right: &played::State,
-    output: &played::Outputs,
-    paired: &played::Outputs,
+    (left, right): (&played::State, &played::State),
+    (output, paired): (&played::Outputs, &played::Outputs),
 ) -> Result<(), Outcome> {
     macro_rules! fields {
         ($kind:literal, $a:expr, $b:expr; $($($field:ident).+),+ $(,)?) => {
@@ -142,9 +139,9 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             cut,
             place: (&row, local),
         };
-        if cut > 224 {
-            let prior = run.clone();
-            turn.fields(&mut run)?;
+        let prior = if cut > 224 { Some(run.clone()) } else { None };
+        turn.fields(&mut run)?;
+        if let Some(prior) = prior {
             let selected = Selection::at(&witnesses, &turn)?;
             check_hall_publication(&prior, &run, cut, selected.writer)?;
             let retained = usize::from(witnesses.shaft()?.locked_prefix);
@@ -155,18 +152,15 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
                 retained,
             )?;
             checked_pictures = checked_pictures.saturating_add(physical.len());
-        } else {
-            turn.fields(&mut run)?;
-            if cut == 224 {
-                run.paired_gameplay = Some(Witness {
-                    right: run.state.clone(),
-                    right_video: run.room_video.clone(),
-                    right_clock: run.clock,
-                    right_progress: run.progress.clone(),
-                    ordinary_turns: 0,
-                    dust_changes: 0,
-                });
-            }
+        } else if cut == 224 {
+            run.paired_gameplay = Some(Witness {
+                right: run.state.clone(),
+                right_video: run.room_video.clone(),
+                right_clock: run.clock,
+                right_progress: run.progress.clone(),
+                ordinary_turns: 0,
+                dust_changes: 0,
+            });
         }
         controller = controller.read(&current);
         previous = current;
