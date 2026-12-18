@@ -69,17 +69,16 @@ fn leading_holds<T: program::Row>(clip: &Program<Clip<T>>) -> impl Iterator<Item
 
 #[must_use]
 pub fn at_age<T: program::Row>(clip: &Program<Clip<T>>, age: u16) -> Option<Cursor> {
-    let mut before = 0_u16;
+    let mut remaining = age;
     for (index, hold) in leading_holds(clip).enumerate() {
-        let after = before.checked_add(hold)?;
-        if age < after {
+        if remaining < hold {
             return Some(Cursor {
                 at: At::On(StepIndex(index)),
-                hold: Frames::new(after.checked_sub(age)?)?,
+                hold: Frames::new(hold.checked_sub(remaining)?)?,
                 counter: None,
             });
         }
-        before = after;
+        remaining = remaining.checked_sub(hold)?;
     }
     None
 }
