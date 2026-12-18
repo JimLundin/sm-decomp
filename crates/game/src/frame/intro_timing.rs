@@ -70,7 +70,7 @@ impl PlayingIntro {
         answers: &impl Answers,
     ) -> Result<Stepped, Fault> {
         let permissions = admit(work, answers)?;
-        let before = self.scene.intro.stage;
+        let published_stage = self.scene.intro.stage;
         let beat = ActorBeat::new(count, answers);
         let (report, drawn, directly_offered) = match self.pending.take() {
             Some(Pending::Timed(timed)) => {
@@ -95,7 +95,7 @@ impl PlayingIntro {
             None => (None, 0, Vec::new()),
         };
         let intro_picture = report.is_some();
-        let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
+        let end = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));
         let mut report = report;
         let discovery = self
             .discovery_picture(before, report.as_mut().map(|(intro, _)| intro), context)
@@ -119,7 +119,7 @@ impl PlayingIntro {
 
     fn discovery_picture(
         &mut self,
-        before: scenes::intro::state::IntroStage,
+        published_stage: scenes::intro::state::IntroStage,
         report: Option<&mut IntroReport>,
         context: &Session<'_>,
     ) -> Result<Option<crate::production::played::discovery::Publication>, intro::Fault> {
@@ -134,7 +134,9 @@ impl PlayingIntro {
         let Some(report) = report else {
             return Ok(None);
         };
-        if scenes::intro::discovery_picture_clear(before, &self.scene.intro, report).is_none() {
+        if scenes::intro::discovery_picture_clear(published_stage, &self.scene.intro, report)
+            .is_none()
+        {
             return Ok(None);
         }
         let art = actors_content(context.content)?

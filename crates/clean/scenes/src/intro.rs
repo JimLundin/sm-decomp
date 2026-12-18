@@ -39,5 +39,5 @@ pub use types::options::Language;
 pub use work::{
     Installation, IntroCut, IntroCutEvent, IntroInstallation, IntroRoomContext, IntroRoomPlay,
     IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, PreparedFrame, RoomContributions,
-    RoomPicture, SamusTurn, encounter_parity, take_cut,
+    RoomPicture, SamusTurn, encounter_parity, return_dissolve, take_cut,
 };
