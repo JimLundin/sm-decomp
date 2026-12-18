@@ -1,9 +1,11 @@
 pub mod content;
+mod entry;
 pub mod load;
 pub mod rules;
 mod state;
 
 pub use content::{FillTile, LandingContent};
+pub use entry::LandingLoadEntry;
 pub use load::{Opening, Progress, Unsupported, accept, drain, open};
 pub use rules::{Rules, Run};
 pub use state::{
