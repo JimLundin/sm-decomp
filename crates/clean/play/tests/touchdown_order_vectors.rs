@@ -194,10 +194,11 @@ fn each_constructed_touchdown_visits_contact_then_landing_graphics() {
         assert_eq!(receivers.visits, row.visits, "{id}: visits");
         assert_eq!(receivers.published, row.published, "{id}: published");
         assert_eq!(refusal, row.refusal, "{id}: refusal");
-        let expected_clear = row
-            .published
-            .contains(&Exchange::Graphics)
-            .then_some(LandingAtmosphereCleared(completed));
+        let expected_clear = if row.published.contains(&Exchange::Graphics) {
+            Some(LandingAtmosphereCleared(completed))
+        } else {
+            None
+        };
         assert_eq!(receivers.cleared, expected_clear, "{id}: completed figure");
     }
 }
