@@ -487,10 +487,7 @@ fn advance_video_mode(
             Some((SceneContent::FrontEnd(content), rules)),
             SceneFrame::FrontEnd(cut),
         ) => {
-            let rules = rules
-                .front_end
-                .as_ref()
-                .ok_or(ProductionFault::WrongScope)?;
+            let rules = rules.front_end.as_ref().ok_or(missing)?;
             state
                 .advance(
                     (

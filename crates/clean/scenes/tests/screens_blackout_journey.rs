@@ -148,21 +148,9 @@ fn only_pass(requests: &[Request]) -> &RoomPass {
     }
 }
 
-#[test]
-fn the_scene_runs_from_the_reach_to_the_dispatch() {
-    let mut state = in_shaft();
-    let mut counts = counts();
-    let ordinary = whole_pass(&mut state, &mut counts, Reach::NotReached);
-    assert_eq!(ordinary.len(), 1);
-    assert_eq!(only_pass(&ordinary).work, RoomWork::Ordinary);
-    assert_eq!(only_pass(&ordinary).countdown(), CountdownRuns::Counts);
-    let reached = whole_pass(&mut state, &mut counts, reach(4_990));
-    assert_eq!(reached.get(1), Some(&Request::StandAndLock));
-    assert_eq!(state.phase, BlackoutPhase::Hold(WaitPasses::WHOLE));
-    assert_eq!(state.timer.time, TimerCentiseconds(4_990));
-
+fn check_hold(state: &mut BlackoutState, counts: &mut Counts) {
     for _ in 0..WaitPasses::WHOLE.get() {
-        let requests = whole_pass(&mut state, &mut counts, reach(1));
+        let requests = whole_pass(state, counts, reach(1));
         let pass = only_pass(&requests);
         assert_eq!(requests.len(), 1);
         assert_eq!(pass.countdown(), CountdownRuns::OnlyShows);
@@ -180,6 +168,22 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     assert_eq!(state.timer.time, TimerCentiseconds(4_990));
     assert_eq!(counts.finished, FinishedPasses(162));
     assert_eq!(counts.status_bar_frames, StatusBarFrames(56));
+}
+
+#[test]
+fn the_scene_runs_from_the_reach_to_the_dispatch() {
+    let mut state = in_shaft();
+    let mut counts = counts();
+    let ordinary = whole_pass(&mut state, &mut counts, Reach::NotReached);
+    assert_eq!(ordinary.len(), 1);
+    assert_eq!(only_pass(&ordinary).work, RoomWork::Ordinary);
+    assert_eq!(only_pass(&ordinary).countdown(), CountdownRuns::Counts);
+    let reached = whole_pass(&mut state, &mut counts, reach(4_990));
+    assert_eq!(reached.get(1), Some(&Request::StandAndLock));
+    assert_eq!(state.phase, BlackoutPhase::Hold(WaitPasses::WHOLE));
+    assert_eq!(state.timer.time, TimerCentiseconds(4_990));
+
+    check_hold(&mut state, &mut counts);
 
     for _ in 0..4 {
         whole_pass(&mut state, &mut counts, Reach::NotReached);
