@@ -5,6 +5,7 @@ mod brightening;
 mod entry;
 mod late_reach;
 mod passage_jump;
+mod passage_load;
 mod passage_population;
 mod population;
 mod room_work;
@@ -18,6 +19,7 @@ pub use brightening::{BrighteningTurn, admitted_brightening_turns};
 pub use entry::RoomEntry;
 pub use late_reach::{LateReachReceiver, LateRoomReach, late_room_reach};
 pub use passage_jump::{JumpHistoryVisit, passage_jump_history};
+pub use passage_load::{LoadedPassageRoom, PassageLoadRefusal, passage_load_handoff};
 pub use passage_population::{
     DoorExport, PassageCandidates, PassageCut, PassageOutcome, PassageRefusal,
 };

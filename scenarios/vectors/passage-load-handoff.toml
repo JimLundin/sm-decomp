@@ -1,0 +1,55 @@
+[[load_handoff]]
+id = "C-no-load"
+entries = ["PassageLoadHandoff"]
+source = "constructed"
+pending = false
+loader_calls = 0
+result = "NoLoad"
+
+[[load_handoff]]
+id = "C-one-load"
+entries = ["PassageLoadHandoff"]
+source = "constructed"
+pending = true
+doorway = "Requested"
+loader_receives = "Requested"
+completion = "Matching"
+loader_calls = 1
+result = "Released"
+placement_music = "Sentinel"
+contents_after = "BeforeSet"
+
+[[load_handoff]]
+id = "C-missing-reply"
+entries = ["PassageLoadHandoff"]
+source = "constructed"
+pending = true
+doorway = "Requested"
+loader_receives = "Requested"
+completion = "Missing"
+loader_calls = 1
+result = "MissingCompletion"
+contents_after = "Unchanged"
+
+[[load_handoff]]
+id = "C-foreign-reply"
+entries = ["PassageLoadHandoff"]
+source = "constructed"
+pending = true
+doorway = "Requested"
+loader_receives = "Requested"
+completion = "Foreign"
+loader_calls = 1
+result = "OtherDoorway"
+contents_after = "Unchanged"
+
+[[load_handoff]]
+id = "C-load-refused"
+entries = ["PassageLoadHandoff"]
+source = "constructed"
+pending = true
+doorway = "Requested"
+loader_receives = "Requested"
+completion = "LoaderRefused"
+loader_calls = 1
+result = "LoaderRefused"
