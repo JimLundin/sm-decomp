@@ -170,8 +170,8 @@ fn content() -> Content {
     }
 }
 
-fn fixture_clock() -> Option<FrameClock> {
-    Some(FrameClock::opening(5, NewGame.settled_random()))
+fn fixture_clock() -> FrameClock {
+    FrameClock::opening(5, NewGame.settled_random())
 }
 
 fn step(
@@ -274,7 +274,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     let mut run = selected_run();
     run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Y);
     let controls = run.profile.controls;
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = options_with_selection(menu, file_start(FileBegins::Intro, run));
     let intro_stage = |state: &State| match state {
         State::Screens(Screens {
@@ -408,7 +408,7 @@ fn step_with(
 fn the_options_begin_on_the_frame_end_file_select_hands_on_at() {
     use scenes::options::{LoadStep, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = options_begin();
     step_with(&mut state, &mut clock, finished(), &save).unwrap();
     assert_eq!(
@@ -421,7 +421,7 @@ fn the_options_begin_on_the_frame_end_file_select_hands_on_at() {
 
 #[test]
 fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = options_begin();
     let before = state.clone();
     assert_eq!(
@@ -435,7 +435,7 @@ fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
 fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     use scenes::options::WayOut;
     let save = Begins(Some(FileBegins::CeresArrival));
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = in_saved_arrival_options();
     let mut a = Set::default();
     a[ControllerButton::A] = true;
@@ -459,7 +459,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         stage: TitleStage::FileSelectBegins,
         screen: ScreenLight::Blank(Level::new(7).unwrap()),
     };
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = State::Screens(Screens {
         next_owner: Some(flow::modes::Mode::FileSelect),
         screen: Screen::Title(title),
@@ -506,7 +506,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
             fade_wait: render::light::FadeCount::ONE,
         })
     };
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = State::Screens(Screens {
         next_owner: None,
         screen: Screen::FileSelect(super::FileSelect {
@@ -556,7 +556,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
 fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
     use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = options_begin();
     let two = step_with(
         &mut state,
@@ -605,7 +605,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Choosing(OptionsItem::StartGame),
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
@@ -636,7 +636,7 @@ fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Leaving {
             cursor: OptionsItem::StartGame,
@@ -665,7 +665,7 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsStage, WayOut};
     let save = Begins(Some(FileBegins::Intro));
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = in_options(OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..OptionsState::begin(Settings::default())
@@ -718,7 +718,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
         cartridge.file_start().map(|file| file.begins),
         Some(FileBegins::CeresArrival)
     );
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let mut state = in_saved_arrival_options();
     let content = content();
     let mut play = |pressed: Set<ControllerButton>| {
@@ -780,7 +780,7 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
     use types::options::Language;
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let (mut state, mut cartridge, format) = options_with_run(OptionsState {
         stage: OptionsStage::Choosing(OptionsItem::JapaneseText),
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
@@ -801,7 +801,7 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
         moonwalk: SpecialSetting::On,
         ..Settings::default()
     };
-    let mut clock = fixture_clock();
+    let mut clock = Some(fixture_clock());
     let (mut state, mut cartridge, format) = options_with_run(OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..OptionsState::begin(moonwalk)

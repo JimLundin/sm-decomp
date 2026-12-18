@@ -525,8 +525,10 @@ name = "played-beacon-reads-the-count-after-the-frame"
 rule = "boss-ceres-ridley/BeaconCycles"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
-before = "shaft::lights(\n            clock.finished_frames,"
-after = "shaft::lights(\n            clock.finished_frames.wrapping_add(1),"
+before = """let lights = shaft::lights(
+            clock.finished_frames,"""
+after = """let lights = shaft::lights(
+            clock.finished_frames.wrapping_add(1),"""
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]

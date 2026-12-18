@@ -179,8 +179,6 @@ struct IntroFrame<'a> {
     counts: FrameClock,
 }
 
-type OpeningSnapshot = (Continuation, Box<Video>, Box<Cartridge>, Option<FrameClock>);
-
 struct Run {
     owners: Continuation,
     cartridge: Box<Cartridge>,
@@ -295,7 +293,7 @@ impl Run {
         }
     }
 
-    fn decoded(&self, cut: u64) -> Result<OpeningSnapshot, Outcome> {
+    fn decoded(&self, cut: u64) -> Result<game::production::FrontEndSnapshot, Outcome> {
         let saved = self
             .admitted
             .save(&self.owners, (&self.video, &self.cartridge, self.frame))

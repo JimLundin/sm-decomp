@@ -8,6 +8,13 @@ use played::front_end;
 use std::ops::Deref;
 use std::sync::Arc;
 
+pub type RoomSnapshot = (
+    played::State,
+    Box<RoomVideo>,
+    Option<Box<front_end::Cartridge>>,
+    played::frame::State,
+);
+
 #[derive(Clone)]
 pub struct RoomAdmission {
     content: Arc<played::Content>,
@@ -63,7 +70,7 @@ impl RoomAdmission {
         ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            crate::State {
+            &crate::State {
                 mode: Some(crate::ModeState::Played(Box::new(state.clone()))),
                 video: Some(crate::VideoState::Room(Box::new(video.clone()))),
                 cartridge: cartridge.cloned().map(Box::new),
@@ -74,18 +81,7 @@ impl RoomAdmission {
         )
     }
 
-    pub fn restore(
-        &self,
-        saved: &SavedProduction,
-    ) -> Result<
-        (
-            played::State,
-            Box<RoomVideo>,
-            Option<Box<front_end::Cartridge>>,
-            played::frame::State,
-        ),
-        AdmissionFault,
-    > {
+    pub fn restore(&self, saved: &SavedProduction) -> Result<RoomSnapshot, AdmissionFault> {
         let context = Context {
             content: context_content(Arc::clone(&self.content)),
             rules: context_rules(Arc::clone(&self.rules)),
@@ -126,9 +122,12 @@ pub(super) fn advance(
                 ::save_files::FrameOfWork::Arrival,
                 scenes::cut::CutEnd::Finished,
             )
-            .map_err(|fault| match fault {
-                played::front_end::Fault::Cartridge(fault) => played::Fault::Cartridge(fault),
-                _ => played::Fault::CartridgeReceipt,
+            .map_err(|fault| {
+                if let front_end::Fault::Cartridge(fault) = fault {
+                    played::Fault::Cartridge(fault)
+                } else {
+                    played::Fault::CartridgeReceipt
+                }
             })?;
     }
     Ok(output)

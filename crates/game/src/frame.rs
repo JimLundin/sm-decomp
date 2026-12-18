@@ -444,13 +444,15 @@ fn validate_scene(
     }
 }
 
+type SceneOwners<'a> = (
+    Option<&'a mut ModeState>,
+    Option<&'a mut VideoState>,
+    Option<&'a mut front_end::Cartridge>,
+    Option<&'a mut Option<played::frame::State>>,
+);
+
 fn advance_video_mode(
-    (state, video, cartridge, clock): (
-        Option<&mut ModeState>,
-        Option<&mut VideoState>,
-        Option<&mut front_end::Cartridge>,
-        Option<&mut Option<played::frame::State>>,
-    ),
+    (state, video, cartridge, clock): SceneOwners<'_>,
     admitted: Option<(&SceneContent, &Rules)>,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {

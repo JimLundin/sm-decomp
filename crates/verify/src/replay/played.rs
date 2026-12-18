@@ -414,18 +414,7 @@ impl<'content> CutCheck<'_, 'content> {
 type RoomFrameResult = (Vec<Observation>, played::Outputs, Option<ReadyForBlank>);
 
 impl<'a> Run<'a> {
-    fn decode_room(
-        &self,
-        cut: u64,
-    ) -> Result<
-        (
-            played::State,
-            Box<played::room_video::RoomVideo>,
-            Option<Box<played::front_end::Cartridge>>,
-            played::frame::State,
-        ),
-        Outcome,
-    > {
+    fn decode_room(&self, cut: u64) -> Result<game::production::RoomSnapshot, Outcome> {
         let saved = self
             .played
             .save((
