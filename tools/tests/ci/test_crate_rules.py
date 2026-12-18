@@ -279,4 +279,6 @@ def test_crate_rules_reject_raw_video_writes() -> None:
         FrozenList(rules(code, "crates/game/src/exact/encode/example.rs"))
         == FrozenList()
     )
-    assert FrozenList(rules(code, "crates/verify/src/example.rs")) == FrozenList()
+    assert (
+        FrozenList(rules(code, "crates/verify/src/example.rs")) == FrozenList()
+    )

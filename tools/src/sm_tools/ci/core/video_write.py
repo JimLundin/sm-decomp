@@ -75,11 +75,8 @@ class Write:
 
 
 def word(node: Node | None) -> str:
-    if node is None:
-        return ""
-    if node.text is None:
-        return ""
-    return node.text.decode()
+    raw = node.text if node is not None else None
+    return raw.decode() if raw is not None else ""
 
 
 def physical(node: Node | None) -> str:
@@ -99,7 +96,9 @@ def physical(node: Node | None) -> str:
     return ""
 
 
-def storage_accessor(path: str, node: Node, *, items: ReadableSequence[str]) -> bool:
+def storage_accessor(
+    path: str, node: Node, *, items: ReadableSequence[str]
+) -> bool:
     return (
         path == STORAGE
         and node.type == "reference_expression"
@@ -110,7 +109,9 @@ def storage_accessor(path: str, node: Node, *, items: ReadableSequence[str]) -> 
 
 
 def mutable(node: Node) -> bool:
-    return any(child.type == "mutable_specifier" for child in node.named_children)
+    return any(
+        child.type == "mutable_specifier" for child in node.named_children
+    )
 
 
 def binding(node: Node) -> tuple[str, str]:
@@ -134,10 +135,12 @@ def mutable_alias(node: Node) -> tuple[str, str]:
 
 def destructure(node: Node) -> tuple[str, str]:
     pattern = node.parent
-    if (
-        pattern is not None
-        and word(pattern.child_by_field_name("type")).rsplit("::", 1)[-1] == "Video"
-    ):
+    if pattern is not None:
+        *_, type_name = word(pattern.child_by_field_name("type")).rsplit(
+            "::", 1
+        )
+        if type_name != "Video":
+            return "", ""
         name = word(node.child_by_field_name("name"))
         if name in PHYSICAL:
             return "destructure", name
@@ -156,7 +159,9 @@ def call(node: Node) -> tuple[str, str]:
         or method.startswith(MUTATING_PREFIXES)
         or method.endswith("_mut")
     ):
-        return "mutating method", physical(function.child_by_field_name("value"))
+        return "mutating method", physical(
+            function.child_by_field_name("value")
+        )
     return "", ""
 
 
