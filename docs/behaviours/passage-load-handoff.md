@@ -23,7 +23,9 @@ This entry concerns delivery of its completion.
   returns the loader's opaque output and its optional
   `rooms::doors::RoomLoadCompletion` [C-one-load].
 - Pass the returned completion to the same pending Rooms request.
-  Rooms owns refusal for a missing or foreign completion. Do not
+  Rooms owns distinct refusals for a missing completion and for a reply
+  to another doorway. A matching reply installs the placement music and
+  returns the contents state to BeforeSet. Do not
   hand the loader's result further until Rooms accepts
   [C-missing-reply, C-foreign-reply].
 - A loader refusal reaches the caller directly. There is no completion
@@ -31,8 +33,10 @@ This entry concerns delivery of its completion.
 - checked: constructed (C-no-load, C-one-load, C-missing-reply,
   C-foreign-reply, C-load-refused).
 
-The engine's current room view and partial mutation on direct use precede
-this handoff. Selected production owns transactional candidate discard.
+Direct use retains prior installations and any changes the loader makes
+before Rooms examines the reply. Selected production owns transactional
+candidate discard. The Play result distinguishes the loader’s refusal
+from `rooms::doors::RoomLoadCompletionRefusal`.
 Population participation, deferred sound, exact transfers and physical
 publication keep their existing owners. A valid completion is a semantic
 Rooms answer and does not depend on physical publication.
