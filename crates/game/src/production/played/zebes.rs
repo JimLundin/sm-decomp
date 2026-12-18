@@ -53,7 +53,7 @@ pub struct Colours {
 impl Colours {
     #[must_use]
     pub fn cgram(&self) -> [CgramWord; render::PALETTE_SLOTS] {
-        self.palette.0.map(|colour| CgramWord(colour.bits()))
+        crate::exact::colours::palette(&self.palette)
     }
 }
 

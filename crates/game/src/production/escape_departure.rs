@@ -5,7 +5,6 @@ use super::{
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
 use flow::modes::{Mode, ModeEnd, hand_on};
-use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -138,22 +137,10 @@ impl Shaft {
         let entry = hand_on(Mode::Blackout, ModeEnd::StationDispatched, entry)
             .ok_or(departure::Fault::Timing)?
             .entry;
-        if entry.destination != NamedStart::LandingSite {
-            return Err(departure::Fault::Station(explosion::Fault::State));
-        }
-        let station = explosion::State::start(
-            zebes::SceneSeed {
-                finished: entry.finished.0,
-                health: entry.health,
-                subtitles: entry.subtitles,
-                colours: zebes::Colours {
-                    palette: *entry.palette,
-                    effects: render::colour_effects::ColourEffectsState::all_free(effects.places),
-                },
-                oam: entry.sprites,
-            },
-            entry.destination,
-        );
+        let model = entry
+            .admit(effects.places)
+            .map_err(|_| departure::Fault::Station(explosion::Fault::State))?;
+        let station = explosion::State { model };
         let video = std::mem::take(&mut self.blackout.video);
         let carry = departure::Carry {
             room: self.room.clone(),
