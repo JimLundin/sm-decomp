@@ -110,9 +110,10 @@ impl Cartridge {
 }
 
 fn cartridge_fault(refusal: Refusal) -> Fault {
-    match refusal {
-        Refusal::UnfinishedFrame => Fault::CartridgeReceipt,
-        other => Fault::Cartridge(other.into()),
+    if refusal == Refusal::UnfinishedFrame {
+        Fault::CartridgeReceipt
+    } else {
+        Fault::Cartridge(refusal.into())
     }
 }
 
