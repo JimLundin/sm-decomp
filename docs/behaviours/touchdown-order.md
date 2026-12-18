@@ -12,8 +12,8 @@ transport and landing atmosphere rules belong to their respective domains.
 
 | Exchange | Receiver and type |
 | --- | --- |
-| Contact request | `sound::ProducedOffer` carried by `player::movement::Outcome` |
-| Landing graphics | `player::appearance::TouchdownMoves` and `player::appearance::Air`, yielding `player::appearance::LandingAtmosphereCleared` when cleared |
+| Contact request | `types::SoundRequest` carried by `player::movement::Outcome` |
+| Landing graphics | `player::appearance::AppearanceMoves` and `player::appearance::Air`, yielding `player::appearance::LandingAtmosphereCleared` when cleared |
 
 ## Entries
 
