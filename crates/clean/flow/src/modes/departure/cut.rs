@@ -1,21 +1,8 @@
 use rooms::NamedStart;
 use scenes::cut::CutEnd;
-use scenes::zebes::HandOn;
+pub use scenes::explosion::{StationObservation, StationStage};
 
 const CARRIED_DESTINATION: NamedStart = NamedStart::LandingSite;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StationStage {
-    Dark,
-    Setup,
-    Running,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum StationObservation<Health, Sprites> {
-    Stage(StationStage),
-    HandOnPending(HandOn<Health, Sprites>),
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SceneObservation<Health, Sprites> {

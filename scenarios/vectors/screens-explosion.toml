@@ -485,3 +485,125 @@ before = { "stage" = "Departing", "level" = 15, "view" = "Gunship", "pose" = [10
 after = { "age" = 501, "draws" = [["large", 30, 159, "Dusk"], ["final-1", 100, 120, "Gold"], ["middle-1", 60, 29, "Bursts"], ["small", 10, 96, "Dusk"], ["backdrop-2", 112, 87, "Dusk"]] }
 output = { "picture" = "draws" }
 scene = { "colours" = { "sky" = "Dusk", "final" = "Gold" } }
+
+# Additional station admission vectors. Entry is the live blackout's hand-on.
+# Palette, sprites and detailed Health in constructed vectors are invented.
+# The receiving station sees opaque Health and sprites and retains their values.
+# Each Finish includes the scheduler's count of completed frames, here one.
+# Only listed after fields are compared. Picture "none" means no new scene
+# picture; inherited sprites and the live palette remain available.
+# after.admission compares the admission output before any cut is taken.
+# A refused vector retains its input and creates no scene.
+
+[[entry_vector]]
+id = "R-station-entry-242"
+source = "recorded: chain-any-0011-DF45 cut 241 to 242"
+entries = ["StationAdmitsBlackout"]
+entry = { destination = "LandingSite", finished = 12033, subtitles = "EnglishOnly", health = { whole = 24 } }
+takes = ["Admit", "Finish"]
+after = { destination = "LandingSite", stage = "Pending", dark = 8, level = 0, finished = 12034, subtitles = "EnglishOnly", health = { whole = 24 }, active_effects = 0, events = [], picture = "none" }
+
+[[entry_vector]]
+id = "C-entry-only"
+source = "constructed"
+entries = ["StationAdmitsBlackout"]
+entry = { destination = "LandingSite", finished = 517, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], effect_places = 3 }
+takes = ["Admit"]
+after = { destination = "LandingSite", stage = "Pending", dark = 9, level = 0, finished = 517, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], effect_places = 3, active_effects = 0, admission = { events = [], colour_requests = [], pages = [], picture = "none" } }
+
+[[entry_vector]]
+id = "C-entry-held"
+source = "constructed"
+entries = ["StationAdmitsBlackout"]
+entry = { destination = "LandingSite", finished = 65535, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], effect_places = 3 }
+takes = ["Admit", "Restore", "Stall", "Restore"]
+after = { destination = "LandingSite", stage = "Pending", dark = 9, level = 0, finished = 65535, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], effect_places = 3, active_effects = 0, events = [], picture = "none" }
+
+[[entry_vector]]
+id = "C-entry-finished"
+source = "constructed"
+entries = ["StationAdmitsBlackout"]
+entry = { destination = "LandingSite", finished = 65535, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], effect_places = 3 }
+takes = ["Admit", "Stall", "Restore", "Finish", "Restore", "Stall"]
+after = { destination = "LandingSite", stage = "Pending", dark = 8, level = 0, finished = 0, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], effect_places = 3, active_effects = 0, events = [], picture = "none" }
+
+[[entry_vector]]
+id = "C-entry-route-refused"
+source = "constructed"
+entries = ["StationAdmitsBlackout"]
+entry = { destination = "StationStart", finished = 1, subtitles = "EnglishOnly", health = { whole = 42 }, palette = "Colours-5", sprites = [2, 6], effect_places = 4 }
+takes = ["Admit"]
+after = { refused = true, incoming = { destination = "StationStart", finished = 1, subtitles = "EnglishOnly", health = { whole = 42 }, palette = "Colours-5", sprites = [2, 6], effect_places = 4 }, events = [], picture = "none" }
+
+# An Observe take reports the before snapshot without running scene work.
+# stages checks the same observer separately for each listed active stage.
+# flight carries the complete picture and effect places submitted by Station.
+# reads compares each Observe in sequence, including the reports around Restore.
+
+[[entry_vector]]
+id = "R-observe-dark-last"
+source = "recorded: chain-any-0011-DF45 cut 249 to 250"
+entries = ["StationObservesCut"]
+before = { stage = "Pending", dark = 1 }
+takes = ["Observe"]
+after = { observation = "Dark" }
+
+[[entry_vector]]
+id = "R-observe-setup-stall"
+source = "recorded: chain-any-0011-DF45 cut 250 to 251"
+entries = ["StationObservesCut"]
+before = { stage = "Pending", dark = 0 }
+takes = ["Observe"]
+after = { observation = "Setup" }
+
+[[entry_vector]]
+id = "R-observe-setup-finish"
+source = "recorded: chain-any-0011-DF45 cut 282 to 283"
+entries = ["StationObservesCut"]
+before = { stage = "Pending", dark = 0 }
+takes = ["Observe"]
+after = { observation = "Setup" }
+
+[[entry_vector]]
+id = "R-observe-end"
+source = "recorded: chain-any-0011-DF45 cut 1003 to 1004"
+entries = ["StationObservesCut"]
+before = { stage = "Dimming" }
+takes = ["Observe"]
+after = { observation = "Running" }
+
+[[entry_vector]]
+id = "R-observe-flight"
+source = "recorded: chain-any-0011-DF45 cut 1004 to 1005"
+entries = ["StationObservesCut"]
+before = { stage = "Complete", flight = { destination = "LandingSite", finished = 12738, subtitles = "EnglishOnly", health = { whole = 24 } } }
+takes = ["Observe"]
+after = { observation = "HandOnPending", flight = { destination = "LandingSite", finished = 12738, subtitles = "EnglishOnly", health = { whole = 24 } } }
+
+[[entry_vector]]
+id = "C-observe-dark"
+source = "constructed"
+entries = ["StationObservesCut"]
+before = { stage = "Pending", dark = 7 }
+takes = ["Observe", "Restore", "Observe"]
+after = { reads = [{ observation = "Dark" }, { observation = "Dark" }], dark = 7 }
+
+[[entry_vector]]
+id = "C-observe-running"
+source = "constructed"
+entries = ["StationObservesCut"]
+before = { stages = ["WaitingForMusic", "Revealing", "Station", "Departing", "Holding", "Dimming"] }
+takes = ["Observe"]
+after = { observations = ["Running", "Running", "Running", "Running", "Running", "Running"] }
+
+[[entry_vector]]
+id = "C-observe-complete"
+source = "constructed"
+entries = ["StationObservesCut"]
+before = { stage = "Complete", flight = { destination = "LandingSite", finished = 517, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], places = ["Free", "Light-6", "Free"] } }
+takes = ["Observe", "Restore", "Observe"]
+[entry_vector.after]
+reads = [
+  { observation = "HandOnPending", flight = { destination = "LandingSite", finished = 517, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], places = ["Free", "Light-6", "Free"] } },
+  { observation = "HandOnPending", flight = { destination = "LandingSite", finished = 517, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], places = ["Free", "Light-6", "Free"] } },
+]
