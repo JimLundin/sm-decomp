@@ -4,6 +4,7 @@ use super::{
     seed_controller,
 };
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
+use game::production::{RoomAdmission, SceneFrame, SceneOutputs};
 use oracle_record::FrameRecord;
 
 impl Run<'_> {
@@ -115,7 +116,6 @@ impl Run<'_> {
                 start: played::arrival::Readiness::NotYet,
             },
         };
-        use game::production::{RoomAdmission, SceneFrame, SceneOutputs};
         let mut production = self.room_production(cut)?;
         let output = production
             .advance(SceneFrame::RidleyFlyby(&passing).into())

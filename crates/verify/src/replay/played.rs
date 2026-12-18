@@ -858,10 +858,7 @@ impl<'a> Run<'a> {
                 .enter_shaft(hud, content, game::production::Rules::default())
                 .map_err(|fault| Outcome::Unsupported {
                     cut: Some(next),
-                    dependency: format!(
-                        "live shaft departure {}",
-                        crate::replay::failure_text(&fault)
-                    ),
+                    dependency: shaft_dependency(&fault),
                 })
         };
         enter(&mut production, locked_hud.clone(), assets.clone())?;
@@ -1582,6 +1579,29 @@ impl<'a> Run<'a> {
             actual.extend(clock_actual);
         }
         Ok(())
+    }
+}
+
+fn shaft_dependency(fault: &game::production::ShaftAdmissionFault) -> String {
+    use game::production::ShaftAdmissionFault;
+    match fault {
+        ShaftAdmissionFault::Cartridge => {
+            "live shaft departure needs the selected cartridge".into()
+        }
+        ShaftAdmissionFault::Placement => {
+            "live shaft departure needs Ceres placement and maps".into()
+        }
+        ShaftAdmissionFault::Shadows => {
+            "live shaft departure needs the retained BG1 and BG2 shadows".into()
+        }
+        ShaftAdmissionFault::Transfer(fault) => format!(
+            "live shaft departure {}",
+            crate::replay::failure_text(fault)
+        ),
+        ShaftAdmissionFault::Admission(_) | ShaftAdmissionFault::Scope => format!(
+            "live shaft departure {}",
+            crate::replay::failure_text(fault)
+        ),
     }
 }
 
