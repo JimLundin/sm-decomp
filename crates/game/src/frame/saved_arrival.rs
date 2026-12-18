@@ -82,7 +82,9 @@ impl Production {
         let clock = candidate.frame_clock.as_mut().ok_or(wrong)?;
         let current =
             crate::exact::encode::colours::read_palette(&video.memory.cgram).ok_or(wrong)?;
-        let begun = pending.begin(&cut.content.start, current.clone());
+        let begun = pending
+            .begin(&cut.content.start, current.clone())
+            .map_err(|_| wrong)?;
         crate::exact::encode::light::held_or_published(
             &mut video,
             begun.state.brightness,

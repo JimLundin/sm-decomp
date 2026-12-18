@@ -50,29 +50,35 @@ impl SavedArrival {
         start: SavedStart,
         light: ScreenLight,
     ) -> Result<Self, SavedStart> {
-        let selected = file_begins(start.run.restart.destination);
-        if report.file_begins() == Some(SAVED_ARRIVAL_ROUTE)
-            && selected == Some(SAVED_ARRIVAL_ROUTE)
-        {
-            Ok(Self { start, light })
+        let pending = Self { start, light };
+        if report.file_begins() == Some(SAVED_ARRIVAL_ROUTE) && pending.can_begin() {
+            Ok(pending)
         } else {
-            Err(start)
+            Err(pending.start)
         }
     }
 
     #[must_use]
-    pub fn begin(self, content: &Start, goal: Palette) -> SavedArrivalBegun {
+    pub fn can_begin(&self) -> bool {
+        self.light == ScreenLight::BLACK
+            && file_begins(self.start.run.restart.destination) == Some(SAVED_ARRIVAL_ROUTE)
+    }
+
+    pub fn begin(self, content: &Start, goal: Palette) -> Result<SavedArrivalBegun, Self> {
+        if !self.can_begin() {
+            return Err(self);
+        }
         let at_the_station = Start {
             station: SAVED_ARRIVAL_STATION.station,
             ..content.clone()
         };
         let (state, start) = a_new_game_begins(self.light, goal, &at_the_station);
-        SavedArrivalBegun {
+        Ok(SavedArrivalBegun {
             state,
             station: SAVED_ARRIVAL_STATION,
             start,
             countdown: COUNTDOWN_AT_THE_SAVED_ARRIVAL,
             run: self.start,
-        }
+        })
     }
 }

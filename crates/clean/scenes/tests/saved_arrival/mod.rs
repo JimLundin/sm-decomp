@@ -725,8 +725,11 @@ impl Receiver {
             return;
         };
         let kept = entry.clone();
-        let begun = entry.begin(&station_content(), super::goal(None));
-        assert_eq!(begun, kept.begin(&station_content(), super::goal(None)));
+        let begun = entry.begin(&station_content(), super::goal(None)).unwrap();
+        assert_eq!(
+            begun,
+            kept.begin(&station_content(), super::goal(None)).unwrap()
+        );
         self.begun = Some(begun);
         self.work_count = self.work_count.checked_add(1).unwrap();
     }
