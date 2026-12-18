@@ -27,7 +27,7 @@ pub(super) fn draw(
         .map_err(|_| Fault::Picture)?
         .sprites(picture)
         .ok_or(Fault::Timer)?;
-    batch.clear_high_oam_slots(0..draw.pieces.len());
+    crate::exact::encode::sprites::clear_high_oam_slots(&mut batch.oam, 0..draw.pieces.len());
     batch.restart_sprites();
     batch.draw_counted(count, &draw).map_err(Fault::Sprites)?;
     Ok(draw
