@@ -89,7 +89,10 @@ fn selected_case(vector: &SelectedVector) -> Result<(), String> {
             vector.id
         ));
     }
-    let refused = vector.refusal.map_or(Ok(()), Err);
+    let refused = match vector.refusal {
+        Some(owner) => Err(owner),
+        None => Ok(()),
+    };
     if result != refused {
         return Err(format!("{}: ended {result:?}, not {refused:?}", vector.id));
     }
