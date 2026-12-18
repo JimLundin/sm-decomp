@@ -1,4 +1,5 @@
 use game::intent::on_screen;
+use game::production::played::shaft::burst_picture;
 use game::state::video::NmiBatch;
 use import::rom::Rom;
 use std::path::PathBuf;
@@ -38,8 +39,9 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     let (content, _) = import::content(&rom).unwrap();
     let art = content.ceres.shaft_burst;
     let mut batch = NmiBatch::default();
+    let picture = burst_picture(&art.smoke[0].sprites, origin);
     batch
-        .draw_room_effect(&art.smoke[0].sprites, origin)
+        .draw_sprites(render::budget::Placing::Wrapping, &picture)
         .unwrap();
     let first = batch.oam.low[0];
     let prefix = [first.x, first.y, first.tile, first.attributes];
