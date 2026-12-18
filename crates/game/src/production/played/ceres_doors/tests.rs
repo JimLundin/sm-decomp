@@ -85,7 +85,10 @@ fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_le
 fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
     let mut escaping = state(vec![door(opening_ends())]);
     escaping.station.stage = Stage::Escape;
-    escaping.station.actors.head = Some(actors::ceres::HeadActor::Overlay);
+    crate::production::played::tests::set_station_head(
+        &mut escaping.station.actors,
+        actors::ceres::HeadActor::Overlay,
+    );
     let before = escaping.clone();
     assert_eq!(
         play(&mut escaping, types::Buttons::default(), Stage::Escape),

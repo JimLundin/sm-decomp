@@ -3,7 +3,7 @@ use core::ops::Range;
 use actors::ceres::{
     ArtPiece, BabyLook, BodyPart, BodyShake, BodyShakeFrames, HisPicture, LinkFigure, PictureDraw,
     PictureFigure, PiecePalette, PieceSize, PieceX, RidleyArt, RidleyLook, RoomActor, RoomAsDrawn,
-    StationActors, TIP_LOOKS, WING_BEATS, WingFigures,
+    StationActor, StationActors, TIP_LOOKS, WING_BEATS, WingFigures,
 };
 use data::assets::ridley_picture::Art;
 use data::spritemap::{ExtendedMap, SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
@@ -167,7 +167,11 @@ fn piece(
 }
 
 fn door_beside(actors: &StationActors) -> Option<Pair<Px>> {
-    match actors.rest.first()? {
+    let first_room_actor = actors.occupied().find_map(|(_, actor)| match actor {
+        StationActor::Room(room) => Some(room),
+        StationActor::Head(_) => None,
+    })?;
+    match first_room_actor {
         RoomActor::Door(door) => door.position_beside_ridley(),
         RoomActor::Vent => None,
     }

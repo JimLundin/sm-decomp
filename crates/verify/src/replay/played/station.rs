@@ -7,7 +7,7 @@ pub(crate) fn seed(
     doors: Vec<actors::ceres::CeresDoor>,
     stage: actors::ceres::Stage,
 ) -> Result<played::station::State, Outcome> {
-    use actors::ceres::HeadActor;
+    use actors::ceres::{HeadActor, RoomActor, StationActor, StationActors};
     let door_slots = if doors.is_empty() {
         Vec::new()
     } else {
@@ -26,11 +26,22 @@ pub(crate) fn seed(
         None if ceres::shaft_overlay(wram)? => Some(HeadActor::Overlay),
         None => None,
     };
-    let actors = played::station::in_room_order(
-        head,
-        door_slots.iter().copied().zip(doors),
-        vent_slots.iter().copied(),
-    );
+    let mut rest: Vec<_> = door_slots
+        .into_iter()
+        .zip(doors)
+        .map(|(slot, door)| (slot, RoomActor::Door(door)))
+        .chain(vent_slots.into_iter().map(|slot| (slot, RoomActor::Vent)))
+        .collect();
+    rest.sort_by_key(|&(slot, _)| slot);
+    let roster = head
+        .into_iter()
+        .map(StationActor::Head)
+        .chain(rest.into_iter().map(|(_, actor)| StationActor::Room(actor)))
+        .collect();
+    let actors = StationActors::new(roster).map_err(|reason| Outcome::Unsupported {
+        cut: None,
+        dependency: format!("Ceres seed population: {reason}"),
+    })?;
     Ok(played::station::State {
         actors,
         vents: super::steam::decode(wram)?,
