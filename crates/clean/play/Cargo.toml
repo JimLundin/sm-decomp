@@ -10,13 +10,13 @@ description = "Clean room gameplay scheduling"
 player = { path = "../player" }
 rooms = { path = "../rooms" }
 save_files = { path = "../save_files" }
-serde = { workspace = true, features = ["derive"] }
 session = { path = "../session" }
 types = { path = "../types" }
 
 [dev-dependencies]
 enum-map.workspace = true
 render = { path = "../render" }
+serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 vector_file = { path = "../../vector_file" }
 
