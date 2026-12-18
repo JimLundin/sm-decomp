@@ -24,9 +24,6 @@ pub fn answer_population(
     )
 }
 
-/// Admits the supplementary families' entries of the same ordered population,
-/// each into its own slots, leaving the Ceres entries and every other entry
-/// to their own admission.
 pub fn admit_supplementary(
     population: &Population,
 ) -> Result<SupplementaryActors, SupplementaryRefused> {

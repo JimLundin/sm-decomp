@@ -6,21 +6,16 @@ use crate::ceres::HerPresence;
 use crate::population::exchange::{FamilyEntry, SupplementaryEntry, SupplementaryRefused};
 use crate::shutter::{Shutter, ShutterSlots};
 
-/// The room's actors of the families registered beside Ceres, each family in
-/// slots of its own. They take their turns after the Ceres contribution.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SupplementaryActors {
     shutters: ShutterSlots,
 }
 
-/// One occupant of the supplementary roster, read back by its family.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SupplementaryActor {
     Shutter(Shutter),
 }
 
-/// What a supplementary turn would leave, block and ask to hear. The caller
-/// commits the candidate and offers the deferred sounds together, or neither.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SupplementaryTurn {
     pub candidate: SupplementaryActors,
@@ -53,14 +48,11 @@ impl SupplementaryActors {
         self.shutters.occupants().map(SupplementaryActor::Shutter)
     }
 
-    /// The boxes the roster's actors block with as they stand.
     #[must_use]
     pub fn blocking(&self) -> Vec<Hitbox> {
         self.shutters.blocking().collect()
     }
 
-    /// An ordinary turn blocks with the boxes the actors start it with; a
-    /// passage opportunity contributes no box.
     #[must_use]
     pub fn turn(&self, presence: HerPresence) -> SupplementaryTurn {
         let blocking = match presence {
