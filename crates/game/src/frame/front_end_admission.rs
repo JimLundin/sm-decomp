@@ -32,20 +32,25 @@ impl FrontEndAdmission {
 
     pub fn advance(
         &self,
-        (state, video): (&mut front_end::Continuation, &mut Video),
+        (state, video, cartridge): (
+            &mut front_end::Continuation,
+            &mut Video,
+            &mut front_end::Cartridge,
+        ),
         cut: front_end::Cut<'_>,
     ) -> Result<front_end::FrameReport, front_end::Fault> {
-        state.advance((video, &self.content), &self.rules, cut)
+        state.advance((video, cartridge), &self.content, &self.rules, cut)
     }
 
     pub fn save(
         &self,
         state: &front_end::Continuation,
-        video: &Video,
+        (video, cartridge): (&Video, &front_end::Cartridge),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
             crate::ModeState::FrontEnd(Box::new(state.clone())),
             Box::new(video.clone()).into(),
+            Some(Box::new(cartridge.clone())),
             self.identity,
         )
     }
@@ -53,7 +58,14 @@ impl FrontEndAdmission {
     pub fn restore(
         &self,
         saved: &SavedProduction,
-    ) -> Result<(front_end::Continuation, Box<Video>), AdmissionFault> {
+    ) -> Result<
+        (
+            front_end::Continuation,
+            Box<Video>,
+            Box<front_end::Cartridge>,
+        ),
+        AdmissionFault,
+    > {
         let context = Context {
             content: context_content(Arc::clone(&self.content)),
             rules: context_rules(self.rules),
@@ -69,6 +81,7 @@ impl FrontEndAdmission {
                 .video
                 .and_then(crate::VideoState::into_platform)
                 .ok_or(AdmissionFault::WrongScope)?,
+            world.cartridge.ok_or(AdmissionFault::WrongScope)?,
         ))
     }
 }

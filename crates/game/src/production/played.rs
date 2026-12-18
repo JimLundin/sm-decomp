@@ -142,7 +142,6 @@ pub struct Rules {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub blackout: Option<super::blackout::LiveRoom>,
-    pub cartridge: Option<front_end::Cartridge>,
     pub play_time: types::PlayTime,
     pub clock_picture: clock_picture::ClockPicture,
     pub room_tiles: room_tiles::ShaftBackground,
@@ -343,18 +342,6 @@ impl State {
         if passing.timing.publishes() {
             self.publish_sprites(room_video, content);
             output.serviced_vram = room_video.publish(content.standing.as_ref())?;
-            if let Some(cartridge) = &mut self.cartridge {
-                cartridge
-                    .frame_end(
-                        &content.cartridge_format,
-                        ::save_files::FrameOfWork::Arrival,
-                        scenes::cut::CutEnd::Finished,
-                    )
-                    .map_err(|fault| match fault {
-                        front_end::Fault::Cartridge(fault) => Fault::Cartridge(fault),
-                        _ => Fault::CartridgeReceipt,
-                    })?;
-            }
         }
         Ok(output)
     }

@@ -272,7 +272,7 @@ impl State {
             rules: frame.rules,
             content: frame.content,
         };
-        let report = next.step_report(frame.end, &session, &answers)?;
+        let mut report = next.step_report(frame.end, &session, &answers)?;
         let ran = if !cut.is_unfinished() {
             after_screen(self, &next)
         } else if reports_at_its_end(self) {
@@ -288,6 +288,9 @@ impl State {
         };
         if let Some(work) = ran {
             save.frame_end(format, work, cut)?;
+        }
+        if matches!((&*self, &next), (Self::PowerOn(_), Self::Screens(_))) {
+            report.cartridge_boot = Some(save.boot(format)?);
         }
         *self = next;
         *cartridge = save;

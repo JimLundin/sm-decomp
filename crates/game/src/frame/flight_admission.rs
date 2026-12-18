@@ -27,7 +27,6 @@ pub struct ArrivalCarry {
 pub struct Continuation {
     pub journey: flight::Journey,
     pub arrival: ArrivalCarry,
-    pub cartridge: Option<front_end::Cartridge>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -84,15 +83,19 @@ impl CheckpointContent {
 
     pub(super) fn advance(
         &self,
-        (state, video): (&mut Continuation, &mut Video),
+        (state, video, cartridge): (
+            &mut Continuation,
+            &mut Video,
+            Option<&mut front_end::Cartridge>,
+        ),
         cut: Cut<'_>,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
         let mut journey = state.journey;
         let report = journey
             .step(cut.work, cut.end, &self.flight)
             .map_err(AdvanceFault::Journey)?;
-        let mut cartridge = state.cartridge.clone();
-        if let Some(cartridge) = &mut cartridge {
+        let mut candidate = cartridge.as_deref().cloned();
+        if let Some(cartridge) = &mut candidate {
             let end = match cut.end {
                 flight::FrameEnd::Finished(_) => scenes::cut::CutEnd::Finished,
                 flight::FrameEnd::Lagged => scenes::cut::CutEnd::Unfinished,
@@ -105,7 +108,9 @@ impl CheckpointContent {
             flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
         }
         state.journey = journey;
-        state.cartridge = cartridge;
+        if let Some((cartridge, candidate)) = cartridge.zip(candidate) {
+            *cartridge = candidate;
+        }
         Ok(report)
     }
 
@@ -162,21 +167,27 @@ impl Admission {
 
     pub fn advance(
         &self,
-        (state, video): (&mut Continuation, &mut Video),
+        (state, video, cartridge): (
+            &mut Continuation,
+            &mut Video,
+            Option<&mut front_end::Cartridge>,
+        ),
         work: Option<flight::WorkStart>,
         end: &flight::FrameEnd,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
-        self.content.advance((state, video), Cut { work, end })
+        self.content
+            .advance((state, video, cartridge), Cut { work, end })
     }
 
     pub fn save(
         &self,
         state: &Continuation,
-        video: &Video,
+        (video, cartridge): (&Video, Option<&front_end::Cartridge>),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
             crate::ModeState::CeresFlight(Box::new(state.clone())),
             Box::new(video.clone()).into(),
+            cartridge.cloned().map(Box::new),
             self.identity,
         )
     }
@@ -184,7 +195,7 @@ impl Admission {
     pub fn restore(
         &self,
         saved: &SavedProduction,
-    ) -> Result<(Continuation, Box<Video>), AdmissionFault> {
+    ) -> Result<(Continuation, Box<Video>, Option<Box<front_end::Cartridge>>), AdmissionFault> {
         if saved.selection != Selection::from_fn(|system| system == System::Scene) {
             return Err(AdmissionFault::WrongScope);
         }
@@ -203,6 +214,7 @@ impl Admission {
                 .video
                 .and_then(crate::VideoState::into_platform)
                 .ok_or(AdmissionFault::WrongScope)?,
+            world.cartridge,
         ))
     }
 }

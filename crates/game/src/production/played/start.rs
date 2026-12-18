@@ -55,7 +55,6 @@ impl State {
         Ok((
             Self {
                 blackout: None,
-                cartridge: None,
                 play_time: ::save_files::NO_PLAY_TIME,
                 clock_picture: super::clock_picture::ClockPicture::default(),
                 shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),

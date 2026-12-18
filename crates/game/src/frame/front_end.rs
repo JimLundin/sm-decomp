@@ -54,6 +54,7 @@ impl Screens {
         Ok((
             screens,
             FrameReport {
+                cartridge_boot: None,
                 sounds: stepped.sounds,
                 ceres_flight,
                 mode,
