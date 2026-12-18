@@ -29,23 +29,23 @@ deny = [
   { crate = "canonical", wrappers = ["data", "import", "game", "verify"], reason = "tools/ledgers/crate-dependencies.toml: the codec's users" },
   # The clean crates: each model's callers are listed below. A model depends on `types` and on
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.
-  { crate = "types", wrappers = ["data", "game", "import", "verify", "player", "tilemap", "camera", "hud", "actors", "rooms", "projectiles", "effects", "scenes", "sound", "save_files", "render", "session", "collision"], reason = "MODEL §5: the clean room's shared types" },
+  { crate = "types", wrappers = ["data", "game", "import", "verify", "player", "tilemap", "camera", "hud", "actors", "rooms", "projectiles", "effects", "scenes", "sound", "save_files", "render", "session", "collision", "flow"], reason = "MODEL §5: the clean room's shared types" },
   { crate = "player", wrappers = ["data", "game", "hud", "import", "verify"], reason = "the importer writes appearance clip and picture inputs, and the HUD reads the player action for the selection click" },
   { crate = "tilemap", wrappers = ["game", "verify", "data", "import", "rooms"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types; rooms writes a room's cells" },
   { crate = "camera", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; game runs the model and verify checks it" },
   { crate = "hud", wrappers = ["game", "verify", "rooms", "scenes"], reason = "MODEL decision 43: scenes carries the mini-map power and turn in HUD's types; game runs the model and verify checks it" },
   { crate = "actors", wrappers = ["game", "verify", "rooms", "data"], reason = "MODEL decision 43: clean crates read the model's types; game runs the models and verify checks them; data holds the model's content in the model's own types" },
-  { crate = "rooms", wrappers = ["game", "verify", "data", "scenes"], reason = "MODEL decision 43: clean crates read the model's types; data holds the model's content in the model's own types; verify compares the model's State in the model's own types" },
+  { crate = "rooms", wrappers = ["game", "verify", "data", "scenes", "flow"], reason = "MODEL decision 43: clean crates read the model's types; data holds the model's content in the model's own types; verify compares the model's State in the model's own types" },
   { crate = "projectiles", wrappers = ["game", "verify"], reason = "game runs the model and verify checks it" },
   { crate = "collision", wrappers = ["game", "verify", "projectiles", "actors", "player"], reason = "game runs the model and verify checks it; projectiles, actors, and player use its contact rules" },
   { crate = "sound", wrappers = ["game", "verify", "data", "actors", "scenes", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; data holds the model's content in the model's own types" },
   { crate = "effects", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: rooms gives room setup's haze in effects::haze::HazeColour; game runs the model and verify checks it" },
-  { crate = "scenes", wrappers = ["game", "verify", "data", "import"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
-  { crate = "shared_random", wrappers = ["game", "verify", "rooms", "actors"], reason = "MODEL decision 43: clean crates read the model's types; game runs the model and verify checks it" },
-  { crate = "save_files", wrappers = ["game", "verify"], reason = "game runs the model and verify checks it" },
-  { crate = "render", wrappers = ["data", "game", "verify", "effects", "rooms", "actors", "hud", "player", "scenes"], reason = "the frame in game terms: a model that draws describes its draws in render's types" },
+  { crate = "scenes", wrappers = ["game", "verify", "data", "import", "flow"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
+  { crate = "shared_random", wrappers = ["game", "verify", "rooms", "actors", "flow", "scenes"], reason = "MODEL decision 43: clean crates read the model's types; game runs the model and verify checks it" },
+  { crate = "save_files", wrappers = ["game", "verify", "play", "scenes"], reason = "game runs the model and verify checks it" },
+  { crate = "render", wrappers = ["data", "game", "verify", "effects", "rooms", "actors", "hud", "player", "scenes", "flow"], reason = "the frame in game terms: a model that draws describes its draws in render's types" },
   { crate = "session", wrappers = ["data", "game", "verify", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; data holds a room version's condition in the model's own type" },
-  { crate = "vector_file", wrappers = ["actors", "collision", "session", "shared_random", "render", "hud", "player", "save_files", "scenes", "sound", "projectiles", "tilemap", "camera", "rooms", "effects"], reason = "MODEL §4: the clean models' vector tests read their vector files through it" },
+  { crate = "vector_file", wrappers = ["actors", "collision", "session", "shared_random", "render", "hud", "player", "save_files", "scenes", "sound", "projectiles", "tilemap", "camera", "rooms", "effects", "flow"], reason = "MODEL §4: the clean models' vector tests read their vector files through it" },
 ]
 
 # Only these versions may run a build script; a workspace crate's is refused.

@@ -2,6 +2,7 @@ use core::num;
 
 use crate::zebes::content::{PixelPoint, PlacedPicture, StarField, ZebesScene};
 use enum_map::{Enum, EnumMap};
+use render::CinematicView;
 use render::light::{FadeCount, ScreenLight};
 use render::plane::PlanePose;
 use serde::{Deserialize, Serialize};
@@ -69,13 +70,6 @@ const WIDEST_BLOCK: u16 = 9;
 const SINGLE_PIXEL: u16 = 1;
 const LAST_BEAT: u16 = 3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ZebesView {
-    MosaicPage,
-    ShipAndSprites,
-    SpritesOnly,
-}
-
 bounded_quantity! {
     pub struct MosaicWidth(Bounded<u8, SINGLE_PIXEL, WIDEST_BLOCK>) as u8;
 }
@@ -128,7 +122,7 @@ pub enum ZebesStage {
 #[serde(deny_unknown_fields)]
 pub struct ZebesState {
     pub stage: ZebesStage,
-    pub view: ZebesView,
+    pub view: CinematicView,
     pub light: ScreenLight,
     pub mosaic: MosaicWidth,
     pub pose: PlanePose,
@@ -140,7 +134,7 @@ impl ZebesState {
     pub fn pending() -> Self {
         Self {
             stage: ZebesStage::Pending,
-            view: ZebesView::MosaicPage,
+            view: CinematicView::MosaicPage,
             light: ScreenLight::BLACK,
             mosaic: MosaicWidth::SINGLE_PIXEL,
             pose: PlanePose::CLEARED,

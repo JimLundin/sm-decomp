@@ -1,17 +1,24 @@
 #![cfg(test)]
 
+mod departure_checks;
+
+use departure_checks::{SEED, StageName, cut_end, owner_of, station_underway};
+use flow::modes::{
+    Admission, CutEnd, CutOwner, CutTaken, DepartureScene, DepartureState, FirstWork, LoadAsk,
+    LoadStage, LoaderWork, Mode, ModeEnd, NextCut, Publication, RandomDraw, SceneObservation,
+    StationCuts, StationObservation, StationOpening, StationStage, WorkDone, finish_scene_cut,
+    hand_on, schedule_scene_cut, take_loader_cut,
+};
+use render::CinematicView;
 use render::colour_effects::ColourEffectRef;
 use render::colour_effects::{ColourEffectsState, Place, RunningEffect};
 use render::{Colour, PALETTE_SLOTS, Palette};
-use rooms::NamedStart;
+use rooms::{LandingLoadEntry, NamedStart};
 use scenes::blackout::FinishedPasses;
-use scenes::departure::{
-    CutEnd, CutTaken, DepartureCut, DepartureScene, DepartureState, EntryDoor, FlightStart,
-    InheritedRun, LoadAsk, LoadOpening, LoadStage, LoaderWork, NextCut, RandomDraw, SceneReport,
-    StationCuts, StationHandsOn, StationStage, take_cut,
-};
+use scenes::zebes::HandOn;
 use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Deserializer};
+use shared_random::{RandomSequence, advance_random};
 use types::{DoorwayId, WholeEnergy};
 
 type Health = WholeEnergy;
@@ -53,14 +60,6 @@ enum SceneName {
 enum DoorName {
     Entered,
     None,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum StageName {
-    Dark,
-    Setup,
-    Running,
-    HandedOff,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -154,21 +153,18 @@ const ENTERED_BY: DoorwayId = DoorwayId(7);
 const STATION_COLOUR: u16 = 0x1234;
 const NAVIGATION_LIGHT: ColourEffectRef = ColourEffectRef(3);
 
-const fn door(name: DoorName) -> EntryDoor {
+const fn door(name: DoorName) -> Option<DoorwayId> {
     match name {
-        DoorName::Entered => EntryDoor::Entered(ENTERED_BY),
-        DoorName::None => EntryDoor::NoDoor,
+        DoorName::Entered => Some(ENTERED_BY),
+        DoorName::None => None,
     }
 }
 
-fn door_name(door: EntryDoor) -> DoorName {
-    match door {
-        EntryDoor::Entered(doorway) => {
-            assert_eq!(doorway, ENTERED_BY);
-            DoorName::Entered
-        }
-        EntryDoor::NoDoor => DoorName::None,
-    }
+fn door_name(door: Option<DoorwayId>) -> DoorName {
+    door.map_or(DoorName::None, |doorway| {
+        assert_eq!(doorway, ENTERED_BY);
+        DoorName::Entered
+    })
 }
 
 fn next_cut<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<NextCut>, D::Error> {
@@ -231,56 +227,81 @@ const fn energy(count: u16) -> WholeEnergy {
     WholeEnergy::new(count).expect("a whole-energy count")
 }
 
-fn hands_on(values: &HandsOn) -> StationHandsOn<Health, Origin> {
-    StationHandsOn {
-        run: InheritedRun {
-            finished: FinishedPasses(values.finished),
-            health: energy(values.energy),
-            subtitles: values.subtitles,
-            palette: Box::new(station_palette()),
-            sprites: Origin::Station,
-            places: places(values.places),
-        },
+fn hands_on(values: &HandsOn) -> HandOn<Health, Origin> {
+    HandOn {
+        finished: FinishedPasses(values.finished),
+        health: energy(values.energy),
+        subtitles: values.subtitles,
+        palette: Box::new(station_palette()),
+        sprites: Origin::Station,
+        places: places(values.places),
         destination: values.destination,
     }
 }
 
-fn cut(take: &Take) -> DepartureCut<Health, Origin> {
+enum Offered {
+    Scene(SceneObservation<Health, Origin>, WorkDone),
+    Loader(LoaderWork),
+}
+
+fn offered(take: &Take) -> Offered {
     if let Some(loader) = take.loader {
         assert!(
             take.finished.is_none() && take.station.is_none(),
             "a loader's cut"
         );
-        return DepartureCut::Loader(match loader {
+        return Offered::Loader(match loader {
             LoaderName::Open => LoaderWork::Open,
             LoaderName::Continue => LoaderWork::Continue,
         });
     }
-    let end = if take.finished.expect("a scene cut says whether it finished") {
-        CutEnd::Finished
-    } else {
-        CutEnd::Unfinished
-    };
-    DepartureCut::Scene(end, report(take))
+    let end = cut_end(take.finished);
+    Offered::Scene(observation(take), work_done(end, take.load_asked))
 }
 
-fn report(take: &Take) -> SceneReport<Health, Origin> {
+fn work_done(end: CutEnd, load_asked: Option<bool>) -> WorkDone {
+    match (end, load_asked.unwrap_or(false)) {
+        (CutEnd::Finished, true) => WorkDone::Finished(LoadAsk::Asked),
+        (CutEnd::Unfinished, true) => panic!("the flight asks only on a cut that finishes"),
+        (_, false) => WorkDone::without_request(end),
+    }
+}
+
+fn observation(take: &Take) -> SceneObservation<Health, Origin> {
     let stage = |stage| {
         assert!(take.hands_on.is_none(), "only a hand-off hands on");
-        SceneReport::Station(stage)
+        SceneObservation::Station(StationObservation::Stage(stage))
     };
     match take.station {
-        None => SceneReport::Flight(if take.load_asked.unwrap_or(false) {
-            LoadAsk::Asked
-        } else {
-            LoadAsk::NotAsked
-        }),
+        None => SceneObservation::Flight,
         Some(StageName::Dark) => stage(StationStage::Dark),
         Some(StageName::Setup) => stage(StationStage::Setup),
         Some(StageName::Running) => stage(StationStage::Running),
-        Some(StageName::HandedOff) => SceneReport::HandedOff(hands_on(
-            take.hands_on.as_ref().expect("a hand-off's values"),
+        Some(StageName::HandedOff) => SceneObservation::Station(StationObservation::HandOnPending(
+            hands_on(take.hands_on.as_ref().expect("a hand-off's values")),
         )),
+    }
+}
+
+struct Turn {
+    taken: Taken,
+    opening: Option<StationOpening>,
+}
+
+fn take_turn(state: &mut DepartureState, random: &mut RandomSequence, take: &Take) -> Turn {
+    match offered(take) {
+        Offered::Loader(work) => Turn {
+            taken: take_loader_cut(state, work),
+            opening: None,
+        },
+        Offered::Scene(observed, done) => {
+            let scheduled = schedule_scene_cut(state, observed);
+            let owner = scheduled.owner();
+            let opening = scheduled.station_display().map(|display| display.opening);
+            let taken = finish_scene_cut(state, random, scheduled, done);
+            assert_eq!(owner, owner_of(&taken), "the scheduled owner takes the cut");
+            Turn { taken, opening }
+        }
     }
 }
 
@@ -291,15 +312,6 @@ const fn turn_name(taken: &Taken) -> TurnName {
         CutTaken::LoaderOpens(_) => TurnName::LoaderOpens,
         CutTaken::LoaderContinues => TurnName::LoaderContinues,
         CutTaken::Refused => TurnName::Refused,
-    }
-}
-
-const fn draw(taken: &Taken) -> Option<RandomDraw> {
-    match taken {
-        CutTaken::Station(draw) | CutTaken::Flight(draw) | CutTaken::FlightStarts(_, draw) => {
-            Some(*draw)
-        }
-        CutTaken::LoaderOpens(_) | CutTaken::LoaderContinues | CutTaken::Refused => None,
     }
 }
 
@@ -355,8 +367,7 @@ fn check_state(id: &str, after: &After, state: DepartureState) {
     }
 }
 
-fn check_flight(id: &str, expected: &FlightExpected, start: &FlightStart<Health, Origin>) {
-    let run = &start.run;
+fn check_flight(id: &str, expected: &FlightExpected, run: &HandOn<Health, Origin>) {
     assert_eq!(
         run.finished,
         FinishedPasses(expected.finished),
@@ -365,17 +376,14 @@ fn check_flight(id: &str, expected: &FlightExpected, start: &FlightStart<Health,
     assert_eq!(run.health, energy(expected.energy), "{id}: energy");
     assert_eq!(run.subtitles, expected.subtitles, "{id}: subtitles");
     assert_eq!(run.places, places(expected.places), "{id}: places");
-    assert_eq!(start.destination, expected.destination, "{id}: destination");
+    assert_eq!(run.destination, expected.destination, "{id}: destination");
     assert_eq!(expected.colours, Origin::Station, "{id}: colours");
     assert_eq!(*run.palette, station_palette(), "{id}: colours");
     assert_eq!(run.sprites, expected.sprites, "{id}: sprites");
 }
 
-fn check_opening(id: &str, expected: &OpenedFor, opening: LoadOpening) {
-    assert_eq!(
-        opening.destination, expected.destination,
-        "{id}: opened_for"
-    );
+fn check_opening(id: &str, expected: &OpenedFor, opening: LandingLoadEntry) {
+    assert_eq!(opening.start, expected.destination, "{id}: opened_for");
     assert_eq!(
         door_name(opening.entry_door),
         expected.door,
@@ -388,7 +396,7 @@ fn check_outcomes(id: &str, after: &After, taken: &[Taken]) {
     assert_eq!(turns, after.turns, "{id}: turns");
     let draws = taken
         .iter()
-        .filter(|cut| draw(cut) == Some(RandomDraw::Drawn))
+        .filter(|cut| cut.draw() == RandomDraw::Drawn)
         .count();
     assert_eq!(draws, after.draws, "{id}: draws");
     let starts: Vec<_> = taken
@@ -424,16 +432,154 @@ fn vectors() -> Vec<Vector> {
     toml::from_str::<File>(&text).expect("vectors").vector
 }
 
+fn advanced(draws: usize) -> RandomSequence {
+    let mut sequence = SEED;
+    for _ in 0..draws {
+        advance_random(&mut sequence);
+    }
+    sequence
+}
+
 #[test]
 fn every_vector_passes() {
     for vector in vectors() {
         let mut state = before_state(&vector.before);
-        let taken: Vec<Taken> = vector
+        let mut random = SEED;
+        let turns: Vec<Turn> = vector
             .takes
             .iter()
-            .map(|take| take_cut(&mut state, cut(take)))
+            .map(|take| take_turn(&mut state, &mut random, take))
             .collect();
+        check_openings(&vector.id, &turns);
+        let taken: Vec<Taken> = turns.into_iter().map(|turn| turn.taken).collect();
         check_state(&vector.id, &vector.after, state);
         check_outcomes(&vector.id, &vector.after, &taken);
+        assert_eq!(
+            random,
+            advanced(vector.after.draws),
+            "{}: random",
+            vector.id
+        );
     }
+}
+
+fn check_openings(id: &str, turns: &[Turn]) {
+    for turn in turns {
+        let flight_opens = turn.opening == Some(StationOpening::Select(CinematicView::MosaicPage));
+        assert_eq!(
+            flight_opens,
+            matches!(turn.taken, CutTaken::FlightStarts(..)),
+            "{id}: the flight's opening comes with the flight's start"
+        );
+        if matches!(turn.taken, CutTaken::Flight(_)) {
+            assert_eq!(
+                turn.opening, None,
+                "{id}: the flight owns its later pictures"
+            );
+        }
+    }
+}
+
+const LAST_STATION_PICTURE: &str = "final station blank";
+
+#[test]
+fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
+    let mut state = station_underway();
+    let mut random = SEED;
+    let last = schedule_scene_cut::<Health, Origin>(
+        &state,
+        SceneObservation::Station(StationObservation::Stage(StationStage::Running)),
+    );
+    assert_eq!(last.owner(), CutOwner::Station);
+    let last_display = last.station_display().expect("the station's display");
+    assert_eq!(last_display.opening, StationOpening::Keep);
+    assert_eq!(
+        last_display.publication(CutEnd::Finished, LAST_STATION_PICTURE),
+        Publication::Publish(LAST_STATION_PICTURE)
+    );
+    let ended = finish_scene_cut(
+        &mut state,
+        &mut random,
+        last,
+        WorkDone::without_request(CutEnd::Finished),
+    );
+    assert_eq!(ended, CutTaken::Station(RandomDraw::Drawn));
+    assert_eq!(state.scene, DepartureScene::Station(StationCuts::Underway));
+
+    let pending = hands_on(&HandsOn {
+        finished: 753,
+        energy: 27,
+        subtitles: SubtitleChoice::WithJapanese,
+        places: Some(PlacesName::LightInPlace3),
+        destination: NamedStart::LandingSite,
+    });
+    let report = hand_on(Mode::Station, ModeEnd::ZebesFlightReady, pending.clone())
+        .expect("the station reports that the flight is ready");
+    assert_eq!(report.owner, Mode::FlightToZebes);
+    assert_eq!(report.opportunity.admission, Admission::FollowingCut);
+    assert_eq!(report.opportunity.first_work, FirstWork::FollowingCut);
+
+    let first = schedule_scene_cut(
+        &state,
+        SceneObservation::Station(StationObservation::HandOnPending(report.entry)),
+    );
+    assert_eq!(first.owner(), CutOwner::Flight);
+    assert_eq!(first.flight_entry(), Some(&pending));
+    let first_display = first.station_display().expect("the flight's first display");
+    assert_eq!(
+        first_display.opening,
+        StationOpening::Select(CinematicView::MosaicPage)
+    );
+    assert_eq!(
+        first_display.publication(CutEnd::Unfinished, "flight blank"),
+        Publication::Hold
+    );
+    let started = finish_scene_cut(
+        &mut state,
+        &mut random,
+        first,
+        WorkDone::without_request(CutEnd::Unfinished),
+    );
+    assert_eq!(started, CutTaken::FlightStarts(pending, RandomDraw::Drawn));
+    assert_eq!(state.scene, DepartureScene::Flight(NamedStart::LandingSite));
+    assert_eq!(random, advanced(2));
+
+    let continued = schedule_scene_cut::<Health, Origin>(&state, SceneObservation::Flight);
+    assert_eq!(continued.owner(), CutOwner::Flight);
+    assert_eq!(continued.station_display(), None);
+    assert_eq!(continued.flight_entry(), None);
+}
+
+#[test]
+fn a_refused_hand_on_selects_nothing_and_changes_nothing() {
+    let before = station_underway();
+    let mut state = before;
+    let mut random = SEED;
+    let refused = schedule_scene_cut(
+        &state,
+        SceneObservation::Station(StationObservation::HandOnPending(hands_on(&HandsOn {
+            finished: 700,
+            energy: 61,
+            subtitles: SubtitleChoice::EnglishOnly,
+            places: None,
+            destination: NamedStart::StationStart,
+        }))),
+    );
+    assert_eq!(refused.owner(), CutOwner::Nobody);
+    assert_eq!(refused.flight_entry(), None);
+    let display = refused.station_display().expect("the station's display");
+    assert_eq!(display.opening, StationOpening::Keep);
+    assert_eq!(
+        display.publication(CutEnd::Finished, "flight picture"),
+        Publication::Hold
+    );
+    let taken = finish_scene_cut(
+        &mut state,
+        &mut random,
+        refused,
+        WorkDone::without_request(CutEnd::Finished),
+    );
+    assert_eq!(taken, CutTaken::Refused);
+    assert_eq!(state, before);
+    assert_eq!(random, SEED);
 }

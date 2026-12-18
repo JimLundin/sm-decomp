@@ -2,6 +2,7 @@ mod begin;
 mod choosing;
 mod cursor;
 mod dissolve;
+mod entry;
 mod fade;
 mod frame;
 mod leave;
@@ -14,6 +15,7 @@ use crate::menu::FrameEnd;
 pub use crate::menu::MenuSound;
 use crate::menu::{self, MenuAction};
 pub use begin::{MenuBegins, begin};
+pub use entry::HandOn;
 pub use frame::{FileStart, NextPiece};
 pub use stage::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,

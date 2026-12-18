@@ -1,4 +1,5 @@
 mod arrive;
+mod entry;
 mod fade;
 mod her_block;
 mod new_game;
@@ -8,8 +9,10 @@ pub mod state;
 mod status_bar;
 
 pub use crate::fade_rhythm::Rules;
+pub use entry::HandOn;
 pub use new_game::{NewGameStart, a_new_game_begins};
 pub use report::{Arrival, ArrivalReport};
+pub use save_files::SavedStart;
 pub use start::{LoadingNews, Start};
 pub use status_bar::StatusBarUp;
 

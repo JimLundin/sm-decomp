@@ -1,6 +1,6 @@
 # The flight to Zebes
 
-Mechanisms: render::colour_effects, render::light, render::plane
+Mechanisms: render::cinematic, render::colour_effects, render::light, render::plane
 
 F4 owns the scene after the station explosion blacks out. It holds the picture and its timing
 through the cut that asks to load the Landing Site. Button presses never change the scene.
@@ -28,7 +28,7 @@ setup frame.
 | Quantity | Domain type and units | Read by |
 | --- | --- | --- |
 | Scene stage | `ZebesStage` with `Pending`, `Revealing`, `Caption`, `Rightward`, `Banking`, `Leftward`, `Still`, `Sliding`, `Leaving`, `Complete` | Every entry |
-| Drawing selection | `ZebesView` with `MosaicPage`, `ShipAndSprites`, `SpritesOnly` | Output to E2, E4 and E1. Held by `LandingSiteLoadBegins` through the final blank. |
+| Drawing selection | `render::CinematicView` with `MosaicPage`, `ShipAndSprites`, `SpritesOnly` | Output to E2, E4 and E1. Held by `LandingSiteLoadBegins` through the final blank. |
 | Screen light | `ScreenLight` ([screen-light](screen-light.md)): `Blank(0)` (blanked) or `Lit(level)` (shown), level 1 through 15 | `GunshipAppears`, `PlanetAppears`, output |
 | Fade wait | `FadeCount`: one frame or zero frames left | `GunshipAppears` |
 | Mosaic block size | Square width in screen pixels, 1 through 9 | `GunshipAppears`, `PlanetAppears`, output |

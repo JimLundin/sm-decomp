@@ -21,7 +21,7 @@ pub use menu::MenuReport;
 pub use read::{
     EMPTY_FILE_AREA, EMPTY_FILE_STATION, FileSummary, ReadOutcome, ReadReceipt, integrity_pair,
 };
-pub use route::file_begins;
+pub use route::{SavedStart, file_begins};
 pub use selection::{initial_cursor, selection_of, slot_number};
 pub use state::{
     BatteryImage, Cartridge, CheckPair, ContentFlags, DemoCount, Destination, DirectionBindings,
