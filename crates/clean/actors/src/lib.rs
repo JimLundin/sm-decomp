@@ -5,6 +5,7 @@ pub mod ceres;
 mod colour;
 pub mod effect;
 mod population;
+pub mod shutter;
 pub mod slots;
 
 pub use colour::ColourRun;

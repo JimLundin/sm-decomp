@@ -13,6 +13,7 @@ pub struct Species(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ActorFamily {
     Ceres(CeresEntry),
+    Shutter,
     Other(Species),
 }
 
@@ -21,7 +22,7 @@ impl ActorFamily {
     pub const fn ceres(self) -> Option<CeresEntry> {
         match self {
             Self::Ceres(entry) => Some(entry),
-            Self::Other(_) => None,
+            Self::Shutter | Self::Other(_) => None,
         }
     }
 }
