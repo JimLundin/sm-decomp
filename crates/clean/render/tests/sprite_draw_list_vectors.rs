@@ -18,6 +18,8 @@ use types::{Flip, Pair};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawListFile {
+    #[serde(rename = "append")]
+    _owner_appends: serde::de::IgnoredAny,
     #[serde(rename = "vector")]
     frames: Vec<Vector>,
 }

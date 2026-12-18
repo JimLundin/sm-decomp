@@ -21,11 +21,8 @@ const INVENTED_OWN_ROW: u8 = 2;
 const TIME: &str = "TIME";
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct AppendFile {
-    #[serde(rename = "append")]
-    _append_belongs_to_render: IgnoredAny,
-    countdown: Vec<CountdownVector>,
+    countdown_append: Vec<CountdownVector>,
 }
 
 #[derive(Deserialize)]
@@ -468,11 +465,10 @@ fn check(vector: &CountdownVector) -> Vec<String> {
 
 #[test]
 fn every_countdown_append_vector_passes() {
-    let file: AppendFile =
-        toml::from_str(&vector_file::read("sprite-owner-append").unwrap()).unwrap();
-    assert!(!file.countdown.is_empty());
+    let file: AppendFile = toml::from_str(&vector_file::read("interface-hud").unwrap()).unwrap();
+    assert!(!file.countdown_append.is_empty());
     let failures: Vec<String> = file
-        .countdown
+        .countdown_append
         .iter()
         .flat_map(|vector| {
             check(vector)
