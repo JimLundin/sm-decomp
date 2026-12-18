@@ -14,6 +14,7 @@ use data::dma::BusAddress;
 use hud::{
     CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
 };
+use rooms::doors::Doors;
 use types::{Pair, Set};
 
 pub(super) const MUSIC_READY: sound::MusicReply = sound::MusicReply {
