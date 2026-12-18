@@ -43,7 +43,7 @@ const SECOND_BLANK: Run = Run {
 
 impl Rules {
     #[must_use]
-    pub fn reference() -> Self {
+    pub const fn reference() -> Self {
         Self {
             arrival: Selection {
                 area: Area::Crateria,
