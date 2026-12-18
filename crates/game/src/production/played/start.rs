@@ -115,6 +115,7 @@ impl State {
                 palette: palettes,
                 station: super::station::State {
                     actors: started.actors,
+                    supplementary: started.supplementary,
                     vents: started.vents,
                     pad_and_cover: crate::production::shaft::GONE,
                     escape_shaft: None,
@@ -188,6 +189,7 @@ struct Started {
     map: hud::Room,
     uploads: Option<rooms::loader::RoomVersion>,
     actors: actors::ceres::StationActors,
+    supplementary: actors::SupplementaryActors,
     vents: Vec<actors::ceres::Vent>,
 }
 
@@ -225,6 +227,7 @@ impl Started {
             room,
             map,
             actors: placed.actors,
+            supplementary: placed.supplementary,
             vents: placed.vents,
         })
     }

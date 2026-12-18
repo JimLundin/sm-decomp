@@ -73,6 +73,7 @@ impl ActorFault {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
     pub actor_pass: Option<actors::ceres::ActorsFrame>,
+    pub population_sounds: Vec<sound::Offer>,
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
     pub ceres_doors: Vec<actors::ceres::Run>,
     pub lights: Option<Lights>,
@@ -101,6 +102,7 @@ impl Report {
     pub(super) fn from_enemies(enemies: Enemies) -> Self {
         Self {
             actor_pass: enemies.frame,
+            population_sounds: enemies.deferred.population_sounds,
             ceres_doors: enemies.deferred.doors,
             lights: enemies.deferred.lights,
             shaft_actors: enemies.shaft_actors,
@@ -114,6 +116,7 @@ impl Report {
     pub(super) const fn quiet() -> Self {
         Self {
             actor_pass: None,
+            population_sounds: Vec::new(),
             attached_ridley_door: None,
             ceres_doors: Vec::new(),
             lights: None,
@@ -131,6 +134,7 @@ impl Report {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub actors: StationActors,
+    pub supplementary: actors::SupplementaryActors,
     pub vents: Vec<Vent>,
     pub pad_and_cover: PadAndCover,
     pub escape_shaft: Option<shaft::EscapeShaft>,
@@ -161,6 +165,7 @@ impl Running<'_> {
 
 pub(super) struct Enemies {
     pub(super) actors: Option<StationActors>,
+    supplementary: Option<actors::SupplementaryActors>,
     pub(super) frame: Option<ActorsFrame>,
     pub(super) ridley: Option<RidleyRun>,
     pub(super) ridley_clock: Option<ActorClock>,
@@ -176,6 +181,7 @@ pub(super) struct Enemies {
 #[derive(Default)]
 pub(super) struct Deferred {
     doors: Vec<actors::ceres::Run>,
+    population_sounds: Vec<sound::Offer>,
     lights: Option<Lights>,
     steam_hit: Option<Hit>,
 }
@@ -218,11 +224,22 @@ impl PopulationTurn for Population<'_> {
             (self.content, self.rules),
             (&mut inputs.random, &mut inputs.palette),
         )?;
-        let blocking = enemies
+        let mut blocking = enemies
             .frame
             .as_ref()
             .map(|frame| frame.blocking.clone())
             .unwrap_or_default();
+        let supplementary = self
+            .state
+            .station
+            .supplementary
+            .turn(match offer.view.presence {
+                PlayerPresence::Ordinary(_) => actors::ceres::HerPresence::InTheRoom,
+                PlayerPresence::Passage => actors::ceres::HerPresence::InPassage,
+            });
+        blocking.extend(supplementary.blocking);
+        enemies.supplementary = Some(supplementary.candidate);
+        enemies.deferred.population_sounds = supplementary.deferred;
         let hit = enemies.contact.take();
         let deferred = core::mem::take(&mut enemies.deferred);
         Ok(PopulationReceipt {
@@ -265,6 +282,7 @@ impl Enemies {
     pub(super) fn none(quake: effects::quake::State) -> Self {
         Self {
             actors: None,
+            supplementary: None,
             frame: None,
             ridley: None,
             ridley_clock: None,
@@ -301,6 +319,9 @@ impl State {
         if let Some(actors) = enemies.actors.take() {
             self.actors = actors;
         }
+        if let Some(supplementary) = enemies.supplementary.take() {
+            self.supplementary = supplementary;
+        }
         if let Some(frame) = &enemies.frame {
             self.stage = frame.progress.stage;
         }
@@ -324,6 +345,7 @@ impl State {
         self.ran(enemies);
         if let Some(placed) = taken.and_then(|taken| taken.placed) {
             self.actors = placed.actors;
+            self.supplementary = placed.supplementary;
             self.stage = placed.station.stage;
             self.vents = placed.vents;
             self.ridley = placed.ridley.map(|placing| placing.ridley);
@@ -510,6 +532,7 @@ fn answered(
         contact,
         deferred: Deferred {
             doors,
+            population_sounds: Vec::new(),
             lights,
             steam_hit,
         },

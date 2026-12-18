@@ -40,6 +40,7 @@ pub(crate) fn seed(
         dependency: format!("Ceres seed population: {reason}"),
     })?;
     Ok(played::station::State {
+        supplementary: actors::SupplementaryActors::empty(),
         actors,
         vents: super::steam::decode(wram)?,
         pad_and_cover: shaft::pad_and_cover(wram)?,
