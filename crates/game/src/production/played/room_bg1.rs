@@ -31,34 +31,53 @@ impl super::State {
         let lines = self.exposure.passage(report.exposure);
         self.camera = self.camera.passed(ViewPosition(scene.camera), scene.seen);
         sinks.display.stage(|| {
-            let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
-            let cut = PictureCut {
-                form: self.front_picture(),
-                passage: report.picture,
-                departure: report.aligned_start.map(|aligned_start| FrontDeparture {
-                    aligned_start,
-                    prior_front_scroll,
-                }),
-                lines,
-                shaft_departure: report.shaft_departure,
-                back: report.back,
-            };
-            let latch = if report.back.is_some() {
-                timing.shaft_slide_latch
-            } else {
-                timing.publishes
-            };
-            self.prepare_room_picture(room_video, content, (cut, latch));
-            if report.layer_2.is_some() {
-                commit_exposures(&mut room_video.video);
-            }
-            Self::prepare_front_scroll(
+            self.encode_passage_view(
                 room_video,
-                scene.camera,
-                effects::quake::NO_OFFSET,
-                sinks.front_scroll,
+                content,
+                (exports, timing, sinks.front_scroll, lines),
             );
         });
+    }
+
+    fn encode_passage_view(
+        &self,
+        room_video: &mut RoomVideo,
+        content: &super::Content,
+        (exports, timing, front_scroll, lines): (
+            &Exports,
+            Timing,
+            FrontScrollSink,
+            Option<render::level_lines::LevelLines>,
+        ),
+    ) {
+        let Exports { scene, report, .. } = exports;
+        let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
+        let cut = PictureCut {
+            form: self.front_picture(),
+            passage: report.picture,
+            departure: report.aligned_start.map(|aligned_start| FrontDeparture {
+                aligned_start,
+                prior_front_scroll,
+            }),
+            lines,
+            shaft_departure: report.shaft_departure,
+            back: report.back,
+        };
+        let latch = if report.back.is_some() {
+            timing.shaft_slide_latch
+        } else {
+            timing.publishes
+        };
+        self.prepare_room_picture(room_video, content, (cut, latch));
+        if report.layer_2.is_some() {
+            commit_exposures(&mut room_video.video);
+        }
+        Self::prepare_front_scroll(
+            room_video,
+            scene.camera,
+            effects::quake::NO_OFFSET,
+            front_scroll,
+        );
     }
 
     pub(super) fn prepare_play_picture(

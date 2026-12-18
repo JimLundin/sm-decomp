@@ -392,10 +392,8 @@ impl State {
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
-        let held = super::camera_semantic::subject(&samus, None);
-        let subject = player.camera.unwrap_or(held);
-        let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);
-        let camera = camera::follow(self.camera, &rules.camera, &frame)?;
+        let camera =
+            self.follow_room_player(player.camera, &samus, (&room, inputs.camera_frame, rules))?;
         let (body, shaft_picture) = self.play_body_picture(
             (&her, health, camera.position()),
             (&enemies, *timing),
@@ -420,14 +418,11 @@ impl State {
             self.late_shaft_turn(&mut enemies, (&mut her, &mut samus), (inputs, content))?;
         let draw_shake = effects::quake::drawn_offset(quake, effects::quake::Time::Running);
         let shaken = quake::update(&mut quake)?;
-        let work = Work {
-            passing: turn.passing,
-            timer: hud::countdown_begun(&hud_state),
-            content,
-            rules,
-        };
-        let door_scene = passage::scene(&samus, &camera, &palette);
-        let doors = self.passage.in_play(&her, door_scene, &work)?;
+        let doors = self.export_played_doors(
+            (turn.passing, content, rules),
+            (&her, &hud_state),
+            (&samus, &camera, &palette),
+        )?;
 
         let picture = shaft::composition::PictureFrame {
             view: camera.position(),
@@ -460,10 +455,11 @@ impl State {
         self.record_warning_progress(progress, enemies.warning.as_ref())?;
         self.hud = hud_state;
         room_video.clock_picture = clock_picture;
-        self.finish_room_actors(&mut enemies, (*timing, quake));
-        sinks.display.stage(|| {
-            self.prepare_ordinary_back_scroll(room_video, Some(shaken), timing.publishes)
-        });
+        self.finish_room_actors(
+            (room_video, sinks.display),
+            &mut enemies,
+            (*timing, quake, shaken),
+        );
         self.finish_room_frame(clock, (report.finishing, *timing), random);
         let arrival_mode = self.after_play(
             (room_video, *timing, sinks.display),
@@ -486,6 +482,34 @@ impl State {
             quake: Some(shaken),
             ..Outputs::quiet(report)
         })
+    }
+
+    fn export_played_doors(
+        &self,
+        (passing, content, rules): (&Passing, &Content, &Rules),
+        (her, hud_state): (&PlayerReport, &::hud::HudState),
+        (samus, camera, palette): (&player::movement::Samus, &::camera::Camera, &Palettes),
+    ) -> Result<Exports, Fault> {
+        let work = Work {
+            passing,
+            timer: hud::countdown_begun(hud_state),
+            content,
+            rules,
+        };
+        self.passage
+            .in_play(her, passage::scene(samus, camera, palette), &work)
+    }
+
+    fn follow_room_player(
+        &self,
+        player: Option<::camera::Samus>,
+        samus: &player::movement::Samus,
+        (room, input, rules): (&::camera::Room, CameraFrame, &Rules),
+    ) -> Result<::camera::Camera, Fault> {
+        let held = super::camera_semantic::subject(samus, None);
+        let subject = player.unwrap_or(held);
+        let frame = super::camera_semantic::frame(subject, room, input);
+        camera::follow(self.camera, &rules.camera, &frame)
     }
 
     fn queue_ridley_ribs(
@@ -523,13 +547,17 @@ impl State {
 
     fn finish_room_actors(
         &mut self,
+        (room_video, display): (&mut RoomVideo, RoomDisplay),
         enemies: &mut station::Enemies,
-        (timing, quake): (Timing, effects::quake::State),
+        (timing, quake, shaken): (Timing, effects::quake::State, effects::quake::Effects),
     ) {
         if let Some(shaft) = &enemies.shaft {
             shaft.update_entry(&mut self.passage.room.entry, timing);
         }
         self.station.ran(enemies);
+        display.stage(|| {
+            self.prepare_ordinary_back_scroll(room_video, Some(shaken), timing.publishes);
+        });
         self.quake = quake;
     }
 
