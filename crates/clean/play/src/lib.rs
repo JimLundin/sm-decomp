@@ -12,6 +12,7 @@ mod room_admission;
 mod room_work;
 mod running_frame;
 mod running_population;
+mod selected_continuation;
 mod shot_audio;
 mod touchdown;
 
@@ -39,5 +40,9 @@ pub use running_population::{
     ScheduledTurn,
 };
 pub use save_files::SavedStart;
+pub use selected_continuation::{
+    OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples, ordinary_doors,
+    ordinary_samples, passage_samples, room_camera_subject,
+};
 pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport, room_sound_work};
 pub use touchdown::{TouchdownPublication, TouchdownReceivers};

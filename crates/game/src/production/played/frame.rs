@@ -1,9 +1,19 @@
 use super::Progress;
+use super::State as PlayedState;
+use super::hud as played_hud;
 use super::passage::Timing;
-use super::{Content, Fault, Frame, Outputs, PictureSinks, RoomVideo, Rules};
-use hud::{FinishedFrames, FrameCount};
+use super::{
+    Content, Fault, Frame, Outputs, PictureSinks, RoomVideo, Rules, passage, quake, ridley, samus,
+    samus_picture, station, warning,
+};
+use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState, OutOfPlayInputs};
+use actors::ceres::{ElevatorLock, PadAndCover, picture::ShaftPictureOpportunity};
+use effects::quake::{Effects, Offset, Time};
 use play::{RoomCounts, RoomSequences};
-use rooms::doors::Finishing;
+use player::health::PlayedFrame;
+use player::movement::{JumpButton, Samus};
+use render::Palettes;
+use rooms::doors::{Exports, Finishing, Report};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
@@ -124,6 +134,145 @@ impl play::RoomWork for RoomWork<'_, '_> {
 
     fn play(self) -> Result<Self::Outcome, Self::Refusal> {
         self.state.play(self.owners, self.frame, self.admitted)
+    }
+}
+
+pub(super) struct OrdinaryCandidate {
+    pub player: samus::RoomTurn,
+    pub movement: Samus,
+    pub pad_and_cover: PadAndCover,
+    pub enemies: station::Enemies,
+    pub health: PlayedFrame,
+    pub palette: Palettes,
+}
+
+pub(super) struct OrdinaryReceivers<'a, 'input> {
+    pub state: &'a PlayedState,
+    pub turn: Frame<'input>,
+    pub clock: State,
+    pub progress: &'a Progress,
+    pub room: &'a camera::Room,
+    pub content: &'a Content,
+    pub rules: &'a Rules,
+}
+
+impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
+    type Candidate = OrdinaryCandidate;
+    type Camera = camera::Camera;
+    type Body = (Option<samus_picture::BodyDraws>, ShaftPictureOpportunity);
+    type Quake = effects::quake::State;
+    type DrawShake = Offset;
+    type QuakeEffects = Effects;
+    type Reach = Option<ElevatorLock>;
+    type Refusal = Fault;
+
+    fn pad(&mut self, candidate: &mut OrdinaryCandidate) {
+        candidate.pad_and_cover = self.state.station.pad(&mut candidate.movement, self.rules);
+    }
+
+    fn camera(&mut self, candidate: &OrdinaryCandidate) -> Result<camera::Camera, Fault> {
+        self.state.follow_room_player(
+            candidate.player.camera,
+            &candidate.movement,
+            (self.room, self.turn.inputs.camera_frame, self.rules),
+        )
+    }
+
+    fn body(
+        &mut self,
+        candidate: &OrdinaryCandidate,
+        camera: &camera::Camera,
+    ) -> Result<Self::Body, Fault> {
+        self.state.play_body_picture(
+            (
+                &candidate.player.report,
+                candidate.health,
+                camera.position(),
+            ),
+            (&candidate.enemies, self.turn.passing.timing),
+            (self.turn.inputs, self.content),
+        )
+    }
+
+    fn hud(&mut self, candidate: &OrdinaryCandidate) -> Result<(HudState, FrameOutputs), Fault> {
+        self.state.hud_frame(
+            (self.clock, self.progress),
+            (
+                &warning::countdown_input(self.turn.hud, candidate.enemies.warning.as_ref())?,
+                played_hud::PostMoveHud {
+                    pose: candidate.movement.pose,
+                    position_before_pose_fit: candidate.player.early_map_position,
+                    energy: candidate.health.state.energy.whole,
+                },
+            ),
+            (self.content, self.rules),
+        )
+    }
+
+    fn flight(&mut self, candidate: &mut OrdinaryCandidate) -> Result<Self::Quake, Fault> {
+        ridley::flyby_effects(
+            &candidate.enemies,
+            &mut candidate.movement,
+            self.content,
+            &mut candidate.palette,
+        )
+    }
+
+    fn reach(&mut self, candidate: &mut OrdinaryCandidate) -> Result<Self::Reach, Fault> {
+        self.state.late_shaft_turn(
+            &mut candidate.enemies,
+            (&mut candidate.player.report, &mut candidate.movement),
+            (self.turn.inputs, self.content),
+        )
+    }
+
+    fn quake_sample(&mut self, quake: &Self::Quake) -> Offset {
+        effects::quake::drawn_offset(*quake, Time::Running)
+    }
+
+    fn quake_advance(&mut self, quake: &mut Self::Quake) -> Result<Effects, Fault> {
+        quake::update(quake)
+    }
+
+    fn door(
+        &mut self,
+        candidate: &OrdinaryCandidate,
+        camera: &camera::Camera,
+        hud: &HudState,
+    ) -> Result<Exports, Fault> {
+        self.state.export_played_doors(
+            (self.turn.passing, self.content, self.rules),
+            (&candidate.player.report, hud),
+            (&candidate.movement, camera, &candidate.palette),
+        )
+    }
+}
+
+pub(super) struct PassageReceivers<'a, 'input> {
+    pub state: &'a PlayedState,
+    pub passing: &'input passage::Passing,
+    pub held: JumpButton,
+    pub rules: &'a Rules,
+}
+
+impl play::PassageRoom for PassageReceivers<'_, '_> {
+    type Pad = PadAndCover;
+
+    fn jump_history(&mut self, drawn: &mut player::State, report: &Report) {
+        let visit = play::passage_jump_history(
+            &self.state.passage.doors,
+            self.passing.timing.work_begun,
+            report,
+        );
+        passage::write_jump_history(drawn, visit, self.held);
+    }
+
+    fn pad(&mut self, moved: &mut Samus, report: &Report) -> PadAndCover {
+        self.state.passage_pad(moved, report, self.rules)
+    }
+
+    fn hud(&mut self, report: &Report) -> OutOfPlayInputs<'static> {
+        played_hud::out_of_play(report)
     }
 }
 
