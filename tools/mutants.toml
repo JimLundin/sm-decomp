@@ -1981,8 +1981,8 @@ case = "landing-site/receiving-prefix"
 name = "landing-checkpoint-corrupts-pending-high-byte"
 responsibility = "landing-site"
 file = "crates/game/src/exact/checkpoint.rs"
-before = "let mut world: Box<State> = decode(state)?;"
-after = '''let mut world: Box<State> = decode(state)?;
+before = "let (mut world, published_light) = decode_world(state)?;"
+after = '''let (mut world, published_light) = decode_world(state)?;
             if let Some(crate::ModeState::Escape(state)) = &mut world.mode
                 && let crate::production::escape_departure::State::LandingSite(run) = state.as_mut()
                 && let crate::production::played::landing_site::State::Begun(begun) = &mut run.loader
