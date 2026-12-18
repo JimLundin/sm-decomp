@@ -71,6 +71,11 @@ impl FinishedPasses {
     pub const fn counted_up(self) -> Self {
         Self(self.0.wrapping_add(1))
     }
+
+    #[must_use]
+    pub const fn counted_on(self, completed: Self) -> Self {
+        Self(self.0.wrapping_add(completed.0))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
