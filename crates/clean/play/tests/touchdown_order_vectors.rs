@@ -6,6 +6,7 @@ use player::State;
 use player::appearance::{
     Air, AppearanceMoves, Figure, LandingAtmosphereCleared, TouchdownGraphics, UnsupportedAir,
 };
+use player::pose::Sprite;
 use serde::Deserialize;
 use types::{
     Facing, Pair, QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, WholeEnergy, ZERO,
@@ -15,14 +16,6 @@ use types::{
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     touchdown_publication: Vec<TouchdownVector>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum Source {
-    #[serde(rename = "recorded")]
-    Recorded,
-    #[serde(rename = "constructed")]
-    Constructed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -51,7 +44,8 @@ struct TouchdownVector {
     id: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    source: Source,
+    #[serde(rename = "source")]
+    _source: String,
     #[serde(rename = "row")]
     _row: Option<String>,
     #[serde(rename = "cut")]
@@ -82,8 +76,17 @@ struct Receivers {
     contact: ContactCase,
     air: Air,
     visits: Vec<Exchange>,
-    published: Vec<Exchange>,
+    offered: Vec<SoundRequest>,
+    graphics: Option<(AppearanceMoves, Figure)>,
     cleared: Option<LandingAtmosphereCleared>,
+}
+
+impl Receivers {
+    fn published(&self) -> Vec<Exchange> {
+        let contact = self.offered.first().map(|_| Exchange::Contact);
+        let graphics = self.cleared.map(|_| Exchange::Graphics);
+        contact.into_iter().chain(graphics).collect()
+    }
 }
 
 impl TouchdownReceivers for Receivers {
@@ -94,9 +97,7 @@ impl TouchdownReceivers for Receivers {
         if self.contact == ContactCase::Refused {
             return Err(ReceiverRefusal::Contact);
         }
-        if !requests.is_empty() {
-            self.published.push(Exchange::Contact);
-        }
+        self.offered = requests.to_vec();
         Ok(())
     }
 
@@ -106,12 +107,10 @@ impl TouchdownReceivers for Receivers {
         completed: Figure,
     ) -> Result<(), Self::Refusal> {
         self.visits.push(Exchange::Graphics);
+        self.graphics = Some((moves, completed));
         self.cleared = moves
             .landing_atmosphere(self.air, completed)
             .map_err(ReceiverRefusal::Graphics)?;
-        if self.cleared.is_some() {
-            self.published.push(Exchange::Graphics);
-        }
         Ok(())
     }
 }
@@ -130,9 +129,16 @@ fn vectors() -> Vec<TouchdownVector> {
     file.touchdown_publication
 }
 
-fn completed_figure() -> Figure {
+fn before_figure() -> Figure {
     let centre = Pair { x: ZERO, y: ZERO };
     State::appears(centre, Facing::Right, WholeEnergy::ZERO).figure
+}
+
+fn completed_figure() -> Figure {
+    Figure {
+        sprite: Sprite::SpaceJump,
+        ..before_figure()
+    }
 }
 
 fn requests(case: ContactCase) -> &'static [SoundRequest] {
@@ -148,7 +154,7 @@ fn moves(case: GraphicsCase) -> AppearanceMoves {
         GraphicsCase::Empty => TouchdownGraphics::Held,
     };
     AppearanceMoves::Moved {
-        pose_change: None,
+        pose_change: Some(before_figure()),
         centre: Pair {
             x: Wrapping(0),
             y: Wrapping(0),
@@ -165,26 +171,25 @@ fn air(case: GraphicsCase) -> Air {
 }
 
 #[test]
-fn each_constructed_touchdown_visits_contact_then_landing_graphics() {
-    let rows = vectors();
-    let constructed: Vec<_> = rows
-        .iter()
-        .filter(|row| row.source == Source::Constructed)
-        .collect();
-    assert!(!constructed.is_empty(), "expected constructed vectors");
-    for row in constructed {
+fn the_fixture_tells_the_before_figure_from_the_completed_one() {
+    assert_ne!(before_figure(), completed_figure());
+}
+
+#[test]
+fn each_touchdown_visits_contact_then_landing_graphics_with_its_values() {
+    for row in vectors() {
         let id = &row.id;
-        let completed = completed_figure();
         let publication = TouchdownPublication {
             requests: requests(row.contact),
             moves: moves(row.graphics),
-            completed,
+            completed: completed_figure(),
         };
         let mut receivers = Receivers {
             contact: row.contact,
             air: air(row.graphics),
             visits: Vec::new(),
-            published: Vec::new(),
+            offered: Vec::new(),
+            graphics: None,
             cleared: None,
         };
         let refusal = publication
@@ -192,22 +197,17 @@ fn each_constructed_touchdown_visits_contact_then_landing_graphics() {
             .err()
             .map(|refusal| refusal.exchange());
         assert_eq!(receivers.visits, row.visits, "{id}: visits");
-        assert_eq!(receivers.published, row.published, "{id}: published");
+        assert_eq!(receivers.published(), row.published, "{id}: published");
         assert_eq!(refusal, row.refusal, "{id}: refusal");
-        let expected_clear = if row.published.contains(&Exchange::Graphics) {
-            Some(LandingAtmosphereCleared(completed))
-        } else {
-            None
-        };
-        assert_eq!(receivers.cleared, expected_clear, "{id}: completed figure");
+        if refusal != Some(Exchange::Contact) {
+            assert_eq!(receivers.offered, publication.requests, "{id}: requests");
+        }
+        if row.visits.contains(&Exchange::Graphics) {
+            assert_eq!(
+                receivers.graphics,
+                Some((publication.moves, publication.completed)),
+                "{id}: moves and completed figure"
+            );
+        }
     }
-}
-
-#[test]
-fn each_recorded_touchdown_is_left_to_the_production_entry() {
-    let recorded = vectors()
-        .into_iter()
-        .filter(|row| row.source == Source::Recorded)
-        .count();
-    assert!(recorded > 0, "expected recorded vectors for integration");
 }
