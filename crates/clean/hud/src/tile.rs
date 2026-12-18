@@ -23,6 +23,8 @@ impl From<ColourSet> for u8 {
 }
 
 impl ColourSet {
+    pub(crate) const UNPUBLISHED: Self = Self(0);
+
     #[must_use]
     pub const fn new(number: u8) -> Option<Self> {
         if number < COLOUR_SETS {

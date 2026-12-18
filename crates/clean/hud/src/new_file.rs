@@ -8,7 +8,7 @@ use crate::map::MapCellSet;
 use crate::mini_map::OpeningPreview;
 use crate::state::{HudState, MiniMapPower, Selection, Shown};
 use crate::step::HudLook;
-use crate::tile::{HudGrid, Tile};
+use crate::tile::{ColourSet, HudGrid, Tile};
 
 pub type UpperRow = [Tile; 32];
 
@@ -33,6 +33,23 @@ pub struct OpeningHud<'a> {
 
 impl HudState {
     #[must_use]
+    pub fn before_opening(countdown: Countdown, explored: MapCellSet) -> Self {
+        let grid = HudGrid::filled(Tile::new(types::Look::default(), ColourSet::UNPUBLISHED));
+        Self::at_opening(grid, countdown, explored)
+    }
+
+    fn at_opening(grid: HudGrid, countdown: Countdown, explored: MapCellSet) -> Self {
+        Self {
+            grid,
+            shown: Shown::default(),
+            selection: Selection::None,
+            explored,
+            mini_map: MiniMapPower::On,
+            countdown,
+        }
+    }
+
+    #[must_use]
     pub fn new_file(
         look: HudLook<'_>,
         OpeningHud {
@@ -43,14 +60,11 @@ impl HudState {
         fresh_energy: WholeEnergy,
         fresh_supplies: &Supplies,
     ) -> NewFileHud {
-        let mut state = Self {
-            grid: opening.lower_rows,
-            shown: Shown::default(),
-            selection: Selection::None,
-            explored: MapCellSet::default(),
-            mini_map: MiniMapPower::On,
-            countdown: Countdown::Dormant,
-        };
+        let mut state = Self::at_opening(
+            opening.lower_rows,
+            Countdown::Dormant,
+            MapCellSet::default(),
+        );
         state.energy_gauge(look.pictures, fresh_energy, fresh_supplies);
         state.draw_opening_preview(look, preview, frame);
         NewFileHud {
