@@ -150,6 +150,26 @@ enum DrawGroup {
     Room,
 }
 
+impl DrawGroup {
+    fn append<'figure>(
+        &'figure self,
+        layers: &mut Vec<SpriteLayer>,
+        requests: &mut Vec<SpriteDrawRequest<'figure>>,
+        room: &[SpriteDrawRequest<'figure>],
+    ) {
+        match self {
+            Self::Encounter(figures) => {
+                layers.push(SpriteLayer::SceneObjects);
+                requests.extend(figures.iter().enumerate().filter_map(scene_request));
+            }
+            Self::Room => {
+                layers.extend(ROOM_LAYERS);
+                requests.extend_from_slice(room);
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ScenePicture {
     groups: Vec<DrawGroup>,
@@ -215,16 +235,7 @@ impl Publication {
             });
         let mut requests: Vec<_> = caret.into_iter().collect();
         for group in &picture.groups {
-            match group {
-                DrawGroup::Encounter(figures) => {
-                    layers.push(SpriteLayer::SceneObjects);
-                    requests.extend(figures.iter().enumerate().filter_map(scene_request));
-                }
-                DrawGroup::Room => {
-                    layers.extend(ROOM_LAYERS);
-                    requests.extend_from_slice(room);
-                }
-            }
+            group.append(&mut layers, &mut requests, room);
         }
         if layers.is_empty() {
             layers.push(SpriteLayer::SceneObjects);
@@ -244,7 +255,7 @@ fn scene_request((rank, figure): (usize, &SceneFigure)) -> Option<SpriteDrawRequ
     ))
 }
 
-fn cinematic_request(
+const fn cinematic_request(
     rank: SpriteRank,
     figure: &SpriteFigure,
     place: Pair<i16>,
