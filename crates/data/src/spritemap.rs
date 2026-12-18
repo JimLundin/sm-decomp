@@ -87,13 +87,13 @@ impl Spritemap {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct ExtendedPiece {
     pub sprite: SpritemapEntry,
     pub x_word: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct ExtendedMap {
     pub offset: Pair<i16>,
     pub pieces: Vec<ExtendedPiece>,

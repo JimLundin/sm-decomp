@@ -45,7 +45,7 @@ pub struct ShaftRotation {
     pub view: ShaftView,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct TiltSample {
     pub hold: u16,
     pub diagonal: i16,

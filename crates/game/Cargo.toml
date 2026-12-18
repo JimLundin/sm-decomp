@@ -31,7 +31,7 @@ scenes = { path = "../clean/scenes" }
 types = { path = "../clean/types" }
 data = { path = "../data" }
 enum-map.workspace = true
-serde = { workspace = true, features = ["derive"] }
+serde = { workspace = true, features = ["derive", "rc"] }
 serde-big-array.workspace = true
 sha2.workspace = true
 

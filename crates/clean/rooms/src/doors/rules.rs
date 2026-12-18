@@ -3,7 +3,7 @@ use core::num::Wrapping;
 use enum_map::{Enum, EnumMap, enum_map};
 use types::{Fixed, Heading, Px};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
 pub enum Axis {
     Across,
     DownUp,
@@ -20,7 +20,7 @@ impl Axis {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Rules {
     pub fade_steps: u8,
     pub slide_step: Px,

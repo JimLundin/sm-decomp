@@ -16,7 +16,7 @@ pub struct BodyLook {
     pub step: Step,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct ChestPiece {
     pub left: i32,
     pub up: i32,
@@ -26,7 +26,7 @@ pub struct ChestPiece {
     pub flips: Pair<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct StepPicture {
     pub displacement: ArtDisplacement,
     pub upper: Option<Vec<BodyPiece>>,

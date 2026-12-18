@@ -21,7 +21,7 @@ pub struct TilesetId(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct TilePatchId(pub u16);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct LoaderContent {
     pub rooms: BTreeMap<RoomId, RoomPlan>,
     pub doorways: BTreeMap<DoorwayId, DoorwayPlan>,
@@ -33,20 +33,20 @@ pub struct LoaderContent {
     pub flashbacks: FlashbackRooms,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct NamedPlace {
     pub room: RoomId,
     pub place: StartPlace,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DoorwayPlan {
     pub room: RoomId,
     pub rule: DoorRule,
     pub items_dark: ItemVisibility,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct RoomPlan {
     pub area: Area,
     pub map_place: hud::Place,
@@ -57,20 +57,20 @@ pub struct RoomPlan {
     pub start_places: Vec<StartPlacePlan>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct StartPlacePlan {
     pub doorway: Option<DoorwayId>,
     pub her: Position,
     pub view: ViewPosition,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct ConditionalVersion {
     pub condition: Condition,
     pub plan: VersionPlan,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct VersionPlan {
     pub cells: RoomCells,
     pub slopes: PackedSlopes,
@@ -86,13 +86,13 @@ pub struct VersionPlan {
     pub music: RoomMusic,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct SpeciesRow {
     pub species: Species,
     pub owner: ColourOwner,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum VersionSetup {
     Nothing,
     Shaft {
@@ -101,7 +101,7 @@ pub enum VersionSetup {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[serde(from = "bool")]
 pub enum HazePlacement {
     None,
@@ -114,12 +114,12 @@ impl From<bool> for HazePlacement {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Tileset {
     pub colours: TileColours,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct HerColours {
     pub beams: Vec<BeamColours>,
     pub suits: EachSuitColours,
@@ -127,13 +127,13 @@ pub struct HerColours {
     pub common: SeenColours,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct BeamColours {
     pub switched_on: Set<Beam>,
     pub colours: SeenColours,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct EachSuitColours {
     pub power: SeenColours,
     pub varia: SeenColours,

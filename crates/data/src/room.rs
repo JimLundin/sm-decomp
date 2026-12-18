@@ -121,7 +121,7 @@ pub struct MapPosition {
     pub y: u8,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Screens {
     pub width: u8,
     pub height: u8,
@@ -141,7 +141,7 @@ impl Screens {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Scrollers {
     pub up: u8,
     pub down: u8,
