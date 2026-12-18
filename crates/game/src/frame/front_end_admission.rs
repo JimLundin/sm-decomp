@@ -5,6 +5,7 @@ use super::{
 use std::ops::Deref;
 use std::sync::Arc;
 
+#[derive(Clone)]
 pub struct FrontEndAdmission {
     content: Arc<front_end::CheckpointContent>,
     rules: front_end::Rules,
@@ -26,6 +27,14 @@ impl FrontEndAdmission {
             rules,
             identity,
         })
+    }
+
+    pub fn advance(
+        &self,
+        state: &mut front_end::Continuation,
+        cut: front_end::Cut<'_>,
+    ) -> Result<front_end::FrameReport, front_end::Fault> {
+        state.advance(&self.content, &self.rules, cut)
     }
 
     pub fn save(

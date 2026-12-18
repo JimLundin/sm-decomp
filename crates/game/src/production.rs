@@ -299,7 +299,10 @@ impl Production {
     pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
-            OwnedState::FrontEnd(_) | OwnedState::Played(_) | OwnedState::Escape(_) | OwnedState::Blackout(_) => None,
+            OwnedState::FrontEnd(_)
+            | OwnedState::Played(_)
+            | OwnedState::Escape(_)
+            | OwnedState::Blackout(_) => None,
         }
     }
 
