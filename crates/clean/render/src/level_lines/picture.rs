@@ -56,13 +56,11 @@ impl BackgroundPicture {
 
     fn front(&mut self, cut: &PictureCut) -> Vec<PlacedLine> {
         if let Some(departure) = cut.departure {
-            // Spec: SlideKeepsTheFrontAligned.
             self.alignment = departure.alignment();
         }
         let Some(offer) = cut.lines.as_ref().filter(|_| cut.shows_tiled_lines()) else {
             return Vec::new();
         };
-        // Spec: LinesGoToTheFrontPicture.
         offer
             .lines
             .iter()
@@ -71,7 +69,6 @@ impl BackgroundPicture {
     }
 
     fn back(&mut self, cut: &PictureCut) -> BackScroll {
-        // Spec: ShaftBackgroundTravels.
         if let Some(departure) = cut.shaft_departure {
             self.anchor = Some(departure.anchor());
         }
