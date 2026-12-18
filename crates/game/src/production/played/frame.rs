@@ -159,6 +159,7 @@ pub(super) struct OrdinaryReceivers<'a, 'input> {
 impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
     type Candidate = OrdinaryCandidate;
     type Camera = camera::Camera;
+    type CameraSubject = camera::Samus;
     type Body = (Option<samus_picture::BodyDraws>, ShaftPictureOpportunity);
     type Quake = effects::quake::State;
     type DrawShake = Offset;
@@ -170,12 +171,18 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
         candidate.pad_and_cover = self.state.station.pad(&mut candidate.movement, self.rules);
     }
 
-    fn camera(&mut self, candidate: &OrdinaryCandidate) -> Result<camera::Camera, Fault> {
-        self.state.follow_room_player(
-            candidate.player.camera,
-            &candidate.movement,
-            (self.room, self.turn.inputs.camera_frame, self.rules),
-        )
+    fn completed_camera_subject(&self, candidate: &OrdinaryCandidate) -> Option<camera::Samus> {
+        candidate.player.camera
+    }
+
+    fn held_camera_subject(&self, candidate: &OrdinaryCandidate) -> camera::Samus {
+        super::super::camera_semantic::subject(&candidate.movement, None)
+    }
+
+    fn camera(&mut self, subject: camera::Samus) -> Result<camera::Camera, Fault> {
+        let frame =
+            super::super::camera_semantic::frame(subject, self.room, self.turn.inputs.camera_frame);
+        super::camera::follow(self.state.camera, &self.rules.camera, &frame)
     }
 
     fn body(
@@ -257,6 +264,7 @@ pub(super) struct PassageReceivers<'a, 'input> {
 
 impl play::PassageRoom for PassageReceivers<'_, '_> {
     type Pad = PadAndCover;
+    type Hud = OutOfPlayInputs<'static>;
 
     fn jump_history(&mut self, drawn: &mut player::State, report: &Report) {
         let visit = play::passage_jump_history(
@@ -271,7 +279,7 @@ impl play::PassageRoom for PassageReceivers<'_, '_> {
         self.state.passage_pad(moved, report, self.rules)
     }
 
-    fn hud(&mut self, report: &Report) -> OutOfPlayInputs<'static> {
+    fn hud(&mut self, report: &Report) -> Self::Hud {
         played_hud::out_of_play(report)
     }
 }

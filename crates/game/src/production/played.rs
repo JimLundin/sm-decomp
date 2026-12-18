@@ -384,8 +384,7 @@ impl State {
         let Passing { timing, admitted } = turn.passing;
         let room = self.ordinary_room(inputs)?;
         let candidates = self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
-        let (mut candidate, random, uploads) =
-            self.prepare_ordinary_candidate(candidates, content)?;
+        let (candidate, random, uploads) = self.prepare_ordinary_candidate(candidates, content)?;
         let mut receivers = frame::OrdinaryReceivers {
             state: self,
             turn,
@@ -395,10 +394,11 @@ impl State {
             content,
             rules,
         };
-        let samples = play::ordinary_samples(&mut receivers, &mut candidate)?;
+        let samples = play::ordinary_samples(&mut receivers, candidate)?;
         let clock_picture =
             room_video.draw_clock(content, samples.hud_outputs().countdown.picture, *timing)?;
         let play::OrdinaryDoors {
+            candidate,
             camera,
             body: (body, shaft_picture),
             hud_state,
@@ -408,7 +408,7 @@ impl State {
             shaken,
             reach,
             doors,
-        } = play::ordinary_doors(&mut receivers, &mut candidate, samples)?;
+        } = play::ordinary_doors(&mut receivers, samples)?;
         let frame::OrdinaryCandidate {
             player,
             movement: samus,
@@ -528,18 +528,6 @@ impl State {
         };
         self.passage
             .in_play(her, passage::scene(samus, camera, palette), &work)
-    }
-
-    fn follow_room_player(
-        &self,
-        player: Option<::camera::Samus>,
-        samus: &player::movement::Samus,
-        (room, input, rules): (&::camera::Room, CameraFrame, &Rules),
-    ) -> Result<::camera::Camera, Fault> {
-        let subject =
-            play::room_camera_subject(player, || super::camera_semantic::subject(samus, None));
-        let frame = super::camera_semantic::frame(subject, room, input);
-        camera::follow(self.camera, &rules.camera, &frame)
     }
 
     fn queue_ridley_ribs(
