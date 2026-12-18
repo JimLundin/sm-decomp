@@ -5,7 +5,6 @@ pub mod blackout;
 pub mod boot;
 pub mod clip;
 pub mod cut;
-pub mod departure;
 pub mod discovery;
 pub mod explosion;
 pub mod fade_rhythm;
