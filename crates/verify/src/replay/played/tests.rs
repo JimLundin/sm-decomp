@@ -531,3 +531,48 @@ fn early_map_reads_after_movement_in_both_consecutive_frames() {
         assert_eq!(report.held, 80_u64.saturating_sub(start));
     }
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn ordinary_brightening_steps_doors_on_work_start() {
+    use crate::replay::ceres;
+    use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER};
+
+    let sources = sources();
+    let lock = super::read_lock(&sources).unwrap();
+    let mut rows = super::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
+    let seed = rows.record(0).unwrap();
+    let content = super::ordinary::Content {
+        movement: super::movement::Content::load(&sources.rom).unwrap(),
+        appearance: super::appearance::Content::load(&sources.rom).unwrap(),
+    };
+    let witnesses = rows.witnesses().unwrap();
+    let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
+    let controller = super::seed_controller(&seed).unwrap();
+    rows.replay(
+        Playback::new(seed, controller, 1..=309),
+        (),
+        |(), turn, _| {
+            let (_, output) = turn.advance(&mut run)?;
+            if turn.cut >= 305 {
+                let native = ceres::doors(&turn.current.wram)?
+                    .into_iter()
+                    .filter(|slot| {
+                        let counter = ENEMY_DATA.word(ENEMY_FRAME_COUNTER, slot.index()).unwrap();
+                        let before = counter.read(&turn.previous.wram).unwrap();
+                        let after = counter.read(&turn.current.wram).unwrap();
+                        after == before.wrapping_add(1)
+                    })
+                    .count();
+                assert_eq!(
+                    output.ceres_doors.len(),
+                    native,
+                    "Ceres door turns at cut {}",
+                    turn.cut
+                );
+            }
+            Ok(())
+        },
+    )
+    .unwrap();
+}
