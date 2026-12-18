@@ -1,0 +1,55 @@
+[[continuation]]
+id = "C-ordinary"
+entries = ["OrdinaryRoomContinuation"]
+source = "constructed"
+mode = "Ordinary"
+samples = ["Pad", "Camera", "Body", "Hud"]
+reactions = ["Flight", "Reach", "QuakeSample", "QuakeAdvance", "Door"]
+
+[[continuation]]
+id = "C-passage"
+entries = ["PassageRoomContinuation"]
+source = "constructed"
+mode = "Passage"
+visits = ["JumpHistory", "Pad", "Hud"]
+
+[[continuation]]
+id = "C-refusal"
+entries = ["OrdinaryRoomContinuation"]
+source = "constructed"
+mode = "Ordinary"
+refuses = "Body"
+samples = ["Pad", "Camera", "Body"]
+reactions = []
+
+[[continuation]]
+id = "C-late-refusal"
+entries = ["OrdinaryRoomContinuation"]
+source = "constructed"
+mode = "Ordinary"
+refuses = "Reach"
+samples = ["Pad", "Camera", "Body", "Hud"]
+reactions = ["Flight", "Reach"]
+
+[[observation]]
+id = "R-camera"
+entries = ["OrdinaryRoomContinuation"]
+source = "recorded"
+cut = 7
+sample = "CompletedMovement"
+
+[[observation]]
+id = "R-map"
+entries = ["OrdinaryRoomContinuation"]
+source = "recorded"
+row = "Ceres early map"
+cut = 79
+sample = "EarlyMapPosition"
+
+[[observation]]
+id = "R-reach"
+entries = ["OrdinaryRoomContinuation"]
+source = "recorded"
+row = "Ceres shaft elevator"
+cut = 164
+sample = "CompletedMovement"

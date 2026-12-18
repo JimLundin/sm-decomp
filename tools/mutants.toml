@@ -562,9 +562,10 @@ case = "played chain-any-0002-DF8D 0 30"
 name = "played-reaction-state-dropped"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''let mut samus = her.samus;'''
-after = '''her.samus = self.samus.movement;
-        let mut samus = her.samus;'''
+before = '''let mut candidate = frame::OrdinaryCandidate {'''
+after = '''let mut player = player;
+        player.report.samus = self.samus.movement;
+        let mut candidate = frame::OrdinaryCandidate {'''
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -900,14 +901,15 @@ case = "played chain-any-0007-E06B 0 258"
 name = "played-quake-update-before-doors"
 rule = "world-quake/ShakeCountsDown"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = '        let shaken = quake::update(&mut quake)?;'
-after = '''        let mut earlier = self.quake;
+file = "crates/game/src/production/played/frame.rs"
+before = '        quake::update(quake)'
+after = '''        let mut earlier = self.state.quake;
         let shaken = quake::update(&mut earlier)?;
-        if quake.shake != self.quake.shake {
+        if quake.shake != self.state.quake.shake {
             earlier.shake = quake.shake;
         }
-        quake = earlier;'''
+        *quake = earlier;
+        Ok(shaken)'''
 case = "played chain-any-0007-E06B 0 258"
 
 [[fault]]
@@ -949,8 +951,39 @@ case = "played chain-any-0007-E06B 0 258"
 name = "played-return-passage-drops-carried-position"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''drawn.movement.position = her;'''
-after = '''let _ = her;'''
+before = '''        let view = exports.scene.camera;
+        let play::PassageSamples {
+            drawn,
+            pad: pad_and_cover,
+            hud: out_of_play,
+        } = play::passage_samples(
+            &mut frame::PassageReceivers {
+                state: self,
+                passing,
+                held: JumpButton::of(inputs.held),
+                rules,
+            },
+            self.samus.clone(),
+            &exports,
+        );'''
+after = '''        let intended_position = exports.scene.her;
+        exports.scene.her = self.samus.movement.position;
+        let view = exports.scene.camera;
+        let play::PassageSamples {
+            drawn,
+            pad: pad_and_cover,
+            hud: out_of_play,
+        } = play::passage_samples(
+            &mut frame::PassageReceivers {
+                state: self,
+                passing,
+                held: JumpButton::of(inputs.held),
+                rules,
+            },
+            self.samus.clone(),
+            &exports,
+        );
+        exports.scene.her = intended_position;'''
 case = "played chain-any-0006-E0B5 1698 1781"
 
 [[fault]]
@@ -1190,16 +1223,16 @@ case = "weapons/intro-ordinary-missiles"
 [[fault]]
 name = "played-brightening-jump-draw-at-completion"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = '''        let jump_visit = play::passage_jump_history(
-            &self.passage.doors,
-            passing.timing.work_begun,
-            &exports.report,
+file = "crates/game/src/production/played/frame.rs"
+before = '''        let visit = play::passage_jump_history(
+            &self.state.passage.doors,
+            self.passing.timing.work_begun,
+            report,
         );'''
-after = '''        let jump_visit = play::passage_jump_history(
-            &self.passage.doors,
-            passing.timing.work_done.is_ready().into(),
-            &exports.report,
+after = '''        let visit = play::passage_jump_history(
+            &self.state.passage.doors,
+            self.passing.timing.work_done.is_ready().into(),
+            report,
         );'''
 case = "played chain-any-0009-DFD7 0 330"
 
