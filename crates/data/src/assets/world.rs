@@ -3,6 +3,7 @@ pub mod rooms;
 
 pub use ::actors::ceres::{DoorEntry, VentFacing, VentMount};
 pub use ::rooms::doors::DoorRule;
+use ::rooms::doors::EscapeRoute;
 pub use types::{BossKind, Event, Fixed, Heading, Item, Pair, Px, Set, Side};
 
 use crate::assets::actors::{DoorEnemyTiles, EnemyGraphics, EnemyTilePatch};
@@ -38,6 +39,17 @@ pub struct Doorway {
     pub room: RoomId,
     pub arrival: Arrival,
     pub rule: DoorRule,
+}
+
+impl Doorway {
+    #[must_use]
+    pub fn escape_route(&self) -> EscapeRoute {
+        if self.id == doorways::FALLING_TILE_TO_ELEVATOR {
+            EscapeRoute::FallingTilesToElevator
+        } else {
+            EscapeRoute::Elsewhere
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]

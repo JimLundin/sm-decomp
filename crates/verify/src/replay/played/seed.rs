@@ -42,20 +42,66 @@ impl Battery {
     }
 }
 
-pub(crate) fn bg1_offset(wram: &[u8]) -> Result<game::state::video::Scroll, Outcome> {
-    let offset = |offset| {
+pub(crate) fn room_exposure(wram: &[u8]) -> Result<camera::ExposureState, Outcome> {
+    let [x, y] = [0x08ff, 0x0901].map(|offset| {
         word(
             wram,
             source::WramWord {
-                name: "BG1 scroll offset",
+                name: "last serviced room block",
                 offset,
             },
         )
-    };
-    Ok(game::state::video::Scroll {
-        x: offset(0x091d)?,
-        y: offset(0x091f)?,
+        .map(u16::cast_signed)
+    });
+    Ok(camera::ExposureState {
+        serviced: types::Pair { x: x?, y: y? },
     })
+}
+
+pub(crate) fn room_picture(
+    seed: &oracle_record::FrameRecord,
+    video: &mut played::room_video::RoomVideo,
+    room: &played::passage::Room,
+    stage: actors::ceres::Stage,
+) -> Result<(), Outcome> {
+    use game::state::video::Scroll;
+    use render::level_lines::{BackgroundPicture, FrontAlignment, ShaftAnchor};
+
+    let words = |[x, y]: [u16; 2], name| {
+        [x, y].map(|offset| word(&seed.wram, source::WramWord { name, offset }))
+    };
+    let [x, y] = words([0x091d, 0x091f], "front picture alignment");
+    let alignment = FrontAlignment(types::Pair {
+        x: core::num::Wrapping(x?),
+        y: core::num::Wrapping(y?),
+    });
+    let anchor = if stage == actors::ceres::Stage::Escape
+        && room.entered_through == Some(world::doorways::FALLING_TILE_TO_ELEVATOR)
+    {
+        let [x, y] = words([0x0921, 0x0923], "shaft back picture offset");
+        Some(ShaftAnchor(types::Pair {
+            x: core::num::Wrapping(x?.wrapping_neg()),
+            y: core::num::Wrapping(y?.wrapping_neg()),
+        }))
+    } else {
+        None
+    };
+    let [x, y] = words([0xb1, 0xb3], "prepared front scroll");
+    video.video.batch.registers.scroll[0] = Scroll { x: x?, y: y? };
+    let [x, y] = super::room_video::prepared_back_scroll(seed)?;
+    video.video.batch.registers.scroll[1] = Scroll { x, y };
+    let prepared = types::Pair {
+        x: core::num::Wrapping(x),
+        y: core::num::Wrapping(y),
+    };
+    let [x, y] = seed.ppu.bg_scroll[1];
+    video.video.committed.scroll[1] = Scroll { x, y };
+    video.picture = BackgroundPicture {
+        alignment,
+        anchor,
+        prepared,
+    };
+    Ok(())
 }
 
 pub(crate) fn language(wram: &[u8]) -> Result<types::options::Language, Outcome> {
