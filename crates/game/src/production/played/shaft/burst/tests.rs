@@ -9,6 +9,9 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     use core::num::NonZeroU16;
     use types::program::{At, Cursor, StepIndex, Times};
 
+    #[derive(Serialize)]
+    struct LegacyEffectSlots([Option<ActiveEffect>; 18]);
+
     let picture = || Picture {
         hold: NonZeroU16::MIN,
         sprites: data::spritemap::Spritemap::default(),
@@ -38,9 +41,6 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
         },
     });
     saved.slots = places.into();
-    #[derive(Serialize)]
-    struct LegacyEffectSlots([Option<ActiveEffect>; 18]);
-
     let legacy = canonical::to_bytes(&LegacyEffectSlots(places));
     assert_eq!(canonical::to_bytes(&saved.slots), legacy);
     assert_eq!(
