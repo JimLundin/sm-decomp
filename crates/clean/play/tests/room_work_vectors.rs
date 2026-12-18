@@ -19,7 +19,8 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct RoomVector {
     id: String,
-    source: String,
+    #[serde(rename = "source")]
+    _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     #[serde(rename = "cut")]
