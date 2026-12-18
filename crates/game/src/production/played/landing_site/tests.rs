@@ -56,3 +56,11 @@ fn direct_black_preserves_the_next_nmi_colour_writes() {
         }
     );
 }
+
+#[test]
+fn explored_cells_round_trip_through_squares() {
+    let mut explored = MapCells::default();
+    explored.0[0] = 1;
+    explored.0[3] = 1 << 63 | 1 << 5;
+    assert_eq!(cells(&squares(&explored)), Some(explored));
+}

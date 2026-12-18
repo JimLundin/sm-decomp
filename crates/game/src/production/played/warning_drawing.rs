@@ -1,6 +1,6 @@
 use super::passage::Timing;
 use super::{Fault, warning::Output};
-use crate::exact::ridley_warning;
+use crate::exact::encode::tiles;
 use crate::production::played::station::ActorFault;
 use render::Colour;
 use render::Palettes;
@@ -13,12 +13,10 @@ pub(super) fn publish(vram: &mut Vec<u16>, warning: Option<&Output>) -> Result<(
     };
     let mut updated = vram.clone();
     for patch in &warning.art {
-        ridley_warning::sheet(&mut updated, patch)
-            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
+        tiles::warning_sheet(&mut updated, patch).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
     }
     for glyph in &warning.text {
-        ridley_warning::letter(&mut updated, glyph)
-            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
+        tiles::warning_letter(&mut updated, glyph).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
     }
     *vram = updated;
     Ok(())
