@@ -1332,3 +1332,21 @@ null_fields = 0
 restorations = 1
 pending_boundaries = 1
 pending_restorations = 1
+
+[[case]]
+id = "world-background-picture/shaft-slide-scroll"
+claim = "behaviour"
+expected = { status = "pass" }
+observation_sha256 = "f1e30b72c90b9ba2a773d2f1a39e1d0c34f805e5f404dfc5304a6610f5408686"
+
+[case.counts]
+cuts = 64
+fields = 0
+outputs = 128
+publications = 0
+replies = 0
+null_cuts = 0
+null_fields = 0
+restorations = 1
+pending_boundaries = 1
+pending_restorations = 1
