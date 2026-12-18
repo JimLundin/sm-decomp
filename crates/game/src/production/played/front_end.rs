@@ -6,10 +6,10 @@ mod schedule;
 pub use cartridge::{Cartridge, CartridgeFrame, Platform};
 pub use continuation::{CheckpointContent, Continuation, Cut};
 mod file_select;
-mod intro;
-mod intro_actor;
+pub(in crate::production) mod intro;
+pub(in crate::production) mod intro_actor;
 mod intro_cannon;
-mod intro_discovery;
+pub(in crate::production) mod intro_discovery;
 
 pub use intro::PlayingIntro;
 pub use intro_actor::{Actors, Battle};
@@ -78,7 +78,7 @@ pub struct FrameInput {
     pub upload: DriverUpload,
 }
 
-const fn finished(work: scenes::menu::FrameEnd) -> u16 {
+pub(in crate::production) const fn finished(work: scenes::menu::FrameEnd) -> u16 {
     match work {
         scenes::menu::FrameEnd::NoneFinished => 0,
         scenes::menu::FrameEnd::OneFinished(_) => 1,
@@ -220,14 +220,14 @@ pub struct Session<'a> {
     pub content: &'a Content,
 }
 
-struct Stepped {
-    intro_picture: Option<IntroPicturePublication>,
-    screen: Screen,
-    discovery: Option<super::discovery::Publication>,
-    finished: u16,
-    drawn: u16,
-    sounds: Vec<Sound>,
-    end: Option<ModeEnd>,
+pub(in crate::production) struct Stepped {
+    pub(in crate::production) intro_picture: Option<IntroPicturePublication>,
+    pub(in crate::production) screen: Screen,
+    pub(in crate::production) discovery: Option<super::discovery::Publication>,
+    pub(in crate::production) finished: u16,
+    pub(in crate::production) drawn: u16,
+    pub(in crate::production) sounds: Vec<Sound>,
+    pub(in crate::production) end: Option<ModeEnd>,
 }
 
 impl Screens {

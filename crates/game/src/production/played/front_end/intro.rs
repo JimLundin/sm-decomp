@@ -18,11 +18,11 @@ use types::{ControllerButton, Set};
 pub struct PlayingIntro {
     pub scene: State,
     pub actors: Actors,
-    pending: Option<Pending>,
+    pub(in crate::production) pending: Option<Pending>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-enum Pending {
+pub(in crate::production) enum Pending {
     Opening(Box<(State, IntroReport)>),
     Fight {
         pressed: Set<ControllerButton>,
@@ -43,7 +43,7 @@ enum FightStart {
     AtPreviousCut,
 }
 
-const fn intro_script<'a>(context: &Session<'a>) -> Script<'a> {
+pub(in crate::production) const fn intro_script<'a>(context: &Session<'a>) -> Script<'a> {
     Script {
         content: &context.content.intro,
         rules: context.rules.intro,
@@ -71,7 +71,7 @@ impl PlayingIntro {
         Ok(())
     }
 
-    fn finish(
+    pub(in crate::production) fn finish(
         &mut self,
         (pressed, music): (Set<ControllerButton>, MusicReply),
         beat: super::intro_actor::ActorBeat,
@@ -187,32 +187,21 @@ impl Actors {
     }
 }
 
-fn heard(answers: &impl Answers) -> Result<MusicReply, Fault> {
+pub(in crate::production) fn heard(answers: &impl Answers) -> Result<MusicReply, Fault> {
     answers
         .music()
         .ok_or(Fault::Intro(intro::Fault::UnobservedMusic))
 }
 
-pub(super) fn actors_content(content: &Content) -> Result<&ActorsContent, intro::Fault> {
+pub(in crate::production) fn actors_content(
+    content: &Content,
+) -> Result<&ActorsContent, intro::Fault> {
     content.actors.as_ref().ok_or(intro::Fault::ZebesFightRoom)
 }
 
-#[path = "../../../frame/intro_timing.rs"]
-mod timing;
-use timing::TimedWork;
+use crate::production::systems::intro_timing::TimedWork;
 
-impl PlayingIntro {
-    pub(super) fn step(
-        self: Box<Self>,
-        input: (FrameEnd, u16),
-        context: &Session<'_>,
-        answers: &impl Answers,
-    ) -> Result<Stepped, Fault> {
-        self.step_permissions(input, context, answers)
-    }
-}
-
-fn sounds(report: Option<(IntroReport, Vec<Sound>)>) -> Vec<Sound> {
+pub(in crate::production) fn sounds(report: Option<(IntroReport, Vec<Sound>)>) -> Vec<Sound> {
     report
         .into_iter()
         .flat_map(|(report, room_sounds)| {
