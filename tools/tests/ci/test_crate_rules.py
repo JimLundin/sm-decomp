@@ -262,5 +262,11 @@ mod tests {
 }
 """
     assert FrozenList(lines(text, GAME)) == (3, 4, 5, 6, 8)
-    assert FrozenList(lines(text, "crates/game/src/exact/vram_map.rs")) == FrozenList()
-    assert FrozenList(lines(text, "crates/game/src/exact/tests.rs")) == FrozenList()
+    assert (
+        FrozenList(lines(text, "crates/game/src/exact/vram_map.rs"))
+        == FrozenList()
+    )
+    assert (
+        FrozenList(lines(text, "crates/game/src/exact/tests.rs"))
+        == FrozenList()
+    )

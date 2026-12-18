@@ -364,8 +364,8 @@ def skipped(node: Node) -> bool:
     )
 
 
-def literal_vram_base(node: Node | None) -> bool:
-    node = unwrapped(node)
+def literal_vram_base(expression: Node | None) -> bool:
+    node = unwrapped(expression)
     if node is None:
         return False
     if node.type == "binary_expression":
@@ -375,8 +375,9 @@ def literal_vram_base(node: Node | None) -> bool:
 
 def raw_vram_place(node: Node) -> bool:
     if node.type == "range_expression":
-        # Four-digit hexadecimal bounds in game are reserved for VRAM ranges.
-        return any(hex_width(child) == OFFSET_DIGITS for child in node.named_children)
+        return any(
+            hex_width(child) == OFFSET_DIGITS for child in node.named_children
+        )
     if (
         node.type != "call_expression"
         or last_segment(node.child_by_field_name("function")) != "VramWord"
@@ -414,7 +415,9 @@ def vram_findings(trees: ReadableMapping[str, Node]) -> Iterator[Finding]:
         if not path.startswith(game) or path == VRAM_MAP or holds_tests(path):
             continue
         module = path.removesuffix(".rs")
-        if any(module == test or module.startswith(f"{test}/") for test in tested):
+        if any(
+            module == test or module.startswith(f"{test}/") for test in tested
+        ):
             continue
         yield from vram_places(path, node=root)
 
