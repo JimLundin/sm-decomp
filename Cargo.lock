@@ -179,6 +179,7 @@ dependencies = [
  "enum-map",
  "flow",
  "hud",
+ "play",
  "player",
  "projectiles",
  "render",
@@ -277,7 +278,14 @@ dependencies = [
 name = "play"
 version = "0.1.0"
 dependencies = [
+ "enum-map",
+ "player",
+ "render",
  "save_files",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
 ]
 
 [[package]]

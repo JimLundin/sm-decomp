@@ -22,6 +22,7 @@ rooms = { path = "../clean/rooms" }
 effects = { path = "../clean/effects" }
 hud = { path = "../clean/hud" }
 save_files = { path = "../clean/save_files" }
+play = { path = "../clean/play" }
 player = { path = "../clean/player" }
 collision = { path = "../clean/collision" }
 shared_random = { path = "../clean/shared_random" }

@@ -1,19 +1,25 @@
 use super::played::CameraFrame;
 use types::Parts;
 
-pub(super) fn frame<'a>(
+pub(super) fn subject(
     current: &player::movement::Samus,
     outcome: Option<&player::movement::Outcome>,
-    room: &'a camera::Room,
-    inputs: CameraFrame,
-) -> camera::Frame<'a> {
+) -> camera::Samus {
     let reported = outcome.map(|outcome| completed_motion(current, outcome));
+    camera::Samus {
+        position: current.position,
+        facing: current.pose.facing,
+        motion: reported.unwrap_or(camera::Motion::Held),
+    }
+}
+
+pub(super) const fn frame(
+    samus: camera::Samus,
+    room: &camera::Room,
+    inputs: CameraFrame,
+) -> camera::Frame<'_> {
     camera::Frame {
-        samus: camera::Samus {
-            position: current.position,
-            facing: current.pose.facing,
-            motion: reported.unwrap_or(camera::Motion::Held),
-        },
+        samus,
         room,
         lead: camera::LeadChanges {
             room_build: camera::RoomBuild::Unchanged,
