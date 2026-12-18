@@ -313,8 +313,9 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
                 Placement::Retained
             },
             reach: outputs
-                .and_then(|out| out.station.elevator_reach)
-                .map(|arrival| {
+                .and_then(|out| out.blackout_handoff.as_ref())
+                .map(|handoff| {
+                    let arrival = handoff.entry;
                     let [fade_delay, fade_count] = arrival.scene_fade;
                     [
                         u16::from(arrival.hold),

@@ -89,7 +89,7 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
         if outputs.station.shaft_overlay_placement.is_some() {
             placement.push(cut);
         }
-        if outputs.station.elevator_reach.is_some() {
+        if outputs.blackout_handoff.is_some() {
             reach.push(cut);
         }
         if place == (SHAFT, 163) {
