@@ -566,7 +566,7 @@ fn native_brightening_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, 
     let previous = &turn.previous.wram;
     let current = &turn.current.wram;
     let before = ceres::doors(previous)?;
-    let mut advanced = 0;
+    let mut advanced = 0_usize;
     for slot in ceres::doors(current)? {
         let index = slot.index();
         if before.iter().all(|door| door.index() != index) {
@@ -577,7 +577,7 @@ fn native_brightening_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, 
         if parameter.read(previous).unwrap() == parameter.read(current).unwrap()
             && counter.read(current).unwrap() == counter.read(previous).unwrap().wrapping_add(1)
         {
-            advanced += 1;
+            advanced = advanced.saturating_add(1);
         }
     }
     Ok(advanced)
@@ -618,6 +618,26 @@ fn compare_brightening_progress(
     Ok(())
 }
 
+fn check_brightening_turn(
+    run: &mut super::Run<'_>,
+    turn: &super::rows::Turn<'_>,
+    windows: [&std::ops::RangeInclusive<u64>; 2],
+) -> Result<(), super::Outcome> {
+    let (_, output) = turn.advance(run)?;
+    if windows.iter().all(|window| !window.contains(&turn.cut)) {
+        return Ok(());
+    }
+    let native = native_brightening_door_turns(turn)?;
+    assert_eq!(
+        output.ceres_doors.len(),
+        native,
+        "{} cut {}: Ceres door turns",
+        turn.place.0,
+        turn.cut
+    );
+    compare_brightening_progress(&run.state, turn)
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn brightening_steps_doors_on_work_start() {
@@ -640,20 +660,7 @@ fn brightening_steps_doors_on_work_start() {
         rows.replay(
             Playback::new(seed, controller, 1..=*coincident.end()),
             (),
-            |(), turn, _| {
-                let (_, output) = turn.advance(&mut run)?;
-                if interrupted.contains(&turn.cut) || coincident.contains(&turn.cut) {
-                    let native = native_brightening_door_turns(&turn)?;
-                    assert_eq!(
-                        output.ceres_doors.len(),
-                        native,
-                        "{row} cut {}: Ceres door turns",
-                        turn.cut
-                    );
-                    compare_brightening_progress(&run.state, &turn)?;
-                }
-                Ok(())
-            },
+            |(), turn, _| check_brightening_turn(&mut run, &turn, [&interrupted, &coincident]),
         )
         .unwrap();
     }
