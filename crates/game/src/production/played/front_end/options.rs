@@ -21,6 +21,7 @@ pub(super) fn begin(
             let selected = file.ok_or(Fault::FileUnstarted)?;
             let finished = finished(work);
             Ok(Some(Stepped {
+                discovery: None,
                 screen: Screen::Options(Options { menu, selected }),
                 finished,
                 drawn: finished,
@@ -49,6 +50,7 @@ pub(super) fn step(options: Options, work: scenes::menu::FrameEnd) -> Result<Ste
                 scene_mode::intro_file(way, begins, selected).ok_or(Fault::HandedOn(way))?;
             let begun = intro::begins(entry.settings.language).map_err(|_| Fault::IntroLanguage)?;
             return Ok(Stepped {
+                discovery: None,
                 screen: Screen::Intro(Box::new(super::PlayingIntro::begin(begun, &entry))),
                 finished,
                 drawn: finished,
@@ -58,6 +60,7 @@ pub(super) fn step(options: Options, work: scenes::menu::FrameEnd) -> Result<Ste
         }
     };
     Ok(Stepped {
+        discovery: None,
         screen: Screen::Options(Options { menu, ..options }),
         finished,
         drawn: finished,

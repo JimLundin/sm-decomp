@@ -152,6 +152,7 @@ pub enum Sound {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameReport {
     pub sounds: Vec<Sound>,
+    pub discovery: Option<super::discovery::Publication>,
     pub cartridge_boot: Option<::save_files::BootReport>,
     pub ceres_flight: Option<flow::modes::HandOn<()>>,
     pub mode: Mode,
@@ -214,6 +215,7 @@ pub struct Session<'a> {
 
 struct Stepped {
     screen: Screen,
+    discovery: Option<super::discovery::Publication>,
     finished: u16,
     drawn: u16,
     sounds: Vec<Sound>,
