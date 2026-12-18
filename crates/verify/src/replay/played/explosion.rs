@@ -131,7 +131,6 @@ fn through(
             Some(true) => rows.checked_checkpoint(cut.saturating_sub(1))?,
             None => {}
         }
-        rows.checked_checkpoint(cut.saturating_sub(1))?;
         let output = match direct {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::Landing(
