@@ -1,0 +1,99 @@
+# Within each vector, aligned booleans and actor increments describe consecutive cuts.
+# Counts are stable occupied actor clocks that advance once, from the recorded observation.
+[[brightening]]
+id = "R-ordinary-interrupted"
+entries = ["BrighteningActorTurn"]
+source = "recorded"
+row = "Ceres ordinary passage"
+first = 305
+starts = [true, false, true, false, false]
+fade_steps = [false, true, false, false, true]
+actor_increments = [2, 0, 2, 0, 0]
+finished = [false, true, false, false, true]
+
+[[brightening]]
+id = "R-ordinary-boss-door"
+entries = ["BrighteningActorTurn"]
+source = "recorded"
+row = "Ridley approach passage"
+first = 281
+starts = [true, false, true, false, false]
+fade_steps = [false, true, false, false, true]
+actor_increments = [2, 0, 2, 0, 0]
+finished = [false, true, false, false, true]
+
+[[brightening]]
+id = "R-shaft-interrupted"
+entries = ["BrighteningActorTurn"]
+source = "recorded"
+row = "Escape shaft passage"
+first = 239
+starts = [true, false, true, false, false]
+fade_steps = [false, true, false, false, true]
+actor_increments = [5, 0, 5, 0, 0]
+finished = [false, true, false, false, true]
+
+[[brightening]]
+id = "C-start-and-step"
+entries = ["BrighteningActorTurn"]
+source = "constructed"
+start = true
+fade_step = true
+order = ["Actors", "Fade"]
+
+[[brightening]]
+id = "C-continuation-keeps-shade"
+entries = ["BrighteningActorTurn"]
+source = "constructed"
+start = false
+fade_step = false
+order = []
+
+[[brightening]]
+id = "R-ordinary-same-cut"
+entries = ["BrighteningActorTurn"]
+source = "recorded"
+row = "Ceres ordinary passage"
+first = 343
+starts = [true, true]
+fade_steps = [true, true]
+actor_increments = [2, 2]
+finished = [true, true]
+
+[[brightening]]
+id = "R-boss-door-same-cut"
+entries = ["BrighteningActorTurn"]
+source = "recorded"
+row = "Ridley approach passage"
+first = 319
+starts = [true, true]
+fade_steps = [true, true]
+actor_increments = [2, 2]
+finished = [true, true]
+
+[[brightening]]
+id = "R-shaft-same-cut"
+entries = ["BrighteningActorTurn"]
+source = "recorded"
+row = "Escape shaft passage"
+first = 277
+starts = [true, true]
+fade_steps = [true, true]
+actor_increments = [5, 5]
+finished = [true, true]
+
+[[brightening]]
+id = "C-start-holds-shade"
+entries = ["BrighteningActorTurn"]
+source = "constructed"
+start = true
+fade_step = false
+order = ["Actors"]
+
+[[brightening]]
+id = "C-continuation-steps-fade"
+entries = ["BrighteningActorTurn"]
+source = "constructed"
+start = false
+fade_step = true
+order = ["Fade"]

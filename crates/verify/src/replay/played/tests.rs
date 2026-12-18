@@ -558,3 +558,103 @@ fn every_any_power_on_cut_resumes() {
         "{ROW}: restored cuts 0..={LAST} and matched their next progression and outputs"
     ));
 }
+
+fn native_brightening_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super::Outcome> {
+    use crate::replay::ceres;
+    use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_PARAMETER_1};
+
+    let previous = &turn.previous.wram;
+    let current = &turn.current.wram;
+    let before = ceres::doors(previous)?;
+    let mut advanced = 0;
+    for slot in ceres::doors(current)? {
+        let index = slot.index();
+        if before.iter().all(|door| door.index() != index) {
+            continue;
+        }
+        let parameter = ENEMY_DATA.word(ENEMY_PARAMETER_1, index).unwrap();
+        let counter = ENEMY_DATA.word(ENEMY_FRAME_COUNTER, index).unwrap();
+        if parameter.read(previous).unwrap() == parameter.read(current).unwrap()
+            && counter.read(current).unwrap() == counter.read(previous).unwrap().wrapping_add(1)
+        {
+            advanced += 1;
+        }
+    }
+    Ok(advanced)
+}
+
+fn compare_brightening_progress(
+    state: &game::production::played::State,
+    turn: &super::rows::Turn<'_>,
+) -> Result<(), super::Outcome> {
+    use rooms::doors::{Doors, Passage, Phase};
+
+    let wram = &turn.current.wram;
+    let read = |at| super::shaft_native::word(turn.current, at);
+    let still_brightening = read(0x0998)? == 11 && read(0x099c)? == 0xe737;
+    let expected_fade = if still_brightening {
+        Some(read(0xc400)?)
+    } else {
+        None
+    };
+    let actual_fade = match &state.passage.doors {
+        Doors::Passing(Passage {
+            phase: Phase::Brightening(time),
+            ..
+        }) => Some(time.0),
+        Doors::Passing(_) | Doors::Play => None,
+    };
+    assert_eq!(
+        actual_fade, expected_fade,
+        "{} cut {}: shade",
+        turn.place.0, turn.cut
+    );
+    let expected_clock = super::frame::seed(wram)?;
+    assert_eq!(
+        state.frame.finished_frames, expected_clock.finished_frames,
+        "{} cut {}: finished frames",
+        turn.place.0, turn.cut
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn brightening_steps_doors_on_work_start() {
+    let sources = sources();
+    let lock = super::read_lock(&sources).unwrap();
+    let content = super::ordinary::Content {
+        movement: super::movement::Content::load(&sources.rom).unwrap(),
+        appearance: super::appearance::Content::load(&sources.rom).unwrap(),
+    };
+    for (row, interrupted, coincident) in [
+        ("chain-any-0003-DFD7", 305..=309, 343..=344),
+        ("chain-any-0005-E06B", 281..=285, 319..=320),
+        ("chain-any-0010-DF8D", 239..=243, 277..=278),
+    ] {
+        let mut rows = super::open_rows(&sources, &lock, row).unwrap();
+        let seed = rows.record(0).unwrap();
+        let witnesses = rows.witnesses().unwrap();
+        let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
+        let controller = super::seed_controller(&seed).unwrap();
+        rows.replay(
+            Playback::new(seed, controller, 1..=*coincident.end()),
+            (),
+            |(), turn, _| {
+                let (_, output) = turn.advance(&mut run)?;
+                if interrupted.contains(&turn.cut) || coincident.contains(&turn.cut) {
+                    let native = native_brightening_door_turns(&turn)?;
+                    assert_eq!(
+                        output.ceres_doors.len(),
+                        native,
+                        "{row} cut {}: Ceres door turns",
+                        turn.cut
+                    );
+                    compare_brightening_progress(&run.state, &turn)?;
+                }
+                Ok(())
+            },
+        )
+        .unwrap();
+    }
+}

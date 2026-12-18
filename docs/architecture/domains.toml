@@ -206,6 +206,10 @@ name = "running-frame"
 crate = "play"
 
 [[model]]
+name = "brightening-order"
+crate = "play"
+
+[[model]]
 name = "flow-handoffs"
 crate = "flow"
 
