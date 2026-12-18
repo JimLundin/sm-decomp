@@ -312,27 +312,19 @@ pub(super) fn advance(
         shot,
         content,
         rules,
-        picture: None,
     };
     let report = play::ShotWork {
         contacts: shot.contacts.iter().copied(),
         draw: drawing,
     }
     .run(&mut owner)?;
-    let weapons = WeaponsOutputs {
-        events: report.events,
-        contacts: shot
-            .contacts
-            .iter()
-            .copied()
-            .zip(report.consumed)
-            .map(|(opportunity, consumed)| DoorReceipt {
-                opportunity,
-                consumed,
-            })
-            .collect(),
-    };
-    Ok((weapons, owner.picture))
+    Ok((
+        WeaponsOutputs {
+            events: report.events,
+            contacts: report.contacts,
+        },
+        report.drawing,
+    ))
 }
 
 pub(super) struct FlyingPicture {
@@ -346,25 +338,25 @@ struct ShotOwner<'state, 'input> {
     shot: Opportunity<'input>,
     content: &'state PowerContent,
     rules: beam::Rules,
-    picture: Option<FlyingPicture>,
 }
 
 impl<'input> play::ShotOwner for ShotOwner<'_, 'input> {
     type Contact = DoorOpportunity;
     type Draw = FlyingDraw<'input>;
+    type ContactReceipt = DoorReceipt;
+    type DrawOutput = FlyingPicture;
     type Refusal = ProductionFault;
 
     fn update(&mut self) -> Result<Vec<beam::Event>, Self::Refusal> {
         update(self.state, self.shot, self.content, self.rules)
     }
 
-    fn contact(&mut self, opportunity: DoorOpportunity) -> Option<beam::ShotSlot> {
-        contact(self.state, opportunity).consumed
+    fn contact(&mut self, opportunity: DoorOpportunity) -> DoorReceipt {
+        contact(self.state, opportunity)
     }
 
-    fn draw(&mut self, drawing: FlyingDraw<'input>) -> Result<(), Self::Refusal> {
-        self.picture = Some(draw_flying(self.state, self.content, drawing)?);
-        Ok(())
+    fn draw(&mut self, drawing: FlyingDraw<'input>) -> Result<FlyingPicture, Self::Refusal> {
+        draw_flying(self.state, self.content, drawing)
     }
 }
 
