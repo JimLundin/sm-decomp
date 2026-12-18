@@ -121,11 +121,10 @@ impl State {
             return Ok(());
         };
         let sampled = self.sample_shaft_picture(enemies, (preparation, frame), content)?;
-        if let ShaftPictureSink::Encode = sink {
+        sink.write(|| {
             self.room_video
-                .prepare_shaft_picture(sampled.platform, sampled.draws, content)?;
-        }
-        Ok(())
+                .prepare_shaft_picture(sampled.platform, sampled.draws, content)
+        })
     }
 
     fn sample_shaft_picture(
