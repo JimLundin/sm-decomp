@@ -148,8 +148,8 @@ name = "running-camera-reads-carried-position"
 rule = "world-camera/FollowingHer"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = "frame.samus.position = completed_position.unwrap_or(frame.samus.position);"
-after = "frame.samus.position = completed_position.map(|_| self.samus.movement.position).unwrap_or(frame.samus.position);"
+before = "let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);"
+after = "let subject = ::camera::Samus { position: self.samus.movement.position, ..subject };\n        let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);"
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
@@ -469,7 +469,7 @@ before = '''            self.her_frame(
             .map(|her| (her, played))'''
 after = '''            let her = self.her_frame((inputs, &blocking), samus::content(content, rules), (hit, energy))?;
             let mut moved = self.clone();
-            moved.samus.movement.position = her.after_moves();
+            moved.samus.movement.position = her.early_map_position;
             let running = station::Running::Play(at_start.as_ref());
             let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
             let mut palette = self.palette.clone();

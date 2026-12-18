@@ -335,7 +335,7 @@ impl State {
             samus::RoomTurn {
                 report: mut her,
                 early_map_position,
-                completed_position,
+                camera_subject,
             },
             (mut enemies, health),
         ) = self.play_actors_and_samus(turn, (content, rules), (&mut random, &mut palette))?;
@@ -343,9 +343,9 @@ impl State {
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
-        let mut frame =
-            super::camera_semantic::frame(&samus, her.outcome.as_ref(), &room, inputs.camera_frame);
-        frame.samus.position = completed_position.unwrap_or(frame.samus.position);
+        let subject =
+            camera_subject.unwrap_or_else(|| super::camera_semantic::subject(&samus, None));
+        let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);
         let camera = camera::follow(self.camera, &rules.camera, &frame)?;
         let (body, shaft_picture) = self.play_body_picture(
             (&her, health, camera.position()),
