@@ -214,7 +214,7 @@ impl play::LateReachReceiver for LateReach<'_> {
         self.shaft.late_turn(
             self.start,
             self.track,
-            (&player.current, player.carried_pose),
+            (player.current(), player.carried_pose()),
         )
     }
 }
