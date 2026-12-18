@@ -1,9 +1,3 @@
-// The `saved_vector` rows of screens-arrival: `ASavedArrivalBegins`, from the Options report to
-// Playing. Scenes checks the Options release, the pending entry and its saved form, the first
-// receiver work and what it carries, the refusal, and the arrival's progression to Playing. The
-// fields read as `OwnedElsewhere` are flow's (owners, admission and first-work cuts) or
-// production's (the live clock, random value, video, cartridge and battery), and are checked
-// there.
 
 use core::num::Wrapping;
 
@@ -301,8 +295,6 @@ struct CutRow {
     _battery_writes: OwnedElsewhere,
 }
 
-// TOML holds no `None` inside an enum, so the invented file has a weapon selected and its
-// pending entry saves through the vector's own format.
 const SELECTED_WEAPON: Selectable = Selectable::GrappleBeam;
 const NO_STOCK: Stock = Stock {
     count: 0,
@@ -488,9 +480,6 @@ fn saved_and_restored(entry: &SavedArrival) -> SavedArrival {
     restored
 }
 
-// Options' last finished frame gives its report; the release reads that report, the selected
-// file and the Options picture's light. A refused release hands the file back, and the caller
-// keeps the Options it held before the frame.
 fn report_cut(vector: &SavedVector, before: OptionsState) -> Result<SavedArrival, SavedStart> {
     let mut candidate = before;
     let begins = vector.report.file_begins().unwrap();
@@ -647,7 +636,6 @@ fn loading_news(state: ArrivalState) -> Set<LoadingNews> {
     news
 }
 
-// The arrival's lights frame by frame from its first work until the frame play begins.
 fn lights_to_playing(begun: &SavedArrivalBegun) -> Vec<ScreenLight> {
     let content = station_content();
     let suit = super::suit_colours(None);
