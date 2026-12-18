@@ -123,7 +123,6 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
                 bg2: Vec::new(),
             },
         ),
-        random: 0,
     };
     let live = Run::from_station(station, departure, carry);
     let checkpoint = canonical::to_bytes(&live);
@@ -148,14 +147,18 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     flights[1] = canonical::from_bytes(&checkpoint).unwrap();
     let content = zebes::tests::bare_content();
     for (_, mut flying) in flights {
+        let mut clock = crate::production::played::tests::clock();
         let out = Carry::flight_cut(
             (&mut video, &content),
             progress.inventory.supplies.energy_capacity,
             &mut flying,
-            zebes::Frame {
-                rules: Rules::REFERENCE.flight,
-                cut: zebes::Cut::Finished,
-            },
+            (
+                zebes::Frame {
+                    rules: Rules::REFERENCE.flight,
+                    cut: zebes::Cut::Finished,
+                },
+                &mut clock,
+            ),
         )
         .unwrap();
         assert!(out.scene.requests.handoff.is_some());

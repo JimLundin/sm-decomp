@@ -101,7 +101,7 @@ impl State {
     pub(crate) fn advance(
         &mut self,
         content: &Station,
-        rules: Rules,
+        (rules, clock): (Rules, &mut super::frame::State),
         (cut, opening): (&Cut, StationOpening),
     ) -> Result<Output, Fault> {
         if self.model.scene.stage == ExplosionStage::Complete {
@@ -147,6 +147,7 @@ impl State {
         let plane = report
             .plane
             .map(|transform| (transform, content.scene.pivot));
+        clock.finished_frames = clock.finished_frames.wrapping_add(u16::from(frames));
         *self = next;
         Ok(Output {
             opening,

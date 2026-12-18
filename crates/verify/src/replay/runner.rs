@@ -422,13 +422,10 @@ fn credit_restoration(result: &mut Receipt, write: SaveWrite) -> Result<(), Outc
 }
 
 fn pending_write(production: &Production) -> SaveWrite {
-    let Some(state) = production.scoped_blackout() else {
-        return SaveWrite::Settled;
-    };
-    if matches!(
-        state.owners.files.cartridge.pending,
-        ::save_files::PendingAction::Write { .. }
-    ) {
+    if production.scoped_blackout().is_some()
+        && matches!(production.world().cartridge.as_deref(), Some(cartridge)
+            if matches!(cartridge.state.pending, ::save_files::PendingAction::Write { .. }))
+    {
         SaveWrite::Pending
     } else {
         SaveWrite::Settled

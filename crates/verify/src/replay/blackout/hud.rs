@@ -133,9 +133,10 @@ pub(crate) fn actual(
     let state = production.blackout().ok_or_else(bad)?;
     let hud = state.hud.as_ref().ok_or_else(bad)?;
     let video = production.video().ok_or_else(bad)?;
+    let clock = production.world().frame_clock.ok_or_else(bad)?;
     fields(
         hud::state_fields(&hud.model)?,
-        state.owners.scene.status_bar_frames.0,
+        clock.count.0,
         Transfers {
             pending: queue_bytes(&video.batch.vram)?,
             serviced: queue_bytes(serviced)?,

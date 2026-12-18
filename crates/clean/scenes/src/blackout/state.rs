@@ -63,7 +63,7 @@ pub enum FlightRoute {
     ZebesFlight,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FinishedPasses(pub u16);
 
 impl FinishedPasses {
@@ -86,7 +86,7 @@ impl CompletedFrames {
     pub const ONE: Self = Self(types::bounded::Bounded::LOWEST);
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatusBarFrames(pub u8);
 
 impl StatusBarFrames {
@@ -115,6 +115,10 @@ pub struct BlackoutState {
     pub pass: WorkPass,
     pub timer: BlackoutTimer,
     pub shaft: ShaftStage,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Counts {
     pub finished: FinishedPasses,
     pub status_bar_frames: StatusBarFrames,
 }

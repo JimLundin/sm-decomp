@@ -35,7 +35,8 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
     let format = Format(assets.save.clone());
     let figures = assets.looks.clock.clone();
     let entry = blackout::Entry::from(interrupted(record)?);
-    let (mut blackout, mut video) = blackout::seed::read(record, rom, &format, entry)?;
+    let (mut blackout, mut video, cartridge, clock) =
+        blackout::seed::read(record, rom, &format, entry)?;
     let hud = blackout::hud::admit(record, &assets.screens, &mut blackout)?;
     blackout::standing::prepare_art(record, &mut video, rom, entry)?;
     let standing = assets.standing_samus.clone();
@@ -68,14 +69,22 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
         departure: departure_content(&assets),
     };
     Ok((
-        world(shaft, video, crate::replay::progress::decode(&record.wram)?),
+        world(
+            shaft,
+            (video, cartridge, clock),
+            crate::replay::progress::decode(&record.wram)?,
+        ),
         assets,
     ))
 }
 
 pub(crate) fn world(
     shaft: Shaft,
-    video: Box<game::state::video::Video>,
+    (video, cartridge, clock): (
+        Box<game::state::video::Video>,
+        Box<game::production::played::front_end::Cartridge>,
+        game::production::played::frame::State,
+    ),
     progress: session::progress::Progress,
 ) -> game::State {
     game::State {
@@ -83,7 +92,9 @@ pub(crate) fn world(
             shaft,
         ))))),
         video: Some(video.into()),
+        cartridge: Some(cartridge),
         progress: Some(progress),
+        frame_clock: Some(clock),
         ..game::State::default()
     }
 }

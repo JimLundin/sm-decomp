@@ -151,9 +151,9 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             cut,
             place: (&row, local),
         };
-        if cut > 224 {
-            let prior = run.clone();
-            turn.fields(&mut run)?;
+        let prior = if cut > 224 { Some(run.clone()) } else { None };
+        turn.fields(&mut run)?;
+        if let Some(prior) = prior {
             let selected = Selection::at(&witnesses, &turn)?;
             check_hall_publication(&prior, &run, cut, selected.writer)?;
             let retained = usize::from(witnesses.shaft()?.locked_prefix);

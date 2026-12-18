@@ -3,7 +3,7 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played,
 };
-use crate::production::blackout::{LiveRoom, Publication, ReachCut, ReadyForBlank, StandingFrame};
+use crate::production::blackout::{LiveRoom, Publication, RoomCut as ReachCut, ReadyForBlank, StandingFrame};
 use crate::production::played::station::ActorFault;
 use played::front_end;
 use scenes::blackout::{FinishedPasses, RoomName, StatusBarFrames, StatusBarStock};
@@ -167,13 +167,12 @@ impl Production {
         let Some(VideoState::Room(mut video)) = world.video.take() else {
             return Err(ShaftAdmissionFault::Scope);
         };
-        let (Some(clock), Some(progress)) = (world.frame_clock.take(), world.progress.as_ref())
-        else {
+        let (Some(_), Some(progress)) = (world.frame_clock, world.progress.as_ref()) else {
             return Err(ShaftAdmissionFault::Scope);
         };
         let cartridge = world
             .cartridge
-            .take()
+            .as_deref()
             .ok_or(ShaftAdmissionFault::Cartridge)?;
         let (placement, entry_door, area, maps) = cartridge
             .started()
@@ -185,7 +184,7 @@ impl Production {
             .ok_or(ShaftAdmissionFault::Shadows)?;
         let live = room.blackout.take().ok_or(ShaftAdmissionFault::Scope)?;
         let (blackout, video) = live
-            .into_blackout((&mut room, &mut video, clock, progress), *cartridge, hud)
+            .into_blackout((&mut room, &mut video, progress), cartridge, hud)
             .map_err(ShaftAdmissionFault::Transfer)?;
         let shaft = Shaft {
             blackout,
@@ -246,6 +245,11 @@ pub(super) fn advance_room(
     } else {
         Publication::Held
     };
+    let reach = ReachCut {
+        finished_before_work: FinishedPasses(before.finished_frames),
+        status_bar_before_work: StatusBarFrames(before.count.0),
+        publication,
+    };
     let blackout_fault = |fault| ProductionFault::Unsupported(Unsupported::Blackout(fault));
     let blackout = match (
         &room.blackout,
@@ -259,11 +263,6 @@ pub(super) fn advance_room(
             let ordinary = room
                 .ordinary_hud(hud.clone())
                 .ok_or_else(|| blackout_fault(super::blackout::Fault::OrdinaryHud))?;
-            let reach = ReachCut {
-                finished_before_work: FinishedPasses(before.finished_frames),
-                status_bar_before_work: StatusBarFrames(before.count.0),
-                publication,
-            };
             room.blackout = Some(
                 LiveRoom::reached((room, video, *clock), handoff, reach, (ordinary, language))
                     .map_err(blackout_fault)?,
@@ -273,11 +272,11 @@ pub(super) fn advance_room(
         (_, Some(_), _) => return Err(blackout_fault(super::blackout::Fault::State)),
         (Some(_), None, _) if timing.work_begun.began() => {
             let standing = StandingFrame::from_locked(&room.samus, room.camera.position(), view);
-            room.advance_blackout((video, *clock, progress), standing, publication)
+            room.advance_blackout((video, *clock, progress), standing, reach)
                 .map_err(blackout_fault)?
         }
         (Some(live), None, _) if publication.requested() && live.pending_publication() => {
-            room.publish_blackout((video, *clock))
+            room.publish_blackout((video, *clock), reach)
                 .map_err(blackout_fault)?;
             None
         }

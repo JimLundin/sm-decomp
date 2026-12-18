@@ -74,13 +74,16 @@ fn first_owners(
     let assets = crate::replay::cartridge::from_rom(image)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let rom = image.lorom();
-    let (mut state, video) = seed::read(prior, rom, &format, super::Entry::Ordinary)?;
+    let (mut state, video, cartridge, clock) =
+        seed::read(prior, rom, &format, super::Entry::Ordinary)?;
     let hud = carried_hud(prior, &assets.screens, &mut state)?;
     let standing = assets.standing_samus.clone();
     Ok((
         game::State {
             mode: Some(game::ModeState::Blackout(Box::new(state))),
             video: Some(video.into()),
+            cartridge: Some(cartridge),
+            frame_clock: Some(clock),
             ..game::State::default()
         },
         blackout::Content {

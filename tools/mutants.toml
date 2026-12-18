@@ -2026,8 +2026,8 @@ rule = "samus-movement/GetawayTravels"
 name = "departure-loses-flight-capacity"
 responsibility = "played"
 file = "crates/game/src/production/played/departure.rs"
-before = ".advance(content, frame, capacity)"
-after = ".advance(content, frame, flight.health.energy.whole)"
+before = ".advance(content, (frame, clock), capacity)"
+after = ".advance(content, (frame, clock), flight.health.energy.whole)"
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -2074,15 +2074,19 @@ rule = "screens-departure/CinematicRandomDraws"
 responsibility = "departure"
 file = "crates/game/src/production/played/departure.rs"
 before = """Input::Scene(cut) => self.scene_cut(
-                (video, progress.inventory.supplies.energy_capacity),
+                (video, clock, progress.inventory.supplies.energy_capacity),
                 (content, rules),
                 &cut,
             ),"""
 after = """Input::Scene(cut) => {
-                let before_cut = self.carry.random;
-                let output = self.scene_cut((video, progress.inventory.supplies.energy_capacity), (content, rules), &cut)?;
+                let before_cut = clock.random;
+                let output = self.scene_cut(
+                    (video, clock, progress.inventory.supplies.energy_capacity),
+                    (content, rules),
+                    &cut,
+                )?;
                 if matches!(output, Output::Explosion(_)) {
-                    self.carry.random = before_cut;
+                    clock.random = before_cut;
                 }
                 Ok(output)
             },"""
@@ -2100,8 +2104,9 @@ case = "played chain-any-0011-DF45 239 2124"
 name = "played-shaft-loses-cinematic-work-count"
 responsibility = "played"
 file = "crates/game/src/production/escape_departure.rs"
-before = "            finished: run.finished,"
-after = "            finished: run.finished.counted_up(),"
+before = "        let mut run = shaft"
+after = """        clock.finished_frames = clock.finished_frames.wrapping_add(1);
+        let mut run = shaft"""
 case = "played chain-any-0011-DF45 239 2124"
 
 

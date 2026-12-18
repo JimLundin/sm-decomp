@@ -135,7 +135,6 @@ pub(super) fn origin(
     let carry = Carry {
         room,
         landing: landing_site::State::new(area, maps, shadow),
-        random: word(record, 0x05e5)?,
     };
     let video = game::exact::encode::dma::seeded(
         VideoMemory {
@@ -154,22 +153,24 @@ pub(super) fn origin(
             ..game::state::video::NmiBatch::default()
         },
     );
-    let dispatched = flow::modes::DepartureState::dispatched(door);
-    let run = Run::from_station(station, dispatched, carry);
-    let departure = game::production::escape_departure::State::Departure(Box::new(run));
+    let departure = flow::modes::DepartureState::dispatched(door);
+    let run = Run::from_station(station, departure, carry);
+    let escape = game::production::escape_departure::State::Departure(Box::new(run));
     Ok(game::State {
-        mode: Some(game::ModeState::Escape(Box::new(departure))),
+        mode: Some(game::ModeState::Escape(Box::new(escape))),
         video: Some(Box::new(video).into()),
         progress: Some(crate::replay::progress::decode(&record.wram)?),
+        frame_clock: Some(crate::replay::played::frame::seed(&record.wram)?),
         ..game::State::default()
     })
 }
 
 pub(crate) fn check(
-    (run, video, progress): (
+    (run, video, progress, clock): (
         &Run,
         &game::state::video::Video,
         &session::progress::Progress,
+        game::production::played::frame::State,
     ),
     record: &FrameRecord,
     timing: &Cut,
@@ -180,7 +181,7 @@ pub(crate) fn check(
         cut,
         field: format!("departure.{field}"),
     };
-    if carry.random != word(record, 0x05e5)? {
+    if clock.random.number.0 != word(record, 0x05e5)? {
         return Err(differs("random"));
     }
     let (observed_room, door, area, maps, shadow) = room(record)?;
