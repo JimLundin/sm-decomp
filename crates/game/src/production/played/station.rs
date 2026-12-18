@@ -193,6 +193,7 @@ impl super::State {
 
     pub(super) fn enemies(
         &self,
+        progress: &session::progress::Progress,
         (running, timing): (Running<'_>, Timing),
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
@@ -211,8 +212,7 @@ impl super::State {
             },
             progress: StationProgress {
                 stage: station.stage,
-                ridley: self.progress.defeated[types::Area::Ceres][types::BossKind::MainBoss]
-                    .into(),
+                ridley: progress.defeated[types::Area::Ceres][types::BossKind::MainBoss].into(),
             },
             shake_frames_left: self.quake.remaining().0,
             random: random.number.0,
@@ -543,6 +543,7 @@ pub struct FlybyOutput {
 impl super::State {
     pub fn step_flyby(
         &mut self,
+        progress: &session::progress::Progress,
         passing: &Passing,
         content: &Content,
         rules: &Rules,
@@ -556,6 +557,7 @@ impl super::State {
         let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
         let mut palette = self.palette.clone();
         let mut enemies = self.enemies(
+            progress,
             (Running::Play(None), passing.timing),
             (content, rules),
             (&mut random, &mut palette),

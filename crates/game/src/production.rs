@@ -130,11 +130,13 @@ impl SavedProduction {
     pub(super) fn for_scene(
         mode: crate::ModeState,
         video: crate::VideoState,
+        progress: Option<session::progress::Progress>,
         identity: Identity,
     ) -> Result<Self, canonical::EncodeError> {
         let world = State {
             mode: Some(mode),
             video: Some(video),
+            progress,
             ..State::default()
         };
         let selection = Selection::from_fn(|system| system == System::Scene);
@@ -204,8 +206,12 @@ impl Production {
 
     #[must_use]
     pub fn blackout_supplies(&self) -> Option<types::supplies::Supplies> {
-        if let Some(Escape::Shaft(shaft)) = self.escape() {
-            return Some(shaft.progress.inventory.supplies);
+        if matches!(self.escape(), Some(Escape::Shaft(_))) {
+            return self
+                .world()
+                .progress
+                .as_ref()
+                .map(|progress| progress.inventory.supplies);
         }
         let content = self.content();
         let SceneContent::Blackout(content) = content.scene.as_ref()? else {

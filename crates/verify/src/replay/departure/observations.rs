@@ -326,7 +326,12 @@ pub(crate) fn native(
 pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observation>, Outcome> {
     let run = joined::state(production, cut)?;
     let carry = &run.carry;
-    let maximum = carry.progress.inventory.supplies.energy_capacity.get();
+    let progress = production
+        .world()
+        .progress
+        .as_ref()
+        .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
+    let maximum = progress.inventory.supplies.energy_capacity.get();
     let (phase, finished, destination, japanese, health) = match &run.scene {
         Scene::Station(s) => (
             u16::from(s.scene.stage == scenes::explosion::state::ExplosionStage::Complete),
@@ -364,7 +369,7 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
         ),
         bytes("health", framed(health)),
         words("random", [carry.random]),
-        progress_fields(&carry.progress, health.energy.whole.get()),
+        progress_fields(progress, health.energy.whole.get()),
         room(
             carry.room.clone(),
             run.departure.entry_door,

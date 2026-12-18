@@ -3,6 +3,7 @@ use crate::replay::authored_rooms::{load, loader};
 use game::production::played::room_video::RoomVideo;
 use game::production::played::{self, Inputs};
 use rooms::doors::{Doors, Passage, Phase};
+use session::progress::Progress;
 use types::{Heading, Pair, Parts, button};
 
 struct Scenario {
@@ -41,10 +42,14 @@ impl Scenario {
         }
     }
 
-    fn step(&self, state: &mut played::State, room_video: &mut RoomVideo) -> played::Outputs {
+    fn step(
+        &self,
+        state: &mut played::State,
+        owners: (&mut RoomVideo, &mut Progress),
+    ) -> played::Outputs {
         state
             .step(
-                room_video,
+                owners,
                 played::Frame {
                     inputs: &self.input,
                     passing: &passing(),
@@ -76,7 +81,8 @@ impl Scenario {
 
     fn observe(&self, case: &DoorCase, state: &mut played::State, expected: &Transition) {
         let mut room_video = RoomVideo::default();
-        let output = self.step(state, &mut room_video);
+        let mut progress = Progress::default();
+        let output = self.step(state, (&mut room_video, &mut progress));
         let movement = output.movement.unwrap();
         let reached: Vec<_> = movement
             .reached
@@ -110,25 +116,28 @@ impl Scenario {
         };
         let mut turns = 0_u16;
         while turns < 1024 && !scope(state) {
-            self.step(state, &mut room_video);
+            self.step(state, (&mut room_video, &mut progress));
             turns = turns.saturating_add(1);
         }
         assert_ne!(turns, 1024, "played passage did not offer placement");
-        self.placement(case, (state, &mut room_video), expected);
+        self.placement(case, (state, &mut room_video, &mut progress), expected);
     }
 
     fn placement(
         &self,
         case: &DoorCase,
-        (live, video): (&mut played::State, &mut RoomVideo),
+        (live, video, progress): (&mut played::State, &mut RoomVideo, &mut Progress),
         expected: &Transition,
     ) {
         let before = live.camera.seen();
         let view_at_placement = live.camera.position();
         let mut restored = self.restore(live);
         let mut restored_video = video.clone();
-        let same_output = self.step(live, video) == self.step(&mut restored, &mut restored_video);
-        let same_state = restored == *live && restored_video == *video;
+        let mut restored_progress = progress.clone();
+        let same_output = self.step(live, (video, progress))
+            == self.step(&mut restored, (&mut restored_video, &mut restored_progress));
+        let same_state =
+            restored == *live && restored_video == *video && restored_progress == *progress;
         assert!(
             same_output && same_state,
             "restored turn produces the same placement"
@@ -181,8 +190,10 @@ impl Scenario {
         );
         let mut placed = self.restore(live);
         let mut placed_video = video.clone();
-        let same_output = self.step(live, video) == self.step(&mut placed, &mut placed_video);
-        let same_state = placed == *live && placed_video == *video;
+        let mut placed_progress = progress.clone();
+        let same_output = self.step(live, (video, progress))
+            == self.step(&mut placed, (&mut placed_video, &mut placed_progress));
+        let same_state = placed == *live && placed_video == *video && placed_progress == *progress;
         assert!(
             same_output && same_state,
             "restored turn continues from the placed body"

@@ -53,7 +53,6 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
         room: placement,
         entry_door,
         landing: landing_site::State::new(area, maps, shadow),
-        progress: crate::replay::progress::decode(&record.wram)?,
     };
     let assets = Content {
         shaft: owner::Content {
@@ -68,15 +67,23 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
         raster_opening,
         departure: departure_content(&assets),
     };
-    Ok((world(shaft, video), assets))
+    Ok((
+        world(shaft, video, crate::replay::progress::decode(&record.wram)?),
+        assets,
+    ))
 }
 
-pub(crate) fn world(shaft: Shaft, video: Box<game::state::video::Video>) -> game::State {
+pub(crate) fn world(
+    shaft: Shaft,
+    video: Box<game::state::video::Video>,
+    progress: session::progress::Progress,
+) -> game::State {
     game::State {
         mode: Some(game::ModeState::Escape(Box::new(State::Shaft(Box::new(
             shaft,
         ))))),
         video: Some(video.into()),
+        progress: Some(progress),
         ..game::State::default()
     }
 }

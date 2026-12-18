@@ -165,6 +165,7 @@ impl Admission {
         SavedProduction::for_scene(
             crate::ModeState::CeresFlight(Box::new(state.clone())),
             Box::new(video.clone()).into(),
+            None,
             self.identity,
         )
     }

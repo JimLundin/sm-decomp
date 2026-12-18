@@ -3,6 +3,7 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played,
 };
+use session::progress::Progress;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -40,11 +41,12 @@ impl RoomAdmission {
 
     pub fn save(
         &self,
-        (state, video): (&played::State, &RoomVideo),
+        (state, video, progress): (&played::State, &RoomVideo, &Progress),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
             crate::ModeState::Played(Box::new(state.clone())),
             crate::VideoState::Room(Box::new(video.clone())),
+            Some(progress.clone()),
             self.identity,
         )
     }
@@ -52,7 +54,7 @@ impl RoomAdmission {
     pub fn restore(
         &self,
         saved: &SavedProduction,
-    ) -> Result<(played::State, Box<RoomVideo>), AdmissionFault> {
+    ) -> Result<(played::State, Box<RoomVideo>, Progress), AdmissionFault> {
         let context = Context {
             content: context_content(Arc::clone(&self.content)),
             rules: context_rules(Arc::clone(&self.rules)),
@@ -68,6 +70,7 @@ impl RoomAdmission {
                 .video
                 .and_then(crate::VideoState::into_room)
                 .ok_or(AdmissionFault::WrongScope)?,
+            world.progress.ok_or(AdmissionFault::WrongScope)?,
         ))
     }
 }

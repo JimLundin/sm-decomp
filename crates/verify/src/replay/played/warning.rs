@@ -5,6 +5,7 @@ use crate::replay::{data_failure, result::Outcome};
 use actors::ceres::ceres_warning::{StrokeBeat, TypingWait, WarningPhase};
 use data::assets::ridley_warning::{Art, Place};
 use game::production::played::warning_drawing::TextColours;
+use session::progress::Progress;
 use std::ops::Range;
 
 pub(crate) const fn selected(station: &played::station::State) -> bool {
@@ -43,7 +44,7 @@ impl Picture {
     pub(crate) fn checked(
         &mut self,
         frame: &Frame<'_>,
-        (room, video): (&played::State, &game::state::video::Video),
+        (room, video, progress): (&played::State, &game::state::video::Video, &Progress),
         outputs: &played::Outputs,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let Frame {
@@ -82,17 +83,17 @@ impl Picture {
             ));
         }
         fields.extend(self.art(expected.phase, &current.vram).ok_or_else(bad)?);
-        let actual = self.produced((room, video), state, outputs.warning.as_ref())?;
+        let actual = self.produced((room, video, progress), state, outputs.warning.as_ref())?;
         Ok((fields, actual))
     }
 
     fn produced(
         &self,
-        (room, video): (&played::State, &game::state::video::Video),
+        (room, video, progress): (&played::State, &game::state::video::Video, &Progress),
         state: actors::ceres::ceres_warning::WarningState,
         warning: Option<&played::warning::Output>,
     ) -> Result<Vec<Observation>, Outcome> {
-        let mut fields = warning_activity(room, state, warning)?;
+        let mut fields = warning_activity(room, progress, state, warning)?;
         let (live, published) = self.colours.values();
         for (field, (live, published)) in ["english", "heading"]
             .into_iter()
@@ -124,11 +125,11 @@ impl Picture {
 
     pub(crate) fn held(
         &self,
-        (room, video): (&played::State, &game::state::video::Video),
+        (room, video, progress): (&played::State, &game::state::video::Video, &Progress),
     ) -> Result<Vec<Observation>, Outcome> {
         let state = admitted_state(&room.station)
             .ok_or_else(|| data_failure(None, "held warning state"))?;
-        let mut fields = self.produced((room, video), state, None)?;
+        let mut fields = self.produced((room, video, progress), state, None)?;
         fields.extend(super::ceres_doors::actual(&room.station));
         fields.extend(super::quake::actual(room, None));
         fields.extend(super::frame::actual(room.frame));
@@ -236,6 +237,7 @@ fn optional_music(warning: Option<&played::warning::Output>) -> i64 {
 
 fn warning_activity(
     room: &played::State,
+    progress: &Progress,
     state: actors::ceres::ceres_warning::WarningState,
     warning: Option<&played::warning::Output>,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -252,7 +254,7 @@ fn warning_activity(
         ),
         named(
             "main-boss",
-            i64::from(room.progress.defeated[types::Area::Ceres][types::BossKind::MainBoss]),
+            i64::from(progress.defeated[types::Area::Ceres][types::BossKind::MainBoss]),
         ),
         named(
             "defeat-offer",

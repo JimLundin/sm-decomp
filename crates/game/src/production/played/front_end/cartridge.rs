@@ -67,7 +67,10 @@ impl Cartridge {
 
     pub fn into_shaft_save(
         self,
-        room: &crate::production::played::State,
+        room: (
+            &crate::production::played::State,
+            &session::progress::Progress,
+        ),
         location: (types::Area, types::StationId),
     ) -> Result<
         (

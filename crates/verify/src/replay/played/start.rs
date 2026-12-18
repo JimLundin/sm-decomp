@@ -71,7 +71,15 @@ pub(crate) fn admit(
         record: admitting,
     }: Preparing<'_>,
     assets: &data::assets::Content,
-) -> Result<(seed::Room, played::State, played::room_video::RoomVideo), Outcome> {
+) -> Result<
+    (
+        seed::Room,
+        played::State,
+        played::room_video::RoomVideo,
+        session::progress::Progress,
+    ),
+    Outcome,
+> {
     let bad = || data_failure(None, "played new game's start");
     let progress = session::progress::Progress::default();
     let ceres = actors::ceres::Stage::Calm;
@@ -127,6 +135,7 @@ pub(crate) fn admit(
         },
         state,
         room_video,
+        progress,
     ))
 }
 
