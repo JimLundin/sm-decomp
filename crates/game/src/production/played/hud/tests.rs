@@ -1,21 +1,30 @@
 use super::super::State;
-use super::super::tests::{content, hud_frame, inputs, passing, rules, state};
+use super::super::tests::{clock, content, hud_frame, inputs, passing, rules, state};
 use super::{HudFrame, UnproducedInput, countdown_begun};
+use crate::production::played::room_video::RoomVideo;
 use hud::{
     BegunCountdown, Countdown, CountdownAge, CountdownPlace, FrameOutputs, StartTime, TimeLeft,
 };
 use types::Pair;
 
-fn frame_of_play(state: &mut State, hud: &HudFrame) -> FrameOutputs {
+fn frame_of_play(
+    state: &mut State,
+    mut clock: super::super::frame::State,
+    hud: &HudFrame,
+) -> FrameOutputs {
     let outputs = state
         .step(
+            (
+                &mut RoomVideo::default(),
+                &mut clock,
+                &mut session::progress::Progress::default(),
+            ),
             crate::production::played::Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: &passing(),
                 hud,
             },
-            &content(),
-            &rules(),
+            (&content(), &rules()),
         )
         .unwrap();
     outputs.hud.unwrap()
@@ -31,6 +40,7 @@ fn the_scenes_start_begins_the_countdown_the_doors_then_read() {
     let start = StartTime::new(1, 0);
     frame_of_play(
         &mut played,
+        clock(),
         &HudFrame {
             countdown_starts: start,
             ..hud_frame()
@@ -56,8 +66,9 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
     for (finished, left) in [(0, 5999), (1, 5998)] {
         let mut played = state(Vec::new());
         played.hud.countdown = Countdown::Begun(begun);
-        played.frame.finished_frames = finished;
-        frame_of_play(&mut played, &hud_frame());
+        let mut clock = clock();
+        clock.finished_frames = finished;
+        frame_of_play(&mut played, clock, &hud_frame());
         let Countdown::Begun(after) = played.hud.countdown else {
             panic!("the countdown stays begun");
         };
@@ -68,7 +79,7 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
 fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameInputs {
     super::hud_inputs(
         &hud_frame(),
-        played,
+        (played, clock(), &session::progress::Progress::default()),
         super::PostMoveHud {
             pose: after.pose,
             position_before_pose_fit: after.position,
@@ -140,12 +151,15 @@ fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Faul
     let samus = played.samus.movement;
     played
         .hud_frame(
-            hud,
-            super::PostMoveHud {
-                pose: samus.pose,
-                position_before_pose_fit: samus.position,
-                energy: played.health.energy.whole,
-            },
+            (clock(), &session::progress::Progress::default()),
+            (
+                hud,
+                super::PostMoveHud {
+                    pose: samus.pose,
+                    position_before_pose_fit: samus.position,
+                    energy: played.health.energy.whole,
+                },
+            ),
             (&content(), &rules()),
         )
         .map(|_| ())

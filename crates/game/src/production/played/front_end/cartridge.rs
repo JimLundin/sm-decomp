@@ -1,5 +1,6 @@
 use super::{
-    Answers, Content, Fault, FileStart, FrameInput, FrameReport, Rules, Screen, Session, State,
+    Answers, Content, Fault, FileStart, FrameClock, FrameInput, FrameReport, Rules, Screen,
+    Session, State,
 };
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
@@ -26,8 +27,13 @@ pub struct Cartridge {
 impl Cartridge {
     #[must_use]
     pub fn power_on(format: &Format, battery: &BatteryImage) -> Self {
+        Self::from_saved_state(power_on(format, battery))
+    }
+
+    #[must_use]
+    pub fn from_saved_state(state: SaveFilesState) -> Self {
         Self {
-            state: power_on(format, battery),
+            state,
             files: Set::default(),
             cursor: None,
         }
@@ -65,24 +71,21 @@ impl Cartridge {
         })
     }
 
-    pub fn into_shaft_save(
-        self,
-        room: &crate::production::played::State,
-        location: (types::Area, types::StationId),
-    ) -> Result<
-        (
-            SaveFilesState,
-            crate::production::played::save_snapshot::Capture,
+    pub fn capture_shaft_save(
+        &self,
+        room: (
+            &crate::production::played::State,
+            &session::progress::Progress,
         ),
-        Fault,
-    > {
+        location: (types::Area, types::StationId),
+    ) -> Result<crate::production::played::save_snapshot::Capture, Fault> {
         let selected = self.started().ok_or(Fault::FileUnstarted)?;
         if self.state.active.is_none() || self.state.pending != PendingAction::Idle {
             return Err(Fault::CartridgeReceipt);
         }
         let capture = crate::production::played::save_snapshot::capture(selected, room, location)
             .ok_or(Fault::CartridgeReceipt)?;
-        Ok((self.state, capture))
+        Ok(capture)
     }
 
     pub fn frame_end(
@@ -188,13 +191,13 @@ pub trait Platform {
     fn music(&self) -> Option<sound::MusicReply>;
 }
 
-struct LiveAnswers<'a, P> {
+struct LiveAnswers<'a, P: ?Sized> {
     cartridge: &'a Cartridge,
     platform: &'a P,
     pressed: Set<ControllerButton>,
 }
 
-impl<P> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
+impl<P: ?Sized> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
     fn files(&self) -> Set<Slot> {
         self.cartridge.files
     }
@@ -204,7 +207,7 @@ impl<P> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
     }
 }
 
-impl<P: Platform> Answers for LiveAnswers<'_, P> {
+impl<P: Platform + ?Sized> Answers for LiveAnswers<'_, P> {
     fn intro_timing(&self) -> super::IntroTiming {
         self.platform.intro_timing()
     }
@@ -230,7 +233,7 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
     }
 }
 
-pub struct CartridgeFrame<'a, P> {
+pub struct CartridgeFrame<'a, P: ?Sized> {
     pub end: FrameInput,
     pub in_flight: Set<ControllerButton>,
     pub rules: &'a Rules,
@@ -241,21 +244,22 @@ pub struct CartridgeFrame<'a, P> {
 impl State {
     pub fn step_with_cartridge(
         &mut self,
-        cartridge: &mut Cartridge,
+        (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),
         format: &Format,
         frame: &CartridgeFrame<'_, impl Platform>,
     ) -> Result<Vec<super::Sound>, Fault> {
-        self.step_with_cartridge_report(cartridge, format, frame)
+        self.step_with_cartridge_report((cartridge, clock), format, frame)
             .map(|report| report.sounds)
     }
 
-    pub fn step_with_cartridge_report(
+    pub fn step_with_cartridge_report<P: Platform + ?Sized>(
         &mut self,
-        cartridge: &mut Cartridge,
+        (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),
         format: &Format,
-        frame: &CartridgeFrame<'_, impl Platform>,
+        frame: &CartridgeFrame<'_, P>,
     ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
+        let mut next_clock = *clock;
         let mut save = cartridge.clone();
         let cut = frame.end.work.cut();
         if cut == CutEnd::Finished
@@ -272,7 +276,7 @@ impl State {
             rules: frame.rules,
             content: frame.content,
         };
-        let report = next.step_report(frame.end, &session, &answers)?;
+        let mut report = next.step_report((&mut next_clock, frame.end), &session, &answers)?;
         let ran = if !cut.is_unfinished() {
             after_screen(self, &next)
         } else if reports_at_its_end(self) {
@@ -281,7 +285,8 @@ impl State {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
                 ..frame.end
             };
-            ahead.step(ending, &session, &answers)?;
+            let mut ahead_clock = *clock;
+            ahead.step((&mut ahead_clock, ending), &session, &answers)?;
             after_screen(self, &ahead)
         } else {
             None
@@ -289,7 +294,9 @@ impl State {
         if let Some(work) = ran {
             save.frame_end(format, work, cut)?;
         }
+        report.cartridge_boot = self.finish_boot(&next, &mut save, format)?;
         *self = next;
+        *clock = next_clock;
         *cartridge = save;
         Ok(report)
     }

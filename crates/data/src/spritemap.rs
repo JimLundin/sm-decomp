@@ -2,14 +2,18 @@ use render::piece::PieceOffset;
 use render::sprite::{self, SpriteColourRow, SpriteFigure, SpritePicture, SpritePriority};
 use types::{Flip, Pair};
 
-#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(
+    serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize,
+)]
 pub enum SpriteSize {
     #[default]
     Small,
     Large,
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(
+    serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize,
+)]
 pub struct SpriteAttributes {
     pub tile: u16,
     pub palette: u8,
@@ -83,6 +87,25 @@ impl Spritemap {
     #[must_use]
     pub fn figure(&self) -> Option<SpriteFigure> {
         let pieces = self.entries.iter().map(|entry| entry.piece());
+        SpriteFigure::new(pieces.collect::<Option<_>>()?)
+    }
+    #[must_use]
+    pub fn wrapping_figure(&self) -> Option<SpriteFigure> {
+        const HALF_PLANE: i16 = 256;
+        const PLANE: i16 = 512;
+        let pieces = self.entries.iter().map(|entry| {
+            let x = entry
+                .x
+                .wrapping_add(HALF_PLANE)
+                .rem_euclid(PLANE)
+                .strict_sub(HALF_PLANE);
+            SpritemapEntry {
+                x,
+                attributes: SpriteAttributes::from_word(entry.attributes.word()),
+                ..*entry
+            }
+            .piece()
+        });
         SpriteFigure::new(pieces.collect::<Option<_>>()?)
     }
 }

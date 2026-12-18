@@ -29,12 +29,16 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
         ("chain-any-0011-DF45".into(), 239)
     );
     let prepared = rows.record(518).unwrap();
-    let video = &room.state.room_video.video;
+    let video = &room.room_video.video;
     super::super::room_video::compare_shaft_bg2_scroll(video, &prepared, 13_311).unwrap();
 
     let (mut shaft, assets) = super::shaft::seed(&sources.rom, &prepared).unwrap();
-    shaft.blackout.video.committed.scroll[1] = video.committed.scroll[1];
-    shaft.blackout.video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
+    let shaft_video = match shaft.video.as_mut().unwrap() {
+        game::VideoState::Platform(video) => video,
+        game::VideoState::Room(_) => panic!("shaft uses platform video"),
+    };
+    shaft_video.committed.scroll[1] = video.committed.scroll[1];
+    shaft_video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
     let mut movie = open_rows(&sources, &lock, "any-power-on").unwrap();
     assert_eq!(
         super::through_shaft((shaft, assets), &mut movie, (prepared, 13_312..=15_196)).unwrap(),
@@ -65,4 +69,168 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
         super::Stop::At(super::Outcome::Unsupported { cut: Some(15_197), dependency })
             if dependency == "Landing Site sprite DMA needs the live source after the ROM bank wraps"
     ));
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome> {
+    use game::production::played::departure::Input;
+    use game::production::{SceneFrame, escape_departure::Output};
+
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources)?;
+    let mut rows = super::super::open_rows(&sources, &lock, "any-power-on")?;
+    let mut previous = rows.record(13_311)?;
+    let (mut shaft, content) = super::shaft::seed(&sources.rom, &previous)?;
+    let video = match shaft.video.as_mut().unwrap() {
+        game::VideoState::Platform(video) => video,
+        game::VideoState::Room(_) => panic!("shaft uses platform video"),
+    };
+    let word = 0x5fff;
+    let changed = video.memory.vram[word] ^ 1;
+    video.memory.vram[word] = changed;
+    let mut live = super::shaft::admit_owned(shaft, content, 13_311)?;
+
+    for cut in 13_312..=13_450 {
+        let current = rows.successor(cut, &previous)?;
+        let input = Input::Shaft {
+            work: crate::replay::blackout::work(
+                &previous,
+                &current,
+                crate::replay::blackout::Elevator::Continuing,
+            )?,
+            station: crate::replay::explosion::timing(&previous, &current)?,
+        };
+        let saved = live.save().unwrap();
+        let mut restored = live.restore_from(&saved).unwrap();
+        let output = live.advance(SceneFrame::Departure(&input).into()).unwrap();
+        if matches!(output.escape(), Some(Output::Explosion(_))) {
+            check_current_palette(&restored, &input, cut)?;
+            let replayed = restored
+                .advance(SceneFrame::Departure(&input).into())
+                .unwrap();
+            assert_eq!(replayed, output);
+            assert_eq!(restored, live);
+            assert_eq!(live.video().unwrap().memory.vram[word], changed);
+            return Ok(());
+        }
+        previous = current;
+    }
+    panic!("shaft never entered the Station scene");
+}
+
+fn check_current_palette(
+    shaft: &game::production::Production,
+    input: &game::production::played::departure::Input,
+    cut: u64,
+) -> Result<(), super::Outcome> {
+    use game::production::played::departure::Scene;
+    use game::production::{SceneContent, SceneFrame};
+
+    let mut world = shaft.world().clone();
+    let (Some(game::VideoState::Platform(video)), Some(SceneContent::Escape(content))) =
+        (&mut world.video, &shaft.content().scene)
+    else {
+        panic!("shaft admission at {cut}");
+    };
+    let slot = 0xfe;
+    let colour = &mut video.memory.cgram[slot].0;
+    *colour ^= 1;
+    let expected = *colour;
+    let mut live = super::shaft::admit_owned(world, (**content).clone(), cut)?;
+    let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
+    for production in [&mut live, &mut restored] {
+        production
+            .advance(SceneFrame::Departure(input).into())
+            .unwrap();
+        let run = production
+            .departure()
+            .expect("Station departure is admitted");
+        let Scene::Station(station) = &run.scene else {
+            panic!("station at {cut}");
+        };
+        assert_eq!(station.model.carried.palette.0[slot].bits(), expected);
+    }
+    assert_eq!(live, restored);
+    Ok(())
+}
+
+pub(super) const BLACKOUT_PUBLICATION_CUT: u64 = 13_313;
+
+pub(super) fn check_native_publication_rollback(
+    live: &game::production::Production,
+    input: &game::production::played::departure::Input,
+    cut: u64,
+) -> Result<(), super::Outcome> {
+    use game::production::blackout::{Fault, Publication};
+    use game::production::played::departure::Input;
+    use game::production::{
+        Production, ProductionFault, Rules, SceneContent, SceneFrame, Unsupported,
+    };
+
+    let Input::Shaft { work, .. } = input else {
+        panic!("shaft cut {cut}");
+    };
+    assert_eq!(work.publication, Publication::Requested);
+    let Some(game::VideoState::Platform(video)) = &live.world().video else {
+        panic!("shaft video at cut {cut}");
+    };
+    assert_ne!(
+        video.batch.standing_strips,
+        game::state::video::StandingStrips::default()
+    );
+    let Some(SceneContent::Escape(assets)) = &live.content().scene else {
+        panic!("shaft content at cut {cut}");
+    };
+    let mut missing = assets.clone();
+    missing.shaft.standing = None;
+    let fail = |_| super::Outcome::CheckpointFailure { cut };
+    let saved = live.save().map_err(fail)?;
+    let mut refused = Production::admit_scene_state(
+        live.world().clone(),
+        SceneContent::Escape(missing),
+        Rules::default(),
+    )
+    .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+    let before = refused.save().map_err(fail)?;
+    let frame = SceneFrame::Departure(input);
+    assert!(
+        matches!(
+            refused.advance(frame.into()),
+            Err(ProductionFault::Unsupported(Unsupported::Blackout(
+                Fault::StandingPicture
+            )))
+        ),
+        "late publication at cut {cut}",
+    );
+    assert!(
+        refused.save().map_err(fail)? == before,
+        "refused cut {cut} changed checkpoint"
+    );
+    assert!(
+        refused.world() == live.world(),
+        "refused cut {cut} changed world"
+    );
+
+    let mut retried = Production::admit_scene_state(
+        refused.world().clone(),
+        SceneContent::Escape(assets.clone()),
+        Rules::default(),
+    )
+    .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+    let mut direct = Production::restore(&saved, live.content().clone(), Rules::default())
+        .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+    let wanted = direct.advance(frame.into()).unwrap();
+    let retried_output = retried.advance(frame.into()).unwrap();
+    assert!(retried_output == wanted, "retried publication at {cut}");
+    assert_eq!(retried.save().map_err(fail)?, direct.save().map_err(fail)?);
+    let Some(game::production::escape_departure::Output::Blackout(output)) = wanted.escape() else {
+        panic!("blackout publication at cut {cut}");
+    };
+    assert_ne!(
+        output.standing_publication,
+        game::state::video::StandingStrips::default()
+    );
+    super::super::tests::diagnostic(format_args!("BLACKOUT PUBLICATION ROLLBACK {cut}"));
+    Ok(())
 }

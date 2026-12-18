@@ -7,7 +7,7 @@ const SLOWEST_LEAVE_PACE: u8 = 128;
 const REFERENCE_DEMO_WAIT: u16 = 900;
 const REFERENCE_LEAVE_PACE: u8 = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DemoWait(u16);
 
 impl DemoWait {
@@ -28,7 +28,7 @@ impl DemoWait {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct LeavePace(u8);
 
 impl LeavePace {

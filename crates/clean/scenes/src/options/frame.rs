@@ -1,7 +1,7 @@
 use crate::options::stage::WayOut;
 use types::options::Settings;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FileStart {
     Starts(Settings),
     NoWay,

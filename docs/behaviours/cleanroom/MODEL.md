@@ -83,6 +83,11 @@ A clean model decides what happens, to whom and when, including draw order. Game
 content, carries state and wires requests. Exact encoding lays out the bytes. The verifier
 selects and compares observations from those same production paths.
 
+Production admits one world and a selection of its systems. The selected frame
+takes borrowed inputs and commits its resulting world after the selected steps
+succeed. Checkpoints carry that world and selection with the identities of the
+admitted content and rules.
+
 The approved dependency order places `game` above `flow`. The `flow` crate calls
 `scenes` for scene work and `play` for room gameplay. The `play` crate steps rooms
 and their populations. Persistent progress and play time live below these crates in

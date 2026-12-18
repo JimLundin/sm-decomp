@@ -1,5 +1,6 @@
 use super::{Run, appearance, movement, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::result::Outcome;
+use game::production::played::station::ActorFault;
 use game::production::played::{Fault, Outputs};
 use game::production::{AdmissionFault, RoomAdmission};
 
@@ -113,8 +114,19 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
 }
 
 fn check_admission(live: &Run<'_>) {
-    let saved = live.played.save(&live.state).unwrap();
-    let admit = |content, rules| RoomAdmission::new(&live.state, content, rules).unwrap();
+    let saved = live
+        .played
+        .save((
+            &live.state,
+            &live.room_video,
+            live.cartridge.as_deref(),
+            live.clock,
+            &live.progress,
+        ))
+        .unwrap();
+    let admit = |content, rules| {
+        RoomAdmission::new((&live.state, &live.room_video), content, rules).unwrap()
+    };
     let mut content = (*live.played).clone();
     content.shaft_track.as_mut().unwrap().reverse();
     assert_eq!(
@@ -137,11 +149,20 @@ fn check_admission(live: &Run<'_>) {
     let mut corrupt = live.state.clone();
     corrupt.station.escape_shaft.as_mut().unwrap().rotation.next =
         live.played.shaft_track.as_ref().unwrap().len();
-    let saved = live.played.save(&corrupt).unwrap();
+    let saved = live
+        .played
+        .save((
+            &corrupt,
+            &live.room_video,
+            live.cartridge.as_deref(),
+            live.clock,
+            &live.progress,
+        ))
+        .unwrap();
     assert_eq!(
         live.played.restore(&saved),
         Err(AdmissionFault::Played(Fault::Actor(
-            game::production::played::station::ActorFault::SHAFT_CURSOR
+            ActorFault::SHAFT_CURSOR
         )))
     );
 }

@@ -4,9 +4,13 @@ use crate::intent::{Placing, ScreenPoint, SpriteDraw, SpritePiece};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap};
+use hud::CountdownContribution;
+use player::appearance::BodyDraw;
 use render::budget::Placing as Budget;
-use render::budget::{Placement, SettingIndex, SlotIndex, SlotsUsed};
-use render::sprite::{self, SpriteContribution, SpriteFrame, SpritePlacedPiece};
+use render::budget::{Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
+use render::sprite::{
+    self, SpriteContribution, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
+};
 use types::Pair;
 
 pub const HIDDEN_Y: u8 = 240;
@@ -47,13 +51,25 @@ impl NmiBatch {
         Ok(())
     }
 
-    pub fn append_sprite_writes(
+    pub(crate) fn append_sprite_writes(
         &mut self,
         contribution: &SpriteContribution,
     ) -> Result<(), Refusal> {
         check_placed(&contribution.pieces)?;
         self.write_placed(&contribution.pieces);
         self.sprites = contribution.next;
+        Ok(())
+    }
+
+    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
+        let order = SpriteFrameOrder::new(vec![SpriteLayer::Samus]).ok_or(Refusal::Pieces)?;
+        for draw in groups {
+            let group = draw.sprite_group().ok_or(Refusal::Pieces)?;
+            let placed =
+                sprite::contribution(Rules::REFERENCE, &order, self.sprites, &[group.request()])
+                    .map_err(|_| Refusal::PastTheReach)?;
+            self.append_sprite_writes(&placed)?;
+        }
         Ok(())
     }
 
@@ -201,6 +217,40 @@ fn low_entry(x: u8, y: u8, look: SpriteAttributes) -> OamEntry {
         tile,
         attributes,
     }
+}
+
+pub(crate) type ClockSprite = [u8; 5];
+
+pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<ClockSprite>>, Refusal> {
+    match picture {
+        CountdownContribution::Kept => Ok(None),
+        CountdownContribution::Absent => Ok(Some(Vec::new())),
+        CountdownContribution::Placed(contribution) => {
+            let mut batch = NmiBatch::default();
+            batch.append_sprite_writes(&contribution)?;
+            Ok(Some(
+                timer_sprites(&batch)
+                    .take(contribution.pieces.len())
+                    .collect(),
+            ))
+        }
+    }
+}
+
+fn timer_sprites(batch: &NmiBatch) -> impl Iterator<Item = ClockSprite> + '_ {
+    batch
+        .oam
+        .low
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(batch.oam.high)
+        .flat_map(|(entries, bits)| {
+            entries.iter().enumerate().map(move |(i, entry)| {
+                let high = (bits >> i.wrapping_mul(2)) & 3;
+                [entry.x, entry.y, entry.tile, entry.attributes, high]
+            })
+        })
 }
 
 #[cfg(test)]

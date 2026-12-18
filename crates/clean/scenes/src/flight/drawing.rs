@@ -9,7 +9,7 @@ use render::sprite::{
     SpriteWindow, frame,
 };
 
-const ROWS_DRAWN: SpriteWindow = SpriteWindow {
+pub const CINEMATIC_SPRITE_WINDOW: SpriteWindow = SpriteWindow {
     rows: SpriteSpan {
         from: -128,
         to: 382,
@@ -89,7 +89,7 @@ pub fn drawn(
             art_base: SpritePicture::FIRST,
             placing: Placing::Capped,
             clip: SpriteClip::Parks,
-            window: Some(ROWS_DRAWN),
+            window: Some(CINEMATIC_SPRITE_WINDOW),
         })
         .collect();
     let sprite_frame = frame(

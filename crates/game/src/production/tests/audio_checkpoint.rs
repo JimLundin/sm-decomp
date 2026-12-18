@@ -1,4 +1,4 @@
-use super::{AdmissionFault, Production, ProductionRules, fixtures};
+use super::{AdmissionFault, Production, fixtures};
 use crate::production::audio::Content;
 use sound::{
     CueId, EchoWrites, EffectPitch, EffectVoiceId, LivePart, MusicalPitch, PartState, Playback,
@@ -50,7 +50,10 @@ fn audio_checkpoint_refuses_another_ruleset() {
         Production::restore(
             &saved,
             production.content().clone(),
-            ProductionRules::Blackout
+            crate::production::Rules {
+                front_end: Some(crate::production::played::front_end::Rules::REFERENCE),
+                ..crate::production::Rules::default()
+            }
         ),
         Err(AdmissionFault::RulesChanged)
     );

@@ -1,7 +1,10 @@
 mod cartridge;
+#[path = "../../frame/front_end_continuation.rs"]
+mod continuation;
 #[path = "../../frame/front_end.rs"]
 mod schedule;
 pub use cartridge::{Cartridge, CartridgeFrame, Platform};
+pub use continuation::{CheckpointContent, Continuation, Cut};
 mod file_select;
 mod intro;
 mod intro_actor;
@@ -15,8 +18,7 @@ mod options;
 mod power_on;
 mod title;
 
-use super::frame::Counts;
-use crate::state::video::DmaChannel;
+use super::frame::State as FrameClock;
 pub use flow::modes::Mode;
 use flow::modes::ModeEnd;
 use scenes::boot::{DriverUpload, PowerOnState};
@@ -31,28 +33,25 @@ use shared_random::RandomSequence;
 use types::options::FileBegins;
 use types::{ControllerButton, Set};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum State {
     PowerOn(Boot),
     Screens(Screens),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Boot {
     pub model: PowerOnState,
-    oam_dma: DmaChannel,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Screens {
     pub screen: Screen,
     next_owner: Option<Mode>,
-    pub counts: Counts,
-    oam_dma: DmaChannel,
     pub enemy_staging: super::room_video::EnemyStaging,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Screen {
     Title(TitleState),
     FileSelect(FileSelect),
@@ -60,13 +59,13 @@ pub enum Screen {
     Intro(Box<PlayingIntro>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileSelect {
     pub menu: FileSelectState,
     pub frame: FrameOfWork,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Options {
     pub menu: OptionsState,
     pub selected: FileStart,
@@ -86,7 +85,7 @@ const fn finished(work: scenes::menu::FrameEnd) -> u16 {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Rules {
     pub power_on: scenes::boot::Rules,
     pub title: scenes::title::Rules,
@@ -103,20 +102,20 @@ impl Rules {
     };
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Content {
     pub intro: IntroContent,
     pub actors: Option<ActorsContent>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct ActorsContent {
     pub room: super::intro_rooms::ScopedContent,
     pub rules: super::intro_rooms::ScopedRules,
     pub encounter: data::assets::flashback::Scene,
     pub discovery: Option<super::discovery::Discovery>,
     pub missiles: super::intro_missiles::Content,
-    pub pad: data::assets::playback::ScenePad,
+    pub pad: crate::production::playback::Content,
 }
 
 #[derive(Clone, Copy)]
@@ -135,7 +134,7 @@ pub trait Answers: SaveMemory {
     fn file(&self) -> Option<FileStart>;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileStart {
     pub begins: FileBegins,
     pub entry: scenes::options::HandOn,
@@ -153,12 +152,15 @@ pub enum Sound {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameReport {
     pub sounds: Vec<Sound>,
-    pub ceres_flight: Option<super::flight::Journey>,
+    pub discovery: Option<super::discovery::Publication>,
+    pub cartridge_boot: Option<::save_files::BootReport>,
+    pub ceres_flight: Option<flow::modes::HandOn<()>>,
     pub mode: Mode,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
+    CheckpointContent,
     Cartridge(crate::production::save_files::Fault),
     CartridgeReceipt,
     ModeEnd,
@@ -174,37 +176,30 @@ pub enum Fault {
 impl State {
     pub const AT_POWER_ON: Self = Self::PowerOn(Boot {
         model: PowerOnState::AT_POWER_ON,
-        oam_dma: DmaChannel::AT_POWER_ON,
     });
-
-    #[must_use]
-    pub const fn oam_dma(&self) -> DmaChannel {
-        match self {
-            Self::PowerOn(boot) => boot.oam_dma,
-            Self::Screens(screens) => screens.oam_dma,
-        }
-    }
 
     pub fn step(
         &mut self,
-        end: FrameInput,
+        (clock, end): (&mut Option<FrameClock>, FrameInput),
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Vec<Sound>, Fault> {
-        self.step_report(end, context, answers)
+        self.step_report((clock, end), context, answers)
             .map(|report| report.sounds)
     }
 
     fn step_report(
         &mut self,
-        end: FrameInput,
+        (clock, end): (&mut Option<FrameClock>, FrameInput),
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<FrameReport, Fault> {
         let (next, report) = match self {
-            Self::PowerOn(power_on) => power_on::step(*power_on, end, context, answers)?,
+            Self::PowerOn(power_on) => power_on::step((*power_on, clock), end, context, answers)?,
             Self::Screens(screens) => {
-                let (screens, report) = screens.clone().step(end.work, context, answers)?;
+                let clock = clock.as_mut().ok_or(Fault::CheckpointContent)?;
+                let (screens, report) =
+                    screens.clone().step((clock, end.work), context, answers)?;
                 (Self::Screens(screens), report)
             }
         };
@@ -220,6 +215,7 @@ pub struct Session<'a> {
 
 struct Stepped {
     screen: Screen,
+    discovery: Option<super::discovery::Publication>,
     finished: u16,
     drawn: u16,
     sounds: Vec<Sound>,
@@ -227,15 +223,10 @@ struct Stepped {
 }
 
 impl Screens {
-    fn settled(boot: Boot, answers: &impl Answers) -> Self {
+    const fn settled(boot: Boot) -> Self {
         Self {
             screen: Screen::Title(TitleState::begun(boot.model.screen)),
             next_owner: None,
-            counts: Counts {
-                finished_frames: boot.model.frames.0,
-                random: answers.settled_random(),
-            },
-            oam_dma: boot.oam_dma,
             enemy_staging: super::room_video::EnemyStaging::Cleared,
         }
     }

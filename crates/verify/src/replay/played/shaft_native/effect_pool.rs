@@ -154,7 +154,7 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
                 "restored shaft owners at {cut}"
             );
             assert!(
-                run.state.room_video == resumed.state.room_video,
+                run.room_video == resumed.room_video,
                 "restored pending and published video at {cut}"
             );
         }
@@ -207,7 +207,7 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
         .restore_effects(&bytes, continuation.played.shaft_burst_art.as_ref())
         .unwrap();
     assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
-    let video = &mut continuation.state.room_video.video;
+    let video = &mut continuation.room_video.video;
     *video = canonical::from_bytes(&canonical::to_bytes(video)).unwrap();
     if cut == 241 {
         assert!(

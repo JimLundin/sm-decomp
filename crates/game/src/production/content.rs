@@ -62,31 +62,10 @@ impl MovementContent {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub enum ProductionContent {
-    Escape(Box<super::escape_departure::Content>),
-    Blackout(Box<super::blackout::Content>),
-    Departure(Box<super::played::departure::Content>),
-    LandingSite(Box<data::assets::landing_site::Graphics>),
-    Zebes(Box<data::assets::zebes::Zebes>),
-    Systems(Box<super::Content>),
-    Played(std::sync::Arc<super::played::Content>),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub enum ProductionRules {
-    Blackout,
-    Departure(super::played::departure::Rules),
-    LandingSite,
-    Zebes(crate::production::played::zebes::Rules),
-    Systems(Box<super::Rules>),
-    Played(std::sync::Arc<super::played::Rules>),
-}
-
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Context {
-    pub content: ProductionContent,
-    pub rules: ProductionRules,
+    pub content: super::Content,
+    pub rules: super::Rules,
     pub identity: Identity,
 }
 

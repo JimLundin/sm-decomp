@@ -1,8 +1,8 @@
 use render::light::{Level, ScreenLight};
 
 use crate::blackout::state::{
-    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FinishedPasses, PreparedPicture,
-    ShaftStage, StatusBarFrames, TimerActivity, TimerCentiseconds, WaitPasses, WorkPass,
+    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, PreparedPicture, ShaftStage,
+    TimerActivity, TimerCentiseconds, WaitPasses, WorkPass,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,8 +36,6 @@ pub struct ElevatorEntry {
     pub picture: PreparedPicture,
     pub light: ScreenLight,
     pub published: BlackoutPicture,
-    pub finished: FinishedPasses,
-    pub status_bar_frames: StatusBarFrames,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,8 +60,6 @@ impl ElevatorEntry {
                 activity: TimerActivity::Active,
             },
             shaft: ShaftStage::Rotating,
-            finished: self.finished,
-            status_bar_frames: self.status_bar_frames,
         })
     }
 }

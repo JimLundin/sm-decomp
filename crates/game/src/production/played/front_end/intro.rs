@@ -25,14 +25,14 @@ pub enum IntroTiming {
     FinalisingSprites,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlayingIntro {
     pub scene: State,
     pub actors: Actors,
     pending: Option<Pending>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Pending {
     Opening(Box<(State, IntroReport)>),
     Fight {
@@ -61,6 +61,11 @@ const fn intro_script<'a>(context: &Session<'a>) -> Script<'a> {
 }
 
 impl PlayingIntro {
+    #[must_use]
+    pub const fn has_pending(&self) -> bool {
+        self.pending.is_some()
+    }
+
     pub(super) fn begin(scene: State, entry: &scenes::intro::HandOn) -> Self {
         Self {
             scene,
@@ -79,7 +84,7 @@ impl PlayingIntro {
         let report = script.play(
             &mut scene,
             (pressed.values().any(|&down| down).into(), music),
-            |_| Ok(EncounterReplies::QUIET),
+            |_| Ok((EncounterReplies::QUIET, None)),
         )?;
         self.equipment(&report)?;
         self.pending = Some(Pending::Opening(Box::new((scene, report))));
@@ -202,7 +207,6 @@ impl PlayingIntro {
             None => (pressed, music, FightStart::AtThisCut),
         };
         let actors = &mut self.actors;
-        let mut flash = None;
         let mut sounds = Vec::new();
         let report = script.play(
             &mut self.scene,
@@ -210,14 +214,10 @@ impl PlayingIntro {
             |frame| {
                 let (replies, next_flash, next_sounds) =
                     actors.scene_turn(frame, (pressed, beat), (assets, fight_start))?;
-                flash = next_flash;
                 sounds = next_sounds;
-                Ok(replies)
+                Ok((replies, next_flash))
             },
         )?;
-        if let Some(flash) = flash {
-            super::super::flashback::publish_flash(&mut self.scene.colours, flash);
-        }
         self.equipment(&report)?;
         Ok((report, sounds))
     }
@@ -326,7 +326,7 @@ impl PlayingIntro {
         let beat = || super::intro_actor::ActorBeat::new(count, answers);
         let finished = finished(work);
         let mut drawn = finished;
-        let report = match work {
+        let mut report = match work {
             FrameEnd::NoneFinished if self.pending.is_some() => None,
             FrameEnd::NoneFinished
                 if self.actors.battle.is_some()
@@ -369,8 +369,18 @@ impl PlayingIntro {
             FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
         };
         let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
+        let discovery = self
+            .actors
+            .discovery
+            .as_mut()
+            .and_then(super::DiscoveryRoom::take_publication)
+            .map(|mut publication| {
+                publication.show_caret(report.as_mut().and_then(|(intro, _)| intro.caret.take()));
+                publication
+            });
         Ok(Stepped {
             screen: Screen::Intro(self),
+            discovery,
             finished,
             drawn,
             sounds: sounds(report),

@@ -22,6 +22,17 @@ bounded_quantity! {
 
 impl SpriteColourRow {
     pub const FIRST: Self = Self(Bounded::LOWEST);
+
+    #[must_use]
+    pub const fn of<const ROW: u16>() -> Self {
+        Self(Bounded::constant::<ROW>())
+    }
+
+    #[must_use]
+    pub const fn from_wrapped(value: u16) -> Option<Self> {
+        let [low, _] = (value & LAST_COLOUR_ROW).to_le_bytes();
+        Self::new(low)
+    }
 }
 
 bounded_quantity! {

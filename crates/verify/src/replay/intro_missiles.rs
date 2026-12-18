@@ -149,7 +149,7 @@ pub(crate) fn actual(
     output: Option<&Output>,
 ) -> Result<Vec<Observation>, Outcome> {
     let missing = || data_failure(None, "cinematic weapon owned scope");
-    let world = production.world().ok_or_else(missing)?;
+    let world = production.world();
     let weapons = world.projectiles.as_deref().ok_or_else(missing)?;
     let Some(game::ModeState::Intro(game::IntroState::Missiles(state))) = &world.mode else {
         return Err(missing());

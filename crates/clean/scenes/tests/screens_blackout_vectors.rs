@@ -7,11 +7,11 @@ use render::light::{Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CarriedOwners,
-    CountdownRuns, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses, FlightRoute,
-    Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach, Request, RoomName,
-    RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage, SoundChannel, StatusBarFrames,
-    StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
-    WorkPass, advance, offer,
+    CountdownRuns, Counts, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses,
+    FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach, Request,
+    RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage, SoundChannel,
+    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
+    WaitPasses, WorkPass, advance, offer,
 };
 use serde::Deserialize;
 use sound::{MusicChange, MusicDelay, MusicRequest};
@@ -348,7 +348,6 @@ fn state(before: &Snapshot) -> BlackoutState {
         published: BlackoutPicture {
             light: light(before.published_light.unwrap_or(lit)),
             timer_sprites: sprites(before.displayed_timer_pieces.as_deref().unwrap_or(&[])),
-            colours: palette(before.colours.as_deref().unwrap_or(INVENTED_COLOURS)),
         },
         pass: pass(before, phase),
         timer: BlackoutTimer {
@@ -364,8 +363,6 @@ fn state(before: &Snapshot) -> BlackoutState {
         } else {
             ShaftStage::Cleared
         },
-        finished: FinishedPasses(before.finished.unwrap_or(0)),
-        status_bar_frames: StatusBarFrames(before.hud_count.unwrap_or(0)),
     }
 }
 
@@ -463,8 +460,6 @@ fn entry(state: &BlackoutState, input: &Input) -> ElevatorEntry {
         picture: prepared(input),
         light: state.light,
         published: state.published.clone(),
-        finished: state.finished,
-        status_bar_frames: state.status_bar_frames,
     }
 }
 
@@ -483,8 +478,10 @@ enum Exchange {
     Refused,
 }
 
-#[derive(Default)]
 struct Run {
+    colours: Palette,
+    carried_colours: Option<Palette>,
+    counts: Counts,
     requests: Vec<Request>,
     exchanges: Vec<Exchange>,
 }
@@ -497,6 +494,12 @@ impl Run {
                 .filter(|request| **request == Request::StandAndLock)
                 .map(|_| Exchange::Admitted),
         );
+        if requests
+            .iter()
+            .any(|request| matches!(request, Request::DispatchExplosion(_)))
+        {
+            self.carried_colours = Some(self.colours.clone());
+        }
         self.requests.extend(requests);
     }
 
@@ -506,10 +509,10 @@ impl Run {
         owners: CarriedOwners,
         completion: Option<RoomPassResult>,
     ) {
-        let grant = match offer(state, owners) {
+        let grant = match offer(state, self.counts, owners) {
             RoomOpportunity::Pass(grant) => grant,
             RoomOpportunity::Dispatched(handoff) => {
-                self.requests.push(Request::DispatchExplosion(handoff));
+                self.take(vec![Request::DispatchExplosion(handoff)]);
                 return;
             }
             RoomOpportunity::Withheld => {
@@ -554,7 +557,16 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
     let unstated = Input::default();
     let input = vector.input.as_ref().unwrap_or(&unstated);
     let mut state = state(&vector.before);
-    let mut run = Run::default();
+    let mut run = Run {
+        counts: Counts {
+            finished: FinishedPasses(vector.before.finished.unwrap_or(0)),
+            status_bar_frames: StatusBarFrames(vector.before.hud_count.unwrap_or(0)),
+        },
+        colours: palette(vector.before.colours.as_deref().unwrap_or(INVENTED_COLOURS)),
+        carried_colours: None,
+        requests: Vec::new(),
+        exchanges: Vec::new(),
+    };
     let mut takes = vector.takes.iter().peekable();
     while let Some(take) = takes.next() {
         let cut = match take {
@@ -562,17 +574,13 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
                 owners: owners(&vector.before),
                 result: result(input),
             }),
-            Take::Publish => BlackoutCut::Published(Box::new(palette(
-                input
-                    .published_colours
-                    .as_deref()
-                    .unwrap_or(PUBLISHED_COLOURS),
-            ))),
+            Take::Publish => BlackoutCut::Published,
             Take::Interrupt => BlackoutCut::Continue,
             Take::VblankEnded => BlackoutCut::VerticalIntervalEnded,
             Take::SaveFinished => BlackoutCut::SaveCompleted,
             Take::Restore => {
                 state = restored(&state);
+                run.counts = toml::from_str(&toml::to_string(&run.counts).unwrap()).unwrap();
                 continue;
             }
             Take::Admit => {
@@ -588,7 +596,17 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
             }
             Take::Complete => panic!("{}: a completion without its offer", vector.id),
         };
-        run.take(advance(&mut state, cut));
+        let finished = run.counts.finished;
+        let requests = advance(&mut state, &mut run.counts, cut);
+        if run.counts.finished != finished {
+            run.colours = palette(
+                input
+                    .published_colours
+                    .as_deref()
+                    .unwrap_or(PUBLISHED_COLOURS),
+            );
+        }
+        run.take(requests);
     }
     (state, run)
 }
@@ -675,7 +693,12 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
     }
 }
 
-fn check_carried(id: &str, want: &Carried, got: Option<&DepartureHandoff>) {
+fn check_carried(
+    id: &str,
+    want: &Carried,
+    got: Option<&DepartureHandoff>,
+    colours: Option<&Palette>,
+) {
     let Some(got) = got else {
         panic!("{id}: no dispatch");
     };
@@ -701,8 +724,8 @@ fn check_carried(id: &str, want: &Carried, got: Option<&DepartureHandoff>) {
     check(
         id,
         "carried colours",
-        want.colours.as_deref().map(palette),
-        &got.colours,
+        want.colours.as_deref().map(|name| Some(palette(name))),
+        &colours.cloned(),
     );
 }
 
@@ -773,8 +796,13 @@ fn check_vector(vector: &Vector) {
         after.published_light,
         &level(state.published.light),
     );
-    check(id, "finished", after.finished, &state.finished.0);
-    check(id, "hud_count", after.hud_count, &state.status_bar_frames.0);
+    check(id, "finished", after.finished, &run.counts.finished.0);
+    check(
+        id,
+        "hud_count",
+        after.hud_count,
+        &run.counts.status_bar_frames.0,
+    );
     check(id, "room_work", after.room_work, &room_work);
     check(
         id,
@@ -796,15 +824,15 @@ fn check_vector(vector: &Vector) {
         &(state.shaft == ShaftStage::Rotating),
     );
     check(id, "events", after.events.clone(), &events);
-    check_pictures(id, after, &state);
+    check_pictures(id, after, &state, &run.colours);
     check_exchange(id, after, &run);
     check_last_pass(id, after, requests);
     if let Some(want) = &after.carried {
-        check_carried(id, want, carried);
+        check_carried(id, want, carried, run.carried_colours.as_ref());
     }
 }
 
-fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState) {
+fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState, colours: &Palette) {
     let pending = match &state.pass {
         WorkPass::Prepared(picture) => pieces(&picture.timer_sprites),
         WorkPass::Finished => Vec::new(),
@@ -831,7 +859,7 @@ fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState) {
         id,
         "colours",
         after.colours.as_deref().map(palette),
-        &state.published.colours,
+        colours,
     );
 }
 

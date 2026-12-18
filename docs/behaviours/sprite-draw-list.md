@@ -151,7 +151,8 @@ taking its slot), or left out (taking no slot).
 - A window that bounds columns, `py` inside and `px` below `c` or above `d` → as above
   [C-window-columns-outside].
 - checked: constructed (C-window-none, C-window-inside, C-window-at-the-edges,
-  C-window-rows-outside, C-window-takes-no-slot, C-window-columns-outside).
+  C-window-rows-outside, C-window-takes-no-slot, C-window-columns-outside,
+  C-discovery-cinematic-window-and-parking).
 
 ### SpritePiecesWrap
 
@@ -198,7 +199,8 @@ taking its slot), or left out (taking no slot).
   that row less 512, across the screen's top edge [C-parks-from-below]; one placed farther down
   shows its pieces by `o` alone [C-parks-from-far-below].
 - checked: constructed (C-parks-on-screen, C-parks-from-below, C-parks-from-above,
-  C-parks-from-far-below, C-parks-at-the-switch, C-window-inside).
+  C-parks-from-far-below, C-parks-at-the-switch, C-window-inside,
+  C-discovery-cinematic-window-and-parking).
 
 ### SpritePiecesSink
 
@@ -335,7 +337,8 @@ taking its slot), or left out (taking no slot).
 - checked: constructed (C-piece-passes-through, C-count-lone-past-the-end, C-wraps-around,
   C-placed-decoding-distinguishes-parking, C-placed-decoding-distinguishes-sinking,
   C-overflow-capped-loses-the-last-layer,
-  C-overflow-wrapping-covers-the-first, C-overflow-wrapping-fills-exactly).
+  C-overflow-wrapping-covers-the-first, C-overflow-wrapping-fills-exactly,
+  C-discovery-cinematic-window-and-parking).
 
 ## Order that matters
 
@@ -438,7 +441,7 @@ out-of-band origins.
 | --- | --- |
 | [screens-discovery](screens-discovery.md) | `SceneObjects`, the frame's order chosen each frame from the three played intro scene rows; its figures and rows stated when it moves; Samus's requests come from her domain or, until it moves, from game. Its recorded order vectors witness the selected order. `C-discovery-scene-first-shares-budget` is a constructed shared-list check. Live publication and its order-fault witness belong to the consumer round |
 | [screens-zebes](screens-zebes.md), [screens-flashback](screens-flashback.md), [screens-intro](screens-intro.md) | `SceneObjects`; the flashback's ranks are its draw ranks, the intro's caret ranks ahead of the discovery |
-| [interface-hud](interface-hud.md) | `Countdown`, `Parks`, `Capped`, `Replaced(5)`; to confirm before it moves that its places' rows stay 0 to 255, or `Parks` gets a variant |
+| [interface-hud](interface-hud.md) | `Countdown`, `Wraps`, `Capped`, `Replaced(5)` |
 | [samus-appearance](samus-appearance.md) | `Samus` and `HeldSamus`, `Wraps`, own colours: the upper and lower halves `Wrapping`, the chest piece `Lone` |
 | [weapons-projectiles](weapons-projectiles.md) | `SamusShots` and `Bursts`, `Wraps`, own colours |
 | [boss-ceres-ridley](boss-ceres-ridley.md) | `ActorsDuringTurns` (the early draws, `LeavesOut` rows 0 to 223), his actor depth (the body, `Sinks` with the column's carry, parts windowed −128 to 383; unwitnessed: whether his body's carry counts a large piece as this spec's carry does), `ActorsLast` (the late draws; the door `Parks` and `Capped`, to confirm before it moves that its places' rows stay 0 to 255, or `Parks` gets a variant); witnessed by its RP-order vectors |

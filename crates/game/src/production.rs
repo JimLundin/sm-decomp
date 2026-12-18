@@ -1,11 +1,8 @@
-use self::played::explosion;
 use self::played::intro_rooms;
 use self::played::zebes;
-#[cfg(test)]
 use crate::State;
 use crate::exact::checkpoint;
 use crate::exact::checkpoint_identity::{ContentDigest, Identity, RulesDigest};
-pub use crate::state::owned::OwnedState;
 use std::sync::Arc;
 
 mod animation;
@@ -13,9 +10,11 @@ pub mod audio;
 pub mod blackout;
 mod camera_semantic;
 mod content;
-#[path = "frame/scene_entries.rs"]
-mod entries;
 pub mod escape_departure;
+#[path = "frame/flight_admission.rs"]
+pub mod flight_admission;
+#[path = "frame/front_end_admission.rs"]
+mod front_end_admission;
 pub mod hud;
 pub mod intro_missile_scope;
 mod movement;
@@ -25,8 +24,9 @@ pub mod played;
 pub mod ridley;
 #[path = "frame/room_admission.rs"]
 mod room_admission;
+pub use front_end_admission::{FrontEndAdmission, FrontEndSnapshot};
 pub mod room_loading;
-pub use room_admission::RoomAdmission;
+pub use room_admission::{RoomAdmission, RoomCut, RoomOutput, RoomSnapshot, ShaftAdmissionFault};
 pub mod save_files;
 #[path = "frame/scene_mode.rs"]
 mod scene_mode;
@@ -41,7 +41,8 @@ pub mod weapons;
 pub mod world;
 pub use animation::{AppearanceContent, ClipFault, FigureClip, pulse_colours};
 use content::Context;
-pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRules};
+pub use content::{MovementContent, PoseContent};
+use escape_departure::State as Escape;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{
@@ -50,36 +51,14 @@ pub use systems::{
     System,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Scope {
-    Played,
-    Escape,
-    Blackout,
-    Systems,
-}
-
-pub enum AdvanceInput<'a> {
-    Played(played::Frame<'a>),
-    Blackout(blackout::Cut),
-    Departure(departure::Input),
-    LandingSite(landing_site::Work),
-    Zebes(zebes::Cut),
-    Systems(FrameInput<'a>),
-    Missing(Scope),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ProductionOutputs {
-    Played(Box<played::Outputs>),
-    Explosion(Box<explosion::Output>),
-    Blackout(Box<blackout::Output>),
-    LandingSite,
-    Zebes(Box<zebes::Output>),
-    Systems(Box<Bus>),
-}
+pub use systems::{
+    Bus as ProductionOutputs, Content as ProductionContent, FrameInput as AdvanceInput,
+    Rules as ProductionRules,
+};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum AdmissionFault {
+    FrontEnd(played::front_end::Fault),
     Played(played::Fault),
     Departure(departure::Fault),
     Blackout(blackout::Fault),
@@ -105,6 +84,8 @@ pub enum AdmissionFault {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsupported {
+    CeresFlight(flight_admission::AdvanceFault),
+    FrontEnd(played::front_end::Fault),
     Played(played::Fault),
     Blackout(blackout::Fault),
     Intro(played::intro::Fault),
@@ -113,7 +94,6 @@ pub enum Unsupported {
     LandingSite(landing_site::Fault),
     Zebes(zebes::Fault),
     WeaponImpactSound,
-    MissingInput(Scope),
     MissingSystemInput(System),
     MissingIntroMissilePicture,
     PoseContent(player::pose::Pose),
@@ -142,26 +122,42 @@ pub enum ProductionFault {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedProduction {
     state: Vec<u8>,
-    selection: Option<Selection>,
+    selection: Selection,
     identity: Identity,
+}
+
+impl SavedProduction {
+    pub(super) fn for_scene(
+        world: &State,
+        identity: Identity,
+    ) -> Result<Self, canonical::EncodeError> {
+        let selection = Selection::from_fn(|system| system == System::Scene);
+        Ok(Self {
+            state: canonical::try_to_bytes(world)?,
+            selection,
+            identity,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Production {
-    state: OwnedState,
+    state: Box<State>,
+    selection: Selection,
     context: Arc<Context>,
 }
 
 impl Production {
     pub fn admit(
-        state: OwnedState,
-        content: ProductionContent,
-        rules: ProductionRules,
+        (state, selection): (Box<State>, Selection),
+        content: Content,
+        rules: Rules,
     ) -> Result<Self, AdmissionFault> {
-        Self::validate_state(&state, &content, &rules)?;
+        systems::validate(&state, selection, &content, &rules)?;
         let identity = Identity::new(&content, &rules)?;
         Ok(Self {
             state,
+            selection,
             context: Arc::new(Context {
                 content,
                 rules,
@@ -170,80 +166,77 @@ impl Production {
         })
     }
 
-    fn validate_state(
-        state: &OwnedState,
-        content: &ProductionContent,
-        rules: &ProductionRules,
-    ) -> Result<(), AdmissionFault> {
-        match (state, content, rules) {
-            (
-                OwnedState::Systems { world, selection },
-                ProductionContent::Systems(content),
-                ProductionRules::Systems(_),
-            ) => systems::validate(world, *selection, content),
-            (seed, content, rules) => entries::validate(seed, content, rules),
-        }
+    #[must_use]
+    pub fn video(&self) -> Option<&crate::state::video::Video> {
+        self.world().video.as_ref().map(crate::VideoState::image)
+    }
+
+    #[must_use]
+    pub fn escape(&self) -> Option<&Escape> {
+        let crate::ModeState::Escape(state) = self.world().mode.as_ref()? else {
+            return None;
+        };
+        Some(state)
+    }
+
+    #[must_use]
+    pub fn scoped_blackout(&self) -> Option<&blackout::State> {
+        let crate::ModeState::Blackout(state) = self.world().mode.as_ref()? else {
+            return None;
+        };
+        Some(state)
     }
 
     #[must_use]
     pub fn blackout(&self) -> Option<&blackout::State> {
-        if let OwnedState::Blackout(state) = &self.state {
-            Some(state)
-        } else if let OwnedState::Escape(state) = &self.state
-            && let escape_departure::State::Shaft(shaft) = state.as_ref()
-        {
+        if let Some(Escape::Shaft(shaft)) = self.escape() {
             Some(&shaft.blackout)
         } else {
-            None
+            self.scoped_blackout()
         }
     }
 
     #[must_use]
     pub fn blackout_supplies(&self) -> Option<types::supplies::Supplies> {
-        match (&self.state, &self.context.content) {
-            (OwnedState::Blackout(_), ProductionContent::Blackout(content)) => {
-                content.scoped_supplies
-            }
-            (OwnedState::Escape(state), ProductionContent::Escape(_)) => match state.as_ref() {
-                escape_departure::State::Shaft(shaft) => Some(shaft.progress.inventory.supplies),
-                escape_departure::State::Cinematics(_)
-                | escape_departure::State::Departure(_)
-                | escape_departure::State::Zebes(_)
-                | escape_departure::State::LandingSite(_) => None,
-            },
-            _ => None,
+        if let Some(Escape::Shaft(_)) = self.escape() {
+            return self
+                .world()
+                .progress
+                .as_ref()
+                .map(|progress| progress.inventory.supplies);
         }
+        let content = self.content();
+        let SceneContent::Blackout(content) = content.scene.as_ref()? else {
+            return None;
+        };
+        content.scoped_supplies
     }
 
     #[must_use]
     pub fn departure(&self) -> Option<&departure::Run> {
-        let OwnedState::Escape(state) = &self.state else {
-            return None;
-        };
-        match state.as_ref() {
-            escape_departure::State::Departure(run) => Some(run),
-            escape_departure::State::Cinematics(cinematic) => Some(&cinematic.run),
-            escape_departure::State::Shaft(_)
-            | escape_departure::State::Zebes(_)
-            | escape_departure::State::LandingSite(_) => None,
+        match self.escape()? {
+            Escape::Departure(run) | Escape::Cinematics(run) => Some(run),
+            Escape::Shaft(_) | Escape::Zebes(_) | Escape::LandingSite(_) => None,
         }
     }
 
     #[must_use]
     pub fn battery(&self) -> Option<::save_files::BatteryImage> {
-        match (&self.state, &self.context.content) {
-            (OwnedState::Escape(state), ProductionContent::Escape(content)) => Some(
-                save_files::image(&content.shaft.format, &state.files()?.cartridge),
-            ),
-            (OwnedState::Blackout(state), ProductionContent::Blackout(content)) => Some(
-                save_files::image(&content.format, &state.owners.files.cartridge),
-            ),
-            _ => None,
+        let cartridge = self.world().cartridge.as_deref()?;
+        let scene = self.content().scene.as_ref()?;
+        if let SceneContent::Blackout(content) = scene {
+            self.scoped_blackout()?;
+            return Some(cartridge.image(&content.format));
         }
+        let SceneContent::Escape(content) = scene else {
+            return None;
+        };
+        self.escape()?;
+        Some(cartridge.image(&content.shaft.format))
     }
 
     #[must_use]
-    pub const fn state(&self) -> &OwnedState {
+    pub const fn state(&self) -> &State {
         &self.state
     }
 
@@ -252,54 +245,24 @@ impl Production {
         &self.context.content
     }
 
-    pub fn advance(
-        &mut self,
-        input: AdvanceInput<'_>,
-    ) -> Result<ProductionOutputs, ProductionFault> {
-        let (candidate, outputs) = self.advance_candidate(self.state.clone(), input)?;
-        self.state = candidate;
-        Ok(outputs)
-    }
-
-    fn advance_candidate(
-        &self,
-        mut state: OwnedState,
-        input: AdvanceInput<'_>,
-    ) -> Result<(OwnedState, ProductionOutputs), ProductionFault> {
+    pub fn advance(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
+        let mut candidate = self.state.clone();
         let Context { content, rules, .. } = self.context.as_ref();
-        let outputs = match (&mut state, content, rules, input) {
-            (
-                OwnedState::Systems { world, selection },
-                ProductionContent::Systems(content),
-                ProductionRules::Systems(rules),
-                AdvanceInput::Systems(input),
-            ) => ProductionOutputs::Systems(Box::new(
-                systems::FrameWork::systems(world, content, rules)
-                    .advance(*selection, input.borrowed)?,
-            )),
-            (_, _, _, AdvanceInput::Missing(scope)) if scope == self.scope() => {
-                return Err(ProductionFault::Unsupported(Unsupported::MissingInput(
-                    scope,
-                )));
-            }
-            (state, content, rules, input) => entries::advance_scene(state, content, rules, input)?,
-        };
-        Ok((state, outputs))
+        let bus = systems::FrameWork::systems(&mut candidate, content, rules)
+            .advance(self.selection, input.borrowed)?;
+        self.state = candidate;
+        Ok(bus)
     }
 
     #[must_use]
     pub fn transport(&self) -> Option<&sound::State> {
-        match &self.state {
-            OwnedState::Systems { world, .. } => world.audio.as_deref(),
-            OwnedState::Played(_) | OwnedState::Escape(_) | OwnedState::Blackout(_) => None,
-        }
+        self.state.audio.as_deref()
     }
 
     pub fn save(&self) -> Result<SavedProduction, canonical::EncodeError> {
-        let (state, selection) = checkpoint::save_state(&self.state)?;
         Ok(SavedProduction {
-            state,
-            selection,
+            state: canonical::try_to_bytes(&self.state)?,
+            selection: self.selection,
             identity: self.context.identity,
         })
     }
@@ -314,6 +277,7 @@ impl Production {
         let state = Self::restore_state(saved, &content, &rules)?;
         Ok(Self {
             state,
+            selection: saved.selection,
             context: Arc::new(Context {
                 content,
                 rules,
@@ -326,6 +290,7 @@ impl Production {
         let state = Self::restore_admitted(saved, &self.context)?;
         Ok(Self {
             state,
+            selection: saved.selection,
             context: Arc::clone(&self.context),
         })
     }
@@ -333,7 +298,7 @@ impl Production {
     fn restore_admitted(
         saved: &SavedProduction,
         context: &Context,
-    ) -> Result<OwnedState, AdmissionFault> {
+    ) -> Result<Box<State>, AdmissionFault> {
         let identity = context.identity;
         saved.identity.check_content(identity.content)?;
         saved.identity.check_rules(identity.rules)?;
@@ -344,9 +309,9 @@ impl Production {
         saved: &SavedProduction,
         content: &ProductionContent,
         rules: &ProductionRules,
-    ) -> Result<OwnedState, AdmissionFault> {
+    ) -> Result<Box<State>, AdmissionFault> {
         let seed = checkpoint::restore_seed(content, &saved.state, saved.selection)?;
-        Self::validate_state(&seed, content, rules)?;
+        systems::validate(&seed, saved.selection, content, rules)?;
         Ok(seed)
     }
 }

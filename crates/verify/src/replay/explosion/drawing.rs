@@ -80,6 +80,15 @@ pub(crate) fn actual(
     let game::production::played::departure::Scene::Station(state) = &run.scene else {
         return Err(data_failure(None, "station actual scope"));
     };
+    let progress = production
+        .world()
+        .progress
+        .as_ref()
+        .ok_or_else(|| data_failure(None, "station actual progress"))?;
+    let clock = production
+        .world()
+        .frame_clock
+        .ok_or_else(|| data_failure(None, "station actual clock"))?;
     let scene = &state.model.scene;
     let (phase, hold) = match scene.stage {
         ExplosionStage::Pending(_) => (0, 0),
@@ -103,9 +112,9 @@ pub(crate) fn actual(
         words(
             "context",
             [
-                state.model.carried.finished.0,
+                clock.finished_frames,
                 u16::from(state.model.carried.destination == rooms::NamedStart::LandingSite),
-                run.carry.progress.inventory.supplies.energy_capacity.get(),
+                progress.inventory.supplies.energy_capacity.get(),
                 u16::from(state.subtitles_enabled()),
                 u16::from(scene.stage == ExplosionStage::Complete),
             ],

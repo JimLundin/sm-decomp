@@ -1,4 +1,3 @@
-use render::Palette;
 use render::light::ScreenLight;
 use serde::{Deserialize, Serialize};
 use types::bounded_quantity;
@@ -49,7 +48,6 @@ pub struct PreparedPicture {
 pub struct BlackoutPicture {
     pub light: ScreenLight,
     pub timer_sprites: Vec<TimerSprite>,
-    pub colours: Palette,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,7 +61,7 @@ pub enum FlightRoute {
     ZebesFlight,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FinishedPasses(pub u16);
 
 impl FinishedPasses {
@@ -86,7 +84,7 @@ impl CompletedFrames {
     pub const ONE: Self = Self(types::bounded::Bounded::LOWEST);
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatusBarFrames(pub u8);
 
 impl StatusBarFrames {
@@ -115,6 +113,10 @@ pub struct BlackoutState {
     pub pass: WorkPass,
     pub timer: BlackoutTimer,
     pub shaft: ShaftStage,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Counts {
     pub finished: FinishedPasses,
     pub status_bar_frames: StatusBarFrames,
 }

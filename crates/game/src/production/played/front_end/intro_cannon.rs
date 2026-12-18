@@ -9,7 +9,7 @@ use types::{ControllerButton, Parts, Set, button};
 
 pub(super) const VIEW: w1::ScreenOrigin = w1::ScreenOrigin(types::Pair { x: 0, y: 0 });
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Cannon {
     travels: DirectionalTravels,
     pending: Option<FiringDirection>,

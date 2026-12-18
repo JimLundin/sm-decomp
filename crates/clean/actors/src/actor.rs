@@ -12,7 +12,7 @@ const OVERLAY_RIGHT: i32 = 256;
 const OVERLAY_TOP: i16 = -8;
 const OVERLAY_BOTTOM: i16 = 248;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Participation {
     Ran,
     Skipped,

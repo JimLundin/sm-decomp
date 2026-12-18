@@ -1,19 +1,17 @@
 use super::lag_schedule::ModelWork;
 use flow::modes::StationOpening;
-use game::production::escape_departure::State as Escape;
+use game::production::escape_departure::Output as EscapeOutput;
+use game::production::{SceneContent, SceneFrame};
 pub(crate) mod carry;
-mod shaft;
+pub(super) mod shaft;
 
 use super::{Report, Stop, rows::Rows};
 use crate::replay::index::Checkpoints;
 use crate::replay::{compared, data_failure, explosion, result::Outcome, zebes};
 use game::exact::direct_dma::TransferPosition;
-use game::production::played::departure::{Content, Fault, Input, Rules, Run};
+use game::production::played::departure::{Content, Fault, Input, Run};
 use game::production::played::landing_site::{self, Work};
-use game::production::{
-    AdvanceInput, OwnedState, Production, ProductionContent, ProductionFault, ProductionOutputs,
-    ProductionRules, Unsupported,
-};
+use game::production::{Production, ProductionFault, ProductionOutputs, Unsupported};
 use oracle_record::FrameRecord;
 use render::CinematicView;
 use std::path::Path;
@@ -63,15 +61,20 @@ pub(crate) fn play(
 }
 
 pub(crate) fn through_shaft(
-    (shaft, assets): (
-        game::production::escape_departure::Shaft,
-        game::production::escape_departure::Content,
-    ),
+    (shaft, assets): (game::State, game::production::escape_departure::Content),
     rows: &mut Rows<'_>,
     window: (FrameRecord, core::ops::RangeInclusive<u64>),
 ) -> Result<(u64, Stop), Outcome> {
     let departure = assets.departure.clone();
     let production = shaft::admit_owned(shaft, assets, window.1.start().saturating_sub(1))?;
+    through_admitted_shaft((production, departure), rows, window)
+}
+
+pub(super) fn through_admitted_shaft(
+    (production, departure): (Production, Content),
+    rows: &mut Rows<'_>,
+    window: (FrameRecord, core::ops::RangeInclusive<u64>),
+) -> Result<(u64, Stop), Outcome> {
     through(
         production,
         rows,
@@ -108,8 +111,27 @@ fn through(
                 station: timing.clone(),
             },
         };
-        let restored = shaft_checkpoint(&production, checkpoints, &input, cut)?;
-        let output = match production.advance(AdvanceInput::Departure(input.clone())) {
+        let restore = rows.proving_checkpoints() || checks_shaft_cut(checkpoints, &input);
+        let restored = if restore {
+            Some(shaft_checkpoint(&production, cut)?)
+        } else {
+            None
+        };
+        #[cfg(test)]
+        if rows.proving_checkpoints() && cut == tests::BLACKOUT_PUBLICATION_CUT {
+            tests::check_native_publication_rollback(&production, &input, cut)?;
+        }
+        let direct = production.advance(SceneFrame::Departure(&input).into());
+        let resumed = restored.map(|mut saved| {
+            let replayed = saved.advance(SceneFrame::Departure(&input).into());
+            replayed == direct && saved == production
+        });
+        match resumed {
+            Some(false) => return Ok((held, Stop::At(Outcome::CheckpointFailure { cut }))),
+            Some(true) => rows.checked_checkpoint(cut.saturating_sub(1))?,
+            None => {}
+        }
+        let output = match direct {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::Landing(
                 landing_site::Fault::Dma(game::exact::direct_dma::Fault::Source),
@@ -140,12 +162,6 @@ fn through(
                 ));
             }
         };
-        if let Some(mut restored) = restored
-            && (restored.advance(AdvanceInput::Departure(input)).as_ref() != Ok(&output)
-                || restored != production)
-        {
-            return Ok((held, Stop::At(Outcome::CheckpointFailure { cut })));
-        }
         let observed = crate::replay::departure::ReceivingCut {
             previous: &previous,
             current: &current,
@@ -172,43 +188,50 @@ fn check_carried(
     cut: u64,
 ) -> Result<(), Outcome> {
     if let Some(run) = production.departure() {
-        carry::check(run, current, timing, cut)?;
+        let video = production
+            .video()
+            .ok_or_else(|| data_failure(Some(cut), "departure video"))?;
+        let progress = production
+            .world()
+            .progress
+            .as_ref()
+            .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
+        let clock = production
+            .world()
+            .frame_clock
+            .ok_or_else(|| data_failure(Some(cut), "departure clock"))?;
+        carry::check((run, video, progress, clock), current, timing, cut)?;
     }
     shaft::check_cartridge(production, current, cut)
 }
 
 fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
-    if let ProductionOutputs::Blackout(output) = output {
+    if let Some(EscapeOutput::Blackout(output)) = output.escape() {
         Some(ModelWork::Blackout {
             vram_transfers_published: output.regular_publication.len(),
             requests: output.requests.len(),
         })
-    } else if let ProductionOutputs::Explosion(output) = output {
+    } else if let Some(EscapeOutput::Explosion(output)) = output.escape() {
         Some(ModelWork::Station {
             page_transfers: output.pages.len(),
             events: output.events.len(),
         })
-    } else if let ProductionOutputs::Zebes(output) = output {
+    } else if let Some(EscapeOutput::Zebes(output)) = output.escape() {
         Some(ModelWork::FlightToZebes {
             sprites_drawn: output.scene.picture.sprites.len(),
             pages_published: output.pages.is_some(),
         })
-    } else if matches!(output, ProductionOutputs::LandingSite) {
+    } else if matches!(output.escape(), Some(EscapeOutput::LandingSite)) {
         Some(ModelWork::LandingLoad)
     } else {
         None
     }
 }
 
-fn shaft_checkpoint(
-    production: &Production,
-    checkpoints: Checkpoints,
-    input: &Input,
-    cut: u64,
-) -> Result<Option<Production>, Outcome> {
+fn checks_shaft_cut(checkpoints: Checkpoints, input: &Input) -> bool {
     use game::production::blackout::{Cut, Work};
-    if checkpoints == Checkpoints::Omitted
-        || !matches!(
+    checkpoints == Checkpoints::Required
+        && matches!(
             input,
             Input::Shaft {
                 work: Cut {
@@ -218,18 +241,21 @@ fn shaft_checkpoint(
                 ..
             }
         )
-    {
-        return Ok(None);
-    }
+}
+
+fn shaft_checkpoint(production: &Production, cut: u64) -> Result<Production, Outcome> {
     let fail = |_| Outcome::CheckpointFailure { cut };
     let saved = production.save().map_err(fail)?;
-    let restored = production
-        .restore_from(&saved)
-        .map_err(|_| Outcome::CheckpointFailure { cut })?;
+    let restored = Production::restore(
+        &saved,
+        production.content().clone(),
+        game::production::Rules::default(),
+    )
+    .map_err(|_| Outcome::CheckpointFailure { cut })?;
     if restored != *production {
         return Err(Outcome::CheckpointFailure { cut });
     }
-    Ok(Some(restored))
+    Ok(restored)
 }
 
 #[derive(Default)]
@@ -250,22 +276,22 @@ impl StationWitness {
             current,
             cut,
         } = observed;
-        if let ProductionOutputs::Blackout(output) = output {
+        if let Some(EscapeOutput::Blackout(output)) = output.escape() {
             shaft::check(production, output, observed)
-        } else if let ProductionOutputs::Explosion(output) = output {
+        } else if let Some(EscapeOutput::Explosion(output)) = output.escape() {
             check_station_opening(rows, observed, output.opening)?;
             compared(
                 cut,
                 &self.observed.read(previous, current)?.fields,
                 &explosion::actual(production, Some(output), &mut self.plane, &assets.station)?,
             )
-        } else if let ProductionOutputs::Zebes(output) = output {
+        } else if let Some(EscapeOutput::Zebes(output)) = output.escape() {
             compared(
                 cut,
                 &zebes::expected(previous, current)?.fields,
                 &zebes::actual(production, output)?,
             )
-        } else if matches!(output, ProductionOutputs::LandingSite) {
+        } else if matches!(output.escape(), Some(EscapeOutput::LandingSite)) {
             crate::replay::departure::check_receiving(production, observed, &assets.landing, rows)
         } else {
             Err(data_failure(Some(cut), "departure output scope"))
@@ -389,10 +415,10 @@ pub(crate) fn state(production: &Production, cut: u64) -> Result<&Run, Outcome> 
 
 fn admit_seed(path: &Path, record: &FrameRecord) -> Result<(Production, Content), Outcome> {
     let (seed, content) = seed(path, record)?;
-    let production = Production::admit(
+    let production = Production::admit_scene_state(
         seed,
-        ProductionContent::Departure(Box::new(content.clone())),
-        ProductionRules::Departure(Rules::REFERENCE),
+        SceneContent::Departure(Box::new(content.clone())),
+        game::production::Rules::default(),
     )
     .map_err(|why| {
         data_failure(
@@ -403,15 +429,10 @@ fn admit_seed(path: &Path, record: &FrameRecord) -> Result<(Production, Content)
     Ok((production, content))
 }
 
-pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(OwnedState, Content), Outcome> {
+pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
     let content = departure_content(&crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
-    let (carry, departure) = carry::origin(&station, record)?;
-    let run = Run::from_station(station, departure, carry);
-    Ok((
-        OwnedState::Escape(Box::new(Escape::Departure(Box::new(run)))),
-        content,
-    ))
+    Ok((carry::origin(station, record)?, content))
 }
 
 fn departure_content(assets: &data::assets::Content) -> Content {

@@ -15,16 +15,16 @@ fn progress_carries_ordered_world_reports_through_a_checkpoint() {
     let reports = [session::progress::Report::ZebetiteDestroyed];
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(AdvanceInput::Systems(FrameInput::default())),
+        production.advance(FrameInput::default()),
         Err(ProductionFault::Unsupported(
             Unsupported::MissingSystemInput(System::Progress)
         ))
     );
     assert_eq!(production.save().unwrap(), saved);
-    let expected = ProductionOutputs::Systems(Box::new(Bus {
+    let expected = Bus {
         progress: Some(session::progress::Asked::Nothing),
         ..Bus::default()
-    }));
+    };
     assert_eq!(
         production.advance(reports.as_slice().into()),
         Ok(expected.clone())
@@ -32,21 +32,14 @@ fn progress_carries_ordered_world_reports_through_a_checkpoint() {
     let saved = production.save().unwrap();
     let mut restored = Production::restore(
         &saved,
-        ProductionContent::Systems(Box::default()),
-        ProductionRules::Systems(Box::default()),
+        crate::production::Content::default(),
+        crate::production::Rules::default(),
     )
     .unwrap();
     assert_eq!(restored.world(), production.world());
     assert_eq!(restored.advance(reports.as_slice().into()), Ok(expected));
     assert_eq!(
-        restored
-            .world()
-            .unwrap()
-            .progress
-            .as_ref()
-            .unwrap()
-            .zebetites
-            .get(),
+        restored.world().progress.as_ref().unwrap().zebetites.get(),
         2
     );
 }

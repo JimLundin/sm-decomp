@@ -3,8 +3,8 @@ use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader, re
 use super::result::Outcome;
 use super::{Sources, audio, data_failure, movement};
 use game::production::{
-    AdmissionFault, Content, MovementContent, OwnedState, Production, ProductionContent,
-    ProductionRules, Selection, System, audio::Content as AudioContent,
+    AdmissionFault, Content, MovementContent, Production, Selection, System,
+    audio::Content as AudioContent,
 };
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
@@ -148,19 +148,19 @@ pub(crate) fn admit_movement(
     state: player::movement::Samus,
     movement: MovementContent,
 ) -> Result<Production, AdmissionFault> {
-    let content = ProductionContent::Systems(Box::new(Content {
+    let content = Content {
         movement: Some(Box::new(movement)),
         ..Content::default()
-    }));
-    let rules = ProductionRules::Systems(Box::default());
+    };
+    let rules = game::production::Rules::default();
     Production::admit(
-        OwnedState::Systems {
-            world: Box::new(game::State {
+        (
+            Box::new(game::State {
                 movement: Some(state),
                 ..game::State::default()
             }),
-            selection: Selection::from_fn(|system| system == System::Movement),
-        },
+            Selection::from_fn(|system| system == System::Movement),
+        ),
         content,
         rules,
     )

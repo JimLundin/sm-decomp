@@ -16,7 +16,7 @@ mod rules {
 
     const REFERENCE_FAST_STEP: u8 = 2;
 
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
     pub struct Rules {
         pub fast_step: Levels,
         pub demo_wait: DemoWait,

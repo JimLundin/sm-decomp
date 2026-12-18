@@ -1,5 +1,4 @@
 use crate::zebes::content::SubtitleChoice;
-use render::Palette;
 use render::light::{AtEnd, FadeRow, Levels, Pace, Progress, Way};
 use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
@@ -10,8 +9,8 @@ use types::supplies::Supplies;
 use crate::blackout::entry::ElevatorReach;
 use crate::blackout::hud::{CountdownRuns, Health, LockedStatusBar, Mover, OrdinaryHudInputs};
 use crate::blackout::state::{
-    BlackoutPhase, BlackoutPicture, BlackoutState, FinishedPasses, FlightRoute, PreparedPicture,
-    ShaftStage, TimerActivity, TimerSprite, WaitPasses, WorkPass,
+    BlackoutPhase, BlackoutPicture, BlackoutState, Counts, FinishedPasses, FlightRoute,
+    PreparedPicture, ShaftStage, TimerActivity, TimerSprite, WaitPasses, WorkPass,
 };
 use crate::fading::fades_without_count;
 use crate::music::MUSIC_STOPS;
@@ -48,7 +47,7 @@ pub enum BlackoutCut {
     Continue,
     VerticalIntervalEnded,
     SaveCompleted,
-    Published(Box<Palette>),
+    Published,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,7 +100,6 @@ pub struct DepartureHandoff {
     pub subtitles: SubtitleChoice,
     pub destination: NamedStart,
     pub sprites: Vec<TimerSprite>,
-    pub colours: Palette,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -118,14 +116,14 @@ pub enum Request {
     DispatchExplosion(Box<DepartureHandoff>),
 }
 
-pub fn advance(state: &mut BlackoutState, cut: BlackoutCut) -> Vec<Request> {
+pub fn advance(state: &mut BlackoutState, counts: &mut Counts, cut: BlackoutCut) -> Vec<Request> {
     match cut {
-        BlackoutCut::Begin(surroundings) => begin(state, surroundings),
+        BlackoutCut::Begin(surroundings) => begin(state, *counts, surroundings),
         BlackoutCut::Continue => Vec::new(),
         BlackoutCut::VerticalIntervalEnded => vertical_interval_ended(state),
         BlackoutCut::SaveCompleted => save_completed(state),
-        BlackoutCut::Published(colours) => {
-            publish(state, *colours);
+        BlackoutCut::Published => {
+            publish(state, counts);
             Vec::new()
         }
     }
@@ -180,22 +178,26 @@ impl RoomGrant<'_> {
     }
 }
 
-pub fn offer(state: &mut BlackoutState, owners: CarriedOwners) -> RoomOpportunity<'_> {
+pub fn offer(
+    state: &mut BlackoutState,
+    counts: Counts,
+    owners: CarriedOwners,
+) -> RoomOpportunity<'_> {
     match (state.phase, &state.pass) {
         (BlackoutPhase::Shaft, WorkPass::Finished) => {
             grant(state, RoomWork::Ordinary, PassEnd::Shaft)
         }
         (BlackoutPhase::Hold(wait), WorkPass::Finished) => {
-            let bar = locked_status_bar(state, owners);
+            let bar = locked_status_bar(counts, owners);
             grant(state, RoomWork::Locked(bar), PassEnd::Wait(wait))
         }
         (BlackoutPhase::Fade, WorkPass::Finished) => {
-            let bar = locked_status_bar(state, owners);
+            let bar = locked_status_bar(counts, owners);
             grant(state, RoomWork::Locked(bar), PassEnd::Dim)
         }
-        (BlackoutPhase::Explosion(route), WorkPass::Finished) => {
-            RoomOpportunity::Dispatched(dispatch(state, route, owners.language))
-        }
+        (BlackoutPhase::Explosion(route), WorkPass::Finished) => RoomOpportunity::Dispatched(
+            Box::new(dispatch(state, counts.finished, route, owners.language)),
+        ),
         (
             BlackoutPhase::Shaft
             | BlackoutPhase::Hold(_)
@@ -210,8 +212,8 @@ pub fn offer(state: &mut BlackoutState, owners: CarriedOwners) -> RoomOpportunit
     }
 }
 
-fn begin(state: &mut BlackoutState, surroundings: Surroundings) -> Vec<Request> {
-    match offer(state, surroundings.owners) {
+fn begin(state: &mut BlackoutState, counts: Counts, surroundings: Surroundings) -> Vec<Request> {
+    match offer(state, counts, surroundings.owners) {
         RoomOpportunity::Pass(grant) => {
             let mut requests = vec![Request::RoomPass(grant.pass().clone())];
             requests.extend(grant.complete(surroundings.result));
@@ -254,12 +256,12 @@ fn reached(state: &mut BlackoutState, reach: Reach) -> Vec<Request> {
     vec![Request::StandAndLock]
 }
 
-fn locked_status_bar(state: &BlackoutState, owners: CarriedOwners) -> LockedStatusBar {
+fn locked_status_bar(counts: Counts, owners: CarriedOwners) -> LockedStatusBar {
     LockedStatusBar {
         mover: Mover::StationElevator,
         energy: owners.health.energy,
-        frame: state.status_bar_frames,
-        finished: state.finished,
+        frame: counts.status_bar_frames,
+        finished: counts.finished,
         countdown: CountdownRuns::OnlyShows,
         ordinary: owners.ordinary_hud,
         supplies: owners.supplies,
@@ -330,7 +332,7 @@ fn save_completed(state: &mut BlackoutState) -> Vec<Request> {
     }
 }
 
-fn publish(state: &mut BlackoutState, colours: Palette) {
+fn publish(state: &mut BlackoutState, counts: &mut Counts) {
     match state.phase {
         BlackoutPhase::AwaitBlank | BlackoutPhase::Saving(_) => {}
         BlackoutPhase::Shaft
@@ -344,10 +346,9 @@ fn publish(state: &mut BlackoutState, colours: Palette) {
                 state.published = BlackoutPicture {
                     light: state.light,
                     timer_sprites: picture.timer_sprites,
-                    colours,
                 };
-                state.finished = state.finished.counted_up();
-                state.status_bar_frames = state.status_bar_frames.counted_up();
+                counts.finished = counts.finished.counted_up();
+                counts.status_bar_frames = counts.status_bar_frames.counted_up();
             }
         }
     }
@@ -355,17 +356,17 @@ fn publish(state: &mut BlackoutState, colours: Palette) {
 
 fn dispatch(
     state: &mut BlackoutState,
+    finished: FinishedPasses,
     route: FlightRoute,
     language: Language,
-) -> Box<DepartureHandoff> {
+) -> DepartureHandoff {
     state.phase = BlackoutPhase::Dispatched(route);
-    Box::new(DepartureHandoff {
-        finished: state.finished,
+    DepartureHandoff {
+        finished,
         subtitles: subtitles(language),
         destination: destination(route),
         sprites: state.published.timer_sprites.clone(),
-        colours: state.published.colours.clone(),
-    })
+    }
 }
 
 const fn subtitles(language: Language) -> SubtitleChoice {

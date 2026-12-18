@@ -1,12 +1,8 @@
 use render::Colour;
-use render::light::ScreenLight;
-use types::{Area, set_of};
+use types::Area;
 
 use crate::landing_load::content::FillTile;
-use crate::landing_load::state::{
-    BackgroundMode, Bg3Placement, CellPriority, ColourBlending, ColourRow, DisplaySettings, Layer,
-    Mosaic, MosaicSize, ObjectSizes, RoomEntrance, Scanning, Selection, TileSize, WindowMask,
-};
+use crate::landing_load::state::{CellPriority, ColourRow, RoomEntrance, Selection};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Run {
@@ -19,7 +15,6 @@ pub struct Run {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub arrival: Selection,
-    pub landed_view: DisplaySettings,
     pub backdrop: Colour,
     pub first_map: &'static [Run],
     pub second_map: &'static [Run],
@@ -46,36 +41,13 @@ const SECOND_BLANK: Run = Run {
     priority: CellPriority::Behind,
 };
 
-const LANDED_MODE: BackgroundMode = BackgroundMode(1);
-
-const LANDED_OBJECTS: ObjectSizes = ObjectSizes {
-    small: 8,
-    large: 16,
-};
-
 impl Rules {
     #[must_use]
-    pub fn reference() -> Self {
+    pub const fn reference() -> Self {
         Self {
             arrival: Selection {
                 area: Area::Crateria,
                 entrance: RoomEntrance::LandingSite,
-            },
-            landed_view: DisplaySettings {
-                brightness: ScreenLight::BLACK,
-                mode: LANDED_MODE,
-                bg3: Bg3Placement::Front,
-                tiles: TileSize::Small,
-                object_sizes: LANDED_OBJECTS,
-                primary: set_of([Layer::Bg1, Layer::Bg2, Layer::Bg3, Layer::Objects]),
-                secondary: set_of([]),
-                windows: WindowMask::Clear,
-                blending: ColourBlending::Off,
-                scanning: Scanning::Noninterlaced,
-                mosaic: Mosaic {
-                    size: MosaicSize::NONE,
-                    layers: set_of([]),
-                },
             },
             backdrop: Colour::BLACK,
             first_map: &[TOP_BAND, FIRST_BLANK],

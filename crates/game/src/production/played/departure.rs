@@ -3,10 +3,11 @@ mod display;
 #[path = "../../frame/departure.rs"]
 mod frame;
 use serde::{Deserialize, Serialize};
+use session::progress::Progress;
 
 use super::{explosion, landing_site, zebes};
-use crate::production::ProductionOutputs;
-use crate::state::video::{VRAM_WORDS, Video};
+use crate::production::escape_departure::Output;
+use crate::state::video::Video;
 use ::save_files::RunSnapshot;
 use flow::modes::{DepartureScene, DepartureState};
 use types::DoorwayId;
@@ -23,6 +24,7 @@ impl super::State {
     pub fn departure_room(
         &self,
         selected: &RunSnapshot,
+        progress: &Progress,
     ) -> Option<(
         Room,
         Option<DoorwayId>,
@@ -51,7 +53,7 @@ impl super::State {
             landing_site::AreaMaps {
                 active: landing_site::ExploredMap {
                     cells: super::save_snapshot::explored(&self.hud),
-                    available: self.progress.maps[area].is_known().into(),
+                    available: progress.maps[area].is_known().into(),
                 },
                 crateria: landing_site::ExploredMap {
                     cells: data::map::MapCells::from_bitmap(stored),
@@ -64,12 +66,8 @@ impl super::State {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Carry {
-    pub video: Video,
     pub room: Room,
     pub landing: landing_site::State,
-    pub progress: session::progress::Progress,
-    pub publication: crate::state::video::Registers,
-    pub random: u16,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -141,8 +139,12 @@ impl Run {
         }
     }
 
-    pub(in crate::production) fn validate(&self, content: &Content) -> Result<(), Fault> {
-        if self.carry.video.memory.vram.len() != VRAM_WORDS || !self.carry.landing.holds_maps() {
+    pub(in crate::production) fn validate(
+        &self,
+        video: Option<&Video>,
+        content: &Content,
+    ) -> Result<(), Fault> {
+        if !Video::has_valid_image(video) || !self.carry.landing.holds_maps() {
             return Err(Fault::Intake);
         }
         match (&self.scene, self.departure.scene) {
@@ -165,13 +167,17 @@ impl Run {
 
     pub(in crate::production) fn advance(
         &mut self,
-        content: &Content,
-        rules: Rules,
+        (video, clock): (&mut Video, &mut super::frame::State),
+        (progress, content, rules): (&Progress, &Content, Rules),
         input: Input,
-    ) -> Result<ProductionOutputs, Fault> {
+    ) -> Result<Output, Fault> {
         match input {
-            Input::Loader(work) => self.load(content, work),
-            Input::Scene(cut) => self.scene_cut(content, rules, &cut),
+            Input::Loader(work) => self.load((video, clock), content, work),
+            Input::Scene(cut) => self.scene_cut(
+                (video, clock, progress.inventory.supplies.energy_capacity),
+                (content, rules),
+                &cut,
+            ),
             Input::Shaft { .. } => Err(Fault::Timing),
         }
     }
@@ -179,35 +185,31 @@ impl Run {
 
 impl Carry {
     fn flight_cut(
-        &mut self,
-        content: &data::assets::zebes::Zebes,
+        (video, content): (&mut Video, &data::assets::zebes::Zebes),
+        capacity: types::WholeEnergy,
         flight: &mut zebes::State,
-        frame: zebes::Frame,
+        (frame, clock): (zebes::Frame, &mut super::frame::State),
     ) -> Result<zebes::Output, Fault> {
         let out = flight
-            .advance(
-                content,
-                frame,
-                self.progress.inventory.supplies.energy_capacity,
-            )
+            .advance(content, (frame, clock), capacity)
             .map_err(Fault::Flight)?;
         if let Some(pages) = &out.pages {
-            pages.install_video(&mut self.video);
+            pages.install_video(video);
         }
         if frame.cut.finished() {
-            display::flight(&mut self.video, flight, &out);
+            display::flight(video, flight, &out);
         }
         Ok(out)
     }
 
-    fn station_page(&mut self, page: &explosion::Pages) -> Result<(), Fault> {
+    fn station_page(&mut self, video: &mut Video, page: &explosion::Pages) -> Result<(), Fault> {
         match page {
             explosion::Pages::Station {
                 map,
                 graphics,
                 sprites,
             } => {
-                crate::exact::art::station_pages(&mut self.video, map, graphics, sprites)
+                crate::exact::art::station_pages(video, map, graphics, sprites)
                     .ok_or(Fault::Drawing)?;
                 self.landing
                     .pending_shadow()
@@ -216,7 +218,7 @@ impl Carry {
                     .fill(0x002f);
             }
             explosion::Pages::Ship(region, map) => crate::exact::art::station_map(
-                &mut self.video,
+                video,
                 index(Station(match region {
                     scenes::explosion::MapRegion::Upper => StationTarget::UpperMap,
                     scenes::explosion::MapRegion::Lower => StationTarget::LowerMap,

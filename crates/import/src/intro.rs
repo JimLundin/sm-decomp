@@ -20,6 +20,7 @@ const CARET: u16 = 0xce6d;
 const LIST_AT: usize = 4;
 const EYES_STARING: u16 = 0xd613;
 const CARET_BLINKING: u16 = 0xcc03;
+const CARET_PICTURE: u16 = 0x8d68;
 
 const FULL_COLOURS: u16 = 0xe3e9;
 const CARET_COLOURS: u16 = 0xe5a9;
@@ -74,7 +75,7 @@ const SPRITE_PICTURES: [(u16, &str); 7] = [
     (0x8d53, "BabyFirst"),
     (0x8d5a, "BabySecond"),
     (0x8d61, "BabyThird"),
-    (0x8d68, "Caret"),
+    (CARET_PICTURE, "Caret"),
 ];
 
 const FONT_FIRST: u16 = 0x2000;
@@ -201,6 +202,11 @@ pub(super) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
                 .colours::<CARET_COLOUR_COUNT>(Place::new(TEXT, CARET_COLOURS))?,
         )
         .collect();
+    let caret = read.record("intro caret figure");
+    let caret_figure = caret
+        .spritemap(Place::new(TEXT, CARET_PICTURE))?
+        .figure()
+        .ok_or_else(|| caret.refused(Why::Layout))?;
     let indices = |ranges: &[core::ops::Range<u8>]| -> Vec<u8> {
         ranges.iter().flat_map(Clone::clone).collect()
     };
@@ -237,6 +243,7 @@ pub(super) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
         },
         text: indices(&TEXT_COLOURS),
         caret_colours,
+        caret_figure,
         caret_home: CARET_HOME,
     };
     Ok((scene, places))
