@@ -1,5 +1,4 @@
 use crate::zebes::content::SubtitleChoice;
-use render::Palette;
 use render::light::{AtEnd, FadeRow, Levels, Pace, Progress, Way};
 use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
@@ -48,7 +47,7 @@ pub enum BlackoutCut {
     Continue,
     VerticalIntervalEnded,
     SaveCompleted,
-    Published(Box<Palette>),
+    Published,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,7 +100,6 @@ pub struct DepartureHandoff {
     pub subtitles: SubtitleChoice,
     pub destination: NamedStart,
     pub sprites: Vec<TimerSprite>,
-    pub colours: Palette,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,8 +122,8 @@ pub fn advance(state: &mut BlackoutState, counts: &mut Counts, cut: BlackoutCut)
         BlackoutCut::Continue => Vec::new(),
         BlackoutCut::VerticalIntervalEnded => vertical_interval_ended(state),
         BlackoutCut::SaveCompleted => save_completed(state),
-        BlackoutCut::Published(colours) => {
-            publish(state, counts, *colours);
+        BlackoutCut::Published => {
+            publish(state, counts);
             Vec::new()
         }
     }
@@ -334,7 +332,7 @@ fn save_completed(state: &mut BlackoutState) -> Vec<Request> {
     }
 }
 
-fn publish(state: &mut BlackoutState, counts: &mut Counts, colours: Palette) {
+fn publish(state: &mut BlackoutState, counts: &mut Counts) {
     match state.phase {
         BlackoutPhase::AwaitBlank | BlackoutPhase::Saving(_) => {}
         BlackoutPhase::Shaft
@@ -348,7 +346,6 @@ fn publish(state: &mut BlackoutState, counts: &mut Counts, colours: Palette) {
                 state.published = BlackoutPicture {
                     light: state.light,
                     timer_sprites: picture.timer_sprites,
-                    colours,
                 };
                 counts.finished = counts.finished.counted_up();
                 counts.status_bar_frames = counts.status_bar_frames.counted_up();
@@ -369,7 +366,6 @@ fn dispatch(
         subtitles: subtitles(language),
         destination: destination(route),
         sprites: state.published.timer_sprites.clone(),
-        colours: state.published.colours.clone(),
     })
 }
 

@@ -348,7 +348,6 @@ fn state(before: &Snapshot) -> BlackoutState {
         published: BlackoutPicture {
             light: light(before.published_light.unwrap_or(lit)),
             timer_sprites: sprites(before.displayed_timer_pieces.as_deref().unwrap_or(&[])),
-            colours: palette(before.colours.as_deref().unwrap_or(INVENTED_COLOURS)),
         },
         pass: pass(before, phase),
         timer: BlackoutTimer {
@@ -479,8 +478,9 @@ enum Exchange {
     Refused,
 }
 
-#[derive(Default)]
 struct Run {
+    colours: Palette,
+    carried_colours: Option<Palette>,
     counts: Counts,
     requests: Vec<Request>,
     exchanges: Vec<Exchange>,
@@ -494,6 +494,12 @@ impl Run {
                 .filter(|request| **request == Request::StandAndLock)
                 .map(|_| Exchange::Admitted),
         );
+        if requests
+            .iter()
+            .any(|request| matches!(request, Request::DispatchExplosion(_)))
+        {
+            self.carried_colours = Some(self.colours.clone());
+        }
         self.requests.extend(requests);
     }
 
@@ -506,7 +512,7 @@ impl Run {
         let grant = match offer(state, self.counts, owners) {
             RoomOpportunity::Pass(grant) => grant,
             RoomOpportunity::Dispatched(handoff) => {
-                self.requests.push(Request::DispatchExplosion(handoff));
+                self.take(vec![Request::DispatchExplosion(handoff)]);
                 return;
             }
             RoomOpportunity::Withheld => {
@@ -556,7 +562,10 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
             finished: FinishedPasses(vector.before.finished.unwrap_or(0)),
             status_bar_frames: StatusBarFrames(vector.before.hud_count.unwrap_or(0)),
         },
-        ..Run::default()
+        colours: palette(vector.before.colours.as_deref().unwrap_or(INVENTED_COLOURS)),
+        carried_colours: None,
+        requests: Vec::new(),
+        exchanges: Vec::new(),
     };
     let mut takes = vector.takes.iter().peekable();
     while let Some(take) = takes.next() {
@@ -565,12 +574,7 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
                 owners: owners(&vector.before),
                 result: result(input),
             }),
-            Take::Publish => BlackoutCut::Published(Box::new(palette(
-                input
-                    .published_colours
-                    .as_deref()
-                    .unwrap_or(PUBLISHED_COLOURS),
-            ))),
+            Take::Publish => BlackoutCut::Published,
             Take::Interrupt => BlackoutCut::Continue,
             Take::VblankEnded => BlackoutCut::VerticalIntervalEnded,
             Take::SaveFinished => BlackoutCut::SaveCompleted,
@@ -592,7 +596,16 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
             }
             Take::Complete => panic!("{}: a completion without its offer", vector.id),
         };
+        let finished = run.counts.finished;
         let requests = advance(&mut state, &mut run.counts, cut);
+        if run.counts.finished != finished {
+            run.colours = palette(
+                input
+                    .published_colours
+                    .as_deref()
+                    .unwrap_or(PUBLISHED_COLOURS),
+            );
+        }
         run.take(requests);
     }
     (state, run)
@@ -680,7 +693,12 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
     }
 }
 
-fn check_carried(id: &str, want: &Carried, got: Option<&DepartureHandoff>) {
+fn check_carried(
+    id: &str,
+    want: &Carried,
+    got: Option<&DepartureHandoff>,
+    colours: Option<&Palette>,
+) {
     let Some(got) = got else {
         panic!("{id}: no dispatch");
     };
@@ -706,8 +724,8 @@ fn check_carried(id: &str, want: &Carried, got: Option<&DepartureHandoff>) {
     check(
         id,
         "carried colours",
-        want.colours.as_deref().map(palette),
-        &got.colours,
+        want.colours.as_deref().map(|name| Some(palette(name))),
+        &colours.cloned(),
     );
 }
 
@@ -806,15 +824,15 @@ fn check_vector(vector: &Vector) {
         &(state.shaft == ShaftStage::Rotating),
     );
     check(id, "events", after.events.clone(), &events);
-    check_pictures(id, after, &state);
+    check_pictures(id, after, &state, &run.colours);
     check_exchange(id, after, &run);
     check_last_pass(id, after, requests);
     if let Some(want) = &after.carried {
-        check_carried(id, want, carried);
+        check_carried(id, want, carried, run.carried_colours.as_ref());
     }
 }
 
-fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState) {
+fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState, colours: &Palette) {
     let pending = match &state.pass {
         WorkPass::Prepared(picture) => pieces(&picture.timer_sprites),
         WorkPass::Finished => Vec::new(),
@@ -841,7 +859,7 @@ fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState) {
         id,
         "colours",
         after.colours.as_deref().map(palette),
-        &state.published.colours,
+        colours,
     );
 }
 

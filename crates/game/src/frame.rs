@@ -595,9 +595,7 @@ fn validate_escape(
             state.validate(content).map_err(AdmissionFault::Zebes)
         }
         (Escape::LandingSite(_), SceneContent::LandingSite(_))
-            if progress.is_some()
-                && clock.is_some()
-                && Video::has_valid_image(video) =>
+            if progress.is_some() && clock.is_some() && Video::has_valid_image(video) =>
         {
             Ok(())
         }
