@@ -74,6 +74,13 @@ pub enum SamusTurn {
     Withheld,
 }
 
+impl crate::intro::frame::FrameAwaitingReply<'_> {
+    #[must_use]
+    pub const fn samus_turn(&self) -> SamusTurn {
+        SamusTurn::of(self.state().fight)
+    }
+}
+
 impl SamusTurn {
     #[must_use]
     pub const fn plays(self) -> bool {
