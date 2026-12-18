@@ -1070,3 +1070,27 @@ countdown as the frame leaves it.
 - [game/src/production/played/clock_picture.rs](../../crates/game/src/production/played/clock_picture.rs)
   - `CountdownLayout` (`ClockPicture::prepare`)
   - `CountdownShown` (`ClockPicture::prepare`)
+
+### CountdownInTheSharedPicture (#1440 proposal)
+
+- kind: output.
+- summary: the countdown contributes its figures through the
+  [sprite draw list](sprite-draw-list.md#appending-to-a-picture-already-being-prepared-1440-proposal).
+- params: none.
+- switch: none.
+- A `Shown` countdown offered by the picture's owner → a `Countdown` layer contribution in
+  `CountdownLayout` order, using replacement colour row 5, the figures' own art and looks,
+  wrapping coordinates and the capped budget. Only the prefix that fits at the current cursor is
+  written. The remaining figures and their order are still available to the consumer that reports
+  the countdown's intended appearance [C-countdown-append-order, C-countdown-append-full].
+- An `Absent` or `Kept` countdown → no request. The prepared countdown-only picture becomes
+  empty for `Absent` and retains its current contents for `Kept`. Publication copies the prepared
+  projection to the displayed projection [C-countdown-append-hold].
+- The countdown-only projection starts with empty settings and cursor zero. In the shaft, the
+  countdown shares the cursor and settings with the effects and the other figures named by the
+  shaft's picture order. The blackout pass owns the order and which figures to offer. Its countdown
+  starts at slot zero with replacement settings for its occupied slots. Where the pass offers the
+  standing picture, it follows the countdown and replaces settings for its own occupied slots
+  [C-append-carried-settings].
+- checked: constructed (C-countdown-append-order, C-countdown-append-full, C-countdown-append-hold,
+  C-append-carried-settings).

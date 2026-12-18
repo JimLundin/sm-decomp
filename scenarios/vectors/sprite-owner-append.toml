@@ -1,0 +1,111 @@
+# Proposed constructed cases. Each write is [destination, column, row, picture, settings].
+# A destination is a slot number or "beyond:N". Settings bit 0 is the column half; bit 1 is size.
+# Groups arrive in order. before/after_settings are per-slot two-bit values, except settings_bytes.
+# A run may use shorthand [mode, number of pieces] when only destinations/counts matter.
+
+[[append]]
+id = "C-append-shared-wrap"
+start = 126
+before_settings = { "0" = 1, "127" = 0 }
+groups = [
+  { mode = "Capped", pieces = [[20, 21, 8, 0]], slots = [126], next = 127 },
+  { mode = "Wrapping", pieces = [[30, 31, 9, 0], [40, 41, 10, 2]], slots = [127, 0], next = 1 },
+  { mode = "Lone", pieces = [[50, 51, 11, 0]], slots = [1], next = 2 },
+]
+after_settings = { "0" = 3, "127" = 0 }
+hide = [2, 127]
+# Wrapped slot 0 shows the later picture. Cleanup changes slot 127's row from 31 to 240.
+final_rows = { "0" = 41, "1" = 51, "127" = 240 }
+
+[[append]]
+id = "C-append-capped-prefix"
+start = 127
+groups = [
+  { run = ["Capped", 2], slots = [127], unshown = 1, next = 128 },
+  { run = ["Capped", 1], slots = [], unshown = 1, next = 128 },
+  { run = ["Lone", 1], slots = ["beyond:0"], next = 129 },
+]
+hide = []
+
+[[append]]
+id = "C-append-empty"
+start = 0
+before_settings = { "0" = 3 }
+groups = [{ run = ["Capped", 0], slots = [], next = 0 }]
+displayed_before_publication = "retained"
+hide = [0, 127]
+after_settings = { "0" = 3 }
+
+[[append]]
+id = "C-append-budget-refusal"
+start = 134
+groups = [
+  { runs = [["Lone", 1]], slots = ["beyond:6"], next = 135 },
+  { runs = [["Lone", 1], ["Lone", 1]], refusal = "PastTheReach", slots = [], next = 135 },
+]
+hide = []
+
+[[append]]
+id = "C-append-destination-refusal"
+start = 127
+groups = [
+  { pieces = [[20, 21, 8, 0], [266, 31, 9, 1]], runs = [["Lone", 1], ["Wrapping", 1]], refusal = "StrayWrite", slots = [], next = 127 },
+]
+hide = [127, 127]
+
+[[append]]
+id = "C-append-beyond-settings"
+start = 128
+before_settings_bytes = [255, 255, 255, 255]
+groups = [
+  { mode = "Wrapping", pieces = [[3, 4, 5, 0], [262, 7, 8, 1]], slots = ["beyond:0", 1], next = 2 },
+]
+# The beyond write replaces bytes 0 through 3 with [3,4,5,0] before slot 1 joins its bits.
+after_settings_bytes = [7, 4, 5, 0]
+hide = [2, 127]
+
+[[append]]
+id = "C-append-carried-settings"
+start = 0
+before_settings = { "0" = 3, "1" = 3, "2" = 1 }
+groups = [
+  { mode = "Capped", settings = "replace", pieces = [[20, 21, 8, 0]], slots = [0], next = 1 },
+  { mode = "Wrapping", settings = "replace", pieces = [[30, 31, 9, 2]], slots = [1], next = 2 },
+]
+after_settings = { "0" = 0, "1" = 2, "2" = 1 }
+hide = [2, 127]
+
+[[countdown]]
+id = "C-countdown-append-order"
+start = 124
+place = [128, 48]
+time = [1, 2, 3]
+# One invented piece per figure, offset zero, own colour 2.
+figures = ["TIME", "0", "1", "0", "2", "0", "3"]
+columns = [128, 100, 108, 124, 132, 148, 156]
+written_columns = [128, 100, 108, 124]
+written_slots = [124, 125, 126, 127]
+written_colours = [5, 5, 5, 5]
+unshown = 3
+next = 128
+
+[[countdown]]
+id = "C-countdown-append-full"
+start = 128
+place = [220, 48]
+time = [0, 0, 0]
+figures = ["TIME", "0", "0", "0", "0", "0", "0"]
+written_slots = []
+unshown = 7
+next = 128
+
+[[countdown]]
+id = "C-countdown-append-hold"
+prepared_before = "A"
+displayed_before = "B"
+cuts = [
+  { picture = "Kept", publishes = false, prepared = "A", displayed = "B" },
+  { picture = "Kept", publishes = true, prepared = "A", displayed = "A" },
+  { picture = "Absent", publishes = false, prepared = "", displayed = "A" },
+  { picture = "Absent", publishes = true, prepared = "", displayed = "" },
+]
