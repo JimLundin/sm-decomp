@@ -38,6 +38,7 @@ must restore its serviced pair, even if the current view lies in a different blo
 
 ### LinesAsTheViewMoves
 - summary: the room picture fills the far or near edge when the view enters a different block.
+- source: [ExposureState::play](../../crates/clean/camera/src/exposure.rs)
 - kind: mechanic and output.
 - switch: none.
 - checked: oracle (L-right-record, L-left-record, L-down-record, L-up-record,
@@ -59,6 +60,7 @@ must restore its serviced pair, even if the current view lies in a different blo
 
 ### FirstSlideLine
 - summary: setting off through a horizontal doorway shows the leading column immediately.
+- source: [ExposureState::passage](../../crates/clean/camera/src/exposure.rs)
 - kind: mechanic and output.
 - switch: none.
 - checked: oracle (L-slide-left-record, L-slide-right-record); constructed (L-slide-hold,

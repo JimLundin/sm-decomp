@@ -60,6 +60,7 @@ three, with the prepared back scroll as it stood at the saved cut.
 ### SlideKeepsTheFrontAligned
 - summary: the front picture keeps its alignment when the horizontal slide puts the view behind
   its arrival point.
+- source: [FrontDeparture::alignment](../../crates/clean/render/src/level_lines/front.rs)
 - kind: mechanic and output.
 - switch: none.
 - checked: oracle (P-left-record, P-right-record); constructed (P-alignment-wrap,
@@ -73,6 +74,7 @@ three, with the prepared back scroll as it stood at the saved cut.
 
 ### LinesGoToTheFrontPicture
 - summary: a line appears in the tiled front picture when the view exposes it.
+- source: [BackgroundPicture::front](../../crates/clean/render/src/level_lines/picture.rs)
 - kind: output.
 - switch: none.
 - checked: oracle (P-left-record, P-right-record, P-shaft-old-front, P-shaft-turning-front,
@@ -93,6 +95,7 @@ three, with the prepared back scroll as it stood at the saved cut.
 
 ### ShaftBackgroundTravels
 - summary: the back picture follows the view after the escape slide toward the elevator.
+- source: [BackgroundPicture::back](../../crates/clean/render/src/level_lines/picture.rs)
 - kind: mechanic and output.
 - switch: none.
 - checked: oracle (P-left-record, P-shaft-next-record, P-shaft-old-front, P-shaft-passage-hold);
