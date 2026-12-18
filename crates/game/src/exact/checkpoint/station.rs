@@ -3,7 +3,6 @@ use crate::state::video::Oam;
 use render::Palette;
 use render::colour_effects::ColourEffectsState;
 use rooms::NamedStart;
-use scenes::blackout::FinishedPasses;
 use scenes::explosion::state::ExplosionState;
 use scenes::explosion::{HandOn, StationState};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -20,7 +19,6 @@ struct Colours<Palette, Effects> {
 struct StoredStation<Scene, Sprites, Palette, Effects> {
     scene: Scene,
     destination: NamedStart,
-    finished: u16,
     health: Health,
     japanese_subtitles: StoredSubtitles,
     oam: Sprites,
@@ -35,7 +33,6 @@ pub(crate) fn serialize<S: Serializer>(
     StoredStation {
         scene: &state.scene,
         destination: carried.destination,
-        finished: carried.finished.0,
         health: carried.health,
         japanese_subtitles: StoredSubtitles(carried.subtitles),
         oam: &carried.sprites,
@@ -53,7 +50,6 @@ pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
     let StoredStation {
         scene,
         destination,
-        finished,
         health,
         japanese_subtitles,
         oam,
@@ -64,7 +60,6 @@ pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
     Ok(StationState {
         scene,
         carried: HandOn {
-            finished: FinishedPasses(finished),
             health,
             subtitles: japanese_subtitles.0,
             palette: Box::new(colours.palette),

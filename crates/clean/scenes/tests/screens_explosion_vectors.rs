@@ -875,7 +875,12 @@ fn every_vector_passes() {
         let before = station.clone();
         check_before(&mut gaps, vector, &station.scene, &scene);
         let music = vector.music();
-        let result = step(&mut station, &scene, vector.advance(&music, rules));
+        let result = step(
+            &mut station,
+            &mut FinishedPasses::default(),
+            &scene,
+            vector.advance(&music, rules),
+        );
         check_after(&mut gaps, vector, &station.scene, &scene);
         let refused = vector.output.refused.unwrap_or(false);
         gaps.check("refused", &refused, &result.is_err());
@@ -915,7 +920,13 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
 
     let music = music_reply(MusicWaiting::Pending);
     let advance = finished_cut(&music, Rules::SPACE_REFERENCE);
-    let report = step(&mut station, &scene, advance).unwrap();
+    let report = step(
+        &mut station,
+        &mut FinishedPasses::default(),
+        &scene,
+        advance,
+    )
+    .unwrap();
 
     assert_eq!(
         station.scene.asteroids[AsteroidField::Large],
@@ -950,7 +961,7 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
     let advance = |station: &mut Station| {
         let music = music_reply(MusicWaiting::Pending);
         let advance = finished_cut(&music, Rules::SPACE_REFERENCE);
-        let report = step(station, &scene, advance).unwrap();
+        let report = step(station, &mut FinishedPasses::default(), &scene, advance).unwrap();
         let PublishedPicture::Draws { draws, .. } = report.picture else {
             panic!("the sky should publish even when the burst is blank");
         };
@@ -986,7 +997,8 @@ fn a_setup_cut_completing_two_frames_runs_the_scene_once() {
     let scene = shipped_scene(None);
     let mut setup = stand_in_station(ExplosionState::begun());
     setup.scene.stage = ExplosionStage::Pending(DarkFrames::new(0).unwrap());
-    setup.carried.finished = FinishedPasses(700);
+    let mut one_finished = FinishedPasses(700);
+    let mut two_finished = one_finished;
     let mut one_frame = setup.clone();
     let mut two_frames = setup;
     let music = music_reply(MusicWaiting::Pending);
@@ -994,12 +1006,14 @@ fn a_setup_cut_completing_two_frames_runs_the_scene_once() {
 
     let once = step(
         &mut one_frame,
+        &mut one_finished,
         &scene,
         finished_cut(&music, Rules::SPACE_REFERENCE),
     )
     .unwrap();
     let report = step(
         &mut two_frames,
+        &mut two_finished,
         &scene,
         cut_completing(two, &music, Rules::SPACE_REFERENCE),
     )
@@ -1014,7 +1028,8 @@ fn a_setup_cut_completing_two_frames_runs_the_scene_once() {
     assert_eq!(installs, 1, "one setup report");
     assert_eq!(report, once, "the scene runs once for the cut");
     assert_eq!(two_frames.scene, one_frame.scene);
-    assert_eq!(two_frames.carried.finished, FinishedPasses(702));
+    assert_eq!(one_finished, FinishedPasses(701));
+    assert_eq!(two_finished, FinishedPasses(702));
 }
 
 #[test]
@@ -1157,7 +1172,6 @@ fn place_named(name: &str) -> Place {
 impl CarriedRow {
     fn hand_on(&self) -> HandOn<CarriedHealth, Sprites> {
         HandOn {
-            finished: FinishedPasses(self.finished),
             health: self.health.clone(),
             subtitles: self.subtitles,
             palette: palette_named(self.palette.as_deref().unwrap_or(UNLISTED_PALETTE)),
@@ -1191,7 +1205,7 @@ impl CarriedRow {
     fn flight(&self) -> ZebesHandOn<CarriedHealth, Sprites> {
         let carried = self.hand_on();
         ZebesHandOn {
-            finished: carried.finished,
+            finished: FinishedPasses(self.finished),
             health: carried.health,
             subtitles: carried.subtitles,
             palette: carried.palette,
@@ -1251,6 +1265,7 @@ fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Obser
 
 #[derive(Default)]
 struct EntryRun<'scene> {
+    finished: FinishedPasses,
     station: Option<Station>,
     refusal: Option<Refusal>,
     events: Vec<SceneEvent>,
@@ -1273,7 +1288,8 @@ impl<'scene> EntryRun<'scene> {
             Take::Stall => FrameAdvance::Unfinished,
         };
         let station = self.station.as_mut().expect("a cut follows admission");
-        let report = step(station, scene, advance).expect("the dark opening refuses no step");
+        let report = step(station, &mut self.finished, scene, advance)
+            .expect("the dark opening refuses no step");
         self.events.extend(report.events);
         self.pictures.push(report.picture);
         self.planes.push(report.plane);
@@ -1286,7 +1302,10 @@ impl<'scene> EntryRun<'scene> {
             .expect("an Admit take reads the entry");
         let admitted: Result<Station, Refusal> = row.hand_on().admit(row.capacity());
         match admitted {
-            Ok(station) => self.station = Some(station),
+            Ok(station) => {
+                self.station = Some(station);
+                self.finished = FinishedPasses(row.finished);
+            }
             Err(refusal) => self.refusal = Some(refusal),
         }
     }
@@ -1294,7 +1313,7 @@ impl<'scene> EntryRun<'scene> {
     fn observe(&mut self) {
         let station = self.station();
         let before = station.clone();
-        let observation = station.observe();
+        let observation = station.observe(self.finished);
         assert_eq!(station, &before, "observing changes nothing");
         self.reads.push(observation);
     }
@@ -1312,6 +1331,13 @@ fn run_entry<'scene>(
     station: Option<Station>,
 ) -> EntryRun<'scene> {
     let mut run = EntryRun {
+        finished: FinishedPasses(
+            vector
+                .before
+                .as_ref()
+                .and_then(|before| before.flight.as_ref())
+                .map_or(0, |row| row.finished),
+        ),
         station,
         ..EntryRun::default()
     };
@@ -1325,13 +1351,18 @@ fn no_rows(gaps: &mut Mismatches<'_>, field: &str, rows: &[String]) {
     gaps.check(field, &Vec::<String>::new(), &rows.to_vec());
 }
 
-fn check_carries(gaps: &mut Mismatches<'_>, after: &EntryAfter, station: &Station) {
+fn check_carries(
+    gaps: &mut Mismatches<'_>,
+    after: &EntryAfter,
+    station: &Station,
+    count: FinishedPasses,
+) {
     let carried = &station.carried;
     if let Some(destination) = after.destination {
         gaps.check("destination", &destination, &carried.destination);
     }
     if let Some(finished) = after.finished {
-        gaps.check("finished", &FinishedPasses(finished), &carried.finished);
+        gaps.check("finished", &FinishedPasses(finished), &count);
     }
     if let Some(subtitles) = after.subtitles {
         gaps.check("subtitles", &subtitles, &carried.subtitles);
@@ -1472,7 +1503,7 @@ fn check_entry_vector(gaps: &mut Mismatches<'_>, vector: &EntryVector, scene: &E
     let run = run_entry(vector, scene, station);
     let after = &vector.after;
     if let Some(station) = &run.station {
-        check_carries(gaps, after, station);
+        check_carries(gaps, after, station, run.finished);
         check_scene(gaps, after, &station.scene);
     }
     check_admission(gaps, vector, &run, scene);
