@@ -179,7 +179,8 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
   `SavedArrivalReady` on the report cut, carrying the complete selected `save_files::RunSnapshot`
   and the final `types::options::Settings`. Keep the existing blank screen and carry the live
   video, clock and cartridge. Arrival does no work on this cut. A mismatched report and selected
-  route leaves Options and the cartridge as they stood before the refused dispatch [C-saved-dispatch, C-saved-mismatch].
+  route leaves Options and the cartridge as they stood before the refused dispatch
+  [C-saved-dispatch, C-saved-mismatch].
 - Pending saved Arrival on the following cut → consume the entry once, begin `Preparing` at
   blank level 0 with fade count 0 and status bar `NotBegun`. Request
   `rooms::NamedStart::StationStart`, Ceres station zero. Use that station's content for the

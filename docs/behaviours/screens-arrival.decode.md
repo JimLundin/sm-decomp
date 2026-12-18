@@ -230,17 +230,17 @@ them from the start's content.
 ## Saved Ceres entry
 
 - **ASavedArrivalBegins, dispatch.** [Bank 82](https://patrickjohnston.org/bank/82/)
-  Options exit at EEC3–EECF selects the saved loading state. For Ceres it exits with no
+  Options exit at EEC3 to EECF selects the saved loading state. For Ceres it exits with no
   first station setup work. Options' forced blank and zero fade values come from the
   preceding fade. The first station setup work is the next piece. The menu's saved
   exit has no original movie witness ([Options decode](screens-options.decode.md)).
-- **Shared start.** Bank 82 at 8026–804A sets Ceres station zero and clears the
-  countdown through [Bank 80](https://patrickjohnston.org/bank/80/) at 9E93–9EA8. That
-  timer is distinct from the profile's play time. Bank 82 at 804E–8067 sets the
+- **Shared start.** Bank 82 at 8026 to 804A sets Ceres station zero and clears the
+  countdown through [Bank 80](https://patrickjohnston.org/bank/80/) at 9E93 to 9EA8. That
+  timer is distinct from the profile's play time. Bank 82 at 804E to 8067 sets the
   gameplay display, starts standard graphics and loads the initial palette, creates
-  Samus and loads the station's start. 81DD–82C4 configures the blanked gameplay
+  Samus and loads the station's start. 81DD to 82C4 configures the blanked gameplay
   display. 82E2 begins standard graphics with the background transfer.
-- **Saved player data.** [Bank 91](https://patrickjohnston.org/bank/91/) at E00D–E12F
+- **Saved player data.** [Bank 91](https://patrickjohnston.org/bank/91/) at E00D to E12F
   clears transient movement and appearance and reads equipment for the beam look.
   Its cleared span starts after the saved profile. [Bank 80](https://patrickjohnston.org/bank/80/)
   at 9A79 initializes the HUD and reads equipment and supplies. The settings at
