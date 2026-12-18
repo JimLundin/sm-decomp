@@ -2,23 +2,25 @@
 
 use core::num::Wrapping;
 
+use actors::ceres::{ElevatorAnimation, ElevatorLock};
 use enum_map::EnumMap;
 use render::light::{Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use rooms::NamedStart;
 use scenes::blackout::{
-    BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
-    DepartureHandoff, FinishedPasses, FlightRoute, Health, OrdinaryHudInputs, PassSprite, Reach,
-    Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel, StatusBarFrames,
-    StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
-    WorkPass, advance,
+    BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CarriedOwners,
+    CountdownRuns, DepartureHandoff, ElevatorReach, FinishedPasses, FlightRoute, Health,
+    OrdinaryHudInputs, PassSprite, PreparedPicture, Reach, Request, RoomName, RoomOpportunity,
+    RoomPass, RoomPassResult, RoomWork, ShaftStage, SoundChannel, StatusBarFrames, StatusBarStock,
+    Surroundings, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass, advance,
+    offer,
 };
 use scenes::zebes::content::SubtitleChoice;
 use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
-use types::{Facing, Pair, WholeEnergy};
+use types::{Facing, Pair, Side, WholeEnergy};
 
 const NOTHING: [Request; 0] = [];
 
@@ -45,10 +47,8 @@ fn ordinary_hud() -> OrdinaryHudInputs {
     }
 }
 
-fn begin(reach: Reach) -> BlackoutCut {
-    BlackoutCut::Begin(Surroundings {
-        reach,
-        timer_sprites: timer_sprites(),
+fn owners() -> CarriedOwners {
+    CarriedOwners {
         health: Health {
             energy: WholeEnergy::new(42).unwrap(),
         },
@@ -63,6 +63,38 @@ fn begin(reach: Reach) -> BlackoutCut {
         },
         ordinary_hud: ordinary_hud(),
         language: Language::Japanese,
+    }
+}
+
+fn reach_with_hold(time: u32, hold: u8) -> Reach {
+    Reach::Reached(ElevatorReach {
+        lock: ElevatorLock {
+            standing: Side::Left,
+            animation: ElevatorAnimation::StartStanding,
+            hold,
+            scene_fade: [0, 0],
+        },
+        countdown: TimerCentiseconds(time),
+    })
+}
+
+fn reach(time: u32) -> Reach {
+    reach_with_hold(time, WaitPasses::WHOLE.get())
+}
+
+fn result(reach: Reach) -> RoomPassResult {
+    RoomPassResult {
+        reach,
+        picture: PreparedPicture {
+            timer_sprites: timer_sprites(),
+        },
+    }
+}
+
+fn begin(reach: Reach) -> BlackoutCut {
+    BlackoutCut::Begin(Surroundings {
+        owners: owners(),
+        result: result(reach),
     })
 }
 
@@ -110,13 +142,13 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     assert_eq!(ordinary.len(), 1);
     assert_eq!(only_pass(&ordinary).work, RoomWork::Ordinary);
     assert_eq!(only_pass(&ordinary).countdown(), CountdownRuns::Counts);
-    let reached = whole_pass(&mut state, Reach::Reached(TimerCentiseconds(4_990)));
+    let reached = whole_pass(&mut state, reach(4_990));
     assert_eq!(reached.get(1), Some(&Request::StandAndLock));
     assert_eq!(state.phase, BlackoutPhase::Hold(WaitPasses::WHOLE));
     assert_eq!(state.timer.time, TimerCentiseconds(4_990));
 
     for _ in 0..WaitPasses::WHOLE.get() {
-        let requests = whole_pass(&mut state, Reach::Reached(TimerCentiseconds(1)));
+        let requests = whole_pass(&mut state, reach(1));
         let pass = only_pass(&requests);
         assert_eq!(requests.len(), 1);
         assert_eq!(pass.countdown(), CountdownRuns::OnlyShows);
@@ -207,6 +239,22 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     );
     assert_eq!(advance(&mut state, begin(Reach::NotReached)), NOTHING);
     assert_eq!(state.phase, BlackoutPhase::Dispatched(route));
+}
+
+#[test]
+fn a_scoped_reach_without_the_full_hold_leaves_the_shaft_running() {
+    let mut state = in_shaft();
+    let RoomOpportunity::Pass(grant) = offer(&mut state, owners()) else {
+        panic!("a finished shaft pass grants a room pass");
+    };
+    assert_eq!(grant.pass().work, RoomWork::Ordinary);
+    assert_eq!(grant.complete(result(reach_with_hold(4_990, 3))), NOTHING);
+    assert_eq!(state.phase, BlackoutPhase::Shaft);
+    assert_eq!(state.timer.time, TimerCentiseconds(5_000));
+    assert!(matches!(
+        offer(&mut state, owners()),
+        RoomOpportunity::Withheld
+    ));
 }
 
 #[test]
