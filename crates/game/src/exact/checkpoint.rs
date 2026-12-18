@@ -105,6 +105,7 @@ impl From<StoredSubtitles> for bool {
 pub(crate) mod departure {
     use flow::modes::{DepartureScene, DepartureState, NextCut};
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use std::borrow::Borrow;
     use types::DoorwayId;
 
     #[derive(Serialize, Deserialize)]
@@ -121,9 +122,10 @@ pub(crate) mod departure {
     }
 
     pub(crate) fn serialize<S: Serializer>(
-        state: &DepartureState,
+        state: impl Borrow<DepartureState>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
+        let state = state.borrow();
         StoredDeparture {
             scene: state.scene,
             next_cut: state.next_cut,
