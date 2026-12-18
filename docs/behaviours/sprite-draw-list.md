@@ -444,3 +444,39 @@ out-of-band origins.
 | [boss-ceres-ridley](boss-ceres-ridley.md) | `ActorsDuringTurns` (the early draws, `LeavesOut` rows 0 to 223), his actor depth (the body, `Sinks` with the column's carry, parts windowed −128 to 383; unwitnessed: whether his body's carry counts a large piece as this spec's carry does), `ActorsLast` (the late draws; the door `Parks` and `Capped`, to confirm before it moves that its places' rows stay 0 to 255, or `Parks` gets a variant); witnessed by its RP-order vectors |
 | [enemy-interactions](enemy-interactions.md) | the shaft's picture: the stationary effects in `ActorShotsInFront`, the overlay and the vents at their actor depths, joined colours and art base; witnessed by its R-shaft and R-effect order vectors |
 | [screens-blackout](screens-blackout.md) | the countdown and her held picture in the passage's order |
+
+## Appending to a picture already being prepared (#1440 proposal)
+
+### SpriteOwnersShareTheNextSlot
+
+- kind: mechanic.
+- summary: each owner's contribution starts at the place the previous contribution left in the
+  same sprite picture. The owner of the picture chooses when it starts, the order in which
+  contributions arrive and when the picture is ready to publish.
+- params: the sprite budget's rules.
+- switch: none.
+- A contribution arrives while a picture is being prepared → count its kept pieces with
+  `SpriteRequestsCountAgainstTheBudget` from the current `render::budget::SlotsUsed`. Return its
+  ordered writes and the next cursor. Its writes may reach a destination already written in this
+  picture. Its order is relative to the contributions already placed. A contribution that offers
+  several ranked requests may use `SpriteLayersInFrameOrder` within that group
+  [C-append-shared-wrap, C-append-capped-prefix].
+- A contribution is empty, wholly dropped or wholly capped out → no writes. The prior cursor and
+  display settings remain [C-append-capped-prefix, C-append-empty].
+- An owner contribution requires an encodable group and any draw or destination in that group is
+  refused → report the refusal without committing any writes or cursor advance for that group.
+  Keep the preceding successful contributions. The whole-frame list's reporting of individual
+  refused draws remains as in `SpriteRequestsCountAgainstTheBudget`
+  [C-append-budget-refusal, C-append-destination-refusal].
+- At the render edge, apply the contribution's writes in order to the current table. An ordinary
+  write replaces the slot's low entry and joins its existing column and size settings with the
+  new settings. A write beyond the slots replaces its destination settings group. A picture
+  preparation that uses fresh settings clears them at the start. A preparation that reuses
+  settings can replace the settings for its own written slots while retaining every other
+  slot's settings [C-append-shared-wrap, C-append-beyond-settings, C-append-carried-settings].
+- A picture is ready to publish → apply `LeftoverSlotsShowNothing` once at the final cursor.
+  Cleanup changes only the hidden slots' rows. A cut without a publication keeps the displayed
+  table [C-append-shared-wrap, C-append-empty].
+- checked: constructed (C-append-shared-wrap, C-append-capped-prefix, C-append-empty,
+  C-append-budget-refusal, C-append-destination-refusal, C-append-beyond-settings,
+  C-append-carried-settings).
