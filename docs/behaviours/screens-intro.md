@@ -775,7 +775,13 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
 - switch: none
 - The pending frame needs a room, its installation has been accepted, and room advance is
   admitted → advance the room exactly once and receive the encounter reply. Use the stage's
-  current request and the pending work's sampled input. Keep the resulting prepared frame if
+  current request and the pending work's sampled input. Room work follows the scene selected
+  by §§9–11. A start from the page wait installs the corresponding room before its first turn.
+  The outbound, encounter and pending-return work uses that room, through the final return
+  turn. Later ordinary actor participation ends at the hide or finish. Any remaining encounter
+  work follows its own rules. A retained room alone does not require a turn. The sampled Intro
+  press remains the work frame's press, and the demo supplies the room's controls.
+  Keep the resulting prepared frame if
   publication must wait [R-fight-first-turn, R-discovery-first-turn, R-advanced-held,
   R-text-resume, R-return-resume].
 - The pending frame needs room work but room advance waits → retain the pending frame and any
@@ -817,7 +823,8 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
 ### Order that matters across cuts
 
 A room installation comes before its first room turn. The stage's music offers, room and
-encounter sound offers, and text clicks retain that order in the returned scene result. The
+encounter sound offers, and text clicks retain that order when those owners make offers.
+`BattleBegins` makes no stage music offer. The
 ordinary turn and encounter reply precede a final hide. The Intro's existing script order
 applies before preparation is complete. When all three opportunities occur on one cut, the
 same effects occur in the same order [C-uninterrupted]. An interruption can leave installed
