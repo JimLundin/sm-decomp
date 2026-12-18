@@ -105,10 +105,6 @@ impl Discovery {
     }
 }
 
-pub(crate) const fn room_continues(state: &DiscoveryState) -> bool {
-    Encounter::room_turn_pending(state)
-}
-
 struct RoomTurn<T> {
     turn: T,
     participation: Participation,
