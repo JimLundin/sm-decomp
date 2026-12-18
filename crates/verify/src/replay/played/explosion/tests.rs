@@ -124,7 +124,6 @@ fn check_current_palette(
     input: &game::production::played::departure::Input,
     cut: u64,
 ) -> Result<(), super::Outcome> {
-    use game::production::escape_departure::State;
     use game::production::played::departure::Scene;
     use game::production::{SceneContent, SceneFrame};
 
@@ -144,12 +143,9 @@ fn check_current_palette(
         production
             .advance(SceneFrame::Departure(input).into())
             .unwrap();
-        let Some(game::ModeState::Escape(state)) = &production.world().mode else {
-            panic!("escape at {cut}");
-        };
-        let State::Cinematics(run) = state.as_ref() else {
-            panic!("cinematics at {cut}");
-        };
+        let run = production
+            .departure()
+            .expect("Station departure is admitted");
         let Scene::Station(station) = &run.scene else {
             panic!("station at {cut}");
         };
