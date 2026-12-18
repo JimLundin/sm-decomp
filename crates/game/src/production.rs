@@ -198,7 +198,7 @@ impl Production {
 
     #[must_use]
     pub fn blackout_supplies(&self) -> Option<types::supplies::Supplies> {
-        if matches!(self.escape(), Some(Escape::Shaft(_))) {
+        if let Some(Escape::Shaft(_)) = self.escape() {
             return self
                 .world()
                 .progress
