@@ -5,8 +5,7 @@ use flow::modes::{Admission, FirstWork, Mode, hand_on};
 impl Screens {
     pub(super) fn step(
         self,
-        clock: &mut FrameClock,
-        work: scenes::menu::FrameEnd,
+        (clock, work): (&mut FrameClock, scenes::menu::FrameEnd),
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<(Self, FrameReport), Fault> {

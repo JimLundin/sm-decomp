@@ -497,7 +497,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let advance = |state: &mut super::front_end::State,
                        cartridge: &mut super::Cartridge,
                        clock: &mut Option<super::FrameClock>| match state
-            .step_with_cartridge(cartridge, clock, &run.admitted.format, &frame)
+            .step_with_cartridge((cartridge, clock), &run.admitted.format, &frame)
         {
             Ok(sound) => sound,
             Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
