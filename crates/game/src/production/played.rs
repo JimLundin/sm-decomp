@@ -341,23 +341,9 @@ impl State {
         let inputs = turn.inputs;
         let Passing { timing, admitted } = turn.passing;
         let room = self.ordinary_room(inputs)?;
-        let OrdinaryCandidates {
-            player,
-            mut enemies,
-            health,
-            inputs:
-                station::OwnerInputs {
-                    random,
-                    mut palette,
-                },
-        } = self.play_actors_and_samus(
-            (turn, *clock, progress),
-            (content, rules),
-            station::OwnerInputs {
-                random: clock.drawn(*timing, admitted.random),
-                palette: self.palette.clone(),
-            },
-        )?;
+        let played = self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
+        let (player, mut enemies, health) = (played.player, played.enemies, played.health);
+        let (random, mut palette) = (played.inputs.random, played.inputs.palette);
         let mut her = player.report;
         let uploads = samus::tiles(&her, content)?;
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
@@ -540,7 +526,6 @@ impl State {
             progress,
         ): (Frame<'_>, frame::State, &Progress),
         (content, rules): (&Content, &Rules),
-        owner_inputs: station::OwnerInputs,
     ) -> Result<OrdinaryCandidates, Fault> {
         let locked = self.elevator_locked();
         let player = if locked || self.station.pad_and_cover.holds_her() {
@@ -566,18 +551,19 @@ impl State {
             start: self.samus.movement.position,
             contact_geometry: (!locked).into(),
         }
-        .run(owner_inputs)
+        .run(station::OwnerInputs {
+            random: clock.drawn(passing.timing, passing.admitted.random),
+            palette: self.palette.clone(),
+        })
         .map_err(|refusal| match refusal {
             play::RunningRefusal::Population(fault) | play::RunningRefusal::Player(fault) => fault,
         })?;
-        let enemies = match turn.population {
-            Some(owner) => station::Enemies::from_owner(owner),
-            None => station::Enemies::none(self.quake),
-        };
-        let player = match turn.player {
-            Some(player) => player,
-            None => samus::RoomTurn::held(&self.samus),
-        };
+        let empty = station::Enemies::none(self.quake);
+        let enemies = turn
+            .population
+            .map(station::Enemies::from_owner)
+            .unwrap_or(empty);
+        let player = turn.player.unwrap_or(samus::RoomTurn::held(&self.samus));
         let health = self.health_frame(enemies.contact(), rules);
         Ok(OrdinaryCandidates {
             player,
@@ -758,10 +744,11 @@ impl State {
         .map_err(|refusal| match refusal {
             play::PassageRefusal::Population(fault) | play::PassageRefusal::Export(fault) => fault,
         })?;
-        let enemies = match turn.population {
-            Some(owner) => station::Enemies::from_owner(owner),
-            None => station::Enemies::none(self.quake),
-        };
+        let empty = station::Enemies::none(self.quake);
+        let enemies = turn
+            .population
+            .map(station::Enemies::from_owner)
+            .unwrap_or(empty);
         Ok(PassageCandidates {
             exports: turn.export.candidate,
             enemies,
