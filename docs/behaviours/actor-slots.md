@@ -74,3 +74,13 @@ supplies its ordered placements to the store as occupants for the new room. See 
   [C-slot-room-replace]. The frame schedule defines when the population acts. The family
   defines its eligible occupants and order.
 - checked: constructed.
+
+## Source references
+
+- [src/slots.rs](../../crates/clean/actors/src/slots.rs)
+  - `PlaceInASlot` (`Family`, `Placement`, `Slots::new`, `Slots::place`)
+  - `SlotsTakeTurns` (`Slot`, `TurnOrder`, `Turned`, `Slots::take_turns`)
+  - `ReplaceRoomOccupants` (`Slots::replace`)
+- [src/effect.rs](../../crates/clean/actors/src/effect.rs)
+  - `PlaceInASlot` (`EffectSlots::accept`)
+  - `SlotsTakeTurns` (`EffectSlots::advance`)
