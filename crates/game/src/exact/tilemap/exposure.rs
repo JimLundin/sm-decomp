@@ -72,22 +72,6 @@ pub fn expose(
     upload.prepare(tilemap, exposure.background, looks);
 }
 
-impl BlockLine {
-    const fn step(self) -> VramStep {
-        match self {
-            Self::Column => VramStep::Column,
-            Self::Row => VramStep::Row,
-        }
-    }
-
-    const fn second_half(self, to: VramWord) -> VramWord {
-        match self {
-            Self::Column => VramWord(to.0.wrapping_add(1)),
-            Self::Row => VramWord(to.0 | ROW_HALF_OFFSET),
-        }
-    }
-}
-
 struct Upload<'a> {
     line: BlockLine,
     halves: [&'a mut [Cell]; 2],
@@ -196,12 +180,13 @@ impl Upload<'_> {
 
     fn part(&self, vram: &mut VramDma<'_>, skip: u16, part: TilemapPart) {
         let words = |bytes: u16| usize::from(bytes / WORD_BYTES);
+        let (step, second_half) = match self.line {
+            BlockLine::Column => (VramStep::Column, VramWord(part.to.0.wrapping_add(1))),
+            BlockLine::Row => (VramStep::Row, VramWord(part.to.0 | ROW_HALF_OFFSET)),
+        };
         let halves = [
             (part.to, self.buffer),
-            (
-                self.line.second_half(part.to),
-                self.buffer.advanced(self.half_bytes()),
-            ),
+            (second_half, self.buffer.advanced(self.half_bytes())),
         ];
         for (half, (to, from)) in self.halves.iter().zip(halves) {
             let entries = half
@@ -210,7 +195,7 @@ impl Upload<'_> {
                 .take(words(part.bytes))
                 .copied()
                 .map(crate::exact::art::cell_word);
-            write_words(vram.words, to, self.line.step().words(), entries);
+            write_words(vram.words, to, step.words(), entries);
             vram.channel
                 .transferred(from.advanced(skip), usize::from(part.bytes));
         }

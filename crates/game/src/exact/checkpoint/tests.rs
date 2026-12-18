@@ -83,6 +83,7 @@ fn held_clean_states_round_trip() {
                 view: view(),
                 speed: None,
                 spawn: None,
+                escape_route: rooms::doors::EscapeRoute::Elsewhere,
             }),
             slide_frames: 4,
             contents: if phase == rooms::doors::Phase::CONTENTS_WORK {

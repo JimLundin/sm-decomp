@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "cde1f21f5a1b4515e245188d9ad09726a8d7cf24e29a1164c63a345bb01dac28"
+index_sha256 = "e236670d0d85780d91b25ed2923c2f12bc78bc6d02cc95d0995d8bc23d521997"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -1328,6 +1328,24 @@ outputs = 101
 publications = 0
 replies = 0
 null_cuts = 98
+null_fields = 0
+restorations = 1
+pending_boundaries = 1
+pending_restorations = 1
+
+[[case]]
+id = "world-background-picture/shaft-slide-scroll"
+claim = "behaviour"
+expected = { status = "pass" }
+observation_sha256 = "f1e30b72c90b9ba2a773d2f1a39e1d0c34f805e5f404dfc5304a6610f5408686"
+
+[case.counts]
+cuts = 64
+fields = 0
+outputs = 128
+publications = 0
+replies = 0
+null_cuts = 0
 null_fields = 0
 restorations = 1
 pending_boundaries = 1

@@ -102,6 +102,7 @@ pub(crate) fn run_selected(
         (InputProvider::PlayedCeresInputs, tail),
         (InputProvider::PlayedShaftSound, super::shaft_sound::run),
         (InputProvider::PlayedRoomOutputs, room_outputs),
+        (InputProvider::PlayedShaftScroll, room_outputs),
         (
             InputProvider::ShaftPictures,
             super::shaft_native::indexed::run,
@@ -149,29 +150,66 @@ fn run(
 struct OutputReader {
     field: &'static str,
     recorded: fn(&str, super::rows::Turn<'_>) -> Result<Observation, Outcome>,
-    actual: fn(&str, &game::production::played::Outputs) -> Observation,
-    quiet: fn(&str) -> Observation,
+    actual: fn(&str, &Run<'_>, &game::production::played::Outputs) -> Observation,
+    quiet: fn(&str, &oracle_record::FrameRecord) -> Result<Observation, Outcome>,
 }
 
-const ROOM_OUTPUTS: &[OutputReader] = &[OutputReader {
-    field: "passage.music",
-    recorded: |field, turn| {
-        music_request::queued_room_changes(&turn.previous.wram, &turn.current.wram)
-            .map(|requests| Observation::encoded(field, &requests))
+const ROOM_OUTPUTS: &[OutputReader] = &[
+    OutputReader {
+        field: "passage.music",
+        recorded: |field, turn| {
+            music_request::queued_room_changes(&turn.previous.wram, &turn.current.wram)
+                .map(|requests| Observation::encoded(field, &requests))
+        },
+        actual: |field, _, outputs| {
+            Observation::encoded(
+                field,
+                &outputs
+                    .doors
+                    .music
+                    .iter()
+                    .map(|request| &request.change)
+                    .collect::<Vec<_>>(),
+            )
+        },
+        quiet: |field, _| {
+            Ok(Observation::encoded(
+                field,
+                &Vec::<sound::MusicChange>::new(),
+            ))
+        },
     },
-    actual: |field, outputs| {
-        Observation::encoded(
-            field,
-            &outputs
-                .doors
-                .music
-                .iter()
-                .map(|request| &request.change)
-                .collect::<Vec<_>>(),
-        )
+    OutputReader {
+        field: "room-video.shaft-bg2-scroll-mirrors",
+        recorded: |field, turn| prepared_scroll(field, turn.current),
+        actual: |field, run, _| {
+            let scroll = run.state.room_video.video.batch.registers.scroll[1];
+            Observation::encoded(field, &[scroll.x, scroll.y])
+        },
+        quiet: prepared_scroll,
     },
-    quiet: |field| Observation::encoded(field, &Vec::<sound::MusicChange>::new()),
-}];
+    OutputReader {
+        field: "room-video.shaft-bg2-scroll",
+        recorded: |field, turn| Ok(latched_scroll(field, turn.current)),
+        actual: |field, run, _| {
+            let scroll = run.state.room_video.video.committed.scroll[1];
+            Observation::encoded(field, &[scroll.x, scroll.y])
+        },
+        quiet: |field, seed| Ok(latched_scroll(field, seed)),
+    },
+];
+
+fn prepared_scroll(
+    field: &str,
+    record: &oracle_record::FrameRecord,
+) -> Result<Observation, Outcome> {
+    super::room_video::prepared_back_scroll(record)
+        .map(|scroll| Observation::encoded(field, &scroll))
+}
+
+fn latched_scroll(field: &str, record: &oracle_record::FrameRecord) -> Observation {
+    Observation::encoded(field, &record.ppu.bg_scroll[1])
+}
 
 fn room_outputs(
     room: AdmittedRoom<'_, '_>,
@@ -201,8 +239,8 @@ fn room_outputs(
         .collect::<Result<Vec<_>, _>>()?;
     let quiet = readers
         .iter()
-        .map(|reader| (reader.quiet)(reader.field))
-        .collect::<Vec<_>>();
+        .map(|reader| (reader.quiet)(reader.field, &room.seed))
+        .collect::<Result<Vec<_>, _>>()?;
     let mut continuation = None;
     room.replay(case, |live, turn, _| {
         let step = turn.advance(live)?;
@@ -219,7 +257,7 @@ fn room_outputs(
             .collect::<Result<Vec<_>, _>>()?;
         let actual = readers
             .iter()
-            .map(|reader| (reader.actual)(reader.field, &step.1))
+            .map(|reader| (reader.actual)(reader.field, live, &step.1))
             .collect::<Vec<_>>();
         compare(&recorded, &actual).map_err(|fault| super::comparison_failure(cut, fault))?;
         let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
@@ -246,6 +284,8 @@ fn restore_passage<'a>(live: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
     restored
         .state
         .restore_passage(&saved)
+        .map_err(|_| Outcome::CheckpointFailure { cut })?;
+    restored.state.room_video = canonical::from_bytes(&canonical::to_bytes(&live.state.room_video))
         .map_err(|_| Outcome::CheckpointFailure { cut })?;
     Ok(restored)
 }

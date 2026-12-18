@@ -36,6 +36,14 @@ name = "world-camera"
 crate = "camera"
 
 [[model]]
+name = "world-level-exposure"
+crate = "camera"
+
+[[model]]
+name = "world-background-picture"
+crate = "render"
+
+[[model]]
 name = "run-progress"
 crate = "session"
 
