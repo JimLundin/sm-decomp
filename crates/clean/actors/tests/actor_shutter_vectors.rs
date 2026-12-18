@@ -132,12 +132,10 @@ fn population(shutters: usize) -> Population {
 }
 
 fn seen(actors: &SupplementaryActors) -> Seen {
-    actors
-        .occupants()
-        .next()
-        .map_or(Seen::Unplaced(Unplaced::Empty), |occupant| match occupant {
-            SupplementaryActor::Shutter(shutter) => Seen::Shutter(shutter.state),
-        })
+    match actors.occupants().next() {
+        Some(SupplementaryActor::Shutter(shutter)) => Seen::Shutter(shutter.state),
+        None => Seen::Unplaced(Unplaced::Empty),
+    }
 }
 
 fn flag(boxes: &[types::Hitbox]) -> RecordedFlag {
@@ -257,10 +255,7 @@ fn check(vector: &Vector) {
     let id = &vector.id;
     let mut room = Room::fixture();
     let observed: Vec<Observed> = vector.takes.iter().map(|&take| room.take(take)).collect();
-    let proposed = vector
-        .proposed_clicks
-        .clone()
-        .unwrap_or_else(|| observed.iter().map(|seen| seen.proposed).collect());
+    let proposed: &[usize] = vector.proposed_clicks.as_deref().unwrap_or(&vector.clicks);
     let expected: Vec<Observed> = (0..vector.takes.len())
         .map(|at| Observed {
             state: vector.states[at],
