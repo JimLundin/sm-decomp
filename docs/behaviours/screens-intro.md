@@ -712,7 +712,8 @@ and sound outputs. `shared_random` owns the random sequence. The scene's new-wor
 for one draw from it. The receiving `scenes::intro` module owns the typed
 `scenes::intro::CutPermissions` payload. Its independently offered permissions are to begin
 new work, advance the room actors, and publish the prepared frame. Flow checks the active
-recipient and first-work eligibility before admitting that payload. The current completion
+recipient and first-work eligibility under [IntroCutAdmission](modes.md#introcutadmission)
+before admitting that payload. The current completion
 input stays separate. The Intro decides the effects of admitted work from its state and input.
 Rendering, room loading, audio queues, playback, health and projectile mechanics retain the
 responsibilities named in the Intro and encounter specs.
@@ -725,27 +726,6 @@ prepared result if it awaits publication. These are checkpoint state (`IntroRoom
 `IntroPicturePublishes`). Fight participation reads pre-turn visibility; the prepared picture
 uses the final visibility. The encounter receives the opposite parity from the pre-completion
 frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep their units.
-
-### IntroCutAdmission
-
-- summary: Ordinary cuts can give the Intro all three opportunities. A declared interruption
-  can delay any of them independently.
-- kind: timing
-- switch: none
-- Intro is the active recipient and its first work is eligible, ordinary one-frame completion
-  → admit new work, room actor advance and prepared-frame publication. An ordinary hold
-  admits no work. Preserve the completion supplied on either cut [C-admit-ordinary,
-  C-admit-ordinary-hold].
-- Eligible Intro, exceptional timing with one unambiguous declaration → admit its three
-  permissions as supplied. An explicit offer of no permissions is valid. Preserve the cut's
-  separate completion and let the Intro resolve the effects [C-admit-split, C-admit-empty].
-- Exceptional timing identified as requiring a declaration, with the permissions missing
-  or with incompatible declarations for the same cut → return typed coverage Unsupported
-  before Intro changes state. The declaration provider identifies the exceptional cuts
-  without inspecting model effects [C-admit-missing, C-admit-conflicting].
-- The Intro is inactive, or its first work is still ineligible → withhold Intro admissions
-  under Flow's hand-on and mode rules [C-admit-ineligible].
-- checked: constructed.
 
 ### IntroWorkBegins
 
