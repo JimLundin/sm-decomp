@@ -177,7 +177,11 @@ fn check_carried(
             .progress
             .as_ref()
             .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
-        carry::check((run, video, progress), current, timing, cut)?;
+        let clock = production
+            .world()
+            .frame_clock
+            .ok_or_else(|| data_failure(Some(cut), "departure clock"))?;
+        carry::check((run, video, progress, clock), current, timing, cut)?;
     }
     shaft::check_cartridge(production, current, cut)
 }
@@ -378,6 +382,7 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
             )))),
             video: Some(video.into()),
             progress: Some(progress),
+            frame_clock: Some(crate::replay::played::frame::seed(&record.wram)?),
             ..game::State::default()
         },
         content,

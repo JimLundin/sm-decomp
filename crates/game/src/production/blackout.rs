@@ -1,3 +1,4 @@
+use super::played::frame::State as Clock;
 use super::played::front_end::Cartridge;
 pub(crate) mod body;
 mod hud;
@@ -12,7 +13,7 @@ use ::save_files::{PendingAction, RunSnapshot};
 pub use body::StandingFrame;
 use data::assets::countdown::Figures;
 pub use hud::{HudContent, LockedHud};
-pub use live_room::{LiveRoom, ReachCut, ReadyForBlank, TransferFault};
+pub use live_room::{LiveRoom, ReadyForBlank, RoomCut, TransferFault};
 pub use picture::Platform;
 use render::light::ScreenLight;
 use scenes::blackout::{
@@ -20,8 +21,9 @@ use scenes::blackout::{
     RoomOpportunity, RoomPass, RoomPassResult,
 };
 use scenes::blackout::{
-    BlackoutPhase, BlackoutState, DepartureHandoff, FlightRoute, Health, Mover, OrdinaryHudInputs,
-    ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
+    BlackoutPhase, BlackoutState, Counts, DepartureHandoff, FinishedPasses, FlightRoute, Health,
+    Mover, OrdinaryHudInputs, ShaftStage, StatusBarFrames, TimerActivity, TimerCentiseconds,
+    TimerSprite, WorkPass,
 };
 pub use scenes::blackout::{Request, RoomWork, SoundChannel};
 use serde::{Deserialize, Serialize};
@@ -48,7 +50,6 @@ pub struct Owners {
     pub live_map: ExploredCells,
     pub location: (Area, StationId),
     pub health: player::health::State,
-    pub random: shared_random::RandomSequence,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -135,7 +136,7 @@ pub enum Fault {
 impl State {
     pub(super) fn output(
         &mut self,
-        owners: (&mut Video, &mut Cartridge),
+        owners: (&mut Video, &mut Cartridge, &mut Clock),
         content: &Content,
         cut: Cut,
     ) -> Result<Output, super::ProductionFault> {
@@ -189,28 +190,30 @@ impl State {
 
     pub fn advance(
         &mut self,
-        (video, cartridge): (&mut Video, &mut Cartridge),
+        (video, cartridge, clock): (&mut Video, &mut Cartridge, &mut Clock),
         cut: Cut,
         content: &Content,
     ) -> Result<Output, Fault> {
         let mut next = self.clone();
         let mut next_video = video.clone();
         let mut next_cartridge = cartridge.clone();
+        let mut next_clock = *clock;
         let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
         let output = next.step(
-            (&mut next_video, &mut next_cartridge),
+            (&mut next_video, &mut next_cartridge, &mut next_clock),
             cut,
             (content, supplies),
         )?;
         *self = next;
         *video = next_video;
         *cartridge = next_cartridge;
+        *clock = next_clock;
         Ok(output)
     }
 
     pub(super) fn step(
         &mut self,
-        (video, cartridge): (&mut Video, &mut Cartridge),
+        (video, cartridge, clock): (&mut Video, &mut Cartridge, &mut Clock),
         cut: Cut,
         (content, supplies): (&Content, Supplies),
     ) -> Result<Output, Fault> {
@@ -218,6 +221,7 @@ impl State {
             state: self,
             video,
             cartridge,
+            clock,
         }
         .advance(cut, content, supplies)
     }
@@ -227,6 +231,7 @@ struct Step<'a> {
     state: &'a mut State,
     video: &'a mut Video,
     cartridge: &'a mut Cartridge,
+    clock: &'a mut Clock,
 }
 
 impl Step<'_> {
@@ -315,12 +320,17 @@ impl Step<'_> {
         Ok(None)
     }
 
+    fn scene_cut(&mut self, part: Part) -> Vec<Request> {
+        let mut counts = counts(*self.clock);
+        let requests = scenes::blackout::advance(&mut self.state.owners.scene, &mut counts, part);
+        self.clock.finished_frames = counts.finished.0;
+        self.clock.count.0 = counts.status_bar_frames.0;
+        requests
+    }
+
     fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
         cut.without_standing()?;
-        Ok(scenes::blackout::advance(
-            &mut self.state.owners.scene,
-            part,
-        ))
+        Ok(self.scene_cut(part))
     }
 
     fn begin(
@@ -340,7 +350,7 @@ impl Step<'_> {
             language: o.run.profile.settings.language,
         };
         let mut scene = o.scene.clone();
-        let requests = match scenes::blackout::offer(&mut scene, owners) {
+        let requests = match scenes::blackout::offer(&mut scene, counts(*self.clock), owners) {
             RoomOpportunity::Pass(grant) => {
                 let result = self.room(grant.pass(), cut, content)?;
                 let mut requests = vec![Request::RoomPass(grant.pass().clone())];
@@ -398,7 +408,7 @@ impl Step<'_> {
             );
         }
         for _ in 0..pass.random_draws {
-            shared_random::advance_random(&mut o.random);
+            shared_random::advance_random(&mut self.clock.random);
         }
         Ok(RoomPassResult {
             reach,
@@ -431,7 +441,7 @@ impl Step<'_> {
     fn countdown(&mut self, pass: &RoomPass, work: &RoomWork) -> Result<CountdownPicture, Fault> {
         let o = &mut self.state.owners;
         let (mover, finished) = match work {
-            RoomWork::Ordinary => (Mover::Player, o.scene.finished),
+            RoomWork::Ordinary => (Mover::Player, FinishedPasses(self.clock.finished_frames)),
             RoomWork::Locked(bar) => (bar.mover, bar.finished),
         };
         let inputs = CountdownInputs {
@@ -464,14 +474,13 @@ impl Step<'_> {
         content: &Content,
     ) -> Result<(StandingStrips, Vec<VramTransfer>), Fault> {
         let queued = self.video.batch.standing_strips;
-        let scene = &mut self.state.owners.scene;
-        let unpublished = matches!(scene.pass, WorkPass::Prepared(_));
+        let unpublished = matches!(self.state.owners.scene.pass, WorkPass::Prepared(_));
         if !cut.publication.requested() {
             return Ok(Default::default());
         }
         let colours = picture::colours(&self.video.batch.cgram)?;
-        scenes::blackout::advance(scene, Part::Published(Box::new(colours)));
-        if !unpublished || !matches!(scene.pass, WorkPass::Finished) {
+        self.scene_cut(Part::Published(Box::new(colours)));
+        if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
             return Ok(Default::default());
         }
         if self.video.batch.sprites.0 != 0 {
@@ -494,6 +503,13 @@ impl Step<'_> {
             platform.publish(self.video)?;
         }
         Ok((serviced, regular))
+    }
+}
+
+const fn counts(clock: Clock) -> Counts {
+    Counts {
+        finished: FinishedPasses(clock.finished_frames),
+        status_bar_frames: StatusBarFrames(clock.count.0),
     }
 }
 

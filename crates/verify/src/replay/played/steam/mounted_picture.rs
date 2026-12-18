@@ -40,7 +40,7 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     let art = &assets.looks.shaft_vents;
     let format = game::exact::save_files::Format(assets.save.clone());
     let mut previous = rows.record(164)?;
-    let (_, mut video, _) = seed::read(
+    let (_, mut video, _, _) = seed::read(
         &previous,
         rom,
         &format,

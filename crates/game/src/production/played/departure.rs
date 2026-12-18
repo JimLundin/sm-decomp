@@ -68,7 +68,6 @@ impl super::State {
 pub struct Carry {
     pub room: Room,
     pub landing: landing_site::State,
-    pub random: u16,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -168,14 +167,14 @@ impl Run {
 
     pub(in crate::production) fn advance(
         &mut self,
-        (video, progress, content): (&mut Video, &Progress, &Content),
-        rules: Rules,
+        (video, clock): (&mut Video, &mut super::frame::State),
+        (progress, content, rules): (&Progress, &Content, Rules),
         input: Input,
     ) -> Result<Output, Fault> {
         match input {
-            Input::Loader(work) => self.load(video, content, work),
+            Input::Loader(work) => self.load((video, clock), content, work),
             Input::Scene(cut) => self.scene_cut(
-                (video, progress.inventory.supplies.energy_capacity),
+                (video, clock, progress.inventory.supplies.energy_capacity),
                 (content, rules),
                 &cut,
             ),
@@ -189,10 +188,10 @@ impl Carry {
         (video, content): (&mut Video, &data::assets::zebes::Zebes),
         capacity: types::WholeEnergy,
         flight: &mut zebes::State,
-        frame: zebes::Frame,
+        (frame, clock): (zebes::Frame, &mut super::frame::State),
     ) -> Result<zebes::Output, Fault> {
         let out = flight
-            .advance(content, frame, capacity)
+            .advance(content, (frame, clock), capacity)
             .map_err(Fault::Flight)?;
         if let Some(pages) = &out.pages {
             pages.install(&mut video.memory.vram);

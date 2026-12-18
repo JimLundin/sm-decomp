@@ -9,7 +9,7 @@ pub(crate) mod explosion;
 mod fight_picture;
 mod flight;
 mod flyby_scope;
-mod frame;
+pub(crate) mod frame;
 pub(crate) mod getaway;
 mod health;
 pub(crate) mod hud;
@@ -877,12 +877,7 @@ impl<'a> Run<'a> {
         })?;
         let (blackout, video) = scene
             .into_blackout(
-                (
-                    &mut self.state,
-                    &mut self.room_video,
-                    self.clock,
-                    &self.progress,
-                ),
+                (&mut self.state, &mut self.room_video, &self.progress),
                 &cartridge,
                 locked_hud,
             )
@@ -899,7 +894,11 @@ impl<'a> Run<'a> {
             landing,
         };
         Ok((
-            explosion::shaft::world(shaft, video, std::mem::take(&mut self.progress), cartridge),
+            explosion::shaft::world(
+                shaft,
+                (video, cartridge, self.clock),
+                std::mem::take(&mut self.progress),
+            ),
             assets,
         ))
     }
@@ -1233,7 +1232,7 @@ impl<'a> Run<'a> {
         if let Some(scene) = &self.state.blackout {
             super::blackout::observe::live_scene(
                 current,
-                scene.scene(),
+                (scene.scene(), self.clock),
                 &self.room_video.video,
                 (expected, actual),
             )?;
@@ -1267,7 +1266,7 @@ impl<'a> Run<'a> {
             game::state::video::Mode7,
         ),
     ) -> Result<Option<ReadyForBlank>, Outcome> {
-        use game::production::blackout::{LiveRoom, Publication, ReachCut};
+        use game::production::blackout::{LiveRoom, Publication, RoomCut};
         let Frame {
             previous,
             cut,
@@ -1278,6 +1277,11 @@ impl<'a> Run<'a> {
             Publication::Requested
         } else {
             Publication::Held
+        };
+        let room_cut = RoomCut {
+            finished_before_work: finished_passes,
+            status_bar_before_work: status_bar_frames,
+            publication,
         };
         let unsupported = |fault| Outcome::Unsupported {
             cut: None,
@@ -1301,11 +1305,7 @@ impl<'a> Run<'a> {
                     LiveRoom::reached(
                         (&mut self.state, &mut self.room_video, self.clock),
                         handoff,
-                        ReachCut {
-                            finished_before_work: finished_passes,
-                            status_bar_before_work: status_bar_frames,
-                            publication,
-                        },
+                        room_cut,
                         held,
                     )
                     .map_err(unsupported)?,
@@ -1328,13 +1328,13 @@ impl<'a> Run<'a> {
                     .advance_blackout(
                         (&mut self.room_video, self.clock, &self.progress),
                         standing,
-                        publication,
+                        room_cut,
                     )
                     .map_err(unsupported);
             }
             (Some(live), None, _) if publication.requested() && live.pending_publication() => {
                 self.state
-                    .publish_blackout((&mut self.room_video, self.clock))
+                    .publish_blackout((&mut self.room_video, self.clock), room_cut)
                     .map_err(unsupported)?;
             }
             (Some(_) | None, None, _) => {}

@@ -106,7 +106,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         origin,
         Origin::Suspended | Origin::SuspendedStanding
     ));
-    let (state, mut video, cartridge) = seed::read(&previous, rom.lorom(), &format, entry)?;
+    let (state, mut video, cartridge, clock) = seed::read(&previous, rom.lorom(), &format, entry)?;
     let locked_look = if body && entry == Entry::Ordinary {
         Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
     } else {
@@ -132,6 +132,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             mode: Some(game::ModeState::Blackout(Box::new(state))),
             video: Some(video.into()),
             cartridge: Some(cartridge),
+            frame_clock: Some(clock),
             ..game::State::default()
         },
         content,

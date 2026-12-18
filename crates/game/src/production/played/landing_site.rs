@@ -12,7 +12,6 @@ use rooms::landing_load::{
     UploadContent,
 };
 use shared_random::RandomSequence;
-use types::WholeEnergy;
 
 use super::zebes::Flow;
 use crate::commit::write_words;
@@ -422,10 +421,7 @@ fn words(map: &PreparedMap) -> Vec<u16> {
 pub struct Run {
     pub flow: Flow,
     pub loader: State,
-    pub random: u16,
-    pub finished: u16,
     pub health: player::health::State,
-    pub capacity: WholeEnergy,
     pub placement: Placement,
     pub entry_door: Option<types::DoorwayId>,
     pub affine: [u16; 8],
@@ -442,25 +438,21 @@ pub struct Placement {
 impl Run {
     pub(in crate::production) fn advance(
         &mut self,
-        (video, content): (&mut Video, &Graphics),
+        (video, clock, content): (&mut Video, &mut super::frame::State, &Graphics),
         work: Work,
     ) -> Result<(), Fault> {
         let Flow::Loading(NamedStart::LandingSite) = self.flow else {
             return Err(Fault::Work);
         };
-        let mut random = RandomSequence {
-            number: shared_random::RandomNumber(self.random),
-        };
         self.loader.advance(
             NamedStart::LandingSite,
             Loader {
-                random: &mut random,
+                random: &mut clock.random,
                 video,
                 content,
             },
             work,
         )?;
-        self.random = random.number.0;
         Ok(())
     }
 }

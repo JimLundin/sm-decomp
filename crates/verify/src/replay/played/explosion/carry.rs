@@ -140,7 +140,6 @@ pub(crate) fn origin(
     let carry = Carry {
         room,
         landing: landing_site::State::new(area, maps, shadow),
-        random: word(record, 0x05e5)?,
     };
     let video = game::exact::encode::dma::seeded(
         VideoMemory {
@@ -168,10 +167,11 @@ pub(crate) fn origin(
 }
 
 pub(crate) fn check(
-    (run, video, progress): (
+    (run, video, progress, clock): (
         &Run,
         &game::state::video::Video,
         &session::progress::Progress,
+        game::production::played::frame::State,
     ),
     record: &FrameRecord,
     timing: &Cut,
@@ -182,7 +182,7 @@ pub(crate) fn check(
         cut,
         field: format!("departure.{field}"),
     };
-    if carry.random != word(record, 0x05e5)? {
+    if clock.random.number.0 != word(record, 0x05e5)? {
         return Err(differs("random"));
     }
     let (observed_room, door, area, maps, shadow) = room(record)?;

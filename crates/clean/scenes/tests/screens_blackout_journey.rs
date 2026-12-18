@@ -8,11 +8,11 @@ use render::{Colour, PALETTE_SLOTS, Palette};
 use rooms::NamedStart;
 use scenes::blackout::{
     AdmissionFault, BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer,
-    CarriedOwners, CountdownRuns, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses,
-    FlightRoute, Health, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach, Request, RoomName,
-    RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage, SoundChannel, StatusBarFrames,
-    StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
-    WorkPass, advance, offer,
+    CarriedOwners, CountdownRuns, Counts, DepartureHandoff, ElevatorEntry, ElevatorReach,
+    FinishedPasses, FlightRoute, Health, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach,
+    Request, RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage,
+    SoundChannel, StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds,
+    TimerSprite, WaitPasses, WorkPass, advance, offer,
 };
 use scenes::zebes::content::SubtitleChoice;
 use sound::{MusicChange, MusicDelay, MusicRequest};
@@ -87,8 +87,6 @@ fn entry(light: ScreenLight, hold: u8) -> ElevatorEntry {
         },
         light,
         published: in_shaft().published,
-        finished: FinishedPasses(100),
-        status_bar_frames: StatusBarFrames(250),
     }
 }
 
@@ -127,14 +125,19 @@ fn in_shaft() -> BlackoutState {
             activity: TimerActivity::Active,
         },
         shaft: ShaftStage::Rotating,
+    }
+}
+
+const fn counts() -> Counts {
+    Counts {
         finished: FinishedPasses(100),
         status_bar_frames: StatusBarFrames(250),
     }
 }
 
-fn whole_pass(state: &mut BlackoutState, reach: Reach) -> Vec<Request> {
-    let mut requests = advance(state, begin(reach));
-    requests.extend(advance(state, published(1)));
+fn whole_pass(state: &mut BlackoutState, counts: &mut Counts, reach: Reach) -> Vec<Request> {
+    let mut requests = advance(state, counts, begin(reach));
+    requests.extend(advance(state, counts, published(1)));
     requests
 }
 
@@ -148,17 +151,18 @@ fn only_pass(requests: &[Request]) -> &RoomPass {
 #[test]
 fn the_scene_runs_from_the_reach_to_the_dispatch() {
     let mut state = in_shaft();
-    let ordinary = whole_pass(&mut state, Reach::NotReached);
+    let mut counts = counts();
+    let ordinary = whole_pass(&mut state, &mut counts, Reach::NotReached);
     assert_eq!(ordinary.len(), 1);
     assert_eq!(only_pass(&ordinary).work, RoomWork::Ordinary);
     assert_eq!(only_pass(&ordinary).countdown(), CountdownRuns::Counts);
-    let reached = whole_pass(&mut state, reach(4_990));
+    let reached = whole_pass(&mut state, &mut counts, reach(4_990));
     assert_eq!(reached.get(1), Some(&Request::StandAndLock));
     assert_eq!(state.phase, BlackoutPhase::Hold(WaitPasses::WHOLE));
     assert_eq!(state.timer.time, TimerCentiseconds(4_990));
 
     for _ in 0..WaitPasses::WHOLE.get() {
-        let requests = whole_pass(&mut state, reach(1));
+        let requests = whole_pass(&mut state, &mut counts, reach(1));
         let pass = only_pass(&requests);
         assert_eq!(requests.len(), 1);
         assert_eq!(pass.countdown(), CountdownRuns::OnlyShows);
@@ -174,16 +178,16 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     assert_eq!(state.phase, BlackoutPhase::Fade);
     assert_eq!(state.light, ScreenLight::Lit(Level::new(5).unwrap()));
     assert_eq!(state.timer.time, TimerCentiseconds(4_990));
-    assert_eq!(state.finished, FinishedPasses(162));
-    assert_eq!(state.status_bar_frames, StatusBarFrames(56));
+    assert_eq!(counts.finished, FinishedPasses(162));
+    assert_eq!(counts.status_bar_frames, StatusBarFrames(56));
 
     for _ in 0..4 {
-        whole_pass(&mut state, Reach::NotReached);
+        whole_pass(&mut state, &mut counts, Reach::NotReached);
     }
     assert_eq!(state.light, ScreenLight::Lit(Level::new(1).unwrap()));
-    let before_blank = state.finished;
+    let before_blank = counts.finished;
 
-    let blank = advance(&mut state, begin(Reach::NotReached));
+    let blank = advance(&mut state, &mut counts, begin(Reach::NotReached));
     assert!(matches!(only_pass(&blank).work, RoomWork::Locked(_)));
     assert_eq!(state.phase, BlackoutPhase::AwaitBlank);
     assert_eq!(state.light, ScreenLight::BLACK);
@@ -192,9 +196,9 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
         published(2),
         begin(Reach::NotReached),
     ] {
-        assert_eq!(advance(&mut state, held), NOTHING);
+        assert_eq!(advance(&mut state, &mut counts, held), NOTHING);
     }
-    assert_eq!(state.finished, before_blank);
+    assert_eq!(counts.finished, before_blank);
     assert_eq!(
         state.published.light,
         ScreenLight::Lit(Level::new(1).unwrap())
@@ -202,17 +206,23 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
 
     let route = FlightRoute::ZebesFlight;
     assert_eq!(
-        advance(&mut state, BlackoutCut::VerticalIntervalEnded),
+        advance(&mut state, &mut counts, BlackoutCut::VerticalIntervalEnded),
         vec![
             Request::DisableShaftInterrupts,
             Request::PrepareSpriteOnly,
             Request::CaptureEscapeSave(route),
         ]
     );
-    assert_eq!(advance(&mut state, BlackoutCut::Continue), NOTHING);
-    assert_eq!(advance(&mut state, begin(Reach::NotReached)), NOTHING);
     assert_eq!(
-        advance(&mut state, BlackoutCut::SaveCompleted),
+        advance(&mut state, &mut counts, BlackoutCut::Continue),
+        NOTHING
+    );
+    assert_eq!(
+        advance(&mut state, &mut counts, begin(Reach::NotReached)),
+        NOTHING
+    );
+    assert_eq!(
+        advance(&mut state, &mut counts, BlackoutCut::SaveCompleted),
         vec![
             Request::FinishSaveWrite,
             Request::Music(MusicRequest {
@@ -228,17 +238,20 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     assert_eq!(state.timer.activity, TimerActivity::Retired);
     assert_eq!(state.timer.time, TimerCentiseconds(4_990));
     assert_eq!(state.shaft, ShaftStage::Cleared);
-    assert_eq!(advance(&mut state, begin(Reach::NotReached)), NOTHING);
+    assert_eq!(
+        advance(&mut state, &mut counts, begin(Reach::NotReached)),
+        NOTHING
+    );
 
-    assert_eq!(advance(&mut state, published(3)), NOTHING);
-    assert_eq!(state.finished, before_blank.counted_up());
+    assert_eq!(advance(&mut state, &mut counts, published(3)), NOTHING);
+    assert_eq!(counts.finished, before_blank.counted_up());
     assert_eq!(state.published.light, ScreenLight::BLACK);
     assert_eq!(state.published.timer_sprites, timer_sprites());
-    assert_eq!(advance(&mut state, published(4)), NOTHING);
-    assert_eq!(state.finished, before_blank.counted_up());
+    assert_eq!(advance(&mut state, &mut counts, published(4)), NOTHING);
+    assert_eq!(counts.finished, before_blank.counted_up());
 
     assert_eq!(
-        advance(&mut state, begin(Reach::NotReached)),
+        advance(&mut state, &mut counts, begin(Reach::NotReached)),
         [Request::DispatchExplosion(Box::new(DepartureHandoff {
             finished: before_blank.counted_up(),
             subtitles: SubtitleChoice::WithJapanese,
@@ -247,14 +260,18 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
             colours: colours(3),
         }))],
     );
-    assert_eq!(advance(&mut state, begin(Reach::NotReached)), NOTHING);
+    assert_eq!(
+        advance(&mut state, &mut counts, begin(Reach::NotReached)),
+        NOTHING
+    );
     assert_eq!(state.phase, BlackoutPhase::Dispatched(route));
 }
 
 #[test]
 fn a_scoped_reach_without_the_full_hold_leaves_the_shaft_running() {
     let mut state = in_shaft();
-    let RoomOpportunity::Pass(grant) = offer(&mut state, owners()) else {
+    let counts = counts();
+    let RoomOpportunity::Pass(grant) = offer(&mut state, counts, owners()) else {
         panic!("a finished shaft pass grants a room pass");
     };
     assert_eq!(grant.pass().work, RoomWork::Ordinary);
@@ -262,7 +279,7 @@ fn a_scoped_reach_without_the_full_hold_leaves_the_shaft_running() {
     assert_eq!(state.phase, BlackoutPhase::Shaft);
     assert_eq!(state.timer.time, TimerCentiseconds(5_000));
     assert!(matches!(
-        offer(&mut state, owners()),
+        offer(&mut state, counts, owners()),
         RoomOpportunity::Withheld
     ));
 }
@@ -296,9 +313,10 @@ fn a_refused_admission_names_its_fault_and_returns_the_entry() {
 #[test]
 fn a_pass_without_a_countdown_keeps_no_timer_sprites() {
     let mut state = in_shaft();
+    let counts = counts();
     state.phase = BlackoutPhase::Hold(WaitPasses::new(7).unwrap());
     state.timer.activity = TimerActivity::Retired;
-    let RoomOpportunity::Pass(grant) = offer(&mut state, owners()) else {
+    let RoomOpportunity::Pass(grant) = offer(&mut state, counts, owners()) else {
         panic!("a finished wait pass grants a room pass");
     };
     assert_eq!(grant.pass().sprites, vec![PassSprite::StandingPicture]);
@@ -318,14 +336,16 @@ fn a_pass_without_a_countdown_keeps_no_timer_sprites() {
 #[test]
 fn a_prepared_wait_pass_survives_a_restore() {
     let mut state = in_shaft();
+    let mut counts = counts();
     state.phase = BlackoutPhase::Hold(WaitPasses::new(2).unwrap());
-    advance(&mut state, begin(Reach::NotReached));
+    advance(&mut state, &mut counts, begin(Reach::NotReached));
     let saved = toml::to_string(&state).unwrap();
     let mut restored: BlackoutState = toml::from_str(&saved).unwrap();
     assert_eq!(restored, state);
-    advance(&mut restored, published(1));
+    let mut restored_counts: Counts = toml::from_str(&toml::to_string(&counts).unwrap()).unwrap();
+    advance(&mut restored, &mut restored_counts, published(1));
     assert_eq!(restored.published.timer_sprites, timer_sprites());
-    assert_eq!(restored.finished, FinishedPasses(101));
+    assert_eq!(restored_counts.finished, FinishedPasses(101));
 }
 
 #[test]

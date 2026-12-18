@@ -37,7 +37,6 @@ impl Rules {
 pub struct State {
     pub scene: ExplosionState,
     pub destination: NamedStart,
-    pub finished: u16,
     pub health: player::health::State,
     pub(super) japanese_subtitles: StoredSubtitles,
     pub oam: Oam,
@@ -85,7 +84,6 @@ impl State {
     pub fn start(seed: super::zebes::SceneSeed, destination: NamedStart) -> Self {
         Self {
             scene: ExplosionState::begun(),
-            finished: seed.finished,
             health: seed.health,
             destination,
             japanese_subtitles: StoredSubtitles(seed.subtitles),
@@ -114,7 +112,7 @@ impl State {
     pub(crate) fn advance(
         &mut self,
         content: &Station,
-        rules: Rules,
+        (rules, clock): (Rules, &mut super::frame::State),
         cut: &Cut,
     ) -> Result<Output, Fault> {
         if self.scene.stage == ExplosionStage::Complete {
@@ -134,7 +132,6 @@ impl State {
         );
         let report = scenes::explosion::step(&mut next.scene, &content.scene, advance)
             .map_err(Fault::Origin)?;
-        next.finished = next.finished.wrapping_add(u16::from(frames));
         let mut effects = EventEffects::default();
         for event in &report.events {
             next.receive(content, event, &mut effects)?;
@@ -160,6 +157,7 @@ impl State {
         let plane = report
             .plane
             .map(|transform| (transform, content.scene.pivot));
+        clock.finished_frames = clock.finished_frames.wrapping_add(u16::from(frames));
         *self = next;
         Ok(Output {
             events: report.events,

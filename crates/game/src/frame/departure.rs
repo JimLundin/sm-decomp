@@ -1,5 +1,6 @@
 use super::{Content, Fault, Rules, Run, Scene, display, explosion, landing_site, zebes};
 use crate::production::escape_departure::Output;
+use crate::production::played::frame::State as Clock;
 use crate::state::video::{Oam, Video};
 use flow::modes::{
     CutEnd, CutOwner, CutTaken, DepartureScene, LoadAsk, LoaderWork, Publication, SceneObservation,
@@ -13,7 +14,7 @@ use scenes::zebes::HandOn;
 impl Run {
     pub(super) fn load(
         &mut self,
-        video: &mut Video,
+        (video, clock): (&mut Video, &mut Clock),
         content: &Content,
         work: landing_site::Work,
     ) -> Result<Output, Fault> {
@@ -30,16 +31,13 @@ impl Run {
             (CutTaken::LoaderContinues, DepartureScene::Loading { destination, .. }) => destination,
             _ => return Err(Fault::Timing),
         };
-        let mut sequence = shared_random::RandomSequence {
-            number: shared_random::RandomNumber(self.carry.random),
-        };
         let pending = matches!(self.carry.landing.phase(), landing_site::Phase::Pending);
         self.carry
             .landing
             .advance(
                 destination,
                 landing_site::Loader {
-                    random: &mut sequence,
+                    random: &mut clock.random,
                     video,
                     content: &content.landing,
                 },
@@ -49,14 +47,13 @@ impl Run {
         if !pending {
             return Err(Fault::LandingSiteStart);
         }
-        self.carry.random = sequence.number.0;
         self.departure = departure;
         Ok(Output::LandingSite)
     }
 
     pub(super) fn scene_cut(
         &mut self,
-        (video, capacity): (&mut Video, types::WholeEnergy),
+        (video, clock, capacity): (&mut Video, &mut Clock, types::WholeEnergy),
         (content, rules): (&Content, Rules),
         cut: &explosion::Cut,
     ) -> Result<Output, Fault> {
@@ -65,7 +62,9 @@ impl Run {
             explosion::Cut::Unfinished { .. } => CutEnd::Unfinished,
         };
         let observation = match &self.scene {
-            Scene::Station(station) => SceneObservation::Station(station_observation(station)),
+            Scene::Station(station) => {
+                SceneObservation::Station(station_observation(station, clock.finished_frames))
+            }
             Scene::Flight(_) => SceneObservation::Flight,
         };
         let scheduled = schedule_scene_cut(&self.departure, observation);
@@ -83,7 +82,7 @@ impl Run {
         let (output, requested_load) = match (&mut self.scene, scheduled.owner()) {
             (Scene::Station(station), CutOwner::Station) => {
                 let out = station
-                    .advance(&content.station, rules.station, cut)
+                    .advance(&content.station, (rules.station, clock), cut)
                     .map_err(Fault::Station)?;
                 self.carry.station_pages(video, &out.pages)?;
                 (Output::Explosion(Box::new(out)), false)
@@ -96,15 +95,19 @@ impl Run {
                     (video, &content.flight),
                     capacity,
                     &mut flight,
-                    frame,
+                    (frame, clock),
                 )?;
                 require_first_flight_cut(&out)?;
                 self.scene = Scene::Flight(Box::new(flight));
                 (Output::Zebes(Box::new(out)), false)
             }
             (Scene::Flight(flight), CutOwner::Flight) => {
-                let out =
-                    super::Carry::flight_cut((video, &content.flight), capacity, flight, frame)?;
+                let out = super::Carry::flight_cut(
+                    (video, &content.flight),
+                    capacity,
+                    flight,
+                    (frame, clock),
+                )?;
                 let requested_load = out.scene.requests.handoff.is_some();
                 (Output::Zebes(Box::new(out)), requested_load)
             }
@@ -115,10 +118,7 @@ impl Run {
             (CutEnd::Unfinished, true) => return Err(Fault::Timing),
             (_, false) => WorkDone::without_request(end),
         };
-        let mut random = shared_random::RandomSequence {
-            number: shared_random::RandomNumber(self.carry.random),
-        };
-        let taken = finish_scene_cut(&mut self.departure, &mut random, scheduled, done);
+        let taken = finish_scene_cut(&mut self.departure, &mut clock.random, scheduled, done);
         if matches!(taken, CutTaken::Refused) {
             return Err(Fault::Timing);
         }
@@ -128,7 +128,6 @@ impl Run {
         {
             display::station(video, station, picture);
         }
-        self.carry.random = random.number.0;
         if done.end() == CutEnd::Finished {
             video.published = video.committed;
         }
@@ -158,9 +157,12 @@ const fn require_first_flight_cut(out: &zebes::Output) -> Result<(), Fault> {
 
 pub(super) fn station_observation(
     station: &explosion::State,
+    finished: u16,
 ) -> StationObservation<player::health::State, Oam> {
     let stage = match station.scene.stage {
-        ExplosionStage::Complete => return StationObservation::HandOnPending(hands_on(station)),
+        ExplosionStage::Complete => {
+            return StationObservation::HandOnPending(hands_on(station, finished));
+        }
         ExplosionStage::Pending(dark) if dark.one_fewer().is_some() => StationStage::Dark,
         ExplosionStage::Pending(_) => StationStage::Setup,
         ExplosionStage::WaitingForMusic
@@ -173,9 +175,9 @@ pub(super) fn station_observation(
     StationObservation::Stage(stage)
 }
 
-fn hands_on(station: &explosion::State) -> HandOn<player::health::State, Oam> {
+fn hands_on(station: &explosion::State, finished: u16) -> HandOn<player::health::State, Oam> {
     HandOn {
-        finished: FinishedPasses(station.finished),
+        finished: FinishedPasses(finished),
         health: station.health,
         subtitles: station.japanese_subtitles.0,
         palette: Box::new(station.colours.palette.clone()),
@@ -188,7 +190,6 @@ fn hands_on(station: &explosion::State) -> HandOn<player::health::State, Oam> {
 pub(super) fn flight(start: HandOn<player::health::State, Oam>) -> zebes::State {
     zebes::State::start(
         zebes::SceneSeed {
-            finished: start.finished.0,
             health: start.health,
             colours: zebes::Colours {
                 palette: *start.palette,
