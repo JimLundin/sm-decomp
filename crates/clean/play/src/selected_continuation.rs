@@ -110,7 +110,10 @@ pub fn ordinary_doors<R: OrdinaryRoom>(
 }
 
 pub fn room_camera_subject<T>(sample: Option<T>, held: impl FnOnce() -> T) -> T {
-    sample.unwrap_or_else(held)
+    let Some(completed) = sample else {
+        return held();
+    };
+    completed
 }
 
 pub trait PassageRoom {
