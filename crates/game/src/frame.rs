@@ -1,7 +1,8 @@
 #[path = "frame/zebes.rs"]
 pub mod zebes;
 
-use crate::{ModeState, State};
+use super::played::intro_rooms;
+use crate::{IntroState, ModeState, State};
 use enum_map::{Enum, EnumMap};
 use player::appearance;
 use player::movement::MovementRules;
@@ -16,6 +17,7 @@ pub enum System {
     Progress,
     Audio,
     Projectiles,
+    Scene,
 }
 
 pub type Selection = EnumMap<System, bool>;
@@ -26,6 +28,7 @@ pub struct Content {
     pub appearance: Option<Box<AppearanceContent>>,
     pub audio: Option<Box<super::audio::Content>>,
     pub projectiles: Option<ProjectileContent>,
+    pub scene: Option<SceneContent>,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -58,6 +61,7 @@ pub struct Borrowed<'a> {
     pub progress: Option<&'a [session::progress::Report]>,
     pub audio: Option<AudioFrame<'a>>,
     pub projectiles: Option<ProjectileFrame<'a>>,
+    pub scene: Option<SceneFrame>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -70,6 +74,32 @@ pub struct MovementFrame<'a> {
 pub struct AudioFrame<'a> {
     pub offers: &'a [sound::Offer],
     pub cadence: sound::frame::FrameCadence,
+}
+
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+pub enum SceneContent {
+    IntroRooms(Box<intro_rooms::Content>),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum SceneFrame {
+    IntroRooms(intro_rooms::Opportunity),
+}
+
+impl From<SceneFrame> for super::AdvanceInput<'_> {
+    fn from(frame: SceneFrame) -> Self {
+        Self::Systems(FrameInput {
+            borrowed: Borrowed {
+                scene: Some(frame),
+                ..Borrowed::default()
+            },
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SceneOutputs {
+    IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -88,7 +118,7 @@ impl ProjectileContent {
             (Self::Ordinary(content), None) => content
                 .validate_state(state)
                 .map_err(AdmissionFault::Weapons),
-            (Self::IntroMissiles(_), Some(ModeState::Intro(_))) => Ok(()),
+            (Self::IntroMissiles(_), Some(ModeState::Intro(IntroState::Missiles(_)))) => Ok(()),
             _ => Err(AdmissionFault::WrongScope),
         }
     }
@@ -182,6 +212,7 @@ pub struct Bus {
     pub appearance: Option<player::appearance::FrameOutputs>,
     pub progress: Option<session::progress::Asked>,
     pub projectiles: Option<ProjectileOutputs>,
+    pub scene: Option<SceneOutputs>,
 }
 
 const ROOM_ORDER: &[System] = &[
@@ -191,6 +222,7 @@ const ROOM_ORDER: &[System] = &[
     System::Progress,
     System::Audio,
     System::Projectiles,
+    System::Scene,
 ];
 
 pub(super) fn validate(
@@ -212,6 +244,7 @@ pub(super) fn validate(
             System::Progress => (world.progress.is_some(), true),
             System::Audio => (world.audio.is_some(), content.audio.is_some()),
             System::Projectiles => (world.projectiles.is_some(), content.projectiles.is_some()),
+            System::Scene => (world.mode.is_some(), content.scene.is_some()),
         };
         if !has_state {
             return Err(AdmissionFault::MissingSystemState(system));
@@ -241,6 +274,9 @@ pub(super) fn validate(
     {
         content.validate(state, world.mode.as_ref())?;
     }
+    if selection[System::Scene] {
+        return validate_scene(world, selection, content);
+    }
     if let Some(figure) = world.figure {
         let movement = world
             .movement
@@ -255,9 +291,42 @@ pub(super) fn validate(
     Ok(())
 }
 
+fn validate_scene(
+    world: &State,
+    selection: Selection,
+    content: &Content,
+) -> Result<(), AdmissionFault> {
+    match (&world.mode, &content.scene) {
+        (Some(ModeState::Intro(IntroState::Rooms(_))), Some(SceneContent::IntroRooms(_))) => {
+            if selection[System::Movement] || selection[System::Appearance] {
+                return Err(AdmissionFault::WrongScope);
+            }
+            if world.movement.is_none() || world.figure.is_none() {
+                return Err(AdmissionFault::MissingSystemState(System::Movement));
+            }
+            if world.appearance.is_none() {
+                return Err(AdmissionFault::MissingSystemState(System::Appearance));
+            }
+            if world.projectiles.is_none() {
+                return Err(AdmissionFault::MissingSystemState(System::Projectiles));
+            }
+            if content.appearance.is_none() {
+                return Err(AdmissionFault::MissingSystemContent(System::Appearance));
+            }
+            content
+                .movement
+                .as_deref()
+                .ok_or(AdmissionFault::MissingSystemContent(System::Movement))?
+                .validate()
+        }
+        _ => Err(AdmissionFault::WrongScope),
+    }
+}
+
 #[derive(Default)]
 pub(super) struct FrameWork<'a> {
     mode: Option<&'a mut ModeState>,
+    scene: Option<&'a SceneContent>,
     figure: Option<&'a mut appearance::Figure>,
     movement: Option<(
         &'a mut player::movement::Samus,
@@ -286,6 +355,7 @@ impl<'a> FrameWork<'a> {
     pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
         Self {
             mode: world.mode.as_mut(),
+            scene: content.scene.as_ref(),
             figure: world.figure.as_mut(),
             movement: world
                 .movement
@@ -357,7 +427,7 @@ impl<'a> FrameWork<'a> {
         selection: Selection,
         borrowed: Borrowed<'_>,
     ) -> Result<Bus, ProductionFault> {
-        if borrowed.touchdown.is_some() != self.figure.is_some()
+        if borrowed.touchdown.is_some() != (self.figure.is_some() && !selection[System::Scene])
             || borrowed.touchdown.is_some()
                 && (borrowed.movement.is_some() || borrowed.audio.is_some())
         {
@@ -405,6 +475,9 @@ impl<'a> FrameWork<'a> {
             System::Audio => self.step_audio(borrowed, bus, missing)?,
             System::Projectiles => {
                 bus.projectiles = Some(self.projectiles(borrowed.projectiles.ok_or(missing)?)?);
+            }
+            System::Scene => {
+                bus.scene = Some(self.scene(borrowed.scene.ok_or(missing)?)?);
             }
         }
         Ok(())
@@ -458,6 +531,43 @@ impl<'a> FrameWork<'a> {
         }
         Ok(())
     }
+    fn scene(&mut self, input: SceneFrame) -> Result<SceneOutputs, ProductionFault> {
+        match (self.mode.as_deref_mut(), self.scene, input) {
+            (
+                Some(ModeState::Intro(IntroState::Rooms(state))),
+                Some(SceneContent::IntroRooms(rooms)),
+                SceneFrame::IntroRooms(input),
+            ) => {
+                let (movement, movement_content, movement_rules) =
+                    self.movement.take().ok_or(ProductionFault::WrongScope)?;
+                let (appearance, appearance_content, appearance_rules) =
+                    self.appearance.take().ok_or(ProductionFault::WrongScope)?;
+                let figure = self.figure.take().ok_or(ProductionFault::WrongScope)?;
+                state
+                    .advance(
+                        (movement, appearance, figure),
+                        input,
+                        intro_rooms::RoomMotion {
+                            content: rooms,
+                            motion: &intro_rooms::Motion {
+                                movement: movement_content,
+                                appearance: appearance_content,
+                                movement_rules,
+                                appearance_rules,
+                                items: input.items,
+                                sounds_waiting: input.sounds_waiting,
+                                charge: input.charge,
+                                hurt: input.hurt,
+                            },
+                        },
+                    )
+                    .map(|turn| SceneOutputs::IntroRooms(turn.map(Box::new)))
+                    .map_err(|fault| ProductionFault::Unsupported(Unsupported::IntroRooms(fault)))
+            }
+            _ => Err(ProductionFault::WrongScope),
+        }
+    }
+
     fn projectiles(
         &mut self,
         frame: ProjectileFrame<'_>,
@@ -480,7 +590,7 @@ impl<'a> FrameWork<'a> {
             (
                 ProjectileContent::IntroMissiles(content),
                 ProjectileFrame::IntroMissiles(input),
-                Some(ModeState::Intro(mode)),
+                Some(ModeState::Intro(IntroState::Missiles(mode))),
             ) => super::intro_missile_scope::advance((state, mode), input, content, rules)
                 .map(|output| ProjectileOutputs::IntroMissiles(Box::new(output))),
             _ => Err(ProductionFault::WrongScope),

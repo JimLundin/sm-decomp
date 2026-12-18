@@ -264,8 +264,14 @@ impl ActualReader {
             (
                 Self::IntroRooms { missiles },
                 InputReader::IntroRooms(_),
-                ProductionOutputs::IntroRooms(_),
-            ) => super::intro_rooms::actual(production, *missiles),
+                ProductionOutputs::Systems(bus),
+            ) if matches!(
+                bus.scene,
+                Some(game::production::SceneOutputs::IntroRooms(_))
+            ) =>
+            {
+                super::intro_rooms::actual(production, *missiles)
+            }
             (Self::Flashback, InputReader::Flashback(_), ProductionOutputs::Flashback(outputs)) => {
                 super::flashback::actual(production, &outputs, Some(cut))
             }

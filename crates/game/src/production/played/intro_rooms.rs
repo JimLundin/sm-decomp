@@ -73,25 +73,33 @@ const STANDING_LEFT: Pose = Pose {
 };
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct Actor {
+pub struct Actor<Shots = Box<projectiles::State>> {
     pub samus: player::State,
     pub health: player::health::State,
-    pub shots: Box<projectiles::State>,
+    pub shots: Shots,
     pub carry: crate::production::played::intro_rooms::ActorCarry,
     pub turns: player::intro_turns::IntroTurnsState,
 }
 
-impl Actor {
+const fn room_actor(
+    centre: types::Position,
+    turns: &IntroTurnsState,
+    carry: &ActorCarry,
+) -> IntroActor {
+    IntroActor {
+        centre,
+        previous: turns.previous_centre,
+        selection: carry.selection.item(),
+        pad: rooms::intro_rooms::state::DemoPad {
+            held: carry.demo.held,
+            pressed: carry.demo.pressed,
+        },
+    }
+}
+
+impl<Shots> Actor<Shots> {
     const fn room_actor(&self) -> IntroActor {
-        IntroActor {
-            centre: self.samus.movement.position,
-            previous: self.turns.previous_centre,
-            selection: self.carry.selection.item(),
-            pad: rooms::intro_rooms::state::DemoPad {
-                held: self.carry.demo.held,
-                pressed: self.carry.demo.pressed,
-            },
-        }
+        room_actor(self.samus.movement.position, &self.turns, &self.carry)
     }
 
     pub(super) fn enter_turn(
@@ -153,7 +161,9 @@ impl Actor {
         self.samus.figure = figure;
         Ok(figure.pose)
     }
+}
 
+impl Actor {
     pub fn created(creation: &player::intro_entry::Creation) -> Result<Self, Fault> {
         use player::intro_entry::Creation;
         let health = super::start::new_file_health(creation.energy).map_err(Fault::Samus)?;
@@ -191,9 +201,14 @@ pub struct DemoPad {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct State {
-    pub actor: Actor,
-    pub grid: Option<CollisionGrid>,
+pub struct State<Shots = Box<projectiles::State>> {
+    pub actor: Actor<Shots>,
+    room: Room,
+}
+
+#[derive(Default, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+struct Room {
+    grid: Option<CollisionGrid>,
     phase: Option<Phase>,
     #[serde(skip)]
     movement_world_cache: Option<MovementWorld>,
@@ -214,36 +229,31 @@ pub enum Fault {
     Samus(super::Fault),
 }
 
-impl State {
+impl<Shots> State<Shots> {
     #[must_use]
-    pub const fn new(actor: Actor, grid: Option<CollisionGrid>) -> Self {
+    pub const fn new(actor: Actor<Shots>, grid: Option<CollisionGrid>) -> Self {
         Self {
             actor,
-            grid,
-            phase: None,
-            movement_world_cache: None,
+            room: Room {
+                grid,
+                phase: None,
+                movement_world_cache: None,
+            },
         }
     }
 
     #[must_use]
     pub const fn active(&self) -> Option<Start> {
-        match self.phase {
-            Some(Phase::Pending(room) | Phase::Played(room)) => Some(room),
-            None => None,
-        }
+        self.room.active()
     }
 
     #[must_use]
     pub const fn pending(&self) -> bool {
-        matches!(self.phase, Some(Phase::Pending(_)))
+        matches!(self.room.phase, Some(Phase::Pending(_)))
     }
 
     pub(crate) fn restore_movement(&mut self, content: &Content) -> Result<(), Fault> {
-        self.movement_world_cache = self
-            .active()
-            .map(|room| content.open(room, &mut self.actor.room_actor()))
-            .transpose()?;
-        Ok(())
+        self.room.restore_movement(self.actor.room_actor(), content)
     }
 
     pub fn start(
@@ -268,7 +278,7 @@ impl State {
             held: placed.pad.held,
             pressed: placed.pad.pressed,
         };
-        if let Some(grid) = &mut self.grid {
+        if let Some(grid) = &mut self.room.grid {
             rooms::intro_rooms::show_intro_room(
                 grid,
                 RoomCue::Opens {
@@ -277,13 +287,13 @@ impl State {
                 },
             );
         }
-        self.movement_world_cache = Some(movement_world_cache);
-        self.phase = Some(Phase::Pending(start));
+        self.room.movement_world_cache = Some(movement_world_cache);
+        self.room.phase = Some(Phase::Pending(start));
         Ok(())
     }
 
     fn continues(&mut self) {
-        if let Some(grid) = &mut self.grid {
+        if let Some(grid) = &mut self.room.grid {
             rooms::intro_rooms::show_intro_room(grid, RoomCue::Continues);
         }
     }
@@ -313,11 +323,12 @@ impl State {
         item_controls: ItemControlOutcome,
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
-        if self.movement_world_cache.is_none() {
+        if self.room.movement_world_cache.is_none() {
             self.restore_movement(content)?;
         }
         let actor = &mut self.actor;
         let world = self
+            .room
             .movement_world_cache
             .as_ref()
             .ok_or(Fault::Order)?
@@ -369,7 +380,7 @@ impl State {
             .samus
             .played(her.samus, &her, player::movement::JumpButton::of(pad.held));
         actor.carry.demo = pad;
-        self.phase = Some(Phase::Played(active));
+        self.room.phase = Some(Phase::Played(active));
         Ok(FirstTurn {
             movement: her.outcome,
             colours: her.colours,
@@ -418,8 +429,30 @@ const fn outside_room(fault: super::Fault) -> Fault {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Scoped {
-    pub rooms: State,
+    room: Room,
+    health: player::health::State,
+    pub carry: ActorCarry,
+    pub turns: IntroTurnsState,
+    last_draw_jump: player::movement::JumpButton,
+    travelled: player::movement::TravelledDistances,
     pub finished_frames: u16,
+}
+
+impl Room {
+    const fn active(&self) -> Option<Start> {
+        match self.phase {
+            Some(Phase::Pending(room) | Phase::Played(room)) => Some(room),
+            None => None,
+        }
+    }
+
+    fn restore_movement(&mut self, mut actor: IntroActor, content: &Content) -> Result<(), Fault> {
+        self.movement_world_cache = self
+            .active()
+            .map(|room| content.open(room, &mut actor))
+            .transpose()?;
+        Ok(())
+    }
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -449,42 +482,125 @@ pub struct Opportunity {
 }
 
 impl Scoped {
+    #[must_use]
+    pub fn seed(actor: Actor, grid: CollisionGrid, finished_frames: u16) -> crate::State {
+        let Actor {
+            samus,
+            health,
+            shots,
+            carry,
+            turns,
+        } = actor;
+        crate::State {
+            movement: Some(samus.movement),
+            appearance: Some(samus.appearance),
+            figure: Some(samus.figure),
+            projectiles: Some(shots),
+            mode: Some(crate::ModeState::Intro(crate::IntroState::Rooms(Box::new(
+                Self {
+                    room: Room {
+                        grid: Some(grid),
+                        ..Room::default()
+                    },
+                    health,
+                    carry,
+                    turns,
+                    last_draw_jump: samus.last_draw_jump,
+                    travelled: samus.travelled,
+                    finished_frames,
+                },
+            )))),
+            ..crate::State::default()
+        }
+    }
+
+    #[must_use]
+    pub const fn grid(&self) -> Option<&CollisionGrid> {
+        self.room.grid.as_ref()
+    }
+
+    #[must_use]
+    pub const fn energy(&self) -> types::WholeEnergy {
+        self.health.energy.whole
+    }
+
+    pub(crate) fn restore_movement(
+        &mut self,
+        movement: &player::movement::Samus,
+        content: &Content,
+    ) -> Result<(), Fault> {
+        self.room.restore_movement(
+            room_actor(movement.position, &self.turns, &self.carry),
+            content,
+        )
+    }
+
     pub(crate) fn advance(
         &mut self,
+        (movement, appearance, figure): (
+            &mut player::movement::Samus,
+            &mut player::appearance::AppearanceState,
+            &mut Figure,
+        ),
         input: Opportunity,
-        content: &ScopedContent,
-        rules: &ScopedRules,
+        environment: RoomMotion<'_>,
     ) -> Result<Option<FirstTurn>, Fault> {
-        if let Some(start) = input.start {
-            self.rooms
-                .start(start, &content.rooms, &content.appearance)?;
-        } else {
-            self.rooms.continues();
-        }
-        if input.cut.is_unfinished() {
-            return Ok(None);
-        }
-        let turn = self.rooms.first_turn(
-            input,
-            super::frame::parity(self.finished_frames),
-            RoomMotion {
-                content: &content.rooms,
-                motion: &Motion {
-                    movement: &content.movement,
-                    appearance: &content.appearance,
-                    movement_rules: &rules.movement,
-                    appearance_rules: &rules.appearance,
-                    items: input.items,
-                    sounds_waiting: input.sounds_waiting,
-                    charge: input.charge,
-                    hurt: input.hurt,
-                },
+        let samus = player::State {
+            movement: *movement,
+            appearance: *appearance,
+            figure: *figure,
+            last_draw_jump: self.last_draw_jump,
+            travelled: self.travelled,
+        };
+        let mut state = State {
+            actor: Actor {
+                samus,
+                health: self.health,
+                // The room's first turn has no projectile opportunity.
+                shots: (),
+                carry: self.carry.clone(),
+                turns: self.turns,
             },
-        )?;
-        self.finished_frames =
-            super::frame::finished(self.finished_frames, rooms::doors::Finishing::Finished);
-        Ok(Some(turn))
+            room: std::mem::take(&mut self.room),
+        };
+        let turn = advance_scoped(&mut state, &mut self.finished_frames, input, environment)?;
+        self.room = state.room;
+        let Actor {
+            samus,
+            health,
+            carry,
+            turns,
+            shots: (),
+        } = state.actor;
+        self.health = health;
+        self.carry = carry;
+        self.turns = turns;
+        self.last_draw_jump = samus.last_draw_jump;
+        self.travelled = samus.travelled;
+        *movement = samus.movement;
+        *appearance = samus.appearance;
+        *figure = samus.figure;
+        Ok(turn)
     }
+}
+
+fn advance_scoped(
+    state: &mut State<()>,
+    finished_frames: &mut u16,
+    input: Opportunity,
+    environment: RoomMotion<'_>,
+) -> Result<Option<FirstTurn>, Fault> {
+    if let Some(start) = input.start {
+        state.start(start, environment.content, environment.motion.appearance)?;
+    } else {
+        state.continues();
+    }
+    if input.cut.is_unfinished() {
+        return Ok(None);
+    }
+    let turn = state.first_turn(input, super::frame::parity(*finished_frames), environment)?;
+    *finished_frames = super::frame::finished(*finished_frames, rooms::doors::Finishing::Finished);
+    Ok(Some(turn))
 }
 
 #[cfg(test)]

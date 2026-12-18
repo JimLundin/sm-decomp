@@ -45,11 +45,6 @@ fn validate_standalone(
             Ok(())
         }
         (
-            OwnedState::IntroRooms(_),
-            ProductionContent::IntroRooms(content),
-            ProductionRules::IntroRooms(_),
-        ) => content.movement.validate(),
-        (
             OwnedState::Escape(state),
             ProductionContent::LandingSite(_),
             ProductionRules::LandingSite,

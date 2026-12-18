@@ -129,15 +129,17 @@ fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
     };
     Ok(game::State {
         projectiles: Some(Box::new(w1::State::reset(fractions))),
-        mode: Some(game::ModeState::Intro(Box::new(State {
-            stock: Stock {
-                count: word(frame, 0x09c6)?,
-                capacity: word(frame, 0x09c8)?,
-            },
-            selection,
-            protection: word(frame, 0x18ac)?,
-            pending: None,
-        }))),
+        mode: Some(game::ModeState::Intro(game::IntroState::Missiles(
+            Box::new(State {
+                stock: Stock {
+                    count: word(frame, 0x09c6)?,
+                    capacity: word(frame, 0x09c8)?,
+                },
+                selection,
+                protection: word(frame, 0x18ac)?,
+                pending: None,
+            }),
+        ))),
         ..game::State::default()
     })
 }
@@ -149,7 +151,7 @@ pub(crate) fn actual(
     let missing = || data_failure(None, "cinematic weapon owned scope");
     let world = production.world().ok_or_else(missing)?;
     let weapons = world.projectiles.as_deref().ok_or_else(missing)?;
-    let Some(game::ModeState::Intro(state)) = &world.mode else {
+    let Some(game::ModeState::Intro(game::IntroState::Missiles(state))) = &world.mode else {
         return Err(missing());
     };
     let mut observations =
