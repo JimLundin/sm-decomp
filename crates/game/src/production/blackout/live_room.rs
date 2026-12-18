@@ -56,7 +56,7 @@ impl LiveRoom {
         (room, room_video, clock): (&mut played::State, &mut RoomVideo, played::frame::State),
         handoff: &HandOn<ElevatorLock>,
         (cut, display): (RoomCut, played::RoomDisplay),
-        (ordinary, language, published_light): (OrdinaryHudInputs, Language, ScreenLight),
+        (ordinary, language, published_light): (OrdinaryHudInputs, Language, Option<ScreenLight>),
     ) -> Result<Self, Fault> {
         let Countdown::Begun(timer) = room.hud.countdown else {
             return Err(Fault::Timer);
@@ -71,7 +71,7 @@ impl LiveRoom {
             },
             light: room.arrival.arrival.brightness,
             published: BlackoutPicture {
-                light: published_light,
+                light: published_light.ok_or(Fault::Picture)?,
                 timer_sprites: sprites(&room_video.clock_picture.published),
             },
         }
