@@ -112,9 +112,7 @@ impl super::State {
             content,
         )?;
         if let Some(opening) = &opening {
-            display.receive((), || {
-                room_video.opening_hud(opening).ok_or(Fault::HudStartup)
-            })?;
+            room_video.opening_hud(opening, display)?;
         }
         display.stage(|| room_video.video.publish_oam(passing.timing.publishes));
         self.arrival.arrival = arrival;
