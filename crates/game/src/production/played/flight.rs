@@ -72,17 +72,6 @@ impl Journey {
         self.arrival_on_next_work.is_some()
     }
 
-    #[must_use]
-    pub const fn save_work(self, before: Stage) -> ::save_files::FrameOfWork {
-        use ::save_files::{FlightFrame, FrameOfWork};
-
-        match (before, self.stage) {
-            (Stage::Flight(_), Stage::Arrival(_)) => FrameOfWork::Flight(FlightFrame::HandsOn),
-            (Stage::Flight(_), Stage::Flight(_)) => FrameOfWork::Flight(FlightFrame::Continues),
-            (Stage::Arrival(_), _) => FrameOfWork::Arrival,
-        }
-    }
-
     pub fn step(
         &mut self,
         clock: &mut frame::State,

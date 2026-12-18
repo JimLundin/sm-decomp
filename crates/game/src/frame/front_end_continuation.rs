@@ -33,7 +33,7 @@ impl std::fmt::Debug for Cut<'_> {
 }
 
 impl Continuation {
-    pub(in crate::production) fn has_clock(&self, clock: Option<FrameClock>) -> bool {
+    pub(in crate::production) const fn has_clock(&self, clock: Option<FrameClock>) -> bool {
         matches!(self.state, State::Screens(_)) == clock.is_some()
     }
 

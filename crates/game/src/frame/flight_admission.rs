@@ -103,7 +103,11 @@ impl CheckpointContent {
                 flight::FrameEnd::Lagged => scenes::cut::CutEnd::Unfinished,
             };
             cartridge
-                .frame_end(&self.format, journey.save_work(state.journey.stage), end)
+                .frame_end(
+                    &self.format,
+                    save_work(state.journey.stage, journey.stage),
+                    end,
+                )
                 .map_err(AdvanceFault::Cartridge)?;
         }
         if let Some(report) = &report {
@@ -142,6 +146,25 @@ impl CheckpointContent {
         Ok(())
     }
 }
+
+#[must_use]
+pub const fn save_work(before: flight::Stage, after: flight::Stage) -> ::save_files::FrameOfWork {
+    use ::save_files::{FlightFrame, FrameOfWork};
+    use flight::Stage;
+
+    match (before, after) {
+        (Stage::Flight(_), Stage::Arrival(_)) => FrameOfWork::Flight(FlightFrame::HandsOn),
+        (Stage::Flight(_), Stage::Flight(_)) => FrameOfWork::Flight(FlightFrame::Continues),
+        (Stage::Arrival(_), _) => FrameOfWork::Arrival,
+    }
+}
+
+pub type FlightSnapshot = (
+    Continuation,
+    Box<Video>,
+    Option<Box<front_end::Cartridge>>,
+    super::played::frame::State,
+);
 
 pub struct Admission {
     content: Arc<CheckpointContent>,
@@ -193,7 +216,7 @@ impl Admission {
         ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            crate::State {
+            &crate::State {
                 mode: Some(crate::ModeState::CeresFlight(Box::new(state.clone()))),
                 video: Some(Box::new(video.clone()).into()),
                 cartridge: cartridge.cloned().map(Box::new),
@@ -204,18 +227,7 @@ impl Admission {
         )
     }
 
-    pub fn restore(
-        &self,
-        saved: &SavedProduction,
-    ) -> Result<
-        (
-            Continuation,
-            Box<Video>,
-            Option<Box<front_end::Cartridge>>,
-            super::played::frame::State,
-        ),
-        AdmissionFault,
-    > {
+    pub fn restore(&self, saved: &SavedProduction) -> Result<FlightSnapshot, AdmissionFault> {
         if saved.selection != Selection::from_fn(|system| system == System::Scene) {
             return Err(AdmissionFault::WrongScope);
         }

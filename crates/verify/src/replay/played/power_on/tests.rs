@@ -373,7 +373,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let mut began = previous.clone();
     let mut controller = super::Controller::seeded(&previous.wram).unwrap();
     let mut witness = discovery::PlayedWitness::default();
-    let mut restored: Vec<super::OpeningSnapshot> = Vec::new();
+    let mut restored: Vec<game::production::FrontEndSnapshot> = Vec::new();
     let mut restored_release = None;
     let mut recorded_interruptions = 0;
     let mut releases = 0;

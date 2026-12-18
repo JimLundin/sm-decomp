@@ -24,9 +24,9 @@ pub mod played;
 pub mod ridley;
 #[path = "frame/room_admission.rs"]
 mod room_admission;
-pub use front_end_admission::FrontEndAdmission;
+pub use front_end_admission::{FrontEndAdmission, FrontEndSnapshot};
 pub mod room_loading;
-pub use room_admission::RoomAdmission;
+pub use room_admission::{RoomAdmission, RoomSnapshot};
 pub mod save_files;
 #[path = "frame/scene_mode.rs"]
 mod scene_mode;
@@ -128,12 +128,12 @@ pub struct SavedProduction {
 
 impl SavedProduction {
     pub(super) fn for_scene(
-        world: State,
+        world: &State,
         identity: Identity,
     ) -> Result<Self, canonical::EncodeError> {
         let selection = Selection::from_fn(|system| system == System::Scene);
         Ok(Self {
-            state: canonical::try_to_bytes(&world)?,
+            state: canonical::try_to_bytes(world)?,
             selection,
             identity,
         })
