@@ -863,6 +863,7 @@ pub(super) fn set_station_head(
 
 #[test]
 fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
+    use crate::production::{ProductionContent, Selection, System};
     use crate::{ModeState, VideoState};
 
     let mut room = state(Vec::new());
@@ -884,7 +885,6 @@ fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
     };
     room.saved_clock_picture = super::clock_picture::ClockPicture::default();
 
-    use crate::production::{ProductionContent, Selection, System};
     let bytes = crate::exact::checkpoint::save_world(&world).unwrap();
     assert_eq!(bytes, old_bytes);
     let restored = crate::exact::checkpoint::restore_seed(
