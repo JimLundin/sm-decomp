@@ -29,10 +29,35 @@ Observer, integrator and gate material. Keep this section outside the export.
   wrong-sample fault witness, not evidence that a whole HUD turn has to run before
   Appearance. At 79 the case compares all selected carried owners, at 80 only the map.
   Preserve each cut's admitted producers and present output mask.
-- The schedule is the model's typed output. Keep the scope admission, unauthorised-input
-  refusal and candidate commit in game. A pure lookup against carried Appearance can
-  run before Movement; the live appearance state advances only once. Begin with the
-  existing scopes and receipts, include checkpoint restoration, and run the existing
-  map-position mutant after imports. Plant a stale camera-input fault and require a
-  first-camera-field difference in the running window. A pure permutation of independent
-  consumers would be a poor fault control.
+- Keep scope admission and candidate installation in game. A pure lookup against
+  carried Appearance can precede Movement. Begin with the existing scopes and receipts
+  and include checkpoint restoration. Run the existing map-position fault after imports.
+  Plant a stale camera-input fault and require the first difference on a camera field
+  in the running window. These controls change the input consumed in production.
+
+## Continuous production exchange
+
+- Use the ordinary free-running cut in `production/played.rs`, inside `State::play`.
+  `play_actors_and_samus` produces the player candidate, ultimately through
+  `player::State::frame`. That call performs Movement and Appearance together.
+  The current camera argument comes from completed Samus plus the movement
+  outcome. The current HUD position comes from `PlayerReport::after_moves`.
+  A later HUD opportunity does not change which position it gets.
+- The landing pad can move the candidate before camera. When it holds her,
+  ordinary movement is bypassed and `PlayerReport::after_moves` would return
+  the held player's position, while Camera receives `Motion::Held`. The
+  pad and elevator paths stay on their current routing. Observe and specify
+  them with the broader room schedule before bringing them under it.
+- The old vectors named a total order for independent consumers. The record
+  distinguishes the position sources. Keep game’s current camera and HUD
+  opportunity positions. Keep the two recorded observation masks and the
+  existing carried state across restoration.
+- A missing carried clip can fail the player's candidate before any live
+  appearance update. A constructed refusal vector exercises that input with
+  the map admitted. Verify that the fault returns and neither receiver
+  gets a candidate-derived sample. The case claims no whole-frame rollback
+  in the continuous played path.
+- The vector test must check routed sample values, the optional map sample,
+  actual candidate delivery, the single live Appearance update, and the
+  short circuit on refusal. The recorded rows are checks on the production
+  path, with witness procedures in the earlier section of this note.
