@@ -1,13 +1,14 @@
 use crate::exact::art::{cell_word, planar_4bpp};
 use crate::exact::vram_map::{
-    LandingTarget, RIDLEY_RIBS,
-    VideoLayout::{LandingLoad, RidleyWarning},
+    LandingTarget, RIDLEY_RIBS, RoomTarget,
+    VideoLayout::{LandingLoad, RidleyWarning, Room},
     WarningTarget, index, place,
 };
 use crate::state::video::{NmiBatch, VRAM_WORDS, VramSource, VramStep, VramTransfer, VramWord};
 use data::assets::art::{BackgroundPriority, Cell, PaletteRow, TileRef};
 use data::assets::ridley_ribs::Strips;
 use data::assets::ridley_warning::{Letter, Line, Place, SheetPatch};
+use data::dma::{BusAddress, HUD_TILEMAP_BUFFER};
 use data::map::MapCells;
 use rooms::landing_load::{Bytes, CellPriority, ColourRow, MapCell, MapSquare, UploadDestination};
 use std::ops::Range;
@@ -75,15 +76,32 @@ pub fn queue_ribs(batch: &mut NmiBatch, strips: &Strips) {
         RIDLEY_RIBS
             .into_iter()
             .zip(strips)
-            .map(|(to, strip)| VramTransfer {
-                to,
-                step: VramStep::Row,
-                source: VramSource::Words {
-                    from: strip.source,
-                    words: strip.words.to_vec(),
-                },
-            }),
+            .map(|(to, strip)| row_upload(to, strip.source, strip.words.to_vec())),
     );
+}
+
+const HUD_BUFFER_ROW: u16 = 1;
+const ROW_WORDS: u16 = 32;
+const WORD_BYTES: u16 = 2;
+
+pub(crate) fn queue_overlay(batch: &mut NmiBatch, row: u16, cells: &[Cell]) {
+    let base = place(Room(RoomTarget::OverlayMap));
+    let to = VramWord(base.0.wrapping_add(row.wrapping_mul(ROW_WORDS)));
+    let source = HUD_TILEMAP_BUFFER.advanced(
+        row.wrapping_sub(HUD_BUFFER_ROW)
+            .wrapping_mul(ROW_WORDS)
+            .wrapping_mul(WORD_BYTES),
+    );
+    let words = cells.iter().copied().map(cell_word).collect();
+    batch.vram.push(row_upload(to, source, words));
+}
+
+fn row_upload(to: VramWord, from: BusAddress, words: Vec<u16>) -> VramTransfer {
+    VramTransfer {
+        to,
+        step: VramStep::Row,
+        source: VramSource::Words { from, words },
+    }
 }
 
 #[must_use]
