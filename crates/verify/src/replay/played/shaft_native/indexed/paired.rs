@@ -10,6 +10,7 @@ use rooms::doors::Doors;
 #[derive(Clone)]
 pub(in crate::replay::played) struct Witness {
     right: played::State,
+    right_clock: played::frame::State,
     right_video: Box<played::room_video::RoomVideo>,
     ordinary_turns: u64,
     dust_changes: u64,
@@ -21,9 +22,10 @@ impl Witness {
         cut: u64,
         frame: played::Frame<'_>,
         room: &RoomAdmission,
-        (left, left_video, output): (
+        (left, left_video, left_clock, output): (
             &played::State,
             &played::room_video::RoomVideo,
+            played::frame::State,
             &played::Outputs,
         ),
     ) -> Result<(), Outcome> {
@@ -34,7 +36,7 @@ impl Witness {
         let right_output = self
             .right
             .step_with_shaft_picture_sink(
-                &mut self.right_video,
+                (&mut self.right_video, &mut self.right_clock),
                 frame,
                 room,
                 room.rules(),
@@ -47,6 +49,7 @@ impl Witness {
                     crate::replay::failure_text(&fault)
                 ),
             })?;
+        assert_eq!(self.right_clock, left_clock, "frame clock at {cut}");
         if self.right.samus.appearance.dust != previous_dust {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
@@ -92,7 +95,7 @@ fn compare(
         fields!("state.station.escape_shaft", left, right; actor_clocks, effects);
     }
     fields!("state", left, right;
-        samus, health, hud, camera, progress, passage, station, quake, frame,
+        samus, health, hud, camera, progress, passage, station, quake,
         play_time, shaft_sound, arrival, palette,
     );
     fields!("output", output, paired;
@@ -147,6 +150,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
                 run.paired_gameplay = Some(Witness {
                     right: run.state.clone(),
                     right_video: run.room_video.clone(),
+                    right_clock: run.clock,
                     ordinary_turns: 0,
                     dust_changes: 0,
                 });

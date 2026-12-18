@@ -285,7 +285,8 @@ impl State {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
                 ..frame.end
             };
-            ahead.step(&mut next_clock.clone(), ending, &session, &answers)?;
+            let mut ahead_clock = *clock;
+            ahead.step(&mut ahead_clock, ending, &session, &answers)?;
             after_screen(self, &ahead)
         } else {
             None
