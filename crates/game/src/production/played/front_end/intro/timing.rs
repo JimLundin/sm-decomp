@@ -9,6 +9,7 @@ use scenes::intro::{
 pub(super) struct TimedWork {
     timing: IntroTiming<Picture>,
     pressed: Set<ControllerButton>,
+    music: MusicReply,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -73,6 +74,7 @@ impl PlayingIntro {
                         work: IntroWork::AtRest,
                     },
                     pressed: Set::default(),
+                    music: heard(answers)?,
                 };
                 self.timed(timed, (work, beat), permissions, (context, answers))?
             }
@@ -146,19 +148,10 @@ impl PlayingIntro {
                 FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => answers.pending_buttons(),
             };
         }
-        let music = if starting {
-            heard(answers)?
-        } else {
-            MusicReply {
-                waiting: sound::MusicWaiting::Ready,
-                set: None,
-                track: sound::MusicHeard::Silence,
-            }
-        };
         let cut = IntroCut {
             permissions,
             pressed: work.pressed.values().any(|&down| down).into(),
-            music,
+            music: work.music.clone(),
             frame_count: beat.parity,
         };
         let script = intro_script(context);
@@ -276,14 +269,12 @@ impl Receiver<'_> {
         turn: &scenes::intro::IntroRoomContext<'_>,
     ) -> Result<scenes::intro::IntroRoomTurned<Picture>, intro::Fault> {
         use super::super::intro_actor::FightWork;
-        use crate::production::played::flashback::ReturnDissolve;
-        let returning = if turn.report.events.contains(&IntroEvent::Flashback(
-            FlashbackRequest::HideFightSamusAndShots,
-        )) {
-            ReturnDissolve::ReachesZero
-        } else {
-            ReturnDissolve::Continuing
-        };
+        let returning = super::super::intro_actor::return_dissolve(
+            turn.report.events.iter().filter_map(|event| match event {
+                IntroEvent::Flashback(request) => Some(*request),
+                _ => None,
+            }),
+        );
         let mut presentation = self
             .actors
             .battle
