@@ -655,13 +655,14 @@ impl Turns<'_> {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlybyOutput {
     pub picture: actors::ceres::GetawayEffects,
     pub quake: effects::quake::Effects,
 }
 
 impl super::State {
-    pub fn step_flyby(
+    pub(in crate::production) fn step_flyby(
         &mut self,
         (clock, progress): (&mut super::frame::State, &session::progress::Progress),
         passing: &Passing,
