@@ -106,8 +106,8 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     );
     station.scene.stage = ExplosionStage::Complete;
     let departure = DepartureState::dispatched(None);
+    let mut video = Video::default();
     let carry = Carry {
-        video: Video::default(),
         room: Room {
             placement: landing_site::Placement {
                 room: data::id::RoomId(0),
@@ -153,7 +153,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     for (mut carry, mut flying) in flights {
         let out = carry
             .flight_cut(
-                &content,
+                (&mut video, &content),
                 &mut flying,
                 zebes::Frame {
                     rules: Rules::REFERENCE.flight,

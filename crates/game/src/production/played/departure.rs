@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{explosion, landing_site, zebes};
 use crate::production::escape_departure::Output;
-use crate::state::video::{VRAM_WORDS, Video};
+use crate::state::video::Video;
 use ::save_files::RunSnapshot;
 use flow::modes::{DepartureScene, DepartureState};
 use types::DoorwayId;
@@ -64,7 +64,6 @@ impl super::State {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Carry {
-    pub video: Video,
     pub room: Room,
     pub landing: landing_site::State,
     pub progress: session::progress::Progress,
@@ -141,8 +140,12 @@ impl Run {
         }
     }
 
-    pub(in crate::production) fn validate(&self, content: &Content) -> Result<(), Fault> {
-        if self.carry.video.memory.vram.len() != VRAM_WORDS || !self.carry.landing.holds_maps() {
+    pub(in crate::production) fn validate(
+        &self,
+        video: Option<&Video>,
+        content: &Content,
+    ) -> Result<(), Fault> {
+        if !video.is_some_and(Video::has_vram) || !self.carry.landing.holds_maps() {
             return Err(Fault::Intake);
         }
         match (&self.scene, self.departure.scene) {
@@ -165,13 +168,13 @@ impl Run {
 
     pub(in crate::production) fn advance(
         &mut self,
-        content: &Content,
+        (video, content): (&mut Video, &Content),
         rules: Rules,
         input: Input,
     ) -> Result<Output, Fault> {
         match input {
-            Input::Loader(work) => self.load(content, work),
-            Input::Scene(cut) => self.scene_cut(content, rules, &cut),
+            Input::Loader(work) => self.load(video, content, work),
+            Input::Scene(cut) => self.scene_cut(video, content, rules, &cut),
             Input::Shaft { .. } => Err(Fault::Timing),
         }
     }
@@ -180,7 +183,7 @@ impl Run {
 impl Carry {
     fn flight_cut(
         &mut self,
-        content: &data::assets::zebes::Zebes,
+        (video, content): (&mut Video, &data::assets::zebes::Zebes),
         flight: &mut zebes::State,
         frame: zebes::Frame,
     ) -> Result<zebes::Output, Fault> {
@@ -192,28 +195,23 @@ impl Carry {
             )
             .map_err(Fault::Flight)?;
         if let Some(pages) = &out.pages {
-            pages.install(&mut self.video.memory.vram);
+            pages.install(&mut video.memory.vram);
         }
         if frame.cut.finished() {
-            display::flight(&mut self.video, flight, &out);
+            display::flight(video, flight, &out);
         }
         Ok(out)
     }
 
-    fn station_page(&mut self, page: &explosion::Pages) -> Result<(), Fault> {
+    fn station_page(&mut self, video: &mut Video, page: &explosion::Pages) -> Result<(), Fault> {
         match page {
             explosion::Pages::Station {
                 map,
                 graphics,
                 sprites,
             } => {
-                crate::exact::art::station_pages(
-                    &mut self.video.memory.vram,
-                    map,
-                    graphics,
-                    sprites,
-                )
-                .ok_or(Fault::Drawing)?;
+                crate::exact::art::station_pages(&mut video.memory.vram, map, graphics, sprites)
+                    .ok_or(Fault::Drawing)?;
                 self.landing
                     .pending_shadow()
                     .ok_or(Fault::Drawing)?
@@ -221,7 +219,7 @@ impl Carry {
                     .fill(0x002f);
             }
             explosion::Pages::Ship(region, map) => crate::exact::art::station_map(
-                &mut self.video.memory.vram,
+                &mut video.memory.vram,
                 index(Station(match region {
                     scenes::explosion::MapRegion::Upper => StationTarget::UpperMap,
                     scenes::explosion::MapRegion::Lower => StationTarget::LowerMap,

@@ -106,14 +106,14 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         origin,
         Origin::Suspended | Origin::SuspendedStanding
     ));
-    let mut state = seed::read(&previous, rom.lorom(), &format, entry)?;
+    let (state, mut video) = seed::read(&previous, rom.lorom(), &format, entry)?;
     let locked_look = if body && entry == Entry::Ordinary {
         Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
     } else {
         None
     };
     let art = if body {
-        standing::prepare_art(&previous, &mut state, rom.lorom(), entry)?;
+        standing::prepare_art(&previous, &mut video, rom.lorom(), entry)?;
         Some(assets.standing_samus)
     } else {
         None
@@ -127,8 +127,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         ordinary: Some(seed::ordinary(&previous)?),
         scoped_supplies: Some(seed::supplies(&previous)?),
     }));
-    let production = Production::admit_scene(
-        game::ModeState::Blackout(Box::new(state)),
+    let production = Production::admit_scene_state(
+        game::State {
+            mode: Some(game::ModeState::Blackout(Box::new(state))),
+            video: Some(video),
+            ..game::State::default()
+        },
         content,
         game::production::Rules::default(),
     )

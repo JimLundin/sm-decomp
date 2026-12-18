@@ -171,6 +171,11 @@ impl Production {
     }
 
     #[must_use]
+    pub fn video(&self) -> Option<&crate::state::video::Video> {
+        self.world().video.as_deref()
+    }
+
+    #[must_use]
     pub fn escape(&self) -> Option<&Escape> {
         let crate::ModeState::Escape(state) = self.world().mode.as_ref()? else {
             return None;
