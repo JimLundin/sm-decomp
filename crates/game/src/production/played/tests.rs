@@ -60,6 +60,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
     let her = fixtures::samus().position;
     State {
         blackout: None,
+        cartridge: None,
         room_video: super::room_video::RoomVideo::default(),
         shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
         play_time: ::save_files::NO_PLAY_TIME,
@@ -288,6 +289,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         ceres_colours: crate::content::loader::ceres_colours(&rooms.actors).unwrap(),
         samus_body_art: None,
         ridley_picture: None,
+        cartridge_format: crate::exact::save_files::Format::test_format(),
         clock_figures: clock_figures(),
         standing: None,
         shaft_track: None,

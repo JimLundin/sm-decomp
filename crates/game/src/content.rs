@@ -51,6 +51,7 @@ impl Content {
             Language::Japanese => None,
         };
         Ok(Self {
+            cartridge_format: crate::exact::save_files::Format(assets.save.clone()),
             clock_figures: looks.clock.clone(),
             standing: Some(assets.standing_samus.clone()),
             graphics: Some(ceres.graphics.clone()),

@@ -358,7 +358,7 @@ pub(crate) struct Run<'a> {
     early_map: Option<std::rc::Rc<super::early_map::Expectations>>,
     witnesses: &'a witnesses::Witnesses,
     return_timing: return_timing::ReturnTiming,
-    cartridge: Option<power_on::LiveCartridge>,
+    cartridge_witness: Option<power_on::CartridgeWitness>,
     language: types::options::Language,
 }
 
@@ -424,7 +424,7 @@ impl<'a> Run<'a> {
             early_map: self.early_map.clone(),
             witnesses: self.witnesses,
             return_timing: self.return_timing.clone(),
-            cartridge: self.cartridge.clone(),
+            cartridge_witness: self.cartridge_witness.clone(),
             language: self.language,
         })
     }
@@ -539,7 +539,7 @@ impl<'a> Run<'a> {
             early_map: None,
             witnesses,
             return_timing: return_timing::ReturnTiming::default(),
-            cartridge: None,
+            cartridge_witness: None,
             language,
         })
     }
@@ -567,6 +567,7 @@ impl<'a> Run<'a> {
         let state = played::State {
             room_video,
             blackout: None,
+            cartridge: None,
             shaft_sound: shaft_sound::seed(&seed.wram)?,
             play_time: play_time::read(&seed.wram)?,
             clock_picture: played::clock_picture::ClockPicture::default(),
@@ -708,18 +709,29 @@ impl<'a> Run<'a> {
     }
 
     fn compare_cartridge(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        let Some(cartridge) = &mut self.cartridge else {
+        let Some(cartridge) = &mut self.state.cartridge else {
             return Ok(());
         };
-        cartridge.observe(record, cut, save_files::FrameOfWork::Arrival)?;
+        let witness = self
+            .cartridge_witness
+            .as_ref()
+            .ok_or_else(|| data_failure(Some(cut), "played cartridge witness"))?;
+        witness.observe(
+            cartridge,
+            &self.played.cartridge_format,
+            record,
+            cut,
+            save_files::FrameOfWork::Arrival,
+        )?;
         power_on::compare_oam_dma(self.state.room_video.video.dma[0], record, cut)
     }
 
     fn compare_departure_room(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         let Some(started) = self
+            .state
             .cartridge
             .as_ref()
-            .and_then(|live| live.cartridge.started())
+            .and_then(game::production::played::front_end::Cartridge::started)
         else {
             return Ok(());
         };
@@ -745,11 +757,10 @@ impl<'a> Run<'a> {
             cut: Some(next),
             dependency,
         };
-        let live = self.cartridge.as_ref().ok_or_else(|| {
+        let cartridge = self.state.cartridge.as_ref().ok_or_else(|| {
             unsupported("live shaft departure needs the selected cartridge".into())
         })?;
-        let (room, entry_door, area, maps) = live
-            .cartridge
+        let (room, entry_door, area, maps) = cartridge
             .started()
             .and_then(|selected| self.state.departure_room(selected))
             .filter(|(_, _, area, _)| *area == played::landing_site::Area::Ceres)
@@ -771,17 +782,17 @@ impl<'a> Run<'a> {
         let assets = explosion::live_content(
             (&self.content.movement.rom, &self.content.movement.assets),
             &self.played,
-            live.format.clone(),
+            self.played.cartridge_format.clone(),
             (hud_content, scene.ordinary().clone()),
         )?;
-        let live = self.cartridge.take().ok_or_else(|| {
+        let cartridge = self.state.cartridge.take().ok_or_else(|| {
             data_failure(
                 Some(next),
                 "live shaft departure lost the selected cartridge",
             )
         })?;
         let blackout = scene
-            .into_blackout(&mut self.state, live.cartridge, locked_hud)
+            .into_blackout(&mut self.state, cartridge, locked_hud)
             .map_err(|fault| {
                 unsupported(format!(
                     "live shaft departure {}",
@@ -940,7 +951,9 @@ impl<'a> Run<'a> {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
-        if self.cartridge.is_some() && arrival::handoff(previous, current)? != outputs.next_mode {
+        if self.state.cartridge.is_some()
+            && arrival::handoff(previous, current)? != outputs.next_mode
+        {
             return Err(Outcome::Difference {
                 cut,
                 field: "game-mode.active".into(),

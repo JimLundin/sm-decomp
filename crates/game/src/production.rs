@@ -13,6 +13,7 @@ pub mod audio;
 pub mod blackout;
 mod camera_semantic;
 mod content;
+#[path = "frame/scene_entries.rs"]
 mod entries;
 pub mod escape_departure;
 pub mod hud;
@@ -22,6 +23,7 @@ pub mod movement_touchdown;
 pub mod playback;
 pub mod played;
 pub mod ridley;
+#[path = "frame/room_admission.rs"]
 mod room_admission;
 pub mod room_loading;
 pub use room_admission::RoomAdmission;
@@ -248,16 +250,6 @@ impl Production {
     #[must_use]
     pub fn content(&self) -> &ProductionContent {
         &self.context.content
-    }
-
-    #[must_use]
-    pub const fn scope(&self) -> Scope {
-        match self.state {
-            OwnedState::Played(_) => Scope::Played,
-            OwnedState::Escape(_) => Scope::Escape,
-            OwnedState::Blackout(_) => Scope::Blackout,
-            OwnedState::Systems { .. } => Scope::Systems,
-        }
     }
 
     pub fn advance(

@@ -104,3 +104,15 @@ pub(super) fn rooms_mode(lock: Option<ElevatorLock>) -> Option<Mode> {
     end.and_then(|end| hand_on(Mode::Rooms, end, ()))
         .map(|handoff| handoff.owner)
 }
+
+impl super::Production {
+    #[must_use]
+    pub const fn scope(&self) -> super::Scope {
+        match self.state {
+            OwnedState::Played(_) => super::Scope::Played,
+            OwnedState::Escape(_) => super::Scope::Escape,
+            OwnedState::Blackout(_) => super::Scope::Blackout,
+            OwnedState::Systems { .. } => super::Scope::Systems,
+        }
+    }
+}
