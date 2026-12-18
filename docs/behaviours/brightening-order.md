@@ -37,12 +37,14 @@ the visits within a population and picture publication stay with their owners.
 - Continuing brightening work → there is no second actor turn on that
   work. The fade can take its admitted step or keep the current shade
   [R-ordinary-interrupted, R-ordinary-boss-door, R-shaft-interrupted].
-- checked: oracle (R-ordinary-interrupted, R-ordinary-boss-door, R-shaft-interrupted);
+- checked: oracle (R-ordinary-interrupted, R-ordinary-boss-door, R-shaft-interrupted,
+  R-ordinary-same-cut, R-boss-door-same-cut, R-shaft-same-cut);
   constructed (C-start-and-step, C-continuation-keeps-shade).
 
 ## Order that matters
 
 If the actors take a turn and the fade steps in the same cut, the actors
 read the shade the previous cut left. The fade applies its step after the
-actor turn, as in `FadeStepsTaken` [C-start-and-step].
+actor turn, as in `FadeStepsTaken`
+[R-ordinary-same-cut, R-boss-door-same-cut, R-shaft-same-cut, C-start-and-step].
 A picture acknowledgment by itself grants no new actor turn.

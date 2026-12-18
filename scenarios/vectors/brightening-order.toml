@@ -48,3 +48,36 @@ source = "constructed"
 start = false
 fade_step = false
 order = []
+
+[[brightening]]
+id = "R-ordinary-same-cut"
+entries = ["BrighteningActorTurn"]
+source = "recorded"
+row = "Ceres ordinary passage"
+first = 343
+starts = [true, true]
+fade_steps = [true, true]
+actor_increments = [2, 2]
+finished = [true, true]
+
+[[brightening]]
+id = "R-boss-door-same-cut"
+entries = ["BrighteningActorTurn"]
+source = "recorded"
+row = "Ridley approach passage"
+first = 319
+starts = [true, true]
+fade_steps = [true, true]
+actor_increments = [2, 2]
+finished = [true, true]
+
+[[brightening]]
+id = "R-shaft-same-cut"
+entries = ["BrighteningActorTurn"]
+source = "recorded"
+row = "Escape shaft passage"
+first = 277
+starts = [true, true]
+fade_steps = [true, true]
+actor_increments = [5, 5]
+finished = [true, true]
