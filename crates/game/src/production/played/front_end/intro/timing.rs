@@ -93,7 +93,11 @@ impl PlayingIntro {
         let mut offered = directly_offered;
         offered.extend(sounds(report));
         Ok(Stepped {
-            intro_picture: intro_picture.then_some(super::super::IntroPicturePublication),
+            intro_picture: if intro_picture {
+                Some(super::super::IntroPicturePublication)
+            } else {
+                None
+            },
             screen: Screen::Intro(self),
             discovery,
             finished: finished(work),
@@ -322,11 +326,12 @@ impl Receiver<'_> {
         &mut self,
         turn: &scenes::intro::IntroRoomContext<'_>,
     ) -> Result<scenes::intro::IntroRoomTurned<Picture>, intro::Fault> {
-        let finish = turn
-            .report
-            .events
-            .contains(&IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery))
-            .then_some(DiscoveryRequest::FinishDiscovery);
+        let finish_request = IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery);
+        let finish = if turn.report.events.contains(&finish_request) {
+            Some(DiscoveryRequest::FinishDiscovery)
+        } else {
+            None
+        };
         let discovery = self.actors.discovery_turn(
             intro_discovery::Frame {
                 dissolve: turn.scene.dissolve,
