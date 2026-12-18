@@ -39,7 +39,7 @@ const STEAM_REST_RUNS: u8 = 64;
 const STEAM_REST: num::NonZeroU8 =
     num::NonZeroU8::new(STEAM_REST_RUNS).expect("the rest is 64 runs, not 0");
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Rules {
     pub reach: u16,
     pub poll: Wait,

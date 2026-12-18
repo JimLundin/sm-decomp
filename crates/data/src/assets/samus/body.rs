@@ -11,7 +11,7 @@ pub struct StandingArt<Pictures> {
     pub uploads: BTreeMap<RomWords, Box<[u8]>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct BodyFrame<Picture> {
     pub picture: Option<Picture>,
     pub tiles: Option<FrameTiles>,

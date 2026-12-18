@@ -11,7 +11,7 @@ use scenes::blackout::{
 };
 use types::options::Language;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LiveRoom {
     scene: BlackoutState,
     standing: Option<super::StandingFrame>,
@@ -222,4 +222,17 @@ fn publish(
         crate::exact::light::write(&mut video.committed, scene.published.light);
     }
     Ok(())
+}
+
+impl played::State {
+    pub fn advance_blackout(
+        &mut self,
+        standing: super::StandingFrame,
+        publication: Publication,
+    ) -> Result<Option<ReadyForBlank>, Fault> {
+        let mut scene = self.blackout.take().ok_or(Fault::State)?;
+        let result = scene.worked(self, standing, publication);
+        self.blackout = Some(scene);
+        result
+    }
 }

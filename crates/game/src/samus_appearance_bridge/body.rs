@@ -11,7 +11,7 @@ use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::production::{MovementContent, played::Fault};
 use crate::state::video::SamusTileUploads;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct BodyArt {
     assets: SamusAssets<BodyFrame<StepPicture>>,
 }

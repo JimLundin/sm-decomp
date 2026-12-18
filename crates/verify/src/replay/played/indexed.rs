@@ -240,14 +240,7 @@ fn restore_passage<'a>(live: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
     if live.state.passage.held().is_none() {
         return Err(Outcome::CheckpointFailure { cut });
     }
-    let saved = live.state.passage_checkpoint();
-    let mut restored = live.clone();
-    restored.state.passage.doors = rooms::doors::Doors::Play;
-    restored
-        .state
-        .restore_passage(&saved)
-        .map_err(|_| Outcome::CheckpointFailure { cut })?;
-    Ok(restored)
+    live.restore_room(cut)
 }
 
 pub(crate) const RETREAT_BODY: &str = "ridley.retreat.body";

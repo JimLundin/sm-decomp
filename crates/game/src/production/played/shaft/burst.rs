@@ -16,10 +16,12 @@ use data::spritemap::SpriteSize;
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px, program::Frames};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct BurstArt {
     art: ShaftBurst,
+    #[serde(skip_serializing)]
     clips: EffectClips,
+    #[serde(skip_serializing)]
     fingerprint: ContentFingerprint,
 }
 
@@ -118,7 +120,7 @@ impl ShaftEffects {
         self.slots().places().iter().all(Option::is_none)
     }
 
-    fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
+    pub(super) fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
         match (self.art, art) {
             (None, _) if self.empty() => Ok(()),
             (Some(expected), Some(art))

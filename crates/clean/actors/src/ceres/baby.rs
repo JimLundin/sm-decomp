@@ -17,7 +17,7 @@ pub enum BabyLook {
     Third,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
 pub enum BabyColours {
     Glow1,
     Glow2,

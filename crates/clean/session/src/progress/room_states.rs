@@ -5,7 +5,7 @@ use types::{Area, BossKind, DoorwayId, Event, Item, Members, Set};
 use crate::progress::state::Progress;
 use crate::progress::supply::{Capacity, Supply};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum Condition {
     Happened(Event),
     Defeated(Set<BossKind>),

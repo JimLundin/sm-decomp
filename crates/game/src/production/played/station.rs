@@ -10,7 +10,7 @@ use actors::ceres::{
 use render::Palettes;
 use types::{Hit, Pair, Parts as _};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub actors: StationActors,
     pub vents: Vec<Vent>,

@@ -17,10 +17,12 @@ use types::{Area, BossKind, Look, Pair};
 
 use crate::production::shaft::passage_fade;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Content {
     art: Art,
+    #[serde(skip_serializing)]
     heading: Vec<PositionedGlyph>,
+    #[serde(skip_serializing)]
     english: Vec<WarningEnglishCell>,
     language: Language,
 }
