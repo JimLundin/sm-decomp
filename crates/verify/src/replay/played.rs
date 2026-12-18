@@ -348,7 +348,9 @@ enum VentDraws {
 #[derive(Clone)]
 pub(crate) struct Run<'a> {
     state: played::State,
+    clock: played::frame::State,
     room_video: Box<played::room_video::RoomVideo>,
+    cartridge: Option<Box<played::front_end::Cartridge>>,
     progress: Progress,
     played: game::production::RoomAdmission,
     room: seed::Room,
@@ -414,29 +416,39 @@ impl<'content> CutCheck<'_, 'content> {
 type RoomFrameResult = (Vec<Observation>, played::Outputs, Option<ReadyForBlank>);
 
 impl<'a> Run<'a> {
-    fn decode_room(
-        &self,
-        cut: u64,
-    ) -> Result<(played::State, Box<played::room_video::RoomVideo>, Progress), Outcome> {
+    fn decode_room(&self, cut: u64) -> Result<game::production::RoomSnapshot, Outcome> {
         let saved = self
             .played
-            .save((&self.state, &self.room_video, &self.progress))
+            .save((
+                &self.state,
+                &self.room_video,
+                self.cartridge.as_deref(),
+                self.clock,
+                &self.progress,
+            ))
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        let (state, room_video, progress) = self
+        let (state, room_video, cartridge, clock, progress) = self
             .played
             .restore(&saved)
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        if state != self.state || room_video != self.room_video || progress != self.progress {
+        if state != self.state
+            || room_video != self.room_video
+            || cartridge != self.cartridge
+            || clock != self.clock
+            || progress != self.progress
+        {
             return Err(Outcome::CheckpointFailure { cut });
         }
-        Ok((state, room_video, progress))
+        Ok((state, room_video, cartridge, clock, progress))
     }
 
     fn restore_room(&self, cut: u64) -> Result<Self, Outcome> {
-        let (state, room_video, progress) = self.decode_room(cut)?;
+        let (state, room_video, cartridge, clock, progress) = self.decode_room(cut)?;
         Ok(Self {
             state,
             room_video,
+            cartridge,
+            clock,
             progress,
             played: self.played.clone(),
             room: self.room.clone(),
@@ -491,7 +503,7 @@ impl<'a> Run<'a> {
         let assets = &content.movement.assets;
         let rooms = &assets.rooms;
         let flyby = assets.ceres.flyby.clone();
-        let (room, mut state, mut room_video, progress) = match origin {
+        let (room, mut state, mut room_video, clock, progress) = match origin {
             Start::Preparing(preparing) => start::admit(preparing, assets)?,
             Start::Room(seed) => Self::seeded(seed, content, rooms)?,
         };
@@ -548,14 +560,21 @@ impl<'a> Run<'a> {
         let rules = reference_rules();
         if let Some(through) = room.seeded_inside_contents {
             state
-                .load_whole_at_seed((&mut room_video, &progress), through, &played, &rules)
+                .load_whole_at_seed(
+                    (&mut room_video, clock, &progress),
+                    through,
+                    &played,
+                    &rules,
+                )
                 .map_err(seed_contents_failure)?;
         }
         let played = game::production::RoomAdmission::new((&state, &room_video), played, rules)
             .map_err(|fault| data_failure(None, &crate::replay::failure_text(&fault)))?;
         Ok(Self {
             state,
+            clock,
             room_video: Box::new(room_video),
+            cartridge: None,
             progress,
             played,
             room,
@@ -584,6 +603,7 @@ impl<'a> Run<'a> {
             seed::Room,
             played::State,
             played::room_video::RoomVideo,
+            played::frame::State,
             Progress,
         ),
         Outcome,
@@ -605,7 +625,6 @@ impl<'a> Run<'a> {
         seed::room_picture(seed, &mut room_video, &seeded, station.stage)?;
         let state = played::State {
             blackout: None,
-            cartridge: None,
             shaft_sound: shaft_sound::seed(&seed.wram)?,
             play_time: play_time::read(&seed.wram)?,
             clock_picture: played::clock_picture::ClockPicture::default(),
@@ -625,12 +644,11 @@ impl<'a> Run<'a> {
             palette: colours::palette(&seed.wram)?,
             health: health_tail::decode(&seed.wram, None)?,
             hud: super::hud::decode_state(&seed.wram)?,
-            frame: frame::seed(&seed.wram)?,
             station,
             quake: quake::seed(&seed.wram)?,
             arrival: arrival::seed(&seed.wram)?,
         };
-        Ok((room, state, room_video, progress))
+        Ok((room, state, room_video, frame::seed(&seed.wram)?, progress))
     }
 
     fn through(
@@ -773,27 +791,22 @@ impl<'a> Run<'a> {
         Ok((held.saturating_add(more), stop))
     }
 
-    fn compare_cartridge(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        let Some(cartridge) = &mut self.state.cartridge else {
+    fn compare_cartridge(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        let Some(cartridge) = &self.cartridge else {
             return Ok(());
         };
         let witness = self
             .cartridge_witness
             .as_ref()
             .ok_or_else(|| data_failure(Some(cut), "played cartridge witness"))?;
-        witness.observe(
-            (cartridge, &self.played.cartridge_format),
-            (record, cut),
-            save_files::FrameOfWork::Arrival,
-        )?;
+        witness.compare((cartridge, &self.played.cartridge_format), (record, cut))?;
         power_on::compare_oam_dma(self.room_video.video.dma()[0], record, cut)
     }
 
     fn compare_departure_room(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         let Some(started) = self
-            .state
             .cartridge
-            .as_ref()
+            .as_deref()
             .and_then(game::production::played::front_end::Cartridge::started)
         else {
             return Ok(());
@@ -815,12 +828,18 @@ impl<'a> Run<'a> {
         next: u64,
     ) -> Result<(game::State, game::production::escape_departure::Content), Outcome> {
         use game::production::escape_departure::Shaft;
-        (self.state, self.room_video, self.progress) = self.decode_room(next.saturating_sub(1))?;
+        (
+            self.state,
+            self.room_video,
+            self.cartridge,
+            self.clock,
+            self.progress,
+        ) = self.decode_room(next.saturating_sub(1))?;
         let unsupported = |dependency| Outcome::Unsupported {
             cut: Some(next),
             dependency,
         };
-        let cartridge = self.state.cartridge.as_ref().ok_or_else(|| {
+        let cartridge = self.cartridge.as_ref().ok_or_else(|| {
             unsupported("live shaft departure needs the selected cartridge".into())
         })?;
         let (room, entry_door, area, maps) = cartridge
@@ -851,7 +870,7 @@ impl<'a> Run<'a> {
             self.played.cartridge_format.clone(),
             (hud_content, scene.ordinary().clone()),
         )?;
-        let cartridge = self.state.cartridge.take().ok_or_else(|| {
+        let cartridge = self.cartridge.take().ok_or_else(|| {
             data_failure(
                 Some(next),
                 "live shaft departure lost the selected cartridge",
@@ -859,8 +878,13 @@ impl<'a> Run<'a> {
         })?;
         let (blackout, video) = scene
             .into_blackout(
-                (&mut self.state, &mut self.room_video, &self.progress),
-                cartridge,
+                (
+                    &mut self.state,
+                    &mut self.room_video,
+                    self.clock,
+                    &self.progress,
+                ),
+                *cartridge,
                 locked_hud,
             )
             .map_err(|fault| {
@@ -1002,8 +1026,8 @@ impl<'a> Run<'a> {
         };
         let hud_frame = hud::frame(&self.room.hud, controller, start);
         let before = (
-            scenes::blackout::FinishedPasses(self.state.frame.finished_frames),
-            scenes::blackout::StatusBarFrames(self.state.frame.count.0),
+            scenes::blackout::FinishedPasses(self.clock.finished_frames),
+            scenes::blackout::StatusBarFrames(self.clock.count.0),
             self.state.passage.room.entry.view.transform(),
         );
         let previous_shown = self.state.hud.shown.energy;
@@ -1013,12 +1037,16 @@ impl<'a> Run<'a> {
             hud: &hud_frame,
         };
         let outputs = self
-            .state
-            .step(
-                (&mut self.room_video, &mut self.progress),
+            .played
+            .advance(
+                (
+                    &mut self.state,
+                    &mut self.room_video,
+                    self.cartridge.as_deref_mut(),
+                    &mut self.clock,
+                    &mut self.progress,
+                ),
                 admitted,
-                &self.played,
-                self.played.rules(),
             )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
@@ -1030,12 +1058,16 @@ impl<'a> Run<'a> {
                 cut,
                 admitted,
                 &self.played,
-                (&self.state, &self.room_video, &self.progress, &outputs),
+                (
+                    &self.state,
+                    &self.room_video,
+                    self.clock,
+                    &self.progress,
+                    &outputs,
+                ),
             )?;
         }
-        if self.state.cartridge.is_some()
-            && arrival::handoff(previous, current)? != outputs.next_mode
-        {
+        if self.cartridge.is_some() && arrival::handoff(previous, current)? != outputs.next_mode {
             return Err(Outcome::Difference {
                 cut,
                 field: "game-mode.active".into(),
@@ -1079,7 +1111,7 @@ impl<'a> Run<'a> {
         let mut inputs = self.room.inputs.clone();
         inputs.held = movement::pad(controller.held);
         inputs.pressed = movement::pad(controller.pressed);
-        inputs.parity = parity(self.state.frame.finished_frames);
+        inputs.parity = parity(self.clock.finished_frames);
         inputs.camera_frame = ordinary::camera_frame(&previous.wram, &current.wram)?;
         if matches!(doors, Doors::Passing(_)) {
             inputs.camera_frame.lead_set = None;
@@ -1257,7 +1289,7 @@ impl<'a> Run<'a> {
                 let held = (ordinary, self.language);
                 self.state.blackout = Some(
                     LiveRoom::reached(
-                        (&mut self.state, &mut self.room_video),
+                        (&mut self.state, &mut self.room_video, self.clock),
                         handoff,
                         ReachCut {
                             finished_before_work: finished_passes,
@@ -1284,7 +1316,7 @@ impl<'a> Run<'a> {
                 return self
                     .state
                     .advance_blackout(
-                        (&mut self.room_video, &self.progress),
+                        (&mut self.room_video, self.clock, &self.progress),
                         standing,
                         publication,
                     )
@@ -1292,7 +1324,7 @@ impl<'a> Run<'a> {
             }
             (Some(live), None, _) if publication.requested() && live.pending_publication() => {
                 self.state
-                    .publish_blackout(&mut self.room_video)
+                    .publish_blackout((&mut self.room_video, self.clock))
                     .map_err(unsupported)?;
             }
             (Some(_) | None, None, _) => {}
@@ -1308,9 +1340,9 @@ impl<'a> Run<'a> {
         let mut expected = arrival::expected(&current.wram, arrival::CountObservation::Omitted)?;
         expected.push(frame::random_observation(frame::random(&current.wram)?));
         let mut actual = arrival::actual(self.state.arrival);
-        actual.push(frame::random_observation(self.state.frame.random));
+        actual.push(frame::random_observation(self.clock.random));
         expected.extend(frame::expected(&current.wram)?);
-        actual.extend(frame::actual(self.state.frame));
+        actual.extend(frame::actual(self.clock));
         if self.witnesses.front_end()?.hud_visible(place) {
             expected.extend(hud::parts(super::hud::expected(&current.wram, &self.hud)?));
             expected.extend(hud::countdown(super::hud::countdown_origin(&current.wram)?));
@@ -1369,7 +1401,7 @@ impl<'a> Run<'a> {
         fields.push(passage::observation(
             matches!(state.passage.doors, Doors::Passing(_)).into(),
         ));
-        fields.push(frame::random_observation(state.frame.random));
+        fields.push(frame::random_observation(self.clock.random));
         if finished(current) {
             fields.extend(colours::observations(
                 &state.palette,
@@ -1389,7 +1421,7 @@ impl<'a> Run<'a> {
             ));
             fields.extend(hud::countdown(state.hud.countdown));
         }
-        fields.extend(frame::actual(state.frame));
+        fields.extend(frame::actual(self.clock));
         fields.extend(arrival::actual(state.arrival));
         Ok(fields)
     }
@@ -1650,6 +1682,7 @@ pub(crate) mod tests;
 #[cfg(test)]
 pub(crate) fn authored_play() -> (
     played::State,
+    played::frame::State,
     played::Content,
     played::Rules,
     game::production::played::Inputs,
@@ -1668,6 +1701,7 @@ pub(crate) fn authored_play() -> (
     let hud = hud::frame(&run.room.hud, seed_controller(&seed).unwrap(), None);
     (
         run.state,
+        run.clock,
         (*run.played).clone(),
         run.played.rules().clone(),
         run.room.inputs,

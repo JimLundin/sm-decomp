@@ -343,20 +343,20 @@ impl super::State {
 
     pub fn load_whole_at_seed(
         &mut self,
-        (room_video, progress): (&mut RoomVideo, &Progress),
+        (room_video, clock, progress): (&mut RoomVideo, super::frame::State, &Progress),
         through: types::DoorwayId,
         content: &Content,
         rules: &Rules,
     ) -> Result<(), Fault> {
         let mut palette = self.palette.clone();
-        let mut random = self.frame.random;
+        let mut random = clock.random;
         let taken = self.load_next_room(
             (room_video, progress),
             through,
             content,
             (&mut palette, &mut random),
         )?;
-        if random != self.frame.random {
+        if random != clock.random {
             return Err(Fault::FamiliesDrawAtSeed);
         }
         let mut enemies = super::station::Enemies::none(self.quake);

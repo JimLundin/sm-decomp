@@ -1,6 +1,6 @@
 use super::{
-    Answers, Content, Counts, Fault, FileStart, FrameInput, Options, Rules, Screen, Screens, Sound,
-    State,
+    Answers, Content, Fault, FileStart, FrameClock, FrameInput, Options, Rules, Screen, Screens,
+    Sound, State,
 };
 use render::light::{Level, ScreenLight};
 use scenes::boot::{DriverUpload, FinishedFrames, PowerOnStage};
@@ -170,8 +170,17 @@ fn content() -> Content {
     }
 }
 
-fn step(state: &mut State, frame: FrameInput) -> Result<Vec<Sound>, Fault> {
+fn fixture_clock() -> FrameClock {
+    FrameClock::opening(5, NewGame.settled_random())
+}
+
+fn step(
+    state: &mut State,
+    clock: &mut Option<FrameClock>,
+    frame: FrameInput,
+) -> Result<Vec<Sound>, Fault> {
     state.step(
+        clock,
         frame,
         &super::Session {
             rules: &Rules::REFERENCE,
@@ -190,27 +199,38 @@ fn power_on(state: &State) -> scenes::boot::PowerOnState {
 
 #[test]
 fn the_boot_runs_from_power_on_until_the_title_begins() {
+    let mut clock = None;
     let mut state = State::AT_POWER_ON;
     for _ in 0..17 {
-        step(&mut state, end(scenes::menu::FrameEnd::NoneFinished)).unwrap();
+        step(
+            &mut state,
+            &mut clock,
+            end(scenes::menu::FrameEnd::NoneFinished),
+        )
+        .unwrap();
     }
     assert_eq!(power_on(&state).stage, PowerOnStage::BeforeLogo);
-    step(&mut state, finished()).unwrap();
+    step(&mut state, &mut clock, finished()).unwrap();
     let lit = power_on(&state);
     assert_eq!(lit.screen, ScreenLight::Lit(Level::new(1).unwrap()));
     assert_eq!(lit.frames, FinishedFrames(1));
     while power_on(&state).stage != PowerOnStage::SoundLoading {
-        step(&mut state, finished()).unwrap();
+        step(&mut state, &mut clock, finished()).unwrap();
     }
-    step(&mut state, end(scenes::menu::FrameEnd::NoneFinished)).unwrap();
+    step(
+        &mut state,
+        &mut clock,
+        end(scenes::menu::FrameEnd::NoneFinished),
+    )
+    .unwrap();
     let ended = FrameInput {
         work: scenes::menu::FrameEnd::NoneFinished,
         upload: DriverUpload::Ended,
     };
-    step(&mut state, ended).unwrap();
+    step(&mut state, &mut clock, ended).unwrap();
     assert_eq!(power_on(&state).stage, PowerOnStage::Settling);
     assert_eq!(power_on(&state).frames, FinishedFrames::ZERO);
-    step(&mut state, finished()).unwrap();
+    step(&mut state, &mut clock, finished()).unwrap();
     let State::Screens(screens) = state.clone() else {
         panic!("the title has not begun");
     };
@@ -218,10 +238,11 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
         &screens.screen,
         Screen::Title(title) if title.stage == TitleStage::Loading
     ));
-    assert_eq!(screens.counts.finished_frames, 1);
-    assert_ne!(screens.counts.random.number, RandomNumber(0x61));
+    assert_eq!(clock.unwrap().finished_frames, 1);
+    assert_ne!(clock.unwrap().random.number, RandomNumber(0x61));
     let two = step(
         &mut state,
+        &mut clock,
         end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
     );
     assert_eq!(
@@ -253,6 +274,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     let mut run = selected_run();
     run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Y);
     let controls = run.profile.controls;
+    let mut clock = Some(fixture_clock());
     let mut state = options_with_selection(menu, file_start(FileBegins::Intro, run));
     let intro_stage = |state: &State| match state {
         State::Screens(Screens {
@@ -261,7 +283,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         }) => Some(intro.scene.intro.stage),
         State::PowerOn(_) | State::Screens(_) => None,
     };
-    assert_eq!(step(&mut state, finished()), Ok(Vec::new()));
+    assert_eq!(step(&mut state, &mut clock, finished()), Ok(Vec::new()));
     assert_eq!(intro_stage(&state), Some(IntroStage::Begins));
     let State::Screens(screens) = &state else {
         panic!("the intro has not been admitted");
@@ -272,22 +294,24 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     assert_eq!(intro.actors.entry.settings, settings);
     assert_eq!(intro.actors.buttons(), &controls);
 
-    step(&mut state, end(scenes::menu::FrameEnd::NoneFinished)).unwrap();
+    step(
+        &mut state,
+        &mut clock,
+        end(scenes::menu::FrameEnd::NoneFinished),
+    )
+    .unwrap();
     assert_eq!(
         intro_stage(&state),
         Some(IntroStage::Begins),
         "a lag frame is the platform's"
     );
-    let sounds = step(&mut state, finished()).unwrap();
+    let sounds = step(&mut state, &mut clock, finished()).unwrap();
     assert_eq!(intro_stage(&state), Some(IntroStage::OpeningLoads));
     assert!(matches!(
         sounds.as_slice(),
         [Sound::Music(_), Sound::Music(_)]
     ));
-    let State::Screens(screens) = &state else {
-        panic!("the intro has not begun");
-    };
-    assert_eq!(screens.counts.finished_frames, 7);
+    assert_eq!(clock.unwrap().finished_frames, 7);
 }
 
 #[test]
@@ -349,10 +373,6 @@ fn options_begin() -> State {
             menu,
             frame: scenes::file_select::FrameOfWork::Ends,
         }),
-        counts: Counts {
-            finished_frames: 5,
-            random: NewGame.settled_random(),
-        },
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     })
 }
@@ -367,8 +387,14 @@ fn options_stage(state: &State) -> Option<scenes::options::OptionsStage> {
     }
 }
 
-fn step_with(state: &mut State, frame: FrameInput, save: &Begins) -> Result<Vec<Sound>, Fault> {
+fn step_with(
+    state: &mut State,
+    clock: &mut Option<FrameClock>,
+    frame: FrameInput,
+    save: &Begins,
+) -> Result<Vec<Sound>, Fault> {
     state.step(
+        clock,
         frame,
         &super::Session {
             rules: &Rules::REFERENCE,
@@ -382,25 +408,24 @@ fn step_with(state: &mut State, frame: FrameInput, save: &Begins) -> Result<Vec<
 fn the_options_begin_on_the_frame_end_file_select_hands_on_at() {
     use scenes::options::{LoadStep, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
+    let mut clock = Some(fixture_clock());
     let mut state = options_begin();
-    step_with(&mut state, finished(), &save).unwrap();
+    step_with(&mut state, &mut clock, finished(), &save).unwrap();
     assert_eq!(
         options_stage(&state),
         Some(OptionsStage::Loading(LoadStep::Second)),
         "the frame end is the menu's first load step"
     );
-    let State::Screens(screens) = &state else {
-        panic!("the screens have stopped");
-    };
-    assert_eq!(screens.counts.finished_frames, 6);
+    assert_eq!(clock.unwrap().finished_frames, 6);
 }
 
 #[test]
 fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
+    let mut clock = Some(fixture_clock());
     let mut state = options_begin();
     let before = state.clone();
     assert_eq!(
-        step_with(&mut state, finished(), &Begins(None)),
+        step_with(&mut state, &mut clock, finished(), &Begins(None)),
         Err(Fault::FileUnstarted)
     );
     assert_eq!(state, before, "a refused frame changes nothing");
@@ -410,16 +435,18 @@ fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
 fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     use scenes::options::WayOut;
     let save = Begins(Some(FileBegins::CeresArrival));
+    let mut clock = Some(fixture_clock());
     let mut state = in_saved_arrival_options();
     let mut a = Set::default();
     a[ControllerButton::A] = true;
     step_with(
         &mut state,
+        &mut clock,
         end(scenes::menu::FrameEnd::OneFinished(a)),
         &save,
     )
     .unwrap();
-    let fault = (0..32).find_map(|_| step_with(&mut state, finished(), &save).err());
+    let fault = (0..32).find_map(|_| step_with(&mut state, &mut clock, finished(), &save).err());
     assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
 }
 
@@ -432,17 +459,15 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         stage: TitleStage::FileSelectBegins,
         screen: ScreenLight::Blank(Level::new(7).unwrap()),
     };
+    let mut clock = Some(fixture_clock());
     let mut state = State::Screens(Screens {
         next_owner: Some(flow::modes::Mode::FileSelect),
         screen: Screen::Title(title),
-        counts: Counts {
-            finished_frames: 5,
-            random: NewGame.settled_random(),
-        },
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
     let sounds = step(
         &mut state,
+        &mut clock,
         end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
     );
     assert_eq!(sounds, Ok(vec![Sound::Menu(MenuSound::MenuOpens)]));
@@ -458,11 +483,12 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     );
     assert_eq!(file_select.menu.screen, ScreenLight::Blank(Level::BLACK));
     assert_eq!(file_select.frame, FrameOfWork::Ends);
-    assert_eq!(screens.counts.finished_frames, 7);
+    assert_eq!(clock.unwrap().finished_frames, 7);
     let mut once = NewGame.settled_random();
     shared_random::advance_random(&mut once);
     assert_eq!(
-        screens.counts.random, once,
+        clock.unwrap().random,
+        once,
         "the first frame's work goes on through the second: one frame of work, one draw"
     );
 }
@@ -480,6 +506,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
             fade_wait: render::light::FadeCount::ONE,
         })
     };
+    let mut clock = Some(fixture_clock());
     let mut state = State::Screens(Screens {
         next_owner: None,
         screen: Screen::FileSelect(super::FileSelect {
@@ -489,16 +516,13 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
             },
             frame: FrameOfWork::Ends,
         }),
-        counts: Counts {
-            finished_frames: 5,
-            random: NewGame.settled_random(),
-        },
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
     let mut up = Set::default();
     up[ControllerButton::Up] = true;
     let sounds = step(
         &mut state,
+        &mut clock,
         end(scenes::menu::FrameEnd::TwoFinished([up; 2])),
     );
     assert_eq!(
@@ -517,12 +541,13 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     };
     assert_eq!(file_select.menu.stage, choosing(MenuItem::Clear));
     assert_eq!(file_select.frame, FrameOfWork::Ends);
-    assert_eq!(screens.counts.finished_frames, 7);
+    assert_eq!(clock.unwrap().finished_frames, 7);
     let mut twice = NewGame.settled_random();
     shared_random::advance_random(&mut twice);
     shared_random::advance_random(&mut twice);
     assert_eq!(
-        screens.counts.random, twice,
+        clock.unwrap().random,
+        twice,
         "each frame ends its work, so each finished frame begins one and draws"
     );
 }
@@ -531,9 +556,11 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
 fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
     use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
+    let mut clock = Some(fixture_clock());
     let mut state = options_begin();
     let two = step_with(
         &mut state,
+        &mut clock,
         end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
         &save,
     );
@@ -543,20 +570,13 @@ fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
         Some(OptionsStage::Brightening(OptionsItem::StartGame)),
         "each finished frame is one load step"
     );
-    let State::Screens(screens) = &state else {
-        panic!("the screens have stopped");
-    };
-    assert_eq!(screens.counts.finished_frames, 7);
+    assert_eq!(clock.unwrap().finished_frames, 7);
 }
 
 fn options_with_selection(menu: scenes::options::OptionsState, selected: FileStart) -> State {
     State::Screens(Screens {
         next_owner: None,
         screen: Screen::Options(Options { menu, selected }),
-        counts: Counts {
-            finished_frames: 5,
-            random: NewGame.settled_random(),
-        },
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     })
 }
@@ -579,19 +599,13 @@ fn in_saved_arrival_options() -> State {
     options_with_selection(menu, file_start(FileBegins::CeresArrival, run))
 }
 
-fn counted(state: &State) -> u16 {
-    let State::Screens(screens) = state else {
-        panic!("the screens have stopped");
-    };
-    screens.counts.finished_frames
-}
-
 #[test]
 fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
     use scenes::menu::MenuSound;
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
+    let mut clock = Some(fixture_clock());
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Choosing(OptionsItem::StartGame),
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
@@ -601,6 +615,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
     down[ControllerButton::Down] = true;
     let sounds = step_with(
         &mut state,
+        &mut clock,
         end(scenes::menu::FrameEnd::TwoFinished([down, Set::default()])),
         &save,
     );
@@ -613,7 +628,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
         options_stage(&state),
         Some(OptionsStage::Choosing(OptionsItem::EnglishText))
     );
-    assert_eq!(counted(&state), 7);
+    assert_eq!(clock.unwrap().finished_frames, 7);
 }
 
 #[test]
@@ -621,6 +636,7 @@ fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
+    let mut clock = Some(fixture_clock());
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Leaving {
             cursor: OptionsItem::StartGame,
@@ -632,6 +648,7 @@ fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
     let before = state.clone();
     let two = step_with(
         &mut state,
+        &mut clock,
         end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
         &save,
     );
@@ -648,6 +665,7 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsStage, WayOut};
     let save = Begins(Some(FileBegins::Intro));
+    let mut clock = Some(fixture_clock());
     let mut state = in_options(OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..OptionsState::begin(Settings::default())
@@ -655,6 +673,7 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
     let before = state.clone();
     let two = step_with(
         &mut state,
+        &mut clock,
         end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
         &save,
     );
@@ -699,11 +718,13 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
         cartridge.file_start().map(|file| file.begins),
         Some(FileBegins::CeresArrival)
     );
+    let mut clock = Some(fixture_clock());
     let mut state = in_saved_arrival_options();
     let content = content();
     let mut play = |pressed: Set<ControllerButton>| {
         state.step_with_cartridge(
             &mut cartridge,
+            &mut clock,
             &format,
             &super::CartridgeFrame {
                 end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
@@ -736,11 +757,13 @@ fn options_with_run(
 fn play_with_cartridge(
     state: &mut State,
     cartridge: &mut super::Cartridge,
+    clock: &mut Option<FrameClock>,
     format: &crate::exact::save_files::Format,
     pressed: Set<ControllerButton>,
 ) -> Result<Vec<Sound>, Fault> {
     state.step_with_cartridge(
         cartridge,
+        clock,
         format,
         &super::CartridgeFrame {
             end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
@@ -757,6 +780,7 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
     use types::options::Language;
+    let mut clock = Some(fixture_clock());
     let (mut state, mut cartridge, format) = options_with_run(OptionsState {
         stage: OptionsStage::Choosing(OptionsItem::JapaneseText),
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
@@ -764,7 +788,7 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
     });
     let mut a = Set::default();
     a[ControllerButton::A] = true;
-    play_with_cartridge(&mut state, &mut cartridge, &format, a).unwrap();
+    play_with_cartridge(&mut state, &mut cartridge, &mut clock, &format, a).unwrap();
     let settings = cartridge.started().unwrap().profile.settings;
     assert_eq!(settings.language, Language::Japanese);
 }
@@ -777,11 +801,19 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
         moonwalk: SpecialSetting::On,
         ..Settings::default()
     };
+    let mut clock = Some(fixture_clock());
     let (mut state, mut cartridge, format) = options_with_run(OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..OptionsState::begin(moonwalk)
     });
-    play_with_cartridge(&mut state, &mut cartridge, &format, Set::default()).unwrap();
+    play_with_cartridge(
+        &mut state,
+        &mut cartridge,
+        &mut clock,
+        &format,
+        Set::default(),
+    )
+    .unwrap();
     assert!(matches!(
         &state,
         State::Screens(Screens {

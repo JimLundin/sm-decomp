@@ -18,7 +18,7 @@ mod options;
 mod power_on;
 mod title;
 
-use super::frame::Counts;
+use super::frame::State as FrameClock;
 pub use flow::modes::Mode;
 use flow::modes::ModeEnd;
 use scenes::boot::{DriverUpload, PowerOnState};
@@ -48,7 +48,6 @@ pub struct Boot {
 pub struct Screens {
     pub screen: Screen,
     next_owner: Option<Mode>,
-    pub counts: Counts,
     pub enemy_staging: super::room_video::EnemyStaging,
 }
 
@@ -153,7 +152,8 @@ pub enum Sound {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameReport {
     pub sounds: Vec<Sound>,
-    pub ceres_flight: Option<super::flight::Journey>,
+    pub cartridge_boot: Option<::save_files::BootReport>,
+    pub ceres_flight: Option<flow::modes::HandOn<()>>,
     pub mode: Mode,
 }
 
@@ -179,24 +179,27 @@ impl State {
 
     pub fn step(
         &mut self,
+        clock: &mut Option<FrameClock>,
         end: FrameInput,
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Vec<Sound>, Fault> {
-        self.step_report(end, context, answers)
+        self.step_report(clock, end, context, answers)
             .map(|report| report.sounds)
     }
 
     fn step_report(
         &mut self,
+        clock: &mut Option<FrameClock>,
         end: FrameInput,
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<FrameReport, Fault> {
         let (next, report) = match self {
-            Self::PowerOn(power_on) => power_on::step(*power_on, end, context, answers)?,
+            Self::PowerOn(power_on) => power_on::step(*power_on, clock, end, context, answers)?,
             Self::Screens(screens) => {
-                let (screens, report) = screens.clone().step(end.work, context, answers)?;
+                let clock = clock.as_mut().ok_or(Fault::CheckpointContent)?;
+                let (screens, report) = screens.clone().step(clock, end.work, context, answers)?;
                 (Self::Screens(screens), report)
             }
         };
@@ -219,14 +222,10 @@ struct Stepped {
 }
 
 impl Screens {
-    fn settled(boot: Boot, answers: &impl Answers) -> Self {
+    const fn settled(boot: Boot) -> Self {
         Self {
             screen: Screen::Title(TitleState::begun(boot.model.screen)),
             next_owner: None,
-            counts: Counts {
-                finished_frames: boot.model.frames.0,
-                random: answers.settled_random(),
-            },
             enemy_staging: super::room_video::EnemyStaging::Cleared,
         }
     }

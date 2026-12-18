@@ -418,7 +418,9 @@ fn validate_scene(
             content,
         ),
         (Some(ModeState::Played(state)), Some(SceneContent::Played(content)))
-            if rules.played.is_some() && world.progress.is_some() =>
+            if rules.played.is_some()
+                && world.frame_clock.is_some()
+                && world.progress.is_some() =>
         {
             let video = world
                 .video
@@ -428,14 +430,16 @@ fn validate_scene(
             super::room_admission::validate(state, video, content)
         }
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content)))
-            if rules.front_end.is_some() =>
+            if rules.front_end.is_some()
+                && world.cartridge.is_some()
+                && state.has_clock(world.frame_clock) =>
         {
             state
                 .validate(world.video.as_ref().and_then(VideoState::platform), content)
                 .map_err(AdmissionFault::FrontEnd)
         }
         (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content)))
-            if rules.ceres_flight == Some(content.rules()) =>
+            if rules.ceres_flight == Some(content.rules()) && world.frame_clock.is_some() =>
         {
             content.validate(state, world.video.as_ref().and_then(VideoState::platform))
         }
@@ -446,12 +450,16 @@ fn validate_scene(
     }
 }
 
+type SceneOwners<'a> = (
+    Option<&'a mut ModeState>,
+    Option<&'a mut VideoState>,
+    Option<&'a mut front_end::Cartridge>,
+    Option<&'a mut Option<played::frame::State>>,
+    Option<&'a mut Progress>,
+);
+
 fn advance_video_mode(
-    (state, video, progress): (
-        Option<&mut ModeState>,
-        Option<&mut VideoState>,
-        Option<&mut Progress>,
-    ),
+    (state, video, cartridge, clock, progress): SceneOwners<'_>,
     admitted: Option<(&SceneContent, &Rules)>,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
@@ -470,8 +478,10 @@ fn advance_video_mode(
                 .advance(
                     (
                         video.and_then(VideoState::platform_mut).ok_or(missing)?,
-                        content,
+                        cartridge.ok_or(missing)?,
+                        clock.ok_or(missing)?,
                     ),
+                    content,
                     rules,
                     cut,
                 )
@@ -487,6 +497,8 @@ fn advance_video_mode(
                 (
                     state,
                     video.and_then(VideoState::platform_mut).ok_or(missing)?,
+                    cartridge,
+                    clock.and_then(Option::as_mut).ok_or(missing)?,
                 ),
                 cut,
             )
@@ -509,18 +521,20 @@ fn advance_video_mode(
             SceneFrame::Played(frame),
         ) => {
             let rules = rules.played.as_deref().ok_or(ProductionFault::WrongScope)?;
-            state
-                .step(
-                    (
-                        video.and_then(VideoState::room_mut).ok_or(missing)?,
-                        progress.ok_or(missing)?,
-                    ),
-                    frame,
-                    content,
-                    rules,
-                )
-                .map(|out| SceneOutputs::Played(Box::new(out)))
-                .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))
+            super::room_admission::advance(
+                (
+                    state,
+                    video.and_then(VideoState::room_mut).ok_or(missing)?,
+                    cartridge,
+                    clock.and_then(Option::as_mut).ok_or(missing)?,
+                    progress.ok_or(missing)?,
+                ),
+                frame,
+                content,
+                rules,
+            )
+            .map(|out| SceneOutputs::Played(Box::new(out)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))
         }
         (
             Some(ModeState::Blackout(state)),
@@ -625,6 +639,8 @@ fn advance_escape(
 pub(super) struct FrameWork<'a> {
     mode: Option<&'a mut ModeState>,
     video: Option<&'a mut VideoState>,
+    cartridge: Option<&'a mut front_end::Cartridge>,
+    clock: Option<&'a mut Option<played::frame::State>>,
     scene: Option<(&'a SceneContent, &'a Rules)>,
     figure: Option<&'a mut appearance::Figure>,
     movement: Option<(
@@ -655,6 +671,8 @@ impl<'a> FrameWork<'a> {
         Self {
             mode: world.mode.as_mut(),
             video: world.video.as_mut(),
+            cartridge: world.cartridge.as_deref_mut(),
+            clock: Some(&mut world.frame_clock),
             scene: content.scene.as_ref().map(|content| (content, rules)),
             figure: world.figure.as_mut(),
             movement: world
@@ -906,6 +924,8 @@ impl<'a> FrameWork<'a> {
                 (
                     state,
                     self.video.as_deref_mut(),
+                    self.cartridge.as_deref_mut(),
+                    self.clock.as_deref_mut(),
                     self.progress.as_mut().map(|(progress, _)| &mut **progress),
                 ),
                 content,

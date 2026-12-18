@@ -450,7 +450,7 @@ fn through(
         if cut < end
             && let Some((frame, carry)) = last_pages
             && let Some(journey) =
-                game::production::played::flight::Journey::after_intro(&run.state, frame)
+                game::production::played::flight::Journey::after_intro(&run.state)
         {
             let checkpoint = Departure {
                 intro: run.state,
@@ -514,12 +514,10 @@ impl Departure {
     ) -> Result<super::flight::Continuation, Outcome> {
         let restored = super::flight::restored(&self, cut, "intro departure checkpoint")?;
         Ok(super::flight::Continuation {
-            journey: game::production::played::flight::Journey::after_intro(
-                &restored.intro,
-                restored.frame,
-            )
-            .filter(|after| *after == journey)
-            .ok_or(Outcome::CheckpointFailure { cut })?,
+            journey: game::production::played::flight::Journey::after_intro(&restored.intro)
+                .filter(|after| *after == journey)
+                .ok_or(Outcome::CheckpointFailure { cut })?,
+            frame: restored.frame,
             controller: restored.controller,
             carry: restored.carry,
             video: None,

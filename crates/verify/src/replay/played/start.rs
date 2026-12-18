@@ -66,7 +66,7 @@ pub(crate) struct Preparing<'a> {
 pub(crate) fn admit(
     Preparing {
         brightness,
-        frame,
+        frame: mut clock,
         carried,
         record: admitting,
     }: Preparing<'_>,
@@ -76,6 +76,7 @@ pub(crate) fn admit(
         seed::Room,
         played::State,
         played::room_video::RoomVideo,
+        played::frame::State,
         session::progress::Progress,
     ),
     Outcome,
@@ -107,7 +108,7 @@ pub(crate) fn admit(
             energy: carried.game.health.energy.whole,
             brightness,
         },
-        frame,
+        &mut clock,
         carried.game.quake,
         carried.game.enemy_staging,
     )
@@ -135,6 +136,7 @@ pub(crate) fn admit(
         },
         state,
         room_video,
+        clock,
         progress,
     ))
 }

@@ -1,5 +1,6 @@
 use super::{
-    Answers, Content, Fault, FileStart, FrameInput, FrameReport, Rules, Screen, Session, State,
+    Answers, Content, Fault, FileStart, FrameClock, FrameInput, FrameReport, Rules, Screen,
+    Session, State,
 };
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
@@ -245,20 +246,23 @@ impl State {
     pub fn step_with_cartridge(
         &mut self,
         cartridge: &mut Cartridge,
+        clock: &mut Option<FrameClock>,
         format: &Format,
         frame: &CartridgeFrame<'_, impl Platform>,
     ) -> Result<Vec<super::Sound>, Fault> {
-        self.step_with_cartridge_report(cartridge, format, frame)
+        self.step_with_cartridge_report(cartridge, clock, format, frame)
             .map(|report| report.sounds)
     }
 
     pub fn step_with_cartridge_report<P: Platform + ?Sized>(
         &mut self,
         cartridge: &mut Cartridge,
+        clock: &mut Option<FrameClock>,
         format: &Format,
         frame: &CartridgeFrame<'_, P>,
     ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
+        let mut next_clock = *clock;
         let mut save = cartridge.clone();
         let cut = frame.end.work.cut();
         if cut == CutEnd::Finished
@@ -275,7 +279,7 @@ impl State {
             rules: frame.rules,
             content: frame.content,
         };
-        let report = next.step_report(frame.end, &session, &answers)?;
+        let mut report = next.step_report(&mut next_clock, frame.end, &session, &answers)?;
         let ran = if !cut.is_unfinished() {
             after_screen(self, &next)
         } else if reports_at_its_end(self) {
@@ -284,7 +288,8 @@ impl State {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
                 ..frame.end
             };
-            ahead.step(ending, &session, &answers)?;
+            let mut ahead_clock = *clock;
+            ahead.step(&mut ahead_clock, ending, &session, &answers)?;
             after_screen(self, &ahead)
         } else {
             None
@@ -292,7 +297,9 @@ impl State {
         if let Some(work) = ran {
             save.frame_end(format, work, cut)?;
         }
+        report.cartridge_boot = self.finish_boot(&next, &mut save, format)?;
         *self = next;
+        *clock = next_clock;
         *cartridge = save;
         Ok(report)
     }

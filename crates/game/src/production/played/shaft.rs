@@ -80,12 +80,12 @@ impl EscapeShaft {
 
     pub(super) fn overlay_turn(
         &mut self,
-        state: &super::State,
+        (state, clock): (&super::State, super::frame::State),
         drawn: u16,
         rules: &Rules,
     ) -> Result<OverlayTurn, Fault> {
         let inputs = shaft::light_inputs(
-            state.frame.finished_frames,
+            clock.finished_frames,
             &state.passage.doors,
             state.station.stage,
         )
@@ -170,12 +170,16 @@ impl station::State {
 }
 
 impl super::State {
-    pub(super) fn calm_overlay(&self, rules: &Rules) -> Result<OverlayTurn, Fault> {
+    pub(super) fn calm_overlay(
+        &self,
+        clock: super::frame::State,
+        rules: &Rules,
+    ) -> Result<OverlayTurn, Fault> {
         if self.station.stage == actors::ceres::Stage::Escape {
             return Err(Fault::Escape);
         }
         let lights = shaft::lights(
-            self.frame.finished_frames,
+            clock.finished_frames,
             &self.passage.doors,
             self.station.stage,
             &rules.ceres,

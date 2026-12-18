@@ -44,7 +44,7 @@ impl LiveRoom {
     }
 
     pub fn reached(
-        (room, room_video): (&mut played::State, &mut RoomVideo),
+        (room, room_video, clock): (&mut played::State, &mut RoomVideo, played::frame::State),
         handoff: &HandOn<ElevatorLock>,
         cut: ReachCut,
         (ordinary, language): (OrdinaryHudInputs, Language),
@@ -75,7 +75,7 @@ impl LiveRoom {
             AdmissionFault::Light => Fault::Picture,
             AdmissionFault::Hold => Fault::State,
         })?;
-        publish(&mut scene, (room, room_video), cut.publication)?;
+        publish(&mut scene, (room, room_video, clock), cut.publication)?;
         Ok(Self {
             scene,
             standing: None,
@@ -102,7 +102,12 @@ impl LiveRoom {
 
     pub fn worked(
         &mut self,
-        (room, room_video, progress): (&mut played::State, &mut RoomVideo, &Progress),
+        (room, room_video, clock, progress): (
+            &mut played::State,
+            &mut RoomVideo,
+            played::frame::State,
+            &Progress,
+        ),
         standing: super::StandingFrame,
         publication: Publication,
     ) -> Result<Option<ReadyForBlank>, Fault> {
@@ -122,7 +127,7 @@ impl LiveRoom {
             },
         };
         let _ = grant.complete(result);
-        publish(&mut scene, (room, room_video), publication)?;
+        publish(&mut scene, (room, room_video, clock), publication)?;
         self.scene = scene;
         self.standing = Some(standing);
         if self.awaits_blank() {
@@ -134,7 +139,12 @@ impl LiveRoom {
 
     pub fn into_blackout(
         self,
-        (room, room_video, progress): (&mut played::State, &mut RoomVideo, &Progress),
+        (room, room_video, clock, progress): (
+            &mut played::State,
+            &mut RoomVideo,
+            played::frame::State,
+            &Progress,
+        ),
         cartridge: front_end::Cartridge,
         hud: LockedHud,
     ) -> Result<(State, Box<crate::state::video::Video>), TransferFault> {
@@ -154,7 +164,7 @@ impl LiveRoom {
                 live_map: capture.live_map,
                 location: capture.location,
                 health: room.health,
-                random: room.frame.random,
+                random: clock.random,
             },
             platform: room_video.pending_platform(),
             hud: Some(hud),
@@ -191,7 +201,7 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
 
 fn publish(
     scene: &mut BlackoutState,
-    (room, room_video): (&played::State, &mut RoomVideo),
+    (room, room_video, clock): (&played::State, &mut RoomVideo, played::frame::State),
     publication: Publication,
 ) -> Result<(), Fault> {
     if publication.requested() {
@@ -203,9 +213,7 @@ fn publish(
             return Err(Fault::Picture);
         }
     }
-    if (scene.finished.0, scene.status_bar_frames.0)
-        != (room.frame.finished_frames, room.frame.count.0)
-    {
+    if (scene.finished.0, scene.status_bar_frames.0) != (clock.finished_frames, clock.count.0) {
         return Err(Fault::State);
     }
     let video = &mut room_video.video;
@@ -217,10 +225,17 @@ fn publish(
 }
 
 impl played::State {
-    pub fn publish_blackout(&mut self, room_video: &mut RoomVideo) -> Result<(), Fault> {
+    pub fn publish_blackout(
+        &mut self,
+        (room_video, clock): (&mut RoomVideo, played::frame::State),
+    ) -> Result<(), Fault> {
         let mut live = self.blackout.take().ok_or(Fault::State)?;
         let mut scene = live.scene.clone();
-        let result = publish(&mut scene, (self, room_video), Publication::Requested);
+        let result = publish(
+            &mut scene,
+            (self, room_video, clock),
+            Publication::Requested,
+        );
         if result.is_ok() {
             live.scene = scene;
         }
@@ -230,12 +245,12 @@ impl played::State {
 
     pub fn advance_blackout(
         &mut self,
-        (room_video, progress): (&mut RoomVideo, &Progress),
+        (room_video, clock, progress): (&mut RoomVideo, played::frame::State, &Progress),
         standing: super::StandingFrame,
         publication: Publication,
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.blackout.take().ok_or(Fault::State)?;
-        let result = scene.worked((self, room_video, progress), standing, publication);
+        let result = scene.worked((self, room_video, clock, progress), standing, publication);
         self.blackout = Some(scene);
         result
     }

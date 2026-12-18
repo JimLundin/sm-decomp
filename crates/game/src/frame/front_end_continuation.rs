@@ -1,5 +1,5 @@
 use super::{Cartridge, CartridgeFrame, Content, Fault, FrameInput, FrameReport, Platform, Rules};
-use super::{Screen, Screens, State};
+use super::{FrameClock, Screen, Screens, State};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,6 @@ pub struct CheckpointContent {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Continuation {
     pub state: State,
-    pub cartridge: Cartridge,
 }
 
 #[derive(Clone, Copy)]
@@ -34,6 +33,10 @@ impl std::fmt::Debug for Cut<'_> {
 }
 
 impl Continuation {
+    pub(in crate::production) const fn has_clock(&self, clock: Option<FrameClock>) -> bool {
+        matches!(self.state, State::Screens(_)) == clock.is_some()
+    }
+
     pub(in crate::production) fn validate(
         &self,
         video: Option<&Video>,
@@ -86,14 +89,16 @@ impl Continuation {
 
     pub fn advance(
         &mut self,
-        (video, content): (&mut Video, &CheckpointContent),
+        (video, cartridge, clock): (&mut Video, &mut Cartridge, &mut Option<FrameClock>),
+        content: &CheckpointContent,
         rules: &Rules,
         cut: Cut<'_>,
     ) -> Result<FrameReport, Fault> {
         let first_oam_dma = matches!(self.state, State::PowerOn(_))
             && matches!(cut.end.work, scenes::menu::FrameEnd::OneFinished(_));
         let report = self.state.step_with_cartridge_report(
-            &mut self.cartridge,
+            cartridge,
+            clock,
             &content.format,
             &CartridgeFrame {
                 end: cut.end,
