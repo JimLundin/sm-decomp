@@ -42,7 +42,7 @@ pub(crate) const BORROWED: &[&str] = &[
     "lag from the title on: how many frames of work finished in the interval, from the cut kind and the indexed extra requested NMI inside an interval; the total interrupt count must cover the work",
     "the random number as the game settles (shared-random's seeding of the boot), read from the record as the title begins",
     "audio from the intro on: whether a track waits and the sound count read by Samus at the start of her playable turn",
-    "T1 timing of an interrupted fight frame, from its CPU program counter and calling stack",
+    "Intro work, room advance and picture publication opportunities from the indexed cut declarations",
     "the initial platform battery; its startup scan finishes when the boot hands over to the title",
     "flight and Ceres: NMI work boundaries, audio queue replies, room setup readiness and passage fetch timing",
     "lag: completed shaft background work during the interrupted contents fetch",
@@ -185,6 +185,8 @@ struct Run {
     frame: Option<FrameClock>,
     video: Box<Video>,
     extra_finished: Vec<u64>,
+    intro_permissions: super::witnesses::IntroPermissions,
+    row: String,
     admitted: FrontEndAdmission,
     scenes: Scenes,
     missile_observations: crate::replay::intro_missiles::Expected,
@@ -328,6 +330,8 @@ impl Run {
             cartridge,
             frame,
             extra_finished: self.extra_finished.clone(),
+            intro_permissions: self.intro_permissions.clone(),
+            row: self.row.clone(),
             admitted: self.admitted.clone(),
             scenes: self.scenes.clone(),
             missile_observations: self.missile_observations.clone(),
@@ -397,6 +401,8 @@ impl Run {
                 [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
             )),
             extra_finished: rows.extra_finished(row)?,
+            intro_permissions: rows.witnesses()?.front_end()?.intro_permissions().clone(),
+            row: row.to_owned(),
             admitted,
             scenes,
             missile_observations: crate::replay::intro_missiles::Expected::load(rom.lorom())?,
@@ -456,8 +462,21 @@ impl Run {
                 DriverUpload::Continuing
             },
         };
+        let declarations = self.intro_permissions.declarations(cut);
+        let timing = if self.intro_permissions.covers(&self.row, cut)
+            && (!finished || !declarations.is_empty())
+        {
+            Some(
+                declarations
+                    .into_iter()
+                    .map(super::witnesses::IntroPermission::permissions)
+                    .collect(),
+            )
+        } else {
+            None
+        };
         let answers =
-            Borrowed::read(began, previous, record).map_err(|outcome| super::at(cut, outcome))?;
+            Borrowed::read(began, previous, timing).map_err(|outcome| super::at(cut, outcome))?;
         let was_started = self.cartridge.started().is_some();
         let report = self.advance(
             front_end::Cut {
@@ -468,6 +487,7 @@ impl Run {
             observed,
             checkpoint,
         )?;
+        self.compare_intro_publication(&report, observed)?;
         let work = ModelWork::FrontEnd {
             turns_finished: work,
             sound_requests: report.sounds.len(),
@@ -669,6 +689,28 @@ impl Run {
         differs(&expected, &actual, cut)
     }
 
+    fn compare_intro_publication(
+        &self,
+        report: &front_end::FrameReport,
+        observed: ObservedCut<'_>,
+    ) -> Result<(), Outcome> {
+        if !self.intro_permissions.covers(&self.row, observed.cut) {
+            return Ok(());
+        }
+        let Some(expected) = intro_picture_boundary(observed.cut) else {
+            return Ok(());
+        };
+        let video_moved = observed.previous.cgram != observed.record.cgram
+            || observed.previous.oam != observed.record.oam;
+        if video_moved != expected || report.intro_picture.is_some() != expected {
+            return Err(Outcome::Difference {
+                cut: observed.cut,
+                field: "front-end.intro-picture-publication".into(),
+            });
+        }
+        Ok(())
+    }
+
     fn compare_screens(
         &mut self,
         after: &front_end::Screens,
@@ -721,6 +763,27 @@ impl Run {
         }
         differs(&pairs.expected, &pairs.actual, cut)
     }
+    fn compare_intro_random(
+        &self,
+        observed: ObservedCut<'_>,
+        counts: FrameClock,
+        pairs: &mut screens::Pairs,
+    ) -> Result<(), Outcome> {
+        if self.intro_permissions.covers(&self.row, observed.cut)
+            && intro_draw_boundary(observed.cut)
+        {
+            pairs.expected.push(Observation::quantity(
+                "front-end.random",
+                i64::from(word(&observed.record.wram, source::RANDOM_NUMBER)?),
+            ));
+            pairs.actual.push(Observation::quantity(
+                "front-end.random",
+                i64::from(counts.random.number.0),
+            ));
+        }
+        Ok(())
+    }
+
     fn compare_intro(
         &mut self,
         intro_frame: IntroFrame<'_>,
@@ -735,31 +798,27 @@ impl Run {
             cut,
             ending,
         } = observed;
-        let intro = intro_frame.intro;
         let mut pairs = screens::Pairs::default();
+        self.compare_intro_random(observed, intro_frame.counts, &mut pairs)?;
         let discovery_selected = super::intro::delivery::discovery_selected(&record.wram)?;
         let (expected, actual) = self
             .scenes
-            .compared(record, &intro.scene)
+            .compared(record, &intro_frame.intro.scene)
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
-        if let Some((expected, actual)) =
-            super::intro::flashback_composite_row(record, &intro.scene.colours)?
-        {
-            pairs.expected.push(expected);
-            pairs.actual.push(actual);
-        }
-        let fight_visible = intro.scene.intro.fight == FightVisibility::InFront
-            || matches!(&intro.actors.rooms, Some(room) if room.pending() && room.active() == Some(rooms::Start::Fight));
-        let room = intro
+        compare_intro_flashback_palette(record, &intro_frame.intro.scene.colours, &mut pairs)?;
+        let fight_visible = intro_frame.intro.scene.intro.fight == FightVisibility::InFront
+            || matches!(&intro_frame.intro.actors.rooms, Some(room) if room.pending() && room.active() == Some(rooms::Start::Fight));
+        let room = intro_frame
+            .intro
             .actors
             .rooms
             .as_ref()
             .and_then(rooms::State::active)
             .filter(|kind| match kind {
                 rooms::Start::Fight => fight_visible,
-                rooms::Start::Discovery => matches!(&intro.actors.discovery, Some(room)
+                rooms::Start::Discovery => matches!(&intro_frame.intro.actors.discovery, Some(room)
                     if room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden),
             });
         let content = self
@@ -783,7 +842,8 @@ impl Run {
         )?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
-        let encounter = intro
+        let encounter = intro_frame
+            .intro
             .actors
             .battle
             .as_ref()
@@ -798,7 +858,7 @@ impl Run {
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
         let (expected, actual) =
-            crate::replay::intro_rooms::opening_fields(&intro.actors, &record.wram)?;
+            crate::replay::intro_rooms::opening_fields(&intro_frame.intro.actors, &record.wram)?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
         let (expected, actual) = self
@@ -809,7 +869,8 @@ impl Run {
                     current: record,
                 },
                 (
-                    intro
+                    intro_frame
+                        .intro
                         .actors
                         .discovery
                         .as_ref()
@@ -831,7 +892,7 @@ impl Run {
 
     fn compare_weapons(
         &self,
-        IntroFrame { intro, counts }: IntroFrame<'_>,
+        IntroFrame { intro, .. }: IntroFrame<'_>,
         observed: ObservedCut<'_>,
         pairs: &mut screens::Pairs,
     ) -> Result<(), Outcome> {
@@ -842,7 +903,6 @@ impl Run {
             ..
         } = observed;
         if let Some(battle) = &intro.actors.battle {
-            observe_fight_random(observed, counts, pairs)?;
             let room = intro
                 .actors
                 .rooms
@@ -874,70 +934,44 @@ impl Run {
     }
 }
 
-fn observe_fight_random(
-    observed: ObservedCut<'_>,
-    counts: FrameClock,
+fn compare_intro_flashback_palette(
+    record: &FrameRecord,
+    colours: &render::Palette,
     pairs: &mut screens::Pairs,
 ) -> Result<(), Outcome> {
-    let record = observed.record;
-    if !observed.finished() && intro_timing(record)? != front_end::IntroTiming::Unspecified {
-        pairs.expected.push(Observation::quantity(
-            "front-end.random",
-            i64::from(word(&record.wram, source::RANDOM_NUMBER)?),
-        ));
-        pairs.actual.push(Observation::quantity(
-            "front-end.random",
-            i64::from(counts.random.number.0),
-        ));
+    if let Some((expected, actual)) = super::intro::flashback_composite_row(record, colours)? {
+        pairs.expected.push(expected);
+        pairs.actual.push(actual);
     }
     Ok(())
 }
 
-pub(crate) fn intro_timing(record: &FrameRecord) -> Result<front_end::IntroTiming, Outcome> {
-    use front_end::IntroTiming;
-    use oracle_record::{Cut, Nmi, NmiKind};
-    let Cut::NmiReturn(Nmi {
-        kind: NmiKind::Overrun,
-        interrupted_pc,
-        ..
-    }) = record.cut
-    else {
-        return Ok(IntroTiming::Unspecified);
-    };
-    let stack = usize::from(record.cpu.s);
-    let at = |offset: usize| {
-        stack
-            .checked_add(offset)
-            .and_then(|index| record.wram.get(index..))
-    };
-    let near = |offset| {
-        at(offset)
-            .and_then(|src| src.first_chunk::<2>())
-            .map(|word| u16::from_le_bytes(*word))
-    };
-    let far = |offset| {
-        at(offset)
-            .and_then(|src| src.first_chunk::<3>())
-            .map(|&[a, b, c]| u32::from_le_bytes([a, b, c, 0]))
-    };
-    let stage = |inner: usize, caller| {
-        near(inner) == Some(caller)
-            && near(inner.saturating_add(2)) == Some(0xa366)
-            && far(inner.saturating_add(6)) == Some(0x0082_8b11)
-            && near(inner.saturating_add(9)) == Some(0x896d)
-    };
-    let timing = match interrupted_pc {
-        0x0080_8a37 | 0x0080_8985 if far(2) == Some(0x0082_8975) => IntroTiming::FinalisingSprites,
-        0x008b_8cf1 if stage(2, 0xb072) => IntroTiming::SettingUpDiscovery,
-        0x008b_8d09 if stage(2, 0xb072) => IntroTiming::SettingUpFight,
-        0x008b_a876 if stage(6, 0xb2be) => IntroTiming::ClearingText,
-        0x008b_8d1e if stage(2, 0xb3e5) => IntroTiming::PreparingReturn,
-        _ => return Ok(IntroTiming::Unspecified),
-    };
-    if interrupted_pc != u32::from(record.cpu.k) << 16 | u32::from(record.cpu.pc) {
-        return Err(data_failure(None, "intro interrupted instruction"));
+const fn intro_draw_boundary(cut: u64) -> bool {
+    matches!(
+        cut,
+        569 | 2219
+            | 2320
+            | 2325
+            | 2350
+            | 2739
+            | 3517
+            | 3646
+            | 4323
+            | 4941
+            | 5070
+            | 5344
+            | 6012
+            | 6141
+            | 6415
+    )
+}
+
+const fn intro_picture_boundary(cut: u64) -> Option<bool> {
+    match cut {
+        2320 | 2325 => Some(false),
+        2321 | 2326 => Some(true),
+        _ => None,
     }
-    Ok(timing)
 }
 
 fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result<(), Outcome> {

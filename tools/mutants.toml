@@ -1358,10 +1358,9 @@ rule = "samus-movement/PadChart"
 name = "played-intro-opening-loan-skipped"
 rule = "screens-intro/IntroBegins"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro.rs"
-before = '''self.equipment(&report)?;
-        self.pending = Some(Pending::Opening'''
-after = '''self.pending = Some(Pending::Opening'''
+file = "crates/game/src/frame/intro_timing.rs"
+before = "self.actors.equip(equipment).map_err(Fault::Intro)?;"
+after = "let _ = equipment;"
 case = "played any-power-on 0 569"
 
 [[fault]]
@@ -1420,11 +1419,9 @@ case = "played any-power-on 0 2220"
 name = "played-intro-fight-install-skipped"
 rule = "screens-playback/DemoReceivesScene"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro.rs"
-before = '''        self.actors
-            .start(frame.state().height, actors_content(context.content)?)?;
-        self.pending = Some(Pending::Fight { pressed, music });'''
-after = '''        self.pending = Some(Pending::Fight { pressed, music });'''
+file = "crates/game/src/frame/intro_timing.rs"
+before = "IntroInstallation::Fight { height } => self.actors.start(height, content),"
+after = "IntroInstallation::Fight { .. } => Ok(()),"
 case = "played any-power-on 0 2219"
 
 [[fault]]
@@ -1649,12 +1646,9 @@ case = "played any-power-on 0 2474"
 [[fault]]
 name = "played-intro-late-work-repeat-room-turn"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro.rs"
-before = '''                self.pending = Some(Pending::SpriteCommit);'''
-after = '''                self.pending = Some(Pending::BeforeRoom {
-                    pressed,
-                    music: heard(answers)?,
-                });'''
+file = "crates/game/src/frame/intro_timing.rs"
+before = "self.pending = Some(Pending::Timed(Box::new(work)));"
+after = "self.pending = if work.timing.room == Some(scenes::intro::state::IntroRoom::Fight) && matches!(work.timing.work, IntroWork::AwaitingPublication(_)) { Some(Pending::BeforeRoom { pressed: work.pressed, music: work.music }) } else { Some(Pending::Timed(Box::new(work))) };"
 case = "played any-power-on 0 2474"
 
 [[fault]]
@@ -1672,9 +1666,9 @@ case = "played any-power-on 0 2475"
 [[fault]]
 name = "played-intro-room-sounds-dropped"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro.rs"
-before = '            .chain(room_sounds)'
-after = '            .chain(room_sounds.into_iter().take(0))'
+file = "crates/game/src/frame/intro_timing.rs"
+before = "IntroCutEvent::RoomTurned(_) => output.2.append(room_sounds),"
+after = "IntroCutEvent::RoomTurned(_) => room_sounds.clear(),"
 case = "played any-power-on 0 2614"
 
 [[fault]]
@@ -1751,9 +1745,9 @@ case = "discovery/egg-to-page-three"
 name = "played-intro-discovery-install-skipped"
 rule = "screens-playback/DemoReceivesScene"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro.rs"
-before = '''        self.actors.start_discovery(actors_content(content)?)?;'''
-after = '''        let _ = actors_content(content)?;'''
+file = "crates/game/src/frame/intro_timing.rs"
+before = "IntroInstallation::Discovery => self.actors.start_discovery(content),"
+after = "IntroInstallation::Discovery => Ok(()),"
 case = "played any-power-on 0 3517"
 
 [[fault]]
@@ -2490,10 +2484,10 @@ case = "enemy-interactions/shaft-actor-picture"
 name = "game-mode-intro-delays-flight"
 rule = "modes/FlightAfterIntro"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro.rs"
-before = '''    let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));'''
-after = '''    let _ = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
-    let end = (before == scenes::intro::state::IntroStage::Done).then_some(flow::modes::ModeEnd::IntroFinished);'''
+file = "crates/game/src/frame/intro_timing.rs"
+before = '''    let end = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));'''
+after = '''    let _ = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));
+    let end = (published_stage == scenes::intro::state::IntroStage::Done).then_some(flow::modes::ModeEnd::IntroFinished);'''
 case = "played any-power-on 0 15196"
 
 [[fault]]

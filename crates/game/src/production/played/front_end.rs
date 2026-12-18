@@ -6,12 +6,12 @@ mod schedule;
 pub use cartridge::{Cartridge, CartridgeFrame, Platform};
 pub use continuation::{CheckpointContent, Continuation, Cut};
 mod file_select;
-mod intro;
-mod intro_actor;
+pub(in crate::production) mod intro;
+pub(in crate::production) mod intro_actor;
 mod intro_cannon;
-mod intro_discovery;
+pub(in crate::production) mod intro_discovery;
 
-pub use intro::{IntroTiming, PlayingIntro};
+pub use intro::PlayingIntro;
 pub use intro_actor::{Actors, Battle};
 pub use intro_discovery::DiscoveryRoom;
 mod options;
@@ -78,7 +78,7 @@ pub struct FrameInput {
     pub upload: DriverUpload,
 }
 
-const fn finished(work: scenes::menu::FrameEnd) -> u16 {
+pub(in crate::production) const fn finished(work: scenes::menu::FrameEnd) -> u16 {
     match work {
         scenes::menu::FrameEnd::NoneFinished => 0,
         scenes::menu::FrameEnd::OneFinished(_) => 1,
@@ -126,7 +126,7 @@ pub struct AppearanceObservations {
 }
 
 pub trait Answers: SaveMemory {
-    fn intro_timing(&self) -> IntroTiming;
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_>;
     fn pending_buttons(&self) -> Set<ControllerButton>;
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
@@ -152,6 +152,7 @@ pub enum Sound {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameReport {
+    pub intro_picture: Option<IntroPicturePublication>,
     pub sounds: Vec<Sound>,
     pub discovery: Option<super::discovery::Publication>,
     pub cartridge_boot: Option<::save_files::BootReport>,
@@ -159,6 +160,9 @@ pub struct FrameReport {
     pub ceres_flight: Option<flow::modes::HandOn<()>>,
     pub mode: Mode,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IntroPicturePublication;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -172,6 +176,7 @@ pub enum Fault {
     FileUnstarted,
     HandedOn(WayOut),
     IntroLanguage,
+    IntroCoverage(flow::modes::UnsupportedCutCoverage),
     Intro(super::intro::Fault),
 }
 
@@ -215,13 +220,14 @@ pub struct Session<'a> {
     pub content: &'a Content,
 }
 
-struct Stepped {
-    screen: Screen,
-    discovery: Option<super::discovery::Publication>,
-    finished: u16,
-    drawn: u16,
-    sounds: Vec<Sound>,
-    end: Option<ModeEnd>,
+pub(in crate::production) struct Stepped {
+    pub(in crate::production) intro_picture: Option<IntroPicturePublication>,
+    pub(in crate::production) screen: Screen,
+    pub(in crate::production) discovery: Option<super::discovery::Publication>,
+    pub(in crate::production) finished: u16,
+    pub(in crate::production) drawn: u16,
+    pub(in crate::production) sounds: Vec<Sound>,
+    pub(in crate::production) end: Option<ModeEnd>,
 }
 
 impl Screens {

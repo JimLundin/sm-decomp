@@ -23,11 +23,7 @@
 ["crates/game/src/production/played/front_end.rs"]
 "fn finished" = { "2" = 1 }
 
-["crates/game/src/production/played/front_end/intro_actor.rs"]
-"struct Battle" = { "2" = 1 }
-
 ["crates/game/src/production/played/intro_missiles.rs"]
-"fn draw_twice" = { "2" = 1 }
 "fn slot_from_id" = { "2" = 1, "3" = 1, "4" = 1 }
 "fn slot_id" = { "2" = 1, "3" = 1, "4" = 1 }
 

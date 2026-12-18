@@ -20,6 +20,7 @@ pub(super) fn begin(
             let selected = file.ok_or(Fault::FileUnstarted)?;
             let finished = finished(work);
             Ok(Some(Stepped {
+                intro_picture: None,
                 discovery: None,
                 screen: Screen::Options(Options { menu, selected }),
                 finished,
@@ -47,6 +48,7 @@ pub(super) fn step(options: Options, work: scenes::menu::FrameEnd) -> Result<Ste
             };
             let (screen, end) = scene_mode::options_file(way, begins, selected, menu.screen)?;
             return Ok(Stepped {
+                intro_picture: None,
                 discovery: None,
                 screen,
                 finished,
@@ -57,6 +59,7 @@ pub(super) fn step(options: Options, work: scenes::menu::FrameEnd) -> Result<Ste
         }
     };
     Ok(Stepped {
+        intro_picture: None,
         discovery: None,
         screen: Screen::Options(Options { menu, ..options }),
         finished,

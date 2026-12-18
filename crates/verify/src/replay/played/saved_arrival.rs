@@ -17,8 +17,8 @@ use types::{ControllerButton, Set};
 struct Platform;
 
 impl front_end::Platform for Platform {
-    fn intro_timing(&self) -> front_end::IntroTiming {
-        front_end::IntroTiming::Unspecified
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
+        flow::modes::IntroCutTiming::Ordinary
     }
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
         player::appearance::SoundsWaiting::new(0).unwrap()

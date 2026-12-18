@@ -85,7 +85,7 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     room.actor.shots.count = projectiles::ShotCount(1);
     room.actor.health.protection = ProtectionFrames::new(2).unwrap();
 
-    let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
+    let answers = super::Borrowed::read(&began, &previous, None).unwrap();
     let pressed = super::screens::pressed(run.controller);
     let input = super::front_end::Cut {
         end: super::FrameInput {
@@ -213,6 +213,9 @@ fn power_on_resumes_after_opening_and_battle_setup() {
                 .unwrap();
             assert_eq!(fork.owners, uninterrupted.owners, "front end at {cut}");
         }
+        if cut == 2219 || cut == 2220 {
+            compare_live_fight_entry(&mut uninterrupted.owners.state, &frame, cut);
+        }
         if checkpoints.contains(&cut) {
             assert!(!super::super::finished(&frame));
             resumed.push(uninterrupted.fork(cut).unwrap());
@@ -226,6 +229,35 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         previous = frame;
     }
     assert_eq!(resumed.len(), checkpoints.len() + 3);
+}
+
+fn compare_live_fight_entry(
+    state: &mut super::front_end::State,
+    record: &oracle_record::FrameRecord,
+    cut: u64,
+) {
+    const FLASHBACK_BG_Y: crate::source::WramWord = crate::source::WramWord {
+        name: "FLASHBACK_BG_Y",
+        offset: 0x1997,
+    };
+    let actors = intro_actors(state);
+    let encounter = &actors
+        .battle
+        .as_ref()
+        .expect("admitted live fight")
+        .encounter;
+    assert_eq!(
+        encounter.background_y.0,
+        super::word(&record.wram, FLASHBACK_BG_Y)
+            .unwrap()
+            .cast_signed(),
+        "live fight starting background at native cut {cut}",
+    );
+    assert_eq!(
+        actors.rooms.as_ref().unwrap().pending(),
+        cut == 2219,
+        "fight installation and first actor turn at native cut {cut}",
+    );
 }
 
 fn discovery_seed(
@@ -456,24 +488,111 @@ fn discovery_frame<'a>(
     }
 }
 
-#[test]
-#[ignore = "pinned record cache and player ROM"]
-fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
-    use crate::replay::{discovery, index::Index};
-
-    let sources = crate::replay::played::tests::sources();
-    let lock = super::super::read_lock(&sources).unwrap();
-    let index = Index::parse(include_str!(
-        "../../../../../../scenarios/replay/index.toml"
-    ))
-    .unwrap();
-    let named = |id: &str| index.cases.iter().find(|case| case.id.0 == id).unwrap();
-    let window = named("discovery/egg-to-page-three").cache_window().unwrap();
-    let caret_figure = crate::replay::cartridge::load(&sources.rom)
+fn discovery_caret(sources: &crate::replay::Sources) -> render::sprite::SpriteFigure {
+    crate::replay::cartridge::load(&sources.rom)
         .unwrap()
         .scenes
         .intro
-        .caret_figure;
+        .caret_figure
+}
+
+fn discovery_cases() -> crate::replay::index::Index {
+    crate::replay::index::Index::parse(include_str!(
+        "../../../../../../scenarios/replay/index.toml"
+    ))
+    .unwrap()
+}
+
+fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPermissions>> {
+    use super::super::witnesses::IntroPermission;
+    let offer = match cut.checked_sub(first) {
+        Some(0) => IntroPermission::Begin,
+        Some(1) => IntroPermission::RoomAndPublish,
+        _ => return None,
+    };
+    Some(vec![offer.permissions()])
+}
+
+fn check_held_discovery_return(
+    run: &super::Run,
+    (began, previous): (&oracle_record::FrameRecord, &oracle_record::FrameRecord),
+    (controller, cut): (super::Controller, u64),
+) {
+    use scenes::intro::state::IntroStage;
+    use scenes::intro::{CutPermissions, Offer};
+
+    let advance = |run: &mut super::Run, permissions| {
+        let answers = super::Borrowed::read(began, previous, Some(vec![permissions])).unwrap();
+        let frame = super::front_end::Cut {
+            end: super::FrameInput {
+                work: scenes::menu::FrameEnd::NoneFinished,
+                upload: super::DriverUpload::Continuing,
+            },
+            in_flight: super::screens::pressed(controller),
+            platform: &answers,
+        };
+        run.admitted
+            .advance(
+                (
+                    &mut run.owners,
+                    &mut run.video,
+                    &mut run.cartridge,
+                    &mut run.frame,
+                ),
+                frame,
+            )
+            .unwrap()
+    };
+    let stage = |state: &super::front_end::State| {
+        let super::front_end::State::Screens(screens) = state else {
+            panic!("held Discovery screens");
+        };
+        let super::front_end::Screen::Intro(intro) = &screens.screen else {
+            panic!("held Discovery Intro");
+        };
+        (intro.scene.intro.stage, intro.has_pending())
+    };
+    let mut held = run.fork(cut.saturating_sub(1)).unwrap();
+    let first = advance(
+        &mut held,
+        CutPermissions {
+            new_work: Offer::Offered,
+            ..CutPermissions::NONE
+        },
+    );
+    assert!(first.intro_picture.is_none());
+    assert!(first.discovery.is_none());
+    assert_eq!(
+        stage(&held.owners.state),
+        (IntroStage::OutOfDiscovery, true)
+    );
+    let mut restored = held.fork(cut).unwrap();
+    let publish = CutPermissions {
+        publication: Offer::Offered,
+        ..CutPermissions::NONE
+    };
+    let direct = advance(&mut held, publish);
+    assert_eq!(advance(&mut restored, publish), direct);
+    assert_eq!(restored.owners, held.owners);
+    assert_eq!(stage(&restored.owners.state), (IntroStage::Text, false));
+    assert!(direct.intro_picture.is_some());
+    assert!(direct.discovery.is_some());
+    let repeated = advance(&mut restored, publish);
+    assert!(repeated.intro_picture.is_none());
+    assert!(repeated.discovery.is_none());
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
+    use crate::replay::discovery;
+
+    let sources = crate::replay::played::tests::sources();
+    let lock = super::super::read_lock(&sources).unwrap();
+    let index = discovery_cases();
+    let named = |id: &str| index.cases.iter().find(|case| case.id.0 == id).unwrap();
+    let window = named("discovery/egg-to-page-three").cache_window().unwrap();
+    let caret_figure = discovery_caret(&sources);
     let cuts = window.cuts;
     let mut rows = super::super::open_rows(&sources, &lock, window.row).unwrap();
     let mut previous = rows.record(window.origin).unwrap();
@@ -496,7 +615,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
         let finished = observed.finished();
-        let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
+        let answers =
+            super::Borrowed::read(&began, &previous, discovery_entry_cuts(*cuts.start(), cut))
+                .unwrap();
         let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
         let advance = |state: &mut super::front_end::State,
                        cartridge: &mut super::Cartridge,
@@ -511,6 +632,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         if releases_control {
             check_constructed_release(&run, cut, advance);
             releases += 1;
+        }
+        if cut == *cuts.end() {
+            check_held_discovery_return(&run, (&began, &previous), (controller, cut));
         }
         let report = advance(&mut run.owners.state, &mut run.cartridge, &mut run.frame);
         check_restored_discovery(
@@ -661,4 +785,66 @@ fn check_restored_discovery<'a>(
         assert_eq!(*cartridge, run.cartridge, "cartridge at {cut}");
         assert_eq!(*clock, run.frame, "frame clock at {cut}");
     }
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn intro_required_cut_rejects_missing_and_conflicting_offers() {
+    use flow::modes::UnsupportedCutCoverage;
+    use scenes::intro::CutPermissions;
+
+    let row = "any-power-on";
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources).unwrap();
+    let mut rows = super::super::open_rows(&sources, &lock, row).unwrap();
+    let mut previous = rows.record(0).unwrap();
+    let mut began = previous.clone();
+    let mut run = super::Run::begin(&sources.rom, &previous, &rows, row).unwrap();
+    for cut in 1..569 {
+        let current = rows.record(cut).unwrap();
+        let observed = ObservedCut::new(&previous, &current, cut);
+        run.step(&began, observed, None).unwrap();
+        if observed.finished() {
+            began = current.clone();
+        }
+        previous = current;
+    }
+    let current = rows.record(569).unwrap();
+    for (declarations, expected) in [
+        (vec![], UnsupportedCutCoverage::DeclarationMissing),
+        (
+            vec![CutPermissions::ALL, CutPermissions::NONE],
+            UnsupportedCutCoverage::DeclarationsConflict,
+        ),
+    ] {
+        let mut forked = run.fork(568).unwrap();
+        let answers = super::Borrowed::read(&began, &previous, Some(declarations)).unwrap();
+        let cut = super::front_end::Cut {
+            end: super::FrameInput {
+                work: scenes::menu::FrameEnd::NoneFinished,
+                upload: scenes::boot::DriverUpload::Continuing,
+            },
+            in_flight: super::screens::pressed(forked.controller),
+            platform: &answers,
+        };
+        let result = forked.admitted.advance(
+            (
+                &mut forked.owners,
+                &mut forked.video,
+                &mut forked.cartridge,
+                &mut forked.frame,
+            ),
+            cut,
+        );
+        assert_eq!(
+            result,
+            Err(super::front_end::Fault::IntroCoverage(expected))
+        );
+        assert_eq!(forked.owners, run.owners);
+        assert_eq!(forked.video, run.video);
+        assert_eq!(forked.cartridge, run.cartridge);
+        assert_eq!(forked.frame, run.frame);
+    }
+    run.step(&began, ObservedCut::new(&previous, &current, 569), None)
+        .unwrap();
 }

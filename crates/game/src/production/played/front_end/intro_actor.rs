@@ -21,13 +21,13 @@ impl TurnOwners<'_> {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct ActorBeat {
-    pub(super) parity: Parity,
+pub(in crate::production) struct ActorBeat {
+    pub(in crate::production) parity: Parity,
     appearance: AppearanceObservations,
 }
 
 impl ActorBeat {
-    pub(super) fn new(count: u16, answers: &impl Answers) -> Self {
+    pub(in crate::production) fn new(count: u16, answers: &impl Answers) -> Self {
         Self {
             parity: crate::production::played::frame::parity(count),
             appearance: AppearanceObservations {
@@ -85,14 +85,22 @@ pub struct Actors {
 pub struct Battle {
     pub playback: Playback,
     pub encounter_draw: SpriteDraw,
-    pub weapon_draws: [SpriteDraw; 2],
+    pub weapon_draws: missiles::WeaponDraws,
     pub encounter: flashback::EncounterState,
 }
 
-pub(super) struct FightTurn {
-    pub(super) reply: FightReply,
-    pub(super) flash: Option<flashback::FlashRow>,
-    pub(super) sounds: Vec<super::Sound>,
+#[derive(Clone, Copy)]
+pub(in crate::production) struct FightWork {
+    pub(in crate::production) participation: scenes::intro::SamusTurn,
+    pub(in crate::production) dissolve: u16,
+    pub(in crate::production) returning: flashback::ReturnDissolve,
+    pub(in crate::production) parity: Parity,
+}
+
+pub(in crate::production) struct FightTurn {
+    pub(in crate::production) reply: FightReply,
+    pub(in crate::production) flash: Option<flashback::FlashRow>,
+    pub(in crate::production) sounds: Vec<super::Sound>,
 }
 
 impl Battle {
@@ -170,7 +178,7 @@ impl Battle {
 
     fn encounter_turn(
         &mut self,
-        (frame, parity): (&FrameAwaitingReply<'_>, Parity),
+        (dissolve, parity): (flashback::ReturnDissolve, Parity),
         play: &flashback::RoomPlay,
         normal: RowColours,
     ) -> flashback::Effects {
@@ -178,17 +186,8 @@ impl Battle {
             &mut self.encounter,
             flashback::Rules::REFERENCE,
             flashback::EncounterTurn {
-                parity: match parity {
-                    Parity::Even => Parity::Odd,
-                    Parity::Odd => Parity::Even,
-                },
-                dissolve: if frame.requests().any(|request| {
-                    request == scenes::intro::FlashbackRequest::HideFightSamusAndShots
-                }) {
-                    flashback::ReturnDissolve::ReachesZero
-                } else {
-                    flashback::ReturnDissolve::Continuing
-                },
+                parity,
+                dissolve,
                 play,
             },
             normal,
@@ -295,7 +294,7 @@ impl Actors {
         }
     }
 
-    pub(super) fn equip(&mut self, equipment: Equipment) -> Result<(), Fault> {
+    pub(in crate::production) fn equip(&mut self, equipment: Equipment) -> Result<(), Fault> {
         let change = EquipmentChange {
             missiles: Stock {
                 count: equipment.missiles,
@@ -324,7 +323,11 @@ impl Actors {
         Ok(())
     }
 
-    pub(super) fn start(&mut self, height: i16, content: &ActorsContent) -> Result<(), Fault> {
+    pub(in crate::production) fn start(
+        &mut self,
+        height: i16,
+        content: &ActorsContent,
+    ) -> Result<(), Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         room.start(
             rooms::Start::Fight,
@@ -350,7 +353,10 @@ impl Actors {
         Ok(())
     }
 
-    pub(super) fn start_discovery(&mut self, content: &ActorsContent) -> Result<(), Fault> {
+    pub(in crate::production) fn start_discovery(
+        &mut self,
+        content: &ActorsContent,
+    ) -> Result<(), Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         let discovery = super::DiscoveryRoom::start(room, content)?;
         self.battle = None;
@@ -358,7 +364,7 @@ impl Actors {
         Ok(())
     }
 
-    pub(super) fn discovery_turn(
+    pub(in crate::production) fn discovery_turn(
         &mut self,
         frame: intro_discovery::Frame,
         beat: ActorBeat,
@@ -386,6 +392,22 @@ impl Actors {
         (movie, beat): (Set<ControllerButton>, ActorBeat),
         content: &ActorsContent,
     ) -> Result<FightTurn, Fault> {
+        let dissolve = scenes::intro::return_dissolve(frame.requests());
+        let turn = FightWork {
+            participation: frame.samus_turn(),
+            dissolve: frame.state().dissolve,
+            returning: dissolve,
+            parity: scenes::intro::encounter_parity(beat.parity),
+        };
+        self.fight_turn(turn, (movie, beat), content)
+    }
+
+    pub(in crate::production) fn fight_turn(
+        &mut self,
+        turn: FightWork,
+        (movie, beat): (Set<ControllerButton>, ActorBeat),
+        content: &ActorsContent,
+    ) -> Result<FightTurn, Fault> {
         let Some(battle) = &mut self.battle else {
             return Ok(FightTurn {
                 reply: FightReply::Fighting,
@@ -394,14 +416,14 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let visible = frame.fight_in_front();
+        let visible = turn.participation.plays();
         let (candidates, sounds) = if visible {
             let mut owners = TurnOwners {
                 entry: &mut self.entry,
                 cannon: &mut self.cannon,
                 entry_items: self.gear.items,
             };
-            battle.actor_turn((room, &mut owners), (frame.state().dissolve, beat), content)?
+            battle.actor_turn((room, &mut owners), (turn.dissolve, beat), content)?
         } else {
             (Vec::new(), Vec::new())
         };
@@ -416,8 +438,11 @@ impl Actors {
                 })
                 .collect(),
         };
-        let effects =
-            battle.encounter_turn((frame, beat.parity), &play, content.encounter.normal_boss);
+        let effects = battle.encounter_turn(
+            (turn.returning, turn.parity),
+            &play,
+            content.encounter.normal_boss,
+        );
         if let Some(hit) = effects.missile_impact {
             apply_impact(&mut room.actor.shots, hit.0, &content.missiles)?;
         }
@@ -442,7 +467,7 @@ impl Actors {
             room.actor.health = room.actor.health.apply_ring_protection(protection);
             room.actor.samus.movement.apply_ring_push(hit);
         }
-        battle.weapon_draws = if frame.draws_fight_weapons(effects.intro) {
+        battle.weapon_draws = if turn.participation.draws_after(effects.intro) {
             self.cannon.drawn(movie);
             missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
                 .map_err(Fault::IntroWeapon)?
