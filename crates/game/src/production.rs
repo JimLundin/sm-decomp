@@ -53,7 +53,6 @@ pub enum Scope {
     Escape,
     Blackout,
     Intro,
-    Playback,
     Flashback,
     Discovery,
     Systems,
@@ -63,7 +62,6 @@ pub enum AdvanceInput<'a> {
     Blackout(blackout::Cut),
     Intro(played::intro::FrameEnd),
     Flashback(flashback::Cut<'a>),
-    Playback(playback::Cut),
     Discovery(discovery::Frame),
     Departure(departure::Input),
     LandingSite(landing_site::Work),
@@ -78,7 +76,6 @@ pub enum ProductionOutputs {
     Blackout(Box<blackout::Output>),
     Intro(Option<Box<scenes::intro::IntroReport>>),
     Flashback(flashback::Publication),
-    Playback(playback::CutReport),
     Discovery(discovery::Publication),
     LandingSite,
     Zebes(Box<zebes::Output>),
@@ -162,16 +159,6 @@ pub struct Production {
     context: Arc<Context>,
 }
 
-fn validate_playback(
-    phase: playback::ScenePhase,
-    content: &playback::Content,
-) -> Result<(), AdmissionFault> {
-    if !content.accepts_phase(phase) {
-        return Err(AdmissionFault::Playback);
-    }
-    Ok(())
-}
-
 impl Production {
     pub fn admit(
         state: OwnedState,
@@ -201,11 +188,6 @@ impl Production {
                 ProductionContent::Systems(content),
                 ProductionRules::Systems(_),
             ) => systems::validate(world, *selection, content),
-            (
-                OwnedState::Playback(phase),
-                ProductionContent::Playback(content),
-                ProductionRules::Playback,
-            ) => validate_playback(*phase, content),
             (
                 OwnedState::Flashback(_),
                 ProductionContent::Flashback(_),
@@ -288,7 +270,6 @@ impl Production {
             OwnedState::Escape(_) => Scope::Escape,
             OwnedState::Blackout(_) => Scope::Blackout,
             OwnedState::Intro(_) => Scope::Intro,
-            OwnedState::Playback(_) => Scope::Playback,
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
             OwnedState::Systems { .. } => Scope::Systems,
@@ -326,12 +307,6 @@ impl Production {
                 ProductionRules::Flashback(rules),
                 AdvanceInput::Flashback(cut),
             ) => ProductionOutputs::Flashback(flashback::advance(state, art, *rules, cut)),
-            (
-                OwnedState::Playback(phase),
-                ProductionContent::Playback(content),
-                ProductionRules::Playback,
-                AdvanceInput::Playback(cut),
-            ) => ProductionOutputs::Playback(playback::advance(phase, content, cut)),
             (_, _, _, AdvanceInput::Missing(scope)) if scope == self.scope() => {
                 return Err(ProductionFault::Unsupported(Unsupported::MissingInput(
                     scope,
@@ -348,7 +323,6 @@ impl Production {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
             OwnedState::Intro(_)
             | OwnedState::Flashback(_)
-            | OwnedState::Playback(_)
             | OwnedState::Discovery(_)
             | OwnedState::Escape(_)
             | OwnedState::Blackout(_) => None,

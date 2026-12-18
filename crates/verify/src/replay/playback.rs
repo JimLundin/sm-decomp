@@ -9,10 +9,9 @@ use super::{Sources, data_failure, production_failure};
 use game::production::playback::{
     Authority, CrossfadeCount, Cut, CutReport, Handoff, ScenePhase, SceneStart, WholeX, buttons,
 };
-use game::production::{
-    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
-};
+use game::production::{Production, ProductionOutputs, Rules, SceneContent, SceneFrame};
 
+use game::{IntroState, ModeState};
 use import::rom::{Lorom, RomAddress};
 use types::playback::{PadSample, TimelinePlace};
 
@@ -24,7 +23,7 @@ pub(crate) fn advance(
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
     production
-        .advance(AdvanceInput::Playback(*inputs.at(cut)?))
+        .advance(SceneFrame::Playback(*inputs.at(cut)?).into())
         .map_err(|fault| production_failure(cut, fault))
 }
 
@@ -35,8 +34,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let lock = super::read_lock(sources)?;
     let rom = super::cartridge::open(&sources.rom)?;
     let assets = super::cartridge::from_rom(&rom)?;
-    let content = ProductionContent::Playback(assets.scenes.demo.into());
-    let rules = ProductionRules::Playback;
     let (mut rows, prior) = intro_sources::origin(case, sources, &lock)?;
     let window = case.cache_window()?;
     let first = *window.cuts.start();
@@ -51,7 +48,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             "prior page with no demo or actors",
         ));
     }
-    let production = Production::admit(OwnedState::Playback(ScenePhase::Off), content, rules)
+    let production = admit_playback(assets.scenes.demo.into())
         .map_err(|_| data_failure(Some(origin), "playback origin admission"))?;
     rows.require_watch(SAMUS_POSE_UPDATE);
     let native = NativeTimelines::read(rom.lorom())?;
@@ -80,6 +77,16 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         actual: ActualReader::Playback,
         schedule: window.cuts.collect(),
     })
+}
+
+fn admit_playback(
+    content: game::production::playback::Content,
+) -> Result<Production, game::production::AdmissionFault> {
+    Production::admit_scene(
+        ModeState::Intro(IntroState::Playback(ScenePhase::Off)),
+        SceneContent::Playback(content),
+        Rules::default(),
+    )
 }
 
 pub(crate) fn room_entry_phase(ram: &[u8]) -> Result<ScenePhase, Outcome> {
@@ -481,7 +488,9 @@ pub(crate) fn actual(
     production: &Production,
     report: CutReport,
 ) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::Playback(phase) = production.state() else {
+    let Some(ModeState::Intro(IntroState::Playback(phase))) =
+        production.world().and_then(|world| world.mode.as_ref())
+    else {
         return Err(data_failure(None, "playback owned scope"));
     };
     let (phase, place) = match *phase {
@@ -517,24 +526,22 @@ pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outco
 
 #[test]
 fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
-    let mut production = Production::admit(
-        OwnedState::Playback(ScenePhase::Off),
-        ProductionContent::Playback(
-            data::assets::playback::ScenePad {
-                battle: Vec::new(),
-                approach: Vec::new(),
-                watch: Vec::new(),
-            }
-            .into(),
-        ),
-        ProductionRules::Playback,
+    let mut production = admit_playback(
+        data::assets::playback::ScenePad {
+            battle: Vec::new(),
+            approach: Vec::new(),
+            watch: Vec::new(),
+        }
+        .into(),
     )
     .unwrap();
     let cut = Cut {
         start: Some(SceneStart::Battle),
         actor: None,
     };
-    let output = production.advance(AdvanceInput::Playback(cut)).unwrap();
+    let output = production
+        .advance(SceneFrame::Playback(cut).into())
+        .unwrap();
     let mut reader = ActualReader::Playback;
     let started = reader
         .accept(

@@ -79,11 +79,13 @@ pub struct AudioFrame<'a> {
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub enum SceneContent {
     IntroRooms(Box<intro_rooms::Content>),
+    Playback(super::playback::Content),
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum SceneFrame {
     IntroRooms(intro_rooms::Opportunity),
+    Playback(super::playback::Cut),
 }
 
 impl From<SceneFrame> for super::AdvanceInput<'_> {
@@ -100,6 +102,7 @@ impl From<SceneFrame> for super::AdvanceInput<'_> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SceneOutputs {
     IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
+    Playback(super::playback::CutReport),
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -275,9 +278,11 @@ pub(super) fn validate(
         content.validate(state, world.mode.as_ref())?;
     }
     if selection[System::Scene] {
-        return validate_scene(world, selection, content);
+        validate_scene(world, selection, content)?;
     }
-    if let Some(figure) = world.figure {
+    if let Some(figure) = world.figure
+        && !intro_room_selected(selection, world.mode.as_ref())
+    {
         let movement = world
             .movement
             .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
@@ -289,6 +294,10 @@ pub(super) fn validate(
         }
     }
     Ok(())
+}
+
+fn intro_room_selected(selection: Selection, mode: Option<&ModeState>) -> bool {
+    selection[System::Scene] && matches!(mode, Some(ModeState::Intro(IntroState::Rooms(_))))
 }
 
 fn validate_scene(
@@ -318,6 +327,16 @@ fn validate_scene(
                 .as_deref()
                 .ok_or(AdmissionFault::MissingSystemContent(System::Movement))?
                 .validate()
+        }
+        (
+            Some(ModeState::Intro(IntroState::Playback(phase))),
+            Some(SceneContent::Playback(content)),
+        ) => {
+            if content.accepts_phase(*phase) {
+                Ok(())
+            } else {
+                Err(AdmissionFault::Playback)
+            }
         }
         _ => Err(AdmissionFault::WrongScope),
     }
@@ -427,7 +446,8 @@ impl<'a> FrameWork<'a> {
         selection: Selection,
         borrowed: Borrowed<'_>,
     ) -> Result<Bus, ProductionFault> {
-        if borrowed.touchdown.is_some() != (self.figure.is_some() && !selection[System::Scene])
+        if borrowed.touchdown.is_some()
+            != (self.figure.is_some() && !intro_room_selected(selection, self.mode.as_deref()))
             || borrowed.touchdown.is_some()
                 && (borrowed.movement.is_some() || borrowed.audio.is_some())
         {
@@ -564,6 +584,13 @@ impl<'a> FrameWork<'a> {
                     .map(|turn| SceneOutputs::IntroRooms(turn.map(Box::new)))
                     .map_err(|fault| ProductionFault::Unsupported(Unsupported::IntroRooms(fault)))
             }
+            (
+                Some(ModeState::Intro(IntroState::Playback(phase))),
+                Some(SceneContent::Playback(content)),
+                SceneFrame::Playback(cut),
+            ) => Ok(SceneOutputs::Playback(super::playback::advance(
+                phase, content, cut,
+            ))),
             _ => Err(ProductionFault::WrongScope),
         }
     }
@@ -599,6 +626,25 @@ impl<'a> FrameWork<'a> {
 }
 
 impl super::Production {
+    pub fn admit_scene(
+        mode: ModeState,
+        scene: SceneContent,
+        rules: Rules,
+    ) -> Result<Self, AdmissionFault> {
+        Self::admit_world(
+            State {
+                mode: Some(mode),
+                ..State::default()
+            },
+            Selection::from_fn(|system| system == System::Scene),
+            Content {
+                scene: Some(scene),
+                ..Content::default()
+            },
+            rules,
+        )
+    }
+
     pub fn admit_world(
         world: State,
         selection: Selection,

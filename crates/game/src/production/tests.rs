@@ -220,7 +220,7 @@ fn wrong_scope_and_missing_input_leave_movement_and_checkpoint_unchanged() {
     let (mut production, _, _) = movement();
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(AdvanceInput::Missing(Scope::Playback)),
+        production.advance(AdvanceInput::Missing(Scope::Discovery)),
         Err(ProductionFault::WrongScope)
     );
     assert_eq!(
@@ -249,7 +249,7 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
         Production::restore(
             &production.save().unwrap(),
             content.clone(),
-            ProductionRules::Playback
+            ProductionRules::Blackout
         ),
         Err(AdmissionFault::RulesChanged)
     );

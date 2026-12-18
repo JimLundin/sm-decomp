@@ -42,7 +42,7 @@ fn admit(state: State, content: Content) -> Production {
 }
 
 #[test]
-fn audio_checkpoint_refuses_playback_rules() {
+fn audio_checkpoint_refuses_another_ruleset() {
     let production = admit(fixtures::transport(), fixtures::audio_content());
     let saved = production.save().unwrap();
 
@@ -50,7 +50,7 @@ fn audio_checkpoint_refuses_playback_rules() {
         Production::restore(
             &saved,
             production.content().clone(),
-            ProductionRules::Playback
+            ProductionRules::Blackout
         ),
         Err(AdmissionFault::RulesChanged)
     );

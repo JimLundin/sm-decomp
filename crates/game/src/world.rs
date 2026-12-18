@@ -21,4 +21,5 @@ pub enum ModeState {
 pub enum IntroState {
     Missiles(Box<crate::production::intro_missile_scope::State>),
     Rooms(Box<crate::production::played::intro_rooms::Scoped>),
+    Playback(types::playback::ScenePhase),
 }
