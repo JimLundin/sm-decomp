@@ -109,15 +109,14 @@ impl Admission {
     fn validate(&self, state: &Continuation) -> Result<(), AdmissionFault> {
         use canonical::DecodeError::Refused;
 
-        if state.video.memory.vram.len() != VRAM_WORDS {
+        if state.video.memory.vram.len() != VRAM_WORDS
+            || matches!(state.journey.stage, flight::Stage::Arrival(_))
+                && state.journey.arrival_waiting()
+        {
             return Err(AdmissionFault::Checkpoint(Refused));
         }
         let flight::Stage::Flight(scene) = state.journey.stage else {
-            return if state.journey.arrival_waiting() {
-                Err(AdmissionFault::Checkpoint(Refused))
-            } else {
-                Ok(())
-            };
+            return Ok(());
         };
         let art = self.scene();
         if matches!(scene.stage, FlightStage::Label(cursor) if art.label.showing(cursor).is_none())
