@@ -73,7 +73,6 @@ pub struct Report {
     pub shaft_overlay_placement: Option<actors::ceres::OverlaySpriteUpload>,
     pub shaft_actors: Option<actors::ceres::OverlayTurn>,
     pub shaft_sound_offer: Option<sound::Offer>,
-    pub elevator_reach: Option<actors::ceres::ElevatorLock>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
     pub steam_hit: Option<types::Hit>,
@@ -85,12 +84,10 @@ impl Report {
         enemies: Enemies,
         attached_ridley_door: Option<core::ops::Range<usize>>,
         shaft_sound_offer: Option<sound::Offer>,
-        elevator_reach: Option<actors::ceres::ElevatorLock>,
     ) -> Self {
         Self {
             attached_ridley_door,
             shaft_sound_offer,
-            elevator_reach,
             ..Self::from_enemies(enemies)
         }
     }
@@ -117,7 +114,6 @@ impl Report {
             shaft_overlay_placement: None,
             shaft_actors: None,
             shaft_sound_offer: None,
-            elevator_reach: None,
             ridley: None,
             warning: None,
             steam_hit: None,
