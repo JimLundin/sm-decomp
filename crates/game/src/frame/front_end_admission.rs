@@ -6,6 +6,13 @@ use crate::state::video::Video;
 use std::ops::Deref;
 use std::sync::Arc;
 
+pub type FrontEndSnapshot = (
+    front_end::Continuation,
+    Box<Video>,
+    Box<front_end::Cartridge>,
+    Option<super::played::frame::State>,
+);
+
 #[derive(Clone)]
 pub struct FrontEndAdmission {
     content: Arc<front_end::CheckpointContent>,
@@ -53,7 +60,7 @@ impl FrontEndAdmission {
         ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            crate::State {
+            &crate::State {
                 mode: Some(crate::ModeState::FrontEnd(Box::new(state.clone()))),
                 video: Some(Box::new(video.clone()).into()),
                 cartridge: Some(Box::new(cartridge.clone())),
@@ -64,18 +71,7 @@ impl FrontEndAdmission {
         )
     }
 
-    pub fn restore(
-        &self,
-        saved: &SavedProduction,
-    ) -> Result<
-        (
-            front_end::Continuation,
-            Box<Video>,
-            Box<front_end::Cartridge>,
-            Option<super::played::frame::State>,
-        ),
-        AdmissionFault,
-    > {
+    pub fn restore(&self, saved: &SavedProduction) -> Result<FrontEndSnapshot, AdmissionFault> {
         let context = Context {
             content: context_content(Arc::clone(&self.content)),
             rules: context_rules(self.rules),

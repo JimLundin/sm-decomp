@@ -487,18 +487,7 @@ impl Run {
         })
     }
 
-    fn decoded(
-        &self,
-        cut: u64,
-    ) -> Result<
-        (
-            flight_admission::Continuation,
-            Box<Video>,
-            Option<Box<game::production::played::front_end::Cartridge>>,
-            game::production::played::frame::State,
-        ),
-        Outcome,
-    > {
+    fn decoded(&self, cut: u64) -> Result<flight_admission::FlightSnapshot, Outcome> {
         let saved = self
             .admitted
             .save(
@@ -642,7 +631,7 @@ impl Run {
             &super::health::parts(&expected),
             &super::health::parts(&self.owners.arrival.health),
         )?;
-        let work = self.owners.journey.save_work(prior_stage);
+        let work = flight_admission::save_work(prior_stage, self.owners.journey.stage);
         if work == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn) {
             use super::play_time::{observation, read};
             crate::replay::compared(

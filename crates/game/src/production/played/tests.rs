@@ -616,10 +616,11 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
 
 #[test]
 fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
-    let mut clock = clock();
-    let mut room_video = super::room_video::RoomVideo::default();
     use player::movement::JumpButton;
     use types::{Buttons, button::JUMP};
+
+    let mut clock = clock();
+    let mut room_video = super::room_video::RoomVideo::default();
 
     let mut state = state(Vec::new());
     state.passage.doors = Doors::Passing(rooms::doors::Passage {
@@ -721,10 +722,11 @@ fn grounded() -> State {
 
 #[test]
 fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
-    let mut clock = clock();
-    let mut room_video = super::room_video::RoomVideo::default();
     use player::pose::Action;
     use types::button::JUMP;
+
+    let mut clock = clock();
+    let mut room_video = super::room_video::RoomVideo::default();
 
     let mut state = grounded();
     state
@@ -746,11 +748,12 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
 
 #[test]
 fn armed_jump_is_spent_before_the_active_draw_counts() {
-    let mut clock = clock();
-    let mut room_video = super::room_video::RoomVideo::default();
     use player::movement::{FrameBefore, JumpHeld};
     use player::pose::Action;
     use types::{Buttons, button::JUMP};
+
+    let mut clock = clock();
+    let mut room_video = super::room_video::RoomVideo::default();
 
     let mut state = grounded();
     state.samus.movement.jump_held = JumpHeld {

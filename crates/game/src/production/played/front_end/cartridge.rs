@@ -294,9 +294,7 @@ impl State {
         if let Some(work) = ran {
             save.frame_end(format, work, cut)?;
         }
-        if matches!((&*self, &next), (Self::PowerOn(_), Self::Screens(_))) {
-            report.cartridge_boot = Some(save.boot(format)?);
-        }
+        report.cartridge_boot = self.finish_boot(&next, &mut save, format)?;
         *self = next;
         *clock = next_clock;
         *cartridge = save;

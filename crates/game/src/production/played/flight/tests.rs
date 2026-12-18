@@ -183,7 +183,6 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     assert!(live.journey.arrival_waiting());
     let saved = admitted.save(&live, (&video, None, clock)).unwrap();
     let arrival = live.arrival;
-    drop(live);
 
     let mut different_art = art.clone();
     different_art.origin.x = 1;
