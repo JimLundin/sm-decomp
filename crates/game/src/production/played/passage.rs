@@ -296,7 +296,7 @@ impl super::State {
         &mut self,
         room_video: &mut RoomVideo,
         tileset: data::id::TilesetId,
-        content: &Content,
+        (content, display): (&Content, super::RoomDisplay),
     ) -> Result<(), Fault> {
         let sheet = content
             .rooms
@@ -305,7 +305,7 @@ impl super::State {
             .map(|tileset| &tileset.sheet)
             .ok_or(Fault::Load(LoadFault::Tileset))?;
         room_video
-            .tileset(sheet)
+            .tileset(sheet, display)
             .ok_or(Fault::Load(LoadFault::Tileset))?;
         self.passage.room.tileset = Some(tileset);
         Ok(())
@@ -315,20 +315,19 @@ impl super::State {
         &mut self,
         room_video: &mut RoomVideo,
         (taken, admitted): (Option<&Taken>, &Admitted),
-        content: &Content,
+        (content, display): (&Content, super::RoomDisplay),
     ) -> Result<(), Fault> {
         let graphics = content.graphics.as_deref();
         let room = &self.passage.room;
         match admitted.room_hdma {
-            RoomHdma::Reset => room_video.reset_ridley_main_screen(),
+            RoomHdma::Reset => display.stage(|| room_video.reset_ridley_main_screen()),
             RoomHdma::RidleyMainScreenComplete
                 if room.id == data::assets::world::rooms::CERES_RIDLEY_ROOM =>
             {
-                room_video.finish_ridley_main_screen(
-                    graphics
-                        .ok_or(Fault::Actor(ActorFault::RIDLEY_MAIN_SCREEN))?
-                        .ridley_main_screen,
-                );
+                let program = graphics
+                    .ok_or(Fault::Actor(ActorFault::RIDLEY_MAIN_SCREEN))?
+                    .ridley_main_screen;
+                display.stage(|| room_video.finish_ridley_main_screen(program));
             }
             RoomHdma::Hold | RoomHdma::RidleyMainScreenComplete => {}
         }
@@ -345,7 +344,7 @@ impl super::State {
             None
         };
         if let Some(tileset) = taken.and_then(|taken| taken.uploads) {
-            self.publish_tileset(room_video, tileset, content)?;
+            self.publish_tileset(room_video, tileset, (content, display))?;
         } else {
             self.finish_shaft_background(
                 room_video,
@@ -357,11 +356,11 @@ impl super::State {
         }
         if admitted.enemy_tiles == EnemyTileTransfer::Published {
             room_video
-                .install_door_enemy_tiles()
+                .install_door_enemy_tiles(display)
                 .ok_or(Fault::DoorEnemyGraphics)?;
         }
         if let Some(raster) = raster {
-            room_video.finish_shaft_hdma(raster);
+            room_video.finish_shaft_hdma(display, raster);
         }
         Ok(())
     }

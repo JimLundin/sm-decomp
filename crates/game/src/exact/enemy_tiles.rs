@@ -92,11 +92,19 @@ impl EnemyUploads {
     }
 }
 
-pub(crate) fn install_door_tiles(video: &mut Video, tiles: &[DoorEnemyTiles]) -> Option<()> {
-    install_tiles(&mut video.memory.vram, tiles)
+pub(crate) fn install_door_tiles(
+    video: &mut Video,
+    tiles: &[DoorEnemyTiles],
+    display: super::encode::display::RoomDisplay,
+) -> Option<()> {
+    install_tiles(&mut video.memory.vram, tiles, display)
 }
 
-fn install_tiles(vram: &mut [u16], tiles: &[DoorEnemyTiles]) -> Option<()> {
+fn install_tiles(
+    vram: &mut [u16],
+    tiles: &[DoorEnemyTiles],
+    display: super::encode::display::RoomDisplay,
+) -> Option<()> {
     if tiles.is_empty()
         || !tiles.iter().all(|tile| {
             vram.get(tile.to..)
@@ -106,6 +114,12 @@ fn install_tiles(vram: &mut [u16], tiles: &[DoorEnemyTiles]) -> Option<()> {
     {
         return None;
     }
+    display
+        .receive((), || write_door_tiles(vram, tiles).ok_or(()))
+        .ok()
+}
+
+fn write_door_tiles(vram: &mut [u16], tiles: &[DoorEnemyTiles]) -> Option<()> {
     for tile in tiles {
         vram.get_mut(tile.to..)?
             .get_mut(..tile.words.len())?
