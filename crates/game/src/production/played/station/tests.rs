@@ -30,7 +30,10 @@ fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRid
 fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     let mut room = state(doors);
     room.station.ridley = Some(ridley);
-    room.station.actors.head = Some(actors::ceres::HeadActor::Ridley);
+    crate::production::played::tests::set_station_head(
+        &mut room.station.actors,
+        actors::ceres::HeadActor::Ridley,
+    );
     room.health.energy.whole = types::WholeEnergy::new(energy).unwrap();
     room
 }
@@ -108,7 +111,10 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     };
     let mut room = state(vec![door]);
     room.station.stage = Stage::Escape;
-    room.station.actors.head = Some(actors::ceres::HeadActor::Overlay);
+    crate::production::played::tests::set_station_head(
+        &mut room.station.actors,
+        actors::ceres::HeadActor::Overlay,
+    );
     room.station.escape_shaft = Some(super::shaft::EscapeShaft {
         overlay: ShaftOverlay {
             anchor: door.position,

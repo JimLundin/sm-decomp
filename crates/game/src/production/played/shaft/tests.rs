@@ -62,7 +62,10 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     }
     content.rooms.actors.beacon = beacon;
     let mut shaft = state(Vec::new());
-    shaft.station.actors.head = Some(actors::ceres::HeadActor::Overlay);
+    crate::production::played::tests::set_station_head(
+        &mut shaft.station.actors,
+        actors::ceres::HeadActor::Overlay,
+    );
     shaft.frame.finished_frames = 24;
     let outputs = play_with(&mut shaft, &content, types::Buttons::default(), Stage::Calm).unwrap();
     assert_eq!(
@@ -100,7 +103,10 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
     };
     let fading = |phase| {
         let mut shaft = state(Vec::new());
-        shaft.station.actors.head = Some(actors::ceres::HeadActor::Overlay);
+        crate::production::played::tests::set_station_head(
+            &mut shaft.station.actors,
+            actors::ceres::HeadActor::Overlay,
+        );
         shaft.passage.doors = Doors::Passing(Passage {
             phase,
             door: rooms::doors::Door {

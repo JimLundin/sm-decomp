@@ -172,13 +172,14 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             mini_map: hud::MiniMapPower::On,
         },
         station: station::State {
-            actors: actors::ceres::StationActors {
-                head: None,
-                rest: doors
+            actors: actors::ceres::StationActors::new(
+                doors
                     .into_iter()
                     .map(actors::ceres::RoomActor::Door)
+                    .map(actors::ceres::StationActor::Room)
                     .collect(),
-            },
+            )
+            .unwrap(),
             vents: Vec::new(),
             pad_and_cover: crate::production::shaft::GONE,
             escape_shaft: None,
@@ -808,4 +809,19 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
         outputs
     );
     assert_eq!(restored.save().unwrap(), expected);
+}
+
+pub(super) fn set_station_head(
+    actors: &mut actors::ceres::StationActors,
+    head: actors::ceres::HeadActor,
+) {
+    use actors::ceres::StationActor;
+    let rest = actors.occupied().filter_map(|(_, actor)| match actor {
+        StationActor::Head(_) => None,
+        StationActor::Room(_) => Some(*actor),
+    });
+    let roster = core::iter::once(StationActor::Head(head))
+        .chain(rest)
+        .collect();
+    actors.replace(roster).unwrap();
 }

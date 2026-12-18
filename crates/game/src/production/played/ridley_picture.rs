@@ -167,7 +167,7 @@ fn piece(
 }
 
 fn door_beside(actors: &StationActors) -> Option<Pair<Px>> {
-    match actors.rest.first()? {
+    match actors.room_actors().next()? {
         RoomActor::Door(door) => door.position_beside_ridley(),
         RoomActor::Vent => None,
     }
