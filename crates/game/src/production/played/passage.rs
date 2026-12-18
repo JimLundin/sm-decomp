@@ -520,14 +520,6 @@ pub struct Taken {
     pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
 }
 
-pub(super) fn draws_jump(doors: &Doors, timing: Timing, report: &rooms::doors::Report) -> bool {
-    if doors.brightening() {
-        timing.work_begun.began()
-    } else {
-        report.runs[rooms::doors::Activity::Drawn]
-    }
-}
-
 pub(super) struct Placed {
     pub(super) actors: StationActors,
     pub(super) station: actors::ceres::StationProgress,
