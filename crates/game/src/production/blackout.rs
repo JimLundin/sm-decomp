@@ -223,7 +223,9 @@ impl State {
     ) -> Result<Option<Box<Dispatch>>, Fault> {
         let o = &mut self.owners;
         match request {
-            Request::PrepareSpriteOnly => picture::sprites_only(&mut self.video.batch.registers),
+            Request::PrepareSpriteOnly => {
+                crate::exact::encode::display::blackout_sprites_only(&mut self.video)
+            }
             Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
                 let (area, station) = o.location;
                 let mut capture = o.run.clone();

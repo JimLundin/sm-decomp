@@ -1,7 +1,8 @@
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
-    BgMode, ColourMath, ColourWrite, DisplaySettings as Setini, Layer, Layers, Mode7Select, Mosaic,
-    ObjectSelect, Registers, TileBases, TilemapBase, Windows,
+    BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, DisplaySettings as Setini,
+    Layer, Layers, Mode7Select, Mosaic, ObjectSelect, Registers, TileBases, TilemapBase, Video,
+    Windows,
 };
 use render::light::{Level, ScreenLight};
 use rooms::landing_load::{
@@ -220,6 +221,18 @@ pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
     }
     registers.main_screen = main;
     registers.sub_screen = Layers::default();
+}
+
+pub(crate) fn blackout_sprites_only(video: &mut Video) {
+    let registers = &mut video.batch.registers;
+    registers.mode = BgMode(1 | BG3_FRONT);
+    registers.main_screen = Layers::default();
+    registers.main_screen.insert(Layer::Objects);
+    registers.sub_screen = Layers::default();
+    registers.main_window_mask = Layers::default();
+    registers.sub_window_mask = Layers::default();
+    registers.colour_math.layers = ColourMathLayers::default();
+    registers.colour_math.select = ColourMathSelect::default();
 }
 
 pub(crate) fn write_zebes(registers: &mut Registers, picture: &ZebesPublication) {

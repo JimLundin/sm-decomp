@@ -2589,3 +2589,12 @@ file = "crates/game/src/exact/encode/tiles.rs"
 before = "        *word = cell_word(cell);"
 after = "        *word = cell_word(cell) ^ 1;"
 case = "ridley/alternate-warning"
+
+[[fault]]
+name = "encode-blackout-sprite-view-loses-bg3-priority"
+rule = "screens-blackout/DepartureHandoff"
+responsibility = "blackout"
+file = "crates/game/src/exact/encode/display.rs"
+before = "    registers.mode = BgMode(1 | BG3_FRONT);"
+after = "    registers.mode = BgMode(1);"
+case = "blackout/elevator-through-dispatch"
