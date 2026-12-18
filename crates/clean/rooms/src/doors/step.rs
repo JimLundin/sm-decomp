@@ -35,7 +35,19 @@ impl Doors {
 }
 
 impl Passage {
-    fn step(mut self, mut scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
+    fn step(self, scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
+        let picture = self.phase.picture();
+        let down_the_shaft =
+            matches!(self.arrival, Some(arrival) if arrival.down_the_shaft(inputs.escape));
+        let mut exports = self.cut(scene, inputs, rules);
+        exports.report.picture = picture;
+        if down_the_shaft {
+            exports.report.down_the_shaft();
+        }
+        exports
+    }
+
+    fn cut(mut self, mut scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
         let mut report = Report::of_passage();
         report.finishing = self.finishing(inputs.publishes);
 
@@ -169,10 +181,14 @@ impl Passage {
             self.hold_before_the_slide(scene, report, rules);
             return Phase::BeforeTheSlide(next);
         }
-        if let Some(arrival) = self.arrival.as_mut() {
+        let set_off = self.arrival.as_mut().map(|arrival| {
             scene.camera = view::setting_off(arrival, scene.camera);
-        }
+            (scene.camera, arrival.way)
+        });
         self.slide(scene, report, rules);
+        if let Some((aligned_start, way)) = set_off {
+            report.set_off(aligned_start, way);
+        }
         Phase::Arriving {
             placed: ArrivalPlacement::Pending,
             n: WorkFrames::LOWEST,
@@ -198,6 +214,7 @@ impl Passage {
             let step = view::toward(arrival.way, px(rules.slide_step));
             scene.camera = view::plus(scene.camera, step);
             report.layer_2 = Some(step);
+            report.slid(scene.camera);
             let speed = arrival.speed.unwrap_or(rules.carry_speed[axis]);
             scene.her = view::plus(scene.her, view::toward(arrival.way, speed));
             scene.seen = view::pixels(scene.her);

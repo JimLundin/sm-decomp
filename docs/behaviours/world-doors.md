@@ -637,10 +637,11 @@ Cells: phase, frames of work, next phase
   owns work still in progress inside a turn and publishes the complete prepared picture.
   Recorded timing supplies the two cut facts until T1 models them.
 - **The backgrounds:** layer 2's place over the arrival view, by the room's rates; the passage
-  only moves it with the slide.
-- **The video encoder (E2):** the tile layers drawn as the view slides (for the way `Up`, the
-  next room's top row before it), and their scroll registers; the slide's screen
-  (`FinishedFrames`).
+  only moves it with the slide. [Room lines entering view](world-level-exposure.md) takes the
+  passage's movement opportunity and [the background picture](world-background-picture.md)
+  takes its picture opportunity and the shaft departure.
+- **The video encoder (E2):** the layer transfers and scroll registers, including the
+  preparatory top row for the way `Up`.
 - **Audio (U1):** the sound and music requests, when they are sent, the queue of tracks and the
   music's loading.
 - **samus-appearance:** her sound at the door (`AtTheDoor`) and her spin's sound at the end
