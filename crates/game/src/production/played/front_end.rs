@@ -9,7 +9,7 @@ mod intro_cannon;
 mod intro_discovery;
 
 pub use intro::{IntroTiming, PlayingIntro};
-pub use intro_actor::{ActorFile, Actors, Battle};
+pub use intro_actor::{Actors, Battle};
 pub use intro_discovery::DiscoveryRoom;
 mod options;
 mod power_on;
@@ -17,6 +17,8 @@ mod title;
 
 use super::frame::Counts;
 use crate::state::video::DmaChannel;
+pub use flow::modes::Mode;
+use flow::modes::ModeEnd;
 use scenes::boot::{DriverUpload, PowerOnState};
 use scenes::file_select::FileSelectState;
 use scenes::file_select::WayOut as FileSelectWayOut;
@@ -25,10 +27,8 @@ use scenes::intro::IntroContent;
 use scenes::options::OptionsState;
 use scenes::options::WayOut;
 use scenes::title::TitleState;
-pub use session::modes::Mode;
-use session::modes::ModeEnd;
 use shared_random::RandomSequence;
-use types::options::{FileBegins, Settings};
+use types::options::FileBegins;
 use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,10 +66,10 @@ pub struct FileSelect {
     pub frame: FrameOfWork,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
     pub menu: OptionsState,
-    pub actor: ActorFile,
+    pub selected: FileStart,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,11 +135,10 @@ pub trait Answers: SaveMemory {
     fn file(&self) -> Option<FileStart>;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileStart {
-    pub settings: Settings,
     pub begins: FileBegins,
-    pub actor: ActorFile,
+    pub entry: scenes::options::HandOn,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

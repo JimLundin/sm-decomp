@@ -70,29 +70,6 @@ use types::save_files::{Control, ControlBindings};
 use types::supplies::{Ammo, Stock};
 use types::{ControllerButton, Parity, Parts, Set};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ActorFile {
-    pub energy: Stock,
-    pub reserves: Stock,
-    pub owned: Gear,
-    pub gear: Gear,
-    pub buttons: ControlBindings,
-    pub ammunition: EnumMap<Ammo, Stock>,
-}
-
-impl From<&PlayerProfile> for ActorFile {
-    fn from(profile: &PlayerProfile) -> Self {
-        Self {
-            energy: profile.energy,
-            reserves: profile.reserves,
-            owned: profile.owned,
-            gear: profile.in_use,
-            buttons: profile.controls,
-            ammunition: profile.ammunition,
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Actors {
     pub entry: IntroEntryState,
@@ -247,7 +224,7 @@ impl Actors {
         self.cannon.protection
     }
 
-    pub(super) fn waiting(file: ActorFile, settings: Settings) -> Self {
+    pub(super) fn waiting(file: &PlayerProfile, settings: Settings) -> Self {
         let intro_file = IntroFile {
             energy: file.energy.count,
             supplies: Supplies {
@@ -255,13 +232,13 @@ impl Actors {
                 ammunition: file.ammunition,
                 reserves: file.reserves,
             },
-            controls: file.buttons,
+            controls: file.controls,
             settings,
         };
         let mut entry = IntroEntryState {
             supplies: intro_file.supplies,
             settings,
-            controls: file.buttons,
+            controls: file.controls,
             samus: Presence::Waiting { energy: 0 },
         };
         let _: Option<_> = player::intro_entry::receive(
@@ -272,7 +249,7 @@ impl Actors {
         Self {
             entry,
             owned: file.owned,
-            gear: file.gear,
+            gear: file.in_use,
             rooms: None,
             battle: None,
             discovery: None,

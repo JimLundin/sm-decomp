@@ -57,8 +57,10 @@ impl Cartridge {
     pub fn file_start(&self) -> Option<FileStart> {
         let run = self.started()?;
         Some(FileStart {
-            settings: run.profile.settings,
-            actor: super::ActorFile::from(&run.profile),
+            entry: scenes::options::HandOn {
+                file: scenes::options::FileStart::Starts(run.profile.settings),
+                run: Box::new(run.clone()),
+            },
             begins: file_begins(run.restart.destination)?,
         })
     }

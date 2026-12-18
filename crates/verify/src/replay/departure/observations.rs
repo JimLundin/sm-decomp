@@ -19,7 +19,6 @@ use game::production::{
 };
 use game::state::video::{DmaChannel, Registers, VramWord};
 use oracle_record::FrameRecord;
-use scenes::departure::EntryDoor;
 use types::DoorwayId;
 use types::supplies::{Ammo, ReserveMode};
 
@@ -366,10 +365,7 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
         progress_fields(&carry.progress, health.energy.whole.get()),
         room(
             carry.room.clone(),
-            match run.departure.entry_door {
-                EntryDoor::Entered(door) => Some(door),
-                EntryDoor::NoDoor => None,
-            },
+            run.departure.entry_door,
             Arrival {
                 area: carry.landing.area(),
                 maps: &carry

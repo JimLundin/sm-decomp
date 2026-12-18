@@ -1,0 +1,13 @@
+mod handoff_citations;
+
+use handoff_citations::cited_by;
+
+const SPEC: &str = include_str!("../../../../docs/behaviours/screens-departure.md");
+
+#[test]
+fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {
+    vector_file::spec::check(
+        SPEC,
+        &cited_by(SPEC, &vector_file::read("screens-departure")?)?,
+    )
+}

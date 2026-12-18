@@ -1,7 +1,6 @@
 use crate::replay::{compare::Observation, data_failure, explosion::word, result::Outcome};
 use game::production::Production;
 use oracle_record::FrameRecord;
-use scenes::departure::EntryDoor;
 
 const RANDOM: usize = 0x05e5;
 const ENTRY_DOOR: usize = 0x078d;
@@ -29,8 +28,8 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         .departure()
         .ok_or_else(|| data_failure(None, "departure scoped state"))?;
     let door = match run.departure.entry_door {
-        EntryDoor::NoDoor => 0,
-        EntryDoor::Entered(door) => import::world::doorway_pointer(door)
+        None => 0,
+        Some(door) => import::world::doorway_pointer(door)
             .ok_or_else(|| data_failure(None, "departure entry door"))?,
     };
     Ok(observed(run.carry.random, door, i64::from(run.loading())))

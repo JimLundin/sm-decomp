@@ -1,8 +1,7 @@
 use super::intro_actor::{ActorBeat, SceneTurn};
 use super::intro_discovery;
 use super::{
-    ActorFile, Actors, ActorsContent, Answers, Content, Fault, Screen, Session, Sound, Stepped,
-    finished,
+    Actors, ActorsContent, Answers, Content, Fault, Screen, Session, Sound, Stepped, finished,
 };
 use crate::production::played::intro::{
     self, EncounterReplies, PendingRoomCheckpoint, Script, State,
@@ -13,7 +12,6 @@ use scenes::intro::{
 };
 use scenes::menu::FrameEnd;
 use sound::MusicReply;
-use types::options::Settings;
 use types::{ControllerButton, Set};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,10 +61,10 @@ const fn intro_script<'a>(context: &Session<'a>) -> Script<'a> {
 }
 
 impl PlayingIntro {
-    pub(super) fn begin(scene: State, file: ActorFile, settings: Settings) -> Self {
+    pub(super) fn begin(scene: State, entry: scenes::intro::HandOn) -> Self {
         Self {
             scene,
-            actors: Actors::waiting(file, settings),
+            actors: Actors::waiting(&entry.profile, entry.settings),
             pending: None,
         }
     }

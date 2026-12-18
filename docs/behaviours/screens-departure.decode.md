@@ -120,3 +120,66 @@ the refill target.
 The scoped verifier checks `CinematicRandomDraws`, `EntryDoorForgotten` and
 `SceneTakesTheCut`.
 [Scoped replay](../../crates/verify/src/replay/departure/scoped.rs)
+
+## Station display selection (leak 23)
+
+The cut-start state distinguishes setup from running. The first nine station cuts,
+242 through 250, retain the carried view under blank. Setup begins on 251 and its first
+finished publication is 283. Running includes
+unfinished and finished work at 306 and 333. Flight begins with setup lag on 1005,
+following the station end at 1004. The first flight frame finishes on 1014.
+
+Game currently selects `ShipAndSprites` in `station_opening` on setup, including stalled
+setup. `display::opening` selects the affine plane with objects and no secondary screen
+in staged and committed registers, under forced blank. The stage becomes running when
+setup completes, so later cuts go through the station's own picture publication.
+`Carry::start_flight` selects `MosaicPage` in the same display receiver before advancing
+flight. A rejected destination never calls it. The [Bank
+8B](https://patrickjohnston.org/bank/8B/) sources are
+`$8B:C11B..C125`, which finishes the opening wait and calls `$8B:819B` to select the
+station view, and `$8B:C699` calling `$8B:8230` for the flat flight view. The lean
+record checks their display shadows `$0051,$0055,$0058,$005D,$005F,$0069,$006B`:
+Cuts 242 through 250 carry the prior view and forced blank. Cuts 251 through 283
+select the affine plane and sprites with forced blank, including lag at 251. Cuts
+1005 through 1014 select the mosaic page with forced blank. The final station cut at 1004
+still has the outgoing layer
+configuration. The record checks display shadows. The direct register write paths for
+the two setup cuts come from the source and the current adapter. The 52 sampled
+cuts check 364 fields. The reference holds 364 of 364. Carrying each prior
+cut's fields forward holds 354 of 364. Comparing the carried palette and sprite
+picture with every unfinished running cut from 306 through 332 holds 27 of 27.
+Both are checked together, against the publication at 305. The completed cut
+at 333 changes the combined picture.
+
+Keep the station and flight display encoders. The scheduling output names the opening
+view; the encoder owns register, background and sprite encoding. A lowered sprite
+payload must preserve the published picture. The current adapter carries game OAM;
+the clean boundary must define the clean representation or carry the picture opaquely
+through the scheduling fixture. A missing lossless representation is a gate finding,
+and production entry migration stays on #1193(c). The known invalid paths are covered
+by refused destination, load before its first new-work opportunity, load continuation
+before open, duplicate open, loader work before Loading and scene work during Loading.
+The positive continuation path has vectors only; the played boundary stops after open.
+The producer never asks to load on an unfinished flight cut. No recorded route exercises
+that invalid combination. The round preserves the existing acceptance boundary.
+
+## Station end report and cut-start observation
+
+The last station work is shaft cut 1004. It publishes the outgoing station picture
+and reports `BeginZebesFlight`. The first flight work is the unfinished cut 1005.
+At its beginning, the station's already reported completion and carried entry are
+available. That observation selects flight, its mosaic opening and its first random
+draw together. During setup, the same opening-stage observation selects station
+work and the station's opening view. A refused destination selects neither flight
+work nor a new view.
+
+The legacy broad `SceneReport` API also accepts a station observation or a repeated
+station hand-on while DepartureScene is already Flight. It discards the payload and
+takes an ordinary flight cut with no load request, including the ordinary draw and
+next-work update. No production caller can emit this input: `Run::scene_cut` obtains
+the report from its actual scene, starts flight and installs both copies of the active
+owner on the same successful path, and supplies a flight report on later cuts. Restore
+validates the owner pairing and reconstitutes a pending station hand-on only for a
+completed station that is still carried as Station. Preserve the old result where the
+legacy API remains callable. An owner-specific boundary can exclude the combination.
+This fallback is independent of refusing a wrong-owner mode end.
