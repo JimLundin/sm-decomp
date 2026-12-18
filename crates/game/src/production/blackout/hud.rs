@@ -1,6 +1,5 @@
 use super::Fault;
-use crate::exact::tilemap::TileQueue;
-use crate::intent::{OverlayRows, TileWrite};
+use crate::exact::encode::tiles;
 use crate::production::hud::entries;
 use crate::state::video::NmiBatch;
 use hud::{
@@ -112,7 +111,7 @@ impl LockedHud {
             return Err(Fault::Hud);
         }
         let cells = entries(&self.model).map_err(|_| Fault::Hud)?;
-        TileQueue::new(batch).write(&TileWrite::Overlay(OverlayRows { row: 1, cells }));
+        tiles::queue_overlay(batch, 1, &cells);
         Ok(out.countdown.picture)
     }
 }
