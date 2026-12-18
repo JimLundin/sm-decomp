@@ -832,7 +832,7 @@ impl<'a> Run<'a> {
         ),
         Outcome,
     > {
-        let snapshot = self.decode_room(next.saturating_sub(1))?;
+        let mut production = self.room_production(next)?;
         let (locked_hud, hud_content) = self.state.locked_hud(
             &self.played,
             self.played.rules(),
@@ -848,19 +848,28 @@ impl<'a> Run<'a> {
             (hud_content, scene.ordinary().clone()),
         )?;
         let departure = assets.departure.clone();
-        let mut production = self
+        let checkpoint = || Outcome::CheckpointFailure { cut: next };
+        let saved = production.save().map_err(|_| checkpoint())?;
+        let mut restored = self
             .played
-            .admit(snapshot)
-            .map_err(|_| Outcome::CheckpointFailure { cut: next })?;
-        production
-            .enter_shaft(locked_hud, assets, game::production::Rules::default())
-            .map_err(|fault| Outcome::Unsupported {
-                cut: Some(next),
-                dependency: format!(
-                    "live shaft departure {}",
-                    crate::replay::failure_text(&fault)
-                ),
-            })?;
+            .restore_production(&saved)
+            .map_err(|_| checkpoint())?;
+        let enter = |runner: &mut game::production::Production, hud, content| {
+            runner
+                .enter_shaft(hud, content, game::production::Rules::default())
+                .map_err(|fault| Outcome::Unsupported {
+                    cut: Some(next),
+                    dependency: format!(
+                        "live shaft departure {}",
+                        crate::replay::failure_text(&fault)
+                    ),
+                })
+        };
+        enter(&mut production, locked_hud.clone(), assets.clone())?;
+        enter(&mut restored, locked_hud, assets)?;
+        if production != restored {
+            return Err(checkpoint());
+        }
         Ok((production, departure))
     }
 
@@ -1195,6 +1204,18 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
+    fn room_production(&self, cut: u64) -> Result<game::production::Production, Outcome> {
+        self.played
+            .admit((
+                self.state.clone(),
+                self.room_video.clone(),
+                self.cartridge.clone(),
+                self.clock,
+                self.progress.clone(),
+            ))
+            .map_err(|_| Outcome::CheckpointFailure { cut })
+    }
+
     fn advance_room(
         &mut self,
         frame: played::Frame<'_>,
@@ -1211,16 +1232,7 @@ impl<'a> Run<'a> {
         } else {
             None
         };
-        let mut production = self
-            .played
-            .admit((
-                self.state.clone(),
-                self.room_video.clone(),
-                self.cartridge.clone(),
-                self.clock,
-                self.progress.clone(),
-            ))
-            .map_err(|_| Outcome::CheckpointFailure { cut })?;
+        let mut production = self.room_production(cut)?;
         let output = production
             .advance(
                 SceneFrame::Played(RoomCut {
