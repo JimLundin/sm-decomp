@@ -506,6 +506,75 @@ fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPe
     Some(vec![offer.permissions()])
 }
 
+fn check_held_discovery_return(
+    run: &super::Run,
+    (began, previous): (&oracle_record::FrameRecord, &oracle_record::FrameRecord),
+    (controller, cut): (super::Controller, u64),
+) {
+    use scenes::intro::state::IntroStage;
+    use scenes::intro::{CutPermissions, Offer};
+
+    let advance = |run: &mut super::Run, permissions| {
+        let answers = super::Borrowed::read(began, previous, Some(vec![permissions])).unwrap();
+        let frame = super::front_end::Cut {
+            end: super::FrameInput {
+                work: scenes::menu::FrameEnd::NoneFinished,
+                upload: super::DriverUpload::Continuing,
+            },
+            in_flight: super::screens::pressed(controller),
+            platform: &answers,
+        };
+        run.admitted
+            .advance(
+                (
+                    &mut run.owners,
+                    &mut run.video,
+                    &mut run.cartridge,
+                    &mut run.frame,
+                ),
+                frame,
+            )
+            .unwrap()
+    };
+    let stage = |state: &super::front_end::State| {
+        let super::front_end::State::Screens(screens) = state else {
+            panic!("held Discovery screens");
+        };
+        let super::front_end::Screen::Intro(intro) = &screens.screen else {
+            panic!("held Discovery Intro");
+        };
+        (intro.scene.intro.stage, intro.has_pending())
+    };
+    let mut held = run.fork(cut - 1).unwrap();
+    let first = advance(
+        &mut held,
+        CutPermissions {
+            new_work: Offer::Offered,
+            ..CutPermissions::NONE
+        },
+    );
+    assert!(first.intro_picture.is_none());
+    assert!(first.discovery.is_none());
+    assert_eq!(
+        stage(&held.owners.state),
+        (IntroStage::OutOfDiscovery, true)
+    );
+    let mut restored = held.fork(cut).unwrap();
+    let publish = CutPermissions {
+        publication: Offer::Offered,
+        ..CutPermissions::NONE
+    };
+    let direct = advance(&mut held, publish);
+    assert_eq!(advance(&mut restored, publish), direct);
+    assert_eq!(restored.owners, held.owners);
+    assert_eq!(stage(&restored.owners.state), (IntroStage::Text, false));
+    assert!(direct.intro_picture.is_some());
+    assert!(direct.discovery.is_some());
+    let repeated = advance(&mut restored, publish);
+    assert!(repeated.intro_picture.is_none());
+    assert!(repeated.discovery.is_none());
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
@@ -559,6 +628,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         if releases_control {
             check_constructed_release(&run, cut, advance);
             releases += 1;
+        }
+        if cut == *cuts.end() {
+            check_held_discovery_return(&run, (&began, &previous), (controller, cut));
         }
         let report = advance(&mut run.owners.state, &mut run.cartridge, &mut run.frame);
         check_restored_discovery(
