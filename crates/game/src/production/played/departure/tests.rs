@@ -80,7 +80,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         Carry, DepartureState, Room, Rules, Run, Scene, explosion, frame::flight, landing_site,
         zebes,
     };
-    use crate::state::video::{Oam, Registers, Video};
+    use crate::state::video::{Oam, Video};
     use flow::modes::{SceneObservation, schedule_scene_cut};
     use scenes::explosion::state::ExplosionStage;
 
@@ -121,7 +121,6 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
             },
         ),
         progress: room.progress,
-        publication: Registers::default(),
         random: 0,
     };
     let live = Run::from_station(station, departure, carry);
@@ -146,7 +145,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let checkpoint = canonical::to_bytes(&flights[1]);
     flights[1] = canonical::from_bytes(&checkpoint).unwrap();
     let content = zebes::tests::bare_content();
-    for (mut carry, mut flying) in flights {
+    for (carry, mut flying) in flights {
         let out = carry
             .flight_cut(
                 (&mut video, &content),

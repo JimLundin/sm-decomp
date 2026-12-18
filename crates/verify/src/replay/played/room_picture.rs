@@ -17,8 +17,8 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let mut controller = seed_controller(&seed).unwrap();
     let carried = landing_site::oam(&seed).unwrap();
-    run.state.room_video.video.batch.oam = carried;
-    run.state.room_video.video.memory.oam = carried;
+    run.room_video.video.batch.oam = carried;
+    run.room_video.video.memory.oam = carried;
     let mut previous = seed;
     for cut in 1..=222 {
         let current = rows.record(cut).unwrap();
@@ -30,7 +30,7 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
             place: (row, cut),
         })
         .unwrap();
-        let video = &run.state.room_video.video;
+        let video = &run.room_video.video;
         if cut <= 192 {
             let native = landing_site::oam(&current).unwrap();
             let physical_matches = video.memory.oam == native;

@@ -239,8 +239,8 @@ fn check_hall_publication(
     cut: u64,
     writer: Option<&Picture>,
 ) -> Result<(), Outcome> {
-    let previous = &before.state.room_video.video;
-    let published = &after.state.room_video.video.memory;
+    let previous = &before.room_video.video;
+    let published = &after.room_video.video.memory;
     if matches!(writer, Some(Picture::Prepare)) {
         held!(
             cut,
@@ -252,7 +252,7 @@ fn check_hall_publication(
         held!(
             cut,
             "shaft-picture.pending-publication",
-            before.state.room_video.pending_platform().is_some(),
+            before.room_video.pending_platform().is_some(),
         )?;
         let mut batch = previous.batch.clone();
         batch.finalise_oam();
@@ -328,7 +328,7 @@ pub(crate) fn run(
         }
         let mut frozen = super::actual(&restored.state, None);
         let (outputs, held_picture) = picture(
-            (&run.state.room_video, &restored.state.room_video),
+            (&run.room_video, &restored.room_video),
             &turn,
             &selected,
             retained,
@@ -336,7 +336,7 @@ pub(crate) fn run(
         frozen.extend(held_picture);
         let replayed = turn.fields(restored);
         if replayed.as_ref() != Ok(&matched)
-            || restored.state.room_video != run.state.room_video
+            || restored.room_video != run.room_video
             || restored.state.station.escape_shaft != run.state.station.escape_shaft
         {
             return Err(Outcome::CheckpointFailure { cut: prior });

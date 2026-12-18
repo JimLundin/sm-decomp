@@ -331,14 +331,17 @@ impl RoomVideo {
 
 impl super::State {
     #[must_use]
-    pub fn departure_shadows(&self) -> Option<super::landing_site::ShadowTilemaps> {
+    pub fn departure_shadows(
+        &self,
+        room_video: &RoomVideo,
+    ) -> Option<super::landing_site::ShadowTilemaps> {
         use super::room_tiles::ShaftBackground;
         if self.room_tiles != ShaftBackground::BackgroundTransferred {
             return None;
         }
         Some(super::landing_site::ShadowTilemaps {
             bg1: vec![self.room_tiles.shadow_word()?; SHADOW_WORDS],
-            bg2: self.room_video.shaft_bg2_shadow()?.to_vec(),
+            bg2: room_video.shaft_bg2_shadow()?.to_vec(),
         })
     }
 }

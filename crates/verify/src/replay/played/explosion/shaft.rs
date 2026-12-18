@@ -76,7 +76,7 @@ pub(crate) fn world(shaft: Shaft, video: Box<game::state::video::Video>) -> game
         mode: Some(game::ModeState::Escape(Box::new(State::Shaft(Box::new(
             shaft,
         ))))),
-        video: Some(video),
+        video: Some(video.into()),
         ..game::State::default()
     }
 }
