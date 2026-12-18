@@ -949,20 +949,21 @@ impl<'a> Run<'a> {
     #[cfg(test)]
     fn compare_paired(
         &mut self,
-        cut: u64,
-        frame: played::Frame<'_>,
+        turn: &rows::Turn<'_>,
+        (frame, blackout): (played::Frame<'_>, Option<ReadyForBlank>),
         outputs: &played::Outputs,
     ) -> Result<(), Outcome> {
         if let Some(pair) = &mut self.paired_gameplay {
             pair.advance(
-                cut,
-                (frame, &self.played),
+                turn.cut,
+                (frame, &self.played, (turn.previous, self.language)),
                 (
                     &self.state,
                     &self.room_video,
                     self.clock,
                     &self.progress,
                     outputs,
+                    blackout,
                 ),
             )?;
         }
@@ -1020,7 +1021,7 @@ impl<'a> Run<'a> {
         };
         let (outputs, room_progress) = self.advance_room(admitted, turn)?;
         #[cfg(test)]
-        self.compare_paired(cut, admitted, &outputs)?;
+        self.compare_paired(turn, (admitted, room_progress), &outputs)?;
         if self.cartridge.is_some() && arrival::handoff(previous, current)? != outputs.next_mode {
             return Err(Outcome::Difference {
                 cut,

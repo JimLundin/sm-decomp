@@ -895,3 +895,55 @@ fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
     .unwrap();
     assert_eq!(*restored, world);
 }
+
+#[test]
+fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
+    use crate::production::{ProductionContent, Selection, System};
+    use crate::{ModeState, VideoState};
+    use render::light::{Level, ScreenLight};
+
+    let mut video = super::room_video::RoomVideo::default();
+    crate::exact::light::publish(&mut video.video, ScreenLight::FULL);
+    let legacy = crate::State {
+        mode: Some(ModeState::Played(Box::new(state(Vec::new())))),
+        video: Some(VideoState::Room(Box::new(video))),
+        ..crate::State::default()
+    };
+    let restore = |bytes: &[u8]| {
+        crate::exact::checkpoint::restore_seed(
+            &ProductionContent::default(),
+            bytes,
+            Selection::from_fn(|system| system == System::Scene),
+        )
+        .unwrap()
+    };
+    let decoded = restore(&canonical::to_bytes(&legacy));
+    assert_eq!(
+        decoded
+            .video
+            .as_ref()
+            .unwrap()
+            .room()
+            .unwrap()
+            .published_light(),
+        Some(ScreenLight::FULL)
+    );
+
+    let mut current = legacy;
+    let semantic = ScreenLight::Lit(Level::BLACK);
+    current
+        .video
+        .as_mut()
+        .unwrap()
+        .room_mut()
+        .unwrap()
+        .published_light = Some(semantic);
+    let restored = restore(&crate::exact::checkpoint::save_world(&current).unwrap());
+    assert_eq!(*restored, current);
+    let video = restored.video.as_ref().unwrap().room().unwrap();
+    assert_eq!(video.published_light(), Some(semantic));
+    assert_eq!(
+        crate::exact::light::read(&video.video.committed),
+        Some(ScreenLight::FULL)
+    );
+}
