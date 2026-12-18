@@ -2,7 +2,6 @@
 
 use core::num::Wrapping;
 
-use actors::ceres::{ElevatorAnimation, ElevatorLock};
 use enum_map::EnumMap;
 use render::light::{Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
@@ -19,7 +18,7 @@ use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
-use types::{Facing, Pair, Side, WholeEnergy};
+use types::{Facing, Pair, WholeEnergy};
 
 const INVENTED_TIME: u32 = 4_321;
 const INVENTED_ENERGY: u16 = 99;
@@ -418,15 +417,27 @@ fn owners(before: &Snapshot) -> CarriedOwners {
     }
 }
 
-fn elevator_reach(input: &Input) -> ElevatorReach {
+fn countdown(input: &Input) -> TimerCentiseconds {
+    TimerCentiseconds(
+        input
+            .drawn_timer
+            .expect("a reach names the countdown it drew"),
+    )
+}
+
+fn scoped_reach(input: &Input) -> ElevatorReach {
     ElevatorReach {
-        lock: ElevatorLock {
-            standing: Side::Right,
-            animation: ElevatorAnimation::Preserve,
-            hold: input.accepted_hold.unwrap_or(WaitPasses::WHOLE.get()),
-            scene_fade: [0, 0],
-        },
-        countdown: TimerCentiseconds(input.drawn_timer.unwrap_or(INVENTED_TIME)),
+        hold: ElevatorReach::FULL_HOLD,
+        countdown: countdown(input),
+    }
+}
+
+fn reported_reach(input: &Input) -> ElevatorReach {
+    ElevatorReach {
+        hold: input
+            .accepted_hold
+            .expect("an admission names the reported hold"),
+        countdown: countdown(input),
     }
 }
 
@@ -439,7 +450,7 @@ fn prepared(input: &Input) -> PreparedPicture {
 fn result(input: &Input) -> RoomPassResult {
     RoomPassResult {
         reach: match input.reached {
-            ShaftReach::AtPlatform => Reach::Reached(elevator_reach(input)),
+            ShaftReach::AtPlatform => Reach::Reached(scoped_reach(input)),
             ShaftReach::BeforePlatform => Reach::NotReached,
         },
         picture: prepared(input),
@@ -448,7 +459,7 @@ fn result(input: &Input) -> RoomPassResult {
 
 fn entry(state: &BlackoutState, input: &Input) -> ElevatorEntry {
     ElevatorEntry {
-        reach: elevator_reach(input),
+        reach: reported_reach(input),
         picture: prepared(input),
         light: state.light,
         published: state.published.clone(),
@@ -518,7 +529,7 @@ impl Run {
             }
             Err(refused) => {
                 assert_eq!(
-                    *refused,
+                    refused.entry,
                     entry(state, input),
                     "a refused entry comes back whole"
                 );

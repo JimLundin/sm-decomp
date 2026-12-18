@@ -3,7 +3,7 @@ mod hud;
 mod scene;
 mod state;
 
-pub use entry::{ElevatorEntry, ElevatorReach};
+pub use entry::{AdmissionFault, AdmissionRefused, ElevatorEntry, ElevatorReach};
 pub use hud::{
     CountdownRuns, Health, HudEvent, LockedStatusBar, Mover, OrdinaryHudInputs, RoomName,
     StatusBarStock,
