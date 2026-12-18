@@ -29,6 +29,7 @@ enum RoomRoute {
 
 #[derive(Clone, Default)]
 struct FrontScrollEvidence {
+    check_shaft: bool,
     enabled: Scroll,
     ordinary: u64,
     passage: u64,
@@ -123,7 +124,7 @@ impl Witness {
                 ),
             )?;
         }
-        if matches!(self.sinks.shaft, played::ShaftPictureSink::Discard)
+        if matches!(&self.front, Some(front) if front.check_shaft)
             && cut >= 239
             && (video.pending_platform().is_some()
                 || video.video.batch.oam != before
@@ -134,7 +135,7 @@ impl Witness {
                 "discarded shaft picture wrote the batch",
             ));
         }
-        if matches!(self.sinks.shaft, played::ShaftPictureSink::Discard)
+        if matches!(&self.front, Some(front) if front.check_shaft)
             && cut == 239
             && (left_video.pending_platform().is_none()
                 || left_video.video.batch.oam == video.video.batch.oam)
@@ -293,6 +294,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
                     ridley_body: played::RidleyBodySink::Discard,
                 },
                 front: Some(FrontScrollEvidence {
+                    check_shaft: true,
                     enabled: run.room_video.video.batch.registers.scroll[0],
                     ..FrontScrollEvidence::default()
                 }),
