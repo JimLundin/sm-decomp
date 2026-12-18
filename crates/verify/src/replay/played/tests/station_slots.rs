@@ -22,10 +22,7 @@ fn walls_and_warning_keep_their_slots_across_live_station_turns() {
 fn room_load_replaces_the_carried_ceres_population_in_order() {
     for (row, change) in [("chain-any-0005-E06B", 184), ("chain-any-0009-DFD7", 247)] {
         carry(row, 1..=change, |run, _, turn| {
-            if turn.cut == change {
-                room_population(&run.state.station.actors, turn)?;
-            }
-            Ok(())
+            room_population(&run.state.station.actors, turn, change)
         });
     }
 }
@@ -124,8 +121,8 @@ fn carry(
     let mut records = open_rows(&inputs, &lock, row).unwrap();
     let origin = records.record(cuts.start().saturating_sub(1)).unwrap();
     let controller = crate::replay::played::seed_controller(&origin).unwrap();
-    let mut run = Run::from_record(&origin, &content, &witnesses)
-        .unwrap_or_else(|problem| panic!("{row} origin: {problem:?}"));
+    let mut run =
+        Run::from_record(&origin, &content, &witnesses).expect("Ceres station fixture origin");
     records
         .replay(
             rows::Playback::new(origin, controller, cuts),
@@ -139,7 +136,7 @@ fn carry(
                 observe(&run, &direct.1, turn)
             },
         )
-        .unwrap_or_else(|problem| panic!("{row} carried comparison: {problem:?}"));
+        .expect("carried Ceres station comparisons");
 }
 
 fn restore_roster<'c>(run: &Run<'c>, cut: u64) -> Option<Run<'c>> {
@@ -164,7 +161,14 @@ fn restore_roster<'c>(run: &Run<'c>, cut: u64) -> Option<Run<'c>> {
     Some(restored)
 }
 
-fn room_population(actors: &StationActors, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+fn room_population(
+    actors: &StationActors,
+    turn: rows::Turn<'_>,
+    change: u64,
+) -> Result<(), Outcome> {
+    if turn.cut != change {
+        return Ok(());
+    }
     let wram = &turn.current.wram;
     let mut expected = ceres::doors(wram)?
         .into_iter()
@@ -235,7 +239,10 @@ fn warning_changes_head(
         ridley_warning_native::Phase::Art(_) => {
             first == Some(&StationActor::Head(HeadActor::Warning)) && outputs.warning.is_some()
         }
-        _ => false,
+        ridley_warning_native::Phase::Heading(_)
+        | ridley_warning_native::Phase::Typing { .. }
+        | ridley_warning_native::Phase::EscapeReady
+        | ridley_warning_native::Phase::Escape => false,
     };
     if agrees {
         Ok(())
