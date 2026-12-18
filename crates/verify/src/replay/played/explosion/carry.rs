@@ -128,7 +128,7 @@ pub(crate) fn origin(
 ) -> Result<(Carry, flow::modes::DepartureState), Outcome> {
     let (room, door, area, maps, shadow) = room(record)?;
     let sprites = station.model.carried.sprites;
-    let cgram = game::exact::encode::colours::palette(&station.model.carried.palette);
+    let cgram = game::exact::colours::palette(&station.model.carried.palette);
     let carry = Carry {
         room,
         landing: landing_site::State::new(area, maps, shadow),
