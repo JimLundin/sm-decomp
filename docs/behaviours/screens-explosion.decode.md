@@ -160,6 +160,9 @@ The [explosion replay comparison](../../crates/verify/src/replay/explosion.rs) c
 
 ## Incoming station receiver, #1352(b)
 
+The admission and producer cases are the `entry_vector` records in
+[the station vectors](../../scenarios/vectors/screens-explosion.toml).
+
 The original's live boundary is `chain-any-0011-DF45` cuts 241 to 242, movie 13,313 to 13,314.
 The shaft's blank publication and completed save are already present at 241. Finished count
 `$05B6` moves from 12,033 to 12,034. Forced blank on `$51`, Station pending at
