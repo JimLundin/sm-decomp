@@ -197,6 +197,7 @@ pub(super) fn actors_content(content: &Content) -> Result<&ActorsContent, intro:
     content.actors.as_ref().ok_or(intro::Fault::ZebesFightRoom)
 }
 
+#[path = "../../../frame/intro_timing.rs"]
 mod timing;
 use timing::TimedWork;
 
