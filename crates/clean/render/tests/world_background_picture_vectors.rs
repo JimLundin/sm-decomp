@@ -10,9 +10,6 @@ use render::level_lines::{
 use serde::Deserialize;
 use types::{Pair, Position, Px, fixed};
 
-#[path = "common/cut_vectors.rs"]
-mod cut_vectors;
-
 const START_KEYS: [&str; 3] = ["alignment", "anchor", "prepared"];
 
 const UNCITED_ROOM_BLOCK: RoomBlock = Pair { x: 0, y: 0 };
@@ -175,7 +172,8 @@ fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) 
 
 #[test]
 fn every_vector_holds() {
-    for vector in cut_vectors::read::<Start, Cut>("world-background-picture", &START_KEYS) {
+    let text = vector_file::read("world-background-picture").unwrap();
+    for vector in vector_file::cut_vectors::parse::<Start, Cut>(&text, &START_KEYS) {
         let mut picture = starting(&vector.start);
         for (number, cut) in vector.cuts.iter().enumerate() {
             run_cut(&vector.id, number, &mut picture, cut);

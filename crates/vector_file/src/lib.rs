@@ -3,6 +3,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod cut_vectors;
 pub mod spec;
 
 const OVERRIDE: &str = "SM_VECTOR_FILE";
