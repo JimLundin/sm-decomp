@@ -164,7 +164,7 @@ pub struct Rules {
 pub struct State {
     pub blackout: Option<super::blackout::LiveRoom>,
     pub play_time: types::PlayTime,
-    pub clock_picture: clock_picture::ClockPicture,
+    pub saved_clock_picture: clock_picture::ClockPicture,
     pub room_tiles: room_tiles::ShaftBackground,
     pub samus: player::State,
     pub camera: ::camera::Camera,
@@ -403,7 +403,8 @@ impl State {
             ),
             (content, rules),
         )?;
-        let clock_picture = self.draw_clock(content, hud_outputs.countdown.picture, *timing)?;
+        let clock_picture =
+            room_video.draw_clock(content, hud_outputs.countdown.picture, *timing)?;
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
         let reach =
             self.late_shaft_turn(&mut enemies, (&mut her, &mut samus), (inputs, content))?;
@@ -450,7 +451,7 @@ impl State {
         self.health = health.state;
         self.record_warning_progress(progress, enemies.warning.as_ref())?;
         self.hud = hud_state;
-        self.clock_picture = clock_picture;
+        room_video.clock_picture = clock_picture;
         self.finish_room_actors(room_video, &mut enemies, (*timing, quake, shaken));
         self.finish_room_frame(clock, (report.finishing, *timing), random);
         let arrival_mode = self.after_play((room_video, *timing), progress, (content, rules))?;
@@ -470,17 +471,6 @@ impl State {
             quake: Some(shaken),
             ..Outputs::quiet(report)
         })
-    }
-
-    fn draw_clock(
-        &self,
-        content: &Content,
-        countdown: ::hud::CountdownPicture,
-        timing: Timing,
-    ) -> Result<clock_picture::ClockPicture, Fault> {
-        self.clock_picture
-            .play(&content.clock_figures, countdown, timing)
-            .ok_or(Fault::Hud)
     }
 
     fn queue_ridley_ribs(
@@ -684,7 +674,7 @@ impl State {
         let pad_and_cover = self.passage_pad(&mut drawn.movement, &exports.report, rules);
         let out_of_play = hud::out_of_play(&exports.report);
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
-        let clock_picture = self.draw_clock(content, countdown, passing.timing)?;
+        let clock_picture = room_video.draw_clock(content, countdown, passing.timing)?;
         self.prepare_passage_shaft_picture(
             (room_video, sinks.shaft),
             (&mut enemies, content),
@@ -731,7 +721,7 @@ impl State {
         self.palette = palette;
         self.prepare_room_palette(room_video, passing.timing);
         *clock = clock.after(report.finishing, random);
-        self.clock_picture = clock_picture;
+        room_video.clock_picture = clock_picture;
         self.hud.out_of_play(&out_of_play);
         self.finish_passage(doors, &report);
         Ok(Outputs {

@@ -34,6 +34,8 @@ impl ShaftOverlay {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomVideo {
     pub video: Box<Video>,
+    #[serde(skip)]
+    pub clock_picture: super::clock_picture::ClockPicture,
     standard_objects: Option<Transfer>,
     pending_platform: Option<Platform>,
     sprite_pending: Sprites,
@@ -51,6 +53,7 @@ impl Default for RoomVideo {
         dma::prepare_room(&mut video);
         Self {
             video,
+            clock_picture: super::clock_picture::ClockPicture::default(),
             picture: BackgroundPicture::fresh(crate::state::video::Scroll::default().pixels()),
             standard_objects: None,
             pending_platform: None,
@@ -65,6 +68,17 @@ impl Default for RoomVideo {
 }
 
 impl RoomVideo {
+    pub(super) fn draw_clock(
+        &self,
+        content: &super::Content,
+        countdown: ::hud::CountdownPicture,
+        timing: super::passage::Timing,
+    ) -> Result<super::clock_picture::ClockPicture, Fault> {
+        self.clock_picture
+            .play(&content.clock_figures, countdown, timing)
+            .ok_or(Fault::Hud)
+    }
+
     pub(super) fn back_scroll(&mut self, scroll: BackScroll, publication: PassagePublication) {
         if let Some(prepared) = scroll.prepared {
             display::prepare_back_scroll(&mut self.video, prepared);

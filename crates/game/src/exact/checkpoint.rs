@@ -9,6 +9,11 @@ pub fn restore_seed(
     selection: Selection,
 ) -> Result<Box<State>, AdmissionFault> {
     let mut world: Box<State> = decode(state)?;
+    if let (Some(ModeState::Played(room)), Some(video)) = (&mut world.mode, &mut world.video)
+        && let Some(video) = video.room_mut()
+    {
+        video.clock_picture = core::mem::take(&mut room.saved_clock_picture);
+    }
     if selection[System::Scene]
         && let Some(SceneContent::IntroRooms(content)) = &content.scene
         && let Some(ModeState::Intro(IntroState::Rooms(state))) = &mut world.mode
@@ -28,6 +33,19 @@ pub fn restore_seed(
         state.reattach(content).map_err(AdmissionFault::FrontEnd)?;
     }
     Ok(world)
+}
+
+pub(crate) fn save_world(world: &State) -> Result<Vec<u8>, canonical::EncodeError> {
+    if let (Some(ModeState::Played(_)), Some(video)) = (&world.mode, &world.video)
+        && let Some(video) = video.room()
+    {
+        let mut stored = world.clone();
+        if let Some(ModeState::Played(room)) = &mut stored.mode {
+            room.saved_clock_picture = video.clock_picture.clone();
+        }
+        return canonical::try_to_bytes(&stored);
+    }
+    canonical::try_to_bytes(world)
 }
 
 fn decode<S: serde::de::DeserializeOwned>(state: &[u8]) -> Result<S, AdmissionFault> {
