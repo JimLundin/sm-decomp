@@ -242,12 +242,14 @@ fn decoded_differences(
         .enumerate()
         .filter_map(|(write, ((_, wanted), piece))| {
             let wanted = (*wanted)?;
-            (wanted != piece.decoded).then(|| {
-                format!(
+            if wanted == piece.decoded {
+                None
+            } else {
+                Some(format!(
                     "decoded write {write}: expected {wanted:?}, got {:?}",
                     piece.decoded
-                )
-            })
+                ))
+            }
         })
         .collect()
 }
@@ -259,9 +261,10 @@ fn expected_survivors(rows: &[SurvivorRow]) -> Vec<Survivor> {
 }
 
 fn hidden_slot(frame: &SpriteFrame, slot: u16) -> bool {
-    frame
-        .hidden
-        .is_some_and(|hidden| (hidden.first.get()..=hidden.last.get()).contains(&slot))
+    matches!(
+        frame.hidden,
+        Some(hidden) if (hidden.first.get()..=hidden.last.get()).contains(&slot)
+    )
 }
 
 fn actual_survivors(frame: &SpriteFrame) -> Vec<Survivor> {
@@ -292,7 +295,11 @@ fn list_difference(
     got: &[SpriteRequestIndex],
 ) -> Option<String> {
     let expected = indices(expected);
-    (expected != got).then(|| format!("{name}: expected {expected:?}, got {got:?}"))
+    if expected == got {
+        None
+    } else {
+        Some(format!("{name}: expected {expected:?}, got {got:?}"))
+    }
 }
 
 fn differences(vector: &Vector, frame: &SpriteFrame) -> Vec<String> {
