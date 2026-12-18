@@ -9,7 +9,9 @@ Mechanisms: none
 This is the publication part of a selected Movement opportunity. The completed
 `player::movement::Outcome` supplies its touchdown requests to Contact and the
 graphics opportunity to Appearance. The installed figure used by the next
-Movement turn includes the completed pose and sprite. The movement, sound
+Movement turn includes the completed pose and sprite. The completed
+Movement outcome always supplies `AppearanceMoves::Moved`, including when
+its graphics permission is held. The movement, sound
 transport and landing atmosphere rules belong to their respective domains.
 
 | Exchange | Receiver and type |
@@ -39,12 +41,16 @@ transport and landing atmosphere rules belong to their respective domains.
 ## Order that matters
 
 The visits execute against one mutable context so their effects and reported
-publications appear in visit order. The Contact visit takes the selected cadence even if it has no offers. It
-reports zero or more ordered offers. The sender decides queue admission. For
-example, demo suppression can leave the queue unchanged while retaining the
-Contact offer in the frame report. The Landing Graphics visit may publish zero or one clear. The
-selected frame's caller installs the completed figure after both visits
-succeed. The caller retains Movement admission and transaction boundaries.
+publications appear in visit order. The Contact visit takes the selected
+cadence even if it has no offers. It reports zero or more ordered offers.
+The sender decides queue admission. Demo suppression can leave the queue
+unchanged while retaining the Contact offer in the frame report.
+
+The Landing Graphics visit may publish zero or one clear. A graphics
+refusal arrives after the Contact visit has already acted on the supplied
+context. Selected production discards that candidate context on refusal.
+It installs the completed figure from the current Movement result after
+both visits succeed.
 
 The schedule's port passes control to the receiver for each visit and
 propagates the receiver's refusal. The receiver supplies the requests,

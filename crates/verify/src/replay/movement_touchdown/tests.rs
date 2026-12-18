@@ -76,6 +76,36 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
     }
 }
 
+#[test]
+#[ignore = "pinned native Movement and Contact inputs"]
+fn graphics_refusal_rolls_back_the_contact_visit() {
+    for admitted in admitted_windows() {
+        let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
+            panic!("touchdown inputs");
+        };
+        let accepted = opportunity(&inputs, &inputs.world);
+        let unsupported = Input {
+            graphics_area: player::appearance::Air::Other,
+            ..accepted
+        };
+        let mut candidate = admitted.production.clone();
+        let before = candidate.save().unwrap();
+        assert!(matches!(
+            candidate.advance(unsupported.into()),
+            Err(ProductionFault::Unsupported(
+                Unsupported::MovementTouchdownAir
+            ))
+        ));
+        assert!(candidate.save().unwrap() == before);
+
+        let mut direct = admitted.production;
+        let retried = candidate.advance(accepted.into()).unwrap();
+        let expected = direct.advance(accepted.into()).unwrap();
+        assert_eq!(retried, expected);
+        assert!(candidate.save().unwrap() == direct.save().unwrap());
+    }
+}
+
 fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Outputs {
     let before = owner.transport().unwrap();
     let contact = &before.senders[sound::SoundGroup::Contact];
