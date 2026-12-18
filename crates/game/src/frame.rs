@@ -957,6 +957,19 @@ impl<'a> FrameWork<'a> {
 }
 
 impl super::Production {
+    pub(super) fn admit_known_scene(
+        world: State,
+        context: super::Context,
+    ) -> Result<Self, AdmissionFault> {
+        let selection = Selection::from_fn(|system| system == System::Scene);
+        validate(&world, selection, &context.content, &context.rules)?;
+        Ok(Self {
+            state: Box::new(world),
+            selection,
+            context: Arc::new(context),
+        })
+    }
+
     pub fn admit_scene(
         mode: ModeState,
         scene: SceneContent,

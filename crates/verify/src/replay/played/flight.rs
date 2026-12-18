@@ -557,6 +557,7 @@ impl Run {
                 &end,
             )
             .map_err(|fault| match fault {
+                AdvanceFault::Checkpoint => Outcome::CheckpointFailure { cut },
                 AdvanceFault::Journey(fault) => Outcome::Unsupported {
                     cut: Some(cut),
                     dependency: format!("played frame {}", crate::replay::failure_text(&fault)),

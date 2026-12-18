@@ -26,7 +26,7 @@ pub mod ridley;
 mod room_admission;
 pub use front_end_admission::{FrontEndAdmission, FrontEndSnapshot};
 pub mod room_loading;
-pub use room_admission::{RoomAdmission, RoomCut, RoomOutput, RoomSnapshot};
+pub use room_admission::{RoomAdmission, RoomCut, RoomOutput, RoomSnapshot, ShaftAdmissionFault};
 pub mod save_files;
 #[path = "frame/scene_mode.rs"]
 mod scene_mode;
