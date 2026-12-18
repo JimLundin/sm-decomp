@@ -58,19 +58,15 @@
 "impl ShaftBackground::fn shadow_word" = { "0x0338" = 1, "0x184e" = 1 }
 
 ["crates/game/src/production/played/room_video.rs"]
-"const ENEMY_SHEET_BYTES" = { "0x2800" = 1 }
-"const ENEMY_UPLOAD_BYTES" = { "0x0800" = 1 }
 "const OVERLAY_PALETTE" = { "7" = 1 }
 "const SHADOW_WORDS" = { "1024" = 1 }
 "impl Default for RoomVideo::fn default" = { "4" = 1, "6" = 1 }
 "impl RoomVideo::fn finish_ridley_main_screen" = { "4" = 1 }
 "impl RoomVideo::fn finish_shaft_hdma" = { "3" = 1 }
 "impl RoomVideo::fn idle_hdma" = { "2" = 1, "5" = 1, "6" = 1 }
-"impl RoomVideo::fn queue_enemy_tiles" = { "2" = 2 }
 "impl RoomVideo::fn queue_overlay_tiles" = { "2" = 1 }
 "impl RoomVideo::fn reset_ridley_main_screen" = { "4" = 1 }
 "impl RoomVideo::fn tileset" = { "2" = 1 }
-"impl RoomVideo::fn uploaded_enemy_tiles" = { "2" = 1 }
 "impl ShaftOverlay::fn publish" = { "2" = 1 }
 
 ["crates/game/src/production/played/save_snapshot.rs"]
