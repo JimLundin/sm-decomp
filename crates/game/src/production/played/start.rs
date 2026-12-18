@@ -95,7 +95,7 @@ impl State {
             Self {
                 blackout: None,
                 play_time,
-                clock_picture: super::clock_picture::ClockPicture::default(),
+                saved_clock_picture: super::clock_picture::ClockPicture::default(),
                 shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
                 room_tiles: super::room_tiles::ShaftBackground::Pending,
                 samus,

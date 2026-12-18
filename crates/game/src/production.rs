@@ -135,7 +135,7 @@ impl SavedProduction {
     ) -> Result<Self, canonical::EncodeError> {
         let selection = Selection::from_fn(|system| system == System::Scene);
         Ok(Self {
-            state: canonical::try_to_bytes(world)?,
+            state: checkpoint::save_world(world)?,
             selection,
             identity,
         })
@@ -254,7 +254,7 @@ impl Production {
 
     pub fn save(&self) -> Result<SavedProduction, canonical::EncodeError> {
         Ok(SavedProduction {
-            state: canonical::try_to_bytes(&self.state)?,
+            state: checkpoint::save_world(&self.state)?,
             selection: self.selection,
             identity: self.context.identity,
         })

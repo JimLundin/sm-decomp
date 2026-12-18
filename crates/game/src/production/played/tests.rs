@@ -114,7 +114,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         blackout: None,
         shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
         play_time: ::save_files::NO_PLAY_TIME,
-        clock_picture: super::clock_picture::ClockPicture::default(),
+        saved_clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::room_tiles::ShaftBackground::Pending,
         samus: player::State {
             last_draw_jump: player::movement::JumpButton::Up,
@@ -859,4 +859,39 @@ pub(super) fn set_station_head(
         .chain(rest)
         .collect();
     actors.replace(roster).unwrap();
+}
+
+#[test]
+fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
+    use crate::production::{ProductionContent, Selection, System};
+    use crate::{ModeState, VideoState};
+
+    let mut room = state(Vec::new());
+    let mut video = super::room_video::RoomVideo::default();
+    let picture = super::clock_picture::ClockPicture {
+        prepared: vec![[1, 2, 3, 4, 0]],
+        published: vec![[5, 6, 7, 8, 1]],
+    };
+    video.clock_picture = picture.clone();
+    room.saved_clock_picture = picture;
+    let mut world = crate::State {
+        mode: Some(ModeState::Played(Box::new(room))),
+        video: Some(VideoState::Room(Box::new(video))),
+        ..crate::State::default()
+    };
+    let old_bytes = canonical::try_to_bytes(&world).unwrap();
+    let Some(ModeState::Played(room)) = &mut world.mode else {
+        panic!("played checkpoint");
+    };
+    room.saved_clock_picture = super::clock_picture::ClockPicture::default();
+
+    let bytes = crate::exact::checkpoint::save_world(&world).unwrap();
+    assert_eq!(bytes, old_bytes);
+    let restored = crate::exact::checkpoint::restore_seed(
+        &ProductionContent::default(),
+        &old_bytes,
+        Selection::from_fn(|system| system == System::Scene),
+    )
+    .unwrap();
+    assert_eq!(*restored, world);
 }
