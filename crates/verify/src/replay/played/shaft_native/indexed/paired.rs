@@ -235,7 +235,8 @@ fn compare(
     );
     fields!("output", output, paired;
         movement, sounds, contact, doors, health, hud, early_map_position,
-        station.ceres_doors, station.shaft_actors, station.shaft_sound_offer, blackout_handoff, next_mode, quake,
+        station.ceres_doors, station.shaft_actors, station.shaft_sound_offer, blackout_handoff,
+        next_mode, quake, opening_hud,
     );
     Ok(())
 }
@@ -462,6 +463,80 @@ fn check_jump(
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
+fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), Outcome> {
+    let sources = tests::sources();
+    let lock = read_lock(&sources)?;
+    let mut rows = super::super::super::open_rows(&sources, &lock, "any-ceres-arrival")?;
+    let mut previous = rows.record(0)?;
+    let mut controller = seed_controller(&previous)?;
+    let content = ordinary::Content {
+        movement: crate::replay::movement::Content::load(&sources.rom)?,
+        appearance: crate::replay::appearance::Content::load(&sources.rom)?,
+    };
+    let witnesses = witnesses::indexed()?;
+    let mut run = Run::from_record(&previous, &content, &witnesses)?;
+    assert!(run.state.arrival.preparing());
+    run.paired_gameplay = Some(Witness {
+        right: run.state.clone(),
+        right_video: run.room_video.clone(),
+        right_clock: run.clock,
+        right_progress: run.progress.clone(),
+        ordinary_turns: 0,
+        dust_changes: 0,
+        sinks: played::PictureSinks {
+            display: played::RoomDisplay::Discard,
+            shaft: played::ShaftPictureSink::Discard,
+            front_scroll: played::FrontScrollSink::Discard,
+            ridley_body: played::RidleyBodySink::Discard,
+        },
+        front: None,
+    });
+    let initial = run.room_video.video.memory.clone();
+    let initial_light = run.room_video.video.committed.brightness;
+    for cut in 1..=222 {
+        let current = rows.record(cut)?;
+        let (row, local) = rows.place(cut)?;
+        Turn {
+            controller,
+            previous: &previous,
+            current: &current,
+            cut,
+            place: (&row, local),
+        }
+        .fields(&mut run)?;
+        let pair = run.paired_gameplay.as_ref().expect("fresh Arrival pair");
+        assert_eq!(
+            pair.right_video.standard_objects(),
+            run.room_video.standard_objects()
+        );
+        assert!(
+            pair.right_video.video.memory == initial,
+            "discarded Arrival picture at {cut}"
+        );
+        if cut < 192 {
+            assert_eq!(
+                pair.right_video.staged_enemy_tiles(),
+                run.room_video.staged_enemy_tiles()
+            );
+            assert_eq!(
+                pair.right_video.video.dma()[1],
+                run.room_video.video.dma()[1],
+                "Arrival transfer channel at {cut}"
+            );
+        }
+        assert_eq!(pair.right_video.video.committed.brightness, initial_light);
+        controller = controller.read(&current);
+        previous = current;
+    }
+    assert!(!run.state.arrival.preparing());
+    assert!(run.room_video.standard_objects().is_some());
+    assert!(run.room_video.video.memory.vram != initial.vram);
+    assert_ne!(run.room_video.video.committed.brightness, initial_light);
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
 fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(), Outcome> {
     let sources = tests::sources();
     let lock = read_lock(&sources)?;
@@ -525,49 +600,16 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             ));
             error
         })?;
-        if local == 239 {
+        if matches!(local, 200 | 239) {
             restore_front_pair(&mut run, cut)?;
         }
         controller = controller.read(&current);
         previous = current;
     }
-    continue_restored_blackout(&mut run, &mut rows, &previous, controller, 519)?;
     let pair = run.paired_gameplay.expect("live Blackout pair");
     assert!(run.state.blackout.is_some());
     assert_eq!(pair.right.blackout, run.state.blackout);
     assert_eq!(pair.right_video.video.committed.brightness, initial_light);
     assert_ne!(run.room_video.video.committed.brightness, initial_light);
-    Ok(())
-}
-
-fn continue_restored_blackout(
-    run: &mut Run<'_>,
-    rows: &mut super::super::super::rows::Rows<'_>,
-    previous: &oracle_record::FrameRecord,
-    controller: super::super::super::Controller,
-    cut: u64,
-) -> Result<(), Outcome> {
-    let current = rows.record(cut)?;
-    let (row, local) = rows.place(cut)?;
-    let turn = Turn {
-        controller,
-        previous,
-        current: &current,
-        cut,
-        place: (&row, local),
-    };
-    let inputs = run.room_inputs(&turn, &run.state.passage.doors)?;
-    let mut passing = run.room_work(&turn, super::super::super::VentDraws::Unowned)?;
-    passing.timing.work_begun = false.into();
-    passing.timing.work_done = true.into();
-    passing.timing.publishes = true.into();
-    let hud = super::super::super::hud::frame(&run.room.hud, controller, None);
-    let frame = played::Frame {
-        inputs: &inputs,
-        passing: &passing,
-        hud: &hud,
-    };
-    let (outputs, ready) = run.advance_room(frame, &turn)?;
-    run.compare_paired(&turn, (frame, ready), &outputs)?;
     Ok(())
 }

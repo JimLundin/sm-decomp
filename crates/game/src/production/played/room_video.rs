@@ -270,10 +270,15 @@ impl RoomVideo {
         self.shaft_bg2.as_deref()
     }
 
-    pub(super) fn opening_hud(&mut self, opening: &::hud::NewFileHud) -> Option<()> {
-        let lower = hud::entries(&opening.state).ok()?;
+    pub(super) fn opening_hud(
+        &mut self,
+        opening: &::hud::NewFileHud,
+        display: super::RoomDisplay,
+    ) -> Result<(), Fault> {
+        let lower = hud::entries(&opening.state).map_err(|_| Fault::HudStartup)?;
         let upper = opening.upper_row.iter().map(|&cell| hud::entry(cell));
-        room::opening_hud(&mut self.video, upper.chain(lower.iter().copied()))
+        room::opening_hud(&mut self.video, upper.chain(lower.iter().copied()), display)
+            .ok_or(Fault::HudStartup)
     }
 
     pub(super) fn prepare_play_hud(&mut self, hud: &HudState) -> Result<(), Fault> {
