@@ -10,7 +10,7 @@ shows flyable pictures at 157 and 159, consumption at 160 and clearing on 161.
 Compare the attributed low entry and high pair at the supplied cursor. The record
 does not have all earlier owners' drawings. The scheduled picture reads weapon State
 after contacts. Keep settled actor search rules and graphics assembly with their owners.
-Integrate with the scoped batch in `production/weapons.rs`.
+Integrate with the scoped batch in `crates/game/src/production/weapons.rs`.
 
 ## Room sound permission
 
@@ -19,9 +19,9 @@ then restores permission at 278. In the shaft row `chain-any-0011-DF45`, seven
 burst offers are admitted on 1, 6, 11, 16, 21, 26 and 31. The first is presented
 on cut 1. Source bank 82 $E279 holds permission, $E73F runs the brightening actors,
 $E757 releases, and $896E sends after the mode turn. Use the existing integrated
-`audio-sender/shaft-bursts` witness (84 cuts, 252 fields and 168 outputs).
+audio-sender/shaft-bursts witness (84 cuts, 252 fields and 168 outputs).
 The admitted CPU reply says when service has its opportunity.
-Integrate in `played/shaft_sound.rs`; the audio model keeps queue and service rules.
+Integrate in `crates/game/src/production/played/shaft_sound.rs`; the audio model keeps queue and service rules.
 
 The native drawing control moved the Play draw ahead of contacts. Its
 indexed receipt survived. The projectile picture owner reads the current
