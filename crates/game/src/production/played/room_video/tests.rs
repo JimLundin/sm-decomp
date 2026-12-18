@@ -91,8 +91,14 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     }]);
     room.initialize_effects();
     room.shaft_raster = ShaftRaster::Installed;
-    room.bg1_offset = Scroll { x: 1, y: 2 };
-    room.shaft_bg2_offset = Some(Scroll { x: 3, y: 4 });
+    room.picture = BackgroundPicture {
+        alignment: render::level_lines::FrontAlignment(Scroll { x: 1, y: 2 }.pixels()),
+        anchor: Some(render::level_lines::ShaftAnchor(
+            Scroll { x: 3, y: 4 }.pixels(),
+        )),
+        prepared: Scroll { x: 5, y: 6 }.pixels(),
+    };
+    let picture = room.picture;
     room.video.batch.registers.scroll[1] = Scroll { x: 5, y: 6 };
     room.pending_platform = Some(Platform {
         start: platform,
@@ -105,8 +111,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     let mut room = restore(room);
     assert!(room.shaft_raster_finished());
     assert!(room.idle_hdma().is_some());
-    assert_eq!(room.bg1_offset, Scroll { x: 1, y: 2 });
-    assert_eq!(room.shaft_bg2_offset, Some(Scroll { x: 3, y: 4 }));
+    assert_eq!(room.picture, picture);
     assert_eq!(room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
     assert_eq!(room.video.memory.vram[shadow.start], 0);
     assert_eq!(room.video.memory.oam.low[0].x, 0);
@@ -114,6 +119,13 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
 
     room.install_door_enemy_tiles().unwrap();
     room.publish(None).unwrap();
+    room.back_scroll(
+        BackScroll {
+            prepared: None,
+            publishable: Some(room.picture.prepared),
+        },
+        PassagePublication::Publishes,
+    );
     room.publish_sprites();
     assert_eq!(room.video.memory.vram[enemy_sheet], 0x4567);
     assert_eq!(room.video.memory.vram[shadow.start], 0);

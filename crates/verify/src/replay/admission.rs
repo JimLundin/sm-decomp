@@ -44,6 +44,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         | InputProvider::ScopedCeresWarning
         | InputProvider::PlayedShaftSound
         | InputProvider::PlayedRoomOutputs
+        | InputProvider::PlayedShaftScroll
         | InputProvider::ScopedCeresFightPicture
         | InputProvider::ShaftPictures
         | InputProvider::ScopedGetawayInputs

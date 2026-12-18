@@ -64,6 +64,7 @@ impl State {
                     ViewPosition(whole(handed_on.view)),
                     RememberedPosition(whole(handed_on.remembered)),
                 ),
+                exposure: camera::ExposureState::filled(ViewPosition(whole(handed_on.view))),
                 health: player::health::State::start_of_play(energy),
                 hud,
                 progress: session::progress::Progress::default(),
