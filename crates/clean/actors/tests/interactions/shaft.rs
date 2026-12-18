@@ -175,7 +175,7 @@ struct OccupiedSlot {
 type ProjectedSlot = (usize, BurstKind, RoomPoint, Option<usize>, Option<Frames>);
 
 fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
-    pool.0
+    pool.places()
         .iter()
         .enumerate()
         .filter_map(|(slot, effect)| {
@@ -213,8 +213,8 @@ fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
 }
 
 fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectSlots {
-    let mut pool = EffectSlots::default();
-    pool.0.fill(all_slots.map(SavedEffect::effect));
+    let mut places = *EffectSlots::default().places();
+    places.fill(all_slots.map(SavedEffect::effect));
     for entry in occupied {
         let saved = SavedEffect {
             kind: entry.kind,
@@ -222,12 +222,12 @@ fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectS
             frame: entry.frame,
             remaining: entry.remaining,
         };
-        assert!(entry.slot < pool.0.len());
-        if let Some(slot) = pool.0.get_mut(entry.slot) {
+        assert!(entry.slot < places.len());
+        if let Some(slot) = places.get_mut(entry.slot) {
             *slot = Some(saved.effect());
         }
     }
-    pool
+    EffectSlots::from(places)
 }
 
 #[derive(Default, Deserialize)]
@@ -249,13 +249,13 @@ impl Clips {
 }
 
 fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
-    let mut pool = pool.clone();
-    for slot in &mut pool.0 {
+    let mut places = *pool.places();
+    for slot in &mut places {
         if matches!(slot, Some(effect) if !mounted.mounts(effect.burst.kind)) {
             *slot = None;
         }
     }
-    pool
+    EffectSlots::from(places)
 }
 
 fn clip(shows: &[(u16, Frames)]) -> EffectClip {
