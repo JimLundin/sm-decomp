@@ -94,7 +94,7 @@ pub fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Art) -> Result<
     if batch.reaches_the_table_end(&draw) {
         return Err(Fault::StandingPicture);
     }
-    batch.clear_high_oam_slots(start..end);
+    crate::exact::encode::sprites::clear_high_oam_slots(&mut batch.oam, start..end);
     batch
         .draw_sprites(budget::Placing::Wrapping, &draw)
         .map_err(Fault::Sprites)?;
