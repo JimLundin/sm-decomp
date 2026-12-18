@@ -246,6 +246,27 @@ pub(super) enum IntroPermission {
     Publish,
 }
 
+impl IntroPermission {
+    pub(super) const fn permissions(self) -> scenes::intro::CutPermissions {
+        use scenes::intro::{
+            CutPermissions,
+            Offer::{Offered, Withheld},
+        };
+        let (new_work, room_advance, publication) = match self {
+            Self::Hold => (Withheld, Withheld, Withheld),
+            Self::Begin => (Offered, Withheld, Withheld),
+            Self::BeginAndRoom => (Offered, Offered, Withheld),
+            Self::RoomAndPublish => (Withheld, Offered, Offered),
+            Self::Publish => (Withheld, Withheld, Offered),
+        };
+        CutPermissions {
+            new_work,
+            room_advance,
+            publication,
+        }
+    }
+}
+
 impl IntroPermissions {
     fn valid(&self) -> bool {
         !self.row.is_empty()

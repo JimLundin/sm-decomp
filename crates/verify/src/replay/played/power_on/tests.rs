@@ -85,7 +85,7 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     room.actor.shots.count = projectiles::ShotCount(1);
     room.actor.health.protection = ProtectionFrames::new(2).unwrap();
 
-    let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
+    let answers = super::Borrowed::read(&began, &previous, None).unwrap();
     let pressed = super::screens::pressed(run.controller);
     let input = super::front_end::Cut {
         end: super::FrameInput {
@@ -496,7 +496,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
         let finished = observed.finished();
-        let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
+        let answers = super::Borrowed::read(&began, &previous, None).unwrap();
         let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
         let advance = |state: &mut super::front_end::State,
                        cartridge: &mut super::Cartridge,

@@ -112,17 +112,17 @@ pub(crate) struct Borrowed {
     settled_random: RandomSequence,
     music: Option<sound::MusicReply>,
     appearance: game::production::played::front_end::AppearanceObservations,
-    timing: game::production::played::front_end::IntroTiming,
+    declarations: Option<Vec<scenes::intro::CutPermissions>>,
 }
 
 impl Borrowed {
     pub(crate) fn read(
         began: &FrameRecord,
         previous: &FrameRecord,
-        current: &FrameRecord,
+        declarations: Option<Vec<scenes::intro::CutPermissions>>,
     ) -> Result<Self, Outcome> {
         Ok(Self {
-            timing: super::power_on::intro_timing(current)?,
+            declarations,
             appearance: game::production::played::front_end::AppearanceObservations {
                 waiting: crate::replay::appearance::sounds_waiting(&began.wram)?,
                 hurt: crate::replay::appearance::hurt(&began.wram).ok(),
@@ -134,8 +134,11 @@ impl Borrowed {
 }
 
 impl Platform for Borrowed {
-    fn intro_timing(&self) -> game::production::played::front_end::IntroTiming {
-        self.timing
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
+        match &self.declarations {
+            Some(cuts) => flow::modes::IntroCutTiming::Exceptional(cuts),
+            None => flow::modes::IntroCutTiming::Ordinary,
+        }
     }
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
         self.appearance.waiting

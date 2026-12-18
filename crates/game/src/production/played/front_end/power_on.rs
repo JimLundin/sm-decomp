@@ -24,6 +24,7 @@ pub(super) fn step(
             Ok((
                 State::PowerOn(boot),
                 FrameReport {
+                    intro_picture: None,
                     cartridge_boot: None,
                     discovery: None,
                     cartridge_work: None,

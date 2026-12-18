@@ -32,7 +32,7 @@ impl scenes::file_select::SaveMemory for Begins {
 }
 
 impl Answers for Begins {
-    fn intro_timing(&self) -> super::IntroTiming {
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
         NewGame.intro_timing()
     }
     fn pending_buttons(&self) -> Set<ControllerButton> {
@@ -102,8 +102,8 @@ fn file_start(begins: FileBegins, run: Box<::save_files::RunSnapshot>) -> FileSt
 }
 
 impl Answers for NewGame {
-    fn intro_timing(&self) -> super::IntroTiming {
-        super::IntroTiming::Unspecified
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
+        flow::modes::IntroCutTiming::Ordinary
     }
     fn pending_buttons(&self) -> Set<ControllerButton> {
         Set::default()
@@ -697,7 +697,7 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
 }
 
 impl super::Platform for NewGame {
-    fn intro_timing(&self) -> super::IntroTiming {
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
         Answers::intro_timing(self)
     }
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
