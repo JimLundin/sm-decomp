@@ -37,6 +37,7 @@ dependencies = [
 name = "camera"
 version = "0.1.0"
 dependencies = [
+ "render",
  "serde",
  "toml",
  "types",
