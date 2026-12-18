@@ -178,6 +178,16 @@ pub(crate) fn write_flight(registers: &mut Registers, report: &FlightReport) {
     super::plane::write(registers, report.plane, report.origin);
 }
 
+pub(crate) fn open_zebes(video: &mut crate::state::video::Video, view: ZebesView) {
+    select_zebes(&mut video.committed, view);
+    select_zebes(&mut video.batch.registers, view);
+}
+
+pub(crate) fn setup_flight(video: &mut crate::state::video::Video) {
+    setup_zebes(&mut video.batch.registers, &mut video.batch.fixed_colour);
+    video.committed.mode7 = video.batch.registers.mode7;
+}
+
 pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
     let (mode, overflow, tilemap, tiles) = match view {
         ZebesView::MosaicPage => {

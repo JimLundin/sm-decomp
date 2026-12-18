@@ -210,7 +210,7 @@ impl super::State {
                 self.room_video
                     .standard_graphics(graphics, accepted)
                     .ok_or(Fault::ArrivalGraphics)?;
-                self.room_video.video.memory.oam.clear_first_position();
+                self.room_video.video.clear_first_live_sprite_position();
                 self.room_video.video.batch.clear_high_oam();
                 self.room_video.video.batch.restart_sprites();
             }

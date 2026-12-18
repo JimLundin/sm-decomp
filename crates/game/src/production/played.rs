@@ -273,10 +273,7 @@ impl State {
         } else {
             self.play(frame, (content, rules), shaft_picture)
         }?;
-        warning_drawing::publish(
-            &mut self.room_video.video.memory.vram,
-            output.station.warning.as_ref(),
-        )?;
+        warning_drawing::publish(&mut self.room_video.video, output.station.warning.as_ref())?;
         self.prepare_affine();
         if passing.timing.publishes() {
             self.publish_sprites(content);
