@@ -1,4 +1,5 @@
 use crate::production::played::room_video::RoomVideo;
+use crate::production::played::station::ActorFault;
 use core::ops::Range;
 
 use actors::ceres::{
@@ -105,7 +106,9 @@ fn try_map<T, U, const N: usize>(
     convert: impl Fn(&T) -> Result<U, Fault>,
 ) -> Result<[U; N], Fault> {
     let converted = items.iter().map(convert).collect::<Result<Vec<_>, _>>()?;
-    converted.try_into().map_err(|_| Fault::RidleyPicture)
+    converted
+        .try_into()
+        .map_err(|_| Fault::Actor(ActorFault::RIDLEY_PICTURE))
 }
 
 #[derive(Clone, Copy)]
@@ -148,10 +151,10 @@ fn piece(
     let [low, high] = x_word.to_le_bytes();
     let x = PieceX::new(u16::from_le_bytes([low, high & 1]))
         .filter(|x| x.offset() == entry.x)
-        .ok_or(Fault::RidleyPicture)?;
+        .ok_or(Fault::Actor(ActorFault::RIDLEY_PICTURE))?;
     let palette = PiecePalette::new(entry.attributes.palette)
         .filter(|palette| source.keeps(*palette))
-        .ok_or(Fault::RidleyPicture)?;
+        .ok_or(Fault::Actor(ActorFault::RIDLEY_PICTURE))?;
     Ok(ArtPiece {
         x,
         y: entry.y.cast_signed(),
@@ -269,7 +272,7 @@ impl State {
             frames_left: u8::try_from(clock.shake)
                 .ok()
                 .and_then(BodyShakeFrames::new)
-                .ok_or(Fault::RidleyPicture)?,
+                .ok_or(Fault::Actor(ActorFault::RIDLEY_PICTURE))?,
             runs: clock.count,
         };
         let (early, body, late) = figures.with_art(|art| {

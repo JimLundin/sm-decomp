@@ -4,13 +4,123 @@ use actors::actor::{ActorClock, Participation};
 use actors::ceres::ceres_warning::WarningState;
 use actors::ceres::{
     ActorsFrame, CeresDoor, CeresRidley, FlybyRequests, FrameStart, HeadActor, Her, HerPresence,
-    Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls, RidleyRun, RidleyTurn, RoomActor,
-    ShownColours, Stage, StationActor, StationActors, StationProgress, Vent, VentOrdinal, VentTurn,
-    WarningTurn,
+    Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls, RidleyPlacing, RidleyRun, RidleyTurn,
+    RoomActor, ShownColours, Stage, StationActor, StationActors, StationProgress, Vent,
+    VentOrdinal, VentTurn, WarningTurn,
 };
 use actors::slots::Slot;
 use render::Palettes;
 use types::{Hit, Pair, Parts as _};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FaultOwner {
+    Shaft,
+    Ridley,
+    Station,
+    Warning,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ActorRefusal {
+    Cursor,
+    VentClocks,
+    Raster,
+    EffectContent,
+    SoundAllowance,
+    MainScreen,
+    Attacks,
+    Retreat,
+    GetawayPush,
+    InvalidState,
+    Picture,
+    Ribs,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ActorFault {
+    pub owner: FaultOwner,
+    pub reason: ActorRefusal,
+}
+
+impl ActorFault {
+    pub const SHAFT_CURSOR: Self = Self::new(FaultOwner::Shaft, ActorRefusal::Cursor);
+    pub const SHAFT_VENT_CLOCKS: Self = Self::new(FaultOwner::Shaft, ActorRefusal::VentClocks);
+    pub const SHAFT_RASTER: Self = Self::new(FaultOwner::Shaft, ActorRefusal::Raster);
+    pub const SHAFT_EFFECT_CONTENT: Self =
+        Self::new(FaultOwner::Shaft, ActorRefusal::EffectContent);
+    pub const SHAFT_SOUND_ALLOWANCE: Self =
+        Self::new(FaultOwner::Shaft, ActorRefusal::SoundAllowance);
+    pub const RIDLEY_MAIN_SCREEN: Self = Self::new(FaultOwner::Ridley, ActorRefusal::MainScreen);
+    pub const RIDLEY_ATTACKS: Self = Self::new(FaultOwner::Ridley, ActorRefusal::Attacks);
+    pub const RIDLEY_GIVES_UP: Self = Self::new(FaultOwner::Ridley, ActorRefusal::Retreat);
+    pub const RIDLEY_GETAWAY_PUSH: Self = Self::new(FaultOwner::Ridley, ActorRefusal::GetawayPush);
+    pub const STATION_STATE: Self = Self::new(FaultOwner::Station, ActorRefusal::InvalidState);
+    pub const WARNING_STATE: Self = Self::new(FaultOwner::Warning, ActorRefusal::InvalidState);
+    pub const RIDLEY_PICTURE: Self = Self::new(FaultOwner::Ridley, ActorRefusal::Picture);
+    pub const RIDLEY_RIBS: Self = Self::new(FaultOwner::Ridley, ActorRefusal::Ribs);
+
+    const fn new(owner: FaultOwner, reason: ActorRefusal) -> Self {
+        Self { owner, reason }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Report {
+    pub actor_pass: Option<actors::ceres::ActorsFrame>,
+    pub attached_ridley_door: Option<core::ops::Range<usize>>,
+    pub ceres_doors: Vec<actors::ceres::Run>,
+    pub lights: Option<Lights>,
+    pub shaft_overlay_placement: Option<actors::ceres::OverlaySpriteUpload>,
+    pub shaft_actors: Option<actors::ceres::OverlayTurn>,
+    pub shaft_sound_offer: Option<sound::Offer>,
+    pub ridley: Option<RidleyRun>,
+    pub warning: Option<warning::Output>,
+    pub steam_hit: Option<types::Hit>,
+    pub ridley_placed: Option<RidleyPlacing>,
+}
+
+impl Report {
+    pub(super) fn played(
+        enemies: Enemies,
+        attached_ridley_door: Option<core::ops::Range<usize>>,
+        shaft_sound_offer: Option<sound::Offer>,
+    ) -> Self {
+        Self {
+            attached_ridley_door,
+            shaft_sound_offer,
+            ..Self::from_enemies(enemies)
+        }
+    }
+
+    pub(super) fn from_enemies(enemies: Enemies) -> Self {
+        Self {
+            actor_pass: enemies.frame,
+            ceres_doors: enemies.doors,
+            lights: enemies.lights,
+            shaft_actors: enemies.shaft_actors,
+            ridley: enemies.ridley,
+            warning: enemies.warning,
+            steam_hit: enemies.steam_hit,
+            ..Self::quiet()
+        }
+    }
+
+    pub(super) const fn quiet() -> Self {
+        Self {
+            actor_pass: None,
+            attached_ridley_door: None,
+            ceres_doors: Vec::new(),
+            lights: None,
+            shaft_overlay_placement: None,
+            shaft_actors: None,
+            shaft_sound_offer: None,
+            ridley: None,
+            warning: None,
+            steam_hit: None,
+            ridley_placed: None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
@@ -262,7 +372,7 @@ impl super::State {
                     ceres.owners.of(colours.over),
                     &ceres.doors[colours.colours].0,
                 )
-                .map_err(|_| Fault::StationActor)?;
+                .map_err(|_| Fault::Actor(ActorFault::STATION_STATE))?;
         }
         let ridley_clock = turns.ridley.as_ref().map(|_| {
             let mut clock = station.ridley_clock;
@@ -310,7 +420,7 @@ fn answered(
                     hit: hit.hit,
                     worth,
                 })
-                .ok_or(Fault::StationActor)
+                .ok_or(Fault::Actor(ActorFault::STATION_STATE))
         })
         .transpose()?;
     let steam_hit = frame
@@ -350,12 +460,17 @@ fn show_colours(
         match shown {
             ShownColours::Ridley(_, run) => ridley::show(run, content, palette)?,
             ShownColours::Beacon => {
-                let lights = turns.lights.ok_or(Fault::StationActor)?;
+                let lights = turns
+                    .lights
+                    .ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
                 crate::production::shaft::show(lights, &content.rooms.actors.beacon, palette)
                     .map_err(Fault::Lights)?;
             }
             ShownColours::Glow => {
-                let output = turns.warning.as_ref().ok_or(Fault::StationActor)?;
+                let output = turns
+                    .warning
+                    .as_ref()
+                    .ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
                 warning::show_glow(output, palette)?;
             }
         }
@@ -405,7 +520,7 @@ impl OwnTurns for Turns<'_> {
             flyby: None,
         };
         let Some(ridley) = self.state.station.ridley else {
-            self.refuse(Fault::StationActor);
+            self.refuse(Fault::Actor(ActorFault::STATION_STATE));
             return quiet;
         };
         let run = match ridley::run(
@@ -444,7 +559,7 @@ impl OwnTurns for Turns<'_> {
         let station = &self.state.station;
         let state = station.warning.unwrap_or(WarningState::ready());
         let Some(content) = self.content.warning.as_ref() else {
-            self.refuse(Fault::RidleyWarning);
+            self.refuse(Fault::Actor(ActorFault::WARNING_STATE));
             return quiet;
         };
         match warning::run(
@@ -517,7 +632,7 @@ impl Turns<'_> {
             .as_mut()
             .and_then(|shaft| shaft.run_vent(index, (camera, her), self.rules));
         let Some(turn) = run else {
-            self.refuse(Fault::StationActor);
+            self.refuse(Fault::Actor(ActorFault::STATION_STATE));
             return VentTurn::Unmounted { touch: None };
         };
         VentTurn::Mounted(turn)
@@ -530,7 +645,7 @@ impl Turns<'_> {
         her: Option<&Her>,
     ) -> Option<Hit> {
         let Some(vent) = self.vents.get_mut(index..=index) else {
-            self.refuse(Fault::StationActor);
+            self.refuse(Fault::Actor(ActorFault::STATION_STATE));
             return None;
         };
         actors::ceres::run_vents(vent, camera, her, &self.rules.ceres)
@@ -554,7 +669,7 @@ impl super::State {
             || !passing.timing.work_done.is_ready()
             || self.passage.doors != rooms::doors::Doors::Play
         {
-            return Err(Fault::RidleyGetawayPush);
+            return Err(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH));
         }
         let mut random = clock.drawn(passing.timing, passing.admitted.random);
         let mut palette = self.palette.clone();
@@ -563,8 +678,13 @@ impl super::State {
             (content, rules),
             (&mut random, &mut palette),
         )?;
-        let run = enemies.ridley.as_ref().ok_or(Fault::RidleyGetawayPush)?;
-        let picture = run.getaway.ok_or(Fault::RidleyGetawayPush)?;
+        let run = enemies
+            .ridley
+            .as_ref()
+            .ok_or(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))?;
+        let picture = run
+            .getaway
+            .ok_or(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))?;
         let mut quake = enemies.quake;
         if let Some(requests) = enemies.flyby() {
             ridley::flyby_after_moves(requests, run, content, (&mut quake, &mut palette))?;

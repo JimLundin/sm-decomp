@@ -46,7 +46,7 @@ use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
 use ::hud::{FrameOutputs, HerMap, HudPictures};
-use actors::ceres::{ElevatorLock, Lights, RidleyContent, RidleyPlacing, RidleyRun};
+use actors::ceres::{ElevatorLock, RidleyContent, RidleyPlacing};
 use flow::modes::{HandOn, Mode};
 use passage::{Admitted, Passing, Timing};
 use player::PlayerReport;
@@ -56,6 +56,7 @@ use player::pose::Pose;
 use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{Activity, ColourGroup, Doors, Scene};
 use serde::{Deserialize, Serialize};
+use station::Report as StationReport;
 use types::{Buttons, Item, Parity, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -165,7 +166,6 @@ pub struct Outputs {
     pub serviced_vram: Vec<crate::state::video::VramTransfer>,
     pub movement: Option<player::movement::Outcome>,
     pub samus_body: Option<core::ops::Range<usize>>,
-    pub attached_ridley_door: Option<core::ops::Range<usize>>,
     pub sounds: Vec<player::appearance::SoundOffer>,
     pub contact: Option<player::appearance::GraphicalContact>,
     pub doors: rooms::doors::Report,
@@ -173,41 +173,18 @@ pub struct Outputs {
     pub hud: Option<FrameOutputs>,
     pub early_map_position: Option<types::Position>,
     pub opening_hud: Option<::hud::UpperRow>,
-    pub actor_pass: Option<actors::ceres::ActorsFrame>,
-    pub ceres_doors: Vec<actors::ceres::Run>,
-    pub lights: Option<Lights>,
-    pub shaft_overlay_placement: Option<actors::ceres::OverlaySpriteUpload>,
-    pub shaft_actors: Option<actors::ceres::OverlayTurn>,
-    pub shaft_sound_offer: Option<sound::Offer>,
+    pub station: station::Report,
     pub blackout_handoff: Option<HandOn<ElevatorLock>>,
     pub next_mode: Option<Mode>,
-    pub ridley: Option<RidleyRun>,
-    pub warning: Option<warning::Output>,
-    pub steam_hit: Option<types::Hit>,
-    pub ridley_placed: Option<RidleyPlacing>,
     pub quake: Option<effects::quake::Effects>,
 }
 
 impl Outputs {
-    fn from_enemies(doors: rooms::doors::Report, enemies: station::Enemies) -> Self {
-        Self {
-            actor_pass: enemies.frame,
-            ceres_doors: enemies.doors,
-            lights: enemies.lights,
-            shaft_actors: enemies.shaft_actors,
-            ridley: enemies.ridley,
-            warning: enemies.warning,
-            steam_hit: enemies.steam_hit,
-            ..Self::quiet(doors)
-        }
-    }
-
     const fn quiet(doors: rooms::doors::Report) -> Self {
         Self {
             serviced_vram: Vec::new(),
             movement: None,
             samus_body: None,
-            attached_ridley_door: None,
             sounds: Vec::new(),
             contact: None,
             doors,
@@ -215,18 +192,9 @@ impl Outputs {
             hud: None,
             early_map_position: None,
             opening_hud: None,
-            actor_pass: None,
-            ceres_doors: Vec::new(),
-            lights: None,
-            shaft_overlay_placement: None,
-            shaft_actors: None,
-            shaft_sound_offer: None,
+            station: station::Report::quiet(),
             blackout_handoff: None,
             next_mode: None,
-            ridley: None,
-            warning: None,
-            steam_hit: None,
-            ridley_placed: None,
             quake: None,
         }
     }
@@ -254,29 +222,17 @@ pub enum Fault {
     ArrivalHandoff,
     Cartridge(crate::production::save_files::Fault),
     CartridgeReceipt,
-    ShaftRaster,
-    RidleyMainScreen,
+    Actor(station::ActorFault),
     ArrivalGraphics,
     DoorEnemyGraphics,
     NewGame,
     Escape,
-    ShaftCursor,
-    ShaftVentClocks,
     VideoMemory,
-    ShaftSoundAllowance,
-    ShaftEffectContent,
     StandingPicture(super::blackout::Fault),
     Quake,
     Lights(LightsFault),
-    RidleyAttacks,
-    RidleyGivesUp,
-    RidleyGetawayPush,
-    StationActor,
-    RidleyWarning,
     SamusBody(Figure),
     WallJumpDustArt,
-    RidleyPicture,
-    RidleyRibs,
     SamusTiles(Figure),
     Sprites(crate::production::sprite_budget::Refusal),
     FamiliesDrawAtSeed,
@@ -327,7 +283,7 @@ impl State {
         } else {
             self.play((room_video, clock), frame, (content, rules), shaft_picture)
         }?;
-        warning_drawing::publish(&mut room_video.video, output.warning.as_ref())?;
+        warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
         self.prepare_affine(room_video);
         if passing.timing.publishes() {
             self.publish_sprites(room_video, content);
@@ -403,7 +359,7 @@ impl State {
         )?;
         let clock_picture = self.draw_clock(content, hud_outputs.countdown.picture, *timing)?;
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
-        let elevator_reach =
+        let reach =
             self.late_shaft_turn(&mut enemies, (&mut her, &mut samus), (inputs, content))?;
         let draw_shake = effects::quake::drawn_offset(quake, effects::quake::Time::Running);
         let shaken = quake::update(&mut quake)?;
@@ -436,7 +392,7 @@ impl State {
         )?;
         enemies.shake_ridley(shaken.actor_shake);
         let (doors, room, report) = doors.into_parts();
-        let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
+        let shaft_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
 
         self.prepare_play_tiles(
             room_video,
@@ -460,22 +416,21 @@ impl State {
         self.quake = quake;
         self.finish_room_frame(clock, report.finishing, *timing, random);
         let arrival_mode = self.after_play(content, rules)?;
-        let blackout_handoff = super::scene_mode::rooms_handoff(elevator_reach);
+        let blackout_handoff = super::scene_mode::rooms_handoff(reach);
         Ok(Outputs {
             movement: her.outcome,
             samus_body: sprites.samus,
-            attached_ridley_door: sprites.door,
             sounds: her.sounds,
             contact: her.contact,
             health: Some(health),
             hud: Some(hud_outputs),
             early_map_position: Some(player.early_map_position),
-            shaft_sound_offer,
+            station: StationReport::played(enemies, sprites.door, shaft_offer),
             next_mode: arrival_mode
                 .or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner)),
             blackout_handoff,
             quake: Some(shaken),
-            ..Outputs::from_enemies(report, enemies)
+            ..Outputs::quiet(report)
         })
     }
 
@@ -734,10 +689,13 @@ impl State {
         self.hud.out_of_play(&out_of_play);
         self.finish_passage(doors, &report);
         Ok(Outputs {
-            shaft_overlay_placement,
-            shaft_sound_offer,
-            ridley_placed,
-            ..Outputs::from_enemies(report, enemies)
+            station: station::Report {
+                shaft_overlay_placement,
+                shaft_sound_offer,
+                ridley_placed,
+                ..station::Report::from_enemies(enemies)
+            },
+            ..Outputs::quiet(report)
         })
     }
     fn shaft_outputs(

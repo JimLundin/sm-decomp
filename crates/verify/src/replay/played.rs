@@ -749,7 +749,7 @@ impl<'a> Run<'a> {
                 vram_transfers_serviced: outputs.serviced_vram.len(),
                 room_load_requested: outputs.doors.load.is_some(),
                 contents_steps: outputs.doors.contents.len(),
-                doors_stepped: outputs.ceres_doors.len(),
+                doors_stepped: outputs.station.ceres_doors.len(),
                 vents_live: self.state.station.vents.len(),
             },
         );
@@ -1184,7 +1184,7 @@ impl<'a> Run<'a> {
                 frame.current,
                 cursor,
                 &self.room_video.video,
-                outputs.attached_ridley_door.as_ref(),
+                outputs.station.attached_ridley_door.as_ref(),
             )?;
             expected.extend(native);
             actual.extend(model);
@@ -1456,7 +1456,7 @@ impl<'a> Run<'a> {
             && (!self.state.station.vents.is_empty() || self.state.station.escape_shaft.is_some())
         {
             expected.insert(0, steam::expected_hit(&previous.wram, &current.wram)?);
-            actual.push(steam::actual_hit(outputs.steam_hit));
+            actual.push(steam::actual_hit(outputs.station.steam_hit));
         }
         if finished(current) {
             self.ridley_fields(frame, outputs, (&mut expected, &mut actual))?;
@@ -1507,7 +1507,7 @@ impl<'a> Run<'a> {
             actual.push(contact::actual("ridley.tail.hit", None));
             actual.push(ridley::swish(None));
         }
-        let Some(run) = &outputs.ridley else {
+        let Some(run) = &outputs.station.ridley else {
             return Ok(());
         };
         actual.extend(ridley::retreat::actual(&self.state, Some(run)));

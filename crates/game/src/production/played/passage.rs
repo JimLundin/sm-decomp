@@ -1,5 +1,6 @@
 use super::{Content, Fault, Rules};
 use crate::production::played::room_video::RoomVideo;
+use crate::production::played::station::ActorFault;
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
 use actors::answer_population;
@@ -276,7 +277,9 @@ impl super::State {
                 if room.id == data::assets::world::rooms::CERES_RIDLEY_ROOM =>
             {
                 room_video.finish_ridley_main_screen(
-                    graphics.ok_or(Fault::RidleyMainScreen)?.ridley_main_screen,
+                    graphics
+                        .ok_or(Fault::Actor(ActorFault::RIDLEY_MAIN_SCREEN))?
+                        .ridley_main_screen,
                 );
             }
             RoomHdma::Hold | RoomHdma::RidleyMainScreenComplete => {}
@@ -285,7 +288,11 @@ impl super::State {
             && room.entry.haze == shaft_entry::Haze::Red
             && room.entry.view.room.has_split();
         let raster = if raster_needed {
-            Some(&graphics.ok_or(Fault::ShaftRaster)?.shaft_raster)
+            Some(
+                &graphics
+                    .ok_or(Fault::Actor(ActorFault::SHAFT_RASTER))?
+                    .shaft_raster,
+            )
         } else {
             None
         };

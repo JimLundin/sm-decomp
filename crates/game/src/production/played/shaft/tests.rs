@@ -77,6 +77,7 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     .unwrap();
     assert_eq!(
         outputs
+            .station
             .lights
             .and_then(|lights| lights.beacon)
             .map(actors::ceres::BeaconStep::place),
@@ -132,7 +133,10 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
             Stage::Calm,
         )
         .unwrap();
-        (outputs.lights.and_then(|lights| lights.beacon), shaft)
+        (
+            outputs.station.lights.and_then(|lights| lights.beacon),
+            shaft,
+        )
     };
     let first = data::assets::actors::BeaconColours::FIRST;
     let (shown, brightening) = fading(rooms::doors::Phase::Brightening(FadeTime::START));

@@ -3,6 +3,7 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played,
 };
+use crate::production::played::station::ActorFault;
 use played::front_end;
 use std::ops::Deref;
 use std::sync::Arc;
@@ -174,10 +175,14 @@ pub(super) fn validate(
         .and_then(|track| track.get(shaft.rotation.next))
         .is_none()
     {
-        return Err(AdmissionFault::Played(Fault::ShaftCursor));
+        return Err(AdmissionFault::Played(Fault::Actor(
+            ActorFault::SHAFT_CURSOR,
+        )));
     }
     if shaft.actor_clocks.vents.len() != shaft.vents.len() {
-        return Err(AdmissionFault::Played(Fault::ShaftVentClocks));
+        return Err(AdmissionFault::Played(Fault::Actor(
+            ActorFault::SHAFT_VENT_CLOCKS,
+        )));
     }
     shaft
         .effects

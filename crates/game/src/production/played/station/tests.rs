@@ -172,11 +172,11 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
 fn a_door_finds_his_shake_under_way_and_starts_none() {
     let mut steady = state(vec![far_door()]);
     let outputs = play(&mut steady, types::Buttons::default(), Stage::Escape).unwrap();
-    assert!(outputs.ceres_doors[0].shake.is_some());
+    assert!(outputs.station.ceres_doors[0].shake.is_some());
 
     let mut room = his_room(into_the_left_side(), 99, vec![far_door()]);
     let outputs = play(&mut room, types::Buttons::default(), Stage::Escape).unwrap();
-    assert_eq!(outputs.ceres_doors[0].shake, None);
+    assert_eq!(outputs.station.ceres_doors[0].shake, None);
     let shake = room.quake.shake.expect("his shake runs");
     assert_eq!(shake.kind.direction, QuakeDirection::Sideways);
     assert_eq!(shake.remaining.get(), 11);
