@@ -519,3 +519,75 @@ entries = ["PlayBegins", "TheStatusBarGoesUp"]
 before = { stage = "Playing", level = 15, screen = "Shown", count = 0 }
 after = { stage = "Playing", level = 15, screen = "Shown", count = 0 }
 output = { play_begins = true }
+
+# Saved receiver vectors use report, selected and cuts in place of before and after.
+# Saved receiver cases project the full typed payload and owners. Values of the
+# profile, bindings, flags and retained memory are invented. Station zero is a rule.
+# cut is relative to the Options report. work_count is the number of receiver starts.
+[[vector]]
+id = "C-saved-dispatch"
+source = "constructed"
+entries = ["ASavedArrivalBegins"]
+report = "CeresBegins"
+selected = "CeresArrival"
+cuts = [{ cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 }]
+
+[[vector]]
+id = "C-saved-mismatch"
+source = "constructed"
+entries = ["ASavedArrivalBegins"]
+report = "CeresBegins"
+selected = "Intro"
+cuts = [{ cut = 0, owner = "Options", pending = false, work_count = 0, battery_writes = 0 }]
+
+[[vector]]
+id = "C-saved-first-work"
+source = "constructed"
+entries = ["ASavedArrivalBegins"]
+report = "CeresBegins"
+selected = "CeresArrival"
+saved_location = { area = "Ceres", station = 4 }
+stored_settings = { language = "English", moonwalk = false, weapon_reset = false }
+final_settings = { language = "Japanese", moonwalk = true, weapon_reset = false }
+profile = { energy = 37, energy_capacity = 199, missiles = 4, missiles_capacity = 10, jump = "Y", play_time = [0, 3, 27, 19], retained_word = 12 }
+progress = { item_count = 1, remembered_area = "Crateria", remembered_cells = [3] }
+live = { frame = 40, random = 11, slot = "B", video_marker = 25 }
+cuts = [
+    { cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 },
+    { cut = 1, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
+]
+begin = { stage = "Preparing", screen = "Blanked", level = 0, count = 0, bar = "NotBegun", area = "Ceres", station = 0, start = "StationStart", countdown = "Dormant", picture = "GameplayPreparation" }
+installed_settings = { language = "Japanese", moonwalk = true, weapon_reset = false }
+installed_profile = { energy = 37, energy_capacity = 199, missiles = 4, missiles_capacity = 10, jump = "Y", play_time = [0, 3, 27, 19] }
+installed_progress = { item_count = 1, remembered_area = "Crateria", remembered_cells = [3] }
+carried = { frame = 40, random = 11, slot = "B", video_marker = 25, retained_word = 12 }
+
+[[vector]]
+id = "C-saved-restore"
+source = "constructed"
+entries = ["ASavedArrivalBegins"]
+report = "CeresBegins"
+selected = "CeresArrival"
+restore_after = 0
+stored_settings = { language = "Japanese", moonwalk = false, weapon_reset = false }
+final_settings = { language = "English", moonwalk = false, weapon_reset = true }
+profile = { energy = 72, energy_capacity = 99, jump = "X", play_time = [0, 0, 9, 3] }
+live = { frame = 71, random = 31, slot = "C", video_marker = 89 }
+cuts = [
+    { cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 },
+    { cut = 1, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
+    { cut = 2, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
+]
+
+[[vector]]
+id = "C-saved-no-write"
+completion = { owner = "Rooms", work_count = 1, battery_writes = 0 }
+source = "constructed"
+entries = ["ASavedArrivalBegins"]
+report = "CeresBegins"
+selected = "CeresArrival"
+cuts = [
+    { cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 },
+    { cut = 1, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
+    { cut = 2, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
+]

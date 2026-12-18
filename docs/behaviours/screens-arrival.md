@@ -1,4 +1,4 @@
-# Her arrival at Ceres as a new game begins: behaviour spec
+# Her arrival at Ceres: behaviour spec
 
 Mechanisms: types::bounded, render::light, render::palette
 
@@ -11,6 +11,8 @@ behaviour first, from the oracle's records over time. Vectors:
 
 ## Header
 
+**Area crate.** `scenes::arrival`.
+
 **Scope: the first piece of the cinematics (the plan's F4), Samus's arrival.** This piece is the
 arrival of a new game at Ceres: the moment the new game begins as the flight hands on, the
 dark wait while the game makes the start ready, the moment the status bar goes up in that wait,
@@ -18,12 +20,16 @@ the moment she arrives, and the fade in up to play. It is the arrival's own Stat
 arrival has got to, the screen's brightness, the fade's count and the status bar's wait) and
 what the arrival hands the other domains as the new game begins, as the status bar goes up and
 on the frame she arrives. Later pieces of F4 add the flights, the station's explosion, the
-ending and the credits.
+ending and the credits. The same Ceres start is available when she chooses a file saved
+at that arrival. `ASavedArrivalBegins` states what changes at that entry.
 
 **What it reads.**
 - **The flight hands on** (screens-flight): the frame the flight to Ceres has finished and the
   new game begins, with the screen's brightness as the flight leaves it. Which frame that is
   belongs to screens-flight.
+- **Options hands on** ([SavedFile](modes.md#savedfile)): `flow::modes::HandOn<scenes::arrival::SavedStart>` (the entry is `save_files::SavedStart`) and the terminal
+  `render::light::ScreenLight` of the Options picture. The live frame clock, platform video
+  and cartridge are carried beside it.
 - **The music pause begins** (the start's loading, R2, with the platform's lag, T1; borrowed):
   the loader reports the frame on which it begins the pause it gives the room's music before the
   status bar goes up. Which frame that is is the loader's, so it is an input, true on one frame.
@@ -137,7 +143,7 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 
 ---
 
-## 2. The new game, the preparation and the arrival
+## 2. The Ceres start, the preparation and the arrival
 
 ### ANewGameBegins
 - kind: mechanic.
@@ -158,6 +164,40 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 - So the goal colours the room's loading doesn't write keep what they held as the new game
   began (black in every record), and show that once the arrival puts the goal on the screen.
 - checked: oracle (recorded case N1); constructed.
+
+### ASavedArrivalBegins
+- kind: mechanic and timing.
+- summary: a file saved at the Ceres arrival starts there again after Options goes dark, with
+  its selected settings and saved supplies.
+- params: none.
+- switch: Fixed.
+- Options gives `CeresBegins` with the selected file's `CeresArrival` route → admit
+  `SavedArrivalReady` on the report cut, carrying the complete selected `save_files::RunSnapshot`
+  and the final `types::options::Settings`. Keep the existing blank screen and carry the live
+  video, clock and cartridge. Arrival does no work on this cut. A mismatched report and selected
+  route leaves Options and the cartridge as they stood before the refused dispatch [C-saved-dispatch, C-saved-mismatch].
+- Pending saved Arrival on the following cut → consume the entry once, begin `Preparing` at
+  blank level 0 with fade count 0 and status bar `NotBegun`. Request
+  `rooms::NamedStart::StationStart`, Ceres station zero. Use that station's content for the
+  position, facing and camera outputs of `ANewGameBegins`. The selected restart point stays
+  in the snapshot carried by save memory. The station's start does not use the stored area or
+  station number as a second location selector [C-saved-first-work].
+- On that start, the receiving owners use the final Options settings and the saved controls,
+  health, inventory, active equipment, progress, remembered maps and accumulated play time.
+  The station countdown starts inactive. Carry the active cartridge slot and the full snapshot,
+  including fields retained only for save memory. Ceres's remembered map uses
+  [ChooseFile](save-files.md#choosefile); the room and HUD apply their usual start rules.
+  The start's initial picture stays blank. Room preparation sets up the gameplay picture and
+  standard graphics on the inherited video, through their normal owners and encoding
+  [C-saved-first-work, C-saved-restore].
+- The first allowed work starts room preparation. The loader owns when each part is ready.
+  The HUD reads the installed supplies when the bar goes up. Follow `StartsInTheDark`,
+  `TheStatusBarGoesUp`, `ArrivesAtTheTop`, `PictureBrightens` and `PlayBegins` from there.
+  Arrival gives the already loaded room to ordinary play at completion as in
+  [the hand-on table](modes.md). A restored pending entry gives the same
+  first work once. Admission, preparation and completion cause no arrival save
+  ([ArrivalSaves](save-files.md#arrivalsaves)) [C-saved-restore, C-saved-no-write].
+- checked: constructed. The native movie's arrival is the flown path.
 
 ### StartsInTheDark
 - kind: mechanic.

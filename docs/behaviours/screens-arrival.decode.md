@@ -226,3 +226,42 @@ them from the start's content.
   placing from it as an input, §5 there, and names F4 and P2 as the arrival's owners), so it has
   its own spec and file; the brightness fade is shared with every scene that fades in (the
   title, the intro's pages, the flights), which F2 and F4's later pieces may read from here.
+
+## Saved Ceres entry
+
+- **ASavedArrivalBegins, dispatch.** [Bank 82](https://patrickjohnston.org/bank/82/)
+  Options exit at EEC3–EECF selects the saved loading state. For Ceres it exits with no
+  first station setup work. Options' forced blank and zero fade values come from the
+  preceding fade. The first station setup work is the next piece. The menu's saved
+  exit has no original movie witness ([Options decode](screens-options.decode.md)).
+- **Shared start.** Bank 82 at 8026–804A sets Ceres station zero and clears the
+  countdown through [Bank 80](https://patrickjohnston.org/bank/80/) at 9E93–9EA8. That
+  timer is distinct from the profile's play time. Bank 82 at 804E–8067 sets the
+  gameplay display, starts standard graphics and loads the initial palette, creates
+  Samus and loads the station's start. 81DD–82C4 configures the blanked gameplay
+  display. 82E2 begins standard graphics with the background transfer.
+- **Saved player data.** [Bank 91](https://patrickjohnston.org/bank/91/) at E00D–E12F
+  clears transient movement and appearance and reads equipment for the beam look.
+  Its cleared span starts after the saved profile. [Bank 80](https://patrickjohnston.org/bank/80/)
+  at 9A79 initializes the HUD and reads equipment and supplies. The settings at
+  dispatch are the menu's final live values. [Save-file decode](save-files.decode.md)
+  documents saved fields and the selection/load milestones.
+- **Battery witness.** The original completed Ceres slot at `any-ceres-arrival:1`
+  supplies a valid saved battery for a constructed boot, file selection, and Options
+  start through production. This row's original play takes the flight path. Vary a
+  menu setting in the constructed replay and use an additional invented supported
+  profile to distinguish saved supplies and controls from defaults. Do not compare
+  the saved replay to the flown path's absolute work cuts. Use imported station and
+  standard-graphics content, and preserve the current platform video. Keep native
+  addresses and any private payloads out of confined exports.
+- **Proof boundary.** Compare the pending checkpoint's selected slot, payload, final
+  settings, frame clock and inherited video. After restoring, compare station request
+  and installation, the first standard graphics work and blanked picture, and a later
+  HUD or owner field that depends on the saved profile. Check that the start work
+  appears once and that no arrival save action or cartridge write is produced through
+  the hand-on to play. Compare both paths under the same admitted content and inputs.
+  A substituted default payload must fail the profile or Options comparison. A skipped
+  preparation must fail the first room or video work comparison.
+- **Reference projection.** The observer scratch reference agrees on five of five constructed
+  saved cases. Leaving the arrival pending agrees on two of five. Substituting the stored
+  settings and a fresh profile gives four of five, differing in the first-work case.
