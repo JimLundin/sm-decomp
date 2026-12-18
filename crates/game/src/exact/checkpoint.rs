@@ -114,7 +114,6 @@ pub(crate) mod departure {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
     use types::DoorwayId;
 
-    // Keep the checkpoint tags for the optional entry door.
     #[derive(Serialize, Deserialize)]
     enum Door {
         Entered(DoorwayId),
