@@ -5,7 +5,7 @@ use enum_map::Enum;
 use render::{Colour, PALETTE_SLOTS, Palettes};
 use types::Set;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
 pub enum ColourGroup {
     Icon,
     Lit,

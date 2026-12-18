@@ -13,7 +13,7 @@ pub struct IndirectHdmaStart {
     pub indirect_address: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct IndirectHdmaProgram {
     pub control: u8,
     pub destination: u8,

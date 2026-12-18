@@ -26,7 +26,7 @@ impl Stage {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Deserialize, serde::Serialize)]
 pub enum ColourSet {
     Calm,
     Escape,
@@ -45,7 +45,7 @@ pub struct DoorColours {
     pub over: DoorOwner,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Shake {
     pub strength: u16,
     pub length: u16,

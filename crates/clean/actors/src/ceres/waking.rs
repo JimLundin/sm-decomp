@@ -8,17 +8,17 @@ use crate::ceres::getaway::GetawayContent;
 const EYE_COLOURS: usize = 3;
 const BODY_COLOURS: usize = 11;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct EyeColours(pub [Colour; EYE_COLOURS]);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct BodyColours(pub [Colour; BODY_COLOURS]);
 
 impl BodyColours {
     pub const BLACK: Self = Self([Colour::BLACK; BODY_COLOURS]);
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct FadeSets<T> {
     first: T,
     rest: Vec<T>,
@@ -54,7 +54,7 @@ impl<T: Copy> FadeSets<T> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct RidleyContent {
     pub baby_sets: EnumMap<BabyColours, SeenColours>,
     pub eye_steps: FadeSets<EyeColours>,

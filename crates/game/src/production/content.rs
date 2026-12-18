@@ -70,6 +70,7 @@ pub enum ProductionContent {
     LandingSite(Box<data::assets::landing_site::Graphics>),
     Zebes(Box<data::assets::zebes::Zebes>),
     Systems(Box<super::Content>),
+    Played(std::sync::Arc<super::played::Content>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -79,6 +80,7 @@ pub enum ProductionRules {
     LandingSite,
     Zebes(crate::production::played::zebes::Rules),
     Systems(Box<super::Rules>),
+    Played(std::sync::Arc<super::played::Rules>),
 }
 
 #[derive(Debug, PartialEq, Eq)]

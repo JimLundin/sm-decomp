@@ -347,8 +347,7 @@ enum VentDraws {
 #[derive(Clone)]
 pub(crate) struct Run<'a> {
     state: played::State,
-    played: played::Content,
-    rules: played::Rules,
+    played: game::production::RoomAdmission,
     room: seed::Room,
     content: &'a ordinary::Content,
     hud: super::hud::Content,
@@ -357,11 +356,9 @@ pub(crate) struct Run<'a> {
     picture_scope: PictureScope,
     health_tail: Option<std::rc::Rc<[health_tail::Expected]>>,
     early_map: Option<std::rc::Rc<super::early_map::Expectations>>,
-    slopes: tilemap::SlopeShapes,
     witnesses: &'a witnesses::Witnesses,
     return_timing: return_timing::ReturnTiming,
-    cartridge: Option<power_on::LiveCartridge>,
-    blackout: Option<game::production::blackout::LiveRoom>,
+    cartridge_witness: Option<power_on::CartridgeWitness>,
     language: types::options::Language,
 }
 
@@ -410,6 +407,41 @@ impl<'content> CutCheck<'_, 'content> {
 }
 
 impl<'a> Run<'a> {
+    fn decode_room(&self, cut: u64) -> Result<played::State, Outcome> {
+        let saved = self
+            .played
+            .save(&self.state)
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
+        let state = self
+            .played
+            .restore(&saved)
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
+        if state != self.state {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
+        Ok(state)
+    }
+
+    fn restore_room(&self, cut: u64) -> Result<Self, Outcome> {
+        let state = self.decode_room(cut)?;
+        Ok(Self {
+            state,
+            played: self.played.clone(),
+            room: self.room.clone(),
+            content: self.content,
+            hud: self.hud.clone(),
+            drawing: self.drawing.clone(),
+            warning_picture: self.warning_picture.clone(),
+            picture_scope: self.picture_scope,
+            health_tail: self.health_tail.clone(),
+            early_map: self.early_map.clone(),
+            witnesses: self.witnesses,
+            return_timing: self.return_timing,
+            cartridge_witness: self.cartridge_witness.clone(),
+            language: self.language,
+        })
+    }
+
     fn for_case(
         seed: &FrameRecord,
         content: &'a ordinary::Content,
@@ -505,12 +537,11 @@ impl<'a> Run<'a> {
                 .load_whole_at_seed(through, &played, &rules)
                 .map_err(seed_contents_failure)?;
         }
-        let slopes = game::content::loader::slope_shapes(&rooms.slopes)
-            .map_err(|_| data_failure(None, "shaft slope catalog"))?;
+        let played = game::production::RoomAdmission::new(&state, played, rules)
+            .map_err(|fault| data_failure(None, &crate::replay::failure_text(&fault)))?;
         Ok(Self {
             state,
             played,
-            rules,
             room,
             content,
             hud,
@@ -520,10 +551,8 @@ impl<'a> Run<'a> {
             health_tail: None,
             early_map: None,
             witnesses,
-            slopes,
             return_timing: return_timing::ReturnTiming::default(),
-            cartridge: None,
-            blackout: None,
+            cartridge_witness: None,
             language,
         })
     }
@@ -550,6 +579,8 @@ impl<'a> Run<'a> {
         seed::room_picture(seed, &mut room_video, &seeded, station.stage)?;
         let state = played::State {
             room_video,
+            blackout: None,
+            cartridge: None,
             shaft_sound: shaft_sound::seed(&seed.wram)?,
             play_time: play_time::read(&seed.wram)?,
             clock_picture: played::clock_picture::ClockPicture::default(),
@@ -692,22 +723,31 @@ impl<'a> Run<'a> {
     }
 
     fn compare_cartridge(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        let Some(cartridge) = &mut self.cartridge else {
+        let Some(cartridge) = &mut self.state.cartridge else {
             return Ok(());
         };
-        cartridge.observe(record, cut, save_files::FrameOfWork::Arrival)?;
+        let witness = self
+            .cartridge_witness
+            .as_ref()
+            .ok_or_else(|| data_failure(Some(cut), "played cartridge witness"))?;
+        witness.observe(
+            (cartridge, &self.played.cartridge_format),
+            (record, cut),
+            save_files::FrameOfWork::Arrival,
+        )?;
         power_on::compare_oam_dma(self.state.room_video.video.dma[0], record, cut)
     }
 
     fn compare_departure_room(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         let Some(started) = self
+            .state
             .cartridge
             .as_ref()
-            .and_then(|live| live.cartridge.started())
+            .and_then(game::production::played::front_end::Cartridge::started)
         else {
             return Ok(());
         };
-        if self.blackout.is_none() {
+        if self.state.blackout.is_none() {
             return Ok(());
         }
         explosion::carry::check_placement_and_maps(&self.state, started, record, cut)
@@ -725,15 +765,15 @@ impl<'a> Run<'a> {
         Outcome,
     > {
         use game::production::escape_departure::Shaft;
+        self.state = self.decode_room(next)?;
         let unsupported = |dependency| Outcome::Unsupported {
             cut: Some(next),
             dependency,
         };
-        let live = self.cartridge.as_ref().ok_or_else(|| {
+        let cartridge = self.state.cartridge.as_ref().ok_or_else(|| {
             unsupported("live shaft departure needs the selected cartridge".into())
         })?;
-        let (room, entry_door, area, maps) = live
-            .cartridge
+        let (room, entry_door, area, maps) = cartridge
             .started()
             .and_then(|selected| self.state.departure_room(selected))
             .filter(|(_, _, area, _)| *area == played::landing_site::Area::Ceres)
@@ -746,26 +786,26 @@ impl<'a> Run<'a> {
         let landing = played::landing_site::State::new(area, maps, shadows);
         let (locked_hud, hud_content) = self.state.locked_hud(
             &self.played,
-            &self.rules,
+            self.played.rules(),
             &hud::frame(&self.room.hud, controller, None),
         );
-        let scene = self.blackout.take().ok_or_else(|| {
+        let scene = self.state.blackout.take().ok_or_else(|| {
             data_failure(Some(next), "live shaft departure lost the pending blackout")
         })?;
         let assets = explosion::live_content(
             (&self.content.movement.rom, &self.content.movement.assets),
             &self.played,
-            live.format.clone(),
+            self.played.cartridge_format.clone(),
             (hud_content, scene.ordinary().clone()),
         )?;
-        let live = self.cartridge.take().ok_or_else(|| {
+        let cartridge = self.state.cartridge.take().ok_or_else(|| {
             data_failure(
                 Some(next),
                 "live shaft departure lost the selected cartridge",
             )
         })?;
         let blackout = scene
-            .into_blackout(&mut self.state, live.cartridge, locked_hud)
+            .into_blackout(&mut self.state, cartridge, locked_hud)
             .map_err(|fault| {
                 unsupported(format!(
                     "live shaft departure {}",
@@ -878,7 +918,7 @@ impl<'a> Run<'a> {
         }
         let doors = self.state.passage.doors.clone();
         let final_room_work = matches!(
-            &self.blackout,
+            &self.state.blackout,
             Some(scene) if scene.needs_final_room_work()
         ) && super::blackout::final_room_overrun(previous, current);
         if !preparing && doors == Doors::Play && !finished(current) && !final_room_work {
@@ -919,13 +959,15 @@ impl<'a> Run<'a> {
                     hud: &hud_frame,
                 },
                 &self.played,
-                &self.rules,
+                self.played.rules(),
             )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
-        if self.cartridge.is_some() && arrival::handoff(previous, current)? != outputs.next_mode {
+        if self.state.cartridge.is_some()
+            && arrival::handoff(previous, current)? != outputs.next_mode
+        {
             return Err(Outcome::Difference {
                 cut,
                 field: "game-mode.active".into(),
@@ -1080,7 +1122,7 @@ impl<'a> Run<'a> {
             frame,
             (expected, actual),
         )?;
-        if let Some(scene) = &self.blackout {
+        if let Some(scene) = &self.state.blackout {
             super::blackout::observe::live_scene(
                 current,
                 scene.scene(),
@@ -1137,7 +1179,7 @@ impl<'a> Run<'a> {
             ),
         };
         match (
-            &mut self.blackout,
+            &self.state.blackout,
             outputs.station.elevator_reach,
             outputs.next_mode,
         ) {
@@ -1147,7 +1189,7 @@ impl<'a> Run<'a> {
                     .ordinary_hud(super::blackout::seed::unproduced(previous)?)
                     .ok_or_else(|| data_failure(Some(cut), "live shaft blackout HUD inputs"))?;
                 let held = (ordinary, self.language);
-                self.blackout = Some(
+                self.state.blackout = Some(
                     LiveRoom::reached(
                         &mut self.state,
                         reach,
@@ -1167,14 +1209,15 @@ impl<'a> Run<'a> {
                     field: "shaft.elevator-reach".into(),
                 });
             }
-            (Some(scene), None, _) if passing.timing.work_begun.began() => {
+            (Some(_), None, _) if passing.timing.work_begun.began() => {
                 let standing = game::production::blackout::StandingFrame::from_locked(
                     &self.state.samus,
                     self.state.camera.position(),
                     view,
                 );
-                return scene
-                    .worked(&mut self.state, standing, publication)
+                return self
+                    .state
+                    .advance_blackout(standing, publication)
                     .map_err(unsupported);
             }
             (Some(_) | None, None, _) => {}
@@ -1435,7 +1478,7 @@ impl<'a> Run<'a> {
         actual.extend(super::shaft_entry::fields(
             &room.entry,
             &room.blocks.cells,
-            &self.slopes,
+            &self.played.loader.slope_shapes,
         )?);
         platform::compare_shaft_background(
             &shaft.background,
@@ -1463,7 +1506,7 @@ impl<'a> Run<'a> {
             colours::Cut::Partial,
         );
         let played = colours::observations(&self.state.palette, load, colours::Cut::Partial);
-        if shaft_native::partial_palette(frame, self.rules.doors.fade_steps) {
+        if shaft_native::partial_palette(frame, self.played.rules().doors.fade_steps) {
             let [_, observed_goal] = observed;
             let [_, played_goal] = played;
             expected.push(observed_goal);
@@ -1545,5 +1588,11 @@ pub(crate) fn authored_play() -> (
     let witnesses = witnesses::indexed().unwrap();
     let run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let hud = hud::frame(&run.room.hud, seed_controller(&seed).unwrap(), None);
-    (run.state, run.played, run.rules, run.room.inputs, hud)
+    (
+        run.state,
+        (*run.played).clone(),
+        run.played.rules().clone(),
+        run.room.inputs,
+        hud,
+    )
 }

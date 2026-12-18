@@ -13,6 +13,7 @@ pub mod audio;
 pub mod blackout;
 mod camera_semantic;
 mod content;
+#[path = "frame/scene_entries.rs"]
 mod entries;
 pub mod escape_departure;
 pub mod hud;
@@ -22,7 +23,10 @@ pub mod movement_touchdown;
 pub mod playback;
 pub mod played;
 pub mod ridley;
+#[path = "frame/room_admission.rs"]
+mod room_admission;
 pub mod room_loading;
+pub use room_admission::RoomAdmission;
 pub mod save_files;
 #[path = "frame/scene_mode.rs"]
 mod scene_mode;
@@ -48,12 +52,14 @@ pub use systems::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
+    Played,
     Escape,
     Blackout,
     Systems,
 }
 
 pub enum AdvanceInput<'a> {
+    Played(played::Frame<'a>),
     Blackout(blackout::Cut),
     Departure(departure::Input),
     LandingSite(landing_site::Work),
@@ -64,6 +70,7 @@ pub enum AdvanceInput<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProductionOutputs {
+    Played(Box<played::Outputs>),
     Explosion(Box<explosion::Output>),
     Blackout(Box<blackout::Output>),
     LandingSite,
@@ -73,6 +80,7 @@ pub enum ProductionOutputs {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum AdmissionFault {
+    Played(played::Fault),
     Departure(departure::Fault),
     Blackout(blackout::Fault),
     IntroRooms(intro_rooms::Fault),
@@ -97,6 +105,7 @@ pub enum AdmissionFault {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsupported {
+    Played(played::Fault),
     Blackout(blackout::Fault),
     Intro(played::intro::Fault),
     IntroRooms(intro_rooms::Fault),
@@ -243,15 +252,6 @@ impl Production {
         &self.context.content
     }
 
-    #[must_use]
-    pub const fn scope(&self) -> Scope {
-        match self.state {
-            OwnedState::Escape(_) => Scope::Escape,
-            OwnedState::Blackout(_) => Scope::Blackout,
-            OwnedState::Systems { .. } => Scope::Systems,
-        }
-    }
-
     pub fn advance(
         &mut self,
         input: AdvanceInput<'_>,
@@ -291,7 +291,7 @@ impl Production {
     pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
-            OwnedState::Escape(_) | OwnedState::Blackout(_) => None,
+            OwnedState::Played(_) | OwnedState::Escape(_) | OwnedState::Blackout(_) => None,
         }
     }
 
@@ -323,14 +323,21 @@ impl Production {
     }
 
     pub fn restore_from(&self, saved: &SavedProduction) -> Result<Self, AdmissionFault> {
-        let identity = self.context.identity;
-        saved.identity.check_content(identity.content)?;
-        saved.identity.check_rules(identity.rules)?;
-        let state = Self::restore_state(saved, &self.context.content, &self.context.rules)?;
+        let state = Self::restore_admitted(saved, &self.context)?;
         Ok(Self {
             state,
             context: Arc::clone(&self.context),
         })
+    }
+
+    fn restore_admitted(
+        saved: &SavedProduction,
+        context: &Context,
+    ) -> Result<OwnedState, AdmissionFault> {
+        let identity = context.identity;
+        saved.identity.check_content(identity.content)?;
+        saved.identity.check_rules(identity.rules)?;
+        Self::restore_state(saved, &context.content, &context.rules)
     }
 
     fn restore_state(

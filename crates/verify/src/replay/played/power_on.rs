@@ -191,6 +191,11 @@ struct Run {
 pub(crate) struct LiveCartridge {
     pub(crate) cartridge: Cartridge,
     pub(crate) format: Format,
+    pub(crate) witness: CartridgeWitness,
+}
+
+#[derive(Clone)]
+pub(crate) struct CartridgeWitness {
     selected: Option<Slot>,
     started: RunSnapshot,
 }
@@ -205,8 +210,7 @@ impl LiveCartridge {
         Ok(Self {
             cartridge,
             format,
-            selected,
-            started,
+            witness: CartridgeWitness { selected, started },
         })
     }
 
@@ -216,34 +220,44 @@ impl LiveCartridge {
         cut: u64,
         frame: save_files::FrameOfWork,
     ) -> Result<(), Outcome> {
+        self.witness
+            .observe((&mut self.cartridge, &self.format), (record, cut), frame)
+    }
+}
+
+impl CartridgeWitness {
+    pub(crate) fn observe(
+        &self,
+        (cartridge, format): (&mut Cartridge, &Format),
+        (record, cut): (&FrameRecord, u64),
+        frame: save_files::FrameOfWork,
+    ) -> Result<(), Outcome> {
         let status = if super::finished(record) {
             scenes::cut::CutEnd::Finished
         } else {
             scenes::cut::CutEnd::Unfinished
         };
-        self.cartridge
-            .frame_end(&self.format, frame, status)
+        cartridge
+            .frame_end(format, frame, status)
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
             })?;
         let entered = frame == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn);
         if entered {
-            self.cartridge.state = super::flight::restored(
-                &self.cartridge.state,
+            cartridge.state = super::flight::restored(
+                &cartridge.state,
                 cut,
                 "Ceres arrival cartridge checkpoint",
             )?;
         }
-        if self.cartridge.state.active != self.selected
-            || self.cartridge.started() != Some(&self.started)
-        {
+        if cartridge.state.active != self.selected || cartridge.started() != Some(&self.started) {
             return Err(Outcome::Difference {
                 cut,
                 field: "save-files.selected-file".into(),
             });
         }
-        compare_battery(&self.cartridge, &self.format, record, cut)
+        compare_battery(cartridge, format, record, cut)
     }
 }
 

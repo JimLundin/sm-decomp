@@ -16,7 +16,7 @@ use shared_random::RandomSequence;
 use types::file_select::Slot;
 use types::{ControllerButton, Set};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cartridge {
     pub state: SaveFilesState,
     files: Set<Slot>,

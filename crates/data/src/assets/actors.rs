@@ -17,7 +17,7 @@ define_registry! {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct SpriteRow(u8);
 
 impl SpriteRow {
@@ -49,7 +49,7 @@ impl SpriteRow {
 pub const FLYBY_TILE_ROW: u8 = 5;
 pub const GETAWAY_WALLS_TILE_ROW: u8 = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct EnemyGraphics {
     pub species: SpeciesId,
     pub row: SpriteRow,
@@ -92,7 +92,7 @@ impl Default for CeresDoorColours {
 
 pub type BeaconShades = [Colour; BeaconColours::SHADES];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct BeaconColours {
     pub sets: [BeaconShades; Self::STEPS],
 }

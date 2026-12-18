@@ -10,7 +10,7 @@ use crate::replay::{
     result::Outcome,
     runner,
 };
-use game::production::played::{room_video::RoomVideo, shaft::ShaftEffects};
+use game::production::played::room_video::RoomVideo;
 
 fn c1_field(field: &Observation) -> bool {
     field.field.starts_with("shaft-effects.slot-") || field.field.starts_with("shaft-actors.clock.")
@@ -227,33 +227,7 @@ fn locked_picture(
 }
 
 pub(crate) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
-    let mut candidate = run.clone();
-    let failed = || Outcome::CheckpointFailure { cut };
-    candidate.state.room_video =
-        canonical::from_bytes(&canonical::to_bytes(&run.state.room_video)).map_err(|_| failed())?;
-    if let Some(shaft) = &run.state.station.escape_shaft {
-        let retained = candidate
-            .state
-            .station
-            .escape_shaft
-            .as_mut()
-            .ok_or_else(failed)?;
-        retained.actor_clocks = canonical::from_bytes(&canonical::to_bytes(&shaft.actor_clocks))
-            .map_err(|_| failed())?;
-        retained.effects = ShaftEffects::default();
-        retained
-            .restore_effects(
-                &canonical::to_bytes(&shaft.effects),
-                run.played.shaft_burst_art.as_ref(),
-            )
-            .map_err(|_| failed())?;
-    }
-    if candidate.state.room_video != run.state.room_video
-        || candidate.state.station.escape_shaft != run.state.station.escape_shaft
-    {
-        return Err(failed());
-    }
-    Ok(candidate)
+    run.restore_room(cut)
 }
 
 fn check_hall_publication(

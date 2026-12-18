@@ -22,6 +22,8 @@ pub enum FaultOwner {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActorRefusal {
+    Cursor,
+    VentClocks,
     Raster,
     EffectContent,
     SoundAllowance,
@@ -41,6 +43,8 @@ pub struct ActorFault {
 }
 
 impl ActorFault {
+    pub const SHAFT_CURSOR: Self = Self::new(FaultOwner::Shaft, ActorRefusal::Cursor);
+    pub const SHAFT_VENT_CLOCKS: Self = Self::new(FaultOwner::Shaft, ActorRefusal::VentClocks);
     pub const SHAFT_RASTER: Self = Self::new(FaultOwner::Shaft, ActorRefusal::Raster);
     pub const SHAFT_EFFECT_CONTENT: Self =
         Self::new(FaultOwner::Shaft, ActorRefusal::EffectContent);
@@ -122,7 +126,7 @@ impl Report {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub actors: StationActors,
     pub vents: Vec<Vent>,

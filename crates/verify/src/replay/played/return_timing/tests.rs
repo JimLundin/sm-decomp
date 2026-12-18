@@ -146,10 +146,7 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
             }
             match turn.cut {
                 179 => {
-                    let checkpoint = live.state.passage_checkpoint();
-                    let mut replayed = live.clone();
-                    replayed.state.passage.doors = Doors::Play;
-                    replayed.state.restore_passage(&checkpoint).unwrap();
+                    let replayed = live.restore_room(turn.cut)?;
                     assert!(matches!(
                         replayed.state.passage.doors,
                         Doors::Passing(Passage {
