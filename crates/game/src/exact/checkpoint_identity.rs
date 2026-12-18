@@ -45,6 +45,21 @@ impl Identity {
         })
     }
 
+    pub(crate) fn in_domain(
+        (content_domain, rules_domain): (&[u8], &[u8]),
+        content: &impl Serialize,
+        rules: &impl Serialize,
+    ) -> Result<Self, AdmissionFault> {
+        Ok(Self {
+            content: ContentDigest(
+                digest(content_domain, content).map_err(|_| AdmissionFault::ContentEncoding)?,
+            ),
+            rules: RulesDigest(
+                digest(rules_domain, rules).map_err(|_| AdmissionFault::RulesEncoding)?,
+            ),
+        })
+    }
+
     pub fn check_content(self, candidate: ContentDigest) -> Result<(), AdmissionFault> {
         if candidate != self.content {
             return Err(AdmissionFault::ContentChanged);

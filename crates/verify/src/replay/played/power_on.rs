@@ -214,16 +214,6 @@ impl LiveCartridge {
             witness: CartridgeWitness { selected, started },
         })
     }
-
-    pub(crate) fn observe(
-        &mut self,
-        record: &FrameRecord,
-        cut: u64,
-        frame: save_files::FrameOfWork,
-    ) -> Result<(), Outcome> {
-        self.witness
-            .observe((&mut self.cartridge, &self.format), (record, cut), frame)
-    }
 }
 
 impl CartridgeWitness {
@@ -595,29 +585,33 @@ impl Run {
                 .map_err(unencodable(Some(cut)))?;
         let (suit, grapple) = crate::replay::appearance::suit_and_grapple(&record.wram)?;
         let carry = super::start::Carried {
-            screens: super::start::screens_before(&record.wram)?,
-            play_time: self
-                .owners
-                .cartridge
-                .started()
-                .ok_or_else(|| data_failure(None, "selected play time"))?
-                .profile
-                .play_time,
-            language: intro.actors.entry.settings.language,
-            health: room.actor.health,
-            bindings: crate::replay::hud::Bindings::new(select, cancel),
-            appearance: crate::replay::ordinary::AppearanceInputs {
-                waiting: crate::replay::appearance::sounds_waiting(&record.wram)?,
-                charge: player::appearance::Charge::new(0)
-                    .ok_or_else(|| data_failure(None, "intro actor charge"))?,
-                suit,
-                grapple,
+            game: game::production::flight_admission::ArrivalCarry {
+                screens: super::start::screens_before(&record.wram)?,
+                play_time: self
+                    .owners
+                    .cartridge
+                    .started()
+                    .ok_or_else(|| data_failure(None, "selected play time"))?
+                    .profile
+                    .play_time,
+                language: intro.actors.entry.settings.language,
+                health: room.actor.health,
+                enemy_staging: Some(screens.enemy_staging),
+                quake: effects::quake::State {
+                    phase: effects::quake::QuakePhase(0),
+                    shake: None,
+                },
             },
-            enemy_staging: Some(screens.enemy_staging),
-            camera_frame: crate::replay::ordinary::camera_frame(&record.wram, &record.wram)?,
-            quake: effects::quake::State {
-                phase: effects::quake::QuakePhase(0),
-                shake: None,
+            input: super::start::ArrivalInputs {
+                bindings: crate::replay::hud::Bindings::new(select, cancel),
+                appearance: crate::replay::ordinary::AppearanceInputs {
+                    waiting: crate::replay::appearance::sounds_waiting(&record.wram)?,
+                    charge: player::appearance::Charge::new(0)
+                        .ok_or_else(|| data_failure(None, "intro actor charge"))?,
+                    suit,
+                    grapple,
+                },
+                camera_frame: crate::replay::ordinary::camera_frame(&record.wram, &record.wram)?,
             },
         };
         let mut continuation = super::intro::Departure {

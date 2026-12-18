@@ -1,18 +1,18 @@
 use super::seed;
 use crate::replay::{data_failure, ordinary, result::Outcome};
-use game::production::played::{self, room_video::EnemyStaging};
+use game::production::{flight_admission::ArrivalCarry, played};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Carried {
-    pub(crate) screens: [[types::ScreenKind; 25]; 2],
-    pub(crate) play_time: types::PlayTime,
-    pub(crate) language: types::options::Language,
-    pub(crate) health: player::health::State,
+    pub(crate) game: ArrivalCarry,
+    pub(crate) input: ArrivalInputs,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct ArrivalInputs {
     pub(crate) bindings: crate::replay::hud::Bindings,
     pub(crate) appearance: ordinary::AppearanceInputs,
-    pub(crate) quake: effects::quake::State,
-    pub(crate) enemy_staging: Option<EnemyStaging>,
-    pub(crate) camera_frame: game::production::played::CameraFrame,
+    pub(crate) camera_frame: played::CameraFrame,
 }
 
 pub(crate) fn screens_before(wram: &[u8]) -> Result<[[types::ScreenKind; 25]; 2], Outcome> {
@@ -28,15 +28,19 @@ pub(crate) fn screens_before(wram: &[u8]) -> Result<[[types::ScreenKind; 25]; 2]
 impl Carried {
     pub(crate) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
         Ok(Self {
-            screens: screens_before(wram)?,
-            play_time: super::play_time::read(wram)?,
-            language: super::seed::language(wram)?,
-            health: crate::replay::health_tail::decode(wram, None)?,
-            bindings: crate::replay::hud::bindings(wram)?,
-            appearance: ordinary::AppearanceInputs::seed(wram)?,
-            quake: super::quake::seed(wram)?,
-            enemy_staging: super::room_video::admit_enemy_staging(wram),
-            camera_frame: ordinary::camera_frame(wram, wram)?,
+            game: ArrivalCarry {
+                screens: screens_before(wram)?,
+                play_time: super::play_time::read(wram)?,
+                language: super::seed::language(wram)?,
+                health: crate::replay::health_tail::decode(wram, None)?,
+                quake: super::quake::seed(wram)?,
+                enemy_staging: super::room_video::admit_enemy_staging(wram),
+            },
+            input: ArrivalInputs {
+                bindings: crate::replay::hud::bindings(wram)?,
+                appearance: ordinary::AppearanceInputs::seed(wram)?,
+                camera_frame: ordinary::camera_frame(wram, wram)?,
+            },
         })
     }
 
@@ -47,10 +51,9 @@ impl Carried {
                 .map(u16::from_le_bytes)
                 .ok_or_else(|| data_failure(None, "intro saved bindings"))
         };
-        Ok(Self {
-            bindings: crate::replay::hud::Bindings::new(saved(0x0d8a)?, saved(0x0d88)?),
-            ..Self::seed(wram)?
-        })
+        let mut carried = Self::seed(wram)?;
+        carried.input.bindings = crate::replay::hud::Bindings::new(saved(0x0d8a)?, saved(0x0d88)?);
+        Ok(carried)
     }
 }
 
@@ -94,17 +97,22 @@ pub(crate) fn admit(
             },
             colours: super::colours::palette(&admitting.wram)?,
             hud: unseen_hud().ok_or_else(bad)?,
-            screens: carried.screens.concat().try_into().map_err(|_| bad())?,
-            energy: carried.health.energy.whole,
+            screens: carried
+                .game
+                .screens
+                .concat()
+                .try_into()
+                .map_err(|_| bad())?,
+            energy: carried.game.health.energy.whole,
             brightness,
         },
         frame,
-        carried.quake,
-        carried.enemy_staging,
+        carried.game.quake,
+        carried.game.enemy_staging,
     )
     .map_err(|_| bad())?;
-    let inputs = carried.appearance.inputs(ordinary::HeldTurn {
-        energy: carried.health.energy.whole,
+    let inputs = carried.input.appearance.inputs(ordinary::HeldTurn {
+        energy: carried.game.health.energy.whole,
         items: progress.inventory.items_switched_on,
         activities: types::Set::default(),
         geometry: game::production::world::MovementWorld::new(
@@ -113,13 +121,13 @@ pub(crate) fn admit(
             state.passage.room.enemies.clone(),
         )
         .map_err(|_| bad())?,
-        camera_frame: carried.camera_frame,
+        camera_frame: carried.input.camera_frame,
     });
-    state.play_time = carried.play_time;
+    state.play_time = carried.game.play_time;
     Ok((
         seed::Room {
             inputs,
-            hud: super::hud::fresh(carried.bindings),
+            hud: super::hud::fresh(carried.input.bindings),
             ceres,
             map,
             seeded_inside_contents: None,
