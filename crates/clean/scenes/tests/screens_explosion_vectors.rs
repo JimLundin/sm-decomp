@@ -16,7 +16,7 @@ use render::sprite::{
 };
 use render::{Colour, PALETTE_SLOTS, Palette};
 use rooms::NamedStart;
-use scenes::blackout::FinishedPasses;
+use scenes::blackout::{CompletedFrames, FinishedPasses};
 use scenes::clip;
 use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
@@ -144,11 +144,17 @@ impl Vector {
     }
 }
 
-const COMPLETED_FRAMES_PER_CUT: FinishedPasses = FinishedPasses(1);
-
 const fn finished_cut(music: &MusicReply, rules: Rules) -> FrameAdvance<'_> {
+    cut_completing(CompletedFrames::ONE, music, rules)
+}
+
+const fn cut_completing(
+    completed: CompletedFrames,
+    music: &MusicReply,
+    rules: Rules,
+) -> FrameAdvance<'_> {
     FrameAdvance::Finished {
-        completed: COMPLETED_FRAMES_PER_CUT,
+        completed,
         music,
         rules,
         sprite_budget: budget::Rules::REFERENCE,
@@ -973,6 +979,42 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
 
     advance(&mut station);
     assert!(!station.scene.bursts.iter().any(|live| live.id == burst.id));
+}
+
+#[test]
+fn a_setup_cut_completing_two_frames_runs_the_scene_once() {
+    let scene = shipped_scene(None);
+    let mut setup = stand_in_station(ExplosionState::begun());
+    setup.scene.stage = ExplosionStage::Pending(DarkFrames::new(0).unwrap());
+    setup.carried.finished = FinishedPasses(700);
+    let mut one_frame = setup.clone();
+    let mut two_frames = setup;
+    let music = music_reply(MusicWaiting::Pending);
+    let two = CompletedFrames::new(2).unwrap();
+
+    let once = step(
+        &mut one_frame,
+        &scene,
+        finished_cut(&music, Rules::SPACE_REFERENCE),
+    )
+    .unwrap();
+    let report = step(
+        &mut two_frames,
+        &scene,
+        cut_completing(two, &music, Rules::SPACE_REFERENCE),
+    )
+    .unwrap();
+
+    assert_eq!(two_frames.scene.stage, ExplosionStage::WaitingForMusic);
+    let installs = report
+        .events
+        .iter()
+        .filter(|event| matches!(event, SceneEvent::InstallArt(_)))
+        .count();
+    assert_eq!(installs, 1, "one setup report");
+    assert_eq!(report, once, "the scene runs once for the cut");
+    assert_eq!(two_frames.scene, one_frame.scene);
+    assert_eq!(two_frames.carried.finished, FinishedPasses(702));
 }
 
 #[test]
