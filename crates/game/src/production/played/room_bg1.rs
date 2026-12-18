@@ -1,5 +1,5 @@
 use super::passage::{Room, Timing};
-use crate::exact::tilemap::{ExposureTarget, commit_exposures, expose};
+use crate::exact::encode::tiles::{ExposureTarget, commit_exposures, expose};
 use crate::state::video::Scroll;
 use camera::ViewPosition;
 use data::assets::art::BlockLook;
