@@ -2642,3 +2642,12 @@ file = "crates/game/src/exact/encode/display.rs"
 before = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);"
 after = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);\n    video.batch.registers.scroll[1].x ^= 1;"
 case = "world-background-picture/shaft-slide-scroll"
+
+[[fault]]
+name = "shaft-overlay-keeps-art-colour-row"
+rule = "enemy-interactions/ShaftActorDraw"
+responsibility = "shaft-picture"
+file = "crates/game/src/frame/shaft_picture.rs"
+before = "colours: SpriteColours::Replaced(OVERLAY_COLOUR_ROW),"
+after = "colours: { let _ = OVERLAY_COLOUR_ROW; SpriteColours::Own },"
+case = "enemy-interactions/shaft-actor-picture"

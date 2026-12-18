@@ -1,14 +1,16 @@
 use crate::production::blackout;
 use crate::production::hud::countdown_art;
-use crate::production::played::room_video::ShaftOverlay;
 use crate::production::played::samus_picture::BodyDraws;
 use crate::production::played::shaft::{dust, vent};
 use crate::production::played::{Content, Fault};
+use crate::production::sprite_budget::Refusal;
 use crate::state::video::NmiBatch;
 use actors::ceres::picture::{FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder};
 use actors::ceres::{PuffFigure, VentFacing};
+use data::assets::shaft::{OVERLAY_COLOUR_ROW, Shaft};
 use hud::{CountdownContribution, CountdownPicture, CountdownRefusal};
-use render::budget::Rules;
+use render::budget::{Placing, Rules};
+use render::sprite::{self, SpriteColours, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer};
 use types::Pair;
 
 #[derive(Clone, Copy)]
@@ -83,7 +85,7 @@ pub fn encode(batch: &mut NmiBatch, draws: Vec<ShaftDraw>, content: &Content) ->
         match draw {
             ShaftSprite::Countdown(picture) => countdown(batch, picture, &content.clock_figures)?,
             ShaftSprite::Effect(figure) => effects.draw(batch, figure)?,
-            ShaftSprite::Overlay(origin) => ShaftOverlay::draw(batch, art, point(origin))?,
+            ShaftSprite::Overlay(origin) => overlay(batch, art, origin).map_err(Fault::Sprites)?,
             ShaftSprite::Dust(dust) => {
                 dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;
             }
@@ -104,13 +106,28 @@ pub fn encode(batch: &mut NmiBatch, draws: Vec<ShaftDraw>, content: &Content) ->
     Ok(())
 }
 
+fn overlay(batch: &mut NmiBatch, art: &Shaft, at: ScreenPoint) -> Result<(), Refusal> {
+    let figure = art.figure.wrapping_figure().ok_or(Refusal::Pieces)?;
+    let layer = SpriteLayer::ActorsDuringTurns;
+    let request = SpriteDrawRequest {
+        colours: SpriteColours::Replaced(OVERLAY_COLOUR_ROW),
+        ..SpriteDrawRequest::unclipped(layer, &figure, Pair { x: at.x, y: at.y }, Placing::Wrapping)
+    };
+    let placed = sprite::contribution(
+        Rules::REFERENCE,
+        &SpriteFrameOrder::only(layer),
+        batch.sprites,
+        &[request],
+    )
+    .map_err(|_| Refusal::PastTheReach)?;
+    batch.append_sprite_writes(&placed)
+}
+
 fn countdown(
     batch: &mut NmiBatch,
     picture: CountdownPicture,
     art: &data::assets::countdown::Figures,
 ) -> Result<(), Fault> {
-    use crate::production::sprite_budget::Refusal;
-
     let planned = picture
         .sprite_contribution(|| countdown_art(art), Rules::REFERENCE, batch.sprites)
         .map_err(|fault| match fault {

@@ -37,7 +37,6 @@
 "struct Run" = { "8" = 1 }
 
 ["crates/game/src/production/played/room_video.rs"]
-"const OVERLAY_PALETTE" = { "7" = 1 }
 "const SHADOW_WORDS" = { "1024" = 1 }
 "impl RoomVideo::fn finish_shaft_hdma" = { "3" = 1 }
 "impl RoomVideo::fn idle_hdma" = { "2" = 1, "5" = 1, "6" = 1 }

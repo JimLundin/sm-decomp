@@ -1,3 +1,6 @@
+use render::sprite::SpriteColourRow;
+
+pub const OVERLAY_COLOUR_ROW: SpriteColourRow = SpriteColourRow::of::<7>();
 pub const OVERLAY_BYTES: usize = 1024;
 
 pub const OVERLAY_SOURCE: crate::dma::BusAddress = crate::dma::BusAddress {
