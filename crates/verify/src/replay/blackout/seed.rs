@@ -115,7 +115,6 @@ pub(crate) fn read(
         published: BlackoutPicture {
             light: light(r.ppu.inidisp & 15),
             timer_sprites: timer_sprites(&video.memory.oam),
-            colours: colours(r)?,
         },
         pass: if entry == super::Entry::Suspended {
             WorkPass::Prepared(PreparedPicture {
@@ -148,15 +147,6 @@ pub(crate) fn read(
         Box::new(Cartridge::from_saved_state(files)),
         crate::replay::played::frame::seed(ram)?,
     ))
-}
-
-fn colours(r: &FrameRecord) -> Result<render::Palette, Outcome> {
-    let bad = || data_failure(Some(r.index), "blackout published colours");
-    let mut palette = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
-    for (slot, word) in palette.0.iter_mut().zip(r.cgram.iter()) {
-        *slot = render::Colour::new(*word).ok_or_else(bad)?;
-    }
-    Ok(palette)
 }
 
 pub(crate) fn unproduced(r: &FrameRecord) -> Result<(StatusBarStock, RoomName), Outcome> {
