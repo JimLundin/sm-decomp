@@ -1,4 +1,4 @@
-use crate::blackout::FinishedPasses;
+use crate::blackout::CompletedFrames;
 use crate::explosion::entry::StationState;
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState};
 use render::budget;
@@ -31,7 +31,7 @@ pub struct ExplosionReport<'scene> {
 pub enum FrameAdvance<'a> {
     Unfinished,
     Finished {
-        completed: FinishedPasses,
+        completed: CompletedFrames,
         music: &'a MusicReply,
         rules: Rules,
         sprite_budget: budget::Rules,
