@@ -14,6 +14,7 @@ pub(super) struct TimedWork {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Picture {
     colours: Option<render::Palette>,
+    encounter: crate::intent::SpriteDraw,
     weapons: [crate::intent::SpriteDraw; 2],
 }
 
@@ -140,10 +141,19 @@ impl PlayingIntro {
                 FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => answers.pending_buttons(),
             };
         }
+        let music = if starting {
+            heard(answers)?
+        } else {
+            MusicReply {
+                waiting: sound::MusicWaiting::Ready,
+                set: None,
+                track: sound::MusicHeard::Silence,
+            }
+        };
         let cut = IntroCut {
             permissions,
             pressed: work.pressed.values().any(|&down| down).into(),
-            music: heard(answers)?,
+            music,
             frame_count: beat.parity,
         };
         let script = intro_script(context);
@@ -195,17 +205,7 @@ impl PlayingIntro {
                 IntroCutEvent::Published(frame) => {
                     self.scene.intro = frame.scene;
                     frame.report.publish_colours(&mut self.scene.colours, None);
-                    if let Some(room) = frame.room {
-                        if let Some(colours) = room.encounter.colours {
-                            self.scene.colours = colours;
-                        }
-                        if let Some(battle) = &mut self.actors.battle {
-                            battle.weapon_draws = room
-                                .shots
-                                .map(|picture| picture.weapons)
-                                .unwrap_or_default();
-                        }
-                    }
+                    self.publish_room(frame.room);
                     let mut publication = frame.report;
                     publication
                         .events
@@ -224,6 +224,21 @@ impl PlayingIntro {
             }
         }
         Ok((report, 0, offered))
+    }
+    fn publish_room(&mut self, room: Option<scenes::intro::RoomPicture<Picture>>) {
+        let Some(room) = room else {
+            return;
+        };
+        if let Some(colours) = room.encounter.colours {
+            self.scene.colours = colours;
+        }
+        if let Some(battle) = &mut self.actors.battle {
+            battle.weapon_draws = room
+                .shots
+                .map(|picture| picture.weapons)
+                .unwrap_or_default();
+            battle.encounter_draw = room.encounter.encounter;
+        }
     }
 }
 
@@ -259,7 +274,7 @@ impl Receiver<'_> {
             .actors
             .battle
             .as_ref()
-            .map(|battle| battle.weapon_draws.clone());
+            .map(|battle| (battle.encounter_draw.clone(), battle.weapon_draws.clone()));
         let fight = self.actors.fight_turn(
             FightWork {
                 participation,
@@ -278,8 +293,12 @@ impl Receiver<'_> {
             encounter_picture.colours = Some(colours);
         }
         let mut shots = Picture::default();
-        if let (Some(battle), Some(previous)) = (&mut self.actors.battle, presentation.take()) {
-            shots.weapons = std::mem::replace(&mut battle.weapon_draws, previous);
+        if let (Some(battle), Some((encounter_before, weapons_before))) =
+            (&mut self.actors.battle, presentation.take())
+        {
+            encounter_picture.encounter =
+                std::mem::replace(&mut battle.encounter_draw, encounter_before);
+            shots.weapons = std::mem::replace(&mut battle.weapon_draws, weapons_before);
         }
         Ok(scenes::intro::IntroRoomTurned {
             replies: EncounterReplies {
