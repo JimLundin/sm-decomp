@@ -589,7 +589,8 @@ impl State {
             play::RunningRefusal::Population(fault) | play::RunningRefusal::Player(fault) => fault,
         })?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
-        let player = samus::RoomTurn::from_turn(turn.player, &self.samus);
+        let held = samus::RoomTurn::held(&self.samus);
+        let player = turn.player.unwrap_or(held);
         let health = self.health_frame(turn.encounter.hit, rules);
         Ok(OrdinaryCandidates {
             player,
