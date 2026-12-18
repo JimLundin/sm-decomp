@@ -528,7 +528,18 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
         let finished = observed.finished();
-        let answers = super::Borrowed::read(&began, &previous, None).unwrap();
+        let declarations = if cut == *cuts.start() {
+            Some(vec![
+                super::super::witnesses::IntroPermission::Begin.permissions(),
+            ])
+        } else if cut == cuts.start().saturating_add(1) {
+            Some(vec![
+                super::super::witnesses::IntroPermission::RoomAndPublish.permissions(),
+            ])
+        } else {
+            None
+        };
+        let answers = super::Borrowed::read(&began, &previous, declarations).unwrap();
         let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
         let advance = |state: &mut super::front_end::State,
                        cartridge: &mut super::Cartridge,

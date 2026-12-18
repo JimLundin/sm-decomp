@@ -185,6 +185,15 @@ impl PlayingIntro {
         }
         let room_sounds = std::mem::take(&mut recipient.sounds);
         let mut output = self.receive(events, room_sounds)?;
+        if let IntroWork::AwaitingRoom {
+            room: scenes::intro::state::IntroRoom::Discovery,
+            ..
+        } = work.timing.work
+            && starting
+            && self.actors.discovery.is_some()
+        {
+            self.scene.intro = work.timing.scene.clone();
+        }
         if !matches!(work.timing.work, IntroWork::AtRest) {
             self.pending = Some(Pending::Timed(Box::new(work)));
         }
