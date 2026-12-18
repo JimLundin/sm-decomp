@@ -559,7 +559,7 @@ fn every_any_power_on_cut_resumes() {
     ));
 }
 
-fn native_brightening_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super::Outcome> {
+fn native_ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super::Outcome> {
     use crate::replay::ceres;
     use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_PARAMETER_1};
 
@@ -627,7 +627,7 @@ fn check_brightening_turn(
     if windows.iter().all(|window| !window.contains(&turn.cut)) {
         return Ok(());
     }
-    let native = native_brightening_door_turns(turn)?;
+    let native = native_ceres_door_turns(turn)?;
     assert_eq!(
         output.ceres_doors.len(),
         native,
@@ -661,6 +661,59 @@ fn brightening_steps_doors_on_work_start() {
             Playback::new(seed, controller, 1..=*coincident.end()),
             (),
             |(), turn, _| check_brightening_turn(&mut run, &turn, [&interrupted, &coincident]),
+        )
+        .unwrap();
+    }
+}
+
+fn check_darkening_actor_turn(
+    run: &mut super::Run<'_>,
+    turn: &super::rows::Turn<'_>,
+    windows: &[std::ops::RangeInclusive<u64>],
+) -> Result<(), super::Outcome> {
+    let (_, output) = turn.advance(run)?;
+    if windows.iter().all(|window| !window.contains(&turn.cut)) {
+        return Ok(());
+    }
+    assert_eq!(
+        output.ceres_doors.len(),
+        native_ceres_door_turns(turn)?,
+        "{} cut {}: Ceres door turns",
+        turn.place.0,
+        turn.cut
+    );
+    let expected = super::frame::seed(&turn.current.wram)?;
+    assert_eq!(
+        run.state.frame.finished_frames, expected.finished_frames,
+        "{} cut {}: finished frames",
+        turn.place.0, turn.cut
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn darkening_applies_only_reported_actor_turns() {
+    let sources = sources();
+    let lock = super::read_lock(&sources).unwrap();
+    let content = super::ordinary::Content {
+        movement: super::movement::Content::load(&sources.rom).unwrap(),
+        appearance: super::appearance::Content::load(&sources.rom).unwrap(),
+    };
+    let cases: [(&str, u64, &[std::ops::RangeInclusive<u64>]); 2] = [
+        ("chain-any-0003-DFD7", 224, &[185..=189, 223..=224]),
+        ("chain-any-0006-E0B5", 1634, &[1615..=1634]),
+    ];
+    for (row, end, windows) in cases {
+        let mut rows = super::open_rows(&sources, &lock, row).unwrap();
+        let seed = rows.record(0).unwrap();
+        let witnesses = rows.witnesses().unwrap();
+        let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
+        let controller = super::seed_controller(&seed).unwrap();
+        rows.replay(
+            Playback::new(seed, controller, 1..=end),
+            (),
+            |(), turn, _| check_darkening_actor_turn(&mut run, &turn, windows),
         )
         .unwrap();
     }
