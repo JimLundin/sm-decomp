@@ -61,3 +61,37 @@ Observer, integrator and gate material. Keep this section outside the export.
   actual candidate delivery, the single live Appearance update, and the
   short circuit on refusal. The recorded rows are checks on the production
   path, with witness procedures in the earlier section of this note.
+
+## PassageJumpHistory
+
+Use the independently carried jump history trace in
+[samus-movement decode](samus-movement.decode.md#jump-history-during-a-door-passage).
+The row `chain-any-0009-DFD7` is named rP3 in the movement vectors. The passage
+admissions and the observed history fields must come from distinct readings.
+These vectors keep only inputs used by their admission arm. The four constructed
+cases vary the irrelevant input to distinguish the two admissions.
+
+| Case | Cut and distinguished history write |
+| --- | --- |
+| R-darkening-draw | 200, held count 0 to 1 after the interrupted darkening continues |
+| R-last-darkening-hold | 211, held count stays 5 on the last darkening work cut |
+| R-brightening-start | 291, held count 5 to 6 on interrupted fresh work |
+| R-brightening-continuation | 292, count stays 6 as that work finishes |
+| R-brightening-release | 311, first draw after release clears count and remembered button |
+
+The existing caller `played::passage::draws_jump` receives pre-cut phase,
+`Timing.work_begun` and the door report. It chooses an input to
+`player::State::passage_draw`. The new receiving schedule belongs in `play`.
+`played::State::pass` still supplies the pad and stages the resulting history once.
+The parent player model keeps the arithmetic; the new schedule holds no retained
+state and changes no codec.
+
+On the paired production receipt, carry the row from cut 0 through the selected
+passage window, followed by ordinary gameplay. Run the enabled machine writer and
+an independently selected discard sink on the same admitted work, pad and room
+readiness. Compare the retained movement fields and prepared output separately.
+The native expected jump count and previous-button observations remain on the
+enabled side. The paired state proof also requires a held-cut comparison and a
+fresh ordinary turn. An acknowledgment-only gating fault should first miss the
+history change at 291. No sprite visibility, physical write or renderer success
+supplies the history offer.
