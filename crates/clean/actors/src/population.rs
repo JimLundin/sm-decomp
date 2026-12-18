@@ -13,7 +13,6 @@ pub fn answer_population(
     held: &mut StationActors,
     ceres_colours: &PopulationColourSets,
 ) -> CeresPlacing {
-    held.leave();
     place_population(
         &population.entries_of(ActorFamily::ceres),
         (population.station, population.random),

@@ -221,8 +221,7 @@ fn passing() -> played::passage::Passing {
 
 pub(crate) fn run(case: &DoorCase) {
     let (mut source, content, rules, mut input, hud) = crate::replay::played::authored_play();
-    source.station.actors.head = None;
-    source.station.actors.rest.clear();
+    source.station.actors.leave();
     source.station.vents.clear();
     source.station.warning = None;
     assert!(!source.arrival.preparing());

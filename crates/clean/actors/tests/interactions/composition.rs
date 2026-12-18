@@ -1,6 +1,5 @@
 use std::cmp::Reverse;
 
-use actors::ceres::ActorPosition;
 use actors::ceres::picture::{
     BodyChoice, EffectSlot, ElevatorAtStart, ShaftContribution, ShaftPicture,
     ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoute,
@@ -94,11 +93,9 @@ impl Input {
         ]
         .into_iter()
         .filter_map(|(order, art)| Some(sprite(order, art?)));
-        let actors = self.vents.iter().map(|(position, art)| {
-            sprite(
-                ShaftPictureOrder::Vent(ActorPosition(*position)),
-                art.as_str(),
-            )
+        let actors = self.vents.iter().filter_map(|(position, art)| {
+            let slot = super::shaft::station_slot(*position)?;
+            Some(sprite(ShaftPictureOrder::Vent(slot), art.as_str()))
         });
         let bursts = self.effects.iter().filter_map(|(slot, art)| {
             let slot = EffectSlot::new(*slot);
