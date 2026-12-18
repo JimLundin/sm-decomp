@@ -469,6 +469,10 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
 
 #[test]
 fn late_exhaust_refusal_keeps_the_batch_intact() {
+    use crate::production::sprite_budget::Refusal;
+    use render::budget::Rules;
+    use render::sprite::SpriteLayer;
+
     let mut batch = NmiBatch {
         sprites: SlotsUsed(Rules::REFERENCE.slots.reach().strict_sub(1)),
         ..NmiBatch::default()
