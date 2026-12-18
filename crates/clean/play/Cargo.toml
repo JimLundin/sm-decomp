@@ -7,16 +7,18 @@ publish.workspace = true
 description = "Clean room gameplay scheduling"
 
 [dependencies]
+hud = { path = "../hud" }
 player = { path = "../player" }
 rooms = { path = "../rooms" }
 save_files = { path = "../save_files" }
 session = { path = "../session" }
+shared_random = { path = "../shared_random" }
 types = { path = "../types" }
+serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
 enum-map.workspace = true
 render = { path = "../render" }
-serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 vector_file = { path = "../../vector_file" }
 
