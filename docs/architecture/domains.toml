@@ -20,6 +20,10 @@
 # milestone or a rung that needs one of those needs the format too.
 
 [[model]]
+name = "actor-slots"
+crate = "actors"
+
+[[model]]
 name = "audio-transport"
 crate = "sound"
 

@@ -8,6 +8,8 @@ use crate::ceres::picture::{
     Displacement, DrawView, EFFECT_SLOT_COUNT, EffectSlot, FigureId, FigureRequest, PreScrollView,
     RoomPoint, ShaftPictureOrder,
 };
+use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
+
 const LIFETIME_MAX: i16 = 255;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
@@ -109,32 +111,58 @@ impl ActiveEffect {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EffectSlots(pub [Option<ActiveEffect>; EFFECT_SLOT_COUNT]);
+const SHAFT_BURSTS: slots::Family = slots::Family {
+    placement: Placement::HighestFree,
+    turns: TurnOrder::Descending,
+};
+
+pub type EffectPlaces = [Option<ActiveEffect>; EFFECT_SLOT_COUNT];
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "EffectPlaces", into = "EffectPlaces")]
+pub struct EffectSlots(Slots<ActiveEffect, EFFECT_SLOT_COUNT>);
+
+impl Default for EffectSlots {
+    fn default() -> Self {
+        Self(Slots::new(SHAFT_BURSTS))
+    }
+}
+
+impl From<EffectPlaces> for EffectSlots {
+    fn from(places: EffectPlaces) -> Self {
+        Self(Slots::restored(SHAFT_BURSTS, places))
+    }
+}
+
+impl From<EffectSlots> for EffectPlaces {
+    fn from(slots: EffectSlots) -> Self {
+        *slots.places()
+    }
+}
 
 impl EffectSlots {
     #[must_use]
+    pub const fn places(&self) -> &EffectPlaces {
+        self.0.places()
+    }
+
+    #[must_use]
     pub fn admitted_by(&self, clips: &EffectClips) -> bool {
         self.0
-            .iter()
-            .flatten()
-            .all(|effect| clips[effect.burst.kind].admits(effect.cursor))
+            .occupied()
+            .all(|(_, effect)| clips[effect.burst.kind].admits(effect.cursor))
     }
 
     pub fn accept(&mut self, bursts: impl IntoIterator<Item = Burst>) {
-        let empty = self.0.iter_mut().rev().filter(|slot| slot.is_none());
-        for (slot, burst) in empty.zip(bursts) {
-            *slot = Some(ActiveEffect {
-                burst,
-                cursor: WAITING,
-            });
-        }
+        self.0.place(bursts.into_iter().map(|burst| ActiveEffect {
+            burst,
+            cursor: WAITING,
+        }));
     }
 
     pub fn advance(&mut self, view: PreScrollView, clips: &EffectClips) {
-        for slot in &mut self.0 {
-            *slot = slot.and_then(|effect| effect.advance(view, &clips[effect.burst.kind]));
-        }
+        self.0
+            .take_turns(|_, effect| Turned::alone(effect.advance(view, &clips[effect.burst.kind])));
     }
 
     pub fn pictures<'a>(
@@ -143,13 +171,9 @@ impl EffectSlots {
         shake: Displacement,
         clips: &'a EffectClips,
     ) -> impl Iterator<Item = FigureRequest> + 'a {
-        self.0
-            .iter()
-            .enumerate()
-            .rev()
-            .filter_map(move |(slot, effect)| {
-                (*effect)?.picture(EffectSlot(slot), (view, shake), clips)
-            })
+        self.0.occupied().rev().filter_map(move |(slot, effect)| {
+            effect.picture(EffectSlot(slot.index()), (view, shake), clips)
+        })
     }
 }
 
