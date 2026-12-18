@@ -23,3 +23,16 @@ pub const fn into_game(begins: FileBegins) -> WayOut {
         FileBegins::InPlay => WayOut::PlayContinues,
     }
 }
+
+impl WayOut {
+    #[must_use]
+    pub const fn file_begins(self) -> Option<FileBegins> {
+        match self {
+            Self::IntroBegins => Some(FileBegins::Intro),
+            Self::EscapeBegins => Some(FileBegins::Escape),
+            Self::CeresBegins => Some(FileBegins::CeresArrival),
+            Self::PlayContinues => Some(FileBegins::InPlay),
+            Self::FileSelectAgain | Self::ControlsBegin => None,
+        }
+    }
+}

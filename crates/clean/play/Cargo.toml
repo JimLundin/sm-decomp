@@ -1,0 +1,16 @@
+[package]
+name = "play"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Clean room gameplay scheduling"
+
+[dependencies]
+save_files = { path = "../save_files" }
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

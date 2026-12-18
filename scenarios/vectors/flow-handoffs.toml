@@ -1,0 +1,290 @@
+# Constructed payloads for the observed report, admission and work cuts. Entry kind
+# names the receiving contract in the mode table. Large owned state and pictures are
+# opaque fixture tokens. Source coordinates describe timing. No file or picture data
+# comes from the recording.
+
+[[hand_on]]
+id = "C-hand-on-title"
+entries = ["TitleAfterBoot"]
+mode = "PowerOn"
+report = "BootSettled"
+report_cut = 271
+admission_cut = 271
+first_work_cut = 271
+to = "Title"
+entry_kind = "TitleLight"
+offered = { light = "Lit", level = 11 }
+received = { light = "Lit", level = 11 }
+
+[[hand_on]]
+id = "C-hand-on-file-select"
+entries = ["FileSelectAfterTitle"]
+mode = "Title"
+report = "FileSelectReady"
+report_cut = 392
+admission_cut = 392
+first_work_cut = 393
+to = "FileSelect"
+entry_kind = "FileSelectLight"
+offered = { light = "Blank", level = 0 }
+received = { light = "Blank", level = 0 }
+
+[[hand_on]]
+id = "C-hand-on-options"
+entries = ["OptionsAfterFileSelect"]
+mode = "FileSelect"
+report = "OptionsReady"
+report_cut = 464
+admission_cut = 464
+first_work_cut = 465
+to = "Options"
+entry_kind = "OptionsFileStart"
+offered = { settings = { language = "Japanese", moonwalk = true, weapon_reset = false }, retained_file = "SecondFile" }
+received = { settings = { language = "Japanese", moonwalk = true, weapon_reset = false }, retained_file = "SecondFile" }
+
+[[hand_on]]
+id = "C-hand-on-intro"
+entries = ["IntroAfterOptions"]
+mode = "Options"
+report = "NewFileReady"
+report_cut = 568
+admission_cut = 568
+first_work_cut = 569
+to = "Intro"
+entry_kind = "IntroHandOn"
+offered = { settings = { language = "English", weapon_reset = true, moonwalk = false }, profile = { settings = { language = "Japanese", weapon_reset = false, moonwalk = true }, energy = { held = 73, capacity = 199 }, reserves = { held = 21, capacity = 100 }, owned = "IceAndWave", equipped = "Ice", controls = { shoot = "Y", jump = "B" }, directions = { left = "Right", right = "Left", down = "Down", up = "Up" }, ammunition = { missiles = 8, super_missiles = 3 } } }
+received = { settings = { language = "English", weapon_reset = true, moonwalk = false }, profile = { settings = { language = "Japanese", weapon_reset = false, moonwalk = true }, energy = { held = 73, capacity = 199 }, reserves = { held = 21, capacity = 100 }, owned = "IceAndWave", equipped = "Ice", controls = { shoot = "Y", jump = "B" }, directions = { left = "Right", right = "Left", down = "Down", up = "Up" }, ammunition = { missiles = 8, super_missiles = 3 } } }
+
+[[hand_on]]
+id = "C-hand-on-ceres-flight"
+entries = ["FlightAfterIntro"]
+mode = "Intro"
+report = "IntroFinished"
+report_cut = 7512
+admission_cut = 7512
+first_work_cut = 7513
+to = "FlightToCeres"
+entry_kind = "CeresFlightHandOn"
+offered = { finished_frames = 123, random = 537 }
+received = { finished_frames = 123, random = 537 }
+
+[[hand_on]]
+id = "C-hand-on-arrival"
+entries = ["ArrivalAfterFlight"]
+mode = "FlightToCeres"
+report = "CeresFlightFinished"
+report_cut = 8314
+admission_cut = 8315
+first_work_cut = 8315
+to = "Arrival"
+entry_kind = "ArrivalHandOn"
+offered = { light = "Blank", level = 0 }
+received = { light = "Blank", level = 0 }
+
+[[hand_on]]
+id = "C-hand-on-rooms"
+entries = ["RoomsAfterArrival"]
+mode = "Arrival"
+report = "ArrivalFinished"
+report_cut = 8537
+admission_cut = 8537
+first_work_cut = 8538
+to = "Rooms"
+entry_kind = "PlayRoomEntry"
+offered = { loaded_room = "Airlock" }
+received = { loaded_room = "Airlock" }
+
+[[hand_on]]
+id = "C-hand-on-blackout"
+entries = ["BlackoutAfterElevatorLock"]
+mode = "Rooms"
+report = "ElevatorLocked"
+report_cut = 13236
+admission_cut = 13236
+first_work_cut = 13237
+to = "Blackout"
+entry_kind = "BlackoutSurroundings"
+offered = { timer_hundredths = 2854, health = 27, sprites = "WaitingTimer" }
+received = { timer_hundredths = 2854, health = 27, sprites = "WaitingTimer" }
+
+[[hand_on]]
+id = "C-hand-on-station"
+entries = ["StationAfterBlackout"]
+mode = "Blackout"
+report = "StationDispatched"
+report_cut = 13314
+admission_cut = 13314
+first_work_cut = 13314
+to = "Station"
+entry_kind = "StationHandOn"
+offered = { finished_frames = 519, health = 27, subtitles = "WithJapanese", palette = "LastBlackoutColours", sprites = "LastBlackoutPicture", destination = "LandingSite" }
+received = { finished_frames = 519, health = 27, subtitles = "WithJapanese", palette = "LastBlackoutColours", sprites = "LastBlackoutPicture", destination = "LandingSite" }
+
+[[hand_on]]
+id = "C-hand-on-zebes-flight"
+entries = ["FlightAfterStation"]
+mode = "Station"
+report = "ZebesFlightReady"
+report_cut = 14076
+admission_cut = 14077
+first_work_cut = 14077
+to = "FlightToZebes"
+entry_kind = "ZebesFlightHandOn"
+offered = { finished_frames = 753, health = 27, subtitles = "WithJapanese", palette = "LastStationColours", sprites = "LastStationPicture", effects = "NavigationLight", destination = "LandingSite" }
+received = { finished_frames = 753, health = 27, subtitles = "WithJapanese", palette = "LastStationColours", sprites = "LastStationPicture", effects = "NavigationLight", destination = "LandingSite" }
+
+[[hand_on]]
+id = "C-hand-on-load"
+entries = ["LoadAfterFlight"]
+mode = "FlightToZebes"
+report = "LandingLoadReady"
+report_cut = 15195
+admission_cut = 15195
+first_work_cut = 15196
+to = "LandingLoad"
+entry_kind = "LandingLoadEntry"
+offered = { destination = "LandingSite", entry_door = "None" }
+received = { destination = "LandingSite", entry_door = "None" }
+
+# Options offers its way out, then the bridge selects a typed end and receiver.
+# The menu settings and saved profile settings are distinct values.
+
+[[file_start]]
+id = "C-file-intro"
+entries = ["IntroAfterOptions"]
+admitted_options = true
+route = "Intro"
+menu_exit = "IntroBegins"
+report = "NewFileReady"
+at = "AfterLeaveFade"
+to = "Intro"
+entry_kind = "IntroHandOn"
+supported_entry = true
+offered = { settings = { language = "English", weapon_reset = true, moonwalk = false }, profile = { settings = { language = "Japanese", weapon_reset = false, moonwalk = true }, energy = { held = 73, capacity = 199 }, reserves = { held = 21, capacity = 100 }, owned = "IceAndWave", equipped = "Ice", controls = { shoot = "Y", jump = "B" }, directions = { left = "Right", right = "Left", down = "Down", up = "Up" }, ammunition = { missiles = 8, super_missiles = 3 } } }
+received = { settings = { language = "English", weapon_reset = true, moonwalk = false }, profile = { settings = { language = "Japanese", weapon_reset = false, moonwalk = true }, energy = { held = 73, capacity = 199 }, reserves = { held = 21, capacity = 100 }, owned = "IceAndWave", equipped = "Ice", controls = { shoot = "Y", jump = "B" }, directions = { left = "Right", right = "Left", down = "Down", up = "Up" }, ammunition = { missiles = 8, super_missiles = 3 } } }
+
+[[file_start]]
+id = "C-file-escape"
+entries = ["FileStartRoutes"]
+admitted_options = true
+route = "Escape"
+menu_exit = "EscapeBegins"
+report = "SavedEscapeReady"
+at = "AfterLeaveFade"
+to = "Station"
+entry_kind = "StationSavedStart"
+supported_entry = false
+offered = { settings = { language = "English", weapon_reset = true, moonwalk = false }, snapshot = { restart = "Escape", profile = "SecondProfile", progress = "SecondRun", maps = "SecondMaps", retained = "SecondRetained" } }
+received = { settings = { language = "English", weapon_reset = true, moonwalk = false }, snapshot = { restart = "Escape", profile = "SecondProfile", progress = "SecondRun", maps = "SecondMaps", retained = "SecondRetained" } }
+
+[[file_start]]
+id = "C-file-ceres"
+entries = ["FileStartRoutes"]
+admitted_options = true
+route = "CeresArrival"
+menu_exit = "CeresBegins"
+report = "SavedArrivalReady"
+at = "AfterLeaveFade"
+to = "Arrival"
+entry_kind = "ArrivalSavedStart"
+supported_entry = false
+offered = { settings = { language = "English", weapon_reset = true, moonwalk = false }, snapshot = { restart = "CeresArrival", profile = "SecondProfile", progress = "SecondRun", maps = "SecondMaps", retained = "SecondRetained" } }
+received = { settings = { language = "English", weapon_reset = true, moonwalk = false }, snapshot = { restart = "CeresArrival", profile = "SecondProfile", progress = "SecondRun", maps = "SecondMaps", retained = "SecondRetained" } }
+
+[[file_start]]
+id = "C-file-in-play"
+entries = ["FileStartRoutes"]
+admitted_options = true
+route = "InPlay"
+menu_exit = "PlayContinues"
+report = "SavedRoomReady"
+at = "WithoutLeaveFade"
+to = "Rooms"
+entry_kind = "RoomSavedStart"
+supported_entry = false
+offered = { settings = { language = "English", weapon_reset = true, moonwalk = false }, snapshot = { restart = "InPlay", profile = "SecondProfile", progress = "SecondRun", maps = "SecondMaps", retained = "SecondRetained" } }
+received = { settings = { language = "English", weapon_reset = true, moonwalk = false }, snapshot = { restart = "InPlay", profile = "SecondProfile", progress = "SecondRun", maps = "SecondMaps", retained = "SecondRetained" } }
+
+[[file_start]]
+id = "C-file-unknown"
+entries = ["FileStartRoutes"]
+admitted_options = false
+at = "OptionsEntry"
+menu_exit = "NoReport"
+report = "NoReport"
+to = "Refused"
+supported_entry = false
+
+# Opening selection can change during blank while the previously published picture is held.
+# The encoder consumes the selection and each scene's independent publication.
+
+[[display]]
+id = "D-view-dark"
+entries = ["StationDisplay"]
+station = "Dark"
+finished = true
+opening = "Keep"
+previous_picture = "CarriedBlank"
+published_picture = "CarriedBlank"
+
+[[display]]
+id = "D-view-setup-holds"
+entries = ["StationDisplay"]
+station = "Setup"
+finished = false
+opening = "ShipAndSprites"
+previous_picture = "CarriedBlank"
+published_picture = "CarriedBlank"
+scene_picture = "PreparedBlank"
+
+[[display]]
+id = "D-view-setup-finishes"
+entries = ["StationDisplay"]
+station = "Setup"
+finished = true
+opening = "ShipAndSprites"
+previous_picture = "CarriedBlank"
+published_picture = "PreparedBlank"
+scene_picture = "PreparedBlank"
+
+[[display]]
+id = "D-view-running"
+entries = ["StationDisplay"]
+station = "Running"
+finished = true
+opening = "Keep"
+previous_picture = "StationLitBefore"
+published_picture = "StationLitAfter"
+scene_picture = "StationLitAfter"
+
+[[display]]
+id = "D-view-running-holds"
+entries = ["StationDisplay"]
+station = "Running"
+finished = false
+opening = "Keep"
+previous_picture = "StationLitBefore"
+published_picture = "StationLitBefore"
+scene_picture = "StationLitAfter"
+
+[[display]]
+id = "D-view-flight"
+entries = ["StationDisplay"]
+station = "HandedOff"
+finished = false
+opening = "MosaicPage"
+previous_picture = "FinalStationBlank"
+published_picture = "FinalStationBlank"
+destination = "LandingSite"
+scene_picture = "FlightBlank"
+
+[[display]]
+id = "D-view-refused"
+entries = ["StationDisplay"]
+station = "HandedOff"
+finished = true
+opening = "Keep"
+previous_picture = "CarriedPicture"
+published_picture = "CarriedPicture"
+destination = "StationStart"
+scene_picture = "FlightPicture"

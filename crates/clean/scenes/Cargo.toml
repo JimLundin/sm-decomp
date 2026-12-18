@@ -10,6 +10,8 @@ description = "The screens-boot, screens-title, screens-file-select, screens-opt
 hud = { path = "../hud" }
 render = { path = "../render" }
 rooms = { path = "../rooms" }
+save_files = { path = "../save_files" }
+shared_random = { path = "../shared_random" }
 sound = { path = "../sound" }
 types = { path = "../types" }
 serde = { workspace = true, features = ["derive"] }

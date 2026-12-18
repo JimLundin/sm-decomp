@@ -153,6 +153,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
+name = "flow"
+version = "0.1.0"
+dependencies = [
+ "render",
+ "rooms",
+ "scenes",
+ "serde",
+ "shared_random",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "game"
 version = "0.1.0"
 dependencies = [
@@ -259,6 +273,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "play"
+version = "0.1.0"
+dependencies = [
+ "save_files",
+]
+
+[[package]]
 name = "player"
 version = "0.1.0"
 dependencies = [
@@ -350,7 +371,9 @@ dependencies = [
  "hud",
  "render",
  "rooms",
+ "save_files",
  "serde",
+ "shared_random",
  "sound",
  "toml",
  "types",
