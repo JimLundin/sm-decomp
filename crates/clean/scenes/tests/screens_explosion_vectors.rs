@@ -1334,10 +1334,7 @@ fn run_entry<'scene>(
         .before
         .as_ref()
         .and_then(|before| before.flight.as_ref());
-    let finished = match flight {
-        Some(row) => FinishedPasses(row.finished),
-        None => FinishedPasses(0),
-    };
+    let finished = FinishedPasses(flight.map(|row| row.finished).unwrap_or_default());
     let mut run = EntryRun {
         finished,
         station,
