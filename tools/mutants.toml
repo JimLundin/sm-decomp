@@ -2076,7 +2076,7 @@ before = "Input::Scene(cut) => self.scene_cut(content, rules, &cut),"
 after = """Input::Scene(cut) => {
                 let before_cut = self.carry.random;
                 let output = self.scene_cut(content, rules, &cut)?;
-                if matches!(output, ProductionOutputs::Explosion(_)) {
+                if matches!(output, Output::Explosion(_)) {
                     self.carry.random = before_cut;
                 }
                 Ok(output)
