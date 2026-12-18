@@ -135,16 +135,24 @@ impl<T, const N: usize> Slots<T, N> {
         turn: &mut impl FnMut(Slot, T) -> Turned<T, A>,
     ) {
         for slot in visits {
-            let Some(place) = self.places.get_mut(slot.index()) else {
-                continue;
-            };
-            let Some(occupant) = place.take() else {
-                continue;
-            };
-            let Turned { stays, arrivals } = turn(slot, occupant);
-            *place = stays;
-            self.place(arrivals);
+            self.visit_slot(slot, turn);
         }
+    }
+
+    fn visit_slot<A: IntoIterator<Item = T>>(
+        &mut self,
+        slot: Slot,
+        turn: &mut impl FnMut(Slot, T) -> Turned<T, A>,
+    ) {
+        let Some(place) = self.places.get_mut(slot.index()) else {
+            return;
+        };
+        let Some(occupant) = place.take() else {
+            return;
+        };
+        let Turned { stays, arrivals } = turn(slot, occupant);
+        *place = stays;
+        self.place(arrivals);
     }
 
     fn slots() -> impl DoubleEndedIterator<Item = Slot> + ExactSizeIterator {
