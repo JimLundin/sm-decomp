@@ -17,6 +17,7 @@ pub(in crate::replay::played) struct Witness {
     right_progress: Progress,
     ordinary_turns: u64,
     dust_changes: u64,
+    sinks: played::PictureSinks,
     front: Option<FrontScrollEvidence>,
 }
 
@@ -82,19 +83,6 @@ impl Witness {
         let before = self.right_video.video.batch.oam;
         let used = self.right_video.video.batch.sprites;
         let before_scroll = self.right_video.video.batch.registers.scroll[0];
-        let sinks = if self.front.is_some() {
-            played::PictureSinks {
-                shaft: played::ShaftPictureSink::Encode,
-                front_scroll: played::FrontScrollSink::Discard,
-                ridley_body: played::RidleyBodySink::Encode,
-            }
-        } else {
-            played::PictureSinks {
-                shaft: played::ShaftPictureSink::Discard,
-                front_scroll: played::FrontScrollSink::Encode,
-                ridley_body: played::RidleyBodySink::Encode,
-            }
-        };
         let right_output = self
             .right
             .step_with_picture_sinks(
@@ -104,7 +92,7 @@ impl Witness {
                     &mut self.right_progress,
                 ),
                 frame,
-                (room, room.rules(), sinks),
+                (room, room.rules(), self.sinks),
             )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
@@ -134,9 +122,9 @@ impl Witness {
                     video.video.batch.registers.scroll[0],
                 ),
             )?;
-            return compare(cut, (left, &self.right), (output, &right_output));
         }
-        if cut >= 239
+        if matches!(self.sinks.shaft, played::ShaftPictureSink::Discard)
+            && cut >= 239
             && (video.pending_platform().is_some()
                 || video.video.batch.oam != before
                 || video.video.batch.sprites != used)
@@ -146,7 +134,8 @@ impl Witness {
                 "discarded shaft picture wrote the batch",
             ));
         }
-        if cut == 239
+        if matches!(self.sinks.shaft, played::ShaftPictureSink::Discard)
+            && cut == 239
             && (left_video.pending_platform().is_none()
                 || left_video.video.batch.oam == video.video.batch.oam)
         {
@@ -244,22 +233,36 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
                 right_progress: run.progress.clone(),
                 ordinary_turns: 0,
                 dust_changes: 0,
-                front: None,
+                sinks: played::PictureSinks {
+                    shaft: played::ShaftPictureSink::Discard,
+                    front_scroll: played::FrontScrollSink::Discard,
+                    ridley_body: played::RidleyBodySink::Discard,
+                },
+                front: Some(FrontScrollEvidence {
+                    enabled: run.room_video.video.batch.registers.scroll[0],
+                    ..FrontScrollEvidence::default()
+                }),
             });
         }
         controller = controller.read(&current);
         previous = current;
     }
     let pair = run.paired_gameplay.expect("shaft pair admitted at cut 224");
-    if pair.ordinary_turns == 0 || pair.dust_changes == 0 || checked_pictures == 0 {
+    let front = pair.front.expect("combined discarded writers");
+    if pair.ordinary_turns == 0
+        || pair.dust_changes == 0
+        || checked_pictures == 0
+        || front.ordinary == 0
+        || front.passage == 0
+    {
         return Err(data_failure(
             Some(434),
             "paired gameplay route or physical picture coverage",
         ));
     }
     tests::diagnostic(format_args!(
-        "paired 210 cuts, ordinary {}, dust changes {}, positive picture fields {checked_pictures}",
-        pair.ordinary_turns, pair.dust_changes,
+        "paired 210 cuts, ordinary {}, dust changes {}, positive picture fields {checked_pictures}, front changes ordinary {} passage {}",
+        pair.ordinary_turns, pair.dust_changes, front.ordinary, front.passage,
     ));
     Ok(())
 }
@@ -285,6 +288,11 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         right_progress: run.progress.clone(),
         ordinary_turns: 0,
         dust_changes: 0,
+        sinks: played::PictureSinks {
+            shaft: played::ShaftPictureSink::Encode,
+            front_scroll: played::FrontScrollSink::Discard,
+            ridley_body: played::RidleyBodySink::Encode,
+        },
         front: Some(FrontScrollEvidence {
             enabled: run.room_video.video.batch.registers.scroll[0],
             ..FrontScrollEvidence::default()
