@@ -94,11 +94,11 @@ pub struct Cut {
 }
 
 impl Cut {
-    fn without_standing(self) -> Result<(), Fault> {
-        self.standing
-            .is_none()
-            .then_some(())
-            .ok_or(Fault::StandingPicture)
+    const fn without_standing(self) -> Result<(), Fault> {
+        match self.standing {
+            None => Ok(()),
+            Some(_) => Err(Fault::StandingPicture),
+        }
     }
 }
 

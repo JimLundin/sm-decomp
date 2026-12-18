@@ -9,6 +9,7 @@ pub const fn write(registers: &mut Registers, light: ScreenLight) {
     registers.brightness = Brightness(light.level().get());
 }
 
+#[must_use]
 pub fn read(registers: &Registers) -> Option<ScreenLight> {
     let level = Level::new(registers.brightness.0)?;
     Some(if registers.is_forced_blank() {

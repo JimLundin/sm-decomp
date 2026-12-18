@@ -403,7 +403,8 @@ impl State {
         self.finish_room_frame(report.finishing, *timing, random);
         let arrival_mode = self.after_play(content, rules)?;
         let blackout_handoff = super::scene_mode::rooms_handoff(reach);
-        let next_mode = arrival_mode.or(blackout_handoff.as_ref().map(|handoff| handoff.owner));
+        let next_mode =
+            arrival_mode.or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner));
         Ok(Outputs {
             movement: her.outcome,
             samus_body: sprites.samus,
