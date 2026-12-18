@@ -52,8 +52,8 @@ name = "hud-clock-offset"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(hud, (self, clock), after)'''
-after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, (self, clock), after).frame.0.wrapping_add(8)), ..hud_inputs(hud, (self, clock), after) }'''
+before = '''&hud_inputs(hud, (self, clock, progress), after)'''
+after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, (self, clock, progress), after).frame.0.wrapping_add(8)), ..hud_inputs(hud, (self, clock, progress), after) }'''
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]
@@ -157,11 +157,9 @@ name = "connected-wrap-omitted"
 rule = "samus-appearance/ClipPlays"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''if her.appearance.animation.playhead.step < self.samus.appearance.animation.playhead.step { her.appearance.animation.playhead.step = self.samus.appearance.animation.playhead.step; }
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
@@ -178,22 +176,18 @@ name = "connected-motion-placement-omitted"
 rule = "samus-movement/MovesAsShePosed"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''samus.position = self.samus.movement.position;
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "connected-playing-publication-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''her.figure = self.samus.figure;
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
@@ -263,11 +257,9 @@ case = "played chain-any-0006-E0B5 992 994"
 name = "health-tail-stale-history-commit"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''her.appearance.drawn_energy = self.samus.appearance.drawn_energy;
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
@@ -275,8 +267,8 @@ name = "health-tail-gauge-reads-energy-before-the-frame"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(hud, (self, clock), after)'''
-after = '''&hud_inputs(hud, (self, clock), PostMoveHud { energy: self.health.energy.whole, ..after })'''
+before = '''&hud_inputs(hud, (self, clock, progress), after)'''
+after = '''&hud_inputs(hud, (self, clock, progress), PostMoveHud { energy: self.health.energy.whole, ..after })'''
 case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
@@ -443,8 +435,8 @@ name = "played-hud-energy-not-health"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "&hud_inputs(hud, (self, clock), after)"
-after = "&hud_inputs(hud, (self, clock), PostMoveHud { energy: after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..after })"
+before = "&hud_inputs(hud, (self, clock, progress), after)"
+after = "&hud_inputs(hud, (self, clock, progress), PostMoveHud { energy: after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..after })"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -1245,8 +1237,8 @@ case = "played chain-any-0010-DF8D 0 518"
 name = "played-active-jump-latch-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
-after = '''            .played(samus, &her, self.samus.last_draw_jump);'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
+after = '''self.samus.played(samus, &her, self.samus.last_draw_jump);'''
 case = "played chain-any-0010-DF8D 0 86"
 
 [[fault]]
@@ -2035,8 +2027,8 @@ rule = "samus-movement/GetawayTravels"
 name = "departure-loses-flight-capacity"
 responsibility = "played"
 file = "crates/game/src/production/played/departure.rs"
-before = "self.progress.inventory.supplies.energy_capacity,"
-after = "flight.health.energy.whole,"
+before = ".advance(content, (frame, clock), capacity)"
+after = ".advance(content, (frame, clock), flight.health.energy.whole)"
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -2075,19 +2067,19 @@ rule = "screens-departure/CinematicRandomDraws"
 responsibility = "departure"
 file = "crates/game/src/production/played/departure.rs"
 before = """Input::Scene(cut) => self.scene_cut(
-                (video, progress.inventory.supplies.energy_capacity),
+                (video, clock, progress.inventory.supplies.energy_capacity),
                 (content, rules),
                 &cut,
             ),"""
 after = """Input::Scene(cut) => {
-                let before_cut = self.carry.random;
+                let before_cut = clock.random;
                 let output = self.scene_cut(
-                    (video, progress.inventory.supplies.energy_capacity),
+                    (video, clock, progress.inventory.supplies.energy_capacity),
                     (content, rules),
                     &cut,
                 )?;
                 if matches!(output, Output::Explosion(_)) {
-                    self.carry.random = before_cut;
+                    clock.random = before_cut;
                 }
                 Ok(output)
             },"""
@@ -2105,8 +2097,9 @@ case = "played chain-any-0011-DF45 239 2124"
 name = "played-shaft-loses-cinematic-work-count"
 responsibility = "played"
 file = "crates/game/src/production/escape_departure.rs"
-before = "                finished: entry.finished.0,"
-after = "                finished: entry.finished.0.wrapping_add(1),"
+before = "        let mut run = shaft"
+after = """        clock.finished_frames = clock.finished_frames.wrapping_add(1);
+        let mut run = shaft"""
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -2538,8 +2531,8 @@ name = "played-hud-capacity-not-inventory"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "&self.progress.inventory.supplies,"
-after = "&types::supplies::Supplies { energy_capacity: types::WholeEnergy::new(self.progress.inventory.supplies.energy_capacity.get().wrapping_add(1)).unwrap_or(types::WholeEnergy::MAX), ..self.progress.inventory.supplies },"
+before = "&progress.inventory.supplies,"
+after = "&types::supplies::Supplies { energy_capacity: types::WholeEnergy::new(progress.inventory.supplies.energy_capacity.get().wrapping_add(1)).unwrap_or(types::WholeEnergy::MAX), ..progress.inventory.supplies },"
 case = "played any-power-on 0 9000"
 
 [[fault]]
