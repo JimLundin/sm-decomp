@@ -4,12 +4,12 @@ use crate::exact::art::planar_4bpp;
 use crate::exact::direct_dma::{Transfer, TransferPosition};
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
+use crate::exact::encode::tiles;
 use crate::exact::shaft_picture::{self, ShaftDraw};
-use crate::exact::tilemap::TileQueue;
 use crate::exact::vram_map::{
     RoomRegion, RoomTarget, VideoLayout::Room, index, place, room_region,
 };
-use crate::intent::{OverlayRows, SpriteDraw, TileWrite};
+use crate::intent::SpriteDraw;
 use crate::production::blackout::Platform;
 use crate::production::hud;
 use crate::state::video::{
@@ -332,8 +332,7 @@ impl RoomVideo {
 
     pub(super) fn prepare_play_hud(&mut self, hud: &HudState) -> Result<(), Fault> {
         let cells = hud::entries(hud).map_err(|_| Fault::Hud)?;
-        TileQueue::new(&mut self.video.batch)
-            .write(&TileWrite::Overlay(OverlayRows { row: 1, cells }));
+        tiles::queue_overlay(&mut self.video.batch, 1, &cells);
         Ok(())
     }
 

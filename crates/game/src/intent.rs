@@ -3,7 +3,6 @@ use types::Pair;
 
 use crate::state::render::BlockPoint;
 pub use data::assets::art::BlockLook;
-use data::assets::art::Cell;
 
 pub type ScreenPoint = Pair<i32>;
 
@@ -50,17 +49,6 @@ impl SpriteDraw {
 #[must_use]
 pub fn on_screen(at: u16, camera: u16) -> i32 {
     i32::from(at.wrapping_sub(camera).cast_signed())
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OverlayRows {
-    pub row: u16,
-    pub cells: Vec<Cell>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TileWrite {
-    Overlay(OverlayRows),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
