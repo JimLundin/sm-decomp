@@ -1218,6 +1218,9 @@ impl<'a> Run<'a> {
                     .advance_blackout(standing, publication)
                     .map_err(unsupported);
             }
+            (Some(live), None, _) if publication.requested() && live.pending_publication() => {
+                self.state.publish_blackout().map_err(unsupported)?;
+            }
             (Some(_) | None, None, _) => {}
         }
         Ok(None)
