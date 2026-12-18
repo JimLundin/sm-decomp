@@ -1,0 +1,684 @@
+#![cfg(test)]
+
+use core::num::Wrapping;
+use play::{
+    ContactGeometry, DoorExport, EncounteredPlayerTurn, FrameStartBlocking, OwnerCandidate,
+    PassageCandidates, PassageCut, PassageRefusal, PlayerPresence, PopulationEncounter,
+    PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationTurn,
+    PopulationView, RunningCandidates, RunningCut, RunningRefusal, ScheduledTurn,
+};
+use rooms::doors::{
+    Activity, Door, Doors, FadeTime, ItemVisibility, Passage, PassageWork, Phase, Report,
+};
+use serde::{Deserialize, Deserializer};
+use session::modes::WorkStart;
+use std::sync::mpsc::{Sender, channel};
+use types::{DoorwayId, Hit, Hitbox, Pair, Position, PushFrames, Px, Side, WholeEnergy};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VectorFile {
+    running: Vec<RunningVector>,
+    passage: Vec<PassageVector>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RunningVector {
+    id: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    #[serde(rename = "source")]
+    _source: String,
+    population: Admission,
+    player: Admission,
+    refused: Option<String>,
+    trace: Vec<String>,
+    owner_inputs: Option<String>,
+    #[serde(deserialize_with = "contact_geometry")]
+    contact_geometry: ContactGeometry,
+    offered_reply: String,
+    player_received: Option<String>,
+    returned: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PassageVector {
+    id: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    #[serde(rename = "source")]
+    _source: String,
+    phase: String,
+    work_start: String,
+    fade_ready: PassageWork,
+    #[serde(rename = "reported_enemies", deserialize_with = "exported_report")]
+    report: Report,
+    refused: Option<String>,
+    trace: Vec<String>,
+    owner_inputs: Option<String>,
+    returned: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "bool")]
+enum Admission {
+    Admitted,
+    Held,
+}
+
+impl From<bool> for Admission {
+    fn from(admitted: bool) -> Self {
+        if admitted { Self::Admitted } else { Self::Held }
+    }
+}
+
+fn contact_geometry<'de, D: Deserializer<'de>>(wire: D) -> Result<ContactGeometry, D::Error> {
+    bool::deserialize(wire).map(ContactGeometry::from)
+}
+
+fn exported_report<'de, D: Deserializer<'de>>(wire: D) -> Result<Report, D::Error> {
+    let enemies = bool::deserialize(wire)?;
+    let mut report = Report::play();
+    report.runs[Activity::Enemies] = enemies;
+    Ok(report)
+}
+
+fn vectors() -> VectorFile {
+    let text =
+        vector_file::read("population-schedule").expect("expected the population schedule vectors");
+    let file: VectorFile = toml::from_str(&text).expect("expected the vectors to parse");
+    assert_eq!(
+        (file.running.len(), file.passage.len()),
+        (8, 8),
+        "the sixteen schedule cases"
+    );
+    file
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct RandomMarker(Vec<&'static str>);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct PaletteMarker(Vec<&'static str>);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct OwnerInputs {
+    random: RandomMarker,
+    palette: PaletteMarker,
+}
+
+const ACTORS_RANDOM: &str = "actors drew randoms";
+const ACTORS_PALETTE: &str = "actors wrote colours";
+const EXPORT_PALETTE: &str = "door exported colours";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Operation {
+    Actors,
+    Export,
+}
+
+impl Operation {
+    fn apply(self, inputs: &mut OwnerInputs) {
+        match self {
+            Self::Actors => {
+                inputs.random.0.push(ACTORS_RANDOM);
+                inputs.palette.0.push(ACTORS_PALETTE);
+            }
+            Self::Export => inputs.palette.0.push(EXPORT_PALETTE),
+        }
+    }
+}
+
+fn carried() -> OwnerInputs {
+    OwnerInputs {
+        random: RandomMarker(Vec::from(["carried random"])),
+        palette: PaletteMarker(Vec::from(["carried colours"])),
+    }
+}
+
+fn owner_inputs_named(name: &str) -> OwnerInputs {
+    let operations: &[Operation] = match name {
+        "Carried" => &[],
+        "AfterPopulation" => &[Operation::Actors],
+        "AfterExport" => &[Operation::Export],
+        "PopulationThenExport" => &[Operation::Actors, Operation::Export],
+        "ExportThenPopulation" => &[Operation::Export, Operation::Actors],
+        other => panic!("unknown owner inputs {other}"),
+    };
+    let mut inputs = carried();
+    for operation in operations {
+        operation.apply(&mut inputs);
+    }
+    inputs
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ActorCandidate(PopulationOpportunity);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct DeferredDraws(PopulationOpportunity);
+
+type ActorOwner = OwnerCandidate<ActorCandidate, DeferredDraws>;
+
+fn actor_owner(opportunity: PopulationOpportunity) -> ActorOwner {
+    OwnerCandidate {
+        candidate: ActorCandidate(opportunity),
+        deferred: DeferredDraws(opportunity),
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ExportCandidate {
+    report: Report,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Refused;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Received {
+    Population {
+        offer: PopulationOffer,
+        inputs: OwnerInputs,
+    },
+    Staged(ActorOwner),
+    Player(PopulationEncounter),
+    Export {
+        doors: Doors,
+        fade: PassageWork,
+        inputs: OwnerInputs,
+    },
+}
+
+impl Received {
+    fn traced(&self) -> Option<&'static str> {
+        match self {
+            Self::Population { offer, .. } => Some(opportunity_traced(offer.opportunity)),
+            Self::Player(_) => Some("Player"),
+            Self::Export { .. } => Some("Export"),
+            Self::Staged(_) => None,
+        }
+    }
+
+    fn operation(&self) -> Option<(Operation, &OwnerInputs)> {
+        match self {
+            Self::Population { inputs, .. } => Some((Operation::Actors, inputs)),
+            Self::Export { inputs, .. } => Some((Operation::Export, inputs)),
+            Self::Staged(_) | Self::Player(_) => None,
+        }
+    }
+
+    fn offer(&self) -> Option<PopulationOffer> {
+        match self {
+            Self::Population { offer, .. } => Some(*offer),
+            Self::Staged(_) | Self::Player(_) | Self::Export { .. } => None,
+        }
+    }
+
+    fn staged(&self) -> Option<PopulationOpportunity> {
+        match self {
+            Self::Staged(owner) => Some(owner.candidate.0),
+            Self::Population { .. } | Self::Player(_) | Self::Export { .. } => None,
+        }
+    }
+
+    fn player(&self) -> Option<PopulationEncounter> {
+        match self {
+            Self::Player(encounter) => Some(encounter.clone()),
+            Self::Population { .. } | Self::Staged(_) | Self::Export { .. } => None,
+        }
+    }
+
+    fn export(&self) -> Option<(Doors, PassageWork)> {
+        match self {
+            Self::Export { doors, fade, .. } => Some((doors.clone(), *fade)),
+            Self::Population { .. } | Self::Staged(_) | Self::Player(_) => None,
+        }
+    }
+}
+
+const fn opportunity_traced(opportunity: PopulationOpportunity) -> &'static str {
+    match opportunity {
+        PopulationOpportunity::BeforePlayer => "PopulationBeforePlayer",
+        PopulationOpportunity::BeforeExport => "PopulationBeforeExport",
+        PopulationOpportunity::AfterExport => "PopulationAfterExport",
+    }
+}
+
+fn record(log: &Sender<Received>, received: Received) {
+    log.send(received)
+        .expect("expected the row runner to hold the transcript");
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answer {
+    Accepts,
+    Refuses,
+}
+
+impl Answer {
+    fn of(refused: Option<&str>, owner: &str) -> Self {
+        if refused == Some(owner) {
+            Self::Refuses
+        } else {
+            Self::Accepts
+        }
+    }
+
+    fn give<T>(self, candidate: T) -> Result<T, Refused> {
+        match self {
+            Self::Accepts => Ok(candidate),
+            Self::Refuses => Err(Refused),
+        }
+    }
+}
+
+struct Actors {
+    log: Sender<Received>,
+    reply: PopulationEncounter,
+    answer: Answer,
+}
+
+impl PopulationTurn for Actors {
+    type Inputs = OwnerInputs;
+    type Candidate = ActorCandidate;
+    type Deferred = DeferredDraws;
+    type Refusal = Refused;
+
+    fn turn(
+        self,
+        offer: PopulationOffer,
+        inputs: &mut OwnerInputs,
+    ) -> Result<PopulationReceipt<ActorCandidate, DeferredDraws>, Refused> {
+        record(
+            &self.log,
+            Received::Population {
+                offer,
+                inputs: inputs.clone(),
+            },
+        );
+        Operation::Actors.apply(inputs);
+        let owner = actor_owner(offer.opportunity);
+        record(&self.log, Received::Staged(owner.clone()));
+        self.answer.give(PopulationReceipt {
+            owner,
+            encounter: self.reply,
+        })
+    }
+}
+
+struct Movement {
+    log: Sender<Received>,
+    answer: Answer,
+}
+
+impl EncounteredPlayerTurn for Movement {
+    type Candidate = ();
+    type Refusal = Refused;
+
+    fn turn(self, encounter: &PopulationEncounter) -> Result<(), Refused> {
+        record(&self.log, Received::Player(encounter.clone()));
+        self.answer.give(())
+    }
+}
+
+struct Export {
+    log: Sender<Received>,
+    report: Report,
+    answer: Answer,
+}
+
+impl DoorExport for Export {
+    type Inputs = OwnerInputs;
+    type Candidate = ExportCandidate;
+    type Refusal = Refused;
+
+    fn export(
+        self,
+        doors: &Doors,
+        fade: PassageWork,
+        inputs: &mut OwnerInputs,
+    ) -> Result<ExportCandidate, Refused> {
+        record(
+            &self.log,
+            Received::Export {
+                doors: doors.clone(),
+                fade,
+                inputs: inputs.clone(),
+            },
+        );
+        Operation::Export.apply(inputs);
+        self.answer.give(ExportCandidate {
+            report: self.report,
+        })
+    }
+
+    fn report(candidate: &ExportCandidate) -> &Report {
+        &candidate.report
+    }
+}
+
+const START: Pair<u16> = Pair {
+    x: 0x0123,
+    y: 0x0456,
+};
+const START_FRACTIONS: Pair<u16> = Pair {
+    x: 0x4000,
+    y: 0x8000,
+};
+const HIT_PUSH: u8 = 10;
+const HIT_WORTH: u16 = 15;
+const BLOCKER_CENTRE: Pair<u16> = Pair { x: 0x80, y: 0xA0 };
+const BLOCKER_RADIUS: Pair<u16> = Pair { x: 8, y: 16 };
+
+fn start() -> Position {
+    Pair {
+        x: types::fixed(Wrapping(START.x), START_FRACTIONS.x),
+        y: types::fixed(Wrapping(START.y), START_FRACTIONS.y),
+    }
+}
+
+fn px(pair: Pair<u16>) -> Pair<Px> {
+    Pair {
+        x: Wrapping(pair.x),
+        y: Wrapping(pair.y),
+    }
+}
+
+fn blocking() -> FrameStartBlocking {
+    FrameStartBlocking(Vec::from([Hitbox {
+        centre: px(BLOCKER_CENTRE),
+        radius: px(BLOCKER_RADIUS),
+    }]))
+}
+
+fn encounter_named(name: &str) -> PopulationEncounter {
+    match name {
+        "ContactAndBlocking" => PopulationEncounter {
+            hit: Some(PopulationHit {
+                hit: Hit {
+                    side: Side::Left,
+                    push: PushFrames::new(HIT_PUSH).expect("expected a push in range"),
+                },
+                worth: WholeEnergy::new(HIT_WORTH).expect("expected a worth in range"),
+            }),
+            blocking: blocking(),
+        },
+        "Blocking" => PopulationEncounter {
+            hit: None,
+            blocking: blocking(),
+        },
+        "Quiet" => PopulationEncounter::QUIET,
+        other => panic!("unknown population reply {other}"),
+    }
+}
+
+fn traced(log: &[Received]) -> Vec<&'static str> {
+    log.iter().filter_map(Received::traced).collect()
+}
+
+fn offers(log: &[Received]) -> Vec<PopulationOffer> {
+    log.iter().filter_map(Received::offer).collect()
+}
+
+fn assert_transcript(id: &str, log: &[Received], trace: &[String]) {
+    assert_eq!(traced(log), trace, "{id}: trace");
+    let mut expected = carried();
+    for (operation, inputs) in log.iter().filter_map(Received::operation) {
+        assert_eq!(
+            inputs, &expected,
+            "{id}: {operation:?} read the local inputs"
+        );
+        operation.apply(&mut expected);
+    }
+    let offered: Vec<_> = offers(log).iter().map(|offer| offer.opportunity).collect();
+    let staged: Vec<_> = log.iter().filter_map(Received::staged).collect();
+    assert_eq!(staged, offered, "{id}: actors staged each offer's payload");
+    assert!(offered.len() <= 1, "{id}: at most one population offer");
+}
+
+fn assert_offered_views(id: &str, log: &[Received], view: PopulationView) {
+    let geometry = match view.presence {
+        PlayerPresence::Ordinary(geometry) => geometry,
+        PlayerPresence::Passage => ContactGeometry::Withheld,
+    };
+    for offer in offers(log) {
+        assert_eq!(offer.view, view, "{id}: the offered view");
+        assert_eq!(offer.contact_geometry(), geometry, "{id}: contact geometry");
+    }
+}
+
+fn expected_population(log: &[Received]) -> Option<ActorOwner> {
+    offers(log)
+        .first()
+        .map(|offer| actor_owner(offer.opportunity))
+}
+
+fn population_fields(population: Option<&ActorOwner>) -> Vec<&'static str> {
+    if population.is_some() {
+        Vec::from(["Population", "Deferred"])
+    } else {
+        Vec::new()
+    }
+}
+
+fn expected_inputs(id: &str, owner_inputs: Option<&str>) -> OwnerInputs {
+    owner_inputs_named(owner_inputs.expect(id))
+}
+
+fn assert_nothing_returned(id: &str, returned: &[String], owner_inputs: Option<&str>) {
+    assert!(returned.is_empty(), "{id}: a refusal returns nothing");
+    assert_eq!(
+        owner_inputs, None,
+        "{id}: a refusal returns no owner inputs"
+    );
+}
+
+fn scheduled<T>(admission: Admission, turn: T) -> ScheduledTurn<T> {
+    match admission {
+        Admission::Admitted => ScheduledTurn::Admitted(turn),
+        Admission::Held => ScheduledTurn::Held,
+    }
+}
+
+type RunningResult = play::RunningOutcome<Actors, Movement>;
+
+fn run_running(row: &RunningVector) -> (Vec<Received>, RunningResult) {
+    let (log, transcript) = channel();
+    let refused = row.refused.as_deref();
+    let population = Actors {
+        log: log.clone(),
+        reply: encounter_named(&row.offered_reply),
+        answer: Answer::of(refused, "Population"),
+    };
+    let player = Movement {
+        log,
+        answer: Answer::of(refused, "Player"),
+    };
+    let cut = RunningCut {
+        population: scheduled(row.population, population),
+        player: scheduled(row.player, player),
+        start: start(),
+        contact_geometry: row.contact_geometry,
+    };
+    let original = carried();
+    let result = cut.run(original.clone());
+    assert_eq!(original, carried(), "{}: the caller's owner inputs", row.id);
+    (transcript.try_iter().collect(), result)
+}
+
+#[test]
+fn each_running_cut_offers_the_population_before_the_player() {
+    for row in &vectors().running {
+        check_running(row);
+    }
+}
+
+fn check_running(row: &RunningVector) {
+    let id = &row.id;
+    let (log, result) = run_running(row);
+    assert_transcript(id, &log, &row.trace);
+    let view = PopulationView {
+        start: start(),
+        presence: PlayerPresence::Ordinary(row.contact_geometry),
+    };
+    assert_offered_views(id, &log, view);
+    let player_received: Vec<_> = log.iter().filter_map(Received::player).collect();
+    let expected: Vec<_> = row
+        .player_received
+        .iter()
+        .map(|name| encounter_named(name))
+        .collect();
+    assert_eq!(player_received, expected, "{id}: the player received");
+    match result {
+        Ok(candidates) => assert_running_candidates(row, &log, &candidates),
+        Err(refusal) => assert_running_refusal(row, refusal),
+    }
+}
+
+fn assert_running_candidates(
+    row: &RunningVector,
+    log: &[Received],
+    candidates: &RunningCandidates<OwnerInputs, ActorCandidate, DeferredDraws, ()>,
+) {
+    let id = &row.id;
+    assert_eq!(row.refused, None, "{id}: expected the refusal");
+    let encounter = match row.population {
+        Admission::Admitted => encounter_named(&row.offered_reply),
+        Admission::Held => PopulationEncounter::QUIET,
+    };
+    assert_eq!(
+        candidates.encounter, encounter,
+        "{id}: the returned encounter"
+    );
+    let population = candidates.population.as_ref();
+    assert_eq!(population, expected_population(log).as_ref(), "{id}");
+    let mut returned = population_fields(population);
+    returned.extend(candidates.player.map(|()| "Player"));
+    assert_eq!(returned, row.returned, "{id}: returned fields");
+    let inputs = expected_inputs(id, row.owner_inputs.as_deref());
+    assert_eq!(candidates.inputs, inputs, "{id}: owner inputs");
+}
+
+fn assert_running_refusal(row: &RunningVector, refusal: RunningRefusal<Refused, Refused>) {
+    let id = &row.id;
+    let expected = match row.refused.as_deref() {
+        Some("Population") => RunningRefusal::Population(Refused),
+        Some("Player") => RunningRefusal::Player(Refused),
+        other => panic!("{id}: unexpected refusing owner {other:?}"),
+    };
+    assert_eq!(refusal, expected, "{id}: the refusing owner");
+    assert_nothing_returned(id, &row.returned, row.owner_inputs.as_deref());
+}
+
+fn doors_in(phase: &str) -> Doors {
+    let mut passage = Passage::through(Door {
+        doorway: DoorwayId(0),
+        items_dark: ItemVisibility::Visible,
+    });
+    passage.phase = match phase {
+        "Brightening" => Phase::Brightening(FadeTime::START),
+        "OtherPassage" => Phase::Darkening(FadeTime::START),
+        other => panic!("unknown passage phase {other}"),
+    };
+    Doors::Passing(passage)
+}
+
+fn work_start_named(name: &str) -> WorkStart {
+    match name {
+        "Began" => WorkStart::Began,
+        "Continues" => WorkStart::Continues,
+        other => panic!("unknown work start {other}"),
+    }
+}
+
+type PassageResult = play::PassageOutcome<Actors, Export>;
+
+fn run_passage(row: &PassageVector) -> (Vec<Received>, PassageResult) {
+    let (log, transcript) = channel();
+    let refused = row.refused.as_deref();
+    let doors = doors_in(&row.phase);
+    let cut = PassageCut {
+        doors: &doors,
+        work: work_start_named(&row.work_start),
+        fade: row.fade_ready,
+        start: start(),
+        population: Actors {
+            log: log.clone(),
+            reply: encounter_named("ContactAndBlocking"),
+            answer: Answer::of(refused, "Population"),
+        },
+        export: Export {
+            log,
+            report: row.report.clone(),
+            answer: Answer::of(refused, "Export"),
+        },
+    };
+    let original = carried();
+    let result = cut.run(original.clone());
+    assert_eq!(original, carried(), "{}: the caller's owner inputs", row.id);
+    (transcript.try_iter().collect(), result)
+}
+
+#[test]
+fn each_passage_cut_offers_the_population_on_its_side_of_the_door_export() {
+    for row in &vectors().passage {
+        check_passage(row);
+    }
+}
+
+fn check_passage(row: &PassageVector) {
+    let id = &row.id;
+    let (log, result) = run_passage(row);
+    assert_transcript(id, &log, &row.trace);
+    let view = PopulationView {
+        start: start(),
+        presence: PlayerPresence::Passage,
+    };
+    assert_offered_views(id, &log, view);
+    let exports: Vec<_> = log.iter().filter_map(Received::export).collect();
+    let expected: Vec<_> = row
+        .trace
+        .iter()
+        .filter(|turn| *turn == "Export")
+        .map(|_| (doors_in(&row.phase), row.fade_ready))
+        .collect();
+    assert_eq!(exports, expected, "{id}: the starting doors and fade");
+    match result {
+        Ok(candidates) => assert_passage_candidates(row, &log, &candidates),
+        Err(refusal) => assert_passage_refusal(row, refusal),
+    }
+}
+
+fn assert_passage_candidates(
+    row: &PassageVector,
+    log: &[Received],
+    candidates: &PassageCandidates<OwnerInputs, ActorCandidate, DeferredDraws, ExportCandidate>,
+) {
+    let id = &row.id;
+    assert_eq!(row.refused, None, "{id}: expected the refusal");
+    let population = candidates.population.as_ref();
+    assert_eq!(population, expected_population(log).as_ref(), "{id}");
+    let export = ExportCandidate {
+        report: row.report.clone(),
+    };
+    assert_eq!(candidates.export, export, "{id}: the export candidate");
+    let mut returned = population_fields(population);
+    returned.push("Export");
+    assert_eq!(returned, row.returned, "{id}: returned fields");
+    let inputs = expected_inputs(id, row.owner_inputs.as_deref());
+    assert_eq!(candidates.inputs, inputs, "{id}: owner inputs");
+}
+
+fn assert_passage_refusal(row: &PassageVector, refusal: PassageRefusal<Refused, Refused>) {
+    let id = &row.id;
+    let expected = match row.refused.as_deref() {
+        Some("Population") => PassageRefusal::Population(Refused),
+        Some("Export") => PassageRefusal::Export(Refused),
+        other => panic!("{id}: unexpected refusing owner {other:?}"),
+    };
+    assert_eq!(refusal, expected, "{id}: the refusing owner");
+    assert_nothing_returned(id, &row.returned, row.owner_inputs.as_deref());
+}
