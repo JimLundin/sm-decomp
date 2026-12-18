@@ -179,12 +179,8 @@ fn room_case(vector: &RoomVector) -> Result<(), String> {
 }
 
 #[test]
-fn constructed_room_turns_visit_the_chosen_turn_once() -> Result<(), String> {
-    for vector in vectors()?
-        .frame_room
-        .iter()
-        .filter(|vector| constructed(&vector.source))
-    {
+fn room_turns_visit_the_chosen_turn_once() -> Result<(), String> {
+    for vector in &vectors()?.frame_room {
         room_case(vector)?;
     }
     Ok(())

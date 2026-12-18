@@ -46,10 +46,10 @@ and scene clocks keep their existing opportunities.
 - switch: none
 - An ordinary or passage opportunity starts new work → take one opening
   draw before gameplay consumes the sequence [R-return-opening, R-hall-bursts,
-  R-shaft-bursts, C-ordinary-start]. Start from the explicitly admitted
+  R-shaft-bursts, C-ordinary-start, C-opening-from-supplied]. Start from the explicitly admitted
   sequence when supplied, or the carried sequence.
 - A continuation supplies the same sequence to its consumers without an
-  opening draw [C-passage-continues]. An admitted consumer can still request
+  opening draw [C-passage-continues, C-continuing-from-carried]. An admitted consumer can still request
   its own draw. The resulting sequence carries the outcome of any such draw.
 - Rooms reports a finish → advance the total finished count modulo 65,536.
   Advance the HUD count modulo 256 on `Finished`. On `Restarts`, the new HUD count
@@ -61,7 +61,7 @@ and scene clocks keep their existing opportunities.
 - checked: oracle (R-return-opening, R-return-ready, R-return-publish,
   R-hall-bursts, R-shaft-bursts, R-shaft-suspended); constructed
   (C-ordinary-start, C-passage-continues, C-forced-restart, C-finished-wrap,
-  C-overrun).
+  C-overrun, C-opening-from-supplied, C-continuing-from-carried).
 
 ## Order that matters
 
