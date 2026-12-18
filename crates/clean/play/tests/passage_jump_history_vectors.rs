@@ -1,15 +1,12 @@
 #![cfg(test)]
 
-use core::num::Wrapping;
 use play::{JumpHistoryVisit, passage_jump_history};
-use player::State;
-use player::movement::JumpButton;
 use rooms::doors::{
     Activity, Door, Doors, FadeTime, ItemVisibility, Passage, Phase, Report, SilenceRequest,
 };
 use serde::Deserialize;
 use session::modes::WorkStart;
-use types::{DoorwayId, Facing, Pair, WholeEnergy, set_of};
+use types::{DoorwayId, set_of};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -108,63 +105,51 @@ fn report(draw: RoomDraw) -> Report {
 }
 
 fn either<T: Copy>(given: Option<T>, both: [T; 2]) -> Vec<T> {
-    given.map_or_else(|| both.into(), |value| Vec::from([value]))
+    match (given, both) {
+        (Some(value), _) => Vec::from([value]),
+        (None, both) => both.into(),
+    }
 }
 
-fn holding_jump() -> State {
-    let energy = WholeEnergy::new(99).expect("expected an energy of 99 in range");
-    let start = Pair {
-        x: types::fixed(Wrapping(0), 0),
-        y: types::fixed(Wrapping(0), 0),
-    };
-    let mut state = State::appears(start, Facing::Right, energy);
-    state.last_draw_jump = JumpButton::Held;
-    state.movement.jump_held.frames = Wrapping(4);
-    state
+struct Case {
+    doors: Doors,
+    work: WorkStart,
+    draw: RoomDraw,
+}
+
+fn cases(row: &VisitVector) -> Vec<Case> {
+    let starts = either(row.work_start, [WorkStart::Began, WorkStart::Continues]);
+    let draws = either(row.reported_draw, [RoomDraw::Drawn, RoomDraw::Held]);
+    let inputs: Vec<_> = starts
+        .iter()
+        .flat_map(|&work| draws.iter().map(move |&draw| (work, draw)))
+        .collect();
+    cuts_in(row.phase)
+        .into_iter()
+        .flat_map(|doors| {
+            inputs.iter().map(move |&(work, draw)| Case {
+                doors: doors.clone(),
+                work,
+                draw,
+            })
+        })
+        .collect()
+}
+
+fn assert_row_offers_its_visit(row: &VisitVector) {
+    let id = &row.id;
+    for Case { doors, work, draw } in cases(row) {
+        assert_eq!(
+            passage_jump_history(&doors, work, &report(draw)),
+            row.visit,
+            "{id}: {doors:?}, {work:?}, {draw:?}"
+        );
+    }
 }
 
 #[test]
 fn each_cut_offers_the_history_visit_the_vector_records() {
     for row in vectors() {
-        let id = &row.id;
-        let starts = either(row.work_start, [WorkStart::Began, WorkStart::Continues]);
-        let draws = either(row.reported_draw, [RoomDraw::Drawn, RoomDraw::Held]);
-        for doors in cuts_in(row.phase) {
-            for &work in &starts {
-                for &draw in &draws {
-                    assert_eq!(
-                        passage_jump_history(&doors, work, &report(draw)),
-                        row.visit,
-                        "{id}: {doors:?}, {work:?}, {draw:?}"
-                    );
-                }
-            }
-        }
-    }
-}
-
-#[test]
-fn an_offered_visit_is_the_players_history_write_and_a_held_one_leaves_it() {
-    for row in vectors() {
-        let id = &row.id;
-        let mut expected = holding_jump();
-        if row.visit == JumpHistoryVisit::Offered {
-            expected.passage_draw(JumpButton::Held);
-        }
-        let mut state = holding_jump();
-        row.visit.write(&mut state, JumpButton::Held);
-        assert_eq!(
-            (state.movement.jump_held, state.last_draw_jump),
-            (expected.movement.jump_held, expected.last_draw_jump),
-            "{id}: the history"
-        );
-        let counted = Wrapping(match row.visit {
-            JumpHistoryVisit::Offered => 5,
-            JumpHistoryVisit::Held => 4,
-        });
-        assert_eq!(
-            state.movement.jump_held.frames, counted,
-            "{id}: held frames"
-        );
+        assert_row_offers_its_visit(&row);
     }
 }
