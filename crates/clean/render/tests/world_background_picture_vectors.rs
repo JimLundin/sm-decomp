@@ -173,8 +173,9 @@ fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) 
 #[test]
 fn every_vector_holds() {
     let text = vector_file::read("world-background-picture").unwrap();
-    for vector in vector_file::cut_vectors::parse::<Start, Cut>(&text, &START_KEYS) {
-        let mut picture = starting(&vector.start);
+    for vector in vector_file::spec::cut_vectors(&text, &START_KEYS).unwrap() {
+        let start: Start = vector.start;
+        let mut picture = starting(&start);
         for (number, cut) in vector.cuts.iter().enumerate() {
             run_cut(&vector.id, number, &mut picture, cut);
         }
