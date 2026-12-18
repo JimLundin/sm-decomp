@@ -106,6 +106,7 @@ impl Cut {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dispatch {
     pub run: DepartureHandoff,
+    pub colours: render::Palette,
     pub health: player::health::State,
     pub oam: Oam,
 }
@@ -307,6 +308,7 @@ impl Step<'_> {
             Request::DispatchExplosion(run) => {
                 return Ok(Some(Box::new(Dispatch {
                     run: (**run).clone(),
+                    colours: picture::colours(&self.video.memory.cgram)?,
                     health: o.health,
                     oam: self.video.memory.oam,
                 })));
@@ -478,8 +480,7 @@ impl Step<'_> {
         if !cut.publication.requested() {
             return Ok(Default::default());
         }
-        let colours = picture::colours(&self.video.batch.cgram)?;
-        self.scene_cut(Part::Published(Box::new(colours)));
+        self.scene_cut(Part::Published);
         if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
             return Ok(Default::default());
         }

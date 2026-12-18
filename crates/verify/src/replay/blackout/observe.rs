@@ -284,7 +284,7 @@ pub(crate) fn actual(
         if let Some(dispatch) = &out.dispatch {
             bytes.extend(memory(
                 &[],
-                dispatch.run.colours.0.iter().map(|c| c.bits()),
+                dispatch.colours.0.iter().map(|c| c.bits()),
                 &oam_bytes(&dispatch.oam),
             ));
         }
