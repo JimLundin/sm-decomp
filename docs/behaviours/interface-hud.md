@@ -1071,7 +1071,7 @@ countdown as the frame leaves it.
   - `CountdownLayout` (`ClockPicture::prepare`)
   - `CountdownShown` (`ClockPicture::prepare`)
 
-### CountdownInTheSharedPicture (#1440 proposal)
+### CountdownInTheSharedPicture
 
 - kind: output.
 - summary: the countdown contributes its figures through the
