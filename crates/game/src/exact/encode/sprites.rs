@@ -1,9 +1,9 @@
 use core::ops::{Range, RangeInclusive};
 
-use crate::intent::{Placing, ScreenPoint, SpriteDraw, SpritePiece};
+use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
-use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap};
+use data::spritemap::{SpriteAttributes, SpriteSize};
 use hud::CountdownContribution;
 use player::appearance::BodyDraw;
 use render::budget::Placing as Budget;
@@ -27,23 +27,6 @@ pub(crate) fn clear_high_oam_slots(oam: &mut Oam, slots: Range<usize>) {
 impl NmiBatch {
     pub const fn clear_high_oam(&mut self) {
         self.oam.high = [0; OAM_HIGH_BYTES];
-    }
-
-    pub fn draw_room_effect(
-        &mut self,
-        picture: &Spritemap,
-        origin: ScreenPoint,
-    ) -> Result<(), Refusal> {
-        let mut draw = SpriteDraw::default();
-        draw.place(picture, origin);
-        let outside_screen = draw
-            .pieces
-            .iter_mut()
-            .filter(|piece| u8::try_from(piece.at.y).is_err());
-        for piece in outside_screen {
-            piece.at.y = i32::from(HIDDEN_Y);
-        }
-        self.draw_sprites(Budget::Wrapping, &draw)
     }
 
     pub fn write_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
@@ -309,12 +292,3 @@ fn timer_sprites(batch: &NmiBatch) -> impl Iterator<Item = ClockSprite> + '_ {
 
 #[cfg(test)]
 mod tests;
-
-pub(crate) fn place_flight_pieces(drawn: &mut SpriteDraw, palette: u8) {
-    for piece in &mut drawn.pieces {
-        piece.look.palette = palette;
-        if !(-32..224).contains(&piece.at.y) {
-            piece.at = Pair { x: 384, y: 224 };
-        }
-    }
-}

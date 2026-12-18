@@ -83,13 +83,7 @@ impl SpritemapEntry {
     }
     #[must_use]
     pub fn wrapping_piece(self) -> Option<sprite::SpritePiece> {
-        const HALF_PLANE: i16 = 256;
-        const PLANE: i16 = 512;
-        let x = self
-            .x
-            .wrapping_add(HALF_PLANE)
-            .rem_euclid(PLANE)
-            .strict_sub(HALF_PLANE);
+        let x = wrapping_column(self.x);
         Self {
             x,
             attributes: SpriteAttributes::from_word(self.attributes.word()),
@@ -97,6 +91,15 @@ impl SpritemapEntry {
         }
         .piece()
     }
+}
+
+#[must_use]
+pub const fn wrapping_column(x: i16) -> i16 {
+    const HALF_PLANE: i16 = 256;
+    const PLANE: i16 = 512;
+    x.wrapping_add(HALF_PLANE)
+        .rem_euclid(PLANE)
+        .strict_sub(HALF_PLANE)
 }
 
 impl Spritemap {

@@ -62,9 +62,6 @@
 "impl TextColours::fn values" = { "2" = 2, "3" = 2 }
 "struct TextColours" = { "2" = 2, "3" = 2 }
 
-["crates/game/src/production/played/zebes.rs"]
-"impl State::fn draw" = { "8" = 1 }
-
 ["crates/game/src/production/ridley.rs"]
 "fn flyby_content" = { "2" = 1 }
 
