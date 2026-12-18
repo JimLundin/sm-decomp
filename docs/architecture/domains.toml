@@ -238,6 +238,10 @@ name = "shot-audio-order"
 crate = "play"
 
 [[model]]
+name = "room-stage-order"
+crate = "play"
+
+[[model]]
 name = "flow-handoffs"
 crate = "flow"
 
