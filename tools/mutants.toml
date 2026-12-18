@@ -2485,9 +2485,9 @@ name = "game-mode-intro-delays-flight"
 rule = "modes/FlightAfterIntro"
 responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
-before = '''    let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));'''
-after = '''    let _ = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
-    let end = (before == scenes::intro::state::IntroStage::Done).then_some(flow::modes::ModeEnd::IntroFinished);'''
+before = '''    let end = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));'''
+after = '''    let _ = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));
+    let end = (published_stage == scenes::intro::state::IntroStage::Done).then_some(flow::modes::ModeEnd::IntroFinished);'''
 case = "played any-power-on 0 15196"
 
 [[fault]]
