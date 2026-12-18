@@ -3,8 +3,7 @@ use crate::exact::encode::{display, light, plane};
 use crate::state::video::{Oam, Video};
 
 pub(super) fn opening(video: &mut Video, view: scenes::zebes::ZebesView) {
-    display::select_zebes(&mut video.committed, view);
-    display::select_zebes(&mut video.batch.registers, view);
+    display::open_zebes(video, view);
 }
 
 fn publish(video: &mut Video, palette: &render::Palette, oam: &Oam) {
@@ -30,11 +29,9 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
 
 pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Output) {
     let picture = &out.scene.picture;
-    let regs = &mut video.batch.registers;
-    display::write_zebes(regs, picture);
+    display::write_zebes(&mut video.batch.registers, picture);
     if out.pages.is_some() {
-        display::setup_zebes(regs, &mut video.batch.fixed_colour);
-        video.committed.mode7 = regs.mode7;
+        display::setup_flight(video);
     }
     publish(video, &state.colours.palette, &state.oam);
 }
