@@ -99,7 +99,6 @@ impl<T, const N: usize> Slots<T, N> {
         &mut self,
         mut turn: impl FnMut(Slot, T) -> Turned<T, A>,
     ) {
-        // Arrivals placed during the pass are absent from this snapshot, so they wait a pass.
         let present = self.places.each_ref().map(Option::is_some);
         let listed = present.into_iter().zip(Self::slots());
         let visits = listed.filter_map(|(present, slot)| present.then_some(slot));
@@ -132,7 +131,6 @@ impl<T, const N: usize> Slots<T, N> {
     }
 }
 
-// The free slot is chosen before an arrival is drawn, so a full pool draws none.
 fn fill<'p, T: 'p>(
     free: impl Iterator<Item = &'p mut Option<T>>,
     arrivals: impl IntoIterator<Item = T>,
