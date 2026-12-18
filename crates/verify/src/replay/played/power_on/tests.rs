@@ -662,3 +662,65 @@ fn check_restored_discovery<'a>(
         assert_eq!(*clock, run.frame, "frame clock at {cut}");
     }
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn intro_required_cut_rejects_missing_and_conflicting_offers() {
+    use flow::modes::UnsupportedCutCoverage;
+    use scenes::intro::CutPermissions;
+
+    let row = "any-power-on";
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources).unwrap();
+    let mut rows = super::super::open_rows(&sources, &lock, row).unwrap();
+    let mut previous = rows.record(0).unwrap();
+    let mut began = previous.clone();
+    let mut run = super::Run::begin(&sources.rom, &previous, &rows, row).unwrap();
+    for cut in 1..569 {
+        let current = rows.record(cut).unwrap();
+        let observed = ObservedCut::new(&previous, &current, cut);
+        run.step(&began, observed, None).unwrap();
+        if observed.finished() {
+            began = current.clone();
+        }
+        previous = current;
+    }
+    let current = rows.record(569).unwrap();
+    for (declarations, expected) in [
+        (vec![], UnsupportedCutCoverage::DeclarationMissing),
+        (
+            vec![CutPermissions::ALL, CutPermissions::NONE],
+            UnsupportedCutCoverage::DeclarationsConflict,
+        ),
+    ] {
+        let mut forked = run.fork(568).unwrap();
+        let answers = super::Borrowed::read(&began, &previous, Some(declarations)).unwrap();
+        let cut = super::front_end::Cut {
+            end: super::FrameInput {
+                work: scenes::menu::FrameEnd::NoneFinished,
+                upload: scenes::boot::DriverUpload::Continuing,
+            },
+            in_flight: super::screens::pressed(forked.controller),
+            platform: &answers,
+        };
+        let result = forked.admitted.advance(
+            (
+                &mut forked.owners,
+                &mut forked.video,
+                &mut forked.cartridge,
+                &mut forked.frame,
+            ),
+            cut,
+        );
+        assert_eq!(
+            result,
+            Err(super::front_end::Fault::IntroCoverage(expected))
+        );
+        assert_eq!(forked.owners, run.owners);
+        assert_eq!(forked.video, run.video);
+        assert_eq!(forked.cartridge, run.cartridge);
+        assert_eq!(forked.frame, run.frame);
+    }
+    run.step(&began, ObservedCut::new(&previous, &current, 569), None)
+        .unwrap();
+}
