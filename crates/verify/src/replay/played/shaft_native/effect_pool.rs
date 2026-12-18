@@ -83,7 +83,8 @@ fn observation(index: usize, effect: Option<ObservedEffect>) -> Observation {
 }
 
 pub(crate) fn actual(pool: &EffectSlots) -> impl Iterator<Item = Observation> + '_ {
-    pool.0.iter().copied().enumerate().map(|(index, effect)| {
+    let places = pool.places();
+    places.iter().copied().enumerate().map(|(index, effect)| {
         let projected = effect.map(|effect| {
             let shown = match effect.cursor.at {
                 At::Before(_) => None,
@@ -175,7 +176,7 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
 
     let shaft = run.state.station.escape_shaft.as_ref().unwrap();
     assert!(
-        shaft.effects.slots().0.iter().any(Option::is_some),
+        shaft.effects.slots().places().iter().any(Option::is_some),
         "occupied checkpoint at {cut}"
     );
     let bytes = canonical::to_bytes(&shaft.effects);
@@ -197,7 +198,8 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
             restored.restore_effects(&bytes, rejected),
             Err(Fault::ShaftEffectContent)
         );
-        assert!(restored.effects.slots().0.iter().all(Option::is_none));
+        let slots = restored.effects.slots();
+        assert!(slots.places().iter().all(Option::is_none));
     }
     restored
         .restore_effects(&bytes, continuation.played.shaft_burst_art.as_ref())

@@ -1,0 +1,141 @@
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Placement {
+    LowestFree,
+    HighestFree,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TurnOrder {
+    Ascending,
+    Descending,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Family {
+    pub placement: Placement,
+    pub turns: TurnOrder,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Slot(u8);
+
+impl Slot {
+    #[must_use]
+    pub const fn ordinal(self) -> u8 {
+        self.0
+    }
+
+    #[must_use]
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Turned<T, A> {
+    pub stays: Option<T>,
+    pub arrivals: A,
+}
+
+impl<T> Turned<T, [T; 0]> {
+    #[must_use]
+    pub const fn alone(stays: Option<T>) -> Self {
+        Self {
+            stays,
+            arrivals: [],
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Slots<T, const N: usize> {
+    family: Family,
+    places: [Option<T>; N],
+}
+
+impl<T, const N: usize> Slots<T, N> {
+    const CAPACITY: () = assert!(
+        N >= 1 && N < 1 << u8::BITS,
+        "every slot of a pool has an unsigned 8-bit ordinal"
+    );
+
+    #[must_use]
+    pub fn new(family: Family) -> Self {
+        Self::restored(family, core::array::from_fn(|_| None))
+    }
+
+    #[must_use]
+    pub const fn restored(family: Family, places: [Option<T>; N]) -> Self {
+        let () = Self::CAPACITY;
+        Self { family, places }
+    }
+
+    #[must_use]
+    pub const fn places(&self) -> &[Option<T>; N] {
+        &self.places
+    }
+
+    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &T)> {
+        self.places
+            .iter()
+            .zip(Self::slots())
+            .filter_map(|(place, slot)| Some((slot, place.as_ref()?)))
+    }
+
+    pub fn place(&mut self, arrivals: impl IntoIterator<Item = T>) {
+        let free = self.places.iter_mut().filter(|place| place.is_none());
+        match self.family.placement {
+            Placement::LowestFree => fill(free, arrivals),
+            Placement::HighestFree => fill(free.rev(), arrivals),
+        }
+    }
+
+    pub fn replace(&mut self, occupants: impl IntoIterator<Item = T>) {
+        self.places.fill_with(|| None);
+        self.place(occupants);
+    }
+
+    pub fn take_turns<A: IntoIterator<Item = T>>(
+        &mut self,
+        mut turn: impl FnMut(Slot, T) -> Turned<T, A>,
+    ) {
+        let present = self.places.each_ref().map(Option::is_some);
+        let listed = present.into_iter().zip(Self::slots());
+        let visits = listed.filter(|(present, _)| *present).map(|(_, slot)| slot);
+        match self.family.turns {
+            TurnOrder::Ascending => self.visit(visits, &mut turn),
+            TurnOrder::Descending => self.visit(visits.rev(), &mut turn),
+        }
+    }
+
+    fn visit<A: IntoIterator<Item = T>>(
+        &mut self,
+        visits: impl Iterator<Item = Slot>,
+        turn: &mut impl FnMut(Slot, T) -> Turned<T, A>,
+    ) {
+        for slot in visits {
+            let Some(place) = self.places.get_mut(slot.index()) else {
+                continue;
+            };
+            let Some(occupant) = place.take() else {
+                continue;
+            };
+            let Turned { stays, arrivals } = turn(slot, occupant);
+            *place = stays;
+            self.place(arrivals);
+        }
+    }
+
+    fn slots() -> impl DoubleEndedIterator<Item = Slot> + ExactSizeIterator {
+        (0..=u8::MAX).take(N).map(Slot)
+    }
+}
+
+fn fill<'p, T: 'p>(
+    free: impl Iterator<Item = &'p mut Option<T>>,
+    arrivals: impl IntoIterator<Item = T>,
+) {
+    for (place, arrival) in free.zip(arrivals) {
+        *place = Some(arrival);
+    }
+}
