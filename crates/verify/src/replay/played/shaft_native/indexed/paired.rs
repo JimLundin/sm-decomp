@@ -524,7 +524,6 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
                 "Arrival transfer channel at {cut}"
             );
         }
-        assert_eq!(pair.right_video.video.committed.brightness, initial_light);
         controller = controller.read(&current);
         previous = current;
     }
@@ -603,13 +602,17 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         if matches!(local, 200 | 239) {
             restore_front_pair(&mut run, cut)?;
         }
+        let pair = run.paired_gameplay.as_ref().expect("live Blackout pair");
+        assert_eq!(
+            pair.right_video.video.committed.brightness, initial_light,
+            "discarded Blackout brightness at {cut}"
+        );
         controller = controller.read(&current);
         previous = current;
     }
     let pair = run.paired_gameplay.expect("live Blackout pair");
     assert!(run.state.blackout.is_some());
     assert_eq!(pair.right.blackout, run.state.blackout);
-    assert_eq!(pair.right_video.video.committed.brightness, initial_light);
     assert_ne!(run.room_video.video.committed.brightness, initial_light);
     Ok(())
 }

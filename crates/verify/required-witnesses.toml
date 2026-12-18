@@ -73,6 +73,8 @@ played = [
     "replay::played::shaft_native::effect_pool::live_bursts_restore_pending_fade_and_ordinary_room_effects",
     "replay::played::shaft_native::indexed::paired::carried_passage_jump_history_without_front_scroll_writes",
     "replay::played::shaft_native::indexed::paired::carried_shaft_gameplay_pairs_the_admitted_turns",
+    "replay::played::shaft_native::indexed::paired::fresh_arrival_keeps_transfer_progress_with_display_discarded",
+    "replay::played::shaft_native::indexed::paired::selected_live_blackout_keeps_publication_with_display_discarded",
     "replay::played::room_video::locked_shaft_publishes_timer_then_standing",
     "replay::played::tests::warning_defeat_is_carried_by_production",
     "replay::played::flyby_scope::tests::flyby_restores_both_native_paths_through_the_warning_handoff",
