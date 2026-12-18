@@ -4,7 +4,7 @@ use shared_random::{RandomNumber, RandomSequence, advance_random};
 use sound::MusicRequest;
 use types::{Pair, Px, Side};
 
-use crate::ceres::actors::{HeadActor, RoomActor, StationActors, StationProgress};
+use crate::ceres::actors::{HeadActor, RoomActor, StationActor, StationActors, StationProgress};
 use crate::ceres::door::{CeresDoor, DoorKind};
 use crate::ceres::entry::{CeresEntry, DoorEntry, VentMount};
 use crate::ceres::puff::VentFacing;
@@ -93,16 +93,24 @@ pub fn place_population(
         placed: Vec::new(),
         colours: Vec::new(),
     };
+    let unsupported = CeresPlacing {
+        placed: Vec::new(),
+        station,
+        answer: FamiliesAnswer::Unsupported,
+    };
     for &given in entries {
         if placing.place(given).is_none() {
-            return CeresPlacing {
-                placed: Vec::new(),
-                station,
-                answer: FamiliesAnswer::Unsupported,
-            };
+            return unsupported;
         }
     }
-    *held = placing.placed.iter().collect();
+    let roster = placing
+        .placed
+        .iter()
+        .map(PlacedActor::station_actor)
+        .collect();
+    if held.replace(roster).is_err() {
+        return unsupported;
+    }
     let music = placing
         .placed
         .iter()
@@ -127,25 +135,13 @@ impl PlacedActor {
             Self::Door(_) | Self::Vent(_) | Self::MountedVent(_) | Self::Overlay(_) => None,
         }
     }
-}
 
-impl<'p> FromIterator<&'p PlacedActor> for StationActors {
-    fn from_iter<I: IntoIterator<Item = &'p PlacedActor>>(placed: I) -> Self {
-        let mut listed = Self::empty();
-        for actor in placed {
-            listed.add_placed(actor);
-        }
-        listed
-    }
-}
-
-impl StationActors {
-    fn add_placed(&mut self, actor: &PlacedActor) {
-        match actor {
-            PlacedActor::Door(door) => self.rest.push(RoomActor::Door(*door)),
-            PlacedActor::Vent(_) | PlacedActor::MountedVent(_) => self.rest.push(RoomActor::Vent),
-            PlacedActor::Overlay(_) => self.head = Some(HeadActor::Overlay),
-            PlacedActor::Ridley(_) => self.head = Some(HeadActor::Ridley),
+    const fn station_actor(&self) -> StationActor {
+        match self {
+            Self::Door(door) => StationActor::Room(RoomActor::Door(*door)),
+            Self::Vent(_) | Self::MountedVent(_) => StationActor::Room(RoomActor::Vent),
+            Self::Overlay(_) => StationActor::Head(HeadActor::Overlay),
+            Self::Ridley(_) => StationActor::Head(HeadActor::Ridley),
         }
     }
 }

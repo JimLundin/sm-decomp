@@ -254,14 +254,14 @@ pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
 fn vent_slots(
     station: &game::production::played::station::State,
 ) -> impl Iterator<Item = usize> + '_ {
-    let first = usize::from(station.actors.head.is_some());
+    use actors::ceres::{RoomActor, StationActor};
     station
         .actors
-        .rest
-        .iter()
-        .enumerate()
-        .filter(|(_, actor)| matches!(actor, actors::ceres::RoomActor::Vent))
-        .map(move |(index, _)| first.saturating_add(index))
+        .occupied()
+        .filter_map(|(slot, actor)| match actor {
+            StationActor::Room(RoomActor::Vent) => Some(slot.index()),
+            StationActor::Room(RoomActor::Door(_)) | StationActor::Head(_) => None,
+        })
 }
 
 pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observation> {

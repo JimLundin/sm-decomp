@@ -2006,10 +2006,12 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
   for entry (the processing list, the per-enemy loop, the collision handling, the solid check,
   the clear loop, the population load). §5 records that they move to C1 when C1 specifies actor
   scheduling; enemy-interactions points here.
-- **Positions, not slots.** An actor is named by its position in the list. The slot array, its
-  size and the clear loop's index stay here. On a list with a gap "after the room's last actor"
-  and "the next free slot" would differ, but no record has a gap, and the spec has no gaps to
-  state.
+- **Dense actor slots.** The room load places the actors in order starting at slot 0. The
+  wall pair joins slots 2 and 3 in Ridley's room. The indexed turn loop reads ascending slots.
+  The observed Ceres populations have no gaps, so the recorded checks cannot distinguish
+  filling a free slot from appending to the dense tail. A partial room-clear or placement
+  cut is evidence of the underlying load sequence. The contract gives the cleared and
+  placed populations at the load boundary.
 - **The turns handed in.** The station runs the doors' turns itself and is handed every other
   actor's result (`RidleyTurn`, `WarningTurn`, `OverlayTurn`, `VentTurn`), because those turns read
   nothing another actor leaves. Over rows 0005 to 0011 the overlay's bursts and the vents'
@@ -2254,6 +2256,16 @@ advances from placed into its first wait, still with no figure or contact. Slot 
 of view, preserves its placed phase and does not advance. At hall 240 the same slots
 receive no new turn. See [C1](enemy-interactions.decode.md#complete-return-shaft-picture)
 for the prepare and publish comparison across these cuts.
+
+Use the independently decoded mounted vent centres and facings at the hall's installed
+population to key the comparison. The shaft placement witness in
+`crates/verify/src/replay/played/shaft_native.rs` checks native vents 2 through 12 against
+the imported placements in that order and checks the native left/right tags. The hall's
+overlay and door precede the vents, so native slot 2 maps to dense station slot 2 and vent
+rank 0, and native slot 10 maps to dense station slot 10 and vent rank 8. For another room,
+join the actual offered occupant to the independently decoded placement by identity and
+derive the dense rank from placement order. Use the recorded clock deltas for expected
+participation, with the held cut's schedule supplying absence of an offer.
 
 The mounted result should travel with its optional contact from the actor model. Game's
 equal-phase test and no-longer-needed phase snapshot can then go away. Regular vent

@@ -1,3 +1,5 @@
+mod station_slots;
+
 use crate::replay::played::rows::Playback;
 
 pub(crate) fn diagnostic(args: std::fmt::Arguments<'_>) {

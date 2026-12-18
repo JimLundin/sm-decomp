@@ -174,6 +174,7 @@ pub struct Outputs {
     pub hud: Option<FrameOutputs>,
     pub early_map_position: Option<types::Position>,
     pub opening_hud: Option<::hud::UpperRow>,
+    pub actor_pass: Option<actors::ceres::ActorsFrame>,
     pub ceres_doors: Vec<actors::ceres::Run>,
     pub lights: Option<Lights>,
     pub shaft_overlay_placement: Option<actors::ceres::OverlaySpriteUpload>,
@@ -191,6 +192,7 @@ pub struct Outputs {
 impl Outputs {
     fn from_enemies(doors: rooms::doors::Report, enemies: station::Enemies) -> Self {
         Self {
+            actor_pass: enemies.frame,
             ceres_doors: enemies.doors,
             lights: enemies.lights,
             shaft_actors: enemies.shaft_actors,
@@ -214,6 +216,7 @@ impl Outputs {
             hud: None,
             early_map_position: None,
             opening_hud: None,
+            actor_pass: None,
             ceres_doors: Vec::new(),
             lights: None,
             shaft_overlay_placement: None,

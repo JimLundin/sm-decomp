@@ -119,3 +119,13 @@ edge. Each of his left looks has 15 to 17 large pieces of 25 to 29. No recorded 
 body there: in `chain-any-0005-E06B` his body's screen x is 186 to 298, and in
 `chain-any-0006-E0B5` it is from −310 to −230 on every cut it is below 64, where every part is
 left out. It goes when the spec and model read the whole word, queued for the next round.
+
+
+## Ceres population during room transfer
+
+At cut 1690 of `chain-any-0006-E0B5`, native Ceres actor slots are empty. The
+played station retains the previous private roster during the transfer and
+offers no actor turns. The next accepted population replaces that roster
+as a whole. The transfer witness compares the native clear to the absence
+of production offers. The committed-population witnesses compare actual
+roster entries at the next room's placement boundaries.
