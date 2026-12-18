@@ -15,17 +15,17 @@ use types::Pair;
 
 pub const HIDDEN_Y: u8 = 240;
 
+pub(crate) fn clear_high_oam_slots(oam: &mut Oam, slots: Range<usize>) {
+    for index in slots {
+        if let Some(high) = oam.high.get_mut(index / 4) {
+            *high &= !(3 << ((index % 4).wrapping_mul(2)));
+        }
+    }
+}
+
 impl NmiBatch {
     pub const fn clear_high_oam(&mut self) {
         self.oam.high = [0; OAM_HIGH_BYTES];
-    }
-
-    pub(crate) fn clear_high_oam_slots(&mut self, slots: Range<usize>) {
-        for index in slots {
-            if let Some(high) = self.oam.high.get_mut(index / 4) {
-                *high &= !(3 << ((index % 4).wrapping_mul(2)));
-            }
-        }
     }
 
     pub fn draw_room_effect(
