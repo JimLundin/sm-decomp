@@ -744,6 +744,12 @@ impl Run {
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
+        if let Some((expected, actual)) =
+            super::intro::flashback_composite_row(record, &intro.scene.colours)?
+        {
+            pairs.expected.push(expected);
+            pairs.actual.push(actual);
+        }
         let fight_visible = intro.scene.intro.fight == FightVisibility::InFront
             || matches!(&intro.actors.rooms, Some(room) if room.pending() && room.active() == Some(rooms::Start::Fight));
         let room = intro

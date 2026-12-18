@@ -37,6 +37,103 @@ fn power_on_holds_flashback_protection() {
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
+fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
+    use game::production::played::intro_missiles;
+    use player::health::ProtectionFrames;
+    use projectiles::{ScreenOrigin, ShotSlot};
+    use scenes::intro::state::FightVisibility;
+    use types::Pair;
+
+    const FIRST_MISSILE: u64 = 2_310;
+    const HIDE: u64 = 2_867;
+
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources).unwrap();
+    let row = "any-power-on";
+    let mut rows = super::super::open_rows(&sources, &lock, row).unwrap();
+    let mut previous = rows.record(0).unwrap();
+    let mut began = previous.clone();
+    let mut run = super::Run::begin(&sources.rom, &previous, &rows, row).unwrap();
+    let mut missile = None;
+    for cut in 1..HIDE {
+        let current = rows.record(cut).unwrap();
+        let observed = ObservedCut::new(&previous, &current, cut);
+        run.step(&began, observed, false).unwrap();
+        if cut == FIRST_MISSILE {
+            let actor = &intro_actors(&mut run.owners.state)
+                .rooms
+                .as_ref()
+                .unwrap()
+                .actor;
+            missile = Some(actor.shots.slots[ShotSlot::Slot0].clone());
+        }
+        if observed.finished() {
+            began = current.clone();
+        }
+        previous = current;
+    }
+
+    let current = rows.record(HIDE).unwrap();
+    let observed = ObservedCut::new(&previous, &current, HIDE);
+    assert!(observed.finished());
+    let mut constructed = run.owners.clone();
+    let room = intro_actors(&mut constructed.state).rooms.as_mut().unwrap();
+    let shot = missile.unwrap();
+    assert!(matches!(shot, projectiles::ShotState::Flying { .. }));
+    let start = shot.body().unwrap().position;
+    room.actor.shots.slots[ShotSlot::Slot0] = shot;
+    room.actor.shots.count = projectiles::ShotCount(1);
+    room.actor.health.protection = ProtectionFrames::new(2).unwrap();
+
+    let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
+    let pressed = super::screens::pressed(run.controller);
+    let input = super::front_end::Cut {
+        end: super::FrameInput {
+            work: scenes::menu::FrameEnd::OneFinished(pressed),
+            upload: super::DriverUpload::Continuing,
+        },
+        in_flight: pressed,
+        platform: &answers,
+    };
+    assert_eq!(
+        playing_intro(&mut constructed.state).scene.intro.fight,
+        FightVisibility::InFront
+    );
+    run.admitted.advance(&mut constructed, input).unwrap();
+    let intro = playing_intro(&mut constructed.state);
+    let room = intro.actors.rooms.as_ref().unwrap();
+    let battle = intro.actors.battle.as_ref().unwrap();
+    assert_eq!(intro.scene.intro.fight, FightVisibility::Hidden);
+    assert_eq!(
+        room.actor.health.protection.get(),
+        1,
+        "hide room protection turn"
+    );
+    let shot = &room.actor.shots.slots[ShotSlot::Slot0];
+    assert_ne!(
+        shot.body().unwrap().position,
+        start,
+        "hide room weapon turn"
+    );
+    let missiles = &run.admitted.scenes.actors.as_ref().unwrap().missiles;
+    let available = intro_missiles::draw_twice(
+        &mut room.actor.shots.as_ref().clone(),
+        ScreenOrigin(Pair { x: 0, y: 0 }),
+        missiles,
+    )
+    .unwrap();
+    assert!(available.iter().all(|draw| !draw.pieces.is_empty()));
+    assert!(
+        battle
+            .weapon_draws
+            .iter()
+            .all(|draw| draw.pieces.is_empty()),
+        "hide suppresses both weapon draws"
+    );
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
 fn shaft_carries_completed_hdma_until_the_vblank_reload() {
     use crate::replay::landing_site::channel;
     use game::state::video::Video;
@@ -233,14 +330,18 @@ fn checked_discovery_room<'a>(
     discovery
 }
 
-fn discovery_actors(state: &mut super::front_end::State) -> &mut super::front_end::Actors {
+fn intro_actors(state: &mut super::front_end::State) -> &mut super::front_end::Actors {
+    &mut playing_intro(state).actors
+}
+
+fn playing_intro(state: &mut super::front_end::State) -> &mut super::front_end::PlayingIntro {
     let super::front_end::State::Screens(screens) = state else {
-        panic!("discovery front end");
+        panic!("intro front end");
     };
     let super::front_end::Screen::Intro(intro) = &mut screens.screen else {
-        panic!("discovery intro");
+        panic!("playing intro");
     };
-    &mut intro.actors
+    intro
 }
 
 fn check_constructed_release(
@@ -260,7 +361,7 @@ fn check_constructed_release(
 
     let mut clock = run.frame;
     let (mut state, mut cartridge) = (run.owners.state.clone(), *run.cartridge.clone());
-    let actors = discovery_actors(&mut state);
+    let actors = intro_actors(&mut state);
     let actor = &mut actors.rooms.as_mut().unwrap().actor;
     let selected = Selection::OneShot(Selectable::Ammo(Ammo::Missiles));
     actor.carry.selection = selected;
@@ -273,7 +374,7 @@ fn check_constructed_release(
 
     let _ = advance(&mut state, &mut cartridge, &mut clock);
 
-    let actors = discovery_actors(&mut state);
+    let actors = intro_actors(&mut state);
     let actor = &actors.rooms.as_ref().unwrap().actor;
     assert_eq!(
         actor.samus.appearance.cannon.remaining(),

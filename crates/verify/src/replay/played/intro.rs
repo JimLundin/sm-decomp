@@ -687,6 +687,29 @@ fn published_palette(palette: &Palette, rows: PaletteRows) -> Observation {
     }
 }
 
+pub(crate) fn flashback_composite_row(
+    current: &FrameRecord,
+    colours: &Palette,
+) -> Result<Option<(Observation, Observation)>, Outcome> {
+    // Flashback cuts 111 and 115, where the dissolve and boss both write the row.
+    if !matches!(current.video_frame, 2331 | 2335) || !finished(current) {
+        return Ok(None);
+    }
+    let field = "intro.flashback-composite-sprite7";
+    let expected = Observation {
+        field: field.into(),
+        bytes: (240..256)
+            .map(|index| table(&current.wram, SHOWN_COLOURS, index))
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .flat_map(u16::to_le_bytes)
+            .collect(),
+    };
+    let mut actual = published_palette(colours, PaletteRows::SpriteSeven);
+    actual.field = field.into();
+    Ok(Some((expected, actual)))
+}
+
 fn count(report: &Frame, event: IntroEvent) -> i64 {
     i64::try_from(report.events.iter().filter(|&&of| of == event).count()).unwrap_or(i64::MAX)
 }
