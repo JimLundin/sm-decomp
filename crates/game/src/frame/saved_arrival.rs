@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use super::played::{self, front_end};
 use super::{
-    Borrowed, Bus, Content, Context, FrameInput, Identity, Production, ProductionFault,
+    Borrowed, Bus, Content, Context, FrameInput, Identity, Production, ProductionFault, RoomOutput,
     SceneContent, SceneFrame, SceneOutputs, System, Unsupported, systems,
 };
 use crate::{ModeState, VideoState};
@@ -21,7 +21,7 @@ pub struct FirstCut<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Started {
     pub station: SavedArrivalStation,
-    pub room: Box<played::Outputs>,
+    pub room: Box<RoomOutput>,
 }
 
 impl Production {
@@ -110,7 +110,7 @@ impl Production {
         rules.played = Some(Arc::clone(cut.rules));
         systems::validate(&candidate, self.selection, &content, &rules).map_err(|_| wrong)?;
         let identity = Identity::new(&content, &rules).map_err(|_| wrong)?;
-        input.scene = Some(SceneFrame::Played(cut.frame));
+        input.scene = Some(SceneFrame::Played(cut.frame.into()));
         let mut bus = systems::FrameWork::systems(&mut candidate, &content, &rules)
             .advance(self.selection, input)?;
         let Some(SceneOutputs::Played(room)) = bus.scene.take() else {

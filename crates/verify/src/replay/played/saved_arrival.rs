@@ -395,7 +395,7 @@ fn exercise(
         rooms::RoomLoadRequest::Named(rooms::NamedStart::StationStart)
     );
     assert_eq!(start.station.station, types::StationId(0));
-    assert_eq!(start.room.cartridge_work, None);
+    assert_eq!(start.room.room.cartridge_work, None);
     assert_eq!(
         room(&production).health.energy.whole.get(),
         expected.profile.energy.count,
@@ -500,11 +500,14 @@ fn exercise(
             start
         };
         let passing = passing(readiness, true);
-        let work = SceneFrame::Played(played::Frame {
-            inputs: input,
-            passing: &passing,
-            hud: &hud,
-        });
+        let work = SceneFrame::Played(
+            played::Frame {
+                inputs: input,
+                passing: &passing,
+                hud: &hud,
+            }
+            .into(),
+        );
         let prior_play_time = room(&production).play_time;
         let direct = production
             .advance(work.into())
@@ -517,6 +520,11 @@ fn exercise(
         let Some(SceneOutputs::Played(out)) = direct.scene else {
             panic!("saved ordinary room output at {cut}");
         };
+        assert!(
+            out.blackout.is_none(),
+            "saved arrival produced blackout work at {cut}"
+        );
+        let out = out.room;
         assert_eq!(
             out.cartridge_work,
             Some((
