@@ -68,7 +68,8 @@ impl BurstArt {
     }
 }
 
-fn burst_picture(picture: &Spritemap, origin: ScreenPoint) -> SpriteDraw {
+#[must_use]
+pub fn burst_picture(picture: &Spritemap, origin: ScreenPoint) -> SpriteDraw {
     let mut draw = SpriteDraw::default();
     draw.place_with_rows(picture, origin, |row| {
         FigureRequest::burst_piece_row(row, HIDDEN_Y)
