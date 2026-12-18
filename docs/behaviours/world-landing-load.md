@@ -145,12 +145,12 @@ L-recorded]. No tilemap has uploaded before the phase is `Ready` [L-drain].
 - [src/content.rs](../../crates/clean/rooms/src/landing_load/content.rs)
   - `LoadProgresses` (`LandingContent::readable_sprites`)
 - [src/load.rs](../../crates/clean/rooms/src/landing_load/load.rs)
-  - `LandedViewPrepared` (`fill`, `open`)
+  - `LandedViewPrepared` (`LandingView::Loading`, `fill`, `open`)
   - `LoadProgresses` (module, `Unsupported`, `accept`, `destination`, `drain`, `open`)
   - `LoadSelectsCrateria` (`Opening::Began`, `Opening::OtherLoad`, `open`)
   - `LoadingStaysBlank` (`Opening::Began`, `open`)
 - [src/rules.rs](../../crates/clean/rooms/src/landing_load/rules.rs)
-  - `LandedViewPrepared` (`FIRST_BLANK`, `LANDED_MODE`, `LANDED_OBJECTS`, `Rules::first_map`,
-    `Rules::landed_view`, `Rules::second_map`, `SECOND_BLANK`, `TOP_BAND`)
+  - `LandedViewPrepared` (`FIRST_BLANK`, `Rules::first_map`, `Rules::second_map`,
+    `SECOND_BLANK`, `TOP_BAND`)
   - `LoadSelectsCrateria` (`Rules::arrival`)
   - `LoadingStaysBlank` (`Rules::backdrop`)
