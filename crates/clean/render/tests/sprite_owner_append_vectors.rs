@@ -32,6 +32,8 @@ struct AppendFile {
 #[serde(deny_unknown_fields)]
 struct AppendVector {
     id: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     start: u16,
     groups: Vec<GroupRow>,
     hide: Vec<u16>,
