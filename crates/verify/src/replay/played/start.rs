@@ -103,7 +103,10 @@ pub(crate) fn admit(
                 rooms,
             },
             colours: super::colours::palette(&admitting.wram)?,
-            hud: hud::HudState::before_opening(hud::Countdown::Dormant, hud::MapCellSet::default()),
+            hud: hud::HudState::before_opening(
+                hud::Countdown::Dormant,
+                &hud::MapCellSet::default(),
+            ),
             screens: carried.game.screens,
             energy: carried.game.health.energy.whole,
             brightness,
