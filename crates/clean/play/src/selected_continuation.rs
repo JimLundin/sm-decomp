@@ -74,12 +74,11 @@ pub fn ordinary_samples<R: OrdinaryRoom>(
     mut candidate: R::Candidate,
 ) -> Result<OrdinarySamples<R>, R::Refusal> {
     room.pad(&mut candidate);
-    let camera = if let Some(completed) = room.completed_camera_subject(&candidate) {
-        room.camera(completed)
-    } else {
-        let held = room.held_camera_subject(&candidate);
-        room.camera(held)
-    }?;
+    let subject = match room.completed_camera_subject(&candidate) {
+        Some(completed) => completed,
+        None => room.held_camera_subject(&candidate),
+    };
+    let camera = room.camera(subject)?;
     let body = room.body(&candidate, &camera)?;
     let (hud_state, hud_outputs) = room.hud(&candidate)?;
     Ok(OrdinarySamples {
