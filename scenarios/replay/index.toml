@@ -177,6 +177,13 @@ provider = "pinned-record-cache"
 fields = ["movie pad", "work readiness", "frame publication", "contents progress", "music reply"]
 phase = "on the cut where each value is read"
 
+[borrowed.shaft-scroll-timing]
+readers = ["played-shaft-scroll"]
+dependency = "the passage platform and scroll publication"
+provider = "pinned-record-cache"
+fields = ["movie pad", "work readiness", "frame publication", "scroll latch opportunity"]
+phase = "on the cut where each value is read"
+
 [borrowed.played-boundaries]
 readers = ["played-ceres-inputs"]
 dependency = "played.platform"
@@ -2444,3 +2451,23 @@ limits = ["Admit the room once. Compare ordered music changes from the music-set
 [[case.borrowed]]
 operation = "room-contents-timing"
 claim = "The platform supplies readiness and progress. The room and population produce the requests."
+
+[[case]]
+id = "world-background-picture/shaft-slide-scroll"
+description = "Compare the back scroll prepared and latched during the leftward escape slide into the elevator shaft."
+kind = "integrated"
+row = "chain-any-0010-DF8D"
+start = { source = "played-continuation", seed = 0, frame = 169 }
+end = { cut_inclusive = 233 }
+rules = ["world-level-exposure/FirstSlideLine", "world-background-picture/ShaftBackgroundTravels"]
+profile = "reference"
+responsibilities = ["doors", "camera"]
+content = "player-rom-import"
+inputs = "played-shaft-scroll"
+expectations = { provider = "pinned-record-cache", fields = [], outputs = ["room-video.shaft-bg2-scroll-mirrors", "room-video.shaft-bg2-scroll"] }
+checkpoints = true
+limits = ["Advance from the hall origin through the observed slide sequence. Compare prepared scroll from the record's shadow and physical scroll from the register latch on every cut.", "Cut 171 holds. Cut 172 latches the prepared scroll while frame completion remains pending. The null holds the origin's prepared and latched values."]
+
+[[case.borrowed]]
+operation = "shaft-scroll-timing"
+claim = "Native cuts admit the passage timing and latch opportunity. Production selects the departure, advances the view, prepares back scroll and applies the latch."

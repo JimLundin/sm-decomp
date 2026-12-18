@@ -69,21 +69,7 @@ pub enum LevelLayer {
     Two,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BlockLine {
-    Column,
-    Row,
-}
-
-impl BlockLine {
-    #[must_use]
-    pub const fn blocks(self) -> u16 {
-        match self {
-            Self::Column => 16,
-            Self::Row => 17,
-        }
-    }
-}
+pub use render::level_lines::LineAxis as BlockLine;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LayerExposure {

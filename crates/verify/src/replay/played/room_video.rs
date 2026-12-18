@@ -278,14 +278,24 @@ pub(crate) fn compare_shaft_bg2_scroll(
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let [_, [x, y], ..] = record.ppu.bg_scroll;
+    let pending = video.batch.registers.scroll[1];
+    if [pending.x, pending.y] != prepared_back_scroll(record)? {
+        return Err(Outcome::Difference {
+            cut,
+            field: "room-video.shaft-bg2-scroll-mirrors".into(),
+        });
+    }
     let live = video.committed.scroll[1];
-    if [live.x, live.y] != [x, y] {
+    if [live.x, live.y] != record.ppu.bg_scroll[1] {
         return Err(Outcome::Difference {
             cut,
             field: "room-video.shaft-bg2-scroll".into(),
         });
     }
+    Ok(())
+}
+
+pub(crate) fn prepared_back_scroll(record: &FrameRecord) -> Result<[u16; 2], Outcome> {
     let [x, y] = [0xb5, 0xb7].map(|offset| {
         super::word(
             &record.wram,
@@ -295,14 +305,7 @@ pub(crate) fn compare_shaft_bg2_scroll(
             },
         )
     });
-    let pending = video.batch.registers.scroll[1];
-    if [pending.x, pending.y] != [x?, y?] {
-        return Err(Outcome::Difference {
-            cut,
-            field: "room-video.shaft-bg2-scroll-mirrors".into(),
-        });
-    }
-    Ok(())
+    Ok([x?, y?])
 }
 
 fn compare_arrival(
@@ -582,6 +585,50 @@ fn return_hall_publishes_the_complete_shaft_sheet() {
             .unwrap(),
         (224, Stop::End)
     );
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome> {
+    use super::{Run, Stop, appearance, movement, ordinary, seed_controller};
+
+    let sources = sources();
+    let lock = read_lock(&sources)?;
+    let row = "chain-any-0010-DF8D";
+    let mut rows = open_rows(&sources, &lock, row)?;
+    let seed = rows.record(0)?;
+    let controller = seed_controller(&seed)?;
+    let content = ordinary::Content {
+        movement: movement::Content::load(&sources.rom)?,
+        appearance: appearance::Content::load(&sources.rom)?,
+    };
+    let witnesses = super::witnesses::indexed()?;
+    let mut run = Run::from_record(&seed, &content, &witnesses)?;
+    assert_eq!(
+        run.through(&mut rows, Playback::new(seed, controller, 1..=169))?,
+        (169, Stop::End)
+    );
+    let mut previous = rows.record(169)?;
+    let mut controller = seed_controller(&previous)?;
+    for cut in 170..=233 {
+        let current = rows.record(cut)?;
+        let (row, local) = rows.place(cut)?;
+        let (_, outputs) = run.step_with_outputs(&super::rows::Turn {
+            controller,
+            previous: &previous,
+            current: &current,
+            cut,
+            place: (&row, local),
+        })?;
+        compare_shaft_bg2_scroll(&run.state.room_video.video, &current, cut)?;
+        if cut == 172 {
+            assert_eq!(current.nmi().unwrap().kind, oracle_record::NmiKind::Overrun);
+            assert!(outputs.serviced_vram.is_empty());
+        }
+        controller = controller.read(&current);
+        previous = current;
+    }
+    Ok(())
 }
 
 fn compare_shaft_raster(

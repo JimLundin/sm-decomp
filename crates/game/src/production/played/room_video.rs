@@ -23,8 +23,9 @@ use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
 use data::dma::{BusAddress, ENEMY_TILE_BUFFER, Graphics};
 use render::budget::Placing;
+use render::level_lines::{BackScroll, BackgroundPicture};
+use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
-use types::{Parts, Position};
 
 const SHADOW_WORDS: usize = 1024;
 const OVERLAY_PALETTE: u8 = 7;
@@ -109,8 +110,7 @@ pub struct RoomVideo {
     standard_objects: Option<Transfer>,
     pending_platform: Option<Platform>,
     sprite_pending: Sprites,
-    pub bg1_offset: crate::state::video::Scroll,
-    shaft_bg2_offset: Option<crate::state::video::Scroll>,
+    pub picture: BackgroundPicture,
     shaft_raster: ShaftRaster,
     shaft_bg2: Option<Box<[u16]>>,
     enemy_uploads: Option<EnemyUploads>,
@@ -124,8 +124,7 @@ impl Default for RoomVideo {
         video.dma[4..=6].fill(DmaChannel::AT_POWER_ON);
         Self {
             video,
-            bg1_offset: crate::state::video::Scroll::default(),
-            shaft_bg2_offset: None,
+            picture: BackgroundPicture::fresh(crate::state::video::Scroll::default().pixels()),
             standard_objects: None,
             pending_platform: None,
             sprite_pending: Sprites::Published,
@@ -139,33 +138,14 @@ impl Default for RoomVideo {
 }
 
 impl RoomVideo {
-    pub(super) fn start_shaft_bg2_scroll(&mut self, aligned_view: Position) {
-        self.shaft_bg2_offset = Some(crate::state::video::Scroll {
-            x: aligned_view.x.pixel().0.wrapping_neg(),
-            y: aligned_view.y.pixel().0.wrapping_neg(),
-        });
-    }
+    pub(super) fn back_scroll(&mut self, scroll: BackScroll, publication: PassagePublication) {
+        use crate::state::video::Scroll;
 
-    pub(super) fn prepare_shaft_bg2_scroll(
-        &mut self,
-        view: Position,
-        shake: effects::quake::Offset,
-    ) {
-        if let Some(offset) = self.shaft_bg2_offset {
-            self.video.batch.registers.scroll[1] = crate::state::video::Scroll {
-                x: view
-                    .x
-                    .pixel()
-                    .0
-                    .wrapping_add(offset.x)
-                    .wrapping_add_signed(shake.x),
-                y: view
-                    .y
-                    .pixel()
-                    .0
-                    .wrapping_add(offset.y)
-                    .wrapping_add_signed(shake.y),
-            };
+        if let Some(prepared) = scroll.prepared {
+            self.video.batch.registers.scroll[1] = Scroll::from_pixels(prepared);
+        }
+        if let Some(publishable) = scroll.publishable.filter(|_| publication.publishes()) {
+            self.video.committed.scroll[1] = Scroll::from_pixels(publishable).latched();
         }
     }
 
@@ -469,10 +449,6 @@ impl RoomVideo {
         &mut self,
         standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
     ) -> Result<Vec<VramTransfer>, Fault> {
-        if self.shaft_bg2_offset.is_some() {
-            let layer = self.video.batch.registers.scroll[1];
-            self.video.committed.scroll[1] = layer.latched();
-        }
         if let Some(art) = standing.filter(|art| {
             crate::samus_appearance_bridge::elevator::accepts(art, self.video.batch.standing_strips)
         }) {
