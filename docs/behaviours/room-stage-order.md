@@ -16,21 +16,17 @@ Physical publication remains with the platform.
 - kind: mechanic
 - summary: use the player after ordinary motion when the room asks for its late reach.
 - switch: none
-- The admitted ordinary player and population produce their results.
-  The room's late reach receives the completed `player::movement::Samus`
-  and the separately carried earlier pose needed by the receiver
+- At the existing late reach opportunity, pass the current
+  `player::movement::Samus` after the pad and flyby effects, and the carried
+  `player::pose::Pose` from the previous choices, to the reach owner once
   [R-shaft-reach, C-completed-player].
-- The late effect may update the figure for the following state. Camera
-  and prior body readers retain the ordinary values they already sampled.
-  Rooms receives the candidate after the late effects. A failed visit
-  prevents later visits in this schedule [C-preserve-samples, C-refused].
+- Return that owner's optional lock/standing result or refusal to the
+  existing caller [C-refused].
 - checked: oracle (R-shaft-reach); constructed (C-completed-player,
-  C-preserve-samples, C-refused).
+  C-refused).
 
-The advance uses existing RunningCut output. The reach receiver owns its
-lock and standing-pose choices. The room adapter retains already-prepared
-body and HUD results and passes the updated player and doorway inputs on.
-The no-request case still executes the existing late owner's operation.
-The room does not repeat ordinary motion. The schedule orders semantic
-requests without taking exact video, encoder requirements, or publication
-to decide whether the late owner is visited.
+The optional semantic result is a receiver-owned lock/standing receipt.
+The owner supplies track and lock content. The existing caller applies
+the receipt to Appearance and continues with its earlier camera, body
+and HUD samples. This port does not resample them, run Rooms or accept
+a physical publication flag.

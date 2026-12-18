@@ -17,15 +17,6 @@ receiver_position = [34, 20]
 earlier_pose_from = "CarriedPlayer"
 
 [[late_reach]]
-id = "C-preserve-samples"
-entries = ["LateRoomReach"]
-source = "constructed"
-body_figure = "OrdinaryAfterMoves"
-reach_figure = "Standing"
-retained_body_figure = "OrdinaryAfterMoves"
-doorway_player = "Standing"
-
-[[late_reach]]
 id = "C-refused"
 entries = ["LateRoomReach"]
 source = "constructed"
