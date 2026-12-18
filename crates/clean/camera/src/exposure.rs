@@ -56,16 +56,19 @@ impl ExposureState {
     }
 
     fn moved(&mut self, service_view: Position) -> Option<LevelLines> {
-        // Spec: LinesAsTheViewMoves.
         let entered = block_of(service_view);
         let lines: Vec<LevelLine> = LINE_ORDER
             .iter()
             .filter_map(|&axis| self.crossed(axis, entered))
             .collect();
-        (!lines.is_empty()).then_some(LevelLines {
-            service_view,
-            lines,
-        })
+        if lines.is_empty() {
+            None
+        } else {
+            Some(LevelLines {
+                service_view,
+                lines,
+            })
+        }
     }
 
     fn crossed(&mut self, axis: LineAxis, entered: RoomBlock) -> Option<LevelLine> {
@@ -78,7 +81,6 @@ impl ExposureState {
     }
 
     fn set_off(&mut self, service_view: Position, travel: HorizontalTravel) -> LevelLines {
-        // Spec: FirstSlideLine.
         self.serviced = block_of(service_view);
         LevelLines {
             service_view,

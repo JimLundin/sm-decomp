@@ -61,7 +61,12 @@ class Source:
 
 INCLUDES: Final = FrozenOrderedSet(("include", "include_str"))
 READERS: Final = FrozenOrderedSet(("include", "include_str", "include_bytes"))
-SPEC_READERS: Final = FrozenOrderedSet(("entries", "check", "cited", "cut_vectors"))
+SPEC_READERS: Final = FrozenOrderedSet((
+    "entries",
+    "check",
+    "cited",
+    "cut_vectors",
+))
 LINT_LEVELS: Final = FrozenOrderedSet(("allow", "expect", "warn"))
 ITEM_ENDS: Final = FrozenOrderedSet(("pub", "mut"))
 TYPE_ITEMS: Final = FrozenOrderedSet(("struct", "enum", "union", "type"))
