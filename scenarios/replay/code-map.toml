@@ -1245,3 +1245,20 @@ targets = [
   { role = "adapter", path = "crates/game/src/production/played/passage.rs" },
   { role = "navigation", path = "docs/behaviours/boss-ceres-ridley.md" },
 ]
+
+[[rule]]
+id = "world-background-picture/ShaftBackgroundTravels"
+targets = [
+  { role = "model", path = "crates/clean/render/src/level_lines/picture.rs" },
+  { role = "model", path = "crates/clean/render/src/level_lines/back.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/room_bg1.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/room_video.rs" },
+]
+
+[[rule]]
+id = "world-level-exposure/FirstSlideLine"
+targets = [
+  { role = "model", path = "crates/clean/camera/src/exposure.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/room_bg1.rs" },
+  { role = "navigation", path = "docs/behaviours/world-level-exposure.md" },
+]
