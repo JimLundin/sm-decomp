@@ -122,14 +122,33 @@ impl IntroInstallation {
     }
 }
 
+/// What the room's turn answers: the scene after the stage step, with its dissolve, and the
+/// stage step's report, with the fight hide and Discovery finish requests it already made.
+#[derive(Clone, Copy, Debug)]
+pub struct IntroRoomContext<'a> {
+    pub scene: &'a IntroState,
+    pub report: &'a IntroReport,
+}
+
 /// The room owner the Intro drives. The Intro asks it to install a room when the stage starts
 /// one, and asks for a turn only of a room whose installation it accepted.
+///
+/// A refused turn leaves the frame waiting for the room; the refusal itself stays with the
+/// owner's caller.
 pub trait IntroRoomPlay {
     type Picture;
+    type Refusal;
 
     fn install(&mut self, request: IntroInstallation) -> Installation;
 
-    fn turn(&mut self, turn: IntroRoomTurn) -> IntroRoomTurned<Self::Picture>;
+    /// # Errors
+    ///
+    /// The owner's refusal when it can't play the room's turn.
+    fn turn(
+        &mut self,
+        turn: IntroRoomTurn,
+        context: IntroRoomContext<'_>,
+    ) -> Result<IntroRoomTurned<Self::Picture>, Self::Refusal>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -242,21 +261,32 @@ impl<Picture> CutRun<'_, Picture> {
         cut: &IntroCut,
         room: &mut Room,
     ) {
-        let IntroWork::AwaitingRoom { room: needed, .. } = state.work else {
+        let IntroWork::AwaitingRoom {
+            room: needed,
+            ref frame,
+        } = state.work
+        else {
             return;
         };
         if state.room != Some(needed) {
             self.events.push(IntroCutEvent::RoomRefused(needed));
             return;
         }
+        let turn = room_turn(needed, state.scene.fight, cut);
+        let context = IntroRoomContext {
+            scene: &state.scene,
+            report: &frame.stage_step,
+        };
+        let Ok(turned) = room.turn(turn, context) else {
+            self.events.push(IntroCutEvent::RoomRefused(needed));
+            return;
+        };
         let IntroWork::AwaitingRoom { frame, .. } =
             core::mem::replace(&mut state.work, IntroWork::AtRest)
         else {
             return;
         };
-        let turn = room_turn(needed, state.scene.fight, cut);
         self.events.push(IntroCutEvent::RoomTurned(turn));
-        let turned = room.turn(turn);
         self.events
             .extend(turned.sounds.into_iter().map(IntroCutEvent::RoomSound));
         let report = self.completed(*frame, &mut state.scene, turned.replies);

@@ -37,7 +37,7 @@ pub use report::{
 pub use script::{IntroPictures, Letter, PictureName, Script, Shows, Signal, Step};
 pub use types::options::Language;
 pub use work::{
-    Installation, IntroCut, IntroCutEvent, IntroInstallation, IntroRoomPlay, IntroRoomTurn,
-    IntroRoomTurned, IntroTiming, IntroWork, PreparedFrame, RoomContributions, RoomPicture,
-    SamusTurn, take_cut,
+    Installation, IntroCut, IntroCutEvent, IntroInstallation, IntroRoomContext, IntroRoomPlay,
+    IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, PreparedFrame, RoomContributions,
+    RoomPicture, SamusTurn, take_cut,
 };

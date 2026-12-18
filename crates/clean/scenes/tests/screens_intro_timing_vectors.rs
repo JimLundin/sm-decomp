@@ -14,9 +14,9 @@ use scenes::intro::state::{
 use scenes::intro::{
     AdvancePress, CutPermissions, DissolveSets, EncounterReplies, Equipment, HandOn, HeldFrame,
     Installation, IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent,
-    IntroInstallation, IntroReport, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming,
-    IntroWork, Language, Letter, Offer, PreparedFrame, RoomContributions, RoomPicture, Rules,
-    SamusTurn, ScriptContext, Shows, Step, enter, take_cut,
+    IntroInstallation, IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn,
+    IntroRoomTurned, IntroTiming, IntroWork, Language, Letter, Offer, PreparedFrame,
+    RoomContributions, RoomPicture, Rules, SamusTurn, ScriptContext, Shows, Step, enter, take_cut,
 };
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -277,6 +277,10 @@ struct Room {
     installed: Option<IntroRoom>,
     calls: Vec<Call>,
     untimely: Vec<Call>,
+    /// Whether the owner plays a turn it is asked for, or refuses it as work it can't do.
+    turns: Installation,
+    /// Each turn's scene dissolve and the stage step's requests it answers.
+    heard: Vec<(u16, Vec<IntroEvent>)>,
 }
 
 const fn turned_room(turn: IntroRoomTurn) -> IntroRoom {
@@ -288,6 +292,8 @@ const fn turned_room(turn: IntroRoomTurn) -> IntroRoom {
 
 impl IntroRoomPlay for Room {
     type Picture = Drawn;
+    /// The room whose turn the owner can't play.
+    type Refusal = IntroRoom;
 
     fn install(&mut self, request: IntroInstallation) -> Installation {
         self.calls.push(Call::Install(request));
@@ -297,13 +303,22 @@ impl IntroRoomPlay for Room {
         self.answer
     }
 
-    fn turn(&mut self, turn: IntroRoomTurn) -> IntroRoomTurned<Self::Picture> {
+    fn turn(
+        &mut self,
+        turn: IntroRoomTurn,
+        context: IntroRoomContext<'_>,
+    ) -> Result<IntroRoomTurned<Self::Picture>, Self::Refusal> {
         let call = Call::Turn(turned_room(turn));
         self.calls.push(call);
         if self.installed != Some(turned_room(turn)) {
             self.untimely.push(call);
         }
-        IntroRoomTurned {
+        self.heard
+            .push((context.scene.dissolve, context.report.events.clone()));
+        if self.turns == Installation::Refused {
+            return Err(turned_room(turn));
+        }
+        Ok(IntroRoomTurned {
             replies: EncounterReplies::QUIET,
             sounds: self.sounds.iter().map(|(sound, _)| *sound).collect(),
             picture: RoomContributions {
@@ -311,7 +326,7 @@ impl IntroRoomPlay for Room {
                 samus: Drawn::Samus,
                 shots: Drawn::Shots,
             },
-        }
+        })
     }
 }
 
@@ -715,6 +730,8 @@ fn run_cuts(
             installed,
             calls: Vec::new(),
             untimely: Vec::new(),
+            turns: Installation::Accepted,
+            heard: Vec::new(),
         },
         pad: initial.pad.unwrap_or_else(|| work_pad(initial.next)),
         track_waits: MusicWaiting::from(initial.track_waits.unwrap_or(false)),
@@ -1076,6 +1093,8 @@ fn the_fight_starts_from_the_current_picture_height() {
         installed: None,
         calls: Vec::new(),
         untimely: Vec::new(),
+        turns: Installation::Accepted,
+        heard: Vec::new(),
     };
     let content = content();
     let cut = IntroCut {
@@ -1151,4 +1170,79 @@ fn a_mixed_case_is_refused() {
     )
     .expect("the mixed case reads");
     assert!(mixed.timing_vector[0].case().is_err());
+}
+
+/// C-uninterrupted's start on one cut with every permission, against an owner that accepts the
+/// fight's installation and plays or refuses its turn as `turns` says.
+fn fight_turn_on_one_cut(turns: Installation) -> (Timing, Room, Vec<Event>) {
+    let vectors = timing_vectors();
+    let start = vectors
+        .iter()
+        .find(|vector| vector.id == "C-uninterrupted")
+        .expect("the file holds C-uninterrupted");
+    let Ok(Case::Scene(initial, _)) = start.case() else {
+        panic!("C-uninterrupted is a scene case");
+    };
+    let mut state = timing(initial);
+    let mut room = Room {
+        sounds: Vec::new(),
+        art: UNNAMED_ART,
+        answer: Installation::Accepted,
+        installed: None,
+        calls: Vec::new(),
+        untimely: Vec::new(),
+        turns,
+        heard: Vec::new(),
+    };
+    let content = content();
+    let cut = IntroCut {
+        permissions: permissions([true; 3]),
+        pressed: AdvancePress::Any,
+        music: music(MusicWaiting::from(false)),
+        frame_count: Parity::Even,
+    };
+    let script = ScriptContext {
+        content: &content,
+        rules: Rules::REFERENCE,
+    };
+    let events = take_cut(&mut state, &cut, script, &mut room);
+    (state, room, events)
+}
+
+// Spec: IntroRoomAdvances, VisibleFightTurn. The fight's first turn answers the stage step that
+// started it: on the cut it is taken, it hears the scene's dissolve and the stage's request.
+#[test]
+fn the_room_turn_hears_its_stage_step() {
+    let (state, room, _) = fight_turn_on_one_cut(Installation::Accepted);
+    let [(dissolve, requests)] = room.heard.as_slice() else {
+        panic!("one turn was taken: {:?}", room.heard);
+    };
+    assert_eq!(*dissolve, state.scene.dissolve);
+    assert!(
+        requests.contains(&IntroEvent::Flashback(
+            scenes::intro::FlashbackRequest::StartZebesFight
+        )),
+        "{requests:?}"
+    );
+}
+
+// Spec: IntroRoomAdvances. An owner that refuses the turn leaves the frame waiting for its
+// room: nothing is turned or published, and the held stage step is the one the turn heard.
+#[test]
+fn a_refused_turn_keeps_the_frame_waiting() {
+    let (state, room, events) = fight_turn_on_one_cut(Installation::Refused);
+    assert!(events.contains(&IntroCutEvent::RoomRefused(IntroRoom::Fight)));
+    assert!(!events.iter().any(|event| matches!(
+        event,
+        IntroCutEvent::RoomTurned(_) | IntroCutEvent::Published(_)
+    )));
+    let IntroWork::AwaitingRoom {
+        room: needed,
+        frame,
+    } = &state.work
+    else {
+        panic!("the frame still waits for its room");
+    };
+    assert_eq!(*needed, IntroRoom::Fight);
+    assert_eq!(room.heard[0].1, frame.stage_step.events);
 }
