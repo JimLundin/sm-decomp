@@ -185,7 +185,7 @@ id = "sprite-budget/LeftoverSlotsShowNothing"
 targets = [
   { role = "model", path = "crates/clean/render/src/budget/frame.rs" },
   { role = "adapter", path = "crates/game/src/production/sprite_budget.rs" },
-  { role = "adapter", path = "crates/game/src/exact/oam.rs" },
+  { role = "adapter", path = "crates/game/src/exact/encode/sprites.rs" },
 ]
 
 [[rule]]
@@ -194,14 +194,14 @@ targets = [
   { role = "model", path = "crates/clean/render/src/budget/frame.rs" },
   { role = "model", path = "crates/clean/render/src/budget/table.rs" },
   { role = "adapter", path = "crates/game/src/production/sprite_budget.rs" },
-  { role = "adapter", path = "crates/game/src/exact/oam.rs" },
+  { role = "adapter", path = "crates/game/src/exact/encode/sprites.rs" },
 ]
 
 [[rule]]
 id = "run-progress/EventsHappen"
 targets = [
   { role = "model", path = "crates/clean/session/src/progress/report.rs" },
-  { role = "adapter", path = "crates/game/src/production/entries.rs" },
+  { role = "adapter", path = "crates/game/src/frame.rs" },
 ]
 
 [[rule]]
@@ -246,7 +246,7 @@ targets = [
   { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
   { role = "adapter", path = "crates/game/src/weapons_projectiles_bridge.rs" },
-  { role = "adapter", path = "crates/game/src/exact/oam.rs" },
+  { role = "adapter", path = "crates/game/src/exact/encode/sprites.rs" },
 ]
 
 [[rule]]
@@ -295,7 +295,7 @@ targets = [
 id = "world-camera/FollowingHer"
 targets = [
   { role = "model", path = "crates/clean/camera/src/follow.rs" },
-  { role = "adapter", path = "crates/game/src/production/entries.rs" },
+  { role = "adapter", path = "crates/game/src/frame.rs" },
   { role = "adapter", path = "crates/game/src/production/camera_semantic.rs" },
 ]
 
@@ -303,7 +303,7 @@ targets = [
 id = "world-camera/RememberedHeightFraction"
 targets = [
   { role = "model", path = "crates/clean/camera/src/lib.rs" },
-  { role = "adapter", path = "crates/game/src/production/entries.rs" },
+  { role = "adapter", path = "crates/game/src/frame.rs" },
   { role = "adapter", path = "crates/game/src/production/camera_semantic.rs" },
 ]
 
@@ -311,7 +311,7 @@ targets = [
 id = "world-camera/Remembering"
 targets = [
   { role = "model", path = "crates/clean/camera/src/lib.rs" },
-  { role = "adapter", path = "crates/game/src/production/entries.rs" },
+  { role = "adapter", path = "crates/game/src/frame.rs" },
   { role = "adapter", path = "crates/game/src/production/camera_semantic.rs" },
 ]
 
@@ -1105,7 +1105,7 @@ targets = [
   { role = "model", path = "crates/clean/rooms/src/landing_load/load.rs" },
   { role = "model", path = "crates/clean/rooms/src/landing_load/rules.rs" },
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
-  { role = "adapter", path = "crates/game/src/exact/landing_load.rs" },
+  { role = "adapter", path = "crates/game/src/exact/encode/display.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
 ]
 
@@ -1115,7 +1115,7 @@ targets = [
   { role = "model", path = "crates/clean/rooms/src/landing_load/load.rs" },
   { role = "model", path = "crates/clean/rooms/src/landing_load/rules.rs" },
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
-  { role = "adapter", path = "crates/game/src/exact/landing_load.rs" },
+  { role = "adapter", path = "crates/game/src/exact/encode/display.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
 ]
 
@@ -1125,7 +1125,7 @@ targets = [
   { role = "model", path = "crates/clean/rooms/src/landing_load/load.rs" },
   { role = "model", path = "crates/clean/rooms/src/landing_load/rules.rs" },
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
-  { role = "adapter", path = "crates/game/src/exact/landing_load.rs" },
+  { role = "adapter", path = "crates/game/src/exact/encode/display.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
 ]
 
@@ -1134,7 +1134,7 @@ id = "world-landing-load/LoadProgresses"
 targets = [
   { role = "model", path = "crates/clean/rooms/src/landing_load/load.rs" },
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
-  { role = "adapter", path = "crates/game/src/exact/landing_load.rs" },
+  { role = "adapter", path = "crates/game/src/exact/encode/tiles.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
 ]
 
