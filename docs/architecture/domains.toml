@@ -218,6 +218,14 @@ name = "touchdown-order"
 crate = "play"
 
 [[model]]
+name = "passage-jump-history"
+crate = "play"
+
+[[model]]
+name = "population-schedule"
+crate = "play"
+
+[[model]]
 name = "flow-handoffs"
 crate = "flow"
 
