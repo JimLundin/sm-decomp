@@ -47,7 +47,7 @@ const fn on(step: usize, turns: Frames) -> Cursor {
 }
 
 fn cursor_at(pool: &EffectSlots, slot: usize) -> Option<Cursor> {
-    pool.0
+    pool.places()
         .get(slot)
         .copied()
         .flatten()
@@ -77,17 +77,17 @@ fn restored_effect_continues_at_its_stored_show() -> Result<(), Box<dyn std::err
         kind: BurstKind::Smoke,
         centre,
     };
-    original.accept(std::iter::repeat_n(smoke, original.0.len()));
+    original.accept(std::iter::repeat_n(smoke, original.places().len()));
     let saved_pool = SavedPool { effects: original };
     let saved = toml::to_string(&saved_pool)?;
     let SavedPool { effects } = toml::from_str(&saved)?;
     let mut restored = effects;
     assert!(restored.admitted_by(&clips));
     assert_eq!(restored, saved_pool.effects);
-    let last = restored.0.len() - 1;
+    let last = restored.places().len() - 1;
     assert_eq!(cursor_at(&restored, last), Some(on(1, Frames::ONE)));
     restored.advance(view, &clips);
-    assert_eq!(restored.0.last(), Some(&None));
+    assert_eq!(restored.places().last(), Some(&None));
     assert_eq!(cursor_at(&restored, 0), Some(on(0, Frames::ONE)));
     Ok(())
 }
@@ -127,7 +127,7 @@ struct SavedSlots {
 
 impl SavedSlots {
     fn of(pool: &EffectSlots) -> Self {
-        let occupied = pool.0.iter().enumerate();
+        let occupied = pool.places().iter().enumerate();
         Self {
             occupied: occupied
                 .filter_map(|(slot, effect)| Some((slot, (*effect)?)))
@@ -136,8 +136,8 @@ impl SavedSlots {
     }
 
     fn pool(&self) -> EffectSlots {
-        let mut pool = EffectSlots::default();
-        for (index, place) in pool.0.iter_mut().enumerate() {
+        let mut places = *EffectSlots::default().places();
+        for (index, place) in places.iter_mut().enumerate() {
             *place = self
                 .occupied
                 .iter()
@@ -145,7 +145,7 @@ impl SavedSlots {
                 .find(|(slot, _)| *slot == index)
                 .map(|(_, effect)| *effect);
         }
-        pool
+        EffectSlots::from(places)
     }
 }
 
@@ -166,11 +166,11 @@ fn continuation(mut pool: EffectSlots, clips: &EffectClips) -> Vec<Turn> {
 }
 
 fn with_cursor(pool: &EffectSlots, slot: usize, cursor: Cursor) -> EffectSlots {
-    let mut pool = pool.clone();
-    if let Some(Some(effect)) = pool.0.get_mut(slot) {
+    let mut places = *pool.places();
+    if let Some(Some(effect)) = places.get_mut(slot) {
         *effect = ActiveEffect { cursor, ..*effect };
     }
-    pool
+    EffectSlots::from(places)
 }
 
 #[test]
@@ -182,7 +182,14 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
         Some(on(0, Frames::of::<2>()))
     );
     assert_eq!(cursor_at(&original, WAITING_SLOT), Some(WAITING));
-    assert_eq!(original.0.iter().filter(|slot| slot.is_none()).count(), 16);
+    assert_eq!(
+        original
+            .places()
+            .iter()
+            .filter(|slot| slot.is_none())
+            .count(),
+        16
+    );
 
     let saved = toml::to_string(&SavedSlots::of(&original))?;
     let decoded: SavedSlots = toml::from_str(&saved)?;
