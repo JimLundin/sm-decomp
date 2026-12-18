@@ -32,3 +32,13 @@ Integrate through the room clock calls in `played.rs` and the corresponding room
 methods in `played/frame.rs`. Leave flight, settling and arrival clocks in place
 until their own schedule scope is selected.
 
+
+## Selected producers
+
+Movement supplies Contact's touchdown input in the selected soft landing at
+the two indexed Magnet Stairs cuts. The order of the other scoped visits keeps
+the existing selected-runner contract. The canonical checkpoint's selection
+retains its existing ordered fields and names. Game's selected transaction
+test supplies an independent refusal discriminator: with both Camera and
+Progress selected but missing, Camera refuses first. Scene-only selection
+continues existing scene mode execution and makes no scoped Play visit.

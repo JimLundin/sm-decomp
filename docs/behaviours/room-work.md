@@ -68,3 +68,25 @@ update from the final Rooms report after that work. A continuation
 can later finish a frame without another opening draw. The existing
 checkpoint carries the HUD count, total count and shared sequence across
 turns. Publication and rollback belong to the selected production caller.
+
+### SelectedSystems
+
+- kind: mechanic
+- summary: the selected producers run once and a failed visit stops the remaining visits.
+- switch: none
+- On a selected production advance, Play visits available selected Movement,
+  Appearance, Camera, Progress, Audio and Projectiles in that sequence. Each
+  admitted owner has one opportunity. The current scoped adapter's Audio
+  opportunity includes touchdown publication when the input is a selected
+  touchdown. Its Movement result is available first [R-selected-touchdown].
+- The selected Scene opportunity, if any, follows the selected room-system
+  visits. Flow owns that Scene opportunity. Production carries the chosen
+  owners and their inputs. The scope does not prescribe relative native order
+  of independently imported observations [C-selected-all, C-selected-scene].
+- An owner not selected is skipped. A refusal stops the remaining visits
+  [C-selected-subset, C-selected-refuses]. The existing transaction installs
+  owner State only after all selected operations succeed.
+- A stopped mode that schedules no Play opportunity visits no room owner.
+  Scene execution can continue without admitting room gameplay.
+- checked: oracle (R-selected-touchdown); constructed (C-selected-all,
+  C-selected-scene, C-selected-subset, C-selected-refuses).
