@@ -39,7 +39,10 @@ fn phase_and_wait(phase: BlackoutPhase) -> (u16, u16) {
 
 pub(crate) fn live_scene(
     r: &FrameRecord,
-    scene: &scenes::blackout::BlackoutState,
+    (scene, clock): (
+        &scenes::blackout::BlackoutState,
+        game::production::played::frame::State,
+    ),
     video: &game::state::video::Video,
     (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
 ) -> Result<(), Outcome> {
@@ -72,7 +75,7 @@ pub(crate) fn live_scene(
             lamp(r.ppu.inidisp),
             light(scene.published.light),
         ),
-        ("finished", word(&r.wram, 0x5b6)?, scene.finished.0),
+        ("finished", word(&r.wram, 0x5b6)?, clock.finished_frames),
         (
             "prepared-pass",
             u16::from(matches!(r.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Overrun)),
@@ -208,6 +211,10 @@ pub(crate) fn actual(
     let video = prod
         .video()
         .ok_or_else(|| data_failure(None, "blackout video"))?;
+    let clock = prod
+        .world()
+        .frame_clock
+        .ok_or_else(|| data_failure(None, "blackout frame clock"))?;
     let o = &state.owners;
     let scene = &o.scene;
     let (phase, wait) = phase_and_wait(scene.phase);
@@ -223,7 +230,7 @@ pub(crate) fn actual(
         } else {
             u16::from(regs.brightness.0)
         },
-        scene.finished.0,
+        clock.finished_frames,
         u16::from(prepared),
         u16::from(scene.shaft == ShaftStage::Rotating),
         u16::from(scene.timer.activity == TimerActivity::Active),
@@ -235,13 +242,13 @@ pub(crate) fn actual(
     if phase >= 5 {
         shape.extend(register_bytes(regs));
     }
-    let clock = o.run.profile.play_time;
+    let play_time = o.run.profile.play_time;
     let room = words([
-        u16::from(clock.frames.get()),
-        u16::from(clock.seconds.get()),
-        u16::from(clock.minutes.get()),
-        u16::from(clock.hours.get()),
-        o.random.number.0,
+        u16::from(play_time.frames.get()),
+        u16::from(play_time.seconds.get()),
+        u16::from(play_time.minutes.get()),
+        u16::from(play_time.hours.get()),
+        clock.random.number.0,
         o.health.energy.whole.get(),
         capacity,
     ]);

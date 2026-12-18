@@ -7,11 +7,11 @@ use render::light::{Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CarriedOwners,
-    CountdownRuns, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses, FlightRoute,
-    Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach, Request, RoomName,
-    RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage, SoundChannel, StatusBarFrames,
-    StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
-    WorkPass, advance, offer,
+    CountdownRuns, Counts, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses,
+    FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach, Request,
+    RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage, SoundChannel,
+    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
+    WaitPasses, WorkPass, advance, offer,
 };
 use serde::Deserialize;
 use sound::{MusicChange, MusicDelay, MusicRequest};
@@ -364,8 +364,6 @@ fn state(before: &Snapshot) -> BlackoutState {
         } else {
             ShaftStage::Cleared
         },
-        finished: FinishedPasses(before.finished.unwrap_or(0)),
-        status_bar_frames: StatusBarFrames(before.hud_count.unwrap_or(0)),
     }
 }
 
@@ -463,8 +461,6 @@ fn entry(state: &BlackoutState, input: &Input) -> ElevatorEntry {
         picture: prepared(input),
         light: state.light,
         published: state.published.clone(),
-        finished: state.finished,
-        status_bar_frames: state.status_bar_frames,
     }
 }
 
@@ -485,6 +481,7 @@ enum Exchange {
 
 #[derive(Default)]
 struct Run {
+    counts: Counts,
     requests: Vec<Request>,
     exchanges: Vec<Exchange>,
 }
@@ -506,7 +503,7 @@ impl Run {
         owners: CarriedOwners,
         completion: Option<RoomPassResult>,
     ) {
-        let grant = match offer(state, owners) {
+        let grant = match offer(state, self.counts, owners) {
             RoomOpportunity::Pass(grant) => grant,
             RoomOpportunity::Dispatched(handoff) => {
                 self.requests.push(Request::DispatchExplosion(handoff));
@@ -554,7 +551,13 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
     let unstated = Input::default();
     let input = vector.input.as_ref().unwrap_or(&unstated);
     let mut state = state(&vector.before);
-    let mut run = Run::default();
+    let mut run = Run {
+        counts: Counts {
+            finished: FinishedPasses(vector.before.finished.unwrap_or(0)),
+            status_bar_frames: StatusBarFrames(vector.before.hud_count.unwrap_or(0)),
+        },
+        ..Run::default()
+    };
     let mut takes = vector.takes.iter().peekable();
     while let Some(take) = takes.next() {
         let cut = match take {
@@ -573,6 +576,7 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
             Take::SaveFinished => BlackoutCut::SaveCompleted,
             Take::Restore => {
                 state = restored(&state);
+                run.counts = toml::from_str(&toml::to_string(&run.counts).unwrap()).unwrap();
                 continue;
             }
             Take::Admit => {
@@ -588,7 +592,8 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
             }
             Take::Complete => panic!("{}: a completion without its offer", vector.id),
         };
-        run.take(advance(&mut state, cut));
+        let requests = advance(&mut state, &mut run.counts, cut);
+        run.take(requests);
     }
     (state, run)
 }
@@ -773,8 +778,13 @@ fn check_vector(vector: &Vector) {
         after.published_light,
         &level(state.published.light),
     );
-    check(id, "finished", after.finished, &state.finished.0);
-    check(id, "hud_count", after.hud_count, &state.status_bar_frames.0);
+    check(id, "finished", after.finished, &run.counts.finished.0);
+    check(
+        id,
+        "hud_count",
+        after.hud_count,
+        &run.counts.status_bar_frames.0,
+    );
     check(id, "room_work", after.room_work, &room_work);
     check(
         id,

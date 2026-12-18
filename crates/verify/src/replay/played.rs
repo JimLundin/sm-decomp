@@ -9,7 +9,7 @@ pub(crate) mod explosion;
 mod fight_picture;
 mod flight;
 mod flyby_scope;
-mod frame;
+pub(crate) mod frame;
 pub(crate) mod getaway;
 mod health;
 pub(crate) mod hud;
@@ -1179,7 +1179,7 @@ impl<'a> Run<'a> {
         if let Some(scene) = &self.state.blackout {
             super::blackout::observe::live_scene(
                 current,
-                scene.scene(),
+                (scene.scene(), self.clock),
                 &self.room_video.video,
                 (expected, actual),
             )?;

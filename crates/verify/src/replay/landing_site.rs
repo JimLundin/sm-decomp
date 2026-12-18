@@ -87,7 +87,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let first = *window.cuts.start();
     let lock = super::read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, window.row)?;
-    let ((departure, video), last) = carry_flight(sources, &mut rows, window.origin)?;
+    let (world, last) = carry_flight(sources, &mut rows, window.origin)?;
     let graphics = graphics(sources)?;
     let (arrival, accepted) = receiving(&mut rows, first, &last, &graphics)?;
 
@@ -114,15 +114,14 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             .ok_or_else(|| data_failure(Some(cut), "landing word progress"))?;
         inputs.push(Work::Transfer(TransferPosition::BetweenReads(progress)));
     }
+    let video = world
+        .video
+        .as_ref()
+        .map(game::VideoState::image)
+        .ok_or_else(|| data_failure(Some(first), "landing carried video"))?;
     let observations = observations(&video.published, &arrival, &graphics, window.cuts.clone())?;
     let production = Production::admit_scene_state(
-        game::State {
-            mode: Some(game::ModeState::Escape(Box::new(Escape::LandingSite(
-                Box::new(departure),
-            )))),
-            video: Some(video.into()),
-            ..game::State::default()
-        },
+        world,
         SceneContent::LandingSite(Box::new(graphics)),
         game::production::Rules::default(),
     )
@@ -170,7 +169,7 @@ fn carry_flight(
     sources: &Sources,
     rows: &mut Rows<'_>,
     departure: u64,
-) -> Result<((Run, Box<game::state::video::Video>), FrameRecord), Outcome> {
+) -> Result<(game::State, FrameRecord), Outcome> {
     let (seed, mut last, crateria) = flight_origin(rows, departure)?;
     let mut vram = last.vram.to_vec();
     let mut random = RandomSequence {
@@ -206,10 +205,9 @@ fn carry_flight(
         });
     }
     let missing = || data_failure(Some(departure), "landing departure production scope");
-    let Some(Escape::Zebes(alone)) = production.escape() else {
+    let Some(Escape::Zebes(state)) = production.escape() else {
         return Err(missing());
     };
-    let state = &alone.flight;
     if state.flow != Flow::Loading(NamedStart::LandingSite) {
         return Err(data_failure(Some(departure), "landing pending departure"));
     }
@@ -219,10 +217,7 @@ fn carry_flight(
     let (placement, entry_door) = placement(&last)?;
     let run = Run {
         flow: state.flow,
-        random: random.number.0,
-        finished: state.finished,
         health: state.health,
-        capacity: alone.capacity,
         affine: words(&last, AFFINE)?,
         previous_entrance: word(&last, 0x078b)?,
         placement,
@@ -254,7 +249,21 @@ fn carry_flight(
             ..NmiBatch::default()
         },
     );
-    Ok(((run, Box::new(video)), last))
+    let world = production.world();
+    let mut clock = world.frame_clock.ok_or_else(missing)?;
+    clock.random = random;
+    Ok((
+        game::State {
+            mode: Some(game::ModeState::Escape(Box::new(Escape::LandingSite(
+                Box::new(run),
+            )))),
+            video: Some(Box::new(video).into()),
+            frame_clock: Some(clock),
+            progress: world.progress.clone(),
+            ..game::State::default()
+        },
+        last,
+    ))
 }
 
 fn bytes(record: &FrameRecord, address: usize, length: usize) -> Result<&[u8], Outcome> {
@@ -495,6 +504,9 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     let Some(Escape::LandingSite(run)) = production.escape() else {
         return Err(missing());
     };
+    let world = production.world();
+    let clock = world.frame_clock.ok_or_else(missing)?;
+    let progress = world.progress.as_ref().ok_or_else(missing)?;
     let loader = &run.loader;
     let maps = loader
         .maps()
@@ -523,15 +535,15 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         .collect();
     let place = run.placement;
     Ok(Vec::from([
-        Observation::quantity("landing.random", i64::from(run.random)),
+        Observation::quantity("landing.random", i64::from(clock.random.number.0)),
         packed(
             "landing.carried",
             [
                 flow,
                 target,
-                run.finished,
+                clock.finished_frames,
                 run.health.energy.whole.get(),
-                run.capacity.get(),
+                progress.inventory.supplies.energy_capacity.get(),
                 u16::from(u8::from(loader.area())),
                 entrance,
             ]

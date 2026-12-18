@@ -216,27 +216,20 @@ impl Production {
     pub fn departure(&self) -> Option<&departure::Run> {
         match self.escape()? {
             Escape::Departure(run) => Some(run),
-            Escape::Cinematics(cinematic) => Some(&cinematic.run),
+            Escape::Cinematics(run) => Some(run),
             Escape::Shaft(_) | Escape::Zebes(_) | Escape::LandingSite(_) => None,
         }
     }
 
     #[must_use]
     pub fn battery(&self) -> Option<::save_files::BatteryImage> {
-        let scene = self.content().scene.as_ref()?;
-        if let SceneContent::Blackout(content) = scene {
-            return Some(save_files::image(
-                &content.format,
-                &self.scoped_blackout()?.owners.files.cartridge,
-            ));
-        }
-        let SceneContent::Escape(content) = scene else {
-            return None;
+        let cartridge = self.world().cartridge.as_deref()?;
+        let format = match self.content().scene.as_ref()? {
+            SceneContent::Blackout(content) if self.scoped_blackout().is_some() => &content.format,
+            SceneContent::Escape(content) if self.escape().is_some() => &content.shaft.format,
+            _ => return None,
         };
-        Some(save_files::image(
-            &content.shaft.format,
-            &self.escape()?.files()?.cartridge,
-        ))
+        Some(cartridge.image(format))
     }
 
     #[must_use]

@@ -332,10 +332,13 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
         .as_ref()
         .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
     let maximum = progress.inventory.supplies.energy_capacity.get();
-    let (phase, finished, destination, japanese, health) = match &run.scene {
+    let clock = production
+        .world()
+        .frame_clock
+        .ok_or_else(|| data_failure(Some(cut), "departure clock"))?;
+    let (phase, destination, japanese, health) = match &run.scene {
         Scene::Station(s) => (
             u16::from(s.model.scene.stage == scenes::explosion::state::ExplosionStage::Complete),
-            s.model.carried.finished.0,
             crate::replay::zebes::destination_word(s.model.carried.destination)?,
             s.subtitles_enabled(),
             &s.model.carried.health,
@@ -352,7 +355,6 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
             };
             (
                 phase,
-                s.finished,
                 crate::replay::zebes::destination_word(s.flow.destination())?,
                 s.subtitles_enabled(),
                 &s.health,
@@ -365,10 +367,16 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
     let result = Vec::from([
         words(
             "schedule",
-            [phase, finished, destination, maximum, u16::from(japanese)],
+            [
+                phase,
+                clock.finished_frames,
+                destination,
+                maximum,
+                u16::from(japanese),
+            ],
         ),
         bytes("health", framed(health)),
-        words("random", [carry.random]),
+        words("random", [clock.random.number.0]),
         progress_fields(progress, health.energy.whole.get()),
         room(
             carry.room.clone(),
