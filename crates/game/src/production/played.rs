@@ -115,12 +115,13 @@ fn serialize_rooms<S: serde::Serializer>(rooms: &Rooms, serializer: S) -> Result
 }
 
 fn serialize_track<S: serde::Serializer>(
-    track: &Option<shaft::Track>,
+    track: impl core::borrow::Borrow<Option<shaft::Track>>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     track
+        .borrow()
         .as_ref()
-        .map(|samples| samples.as_slice())
+        .map(<[_; data::assets::shaft::ROTATION_SAMPLES]>::as_slice)
         .serialize(serializer)
 }
 

@@ -408,9 +408,14 @@ impl<'content> CutCheck<'_, 'content> {
 
 impl<'a> Run<'a> {
     fn restore_room(&self, cut: u64) -> Result<Self, Outcome> {
-        let failed = |_| Outcome::CheckpointFailure { cut };
-        let saved = self.played.save(&self.state).map_err(failed)?;
-        let state = self.played.restore(&saved).map_err(failed)?;
+        let saved = self
+            .played
+            .save(&self.state)
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
+        let state = self
+            .played
+            .restore(&saved)
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
         Ok(Self {
             state,
             played: self.played.clone(),
@@ -423,7 +428,7 @@ impl<'a> Run<'a> {
             health_tail: self.health_tail.clone(),
             early_map: self.early_map.clone(),
             witnesses: self.witnesses,
-            return_timing: self.return_timing.clone(),
+            return_timing: self.return_timing,
             cartridge_witness: self.cartridge_witness.clone(),
             language: self.language,
         })
@@ -717,10 +722,8 @@ impl<'a> Run<'a> {
             .as_ref()
             .ok_or_else(|| data_failure(Some(cut), "played cartridge witness"))?;
         witness.observe(
-            cartridge,
-            &self.played.cartridge_format,
-            record,
-            cut,
+            (cartridge, &self.played.cartridge_format),
+            (record, cut),
             save_files::FrameOfWork::Arrival,
         )?;
         power_on::compare_oam_dma(self.state.room_video.video.dma[0], record, cut)

@@ -80,7 +80,7 @@ pub enum ProductionRules {
     LandingSite,
     Zebes(crate::production::played::zebes::Rules),
     Systems(Box<super::Rules>),
-    Played(Box<super::played::Rules>),
+    Played(std::sync::Arc<super::played::Rules>),
 }
 
 #[derive(Debug, PartialEq, Eq)]

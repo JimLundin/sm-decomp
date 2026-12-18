@@ -6,7 +6,11 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 #[derive(Clone)]
-pub struct RoomAdmission(Arc<Context>);
+pub struct RoomAdmission {
+    content: Arc<played::Content>,
+    rules: Arc<played::Rules>,
+    identity: Identity,
+}
 
 impl RoomAdmission {
     pub fn new(
@@ -15,35 +19,40 @@ impl RoomAdmission {
         rules: played::Rules,
     ) -> Result<Self, AdmissionFault> {
         validate(state, &content)?;
-        let content = ProductionContent::Played(Arc::new(content));
-        let rules = ProductionRules::Played(Box::new(rules));
-        let identity = Identity::new(&content, &rules)?;
-        Ok(Self(Arc::new(Context {
+        let content = Arc::new(content);
+        let rules = Arc::new(rules);
+        let identity = Identity::new(
+            &ProductionContent::Played(Arc::clone(&content)),
+            &ProductionRules::Played(Arc::clone(&rules)),
+        )?
+        .ok_or(AdmissionFault::ContentEncoding)?;
+        Ok(Self {
             content,
             rules,
-            identity,
-        })))
-    }
-
-    #[must_use]
-    pub fn rules(&self) -> &played::Rules {
-        let ProductionRules::Played(rules) = &self.0.rules else {
-            unreachable!();
-        };
-        rules
-    }
-
-    pub fn save(&self, state: &played::State) -> Result<SavedProduction, AdmissionFault> {
-        let identity = self.0.identity.ok_or(AdmissionFault::ContentEncoding)?;
-        Ok(SavedProduction {
-            state: canonical::to_bytes(state),
-            selection: None,
             identity,
         })
     }
 
+    #[must_use]
+    pub fn rules(&self) -> &played::Rules {
+        &self.rules
+    }
+
+    pub fn save(&self, state: &played::State) -> Result<SavedProduction, canonical::EncodeError> {
+        Ok(SavedProduction {
+            state: canonical::try_to_bytes(state)?,
+            selection: None,
+            identity: self.identity,
+        })
+    }
+
     pub fn restore(&self, saved: &SavedProduction) -> Result<played::State, AdmissionFault> {
-        let OwnedState::Played(state) = Production::restore_admitted(saved, &self.0)? else {
+        let context = Context {
+            content: ProductionContent::Played(Arc::clone(&self.content)),
+            rules: ProductionRules::Played(Arc::clone(&self.rules)),
+            identity: Some(self.identity),
+        };
+        let OwnedState::Played(state) = Production::restore_admitted(saved, &context)? else {
             return Err(AdmissionFault::WrongScope);
         };
         Ok(*state)
@@ -54,10 +63,7 @@ impl Deref for RoomAdmission {
     type Target = played::Content;
 
     fn deref(&self) -> &Self::Target {
-        let ProductionContent::Played(content) = &self.0.content else {
-            unreachable!();
-        };
-        content
+        &self.content
     }
 }
 
