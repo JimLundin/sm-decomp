@@ -157,3 +157,51 @@ asteroid positions and their drawn whole pixels with the existing baseline.
 
 The [explosion replay comparison](../../crates/verify/src/replay/explosion.rs) checks
 `SceneStartsDark` with `DARK_FRAMES`.
+
+## Incoming station receiver, #1352(b)
+
+The original's live boundary is `chain-any-0011-DF45` cuts 241 to 242, movie 13,313 to 13,314.
+The shaft's blank publication and completed save are already present at 241. Finished count
+`$05B6` moves from 12,033 to 12,034. Forced blank on `$51`, Station pending at
+`$1F51 = C11B`, Landing Site destination `$D914 = 22`, capacity 99 at `$09C4`,
+and English-only choice at `$09E2` hold. The current Health comparator reads
+whole energy at `$09C2`, fractional energy at `$0A4C`, pending fractional and
+whole loss at `$0A4E` and `$0A50`, warning at `$0A6A`, and protection at `$18A8`.
+All eight colour effect IDs at `$1E7D..1E8C` are zero on both cuts. The original's
+capacity at this point is eight places. The production receiver takes the configured
+capacity, so the constructed vector uses three places.
+
+The palette and the entire low sprite table are unchanged across the first completed
+dark cut. Two high-table bytes clear under the scheduler's frame-start mask described
+under Picture above. The receiver takes the prior full sprite carry; the encoded
+frame-start change belongs to the scheduler and is not new Station drawing. No new mask
+or comparison policy is proposed. The all-free entry leaves the existing setup stop
+and navigation light start in order. The cache has no active effect at 241 to 242 and
+cannot alone discriminate that setup stop. Existing constructed and replay witnesses
+cover the setup request.
+
+At `ea5c8e7c03` and `f5939d85bc`, the live blackout's `Shaft::dispatch` in
+`crates/game/src/production/escape_departure.rs` wraps the real hand-on under the
+flow scheduler. The adapter then validates Landing Site, constructs the free
+effect places and uses `zebes::SceneSeed` to build `explosion::State`. These are
+the decisions at the receiving seam. Use the actual palette, encoded sprites and
+opaque Health in production. The current room, landing state, progress, platform
+video, RNG, battery and flow continuation are independent platform carries.
+No selected-save route or timer-expiry admission is added. The staged producer
+projection and the outgoing `BeginZebesFlight` contract retain their existing scope.
+Moving that projection from `frame/departure.rs::station_observation` is a separate
+repair candidate dependent on the departure and flight exchange.
+
+Production proof. Retain the existing indexed observation digests and counts for
+`explosion/dark-light-and-draws` (763 cuts, 1,526 fields, 2,289 outputs and 763 restores)
+and `departure/dispatch-to-load` (1,882 cuts, 5,646 fields and 1,882 restores).
+Those cases seed the carried owners from the record at 241. Only the joined
+`played chain-any-0011-DF45 239 2124` runs the real blackout receipt into Station
+at 242. Also repeat `played any-power-on` through the same boundary. Compare the
+result against its reviewed scope and Unsupported boundary. Exercise a planted
+default Health or dropped incoming finished count in the actual receiving route.
+`StationWitness::check_outputs` compares framed Health and the finished count
+in the station context on 242. The dark cut's existing station comparison does
+not compare CGRAM or full sprites, so such a fault needs a new narrow independent
+observation before claiming production detection at entry. Report the first row,
+cut and field, revert the fault, and rerun the passing joined witness.
