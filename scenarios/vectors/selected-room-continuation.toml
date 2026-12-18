@@ -3,7 +3,8 @@ id = "C-ordinary"
 entries = ["OrdinaryRoomContinuation"]
 source = "constructed"
 mode = "Ordinary"
-visits = ["Pad", "Camera", "Body", "Hud", "Flight", "Reach", "QuakeSample", "QuakeAdvance", "Door"]
+samples = ["Pad", "Camera", "Body", "Hud"]
+reactions = ["Flight", "Reach", "QuakeSample", "QuakeAdvance", "Door"]
 
 [[continuation]]
 id = "C-passage"
@@ -18,14 +19,17 @@ entries = ["OrdinaryRoomContinuation"]
 source = "constructed"
 mode = "Ordinary"
 refuses = "Body"
-visits = ["Pad", "Camera", "Body"]
+samples = ["Pad", "Camera", "Body"]
+reactions = []
 
 [[continuation]]
-id = "C-scene"
+id = "C-late-refusal"
 entries = ["OrdinaryRoomContinuation"]
 source = "constructed"
-mode = "Scene"
-visits = []
+mode = "Ordinary"
+refuses = "Reach"
+samples = ["Pad", "Camera", "Body", "Hud"]
+reactions = ["Flight", "Reach"]
 
 [[observation]]
 id = "R-camera"

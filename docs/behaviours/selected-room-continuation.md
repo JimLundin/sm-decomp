@@ -33,9 +33,10 @@ content-dependent presentation checks, and candidate installation.
   completed `rooms::doors::Exports` goes to subsequent consumers.
   Body and HUD carry their earlier samples [R-reach, C-ordinary].
 - Return a refusal before the following semantic visit. Flow's withheld
-  room opportunity makes no room visits [C-refusal, C-scene].
+  room opportunity is covered by the existing selected-scene proof.
+  Test refusals in each admitted phase [C-refusal, C-late-refusal].
 - checked: oracle (R-camera, R-map, R-reach);
-  constructed (C-ordinary, C-refusal, C-scene).
+  constructed (C-ordinary, C-refusal, C-late-refusal).
 
 Game confirms room content before the running cut and prepares its
 figure before passing the candidate to Play's sampling turn. Game stages
