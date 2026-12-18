@@ -85,7 +85,7 @@ impl Discovery {
                         x: scene_coordinate(position.x),
                         y: scene_coordinate(position.y),
                     },
-                    row: SpriteColourRow::wrapping(drawing.sprite.palette.0),
+                    row: SpriteColourRow::from_wrapped(drawing.sprite.palette.0)?,
                 })
             })
             .collect()
