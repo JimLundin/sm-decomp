@@ -1,6 +1,6 @@
 use super::passage::{Room, Timing};
 use crate::exact::encode::tiles::{ExposureTarget, commit_exposures, expose};
-use crate::production::played::{FrontScrollSink, room_video::RoomVideo};
+use crate::production::played::{FrontScrollSink, PictureSinks, room_video::RoomVideo};
 use camera::ViewPosition;
 use data::assets::art::BlockLook;
 use data::assets::tilesets::Tilesets;
@@ -25,53 +25,57 @@ impl super::State {
         &mut self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (exports, timing, front_scroll): (&Exports, Timing, FrontScrollSink),
+        (exports, timing, sinks): (&Exports, Timing, PictureSinks),
     ) {
         let Exports { scene, report, .. } = exports;
-        let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
         let lines = self.exposure.passage(report.exposure);
-        let cut = PictureCut {
-            form: self.front_picture(),
-            passage: report.picture,
-            departure: report.aligned_start.map(|aligned_start| FrontDeparture {
-                aligned_start,
-                prior_front_scroll,
-            }),
-            lines,
-            shaft_departure: report.shaft_departure,
-            back: report.back,
-        };
-        let latch = if report.back.is_some() {
-            timing.shaft_slide_latch
-        } else {
-            timing.publishes
-        };
-        self.prepare_room_picture(room_video, content, (cut, latch));
-        if report.layer_2.is_some() {
-            commit_exposures(&mut room_video.video);
-        }
-        Self::prepare_front_scroll(
-            room_video,
-            scene.camera,
-            effects::quake::NO_OFFSET,
-            front_scroll,
-        );
         self.camera = self.camera.passed(ViewPosition(scene.camera), scene.seen);
+        sinks.display.stage(|| {
+            let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
+            let cut = PictureCut {
+                form: self.front_picture(),
+                passage: report.picture,
+                departure: report.aligned_start.map(|aligned_start| FrontDeparture {
+                    aligned_start,
+                    prior_front_scroll,
+                }),
+                lines,
+                shaft_departure: report.shaft_departure,
+                back: report.back,
+            };
+            let latch = if report.back.is_some() {
+                timing.shaft_slide_latch
+            } else {
+                timing.publishes
+            };
+            self.prepare_room_picture(room_video, content, (cut, latch));
+            if report.layer_2.is_some() {
+                commit_exposures(&mut room_video.video);
+            }
+            Self::prepare_front_scroll(
+                room_video,
+                scene.camera,
+                effects::quake::NO_OFFSET,
+                sinks.front_scroll,
+            );
+        });
     }
 
     pub(super) fn prepare_play_picture(
         &mut self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (view, shake, front_scroll): (ViewPosition, effects::quake::Offset, FrontScrollSink),
+        (view, shake, sinks): (ViewPosition, effects::quake::Offset, PictureSinks),
     ) {
         let lines = self.exposure.play(view);
-        let cut = PictureCut {
-            lines,
-            ..self.ordinary_picture_cut()
-        };
-        self.prepare_room_picture(room_video, content, (cut, PassagePublication::Held));
-        Self::prepare_front_scroll(room_video, view.0, shake, front_scroll);
+        sinks.display.stage(|| {
+            let cut = PictureCut {
+                lines,
+                ..self.ordinary_picture_cut()
+            };
+            self.prepare_room_picture(room_video, content, (cut, PassagePublication::Held));
+            Self::prepare_front_scroll(room_video, view.0, shake, sinks.front_scroll);
+        });
     }
 
     pub(super) fn prepare_ordinary_back_scroll(

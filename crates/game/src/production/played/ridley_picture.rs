@@ -13,7 +13,7 @@ use enum_map::EnumMap;
 use types::{Pair, Parts as _, Position, Px};
 
 use super::{Content, Fault, State, station::Enemies};
-use crate::exact::encode::sprites::RidleyBodySink;
+
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::NmiBatch;
 
@@ -295,30 +295,39 @@ impl State {
         &self,
         room_video: &mut RoomVideo,
         (samus, view): (Option<&super::samus_picture::BodyDraws>, Position),
-        (enemies, content, sink): (&mut Enemies, &Content, RidleyBodySink),
+        (enemies, content, sinks): (&mut Enemies, &Content, super::PictureSinks),
     ) -> Result<Spans, Fault> {
-        let Some(OrdinaryActorDraws { early, body, late }) =
-            self.ordinary_actor_draws(view, (enemies, content))?
-        else {
-            return Ok(Spans {
-                samus: samus
-                    .map(|body| Self::write_ordinary_fight_body(room_video, body))
-                    .transpose()?,
+        let sampled = self.ordinary_actor_draws(view, (enemies, content))?;
+        sinks.display.receive(
+            Spans {
+                samus: None,
                 door: None,
-            });
-        };
-        room_video.begin_ordinary_sprites();
-        let early_door = write_all(&mut room_video.video.batch, &early)?;
-        let samus = samus
-            .map(|body| room_video.append_ordinary_body(body))
-            .transpose()?;
-        let batch = &mut room_video.video.batch;
-        sink.write(body.as_ref(), |draw| write(batch, draw).map(drop))?;
-        let late_door = write_all(batch, &late)?;
-        Ok(Spans {
-            samus,
-            door: late_door.or(early_door),
-        })
+            },
+            || {
+                let Some(OrdinaryActorDraws { early, body, late }) = sampled else {
+                    return Ok(Spans {
+                        samus: samus
+                            .map(|body| Self::write_ordinary_fight_body(room_video, body))
+                            .transpose()?,
+                        door: None,
+                    });
+                };
+                room_video.begin_ordinary_sprites();
+                let early_door = write_all(&mut room_video.video.batch, &early)?;
+                let samus = samus
+                    .map(|body| room_video.append_ordinary_body(body))
+                    .transpose()?;
+                let batch = &mut room_video.video.batch;
+                sinks
+                    .ridley_body
+                    .write(body.as_ref(), |draw| write(batch, draw).map(drop))?;
+                let late_door = write_all(batch, &late)?;
+                Ok(Spans {
+                    samus,
+                    door: late_door.or(early_door),
+                })
+            },
+        )
     }
 }
 
