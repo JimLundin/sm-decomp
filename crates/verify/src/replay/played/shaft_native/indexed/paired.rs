@@ -11,6 +11,7 @@ use rooms::doors::Doors;
 pub(in crate::replay::played) struct Witness {
     right: played::State,
     ordinary_turns: u64,
+    dust_changes: u64,
 }
 
 impl Witness {
@@ -24,9 +25,15 @@ impl Witness {
         if self.right.passage.doors == Doors::Play && !self.right.arrival.preparing() {
             self.ordinary_turns = self.ordinary_turns.saturating_add(1);
         }
+        let previous_dust = self.right.samus.appearance.dust;
         let right_output = self
             .right
-            .step(frame, room, room.rules())
+            .step_with_shaft_picture_sink(
+                frame,
+                room,
+                room.rules(),
+                played::ShaftPictureSink::Discard,
+            )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!(
@@ -34,6 +41,19 @@ impl Witness {
                     crate::replay::failure_text(&fault)
                 ),
             })?;
+        if self.right.samus.appearance.dust != previous_dust {
+            self.dust_changes = self.dust_changes.saturating_add(1);
+        }
+        if cut == 239
+            && (left.room_video.pending_platform().is_none()
+                || self.right.room_video.pending_platform().is_some()
+                || left.room_video.video.batch.oam == self.right.room_video.video.batch.oam)
+        {
+            return Err(data_failure(
+                Some(cut),
+                "shaft sink did not discard the pending picture",
+            ));
+        }
         compare(cut, left, &self.right, output, &right_output)
     }
 }
@@ -92,7 +112,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
     let mut run = Run::from_record(&previous, &content, &witnesses)?;
     run.picture_scope = PictureScope::ShaftActors;
     let mut checked_pictures = 0_usize;
-    for cut in 1..=285 {
+    for cut in 1..=434 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
         let turn = Turn {
@@ -121,6 +141,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
                 run.paired_gameplay = Some(Witness {
                     right: run.state.clone(),
                     ordinary_turns: 0,
+                    dust_changes: 0,
                 });
             }
         }
@@ -128,15 +149,15 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
         previous = current;
     }
     let pair = run.paired_gameplay.expect("shaft pair admitted at cut 224");
-    if pair.ordinary_turns == 0 || checked_pictures == 0 {
+    if pair.ordinary_turns == 0 || pair.dust_changes == 0 || checked_pictures == 0 {
         return Err(data_failure(
-            Some(285),
+            Some(434),
             "paired gameplay route or physical picture coverage",
         ));
     }
     tests::diagnostic(format_args!(
-        "paired 61 cuts, ordinary turns {}, positive picture fields {checked_pictures}",
-        pair.ordinary_turns,
+        "paired 210 cuts, ordinary {}, dust changes {}, positive picture fields {checked_pictures}",
+        pair.ordinary_turns, pair.dust_changes,
     ));
     Ok(())
 }

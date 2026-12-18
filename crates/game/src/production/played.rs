@@ -285,6 +285,13 @@ pub struct Frame<'a> {
     pub hud: &'a HudFrame,
 }
 
+/// Selects the destination for sampled shaft sprite and platform requests.
+#[derive(Clone, Copy)]
+pub enum ShaftPictureSink {
+    Encode,
+    Discard,
+}
+
 struct Work<'a> {
     passing: &'a Passing,
     timer: rooms::doors::PassageTimer,
@@ -299,13 +306,24 @@ impl State {
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
+        self.step_with_shaft_picture_sink(frame, content, rules, ShaftPictureSink::Encode)
+    }
+
+    /// Runs every admitted logical visit before encoding or discarding the shaft picture.
+    pub fn step_with_shaft_picture_sink(
+        &mut self,
+        frame: Frame<'_>,
+        content: &Content,
+        rules: &Rules,
+        shaft_picture: ShaftPictureSink,
+    ) -> Result<Outputs, Fault> {
         let passing = frame.passing;
         let mut output = if self.arrival.preparing() {
             self.prepare(passing, content, rules)
         } else if matches!(self.passage.doors, Doors::Passing(_)) {
-            self.pass(frame, content, rules)
+            self.pass(frame, content, rules, shaft_picture)
         } else {
-            self.play(frame, content, rules)
+            self.play(frame, content, rules, shaft_picture)
         }?;
         warning_drawing::publish(
             &mut self.room_video.video.memory.vram,
@@ -346,6 +364,7 @@ impl State {
         turn: Frame<'_>,
         content: &Content,
         rules: &Rules,
+        shaft_picture_sink: ShaftPictureSink,
     ) -> Result<Outputs, Fault> {
         let inputs = turn.inputs;
         let Passing { timing, admitted } = turn.passing;
@@ -411,6 +430,7 @@ impl State {
             &mut enemies,
             (&hud_state, shaft_picture, picture),
             content,
+            shaft_picture_sink,
         )?;
         enemies.shake_ridley(shaken.actor_shake);
         let (doors, room, report) = doors.into_parts();
@@ -615,6 +635,7 @@ impl State {
         }: Frame<'_>,
         content: &Content,
         rules: &Rules,
+        shaft_picture_sink: ShaftPictureSink,
     ) -> Result<Outputs, Fault> {
         let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
         let mut before = self.palette.clone();
@@ -647,7 +668,12 @@ impl State {
         let out_of_play = hud::out_of_play(&exports.report);
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = self.draw_clock(content, countdown, passing.timing)?;
-        self.prepare_passage_shaft_picture(&mut enemies, (view, moved, inputs), content)?;
+        self.prepare_passage_shaft_picture(
+            &mut enemies,
+            (view, moved, inputs),
+            content,
+            shaft_picture_sink,
+        )?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, &passing.admitted)?;
         self.station.pad_and_cover = pad_and_cover;
