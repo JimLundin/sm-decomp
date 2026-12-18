@@ -424,4 +424,45 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
             attributes: 0,
         }
     );
+
+    let carried = SpriteFigure::new(vec![
+        SpritePiece {
+            offset: PieceOffset::new(7, 4).unwrap(),
+            size: SpriteSize::Small,
+            picture: SpritePicture::new(5).unwrap(),
+            ..figure.pieces()[0]
+        },
+        SpritePiece {
+            offset: PieceOffset::new(6, 7).unwrap(),
+            ..figure.pieces()[0]
+        },
+    ])
+    .unwrap();
+    let wrapping = SpriteDrawRequest {
+        figure: &carried,
+        place: Pair { x: 0, y: 0 },
+        placing: Budget::Wrapping,
+        ..ordinary
+    };
+    let wrapped = contribution(Rules::REFERENCE, order, seeded.sprites, &[wrapping]).unwrap();
+    let previous_hidden = seeded.oam.low[2];
+    seeded.append_sprite_writes(&wrapped).unwrap();
+    assert_eq!(seeded.sprites, SlotsUsed(2));
+    assert_eq!(&seeded.oam.high[..4], &[15, 4, 5, 0]);
+    assert_eq!(&seeded.oam.high[4..], &before.high[4..]);
+    assert_eq!(seeded.oam.low[1].y, 7);
+    assert_eq!(seeded.oam.low[2], previous_hidden);
+
+    let settings = seeded.oam.high;
+    seeded.finalise_oam();
+    assert_eq!(seeded.sprites, SlotsUsed::NONE);
+    assert_eq!(seeded.oam.high, settings);
+    assert_eq!(
+        seeded.oam.low[2],
+        OamEntry {
+            y: HIDDEN_Y,
+            ..previous_hidden
+        }
+    );
+    assert_eq!(seeded.oam.low[1].y, 7);
 }
