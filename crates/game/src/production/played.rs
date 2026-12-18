@@ -390,7 +390,7 @@ impl State {
         let (doors, room, report) = doors.into_parts();
         let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
 
-        self.prepare_play_tiles(uploads, content, &camera, shaken.front);
+        self.prepare_play_tiles(uploads, content, (camera.position(), shaken.front));
 
         self.samus
             .played(samus, &her, player::movement::JumpButton::of(inputs.held));
@@ -453,13 +453,12 @@ impl State {
         &mut self,
         uploads: Option<crate::state::video::SamusTileUploads>,
         content: &Content,
-        camera: &::camera::Camera,
-        shake: effects::quake::Offset,
+        (position, shake): (types::Position, effects::quake::Offset),
     ) {
         if let Some(uploads) = uploads {
             self.room_video.video.batch.samus_tiles = uploads;
         }
-        self.prepare_play_picture(content, ::camera::ViewPosition(camera.position()), shake);
+        self.prepare_play_picture(content, ::camera::ViewPosition(position), shake);
     }
 
     fn finish_room_actors(
@@ -627,7 +626,7 @@ impl State {
         self.station.pad_and_cover = pad_and_cover;
         self.samus.movement = moved;
         self.samus.last_draw_jump = drawn.last_draw_jump;
-        self.apply_passage_view(content, &exports.scene, &exports.report, passing.timing);
+        self.apply_passage_view(content, &exports, passing.timing);
         let taken =
             self.load_passage_room(exports.room_load(), content, (&mut palette, &mut random))?;
         self.passage_video(taken.as_ref(), &passing.admitted, content)?;
