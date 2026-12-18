@@ -13,7 +13,8 @@ const FLIGHT_RULES: &[u8] = b"game.production.ceres-flight.rules";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrivalCarry {
-    pub screens: [[types::ScreenKind; 25]; 2],
+    #[serde(with = "serde_big_array::BigArray")]
+    pub screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
     pub play_time: types::PlayTime,
     pub language: types::options::Language,
     pub health: player::health::State,
