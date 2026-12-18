@@ -221,17 +221,15 @@ impl LiveCartridge {
         frame: save_files::FrameOfWork,
     ) -> Result<(), Outcome> {
         self.witness
-            .observe(&mut self.cartridge, &self.format, record, cut, frame)
+            .observe((&mut self.cartridge, &self.format), (record, cut), frame)
     }
 }
 
 impl CartridgeWitness {
     pub(crate) fn observe(
         &self,
-        cartridge: &mut Cartridge,
-        format: &Format,
-        record: &FrameRecord,
-        cut: u64,
+        (cartridge, format): (&mut Cartridge, &Format),
+        (record, cut): (&FrameRecord, u64),
         frame: save_files::FrameOfWork,
     ) -> Result<(), Outcome> {
         let status = if super::finished(record) {

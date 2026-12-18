@@ -714,7 +714,7 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
     use std::sync::Arc;
 
     let content = ProductionContent::Played(Arc::new(content()));
-    let rules = ProductionRules::Played(Box::new(rules()));
+    let rules = ProductionRules::Played(Arc::new(rules()));
     let mut room = state(Vec::new());
     room.samus.movement.vertical.speed = Wrapping(0x1_4000);
     let mut live = Production::admit(
