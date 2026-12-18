@@ -15,6 +15,10 @@ The [dashboard](https://jimlundin.github.io/sm-decomp/) shows current reach and 
 The [replay index](scenarios/replay/index.toml) declares each case's inputs and scope.
 [Clean-room behaviour specifications](docs/behaviours/) define the rules.
 
+The production runner advances the systems selected for a single `game::State`. A scoped replay
+admits the state and content its selected systems need. Its checkpoint stores the world bytes,
+the selection and the content and rules identity so the same runner can resume the next cut.
+
 Original contributions are [MIT licensed](LICENSE). Super Metroid is a Nintendo trademark.
 Reference sources include [lsnes](https://tasvideos.org/EmulatorResources/Lsnes) and
 [Patrick Johnston's bank logs](https://patrickjohnston.org/bank/).
