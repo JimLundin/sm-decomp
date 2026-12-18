@@ -38,6 +38,15 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
         },
     });
     saved.slots = places.into();
+    #[derive(Serialize)]
+    struct LegacyEffectSlots([Option<ActiveEffect>; 18]);
+
+    let legacy = canonical::to_bytes(&LegacyEffectSlots(places));
+    assert_eq!(canonical::to_bytes(&saved.slots), legacy);
+    assert_eq!(
+        canonical::from_bytes::<EffectSlots>(&legacy),
+        Ok(saved.slots.clone())
+    );
     let restored: ShaftEffects = canonical::from_bytes(&canonical::to_bytes(&saved)).unwrap();
     assert_eq!(restored, saved);
     assert_eq!(restored.validate(Some(&art)), Ok(()));
