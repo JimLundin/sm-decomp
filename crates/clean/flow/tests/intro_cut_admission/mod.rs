@@ -1,4 +1,4 @@
-#![cfg(test)]
+//! The modes file's Intro cut admission vectors, checked against Flow's admission.
 
 use flow::modes::{
     AdmittedIntroCut, FirstIntroWork, IntroAdmission, IntroCutTiming, Mode, admit_intro_cut,
@@ -6,21 +6,17 @@ use flow::modes::{
 use scenes::cut::CutEnd;
 use scenes::intro::{CutPermissions, Offer};
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    #[serde(rename = "vector")]
-    _frames: IgnoredAny,
-    timing_vector: Vec<TimingVector>,
-}
-
-#[derive(Deserialize)]
-struct TimingVector {
+pub struct IntroCutVector {
     id: String,
-    admission: Option<AdmissionPart>,
-    expected_admission: Option<ExpectedAdmission>,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    admission: AdmissionPart,
+    expected_admission: ExpectedAdmission,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -146,27 +142,17 @@ fn admitted(part: &AdmissionPart) -> ExpectedAdmission {
     )
 }
 
-#[test]
-fn every_admission_vector_passes() {
-    let file: VectorFile = toml::from_str(&vector_file::read("screens-intro").unwrap())
-        .expect("the vector file reads");
-    let mut checked = 0;
-    let mut failures = Vec::new();
-    for vector in &file.timing_vector {
-        let (Some(part), Some(expected)) = (&vector.admission, &vector.expected_admission) else {
-            continue;
-        };
-        checked += 1;
-        let actual = admitted(part);
-        if &actual != expected {
-            failures.push(format!(
-                "{}: expected {expected:?}, got {actual:?}",
-                vector.id
-            ));
-        }
-    }
-    assert!(checked > 0, "the file holds admission vectors");
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+/// Each vector's failure: what Flow admitted where the vector expected something else.
+pub fn failures(vectors: &[IntroCutVector]) -> Vec<String> {
+    vectors
+        .iter()
+        .filter_map(|vector| {
+            let actual = admitted(&vector.admission);
+            let expected = &vector.expected_admission;
+            (&actual != expected)
+                .then(|| format!("{}: expected {expected:?}, got {actual:?}", vector.id))
+        })
+        .collect()
 }
 
 #[test]

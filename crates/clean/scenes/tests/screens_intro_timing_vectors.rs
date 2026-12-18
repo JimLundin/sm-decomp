@@ -60,33 +60,25 @@ struct TimingVector {
     expected_entry: Option<ExpectedEntry>,
     initial: Option<Initial>,
     cuts: Option<Vec<CutPart>>,
-    admission: Option<IgnoredAny>,
-    expected_admission: Option<IgnoredAny>,
 }
 
-/// The one shape a timing case may take. Flow's admission test checks the admission cases.
+/// The one shape a timing case may take.
 enum Case<'v> {
     Entry(&'v EntryPart, &'v ExpectedEntry),
     Scene(&'v Initial, &'v [CutPart]),
-    Admission,
 }
 
 impl TimingVector {
     fn case(&self) -> Result<Case<'_>, String> {
-        let admission = self.admission.is_some() || self.expected_admission.is_some();
         let entry = self.entry.is_some() || self.expected_entry.is_some();
         let scene = self.initial.is_some() || self.cuts.is_some();
         let refused = |why: &str| Err(format!("{}: {why}", self.id));
-        match (admission, entry, scene) {
-            (true, false, false) => match (&self.admission, &self.expected_admission) {
-                (Some(_), Some(_)) => Ok(Case::Admission),
-                _ => refused("an admission case states its admission and what it admits"),
-            },
-            (false, true, false) => match (&self.entry, &self.expected_entry) {
+        match (entry, scene) {
+            (true, false) => match (&self.entry, &self.expected_entry) {
                 (Some(entry), Some(expected)) => Ok(Case::Entry(entry, expected)),
                 _ => refused("an entry case supplies entry and expected_entry"),
             },
-            (false, false, true) => match (&self.initial, self.cuts.as_deref()) {
+            (false, true) => match (&self.initial, self.cuts.as_deref()) {
                 (Some(initial), Some(cuts))
                     if !cuts.is_empty()
                         && cuts.iter().all(|cut| cut.expect != Expect::default()) =>
@@ -95,7 +87,7 @@ impl TimingVector {
                 }
                 _ => refused("a scene case has an initial state and cuts that each assert"),
             },
-            _ => refused("a case is exactly one of admission, entry or scene"),
+            _ => refused("a case is exactly one of entry or scene"),
         }
     }
 }
@@ -980,7 +972,6 @@ fn run(vector: &TimingVector) -> Vec<String> {
         Ok(Case::Scene(initial, cuts)) => {
             run_cuts(initial, cuts, Installation::Accepted, &mut failures);
         }
-        Ok(Case::Admission) => {}
         Err(shape) => failures.found.push(shape),
     }
     failures.found
@@ -1083,8 +1074,8 @@ fn a_mixed_case_is_refused() {
         entries = []
         initial = { next = "text" }
         cuts = [{ offer = [true, true, true], expect = { draw = 1 } }]
-        admission = { active = "Intro" }
-        expected_admission = { completion = 1 }
+        entry = { binding = "Jump", durable_energy = 44, language = "English" }
+        expected_entry = { binding = "Jump", durable_energy = 44 }
         "#,
     )
     .expect("the mixed case reads");
