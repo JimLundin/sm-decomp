@@ -529,7 +529,8 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
     }
     assert!(!run.state.arrival.preparing());
     assert!(run.room_video.standard_objects().is_some());
-    assert!(run.room_video.video.memory.vram != initial.vram);
+    let published_tiles = run.room_video.video.memory.vram != initial.vram;
+    assert!(published_tiles);
     assert_ne!(run.room_video.video.committed.brightness, initial_light);
     Ok(())
 }
