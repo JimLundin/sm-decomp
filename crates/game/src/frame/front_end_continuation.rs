@@ -42,7 +42,7 @@ impl Continuation {
         video: Option<&Video>,
         content: &CheckpointContent,
     ) -> Result<(), Fault> {
-        if !video.is_some_and(Video::has_vram) {
+        if !Video::has_valid_image(video) {
             return Err(Fault::CheckpointContent);
         }
         let State::Screens(Screens {

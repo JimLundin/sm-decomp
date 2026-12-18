@@ -559,9 +559,7 @@ fn validate_escape(
             .flight
             .validate(content)
             .map_err(AdmissionFault::Zebes),
-        (Escape::LandingSite(_), SceneContent::LandingSite(_))
-            if video.is_some_and(Video::has_vram) =>
-        {
+        (Escape::LandingSite(_), SceneContent::LandingSite(_)) if Video::has_valid_image(video) => {
             Ok(())
         }
         _ => Err(AdmissionFault::WrongScope),
