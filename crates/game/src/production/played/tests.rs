@@ -826,9 +826,12 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
         hud: &hud,
     };
 
-    live.advance(SceneFrame::Played(frame).into()).unwrap();
+    live.advance(SceneFrame::Played(frame.into()).into())
+        .unwrap();
     let saved = live.save().unwrap();
-    let outputs = live.advance(SceneFrame::Played(frame).into()).unwrap();
+    let outputs = live
+        .advance(SceneFrame::Played(frame.into()).into())
+        .unwrap();
     let expected = live.save().unwrap();
     drop(live);
 
@@ -842,7 +845,9 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
     )
     .unwrap();
     assert_eq!(
-        restored.advance(SceneFrame::Played(frame).into()).unwrap(),
+        restored
+            .advance(SceneFrame::Played(frame.into()).into())
+            .unwrap(),
         outputs
     );
     assert_eq!(restored.save().unwrap(), expected);
