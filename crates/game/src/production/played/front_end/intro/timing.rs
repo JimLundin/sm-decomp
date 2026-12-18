@@ -80,14 +80,8 @@ impl PlayingIntro {
         let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
         let mut report = report;
         let discovery = self
-            .actors
-            .discovery
-            .as_mut()
-            .and_then(super::super::DiscoveryRoom::take_publication)
-            .map(|mut publication| {
-                publication.show_caret(report.as_mut().and_then(|(intro, _)| intro.caret.take()));
-                publication
-            });
+            .discovery_picture(before, report.as_mut().map(|(intro, _)| intro), context)
+            .map_err(Fault::Intro)?;
         let mut offered = directly_offered;
         offered.extend(sounds(report));
         Ok(Stepped {
@@ -103,6 +97,46 @@ impl PlayingIntro {
             sounds: offered,
             end,
         })
+    }
+
+    fn discovery_picture(
+        &mut self,
+        before: scenes::intro::state::IntroStage,
+        report: Option<&mut IntroReport>,
+        context: &Session<'_>,
+    ) -> Result<Option<crate::production::played::discovery::Publication>, intro::Fault> {
+        use crate::production::played::discovery;
+        let Some(room) = &mut self.actors.discovery else {
+            return Ok(None);
+        };
+        if let Some(mut publication) = room.take_publication() {
+            publication.show_caret(report.and_then(|intro| intro.caret.take()));
+            return Ok(Some(publication));
+        }
+        let Some(report) = report else {
+            return Ok(None);
+        };
+        if before != scenes::intro::state::IntroStage::OutOfDiscovery
+            || self.scene.intro.stage != scenes::intro::state::IntroStage::Text
+            || room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden
+        {
+            return Ok(None);
+        }
+        let art = actors_content(context.content)?
+            .discovery
+            .as_ref()
+            .ok_or(intro::Fault::DiscoveryRoom)?;
+        let mut hidden = room.encounter().clone();
+        let mut publication = art.turn(
+            &mut hidden,
+            discovery::Cut {
+                end: discovery::CutEnd::Finished,
+                request: None,
+            },
+            || Err(intro::Fault::IntroRoomTurn),
+        )?;
+        publication.show_caret(report.caret.take());
+        Ok(Some(publication))
     }
 
     fn legacy(
