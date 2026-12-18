@@ -88,8 +88,6 @@ impl ShutterSlots {
         Self::holding(centres.into_iter().map(Shutter::placed).collect())
     }
 
-    /// The slot filled with these occupants in order, or refused when they
-    /// outnumber it.
     fn holding(occupants: Vec<Shutter>) -> Result<Self, SupplementaryRefused> {
         if occupants.len() > SHUTTER_SLOTS {
             return Err(SupplementaryRefused {
