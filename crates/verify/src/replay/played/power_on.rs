@@ -343,10 +343,10 @@ impl Run {
             controller: Controller::default(),
             queues: None,
             sounds: Vec::new(),
-            video: Some(Box::new(Video {
-                dma: [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
-                ..Video::default()
-            })),
+            video: Some(Box::new(game::exact::encode::dma::with_snapshot(
+                Video::default(),
+                [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
+            ))),
         })
     }
 
@@ -559,7 +559,9 @@ impl Run {
         if let Some(video) = self.video.take() {
             let mut dma = *video.dma();
             dma[0] = self.state.oam_dma();
-            continuation.video = Some(Box::new(game::exact::encode::dma::with_snapshot(*video, dma)));
+            continuation.video = Some(Box::new(game::exact::encode::dma::with_snapshot(
+                *video, dma,
+            )));
         }
         Ok(continuation)
     }

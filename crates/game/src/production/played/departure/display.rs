@@ -1,5 +1,5 @@
 use super::{explosion, zebes};
-use crate::exact::encode::{display, light, plane};
+use crate::exact::encode::{colours, display, light, plane};
 use crate::state::video::{Oam, Video};
 
 pub(super) fn opening(video: &mut Video, view: scenes::zebes::ZebesView) {
@@ -7,7 +7,7 @@ pub(super) fn opening(video: &mut Video, view: scenes::zebes::ZebesView) {
 }
 
 fn publish(video: &mut Video, palette: &render::Palette, oam: &Oam) {
-    video.batch.cgram = exact::colours::palette(palette);
+    video.batch.cgram = colours::palette(palette);
     video.batch.oam = *oam;
     video.upload_oam_and_cgram();
     video.commit_registers();
