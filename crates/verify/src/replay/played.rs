@@ -354,6 +354,8 @@ pub(crate) struct Run<'a> {
     drawing: ridley::flyby::Drawing,
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
+    #[cfg(test)]
+    paired_gameplay: Option<shaft_native::indexed::paired::Witness>,
     health_tail: Option<std::rc::Rc<[health_tail::Expected]>>,
     early_map: Option<std::rc::Rc<super::early_map::Expectations>>,
     witnesses: &'a witnesses::Witnesses,
@@ -435,6 +437,8 @@ impl<'a> Run<'a> {
             drawing: self.drawing.clone(),
             warning_picture: self.warning_picture.clone(),
             picture_scope: self.picture_scope,
+            #[cfg(test)]
+            paired_gameplay: None,
             health_tail: self.health_tail.clone(),
             early_map: self.early_map.clone(),
             witnesses: self.witnesses,
@@ -550,6 +554,8 @@ impl<'a> Run<'a> {
             drawing,
             warning_picture,
             picture_scope: PictureScope::Room,
+            #[cfg(test)]
+            paired_gameplay: None,
             health_tail: None,
             early_map: None,
             witnesses,
@@ -979,21 +985,22 @@ impl<'a> Run<'a> {
             self.state.passage.room.entry.view.transform(),
         );
         let previous_shown = self.state.hud.shown.energy;
+        let admitted = played::Frame {
+            inputs: &inputs,
+            passing: &passing,
+            hud: &hud_frame,
+        };
         let outputs = self
             .state
-            .step(
-                played::Frame {
-                    inputs: &inputs,
-                    passing: &passing,
-                    hud: &hud_frame,
-                },
-                &self.played,
-                self.played.rules(),
-            )
+            .step(admitted, &self.played, self.played.rules())
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
+        #[cfg(test)]
+        if let Some(pair) = &mut self.paired_gameplay {
+            pair.advance(cut, admitted, &self.played, (&self.state, &outputs))?;
+        }
         if self.state.cartridge.is_some()
             && arrival::handoff(previous, current)? != outputs.next_mode
         {
