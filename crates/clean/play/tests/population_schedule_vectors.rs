@@ -457,7 +457,11 @@ fn expected_population(log: &[Received]) -> Option<ActorOwner> {
 }
 
 fn population_fields(population: Option<&ActorOwner>) -> Vec<&'static str> {
-    population.map_or_else(Vec::new, |_| Vec::from(["Population", "Deferred"]))
+    if population.is_some() {
+        Vec::from(["Population", "Deferred"])
+    } else {
+        Vec::new()
+    }
 }
 
 fn expected_inputs(id: &str, owner_inputs: Option<&str>) -> OwnerInputs {
