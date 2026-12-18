@@ -13,6 +13,7 @@ use enum_map::EnumMap;
 use types::{Pair, Parts as _, Position, Px};
 
 use super::{Content, Fault, State, station::Enemies};
+use crate::exact::encode::sprites::RidleyBodySink;
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::NmiBatch;
 
@@ -229,24 +230,24 @@ pub(super) struct Spans {
     pub(super) door: Option<Range<usize>>,
 }
 
+struct OrdinaryActorDraws {
+    early: Vec<PictureDraw<Look>>,
+    body: Option<PictureDraw<Look>>,
+    late: Vec<PictureDraw<Look>>,
+}
+
 impl State {
-    pub(super) fn write_ordinary_sprites(
+    fn ordinary_actor_draws(
         &self,
-        room_video: &mut RoomVideo,
-        (samus, view): (Option<&super::samus_picture::BodyDraws>, Position),
+        view: Position,
         (enemies, content): (&mut Enemies, &Content),
-    ) -> Result<Spans, Fault> {
+    ) -> Result<Option<OrdinaryActorDraws>, Fault> {
         let (Some(art), Some(run), Some(clock)) = (
             content.ridley_picture.as_ref(),
             enemies.ridley.as_ref(),
             enemies.ridley_clock.as_mut(),
         ) else {
-            return Ok(Spans {
-                samus: samus
-                    .map(|body| Self::write_ordinary_fight_body(room_video, body))
-                    .transpose()?,
-                door: None,
-            });
+            return Ok(None);
         };
         let figures = Figures::new(art)?;
         let after = enemies.actors.as_ref().and_then(door_beside);
@@ -283,15 +284,36 @@ impl State {
         });
         clock.shake = u16::from(body.frames_left.get());
 
+        Ok(Some(OrdinaryActorDraws {
+            early,
+            body: body.draw,
+            late,
+        }))
+    }
+
+    pub(super) fn write_ordinary_sprites(
+        &self,
+        room_video: &mut RoomVideo,
+        (samus, view): (Option<&super::samus_picture::BodyDraws>, Position),
+        (enemies, content, sink): (&mut Enemies, &Content, RidleyBodySink),
+    ) -> Result<Spans, Fault> {
+        let Some(OrdinaryActorDraws { early, body, late }) =
+            self.ordinary_actor_draws(view, (enemies, content))?
+        else {
+            return Ok(Spans {
+                samus: samus
+                    .map(|body| Self::write_ordinary_fight_body(room_video, body))
+                    .transpose()?,
+                door: None,
+            });
+        };
         room_video.begin_ordinary_sprites();
         let early_door = write_all(&mut room_video.video.batch, &early)?;
         let samus = samus
             .map(|body| room_video.append_ordinary_body(body))
             .transpose()?;
         let batch = &mut room_video.video.batch;
-        if let Some(draw) = &body.draw {
-            write(batch, draw)?;
-        }
+        sink.write(body.as_ref(), |draw| write(batch, draw).map(drop))?;
         let late_door = write_all(batch, &late)?;
         Ok(Spans {
             samus,
