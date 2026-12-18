@@ -132,7 +132,10 @@ pub(crate) mod departure {
         StoredDeparture {
             scene: state.scene,
             next_cut: state.next_cut,
-            entry_door: state.entry_door.map_or(Door::NoDoor, Door::Entered),
+            entry_door: match state.entry_door {
+                Some(door) => Door::Entered(door),
+                None => Door::NoDoor,
+            },
         }
         .serialize(serializer)
     }
