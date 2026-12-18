@@ -85,13 +85,12 @@ fn cut_vector<Start: DeserializeOwned, Cut: DeserializeOwned>(
     CutVector { id, start, cuts }
 }
 
-/// Reads the domain's vector file, taking `start_keys` from each vector as its starting state.
-pub fn read<Start: DeserializeOwned, Cut: DeserializeOwned>(
-    domain: &str,
+/// Decodes vectors from TOML, taking `start_keys` from each vector as its starting state.
+pub fn parse<Start: DeserializeOwned, Cut: DeserializeOwned>(
+    text: &str,
     start_keys: &[&str],
 ) -> Vec<CutVector<Start, Cut>> {
-    let text = vector_file::read(domain).unwrap();
-    let file: File = toml::from_str(&text).unwrap();
+    let file: File = toml::from_str(text).unwrap();
     file.vector
         .into_iter()
         .map(|vector| cut_vector(vector, start_keys))
