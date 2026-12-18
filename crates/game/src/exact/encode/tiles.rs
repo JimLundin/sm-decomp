@@ -14,6 +14,10 @@ use rooms::landing_load::{Bytes, CellPriority, ColourRow, MapCell, MapSquare, Up
 use std::ops::Range;
 use types::Picture;
 
+mod exposure;
+
+pub use exposure::{ExposureTarget, commit_exposures, expose};
+
 const TILE_WORDS: usize = 16;
 const MAP_SIDE: usize = 32;
 
