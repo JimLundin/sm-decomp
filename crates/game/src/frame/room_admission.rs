@@ -273,12 +273,14 @@ pub(super) fn advance_room(
             let ordinary = room
                 .ordinary_hud(hud.clone())
                 .ok_or_else(|| blackout_fault(super::blackout::Fault::OrdinaryHud))?;
+            let published_light = crate::exact::light::read(&video.video.committed)
+                .ok_or_else(|| blackout_fault(super::blackout::Fault::Picture))?;
             room.blackout = Some(
                 LiveRoom::reached(
                     (room, video, *clock),
                     handoff,
                     (reach, cut.pictures.display),
-                    (ordinary, language),
+                    (ordinary, language, published_light),
                 )
                 .map_err(blackout_fault)?,
             );
