@@ -1,6 +1,5 @@
 use core::num;
 
-use crate::blackout::FinishedPasses;
 use crate::explosion::state::ExplosionState;
 use crate::zebes::content::SubtitleChoice;
 use render::Palette;
@@ -12,7 +11,6 @@ const ADMITTED_DESTINATION: NamedStart = NamedStart::LandingSite;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HandOn<Health, Sprites> {
-    pub finished: FinishedPasses,
     pub health: Health,
     pub subtitles: SubtitleChoice,
     pub palette: Box<Palette>,

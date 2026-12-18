@@ -6,6 +6,7 @@ use flow::modes::{
     CutEnd, CutOwner, CutTaken, DepartureScene, LoadAsk, LoaderWork, Publication, SceneObservation,
     StationOpening, WorkDone, finish_scene_cut, schedule_scene_cut, take_loader_cut,
 };
+use scenes::blackout::FinishedPasses;
 use scenes::zebes::HandOn;
 
 impl Run {
@@ -59,7 +60,9 @@ impl Run {
             explosion::Cut::Unfinished { .. } => CutEnd::Unfinished,
         };
         let observation = match &self.scene {
-            Scene::Station(station) => SceneObservation::Station(station.model.observe()),
+            Scene::Station(station) => SceneObservation::Station(
+                station.model.observe(FinishedPasses(clock.finished_frames)),
+            ),
             Scene::Flight(_) => SceneObservation::Flight,
         };
         let scheduled = schedule_scene_cut(&self.departure, observation);

@@ -93,7 +93,6 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     progress.inventory.supplies.energy_capacity = capacity;
     let mut station = explosion::State {
         model: scenes::explosion::HandOn {
-            finished: scenes::blackout::FinishedPasses(0),
             health: room.health,
             subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
             palette: Box::new(render::Palette(room.palette.current.0)),
@@ -133,7 +132,8 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         let Scene::Station(station) = &run.scene else {
             panic!("the checkpoint must contain the last station picture");
         };
-        let observed = SceneObservation::Station(station.model.observe());
+        let observed =
+            SceneObservation::Station(station.model.observe(scenes::blackout::FinishedPasses(0)));
         let plan = schedule_scene_cut(&run.departure, observed);
         let start = plan
             .flight_entry()
