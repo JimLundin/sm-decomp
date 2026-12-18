@@ -883,9 +883,14 @@ fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
         ..crate::State::default()
     };
     let old_bytes = canonical::try_to_bytes(&world).unwrap();
+    let digest: [u8; 32] = Sha256::digest(&old_bytes).into();
     assert_eq!(
-        format!("{:x}", Sha256::digest(&old_bytes)),
-        "13461da5771e694c7a88393999a28b915f58db4ff14a0497230b98b3e8ea137d"
+        digest,
+        [
+            0x13, 0x46, 0x1d, 0xa5, 0x77, 0x1e, 0x69, 0x4c, 0x7a, 0x88, 0x39, 0x39, 0x99, 0xa2,
+            0x8b, 0x91, 0x5f, 0x58, 0xdb, 0x4f, 0xf1, 0x4a, 0x04, 0x97, 0x23, 0x0b, 0x98, 0xb3,
+            0xe8, 0xea, 0x13, 0x7d
+        ]
     );
     let Some(ModeState::Played(room)) = &mut world.mode else {
         panic!("played checkpoint");
