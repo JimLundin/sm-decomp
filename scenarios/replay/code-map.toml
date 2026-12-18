@@ -168,7 +168,7 @@ targets = [
   { role = "model", path = "crates/clean/actors/src/effect.rs" },
   { role = "model", path = "crates/clean/actors/src/ceres/picture.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
-  { role = "adapter", path = "crates/game/src/exact/shaft_picture.rs" },
+  { role = "adapter", path = "crates/game/src/frame/shaft_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
 ]
 
