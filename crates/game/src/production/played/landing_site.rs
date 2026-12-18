@@ -8,8 +8,8 @@ use enum_map::EnumMap;
 use rooms::NamedStart;
 use rooms::landing_load::{
     Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
-    MAP_CELLS, MapAvailability, MapSquare, Opening, PreparedMap, Progress, RoomEntrance, Rules,
-    Selection, UploadContent,
+    MAP_CELLS, MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection,
+    UploadContent,
 };
 use shared_random::RandomSequence;
 use types::WholeEnergy;
@@ -17,6 +17,7 @@ use types::WholeEnergy;
 use super::zebes::Flow;
 use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer, TransferPosition};
+pub use crate::exact::encode::display::VideoControl;
 use crate::exact::encode::{colours, display, tiles};
 use crate::state::video::{Registers, Video};
 
@@ -236,7 +237,7 @@ impl State {
                 let explored = &begun.load.explored;
                 Some(AreaMaps {
                     active: ExploredMap {
-                        cells: cells(&explored.explored)?,
+                        cells: tiles::map_cells(&explored.explored)?,
                         available: explored.available,
                     },
                     crateria: begun.crateria,
@@ -396,7 +397,7 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
 
 fn explored(map: &ExploredMap) -> ModelMap {
     ModelMap {
-        explored: squares(&map.cells),
+        explored: tiles::map_squares(&map.cells),
         available: map.available,
     }
 }
@@ -474,42 +475,3 @@ impl Run {
 
 #[cfg(test)]
 mod tests;
-
-fn squares(cells: &MapCells) -> std::collections::BTreeSet<MapSquare> {
-    let mut squares = std::collections::BTreeSet::new();
-    for (row, &word) in (0_u32..).zip(&cells.0) {
-        let start = row.wrapping_mul(u64::BITS);
-        squares.extend(
-            (0..u64::BITS)
-                .filter(|&column| word.wrapping_shr(column) & 1 != 0)
-                .filter_map(|column| u16::try_from(start.wrapping_add(column)).ok())
-                .map(MapSquare),
-        );
-    }
-    squares
-}
-
-fn cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) -> Option<MapCells> {
-    let mut cells = MapCells::default();
-    for square in squares {
-        let index = u32::from(square.0);
-        let word = cells
-            .0
-            .get_mut(usize::try_from(index.checked_div(u64::BITS)?).ok()?)?;
-        *word |= 1_u64.wrapping_shl(index.checked_rem(u64::BITS)?);
-    }
-    Some(cells)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VideoControl {
-    Carried,
-    Loading,
-}
-
-impl VideoControl {
-    #[must_use]
-    pub const fn auto_read(self) -> bool {
-        matches!(self, Self::Loading)
-    }
-}
