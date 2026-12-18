@@ -538,14 +538,11 @@ impl Run {
                 field: "save-files.demos".to_owned(),
             });
         }
-        if decoded
-            .as_ref()
-            .is_some_and(|(owners, video, cartridge, frame)| {
-                owners != &self.owners
-                    || video != &self.video
-                    || cartridge != &self.cartridge
-                    || frame != &self.frame
-            })
+        if let Some((owners, video, cartridge, frame)) = decoded
+            && (owners != self.owners
+                || video != self.video
+                || cartridge != self.cartridge
+                || frame != self.frame)
         {
             return Err(Outcome::CheckpointFailure { cut });
         }
