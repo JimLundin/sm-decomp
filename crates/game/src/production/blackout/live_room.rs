@@ -55,8 +55,8 @@ impl LiveRoom {
     pub fn reached(
         (room, room_video, clock): (&mut played::State, &mut RoomVideo, played::frame::State),
         handoff: &HandOn<ElevatorLock>,
-        cut: RoomCut,
-        (ordinary, language): (OrdinaryHudInputs, Language),
+        (cut, display): (RoomCut, played::RoomDisplay),
+        (ordinary, language, published_light): (OrdinaryHudInputs, Language, Option<ScreenLight>),
     ) -> Result<Self, Fault> {
         let Countdown::Begun(timer) = room.hud.countdown else {
             return Err(Fault::Timer);
@@ -71,8 +71,7 @@ impl LiveRoom {
             },
             light: room.arrival.arrival.brightness,
             published: BlackoutPicture {
-                light: crate::exact::light::read(&room_video.video.committed)
-                    .ok_or(Fault::Picture)?,
+                light: published_light.ok_or(Fault::Picture)?,
                 timer_sprites: sprites(&room_video.clock_picture.published),
             },
         }
@@ -81,7 +80,7 @@ impl LiveRoom {
             AdmissionFault::Light => Fault::Picture,
             AdmissionFault::Hold => Fault::State,
         })?;
-        publish(&mut scene, (room_video, clock), cut)?;
+        publish(&mut scene, (room_video, clock), (cut, display))?;
         Ok(Self {
             scene,
             standing: None,
@@ -115,7 +114,7 @@ impl LiveRoom {
             &Progress,
         ),
         standing: super::StandingFrame,
-        cut: RoomCut,
+        (cut, display): (RoomCut, played::RoomDisplay),
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.scene.clone();
         let RoomOpportunity::Pass(grant) =
@@ -133,7 +132,7 @@ impl LiveRoom {
             },
         };
         let _ = grant.complete(result);
-        publish(&mut scene, (room_video, clock), cut)?;
+        publish(&mut scene, (room_video, clock), (cut, display))?;
         self.scene = scene;
         self.standing = Some(standing);
         if self.awaits_blank() {
@@ -201,7 +200,7 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
 fn publish(
     scene: &mut BlackoutState,
     (room_video, clock): (&mut RoomVideo, played::frame::State),
-    cut: RoomCut,
+    (cut, display): (RoomCut, played::RoomDisplay),
 ) -> Result<(), Fault> {
     let mut counts = cut.counts();
     if cut.publication.requested() {
@@ -215,23 +214,30 @@ fn publish(
     if (counts.finished.0, counts.status_bar_frames.0) != (clock.finished_frames, clock.count.0) {
         return Err(Fault::State);
     }
-    let video = &mut room_video.video;
+    display.stage(|| encode_light(&mut room_video.video, scene, cut.publication));
+    Ok(())
+}
+
+fn encode_light(
+    video: &mut crate::state::video::Video,
+    scene: &BlackoutState,
+    publication: Publication,
+) {
     crate::exact::light::write(&mut video.batch.registers, scene.light);
-    if cut.publication.requested() {
+    if publication.requested() {
         crate::exact::light::publish(video, scene.published.light);
     }
-    Ok(())
 }
 
 impl played::State {
     pub fn publish_blackout(
         &mut self,
         (room_video, clock): (&mut RoomVideo, played::frame::State),
-        cut: RoomCut,
+        (cut, display): (RoomCut, played::RoomDisplay),
     ) -> Result<(), Fault> {
         let mut live = self.blackout.take().ok_or(Fault::State)?;
         let mut scene = live.scene.clone();
-        let result = publish(&mut scene, (room_video, clock), cut);
+        let result = publish(&mut scene, (room_video, clock), (cut, display));
         if result.is_ok() {
             live.scene = scene;
         }
@@ -243,10 +249,14 @@ impl played::State {
         &mut self,
         (room_video, clock, progress): (&mut RoomVideo, played::frame::State, &Progress),
         standing: super::StandingFrame,
-        cut: RoomCut,
+        (cut, display): (RoomCut, played::RoomDisplay),
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.blackout.take().ok_or(Fault::State)?;
-        let result = scene.worked((self, room_video, clock, progress), standing, cut);
+        let result = scene.worked(
+            (self, room_video, clock, progress),
+            standing,
+            (cut, display),
+        );
         self.blackout = Some(scene);
         result
     }

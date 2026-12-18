@@ -132,9 +132,10 @@ impl RoomVideo {
 
     pub(super) fn finish_shaft_hdma(
         &mut self,
+        display: super::RoomDisplay,
         programs: &[data::assets::countdown::IndirectHdmaProgram; 3],
     ) {
-        self.video.finish_shaft_hdma(programs);
+        display.stage(|| self.video.finish_shaft_hdma(programs));
         self.shaft_raster = ShaftRaster::Installed;
     }
 
@@ -219,8 +220,8 @@ impl RoomVideo {
         self.door_enemy_tiles = door_enemy_tiles;
     }
 
-    pub(super) fn install_door_enemy_tiles(&mut self) -> Option<()> {
-        enemy_tiles::install_door_tiles(&mut self.video, &self.door_enemy_tiles)
+    pub(super) fn install_door_enemy_tiles(&mut self, display: super::RoomDisplay) -> Option<()> {
+        enemy_tiles::install_door_tiles(&mut self.video, &self.door_enemy_tiles, display)
     }
 
     #[must_use]
@@ -236,8 +237,8 @@ impl RoomVideo {
         Some(())
     }
 
-    pub(super) fn tileset(&mut self, sheet: &TileSheet) -> Option<()> {
-        room::tileset(&mut self.video, sheet, &mut self.shaft_bg2)
+    pub(super) fn tileset(&mut self, sheet: &TileSheet, display: super::RoomDisplay) -> Option<()> {
+        room::tileset(&mut self.video, sheet, (&mut self.shaft_bg2, display))
     }
 
     #[must_use]

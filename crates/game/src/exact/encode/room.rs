@@ -57,7 +57,7 @@ pub(crate) fn standard_graphics(
 pub(crate) fn tileset(
     video: &mut Video,
     sheet: &TileSheet,
-    shaft_shadow: &mut Option<Box<[u16]>>,
+    (shaft_shadow, display): (&mut Option<Box<[u16]>>, super::display::RoomDisplay),
 ) -> Option<()> {
     let encoded = planar_4bpp(sheet);
     let (source, trailing) = encoded.as_chunks::<2>();
@@ -72,9 +72,11 @@ pub(crate) fn tileset(
     let shadow = source
         .get(room_region(RoomRegion::ShaftBg2Staging))
         .map(|words| words.iter().copied().map(u16::from_le_bytes).collect());
-    for (word, &pair) in vram.iter_mut().zip(source) {
-        *word = u16::from_le_bytes(pair);
-    }
+    display.stage(|| {
+        for (word, &pair) in vram.iter_mut().zip(source) {
+            *word = u16::from_le_bytes(pair);
+        }
+    });
     *shaft_shadow = shadow;
     Some(())
 }
