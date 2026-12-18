@@ -558,8 +558,12 @@ the observed change/presence fields and ignores the diagnostic instruction class
 It compares the opening loan and music, non-Discovery room beats, random change, physical
 OAM changes at the named fight and Discovery cuts, the final hide, and encounter parity.
 Discovery's first room turn is independently checked by the existing scoped harness.
-All 10 constructed vectors and 13 recorded projections agree. Across 19 selected
+All 12 constructed vectors and 13 recorded projections agree. Across 19 selected
 native cuts, 60 of 60 fields agree, against 27 of 60 for a do-nothing projection.
 The reference checks JSON-round-tripped pending state as a constructed restore; the
 production binary checkpoint remains an integration check. Equal OAM on unrelated
 finished cuts is outside this narrow change-of-picture projection.
+The observer controls replace a restored prepared picture, resample the continuation's
+released pad, or take its newly ready tune. Each changes the shown content on the second
+cut of its constructed vector. The controls test the fixture projection, while equivalent
+plants in the production adapter remain integration evidence.

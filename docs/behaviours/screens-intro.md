@@ -739,6 +739,10 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
   at the page 1 wait can start the fight; the existing Discovery request can install Discovery.
   A start is delivered once, even if room work waits [C-uninterrupted, R-opening-loan,
   R-fight-install, R-discovery-install].
+- Resuming a pending frame → retain the sampled press and music reply for its effects. The
+  captured press clears page 5 and opens page 6. A captured waiting reply keeps the opening
+  dark until a later new work frame sees the tune ready [C-held-press-clears-text,
+  C-held-music-delays-brightening].
 - Work already pending, or no new work admitted → leave the sampled input and work count alone,
   and make no new start or random request [C-hold, C-no-waiting-room].
 - checked: oracle (named cuts in the decode note) and constructed.
@@ -771,7 +775,8 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
   retain the pending work. An admission without a ready frame leaves the picture unchanged
   [R-advanced-held, C-publish-too-soon].
 - Restoring after installation or after room work → preserve the effects already delivered
-  and publish the same result once from the restored continuation [C-restore-installed,
+  and publish the same result once from the restored continuation. Compare the shown
+  picture against both the held prior picture and the prepared content [C-restore-installed,
   C-restore-prepared].
 - checked: oracle (named cuts in the decode note) and constructed.
 
