@@ -83,13 +83,19 @@ slots 0 through 31, lowest-free placement and ascending turns.
 | Actor-slot rule | Ceres row |
 | --- | --- |
 | [ReplaceRoomOccupants](#replaceroomoccupants) | Clear the old room and place the incoming population in its supplied order, occupying slots 0 through the population count minus one. |
-| [SlotsTakeTurns](#slotstaketurns) | On an advancing frame, replace a ready Ridley with the warning in slot 0 before selecting the pass's eligible occupants. Offer turns in ascending slot order. A held pass offers no turns. |
-| [SlotsTakeTurns](#slotstaketurns), arrivals from a turn | At the end of Ridley's coast, append the left wall and then the right wall to the dense tail. Their first turn is on the next advancing actor frame. |
+| [SlotsTakeTurns](#slotstaketurns) | On an advancing frame, replace a ready Ridley in occupied slot 0 in place before selecting eligible occupants. Other slots retain their occupants. The warning takes the slot's turn in ascending order. A hold makes neither the replacement nor a turn offer. |
+| [SlotsTakeTurns](#slotstaketurns), arrivals from a turn | At the end of Ridley's coast, admit the wall pair together, left then right, at the dense tail when both fit. Their first turn is on the next advancing actor frame. |
 
-Ceres admits an empty population or a dense prefix of adjacent slots starting at 0, with
-space for both walls when the room reaches their placement. The recorded Ceres populations
-and wall placement exercise dense occupancy below capacity. Sparse populations and arrivals
-that exceed this capacity are outside the witnessed Ceres contract. Slot order supplies the turn
+Ceres admits an empty population or a dense prefix of at most 32 occupants starting at slot 0.
+A population with a head admits up to 31 ordinary occupants. A headless population admits up
+to 32 ordinary occupants, with the first occupying slot 0. Refuse a population with a second
+head, a head following an ordinary occupant, or more than 32 occupants at the family's population
+reply. Validate the proposed roster before placing its entries. Refuse invalid retained data at
+decode. A valid wall-producing room has room for two walls at the time of their arrival.
+Check both places before admitting either wall. A pair with fewer than two places free admits
+neither wall and is outside supported Ceres play. The recorded populations and wall placement
+exercise dense occupancy below capacity. Sparse occupancy and exhausted capacity have no
+Ceres record coverage. Slot order supplies the turn
 sequence. The Ceres family supplies eligibility and each turn's effects, including
 [vent participation](boss-ceres-ridley.md#mountedventparticipation) and
 [colour timing](boss-ceres-ridley.md#colourstogether).

@@ -2257,6 +2257,16 @@ of view, preserves its placed phase and does not advance. At hall 240 the same s
 receive no new turn. See [C1](enemy-interactions.decode.md#complete-return-shaft-picture)
 for the prepare and publish comparison across these cuts.
 
+Use the independently decoded mounted vent centres and facings at the hall's installed
+population to key the comparison. The shaft placement witness in
+`crates/verify/src/replay/played/shaft_native.rs` checks native vents 2 through 12 against
+the imported placements in that order and checks the native left/right tags. The hall's
+overlay and door precede the vents, so native slot 2 maps to dense station slot 2 and vent
+rank 0, and native slot 10 maps to dense station slot 10 and vent rank 8. For another room,
+join the actual offered occupant to the independently decoded placement by identity and
+derive the dense rank from placement order. Use the recorded clock deltas for expected
+participation, with the held cut's schedule supplying absence of an offer.
+
 The mounted result should travel with its optional contact from the actor model. Game's
 equal-phase test and no-longer-needed phase snapshot can then go away. Regular vent
 contact and the station's first-touch ordering retain their existing contract.
