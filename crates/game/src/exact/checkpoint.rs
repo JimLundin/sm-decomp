@@ -124,6 +124,13 @@ pub(crate) mod departure {
         entry_door: Door,
     }
 
+    const fn stored_door(entry: Option<DoorwayId>) -> Door {
+        let Some(door) = entry else {
+            return Door::NoDoor;
+        };
+        Door::Entered(door)
+    }
+
     pub(crate) fn serialize<S: Serializer>(
         state: impl Borrow<DepartureState>,
         serializer: S,
@@ -132,10 +139,7 @@ pub(crate) mod departure {
         StoredDeparture {
             scene: state.scene,
             next_cut: state.next_cut,
-            entry_door: match state.entry_door {
-                Some(door) => Door::Entered(door),
-                None => Door::NoDoor,
-            },
+            entry_door: stored_door(state.entry_door),
         }
         .serialize(serializer)
     }
