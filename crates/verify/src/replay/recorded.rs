@@ -8,12 +8,14 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, appearance, camera, data_failure, production_failure, progress, weapons};
 use crate::cache::Cache;
+use game::production::escape_departure::Output as EscapeOutput;
 use game::production::escape_departure::State as Escape;
 use game::production::{
     AdvanceInput, Borrowed, Content as WorldContent, FrameInput, OwnedState, Production,
     ProductionContent, ProductionOutputs, ProductionRules, ProjectileContent, ProjectileOutputs,
     Selection, System,
 };
+use game::production::{SceneContent, SceneFrame};
 
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -235,6 +237,23 @@ fn weapons_recipe(
     })
 }
 
+fn escape_seed(seed: Escape) -> OwnedState {
+    OwnedState::Systems {
+        world: Box::new(game::State {
+            mode: Some(game::ModeState::Escape(Box::new(seed))),
+            ..game::State::default()
+        }),
+        selection: Selection::from_fn(|system| system == System::Scene),
+    }
+}
+
+fn scene_content(scene: SceneContent) -> ProductionContent {
+    ProductionContent::Systems(Box::new(WorldContent {
+        scene: Some(scene),
+        ..WorldContent::default()
+    }))
+}
+
 fn departure_recipe(case: &Case, sources: &Sources, cache: &mut Cache) -> Result<Recipe, Outcome> {
     if case.inputs != InputProvider::DepartureCuts {
         return Err(data_failure(None, "departure provider contract"));
@@ -246,9 +265,9 @@ fn departure_recipe(case: &Case, sources: &Sources, cache: &mut Cache) -> Result
     Ok(Recipe {
         source: Context::Departure,
         actual: Actual::Departure,
-        seed,
-        content: ProductionContent::Departure(Box::new(departure)),
-        rules: ProductionRules::Departure(game::production::played::departure::Rules::REFERENCE),
+        seed: escape_seed(seed),
+        content: scene_content(SceneContent::Departure(Box::new(departure))),
+        rules: ProductionRules::Systems(Box::default()),
     })
 }
 
@@ -313,9 +332,9 @@ fn recipe(
             (
                 Context::ColourEffects(flight.clone()),
                 Actual::ColourEffects,
-                OwnedState::Escape(Box::new(Escape::Zebes(Box::new(state)))),
-                ProductionContent::Zebes(Box::new((*flight).clone())),
-                ProductionRules::Zebes(game::production::played::zebes::Rules::REFERENCE),
+                escape_seed(Escape::Zebes(Box::new(state))),
+                scene_content(SceneContent::Zebes(Box::new((*flight).clone()))),
+                ProductionRules::Systems(Box::default()),
             )
         }
         [Responsibility::Explosion] => {
@@ -331,9 +350,9 @@ fn recipe(
             (
                 Context::Explosion(frame),
                 Actual::Explosion(station),
-                seed,
-                ProductionContent::Departure(Box::new(departure)),
-                ProductionRules::Departure(game::production::played::departure::Rules::REFERENCE),
+                escape_seed(seed),
+                scene_content(SceneContent::Departure(Box::new(departure))),
+                ProductionRules::Systems(Box::default()),
             )
         }
         [Responsibility::Departure] => return departure_recipe(case, sources, cache),
@@ -498,13 +517,14 @@ impl Inputs {
                 let input = progress::input(&record(&mut self.cache, cut)?);
                 production.advance(input.as_slice().into())
             }
-            Context::ColourEffects(_) => production.advance(AdvanceInput::Zebes(
-                super::zebes::cadence(&record(&mut self.cache, cut)?),
-            )),
+            Context::ColourEffects(_) => production.advance(
+                SceneFrame::Zebes(super::zebes::cadence(&record(&mut self.cache, cut)?)).into(),
+            ),
             Context::Explosion(_) | Context::Departure => production.advance(
-                AdvanceInput::Departure(game::production::played::departure::Input::Scene(
+                SceneFrame::Departure(&game::production::played::departure::Input::Scene(
                     super::explosion::timing(&prior, &record(&mut self.cache, cut)?)?,
-                )),
+                ))
+                .into(),
             ),
         };
         outputs.map_err(|fault| production_failure(cut, fault))
@@ -574,19 +594,28 @@ impl Actual {
                 OwnedState::Systems { .. },
                 ProductionOutputs::Systems(_),
             ) => actual.initial(production),
-            (Self::ColourEffects, OwnedState::Escape(state), ProductionOutputs::Zebes(_)) => {
+            (Self::ColourEffects, _, output)
+                if matches!(output.escape(), Some(EscapeOutput::Zebes(_))) =>
+            {
+                let state = production
+                    .escape()
+                    .ok_or_else(|| data_failure(Some(cut), "flight scope"))?;
                 zebes_colours(state, Some(cut))
             }
-            (
-                Self::Explosion(content),
-                OwnedState::Escape(_),
-                ProductionOutputs::Explosion(output),
-            ) => super::explosion::scoped::actual(production, Some(output), content),
-            (
-                Self::Departure,
-                OwnedState::Escape(_),
-                ProductionOutputs::Explosion(_) | ProductionOutputs::Zebes(_),
-            ) => super::departure::scoped::actual(production),
+            (Self::Explosion(content), _, output) => match output.escape() {
+                Some(EscapeOutput::Explosion(output)) => {
+                    super::explosion::scoped::actual(production, Some(output), content)
+                }
+                _ => Err(data_failure(Some(cut), "recorded explosion scope")),
+            },
+            (Self::Departure, _, output)
+                if matches!(
+                    output.escape(),
+                    Some(EscapeOutput::Explosion(_) | EscapeOutput::Zebes(_))
+                ) =>
+            {
+                super::departure::scoped::actual(production)
+            }
             _ => Err(data_failure(Some(cut), "recorded actual scope")),
         }
     }
@@ -639,13 +668,16 @@ impl Actual {
                 .as_ref()
                 .map(progress::actual)
                 .ok_or_else(|| data_failure(None, "recorded progress state")),
-            (Self::ColourEffects, OwnedState::Escape(state)) => zebes_colours(state, None),
-            (Self::Explosion(content), OwnedState::Escape(_)) => {
+            (Self::ColourEffects, _) => zebes_colours(
+                production
+                    .escape()
+                    .ok_or_else(|| data_failure(None, "flight scope"))?,
+                None,
+            ),
+            (Self::Explosion(content), _) => {
                 super::explosion::scoped::actual(production, None, content)
             }
-            (Self::Departure, OwnedState::Escape(_)) => {
-                super::departure::scoped::actual(production)
-            }
+            (Self::Departure, _) => super::departure::scoped::actual(production),
             _ => Err(data_failure(None, "recorded initial scope")),
         }
     }

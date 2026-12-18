@@ -1,4 +1,3 @@
-use self::played::explosion;
 use self::played::intro_rooms;
 use self::played::zebes;
 #[cfg(test)]
@@ -45,6 +44,7 @@ pub mod world;
 pub use animation::{AppearanceContent, ClipFault, FigureClip, pulse_colours};
 use content::Context;
 pub use content::{MovementContent, PoseContent, ProductionContent, ProductionRules};
+use escape_departure::State as Escape;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{
@@ -57,7 +57,6 @@ pub use systems::{
 pub enum Scope {
     FrontEnd,
     Played,
-    Escape,
     Blackout,
     Systems,
 }
@@ -66,9 +65,6 @@ pub enum AdvanceInput<'a> {
     FrontEnd(played::front_end::Cut<'a>),
     Played(played::Frame<'a>),
     Blackout(blackout::Cut),
-    Departure(departure::Input),
-    LandingSite(landing_site::Work),
-    Zebes(zebes::Cut),
     Systems(FrameInput<'a>),
     Missing(Scope),
 }
@@ -77,10 +73,7 @@ pub enum AdvanceInput<'a> {
 pub enum ProductionOutputs {
     FrontEnd(Box<played::front_end::FrameReport>),
     Played(Box<played::Outputs>),
-    Explosion(Box<explosion::Output>),
     Blackout(Box<blackout::Output>),
-    LandingSite,
-    Zebes(Box<zebes::Output>),
     Systems(Box<Bus>),
 }
 
@@ -194,12 +187,18 @@ impl Production {
     }
 
     #[must_use]
+    pub fn escape(&self) -> Option<&Escape> {
+        let crate::ModeState::Escape(state) = self.world()?.mode.as_ref()? else {
+            return None;
+        };
+        Some(state)
+    }
+
+    #[must_use]
     pub fn blackout(&self) -> Option<&blackout::State> {
         if let OwnedState::Blackout(state) = &self.state {
             Some(state)
-        } else if let OwnedState::Escape(state) = &self.state
-            && let escape_departure::State::Shaft(shaft) = state.as_ref()
-        {
+        } else if let Some(Escape::Shaft(shaft)) = self.escape() {
             Some(&shaft.blackout)
         } else {
             None
@@ -208,46 +207,44 @@ impl Production {
 
     #[must_use]
     pub fn blackout_supplies(&self) -> Option<types::supplies::Supplies> {
-        match (&self.state, &self.context.content) {
-            (OwnedState::Blackout(_), ProductionContent::Blackout(content)) => {
-                content.scoped_supplies
-            }
-            (OwnedState::Escape(state), ProductionContent::Escape(_)) => match state.as_ref() {
-                escape_departure::State::Shaft(shaft) => Some(shaft.progress.inventory.supplies),
-                escape_departure::State::Cinematics(_)
-                | escape_departure::State::Departure(_)
-                | escape_departure::State::Zebes(_)
-                | escape_departure::State::LandingSite(_) => None,
-            },
-            _ => None,
+        if let ProductionContent::Blackout(content) = self.content() {
+            content.scoped_supplies
+        } else if let Some(Escape::Shaft(shaft)) = self.escape() {
+            Some(shaft.progress.inventory.supplies)
+        } else {
+            None
         }
     }
 
     #[must_use]
     pub fn departure(&self) -> Option<&departure::Run> {
-        let OwnedState::Escape(state) = &self.state else {
-            return None;
-        };
-        match state.as_ref() {
-            escape_departure::State::Departure(run) => Some(run),
-            escape_departure::State::Cinematics(cinematic) => Some(&cinematic.run),
-            escape_departure::State::Shaft(_)
-            | escape_departure::State::Zebes(_)
-            | escape_departure::State::LandingSite(_) => None,
+        match self.escape()? {
+            Escape::Departure(run) => Some(run),
+            Escape::Cinematics(cinematic) => Some(&cinematic.run),
+            Escape::Shaft(_) | Escape::Zebes(_) | Escape::LandingSite(_) => None,
         }
     }
 
     #[must_use]
     pub fn battery(&self) -> Option<::save_files::BatteryImage> {
-        match (&self.state, &self.context.content) {
-            (OwnedState::Escape(state), ProductionContent::Escape(content)) => Some(
-                save_files::image(&content.shaft.format, &state.files()?.cartridge),
-            ),
-            (OwnedState::Blackout(state), ProductionContent::Blackout(content)) => Some(
-                save_files::image(&content.format, &state.owners.files.cartridge),
-            ),
-            _ => None,
+        if let (OwnedState::Blackout(state), ProductionContent::Blackout(content)) =
+            (&self.state, self.content())
+        {
+            return Some(save_files::image(
+                &content.format,
+                &state.owners.files.cartridge,
+            ));
         }
+        let ProductionContent::Systems(content) = self.content() else {
+            return None;
+        };
+        let SceneContent::Escape(content) = content.scene.as_ref()? else {
+            return None;
+        };
+        Some(save_files::image(
+            &content.shaft.format,
+            &self.escape()?.files()?.cartridge,
+        ))
     }
 
     #[must_use]
@@ -299,10 +296,7 @@ impl Production {
     pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
-            OwnedState::FrontEnd(_)
-            | OwnedState::Played(_)
-            | OwnedState::Escape(_)
-            | OwnedState::Blackout(_) => None,
+            OwnedState::FrontEnd(_) | OwnedState::Played(_) | OwnedState::Blackout(_) => None,
         }
     }
 

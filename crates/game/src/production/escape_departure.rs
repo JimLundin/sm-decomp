@@ -1,7 +1,5 @@
 use super::played::{departure, explosion, landing_site, zebes};
-use super::{
-    AdmissionFault, ProductionFault, ProductionOutputs, Unsupported, blackout, save_files,
-};
+use super::{AdmissionFault, ProductionFault, Unsupported, blackout, save_files};
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
 use flow::modes::{Mode, ModeEnd, hand_on};
@@ -37,6 +35,14 @@ pub enum State {
     Departure(Box<departure::Run>),
     Zebes(Box<zebes::Alone>),
     LandingSite(Box<landing_site::Run>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Output {
+    Blackout(Box<blackout::Output>),
+    Explosion(Box<explosion::Output>),
+    Zebes(Box<zebes::Output>),
+    LandingSite,
 }
 
 impl State {
@@ -76,7 +82,7 @@ impl State {
         content: &Content,
         rules: departure::Rules,
         input: departure::Input,
-    ) -> Result<ProductionOutputs, ProductionFault> {
+    ) -> Result<Output, ProductionFault> {
         let departure_fault = |fault| ProductionFault::Unsupported(Unsupported::Departure(fault));
         let shaft = match self {
             Self::Shaft(shaft) => shaft,
@@ -105,7 +111,7 @@ impl State {
                 .map_err(|why| ProductionFault::Unsupported(Unsupported::Blackout(why)))?;
         }
         let Some(dispatch) = out.dispatch else {
-            return Ok(ProductionOutputs::Blackout(Box::new(out)));
+            return Ok(Output::Blackout(Box::new(out)));
         };
         let mut cinematic = shaft
             .dispatch(&dispatch, &content.departure, rules.station.effects)
