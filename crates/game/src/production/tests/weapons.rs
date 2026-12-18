@@ -240,7 +240,7 @@ fn reached_unsupported_cell_discards_prior_query_motion_and_trail() {
 
 fn admit(state: beam::State) -> (Production, ProductionContent, ProductionRules) {
     let content = ProductionContent::Systems(Box::new(Content {
-        projectiles: Some(Box::new(content())),
+        projectiles: Some(ProjectileContent::Ordinary(Box::new(content()))),
         ..Content::default()
     }));
     let rules = ProductionRules::Systems(Box::default());
@@ -496,7 +496,7 @@ fn wrapping_flying_picture_refuses_the_entire_opportunity() {
         ..NmiBatch::default()
     };
     let result = production.advance(
-        ProjectileFrame {
+        ProjectileFrame::Ordinary {
             shot: Opportunity {
                 input: &input(),
                 world: &world(),

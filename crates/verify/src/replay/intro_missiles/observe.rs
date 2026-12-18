@@ -4,7 +4,7 @@ use crate::replay::{compare::Observation, result::Outcome};
 use game::{
     exact::oam::HIDDEN_Y,
     production::{
-        intro_missile_scope::{Output, State},
+        intro_missile_scope::Output,
         played::intro_missiles::{ITEM, slot_id},
     },
     state::video::Oam,
@@ -36,13 +36,6 @@ fn id(picture: Option<&w1::PictureId>) -> u16 {
     picture
         .and_then(|picture| picture.0.parse::<u16>().ok())
         .unwrap_or(u16::MAX)
-}
-
-pub(crate) fn actual_state(state: &State) -> Vec<Observation> {
-    weapon_state(
-        &state.weapons,
-        (state.stock, state.selection, state.protection),
-    )
 }
 
 pub(crate) fn weapon_state(

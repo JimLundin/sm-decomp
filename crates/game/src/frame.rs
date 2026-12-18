@@ -1,7 +1,7 @@
 #[path = "frame/zebes.rs"]
 pub mod zebes;
 
-use crate::State;
+use crate::{ModeState, State};
 use enum_map::{Enum, EnumMap};
 use player::appearance;
 use player::movement::MovementRules;
@@ -25,7 +25,7 @@ pub struct Content {
     pub movement: Option<Box<super::MovementContent>>,
     pub appearance: Option<Box<AppearanceContent>>,
     pub audio: Option<Box<super::audio::Content>>,
-    pub projectiles: Option<Box<crate::weapons_projectiles_bridge::PowerContent>>,
+    pub projectiles: Option<ProjectileContent>,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -72,15 +72,46 @@ pub struct AudioFrame<'a> {
     pub cadence: sound::frame::FrameCadence,
 }
 
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+pub enum ProjectileContent {
+    Ordinary(Box<crate::weapons_projectiles_bridge::PowerContent>),
+    IntroMissiles(Box<super::played::intro_missiles::Content>),
+}
+
+impl ProjectileContent {
+    fn validate(
+        &self,
+        state: &projectiles::State,
+        mode: Option<&ModeState>,
+    ) -> Result<(), AdmissionFault> {
+        match (self, mode) {
+            (Self::Ordinary(content), None) => content
+                .validate_state(state)
+                .map_err(AdmissionFault::Weapons),
+            (Self::IntroMissiles(_), Some(ModeState::Intro(_))) => Ok(()),
+            _ => Err(AdmissionFault::WrongScope),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
-pub struct ProjectileFrame<'a> {
-    pub shot: super::weapons::Opportunity<'a>,
-    pub drawing: Option<super::weapons::FlyingDraw<'a>>,
+pub enum ProjectileFrame<'a> {
+    Ordinary {
+        shot: super::weapons::Opportunity<'a>,
+        drawing: Option<super::weapons::FlyingDraw<'a>>,
+    },
+    IntroMissiles(super::intro_missile_scope::Input<'a>),
+}
+
+impl<'a> From<super::intro_missile_scope::Input<'a>> for super::AdvanceInput<'a> {
+    fn from(input: super::intro_missile_scope::Input<'a>) -> Self {
+        ProjectileFrame::IntroMissiles(input).into()
+    }
 }
 
 impl<'a> From<super::weapons::Opportunity<'a>> for super::AdvanceInput<'a> {
     fn from(shot: super::weapons::Opportunity<'a>) -> Self {
-        ProjectileFrame {
+        ProjectileFrame::Ordinary {
             shot,
             drawing: None,
         }
@@ -103,6 +134,7 @@ impl<'a> From<ProjectileFrame<'a>> for super::AdvanceInput<'a> {
 pub enum ProjectileOutputs {
     Contact(super::weapons::WeaponsOutputs),
     Drawing(Box<super::weapons::ShotDrawingOutputs>),
+    IntroMissiles(Box<super::intro_missile_scope::Output>),
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -203,13 +235,11 @@ pub(super) fn validate(
     {
         super::audio::validate(state, content)?;
     }
-    if let Some(content) = content.projectiles.as_deref()
+    if let Some(content) = content.projectiles.as_ref()
         && let Some(state) = world.projectiles.as_deref()
         && selection[System::Projectiles]
     {
-        content
-            .validate_state(state)
-            .map_err(AdmissionFault::Weapons)?;
+        content.validate(state, world.mode.as_ref())?;
     }
     if let Some(figure) = world.figure {
         let movement = world
@@ -227,6 +257,7 @@ pub(super) fn validate(
 
 #[derive(Default)]
 pub(super) struct FrameWork<'a> {
+    mode: Option<&'a mut ModeState>,
     figure: Option<&'a mut appearance::Figure>,
     movement: Option<(
         &'a mut player::movement::Samus,
@@ -246,7 +277,7 @@ pub(super) struct FrameWork<'a> {
     audio: Option<(&'a mut sound::State, &'a super::audio::Content)>,
     projectiles: Option<(
         &'a mut projectiles::State,
-        &'a crate::weapons_projectiles_bridge::PowerContent,
+        &'a ProjectileContent,
         projectiles::Rules,
     )>,
 }
@@ -254,6 +285,7 @@ pub(super) struct FrameWork<'a> {
 impl<'a> FrameWork<'a> {
     pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
         Self {
+            mode: world.mode.as_mut(),
             figure: world.figure.as_mut(),
             movement: world
                 .movement
@@ -274,7 +306,7 @@ impl<'a> FrameWork<'a> {
             projectiles: world
                 .projectiles
                 .as_deref_mut()
-                .zip(content.projectiles.as_deref())
+                .zip(content.projectiles.as_ref())
                 .map(|(state, content)| (state, content, rules.projectiles)),
         }
     }
@@ -372,16 +404,7 @@ impl<'a> FrameWork<'a> {
             }
             System::Audio => self.step_audio(borrowed, bus, missing)?,
             System::Projectiles => {
-                let (state, content, rules) =
-                    self.projectiles.take().ok_or(ProductionFault::WrongScope)?;
-                let frame = borrowed.projectiles.ok_or(missing)?;
-                let weapons = super::weapons::advance(state, frame.shot, content, rules)?;
-                bus.projectiles = Some(match frame.drawing {
-                    Some(drawing) => ProjectileOutputs::Drawing(Box::new(
-                        super::weapons::draw_flying(state, weapons, content, drawing)?,
-                    )),
-                    None => ProjectileOutputs::Contact(weapons),
-                });
+                bus.projectiles = Some(self.projectiles(borrowed.projectiles.ok_or(missing)?)?);
             }
         }
         Ok(())
@@ -434,6 +457,34 @@ impl<'a> FrameWork<'a> {
             super::audio::play(state, content, frame.offers, frame.cadence);
         }
         Ok(())
+    }
+    fn projectiles(
+        &mut self,
+        frame: ProjectileFrame<'_>,
+    ) -> Result<ProjectileOutputs, ProductionFault> {
+        let (state, content, rules) = self.projectiles.take().ok_or(ProductionFault::WrongScope)?;
+        match (content, frame, self.mode.as_deref_mut()) {
+            (
+                ProjectileContent::Ordinary(content),
+                ProjectileFrame::Ordinary { shot, drawing },
+                None,
+            ) => {
+                let weapons = super::weapons::advance(state, shot, content, rules)?;
+                Ok(match drawing {
+                    Some(drawing) => ProjectileOutputs::Drawing(Box::new(
+                        super::weapons::draw_flying(state, weapons, content, drawing)?,
+                    )),
+                    None => ProjectileOutputs::Contact(weapons),
+                })
+            }
+            (
+                ProjectileContent::IntroMissiles(content),
+                ProjectileFrame::IntroMissiles(input),
+                Some(ModeState::Intro(mode)),
+            ) => super::intro_missile_scope::advance((state, mode), input, content, rules)
+                .map(|output| ProjectileOutputs::IntroMissiles(Box::new(output))),
+            _ => Err(ProductionFault::WrongScope),
+        }
     }
 }
 

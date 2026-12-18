@@ -4,9 +4,15 @@ use serde::{Deserialize, Serialize};
 pub struct State {
     pub movement: Option<player::movement::Samus>,
     pub figure: Option<player::appearance::Figure>,
+    pub mode: Option<ModeState>,
     pub appearance: Option<player::appearance::AppearanceState>,
     pub camera: Option<camera::Camera>,
     pub progress: Option<session::progress::Progress>,
     pub projectiles: Option<Box<projectiles::State>>,
     pub audio: Option<Box<sound::State>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ModeState {
+    Intro(Box<crate::production::intro_missile_scope::State>),
 }

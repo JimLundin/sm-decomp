@@ -90,14 +90,6 @@ pub(super) fn advance_scene(
             AdvanceInput::Departure(input),
         ) => state.advance(content, *rules, input)?,
         (
-            OwnedState::IntroMissiles(state),
-            ProductionContent::IntroMissiles(content),
-            ProductionRules::IntroMissiles(rules),
-            AdvanceInput::IntroMissiles(input),
-        ) => ProductionOutputs::IntroMissiles(Box::new(super::intro_missile_scope::advance(
-            state, input, content, *rules,
-        )?)),
-        (
             OwnedState::Intro(state),
             ProductionContent::Intro(content),
             ProductionRules::Intro(rules),

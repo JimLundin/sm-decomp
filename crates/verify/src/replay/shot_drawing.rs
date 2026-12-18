@@ -197,7 +197,7 @@ impl InputCut {
         };
         production
             .advance(
-                ProjectileFrame {
+                ProjectileFrame::Ordinary {
                     shot: Opportunity {
                         input: &input.update,
                         world: &input.world,

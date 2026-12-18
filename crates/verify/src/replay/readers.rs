@@ -275,8 +275,8 @@ impl ActualReader {
             (
                 Self::IntroMissiles,
                 InputReader::IntroMissiles(_),
-                ProductionOutputs::IntroMissiles(output),
-            ) => super::intro_missiles::actual(production, Some(&output)),
+                ProductionOutputs::Systems(bus),
+            ) => super::intro_missiles::actual_turn(production, *bus, cut),
             (Self::Discovery, InputReader::Discovery(_), ProductionOutputs::Discovery(outputs)) => {
                 super::discovery::actual(production, Some(&outputs))
             }
