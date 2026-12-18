@@ -135,10 +135,10 @@ impl Borrowed {
 
 impl Platform for Borrowed {
     fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
-        match &self.declarations {
-            Some(cuts) => flow::modes::IntroCutTiming::Exceptional(cuts),
-            None => flow::modes::IntroCutTiming::Ordinary,
-        }
+        let Some(cuts) = &self.declarations else {
+            return flow::modes::IntroCutTiming::Ordinary;
+        };
+        flow::modes::IntroCutTiming::Exceptional(cuts)
     }
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
         self.appearance.waiting

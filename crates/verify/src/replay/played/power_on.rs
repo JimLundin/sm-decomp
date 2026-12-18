@@ -763,6 +763,27 @@ impl Run {
         }
         differs(&pairs.expected, &pairs.actual, cut)
     }
+    fn compare_intro_random(
+        &self,
+        observed: ObservedCut<'_>,
+        counts: FrameClock,
+        pairs: &mut screens::Pairs,
+    ) -> Result<(), Outcome> {
+        if self.intro_permissions.covers(&self.row, observed.cut)
+            && intro_draw_boundary(observed.cut)
+        {
+            pairs.expected.push(Observation::quantity(
+                "front-end.random",
+                i64::from(word(&observed.record.wram, source::RANDOM_NUMBER)?),
+            ));
+            pairs.actual.push(Observation::quantity(
+                "front-end.random",
+                i64::from(counts.random.number.0),
+            ));
+        }
+        Ok(())
+    }
+
     fn compare_intro(
         &mut self,
         intro_frame: IntroFrame<'_>,
@@ -779,16 +800,7 @@ impl Run {
         } = observed;
         let intro = intro_frame.intro;
         let mut pairs = screens::Pairs::default();
-        if self.intro_permissions.covers(&self.row, cut) && intro_draw_boundary(cut) {
-            pairs.expected.push(Observation::quantity(
-                "front-end.random",
-                i64::from(word(&record.wram, source::RANDOM_NUMBER)?),
-            ));
-            pairs.actual.push(Observation::quantity(
-                "front-end.random",
-                i64::from(intro_frame.counts.random.number.0),
-            ));
-        }
+        self.compare_intro_random(observed, intro_frame.counts, &mut pairs)?;
         let discovery_selected = super::intro::delivery::discovery_selected(&record.wram)?;
         let (expected, actual) = self
             .scenes

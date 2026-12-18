@@ -313,13 +313,11 @@ impl IntroPermissions {
         {
             offers.push(IntroPermission::Hold);
         }
-        offers.extend(self.groups().into_iter().filter_map(|(cuts, offer)| {
+        for (cuts, offer) in self.groups() {
             if cuts.binary_search(&cut).is_ok() {
-                Some(offer)
-            } else {
-                None
+                offers.push(offer);
             }
-        }));
+        }
         offers
     }
 }
