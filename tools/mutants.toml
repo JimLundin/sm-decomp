@@ -2061,9 +2061,16 @@ case = "explosion/dark-light-and-draws"
 name = "departure-station-cuts-skip-their-draws"
 rule = "screens-departure/CinematicRandomDraws"
 responsibility = "departure"
-file = "crates/game/src/frame/departure.rs"
-before = "        self.carry.random = random.number.0;"
-after = "        if !matches!(taken, CutTaken::Station(_)) { self.carry.random = random.number.0; }"
+file = "crates/game/src/production/played/departure.rs"
+before = "Input::Scene(cut) => self.scene_cut(content, rules, &cut),"
+after = """Input::Scene(cut) => {
+                let before_cut = self.carry.random;
+                let output = self.scene_cut(content, rules, &cut)?;
+                if matches!(output, ProductionOutputs::Explosion(_)) {
+                    self.carry.random = before_cut;
+                }
+                Ok(output)
+            },"""
 case = "departure/dispatch-to-load"
 
 [[fault]]
