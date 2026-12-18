@@ -1619,6 +1619,8 @@ fn comparison_failure(cut: u64, fault: CompareFault) -> Outcome {
 }
 
 #[cfg(test)]
+mod saved_arrival;
+#[cfg(test)]
 pub(crate) mod tests;
 
 #[cfg(test)]
