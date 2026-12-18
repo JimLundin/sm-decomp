@@ -53,8 +53,8 @@ name = "hud-clock-offset"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(hud, self, after)'''
-after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, self, after).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, after) }'''
+before = '''&hud_inputs(hud, (self, clock), after)'''
+after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, (self, clock), after).frame.0.wrapping_add(8)), ..hud_inputs(hud, (self, clock), after) }'''
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]
@@ -276,8 +276,8 @@ name = "health-tail-gauge-reads-energy-before-the-frame"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(hud, self, after)'''
-after = '''&hud_inputs(hud, self, PostMoveHud { energy: self.health.energy.whole, ..after })'''
+before = '''&hud_inputs(hud, (self, clock), after)'''
+after = '''&hud_inputs(hud, (self, clock), PostMoveHud { energy: self.health.energy.whole, ..after })'''
 case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
@@ -435,8 +435,8 @@ name = "played-hud-frame-count-late"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "frame: state.frame.count,"
-after = "frame: hud::FrameCount(state.frame.count.0.wrapping_add(1)),"
+before = "frame: clock.count,"
+after = "frame: hud::FrameCount(clock.count.0.wrapping_add(1)),"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -444,8 +444,8 @@ name = "played-hud-energy-not-health"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "&hud_inputs(hud, self, after)"
-after = "&hud_inputs(hud, self, PostMoveHud { energy: after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..after })"
+before = "&hud_inputs(hud, (self, clock), after)"
+after = "&hud_inputs(hud, (self, clock), PostMoveHud { energy: after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..after })"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -525,8 +525,8 @@ name = "played-beacon-reads-the-count-after-the-frame"
 rule = "boss-ceres-ridley/BeaconCycles"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
-before = "self.frame.finished_frames,"
-after = "self.frame.finished_frames.wrapping_add(1),"
+before = "shaft::lights(\n            clock.finished_frames,"
+after = "shaft::lights(\n            clock.finished_frames.wrapping_add(1),"
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]
@@ -942,8 +942,8 @@ name = "played-countdown-finished-frames-ahead"
 rule = "interface-hud/CountdownTicks"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "finished: FinishedFrames(state.frame.finished_frames),"
-after = "finished: FinishedFrames(state.frame.finished_frames.wrapping_add(1)),"
+before = "finished: FinishedFrames(clock.finished_frames),"
+after = "finished: FinishedFrames(clock.finished_frames.wrapping_add(1)),"
 case = "played chain-any-0007-E06B 0 258"
 
 [[fault]]
@@ -959,8 +959,8 @@ name = "played-return-countdown-finished-frames-behind"
 rule = "interface-hud/CountdownTicks"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "finished: FinishedFrames(state.frame.finished_frames),"
-after = "finished: FinishedFrames(state.frame.finished_frames.wrapping_sub(1)),"
+before = "finished: FinishedFrames(clock.finished_frames),"
+after = "finished: FinishedFrames(clock.finished_frames.wrapping_sub(1)),"
 case = "played chain-any-0006-E0B5 1776 1781"
 
 [[fault]]
@@ -1002,8 +1002,8 @@ name = "played-opening-hud-uses-a-later-clock"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "                frame: self.frame.count,"
-after = "                frame: hud::FrameCount(self.frame.count.0.wrapping_add(8)),"
+before = "                frame: clock.count,"
+after = "                frame: hud::FrameCount(clock.count.0.wrapping_add(8)),"
 case = "played any-fly-to-ceres 0 1437"
 
 [[fault]]
