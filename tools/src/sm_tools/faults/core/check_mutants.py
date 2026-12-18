@@ -32,6 +32,7 @@ ADAPTERS: Final = FrozenOrderedSet((
     PurePosixPath("crates/game/src/production.rs"),
     PurePosixPath("crates/game/src/frame.rs"),
     PurePosixPath("crates/game/src/frame/shaft_picture.rs"),
+    PurePosixPath("crates/game/src/frame/intro_timing.rs"),
     PurePosixPath(PLAYED_RUNNER),
 ))
 OWNER_FOLDERS: Final = FrozenList((
