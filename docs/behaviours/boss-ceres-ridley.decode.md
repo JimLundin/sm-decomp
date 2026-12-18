@@ -2006,10 +2006,12 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
   for entry (the processing list, the per-enemy loop, the collision handling, the solid check,
   the clear loop, the population load). §5 records that they move to C1 when C1 specifies actor
   scheduling; enemy-interactions points here.
-- **Positions, not slots.** An actor is named by its position in the list. The slot array, its
-  size and the clear loop's index stay here. On a list with a gap "after the room's last actor"
-  and "the next free slot" would differ, but no record has a gap, and the spec has no gaps to
-  state.
+- **Dense actor slots.** The room load places the actors in order starting at slot 0. The
+  wall pair joins slots 2 and 3 in Ridley's room. The indexed turn loop reads ascending slots.
+  The observed Ceres populations have no gaps, so the recorded checks cannot distinguish
+  filling a free slot from appending to the dense tail. A partial room-clear or placement
+  cut is evidence of the underlying load sequence. The contract gives the cleared and
+  placed populations at the load boundary.
 - **The turns handed in.** The station runs the doors' turns itself and is handed every other
   actor's result (`RidleyTurn`, `WarningTurn`, `OverlayTurn`, `VentTurn`), because those turns read
   nothing another actor leaves. Over rows 0005 to 0011 the overlay's bursts and the vents'
