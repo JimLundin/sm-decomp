@@ -424,14 +424,16 @@ fn validate_scene(
             super::room_admission::validate(state, video, content)
         }
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content)))
-            if rules.front_end.is_some() && world.cartridge.is_some() =>
+            if rules.front_end.is_some()
+                && world.cartridge.is_some()
+                && state.has_clock(world.frame_clock) =>
         {
             state
                 .validate(world.video.as_ref().and_then(VideoState::platform), content)
                 .map_err(AdmissionFault::FrontEnd)
         }
         (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content)))
-            if rules.ceres_flight == Some(content.rules()) =>
+            if rules.ceres_flight == Some(content.rules()) && world.frame_clock.is_some() =>
         {
             content.validate(state, world.video.as_ref().and_then(VideoState::platform))
         }
@@ -443,10 +445,11 @@ fn validate_scene(
 }
 
 fn advance_video_mode(
-    (state, video, cartridge): (
+    (state, video, cartridge, clock): (
         Option<&mut ModeState>,
         Option<&mut VideoState>,
         Option<&mut front_end::Cartridge>,
+        Option<&mut Option<played::frame::State>>,
     ),
     admitted: Option<(&SceneContent, &Rules)>,
     input: SceneFrame<'_>,
@@ -467,6 +470,7 @@ fn advance_video_mode(
                     (
                         video.and_then(VideoState::platform_mut).ok_or(missing)?,
                         cartridge.ok_or(missing)?,
+                        clock.ok_or(missing)?,
                     ),
                     content,
                     rules,
@@ -485,6 +489,7 @@ fn advance_video_mode(
                     state,
                     video.and_then(VideoState::platform_mut).ok_or(missing)?,
                     cartridge,
+                    clock.and_then(Option::as_mut).ok_or(missing)?,
                 ),
                 cut,
             )
@@ -618,6 +623,7 @@ pub(super) struct FrameWork<'a> {
     mode: Option<&'a mut ModeState>,
     video: Option<&'a mut VideoState>,
     cartridge: Option<&'a mut front_end::Cartridge>,
+    clock: Option<&'a mut Option<played::frame::State>>,
     scene: Option<(&'a SceneContent, &'a Rules)>,
     figure: Option<&'a mut appearance::Figure>,
     movement: Option<(
@@ -649,6 +655,7 @@ impl<'a> FrameWork<'a> {
             mode: world.mode.as_mut(),
             video: world.video.as_mut(),
             cartridge: world.cartridge.as_deref_mut(),
+            clock: Some(&mut world.frame_clock),
             scene: content.scene.as_ref().map(|content| (content, rules)),
             figure: world.figure.as_mut(),
             movement: world
@@ -901,6 +908,7 @@ impl<'a> FrameWork<'a> {
                     state,
                     self.video.as_deref_mut(),
                     self.cartridge.as_deref_mut(),
+                    self.clock.as_deref_mut(),
                 ),
                 content,
                 input,

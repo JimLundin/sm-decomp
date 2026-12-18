@@ -32,25 +32,34 @@ impl FrontEndAdmission {
 
     pub fn advance(
         &self,
-        (state, video, cartridge): (
+        (state, video, cartridge, clock): (
             &mut front_end::Continuation,
             &mut Video,
             &mut front_end::Cartridge,
+            &mut Option<super::played::frame::State>,
         ),
         cut: front_end::Cut<'_>,
     ) -> Result<front_end::FrameReport, front_end::Fault> {
-        state.advance((video, cartridge), &self.content, &self.rules, cut)
+        state.advance((video, cartridge, clock), &self.content, &self.rules, cut)
     }
 
     pub fn save(
         &self,
         state: &front_end::Continuation,
-        (video, cartridge): (&Video, &front_end::Cartridge),
+        (video, cartridge, clock): (
+            &Video,
+            &front_end::Cartridge,
+            Option<super::played::frame::State>,
+        ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            crate::ModeState::FrontEnd(Box::new(state.clone())),
-            Box::new(video.clone()).into(),
-            Some(Box::new(cartridge.clone())),
+            crate::State {
+                mode: Some(crate::ModeState::FrontEnd(Box::new(state.clone()))),
+                video: Some(Box::new(video.clone()).into()),
+                cartridge: Some(Box::new(cartridge.clone())),
+                frame_clock: clock,
+                ..crate::State::default()
+            },
             self.identity,
         )
     }
@@ -63,6 +72,7 @@ impl FrontEndAdmission {
             front_end::Continuation,
             Box<Video>,
             Box<front_end::Cartridge>,
+            Option<super::played::frame::State>,
         ),
         AdmissionFault,
     > {
@@ -82,6 +92,7 @@ impl FrontEndAdmission {
                 .and_then(crate::VideoState::into_platform)
                 .ok_or(AdmissionFault::WrongScope)?,
             world.cartridge.ok_or(AdmissionFault::WrongScope)?,
+            world.frame_clock,
         ))
     }
 }

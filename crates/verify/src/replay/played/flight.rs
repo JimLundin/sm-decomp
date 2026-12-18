@@ -192,14 +192,15 @@ pub(crate) fn play(
     };
     let frame = frame::seed(&seed.wram)?;
     let journey = if super::finished(seed) {
-        flight::Journey::start(frame)
+        flight::Journey::start()
     } else {
-        flight::Journey::resume_setup(frame)
+        flight::Journey::resume_setup()
     };
     let carry = super::start::Carried::seed(&seed.wram)?;
     let controller = super::Controller::seeded(&seed.wram)?;
     let next = Continuation {
         journey,
+        frame,
         controller,
         carry,
         video: None,
@@ -239,6 +240,7 @@ pub(crate) fn restored<T: serde::Serialize + serde::de::DeserializeOwned + Parti
 
 pub(crate) struct Continuation {
     pub(crate) journey: flight::Journey,
+    pub(crate) frame: game::production::played::frame::State,
     pub(crate) controller: super::Controller,
     pub(crate) carry: super::start::Carried,
     pub(crate) video: Option<Box<Video>>,
@@ -262,12 +264,13 @@ pub(crate) fn through(
 ) -> Result<(u64, Stop), Outcome> {
     let Continuation {
         journey,
+        frame,
         mut controller,
         carry: super::start::Carried { game, input },
         video,
     } = continuation;
     let entry_cut = cuts.start().saturating_sub(1);
-    let mut run = Run::admit(rom, (journey, game, video), cartridge, entry_cut)?;
+    let mut run = Run::admit(rom, (journey, game, video, frame), cartridge, entry_cut)?;
     run.restore(entry_cut)?;
     #[cfg(test)]
     let mut pending_arrival = None;
@@ -319,7 +322,7 @@ pub(crate) fn through(
                 });
             let entry = ArrivalEntry {
                 brightness,
-                frame: run.owners.journey.frame,
+                frame: run.frame,
                 controller,
                 carry: super::start::Carried {
                     game: run.owners.arrival,
@@ -428,6 +431,7 @@ fn flight_compared(
 
 struct Run {
     owners: flight_admission::Continuation,
+    frame: game::production::played::frame::State,
     video: Box<Video>,
     cartridge: Option<Box<game::production::played::front_end::Cartridge>>,
     admitted: flight_admission::Admission,
@@ -440,10 +444,11 @@ struct Run {
 impl Run {
     fn admit(
         rom: &Path,
-        (journey, game, video): (
+        (journey, game, video, frame): (
             flight::Journey,
             flight_admission::ArrivalCarry,
             Option<Box<Video>>,
+            game::production::played::frame::State,
         ),
         cartridge: Option<super::power_on::LiveCartridge>,
         entry_cut: u64,
@@ -472,6 +477,7 @@ impl Run {
                 arrival: game,
             },
             cartridge: cartridge.map(Box::new),
+            frame,
             video: admitted_video(video),
             report: None,
             admitted,
@@ -489,25 +495,33 @@ impl Run {
             flight_admission::Continuation,
             Box<Video>,
             Option<Box<game::production::played::front_end::Cartridge>>,
+            game::production::played::frame::State,
         ),
         Outcome,
     > {
         let saved = self
             .admitted
-            .save(&self.owners, (&self.video, self.cartridge.as_deref()))
+            .save(
+                &self.owners,
+                (&self.video, self.cartridge.as_deref(), self.frame),
+            )
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        let (owners, video, cartridge) = self
+        let (owners, video, cartridge, frame) = self
             .admitted
             .restore(&saved)
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        if owners != self.owners || video != self.video || cartridge != self.cartridge {
+        if owners != self.owners
+            || video != self.video
+            || cartridge != self.cartridge
+            || frame != self.frame
+        {
             return Err(Outcome::CheckpointFailure { cut });
         }
-        Ok((owners, video, cartridge))
+        Ok((owners, video, cartridge, frame))
     }
 
     fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
-        (self.owners, self.video, self.cartridge) = self.decoded(cut)?;
+        (self.owners, self.video, self.cartridge, self.frame) = self.decoded(cut)?;
         Ok(())
     }
 
@@ -542,6 +556,7 @@ impl Run {
                     &mut self.owners,
                     &mut self.video,
                     self.cartridge.as_deref_mut(),
+                    &mut self.frame,
                 ),
                 start,
                 &end,
@@ -557,10 +572,12 @@ impl Run {
                     dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
                 },
             })?;
-        if let Some((owners, video, cartridge)) = &mut decoded {
-            let replayed =
-                self.admitted
-                    .advance((owners, video, cartridge.as_deref_mut()), start, &end);
+        if let Some((owners, video, cartridge, frame)) = &mut decoded {
+            let replayed = self.admitted.advance(
+                (owners, video, cartridge.as_deref_mut(), frame),
+                start,
+                &end,
+            );
             if replayed.as_ref() != Ok(&report) {
                 return Err(Outcome::CheckpointFailure { cut });
             }
@@ -593,17 +610,20 @@ impl Run {
             flight::Stage::Arrival(_) => (Vec::new(), Vec::new()),
         };
         expected.extend(frame::expected(&current.wram).map_err(at)?);
-        actual.extend(frame::actual(self.owners.journey.frame));
+        actual.extend(frame::actual(self.frame));
         if !recorded_flight || super::finished(current) {
             expected.push(frame::random_observation(
                 frame::random(&current.wram).map_err(at)?,
             ));
-            actual.push(frame::random_observation(self.owners.journey.frame.random));
+            actual.push(frame::random_observation(self.frame.random));
         }
         flight_compared(&expected, &actual, cut)?;
         let save_work = self.check_handoff(prior_stage, observed)?;
-        if let Some((decoded, video, cartridge)) = decoded
-            && (decoded != self.owners || video != self.video || cartridge != self.cartridge)
+        if let Some((decoded, video, cartridge, frame)) = decoded
+            && (decoded != self.owners
+                || video != self.video
+                || cartridge != self.cartridge
+                || frame != self.frame)
         {
             return Err(Outcome::CheckpointFailure { cut });
         }

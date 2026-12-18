@@ -323,7 +323,7 @@ pub(crate) fn expected_mode(wram: &[u8], previous: Mode) -> Result<Mode, Outcome
 
 pub(crate) fn compared(
     record: &FrameRecord,
-    screens: &Screens,
+    (screens, clock): (&Screens, game::production::played::frame::State),
     asked: Option<Asked>,
 ) -> Result<Pairs, Outcome> {
     let wram = &record.wram;
@@ -343,7 +343,7 @@ pub(crate) fn compared(
     pairs.push(
         "front-end.finished-frames",
         i64::from(word(wram, source::NMI_FRAME_COUNTER_WORD)?),
-        i64::from(screens.counts.finished_frames),
+        i64::from(clock.finished_frames),
     );
     if let Screen::Title(title) = &screens.screen
         && let TitleStage::TitleScreen { countdown } | TitleStage::Leaving { countdown, .. } =
@@ -361,7 +361,7 @@ pub(crate) fn compared(
     pairs.push(
         "front-end.random",
         i64::from(word(wram, source::RANDOM_NUMBER)?),
-        i64::from(screens.counts.random.number.0),
+        i64::from(clock.random.number.0),
     );
     if let Some(asked) = asked {
         pairs.push_bytes(
