@@ -57,7 +57,7 @@ use player::appearance::Figure;
 use player::health::PlayedFrame;
 use player::pose::Pose;
 use render::{PALETTE_SLOTS, Palettes};
-use rooms::doors::{Activity, ColourGroup, Doors, Exports};
+use rooms::doors::{Activity, ColourGroup, Doors, Exports, Scene};
 use serde::{Deserialize, Serialize};
 use station::Report as StationReport;
 use types::{Buttons, Item, Parity, Set};
@@ -303,21 +303,13 @@ impl State {
         (content, rules, sinks): (&Content, &Rules, (ShaftPictureSink, FrontScrollSink)),
     ) -> Result<Outputs, Fault> {
         let passing = frame.passing;
-        let mut output = if self.arrival.preparing() {
-            self.prepare((room_video, clock, progress), passing, (content, rules))
-        } else if matches!(self.passage.doors, Doors::Passing(_)) {
-            self.pass(
-                (room_video, clock, progress),
-                frame,
-                (content, rules, sinks),
-            )
-        } else {
-            self.play(
-                (room_video, clock, progress),
-                frame,
-                (content, rules, sinks),
-            )
-        }?;
+        let turn = play::RoomTurn::of(self.arrival.preparing().into(), &self.passage.doors);
+        let mut output = turn.run(frame::RoomWork {
+            state: self,
+            owners: (&mut *room_video, clock, progress),
+            frame,
+            admitted: (content, rules, sinks),
+        })?;
         warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
         self.prepare_affine(room_video);
         if passing.timing.publishes() {

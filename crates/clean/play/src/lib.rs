@@ -6,6 +6,7 @@ mod entry;
 mod passage_jump;
 mod passage_population;
 mod population;
+mod room_work;
 mod running_frame;
 mod running_population;
 mod touchdown;
@@ -21,6 +22,9 @@ pub use population::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
     PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationTurn,
     PopulationView,
+};
+pub use room_work::{
+    RoomCounts, RoomPreparation, RoomSequences, RoomTurn, RoomWork, SelectedSystems,
 };
 pub use running_frame::{EarlyMiniMap, Player, PlayerTurn, Running, RunningFrame};
 pub use running_population::{
