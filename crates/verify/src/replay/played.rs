@@ -368,8 +368,9 @@ pub(crate) struct Run<'a> {
     language: types::options::Language,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum PictureScope {
+    #[default]
     Room,
     Fight(u8),
     ShaftActors,

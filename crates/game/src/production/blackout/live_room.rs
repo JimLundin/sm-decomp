@@ -214,17 +214,18 @@ fn publish(
     if (counts.finished.0, counts.status_bar_frames.0) != (clock.finished_frames, clock.count.0) {
         return Err(Fault::State);
     }
+    let publication = cut.publication.requested().into();
     crate::exact::encode::light::carry_room_publication(
         room_video,
         scene.published.light,
-        cut.publication.requested().into(),
+        publication,
     );
     display.stage(|| {
         crate::exact::encode::light::encode_live_blackout(
             &mut room_video.video,
             scene.light,
-            Some(scene.published.light).filter(|_| cut.publication.requested()),
-        )
+            (publication, scene.published.light),
+        );
     });
     Ok(())
 }
