@@ -6,7 +6,7 @@ use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap};
 use render::budget::Placing as Budget;
 use render::budget::{Placement, SettingIndex, SlotIndex, SlotsUsed};
-use render::sprite::{self, SpriteFrame, SpritePlacedPiece};
+use render::sprite::{self, SpriteContribution, SpriteFrame, SpritePlacedPiece};
 use types::Pair;
 
 pub const HIDDEN_Y: u8 = 240;
@@ -37,12 +37,28 @@ impl NmiBatch {
         if !frame.refused.is_empty() {
             return Err(Refusal::PastTheReach);
         }
-        for piece in &frame.pieces {
-            Oam::check_destination(piece.placement, placed_high(piece))
-                .map_err(Refusal::Unencodable)?;
-        }
+        check_placed(&frame.pieces)?;
         self.clear_high_oam();
-        for piece in &frame.pieces {
+        self.write_placed(&frame.pieces);
+        if let Some(hidden) = frame.hidden {
+            self.oam.hide(hidden.first.get()..=hidden.last.get());
+        }
+        self.sprites = SlotsUsed::NONE;
+        Ok(())
+    }
+
+    pub fn append_sprite_writes(
+        &mut self,
+        contribution: &SpriteContribution,
+    ) -> Result<(), Refusal> {
+        check_placed(&contribution.pieces)?;
+        self.write_placed(&contribution.pieces);
+        self.sprites = contribution.next;
+        Ok(())
+    }
+
+    fn write_placed(&mut self, pieces: &[SpritePlacedPiece]) {
+        for piece in pieces {
             let [x, _] = piece.column.to_le_bytes();
             let look = SpriteAttributes {
                 tile: piece.look.picture.get(),
@@ -54,12 +70,15 @@ impl NmiBatch {
             self.oam
                 .write_entry(piece.placement, entry, placed_high(piece));
         }
-        if let Some(hidden) = frame.hidden {
-            self.oam.hide(hidden.first.get()..=hidden.last.get());
-        }
-        self.sprites = SlotsUsed::NONE;
-        Ok(())
     }
+}
+
+fn check_placed(pieces: &[SpritePlacedPiece]) -> Result<(), Refusal> {
+    for piece in pieces {
+        Oam::check_destination(piece.placement, placed_high(piece))
+            .map_err(Refusal::Unencodable)?;
+    }
+    Ok(())
 }
 
 fn placed_high(piece: &SpritePlacedPiece) -> u8 {
