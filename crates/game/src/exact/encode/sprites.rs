@@ -70,6 +70,17 @@ impl NmiBatch {
         Ok(())
     }
 
+    pub(crate) fn append_archived_visits(
+        &mut self,
+        visits: &[SpriteDraw],
+        layer: SpriteLayer,
+    ) -> Result<(), Refusal> {
+        for visit in visits {
+            self.append_archived_draw(visit, Budget::Wrapping, layer)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn append_archived_draw(
         &mut self,
         picture: &SpriteDraw,
