@@ -2,7 +2,7 @@ use render::budget::{Draw, Pieces, Placing, SlotsUsed};
 use render::budget::{PastTheReach, Placement, Rules, TooManyPieces};
 
 use crate::exact::oam::Unencodable;
-use crate::intent::{self, SpriteDraw, SpritePiece};
+use crate::intent::{SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam};
 
 pub const NO_SLOTS: SlotsUsed = SlotsUsed::NONE;
@@ -31,8 +31,8 @@ impl NmiBatch {
     }
 
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {
-        let lone = |piece: &SpritePiece| matches!(piece.placing, intent::Placing::Lone);
-        let draws = render::budget::picture_draws(placing, &draw.pieces, lone)
+        let draws = draw
+            .runs(placing)
             .map_err(|TooManyPieces| Refusal::Pieces)?;
         self.place_draws(&draws)
     }

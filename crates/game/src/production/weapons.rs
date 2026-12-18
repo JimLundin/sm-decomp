@@ -388,8 +388,6 @@ pub(super) fn draw_flying(
         .collect::<Option<Vec<_>>>()
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
     let layer = SpriteLayer::SamusShots;
-    let order =
-        SpriteFrameOrder::new(vec![layer]).ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
     let requests: Vec<_> = figures
         .iter()
         .map(|(figure, screen)| {
@@ -400,12 +398,17 @@ pub(super) fn draw_flying(
             SpriteDrawRequest::unclipped(layer, figure, place, Placing::Wrapping)
         })
         .collect();
-    let placed = sprite::contribution(SpriteRules::REFERENCE, &order, batch.sprites, &requests)
-        .map_err(|_| {
-            unsupported(Unsupported::Sprites(
-                super::sprite_budget::Refusal::PastTheReach,
-            ))
-        })?;
+    let placed = sprite::contribution(
+        SpriteRules::REFERENCE,
+        &SpriteFrameOrder::only(layer),
+        batch.sprites,
+        &requests,
+    )
+    .map_err(|_| {
+        unsupported(Unsupported::Sprites(
+            super::sprite_budget::Refusal::PastTheReach,
+        ))
+    })?;
     batch
         .append_sprite_writes(&placed)
         .map_err(|refusal| unsupported(Unsupported::Sprites(refusal)))?;

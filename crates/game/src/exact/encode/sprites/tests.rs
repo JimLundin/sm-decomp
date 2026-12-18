@@ -466,3 +466,21 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
     );
     assert_eq!(seeded.oam.low[1].y, 7);
 }
+
+#[test]
+fn late_exhaust_refusal_keeps_the_batch_intact() {
+    let mut batch = NmiBatch {
+        sprites: SlotsUsed(Rules::REFERENCE.slots.reach().strict_sub(1)),
+        ..NmiBatch::default()
+    };
+    let before = batch.clone();
+    let mut visit = SpriteDraw::default();
+    visit.lone(Pair { x: 7, y: 5 }, SpriteAttributes::default());
+    visit.lone(Pair { x: 9, y: 11 }, SpriteAttributes::default());
+
+    assert_eq!(
+        batch.append_archived_draw(&visit, Budget::Wrapping, SpriteLayer::SamusShots),
+        Err(Refusal::PastTheReach)
+    );
+    assert_eq!(batch, before);
+}

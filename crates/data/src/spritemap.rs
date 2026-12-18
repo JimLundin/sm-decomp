@@ -81,6 +81,22 @@ impl SpritemapEntry {
             flip,
         })
     }
+    #[must_use]
+    pub fn wrapping_piece(self) -> Option<sprite::SpritePiece> {
+        const HALF_PLANE: i16 = 256;
+        const PLANE: i16 = 512;
+        let x = self
+            .x
+            .wrapping_add(HALF_PLANE)
+            .rem_euclid(PLANE)
+            .strict_sub(HALF_PLANE);
+        Self {
+            x,
+            attributes: SpriteAttributes::from_word(self.attributes.word()),
+            ..self
+        }
+        .piece()
+    }
 }
 
 impl Spritemap {
@@ -91,21 +107,7 @@ impl Spritemap {
     }
     #[must_use]
     pub fn wrapping_figure(&self) -> Option<SpriteFigure> {
-        const HALF_PLANE: i16 = 256;
-        const PLANE: i16 = 512;
-        let pieces = self.entries.iter().map(|entry| {
-            let x = entry
-                .x
-                .wrapping_add(HALF_PLANE)
-                .rem_euclid(PLANE)
-                .strict_sub(HALF_PLANE);
-            SpritemapEntry {
-                x,
-                attributes: SpriteAttributes::from_word(entry.attributes.word()),
-                ..*entry
-            }
-            .piece()
-        });
+        let pieces = self.entries.iter().map(|entry| entry.wrapping_piece());
         SpriteFigure::new(pieces.collect::<Option<_>>()?)
     }
 }

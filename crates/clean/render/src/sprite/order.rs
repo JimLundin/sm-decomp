@@ -47,6 +47,11 @@ impl SpriteFrameOrder {
     pub const ANY_OTHER_SCREEN: Self = Self(Cow::Borrowed(&[SpriteLayer::SceneObjects]));
 
     #[must_use]
+    pub fn only(layer: SpriteLayer) -> Self {
+        Self(Cow::Owned(vec![layer]))
+    }
+
+    #[must_use]
     pub fn new(layers: Vec<SpriteLayer>) -> Option<Self> {
         let each_once = layers
             .iter()
