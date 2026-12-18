@@ -397,7 +397,7 @@ impl Actors {
             participation: frame.state().fight.into(),
             dissolve: frame.state().dissolve,
             returning: dissolve,
-            parity: scenes::intro::opposite_encounter_parity(beat.parity),
+            parity: scenes::intro::encounter_parity(beat.parity),
         };
         self.fight_turn(turn, (movie, beat), content)
     }
