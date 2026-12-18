@@ -22,7 +22,7 @@ struct Picture {
     colours: Option<render::Palette>,
     encounter: crate::intent::SpriteDraw,
     discovery: Option<crate::production::played::discovery::Publication>,
-    weapons: [crate::intent::SpriteDraw; 2],
+    weapons: crate::production::played::intro_missiles::WeaponDraws,
 }
 
 fn admit(work: FrameEnd, answers: &impl Answers) -> Result<CutPermissions, Fault> {
@@ -116,10 +116,7 @@ impl PlayingIntro {
         let Some(report) = report else {
             return Ok(None);
         };
-        if before != scenes::intro::state::IntroStage::OutOfDiscovery
-            || self.scene.intro.stage != scenes::intro::state::IntroStage::Text
-            || room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden
-        {
+        if scenes::intro::discovery_picture_clear(before, &self.scene.intro, report).is_none() {
             return Ok(None);
         }
         let art = actors_content(context.content)?
@@ -315,8 +312,8 @@ impl Receiver<'_> {
         turn: &scenes::intro::IntroRoomContext<'_>,
     ) -> Result<scenes::intro::IntroRoomTurned<Picture>, intro::Fault> {
         use super::super::intro_actor::FightWork;
-        let returning = super::super::intro_actor::return_dissolve(
-            turn.report.events.iter().filter_map(|event| match event {
+        let returning = scenes::intro::return_dissolve(turn.report.events.iter().filter_map(
+            |event| match event {
                 IntroEvent::Flashback(request) => Some(*request),
                 IntroEvent::TextCleared
                 | IntroEvent::Click
@@ -326,8 +323,8 @@ impl Receiver<'_> {
                 | IntroEvent::FlashingLightsBegin
                 | IntroEvent::Layout(_)
                 | IntroEvent::TextUpdates(_) => None,
-            }),
-        );
+            },
+        ));
         let mut presentation = self
             .actors
             .battle
