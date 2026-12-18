@@ -25,17 +25,19 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
         art: Some(art.fingerprint),
         ..ShaftEffects::default()
     };
-    saved.slots.0[17] = Some(ActiveEffect {
+    let mut places = *saved.slots.places();
+    places[17] = Some(ActiveEffect {
         burst,
         cursor: WAITING,
     });
-    saved.slots.0[2] = Some(ActiveEffect {
+    places[2] = Some(ActiveEffect {
         burst,
         cursor: Cursor {
             at: At::On(StepIndex(3)),
             ..WAITING
         },
     });
+    saved.slots = places.into();
     let restored: ShaftEffects = canonical::from_bytes(&canonical::to_bytes(&saved)).unwrap();
     assert_eq!(restored, saved);
     assert_eq!(restored.validate(Some(&art)), Ok(()));
@@ -64,7 +66,8 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
             ..WAITING
         },
     ] {
-        saved.slots.0[2] = Some(ActiveEffect { burst, cursor });
+        places[2] = Some(ActiveEffect { burst, cursor });
+        saved.slots = places.into();
         assert_eq!(saved.validate(Some(&art)), Err(Fault::ShaftEffectContent));
     }
 }
