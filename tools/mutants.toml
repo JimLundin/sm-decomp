@@ -2659,4 +2659,4 @@ before = """    batch
 after = """    let _ = placement;
     Ok(())
 }"""
-case = "played chain-any-0011-DF45 1004 2124"
+case = "played chain-any-0011-DF45 1004 2123"
