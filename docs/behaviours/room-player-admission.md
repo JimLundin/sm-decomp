@@ -15,7 +15,7 @@ in which Flow has made no gameplay visit.
 ### RoomPlayerAdmission
 
 - kind: mechanic
-- summary: the room can hold her player turn while the other admitted owners keep their opportunities.
+- summary: a held player leaves other admitted owners their opportunities.
 - switch: none
 - Starting lock active → ordinary player held, start-of-frame population
   contact geometry withheld. The existing population still visits once
