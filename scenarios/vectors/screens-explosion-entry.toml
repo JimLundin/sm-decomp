@@ -4,6 +4,7 @@
 # Each Finish includes the scheduler's count of completed frames, here one.
 # Only listed after fields are compared. Picture "none" means no new scene
 # picture; inherited sprites and the live palette remain available.
+# after.admission compares the admission output before any cut is taken.
 # A refused vector retains its input and creates no scene.
 
 [[vector]]
@@ -13,6 +14,14 @@ entries = ["StationAdmitsBlackout"]
 entry = { destination = "LandingSite", finished = 12033, subtitles = "EnglishOnly", health = { whole = 24 } }
 takes = ["Admit", "Finish"]
 after = { destination = "LandingSite", stage = "Pending", dark = 8, level = 0, finished = 12034, subtitles = "EnglishOnly", health = { whole = 24 }, active_effects = 0, events = [], picture = "none" }
+
+[[vector]]
+id = "C-entry-only"
+source = "constructed"
+entries = ["StationAdmitsBlackout"]
+entry = { destination = "LandingSite", finished = 517, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], effect_places = 3 }
+takes = ["Admit"]
+after = { destination = "LandingSite", stage = "Pending", dark = 9, level = 0, finished = 517, subtitles = "WithJapanese", health = { whole = 31, fractional = 7, carried = "Health-9" }, palette = "Colours-11", sprites = [7, 9, 13], effect_places = 3, active_effects = 0, admission = { events = [], colour_requests = [], pages = [], picture = "none" } }
 
 [[vector]]
 id = "C-entry-held"
