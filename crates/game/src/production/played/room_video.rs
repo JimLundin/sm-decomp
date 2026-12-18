@@ -43,6 +43,8 @@ impl ShaftOverlay {
 pub struct RoomVideo {
     pub video: Box<Video>,
     #[serde(skip)]
+    pub published_light: Option<render::light::ScreenLight>,
+    #[serde(skip)]
     pub clock_picture: super::clock_picture::ClockPicture,
     standard_objects: Option<Transfer>,
     pending_platform: Option<Platform>,
@@ -61,6 +63,7 @@ impl Default for RoomVideo {
         dma::prepare_room(&mut video);
         Self {
             video,
+            published_light: None,
             clock_picture: super::clock_picture::ClockPicture::default(),
             picture: BackgroundPicture::fresh(crate::state::video::Scroll::default().pixels()),
             standard_objects: None,
@@ -76,6 +79,11 @@ impl Default for RoomVideo {
 }
 
 impl RoomVideo {
+    pub(crate) fn published_light(&self) -> Option<render::light::ScreenLight> {
+        self.published_light
+            .or(crate::exact::light::read(&self.video.committed))
+    }
+
     pub(super) fn draw_clock(
         &self,
         content: &super::Content,

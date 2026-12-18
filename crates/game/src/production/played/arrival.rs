@@ -184,6 +184,9 @@ impl super::State {
             &self.palette.target,
         );
         let mode = scene_mode::arrival_mode(report.stage).map_err(|_| Fault::ArrivalHandoff)?;
+        if timing.publishes() {
+            room_video.published_light = Some(report.brightness);
+        }
         display.stage(|| {
             crate::exact::encode::light::held_or_published(
                 &mut room_video.video,
