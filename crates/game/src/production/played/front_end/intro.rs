@@ -61,7 +61,7 @@ const fn intro_script<'a>(context: &Session<'a>) -> Script<'a> {
 }
 
 impl PlayingIntro {
-    pub(super) fn begin(scene: State, entry: scenes::intro::HandOn) -> Self {
+    pub(super) fn begin(scene: State, entry: &scenes::intro::HandOn) -> Self {
         Self {
             scene,
             actors: Actors::waiting(&entry.profile, entry.settings),
