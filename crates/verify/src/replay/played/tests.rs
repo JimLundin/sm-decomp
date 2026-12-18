@@ -679,7 +679,7 @@ fn check_darkening_actor_turn(
         return Ok(());
     }
     assert_eq!(
-        output.ceres_doors.len(),
+        output.station.ceres_doors.len(),
         native_ceres_door_turns(turn)?,
         "{} cut {}: Ceres door turns",
         turn.place.0,
