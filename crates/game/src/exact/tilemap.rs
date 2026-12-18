@@ -3,6 +3,6 @@ use crate::state::video::VramWord;
 
 mod exposure;
 
-pub use exposure::{commit_exposures, expose};
+pub use exposure::{ExposureTarget, commit_exposures, expose};
 
 pub const BG1_TILEMAP: VramWord = place(Room(RoomTarget::Bg1Map));

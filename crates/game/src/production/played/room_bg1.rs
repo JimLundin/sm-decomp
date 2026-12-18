@@ -1,17 +1,16 @@
 use super::passage::{Room, Timing};
-use crate::exact::tilemap::{commit_exposures, expose};
-use crate::intent::{BlockLine, BlockLook, LayerExposure, LevelLayer};
-use crate::state::render::BlockPoint;
-use crate::state::video::{Scroll, VramWord};
+use crate::exact::tilemap::{ExposureTarget, commit_exposures, expose};
+use crate::state::video::Scroll;
 use camera::ViewPosition;
+use data::assets::art::BlockLook;
 use data::assets::tilesets::Tilesets;
 use data::level::Tile;
 use render::level_lines::{
-    BackPreparation, FrontDeparture, FrontPicture, LevelLine, PassagePicture, PictureCut,
+    BackPreparation, FrontDeparture, FrontPicture, LevelLine, LineAxis, PassagePicture, PictureCut,
     PlacedLine,
 };
 use rooms::doors::{EscapeContext, Exports, PassagePublication};
-use types::{Pair, Parts, Position};
+use types::{Cell, Pair, Parts, Position};
 
 impl super::State {
     pub(super) fn escape_picture_context(&self) -> EscapeContext {
@@ -129,7 +128,7 @@ impl super::State {
 
     fn expose_bg1(&mut self, content: &super::Content, line: LevelLine, placed: PlacedLine) {
         let room = &self.passage.room;
-        let level = BlockPoint {
+        let level = Cell {
             x: line.first_block.x.cast_unsigned(),
             y: line.first_block.y.cast_unsigned(),
         };
@@ -138,16 +137,8 @@ impl super::State {
         };
         expose(
             &mut self.room_video.video.batch.level,
-            &LayerExposure {
-                layer: LevelLayer::One,
-                line: placed.axis,
-                level,
-                background: BlockPoint {
-                    x: placed.first_block.x,
-                    y: placed.first_block.y,
-                },
-            },
-            VramWord::default(),
+            ExposureTarget::Front,
+            placed,
             looks,
         );
     }
@@ -156,8 +147,8 @@ impl super::State {
 fn line_looks(
     room: &Room,
     tilesets: &Tilesets,
-    line: BlockLine,
-    start: BlockPoint,
+    line: LineAxis,
+    start: Cell,
 ) -> Option<Vec<BlockLook>> {
     let tileset = room.tileset?;
     let cells = &room.blocks.cells;
@@ -166,8 +157,8 @@ fn line_looks(
         .wrapping_mul(width)
         .wrapping_add(usize::from(start.x));
     let stride = match line {
-        BlockLine::Column => width,
-        BlockLine::Row => 1,
+        LineAxis::Column => width,
+        LineAxis::Row => 1,
     };
     (0..usize::from(line.blocks()))
         .map(|offset| {
