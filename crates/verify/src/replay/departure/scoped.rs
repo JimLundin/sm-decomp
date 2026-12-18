@@ -32,5 +32,13 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         Some(door) => import::world::doorway_pointer(door)
             .ok_or_else(|| data_failure(None, "departure entry door"))?,
     };
-    Ok(observed(run.carry.random, door, i64::from(run.loading())))
+    let clock = production
+        .world()
+        .frame_clock
+        .ok_or_else(|| data_failure(None, "departure clock"))?;
+    Ok(observed(
+        clock.random.number.0,
+        door,
+        i64::from(run.loading()),
+    ))
 }

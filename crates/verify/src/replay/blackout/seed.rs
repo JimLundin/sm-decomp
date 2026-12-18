@@ -10,11 +10,10 @@ use oracle_record::FrameRecord;
 use render::light::{Level, ScreenLight};
 use save_files::SaveFormat;
 use scenes::blackout::{
-    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FinishedPasses,
-    OrdinaryHudInputs, PreparedPicture, RoomName, ShaftStage, StatusBarFrames, StatusBarStock,
-    TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
+    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, OrdinaryHudInputs,
+    PreparedPicture, RoomName, ShaftStage, StatusBarStock, TimerActivity, TimerCentiseconds,
+    TimerSprite, WorkPass,
 };
-use shared_random::{RandomNumber, RandomSequence};
 use std::num::Wrapping;
 use types::supplies::{Reserve, Supplies};
 use types::{Pair, WholeEnergy, file_select::Slot};
@@ -41,7 +40,15 @@ pub(crate) fn read(
     rom: Lorom<'_>,
     format: &Format,
     entry: super::Entry,
-) -> Result<(State, Box<Video>, Box<Cartridge>), Outcome> {
+) -> Result<
+    (
+        State,
+        Box<Video>,
+        Box<Cartridge>,
+        game::production::played::frame::State,
+    ),
+    Outcome,
+> {
     let bad = || data_failure(Some(r.index), "blackout start owners");
     let ram = &r.wram;
     let light = |n| {
@@ -122,8 +129,6 @@ pub(crate) fn read(
             time: TimerCentiseconds(digits(ram)?),
         },
         shaft: ShaftStage::Rotating,
-        finished: FinishedPasses(word(ram, 0x5b6)?),
-        status_bar_frames: StatusBarFrames(super::byte(ram, 0x5b5)?),
     };
     let state = State {
         owners: Owners {
@@ -133,14 +138,16 @@ pub(crate) fn read(
             live_map: capture.live_map,
             location: (capture.area, capture.station),
             health: health_tail::decode(ram, Some(r.index))?,
-            random: RandomSequence {
-                number: RandomNumber(word(ram, 0x5e5)?),
-            },
         },
         platform,
         hud: None,
     };
-    Ok((state, video, Box::new(Cartridge::from_saved_state(files))))
+    Ok((
+        state,
+        video,
+        Box::new(Cartridge::from_saved_state(files)),
+        crate::replay::played::frame::seed(ram)?,
+    ))
 }
 
 fn colours(r: &FrameRecord) -> Result<render::Palette, Outcome> {

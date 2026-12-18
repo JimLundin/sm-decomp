@@ -27,7 +27,7 @@ pub enum State {
     Shaft(Box<Shaft>),
     Cinematics(Box<departure::Run>),
     Departure(Box<departure::Run>),
-    Zebes(Box<zebes::Alone>),
+    Zebes(Box<zebes::State>),
     LandingSite(Box<landing_site::Run>),
 }
 
@@ -66,7 +66,7 @@ impl State {
 
     pub(super) fn advance(
         &mut self,
-        (video, cartridge): (&mut Video, &mut Cartridge),
+        (video, cartridge, clock): (&mut Video, &mut Cartridge, &mut super::played::frame::State),
         (progress, content, rules): (&Progress, &Content, departure::Rules),
         input: departure::Input,
     ) -> Result<Output, ProductionFault> {
@@ -75,7 +75,7 @@ impl State {
             Self::Shaft(shaft) => shaft,
             Self::Cinematics(run) => {
                 return run
-                    .advance((video, progress, &content.departure), rules, input)
+                    .advance((video, clock), (progress, &content.departure, rules), input)
                     .map_err(departure_fault);
             }
             Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
@@ -88,7 +88,7 @@ impl State {
         let out = shaft
             .blackout
             .step(
-                (video, cartridge),
+                (video, cartridge, clock),
                 work,
                 (&content.shaft, progress.inventory.supplies),
             )
@@ -114,8 +114,8 @@ impl State {
             .map_err(departure_fault)?;
         let out = run
             .advance(
-                (video, progress, &content.departure),
-                rules,
+                (video, clock),
+                (progress, &content.departure, rules),
                 departure::Input::Scene(station),
             )
             .map_err(departure_fault)?;
@@ -148,7 +148,6 @@ impl Shaft {
         }
         let station = explosion::State::start(
             zebes::SceneSeed {
-                finished: entry.finished.0,
                 health: entry.health,
                 subtitles: entry.subtitles,
                 colours: zebes::Colours {
@@ -162,7 +161,6 @@ impl Shaft {
         let carry = departure::Carry {
             room: self.room.clone(),
             landing: self.landing.clone(),
-            random: self.blackout.owners.random.number.0,
         };
         let run = departure::Run::from_station(
             station,

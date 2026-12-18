@@ -85,6 +85,10 @@ pub(crate) fn actual(
         .progress
         .as_ref()
         .ok_or_else(|| data_failure(None, "station actual progress"))?;
+    let clock = production
+        .world()
+        .frame_clock
+        .ok_or_else(|| data_failure(None, "station actual clock"))?;
     let scene = &state.scene;
     let (phase, hold) = match scene.stage {
         ExplosionStage::Pending(_) => (0, 0),
@@ -108,7 +112,7 @@ pub(crate) fn actual(
         words(
             "context",
             [
-                state.finished,
+                clock.finished_frames,
                 u16::from(state.destination == rooms::NamedStart::LandingSite),
                 progress.inventory.supplies.energy_capacity.get(),
                 u16::from(state.subtitles_enabled()),

@@ -89,13 +89,11 @@ pub(crate) fn seed_state(
             attributes,
         };
     }
-    let finished = word(seed, FINISHED)?;
     let health = super::health_tail::decode(&seed.wram, Some(seed.index))?;
     let destination = super::zebes::destination(word(seed, DESTINATION)?)
         .ok_or_else(|| data_failure(Some(seed.index), "station entry destination"))?;
     Ok(State::start(
         game::production::played::zebes::SceneSeed {
-            finished,
             health,
             subtitles: if word(seed, 0x09e2)? != 0 {
                 scenes::zebes::content::SubtitleChoice::WithJapanese
