@@ -547,7 +547,7 @@ impl<'a> Run<'a> {
         if station.ridley.is_some() {
             ridley_ribs::admit(&mut room_video.video, seed)?;
         }
-        room_video.bg1_offset = seed::bg1_offset(&seed.wram)?;
+        seed::room_picture(seed, &mut room_video, &seeded, station.stage)?;
         let state = played::State {
             room_video,
             shaft_sound: shaft_sound::seed(&seed.wram)?,
@@ -556,6 +556,7 @@ impl<'a> Run<'a> {
             room_tiles: played::room_tiles::ShaftBackground::Pending,
             samus: samus::seed(&seed.wram, &content.appearance)?,
             camera: camera::seed(&seed.wram, &camera::Content)?,
+            exposure: seed::room_exposure(&seed.wram)?,
             progress,
             passage: played::passage::State {
                 doors: match pending {
@@ -818,6 +819,7 @@ impl<'a> Run<'a> {
                 .into(),
                 work_done: contents.ready,
                 publishes: platform.publishes,
+                shaft_slide_latch: current.nmi().is_some().into(),
             },
             admitted: played::passage::Admitted {
                 contents: contents.progress,

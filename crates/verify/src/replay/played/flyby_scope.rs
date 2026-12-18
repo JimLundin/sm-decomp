@@ -81,6 +81,7 @@ impl Run<'_> {
                 work_begun: true.into(),
                 work_done: true.into(),
                 publishes: true.into(),
+                shaft_slide_latch: true.into(),
             },
             admitted: played::passage::Admitted {
                 contents: rooms::doors::ContentsProgress::BeforeSet,
