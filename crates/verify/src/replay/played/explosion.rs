@@ -109,6 +109,10 @@ fn through(
         } else {
             None
         };
+        #[cfg(test)]
+        if rows.proving_checkpoints() && cut == tests::BLACKOUT_PUBLICATION_CUT {
+            tests::check_native_publication_rollback(&production, &input, cut)?;
+        }
         let direct = production.advance(SceneFrame::Departure(&input).into());
         let resumed = restored.map(|mut saved| {
             let replayed = saved.advance(SceneFrame::Departure(&input).into());
@@ -230,9 +234,12 @@ fn checks_shaft_cut(checkpoints: Checkpoints, input: &Input) -> bool {
 fn shaft_checkpoint(production: &Production, cut: u64) -> Result<Production, Outcome> {
     let fail = |_| Outcome::CheckpointFailure { cut };
     let saved = production.save().map_err(fail)?;
-    let restored = production
-        .restore_from(&saved)
-        .map_err(|_| Outcome::CheckpointFailure { cut })?;
+    let restored = Production::restore(
+        &saved,
+        production.content().clone(),
+        game::production::Rules::default(),
+    )
+    .map_err(|_| Outcome::CheckpointFailure { cut })?;
     if restored != *production {
         return Err(Outcome::CheckpointFailure { cut });
     }

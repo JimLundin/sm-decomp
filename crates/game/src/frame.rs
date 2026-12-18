@@ -127,7 +127,7 @@ pub enum SceneFrame<'a> {
     Departure(&'a departure::Input),
     Zebes(flight::Cut),
     LandingSite(landing_site::Work),
-    Played(played::Frame<'a>),
+    Played(super::RoomCut<'a>),
     FrontEnd(front_end::Cut<'a>),
     Blackout(blackout::Cut),
     CeresFlight(flight_admission::Cut<'a>),
@@ -152,7 +152,7 @@ pub enum SceneOutputs {
     Discovery(Box<discovery::Publication>),
     Intro(Option<Box<scenes::intro::IntroReport>>),
     Escape(escape_departure::Output),
-    Played(Box<played::Outputs>),
+    Played(Box<super::RoomOutput>),
     FrontEnd(Box<front_end::FrameReport>),
     Blackout(Box<blackout::Output>),
     CeresFlight(Option<Box<scenes::flight::FlightReport>>),
@@ -517,24 +517,19 @@ fn advance_video_mode(
         (
             Some(ModeState::Played(state)),
             Some((SceneContent::Played(content), rules)),
-            SceneFrame::Played(frame),
-        ) => {
-            let rules = rules.played.as_deref().ok_or(ProductionFault::WrongScope)?;
-            super::room_admission::advance(
-                (
-                    state,
-                    video.and_then(VideoState::room_mut).ok_or(missing)?,
-                    cartridge,
-                    clock.and_then(Option::as_mut).ok_or(missing)?,
-                    progress.ok_or(missing)?,
-                ),
-                frame,
-                content,
-                rules,
-            )
-            .map(|out| SceneOutputs::Played(Box::new(out)))
-            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))
-        }
+            SceneFrame::Played(cut),
+        ) => super::room_admission::advance_room(
+            (
+                state,
+                video.and_then(VideoState::room_mut).ok_or(missing)?,
+                cartridge,
+                clock.and_then(Option::as_mut).ok_or(missing)?,
+                progress.ok_or(missing)?,
+            ),
+            cut,
+            (content, rules.played.as_deref().ok_or(missing)?),
+        )
+        .map(|out| SceneOutputs::Played(Box::new(out))),
         (
             Some(ModeState::Blackout(state)),
             Some((SceneContent::Blackout(content), _)),
