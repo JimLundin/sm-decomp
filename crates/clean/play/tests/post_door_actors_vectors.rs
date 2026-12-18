@@ -117,7 +117,7 @@ fn the_carried_phase_and_the_door_report_admit_the_after_door_actors() {
 }
 
 #[test]
-fn each_recorded_actor_visit_reads_a_shade_the_door_just_prepared() {
+fn selected_darkening_records_align_actor_and_shade_changes() {
     let (recorded, _) = vectors();
     for row in &recorded {
         let id = &row.id;
@@ -131,7 +131,7 @@ fn each_recorded_actor_visit_reads_a_shade_the_door_just_prepared() {
         for (cut, (&shade_changed, &increment)) in observed.enumerate() {
             assert!(
                 increment == 0 || shade_changed,
-                "{id} cut {cut}: the actors run under the door's new shade"
+                "{id} cut {cut}: the actor increment shares the shade-change cut"
             );
         }
     }
