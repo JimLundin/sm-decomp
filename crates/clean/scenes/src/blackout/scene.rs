@@ -195,9 +195,9 @@ pub fn offer(
             let bar = locked_status_bar(counts, owners);
             grant(state, RoomWork::Locked(bar), PassEnd::Dim)
         }
-        (BlackoutPhase::Explosion(route), WorkPass::Finished) => {
-            RoomOpportunity::Dispatched(dispatch(state, counts.finished, route, owners.language))
-        }
+        (BlackoutPhase::Explosion(route), WorkPass::Finished) => RoomOpportunity::Dispatched(
+            Box::new(dispatch(state, counts.finished, route, owners.language)),
+        ),
         (
             BlackoutPhase::Shaft
             | BlackoutPhase::Hold(_)
@@ -359,14 +359,14 @@ fn dispatch(
     finished: FinishedPasses,
     route: FlightRoute,
     language: Language,
-) -> Box<DepartureHandoff> {
+) -> DepartureHandoff {
     state.phase = BlackoutPhase::Dispatched(route);
-    Box::new(DepartureHandoff {
+    DepartureHandoff {
         finished,
         subtitles: subtitles(language),
         destination: destination(route),
         sprites: state.published.timer_sprites.clone(),
-    })
+    }
 }
 
 const fn subtitles(language: Language) -> SubtitleChoice {
