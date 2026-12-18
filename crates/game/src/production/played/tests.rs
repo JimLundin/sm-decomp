@@ -906,7 +906,7 @@ fn selected_population_commits_the_supplementary_turn_once() {
             y: Wrapping(108),
         },
     };
-    let (mut room, mut video, mut content) = supplementary_fixture(fixture);
+    let (mut room, mut video, mut content) = supplementary_fixture(Some(fixture));
     let progress = Progress::default();
     let rules = rules();
     let clock = clock();
@@ -985,8 +985,44 @@ fn selected_population_commits_the_supplementary_turn_once() {
     assert!(to.0 > at.0, "{to:?} stands at the former Shutter");
 }
 
+#[test]
+fn ordinary_loading_distinguishes_empty_and_unknown_populations() {
+    let fixture = actors::PopulationEntry {
+        family: actors::ActorFamily::Other(actors::Species(7)),
+        place: Pair {
+            x: Wrapping(80),
+            y: Wrapping(108),
+        },
+    };
+    let (mut control, mut control_video, control_content) = supplementary_fixture(None);
+    let (mut unknown, mut unknown_video, unknown_content) = supplementary_fixture(Some(fixture));
+    let progress = Progress::default();
+    let rules = rules();
+    control
+        .load_whole_at_seed(
+            (&mut control_video, clock(), &progress),
+            types::DoorwayId(0),
+            (&control_content, &rules),
+        )
+        .unwrap();
+    assert_eq!(
+        control.station.supplementary,
+        actors::SupplementaryActors::empty()
+    );
+    assert!(matches!(
+        unknown.load_whole_at_seed(
+            (&mut unknown_video, clock(), &progress),
+            types::DoorwayId(0),
+            (&unknown_content, &rules),
+        ),
+        Err(super::Fault::RoomLoad(
+            rooms::RoomLoadRefusal::FamilyNotTaken
+        ))
+    ));
+}
+
 fn supplementary_fixture(
-    fixture: actors::PopulationEntry,
+    fixture: Option<actors::PopulationEntry>,
 ) -> (State, super::room_video::RoomVideo, Content) {
     let mut content = content();
     let mut room = grounded();
@@ -1020,7 +1056,7 @@ fn supplementary_fixture(
         .unwrap()
         .usual
         .population
-        .push(fixture);
+        .extend(fixture);
     room.station.stage = Stage::Calm;
     (room, super::room_video::RoomVideo::default(), content)
 }
