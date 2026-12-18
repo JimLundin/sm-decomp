@@ -1,17 +1,26 @@
-use super::{
-    ActorBeat, Actors, Answers, Content, ControllerButton, DiscoveryRequest, EncounterReplies,
-    Fault, FrameEnd, IntroEvent, IntroReport, MusicReply, Pending, PlayingIntro, Screen, Session,
-    Set, Sound, Stepped, actors_content, finished, heard, intro, intro_discovery, intro_script,
-    scene_mode, sounds,
+use crate::production::played::front_end::intro::{
+    Pending, actors_content, heard, intro_script, sounds,
 };
+use crate::production::played::front_end::{
+    Actors, Answers, Content, DiscoveryRoom, Fault, IntroPicturePublication, PlayingIntro, Screen,
+    Session, Sound, Stepped, finished,
+    intro_actor::{ActorBeat, FightWork},
+    intro_discovery,
+};
+use crate::production::played::intro::{self, EncounterReplies};
+use crate::production::scene_mode;
 use flow::modes::{FirstIntroWork, IntroAdmission, Mode, admit_intro_cut};
 use scenes::cut::CutEnd;
 use scenes::intro::{
     CutPermissions, IntroCut, IntroCutEvent, IntroTiming, IntroWork, ScriptContext,
 };
+use scenes::intro::{DiscoveryRequest, IntroEvent, IntroReport};
+use scenes::menu::FrameEnd;
+use sound::MusicReply;
+use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(super) struct TimedWork {
+pub(in crate::production) struct TimedWork {
     timing: IntroTiming<Picture>,
     pressed: Set<ControllerButton>,
     music: MusicReply,
@@ -44,15 +53,24 @@ fn admit(work: FrameEnd, answers: &impl Answers) -> Result<CutPermissions, Fault
     }
 }
 
+pub(in crate::production) fn step(
+    state: Box<PlayingIntro>,
+    input: (FrameEnd, u16),
+    context: &Session<'_>,
+    answers: &impl Answers,
+) -> Result<Stepped, Fault> {
+    state.advance_timing(input, context, answers)
+}
+
 impl PlayingIntro {
-    pub(super) fn step_permissions(
+    fn advance_timing(
         mut self: Box<Self>,
         (work, count): (FrameEnd, u16),
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Stepped, Fault> {
         let permissions = admit(work, answers)?;
-        let before = self.scene.intro.stage;
+        let published_stage = self.scene.intro.stage;
         let beat = ActorBeat::new(count, answers);
         let (report, drawn, directly_offered) = match self.pending.take() {
             Some(Pending::Timed(timed)) => {
@@ -77,7 +95,7 @@ impl PlayingIntro {
             None => (None, 0, Vec::new()),
         };
         let intro_picture = report.is_some();
-        let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
+        let end = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));
         let mut report = report;
         let discovery = self
             .discovery_picture(before, report.as_mut().map(|(intro, _)| intro), context)
@@ -86,7 +104,7 @@ impl PlayingIntro {
         offered.extend(sounds(report));
         Ok(Stepped {
             intro_picture: if intro_picture {
-                Some(super::super::IntroPicturePublication)
+                Some(IntroPicturePublication)
             } else {
                 None
             },
@@ -101,7 +119,7 @@ impl PlayingIntro {
 
     fn discovery_picture(
         &mut self,
-        before: scenes::intro::state::IntroStage,
+        published_stage: scenes::intro::state::IntroStage,
         report: Option<&mut IntroReport>,
         context: &Session<'_>,
     ) -> Result<Option<crate::production::played::discovery::Publication>, intro::Fault> {
@@ -116,7 +134,9 @@ impl PlayingIntro {
         let Some(report) = report else {
             return Ok(None);
         };
-        if scenes::intro::discovery_picture_clear(before, &self.scene.intro, report).is_none() {
+        if scenes::intro::discovery_picture_clear(published_stage, &self.scene.intro, report)
+            .is_none()
+        {
             return Ok(None);
         }
         let art = actors_content(context.content)?
@@ -311,7 +331,6 @@ impl Receiver<'_> {
         encounter: types::Parity,
         turn: &scenes::intro::IntroRoomContext<'_>,
     ) -> Result<scenes::intro::IntroRoomTurned<Picture>, intro::Fault> {
-        use super::super::intro_actor::FightWork;
         let returning = scenes::intro::return_dissolve(turn.report.events.iter().filter_map(
             |event| match event {
                 IntroEvent::Flashback(request) => Some(*request),
@@ -393,7 +412,7 @@ impl Receiver<'_> {
             .actors
             .discovery
             .as_mut()
-            .and_then(super::super::DiscoveryRoom::take_publication);
+            .and_then(DiscoveryRoom::take_publication);
         Ok(scenes::intro::IntroRoomTurned {
             replies: EncounterReplies {
                 discovery: discovery.reply,

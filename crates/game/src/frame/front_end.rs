@@ -25,9 +25,12 @@ impl Screens {
                 options::begin(&state, work, answers)?.ok_or(Fault::ModeEnd)?
             }
             (Screen::Options(state), Mode::Options) => options::step(state, work)?,
-            (Screen::Intro(state), Mode::Intro) => {
-                state.step((work, clock.finished_frames), context, answers)?
-            }
+            (Screen::Intro(state), Mode::Intro) => crate::production::systems::intro_timing::step(
+                state,
+                (work, clock.finished_frames),
+                context,
+                answers,
+            )?,
             _ => return Err(Fault::ModeEnd),
         };
         let (screen, transition) = match stepped.screen {

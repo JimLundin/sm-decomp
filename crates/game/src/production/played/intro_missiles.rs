@@ -227,7 +227,7 @@ pub const fn slot_from_id(slot: u8) -> Option<w1::ShotSlot> {
     }
 }
 
-pub type WeaponDraws = [SpriteDraw; 2];
+pub type WeaponDraws = [SpriteDraw; w1::INTRO_PRESENTATIONS];
 
 pub fn draw_twice(
     state: &mut w1::State,
