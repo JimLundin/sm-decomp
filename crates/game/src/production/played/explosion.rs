@@ -1,10 +1,14 @@
 use data::assets::explosion::Station;
 use effects::palette::Request;
+use flow::modes::StationOpening;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
 use rooms::NamedStart;
-use scenes::explosion::state::{ExplosionStage, ExplosionState};
-use scenes::explosion::{CutEnd, MapRegion, OriginOutsideRows, PublishedPicture, SceneEvent};
+use scenes::blackout::CompletedFrames;
+use scenes::explosion::state::ExplosionStage;
+use scenes::explosion::{
+    FrameAdvance, MapRegion, OriginOutsideRows, PublishedPicture, SceneEvent, StationState,
+};
 use serde::{Deserialize, Serialize};
 use sound::MusicReply;
 use types::Pair;
@@ -35,13 +39,8 @@ impl Rules {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub scene: ExplosionState,
-    pub destination: NamedStart,
-    pub finished: u16,
-    pub health: player::health::State,
-    pub(super) japanese_subtitles: StoredSubtitles,
-    pub oam: Oam,
-    pub colours: crate::production::played::zebes::Colours,
+    #[serde(with = "crate::exact::checkpoint::station")]
+    pub model: StationState<player::health::State, Oam>,
 }
 
 pub type AffinePlane = (PlaneTransform, Pair<i16>);
@@ -58,6 +57,7 @@ pub enum Pages {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
+    pub opening: StationOpening,
     pub events: Vec<SceneEvent>,
     pub picture: Option<SpriteFrame>,
     pub plane: Option<AffinePlane>,
@@ -82,29 +82,16 @@ struct EventEffects {
 
 impl State {
     #[must_use]
-    pub fn start(seed: super::zebes::SceneSeed, destination: NamedStart) -> Self {
-        Self {
-            scene: ExplosionState::begun(),
-            finished: seed.finished,
-            health: seed.health,
-            destination,
-            japanese_subtitles: StoredSubtitles(seed.subtitles),
-            oam: seed.oam,
-            colours: seed.colours,
-        }
-    }
-
-    #[must_use]
     pub fn subtitles_enabled(&self) -> bool {
-        self.japanese_subtitles.into()
+        StoredSubtitles(self.model.carried.subtitles).into()
     }
 
     pub(crate) fn validate(&self, content: &Station) -> Result<(), Fault> {
-        if self.destination != NamedStart::LandingSite {
+        if self.model.carried.destination != NamedStart::LandingSite {
             return Err(Fault::State);
         }
         effects::palette::check_state(
-            &self.colours.effects,
+            &self.model.places,
             &content.effects,
             effects::palette::Rules::REFERENCE,
         )
@@ -116,32 +103,33 @@ impl State {
         content: &Station,
         rules: Rules,
         cut: &Cut,
+        opening: StationOpening,
     ) -> Result<Output, Fault> {
-        if self.scene.stage == ExplosionStage::Complete {
+        if self.model.scene.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);
         }
-        let (completion, music, frames) = match cut {
-            Cut::Unfinished { music } => (CutEnd::Unfinished, music, 0),
-            Cut::Finished { frames: 0, .. } => return Err(Fault::State),
-            Cut::Finished { music, frames } => (CutEnd::Finished, music, *frames),
+        let (advance, frames) = match cut {
+            Cut::Unfinished { .. } => (FrameAdvance::Unfinished, 0),
+            Cut::Finished { music, frames } => (
+                FrameAdvance::Finished {
+                    completed: CompletedFrames::new(u16::from(*frames)).ok_or(Fault::State)?,
+                    music,
+                    rules: rules.scene,
+                    sprite_budget: rules.sprites,
+                },
+                *frames,
+            ),
         };
         let mut next = self.clone();
-        let advance = scenes::explosion::FrameAdvance::from_cut(
-            completion,
-            music,
-            rules.scene,
-            rules.sprites,
-        );
-        let report = scenes::explosion::step(&mut next.scene, &content.scene, advance)
+        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
             .map_err(Fault::Origin)?;
-        next.finished = next.finished.wrapping_add(u16::from(frames));
         let mut effects = EventEffects::default();
         for event in &report.events {
             next.receive(content, event, &mut effects)?;
         }
         effects::palette::play_cut(
-            &mut next.colours.effects,
-            &mut next.colours.palette,
+            &mut next.model.places,
+            &mut next.model.carried.palette,
             effects::palette::Cut {
                 content: &content.effects,
                 rules: rules.effects,
@@ -162,6 +150,7 @@ impl State {
             .map(|transform| (transform, content.scene.pivot));
         *self = next;
         Ok(Output {
+            opening,
             events: report.events,
             picture,
             plane,
@@ -184,7 +173,11 @@ impl State {
                 });
             }
             SceneEvent::ReplaceSpacePalette(id) if id == &content.scene.space_palette => {
-                self.colours.palette = content.palette.clone();
+                self.model
+                    .carried
+                    .palette
+                    .as_mut()
+                    .clone_from(&content.palette);
             }
             SceneEvent::StopColourEffects => effects.requests.push(Request::StopAll),
             SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(*effect)),
@@ -216,13 +209,13 @@ impl State {
 
     fn draw(&mut self, sprite_frame: &SpriteFrame) -> Result<(), Fault> {
         let mut batch = NmiBatch {
-            oam: self.oam,
+            oam: self.model.carried.sprites,
             ..NmiBatch::default()
         };
         batch
             .write_sprite_frame(sprite_frame)
             .map_err(Fault::Sprites)?;
-        self.oam = batch.oam;
+        self.model.carried.sprites = batch.oam;
         Ok(())
     }
 }

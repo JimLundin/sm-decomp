@@ -159,7 +159,7 @@ pub(crate) fn actual(
     let Scene::Station(station) = &run.scene else {
         return Err(data_failure(None, "station scoped state"));
     };
-    let scene = &station.scene;
+    let scene = &station.model.scene;
     let (stage, dark) = match scene.stage {
         ExplosionStage::Pending(left) => (0, left.get()),
         ExplosionStage::WaitingForMusic => (1, 0),

@@ -1,10 +1,11 @@
+use crate::blackout::CompletedFrames;
+use crate::explosion::entry::StationState;
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState};
 use render::budget;
 use render::plane::{PlaneTransform, transform};
 use render::sprite::SpriteFrame;
 use sound::MusicReply;
 
-use crate::cut::CutEnd;
 use crate::explosion::draws::{self, OriginOutsideRows, SceneDraw};
 use crate::explosion::events::SceneEvent;
 use crate::explosion::{bursts, departure, opening, sky, station};
@@ -30,49 +31,33 @@ pub struct ExplosionReport<'scene> {
 pub enum FrameAdvance<'a> {
     Unfinished,
     Finished {
+        completed: CompletedFrames,
         music: &'a MusicReply,
         rules: Rules,
         sprite_budget: budget::Rules,
     },
 }
 
-impl<'a> FrameAdvance<'a> {
-    #[must_use]
-    pub const fn from_cut(
-        cut: CutEnd,
-        music: &'a MusicReply,
-        rules: Rules,
-        sprite_budget: budget::Rules,
-    ) -> Self {
-        match cut {
-            CutEnd::Unfinished => Self::Unfinished,
-            CutEnd::Finished => Self::Finished {
-                music,
-                rules,
-                sprite_budget,
-            },
-        }
-    }
-}
-
-pub fn step<'scene>(
-    state: &mut ExplosionState,
+pub fn step<'scene, Health, Sprites>(
+    station: &mut StationState<Health, Sprites>,
     scene: &'scene ExplosionScene,
     advance: FrameAdvance<'_>,
 ) -> Result<ExplosionReport<'scene>, OriginOutsideRows> {
     let FrameAdvance::Finished {
+        completed,
         music,
         rules,
         sprite_budget,
     } = advance
     else {
-        draws::draws(state, scene)?;
+        draws::draws(&station.scene, scene)?;
         return Ok(ExplosionReport {
             events: Vec::new(),
             picture: PublishedPicture::None,
             plane: None,
         });
     };
+    let state = &mut station.scene;
     let started = state.stage;
     let mut next = state.clone();
     let events = finish(&mut next, music, scene, rules);
@@ -90,6 +75,7 @@ pub fn step<'scene>(
         (PublishedPicture::None, None)
     };
     *state = next;
+    station.carried.finished = station.carried.finished.counted_on(completed);
     Ok(ExplosionReport {
         events,
         picture,

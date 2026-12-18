@@ -64,9 +64,9 @@ as scheduling moves into `flow::modes`.
 
 | Exchange | Receiving type or entry |
 | --- | --- |
-| Blackout dispatch | `flow::modes::ModeEnd::StationDispatched` (moved). Its producer supplies `scenes::blackout::DepartureHandoff` data. `scenes::explosion::HandOn` (add) receives the route, completed count, subtitles, last published colours and sprites, and carried Health. |
+| Blackout dispatch | `flow::modes::ModeEnd::StationDispatched` (moved). Its producer supplies `scenes::blackout::DepartureHandoff` data. `scenes::explosion::HandOn` receives the route, completed count, subtitles, last published colours and sprites, and carried Health. |
 | Station display | `render::CinematicView` receives the opening selection, moved from `scenes::zebes::ZebesView`. Keep its variants and serialized names. Zebes can re-export the same type. The scene supplies its finished picture. |
-| Station end | `flow::modes::ModeEnd::ZebesFlightReady` (moved), from the existing station exit report. `scenes::zebes::HandOn` (add) receives the inherited run and destination. |
+| Station end | `flow::modes::ModeEnd::ZebesFlightReady` (moved), from the existing station exit report. `scenes::zebes::HandOn` receives the inherited run and destination. |
 | Flight end | `flow::modes::ModeEnd::LandingLoadReady` (moved), from `scenes::zebes::LandingHandoff`. `rooms::LandingLoadEntry` (add) receives `rooms::NamedStart` and `Option<types::DoorwayId>`. |
 | Clock | `scenes::cut::CutEnd` describes whether a cut finished. The scene reports the count in `scenes::blackout::FinishedPasses`; T1 supplies finished work, including the two frames in station setup. |
 | Random beats | `shared_random::RandomSequence` advances once when flow issues a draw, using the existing sequence rule. |
@@ -75,16 +75,15 @@ as scheduling moves into `flow::modes`.
 
 The departure selector receives observations before issuing any work. The runner supplies
 whether an opportunity begins new work and later reports its completion. The station
-producer classifies its current observable phase as Dark, Setup or Running before work,
-or offers the carried hand-on from its last cut. The last station cut publishes the
+producer reports [StationObservesCut](screens-explosion.md#stationobservescut) before work.
+Flow reads that observation to select work and display. The last station cut publishes the
 station's final picture and ends with the report that flight is ready. The next cut
 begins with that hand-on pending. Its cut-start observation selects both who takes
 the cut and the opening view. The flight starts only on that following opportunity.
 Flight supplies its load request after its own work. Loader offers Open or Continue
 as its pending work requires.
-These are the existing cut observations in `flow::modes` when the departure rows move.
-Calling code translates producer outputs to those observations. The selector can be
-tested with fixture reports and never inspects a concrete scene state.
+The selector uses `scenes::explosion::StationObservation` with its existing scheduling
+rows. Fixture reports exercise the selector independently of the concrete scene state.
 
 Departure accepts named Health and the published sprite picture. It does not inspect either.
 Its receiver types carry that picture opaquely so selecting work and routing
