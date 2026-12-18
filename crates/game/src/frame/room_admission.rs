@@ -3,7 +3,9 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played,
 };
-use crate::production::blackout::{LiveRoom, Publication, RoomCut as ReachCut, ReadyForBlank, StandingFrame};
+use crate::production::blackout::{
+    LiveRoom, Publication, ReadyForBlank, RoomCut as ReachCut, StandingFrame,
+};
 use crate::production::played::station::ActorFault;
 use played::front_end;
 use scenes::blackout::{FinishedPasses, RoomName, StatusBarFrames, StatusBarStock};
