@@ -186,7 +186,7 @@ const fn allowance(allowance: QueueAllowance) -> i64 {
 
 fn state(owner: &Production) -> Result<(&Samus, Figure, &sound::State), Outcome> {
     let missing = || data_failure(None, "touchdown projection scope");
-    let world = owner.world().ok_or_else(missing)?;
+    let world = owner.world();
     Ok((
         world.movement.as_ref().ok_or_else(missing)?,
         world.figure.ok_or_else(missing)?,

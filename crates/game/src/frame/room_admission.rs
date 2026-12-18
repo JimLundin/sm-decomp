@@ -1,6 +1,6 @@
 use super::{
-    AdmissionFault, Context, Identity, OwnedState, Production, ProductionContent, ProductionRules,
-    SavedProduction, played,
+    AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
+    Rules, SavedProduction, SceneContent, played,
 };
 use std::ops::Deref;
 use std::sync::Arc;
@@ -22,8 +22,8 @@ impl RoomAdmission {
         let content = Arc::new(content);
         let rules = Arc::new(rules);
         let identity = Identity::new(
-            &ProductionContent::Played(Arc::clone(&content)),
-            &ProductionRules::Played(Arc::clone(&rules)),
+            &context_content(Arc::clone(&content)),
+            &context_rules(Arc::clone(&rules)),
         )?;
         Ok(Self {
             content,
@@ -38,23 +38,37 @@ impl RoomAdmission {
     }
 
     pub fn save(&self, state: &played::State) -> Result<SavedProduction, canonical::EncodeError> {
-        Ok(SavedProduction {
-            state: canonical::try_to_bytes(state)?,
-            selection: None,
-            identity: self.identity,
-        })
+        SavedProduction::for_scene(
+            crate::ModeState::Played(Box::new(state.clone())),
+            self.identity,
+        )
     }
 
     pub fn restore(&self, saved: &SavedProduction) -> Result<played::State, AdmissionFault> {
         let context = Context {
-            content: ProductionContent::Played(Arc::clone(&self.content)),
-            rules: ProductionRules::Played(Arc::clone(&self.rules)),
+            content: context_content(Arc::clone(&self.content)),
+            rules: context_rules(Arc::clone(&self.rules)),
             identity: self.identity,
         };
-        let OwnedState::Played(state) = Production::restore_admitted(saved, &context)? else {
+        let world = Production::restore_admitted(saved, &context)?;
+        let Some(crate::ModeState::Played(state)) = world.mode else {
             return Err(AdmissionFault::WrongScope);
         };
         Ok(*state)
+    }
+}
+
+fn context_content(content: Arc<played::Content>) -> ProductionContent {
+    Content {
+        scene: Some(SceneContent::Played(content)),
+        ..Content::default()
+    }
+}
+
+fn context_rules(rules: Arc<played::Rules>) -> ProductionRules {
+    Rules {
+        played: Some(rules),
+        ..Rules::default()
     }
 }
 

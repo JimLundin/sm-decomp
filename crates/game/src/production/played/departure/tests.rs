@@ -35,10 +35,7 @@ fn the_tank_request_updates_health_without_adding_energy_to_progress() {
 
 #[test]
 fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
-    use crate::production::{
-        Bus, Content, Production, ProductionContent, ProductionOutputs, ProductionRules, Selection,
-        System,
-    };
+    use crate::production::{Bus, Content, Production, Selection, System};
     let rules = crate::production::Rules {
         progress: Rules::reference(),
         ..crate::production::Rules::default()
@@ -62,20 +59,13 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
     }];
     let first_output = first.advance(pickup.as_slice().into()).unwrap();
     let checkpoint = first.save().unwrap();
-    let mut restored = Production::restore(
-        &checkpoint,
-        ProductionContent::Systems(Box::default()),
-        ProductionRules::Systems(Box::new(rules)),
-    )
-    .unwrap();
+    let mut restored = Production::restore(&checkpoint, Default::default(), rules).unwrap();
     assert_eq!(restored.world(), first.world());
-    let fill = |energy| {
-        ProductionOutputs::Systems(Box::new(Bus {
-            progress: Some(session::progress::Asked::FillEnergy(
-                WholeEnergy::new(energy).unwrap(),
-            )),
-            ..Bus::default()
-        }))
+    let fill = |energy| Bus {
+        progress: Some(session::progress::Asked::FillEnergy(
+            WholeEnergy::new(energy).unwrap(),
+        )),
+        ..Bus::default()
     };
     assert_eq!(first_output, fill(199));
     assert_eq!(

@@ -9,15 +9,14 @@ use super::{Sources, data_failure, production_failure};
 use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 use game::exact::direct_dma::TransferPosition;
+use game::production::escape_departure::Output as EscapeOutput;
 use game::production::escape_departure::State as Escape;
 use game::production::played::landing_site::{
     Area, AreaMaps, Entrance, ExploredMap, Phase, Placement, Run, ShadowTilemaps, State,
     VideoControl, Work,
 };
 use game::production::played::zebes::Flow;
-use game::production::{
-    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
-};
+use game::production::{Production, SceneContent, SceneFrame};
 
 use game::state::video::{
     BBusRegister, ColourWrite, DmaChannel, DmaControl, NmiBatch, Oam, OamEntry, Registers, Video,
@@ -116,12 +115,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         inputs.push(Work::Transfer(TransferPosition::BetweenReads(progress)));
     }
     let observations = observations(&departure, &arrival, &graphics, window.cuts.clone())?;
-    let content = ProductionContent::LandingSite(Box::new(graphics));
-    let rules = ProductionRules::LandingSite;
-    let production = Production::admit(
-        OwnedState::Escape(Box::new(Escape::LandingSite(Box::new(departure)))),
-        content,
-        rules,
+    let production = Production::admit_scene(
+        game::ModeState::Escape(Box::new(Escape::LandingSite(Box::new(departure)))),
+        SceneContent::LandingSite(Box::new(graphics)),
+        game::production::Rules::default(),
     )
     .map_err(|_| data_failure(Some(window.origin), "landing production admission"))?;
     Ok(AdmittedCase {
@@ -179,10 +176,10 @@ fn carry_flight(
         if finished(&last) {
             shared_random::advance_random(&mut random);
         }
-        let ProductionOutputs::Zebes(output) = production
-            .advance(AdvanceInput::Zebes(super::zebes::cadence(&current)))
-            .map_err(|fault| production_failure(cut, fault))?
-        else {
+        let output = production
+            .advance(SceneFrame::Zebes(super::zebes::cadence(&current)).into())
+            .map_err(|fault| production_failure(cut, fault))?;
+        let Some(EscapeOutput::Zebes(output)) = output.escape() else {
             return Err(data_failure(Some(cut), "landing preceding flight scope"));
         };
         if let Some(pages) = output.pages.as_deref() {
@@ -203,10 +200,7 @@ fn carry_flight(
         });
     }
     let missing = || data_failure(Some(departure), "landing departure production scope");
-    let OwnedState::Escape(state) = production.state() else {
-        return Err(missing());
-    };
-    let Escape::Zebes(alone) = state.as_ref() else {
+    let Some(Escape::Zebes(alone)) = production.escape() else {
         return Err(missing());
     };
     let state = &alone.flight;
@@ -494,10 +488,7 @@ fn payload(semantics: Vec<Observation>, outputs: Vec<Observation>) -> ExpectedCu
 
 pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let missing = || data_failure(None, "landing selected scope");
-    let OwnedState::Escape(state) = production.state() else {
-        return Err(missing());
-    };
-    let Escape::LandingSite(run) = state.as_ref() else {
+    let Some(Escape::LandingSite(run)) = production.escape() else {
         return Err(missing());
     };
     let loader = &run.loader;

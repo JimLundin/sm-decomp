@@ -1,4 +1,3 @@
-use super::OwnedState;
 use actors::ceres::ElevatorLock;
 use flow::modes::{HandOn, Mode, ModeEnd, file_start_end, hand_on};
 use render::light::ScreenLight;
@@ -102,17 +101,4 @@ pub(super) fn arrival_mode(stage: ArrivalStage) -> Result<Option<Mode>, Refused>
 
 pub(super) fn rooms_handoff(lock: Option<ElevatorLock>) -> Option<HandOn<ElevatorLock>> {
     lock.and_then(|lock| hand_on(Mode::Rooms, ModeEnd::ElevatorLocked, lock))
-}
-
-impl super::Production {
-    #[must_use]
-    pub const fn scope(&self) -> super::Scope {
-        match self.state {
-            OwnedState::FrontEnd(_) => super::Scope::FrontEnd,
-            OwnedState::Played(_) => super::Scope::Played,
-            OwnedState::Escape(_) => super::Scope::Escape,
-            OwnedState::Blackout(_) => super::Scope::Blackout,
-            OwnedState::Systems { .. } => super::Scope::Systems,
-        }
-    }
 }

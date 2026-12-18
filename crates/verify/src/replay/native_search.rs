@@ -167,7 +167,7 @@ impl Inputs {
                 "native search opportunity schedule",
             ));
         }
-        let Some(state) = production.world().and_then(|world| world.movement.as_ref()) else {
+        let Some(state) = production.world().movement.as_ref() else {
             return Err(data_failure(Some(cut), "native search owned scope"));
         };
         let initial_pose = state.pose;

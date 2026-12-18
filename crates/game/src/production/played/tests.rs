@@ -762,16 +762,19 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
 #[test]
 fn production_restores_a_room_and_advances_without_the_original_owner() {
     use crate::production::{
-        AdvanceInput, OwnedState, Production, ProductionContent, ProductionRules,
+        Content as WorldContent, Production, Rules as WorldRules, SceneContent, SceneFrame,
     };
     use std::sync::Arc;
 
-    let content = ProductionContent::Played(Arc::new(content()));
-    let rules = ProductionRules::Played(Arc::new(rules()));
+    let content = SceneContent::Played(Arc::new(content()));
+    let rules = WorldRules {
+        played: Some(Arc::new(rules())),
+        ..WorldRules::default()
+    };
     let mut room = state(Vec::new());
     room.samus.movement.vertical.speed = Wrapping(0x1_4000);
-    let mut live = Production::admit(
-        OwnedState::Played(Box::new(room)),
+    let mut live = Production::admit_scene(
+        crate::ModeState::Played(Box::new(room)),
         content.clone(),
         rules.clone(),
     )
@@ -785,15 +788,23 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
         hud: &hud,
     };
 
-    live.advance(AdvanceInput::Played(frame)).unwrap();
+    live.advance(SceneFrame::Played(frame).into()).unwrap();
     let saved = live.save().unwrap();
-    let outputs = live.advance(AdvanceInput::Played(frame)).unwrap();
+    let outputs = live.advance(SceneFrame::Played(frame).into()).unwrap();
     let expected = live.save().unwrap();
     drop(live);
 
-    let mut restored = Production::restore(&saved, content, rules).unwrap();
+    let mut restored = Production::restore(
+        &saved,
+        WorldContent {
+            scene: Some(content),
+            ..WorldContent::default()
+        },
+        rules,
+    )
+    .unwrap();
     assert_eq!(
-        restored.advance(AdvanceInput::Played(frame)).unwrap(),
+        restored.advance(SceneFrame::Played(frame).into()).unwrap(),
         outputs
     );
     assert_eq!(restored.save().unwrap(), expected);
