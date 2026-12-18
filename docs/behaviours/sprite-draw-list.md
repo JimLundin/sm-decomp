@@ -313,8 +313,10 @@ taking its slot), or left out (taking no slot).
 - A piece the budget places → one write carrying its request, budget destination, place
   and resolved look [C-piece-passes-through, C-count-lone-past-the-end].
 - An ordinary place at plane column `c` and row `r` → decoded at `(c, r)` through row 223, or
-  `(c, r − 256)` from row 224. Parking and sinking have distinct decoded variants, even
-  when their encoded position is identical to an ordinary place
+  `(c, r − 256)` from row 224. The decoded `Point` column stays in 0 through 511, including
+  when a negative x wraps to the left half of the plane [C-wraps-around]. Parking and
+  sinking describe how clipping placed the piece, even when their encoded position equals
+  an ordinary place. Actual visibility also depends on encoding and frame cleanup
   [C-placed-decoding-distinguishes-parking, C-placed-decoding-distinguishes-sinking].
 - A piece the budget leaves unshown → no write; its request's unshown count says how many
   [C-overflow-capped-loses-the-last-layer].
@@ -330,7 +332,7 @@ taking its slot), or left out (taking no slot).
   project the provenance of ordinary low writes outside the hide range from that stream.
 - Missing-layer and window-dropped lists use input order. Unshown and refused draws use
   frame order. Refused lone draws are reported once per refused piece.
-- checked: constructed (C-piece-passes-through, C-count-lone-past-the-end,
+- checked: constructed (C-piece-passes-through, C-count-lone-past-the-end, C-wraps-around,
   C-placed-decoding-distinguishes-parking, C-placed-decoding-distinguishes-sinking,
   C-overflow-capped-loses-the-last-layer,
   C-overflow-wrapping-covers-the-first, C-overflow-wrapping-fills-exactly).
