@@ -42,7 +42,7 @@ pub use running_population::{
 pub use save_files::SavedStart;
 pub use selected_continuation::{
     OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples, ordinary_doors,
-    ordinary_samples, passage_samples, room_camera_subject,
+    ordinary_samples, passage_samples,
 };
 pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport, room_sound_work};
 pub use touchdown::{TouchdownPublication, TouchdownReceivers};
