@@ -33,10 +33,6 @@
 ["crates/game/src/production/played/departure.rs"]
 "impl Carry::fn station_page" = { "0x002f" = 1 }
 
-["crates/game/src/production/played/departure/display.rs"]
-"fn flight" = { "0x20" = 1, "0x40" = 1, "0x80" = 1, "4" = 1 }
-"fn select" = { "0x5c" = 1, "0x80" = 1, "6" = 1, "7" = 1 }
-
 ["crates/game/src/production/played/front_end.rs"]
 "fn finished" = { "2" = 1 }
 
