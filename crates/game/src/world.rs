@@ -16,6 +16,9 @@ pub struct State {
 pub enum ModeState {
     Intro(IntroState),
     Escape(Box<crate::production::escape_departure::State>),
+    Played(Box<crate::production::played::State>),
+    FrontEnd(Box<crate::production::played::front_end::Continuation>),
+    Blackout(Box<crate::production::blackout::State>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

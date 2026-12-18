@@ -1,6 +1,6 @@
 use super::{
-    AdmissionFault, Context, Identity, OwnedState, Production, ProductionContent, ProductionRules,
-    SavedProduction, played::front_end,
+    AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
+    Rules, SavedProduction, SceneContent, played::front_end,
 };
 use std::ops::Deref;
 use std::sync::Arc;
@@ -19,8 +19,8 @@ impl FrontEndAdmission {
     ) -> Result<Self, AdmissionFault> {
         let content = Arc::new(content);
         let identity = Identity::new(
-            &ProductionContent::FrontEnd(Arc::clone(&content)),
-            &ProductionRules::FrontEnd(rules),
+            &context_content(Arc::clone(&content)),
+            &context_rules(rules),
         )?;
         Ok(Self {
             content,
@@ -41,11 +41,10 @@ impl FrontEndAdmission {
         &self,
         state: &front_end::Continuation,
     ) -> Result<SavedProduction, canonical::EncodeError> {
-        Ok(SavedProduction {
-            state: canonical::try_to_bytes(state)?,
-            selection: None,
-            identity: self.identity,
-        })
+        SavedProduction::for_scene(
+            crate::ModeState::FrontEnd(Box::new(state.clone())),
+            self.identity,
+        )
     }
 
     pub fn restore(
@@ -53,14 +52,29 @@ impl FrontEndAdmission {
         saved: &SavedProduction,
     ) -> Result<front_end::Continuation, AdmissionFault> {
         let context = Context {
-            content: ProductionContent::FrontEnd(Arc::clone(&self.content)),
-            rules: ProductionRules::FrontEnd(self.rules),
+            content: context_content(Arc::clone(&self.content)),
+            rules: context_rules(self.rules),
             identity: self.identity,
         };
-        let OwnedState::FrontEnd(state) = Production::restore_admitted(saved, &context)? else {
+        let world = Production::restore_admitted(saved, &context)?;
+        let Some(crate::ModeState::FrontEnd(state)) = world.mode else {
             return Err(AdmissionFault::WrongScope);
         };
         Ok(*state)
+    }
+}
+
+fn context_content(content: Arc<front_end::CheckpointContent>) -> ProductionContent {
+    Content {
+        scene: Some(SceneContent::FrontEnd(content)),
+        ..Content::default()
+    }
+}
+
+fn context_rules(rules: front_end::Rules) -> ProductionRules {
+    Rules {
+        front_end: Some(rules),
+        ..Rules::default()
     }
 }
 

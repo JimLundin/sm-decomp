@@ -25,6 +25,15 @@ pub struct Cut<'a> {
     pub platform: &'a dyn Platform,
 }
 
+impl std::fmt::Debug for Cut<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Cut")
+            .field("end", &self.end)
+            .field("in_flight", &self.in_flight)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Continuation {
     pub(in crate::production) fn validate(&self, content: &CheckpointContent) -> Result<(), Fault> {
         if matches!(&self.video, Some(video) if video.memory.vram.len() != VRAM_WORDS) {

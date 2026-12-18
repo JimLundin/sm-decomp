@@ -15,10 +15,10 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     let rom = image.lorom();
     let samus = played::samus::seed(&prior.wram, &appearance::Content::load(&sources.rom)?)?;
     let (state, content) = first_owners(&prior, &image, samus.movement.position)?;
-    let mut production = Production::admit(
-        OwnedState::Blackout(Box::new(state)),
-        ProductionContent::Blackout(Box::new(content)),
-        ProductionRules::Blackout,
+    let mut production = Production::admit_scene(
+        game::ModeState::Blackout(Box::new(state)),
+        game::production::SceneContent::Blackout(Box::new(content)),
+        game::production::Rules::default(),
     )
     .unwrap();
     let camera = camera::seed(&prior.wram, &camera::Content)?;
@@ -48,10 +48,10 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
         standing: Some(standing),
         ..work(&prior, &current, super::Elevator::Continuing)?
     };
-    let ProductionOutputs::Blackout(output) = production
-        .advance(AdvanceInput::Blackout(cut))
-        .map_err(|fault| crate::replay::production_failure(165, fault))?
-    else {
+    let output = production
+        .advance(game::production::SceneFrame::Blackout(cut).into())
+        .map_err(|fault| crate::replay::production_failure(165, fault))?;
+    let Some(game::production::SceneOutputs::Blackout(output)) = output.scene else {
         return Err(data_failure(Some(165), "locked body output"));
     };
     compared(

@@ -178,7 +178,7 @@ fn advance_movement(
     content: &movement::Content,
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
-    let Some(samus) = production.world().and_then(|world| world.movement.as_ref()) else {
+    let Some(samus) = production.world().movement.as_ref() else {
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
     let initial_pose = samus.pose;
@@ -221,7 +221,7 @@ fn movement_actual(
     outputs: &player::movement::Outcome,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(state) = production.world().and_then(|world| world.movement.as_ref()) else {
+    let Some(state) = production.world().movement.as_ref() else {
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
     let mut actual = movement_state_fields(state);
@@ -277,6 +277,12 @@ impl ActualReader {
                 InputReader::LandingSite(_),
                 SceneOutputs::Escape(game::production::escape_departure::Output::LandingSite),
             ) => super::landing_site::actual(production),
+            (Self::StandingBody, InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
+                super::blackout::standing::actual(production, &out)
+            }
+            (Self::Blackout(entry), InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
+                super::blackout::actual(production, &out, *entry)
+            }
             _ => Err(data_failure(Some(cut), "selected scene output")),
         }
     }
@@ -292,43 +298,24 @@ impl ActualReader {
             cut,
         } = projection;
         if !matches!(self, Self::Recorded(_))
-            && let ProductionOutputs::Systems(bus) = &mut outputs
-            && let Some(scene) = bus.scene.take()
+            && let Some(scene) = outputs.scene.take()
         {
             return self.accept_scene(inputs, scene, (production, cut));
         }
         match (self, inputs, outputs) {
-            (
-                Self::IntroMissiles,
-                InputReader::IntroMissiles(_),
-                ProductionOutputs::Systems(bus),
-            ) => super::intro_missiles::actual_turn(production, *bus, cut),
-            (Self::StandingBody, InputReader::Blackout(_), ProductionOutputs::Blackout(out)) => {
-                super::blackout::standing::actual(production, &out)
+            (Self::IntroMissiles, InputReader::IntroMissiles(_), bus) => {
+                super::intro_missiles::actual_turn(production, bus, cut)
             }
-            (Self::Blackout(entry), InputReader::Blackout(_), ProductionOutputs::Blackout(out)) => {
-                super::blackout::actual(production, &out, *entry)
-            }
-            (
-                Self::MovementTouchdown(retained),
-                InputReader::MovementTouchdown(_),
-                ProductionOutputs::Systems(bus),
-            ) => {
-                let outputs = Box::new(super::movement_touchdown::outputs(*bus, cut)?);
+            (Self::MovementTouchdown(retained), InputReader::MovementTouchdown(_), bus) => {
+                let outputs = Box::new(super::movement_touchdown::outputs(bus, cut)?);
                 let fields = super::movement_touchdown::actual(production, &outputs)?;
                 *retained = Some(outputs);
                 Ok(fields)
             }
-            (
-                Self::SenderOffer(group),
-                InputReader::SenderOffer(_),
-                ProductionOutputs::Systems(_),
-            ) => super::sender_offer::actual(production, *group),
-            (
-                Self::NativeSearch(retained),
-                InputReader::NativeSearch(_),
-                ProductionOutputs::Systems(outputs),
-            ) => {
+            (Self::SenderOffer(group), InputReader::SenderOffer(_), _) => {
+                super::sender_offer::actual(production, *group)
+            }
+            (Self::NativeSearch(retained), InputReader::NativeSearch(_), outputs) => {
                 let outputs = outputs
                     .movement
                     .ok_or_else(|| data_failure(Some(cut), "native search movement output"))?;
@@ -339,10 +326,8 @@ impl ActualReader {
             (Self::Recorded(actual), InputReader::Recorded(_), outputs) => {
                 actual.accept(production, &outputs, cut)
             }
-            (Self::Audio(aliases), InputReader::Audio(_), ProductionOutputs::Systems(_)) => {
-                audio::actual(production, aliases)
-            }
-            (Self::Movement, InputReader::Movement { .. }, ProductionOutputs::Systems(outputs)) => {
+            (Self::Audio(aliases), InputReader::Audio(_), _) => audio::actual(production, aliases),
+            (Self::Movement, InputReader::Movement { .. }, outputs) => {
                 let outputs = outputs
                     .movement
                     .ok_or_else(|| data_failure(Some(cut), "movement output"))?;
@@ -395,7 +380,7 @@ impl ActualReader {
 }
 
 fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
-    let Some(state) = production.world().and_then(|world| world.movement.as_ref()) else {
+    let Some(state) = production.world().movement.as_ref() else {
         return Err(data_failure(None, "movement null scope"));
     };
     let mut null = movement_state_fields(state);

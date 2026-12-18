@@ -1,7 +1,6 @@
 use core::num::Wrapping;
 use game::production::{
-    MovementContent, MovementFrame, MovementInputs, PoseContent, ProductionOutputs,
-    world::MovementWorld,
+    MovementContent, MovementFrame, MovementInputs, PoseContent, world::MovementWorld,
 };
 use player::movement::Samus;
 use player::pose::Pose;
@@ -120,16 +119,10 @@ pub(crate) fn advance(
         parity: types::Parity::Even,
         animation_ends: None,
     };
-    let ProductionOutputs::Systems(bus) = owner
+    let bus = owner
         .advance(MovementFrame { inputs, world }.into())
-        .unwrap()
-    else {
-        panic!("movement output")
-    };
+        .unwrap();
     let outcome = bus.movement.expect("movement output");
-    let samus = owner
-        .world()
-        .and_then(|world| world.movement)
-        .expect("movement owner");
+    let samus = owner.world().movement.expect("movement owner");
     (samus, outcome.reached)
 }
