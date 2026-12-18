@@ -11,7 +11,7 @@ pub use scene::{
     Request, RoomPass, RoomWork, SILENCED_CHANNELS, SoundChannel, Surroundings, advance,
 };
 pub use state::{
-    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FinishedPasses, FlightRoute,
-    PreparedPicture, ShaftStage, StatusBarFrames, TimerActivity, TimerCentiseconds, TimerSprite,
-    WaitPasses, WorkPass,
+    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CompletedFrames, FinishedPasses,
+    FlightRoute, PreparedPicture, ShaftStage, StatusBarFrames, TimerActivity, TimerCentiseconds,
+    TimerSprite, WaitPasses, WorkPass,
 };

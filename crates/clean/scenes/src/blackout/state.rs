@@ -72,10 +72,22 @@ impl FinishedPasses {
         Self(self.0.wrapping_add(1))
     }
 
+    /// Adds a finished cut's completed frames, wrapping past the counter's
+    /// largest value.
     #[must_use]
-    pub const fn counted_on(self, completed: Self) -> Self {
-        Self(self.0.wrapping_add(completed.0))
+    pub const fn counted_on(self, completed: CompletedFrames) -> Self {
+        Self(self.0.wrapping_add(completed.get()))
     }
+}
+
+bounded_quantity! {
+    /// The frames one finished cut completed: at least one, and no more than
+    /// the finished count can hold.
+    pub struct CompletedFrames(Bounded<core::num::NonZeroU16, 1, { u16::MAX }>) as u16;
+}
+
+impl CompletedFrames {
+    pub const ONE: Self = Self(types::bounded::Bounded::LOWEST);
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
