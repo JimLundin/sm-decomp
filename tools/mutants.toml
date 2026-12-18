@@ -2110,7 +2110,7 @@ case = "played chain-any-0011-DF45 239 2124"
 [[fault]]
 name = "played-shaft-loses-raster-opening"
 responsibility = "played"
-file = "crates/game/src/production/escape_departure.rs"
+file = "crates/game/src/exact/encode/dma.rs"
 before = "!channel.restart_indirect_hdma(*header)"
 after = "!channel.restart_indirect_hdma(IndirectHdmaStart { lines: 1, ..*header })"
 case = "played chain-any-0011-DF45 239 2124"
