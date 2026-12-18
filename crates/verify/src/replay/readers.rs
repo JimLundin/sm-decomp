@@ -156,7 +156,7 @@ impl InputReader {
             Self::Playback(inputs) => super::playback::advance(production, inputs, cut),
             Self::IntroMissiles(inputs) => inputs.advance(production, cut),
             Self::Discovery(inputs) => production
-                .advance(AdvanceInput::Discovery(*inputs.at(cut)?))
+                .advance(game::production::SceneFrame::Discovery(*inputs.at(cut)?).into())
                 .map_err(|fault| super::production_failure(cut, fault)),
             Self::LandingSite(inputs) => production
                 .advance(AdvanceInput::LandingSite(*inputs.at(cut)?))
@@ -293,8 +293,13 @@ impl ActualReader {
                 InputReader::IntroMissiles(_),
                 ProductionOutputs::Systems(bus),
             ) => super::intro_missiles::actual_turn(production, *bus, cut),
-            (Self::Discovery, InputReader::Discovery(_), ProductionOutputs::Discovery(outputs)) => {
-                super::discovery::actual(production, Some(&outputs))
+            (Self::Discovery, InputReader::Discovery(_), ProductionOutputs::Systems(bus)) => {
+                match bus.scene {
+                    Some(game::production::SceneOutputs::Discovery(output)) => {
+                        super::discovery::actual(production, Some(&output))
+                    }
+                    _ => Err(data_failure(Some(cut), "discovery scene output")),
+                }
             }
             (Self::StandingBody, InputReader::Blackout(_), ProductionOutputs::Blackout(out)) => {
                 super::blackout::standing::actual(production, &out)

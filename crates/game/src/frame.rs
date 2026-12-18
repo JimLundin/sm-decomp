@@ -1,7 +1,7 @@
 #[path = "frame/zebes.rs"]
 pub mod zebes;
 
-use super::played::{flashback, intro_rooms};
+use super::played::{discovery, flashback, intro_rooms};
 use crate::{IntroState, ModeState, State};
 use enum_map::{Enum, EnumMap};
 use player::appearance;
@@ -83,6 +83,7 @@ pub enum SceneContent {
     IntroRooms(Box<intro_rooms::Content>),
     Playback(super::playback::Content),
     Flashback(Box<data::assets::flashback::Scene>),
+    Discovery(Box<discovery::Discovery>),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -90,6 +91,7 @@ pub enum SceneFrame<'a> {
     IntroRooms(intro_rooms::Opportunity),
     Playback(super::playback::Cut),
     Flashback(flashback::Cut<'a>),
+    Discovery(discovery::Frame),
 }
 
 impl<'a> From<SceneFrame<'a>> for super::AdvanceInput<'a> {
@@ -108,6 +110,7 @@ pub enum SceneOutputs {
     IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
     Playback(super::playback::CutReport),
     Flashback(Box<flashback::Publication>),
+    Discovery(Box<discovery::Publication>),
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -343,7 +346,8 @@ fn validate_scene(
                 Err(AdmissionFault::Playback)
             }
         }
-        (Some(ModeState::Intro(IntroState::Flashback(_))), Some(SceneContent::Flashback(_))) => {
+        (Some(ModeState::Intro(IntroState::Flashback(_))), Some(SceneContent::Flashback(_)))
+        | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_))) => {
             Ok(())
         }
         _ => Err(AdmissionFault::WrongScope),
@@ -609,6 +613,11 @@ impl<'a> FrameWork<'a> {
             ) => Ok(SceneOutputs::Flashback(Box::new(flashback::advance(
                 state, art, rules, cut,
             )))),
+            (
+                Some(ModeState::Intro(IntroState::Discovery(state))),
+                Some((SceneContent::Discovery(art), _)),
+                SceneFrame::Discovery(cut),
+            ) => Ok(SceneOutputs::Discovery(Box::new(art.scoped(state, cut)))),
             _ => Err(ProductionFault::WrongScope),
         }
     }

@@ -22,5 +22,6 @@ pub enum IntroState {
     Missiles(Box<crate::production::intro_missile_scope::State>),
     Rooms(Box<crate::production::played::intro_rooms::Scoped>),
     Flashback(Box<scenes::flashback::EncounterState>),
+    Discovery(Box<scenes::discovery::state::DiscoveryState>),
     Playback(types::playback::ScenePhase),
 }
