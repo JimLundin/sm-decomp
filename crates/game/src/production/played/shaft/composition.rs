@@ -71,7 +71,10 @@ impl State {
 
     pub(in crate::production::played) fn assemble_play_picture(
         &self,
-        (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
+        (room_video, (sink, ridley_body)): (
+            &mut RoomVideo,
+            (ShaftPictureSink, super::super::RidleyBodySink),
+        ),
         (enemies, content): (&mut Enemies, &Content),
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
     ) -> Result<Spans, Fault> {
@@ -91,11 +94,7 @@ impl State {
             self.write_ordinary_sprites(
                 room_video,
                 (frame.body.as_ref(), frame.view),
-                (
-                    enemies,
-                    content,
-                    crate::exact::encode::sprites::RidleyBodySink::Encode,
-                ),
+                (enemies, content, ridley_body),
             )?
         };
         room_video.prepare_play_hud(hud)?;

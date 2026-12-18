@@ -83,15 +83,17 @@ impl Witness {
         let used = self.right_video.video.batch.sprites;
         let before_scroll = self.right_video.video.batch.registers.scroll[0];
         let sinks = if self.front.is_some() {
-            (
-                played::ShaftPictureSink::Encode,
-                played::FrontScrollSink::Discard,
-            )
+            played::PictureSinks {
+                shaft: played::ShaftPictureSink::Encode,
+                front_scroll: played::FrontScrollSink::Discard,
+                ridley_body: played::RidleyBodySink::Encode,
+            }
         } else {
-            (
-                played::ShaftPictureSink::Discard,
-                played::FrontScrollSink::Encode,
-            )
+            played::PictureSinks {
+                shaft: played::ShaftPictureSink::Discard,
+                front_scroll: played::FrontScrollSink::Encode,
+                ridley_body: played::RidleyBodySink::Encode,
+            }
         };
         let right_output = self
             .right

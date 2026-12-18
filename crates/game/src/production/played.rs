@@ -40,9 +40,17 @@ pub mod zebes;
 
 pub use crate::content::{ImportFault, RoomIntake};
 pub use crate::exact::encode::display::FrontScrollSink;
+pub use crate::exact::encode::sprites::RidleyBodySink;
 pub use crate::production::systems::shaft_picture::ShaftPictureSink;
 pub use hud::{HudFrame, UnproducedInput};
 pub use start::{NewGameBegins, StartContent};
+
+#[derive(Clone, Copy)]
+pub struct PictureSinks {
+    pub shaft: ShaftPictureSink,
+    pub front_scroll: FrontScrollSink,
+    pub ridley_body: RidleyBodySink,
+}
 
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
@@ -292,7 +300,15 @@ impl State {
         self.step_with_picture_sinks(
             (room_video, clock, progress),
             frame,
-            (content, rules, (shaft_picture, FrontScrollSink::Encode)),
+            (
+                content,
+                rules,
+                PictureSinks {
+                    shaft: shaft_picture,
+                    front_scroll: FrontScrollSink::Encode,
+                    ridley_body: RidleyBodySink::Encode,
+                },
+            ),
         )
     }
 
@@ -300,7 +316,7 @@ impl State {
         &mut self,
         (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &mut Progress),
         frame: Frame<'_>,
-        (content, rules, sinks): (&Content, &Rules, (ShaftPictureSink, FrontScrollSink)),
+        (content, rules, sinks): (&Content, &Rules, PictureSinks),
     ) -> Result<Outputs, Fault> {
         let passing = frame.passing;
         let turn = play::RoomTurn::of(self.arrival.preparing().into(), &self.passage.doors);
@@ -344,11 +360,7 @@ impl State {
         &mut self,
         (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &mut Progress),
         turn: Frame<'_>,
-        (content, rules, (shaft_picture_sink, front_scroll)): (
-            &Content,
-            &Rules,
-            (ShaftPictureSink, FrontScrollSink),
-        ),
+        (content, rules, sinks): (&Content, &Rules, PictureSinks),
     ) -> Result<Outputs, Fault> {
         let inputs = turn.inputs;
         let Passing { timing, admitted } = turn.passing;
@@ -408,7 +420,7 @@ impl State {
             samus_turn: Some(&mut her),
         };
         let sprites = self.assemble_play_picture(
-            (room_video, shaft_picture_sink),
+            (room_video, (sinks.shaft, sinks.ridley_body)),
             (&mut enemies, content),
             (&hud_state, shaft_picture, picture),
         )?;
@@ -418,7 +430,7 @@ impl State {
         self.prepare_play_tiles(
             room_video,
             uploads,
-            (content, &camera, shaken.front, front_scroll),
+            (content, &camera, shaken.front, sinks.front_scroll),
         );
 
         self.samus.played(samus, &her, JumpButton::of(inputs.held));
@@ -640,11 +652,7 @@ impl State {
         Frame {
             inputs, passing, ..
         }: Frame<'_>,
-        (content, rules, (shaft_picture_sink, front_scroll)): (
-            &Content,
-            &Rules,
-            (ShaftPictureSink, FrontScrollSink),
-        ),
+        (content, rules, sinks): (&Content, &Rules, PictureSinks),
     ) -> Result<Outputs, Fault> {
         let PassageCandidates {
             mut exports,
@@ -670,7 +678,7 @@ impl State {
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = self.draw_clock(content, countdown, passing.timing)?;
         self.prepare_passage_shaft_picture(
-            (room_video, shaft_picture_sink),
+            (room_video, sinks.shaft),
             (&mut enemies, content),
             (view, drawn.movement, inputs),
         )?;
@@ -682,7 +690,7 @@ impl State {
         self.apply_passage_view(
             room_video,
             content,
-            (&exports, passing.timing, front_scroll),
+            (&exports, passing.timing, sinks.front_scroll),
         );
         let taken = self.load_passage_room(
             (room_video, progress),
