@@ -175,7 +175,7 @@ fn compare_ridley_hdma(
     cut: u64,
 ) -> Result<(), Outcome> {
     if video.idle_hdma().is_some()
-        && crate::replay::landing_site::io_bytes(video.video.dma[4]) != record.ppu.dma[4]
+        && crate::replay::landing_site::io_bytes(video.video.dma()[4]) != record.ppu.dma[4]
     {
         return Err(Outcome::Difference {
             cut,
@@ -366,7 +366,7 @@ fn compare_arrival(
         };
         expected.push(dma(current.ppu.dma[1]));
         actual.push(dma(crate::replay::landing_site::io_bytes(
-            video.video.dma[1],
+            video.video.dma()[1],
         )));
     }
     compare_background(video, current, expected, actual)?;
@@ -443,7 +443,7 @@ fn compare_enemy_tiles(
     };
     expected.push(dma(current.ppu.dma[1]));
     actual.push(dma(crate::replay::landing_site::io_bytes(
-        video.video.dma[1],
+        video.video.dma()[1],
     )));
     Ok(())
 }
@@ -486,7 +486,7 @@ fn arrival_produces_standard_background_before_hud() {
     let transfer = video.standard_objects().unwrap();
     assert_eq!((transfer.accepted, transfer.committed), (5_881, 5_880));
     assert!(transfer.pending.is_some() && transfer.selected.is_some());
-    let dma = crate::replay::landing_site::io_bytes(video.video.dma[1]);
+    let dma = crate::replay::landing_site::io_bytes(video.video.dma()[1]);
     assert_eq!(dma[..7], sampled.ppu.dma[1][..7]);
     let prefix = 0x6000..0x6000_usize.saturating_add(usize::from(transfer.committed / 2));
     let matches = video.video.memory.vram[prefix.clone()] == sampled.vram[prefix];
@@ -641,7 +641,7 @@ fn compare_shaft_raster(
     if !video.shaft_raster_finished() {
         return;
     }
-    for (index, (channel, native)) in video.video.dma.iter().zip(&record.ppu.dma).enumerate() {
+    for (index, (channel, native)) in video.video.dma().iter().zip(&record.ppu.dma).enumerate() {
         if matches!(index, 2 | 3 | 7) {
             let field = format!("video.dma[{index}]");
             expected.push(super::Observation {

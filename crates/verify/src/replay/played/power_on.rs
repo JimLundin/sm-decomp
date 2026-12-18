@@ -405,10 +405,10 @@ impl Run {
             owners: Continuation {
                 state: front_end::State::AT_POWER_ON,
                 cartridge,
-                video: Some(Box::new(Video {
-                    dma: [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
-                    ..Video::default()
-                })),
+                video: Some(Box::new(game::exact::encode::dma::with_snapshot(
+                    Video::default(),
+                    [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
+                ))),
             },
             extra_finished: rows.extra_finished(row)?,
             admitted,
@@ -627,9 +627,12 @@ impl Run {
             carry,
         }
         .continue_flight(journey, cut)?;
-        if let Some(mut video) = self.owners.video.take() {
-            video.dma[0] = self.owners.state.oam_dma();
-            continuation.video = Some(video);
+        if let Some(video) = self.owners.video.take() {
+            let mut dma = *video.dma();
+            dma[0] = self.owners.state.oam_dma();
+            continuation.video = Some(Box::new(game::exact::encode::dma::with_snapshot(
+                *video, dma,
+            )));
         }
         Ok(continuation)
     }

@@ -735,7 +735,7 @@ impl<'a> Run<'a> {
             (record, cut),
             save_files::FrameOfWork::Arrival,
         )?;
-        power_on::compare_oam_dma(self.state.room_video.video.dma[0], record, cut)
+        power_on::compare_oam_dma(self.state.room_video.video.dma()[0], record, cut)
     }
 
     fn compare_departure_room(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {

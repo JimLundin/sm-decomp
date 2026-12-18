@@ -15,7 +15,7 @@ use shared_random::RandomSequence;
 use types::WholeEnergy;
 
 use super::zebes::Flow;
-use crate::commit::{VRAM_CHANNEL, write_words};
+use crate::commit::write_words;
 use crate::exact::direct_dma::{self, Transfer, TransferPosition};
 pub use crate::exact::encode::display::VideoControl;
 use crate::exact::encode::{colours, display, tiles};
@@ -200,7 +200,7 @@ impl State {
         transfer
             .advance(&mut video.memory.vram, &content.sprites, position)
             .map_err(Fault::Dma)?;
-        project(video, &transfer);
+        crate::exact::encode::dma::project_vram_channel(video, &transfer);
         *self = Self::Begun(Box::new(Begun {
             load,
             crateria,
@@ -308,7 +308,7 @@ impl Begun {
         transfer
             .advance(&mut video.memory.vram, &content.sprites, position)
             .map_err(Fault::Dma)?;
-        project(video, &transfer);
+        crate::exact::encode::dma::project_vram_channel(video, &transfer);
         self.load = load;
         self.transfer = transfer;
         Ok(())
@@ -321,7 +321,7 @@ impl Begun {
         }
         let mut transfer = self.transfer;
         transfer.drain(&mut video.memory.vram).map_err(Fault::Dma)?;
-        project(video, &transfer);
+        crate::exact::encode::dma::project_vram_channel(video, &transfer);
         self.load = load;
         self.transfer = transfer;
         Ok(())
@@ -416,12 +416,6 @@ fn words(map: &PreparedMap) -> Vec<u16> {
         .iter()
         .map(|&cell| tiles::map_cell_word(cell))
         .collect()
-}
-
-fn project(video: &mut Video, transfer: &Transfer) {
-    if let Some(channel) = video.dma.get_mut(VRAM_CHANNEL) {
-        transfer.project_channel(channel);
-    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

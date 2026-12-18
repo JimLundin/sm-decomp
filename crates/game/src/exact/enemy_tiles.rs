@@ -1,5 +1,5 @@
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, index};
-use crate::state::video::{NmiBatch, VramSource, VramStep, VramTransfer, VramWord};
+use crate::state::video::{NmiBatch, Video, VramSource, VramStep, VramTransfer, VramWord};
 use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
 use data::dma::ENEMY_TILE_BUFFER;
 use serde::{Deserialize, Serialize};
@@ -89,7 +89,11 @@ impl EnemyUploads {
     }
 }
 
-pub(crate) fn install_door_tiles(vram: &mut [u16], tiles: &[DoorEnemyTiles]) -> Option<()> {
+pub(crate) fn install_door_tiles(video: &mut Video, tiles: &[DoorEnemyTiles]) -> Option<()> {
+    install_tiles(&mut video.memory.vram, tiles)
+}
+
+fn install_tiles(vram: &mut [u16], tiles: &[DoorEnemyTiles]) -> Option<()> {
     if tiles.is_empty()
         || !tiles.iter().all(|tile| {
             vram.get(tile.to..)

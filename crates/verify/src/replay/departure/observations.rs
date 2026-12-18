@@ -403,7 +403,7 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
             "mirrors",
             landing_site::display_mirrors(&video.batch, carry.landing.control()),
         ),
-        channels(video.dma),
+        channels(*video.dma()),
     ]);
     Ok(result)
 }
