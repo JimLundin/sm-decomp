@@ -93,26 +93,30 @@ pub(crate) fn seed_state(
     let health = super::health_tail::decode(&seed.wram, Some(seed.index))?;
     let destination = super::zebes::destination(word(seed, DESTINATION)?)
         .ok_or_else(|| data_failure(Some(seed.index), "station entry destination"))?;
-    Ok(State::start(
-        game::production::played::zebes::SceneSeed {
-            finished,
-            health,
-            subtitles: if word(seed, 0x09e2)? != 0 {
-                scenes::zebes::content::SubtitleChoice::WithJapanese
-            } else {
-                scenes::zebes::content::SubtitleChoice::EnglishOnly
+    Ok(State {
+        model: scenes::explosion::StationState {
+            scene: scenes::explosion::state::ExplosionState::begun(),
+            carried: scenes::explosion::HandOn {
+                finished: scenes::blackout::FinishedPasses(finished),
+                health,
+                subtitles: if word(seed, 0x09e2)? != 0 {
+                    scenes::zebes::content::SubtitleChoice::WithJapanese
+                } else {
+                    scenes::zebes::content::SubtitleChoice::EnglishOnly
+                },
+                palette: Box::new(super::colour_effects::seed_palette(
+                    seed,
+                    "station seed palette",
+                )?),
+                sprites: oam,
+                destination,
             },
-            colours: game::production::played::zebes::Colours {
-                palette: super::colour_effects::seed_palette(seed, "station seed palette")?,
-                effects: super::colour_effects::station_places(
-                    &seed.wram,
-                    content.scene.navigation_light,
-                )?,
-            },
-            oam,
+            places: super::colour_effects::station_places(
+                &seed.wram,
+                content.scene.navigation_light,
+            )?,
         },
-        destination,
-    ))
+    })
 }
 
 pub(crate) fn finished(record: &FrameRecord) -> bool {

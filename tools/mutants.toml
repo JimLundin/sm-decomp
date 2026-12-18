@@ -2095,8 +2095,8 @@ case = "played chain-any-0011-DF45 239 2124"
 name = "played-shaft-loses-cinematic-work-count"
 responsibility = "played"
 file = "crates/game/src/production/escape_departure.rs"
-before = "                finished: entry.finished.0,"
-after = "                finished: entry.finished.0.wrapping_add(1),"
+before = "            finished: run.finished,"
+after = "            finished: run.finished.counted_up(),"
 case = "played chain-any-0011-DF45 239 2124"
 
 
