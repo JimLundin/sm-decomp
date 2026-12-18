@@ -75,8 +75,7 @@ impl Journey {
     pub fn step(
         &mut self,
         clock: &mut frame::State,
-        work: Option<WorkStart>,
-        end: &FrameEnd,
+        (work, end): (Option<WorkStart>, &FrameEnd),
         scene: &Flight,
     ) -> Result<Option<FlightReport>, Fault> {
         let finishing =
