@@ -98,7 +98,11 @@ impl PlayingIntro {
         let end = scene_mode::intro_end(published_stage, report.as_ref().map(|(report, _)| report));
         let mut report = report;
         let discovery = self
-            .discovery_picture(before, report.as_mut().map(|(intro, _)| intro), context)
+            .discovery_picture(
+                published_stage,
+                report.as_mut().map(|(intro, _)| intro),
+                context,
+            )
             .map_err(Fault::Intro)?;
         let mut offered = directly_offered;
         offered.extend(sounds(report));
