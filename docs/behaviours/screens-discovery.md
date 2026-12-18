@@ -263,14 +263,15 @@ front-to-back sequence gives the within-layer rank, after the caret when present
 | Finished, visible | Use the order selected on this cut. Place the encounter and any room requests once against the same frame budget. |
 | Finished, hidden | Publish the empty encounter and omit the room group. If the intro has a caret on this cut, publish its request alone. Without a caret, publish an empty frame, which clears the previous sprite picture. |
 
-The first consumer's integration replaces `production::played::discovery::Discovery::draw`,
+The deferred Discovery consumer round replaces `production::played::discovery::Discovery::draw`,
 `Discovery::draw_figure` and the piece concatenation in `Publication::sprites`. The
 encounter gives drawing rows and frame order. Game resolves the content and available
 neighbouring requests and encodes the resulting frame. Keep the current borrow boundaries
 of the indexed `discovery/egg-to-page-three` case, whose invented room piece checks
-both relative orders. The case checks actual visible encounter pieces and their absence at
-hide. It leaves the real caret, Samus and projectile pictures to their owners. A planted
-swap of the two visible order rows in the shared production path must fail its
+both relative orders. The existing scoped case checks visible encounter pieces and their absence at
+hide. The consumer round will add live sprite delivery. The scoped case leaves the real caret,
+Samus and projectile pictures to their owners. A planted swap of the two visible order rows in
+the shared production path must fail its
 `discovery.oam` comparison. A constructed mixed-owner frame checks that the layer order
 is applied to the pieces sharing one frame budget.
 

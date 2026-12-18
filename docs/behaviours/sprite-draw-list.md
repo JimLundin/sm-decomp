@@ -18,29 +18,35 @@ counts them against the frame's sprite budget. Its area crate is `render`, in th
 spec states its rows of this mechanism (its figures, its requests and their layer) and never a
 second sequence of its own.
 
-**What it receives.** Each drawing domain gives `render::sprite::SpriteDrawRequest` (to add), one
-per figure it wants drawn this frame. The frame's owner gives `render::sprite::SpriteFrameOrder`
-(to add), the frame's layers in drawing order. Each request names the following, every type in
-`render` and every one to add unless it says landed:
+**Round 2 first seam (#1440).** Render shares one look between kept and placed pieces.
+Figure pieces keep their compatible flat representation and project the look from those
+fields. The encoder takes placed pieces with decoded place, drawing mode and ordered
+budget destinations, then applies the hide range. Render reports requests whose layer
+is missing. `SpriteSpan::new` accepts inclusive ordered bounds and refuses inverted
+bounds, including for windows and row clips. Equal bounds form a one-point span.
 
-- its layer, `render::sprite::SpriteLayer` (to add), and its rank in the layer,
-  `render::sprite::SpriteRank` (to add);
-- its figure, `render::sprite::SpriteFigure`: its pieces in order, each a
-  `render::sprite::SpritePiece` with its offset `render::piece::PieceOffset` and its
-  `render::sprite::SpriteLook` (to add). The look holds the size `render::sprite::SpriteSize`,
-  its picture `render::sprite::SpritePicture` (to add), its colour row
-  `render::sprite::SpriteColourRow` (to add), its priority over the
-  background `render::sprite::SpritePriority` (to add) and its flips `types::Flip` (landed);
-- its place, `types::Pair<i16>` (landed);
-- its colours, `render::sprite::SpriteColours` (to add), and its art base,
-  `render::sprite::SpriteArtBase` (to add);
-- its placing, `render::budget::Placing` (landed);
-- its clip, `render::sprite::SpriteClip` (to add), and its window,
-  `render::sprite::SpriteWindow` (to add), or none.
+**What it receives.** Each drawing domain gives `render::sprite::SpriteDrawRequest`, one per
+figure it wants drawn this frame. The frame's owner gives `render::sprite::SpriteFrameOrder`,
+the frame's layers in drawing order. Each request names the following:
 
-The request constructor takes layer, rank, figure, place, clip and placing. It starts with
-own colours, zero art base and no window. A window or row clip uses inclusive `SpriteSpan`
-bounds, with construction refusing an inverted span. An equal pair is a one-point span.
+- its layer, `render::sprite::SpriteLayer`, and its rank in the layer,
+  `render::sprite::SpriteRank`;
+- its figure, `render::sprite::SpriteFigure`: its ordered `render::sprite::SpritePiece` values
+  with `render::piece::PieceOffset`, size `render::sprite::SpriteSize`, picture
+  `render::sprite::SpritePicture`, colour row `render::sprite::SpriteColourRow`, priority over
+  the background `render::sprite::SpritePriority` and flips `types::Flip`;
+- its place, `types::Pair<i16>`;
+- its colours, `render::sprite::SpriteColours`, and its art base, currently a `SpritePicture`;
+- its placing, `render::budget::Placing`;
+- its clip, `render::sprite::SpriteClip`, and its optional window,
+  `render::sprite::SpriteWindow`.
+
+**Deferred interface work.** Figure pieces will store `SpriteLook` alongside the offset.
+Span fields and deserialization will enforce the same ordered bounds as the constructor.
+A request constructor will default to own colours, zero art base and no window. Its
+shape remains open pending an interface with at most four arguments. A distinct
+`render::sprite::SpriteArtBase` and separate `Sinks` and `SinksWithColumnCarry` public variants
+remain planned. The current sink variant takes a column-carry option.
 
 It reads the sprite budget's rules `render::budget::Rules` (landed) and steps its slots used,
 `render::budget::SlotsUsed` (landed). Whether a request holds its figure by value or by
@@ -49,8 +55,7 @@ reference is the implementer's.
 **What it gives.** `render::sprite::SpriteFrame` gives ordered placed writes, reported
 requests and the budget's end-of-frame hide range. Each `render::sprite::SpritePlacedPiece`
 carries its request identity, budget destination, place, drawing mode and resolved
-`SpriteLook`. The
-piece in a figure holds the same look type alongside its offset. The look holds size,
+`SpriteLook`. The look holds size,
 picture, colour row, priority and flips. The encoder receives the placed piece directly.
 
 **Decision 44.** Scenes own their figures and the conditions and order in which they offer
@@ -102,9 +107,9 @@ slots used, which the budget's spec lists as State.
 | a request's layer | `SpriteLayer`: one member of the list below | `SpriteLayersInFrameOrder` |
 | a request's rank | `SpriteRank`: 0 to 255 | `SpriteLayersInFrameOrder` |
 | a request's colours | `SpriteColours`: `Own`, `Replaced(r)` or `Joined(r)`, `r` a colour row | `SpriteColoursOfAPiece` |
-| a request's art base | `SpriteArtBase`, 0 to 511, added to each piece's picture; 0 for none | `SpriteArtBaseCarries` |
+| a request's art base | `SpritePicture`, 0 to 511, added to each piece's picture; 0 for none | `SpriteArtBaseCarries` |
 | a request's placing | the budget's `Placing`: `Wrapping`, `Capped` or `Lone` | `SpriteRequestsCountAgainstTheBudget` |
-| a request's clip | `SpriteClip`: `Wraps`, `LeavesOut(rows a to b)`, `Parks`, `Sinks` and `SinksWithColumnCarry` | the clip entries |
+| a request's clip | `SpriteClip`: `Wraps`, `LeavesOut(rows a to b)`, `Parks`, `Sinks` with its column-carry option | the clip entries |
 | a request's window | `SpriteWindow`: rows `a` to `b`, and columns `c` to `d` or any column, each bound −32,768 to 32,767 with the first at most the second; or none | `SpriteWindowKeepsTheRequest` |
 | the frame's order | `SpriteFrameOrder`: an explicit list of layers, each at most once (a list naming one twice cannot be built), front first | `SpriteLayersInFrameOrder` |
 | a placed piece's column | 0 to 511, the sprite plane's column; columns 256 to 511 sit left of the screen | output |
@@ -321,7 +326,8 @@ taking its slot), or left out (taking no slot).
   lone rule without converting the paint information. Apply the hide range after
   all writes, even when it covers a destination written this frame. The ordered write list
   can include pieces that the final frame does not show
-  [C-overflow-wrapping-covers-the-first, C-overflow-wrapping-fills-exactly].
+  [C-overflow-wrapping-covers-the-first, C-overflow-wrapping-fills-exactly]. The vectors
+  project the provenance of ordinary low writes outside the hide range from that stream.
 - Missing-layer and window-dropped lists use input order. Unshown and refused draws use
   frame order. Refused lone draws are reported once per refused piece.
 - checked: constructed (C-piece-passes-through, C-count-lone-past-the-end,
@@ -415,7 +421,7 @@ other fields with the defaults: picture 0, small, row 0, priority 0, no flips. T
 keeps its drawing's name beside the figure, since its vectors name drawings. Filling the real
 pieces from the player's game is the importer's, outside the round.
 
-**Interface follow-through.** Flight uses its display order to derive rank. Finished
+**Deferred scene interface follow-through.** Flight uses its display order to derive rank. Finished
 flight and explosion picture reports own their ordered draw descriptions and sprite frame.
 An unfinished cut supplies no new frame. Verification reads the model's descriptions from
 the same report; it does not build them again. Both scenes receive sprite budget rules at the
@@ -428,7 +434,7 @@ out-of-band origins.
 
 | Domain | Its rows |
 | --- | --- |
-| [screens-discovery](screens-discovery.md) | `SceneObjects`, the frame's order chosen each frame from the three played intro scene rows; its figures and rows stated when it moves; Samus's requests come from her domain or, until it moves, from game. Its recorded order vectors witness the selected order. C-discovery-scene-first-shares-budget exercises the shared list |
+| [screens-discovery](screens-discovery.md) | `SceneObjects`, the frame's order chosen each frame from the three played intro scene rows; its figures and rows stated when it moves; Samus's requests come from her domain or, until it moves, from game. Its recorded order vectors witness the selected order. `C-discovery-scene-first-shares-budget` is a constructed shared-list check. Live publication and its order-fault witness belong to the consumer round |
 | [screens-zebes](screens-zebes.md), [screens-flashback](screens-flashback.md), [screens-intro](screens-intro.md) | `SceneObjects`; the flashback's ranks are its draw ranks, the intro's caret ranks ahead of the discovery |
 | [interface-hud](interface-hud.md) | `Countdown`, `Parks`, `Capped`, `Replaced(5)`; to confirm before it moves that its places' rows stay 0 to 255, or `Parks` gets a variant |
 | [samus-appearance](samus-appearance.md) | `Samus` and `HeldSamus`, `Wraps`, own colours: the upper and lower halves `Wrapping`, the chest piece `Lone` |
