@@ -166,16 +166,6 @@ impl Production {
         })
     }
 
-    fn admit_known_scene(world: State, context: Context) -> Result<Self, AdmissionFault> {
-        let selection = Selection::from_fn(|system| system == System::Scene);
-        systems::validate(&world, selection, &context.content, &context.rules)?;
-        Ok(Self {
-            state: Box::new(world),
-            selection,
-            context: Arc::new(context),
-        })
-    }
-
     #[must_use]
     pub fn video(&self) -> Option<&crate::state::video::Video> {
         self.world().video.as_ref().map(crate::VideoState::image)
