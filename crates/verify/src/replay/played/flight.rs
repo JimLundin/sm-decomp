@@ -364,13 +364,11 @@ pub(crate) fn through(
 
 #[cfg(test)]
 fn report_restores(entry: u64, cut: u64, pending: Option<u64>) {
-    let pending = match pending {
-        Some(cut) => cut.to_string(),
-        None => String::from("none"),
-    };
     super::tests::diagnostic(format_args!(
-        "FLIGHT CHECKPOINTS {} through cut {cut}, pending arrival {pending}",
-        cut.saturating_sub(entry).saturating_add(1)
+        "FLIGHT CHECKPOINTS {} through cut {cut}, pending arrival {} at {}",
+        cut.saturating_sub(entry).saturating_add(1),
+        pending.is_some(),
+        pending.unwrap_or_default(),
     ));
 }
 

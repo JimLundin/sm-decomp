@@ -28,9 +28,11 @@ impl ContentDigest {
 
 impl RulesDigest {
     pub fn of(rules: &ProductionRules) -> Result<Self, AdmissionFault> {
-        digest(RULES_DOMAIN, rules)
-            .map(Self)
-            .map_err(|_| AdmissionFault::RulesEncoding)
+        let encoded = match &rules.ceres_flight {
+            Some(flight) => digest(RULES_DOMAIN, &(rules, flight)),
+            None => digest(RULES_DOMAIN, rules),
+        };
+        encoded.map(Self).map_err(|_| AdmissionFault::RulesEncoding)
     }
 }
 
