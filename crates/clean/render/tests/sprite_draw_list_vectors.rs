@@ -258,11 +258,23 @@ fn expected_survivors(rows: &[SurvivorRow]) -> Vec<Survivor> {
         .collect()
 }
 
-fn actual_survivors(frame: &SpriteFrame) -> Vec<Survivor> {
+fn hidden_slot(frame: &SpriteFrame, slot: u16) -> bool {
     frame
-        .survivors()
+        .hidden
+        .is_some_and(|hidden| (hidden.first.get()..=hidden.last.get()).contains(&slot))
+}
+
+fn actual_survivors(frame: &SpriteFrame) -> Vec<Survivor> {
+    let mut last_writes = BTreeMap::new();
+    for piece in &frame.pieces {
+        if let Placement::Slot(slot) = piece.placement {
+            last_writes.insert(slot.get(), (piece.request.0, piece.look.picture));
+        }
+    }
+    last_writes
         .into_iter()
-        .map(|(slot, piece)| (slot.get(), piece.request.0, piece.look.picture))
+        .filter(|&(slot, _)| !hidden_slot(frame, slot))
+        .map(|(slot, (request, picture))| (slot, request, picture))
         .collect()
 }
 
