@@ -130,11 +130,13 @@ impl SavedProduction {
     pub(super) fn for_scene(
         mode: crate::ModeState,
         video: crate::VideoState,
+        cartridge: Option<Box<played::front_end::Cartridge>>,
         identity: Identity,
     ) -> Result<Self, canonical::EncodeError> {
         let world = State {
             mode: Some(mode),
             video: Some(video),
+            cartridge,
             ..State::default()
         };
         let selection = Selection::from_fn(|system| system == System::Scene);

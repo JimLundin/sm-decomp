@@ -159,12 +159,11 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
             quake: initial.quake,
             enemy_staging: Some(crate::production::played::room_video::EnemyStaging::Cleared),
         },
-        cartridge: None,
     };
     let mut video = Video::default();
     for _ in 0..1000 {
         let report = admitted
-            .advance((&mut live, &mut video), Some(WorkStart), &CLEAR)
+            .advance((&mut live, &mut video, None), Some(WorkStart), &CLEAR)
             .unwrap()
             .unwrap();
         if report.arrived() {
@@ -172,7 +171,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         }
     }
     assert!(live.journey.arrival_waiting());
-    let saved = admitted.save(&live, &video).unwrap();
+    let saved = admitted.save(&live, (&video, None)).unwrap();
     let arrival = live.arrival;
     drop(live);
 

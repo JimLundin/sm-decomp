@@ -257,7 +257,7 @@ fn check_constructed_release(
     use projectiles::FrameWord;
     use types::supplies::{Ammo, Selectable};
 
-    let (mut state, mut cartridge) = (run.owners.state.clone(), run.owners.cartridge.clone());
+    let (mut state, mut cartridge) = (run.owners.state.clone(), *run.cartridge.clone());
     let actors = discovery_actors(&mut state);
     let actor = &mut actors.rooms.as_mut().unwrap().actor;
     let selected = Selection::OneShot(Selectable::Ammo(Ammo::Missiles));
@@ -371,7 +371,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let mut began = previous.clone();
     let mut controller = super::Controller::seeded(&previous.wram).unwrap();
     let mut witness = discovery::PlayedWitness::default();
-    let mut restored = Vec::new();
+    let mut restored: Vec<super::OpeningSnapshot> = Vec::new();
     let mut restored_release = None;
     let mut recorded_interruptions = 0;
     let mut releases = 0;
@@ -394,13 +394,15 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             check_constructed_release(&run, cut, advance);
             releases += 1;
         }
-        let sound = advance(&mut run.owners.state, &mut run.owners.cartridge);
+        let sound = advance(&mut run.owners.state, &mut *run.cartridge);
         for continuation in restored.iter_mut().chain(restored_release.iter_mut()) {
-            let super::Continuation {
-                state, cartridge, ..
-            } = continuation;
-            assert!(advance(state, cartridge) == sound, "sound at {cut}");
-            assert_eq!(*continuation, run.owners, "front end at {cut}");
+            let (owners, _, cartridge) = continuation;
+            assert!(
+                advance(&mut owners.state, cartridge.as_mut()) == sound,
+                "sound at {cut}"
+            );
+            assert_eq!(*owners, run.owners, "front end at {cut}");
+            assert_eq!(*cartridge, run.cartridge, "cartridge at {cut}");
         }
         let discovery =
             checked_discovery_room(observed, *cuts.start(), &run.owners.state, &mut scenes);
@@ -426,11 +428,11 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             .unwrap();
         recorded_interruptions += usize::from(!discovery::completed(&previous, &current));
         if !finished {
-            restored.push(run.decoded(cut).unwrap().0);
+            restored.push(run.decoded(cut).unwrap());
         }
         if releases_control {
             assert!(cut < *cuts.end(), "release checkpoint has a continuation");
-            restored_release = Some(run.decoded(cut).unwrap().0);
+            restored_release = Some(run.decoded(cut).unwrap());
         }
         controller = controller.read(&current);
         if finished {

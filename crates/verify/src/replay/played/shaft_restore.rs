@@ -113,7 +113,10 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
 }
 
 fn check_admission(live: &Run<'_>) {
-    let saved = live.played.save((&live.state, &live.room_video)).unwrap();
+    let saved = live
+        .played
+        .save((&live.state, &live.room_video, live.cartridge.as_deref()))
+        .unwrap();
     let admit = |content, rules| {
         RoomAdmission::new((&live.state, &live.room_video), content, rules).unwrap()
     };
@@ -139,7 +142,10 @@ fn check_admission(live: &Run<'_>) {
     let mut corrupt = live.state.clone();
     corrupt.station.escape_shaft.as_mut().unwrap().rotation.next =
         live.played.shaft_track.as_ref().unwrap().len();
-    let saved = live.played.save((&corrupt, &live.room_video)).unwrap();
+    let saved = live
+        .played
+        .save((&corrupt, &live.room_video, live.cartridge.as_deref()))
+        .unwrap();
     assert_eq!(
         live.played.restore(&saved),
         Err(AdmissionFault::Played(Fault::ShaftCursor))

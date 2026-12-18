@@ -14,7 +14,6 @@ pub struct CheckpointContent {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Continuation {
     pub state: State,
-    pub cartridge: Cartridge,
 }
 
 #[derive(Clone, Copy)]
@@ -86,14 +85,15 @@ impl Continuation {
 
     pub fn advance(
         &mut self,
-        (video, content): (&mut Video, &CheckpointContent),
+        (video, cartridge): (&mut Video, &mut Cartridge),
+        content: &CheckpointContent,
         rules: &Rules,
         cut: Cut<'_>,
     ) -> Result<FrameReport, Fault> {
         let first_oam_dma = matches!(self.state, State::PowerOn(_))
             && matches!(cut.end.work, scenes::menu::FrameEnd::OneFinished(_));
         let report = self.state.step_with_cartridge_report(
-            &mut self.cartridge,
+            cartridge,
             &content.format,
             &CartridgeFrame {
                 end: cut.end,

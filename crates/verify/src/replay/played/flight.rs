@@ -309,15 +309,14 @@ pub(crate) fn through(
         if let flight::Stage::Arrival(brightness) = run.owners.journey.stage {
             #[cfg(test)]
             report_restores(entry_cut, cut, pending_arrival);
-            let cartridge =
-                run.owners
-                    .cartridge
-                    .zip(run.cartridge_witness)
-                    .map(|(cartridge, witness)| super::power_on::LiveCartridge {
-                        cartridge,
-                        witness,
-                        format: run.admitted.format().clone(),
-                    });
+            let cartridge = run
+                .cartridge
+                .zip(run.cartridge_witness)
+                .map(|(cartridge, witness)| super::power_on::LiveCartridge {
+                    cartridge: *cartridge,
+                    witness,
+                    format: run.admitted.format().clone(),
+                });
             let entry = ArrivalEntry {
                 brightness,
                 frame: run.owners.journey.frame,
@@ -403,10 +402,10 @@ fn new_game(
         if live.format != play.played.cartridge_format {
             return Err(Outcome::CheckpointFailure { cut });
         }
-        play.state.cartridge = Some(live.cartridge);
+        play.cartridge = Some(Box::new(live.cartridge));
         play.cartridge_witness = Some(live.witness);
     }
-    (play.state, play.room_video) = play.decode_room(cut)?;
+    (play.state, play.room_video, play.cartridge) = play.decode_room(cut)?;
     let (more, stop) = play.through(
         rows,
         Playback::new(current, entry.controller, cut.saturating_add(1)..=end),
@@ -430,6 +429,7 @@ fn flight_compared(
 struct Run {
     owners: flight_admission::Continuation,
     video: Box<Video>,
+    cartridge: Option<Box<game::production::played::front_end::Cartridge>>,
     admitted: flight_admission::Admission,
     cartridge_witness: Option<super::power_on::CartridgeWitness>,
     report: Option<FlightReport>,
@@ -470,8 +470,8 @@ impl Run {
             owners: flight_admission::Continuation {
                 journey,
                 arrival: game,
-                cartridge,
             },
+            cartridge: cartridge.map(Box::new),
             video: admitted_video(video),
             report: None,
             admitted,
@@ -481,23 +481,33 @@ impl Run {
         })
     }
 
-    fn decoded(&self, cut: u64) -> Result<(flight_admission::Continuation, Box<Video>), Outcome> {
+    fn decoded(
+        &self,
+        cut: u64,
+    ) -> Result<
+        (
+            flight_admission::Continuation,
+            Box<Video>,
+            Option<Box<game::production::played::front_end::Cartridge>>,
+        ),
+        Outcome,
+    > {
         let saved = self
             .admitted
-            .save(&self.owners, &self.video)
+            .save(&self.owners, (&self.video, self.cartridge.as_deref()))
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        let (owners, video) = self
+        let (owners, video, cartridge) = self
             .admitted
             .restore(&saved)
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        if owners != self.owners || video != self.video {
+        if owners != self.owners || video != self.video || cartridge != self.cartridge {
             return Err(Outcome::CheckpointFailure { cut });
         }
-        Ok((owners, video))
+        Ok((owners, video, cartridge))
     }
 
     fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
-        (self.owners, self.video) = self.decoded(cut)?;
+        (self.owners, self.video, self.cartridge) = self.decoded(cut)?;
         Ok(())
     }
 
@@ -527,7 +537,15 @@ impl Run {
         let start = super::finished(previous).then_some(flight::WorkStart);
         let report = self
             .admitted
-            .advance((&mut self.owners, &mut self.video), start, &end)
+            .advance(
+                (
+                    &mut self.owners,
+                    &mut self.video,
+                    self.cartridge.as_deref_mut(),
+                ),
+                start,
+                &end,
+            )
             .map_err(|fault| match fault {
                 AdvanceFault::Journey(fault) => Outcome::Unsupported {
                     cut: Some(cut),
@@ -539,8 +557,10 @@ impl Run {
                     dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
                 },
             })?;
-        if let Some((owners, video)) = &mut decoded {
-            let replayed = self.admitted.advance((owners, video), start, &end);
+        if let Some((owners, video, cartridge)) = &mut decoded {
+            let replayed =
+                self.admitted
+                    .advance((owners, video, cartridge.as_deref_mut()), start, &end);
             if replayed.as_ref() != Ok(&report) {
                 return Err(Outcome::CheckpointFailure { cut });
             }
@@ -582,8 +602,8 @@ impl Run {
         }
         flight_compared(&expected, &actual, cut)?;
         let save_work = self.check_handoff(prior_stage, observed)?;
-        if let Some((decoded, video)) = decoded
-            && (decoded != self.owners || video != self.video)
+        if let Some((decoded, video, cartridge)) = decoded
+            && (decoded != self.owners || video != self.video || cartridge != self.cartridge)
         {
             return Err(Outcome::CheckpointFailure { cut });
         }
@@ -621,7 +641,7 @@ impl Run {
     ) -> Result<(), Outcome> {
         let crate::replay::departure::ReceivingCut { current, cut, .. } = observed;
         let (Some(cartridge), Some(witness)) =
-            (&self.owners.cartridge, self.cartridge_witness.as_ref())
+            (self.cartridge.as_deref(), self.cartridge_witness.as_ref())
         else {
             return Ok(());
         };
