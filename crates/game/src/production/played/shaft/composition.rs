@@ -69,11 +69,10 @@ impl State {
         &mut self,
         enemies: &mut Enemies,
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
-        content: &Content,
-        sink: ShaftPictureSink,
+        (content, sink): (&Content, ShaftPictureSink),
     ) -> Result<Spans, Fault> {
         let ordinary = if enemies.shaft.is_some() {
-            self.prepare_shaft_picture(enemies, (opportunity, frame), content, sink)?;
+            self.prepare_shaft_picture(enemies, (opportunity, frame), (content, sink))?;
             Spans {
                 samus: None,
                 door: None,
@@ -89,8 +88,7 @@ impl State {
         &mut self,
         enemies: &mut Enemies,
         (view, samus, inputs): (Position, player::movement::Samus, &Inputs),
-        content: &Content,
-        sink: ShaftPictureSink,
+        (content, sink): (&Content, ShaftPictureSink),
     ) -> Result<(), Fault> {
         let opportunity = self.shaft_picture_opportunity(ShaftRoute::Passage, enemies);
         let ShaftPictureOpportunity::Prepare(_) = opportunity else {
@@ -107,15 +105,14 @@ impl State {
             held_body,
             samus_turn: None,
         };
-        self.prepare_shaft_picture(enemies, (opportunity, frame), content, sink)
+        self.prepare_shaft_picture(enemies, (opportunity, frame), (content, sink))
     }
 
     fn prepare_shaft_picture(
         &mut self,
         enemies: &mut Enemies,
         (opportunity, frame): (ShaftPictureOpportunity, PictureFrame<'_>),
-        content: &Content,
-        sink: ShaftPictureSink,
+        (content, sink): (&Content, ShaftPictureSink),
     ) -> Result<(), Fault> {
         let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
             return Ok(());

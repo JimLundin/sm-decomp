@@ -31,8 +31,7 @@ impl Witness {
             .right
             .step_with_shaft_picture_sink(
                 frame,
-                room,
-                room.rules(),
+                (room, room.rules()),
                 played::ShaftPictureSink::Discard,
             )
             .map_err(|fault| Outcome::Unsupported {
