@@ -1,5 +1,4 @@
 use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finished};
-use crate::production::played::intro;
 use crate::production::scene_mode;
 use scenes::options::{FileStart, MenuBegins, NextPiece};
 
@@ -46,15 +45,17 @@ pub(super) fn step(options: Options, work: scenes::menu::FrameEnd) -> Result<Ste
                 settings: menu.settings,
                 run: options.selected.entry.run,
             };
-            let (end, entry) =
-                scene_mode::intro_file(way, begins, selected).ok_or(Fault::HandedOn(way))?;
-            let begun = intro::begins(entry.settings.language).map_err(|_| Fault::IntroLanguage)?;
+            let (screen, end) = scene_mode::options_file(way, begins, selected, menu.screen)?;
             return Ok(Stepped {
+<<<<<<< HEAD
                 discovery: None,
                 screen: Screen::Intro(Box::new(super::PlayingIntro::begin(begun, &entry))),
+=======
+                screen,
+>>>>>>> 51b72615d4 (Arrival: receive a saved Ceres file through ordinary production [exact])
                 finished,
                 drawn: finished,
-                end: Some(end),
+                end,
                 sounds: Vec::new(),
             });
         }

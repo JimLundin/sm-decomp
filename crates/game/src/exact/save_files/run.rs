@@ -659,3 +659,15 @@ pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE * 2], Unenc
     }
     Ok(bytes)
 }
+
+pub(crate) fn visited_stations(
+    flags: &ContentFlags,
+) -> EnumMap<Area, std::collections::BTreeSet<types::StationId>> {
+    let mut visited = EnumMap::<Area, std::collections::BTreeSet<_>>::default();
+    for &flag in &flags.0 {
+        if let Some(&area) = AREAS.get(usize::from(flag / 8)) {
+            visited[area].insert(types::StationId(flag % 8));
+        }
+    }
+    visited
+}

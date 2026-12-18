@@ -1,6 +1,6 @@
 use super::{Answers, Cartridge, Fault, FrameClock, FrameReport, Screen, Screens, Session, State};
 use super::{file_select, options, title};
-use flow::modes::{Admission, FirstWork, Mode, hand_on};
+use flow::modes::{Admission, FirstWork, HandOn, Mode, ModeEnd, hand_on};
 
 impl Screens {
     pub(super) fn step(
@@ -30,10 +30,27 @@ impl Screens {
             }
             _ => return Err(Fault::ModeEnd),
         };
-        let transition = stepped
-            .end
-            .map(|end| hand_on(active, end, ()).ok_or(Fault::ModeEnd))
-            .transpose()?;
+        let (screen, transition) = match stepped.screen {
+            Screen::SavedArrival(pending) => {
+                let handoff =
+                    hand_on(active, ModeEnd::SavedArrivalReady, pending).ok_or(Fault::ModeEnd)?;
+                (
+                    Screen::SavedArrival(handoff.entry),
+                    Some(HandOn {
+                        owner: handoff.owner,
+                        opportunity: handoff.opportunity,
+                        entry: (),
+                    }),
+                )
+            }
+            screen => (
+                screen,
+                stepped
+                    .end
+                    .map(|end| hand_on(active, end, ()).ok_or(Fault::ModeEnd))
+                    .transpose()?,
+            ),
+        };
         let mode = match &transition {
             Some(handoff) if handoff.opportunity.admission == Admission::ReportCut => handoff.owner,
             _ => active,
@@ -43,10 +60,10 @@ impl Screens {
         let next_owner = following_cut.as_ref().map(|handoff| handoff.owner);
         let ceres_flight = following_cut.filter(|handoff| handoff.owner == Mode::FlightToCeres);
         let next_owner =
-            next_owner.filter(|owner| *owner != stepped.screen.kind() && ceres_flight.is_none());
+            next_owner.filter(|owner| *owner != screen.kind() && ceres_flight.is_none());
         let screens = Self {
             next_owner,
-            screen: stepped.screen,
+            screen,
             enemy_staging: self.enemy_staging,
         };
         *clock = clock.after_opening(stepped.finished, stepped.drawn);
@@ -70,6 +87,7 @@ impl Screen {
             Self::FileSelect(_) => Mode::FileSelect,
             Self::Options(_) => Mode::Options,
             Self::Intro(_) => Mode::Intro,
+            Self::SavedArrival(_) => Mode::Arrival,
         }
     }
 }

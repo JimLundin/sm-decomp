@@ -34,6 +34,42 @@ pub(super) const fn file_select_end(stage: FileSelectStage) -> Option<ModeEnd> {
     }
 }
 
+pub(super) fn options_file(
+    way: scenes::options::WayOut,
+    begins: FileBegins,
+    selected: save_files::SavedStart,
+    light: ScreenLight,
+) -> Result<(super::played::front_end::Screen, Option<ModeEnd>), super::played::front_end::Fault> {
+    use super::played::{
+        front_end::{Fault, PlayingIntro, Screen},
+        intro,
+    };
+
+    if way == scenes::options::WayOut::CeresBegins {
+        let pending = scenes::arrival::SavedArrival::released(way, selected, light)
+            .map_err(|_| Fault::HandedOn(way))?;
+        return Ok((Screen::SavedArrival(Box::new(pending)), None));
+    }
+    let (end, entry) = intro_file(way, begins, selected).ok_or(Fault::HandedOn(way))?;
+    let begun = intro::begins(entry.settings.language).map_err(|_| Fault::IntroLanguage)?;
+    Ok((
+        Screen::Intro(Box::new(PlayingIntro::begin(begun, &entry))),
+        Some(end),
+    ))
+}
+
+pub(super) const fn options_settings(
+    screen: &super::played::front_end::Screen,
+) -> Option<types::options::Settings> {
+    use super::played::front_end::Screen;
+    match screen {
+        Screen::Options(options) => Some(options.menu.settings),
+        Screen::Intro(intro) => Some(intro.actors.entry.settings),
+        Screen::SavedArrival(pending) => Some(pending.start.settings),
+        Screen::Title(_) | Screen::FileSelect(_) => None,
+    }
+}
+
 pub(super) fn intro_file(
     report: scenes::options::WayOut,
     begins: FileBegins,

@@ -28,6 +28,8 @@ pub use front_end_admission::{FrontEndAdmission, FrontEndSnapshot};
 pub mod room_loading;
 pub use room_admission::{RoomAdmission, RoomCut, RoomOutput, RoomSnapshot, ShaftAdmissionFault};
 pub mod save_files;
+#[path = "frame/saved_arrival.rs"]
+pub mod saved_arrival;
 #[path = "frame/scene_mode.rs"]
 mod scene_mode;
 pub mod shaft;
@@ -243,15 +245,6 @@ impl Production {
     #[must_use]
     pub fn content(&self) -> &ProductionContent {
         &self.context.content
-    }
-
-    pub fn advance(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
-        let mut candidate = self.state.clone();
-        let Context { content, rules, .. } = self.context.as_ref();
-        let bus = systems::FrameWork::systems(&mut candidate, content, rules)
-            .advance(self.selection, input.borrowed)?;
-        self.state = candidate;
-        Ok(bus)
     }
 
     #[must_use]

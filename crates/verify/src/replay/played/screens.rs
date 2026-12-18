@@ -372,6 +372,7 @@ pub(crate) fn compared(
     }
     match &screens.screen {
         Screen::Title(_) | Screen::Intro(_) => {}
+        Screen::SavedArrival(pending) => settings(&mut pairs, wram, pending.start.settings)?,
         Screen::FileSelect(file_select) => {
             if let FileSelectStage::Menu(MenuState { cursor, .. }) = file_select.menu.stage {
                 pairs.push(
@@ -429,6 +430,7 @@ fn screen(screen: &Screen) -> u8 {
         Screen::FileSelect(file_select) => file_select.menu.screen,
         Screen::Options(options) => options.menu.screen,
         Screen::Intro(intro) => intro.scene.intro.brightness,
+        Screen::SavedArrival(pending) => pending.light,
     };
     super::power_on::display(light)
 }
@@ -458,6 +460,7 @@ const fn game_state(screen: &Screen) -> Option<u16> {
             FileSelectStage::Menu(_) | FileSelectStage::Loading(_) => Some(FILE_SELECT),
         },
         Screen::Intro(_) => Some(INTRO),
+        Screen::SavedArrival(_) => None,
         Screen::Options(options) => match options.menu.stage {
             OptionsStage::HandedOn(
                 WayOut::EscapeBegins

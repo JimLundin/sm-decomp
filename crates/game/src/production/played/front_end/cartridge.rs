@@ -172,14 +172,10 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
             let chosen = confirming(next).filter(|_| confirming(&before.screen).is_none());
             Some(FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen)))
         }
-        (Screen::Options(_), Screen::Options(options)) => {
-            Some(FrameOfWork::Options(options.menu.settings))
+        (Screen::Options(_), next) => {
+            crate::production::scene_mode::options_settings(next).map(FrameOfWork::Options)
         }
-        (Screen::Options(_), Screen::Intro(intro)) => {
-            Some(FrameOfWork::Options(intro.actors.entry.settings))
-        }
-        (Screen::Options(_), Screen::Title(_) | Screen::FileSelect(_))
-        | (Screen::Title(_) | Screen::Intro(_), _) => None,
+        (Screen::Title(_) | Screen::Intro(_) | Screen::SavedArrival(_), _) => None,
     }
 }
 
