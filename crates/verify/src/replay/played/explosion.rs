@@ -292,8 +292,6 @@ fn check_station_opening(
         ("chain-any-0011-DF45", 251) => StationOpening::Select(CinematicView::ShipAndSprites),
         _ => return Ok(()),
     };
-    // The native display shadows retain the prior view through the last dark cut.
-    // The stalled setup cut selects Mode 7, BG1 and objects with no secondary layers.
     let shadow = |record| -> Result<_, Outcome> {
         Ok([
             explosion::byte(record, 0x55)?,

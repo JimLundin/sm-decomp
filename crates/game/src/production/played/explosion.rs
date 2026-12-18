@@ -102,8 +102,7 @@ impl State {
         &mut self,
         content: &Station,
         rules: Rules,
-        cut: &Cut,
-        opening: StationOpening,
+        (cut, opening): (&Cut, StationOpening),
     ) -> Result<Output, Fault> {
         if self.model.scene.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);

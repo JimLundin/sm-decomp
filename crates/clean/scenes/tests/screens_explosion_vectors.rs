@@ -1022,10 +1022,6 @@ fn the_vector_file_holds_53_vectors() {
     assert_eq!(vectors().len(), 53);
 }
 
-// The station admission vectors: the blackout's hand-on, the cuts the
-// station takes from it, restores between them, and the observation flow
-// reads before each cut.
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CarriedHealth {
@@ -1039,8 +1035,6 @@ type Station = StationState<CarriedHealth, Sprites>;
 type Observation = StationObservation<CarriedHealth, Sprites>;
 type Refusal = Box<AdmissionRefused<CarriedHealth, Sprites>>;
 
-/// The reference count of colour effect places (world-palette-effects), for
-/// vectors that don't list one.
 const UNLISTED_PLACES: u8 = 8;
 const UNLISTED_PALETTE: &str = "Colours-0";
 const PALETTE_PREFIX: &str = "Colours-";
@@ -1140,7 +1134,7 @@ fn palette_named(name: &str) -> Box<Palette> {
     let bits = name
         .strip_prefix(PALETTE_PREFIX)
         .and_then(|number| number.parse().ok())
-        .unwrap_or_else(|| panic!("no palette named {name}"));
+        .expect("a palette name with a numeric suffix");
     let colour = Colour::new(bits).expect("a colour of three five-bit channels");
     Box::new(Palette([colour; PALETTE_SLOTS]))
 }
@@ -1152,7 +1146,7 @@ fn place_named(name: &str) -> Place {
     let effect = name
         .strip_prefix(LIGHT_PREFIX)
         .and_then(|number| number.parse().ok())
-        .unwrap_or_else(|| panic!("no colour effect place named {name}"));
+        .expect("a colour effect place with a numeric suffix");
     Place::Running(RunningEffect {
         effect: ColourEffectRef(effect),
         samples_shown: 0,
@@ -1178,12 +1172,12 @@ impl CarriedRow {
     }
 
     fn places(&self) -> ColourEffectsState {
-        self.places.as_ref().map_or_else(
-            || ColourEffectsState::all_free(self.capacity()),
-            |names| ColourEffectsState {
-                places: names.iter().map(|name| place_named(name)).collect(),
-            },
-        )
+        let Some(names) = &self.places else {
+            return ColourEffectsState::all_free(self.capacity());
+        };
+        ColourEffectsState {
+            places: names.iter().map(|name| place_named(name)).collect(),
+        }
     }
 
     fn station(&self, scene: ExplosionState) -> Station {
@@ -1223,8 +1217,6 @@ const STAND_IN_CARRIES: CarriedRow = CarriedRow {
     places: None,
 };
 
-/// A station around a scene State that a retained vector gives, carrying
-/// stand-in values the scene never reads.
 fn stand_in_station(scene: ExplosionState) -> Station {
     STAND_IN_CARRIES.station(scene)
 }
@@ -1250,15 +1242,13 @@ fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Obser
     let Some(flight) = flight else {
         let stage = toml::Value::String(observation.to_owned())
             .try_into()
-            .unwrap_or_else(|_| panic!("no station stage {observation}"));
+            .expect("a named station stage");
         return StationObservation::Stage(stage);
     };
     assert_eq!(observation, "HandOnPending", "only a flight is pending");
     StationObservation::HandOnPending(flight.flight())
 }
 
-/// What a vector's takes left: the station or its refusal, and what each cut
-/// and each observation gave.
 #[derive(Default)]
 struct EntryRun<'scene> {
     station: Option<Station>,
@@ -1294,8 +1284,6 @@ impl<'scene> EntryRun<'scene> {
             .entry
             .as_ref()
             .expect("an Admit take reads the entry");
-        // The entry gives the station's State or the refused hand-on, and has
-        // no output channel: no events, colour requests, pages or picture.
         let admitted: Result<Station, Refusal> = row.hand_on().admit(row.capacity());
         match admitted {
             Ok(station) => self.station = Some(station),
@@ -1453,8 +1441,6 @@ fn check_reads(gaps: &mut Mismatches<'_>, after: &EntryAfter, reads: &[Observati
     }
 }
 
-/// `stages` observes a station at each listed stage in turn, running the
-/// vector's takes from each.
 fn check_each_stage(
     gaps: &mut Mismatches<'_>,
     vector: &EntryVector,
