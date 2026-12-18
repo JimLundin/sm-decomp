@@ -87,9 +87,8 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
 #[test]
 fn completed_station_and_restored_flight_refill_from_carried_progress() {
     use super::{
-        Carry, DepartureState, Room, Rules, Run, Scene, explosion,
-        frame::{flight, station_observation},
-        landing_site, zebes,
+        Carry, DepartureState, Room, Rules, Run, Scene, explosion, frame::flight, landing_site,
+        zebes,
     };
     use crate::state::video::{Oam, Registers, Video};
     use flow::modes::{SceneObservation, schedule_scene_cut};
@@ -99,22 +98,19 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let capacity = WholeEnergy::new(299).unwrap();
     room.health.energy.whole = WholeEnergy::new(61).unwrap();
     room.progress.inventory.supplies.energy_capacity = capacity;
-    let mut station = explosion::State::start(
-        zebes::SceneSeed {
-            finished: 0,
+    let mut station = explosion::State {
+        model: scenes::explosion::HandOn {
+            finished: scenes::blackout::FinishedPasses(0),
             health: room.health,
             subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
-            colours: zebes::Colours {
-                palette: render::Palette(room.palette.current.0),
-                effects: render::colour_effects::ColourEffectsState::all_free(
-                    Rules::REFERENCE.station.effects.places,
-                ),
-            },
-            oam: Oam::default(),
-        },
-        rooms::NamedStart::LandingSite,
-    );
-    station.scene.stage = ExplosionStage::Complete;
+            palette: Box::new(render::Palette(room.palette.current.0)),
+            sprites: Oam::default(),
+            destination: rooms::NamedStart::LandingSite,
+        }
+        .admit(Rules::REFERENCE.station.effects.places)
+        .unwrap(),
+    };
+    station.model.scene.stage = ExplosionStage::Complete;
     let departure = DepartureState::dispatched(None);
     let carry = Carry {
         video: Video::default(),
@@ -147,7 +143,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         let Scene::Station(station) = &run.scene else {
             panic!("the checkpoint must contain the last station picture");
         };
-        let observed = SceneObservation::Station(station_observation(station));
+        let observed = SceneObservation::Station(station.model.observe());
         let plan = schedule_scene_cut(&run.departure, observed);
         let start = plan
             .flight_entry()

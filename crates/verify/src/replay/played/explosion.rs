@@ -1,4 +1,5 @@
 use super::lag_schedule::ModelWork;
+use flow::modes::StationOpening;
 use game::production::escape_departure::State as Escape;
 pub(crate) mod carry;
 mod shaft;
@@ -14,6 +15,7 @@ use game::production::{
     ProductionRules, Unsupported,
 };
 use oracle_record::FrameRecord;
+use render::CinematicView;
 use std::path::Path;
 
 pub(crate) const MASKED: &[&str] = &[
@@ -251,6 +253,7 @@ impl StationWitness {
         if let ProductionOutputs::Blackout(output) = output {
             shaft::check(production, output, observed)
         } else if let ProductionOutputs::Explosion(output) = output {
+            check_station_opening(rows, observed, output.opening)?;
             compared(
                 cut,
                 &self.observed.read(previous, current)?.fields,
@@ -268,6 +271,49 @@ impl StationWitness {
             Err(data_failure(Some(cut), "departure output scope"))
         }
     }
+}
+
+fn check_station_opening(
+    rows: &mut Rows<'_>,
+    observed: crate::replay::departure::ReceivingCut<'_>,
+    actual: StationOpening,
+) -> Result<(), Outcome> {
+    let crate::replay::departure::ReceivingCut {
+        previous,
+        current,
+        cut,
+    } = observed;
+    let (row, local) = rows.place(cut)?;
+    let expected = match (row.as_str(), local) {
+        ("chain-any-0011-DF45", 250) => StationOpening::Keep,
+        ("chain-any-0011-DF45", 251) => StationOpening::Select(CinematicView::ShipAndSprites),
+        _ => return Ok(()),
+    };
+    let shadow = |record| -> Result<_, Outcome> {
+        Ok([
+            explosion::byte(record, 0x55)?,
+            explosion::byte(record, 0x69)?,
+            explosion::byte(record, 0x6b)?,
+        ])
+    };
+    let current_view = shadow(current)?;
+    let native_holds = match expected {
+        StationOpening::Keep => current_view == shadow(previous)?,
+        StationOpening::Select(_) => {
+            let [mode, main, sub] = current_view;
+            [mode & 7, main & 0x1f, sub & 0x1f] == [7, 0x11, 0]
+        }
+    };
+    if !native_holds || explosion::byte(current, 0x51)? & 0x80 == 0 {
+        return Err(data_failure(Some(cut), "station opening display shadows"));
+    }
+    if actual != expected {
+        return Err(Outcome::Difference {
+            cut,
+            field: "explosion.opening".into(),
+        });
+    }
+    Ok(())
 }
 
 const STATION_SEED: &[&str] = &[

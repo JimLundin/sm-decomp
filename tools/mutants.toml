@@ -2051,8 +2051,16 @@ name = "station-stalled-cut-finishes"
 rule = "screens-explosion/SceneStartsDark"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = "Cut::Unfinished { music } => (CutEnd::Unfinished, music, 0),"
-after = "Cut::Unfinished { music } => (CutEnd::Finished, music, 1),"
+before = "Cut::Unfinished { .. } => (FrameAdvance::Unfinished, 0),"
+after = """Cut::Unfinished { music } => (
+                FrameAdvance::Finished {
+                    completed: CompletedFrames::ONE,
+                    music,
+                    rules: rules.scene,
+                    sprite_budget: rules.sprites,
+                },
+                1,
+            ),"""
 case = "explosion/dark-light-and-draws"
 
 # Guards the departure's random draw (screens-departure CinematicRandomDraws): the game advances
@@ -2085,8 +2093,8 @@ case = "played chain-any-0011-DF45 239 2124"
 name = "played-shaft-loses-cinematic-work-count"
 responsibility = "played"
 file = "crates/game/src/production/escape_departure.rs"
-before = "                finished: entry.finished.0,"
-after = "                finished: entry.finished.0.wrapping_add(1),"
+before = "            finished: run.finished,"
+after = "            finished: run.finished.counted_up(),"
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -2474,7 +2482,7 @@ name = "station-burst-first-show-held"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report = scenes::explosion::step(&mut next.scene, &content.scene, advance)
+before = '''        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
             .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
         let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::First].program;
@@ -2483,7 +2491,7 @@ after = '''        let mut scene = content.scene.clone();
                 *hold = longer;
             }
         }
-        let report = scenes::explosion::step(&mut next.scene, &scene, advance)
+        let report = scenes::explosion::step(&mut next.model, &scene, advance)
             .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
 
@@ -2492,7 +2500,7 @@ name = "station-burst-middle-pass-omitted"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report = scenes::explosion::step(&mut next.scene, &content.scene, advance)
+before = '''        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
             .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
         let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::Middle].program;
@@ -2503,7 +2511,7 @@ after = '''        let mut scene = content.scene.clone();
                 }
             }
         }
-        let report = scenes::explosion::step(&mut next.scene, &scene, advance)
+        let report = scenes::explosion::step(&mut next.model, &scene, advance)
             .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
 

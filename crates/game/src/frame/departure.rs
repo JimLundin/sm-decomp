@@ -3,11 +3,8 @@ use crate::production::ProductionOutputs;
 use crate::state::video::Oam;
 use flow::modes::{
     CutEnd, CutOwner, CutTaken, DepartureScene, LoadAsk, LoaderWork, Publication, SceneObservation,
-    StationObservation, StationOpening, StationStage, WorkDone, finish_scene_cut,
-    schedule_scene_cut, take_loader_cut,
+    StationOpening, WorkDone, finish_scene_cut, schedule_scene_cut, take_loader_cut,
 };
-use scenes::blackout::FinishedPasses;
-use scenes::explosion::state::ExplosionStage;
 use scenes::zebes::HandOn;
 
 impl Run {
@@ -64,7 +61,7 @@ impl Run {
             explosion::Cut::Unfinished { .. } => CutEnd::Unfinished,
         };
         let observation = match &self.scene {
-            Scene::Station(station) => SceneObservation::Station(station_observation(station)),
+            Scene::Station(station) => SceneObservation::Station(station.model.observe()),
             Scene::Flight(_) => SceneObservation::Flight,
         };
         let scheduled = schedule_scene_cut(&self.departure, observation);
@@ -81,8 +78,9 @@ impl Run {
         };
         let (output, requested_load) = match (&mut self.scene, scheduled.owner()) {
             (Scene::Station(station), CutOwner::Station) => {
+                let display = opening.ok_or(Fault::Timing)?;
                 let out = station
-                    .advance(&content.station, rules.station, cut)
+                    .advance(&content.station, rules.station, (cut, display.opening))
                     .map_err(Fault::Station)?;
                 self.carry.station_pages(&out.pages)?;
                 (ProductionOutputs::Explosion(Box::new(out)), false)
@@ -142,35 +140,6 @@ const fn require_first_flight_cut(out: &zebes::Output) -> Result<(), Fault> {
     match out.scene.requests.handoff {
         Some(_) => Err(Fault::Timing),
         None => Ok(()),
-    }
-}
-
-pub(super) fn station_observation(
-    station: &explosion::State,
-) -> StationObservation<player::health::State, Oam> {
-    let stage = match station.scene.stage {
-        ExplosionStage::Complete => return StationObservation::HandOnPending(hands_on(station)),
-        ExplosionStage::Pending(dark) if dark.one_fewer().is_some() => StationStage::Dark,
-        ExplosionStage::Pending(_) => StationStage::Setup,
-        ExplosionStage::WaitingForMusic
-        | ExplosionStage::Revealing
-        | ExplosionStage::Station
-        | ExplosionStage::Departing
-        | ExplosionStage::Holding(_)
-        | ExplosionStage::Dimming => StationStage::Running,
-    };
-    StationObservation::Stage(stage)
-}
-
-fn hands_on(station: &explosion::State) -> HandOn<player::health::State, Oam> {
-    HandOn {
-        finished: FinishedPasses(station.finished),
-        health: station.health,
-        subtitles: station.japanese_subtitles.0,
-        palette: Box::new(station.colours.palette.clone()),
-        sprites: station.oam,
-        places: station.colours.effects.clone(),
-        destination: station.destination,
     }
 }
 
