@@ -40,16 +40,19 @@ pub struct DiscoveryPictureClear;
 
 #[must_use]
 pub fn discovery_picture_clear(
-    before: IntroStage,
+    previously_published: IntroStage,
     scene: &IntroState,
     report: &IntroReport,
 ) -> Option<DiscoveryPictureClear> {
-    let returned =
-        matches!(before, IntroStage::OutOfDiscovery) && matches!(scene.stage, IntroStage::Text);
+    let returned = matches!(previously_published, IntroStage::OutOfDiscovery)
+        && matches!(scene.stage, IntroStage::Text);
     let plain_text = report.events.contains(&IntroEvent::Layout(
         crate::intro::report::PictureLayout::PlainText,
     ));
-    (returned && plain_text).then_some(DiscoveryPictureClear)
+    if returned && plain_text {
+        return Some(DiscoveryPictureClear);
+    }
+    None
 }
 
 pub fn page_three_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {

@@ -80,6 +80,16 @@ pub enum SamusTurn {
 
 impl SamusTurn {
     #[must_use]
+    pub const fn plays(self) -> bool {
+        matches!(self, Self::Plays)
+    }
+
+    #[must_use]
+    pub const fn draws_after(self, cue: Option<crate::flashback::FightCue>) -> bool {
+        self.plays() && !matches!(cue, Some(crate::flashback::FightCue::HideSamus))
+    }
+
+    #[must_use]
     pub const fn of(visible: FightVisibility) -> Self {
         match visible {
             FightVisibility::InFront => Self::Plays,
@@ -451,5 +461,17 @@ const fn room_started(event: IntroEvent) -> Option<IntroRoom> {
         | IntroEvent::FlashingLightsBegin
         | IntroEvent::Layout(_)
         | IntroEvent::TextUpdates(_) => None,
+    }
+}
+
+#[must_use]
+pub fn return_dissolve(
+    mut requests: impl Iterator<Item = FlashbackRequest>,
+) -> crate::flashback::ReturnDissolve {
+    use crate::flashback::ReturnDissolve;
+    if requests.any(|request| request == FlashbackRequest::HideFightSamusAndShots) {
+        ReturnDissolve::ReachesZero
+    } else {
+        ReturnDissolve::Continuing
     }
 }
