@@ -73,6 +73,8 @@ impl State {
         (enemies, content): (&mut Enemies, &Content),
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
     ) -> Result<Spans, Fault> {
+        Self::queue_ridley_ribs(room_video, enemies, content)?;
+        let refresh = frame.refresh;
         let ordinary = if enemies.shaft.is_some() {
             self.prepare_shaft_picture(
                 (room_video, sink),
@@ -91,6 +93,7 @@ impl State {
             )?
         };
         room_video.prepare_play_hud(hud)?;
+        enemies.shake_ridley(refresh);
         Ok(ordinary)
     }
 

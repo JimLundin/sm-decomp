@@ -1185,18 +1185,26 @@ case = "weapons/intro-ordinary-missiles"
 [[fault]]
 name = "played-brightening-jump-draw-at-completion"
 responsibility = "played"
-file = "crates/game/src/production/played/passage.rs"
-before = '''        timing.work_begun.began()'''
-after = '''        timing.work_done.is_ready()'''
+file = "crates/game/src/production/played.rs"
+before = '''        let jump_visit = play::passage_jump_history(
+            &self.passage.doors,
+            passing.timing.work_begun,
+            &exports.report,
+        );'''
+after = '''        let jump_visit = play::passage_jump_history(
+            &self.passage.doors,
+            passing.timing.work_done.is_ready().into(),
+            &exports.report,
+        );'''
 case = "played chain-any-0009-DFD7 0 330"
 
 [[fault]]
 name = "passage-jump-count-held"
 rule = "samus-movement/Jumping"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = '''drawn.passage_draw(player::movement::JumpButton::of(inputs.held));'''
-after = '''drawn.last_draw_jump = player::movement::JumpButton::of(inputs.held);'''
+file = "crates/game/src/production/played/passage.rs"
+before = '''drawn.passage_draw(jump);'''
+after = '''drawn.last_draw_jump = jump;'''
 case = "played chain-any-0009-DFD7 0 330"
 
 [[fault]]
