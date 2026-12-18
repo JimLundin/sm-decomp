@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use play::{ShotOwner, ShotWork, room_sound_work};
+use play::{ShotOwner, ShotWork, ShotWorkReport, room_sound_work};
 use projectiles::{Event, FrameWord, ShotSlot};
 use rooms::doors::{Report, RoomSound};
 use serde::Deserialize;
@@ -98,38 +98,54 @@ struct AdmittedContact {
     consumes: Option<ShotSlot>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ContactReceipt {
+    index: u8,
+    consumed: Option<ShotSlot>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Drawing {
+    after: Vec<ShotSlot>,
+}
+
 struct Owner {
     refusal: Option<Refused>,
     visits: Vec<String>,
     consumed: Vec<ShotSlot>,
-    drawn_after: Option<Vec<ShotSlot>>,
 }
 
 impl ShotOwner for Owner {
     type Contact = AdmittedContact;
+    type ContactReceipt = ContactReceipt;
     type Draw = ();
+    type DrawOutput = Drawing;
     type Refusal = Refused;
 
     fn update(&mut self) -> Result<Vec<Event>, Refused> {
         self.visits.push("Update".to_owned());
         match self.refusal {
             Some(Refused::Update) => Err(Refused::Update),
-            _ => Ok(vec![UPDATE_EVENT]),
+            Some(Refused::Draw) | None => Ok(vec![UPDATE_EVENT]),
         }
     }
 
-    fn contact(&mut self, contact: AdmittedContact) -> Option<ShotSlot> {
+    fn contact(&mut self, contact: AdmittedContact) -> ContactReceipt {
         self.visits.push(format!("Contact{}", contact.index));
         self.consumed.extend(contact.consumes);
-        contact.consumes
+        ContactReceipt {
+            index: contact.index,
+            consumed: contact.consumes,
+        }
     }
 
-    fn draw(&mut self, (): ()) -> Result<(), Refused> {
+    fn draw(&mut self, (): ()) -> Result<Drawing, Refused> {
         self.visits.push("Draw".to_owned());
-        self.drawn_after = Some(self.consumed.clone());
         match self.refusal {
             Some(Refused::Draw) => Err(Refused::Draw),
-            _ => Ok(()),
+            Some(Refused::Update) | None => Ok(Drawing {
+                after: self.consumed.clone(),
+            }),
         }
     }
 }
@@ -142,16 +158,13 @@ fn consumes(index: u8) -> Option<ShotSlot> {
     }
 }
 
-fn run_shot(
-    contacts: &[u8],
-    draw: Option<()>,
-    refusal: Option<Refused>,
-) -> (Owner, Result<play::ShotWorkReport, Refused>) {
+type ShotResult = Result<ShotWorkReport<ContactReceipt, Drawing>, Refused>;
+
+fn run_shot(contacts: &[u8], draw: Option<()>, refusal: Option<Refused>) -> (Owner, ShotResult) {
     let mut owner = Owner {
         refusal,
         visits: Vec::new(),
         consumed: Vec::new(),
-        drawn_after: None,
     };
     let work = ShotWork {
         contacts: contacts.iter().map(|&index| AdmittedContact {
@@ -178,23 +191,35 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
         assert_eq!(result.as_ref().err().copied(), row.refusal, "{id}: refusal");
         let Ok(report) = result else { continue };
         assert_eq!(report.events, vec![UPDATE_EVENT], "{id}: update events");
-        let consumed: Vec<_> = row.contacts.iter().map(|&index| consumes(index)).collect();
-        assert_eq!(report.consumed, consumed, "{id}: contact results in order");
-        if row.draws() {
-            assert_eq!(
-                owner.drawn_after,
-                Some(owner.consumed.clone()),
-                "{id}: the draw reads the post-contact context"
-            );
-        }
+        let receipts: Vec<_> = row
+            .contacts
+            .iter()
+            .map(|&index| ContactReceipt {
+                index,
+                consumed: consumes(index),
+            })
+            .collect();
+        assert_eq!(report.contacts, receipts, "{id}: contact receipts in order");
+        let drawing = row.draws().then(|| Drawing {
+            after: owner.consumed.clone(),
+        });
+        assert_eq!(report.drawing, drawing, "{id}: drawing after the contacts");
     }
 }
 
 #[test]
 fn a_refused_draw_reaches_the_caller_after_the_contacts() {
-    let (owner, result) = run_shot(&[0, 1], Some(()), Some(Refused::Draw));
-    assert_eq!(owner.visits, ["Update", "Contact0", "Contact1", "Draw"]);
+    let (owner, result) = run_shot(&[1, 0], Some(()), Some(Refused::Draw));
+    assert_eq!(owner.visits, ["Update", "Contact1", "Contact0", "Draw"]);
+    assert_eq!(owner.consumed, [ShotSlot::Slot0]);
     assert_eq!(result.err(), Some(Refused::Draw));
+}
+
+fn service_reply(row: &RoomSoundVector) -> Option<Request> {
+    match row.service {
+        Some(true) => Some(Request::Absent),
+        Some(false) | None => None,
+    }
 }
 
 fn sender_before(row: &RoomSoundVector) -> RumbleSender {
@@ -228,9 +253,7 @@ fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
         let mut sender = sender_before(row);
         let queued_before = sender.sender.queue.len();
         let cue = RumbleCue::from(row.cue.unwrap_or(false));
-        let reply = row
-            .service
-            .and_then(|service| service.then_some(Request::Absent));
+        let reply = service_reply(row);
         let offer = room_sound_work(&mut sender, &rooms_report(row), cue, reply);
         assert_eq!(
             offer.is_some(),
