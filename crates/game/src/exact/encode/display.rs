@@ -15,6 +15,31 @@ use scenes::zebes::{ZebesPublication, ZebesView};
 use types::{Pair, Px, Set, set_of};
 
 #[derive(Clone, Copy, Debug)]
+pub enum RoomDisplay {
+    Encode,
+    Discard,
+}
+
+impl RoomDisplay {
+    pub(crate) fn stage(self, write: impl FnOnce()) {
+        if matches!(self, Self::Encode) {
+            write();
+        }
+    }
+
+    pub(crate) fn receive<T, E>(
+        self,
+        skipped: T,
+        write: impl FnOnce() -> Result<T, E>,
+    ) -> Result<T, E> {
+        match self {
+            Self::Encode => write(),
+            Self::Discard => Ok(skipped),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
 pub enum FrontScrollSink {
     Encode,
     Discard,

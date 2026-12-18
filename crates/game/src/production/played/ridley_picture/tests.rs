@@ -81,7 +81,7 @@ fn without_ridley_only_her_picture_is_written() {
         .write_ordinary_sprites(
             &mut RoomVideo::default(),
             (Some(&samus), room.camera.position()),
-            (&mut enemies, &content(), super::RidleyBodySink::Encode),
+            (&mut enemies, &content(), super::super::PictureSinks::ENCODE),
         )
         .unwrap();
     assert_eq!(spans.samus, Some(0..1));
@@ -163,18 +163,25 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
         (
             &mut enabled,
             &mut enabled_video,
-            super::RidleyBodySink::Encode,
+            super::super::RidleyBodySink::Encode,
         ),
         (
             &mut disabled,
             &mut disabled_video,
-            super::RidleyBodySink::Discard,
+            super::super::RidleyBodySink::Discard,
         ),
     ] {
         room.write_ordinary_sprites(
             video,
             (None, room.camera.position()),
-            (enemies, &content, sink),
+            (
+                enemies,
+                &content,
+                super::super::PictureSinks {
+                    ridley_body: sink,
+                    ..super::super::PictureSinks::ENCODE
+                },
+            ),
         )
         .unwrap();
     }
