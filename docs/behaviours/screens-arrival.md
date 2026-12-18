@@ -27,7 +27,7 @@ at that arrival. `ASavedArrivalBegins` states what changes at that entry.
 - **The flight hands on** (screens-flight): the frame the flight to Ceres has finished and the
   new game begins, with the screen's brightness as the flight leaves it. Which frame that is
   belongs to screens-flight.
-- **Options hands on** ([SavedFile](modes.md#savedfile)): Arrival reads the released
+- **Options hands on** ([SavedFile](modes.md#filestartroutes)): Arrival reads the released
   `scenes::arrival::SavedStart` (the receiving name of `save_files::SavedStart`) and
   the terminal `render::light::ScreenLight` of the Options picture. Flow owns the
   hand-on envelope and the dispatch opportunity. The Options boundary checks that
