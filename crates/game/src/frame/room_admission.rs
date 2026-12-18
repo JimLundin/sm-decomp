@@ -82,14 +82,7 @@ impl RoomAdmission {
             progress: Some(progress),
             ..crate::State::default()
         };
-        let selection = super::Selection::from_fn(|system| system == super::System::Scene);
-        let context = self.context();
-        super::systems::validate(&world, selection, &context.content, &context.rules)?;
-        Ok(Production {
-            state: Box::new(world),
-            selection,
-            context: Arc::new(context),
-        })
+        Production::admit_known_scene(world, self.context())
     }
 
     pub fn into_room(production: Production) -> Result<RoomSnapshot, AdmissionFault> {
@@ -130,6 +123,70 @@ impl RoomAdmission {
     pub fn restore(&self, saved: &SavedProduction) -> Result<RoomSnapshot, AdmissionFault> {
         let world = Production::restore_admitted(saved, &self.context())?;
         room_snapshot(*world)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ShaftAdmissionFault {
+    Scope,
+    Cartridge,
+    Placement,
+    Shadows,
+    Transfer(super::blackout::TransferFault),
+    Admission(AdmissionFault),
+}
+
+impl Production {
+    pub fn enter_shaft(
+        &mut self,
+        hud: super::blackout::LockedHud,
+        content: super::escape_departure::Content,
+        rules: ProductionRules,
+    ) -> Result<(), ShaftAdmissionFault> {
+        use super::escape_departure::{Shaft, State as Escape};
+        use crate::{ModeState, VideoState};
+
+        if self.selection != super::Selection::from_fn(|system| system == super::System::Scene) {
+            return Err(ShaftAdmissionFault::Scope);
+        }
+        let mut world = self.state.clone();
+        let Some(ModeState::Played(mut room)) = world.mode.take() else {
+            return Err(ShaftAdmissionFault::Scope);
+        };
+        let Some(VideoState::Room(mut video)) = world.video.take() else {
+            return Err(ShaftAdmissionFault::Scope);
+        };
+        let (Some(clock), Some(progress)) = (world.frame_clock.take(), world.progress.as_ref())
+        else {
+            return Err(ShaftAdmissionFault::Scope);
+        };
+        let cartridge = world
+            .cartridge
+            .take()
+            .ok_or(ShaftAdmissionFault::Cartridge)?;
+        let (placement, entry_door, area, maps) = cartridge
+            .started()
+            .and_then(|selected| room.departure_room(selected, progress))
+            .filter(|(_, _, area, _)| *area == played::landing_site::Area::Ceres)
+            .ok_or(ShaftAdmissionFault::Placement)?;
+        let shadows = room
+            .departure_shadows(&video)
+            .ok_or(ShaftAdmissionFault::Shadows)?;
+        let live = room.blackout.take().ok_or(ShaftAdmissionFault::Scope)?;
+        let (blackout, video) = live
+            .into_blackout((&mut room, &mut video, clock, progress), *cartridge, hud)
+            .map_err(ShaftAdmissionFault::Transfer)?;
+        let shaft = Shaft {
+            blackout,
+            room: placement,
+            entry_door,
+            landing: played::landing_site::State::new(area, maps, shadows),
+        };
+        world.mode = Some(ModeState::Escape(Box::new(Escape::Shaft(Box::new(shaft)))));
+        world.video = Some(video.into());
+        *self = Self::admit_scene_state(*world, SceneContent::Escape(Box::new(content)), rules)
+            .map_err(ShaftAdmissionFault::Admission)?;
+        Ok(())
     }
 }
 

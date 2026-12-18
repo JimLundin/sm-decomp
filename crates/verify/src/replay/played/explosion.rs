@@ -67,6 +67,14 @@ pub(crate) fn through_shaft(
 ) -> Result<(u64, Stop), Outcome> {
     let departure = assets.departure.clone();
     let production = shaft::admit_owned(shaft, assets, window.1.start().saturating_sub(1))?;
+    through_admitted_shaft((production, departure), rows, window)
+}
+
+pub(super) fn through_admitted_shaft(
+    (production, departure): (Production, Content),
+    rows: &mut Rows<'_>,
+    window: (FrameRecord, core::ops::RangeInclusive<u64>),
+) -> Result<(u64, Stop), Outcome> {
     through(
         production,
         rows,

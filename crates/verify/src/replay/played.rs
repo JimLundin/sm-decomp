@@ -785,7 +785,7 @@ impl<'a> Run<'a> {
             Ok(shaft) => shaft,
             Err(outcome) => return Ok((held, Stop::At(outcome))),
         };
-        let (more, stop) = explosion::through_shaft(shaft, rows, (previous, cuts))?;
+        let (more, stop) = explosion::through_admitted_shaft(shaft, rows, (previous, cuts))?;
         Ok((held.saturating_add(more), stop))
     }
 
@@ -821,45 +821,23 @@ impl<'a> Run<'a> {
     }
 
     fn carry_blackout(
-        &mut self,
+        &self,
         controller: Controller,
         next: u64,
-    ) -> Result<(game::State, game::production::escape_departure::Content), Outcome> {
-        use game::production::escape_departure::Shaft;
+    ) -> Result<
         (
-            self.state,
-            self.room_video,
-            self.cartridge,
-            self.clock,
-            self.progress,
-        ) = self.decode_room(next.saturating_sub(1))?;
-        let unsupported = |dependency| Outcome::Unsupported {
-            cut: Some(next),
-            dependency,
-        };
-        let cartridge = self.cartridge.as_ref().ok_or_else(|| {
-            unsupported("live shaft departure needs the selected cartridge".into())
-        })?;
-        let (room, entry_door, area, maps) = cartridge
-            .started()
-            .and_then(|selected| self.state.departure_room(selected, &self.progress))
-            .filter(|(_, _, area, _)| *area == played::landing_site::Area::Ceres)
-            .ok_or_else(|| {
-                unsupported("live shaft departure needs Ceres placement and maps".into())
-            })?;
-        let shadows = self
-            .state
-            .departure_shadows(&self.room_video)
-            .ok_or_else(|| {
-                unsupported("live shaft departure needs the retained BG1 and BG2 shadows".into())
-            })?;
-        let landing = played::landing_site::State::new(area, maps, shadows);
+            game::production::Production,
+            game::production::played::departure::Content,
+        ),
+        Outcome,
+    > {
+        let snapshot = self.decode_room(next.saturating_sub(1))?;
         let (locked_hud, hud_content) = self.state.locked_hud(
             &self.played,
             self.played.rules(),
             &hud::frame(&self.room.hud, controller, None),
         );
-        let scene = self.state.blackout.take().ok_or_else(|| {
+        let scene = self.state.blackout.as_ref().ok_or_else(|| {
             data_failure(Some(next), "live shaft departure lost the pending blackout")
         })?;
         let assets = explosion::live_content(
@@ -868,39 +846,21 @@ impl<'a> Run<'a> {
             self.played.cartridge_format.clone(),
             (hud_content, scene.ordinary().clone()),
         )?;
-        let cartridge = self.cartridge.take().ok_or_else(|| {
-            data_failure(
-                Some(next),
-                "live shaft departure lost the selected cartridge",
-            )
-        })?;
-        let (blackout, video) = scene
-            .into_blackout(
-                (
-                    &mut self.state,
-                    &mut self.room_video,
-                    self.clock,
-                    &self.progress,
-                ),
-                *cartridge,
-                locked_hud,
-            )
-            .map_err(|fault| {
-                unsupported(format!(
+        let departure = assets.departure.clone();
+        let mut production = self
+            .played
+            .admit(snapshot)
+            .map_err(|_| Outcome::CheckpointFailure { cut: next })?;
+        production
+            .enter_shaft(locked_hud, assets, game::production::Rules::default())
+            .map_err(|fault| Outcome::Unsupported {
+                cut: Some(next),
+                dependency: format!(
                     "live shaft departure {}",
                     crate::replay::failure_text(&fault)
-                ))
+                ),
             })?;
-        let shaft = Shaft {
-            blackout,
-            room,
-            entry_door,
-            landing,
-        };
-        Ok((
-            explosion::shaft::world(shaft, video, std::mem::take(&mut self.progress)),
-            assets,
-        ))
+        Ok((production, departure))
     }
 
     fn passage_timing(&mut self, current: &FrameRecord) -> return_timing::CutTiming {
