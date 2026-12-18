@@ -205,10 +205,13 @@ pub(crate) fn actual(
         .ok_or_else(|| data_failure(None, "blackout supplies"))?
         .energy_capacity
         .get();
+    let video = prod
+        .video()
+        .ok_or_else(|| data_failure(None, "blackout video"))?;
     let o = &state.owners;
     let scene = &o.scene;
     let (phase, wait) = phase_and_wait(scene.phase);
-    let regs = &state.video.committed;
+    let regs = &video.committed;
     let prepared = matches!(scene.pass, WorkPass::Prepared(_));
     let mut shape = words([
         phase,
@@ -227,7 +230,7 @@ pub(crate) fn actual(
     ]);
     shape.extend(scene.timer.time.0.to_le_bytes());
     if phase >= 4 {
-        shape.extend(register_bytes(&state.video.batch.registers));
+        shape.extend(register_bytes(&video.batch.registers));
     }
     if phase >= 5 {
         shape.extend(register_bytes(regs));
@@ -242,7 +245,7 @@ pub(crate) fn actual(
         o.health.energy.whole.get(),
         capacity,
     ]);
-    let raw = oam_bytes(&state.video.memory.oam);
+    let raw = oam_bytes(&video.memory.oam);
     let mut drawing = timer_oam(&raw)?;
     drawing.extend(words(scene.published.timer_sprites.iter().map(|p| p.0)));
     if let WorkPass::Prepared(p) = &scene.pass {
@@ -262,12 +265,12 @@ pub(crate) fn actual(
     ]);
     if entry == super::Entry::Suspended {
         let mut bytes = memory(
-            &state.video.memory.vram,
-            state.video.memory.cgram.iter().map(|c| c.0),
+            &video.memory.vram,
+            video.memory.cgram.iter().map(|c| c.0),
             &raw,
         );
         bytes.extend(words([
-            u16::try_from(state.video.batch.vram.len())
+            u16::try_from(video.batch.vram.len())
                 .map_err(|_| data_failure(None, "regular room transfer count"))?,
             u16::from(state.platform.is_some()),
         ]));

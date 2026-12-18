@@ -85,12 +85,12 @@ impl LockedLook {
 
 pub(crate) fn prepare_art(
     record: &FrameRecord,
-    state: &mut game::production::blackout::State,
+    video: &mut game::state::video::Video,
     rom: Lorom<'_>,
     entry: super::Entry,
 ) -> Result<(), Outcome> {
     if entry == super::Entry::Suspended {
-        state.video.batch.standing_strips = pending(record, rom)?;
+        video.batch.standing_strips = pending(record, rom)?;
     }
     Ok(())
 }
@@ -234,19 +234,19 @@ fn observe(
 }
 
 pub(crate) fn actual(prod: &Production, out: &Output) -> Result<Vec<Observation>, Outcome> {
-    let state = prod
-        .blackout()
+    let video = prod
+        .video()
         .ok_or_else(|| data_failure(None, "standing body continuation"))?;
     observe(
         StandingVideo {
-            oam: &super::observe::oam_bytes(&state.video.batch.oam),
-            strips: state.video.batch.standing_strips,
+            oam: &super::observe::oam_bytes(&video.batch.oam),
+            strips: video.batch.standing_strips,
         },
         StandingVideo {
-            oam: &super::observe::oam_bytes(&state.video.memory.oam),
+            oam: &super::observe::oam_bytes(&video.memory.oam),
             strips: out.standing_publication,
         },
-        &state.video.memory.vram,
+        &video.memory.vram,
     )
 }
 

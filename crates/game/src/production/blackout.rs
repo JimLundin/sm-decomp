@@ -54,7 +54,6 @@ pub struct Owners {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub owners: crate::production::blackout::Owners,
-    pub video: Box<Video>,
     pub platform: Option<Platform>,
     pub hud: Option<LockedHud>,
 }
@@ -136,7 +135,7 @@ pub enum Fault {
 impl State {
     pub(super) fn output(
         &mut self,
-        content: &Content,
+        (video, content): (&mut Video, &Content),
         cut: Cut,
     ) -> Result<Output, super::ProductionFault> {
         let supplies = content
@@ -144,11 +143,11 @@ impl State {
             .ok_or(super::ProductionFault::Unsupported(
                 super::Unsupported::Blackout(Fault::OrdinaryHud),
             ))?;
-        self.step(cut, content, supplies)
+        self.step(video, cut, content, supplies)
             .map_err(|why| super::ProductionFault::Unsupported(super::Unsupported::Blackout(why)))
     }
 
-    pub(super) fn validate(&self, content: &Content) -> Result<(), Fault> {
+    pub(super) fn validate(&self, video: Option<&Video>, content: &Content) -> Result<(), Fault> {
         let o = &self.owners;
         let s = &o.scene;
         let prepared = matches!(s.pass, WorkPass::Prepared(_));
@@ -176,22 +175,46 @@ impl State {
             || retired != matches!(countdown, Countdown::Dormant)
             || saving != matches!(o.files.cartridge.pending, PendingAction::Write { .. })
             || retired && !prepared && s.published.light != ScreenLight::BLACK
-            || self.video.memory.vram.len() != crate::state::video::VRAM_WORDS
+            || !video.is_some_and(Video::has_vram)
         {
             return Err(Fault::State);
         }
         Ok(())
     }
 
-    pub fn advance(&mut self, cut: Cut, content: &Content) -> Result<Output, Fault> {
+    pub fn advance(
+        &mut self,
+        video: &mut Video,
+        cut: Cut,
+        content: &Content,
+    ) -> Result<Output, Fault> {
         let mut next = self.clone();
+        let mut next_video = video.clone();
         let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
-        let output = next.step(cut, content, supplies)?;
+        let output = next.step(&mut next_video, cut, content, supplies)?;
         *self = next;
+        *video = next_video;
         Ok(output)
     }
 
     pub(super) fn step(
+        &mut self,
+        video: &mut Video,
+        cut: Cut,
+        content: &Content,
+        supplies: Supplies,
+    ) -> Result<Output, Fault> {
+        Step { state: self, video }.advance(cut, content, supplies)
+    }
+}
+
+struct Step<'a> {
+    state: &'a mut State,
+    video: &'a mut Video,
+}
+
+impl Step<'_> {
+    fn advance(
         &mut self,
         cut: Cut,
         content: &Content,
@@ -206,7 +229,10 @@ impl State {
         let dispatch = requests.iter().try_fold(None, |dispatch, request| {
             self.fulfill(request, content).map(|run| run.or(dispatch))
         })?;
-        crate::exact::light::write(&mut self.video.batch.registers, self.owners.scene.light);
+        crate::exact::light::write(
+            &mut self.video.batch.registers,
+            self.state.owners.scene.light,
+        );
         let (standing_publication, regular_publication) = self.publish(cut, content)?;
         Ok(Output {
             requests,
@@ -221,7 +247,7 @@ impl State {
         request: &Request,
         content: &Content,
     ) -> Result<Option<Box<Dispatch>>, Fault> {
-        let o = &mut self.owners;
+        let o = &mut self.state.owners;
         match request {
             Request::PrepareSpriteOnly => picture::sprites_only(&mut self.video.batch.registers),
             Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
@@ -250,6 +276,7 @@ impl State {
             }
             Request::PrepareStationExplosion(_) => {
                 let countdown = self
+                    .state
                     .hud
                     .as_mut()
                     .map(|hud| &mut hud.model.countdown)
@@ -274,7 +301,10 @@ impl State {
 
     fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
         cut.without_standing()?;
-        Ok(scenes::blackout::advance(&mut self.owners.scene, part))
+        Ok(scenes::blackout::advance(
+            &mut self.state.owners.scene,
+            part,
+        ))
     }
 
     fn begin(
@@ -284,7 +314,7 @@ impl State {
         supplies: Supplies,
     ) -> Result<Vec<Request>, Fault> {
         let ordinary = content.ordinary.as_ref().ok_or(Fault::OrdinaryHud)?;
-        let o = &self.owners;
+        let o = &self.state.owners;
         let owners = CarriedOwners {
             health: Health {
                 energy: o.health.energy.whole,
@@ -310,7 +340,7 @@ impl State {
                 Vec::new()
             }
         };
-        self.owners.scene = scene;
+        self.state.owners.scene = scene;
         Ok(requests)
     }
 
@@ -343,7 +373,7 @@ impl State {
         if body != cut.standing {
             return Err(Fault::StandingPicture);
         }
-        let o = &mut self.owners;
+        let o = &mut self.state.owners;
         for _ in 0..pass.play_frames {
             o.run.profile.play_time = session::play_time::after_work(
                 o.run.profile.play_time,
@@ -373,7 +403,7 @@ impl State {
         pass: &RoomPass,
         content: &Content,
     ) -> Result<CountdownPicture, Fault> {
-        match (&pass.work, self.hud.as_mut(), &content.hud) {
+        match (&pass.work, self.state.hud.as_mut(), &content.hud) {
             (RoomWork::Locked(bar), Some(hud), Some(assets)) => {
                 hud.prepare(assets, bar, &mut self.video.batch)
             }
@@ -383,7 +413,7 @@ impl State {
     }
 
     fn countdown(&mut self, pass: &RoomPass, work: &RoomWork) -> Result<CountdownPicture, Fault> {
-        let o = &mut self.owners;
+        let o = &mut self.state.owners;
         let (mover, finished) = match work {
             RoomWork::Ordinary => (Mover::Player, o.scene.finished),
             RoomWork::Locked(bar) => (bar.mover, bar.finished),
@@ -418,7 +448,7 @@ impl State {
         content: &Content,
     ) -> Result<(StandingStrips, Vec<VramTransfer>), Fault> {
         let queued = self.video.batch.standing_strips;
-        let scene = &mut self.owners.scene;
+        let scene = &mut self.state.owners.scene;
         let unpublished = matches!(scene.pass, WorkPass::Prepared(_));
         if !cut.publication.requested() {
             return Ok(Default::default());
@@ -440,8 +470,8 @@ impl State {
             self.video.publish_standing_strips(art)
         };
         let regular = self.video.process_vram_writes(&content.graphics);
-        if let Some(platform) = self.platform.take() {
-            platform.publish(&mut self.video)?;
+        if let Some(platform) = self.state.platform.take() {
+            platform.publish(self.video)?;
         }
         Ok((serviced, regular))
     }

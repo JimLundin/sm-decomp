@@ -14,9 +14,6 @@ pub(super) fn step(
         scenes::menu::FrameEnd::OneFinished(_) => CutEnd::Finished,
         scenes::menu::FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
     };
-    if work == CutEnd::Finished {
-        boot.oam_dma.upload_oam();
-    }
     let boot_end = scenes::boot::PowerOnFrame {
         work,
         upload: end.upload,

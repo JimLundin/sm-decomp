@@ -134,7 +134,7 @@ impl LiveRoom {
         room: &mut played::State,
         cartridge: front_end::Cartridge,
         hud: LockedHud,
-    ) -> Result<State, TransferFault> {
+    ) -> Result<(State, Box<crate::state::video::Video>), TransferFault> {
         if !self.awaits_blank() || self.standing.is_none() {
             return Err(TransferFault::Phase);
         }
@@ -142,7 +142,7 @@ impl LiveRoom {
         let (files, capture) = cartridge
             .into_shaft_save(room, location)
             .map_err(TransferFault::Cartridge)?;
-        Ok(State {
+        let state = State {
             owners: Owners {
                 scene: self.scene,
                 countdown: Countdown::Dormant,
@@ -153,10 +153,10 @@ impl LiveRoom {
                 health: room.health,
                 random: room.frame.random,
             },
-            video: std::mem::take(&mut room.room_video.video),
             platform: room.room_video.pending_platform(),
             hud: Some(hud),
-        })
+        };
+        Ok((state, std::mem::take(&mut room.room_video.video)))
     }
 }
 
