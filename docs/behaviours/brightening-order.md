@@ -49,3 +49,9 @@ read the shade the previous cut left. The fade applies its step after the
 actor turn, as in `FadeStepsTaken`
 [R-ordinary-same-cut, R-boss-door-same-cut, R-shaft-same-cut, C-start-and-step].
 A picture acknowledgment by itself grants no new actor turn.
+
+## Source references
+
+- [Play's admitted brightening turns](../../crates/clean/play/src/brightening.rs)
+  supply the pre-fade actor opportunity. The room doors still receive their
+  own typed work input to produce the fade and finishing report.
