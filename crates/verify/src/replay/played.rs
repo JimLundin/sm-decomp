@@ -757,19 +757,15 @@ impl<'a> Run<'a> {
         Ok((held.saturating_add(more), stop))
     }
 
-    fn compare_cartridge(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        let Some(cartridge) = &mut self.state.cartridge else {
+    fn compare_cartridge(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        let Some(cartridge) = &self.state.cartridge else {
             return Ok(());
         };
         let witness = self
             .cartridge_witness
             .as_ref()
             .ok_or_else(|| data_failure(Some(cut), "played cartridge witness"))?;
-        witness.observe(
-            (cartridge, &self.played.cartridge_format),
-            (record, cut),
-            save_files::FrameOfWork::Arrival,
-        )?;
+        witness.compare((cartridge, &self.played.cartridge_format), (record, cut))?;
         power_on::compare_oam_dma(self.state.room_video.video.dma()[0], record, cut)
     }
 

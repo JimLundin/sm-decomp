@@ -156,7 +156,7 @@ pub enum Sound {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameReport {
     pub sounds: Vec<Sound>,
-    pub ceres_flight: Option<super::flight::Journey>,
+    pub ceres_flight: Option<flow::modes::HandOn<()>>,
     pub mode: Mode,
 }
 
