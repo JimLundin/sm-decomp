@@ -354,7 +354,9 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
             )
         }
     };
-    let video = &carry.video;
+    let video = production
+        .video()
+        .ok_or_else(|| data_failure(Some(cut), "departure video"))?;
     let result = Vec::from([
         words(
             "schedule",

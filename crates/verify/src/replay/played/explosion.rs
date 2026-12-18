@@ -4,7 +4,7 @@ use game::production::escape_departure::Output as EscapeOutput;
 use game::production::escape_departure::State as Escape;
 use game::production::{SceneContent, SceneFrame};
 pub(crate) mod carry;
-mod shaft;
+pub(super) mod shaft;
 
 use super::{Report, Stop, rows::Rows};
 use crate::replay::index::Checkpoints;
@@ -62,10 +62,7 @@ pub(crate) fn play(
 }
 
 pub(crate) fn through_shaft(
-    (shaft, assets): (
-        game::production::escape_departure::Shaft,
-        game::production::escape_departure::Content,
-    ),
+    (shaft, assets): (game::State, game::production::escape_departure::Content),
     rows: &mut Rows<'_>,
     window: (FrameRecord, core::ops::RangeInclusive<u64>),
 ) -> Result<(u64, Stop), Outcome> {
@@ -180,7 +177,10 @@ fn check_carried(
     cut: u64,
 ) -> Result<(), Outcome> {
     if let Some(run) = production.departure() {
-        carry::check(run, current, timing, cut)?;
+        let video = production
+            .video()
+            .ok_or_else(|| data_failure(Some(cut), "departure video"))?;
+        carry::check((run, video), current, timing, cut)?;
     }
     shaft::check_cartridge(production, current, cut)
 }
@@ -392,8 +392,8 @@ pub(crate) fn state(production: &Production, cut: u64) -> Result<&Run, Outcome> 
 
 fn admit_seed(path: &Path, record: &FrameRecord) -> Result<(Production, Content), Outcome> {
     let (seed, content) = seed(path, record)?;
-    let production = Production::admit_scene(
-        game::ModeState::Escape(Box::new(seed)),
+    let production = Production::admit_scene_state(
+        seed,
         SceneContent::Departure(Box::new(content.clone())),
         game::production::Rules::default(),
     )
@@ -406,12 +406,21 @@ fn admit_seed(path: &Path, record: &FrameRecord) -> Result<(Production, Content)
     Ok((production, content))
 }
 
-pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(Escape, Content), Outcome> {
+pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
     let content = departure_content(&crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
-    let (carry, departure) = carry::origin(&station, record)?;
+    let (carry, departure, video) = carry::origin(&station, record)?;
     let run = Run::from_station(station, departure, carry);
-    Ok((Escape::Departure(Box::new(run)), content))
+    Ok((
+        game::State {
+            mode: Some(game::ModeState::Escape(Box::new(Escape::Departure(
+                Box::new(run),
+            )))),
+            video: Some(video),
+            ..game::State::default()
+        },
+        content,
+    ))
 }
 
 fn departure_content(assets: &data::assets::Content) -> Content {

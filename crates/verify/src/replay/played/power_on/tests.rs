@@ -426,11 +426,11 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             .unwrap();
         recorded_interruptions += usize::from(!discovery::completed(&previous, &current));
         if !finished {
-            restored.push(run.decoded(cut).unwrap());
+            restored.push(run.decoded(cut).unwrap().0);
         }
         if releases_control {
             assert!(cut < *cuts.end(), "release checkpoint has a continuation");
-            restored_release = Some(run.decoded(cut).unwrap());
+            restored_release = Some(run.decoded(cut).unwrap().0);
         }
         controller = controller.read(&current);
         if finished {

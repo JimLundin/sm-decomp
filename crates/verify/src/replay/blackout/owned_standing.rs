@@ -15,8 +15,8 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     let rom = image.lorom();
     let samus = played::samus::seed(&prior.wram, &appearance::Content::load(&sources.rom)?)?;
     let (state, content) = first_owners(&prior, &image, samus.movement.position)?;
-    let mut production = Production::admit_scene(
-        game::ModeState::Blackout(Box::new(state)),
+    let mut production = Production::admit_scene_state(
+        state,
         game::production::SceneContent::Blackout(Box::new(content)),
         game::production::Rules::default(),
     )
@@ -70,15 +70,19 @@ fn first_owners(
     prior: &oracle_record::FrameRecord,
     image: &Rom,
     position: types::Position,
-) -> Result<(blackout::State, blackout::Content), Outcome> {
+) -> Result<(game::State, blackout::Content), Outcome> {
     let assets = crate::replay::cartridge::from_rom(image)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let rom = image.lorom();
-    let mut state = seed::read(prior, rom, &format, super::Entry::Ordinary)?;
+    let (mut state, video) = seed::read(prior, rom, &format, super::Entry::Ordinary)?;
     let hud = carried_hud(prior, &assets.screens, &mut state)?;
     let standing = assets.standing_samus.clone();
     Ok((
-        state,
+        game::State {
+            mode: Some(game::ModeState::Blackout(Box::new(state))),
+            video: Some(video),
+            ..game::State::default()
+        },
         blackout::Content {
             figures: assets.looks.clock.clone(),
             graphics: data::dma::Graphics::default(),

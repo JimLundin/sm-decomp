@@ -1,6 +1,6 @@
 use super::{Content, Fault, Rules, Run, Scene, display, explosion, landing_site, zebes};
 use crate::production::escape_departure::Output;
-use crate::state::video::Oam;
+use crate::state::video::{Oam, Video};
 use flow::modes::{
     CutEnd, CutOwner, CutTaken, DepartureScene, LoadAsk, LoaderWork, Publication, SceneObservation,
     StationOpening, WorkDone, finish_scene_cut, schedule_scene_cut, take_loader_cut,
@@ -10,6 +10,7 @@ use scenes::zebes::HandOn;
 impl Run {
     pub(super) fn load(
         &mut self,
+        video: &mut Video,
         content: &Content,
         work: landing_site::Work,
     ) -> Result<Output, Fault> {
@@ -36,7 +37,7 @@ impl Run {
                 destination,
                 landing_site::Loader {
                     random: &mut sequence,
-                    video: &mut self.carry.video,
+                    video,
                     content: &content.landing,
                 },
                 work,
@@ -52,6 +53,7 @@ impl Run {
 
     pub(super) fn scene_cut(
         &mut self,
+        video: &mut Video,
         content: &Content,
         rules: Rules,
         cut: &explosion::Cut,
@@ -67,7 +69,7 @@ impl Run {
         let scheduled = schedule_scene_cut(&self.departure, observation);
         let opening = scheduled.station_display();
         if let Some(StationOpening::Select(view)) = opening.map(|display| display.opening) {
-            display::opening(&mut self.carry.video, view);
+            display::opening(video, view);
         }
         let frame = zebes::Frame {
             rules: rules.flight,
@@ -82,20 +84,24 @@ impl Run {
                 let out = station
                     .advance(&content.station, rules.station, (cut, display.opening))
                     .map_err(Fault::Station)?;
-                self.carry.station_pages(&out.pages)?;
+                self.carry.station_pages(video, &out.pages)?;
                 (Output::Explosion(Box::new(out)), false)
             }
             (Scene::Station(_), CutOwner::Flight) => {
                 let entry = scheduled.flight_entry().ok_or(Fault::Timing)?;
                 let mut flight = flight(entry.clone());
                 flight.validate(&content.flight).map_err(Fault::Flight)?;
-                let out = self.carry.flight_cut(&content.flight, &mut flight, frame)?;
+                let out = self
+                    .carry
+                    .flight_cut((video, &content.flight), &mut flight, frame)?;
                 require_first_flight_cut(&out)?;
                 self.scene = Scene::Flight(Box::new(flight));
                 (Output::Zebes(Box::new(out)), false)
             }
             (Scene::Flight(flight), CutOwner::Flight) => {
-                let out = self.carry.flight_cut(&content.flight, flight, frame)?;
+                let out = self
+                    .carry
+                    .flight_cut((video, &content.flight), flight, frame)?;
                 let requested_load = out.scene.requests.handoff.is_some();
                 (Output::Zebes(Box::new(out)), requested_load)
             }
@@ -117,20 +123,24 @@ impl Run {
             (&self.scene, &output, opening)
             && let Publication::Publish(picture) = display.publication(done.end(), out)
         {
-            display::station(&mut self.carry.video, station, picture);
+            display::station(video, station, picture);
         }
         self.carry.random = random.number.0;
         if done.end() == CutEnd::Finished {
-            self.carry.publication = self.carry.video.committed;
+            self.carry.publication = video.committed;
         }
         Ok(output)
     }
 }
 
 impl super::Carry {
-    fn station_pages(&mut self, pages: &[explosion::Pages]) -> Result<(), Fault> {
+    fn station_pages(
+        &mut self,
+        video: &mut Video,
+        pages: &[explosion::Pages],
+    ) -> Result<(), Fault> {
         for page in pages {
-            self.station_page(page)?;
+            self.station_page(video, page)?;
         }
         Ok(())
     }

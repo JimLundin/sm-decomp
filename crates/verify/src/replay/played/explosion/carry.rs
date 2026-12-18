@@ -125,7 +125,14 @@ pub(crate) fn check_placement_and_maps(
 pub(crate) fn origin(
     station: &game::production::played::explosion::State,
     record: &FrameRecord,
-) -> Result<(Carry, flow::modes::DepartureState), Outcome> {
+) -> Result<
+    (
+        Carry,
+        flow::modes::DepartureState,
+        Box<game::state::video::Video>,
+    ),
+    Outcome,
+> {
     let (room, door, area, maps, shadow) = room(record)?;
     let sprites = station.model.carried.sprites;
     let cgram = game::exact::encode::colours::palette(&station.model.carried.palette);
@@ -135,30 +142,30 @@ pub(crate) fn origin(
         progress: crate::replay::progress::decode(&record.wram)?,
         publication: crate::ppu::registers(&record.ppu),
         random: word(record, 0x05e5)?,
-        video: game::exact::encode::dma::seeded(
-            VideoMemory {
-                vram: record.vram.to_vec(),
-                oam: sprites,
-                cgram,
-            },
-            crate::ppu::registers(&record.ppu),
-            record.ppu.dma.map(crate::replay::landing_site::channel),
-            game::state::video::NmiBatch {
-                fixed_colour: crate::replay::landing_site::queued_colour(record)?
-                    .map(game::state::video::ColourWrite),
-                cgram,
-                oam: sprites,
-                registers: crate::ppu::registers(&record.ppu),
-                ..game::state::video::NmiBatch::default()
-            },
-        ),
     };
+    let video = game::exact::encode::dma::seeded(
+        VideoMemory {
+            vram: record.vram.to_vec(),
+            oam: sprites,
+            cgram,
+        },
+        crate::ppu::registers(&record.ppu),
+        record.ppu.dma.map(crate::replay::landing_site::channel),
+        game::state::video::NmiBatch {
+            fixed_colour: crate::replay::landing_site::queued_colour(record)?
+                .map(game::state::video::ColourWrite),
+            cgram,
+            oam: sprites,
+            registers: crate::ppu::registers(&record.ppu),
+            ..game::state::video::NmiBatch::default()
+        },
+    );
     let dispatched = flow::modes::DepartureState::dispatched(door);
-    Ok((carry, dispatched))
+    Ok((carry, dispatched, Box::new(video)))
 }
 
 pub(crate) fn check(
-    run: &Run,
+    (run, video): (&Run, &game::state::video::Video),
     record: &FrameRecord,
     timing: &Cut,
     cut: u64,
@@ -205,8 +212,7 @@ pub(crate) fn check(
     if (settled && matches!(timing, Cut::Finished { .. }))
         || carry.landing.entrance() == Entrance::LandingSite
     {
-        if let Some(i) = carry
-            .video
+        if let Some(i) = video
             .memory
             .vram
             .iter()
@@ -215,7 +221,7 @@ pub(crate) fn check(
         {
             return Err(differs(&format!("vram[{i}]")));
         }
-        let actual = &carry.video.committed;
+        let actual = &video.committed;
         let native = crate::ppu::registers(&record.ppu);
         if actual.mode7 != native.mode7 || actual.scroll != native.scroll {
             return Err(differs("affine"));
@@ -223,7 +229,7 @@ pub(crate) fn check(
         if matches!(&run.scene, Scene::Flight(_)) && *actual != native {
             return Err(differs("display"));
         }
-        let oam = &carry.video.memory.oam;
+        let oam = &video.memory.oam;
         if matches!(&run.scene, Scene::Station(_)) {
             station_oam(oam, record, cut)?;
         } else if let Some(i) = oam
@@ -236,8 +242,7 @@ pub(crate) fn check(
         {
             return Err(differs(&format!("oam[{i}]")));
         }
-        if carry
-            .video
+        if video
             .memory
             .cgram
             .iter()

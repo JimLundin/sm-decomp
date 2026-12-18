@@ -792,13 +792,7 @@ impl<'a> Run<'a> {
         &mut self,
         controller: Controller,
         next: u64,
-    ) -> Result<
-        (
-            game::production::escape_departure::Shaft,
-            game::production::escape_departure::Content,
-        ),
-        Outcome,
-    > {
+    ) -> Result<(game::State, game::production::escape_departure::Content), Outcome> {
         use game::production::escape_departure::Shaft;
         self.state = self.decode_room(next.saturating_sub(1))?;
         let unsupported = |dependency| Outcome::Unsupported {
@@ -839,7 +833,7 @@ impl<'a> Run<'a> {
                 "live shaft departure lost the selected cartridge",
             )
         })?;
-        let blackout = scene
+        let (blackout, video) = scene
             .into_blackout(&mut self.state, cartridge, locked_hud)
             .map_err(|fault| {
                 unsupported(format!(
@@ -847,16 +841,14 @@ impl<'a> Run<'a> {
                     crate::replay::failure_text(&fault)
                 ))
             })?;
-        Ok((
-            Shaft {
-                blackout,
-                room,
-                entry_door,
-                landing,
-                progress: self.state.progress.clone(),
-            },
-            assets,
-        ))
+        let shaft = Shaft {
+            blackout,
+            room,
+            entry_door,
+            landing,
+            progress: self.state.progress.clone(),
+        };
+        Ok((explosion::shaft::world(shaft, video), assets))
     }
 
     fn passage_timing(&mut self, current: &FrameRecord) -> return_timing::CutTiming {

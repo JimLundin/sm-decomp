@@ -1,7 +1,7 @@
 use super::{Cartridge, CartridgeFrame, Content, Fault, FrameInput, FrameReport, Platform, Rules};
 use super::{Screen, Screens, State};
 use crate::exact::save_files::Format;
-use crate::state::video::{VRAM_WORDS, Video};
+use crate::state::video::Video;
 use serde::{Deserialize, Serialize};
 use types::{ControllerButton, Set};
 
@@ -15,7 +15,6 @@ pub struct CheckpointContent {
 pub struct Continuation {
     pub state: State,
     pub cartridge: Cartridge,
-    pub video: Option<Box<Video>>,
 }
 
 #[derive(Clone, Copy)]
@@ -35,8 +34,12 @@ impl std::fmt::Debug for Cut<'_> {
 }
 
 impl Continuation {
-    pub(in crate::production) fn validate(&self, content: &CheckpointContent) -> Result<(), Fault> {
-        if matches!(&self.video, Some(video) if video.memory.vram.len() != VRAM_WORDS) {
+    pub(in crate::production) fn validate(
+        &self,
+        video: Option<&Video>,
+        content: &CheckpointContent,
+    ) -> Result<(), Fault> {
+        if !video.is_some_and(Video::has_vram) {
             return Err(Fault::CheckpointContent);
         }
         let State::Screens(Screens {
@@ -83,11 +86,13 @@ impl Continuation {
 
     pub fn advance(
         &mut self,
-        content: &CheckpointContent,
+        (video, content): (&mut Video, &CheckpointContent),
         rules: &Rules,
         cut: Cut<'_>,
     ) -> Result<FrameReport, Fault> {
-        self.state.step_with_cartridge_report(
+        let first_oam_dma = matches!(self.state, State::PowerOn(_))
+            && matches!(cut.end.work, scenes::menu::FrameEnd::OneFinished(_));
+        let report = self.state.step_with_cartridge_report(
             &mut self.cartridge,
             &content.format,
             &CartridgeFrame {
@@ -97,6 +102,10 @@ impl Continuation {
                 content: &content.scenes,
                 platform: cut.platform,
             },
-        )
+        )?;
+        if first_oam_dma {
+            crate::exact::encode::dma::boot_oam(video);
+        }
+        Ok(report)
     }
 }

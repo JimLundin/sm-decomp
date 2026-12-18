@@ -33,8 +33,9 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     super::super::room_video::compare_shaft_bg2_scroll(video, &prepared, 13_311).unwrap();
 
     let (mut shaft, assets) = super::shaft::seed(&sources.rom, &prepared).unwrap();
-    shaft.blackout.video.committed.scroll[1] = video.committed.scroll[1];
-    shaft.blackout.video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
+    let shaft_video = shaft.video.as_deref_mut().unwrap();
+    shaft_video.committed.scroll[1] = video.committed.scroll[1];
+    shaft_video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
     let mut movie = open_rows(&sources, &lock, "any-power-on").unwrap();
     assert_eq!(
         super::through_shaft((shaft, assets), &mut movie, (prepared, 13_312..=15_196)).unwrap(),
@@ -65,4 +66,48 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
         super::Stop::At(super::Outcome::Unsupported { cut: Some(15_197), dependency })
             if dependency == "Landing Site sprite DMA needs the live source after the ROM bank wraps"
     ));
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome> {
+    use game::production::played::departure::Input;
+    use game::production::{SceneFrame, escape_departure::Output};
+
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources)?;
+    let mut rows = super::super::open_rows(&sources, &lock, "any-power-on")?;
+    let mut previous = rows.record(13_311)?;
+    let (mut shaft, content) = super::shaft::seed(&sources.rom, &previous)?;
+    let video = shaft.video.as_deref_mut().unwrap();
+    let word = 0x5fff;
+    let changed = video.memory.vram[word] ^ 1;
+    video.memory.vram[word] = changed;
+    let mut live = super::shaft::admit_owned(shaft, content, 13_311)?;
+
+    for cut in 13_312..=13_450 {
+        let current = rows.successor(cut, &previous)?;
+        let input = Input::Shaft {
+            work: crate::replay::blackout::work(
+                &previous,
+                &current,
+                crate::replay::blackout::Elevator::Continuing,
+            )?,
+            station: crate::replay::explosion::timing(&previous, &current)?,
+        };
+        let saved = live.save().unwrap();
+        let mut restored = live.restore_from(&saved).unwrap();
+        let output = live.advance(SceneFrame::Departure(&input).into()).unwrap();
+        if matches!(output.escape(), Some(Output::Explosion(_))) {
+            let replayed = restored
+                .advance(SceneFrame::Departure(&input).into())
+                .unwrap();
+            assert_eq!(replayed, output);
+            assert_eq!(restored, live);
+            assert_eq!(live.video().unwrap().memory.vram[word], changed);
+            return Ok(());
+        }
+        previous = current;
+    }
+    panic!("shaft never entered the Station scene");
 }
