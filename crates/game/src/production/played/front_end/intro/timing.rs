@@ -15,6 +15,7 @@ pub(super) struct TimedWork {
 struct Picture {
     colours: Option<render::Palette>,
     encounter: crate::intent::SpriteDraw,
+    discovery: Option<crate::production::played::discovery::Publication>,
     weapons: [crate::intent::SpriteDraw; 2],
 }
 
@@ -232,6 +233,9 @@ impl PlayingIntro {
         if let Some(colours) = room.encounter.colours {
             self.scene.colours = colours;
         }
+        if let Some(discovery) = &mut self.actors.discovery {
+            discovery.retain_publication(room.encounter.discovery);
+        }
         if let Some(battle) = &mut self.actors.battle {
             battle.weapon_draws = room
                 .shots
@@ -332,6 +336,11 @@ impl Receiver<'_> {
             actors_content(self.assets)?,
         )?;
         self.sounds = discovery.sounds;
+        let publication = self
+            .actors
+            .discovery
+            .as_mut()
+            .and_then(super::super::DiscoveryRoom::take_publication);
         Ok(scenes::intro::IntroRoomTurned {
             replies: EncounterReplies {
                 discovery: discovery.reply,
@@ -339,7 +348,10 @@ impl Receiver<'_> {
             },
             sounds: Vec::new(),
             picture: scenes::intro::RoomContributions {
-                encounter: Picture::default(),
+                encounter: Picture {
+                    discovery: publication,
+                    ..Picture::default()
+                },
                 samus: Picture::default(),
                 shots: Picture::default(),
             },
