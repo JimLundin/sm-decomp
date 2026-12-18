@@ -733,7 +733,7 @@ fn run_cuts(
             turns: Installation::Accepted,
             heard: Vec::new(),
         },
-        pad: initial.pad.unwrap_or_else(|| work_pad(initial.next)),
+        pad: initial.pad.unwrap_or(work_pad(initial.next)),
         track_waits: MusicWaiting::from(initial.track_waits.unwrap_or(false)),
         frame_count: if initial.prior_parity == Some(1) {
             Parity::Odd
@@ -749,7 +749,9 @@ fn run_cuts(
             run.state = restored(&run.state, failures);
         }
         run.pad = cut.pad.unwrap_or(run.pad);
-        run.track_waits = cut.track_waits.map_or(run.track_waits, MusicWaiting::from);
+        if let Some(waiting) = cut.track_waits {
+            run.track_waits = waiting.into();
+        }
         if let Some(next) = EncounterArt::of(cut.next_picture) {
             run.room.art = next;
         }
