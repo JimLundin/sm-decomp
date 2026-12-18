@@ -1,6 +1,7 @@
 mod departure;
 mod file_start;
 mod hand_on;
+mod intro_cut;
 mod scene;
 
 pub use departure::{
@@ -11,4 +12,8 @@ pub use departure::{
 };
 pub use file_start::file_start_end;
 pub use hand_on::{Admission, FirstWork, HandOn, WorkOpportunity, hand_on};
+pub use intro_cut::{
+    AdmittedIntroCut, FirstIntroWork, IntroAdmission, IntroCutTiming, UnsupportedCutCoverage,
+    admit_intro_cut,
+};
 pub use scene::{Mode, ModeEnd};

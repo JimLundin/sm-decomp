@@ -10,8 +10,9 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     AdvancePress, DiscoveryReply, DiscoveryRequest, DissolveSets, EncounterReplies, FightReply,
-    FlashbackRequest, FrameAwaitingReply, FrameInputs, IntroContent, IntroEvent, IntroReport,
-    Letter, RoomTurnAwaited, Rules, ScriptContext, Shows, Step, TextTiles, begin_frame, step,
+    FlashbackRequest, FrameAwaitingReply, FrameInputs, HeldFrame, IntroContent, IntroEvent,
+    IntroReport, Letter, RoomTurnAwaited, Rules, ScriptContext, Shows, Step, TextTiles,
+    begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
 use sound::{MusicHeard, MusicReply};
@@ -361,5 +362,26 @@ fn one_call_and_two_parts_agree_through_the_return() {
         let two = two_part(&mut parts, &scene, fight);
         assert_eq!(one, two);
         assert_eq!(whole, parts);
+    }
+}
+
+#[test]
+fn a_held_frame_finishes_as_one_whole_frame() {
+    let scene = scene();
+    for (stage, dissolve, pressed) in [
+        (IntroStage::PageTwoWaits, u16::MAX, AdvancePress::Any),
+        (IntroStage::OutOfFight, 1, AdvancePress::None),
+        (IntroStage::PageTwoPending, 0, AdvancePress::None),
+    ] {
+        let mut whole = at(stage, dissolve);
+        let mut held = whole.clone();
+        let one = begin_frame(&mut whole, pressed, &NONE_WAITS, script(&scene))
+            .finish(EncounterReplies::QUIET);
+        let frame = begin_frame(&mut held, pressed, &NONE_WAITS, script(&scene)).hold();
+        let saved = toml::to_string(&frame).expect("the held frame saves");
+        let frame: HeldFrame = toml::from_str(&saved).expect("the held frame reads");
+        let finished = frame.finish(&mut held, script(&scene), EncounterReplies::QUIET);
+        assert_eq!(held, whole);
+        assert_eq!(finished, one);
     }
 }

@@ -35,6 +35,8 @@ const BABY_X: u16 = 112;
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     vector: Vec<Vector>,
+    #[serde(rename = "timing_vector")]
+    _timing: serde::de::IgnoredAny,
 }
 
 #[derive(Deserialize)]
