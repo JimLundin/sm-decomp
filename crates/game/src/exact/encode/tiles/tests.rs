@@ -1,4 +1,4 @@
-use super::queue;
+use super::{map_cell_word, map_word_cell, queue_ribs};
 use crate::state::video::Video;
 use data::assets::ridley_ribs::{STRIP_WORDS, Strip};
 use data::dma::BusAddress;
@@ -12,7 +12,7 @@ fn restored_ribs_queue_publishes_two_complete_rows() {
         words,
     });
     let mut video = Video::default();
-    queue(&mut video.batch, &strips);
+    queue_ribs(&mut video.batch, &strips);
     let mut restored: Video = canonical::from_bytes(&canonical::to_bytes(&video)).unwrap();
     for start in [0x7220, 0x7320] {
         assert_eq!(
@@ -28,4 +28,12 @@ fn restored_ribs_queue_publishes_two_complete_rows() {
     assert_eq!(&restored.memory.vram[0x7220..0x7240], &upper);
     assert_eq!(&restored.memory.vram[0x7320..0x7340], &lower);
     assert_eq!(restored.batch.vram.len(), 0);
+}
+
+#[test]
+fn prepared_cells_preserve_words_without_flips() {
+    for word in 0..=u16::MAX {
+        let expected = (word < 0x4000).then_some(word);
+        assert_eq!(map_word_cell(word).map(map_cell_word), expected);
+    }
 }
