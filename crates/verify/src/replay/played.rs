@@ -57,7 +57,6 @@ use super::{
 use crate::source;
 use game::production::blackout::ReadyForBlank;
 use game::production::played;
-use game::production::played::front_end::Mode;
 use oracle_record::FrameRecord;
 use platform::{
     Controller, fetch_under_way, fetching_contents, finished, music_reply, parity, polled,
@@ -1047,33 +1046,13 @@ impl<'a> Run<'a> {
             super::hud::countdown_start(&previous.wram, &current.wram)?
         };
         let hud_frame = hud::frame(&self.room.hud, controller, start);
-        let before = (
-            scenes::blackout::FinishedPasses(self.clock.finished_frames),
-            scenes::blackout::StatusBarFrames(self.clock.count.0),
-            self.state.passage.room.entry.view.transform(),
-        );
         let previous_shown = self.state.hud.shown.energy;
         let admitted = played::Frame {
             inputs: &inputs,
             passing: &passing,
             hud: &hud_frame,
         };
-        let outputs = self
-            .played
-            .advance(
-                (
-                    &mut self.state,
-                    &mut self.room_video,
-                    self.cartridge.as_deref_mut(),
-                    &mut self.clock,
-                    &mut self.progress,
-                ),
-                admitted,
-            )
-            .map_err(|fault| Outcome::Unsupported {
-                cut: Some(cut),
-                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
-            })?;
+        let (outputs, room_progress) = self.advance_room(admitted, turn)?;
         #[cfg(test)]
         self.compare_paired(cut, admitted, &outputs)?;
         if self.cartridge.is_some() && arrival::handoff(previous, current)? != outputs.next_mode {
@@ -1092,7 +1071,6 @@ impl<'a> Run<'a> {
             vent_draws,
             place,
         };
-        let room_progress = self.blackout_turn(&outputs, &frame, before)?;
         let (mut expected, mut actual) = if self.state.arrival.preparing() {
             self.preparing_fields(current, place)?
         } else {
@@ -1256,89 +1234,52 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    fn blackout_turn(
+    fn advance_room(
         &mut self,
-        outputs: &played::Outputs,
-        frame: &Frame<'_>,
-        (finished_passes, status_bar_frames, view): (
-            scenes::blackout::FinishedPasses,
-            scenes::blackout::StatusBarFrames,
-            game::state::video::Mode7,
-        ),
-    ) -> Result<Option<ReadyForBlank>, Outcome> {
-        use game::production::blackout::{LiveRoom, Publication, ReachCut};
-        let Frame {
-            previous,
-            cut,
-            passing,
-            ..
-        } = *frame;
-        let publication = if passing.timing.publishes() {
-            Publication::Requested
+        frame: played::Frame<'_>,
+        turn: &rows::Turn<'_>,
+    ) -> Result<(played::Outputs, Option<ReadyForBlank>), Outcome> {
+        use game::production::{RoomAdmission, RoomCut, SceneFrame, SceneOutputs};
+        let cut = turn.cut;
+        let unsupported = |fault: game::production::ProductionFault| Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
+        };
+        let arrival = if self.state.blackout.is_none() {
+            super::blackout::seed::unproduced(turn.previous).ok()
         } else {
-            Publication::Held
+            None
         };
-        let unsupported = |fault| Outcome::Unsupported {
-            cut: None,
-            dependency: format!(
-                "live shaft blackout {}",
-                crate::replay::failure_text(&fault)
-            ),
+        let mut production = self
+            .played
+            .admit((
+                self.state.clone(),
+                self.room_video.clone(),
+                self.cartridge.clone(),
+                self.clock,
+                self.progress.clone(),
+            ))
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
+        let output = production
+            .advance(
+                SceneFrame::Played(RoomCut {
+                    frame,
+                    arrival: arrival.as_ref().map(|hud| (hud, self.language)),
+                })
+                .into(),
+            )
+            .map_err(unsupported)?;
+        let Some(SceneOutputs::Played(output)) = output.scene else {
+            return Err(Outcome::CheckpointFailure { cut });
         };
-        match (
-            &self.state.blackout,
-            outputs.blackout_handoff.as_ref(),
-            outputs.next_mode,
-        ) {
-            (None, Some(handoff), Some(Mode::Blackout)) => {
-                let ordinary = self
-                    .state
-                    .ordinary_hud(super::blackout::seed::unproduced(previous)?)
-                    .ok_or_else(|| data_failure(Some(cut), "live shaft blackout HUD inputs"))?;
-                let held = (ordinary, self.language);
-                self.state.blackout = Some(
-                    LiveRoom::reached(
-                        (&mut self.state, &mut self.room_video, self.clock),
-                        handoff,
-                        ReachCut {
-                            finished_before_work: finished_passes,
-                            status_bar_before_work: status_bar_frames,
-                            publication,
-                        },
-                        held,
-                    )
-                    .map_err(unsupported)?,
-                );
-            }
-            (_, Some(_), _) => {
-                return Err(Outcome::Difference {
-                    cut,
-                    field: "shaft.elevator-reach".into(),
-                });
-            }
-            (Some(_), None, _) if passing.timing.work_begun.began() => {
-                let standing = game::production::blackout::StandingFrame::from_locked(
-                    &self.state.samus,
-                    self.state.camera.position(),
-                    view,
-                );
-                return self
-                    .state
-                    .advance_blackout(
-                        (&mut self.room_video, self.clock, &self.progress),
-                        standing,
-                        publication,
-                    )
-                    .map_err(unsupported);
-            }
-            (Some(live), None, _) if publication.requested() && live.pending_publication() => {
-                self.state
-                    .publish_blackout((&mut self.room_video, self.clock))
-                    .map_err(unsupported)?;
-            }
-            (Some(_) | None, None, _) => {}
-        }
-        Ok(None)
+        (
+            self.state,
+            self.room_video,
+            self.cartridge,
+            self.clock,
+            self.progress,
+        ) = RoomAdmission::into_room(production).map_err(|_| Outcome::CheckpointFailure { cut })?;
+        Ok((output.room, output.blackout))
     }
 
     fn preparing_fields(

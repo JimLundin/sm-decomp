@@ -117,3 +117,77 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     }
     panic!("shaft never entered the Station scene");
 }
+
+pub(super) const BLACKOUT_PUBLICATION_CUT: u64 = 13_313;
+
+pub(super) fn check_native_publication_rollback(
+    live: &game::production::Production,
+    input: &game::production::played::departure::Input,
+    cut: u64,
+) -> Result<(), super::Outcome> {
+    use game::production::blackout::{Fault, Publication};
+    use game::production::played::departure::Input;
+    use game::production::{
+        Production, ProductionFault, Rules, SceneContent, SceneFrame, Unsupported,
+    };
+
+    let Input::Shaft { work, .. } = input else {
+        panic!("shaft cut {cut}");
+    };
+    assert_eq!(work.publication, Publication::Requested);
+    let Some(game::VideoState::Platform(video)) = &live.world().video else {
+        panic!("shaft video at cut {cut}");
+    };
+    assert!(video.batch.standing_strips != Default::default());
+    let Some(SceneContent::Escape(assets)) = &live.content().scene else {
+        panic!("shaft content at cut {cut}");
+    };
+    let mut missing = assets.clone();
+    missing.shaft.standing = None;
+    let fail = |_| super::Outcome::CheckpointFailure { cut };
+    let saved = live.save().map_err(fail)?;
+    let mut refused = Production::admit_scene_state(
+        live.world().clone(),
+        SceneContent::Escape(missing),
+        Rules::default(),
+    )
+    .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+    let before = refused.save().map_err(fail)?;
+    let frame = SceneFrame::Departure(input);
+    assert!(
+        matches!(
+            refused.advance(frame.into()),
+            Err(ProductionFault::Unsupported(Unsupported::Blackout(
+                Fault::StandingPicture
+            )))
+        ),
+        "late publication at cut {cut}",
+    );
+    assert!(
+        refused.save().map_err(fail)? == before,
+        "refused cut {cut} changed checkpoint"
+    );
+    assert!(
+        refused.world() == live.world(),
+        "refused cut {cut} changed world"
+    );
+
+    let mut retried = Production::admit_scene_state(
+        refused.world().clone(),
+        SceneContent::Escape(assets.clone()),
+        Rules::default(),
+    )
+    .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+    let mut direct = Production::restore(&saved, live.content().clone(), Rules::default())
+        .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+    let wanted = direct.advance(frame.into()).unwrap();
+    let retried_output = retried.advance(frame.into()).unwrap();
+    assert!(retried_output == wanted, "retried publication at {cut}");
+    assert!(retried.save().map_err(fail)? == direct.save().map_err(fail)?);
+    let Some(game::production::escape_departure::Output::Blackout(output)) = wanted.escape() else {
+        panic!("blackout publication at cut {cut}");
+    };
+    assert!(output.standing_publication != Default::default());
+    super::super::tests::diagnostic(format_args!("BLACKOUT PUBLICATION ROLLBACK {cut}"));
+    Ok(())
+}
