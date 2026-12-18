@@ -11,6 +11,11 @@ pub(super) fn validate(
 ) -> Result<(), AdmissionFault> {
     match (state, content, rules) {
         (
+            OwnedState::FrontEnd(state),
+            ProductionContent::FrontEnd(content),
+            ProductionRules::FrontEnd(_),
+        ) => state.validate(content).map_err(AdmissionFault::FrontEnd),
+        (
             OwnedState::Played(state),
             ProductionContent::Played(content),
             ProductionRules::Played(_),
@@ -79,6 +84,16 @@ pub(super) fn advance_scene(
     input: AdvanceInput<'_>,
 ) -> Result<ProductionOutputs, ProductionFault> {
     Ok(match (state, content, rules, input) {
+        (
+            OwnedState::FrontEnd(state),
+            ProductionContent::FrontEnd(content),
+            ProductionRules::FrontEnd(rules),
+            AdvanceInput::FrontEnd(cut),
+        ) => ProductionOutputs::FrontEnd(Box::new(
+            state
+                .advance(content, rules, cut)
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))?,
+        )),
         (
             OwnedState::Played(state),
             ProductionContent::Played(content),

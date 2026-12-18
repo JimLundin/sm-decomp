@@ -2,14 +2,18 @@ use render::piece::PieceOffset;
 use render::sprite::{self, SpriteColourRow, SpriteFigure, SpritePicture, SpritePriority};
 use types::{Flip, Pair};
 
-#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(
+    serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize,
+)]
 pub enum SpriteSize {
     #[default]
     Small,
     Large,
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(
+    serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize,
+)]
 pub struct SpriteAttributes {
     pub tile: u16,
     pub palette: u8,
