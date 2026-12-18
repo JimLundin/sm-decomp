@@ -117,7 +117,12 @@ impl Run<'_> {
         };
         let effects = self
             .state
-            .step_flyby(&mut self.clock, &passing, &self.played, self.played.rules())
+            .step_flyby(
+                (&mut self.clock, &self.progress),
+                &passing,
+                &self.played,
+                self.played.rules(),
+            )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played flyby frame {}", crate::replay::failure_text(&fault)),

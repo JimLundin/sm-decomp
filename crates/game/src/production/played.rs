@@ -1,4 +1,5 @@
 use self::room_video::RoomVideo;
+use session::progress::Progress;
 pub mod arrival;
 mod camera;
 mod ceres_doors;
@@ -152,7 +153,6 @@ pub struct State {
     pub exposure: ::camera::ExposureState,
     pub health: player::health::State,
     pub hud: ::hud::HudState,
-    pub progress: session::progress::Progress,
     pub passage: passage::State,
     pub shaft_sound: sound::RumbleSender,
     pub palette: Palettes,
@@ -255,13 +255,13 @@ struct Work<'a> {
 impl State {
     pub fn step(
         &mut self,
-        (room_video, clock): (&mut RoomVideo, &mut frame::State),
+        (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &mut Progress),
         frame: Frame<'_>,
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
         self.step_with_shaft_picture_sink(
-            (room_video, clock),
+            (room_video, clock, progress),
             frame,
             (content, rules),
             ShaftPictureSink::Encode,
@@ -270,18 +270,28 @@ impl State {
 
     pub fn step_with_shaft_picture_sink(
         &mut self,
-        (room_video, clock): (&mut RoomVideo, &mut frame::State),
+        (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &mut Progress),
         frame: Frame<'_>,
         (content, rules): (&Content, &Rules),
         shaft_picture: ShaftPictureSink,
     ) -> Result<Outputs, Fault> {
         let passing = frame.passing;
         let mut output = if self.arrival.preparing() {
-            self.prepare((room_video, clock), passing, content, rules)
+            self.prepare((room_video, clock, progress), passing, content, rules)
         } else if matches!(self.passage.doors, Doors::Passing(_)) {
-            self.pass((room_video, clock), frame, (content, rules), shaft_picture)
+            self.pass(
+                (room_video, clock, progress),
+                frame,
+                (content, rules),
+                shaft_picture,
+            )
         } else {
-            self.play((room_video, clock), frame, (content, rules), shaft_picture)
+            self.play(
+                (room_video, clock, progress),
+                frame,
+                (content, rules),
+                shaft_picture,
+            )
         }?;
         warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
         self.prepare_affine(room_video);
@@ -315,7 +325,7 @@ impl State {
 
     fn play(
         &mut self,
-        (room_video, clock): (&mut RoomVideo, &mut frame::State),
+        (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &mut Progress),
         turn: Frame<'_>,
         (content, rules): (&Content, &Rules),
         shaft_picture_sink: ShaftPictureSink,
@@ -326,7 +336,7 @@ impl State {
         let mut random = clock.drawn(*timing, admitted.random);
         let mut palette = self.palette.clone();
         let (player, (mut enemies, health)) = self.play_actors_and_samus(
-            (turn, *clock),
+            (turn, *clock, progress),
             (content, rules),
             (&mut random, &mut palette),
         )?;
@@ -348,7 +358,7 @@ impl State {
             (inputs, content),
         )?;
         let (hud_state, hud_outputs) = self.hud_frame(
-            *clock,
+            (*clock, progress),
             &warning::countdown_input(turn.hud, enemies.warning.as_ref())?,
             hud::PostMoveHud {
                 pose: samus.pose,
@@ -409,12 +419,12 @@ impl State {
         self.palette = room.palettes;
         self.prepare_room_palette(room_video, *timing);
         self.health = health.state;
-        self.record_warning_progress(enemies.warning.as_ref())?;
+        self.record_warning_progress(progress, enemies.warning.as_ref())?;
         self.hud = hud_state;
         self.clock_picture = clock_picture;
         self.finish_room_actors(room_video, &mut enemies, *timing, (quake, shaken));
         self.finish_room_frame(clock, report.finishing, *timing, random);
-        let arrival_mode = self.after_play(content, rules)?;
+        let arrival_mode = self.after_play(progress, content, rules)?;
         let blackout_handoff = super::scene_mode::rooms_handoff(reach);
         Ok(Outputs {
             movement: her.outcome,
@@ -518,7 +528,8 @@ impl State {
                 inputs, passing, ..
             },
             clock,
-        ): (Frame<'_>, frame::State),
+            progress,
+        ): (Frame<'_>, frame::State, &Progress),
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<(samus::RoomTurn, (station::Enemies, PlayedFrame)), Fault> {
@@ -532,6 +543,7 @@ impl State {
             (
                 (station::Running::Play(at_start.as_ref()), passing.timing),
                 clock,
+                progress,
             ),
             (content, rules),
             (random, palette),
@@ -598,7 +610,7 @@ impl State {
 
     fn pass(
         &mut self,
-        (room_video, clock): (&mut RoomVideo, &mut frame::State),
+        (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &mut Progress),
         Frame {
             inputs, passing, ..
         }: Frame<'_>,
@@ -608,7 +620,7 @@ impl State {
         let mut random = clock.drawn(passing.timing, passing.admitted.random);
         let mut before = self.palette.clone();
         let early = self.brightening_actors(
-            (passing.timing, *clock),
+            (passing.timing, *clock, progress),
             (content, rules),
             (&mut random, &mut before),
         )?;
@@ -623,7 +635,11 @@ impl State {
             Some(enemies) => enemies,
             None if !self.passage.doors.brightening() && exports.report.runs[Activity::Enemies] => {
                 self.enemies(
-                    ((station::Running::Passage, passing.timing), *clock),
+                    (
+                        (station::Running::Passage, passing.timing),
+                        *clock,
+                        progress,
+                    ),
                     (content, rules),
                     (&mut random, &mut palette),
                 )?
@@ -653,7 +669,7 @@ impl State {
         self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(room_video, content, &exports, passing.timing);
         let taken = self.load_passage_room(
-            room_video,
+            (room_video, progress),
             exports.room_load(),
             content,
             (&mut palette, &mut random),
@@ -757,7 +773,7 @@ impl State {
 
     fn brightening_actors(
         &self,
-        (timing, clock): (Timing, frame::State),
+        (timing, clock, progress): (Timing, frame::State, &Progress),
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<Option<station::Enemies>, Fault> {
@@ -768,7 +784,7 @@ impl State {
             return Ok(None);
         }
         self.enemies(
-            ((station::Running::Passage, timing), clock),
+            ((station::Running::Passage, timing), clock, progress),
             (content, rules),
             (random, palette),
         )

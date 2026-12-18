@@ -3,6 +3,7 @@ mod display;
 #[path = "../../frame/departure.rs"]
 mod frame;
 use serde::{Deserialize, Serialize};
+use session::progress::Progress;
 
 use super::{explosion, landing_site, zebes};
 use crate::production::escape_departure::Output;
@@ -23,6 +24,7 @@ impl super::State {
     pub fn departure_room(
         &self,
         selected: &RunSnapshot,
+        progress: &Progress,
     ) -> Option<(
         Room,
         Option<DoorwayId>,
@@ -51,7 +53,7 @@ impl super::State {
             landing_site::AreaMaps {
                 active: landing_site::ExploredMap {
                     cells: super::save_snapshot::explored(&self.hud),
-                    available: self.progress.maps[area].is_known().into(),
+                    available: progress.maps[area].is_known().into(),
                 },
                 crateria: landing_site::ExploredMap {
                     cells: data::map::MapCells::from_bitmap(stored),
@@ -66,7 +68,6 @@ impl super::State {
 pub struct Carry {
     pub room: Room,
     pub landing: landing_site::State,
-    pub progress: session::progress::Progress,
     pub random: u16,
 }
 
@@ -167,13 +168,17 @@ impl Run {
 
     pub(in crate::production) fn advance(
         &mut self,
-        (video, content): (&mut Video, &Content),
+        (video, progress, content): (&mut Video, &Progress, &Content),
         rules: Rules,
         input: Input,
     ) -> Result<Output, Fault> {
         match input {
             Input::Loader(work) => self.load(video, content, work),
-            Input::Scene(cut) => self.scene_cut(video, (content, rules), &cut),
+            Input::Scene(cut) => self.scene_cut(
+                (video, progress.inventory.supplies.energy_capacity),
+                (content, rules),
+                &cut,
+            ),
             Input::Shaft { .. } => Err(Fault::Timing),
         }
     }
@@ -183,15 +188,12 @@ impl Carry {
     fn flight_cut(
         &self,
         (video, content): (&mut Video, &data::assets::zebes::Zebes),
+        capacity: types::WholeEnergy,
         flight: &mut zebes::State,
         frame: zebes::Frame,
     ) -> Result<zebes::Output, Fault> {
         let out = flight
-            .advance(
-                content,
-                frame,
-                self.progress.inventory.supplies.energy_capacity,
-            )
+            .advance(content, frame, capacity)
             .map_err(Fault::Flight)?;
         if let Some(pages) = &out.pages {
             pages.install_video(video);

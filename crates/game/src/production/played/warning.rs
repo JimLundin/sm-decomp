@@ -13,6 +13,7 @@ use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
 use render::Colour;
 use render::Palettes;
 use rooms::doors::Doors;
+use session::progress::Progress;
 use types::options::Language;
 use types::{Area, BossKind, Look, Pair};
 
@@ -99,17 +100,26 @@ impl Output {
 }
 
 impl super::State {
-    pub(super) fn record_warning_progress(&mut self, output: Option<&Output>) -> Result<(), Fault> {
-        let progress = output.and_then(Output::progress_report);
-        self.record_progress(&session::progress::Rules::default(), progress.as_slice())
+    pub(super) fn record_warning_progress(
+        &mut self,
+        progress: &mut Progress,
+        output: Option<&Output>,
+    ) -> Result<(), Fault> {
+        let report = output.and_then(Output::progress_report);
+        self.record_progress(
+            progress,
+            &session::progress::Rules::default(),
+            report.as_slice(),
+        )
     }
 
     pub(super) fn record_progress(
         &mut self,
+        progress: &mut Progress,
         rules: &session::progress::Rules,
         reports: &[session::progress::Report],
     ) -> Result<(), Fault> {
-        let asked = super::super::systems::FrameWork::progress(&mut self.progress, rules, reports)
+        let asked = super::super::systems::FrameWork::progress(progress, rules, reports)
             .map_err(|_| Fault::ProgressTurn)?;
         if let session::progress::Asked::FillEnergy(capacity) = asked {
             self.health = self.health.refilled(capacity);

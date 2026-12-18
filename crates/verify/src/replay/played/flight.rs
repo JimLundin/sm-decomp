@@ -408,7 +408,13 @@ fn new_game(
         play.cartridge = Some(Box::new(live.cartridge));
         play.cartridge_witness = Some(live.witness);
     }
-    (play.state, play.room_video, play.cartridge, play.clock) = play.decode_room(cut)?;
+    (
+        play.state,
+        play.room_video,
+        play.cartridge,
+        play.clock,
+        play.progress,
+    ) = play.decode_room(cut)?;
     let (more, stop) = play.through(
         rows,
         Playback::new(current, entry.controller, cut.saturating_add(1)..=end),

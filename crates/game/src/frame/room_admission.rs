@@ -5,6 +5,7 @@ use super::{
 };
 use crate::production::played::station::ActorFault;
 use played::front_end;
+use session::progress::Progress;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -13,6 +14,7 @@ pub type RoomSnapshot = (
     Box<RoomVideo>,
     Option<Box<front_end::Cartridge>>,
     played::frame::State,
+    Progress,
 );
 
 #[derive(Clone)]
@@ -54,6 +56,7 @@ impl RoomAdmission {
             &mut RoomVideo,
             Option<&mut front_end::Cartridge>,
             &mut played::frame::State,
+            &mut Progress,
         ),
         frame: played::Frame<'_>,
     ) -> Result<played::Outputs, played::Fault> {
@@ -62,11 +65,12 @@ impl RoomAdmission {
 
     pub fn save(
         &self,
-        (state, video, cartridge, clock): (
+        (state, video, cartridge, clock, progress): (
             &played::State,
             &RoomVideo,
             Option<&front_end::Cartridge>,
             played::frame::State,
+            &Progress,
         ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
@@ -75,6 +79,7 @@ impl RoomAdmission {
                 video: Some(crate::VideoState::Room(Box::new(video.clone()))),
                 cartridge: cartridge.cloned().map(Box::new),
                 frame_clock: Some(clock),
+                progress: Some(progress.clone()),
                 ..crate::State::default()
             },
             self.identity,
@@ -99,22 +104,24 @@ impl RoomAdmission {
                 .ok_or(AdmissionFault::WrongScope)?,
             world.cartridge,
             world.frame_clock.ok_or(AdmissionFault::WrongScope)?,
+            world.progress.ok_or(AdmissionFault::WrongScope)?,
         ))
     }
 }
 
 pub(super) fn advance(
-    (state, video, cartridge, clock): (
+    (state, video, cartridge, clock, progress): (
         &mut played::State,
         &mut RoomVideo,
         Option<&mut front_end::Cartridge>,
         &mut played::frame::State,
+        &mut Progress,
     ),
     frame: played::Frame<'_>,
     content: &played::Content,
     rules: &played::Rules,
 ) -> Result<played::Outputs, played::Fault> {
-    let output = state.step((video, clock), frame, content, rules)?;
+    let output = state.step((video, clock, progress), frame, content, rules)?;
     if let Some(cartridge) = cartridge.filter(|_| frame.passing.timing.publishes()) {
         cartridge
             .frame_end(

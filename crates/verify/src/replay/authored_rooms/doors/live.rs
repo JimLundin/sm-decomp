@@ -3,6 +3,7 @@ use crate::replay::authored_rooms::{load, loader};
 use game::production::played::room_video::RoomVideo;
 use game::production::played::{self, Inputs, frame::State as FrameClock};
 use rooms::doors::{Doors, Passage, Phase};
+use session::progress::Progress;
 use types::{Heading, Pair, Parts, button};
 
 struct Scenario {
@@ -45,7 +46,7 @@ impl Scenario {
     fn step(
         &self,
         state: &mut played::State,
-        owners: (&mut RoomVideo, &mut FrameClock),
+        owners: (&mut RoomVideo, &mut FrameClock, &mut Progress),
     ) -> played::Outputs {
         state
             .step(
@@ -82,7 +83,8 @@ impl Scenario {
     fn observe(&self, case: &DoorCase, state: &mut played::State, expected: &Transition) {
         let mut room_video = RoomVideo::default();
         let mut clock = self.clock;
-        let output = self.step(state, (&mut room_video, &mut clock));
+        let mut progress = Progress::default();
+        let output = self.step(state, (&mut room_video, &mut clock, &mut progress));
         let movement = output.movement.unwrap();
         let reached: Vec<_> = movement
             .reached
@@ -116,17 +118,26 @@ impl Scenario {
         };
         let mut turns = 0_u16;
         while turns < 1024 && !scope(state) {
-            self.step(state, (&mut room_video, &mut clock));
+            self.step(state, (&mut room_video, &mut clock, &mut progress));
             turns = turns.saturating_add(1);
         }
         assert_ne!(turns, 1024, "played passage did not offer placement");
-        self.placement(case, (state, &mut room_video, &mut clock), expected);
+        self.placement(
+            case,
+            (state, &mut room_video, &mut clock, &mut progress),
+            expected,
+        );
     }
 
     fn placement(
         &self,
         case: &DoorCase,
-        (live, video, clock): (&mut played::State, &mut RoomVideo, &mut FrameClock),
+        (live, video, clock, progress): (
+            &mut played::State,
+            &mut RoomVideo,
+            &mut FrameClock,
+            &mut Progress,
+        ),
         expected: &Transition,
     ) {
         let before = live.camera.seen();
@@ -134,9 +145,20 @@ impl Scenario {
         let mut restored = self.restore(live);
         let mut restored_video = video.clone();
         let mut restored_clock = *clock;
-        let same_output = self.step(live, (video, clock))
-            == self.step(&mut restored, (&mut restored_video, &mut restored_clock));
-        let same_state = restored == *live && restored_video == *video && restored_clock == *clock;
+        let mut restored_progress = progress.clone();
+        let same_output = self.step(live, (video, clock, progress))
+            == self.step(
+                &mut restored,
+                (
+                    &mut restored_video,
+                    &mut restored_clock,
+                    &mut restored_progress,
+                ),
+            );
+        let same_state = restored == *live
+            && restored_video == *video
+            && restored_clock == *clock
+            && restored_progress == *progress;
         assert!(
             same_output && same_state,
             "restored turn produces the same placement"
@@ -190,9 +212,16 @@ impl Scenario {
         let mut placed = self.restore(live);
         let mut placed_video = video.clone();
         let mut placed_clock = *clock;
-        let same_output = self.step(live, (video, clock))
-            == self.step(&mut placed, (&mut placed_video, &mut placed_clock));
-        let same_state = placed == *live && placed_video == *video && placed_clock == *clock;
+        let mut placed_progress = progress.clone();
+        let same_output = self.step(live, (video, clock, progress))
+            == self.step(
+                &mut placed,
+                (&mut placed_video, &mut placed_clock, &mut placed_progress),
+            );
+        let same_state = placed == *live
+            && placed_video == *video
+            && placed_clock == *clock
+            && placed_progress == *progress;
         assert!(
             same_output && same_state,
             "restored turn continues from the placed body"
