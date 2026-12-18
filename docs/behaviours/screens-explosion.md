@@ -10,8 +10,8 @@ Mechanism spec: its music requests are rows of the
 
 Area crate: `scenes`, module `scenes::explosion`.
 
-Vectors: [station explosion](../../scenarios/vectors/screens-explosion.toml) and
-[station admission](../../scenarios/vectors/screens-explosion-entry.toml).
+Vectors: [station explosion](../../scenarios/vectors/screens-explosion.toml), including
+admission and producer observation cases.
 
 The station receives the completed [elevator blackout](screens-blackout.md#departurehandoff)
 through `scenes::explosion::HandOn`. The receiver owns its route check, opening state,
