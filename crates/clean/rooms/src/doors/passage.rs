@@ -1,3 +1,4 @@
+use render::level_lines::PassagePicture;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::{DoorwayId, Fixed, Heading, Pair, Position, Px};
@@ -179,6 +180,22 @@ impl Phase {
         }
     }
 
+    pub(crate) const fn picture(self) -> PassagePicture {
+        match self {
+            Self::BeforeTheSlide(_) => PassagePicture::KeepsOldFront,
+            Self::Arriving { n, .. } if n.get() == WorkFrames::<LAST_ARRIVING>::LOWEST.get() => {
+                PassagePicture::KeepsOldFront
+            }
+            Self::Arriving { .. }
+            | Self::Brightening(_)
+            | Self::Darkening(_)
+            | Self::Landing(_)
+            | Self::Music { .. }
+            | Self::Quieting { .. }
+            | Self::Squaring => PassagePicture::FollowsDestination,
+        }
+    }
+
     const fn is_arriving_at(self, at: Self) -> bool {
         matches!(
             (self, at),
@@ -208,4 +225,30 @@ pub struct Arrival {
     pub view: Pair<Px>,
     pub speed: Option<Fixed>,
     pub spawn: Option<Position>,
+    pub escape_route: EscapeRoute,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EscapeRoute {
+    Elsewhere,
+    FallingTilesToElevator,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EscapeContext {
+    NoEscape,
+    Escaping,
+}
+
+impl Arrival {
+    pub(crate) const fn down_the_shaft(&self, escape: EscapeContext) -> bool {
+        matches!(
+            (self.way, self.escape_route, escape),
+            (
+                Heading::Left,
+                EscapeRoute::FallingTilesToElevator,
+                EscapeContext::Escaping
+            )
+        )
+    }
 }
