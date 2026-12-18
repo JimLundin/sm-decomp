@@ -131,11 +131,18 @@ before = [65535, 255]
 after = [0, 0]
 
 [[selected_systems]]
-id = "R-selected-touchdown"
+id = "R-touchdown-input"
 entries = ["SelectedSystems"]
 source = "recorded"
 row = "Magnet Stairs touchdown"
 cuts = [57, 124]
+preceding_owner = "Movement"
+reader = "Contact"
+
+[[selected_systems]]
+id = "C-selected-touchdown"
+entries = ["SelectedSystems"]
+source = "constructed"
 selected = ["Movement", "Audio"]
 visited = ["Movement", "Audio"]
 
