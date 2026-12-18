@@ -286,6 +286,24 @@ impl RoomVideo {
         &mut self,
         standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
     ) -> Result<Vec<VramTransfer>, Fault> {
+        self.publish_room(standing, super::RoomDisplay::Encode)
+    }
+
+    pub(super) fn publish_room(
+        &mut self,
+        standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
+        display: super::RoomDisplay,
+    ) -> Result<Vec<VramTransfer>, Fault> {
+        display.receive((), || self.publish_picture(standing))?;
+        let serviced = self.video.process_vram_writes(&Graphics::default());
+        display.stage(|| tiles::commit_exposures(&mut self.video));
+        Ok(serviced)
+    }
+
+    fn publish_picture(
+        &mut self,
+        standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
+    ) -> Result<(), Fault> {
         if let Some(art) = standing.filter(|art| {
             crate::samus_appearance_bridge::elevator::accepts(art, self.video.batch.standing_strips)
         }) {
@@ -296,9 +314,7 @@ impl RoomVideo {
                 .publish(&mut self.video)
                 .map_err(|_| Fault::Escape)?;
         }
-        let serviced = self.video.process_vram_writes(&Graphics::default());
-        tiles::commit_exposures(&mut self.video);
-        Ok(serviced)
+        Ok(())
     }
 
     #[must_use]

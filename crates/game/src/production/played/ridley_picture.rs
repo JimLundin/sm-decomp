@@ -13,7 +13,7 @@ use enum_map::EnumMap;
 use types::{Pair, Parts as _, Position, Px};
 
 use super::{Content, Fault, State, station::Enemies};
-use crate::exact::encode::sprites::RidleyBodySink;
+
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::NmiBatch;
 
@@ -295,11 +295,25 @@ impl State {
         &self,
         room_video: &mut RoomVideo,
         (samus, view): (Option<&super::samus_picture::BodyDraws>, Position),
-        (enemies, content, sink): (&mut Enemies, &Content, RidleyBodySink),
+        (enemies, content, sinks): (&mut Enemies, &Content, super::PictureSinks),
     ) -> Result<Spans, Fault> {
-        let Some(OrdinaryActorDraws { early, body, late }) =
-            self.ordinary_actor_draws(view, (enemies, content))?
-        else {
+        let sampled = self.ordinary_actor_draws(view, (enemies, content))?;
+        sinks.display.receive(
+            Spans {
+                samus: None,
+                door: None,
+            },
+            || Self::encode_ordinary_sprites(room_video, samus, sampled, sinks.ridley_body),
+        )
+    }
+
+    fn encode_ordinary_sprites(
+        room_video: &mut RoomVideo,
+        samus: Option<&super::samus_picture::BodyDraws>,
+        sampled: Option<OrdinaryActorDraws>,
+        sink: super::RidleyBodySink,
+    ) -> Result<Spans, Fault> {
+        let Some(OrdinaryActorDraws { early, body, late }) = sampled else {
             return Ok(Spans {
                 samus: samus
                     .map(|body| Self::write_ordinary_fight_body(room_video, body))
