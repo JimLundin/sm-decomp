@@ -1,5 +1,9 @@
 [[touchdown_publication]]
 id = "R-soft-57"
+entries = ["TouchdownPublication"]
+source = "recorded"
+row = "chain-any-0003-DFD7"
+cut = 57
 contact = "Land"
 graphics = "Clear"
 visits = ["Contact", "Graphics"]
@@ -7,6 +11,10 @@ published = ["Contact", "Graphics"]
 
 [[touchdown_publication]]
 id = "R-soft-124"
+entries = ["TouchdownPublication"]
+source = "recorded"
+row = "chain-any-0003-DFD7"
+cut = 124
 contact = "Land"
 graphics = "Clear"
 visits = ["Contact", "Graphics"]
@@ -14,6 +22,8 @@ published = ["Contact", "Graphics"]
 
 [[touchdown_publication]]
 id = "C-both"
+entries = ["TouchdownPublication"]
+source = "constructed"
 contact = "Land"
 graphics = "Clear"
 visits = ["Contact", "Graphics"]
@@ -21,6 +31,8 @@ published = ["Contact", "Graphics"]
 
 [[touchdown_publication]]
 id = "C-graphics-only"
+entries = ["TouchdownPublication"]
+source = "constructed"
 contact = "Empty"
 graphics = "Clear"
 visits = ["Contact", "Graphics"]
@@ -28,6 +40,8 @@ published = ["Graphics"]
 
 [[touchdown_publication]]
 id = "C-contact-only"
+entries = ["TouchdownPublication"]
+source = "constructed"
 contact = "Land"
 graphics = "Empty"
 visits = ["Contact", "Graphics"]
@@ -35,6 +49,8 @@ published = ["Contact"]
 
 [[touchdown_publication]]
 id = "C-contact-refuses"
+entries = ["TouchdownPublication"]
+source = "constructed"
 contact = "Refused"
 graphics = "Clear"
 visits = ["Contact"]
@@ -43,6 +59,8 @@ refusal = "Contact"
 
 [[touchdown_publication]]
 id = "C-graphics-refuses"
+entries = ["TouchdownPublication"]
+source = "constructed"
 contact = "Land"
 graphics = "Refused"
 visits = ["Contact", "Graphics"]
