@@ -37,7 +37,7 @@ Observer, integrator and gate material. Keep this section outside the export.
 
 ## Continuous production exchange
 
-- Use the ordinary free-running cut in `production/played.rs`, inside `State::play`.
+- Use the ordinary free-running cut in `crates/game/src/production/played.rs`, inside `State::play`.
   `play_actors_and_samus` produces the player candidate, ultimately through
   `player::State::frame`. That call performs Movement and Appearance together.
   The current camera argument comes from completed Samus plus the movement
