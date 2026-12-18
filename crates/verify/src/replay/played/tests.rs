@@ -611,6 +611,11 @@ fn compare_passage_fade(
     );
     let expected_clock = super::frame::seed(wram)?;
     assert_eq!(
+        clock.count, expected_clock.count,
+        "{} cut {}: HUD frame count",
+        turn.place.0, turn.cut
+    );
+    assert_eq!(
         clock.finished_frames, expected_clock.finished_frames,
         "{} cut {}: finished frames",
         turn.place.0, turn.cut

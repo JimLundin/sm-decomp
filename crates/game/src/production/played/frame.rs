@@ -1,5 +1,8 @@
+use super::Progress;
 use super::passage::Timing;
-use hud::FrameCount;
+use super::{Content, Fault, Frame, FrontScrollSink, Outputs, RoomVideo, Rules, ShaftPictureSink};
+use hud::{FinishedFrames, FrameCount};
+use play::{RoomCounts, RoomSequences};
 use rooms::doors::Finishing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -30,13 +33,13 @@ impl State {
     pub(super) fn drawn(
         self,
         timing: Timing,
-        random: Option<shared_random::RandomSequence>,
+        supplied: Option<shared_random::RandomSequence>,
     ) -> shared_random::RandomSequence {
-        let mut random = random.unwrap_or(self.random);
-        if timing.work_begun.began() {
-            shared_random::work_start_draw(&mut random);
+        RoomSequences {
+            carried: self.random,
+            supplied,
         }
-        random
+        .opening(timing.work_begun)
     }
 
     pub(super) const fn after(
@@ -44,9 +47,14 @@ impl State {
         finishing: Finishing,
         random: shared_random::RandomSequence,
     ) -> Self {
+        let counts = RoomCounts {
+            frame: self.count,
+            finished: FinishedFrames(self.finished_frames),
+        }
+        .after(finishing);
         Self {
-            count: counted(self.count, finishing),
-            finished_frames: finished(self.finished_frames, finishing),
+            count: counts.frame,
+            finished_frames: counts.finished.0,
             random,
         }
     }
@@ -85,18 +93,41 @@ pub(super) fn draw(mut random: shared_random::RandomSequence) -> shared_random::
     random
 }
 
-const fn counted(frame: FrameCount, finishing: Finishing) -> FrameCount {
-    match finishing {
-        Finishing::Overrun => frame,
-        Finishing::Finished => FrameCount(frame.0.wrapping_add(1)),
-        Finishing::Restarts(_) => FrameCount(1),
-    }
+pub(super) struct RoomWork<'state, 'input> {
+    pub state: &'state mut super::State,
+    pub owners: (
+        &'state mut RoomVideo,
+        &'state mut State,
+        &'state mut Progress,
+    ),
+    pub frame: Frame<'input>,
+    pub admitted: (
+        &'state Content,
+        &'state Rules,
+        (ShaftPictureSink, FrontScrollSink),
+    ),
 }
 
-pub(super) const fn finished(count: u16, finishing: Finishing) -> u16 {
-    match finishing {
-        Finishing::Overrun => count,
-        Finishing::Finished | Finishing::Restarts(_) => count.wrapping_add(1),
+impl play::RoomWork for RoomWork<'_, '_> {
+    type Outcome = Outputs;
+    type Refusal = Fault;
+
+    fn preparation(self) -> Result<Self::Outcome, Self::Refusal> {
+        let (room_video, clock, progress) = self.owners;
+        let (content, rules, _) = self.admitted;
+        self.state.prepare(
+            (room_video, clock, progress),
+            self.frame.passing,
+            (content, rules),
+        )
+    }
+
+    fn passage(self) -> Result<Self::Outcome, Self::Refusal> {
+        self.state.pass(self.owners, self.frame, self.admitted)
+    }
+
+    fn play(self) -> Result<Self::Outcome, Self::Refusal> {
+        self.state.play(self.owners, self.frame, self.admitted)
     }
 }
 

@@ -7,10 +7,12 @@ publish.workspace = true
 description = "Clean room gameplay scheduling"
 
 [dependencies]
+hud = { path = "../hud" }
 player = { path = "../player" }
 rooms = { path = "../rooms" }
 save_files = { path = "../save_files" }
 session = { path = "../session" }
+shared_random = { path = "../shared_random" }
 types = { path = "../types" }
 
 [dev-dependencies]

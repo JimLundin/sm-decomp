@@ -287,16 +287,6 @@ pub struct Bus {
     pub scene: Option<SceneOutputs>,
 }
 
-const ROOM_ORDER: &[System] = &[
-    System::Movement,
-    System::Appearance,
-    System::Camera,
-    System::Progress,
-    System::Audio,
-    System::Projectiles,
-    System::Scene,
-];
-
 pub(super) fn validate(
     world: &State,
     selection: Selection,
@@ -806,14 +796,26 @@ impl<'a> FrameWork<'a> {
         {
             return Err(ProductionFault::WrongScope);
         }
+        let selected = |system| {
+            if selection[system] {
+                Some(system)
+            } else {
+                None
+            }
+        };
+        let selected = flow::SelectedFrame {
+            systems: play::SelectedSystems {
+                movement: selected(System::Movement),
+                appearance: selected(System::Appearance),
+                camera: selected(System::Camera),
+                progress: selected(System::Progress),
+                audio: selected(System::Audio),
+                projectiles: selected(System::Projectiles),
+            },
+            scene: selected(System::Scene),
+        };
         let mut bus = Bus::default();
-        for system in ROOM_ORDER
-            .iter()
-            .copied()
-            .filter(|system| selection[*system])
-        {
-            self.step(system, borrowed, &mut bus)?;
-        }
+        selected.visit(|system| self.step(system, borrowed, &mut bus))?;
         Ok(bus)
     }
 
