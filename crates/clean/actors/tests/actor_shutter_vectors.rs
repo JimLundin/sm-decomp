@@ -257,10 +257,7 @@ fn check(vector: &Vector) {
     let id = &vector.id;
     let mut room = Room::fixture();
     let observed: Vec<Observed> = vector.takes.iter().map(|&take| room.take(take)).collect();
-    let proposed: &[usize] = vector
-        .proposed_clicks
-        .as_deref()
-        .unwrap_or(&vector.clicks);
+    let proposed: &[usize] = vector.proposed_clicks.as_deref().unwrap_or(&vector.clicks);
     let expected: Vec<Observed> = (0..vector.takes.len())
         .map(|at| Observed {
             state: vector.states[at],
