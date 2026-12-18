@@ -293,8 +293,8 @@ impl State {
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
-        let held_camera = || super::camera_semantic::subject(&samus, None);
-        let subject = player.camera.unwrap_or_else(held_camera);
+        let held_camera = super::camera_semantic::subject(&samus, None);
+        let subject = player.camera.unwrap_or(held_camera);
         let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);
         let camera = camera::follow(self.camera, &rules.camera, &frame)?;
         let (body, shaft_picture) = self.play_body_picture(
