@@ -95,10 +95,10 @@ decisions = 21
 decisions = 5
 
 ["crates/game/src/production/played/front_end/intro.rs"]
-decisions = 44
+decisions = 16
 
 ["crates/game/src/production/played/front_end/intro_actor.rs"]
-decisions = 29
+decisions = 25
 
 ["crates/game/src/production/played/front_end/intro_cannon.rs"]
 decisions = 4
