@@ -13,6 +13,7 @@ pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomV
 use scenes::discovery::{
     DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup, Publication as Pictures,
 };
+use scenes::intro::ShownPicture;
 use types::Pair;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -46,11 +47,12 @@ impl Discovery {
             participation: Participation::Skipped,
         };
         let report = self.encounter.step(state, &mut room, cut)?;
-        let groups = match report.picture {
+        let picture = match report.picture {
             Pictures::Unpublished => None,
-            Pictures::Empty => Some(Vec::new()),
-            Pictures::Visible { groups, scroll } => Some(
-                groups
+            Pictures::Empty => Some(ScenePicture::EMPTY),
+            Pictures::Visible { groups, scroll } => Some(ScenePicture {
+                scroll,
+                groups: groups
                     .into_iter()
                     .map(|group| match group {
                         PictureGroup::Encounter(figures) => {
@@ -59,13 +61,14 @@ impl Discovery {
                         PictureGroup::Room(()) => DrawGroup::Room,
                     })
                     .collect(),
-            ),
+            }),
         };
         Ok(Publication {
             room: room.participation,
             sounds: report.sounds,
             reply: report.reply,
-            groups,
+            picture,
+            caret: None,
         })
     }
 
@@ -148,25 +151,70 @@ enum DrawGroup {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+struct ScenePicture {
+    groups: Vec<DrawGroup>,
+    scroll: Pair<i32>,
+}
+
+impl ScenePicture {
+    const EMPTY: Self = Self {
+        groups: Vec::new(),
+        scroll: Pair { x: 0, y: 0 },
+    };
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Publication {
     pub room: Participation,
     pub sounds: Vec<SoundOffer>,
     pub reply: DiscoveryReply,
-    groups: Option<Vec<DrawGroup>>,
+    picture: Option<ScenePicture>,
+    caret: Option<ShownPicture>,
 }
 
 const SCENE_ROWS: SpriteSpan = SpriteSpan {
     from: -128,
     to: 382,
 };
+const CARET_ROW: SpriteColourRow =
+    SpriteColourRow::new(6).expect("the caret's palette row is in range");
 const ROOM_LAYERS: [SpriteLayer; 2] = [SpriteLayer::Samus, SpriteLayer::SamusShots];
 
 impl Publication {
+    pub(crate) fn show_caret(&mut self, caret: Option<ShownPicture>) {
+        self.caret = caret;
+    }
+
     #[must_use]
-    pub fn sprites(&self, room: &[SpriteDrawRequest<'_>]) -> Option<SpriteFrame> {
+    pub const fn caret(&self) -> Option<&ShownPicture> {
+        self.caret.as_ref()
+    }
+
+    #[must_use]
+    pub fn sprites(
+        &self,
+        room: &[SpriteDrawRequest<'_>],
+        caret_figure: Option<&SpriteFigure>,
+    ) -> Option<SpriteFrame> {
+        let picture = self.picture.as_ref()?;
         let mut layers = Vec::new();
-        let mut requests = Vec::new();
-        for group in self.groups.as_ref()? {
+        let caret = self
+            .caret
+            .as_ref()
+            .zip(caret_figure)
+            .map(|(shown, figure)| {
+                let place = Pair {
+                    x: scene_coordinate(
+                        i32::from(shown.place.x.0.cast_signed()).wrapping_sub(picture.scroll.x),
+                    ),
+                    y: scene_coordinate(
+                        i32::from(shown.place.y.0.cast_signed()).wrapping_sub(picture.scroll.y),
+                    ),
+                };
+                cinematic_request(SpriteRank::of::<0>(), figure, place, CARET_ROW)
+            });
+        let mut requests: Vec<_> = caret.into_iter().collect();
+        for group in &picture.groups {
             match group {
                 DrawGroup::Encounter(figures) => {
                     layers.push(SpriteLayer::SceneObjects);
@@ -178,18 +226,36 @@ impl Publication {
                 }
             }
         }
+        if layers.is_empty() {
+            layers.push(SpriteLayer::SceneObjects);
+        }
         let order = SpriteFrameOrder::new(layers)?;
         Some(sprite::frame(Rules::REFERENCE, &order, &requests))
     }
 }
 
 fn scene_request((rank, figure): (usize, &SceneFigure)) -> Option<SpriteDrawRequest<'_>> {
-    Some(SpriteDrawRequest {
+    let rank = SpriteRank::new(u8::try_from(rank.checked_add(1)?).ok()?)?;
+    Some(cinematic_request(
+        rank,
+        &figure.figure,
+        figure.place,
+        figure.row,
+    ))
+}
+
+fn cinematic_request(
+    rank: SpriteRank,
+    figure: &SpriteFigure,
+    place: Pair<i16>,
+    row: SpriteColourRow,
+) -> SpriteDrawRequest<'_> {
+    SpriteDrawRequest {
         layer: SpriteLayer::SceneObjects,
-        rank: SpriteRank::new(u8::try_from(rank).ok()?)?,
-        figure: &figure.figure,
-        place: figure.place,
-        colours: SpriteColours::Replaced(figure.row),
+        rank,
+        figure,
+        place,
+        colours: SpriteColours::Replaced(row),
         art_base: SpritePicture::FIRST,
         placing: Placing::Capped,
         clip: SpriteClip::Parks,
@@ -197,5 +263,5 @@ fn scene_request((rank, figure): (usize, &SceneFigure)) -> Option<SpriteDrawRequ
             rows: SCENE_ROWS,
             columns: None,
         }),
-    })
+    }
 }

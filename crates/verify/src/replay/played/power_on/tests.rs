@@ -357,6 +357,11 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     .unwrap();
     let named = |id: &str| index.cases.iter().find(|case| case.id.0 == id).unwrap();
     let case = named("discovery/egg-to-page-three");
+    let caret_figure = crate::replay::cartridge::load(&sources.rom)
+        .unwrap()
+        .scenes
+        .intro
+        .caret_figure;
     let window = case.cache_window().unwrap();
     let cuts = window.cuts;
     let mut rows = super::super::open_rows(&sources, &lock, window.row).unwrap();
@@ -415,6 +420,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
                     state: discovery.encounter(),
                     scene: art,
                     publication: report.discovery.as_ref(),
+                    caret_figure: &caret_figure,
                     cut,
                 },
                 &report.sounds,

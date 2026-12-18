@@ -227,6 +227,7 @@ pub(crate) struct WitnessFrame<'a> {
     pub state: &'a DiscoveryState,
     pub scene: &'a Discovery,
     pub publication: Option<&'a Publication>,
+    pub caret_figure: &'a render::sprite::SpriteFigure,
     pub cut: u64,
 }
 
@@ -246,6 +247,7 @@ impl PlayedWitness {
             state,
             scene,
             publication,
+            caret_figure,
             cut,
         } = frame;
         let expected_offers = publication
@@ -258,7 +260,11 @@ impl PlayedWitness {
             .at(records.previous, records.current)
             .ok_or_else(|| data_failure(Some(cut), "native discovery cut"))?;
         let actual = actual_fields(state, scene, publication)?;
-        super::compared(cut, &expected.fields, &actual)
+        super::compared(cut, &expected.fields, &actual)?;
+        if let Some(picture) = publication {
+            observations::check_caret(cut, records.current, picture, caret_figure)?;
+        }
+        Ok(())
     }
 }
 
