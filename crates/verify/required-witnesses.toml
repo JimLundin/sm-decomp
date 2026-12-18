@@ -74,6 +74,7 @@ played = [
     "replay::played::tests::recorded_tail_gauge_compares_after_a_carried_hit",
     "replay::played::tests::ordinary_running_carries_contact_and_first_wrap",
     "replay::played::tests::brightening_steps_doors_on_work_start",
+    "replay::played::tests::darkening_applies_only_reported_actor_turns",
     "replay::played::tests::early_map_reads_after_movement_in_both_consecutive_frames",
     "replay::played::tests::alternate_room_from_seed_plays_through_both_airborne_tail_hits",
     "replay::played::tests::retreat_continues_from_observed_checkpoints",
