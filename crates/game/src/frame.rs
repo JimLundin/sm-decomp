@@ -1,3 +1,5 @@
+#[path = "frame/intro_timing.rs"]
+pub(super) mod intro_timing;
 #[path = "frame/shaft_picture.rs"]
 pub(crate) mod shaft_picture;
 use super::escape_departure::{self, State as Escape};
