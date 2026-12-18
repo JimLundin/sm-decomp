@@ -229,11 +229,8 @@ fn locked_picture(
 pub(crate) fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
     let mut candidate = run.clone();
     let failed = || Outcome::CheckpointFailure { cut };
-    candidate
-        .state
-        .room_video
-        .restore_picture(&run.state.room_video.picture_checkpoint())
-        .map_err(|_| failed())?;
+    candidate.state.room_video =
+        canonical::from_bytes(&canonical::to_bytes(&run.state.room_video)).map_err(|_| failed())?;
     if let Some(shaft) = &run.state.station.escape_shaft {
         let retained = candidate
             .state
