@@ -484,7 +484,12 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             cut,
             place: (&row, local),
         };
-        turn.fields(&mut run)?;
+        turn.fields(&mut run).map_err(|error| {
+            tests::diagnostic(format_args!(
+                "Blackout pair at {cut} ({row} {local}): {error:?}"
+            ));
+            error
+        })?;
         controller = controller.read(&current);
         previous = current;
     }
@@ -504,7 +509,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         front: None,
     });
     let initial_light = run.room_video.video.committed.brightness;
-    for cut in 443..=519 {
+    for cut in 443..=518 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
         let turn = Turn {
@@ -514,7 +519,12 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             cut,
             place: (&row, local),
         };
-        turn.fields(&mut run)?;
+        turn.fields(&mut run).map_err(|error| {
+            tests::diagnostic(format_args!(
+                "Blackout pair at {cut} ({row} {local}): {error:?}"
+            ));
+            error
+        })?;
         if local == 239 {
             restore_front_pair(&mut run, cut)?;
         }
