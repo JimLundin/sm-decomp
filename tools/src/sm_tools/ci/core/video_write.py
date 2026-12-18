@@ -167,7 +167,8 @@ def operation(node: Node) -> tuple[str, str]:
 
 def writes(path: str, text: str) -> FrozenList[Write]:
     if (
-        path.startswith(f"{SOURCE}exact/")
+        not path.startswith(SOURCE)
+        or path.startswith(f"{SOURCE}exact/")
         or path == f"{SOURCE}commit.rs"
         or holds_tests(path)
     ):

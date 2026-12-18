@@ -208,7 +208,7 @@ fn publish(
     let video = &mut room.room_video.video;
     crate::exact::light::write(&mut video.batch.registers, scene.light);
     if publication.requested() {
-        crate::exact::light::write(&mut video.committed, scene.published.light);
+        crate::exact::light::publish(video, scene.published.light);
     }
     Ok(())
 }

@@ -44,6 +44,25 @@ impl Video {
         self.committed.scroll[1] = Scroll::from_pixels(pixels).latched();
     }
 
+    pub(crate) const fn clear_first_live_sprite_position(&mut self) {
+        self.memory.oam.clear_first_position();
+    }
+
+    pub(crate) const fn install_landing_display(
+        &mut self,
+        live: crate::state::video::Registers,
+        next: crate::state::video::Registers,
+    ) {
+        self.committed = live;
+        self.batch.registers = next;
+        self.batch.restart_sprites();
+        self.clear_first_live_sprite_position();
+    }
+
+    pub(crate) fn install_row(&mut self, to: VramWord, words: impl Iterator<Item = u16>) {
+        write_words(&mut self.memory.vram, to, 1, words);
+    }
+
     pub fn commit_registers(&mut self) {
         let mirrors = self.batch.registers;
         let fixed = self

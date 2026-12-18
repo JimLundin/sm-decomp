@@ -192,7 +192,7 @@ impl Carry {
             )
             .map_err(Fault::Flight)?;
         if let Some(pages) = &out.pages {
-            pages.install(&mut self.video.memory.vram);
+            pages.install_video(&mut self.video);
         }
         if frame.cut.finished() {
             display::flight(&mut self.video, flight, &out);
@@ -207,13 +207,8 @@ impl Carry {
                 graphics,
                 sprites,
             } => {
-                crate::exact::art::station_pages(
-                    &mut self.video.memory.vram,
-                    map,
-                    graphics,
-                    sprites,
-                )
-                .ok_or(Fault::Drawing)?;
+                crate::exact::art::station_pages(&mut self.video, map, graphics, sprites)
+                    .ok_or(Fault::Drawing)?;
                 self.landing
                     .pending_shadow()
                     .ok_or(Fault::Drawing)?
@@ -221,7 +216,7 @@ impl Carry {
                     .fill(0x002f);
             }
             explosion::Pages::Ship(region, map) => crate::exact::art::station_map(
-                &mut self.video.memory.vram,
+                &mut self.video,
                 index(Station(match region {
                     scenes::explosion::MapRegion::Upper => StationTarget::UpperMap,
                     scenes::explosion::MapRegion::Lower => StationTarget::LowerMap,
