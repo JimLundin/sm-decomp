@@ -547,10 +547,6 @@ impl Taken {
     }
 }
 
-pub(super) const fn enemies_run_before_fade(doors: &Doors, timing: Timing) -> bool {
-    timing.work_done.is_ready() && doors.brightening()
-}
-
 pub(super) fn scene(
     samus: &player::movement::Samus,
     camera: &camera::Camera,
