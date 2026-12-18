@@ -131,10 +131,9 @@ impl Report {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub actors: StationActors,
-    #[serde(default = "actors::SupplementaryActors::empty")]
     pub supplementary: actors::SupplementaryActors,
     pub vents: Vec<Vent>,
     pub pad_and_cover: PadAndCover,
