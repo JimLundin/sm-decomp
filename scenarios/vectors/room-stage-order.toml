@@ -23,3 +23,11 @@ source = "constructed"
 late_reach = "Refused"
 receiver_visits = 1
 result = "Refused"
+
+[[late_reach]]
+id = "C-no-reach"
+entries = ["LateRoomReach"]
+source = "constructed"
+late_reach = "NoReach"
+receiver_visits = 1
+result = "NoReach"
