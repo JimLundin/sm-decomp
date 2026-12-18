@@ -465,8 +465,8 @@ fn check_jump(
 fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(), Outcome> {
     let sources = tests::sources();
     let lock = read_lock(&sources)?;
-    let mut rows = super::super::super::open_rows(&sources, &lock, "chain-any-0011-DF45")?;
-    let mut previous = rows.record(163)?;
+    let mut rows = super::super::super::open_rows(&sources, &lock, super::super::HALL)?;
+    let mut previous = rows.record(0)?;
     let mut controller = seed_controller(&previous)?;
     let content = ordinary::Content {
         movement: crate::replay::movement::Content::load(&sources.rom)?,
@@ -474,6 +474,20 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
     };
     let witnesses = witnesses::indexed()?;
     let mut run = Run::from_record(&previous, &content, &witnesses)?;
+    for cut in 1..=442 {
+        let current = rows.record(cut)?;
+        let (row, local) = rows.place(cut)?;
+        let turn = Turn {
+            controller,
+            previous: &previous,
+            current: &current,
+            cut,
+            place: (&row, local),
+        };
+        turn.fields(&mut run)?;
+        controller = controller.read(&current);
+        previous = current;
+    }
     run.paired_gameplay = Some(Witness {
         right: run.state.clone(),
         right_video: run.room_video.clone(),
@@ -490,7 +504,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         front: None,
     });
     let initial_light = run.room_video.video.committed.brightness;
-    for cut in 164..=240 {
+    for cut in 443..=519 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
         let turn = Turn {
@@ -501,7 +515,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             place: (&row, local),
         };
         turn.fields(&mut run)?;
-        if cut == 239 {
+        if local == 239 {
             restore_front_pair(&mut run, cut)?;
         }
         controller = controller.read(&current);
