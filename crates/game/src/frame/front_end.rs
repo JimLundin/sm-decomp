@@ -55,6 +55,7 @@ impl Screens {
             FrameReport {
                 cartridge_boot: None,
                 sounds: stepped.sounds,
+                discovery: stepped.discovery,
                 ceres_flight,
                 mode,
             },

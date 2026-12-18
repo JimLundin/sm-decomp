@@ -361,7 +361,7 @@ fn check_constructed_release(
         &mut super::front_end::State,
         &mut super::Cartridge,
         &mut Option<super::FrameClock>,
-    ) -> Vec<super::front_end::Sound>,
+    ) -> super::front_end::FrameReport,
 ) {
     use game::production::played::intro_rooms::DemoPad;
     use hud::Selection;
@@ -469,6 +469,11 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     .unwrap();
     let named = |id: &str| index.cases.iter().find(|case| case.id.0 == id).unwrap();
     let case = named("discovery/egg-to-page-three");
+    let caret_figure = crate::replay::cartridge::load(&sources.rom)
+        .unwrap()
+        .scenes
+        .intro
+        .caret_figure;
     let window = case.cache_window().unwrap();
     let cuts = window.cuts;
     let mut rows = super::super::open_rows(&sources, &lock, window.row).unwrap();
@@ -497,9 +502,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let advance = |state: &mut super::front_end::State,
                        cartridge: &mut super::Cartridge,
                        clock: &mut Option<super::FrameClock>| match state
-            .step_with_cartridge((cartridge, clock), &run.admitted.format, &frame)
+            .step_with_cartridge_report((cartridge, clock), &run.admitted.format, &frame)
         {
-            Ok(sound) => sound,
+            Ok(report) => report,
             Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
         };
         let releases_control =
@@ -508,20 +513,15 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             check_constructed_release(&run, cut, advance);
             releases += 1;
         }
-        let sound = advance(&mut run.owners.state, &mut run.cartridge, &mut run.frame);
+        let report = advance(&mut run.owners.state, &mut run.cartridge, &mut run.frame);
         check_restored_discovery(
             &run,
             cut,
             restored.iter_mut().chain(&mut restored_release),
-            (&sound, advance),
+            (&report, advance),
         );
         let discovery =
             checked_discovery_room(observed, *cuts.start(), &run.owners.state, &mut scenes);
-        let publication = if finished || cut == *cuts.start() {
-            Some(discovery.publication.as_ref().unwrap())
-        } else {
-            None
-        };
         witness
             .check(
                 discovery::NativeCut {
@@ -531,10 +531,11 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
                 discovery::WitnessFrame {
                     state: discovery.encounter(),
                     scene: art,
-                    publication,
+                    publication: report.discovery.as_ref(),
+                    caret_figure: &caret_figure,
                     cut,
                 },
-                &sound,
+                &report.sounds,
             )
             .unwrap();
         recorded_interruptions += usize::from(!discovery::completed(&previous, &current));
@@ -642,20 +643,20 @@ fn check_restored_discovery<'a>(
     run: &super::Run,
     cut: u64,
     restored: impl Iterator<Item = &'a mut game::production::FrontEndSnapshot>,
-    (sound, advance): (
-        &[super::front_end::Sound],
+    (report, advance): (
+        &super::front_end::FrameReport,
         impl Fn(
             &mut super::front_end::State,
             &mut super::Cartridge,
             &mut Option<super::FrameClock>,
-        ) -> Vec<super::front_end::Sound>,
+        ) -> super::front_end::FrameReport,
     ),
 ) {
     for (owners, _, cartridge, clock) in restored {
         assert_eq!(
-            advance(&mut owners.state, cartridge, clock),
-            sound,
-            "sound at {cut}"
+            &advance(&mut owners.state, cartridge, clock),
+            report,
+            "report at {cut}"
         );
         assert_eq!(*owners, run.owners, "front end at {cut}");
         assert_eq!(*cartridge, run.cartridge, "cartridge at {cut}");

@@ -151,7 +151,8 @@ taking its slot), or left out (taking no slot).
 - A window that bounds columns, `py` inside and `px` below `c` or above `d` → as above
   [C-window-columns-outside].
 - checked: constructed (C-window-none, C-window-inside, C-window-at-the-edges,
-  C-window-rows-outside, C-window-takes-no-slot, C-window-columns-outside).
+  C-window-rows-outside, C-window-takes-no-slot, C-window-columns-outside,
+  C-discovery-cinematic-window-and-parking).
 
 ### SpritePiecesWrap
 
@@ -198,7 +199,8 @@ taking its slot), or left out (taking no slot).
   that row less 512, across the screen's top edge [C-parks-from-below]; one placed farther down
   shows its pieces by `o` alone [C-parks-from-far-below].
 - checked: constructed (C-parks-on-screen, C-parks-from-below, C-parks-from-above,
-  C-parks-from-far-below, C-parks-at-the-switch, C-window-inside).
+  C-parks-from-far-below, C-parks-at-the-switch, C-window-inside,
+  C-discovery-cinematic-window-and-parking).
 
 ### SpritePiecesSink
 
@@ -335,7 +337,8 @@ taking its slot), or left out (taking no slot).
 - checked: constructed (C-piece-passes-through, C-count-lone-past-the-end, C-wraps-around,
   C-placed-decoding-distinguishes-parking, C-placed-decoding-distinguishes-sinking,
   C-overflow-capped-loses-the-last-layer,
-  C-overflow-wrapping-covers-the-first, C-overflow-wrapping-fills-exactly).
+  C-overflow-wrapping-covers-the-first, C-overflow-wrapping-fills-exactly,
+  C-discovery-cinematic-window-and-parking).
 
 ## Order that matters
 
