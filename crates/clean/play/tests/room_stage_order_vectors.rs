@@ -1,8 +1,9 @@
 #![cfg(test)]
 
-use play::{LateReachReceiver, LateRoomReach};
+use play::{LateReachReceiver, LateRoomReach, late_room_reach};
 use player::appearance::{ElevatorReach, StandingClip};
-use player::movement::Samus;
+use player::movement::{Choices, Samus};
+use player::pose::{Aim, Pose};
 use serde::Deserialize;
 use types::{Facing, Pair, Position, Side, px};
 
@@ -10,6 +11,13 @@ use types::{Facing, Pair, Position, Side, px};
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     late_reach: Vec<LateReachVector>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Source {
+    Recorded,
+    Constructed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -23,7 +31,9 @@ enum EarlierPoseFrom {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum ReceiverAnswer {
+enum OwnerAnswer {
+    Standing,
+    Nothing,
     Refused,
 }
 
@@ -33,27 +43,27 @@ struct LateReachVector {
     id: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    source: Source,
     #[serde(rename = "row")]
     _row: Option<String>,
     #[serde(rename = "cut")]
     _cut: Option<u32>,
-    receiver_reads: Option<ReceiverReads>,
+    #[serde(rename = "receiver_reads")]
+    _receiver_reads: Option<ReceiverReads>,
     earlier_pose_from: Option<EarlierPoseFrom>,
     carried_position: Option<[u16; 2]>,
     completed_position: Option<[u16; 2]>,
     receiver_position: Option<[u16; 2]>,
-    late_reach: Option<ReceiverAnswer>,
+    late_reach: Option<OwnerAnswer>,
     receiver_visits: Option<usize>,
-    result: Option<ReceiverAnswer>,
+    result: Option<OwnerAnswer>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 struct ReachRefused;
 
 struct ReachOwner {
-    answer: Option<ReceiverAnswer>,
+    answer: OwnerAnswer,
     visits: Vec<LateRoomReach>,
 }
 
@@ -67,8 +77,9 @@ impl LateReachReceiver for ReachOwner {
     ) -> Result<Option<Self::Receipt>, Self::Refusal> {
         self.visits.push(player);
         match self.answer {
-            Some(ReceiverAnswer::Refused) => Err(ReachRefused),
-            None => Ok(Some(STANDING)),
+            OwnerAnswer::Standing => Ok(Some(STANDING)),
+            OwnerAnswer::Nothing => Ok(None),
+            OwnerAnswer::Refused => Err(ReachRefused),
         }
     }
 }
@@ -94,72 +105,147 @@ fn at([x, y]: [u16; 2]) -> Position {
     }
 }
 
-fn player_at(place: [u16; 2], facing: Facing) -> Samus {
-    Samus::appears(at(place), facing).samus
+fn carried_player(place: [u16; 2]) -> Samus {
+    let mut carried = Samus::appears(at(place), Facing::Left).samus;
+    carried.choices = Choices {
+        latest: Pose {
+            aim: Aim::Up,
+            ..carried.pose
+        },
+        before: Some(carried.pose),
+    };
+    carried
+}
+
+fn completed_player(place: [u16; 2]) -> Samus {
+    let mut completed = Samus::appears(at(place), Facing::Right).samus;
+    completed.choices = Choices {
+        latest: Pose {
+            aim: Aim::Down,
+            ..completed.pose
+        },
+        before: Some(completed.pose),
+    };
+    completed
+}
+
+struct Exchange {
+    carried: Samus,
+    completed: Samus,
+    owner: ReachOwner,
+    result: Result<Option<ElevatorReach>, ReachRefused>,
+}
+
+fn exchange(carried: Samus, completed: Samus, answer: OwnerAnswer) -> Exchange {
+    let mut owner = ReachOwner {
+        answer,
+        visits: Vec::new(),
+    };
+    let result = late_room_reach(&carried, completed, &mut owner);
+    Exchange {
+        carried,
+        completed,
+        owner,
+        result,
+    }
+}
+
+fn assert_selected(id: &str, done: &Exchange) {
+    let [received] = done.owner.visits[..] else {
+        panic!("{id}: expected one visit");
+    };
+    assert_eq!(
+        *received.current(),
+        done.completed,
+        "{id}: completed player"
+    );
+    assert_eq!(
+        received.current().choices,
+        done.completed.choices,
+        "{id}: current choices"
+    );
+    assert_eq!(
+        received.carried_pose(),
+        done.carried.choices.latest,
+        "{id}: earlier choice"
+    );
+    assert_ne!(
+        received.carried_pose(),
+        done.carried.pose,
+        "{id}: not the carried pose"
+    );
+    assert_ne!(
+        received.carried_pose(),
+        done.completed.choices.latest,
+        "{id}: not the current choice"
+    );
+    assert_ne!(
+        received.current().position,
+        done.carried.position,
+        "{id}: not the carried position"
+    );
 }
 
 #[test]
 fn the_fixture_tells_the_carried_player_from_the_completed_one() {
-    let carried = player_at(CARRIED_AT, Facing::Left);
-    let completed = player_at(COMPLETED_AT, Facing::Right);
+    let carried = carried_player(CARRIED_AT);
+    let completed = completed_player(COMPLETED_AT);
     assert_ne!(carried.position, completed.position);
-    assert_ne!(carried.choices.latest, completed.pose);
+    assert_ne!(carried.pose, completed.pose);
+    assert_ne!(carried.choices, completed.choices);
+    assert_ne!(carried.choices.latest, carried.pose);
 }
 
 #[test]
-fn each_late_reach_passes_the_completed_player_and_carried_pose_once() {
+fn each_constructed_late_reach_selects_the_completed_player_and_earlier_choice_once() {
     for row in vectors() {
+        if row.source == Source::Recorded {
+            continue;
+        }
         let id = &row.id;
-        let carried = player_at(row.carried_position.unwrap_or(CARRIED_AT), Facing::Left);
-        let completed = player_at(
-            row.completed_position.unwrap_or(COMPLETED_AT),
-            Facing::Right,
+        let answer = row.late_reach.unwrap_or(OwnerAnswer::Standing);
+        let done = exchange(
+            carried_player(row.carried_position.unwrap_or(CARRIED_AT)),
+            completed_player(row.completed_position.unwrap_or(COMPLETED_AT)),
+            answer,
         );
-        let reach = LateRoomReach {
-            current: completed,
-            carried_pose: carried.choices.latest,
-        };
-        let mut owner = ReachOwner {
-            answer: row.late_reach,
-            visits: Vec::new(),
-        };
-        let result = reach.reach(&mut owner);
-
         assert_eq!(
-            owner.visits.len(),
+            done.owner.visits.len(),
             row.receiver_visits.unwrap_or(1),
             "{id}: visits"
         );
-        match row.result {
-            Some(ReceiverAnswer::Refused) => assert_eq!(result, Err(ReachRefused), "{id}: refusal"),
-            None => assert_eq!(result, Ok(Some(STANDING)), "{id}: receipt"),
-        }
-        let [received] = owner.visits[..] else {
-            panic!("{id}: expected one visit");
-        };
-        if row.receiver_reads == Some(ReceiverReads::CompletedMovement) {
-            assert_eq!(received.current, completed, "{id}: completed player");
+        match row.result.unwrap_or(OwnerAnswer::Standing) {
+            OwnerAnswer::Standing => assert_eq!(done.result, Ok(Some(STANDING)), "{id}: receipt"),
+            OwnerAnswer::Nothing => assert_eq!(done.result, Ok(None), "{id}: no receipt"),
+            OwnerAnswer::Refused => assert_eq!(done.result, Err(ReachRefused), "{id}: refusal"),
         }
         if row.earlier_pose_from == Some(EarlierPoseFrom::CarriedPlayer) {
-            assert_eq!(
-                received.carried_pose, carried.choices.latest,
-                "{id}: carried pose"
-            );
-            assert_ne!(
-                received.carried_pose, completed.pose,
-                "{id}: not the current pose"
-            );
+            assert_selected(id, &done);
         }
         if let Some(position) = row.receiver_position {
             assert_eq!(
-                received.current.position,
+                done.owner.visits[0].current().position,
                 at(position),
                 "{id}: receiver position"
             );
-            assert_ne!(
-                received.current.position, carried.position,
-                "{id}: not the carried position"
-            );
         }
+    }
+}
+
+#[test]
+fn each_owner_answer_returns_directly_after_one_selected_visit() {
+    for (answer, expected) in [
+        (OwnerAnswer::Standing, Ok(Some(STANDING))),
+        (OwnerAnswer::Nothing, Ok(None)),
+        (OwnerAnswer::Refused, Err(ReachRefused)),
+    ] {
+        let id = format!("{answer:?}");
+        let done = exchange(
+            carried_player(CARRIED_AT),
+            completed_player(COMPLETED_AT),
+            answer,
+        );
+        assert_eq!(done.result, expected, "{id}: result");
+        assert_selected(&id, &done);
     }
 }
