@@ -42,7 +42,7 @@ impl Continuation {
         video: Option<&Video>,
         content: &CheckpointContent,
     ) -> Result<(), Fault> {
-        if !video.is_some_and(Video::has_vram) {
+        if !matches!(video, Some(video) if video.has_vram()) {
             return Err(Fault::CheckpointContent);
         }
         let State::Screens(Screens {
@@ -90,15 +90,13 @@ impl Continuation {
     pub fn advance(
         &mut self,
         (video, cartridge, clock): (&mut Video, &mut Cartridge, &mut Option<FrameClock>),
-        content: &CheckpointContent,
-        rules: &Rules,
+        (content, rules): (&CheckpointContent, &Rules),
         cut: Cut<'_>,
     ) -> Result<FrameReport, Fault> {
         let first_oam_dma = matches!(self.state, State::PowerOn(_))
             && matches!(cut.end.work, scenes::menu::FrameEnd::OneFinished(_));
         let report = self.state.step_with_cartridge_report(
-            cartridge,
-            clock,
+            (cartridge, clock),
             &content.format,
             &CartridgeFrame {
                 end: cut.end,

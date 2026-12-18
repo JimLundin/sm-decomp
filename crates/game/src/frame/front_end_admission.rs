@@ -47,7 +47,7 @@ impl FrontEndAdmission {
         ),
         cut: front_end::Cut<'_>,
     ) -> Result<front_end::FrameReport, front_end::Fault> {
-        state.advance((video, cartridge, clock), &self.content, &self.rules, cut)
+        state.advance((video, cartridge, clock), (&self.content, &self.rules), cut)
     }
 
     pub fn save(

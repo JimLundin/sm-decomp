@@ -15,7 +15,7 @@ fn first_requested_nmi_programs_oam_dma() {
     run.compare_carried_hardware(&previous, 0).unwrap();
     for cut in 1..=18 {
         let current = rows.record(cut).unwrap();
-        run.step(&began, ObservedCut::new(&previous, &current, cut), false)
+        run.step(&began, ObservedCut::new(&previous, &current, cut), None)
             .unwrap();
         previous = current;
     }
@@ -99,10 +99,10 @@ fn power_on_resumes_after_opening_and_battle_setup() {
             assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
         }
         uninterrupted
-            .step(&began, ObservedCut::new(&previous, &frame, cut), false)
+            .step(&began, ObservedCut::new(&previous, &frame, cut), None)
             .unwrap();
         for fork in &mut resumed {
-            fork.step(&began, ObservedCut::new(&previous, &frame, cut), false)
+            fork.step(&began, ObservedCut::new(&previous, &frame, cut), None)
                 .unwrap();
             assert_eq!(fork.owners, uninterrupted.owners, "front end at {cut}");
         }
@@ -142,7 +142,7 @@ fn discovery_seed(
         .video_frame;
     for cut in 1..=u64::from(first_turn.checked_sub(previous.video_frame).unwrap()) {
         let current = power_row.record(cut).unwrap();
-        run.step(&began, ObservedCut::new(&previous, &current, cut), false)
+        run.step(&began, ObservedCut::new(&previous, &current, cut), None)
             .unwrap();
         if super::super::finished(&current) {
             began = current.clone();
@@ -386,7 +386,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let advance = |state: &mut super::front_end::State,
                        cartridge: &mut super::Cartridge,
                        clock: &mut Option<super::FrameClock>| match state
-            .step_with_cartridge(cartridge, clock, &run.admitted.format, &frame)
+            .step_with_cartridge((cartridge, clock), &run.admitted.format, &frame)
         {
             Ok(sound) => sound,
             Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
@@ -397,17 +397,13 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             check_constructed_release(&run, cut, advance);
             releases += 1;
         }
-        let sound = advance(&mut run.owners.state, &mut *run.cartridge, &mut run.frame);
-        for continuation in restored.iter_mut().chain(restored_release.iter_mut()) {
-            let (owners, _, cartridge, clock) = continuation;
-            assert!(
-                advance(&mut owners.state, cartridge.as_mut(), clock) == sound,
-                "sound at {cut}"
-            );
-            assert_eq!(*owners, run.owners, "front end at {cut}");
-            assert_eq!(*cartridge, run.cartridge, "cartridge at {cut}");
-            assert_eq!(*clock, run.frame, "frame clock at {cut}");
-        }
+        let sound = advance(&mut run.owners.state, &mut run.cartridge, &mut run.frame);
+        check_restored_discovery(
+            &run,
+            cut,
+            restored.iter_mut().chain(&mut restored_release),
+            (&sound, advance),
+        );
         let discovery =
             checked_discovery_room(observed, *cuts.start(), &run.owners.state, &mut scenes);
         let publication = if finished || cut == *cuts.start() {
@@ -529,4 +525,29 @@ fn the_count_is_compared_from_the_third_cut_after_the_upload_ends() {
             .counters
             .contains(&Some(Counter::Hold))
     );
+}
+
+fn check_restored_discovery<'a>(
+    run: &super::Run,
+    cut: u64,
+    restored: impl Iterator<Item = &'a mut game::production::FrontEndSnapshot>,
+    (sound, advance): (
+        &[super::front_end::Sound],
+        impl Fn(
+            &mut super::front_end::State,
+            &mut super::Cartridge,
+            &mut Option<super::FrameClock>,
+        ) -> Vec<super::front_end::Sound>,
+    ),
+) {
+    for (owners, _, cartridge, clock) in restored {
+        assert_eq!(
+            advance(&mut owners.state, cartridge, clock),
+            sound,
+            "sound at {cut}"
+        );
+        assert_eq!(*owners, run.owners, "front end at {cut}");
+        assert_eq!(*cartridge, run.cartridge, "cartridge at {cut}");
+        assert_eq!(*clock, run.frame, "frame clock at {cut}");
+    }
 }

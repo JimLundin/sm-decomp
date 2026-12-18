@@ -245,19 +245,17 @@ pub struct CartridgeFrame<'a, P: ?Sized> {
 impl State {
     pub fn step_with_cartridge(
         &mut self,
-        cartridge: &mut Cartridge,
-        clock: &mut Option<FrameClock>,
+        (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),
         format: &Format,
         frame: &CartridgeFrame<'_, impl Platform>,
     ) -> Result<Vec<super::Sound>, Fault> {
-        self.step_with_cartridge_report(cartridge, clock, format, frame)
+        self.step_with_cartridge_report((cartridge, clock), format, frame)
             .map(|report| report.sounds)
     }
 
     pub fn step_with_cartridge_report<P: Platform + ?Sized>(
         &mut self,
-        cartridge: &mut Cartridge,
-        clock: &mut Option<FrameClock>,
+        (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),
         format: &Format,
         frame: &CartridgeFrame<'_, P>,
     ) -> Result<FrameReport, Fault> {
@@ -279,7 +277,7 @@ impl State {
             rules: frame.rules,
             content: frame.content,
         };
-        let mut report = next.step_report(&mut next_clock, frame.end, &session, &answers)?;
+        let mut report = next.step_report((&mut next_clock, frame.end), &session, &answers)?;
         let ran = if !cut.is_unfinished() {
             after_screen(self, &next)
         } else if reports_at_its_end(self) {
@@ -289,7 +287,7 @@ impl State {
                 ..frame.end
             };
             let mut ahead_clock = *clock;
-            ahead.step(&mut ahead_clock, ending, &session, &answers)?;
+            ahead.step((&mut ahead_clock, ending), &session, &answers)?;
             after_screen(self, &ahead)
         } else {
             None
