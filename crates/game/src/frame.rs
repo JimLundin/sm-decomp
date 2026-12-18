@@ -1005,11 +1005,17 @@ impl<'a> FrameWork<'a> {
                 ProjectileFrame::Ordinary { shot, drawing },
                 None,
             ) => {
-                let weapons = super::weapons::advance(state, shot, content, rules)?;
+                let (weapons, drawing) =
+                    super::weapons::advance(state, shot, content, rules, drawing)?;
                 Ok(match drawing {
-                    Some(drawing) => ProjectileOutputs::Drawing(Box::new(
-                        super::weapons::draw_flying(state, weapons, content, drawing)?,
-                    )),
+                    Some(picture) => {
+                        ProjectileOutputs::Drawing(Box::new(super::weapons::ShotDrawingOutputs {
+                            weapons,
+                            pictures: picture.pictures,
+                            first_sprite: picture.first_sprite,
+                            batch: picture.batch,
+                        }))
+                    }
                     None => ProjectileOutputs::Contact(weapons),
                 })
             }
