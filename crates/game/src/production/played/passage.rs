@@ -360,7 +360,7 @@ impl super::State {
             return Err(Fault::FamiliesDrawAtSeed);
         }
         let mut enemies = super::station::Enemies::none(self.quake);
-        self.queue_ridley_ribs(room_video, &enemies, content)?;
+        Self::queue_ridley_ribs(room_video, &enemies, content)?;
         let ridley = taken
             .placed
             .as_ref()

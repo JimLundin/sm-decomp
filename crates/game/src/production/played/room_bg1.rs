@@ -52,7 +52,7 @@ impl super::State {
         if report.layer_2.is_some() {
             commit_exposures(&mut room_video.video);
         }
-        self.prepare_front_scroll(room_video, scene.camera, effects::quake::NO_OFFSET);
+        Self::prepare_front_scroll(room_video, scene.camera, effects::quake::NO_OFFSET);
         self.camera = self.camera.passed(ViewPosition(scene.camera), scene.seen);
     }
 
@@ -69,11 +69,11 @@ impl super::State {
             ..self.ordinary_picture_cut()
         };
         self.prepare_room_picture(room_video, content, cut, PassagePublication::Held);
-        self.prepare_front_scroll(room_video, view.0, shake);
+        Self::prepare_front_scroll(room_video, view.0, shake);
     }
 
     pub(super) fn prepare_ordinary_back_scroll(
-        &mut self,
+        &self,
         room_video: &mut RoomVideo,
         quake: Option<effects::quake::Effects>,
         publication: PassagePublication,
@@ -90,7 +90,7 @@ impl super::State {
     }
 
     fn prepare_room_picture(
-        &mut self,
+        &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
         cut: PictureCut,
@@ -123,12 +123,7 @@ impl super::State {
         }
     }
 
-    fn prepare_front_scroll(
-        &mut self,
-        room_video: &mut RoomVideo,
-        view: Position,
-        shake: Pair<i16>,
-    ) {
+    fn prepare_front_scroll(room_video: &mut RoomVideo, view: Position, shake: Pair<i16>) {
         let offset = room_video.picture.alignment.0;
         room_video.video.batch.registers.scroll[0] = Scroll {
             x: (view.x.pixel() + offset.x).0.wrapping_add_signed(shake.x),
@@ -137,7 +132,7 @@ impl super::State {
     }
 
     fn expose_bg1(
-        &mut self,
+        &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
         line: LevelLine,

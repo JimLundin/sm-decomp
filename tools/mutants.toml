@@ -2074,10 +2074,10 @@ name = "departure-station-cuts-skip-their-draws"
 rule = "screens-departure/CinematicRandomDraws"
 responsibility = "departure"
 file = "crates/game/src/production/played/departure.rs"
-before = "Input::Scene(cut) => self.scene_cut(content, rules, &cut),"
+before = "Input::Scene(cut) => self.scene_cut(video, content, rules, &cut),"
 after = """Input::Scene(cut) => {
                 let before_cut = self.carry.random;
-                let output = self.scene_cut(content, rules, &cut)?;
+                let output = self.scene_cut(video, content, rules, &cut)?;
                 if matches!(output, Output::Explosion(_)) {
                     self.carry.random = before_cut;
                 }
@@ -2389,16 +2389,13 @@ name = "shaft-effect-layer-reversed"
 rule = "enemy-interactions/ShaftPictureOrder"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/shaft/composition.rs"
-before = """self.room_video
-            .prepare_shaft_picture(turn, preparation.compose(draws), content)"""
-after = """{
-    let mut draws = preparation.compose(draws);
-    let effect = |draw: &ShaftDraw| matches!(draw.order(), ShaftPictureOrder::Effect(_));
-    if let (Some(first), Some(last)) = (draws.iter().position(effect), draws.iter().rposition(effect)) {
-        draws[first..=last].reverse();
-    }
-    self.room_video.prepare_shaft_picture(turn, draws, content)
-}"""
+before = "room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content)?;"
+after = """let mut draws = sampled.draws;
+            let effect = |draw: &ShaftDraw| matches!(draw.order(), ShaftPictureOrder::Effect(_));
+            if let (Some(first), Some(last)) = (draws.iter().position(effect), draws.iter().rposition(effect)) {
+                draws[first..=last].reverse();
+            }
+            room_video.prepare_shaft_picture(sampled.platform, draws, content)?;"""
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]

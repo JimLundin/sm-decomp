@@ -67,7 +67,7 @@ impl State {
     }
 
     pub(in crate::production::played) fn assemble_play_picture(
-        &mut self,
+        &self,
         room_video: &mut RoomVideo,
         enemies: &mut Enemies,
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
@@ -93,7 +93,7 @@ impl State {
     }
 
     pub(in crate::production::played) fn prepare_passage_shaft_picture(
-        &mut self,
+        &self,
         room_video: &mut RoomVideo,
         enemies: &mut Enemies,
         (view, samus, inputs): (Position, player::movement::Samus, &Inputs),
@@ -119,7 +119,7 @@ impl State {
     }
 
     fn prepare_shaft_picture(
-        &mut self,
+        &self,
         room_video: &mut RoomVideo,
         enemies: &mut Enemies,
         (opportunity, frame): (ShaftPictureOpportunity, PictureFrame<'_>),
