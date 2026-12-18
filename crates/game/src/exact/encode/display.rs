@@ -1,8 +1,8 @@
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
     BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, DisplaySettings as Setini,
-    Layer, Layers, Mode7Select, Mosaic, ObjectSelect, Registers, TileBases, TilemapBase, Video,
-    Windows,
+    Layer, Layers, Mode7Select, Mosaic, ObjectSelect, Registers, Scroll, TileBases, TilemapBase,
+    Video, Windows,
 };
 use render::light::{Level, ScreenLight};
 use rooms::landing_load::{
@@ -12,7 +12,28 @@ use rooms::landing_load::{
 };
 use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
 use scenes::zebes::{ZebesPublication, ZebesView};
-use types::{Pair, Set, set_of};
+use types::{Pair, Px, Set, set_of};
+
+#[derive(Clone, Copy)]
+pub enum FrontScrollSink {
+    Encode,
+    Discard,
+}
+
+impl FrontScrollSink {
+    pub(crate) const fn prepare(self, video: &mut Video, pixels: Pair<Px>, shake: Pair<i16>) {
+        if matches!(self, Self::Encode) {
+            video.batch.registers.scroll[0] = Scroll {
+                x: pixels.x.0.wrapping_add_signed(shake.x),
+                y: pixels.y.0.wrapping_add_signed(shake.y),
+            };
+        }
+    }
+}
+
+pub(crate) const fn prepare_back_scroll(video: &mut Video, pixels: Pair<Px>) {
+    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);
+}
 
 const MODE_BITS: u8 = 0x07;
 const BG3_FRONT: u8 = 0x08;

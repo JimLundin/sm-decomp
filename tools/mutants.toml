@@ -3,7 +3,6 @@
 
 
 [runtime_callers]
-"crates/game/src/exact/encode/light.rs" = ["publish"]
 "crates/game/src/production/played/health.rs" = ["health_frame", "energy_the_hit_leaves"]
 "crates/game/src/production/played/frame.rs" = ["after"]
 
@@ -2439,7 +2438,7 @@ case = "enemy-interactions/shaft-actor-picture"
 name = "shaft-wall-jump-dust-omits-picture"
 responsibility = "played"
 rule = "samus-appearance/WallJumpDustPicture"
-file = "crates/game/src/exact/shaft_picture.rs"
+file = "crates/game/src/frame/shaft_picture.rs"
 before = "dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;"
 after = "let _ = dust;"
 case = "played chain-any-0010-DF8D 0 518"
@@ -2628,3 +2627,12 @@ file = "crates/game/src/exact/encode/display.rs"
 before = "    registers.mode = BgMode(1 | BG3_FRONT);"
 after = "    registers.mode = BgMode(1);"
 case = "blackout/elevator-through-dispatch"
+
+[[fault]]
+name = "encode-room-back-scroll-shifts"
+rule = "world-background-picture/ShaftBackgroundTravels"
+responsibility = "camera"
+file = "crates/game/src/exact/encode/display.rs"
+before = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);"
+after = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);\n    video.batch.registers.scroll[1].x ^= 1;"
+case = "world-background-picture/shaft-slide-scroll"

@@ -1,3 +1,5 @@
+#[path = "frame/shaft_picture.rs"]
+pub(crate) mod shaft_picture;
 use super::escape_departure::{self, State as Escape};
 use super::played::front_end;
 use super::played::{departure, landing_site, zebes as flight};

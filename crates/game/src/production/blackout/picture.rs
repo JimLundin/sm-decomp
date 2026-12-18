@@ -27,11 +27,7 @@ pub(super) fn draw(
         .map_err(|_| Fault::Picture)?
         .sprites(picture)
         .ok_or(Fault::Timer)?;
-    for (i, _) in draw.pieces.iter().enumerate() {
-        if let Some(high) = batch.oam.high.get_mut(i / 4) {
-            *high &= !(3 << ((i % 4).wrapping_mul(2)));
-        }
-    }
+    batch.clear_high_oam_slots(0..draw.pieces.len());
     batch.restart_sprites();
     batch.draw_counted(count, &draw).map_err(Fault::Sprites)?;
     Ok(draw
