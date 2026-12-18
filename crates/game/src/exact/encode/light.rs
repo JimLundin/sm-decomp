@@ -31,3 +31,24 @@ pub fn read(registers: &Registers) -> Option<ScreenLight> {
         ScreenLight::Lit(level)
     })
 }
+
+pub(crate) fn carry_room_publication(
+    room: &mut crate::production::played::room_video::RoomVideo,
+    light: ScreenLight,
+    publication: rooms::doors::PassagePublication,
+) {
+    if publication.publishes() {
+        room.published_light = Some(light);
+    }
+}
+
+pub(crate) fn encode_live_blackout(
+    video: &mut Video,
+    light: ScreenLight,
+    published: Option<ScreenLight>,
+) {
+    write(&mut video.batch.registers, light);
+    if let Some(light) = published {
+        publish(video, light);
+    }
+}
