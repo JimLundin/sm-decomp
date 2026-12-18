@@ -187,10 +187,9 @@ effect places and uses `zebes::SceneSeed` to build `explosion::State`. These are
 the decisions at the receiving seam. Use the actual palette, encoded sprites and
 opaque Health in production. The current room, landing state, progress, platform
 video, RNG, battery and flow continuation are independent platform carries.
-No selected-save route or timer-expiry admission is added. The staged producer
-projection and the outgoing `BeginZebesFlight` contract retain their existing scope.
-Moving that projection from `frame/departure.rs::station_observation` is a separate
-repair candidate dependent on the departure and flight exchange.
+No selected-save route or timer-expiry admission is added. The outgoing
+`BeginZebesFlight` contract retains its existing timing. The producer
+projection that flow reads is specified below.
 
 Production proof. Retain the existing indexed observation digests and counts for
 `explosion/dark-light-and-draws` (763 cuts, 1,526 fields, 2,289 outputs and 763 restores)
@@ -205,3 +204,36 @@ in the station context on 242. The dark cut's existing station comparison does
 not compare CGRAM or full sprites, so such a fault needs a new narrow independent
 observation before claiming production detection at entry. Report the first row,
 cut and field, revert the fault, and rerun the passing joined witness.
+
+## Station producer observation
+
+The previous projection is `crates/game/src/frame/departure.rs::station_observation`
+and `hands_on` at `9a11c68944`. It maps the concrete Station phase and dark count
+to the scheduling report and builds the flight entry from the live Station carries.
+The station's report replaces that phase projection. The flow scheduler continues
+to use its scheduled cut for both work and display. The receiving flight still
+takes the next cut and its existing route check.
+
+| Before cut | Next cut | Producer observation and independent trace |
+| --- | --- | --- |
+| 249 | 250 | `Dark`, one remaining; requested interval increments the count to 12,042. |
+| 250 | 251 | `Setup`, zero remaining; the first overrun leaves the count at 12,042. |
+| 282 | 283 | `Setup` even though the settled cut finishes two frames and enters music wait at 12,044. |
+| 1003 | 1004 | `Running` during dimming; the station publishes its last picture and reports completion. |
+| 1004 | 1005 | `HandOnPending` from completed Station, finished 12,738; flight starts in an overrun. |
+
+The cached phase words are `C11B` through 282, `C2E4` on 283, `C627` on 1003
+and `C699` on 1004 and 1005. The frame counts, image publication and masks are
+the existing [departure](screens-departure.decode.md) and station evidence.
+The constructed terminal snapshot distinguishes a carried palette, sprites, and an
+active colour effect in its places from defaults. It verifies restore and a repeated
+read before flow consumes the report. The station's next-cut projection does
+not add work, clock advances, effect starts or a new sprite publication.
+
+For integration, plant a zero-dark boundary fault and check the joined route
+starting at 239. An incorrect `Dark` at 251 should first change the opening
+display witness on that cut. A premature `HandOnPending` during the last
+station work should first change the scene or display at 1004. A discarded
+finished count or palette in the terminal report is checked after the station
+publishes, beginning with the flight handoff at 1005, subject to the existing
+comparison masks. Record the first compared field and restore the passing route.
