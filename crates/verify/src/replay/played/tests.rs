@@ -604,7 +604,7 @@ fn check_brightening_turn(
     }
     let native = native_brightening_door_turns(turn)?;
     assert_eq!(
-        output.ceres_doors.len(),
+        output.station.ceres_doors.len(),
         native,
         "{} cut {}: Ceres door turns",
         turn.place.0,
