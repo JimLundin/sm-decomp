@@ -508,10 +508,17 @@ impl StationActors {
         self.occupied().map(|(_, actor)| *actor)
     }
 
-    pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
+    pub fn room_actors(&self) -> impl Iterator<Item = &RoomActor> {
         self.occupied().filter_map(|(_, actor)| match actor {
-            StationActor::Room(RoomActor::Door(door)) => Some(door),
-            StationActor::Room(RoomActor::Vent) | StationActor::Head(_) => None,
+            StationActor::Room(room) => Some(room),
+            StationActor::Head(_) => None,
+        })
+    }
+
+    pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
+        self.room_actors().filter_map(|actor| match actor {
+            RoomActor::Door(door) => Some(door),
+            RoomActor::Vent => None,
         })
     }
 

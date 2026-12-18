@@ -3708,7 +3708,10 @@ fn station_actors<T>(rows: &[T], build: impl Fn(&T) -> (ActorName, RoomActor)) -
         .iter()
         .map(|row| {
             let (name, actor) = build(row);
-            head_actor(name).map_or(StationActor::Room(actor), StationActor::Head)
+            match head_actor(name) {
+                Some(head) => StationActor::Head(head),
+                None => StationActor::Room(actor),
+            }
         })
         .collect();
     StationActors::new(roster).expect("a vector states an admitted roster")
