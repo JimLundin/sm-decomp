@@ -89,14 +89,20 @@ pub(crate) fn tileset(
     Some(())
 }
 
-pub(crate) fn opening_hud(video: &mut Video, cells: impl IntoIterator<Item = Cell>) -> Option<()> {
+pub(crate) fn opening_hud(
+    video: &mut Video,
+    cells: impl IntoIterator<Item = Cell>,
+    display: super::display::RoomDisplay,
+) -> Option<()> {
     let words = video
         .memory
         .vram
         .get_mut(room_region(RoomRegion::OpeningHud))?;
-    for (slot, word) in words.iter_mut().zip(cells.into_iter().map(cell_word)) {
-        *slot = word;
-    }
+    display.stage(|| {
+        for (slot, word) in words.iter_mut().zip(cells.into_iter().map(cell_word)) {
+            *slot = word;
+        }
+    });
     Some(())
 }
 
