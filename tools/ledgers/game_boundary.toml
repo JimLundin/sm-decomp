@@ -23,7 +23,7 @@ decisions = 7
 decisions = 18
 
 ["crates/game/src/production/blackout/picture.rs"]
-decisions = 4
+decisions = 3
 
 ["crates/game/src/production/camera_semantic.rs"]
 decisions = 2
@@ -155,10 +155,10 @@ decisions = 10
 decisions = 1
 
 ["crates/game/src/production/played/room_tiles.rs"]
-decisions = 13
+decisions = 0
 
 ["crates/game/src/production/played/room_video.rs"]
-decisions = 22
+decisions = 16
 
 ["crates/game/src/production/played/samus.rs"]
 decisions = 5
@@ -200,10 +200,10 @@ decisions = 45
 decisions = 10
 
 ["crates/game/src/production/played/warning_drawing.rs"]
-decisions = 3
+decisions = 1
 
 ["crates/game/src/production/played/zebes.rs"]
-decisions = 20
+decisions = 19
 
 ["crates/game/src/production/ridley.rs"]
 decisions = 6

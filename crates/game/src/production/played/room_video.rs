@@ -1,14 +1,10 @@
 use super::{Content, Fault};
-use crate::exact::art::planar_4bpp;
-use crate::exact::direct_dma::{Transfer, TransferPosition};
-use crate::exact::encode::dma;
-use crate::exact::encode::tiles;
+use crate::exact::direct_dma::Transfer;
+use crate::exact::encode::{dma, room, tiles};
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::shaft_picture::{self, ShaftDraw};
-use crate::exact::vram_map::{
-    RoomRegion, RoomTarget, VideoLayout::Room, index, place, room_region,
-};
+use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::intent::SpriteDraw;
 use crate::production::blackout::Platform;
 use crate::production::hud;
@@ -36,18 +32,7 @@ pub struct ShaftOverlay;
 impl ShaftOverlay {
     #[must_use]
     pub fn publish(video: &mut Video, content: &Shaft) -> Option<()> {
-        if video.memory.vram.len() != VRAM_WORDS {
-            return None;
-        }
-        let words = video
-            .memory
-            .vram
-            .get_mut(room_region(RoomRegion::ShaftOverlay))?;
-        let bytes: &[u8; OVERLAY_BYTES] = &content.overlay;
-        for (word, &source) in words.iter_mut().zip(bytes.as_chunks::<2>().0) {
-            *word = u16::from_le_bytes(source);
-        }
-        Some(())
+        room::shaft_overlay(video, &content.overlay)
     }
 
     pub(crate) fn draw(
@@ -251,53 +236,16 @@ impl RoomVideo {
         if self.standard_objects.is_some() {
             return None;
         }
-        let background = graphics
-            .background
-            .get(..room_region(RoomRegion::StandardBg3).len())?;
-        let mut transfer = Transfer::new(
-            graphics.sprite_source,
-            place(Room(RoomTarget::SpritePage)),
-            graphics.sprite_length,
-        );
-        transfer
-            .advance(
-                &mut self.video.memory.vram,
-                &graphics.sprites,
-                TransferPosition::ReadSelected(accepted),
-            )
-            .ok()?;
-        self.video
-            .memory
-            .vram
-            .get_mut(room_region(RoomRegion::StandardBg3))?
-            .copy_from_slice(background);
-        dma::project_vram_channel(&mut self.video, &transfer);
-        self.standard_objects = Some(transfer);
-        self.video.committed.set_gameplay_tile_layout();
-        self.video.batch.registers.set_gameplay_tile_layout();
+        self.standard_objects = Some(room::standard_graphics(
+            &mut self.video,
+            graphics,
+            accepted,
+        )?);
         Some(())
     }
 
     pub(super) fn tileset(&mut self, sheet: &TileSheet) -> Option<()> {
-        let encoded = planar_4bpp(sheet);
-        let (source, trailing) = encoded.as_chunks::<2>();
-        if !trailing.is_empty() {
-            return None;
-        }
-        let start = index(Room(RoomTarget::Tileset));
-        let vram = self
-            .video
-            .memory
-            .vram
-            .get_mut(start..start.checked_add(source.len())?)?;
-        let shadow = source
-            .get(room_region(RoomRegion::ShaftBg2Staging))
-            .map(|words| words.iter().copied().map(u16::from_le_bytes).collect());
-        for (word, &pair) in vram.iter_mut().zip(source) {
-            *word = u16::from_le_bytes(pair);
-        }
-        self.shaft_bg2 = shadow;
-        Some(())
+        room::tileset(&mut self.video, sheet, &mut self.shaft_bg2)
     }
 
     #[must_use]
@@ -307,20 +255,8 @@ impl RoomVideo {
 
     pub(super) fn opening_hud(&mut self, opening: &::hud::NewFileHud) -> Option<()> {
         let lower = hud::entries(&opening.state).ok()?;
-        let words = self
-            .video
-            .memory
-            .vram
-            .get_mut(room_region(RoomRegion::OpeningHud))?;
-        let upper = opening
-            .upper_row
-            .iter()
-            .map(|&cell| crate::exact::art::cell_word(hud::entry(cell)));
-        let lower = lower.iter().copied().map(crate::exact::art::cell_word);
-        for (slot, word) in words.iter_mut().zip(upper.chain(lower)) {
-            *slot = word;
-        }
-        Some(())
+        let upper = opening.upper_row.iter().map(|&cell| hud::entry(cell));
+        room::opening_hud(&mut self.video, upper.chain(lower.iter().copied()))
     }
 
     pub(super) fn prepare_play_hud(&mut self, hud: &HudState) -> Result<(), Fault> {
@@ -373,15 +309,7 @@ impl RoomVideo {
     #[must_use]
     pub fn finish_standard_objects(&mut self, source: &[u8]) -> Option<()> {
         let mut transfer = self.standard_objects?;
-        let available = u16::try_from(source.len()).ok()?;
-        transfer
-            .advance(
-                &mut self.video.memory.vram,
-                source,
-                TransferPosition::BetweenReads(available),
-            )
-            .ok()?;
-        transfer.retire_pending(&mut self.video.memory.vram).ok()?;
+        room::finish_standard_objects(&mut self.video, &mut transfer, source)?;
         self.standard_objects = Some(transfer);
         Some(())
     }
