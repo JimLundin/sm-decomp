@@ -183,11 +183,14 @@ pub(super) fn check_native_publication_rollback(
     let wanted = direct.advance(frame.into()).unwrap();
     let retried_output = retried.advance(frame.into()).unwrap();
     assert!(retried_output == wanted, "retried publication at {cut}");
-    assert!(retried.save().map_err(fail)? == direct.save().map_err(fail)?);
+    assert_eq!(retried.save().map_err(fail)?, direct.save().map_err(fail)?);
     let Some(game::production::escape_departure::Output::Blackout(output)) = wanted.escape() else {
         panic!("blackout publication at cut {cut}");
     };
-    assert!(output.standing_publication != Default::default());
+    assert_ne!(
+        output.standing_publication,
+        game::state::video::StandingStrips::default()
+    );
     super::super::tests::diagnostic(format_args!("BLACKOUT PUBLICATION ROLLBACK {cut}"));
     Ok(())
 }
