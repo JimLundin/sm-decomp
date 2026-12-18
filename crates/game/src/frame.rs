@@ -128,6 +128,7 @@ pub enum SceneFrame<'a> {
     Zebes(flight::Cut),
     LandingSite(landing_site::Work),
     Played(super::RoomCut<'a>),
+    RidleyFlyby(&'a played::passage::Passing),
     FrontEnd(front_end::Cut<'a>),
     Blackout(blackout::Cut),
     CeresFlight(flight_admission::Cut<'a>),
@@ -153,6 +154,7 @@ pub enum SceneOutputs {
     Intro(Option<Box<scenes::intro::IntroReport>>),
     Escape(escape_departure::Output),
     Played(Box<super::RoomOutput>),
+    RidleyFlyby(Box<played::station::FlybyOutput>),
     FrontEnd(Box<front_end::FrameReport>),
     Blackout(Box<blackout::Output>),
     CeresFlight(Option<Box<scenes::flight::FlightReport>>),
@@ -530,6 +532,21 @@ fn advance_video_mode(
             (content, rules.played.as_deref().ok_or(missing)?),
         )
         .map(|out| SceneOutputs::Played(Box::new(out))),
+        (
+            Some(ModeState::Played(state)),
+            Some((SceneContent::Played(content), rules)),
+            SceneFrame::RidleyFlyby(passing),
+        ) => state
+            .step_flyby(
+                (
+                    clock.and_then(Option::as_mut).ok_or(missing)?,
+                    progress.ok_or(missing)?,
+                ),
+                passing,
+                (content, rules.played.as_deref().ok_or(missing)?),
+            )
+            .map(|out| SceneOutputs::RidleyFlyby(Box::new(out)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault))),
         (
             Some(ModeState::Blackout(state)),
             Some((SceneContent::Blackout(content), _)),
