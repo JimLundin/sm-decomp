@@ -15,6 +15,7 @@ lazy from std.collections import (
     ReadableSequence,
 )
 
+from sm_tools.ci.core.video_write import writes
 from sm_tools.repository.core.rust import (
     COMMENTS,
     RUST,
@@ -465,6 +466,17 @@ def _finding_order(found: Finding) -> tuple[tuple[str, int], tuple[str, str]]:
     return (str(found.path), found.line), (found.rule, found.detail)
 
 
+def video_findings(texts: ReadableMapping[str, str]) -> Iterator[Finding]:
+    for path, text in texts.items():
+        for write in writes(path, text):
+            yield Finding(
+                path=PurePosixPath(path),
+                line=write.line,
+                rule="video-write",
+                detail=f"{write.kind} of Video.{write.field} outside the encoder or commit",
+            )
+
+
 def source_findings(texts: ReadableMapping[str, str]) -> FrozenList[Finding]:
     parser = Parser(RUST)
     trees = FrozenOrderedDict(
@@ -481,6 +493,7 @@ def source_findings(texts: ReadableMapping[str, str]) -> FrozenList[Finding]:
                 ),
                 *replay_findings(trees),
                 *vram_findings(trees),
+                *video_findings(texts),
             ),
             key=_finding_order,
         )

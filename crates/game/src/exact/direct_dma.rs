@@ -66,6 +66,22 @@ impl Transfer {
         }
     }
 
+    pub(crate) fn advance_video(
+        &mut self,
+        video: &mut crate::state::video::Video,
+        source: &[u8],
+        position: TransferPosition,
+    ) -> Result<(), Fault> {
+        self.advance(&mut video.memory.vram, source, position)
+    }
+
+    pub(crate) fn drain_video(
+        &mut self,
+        video: &mut crate::state::video::Video,
+    ) -> Result<(), Fault> {
+        self.drain(&mut video.memory.vram)
+    }
+
     pub fn validate(
         &self,
         memory: &[u16],

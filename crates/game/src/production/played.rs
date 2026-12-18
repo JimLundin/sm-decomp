@@ -276,10 +276,7 @@ impl State {
         } else {
             self.play(frame, (content, rules), shaft_picture)
         }?;
-        warning_drawing::publish(
-            &mut self.room_video.video.memory.vram,
-            output.station.warning.as_ref(),
-        )?;
+        warning_drawing::publish(&mut self.room_video.video, output.station.warning.as_ref())?;
         self.prepare_affine();
         if passing.timing.publishes() {
             self.publish_sprites(content);
@@ -293,12 +290,11 @@ impl State {
         if !entry.view.affine() {
             return;
         }
-        let transform = entry.view.transform();
-        let video = &mut self.room_video.video;
-        video.batch.registers.mode7.matrix = transform.matrix;
-        video.batch.registers.mode7.centre = transform.centre;
-        video.committed.mode7.matrix = entry.displayed.matrix;
-        video.committed.mode7.centre = entry.displayed.centre;
+        crate::exact::encode::plane::room_affine(
+            &mut self.room_video.video,
+            entry.view.transform(),
+            entry.displayed,
+        );
     }
 
     fn publish_sprites(&mut self, content: &Content) {

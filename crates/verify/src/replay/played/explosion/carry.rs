@@ -8,7 +8,7 @@ use game::production::played::{
     departure::{Carry, Room, Run, Scene},
     explosion::Cut,
 };
-use game::state::video::{Video, VideoMemory};
+use game::state::video::VideoMemory;
 use oracle_record::FrameRecord;
 use scenes::explosion::state::ExplosionStage;
 use types::DoorwayId;
@@ -135,15 +135,15 @@ pub(crate) fn origin(
         progress: crate::replay::progress::decode(&record.wram)?,
         publication: crate::ppu::registers(&record.ppu),
         random: word(record, 0x05e5)?,
-        video: Video {
-            memory: VideoMemory {
+        video: game::exact::encode::dma::seeded(
+            VideoMemory {
                 vram: record.vram.to_vec(),
                 oam: sprites,
                 cgram,
             },
-            committed: crate::ppu::registers(&record.ppu),
-            dma: record.ppu.dma.map(crate::replay::landing_site::channel),
-            batch: game::state::video::NmiBatch {
+            crate::ppu::registers(&record.ppu),
+            record.ppu.dma.map(crate::replay::landing_site::channel),
+            game::state::video::NmiBatch {
                 fixed_colour: crate::replay::landing_site::queued_colour(record)?
                     .map(game::state::video::ColourWrite),
                 cgram,
@@ -151,8 +151,7 @@ pub(crate) fn origin(
                 registers: crate::ppu::registers(&record.ppu),
                 ..game::state::video::NmiBatch::default()
             },
-            ..Video::default()
-        },
+        ),
     };
     let dispatched = flow::modes::DepartureState::dispatched(door);
     Ok((carry, dispatched))

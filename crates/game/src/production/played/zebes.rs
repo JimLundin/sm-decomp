@@ -1,4 +1,3 @@
-use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use data::assets::zebes::Zebes;
 use effects::palette::Request;
 use render::colour_effects::ColourEffectsState;
@@ -270,29 +269,6 @@ fn load_pages(
         flat_map: content.flat_map.clone(),
         zebes_tiles: content.zebes_tiles.clone(),
     }))
-}
-
-impl Pages {
-    pub fn install(&self, vram: &mut [u16]) {
-        use crate::commit::write_words;
-
-        for (word, &low) in vram.iter_mut().zip(&self.ship_map) {
-            let [_, high] = word.to_le_bytes();
-            *word = u16::from_le_bytes([low, high]);
-        }
-        write_words(
-            vram,
-            place(VideoLayout::Zebes(ZebesTarget::FlatMap)),
-            1,
-            self.flat_map.iter().copied(),
-        );
-        write_words(
-            vram,
-            place(VideoLayout::Zebes(ZebesTarget::Tiles)),
-            1,
-            self.zebes_tiles.iter().copied(),
-        );
-    }
 }
 
 #[cfg(test)]
