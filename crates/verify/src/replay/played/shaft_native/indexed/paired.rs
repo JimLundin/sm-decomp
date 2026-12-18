@@ -531,10 +531,43 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         controller = controller.read(&current);
         previous = current;
     }
+    continue_restored_blackout(&mut run, &mut rows, &previous, controller, 519)?;
     let pair = run.paired_gameplay.expect("live Blackout pair");
     assert!(run.state.blackout.is_some());
     assert_eq!(pair.right.blackout, run.state.blackout);
     assert_eq!(pair.right_video.video.committed.brightness, initial_light);
     assert_ne!(run.room_video.video.committed.brightness, initial_light);
+    Ok(())
+}
+
+fn continue_restored_blackout(
+    run: &mut Run<'_>,
+    rows: &mut super::super::super::rows::Rows<'_>,
+    previous: &oracle_record::FrameRecord,
+    controller: super::super::super::Controller,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let current = rows.record(cut)?;
+    let (row, local) = rows.place(cut)?;
+    let turn = Turn {
+        controller,
+        previous,
+        current: &current,
+        cut,
+        place: (&row, local),
+    };
+    let inputs = run.room_inputs(&turn, &run.state.passage.doors)?;
+    let mut passing = run.room_work(&turn, super::super::super::VentDraws::Unowned)?;
+    passing.timing.work_begun = false.into();
+    passing.timing.work_done = true.into();
+    passing.timing.publishes = true.into();
+    let hud = super::super::super::hud::frame(&run.room.hud, controller, None);
+    let frame = played::Frame {
+        inputs: &inputs,
+        passing: &passing,
+        hud: &hud,
+    };
+    let (outputs, ready) = run.advance_room(frame, &turn)?;
+    run.compare_paired(&turn, (frame, ready), &outputs)?;
     Ok(())
 }

@@ -32,7 +32,7 @@ pub(crate) fn shaft_overlay(
 pub(crate) fn standard_graphics(
     video: &mut Video,
     graphics: &Graphics,
-    accepted: u16,
+    (accepted, display): (u16, super::display::RoomDisplay),
 ) -> Option<Transfer> {
     let background = graphics
         .background
@@ -43,20 +43,22 @@ pub(crate) fn standard_graphics(
         graphics.sprite_length,
     );
     transfer
-        .advance(
+        .advance_with_display(
             &mut video.memory.vram,
             &graphics.sprites,
-            TransferPosition::ReadSelected(accepted),
+            (TransferPosition::ReadSelected(accepted), display),
         )
         .ok()?;
-    video
+    let bg3 = video
         .memory
         .vram
-        .get_mut(room_region(RoomRegion::StandardBg3))?
-        .copy_from_slice(background);
+        .get_mut(room_region(RoomRegion::StandardBg3))?;
+    display.stage(|| bg3.copy_from_slice(background));
     dma::project_vram_channel(video, &transfer);
-    video.committed.set_gameplay_tile_layout();
-    video.batch.registers.set_gameplay_tile_layout();
+    display.stage(|| {
+        video.committed.set_gameplay_tile_layout();
+        video.batch.registers.set_gameplay_tile_layout();
+    });
     Some(transfer)
 }
 
@@ -101,17 +103,19 @@ pub(crate) fn opening_hud(video: &mut Video, cells: impl IntoIterator<Item = Cel
 pub(crate) fn finish_standard_objects(
     video: &mut Video,
     transfer: &mut Transfer,
-    source: &[u8],
+    (source, display): (&[u8], super::display::RoomDisplay),
 ) -> Option<()> {
     let available = u16::try_from(source.len()).ok()?;
     transfer
-        .advance(
+        .advance_with_display(
             &mut video.memory.vram,
             source,
-            TransferPosition::BetweenReads(available),
+            (TransferPosition::BetweenReads(available), display),
         )
         .ok()?;
-    transfer.retire_pending(&mut video.memory.vram).ok()?;
+    transfer
+        .retire_with_display(&mut video.memory.vram, display)
+        .ok()?;
     Some(())
 }
 
