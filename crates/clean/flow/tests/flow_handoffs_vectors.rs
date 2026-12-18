@@ -1,9 +1,11 @@
 #![cfg(test)]
 
 mod departure_checks;
+mod entry_fixture;
 mod mode_report;
 mod station_display;
 
+use entry_fixture::Entry;
 use flow::modes::{Admission, FirstWork, HandOn, Mode, ModeEnd, file_start_end, hand_on};
 use mode_report::Report;
 use render::light::FadeCount;
@@ -38,8 +40,8 @@ struct HandOnVector {
     to: Mode,
     #[serde(rename = "entry_kind")]
     _entry_kind: String,
-    offered: toml::Value,
-    received: toml::Value,
+    offered: Entry,
+    received: Entry,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -73,8 +75,8 @@ struct FileStartVector {
     _entry_kind: Option<String>,
     #[serde(rename = "supported_entry")]
     _supported_entry: IgnoredAny,
-    offered: Option<toml::Value>,
-    received: Option<toml::Value>,
+    offered: Option<Entry>,
+    received: Option<Entry>,
 }
 
 fn handoffs_file() -> HandoffsFile {
@@ -100,7 +102,7 @@ fn first_work_cut(first_work: FirstWork, report_cut: u32) -> u32 {
     }
 }
 
-fn check_hand_on(vector: &HandOnVector, routed: &HandOn<toml::Value>) {
+fn check_hand_on(vector: &HandOnVector, routed: &HandOn<Entry>) {
     let id = &vector.id;
     assert_eq!(routed.owner, vector.to, "{id}: owner");
     assert_eq!(routed.entry, vector.received, "{id}: received");
@@ -120,7 +122,7 @@ fn check_hand_on(vector: &HandOnVector, routed: &HandOn<toml::Value>) {
 fn every_report_hands_on_its_entry_at_its_opportunity() {
     for vector in handoffs_file().hand_on {
         let routed = hand_on(vector.mode, vector.report, vector.offered.clone())
-            .unwrap_or_else(|| panic!("{}: a hand-on", vector.id));
+            .expect("a hand-on for the reported exit");
         check_hand_on(&vector, &routed);
     }
 }
