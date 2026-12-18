@@ -563,8 +563,7 @@ impl<'a> Run<'a> {
                 .load_whole_at_seed(
                     (&mut room_video, clock, &progress),
                     through,
-                    &played,
-                    &rules,
+                    (&played, &rules),
                 )
                 .map_err(seed_contents_failure)?;
         }
@@ -994,7 +993,13 @@ impl<'a> Run<'a> {
                 cut,
                 frame,
                 &self.played,
-                (&self.state, &self.room_video, self.clock, &self.progress, outputs),
+                (
+                    &self.state,
+                    &self.room_video,
+                    self.clock,
+                    &self.progress,
+                    outputs,
+                ),
             )?;
         }
         Ok(())
@@ -1072,9 +1077,7 @@ impl<'a> Run<'a> {
             })?;
         #[cfg(test)]
         self.compare_paired(cut, admitted, &outputs)?;
-        if self.state.cartridge.is_some()
-            && arrival::handoff(previous, current)? != outputs.next_mode
-        {
+        if self.cartridge.is_some() && arrival::handoff(previous, current)? != outputs.next_mode {
             return Err(Outcome::Difference {
                 cut,
                 field: "game-mode.active".into(),

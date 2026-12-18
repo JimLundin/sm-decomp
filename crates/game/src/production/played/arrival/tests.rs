@@ -26,8 +26,7 @@ fn frame(
         &mut super::super::frame::State,
         &mut Progress,
     ),
-    work_begun: super::super::passage::WorkStart,
-    work_done: rooms::doors::PassageWork,
+    (work_begun, work_done): (super::super::passage::WorkStart, rooms::doors::PassageWork),
     start: Readiness,
 ) {
     let passing = Passing {
@@ -50,8 +49,7 @@ fn frame(
                 passing: &passing,
                 hud: &hud_frame(),
             },
-            &content(),
-            &rules(),
+            (&content(), &rules()),
         )
         .unwrap();
 }
@@ -68,16 +66,14 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
     frame(
         &mut dark,
         (&mut room_video, &mut clock, &mut progress),
-        false.into(),
-        true.into(),
+        (false.into(), true.into()),
         Readiness::NotYet,
     );
     assert_eq!(clock.random, initial_random);
     frame(
         &mut dark,
         (&mut room_video, &mut clock, &mut progress),
-        true.into(),
-        false.into(),
+        (true.into(), false.into()),
         Readiness::NotYet,
     );
     let drawn = clock.random;
@@ -85,8 +81,7 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
     frame(
         &mut dark,
         (&mut room_video, &mut clock, &mut progress),
-        true.into(),
-        true.into(),
+        (true.into(), true.into()),
         Readiness::NotYet,
     );
     assert_eq!(clock.random, drawn);
@@ -113,8 +108,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .prepare(
                 (&mut room_video, &mut clock, &progress),
                 &passing,
-                &content,
-                &rules
+                (&content, &rules)
             )
             .unwrap()
             .opening_hud
@@ -127,8 +121,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
                 .prepare(
                     (&mut room_video, &mut clock, &progress),
                     &passing,
-                    &content,
-                    &rules
+                    (&content, &rules)
                 )
                 .unwrap()
                 .opening_hud
@@ -140,8 +133,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
         state.prepare(
             (&mut room_video, &mut clock, &progress),
             &passing,
-            &content,
-            &rules
+            (&content, &rules)
         ),
         Err(super::Fault::HudStartup)
     );
@@ -157,8 +149,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
         .prepare(
             (&mut room_video, &mut clock, &progress),
             &passing,
-            &content,
-            &rules,
+            (&content, &rules),
         )
         .unwrap();
     assert_eq!(output.opening_hud, Some(opening.upper_row));
@@ -177,8 +168,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .prepare(
                 (&mut room_video, &mut clock, &progress),
                 &passing,
-                &content,
-                &rules
+                (&content, &rules)
             )
             .unwrap()
             .opening_hud
@@ -190,8 +180,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
             .prepare(
                 (&mut room_video, &mut clock, &progress),
                 &passing,
-                &content,
-                &rules
+                (&content, &rules)
             )
             .unwrap()
             .opening_hud
@@ -222,8 +211,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
                 passing: &passing,
                 hud: &hud_frame(),
             },
-            &content,
-            &rules(),
+            (&content, &rules()),
         )
         .unwrap();
     let her = arriving.samus.movement.position;
@@ -269,8 +257,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     frame(
         &mut arriving,
         (&mut room_video, &mut clock, &mut progress),
-        true.into(),
-        true.into(),
+        (true.into(), true.into()),
         Readiness::NotYet,
     );
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::Playing);
@@ -297,8 +284,7 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
                 passing,
                 hud: &hud_frame(),
             },
-            &content,
-            &rules(),
+            (&content, &rules()),
         )
     };
     step(&mut arriving, &passing).unwrap();

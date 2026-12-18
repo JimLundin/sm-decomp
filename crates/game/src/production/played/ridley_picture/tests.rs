@@ -74,8 +74,7 @@ fn without_ridley_only_her_picture_is_written() {
         .write_ordinary_sprites(
             &mut RoomVideo::default(),
             (Some(&samus), room.camera.position()),
-            &mut enemies,
-            &content(),
+            (&mut enemies, &content()),
         )
         .unwrap();
     assert_eq!(spans.samus, Some(0..1));

@@ -94,10 +94,11 @@ pub struct Cut {
 
 impl Cut {
     fn without_standing(self) -> Result<(), Fault> {
-        self.standing
-            .is_none()
-            .then_some(())
-            .ok_or(Fault::StandingPicture)
+        if self.standing.is_none() {
+            Ok(())
+        } else {
+            Err(Fault::StandingPicture)
+        }
     }
 }
 
@@ -142,7 +143,7 @@ impl State {
             .ok_or(super::ProductionFault::Unsupported(
                 super::Unsupported::Blackout(Fault::OrdinaryHud),
             ))?;
-        self.step(video, cut, content, supplies)
+        self.step((video, content), cut, supplies)
             .map_err(|why| super::ProductionFault::Unsupported(super::Unsupported::Blackout(why)))
     }
 
@@ -174,7 +175,7 @@ impl State {
             || retired != matches!(countdown, Countdown::Dormant)
             || saving != matches!(o.files.cartridge.pending, PendingAction::Write { .. })
             || retired && !prepared && s.published.light != ScreenLight::BLACK
-            || !video.is_some_and(Video::has_vram)
+            || !matches!(video, Some(video) if video.has_vram())
         {
             return Err(Fault::State);
         }
@@ -190,7 +191,7 @@ impl State {
         let mut next = self.clone();
         let mut next_video = video.clone();
         let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
-        let output = next.step(&mut next_video, cut, content, supplies)?;
+        let output = next.step((&mut next_video, content), cut, supplies)?;
         *self = next;
         *video = next_video;
         Ok(output)
@@ -198,9 +199,8 @@ impl State {
 
     pub(super) fn step(
         &mut self,
-        video: &mut Video,
+        (video, content): (&mut Video, &Content),
         cut: Cut,
-        content: &Content,
         supplies: Supplies,
     ) -> Result<Output, Fault> {
         Step { state: self, video }.advance(cut, content, supplies)
