@@ -556,7 +556,6 @@ impl Scoped {
             actor: Actor {
                 samus,
                 health: self.health,
-                // The room's first turn has no projectile opportunity.
                 shots: (),
                 carry: self.carry.clone(),
                 turns: self.turns,
