@@ -27,9 +27,13 @@ at that arrival. `ASavedArrivalBegins` states what changes at that entry.
 - **The flight hands on** (screens-flight): the frame the flight to Ceres has finished and the
   new game begins, with the screen's brightness as the flight leaves it. Which frame that is
   belongs to screens-flight.
-- **Options hands on** ([SavedFile](modes.md#savedfile)): `flow::modes::HandOn<scenes::arrival::SavedStart>` (the entry is `save_files::SavedStart`) and the terminal
-  `render::light::ScreenLight` of the Options picture. The live frame clock, platform video
-  and cartridge are carried beside it.
+- **Options hands on** ([SavedFile](modes.md#savedfile)): Arrival reads the released
+  `scenes::arrival::SavedStart` (the receiving name of `save_files::SavedStart`) and
+  the terminal `render::light::ScreenLight` of the Options picture. Flow owns the
+  hand-on envelope and the dispatch opportunity. The Options boundary checks that
+  its report and the selected route agree before release. The live frame clock,
+  platform video and cartridge are carried beside the entry. The flight instead gives
+  `scenes::arrival::HandOn`, its final light.
 - **The music pause begins** (the start's loading, R2, with the platform's lag, T1; borrowed):
   the loader reports the frame on which it begins the pause it gives the room's music before the
   status bar goes up. Which frame that is is the loader's, so it is an input, true on one frame.
@@ -195,7 +199,8 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
   `TheStatusBarGoesUp`, `ArrivesAtTheTop`, `PictureBrightens` and `PlayBegins` from there.
   Arrival gives the already loaded room to ordinary play at completion as in
   [the hand-on table](modes.md). A restored pending entry gives the same
-  first work once. Admission, preparation and completion cause no arrival save
+  first work once. No stage of this receiver requests an arrival save, emits an arrival save
+  receipt or leaves an arrival write pending. The cartridge image stays as it was at dispatch
   ([ArrivalSaves](save-files.md#arrivalsaves)) [C-saved-restore, C-saved-no-write].
 - checked: constructed. The native movie's arrival is the flown path.
 

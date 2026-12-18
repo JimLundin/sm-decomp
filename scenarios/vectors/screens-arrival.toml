@@ -530,6 +530,12 @@ source = "constructed"
 entries = ["ASavedArrivalBegins"]
 report = "CeresBegins"
 selected = "CeresArrival"
+saved_location = { area = "Ceres", station = 7 }
+stored_settings = { language = "English", moonwalk = false }
+final_settings = { language = "English", moonwalk = true }
+profile = { energy = 61 }
+live = { frame = 16, random = 17, slot = "B", video_marker = 13 }
+expected_pending = { owner = "Arrival", admission = "ReportCut", first_work = "FollowingCut", restart = { area = "Ceres", station = 7 }, stored_settings = { language = "English", moonwalk = false }, final_settings = { language = "English", moonwalk = true }, profile = { energy = 61 }, live = { frame = 16, random = 17, slot = "B", video_marker = 13 } }
 cuts = [{ cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 }]
 
 [[vector]]
@@ -538,6 +544,8 @@ source = "constructed"
 entries = ["ASavedArrivalBegins"]
 report = "CeresBegins"
 selected = "Intro"
+prior = { options = { stage = "Leaving", level = 1, moonwalk = true }, cartridge = { active = "C", image = [3, 6, 2], pending_write = false }, clock = 57, video_marker = 29 }
+expected_refused = { options = { stage = "Leaving", level = 1, moonwalk = true }, cartridge = { active = "C", image = [3, 6, 2], pending_write = false }, clock = 57, video_marker = 29 }
 cuts = [{ cut = 0, owner = "Options", pending = false, work_count = 0, battery_writes = 0 }]
 
 [[vector]]
@@ -557,6 +565,7 @@ cuts = [
     { cut = 1, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
 ]
 begin = { stage = "Preparing", screen = "Blanked", level = 0, count = 0, bar = "NotBegun", area = "Ceres", station = 0, start = "StationStart", countdown = "Dormant", picture = "GameplayPreparation" }
+retained_restart = { area = "Ceres", station = 4 }
 installed_settings = { language = "Japanese", moonwalk = true, weapon_reset = false }
 installed_profile = { energy = 37, energy_capacity = 199, missiles = 4, missiles_capacity = 10, jump = "Y", play_time = [0, 3, 27, 19] }
 installed_progress = { item_count = 1, remembered_area = "Crateria", remembered_cells = [3] }
@@ -569,10 +578,15 @@ entries = ["ASavedArrivalBegins"]
 report = "CeresBegins"
 selected = "CeresArrival"
 restore_after = 0
+saved_location = { area = "Ceres", station = 8 }
 stored_settings = { language = "Japanese", moonwalk = false, weapon_reset = false }
 final_settings = { language = "English", moonwalk = false, weapon_reset = true }
 profile = { energy = 72, energy_capacity = 99, jump = "X", play_time = [0, 0, 9, 3] }
 live = { frame = 71, random = 31, slot = "C", video_marker = 89 }
+retained_restart = { area = "Ceres", station = 8 }
+installed_settings = { language = "English", moonwalk = false, weapon_reset = true }
+installed_profile = { energy = 72, energy_capacity = 99, jump = "X", play_time = [0, 0, 9, 3] }
+carried = { frame = 71, random = 31, slot = "C", video_marker = 89 }
 cuts = [
     { cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 },
     { cut = 1, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
@@ -581,7 +595,9 @@ cuts = [
 
 [[vector]]
 id = "C-saved-no-write"
-completion = { owner = "Rooms", work_count = 1, battery_writes = 0 }
+completion_inputs = [{ cut = 3, full_light = false }, { cut = 4, full_light = true }, { cut = 5, full_light = true }]
+battery = [5, 11, 4]
+completion = { handons = [{ cut = 4, owner = "Rooms", admission = "ReportCut", first_work = "FollowingCut", room = "StationStart" }], first_room_work = [5], requests = [], receipts = [], pending_write = false, battery = [5, 11, 4], work_count = 1, battery_writes = 0 }
 source = "constructed"
 entries = ["ASavedArrivalBegins"]
 report = "CeresBegins"

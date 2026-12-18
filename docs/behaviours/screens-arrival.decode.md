@@ -264,4 +264,10 @@ them from the start's content.
   preparation must fail the first room or video work comparison.
 - **Reference projection.** The observer scratch reference agrees on five of five constructed
   saved cases. Leaving the arrival pending agrees on two of five. Substituting the stored
-  settings and a fresh profile gives four of five, differing in the first-work case.
+  settings and a fresh profile gives three of five, differing in the first-work and
+  restored-entry cases.
+  The completion case feeds an Arrival fade's completion opportunities relative to saved
+  dispatch. It checks the emitted room handoff and the next room work, as well as save
+  requests, receipts, pending work and the cartridge image. Its duplicate-save fault writes
+  the same image and still fails. The restore-only fault changes a retained restart field;
+  the expected post-restore fields detect it independently of the forward execution.
