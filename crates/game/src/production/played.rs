@@ -81,6 +81,7 @@ pub struct Inputs {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Content {
+    pub cartridge_format: crate::exact::save_files::Format,
     pub clock_figures: data::assets::countdown::Figures,
     pub standing: Option<crate::samus_appearance_bridge::elevator::Art>,
     #[serde(serialize_with = "serialize_track")]
@@ -139,6 +140,7 @@ pub struct Rules {
 pub struct State {
     pub room_video: room_video::RoomVideo,
     pub blackout: Option<super::blackout::LiveRoom>,
+    pub cartridge: Option<front_end::Cartridge>,
     pub play_time: types::PlayTime,
     pub clock_picture: clock_picture::ClockPicture,
     pub room_tiles: room_tiles::ShaftBackground,
@@ -271,21 +273,6 @@ pub enum Fault {
     SamusTiles(Figure),
     Sprites(crate::production::sprite_budget::Refusal),
     FamiliesDrawAtSeed,
-}
-
-impl State {
-    pub(super) fn validate(&self, content: &Content) -> Result<(), super::AdmissionFault> {
-        content.movement.validate()?;
-        if self.room_video.video.memory.vram.len() != crate::state::video::VRAM_WORDS {
-            return Err(super::AdmissionFault::Played(Fault::VideoMemory));
-        }
-        if let Some(shaft) = &self.station.escape_shaft {
-            shaft
-                .validate(content)
-                .map_err(super::AdmissionFault::Played)?;
-        }
-        Ok(())
-    }
 }
 
 #[derive(Clone, Copy, Debug)]

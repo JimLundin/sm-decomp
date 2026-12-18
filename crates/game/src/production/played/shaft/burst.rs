@@ -120,7 +120,7 @@ impl ShaftEffects {
         self.slots().places().iter().all(Option::is_none)
     }
 
-    pub(super) fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
+    pub(in crate::production) fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
         match (self.art, art) {
             (None, _) if self.empty() => Ok(()),
             (Some(expected), Some(art))

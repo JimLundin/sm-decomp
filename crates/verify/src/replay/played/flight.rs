@@ -393,7 +393,14 @@ fn new_game(
         return Ok((1, Stop::End));
     }
     play.state.room_video.video = restored_video(video, cut)?;
-    play.cartridge = cartridge;
+    if let Some(live) = cartridge {
+        if live.format != play.played.cartridge_format {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
+        play.state.cartridge = Some(live.cartridge);
+        play.cartridge_witness = Some(live.witness);
+    }
+    let mut play = play.restore_room(cut)?;
     let (more, stop) = play.through(
         rows,
         Playback::new(current, entry.controller, cut.saturating_add(1)..=end),

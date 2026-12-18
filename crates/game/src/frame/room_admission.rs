@@ -14,7 +14,7 @@ impl RoomAdmission {
         content: played::Content,
         rules: played::Rules,
     ) -> Result<Self, AdmissionFault> {
-        state.validate(&content)?;
+        validate(state, &content)?;
         let content = ProductionContent::Played(Arc::new(content));
         let rules = ProductionRules::Played(Box::new(rules));
         let identity = Identity::new(&content, &rules)?;
@@ -59,4 +59,33 @@ impl Deref for RoomAdmission {
         };
         content
     }
+}
+
+pub(super) fn validate(
+    state: &played::State,
+    content: &played::Content,
+) -> Result<(), AdmissionFault> {
+    use played::Fault;
+    content.movement.validate()?;
+    if state.room_video.video.memory.vram.len() != crate::state::video::VRAM_WORDS {
+        return Err(AdmissionFault::Played(Fault::VideoMemory));
+    }
+    let Some(shaft) = &state.station.escape_shaft else {
+        return Ok(());
+    };
+    if content
+        .shaft_track
+        .as_ref()
+        .and_then(|track| track.get(shaft.rotation.next))
+        .is_none()
+    {
+        return Err(AdmissionFault::Played(Fault::ShaftCursor));
+    }
+    if shaft.actor_clocks.vents.len() != shaft.vents.len() {
+        return Err(AdmissionFault::Played(Fault::ShaftVentClocks));
+    }
+    shaft
+        .effects
+        .validate(content.shaft_burst_art.as_ref())
+        .map_err(AdmissionFault::Played)
 }

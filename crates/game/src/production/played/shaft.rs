@@ -43,17 +43,6 @@ pub fn track(shaft: &data::assets::shaft::Shaft) -> Track {
 }
 
 impl EscapeShaft {
-    pub(super) fn validate(&self, content: &super::Content) -> Result<(), Fault> {
-        let track = content.shaft_track.as_ref().ok_or(Fault::ShaftCursor)?;
-        if track.get(self.rotation.next).is_none() {
-            return Err(Fault::ShaftCursor);
-        }
-        if self.actor_clocks.vents.len() != self.vents.len() {
-            return Err(Fault::ShaftVentClocks);
-        }
-        self.effects.validate(content.shaft_burst_art.as_ref())
-    }
-
     const CENTRE_SAMPLE: usize = data::assets::shaft::ROTATION_SAMPLES / 2;
 
     pub(super) fn place(

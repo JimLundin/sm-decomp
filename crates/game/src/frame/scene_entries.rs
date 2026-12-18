@@ -14,7 +14,7 @@ pub(super) fn validate(
             OwnedState::Played(state),
             ProductionContent::Played(content),
             ProductionRules::Played(_),
-        ) => state.validate(content),
+        ) => super::room_admission::validate(state, content),
         (
             OwnedState::Escape(state),
             ProductionContent::Departure(content),
