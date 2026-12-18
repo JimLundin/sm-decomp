@@ -248,6 +248,32 @@ encounter, Samus and her projectiles, and the intro can still draw its caret. Ea
 room picture subtracts the room's whole-pixel scroll from its rounded anchor. E1 applies
 clipping and the picture's own tile priorities.
 
+
+Each encounter drawing supplies one `render::sprite::SpriteDrawRequest` with the
+imported figure, with its pieces in content order, and the drawing's existing whole-pixel
+screen anchor. Take that anchor from the resulting room turn's view. The rows use
+`SceneObjects`, `Wraps`, `Wrapping`, no window, zero art base and the drawing's
+replacement colour row. Size, picture, priority and flips come from the imported piece.
+The first listed drawing in each cohort has the lower rank. Enumerating the existing
+front-to-back sequence gives the within-layer rank, after the caret when present.
+
+| Publication | Requests and application |
+| --- | --- |
+| Unfinished | No sprite publication. Retain the last published picture. |
+| Finished, visible | Use the order selected on this cut. Place the encounter and any room requests once against the same frame budget. |
+| Finished, hidden | Publish the empty encounter and omit the room group. If the intro has a caret on this cut, publish its request alone. Without a caret, publish an empty frame, which clears the previous sprite picture. |
+
+The first consumer's integration replaces `production::played::discovery::Discovery::draw`,
+`Discovery::draw_figure` and the piece concatenation in `Publication::sprites`. The
+encounter gives drawing rows and frame order. Game resolves the content and available
+neighbouring requests and encodes the resulting frame. Keep the current borrow boundaries
+of the indexed `discovery/egg-to-page-three` case, whose invented room piece checks
+both relative orders. The case checks actual visible encounter pieces and their absence at
+hide. It leaves the real caret, Samus and projectile pictures to their owners. A planted
+swap of the two visible order rows in the shared production path must fail its
+`discovery.oam` comparison. A constructed mixed-owner frame checks that the layer order
+is applied to the pieces sharing one frame budget.
+
 [Recorded and constructed vectors](../../scenarios/vectors/screens-discovery.toml)
 
 ## Source references
