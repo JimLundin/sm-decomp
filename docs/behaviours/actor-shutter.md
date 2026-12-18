@@ -1,6 +1,6 @@
 # Shutter fixture
 
-Mechanisms: actors::slots, actors::population
+Mechanisms: actors::slots
 
 This constructed fixture exercises the population boundary. A room opts in through
 a modeled entry in its ordered population. Existing rooms contain no Shutter.
@@ -42,7 +42,8 @@ owner combines this family's geometry and offers through common channels.
     Availability of player contact geometry does not alter the offer.
     [C-shutter-held-then-opens, C-shutter-contact-withheld]
   - An open Shutter yields no box or sound. Held population and passage
-    opportunities keep the slot state and yield no sound.
+    opportunities keep the slot state and yield no sound. A hold retains the
+    closed box. Passage opportunities contribute no box.
     [C-shutter-held-then-opens, C-shutter-passage-held]
 
 ### ShutterRollback
