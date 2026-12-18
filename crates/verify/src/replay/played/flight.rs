@@ -320,10 +320,7 @@ pub(crate) fn through(
         controller = controller.read(&current);
         if let flight::Stage::Arrival(brightness) = run.owners.journey.stage {
             #[cfg(test)]
-            super::tests::diagnostic(format_args!(
-                "FLIGHT CHECKPOINTS {} through cut {cut}, pending arrival {pending_arrival:?}",
-                cut.saturating_sub(entry_cut).saturating_add(1)
-            ));
+            report_restores(entry_cut, cut, pending_arrival);
             let cartridge =
                 run.owners
                     .cartridge
@@ -360,7 +357,21 @@ pub(crate) fn through(
         }
         previous = current;
     }
+    #[cfg(test)]
+    report_restores(entry_cut, end, pending_arrival);
     Ok((held, Stop::End))
+}
+
+#[cfg(test)]
+fn report_restores(entry: u64, cut: u64, pending: Option<u64>) {
+    let pending = match pending {
+        Some(cut) => cut.to_string(),
+        None => String::from("none"),
+    };
+    super::tests::diagnostic(format_args!(
+        "FLIGHT CHECKPOINTS {} through cut {cut}, pending arrival {pending}",
+        cut.saturating_sub(entry).saturating_add(1)
+    ));
 }
 
 fn admitted_video(video: Option<Box<Video>>) -> Box<Video> {
