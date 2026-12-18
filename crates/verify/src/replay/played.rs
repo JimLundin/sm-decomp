@@ -1178,10 +1178,10 @@ impl<'a> Run<'a> {
         };
         match (
             &self.state.blackout,
-            outputs.elevator_reach,
+            outputs.blackout_handoff.as_ref(),
             outputs.next_mode,
         ) {
-            (None, Some(reach), Some(Mode::Blackout)) => {
+            (None, Some(handoff), Some(Mode::Blackout)) => {
                 let ordinary = self
                     .state
                     .ordinary_hud(super::blackout::seed::unproduced(previous)?)
@@ -1190,7 +1190,7 @@ impl<'a> Run<'a> {
                 self.state.blackout = Some(
                     LiveRoom::reached(
                         &mut self.state,
-                        reach,
+                        handoff,
                         ReachCut {
                             finished_before_work: finished_passes,
                             status_bar_before_work: status_bar_frames,

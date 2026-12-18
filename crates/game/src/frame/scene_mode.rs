@@ -1,6 +1,6 @@
 use super::OwnedState;
 use actors::ceres::ElevatorLock;
-use flow::modes::{Mode, ModeEnd, file_start_end, hand_on};
+use flow::modes::{HandOn, Mode, ModeEnd, file_start_end, hand_on};
 use render::light::ScreenLight;
 use scenes::arrival::state::ArrivalStage;
 use scenes::file_select::{FileSelectStage, MenuState};
@@ -100,10 +100,8 @@ pub(super) fn arrival_mode(stage: ArrivalStage) -> Result<Option<Mode>, Refused>
     }
 }
 
-pub(super) fn rooms_mode(lock: Option<ElevatorLock>) -> Option<Mode> {
-    let end = lock.map(|_| ModeEnd::ElevatorLocked);
-    end.and_then(|end| hand_on(Mode::Rooms, end, ()))
-        .map(|handoff| handoff.owner)
+pub(super) fn rooms_handoff(lock: Option<ElevatorLock>) -> Option<HandOn<ElevatorLock>> {
+    lock.and_then(|lock| hand_on(Mode::Rooms, ModeEnd::ElevatorLocked, lock))
 }
 
 impl super::Production {

@@ -44,7 +44,8 @@ use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
 use ::hud::{FrameOutputs, HerMap, HudPictures};
-use actors::ceres::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
+use actors::ceres::{ElevatorLock, Lights, RidleyContent, RidleyPlacing, RidleyRun};
+use flow::modes::{HandOn, Mode};
 use passage::{Admitted, Passing, Timing};
 use player::PlayerReport;
 use player::appearance::Figure;
@@ -177,8 +178,8 @@ pub struct Outputs {
     pub shaft_overlay_placement: Option<actors::ceres::OverlaySpriteUpload>,
     pub shaft_actors: Option<actors::ceres::OverlayTurn>,
     pub shaft_sound_offer: Option<sound::Offer>,
-    pub elevator_reach: Option<actors::ceres::ElevatorLock>,
-    pub next_mode: Option<flow::modes::Mode>,
+    pub blackout_handoff: Option<HandOn<ElevatorLock>>,
+    pub next_mode: Option<Mode>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
     pub steam_hit: Option<types::Hit>,
@@ -217,7 +218,7 @@ impl Outputs {
             shaft_overlay_placement: None,
             shaft_actors: None,
             shaft_sound_offer: None,
-            elevator_reach: None,
+            blackout_handoff: None,
             next_mode: None,
             ridley: None,
             warning: None,
@@ -434,9 +435,9 @@ impl State {
         self.finish_room_actors(&mut enemies, *timing);
         self.quake = quake;
         self.finish_room_frame(report.finishing, *timing, random);
-        let next_mode = self
-            .after_play(content, rules)?
-            .or_else(|| super::scene_mode::rooms_mode(elevator_reach));
+        let arrival_mode = self.after_play(content, rules)?;
+        let blackout_handoff = super::scene_mode::rooms_handoff(elevator_reach);
+        let next_mode = arrival_mode.or(blackout_handoff.as_ref().map(|handoff| handoff.owner));
         Ok(Outputs {
             movement: her.outcome,
             samus_body: sprites.samus,
@@ -447,7 +448,7 @@ impl State {
             hud: Some(hud_outputs),
             early_map_position: Some(early_map_position),
             shaft_sound_offer,
-            elevator_reach,
+            blackout_handoff,
             next_mode,
             quake: Some(shaken),
             ..Outputs::from_enemies(report, enemies)
