@@ -80,7 +80,7 @@ pub(super) const fn unplayed(unplayed: Unplayed<tilemap::MotionRefusal>) -> Faul
 pub(super) struct RoomTurn {
     pub(super) report: PlayerReport,
     pub(super) early_map_position: Position,
-    pub(super) camera_subject: Option<camera::Samus>,
+    pub(super) camera: Option<camera::Samus>,
 }
 
 impl RoomTurn {
@@ -89,19 +89,19 @@ impl RoomTurn {
         Self {
             early_map_position: report.samus.position,
             report,
-            camera_subject: None,
+            camera: None,
         }
     }
 
     fn running(turn: play::Running) -> Result<Self, Fault> {
         let early_map_position = turn.mini_map().ok_or(Fault::Hud)?;
         let completed = turn.camera();
-        let camera_subject =
+        let camera =
             super::super::camera_semantic::subject(&completed.samus, completed.outcome.as_ref());
         Ok(Self {
             report: turn.into_candidate(),
             early_map_position,
-            camera_subject: Some(camera_subject),
+            camera: Some(camera),
         })
     }
 }
