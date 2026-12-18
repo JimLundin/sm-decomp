@@ -195,6 +195,16 @@ impl Battle {
     }
 }
 
+pub(super) fn return_dissolve(
+    mut requests: impl Iterator<Item = scenes::intro::FlashbackRequest>,
+) -> flashback::ReturnDissolve {
+    if requests.any(|request| request == scenes::intro::FlashbackRequest::HideFightSamusAndShots) {
+        flashback::ReturnDissolve::ReachesZero
+    } else {
+        flashback::ReturnDissolve::Continuing
+    }
+}
+
 fn require_standing(handoff: playback::Handoff) -> Result<(), Fault> {
     Some(handoff)
         .filter(|&handoff| handoff == playback::Handoff::StandLeft)
@@ -385,14 +395,7 @@ impl Actors {
         (movie, beat): (Set<ControllerButton>, ActorBeat),
         content: &ActorsContent,
     ) -> Result<FightTurn, Fault> {
-        let dissolve = if frame
-            .requests()
-            .any(|request| request == scenes::intro::FlashbackRequest::HideFightSamusAndShots)
-        {
-            flashback::ReturnDissolve::ReachesZero
-        } else {
-            flashback::ReturnDissolve::Continuing
-        };
+        let dissolve = return_dissolve(frame.requests());
         let turn = FightWork {
             participation: if frame.fight_in_front() {
                 scenes::intro::SamusTurn::Plays
