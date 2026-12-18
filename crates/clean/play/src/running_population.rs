@@ -28,6 +28,7 @@ pub enum RunningRefusal<A, P> {
 pub struct RunningCandidates<I, C, D, R> {
     pub inputs: I,
     pub population: Option<OwnerCandidate<C, D>>,
+    pub encounter: PopulationEncounter,
     pub player: Option<R>,
 }
 
@@ -49,9 +50,7 @@ pub struct RunningCut<A, P> {
 }
 
 impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
-    pub fn run(self, inputs: A::Inputs) -> RunningOutcome<A, P> {
-        // Spec: RunningPopulation.
-        let mut inputs = inputs;
+    pub fn run(self, mut inputs: A::Inputs) -> RunningOutcome<A, P> {
         let offer = PopulationOffer {
             opportunity: PopulationOpportunity::BeforePlayer,
             view: PopulationView {
@@ -59,17 +58,14 @@ impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
                 presence: PlayerPresence::Ordinary(self.contact_geometry),
             },
         };
-        let receipt = match self.population {
-            ScheduledTurn::Admitted(population) => Some(
-                population
+        let (population, encounter) = match self.population {
+            ScheduledTurn::Admitted(population) => {
+                let receipt = population
                     .turn(offer, &mut inputs)
-                    .map_err(RunningRefusal::Population)?,
-            ),
-            ScheduledTurn::Held => None,
-        };
-        let (population, encounter) = match receipt {
-            Some(receipt) => (Some(receipt.owner), receipt.encounter),
-            None => (None, PopulationEncounter::QUIET),
+                    .map_err(RunningRefusal::Population)?;
+                (Some(receipt.owner), receipt.encounter)
+            }
+            ScheduledTurn::Held => (None, PopulationEncounter::QUIET),
         };
         let player = match self.player {
             ScheduledTurn::Admitted(player) => {
@@ -80,6 +76,7 @@ impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
         Ok(RunningCandidates {
             inputs,
             population,
+            encounter,
             player,
         })
     }

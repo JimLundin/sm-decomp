@@ -12,7 +12,7 @@ pub use after_door::{ActorsAfterDoor, actors_after_door_report};
 pub use brightening::{BrighteningTurn, admitted_brightening_turns};
 pub use entry::RoomEntry;
 pub use passage_population::{
-    DoorExport, DoorExportReceipt, PassageCandidates, PassageCut, PassageOutcome, PassageRefusal,
+    DoorExport, PassageCandidates, PassageCut, PassageOutcome, PassageRefusal,
 };
 pub use population::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
