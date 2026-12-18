@@ -1,12 +1,13 @@
 use crate::modes::scene::{Mode, ModeEnd};
+use serde::Deserialize;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Admission {
     ReportCut,
     FollowingCut,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum FirstWork {
     ReportCut,
     FollowingCut,

@@ -15,6 +15,10 @@ types = { path = "../types" }
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
+enum-map.workspace = true
+hud = { path = "../hud" }
+play = { path = "../play" }
+save_files = { path = "../save_files" }
 vector_file = { path = "../../vector_file" }
 toml.workspace = true
 

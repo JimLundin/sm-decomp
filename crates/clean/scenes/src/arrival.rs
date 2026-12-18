@@ -4,6 +4,7 @@ mod fade;
 mod her_block;
 mod new_game;
 mod report;
+mod saved;
 mod start;
 pub mod state;
 mod status_bar;
@@ -13,6 +14,7 @@ pub use entry::HandOn;
 pub use new_game::{NewGameStart, a_new_game_begins};
 pub use report::{Arrival, ArrivalReport};
 pub use save_files::SavedStart;
+pub use saved::{SavedArrival, SavedArrivalBegun, SavedArrivalStation};
 pub use start::{LoadingNews, Start};
 pub use status_bar::StatusBarUp;
 
