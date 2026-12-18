@@ -347,12 +347,11 @@ impl super::State {
             self.publish_tileset(room_video, tileset, (content, display))?;
         } else {
             self.finish_shaft_background(
-                room_video,
+                (room_video, display),
                 admitted.shaft_background,
                 graphics
                     .map(|graphics| graphics.shaft_effects.as_slice())
                     .unwrap_or_default(),
-                display,
             )?;
         }
         if admitted.enemy_tiles == EnemyTileTransfer::Published {
@@ -366,12 +365,11 @@ impl super::State {
         Ok(())
     }
 
-    pub(super) fn finish_shaft_background(
+    fn finish_shaft_background(
         &mut self,
-        room_video: &mut RoomVideo,
+        (room_video, display): (&mut RoomVideo, super::RoomDisplay),
         work: super::room_tiles::ShaftBackground,
         effects: &[u16],
-        display: super::RoomDisplay,
     ) -> Result<(), Fault> {
         if !self.passage.room.entry.view.affine() {
             return Ok(());

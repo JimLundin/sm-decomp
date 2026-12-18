@@ -233,11 +233,9 @@ fn write_vram(
         }
         VramSource::Content(rom) => {
             let bytes = usize::from(rom.words).wrapping_mul(2);
-            display.stage(|| {
-                if let Some(words) = rom_words(graphics, rom.from, bytes) {
-                    write_words(vram, transfer.to, stride, words);
-                }
-            });
+            if let Some(words) = rom_words(graphics, rom.from, bytes) {
+                display.stage(|| write_words(vram, transfer.to, stride, words));
+            }
             (rom.from.into(), bytes)
         }
     }

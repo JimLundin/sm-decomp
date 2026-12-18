@@ -81,7 +81,7 @@ impl Default for RoomVideo {
 impl RoomVideo {
     pub(crate) fn published_light(&self) -> Option<render::light::ScreenLight> {
         self.published_light
-            .or(crate::exact::light::read(&self.video.committed))
+            .or_else(|| crate::exact::light::read(&self.video.committed))
     }
 
     pub(super) fn draw_clock(

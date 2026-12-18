@@ -32,7 +32,7 @@ pub fn read(registers: &Registers) -> Option<ScreenLight> {
     })
 }
 
-pub(crate) fn carry_room_publication(
+pub(crate) const fn carry_room_publication(
     room: &mut crate::production::played::room_video::RoomVideo,
     light: ScreenLight,
     publication: rooms::doors::PassagePublication,
@@ -45,10 +45,10 @@ pub(crate) fn carry_room_publication(
 pub(crate) fn encode_live_blackout(
     video: &mut Video,
     light: ScreenLight,
-    published: Option<ScreenLight>,
+    (publication, published): (PassagePublication, ScreenLight),
 ) {
     write(&mut video.batch.registers, light);
-    if let Some(light) = published {
-        publish(video, light);
+    if publication.publishes() {
+        publish(video, published);
     }
 }
