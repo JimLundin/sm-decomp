@@ -1,8 +1,12 @@
-use crate::intent::SpriteDraw;
 use actors::actor::Participation;
 use core::convert::Infallible;
 use data::assets::discovery as assets;
 use data::spritemap::Spritemap;
+use render::budget::{Placing, Rules};
+use render::sprite::{
+    self, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrame,
+    SpriteFrameOrder, SpriteLayer, SpritePicture, SpriteRank, SpriteSpan, SpriteWindow,
+};
 use scenes::discovery::scene::{DiscoveryScene, SoundOffer};
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
@@ -65,23 +69,22 @@ impl Discovery {
         })
     }
 
-    fn draw(&self, figures: Vec<DiscoveryDrawing>, scroll: Pair<i32>) -> SpriteDraw {
-        let mut draw = SpriteDraw::default();
-        for figure in figures {
-            self.draw_figure(&mut draw, figure, scroll);
-        }
-        draw
-    }
-
-    fn draw_figure(&self, draw: &mut SpriteDraw, figure: DiscoveryDrawing, scroll: Pair<i32>) {
-        let Some(map) = self.maps.get(usize::from(figure.sprite.drawing.0)) else {
-            return;
-        };
-        let start = draw.pieces.len();
-        draw.place(map, figure.on_screen(scroll));
-        for piece in draw.pieces.iter_mut().skip(start) {
-            piece.look.palette = figure.sprite.palette.0.to_le_bytes()[0];
-        }
+    fn draw(&self, figures: Vec<DiscoveryDrawing>, scroll: Pair<i32>) -> Vec<SceneFigure> {
+        figures
+            .into_iter()
+            .filter_map(|drawing| {
+                let art = self.maps.get(usize::from(drawing.sprite.drawing.0))?;
+                let position = drawing.on_screen(scroll);
+                Some(SceneFigure {
+                    figure: art.wrapping_figure()?,
+                    place: Pair {
+                        x: scene_coordinate(position.x),
+                        y: scene_coordinate(position.y),
+                    },
+                    row: SpriteColourRow::new(drawing.sprite.palette.0.to_le_bytes()[0] & 7)?,
+                })
+            })
+            .collect()
     }
 
     pub(crate) fn scoped(&self, state: &mut DiscoveryState, frame: Frame) -> Publication {
@@ -126,13 +129,25 @@ pub struct Frame {
     pub room: RoomView,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SceneFigure {
+    figure: SpriteFigure,
+    place: Pair<i16>,
+    row: SpriteColourRow,
+}
+
+const fn scene_coordinate(coordinate: i32) -> i16 {
+    let [low, high, ..] = coordinate.to_le_bytes();
+    i16::from_le_bytes([low, high])
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum DrawGroup {
-    Encounter(SpriteDraw),
+    Encounter(Vec<SceneFigure>),
     Room,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Publication {
     pub room: Participation,
     pub sounds: Vec<SoundOffer>,
@@ -140,17 +155,47 @@ pub struct Publication {
     groups: Option<Vec<DrawGroup>>,
 }
 
+const SCENE_ROWS: SpriteSpan = SpriteSpan {
+    from: -128,
+    to: 382,
+};
+const ROOM_LAYERS: [SpriteLayer; 2] = [SpriteLayer::Samus, SpriteLayer::SamusShots];
+
 impl Publication {
     #[must_use]
-    pub fn sprites(&self, room: &SpriteDraw) -> Option<SpriteDraw> {
-        let mut draw = SpriteDraw::default();
+    pub fn sprites(&self, room: &[SpriteDrawRequest<'_>]) -> Option<SpriteFrame> {
+        let mut layers = Vec::new();
+        let mut requests = Vec::new();
         for group in self.groups.as_ref()? {
-            let figures = match group {
-                DrawGroup::Encounter(figures) => figures,
-                DrawGroup::Room => room,
-            };
-            draw.pieces.extend_from_slice(&figures.pieces);
+            match group {
+                DrawGroup::Encounter(figures) => {
+                    layers.push(SpriteLayer::SceneObjects);
+                    requests.extend(figures.iter().enumerate().filter_map(scene_request));
+                }
+                DrawGroup::Room => {
+                    layers.extend(ROOM_LAYERS);
+                    requests.extend_from_slice(room);
+                }
+            }
         }
-        Some(draw)
+        let order = SpriteFrameOrder::new(layers)?;
+        Some(sprite::frame(Rules::REFERENCE, &order, &requests))
     }
+}
+
+fn scene_request((rank, figure): (usize, &SceneFigure)) -> Option<SpriteDrawRequest<'_>> {
+    Some(SpriteDrawRequest {
+        layer: SpriteLayer::SceneObjects,
+        rank: SpriteRank::new(u8::try_from(rank).ok()?)?,
+        figure: &figure.figure,
+        place: figure.place,
+        colours: SpriteColours::Replaced(figure.row),
+        art_base: SpritePicture::FIRST,
+        placing: Placing::Capped,
+        clip: SpriteClip::Parks,
+        window: Some(SpriteWindow {
+            rows: SCENE_ROWS,
+            columns: None,
+        }),
+    })
 }

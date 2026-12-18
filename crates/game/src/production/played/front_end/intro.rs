@@ -374,8 +374,14 @@ impl PlayingIntro {
             FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
         };
         let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
+        let discovery = self
+            .actors
+            .discovery
+            .as_mut()
+            .and_then(super::DiscoveryRoom::take_publication);
         Ok(Stepped {
             screen: Screen::Intro(self),
+            discovery,
             finished,
             drawn,
             sounds: sounds(report),

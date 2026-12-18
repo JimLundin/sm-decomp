@@ -42,6 +42,7 @@ fn stepped(menu: FileSelectState, reports: &[FileSelectReport], before: FrameOfW
         frame = report.frame;
     }
     Stepped {
+        discovery: None,
         screen: Screen::FileSelect(FileSelect { menu, frame }),
         finished,
         drawn,

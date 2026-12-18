@@ -1,5 +1,6 @@
 use super::super::{discovery, intro::Fault, intro_missiles, intro_rooms as rooms};
 use super::{ActorsContent, intro_actor::TurnOwners, intro_cannon::RecordedFire};
+use crate::exact::checkpoint::discovery::Publication as ArchivedPublication;
 use crate::production::playback::{self, Playback};
 use player::movement::UnknownPose;
 use scenes::intro::DiscoveryReply;
@@ -8,10 +9,38 @@ use types::supplies::Ammo;
 use types::{Pair, Parity, Parts};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "SavedDiscoveryRoom", into = "SavedDiscoveryRoom")]
 pub struct DiscoveryRoom {
     playback: Playback,
     encounter: discovery::DiscoveryState,
-    pub publication: Option<discovery::Publication>,
+    publication: Option<discovery::Publication>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedDiscoveryRoom {
+    playback: Playback,
+    encounter: discovery::DiscoveryState,
+    publication: Option<ArchivedPublication>,
+}
+
+impl From<SavedDiscoveryRoom> for DiscoveryRoom {
+    fn from(saved: SavedDiscoveryRoom) -> Self {
+        Self {
+            playback: saved.playback,
+            encounter: saved.encounter,
+            publication: None,
+        }
+    }
+}
+
+impl From<DiscoveryRoom> for SavedDiscoveryRoom {
+    fn from(room: DiscoveryRoom) -> Self {
+        Self {
+            playback: room.playback,
+            encounter: room.encounter,
+            publication: None,
+        }
+    }
 }
 
 pub(super) struct DiscoveryTurn {
@@ -27,6 +56,10 @@ pub(super) struct Frame {
 }
 
 impl DiscoveryRoom {
+    pub(super) fn take_publication(&mut self) -> Option<discovery::Publication> {
+        self.publication.take()
+    }
+
     pub(super) fn accepts_playback(&self, pad: &playback::Content) -> bool {
         pad.accepts_phase(self.playback.phase())
     }
@@ -202,4 +235,27 @@ fn release(
     owners.cannon.publish(&mut actor, stock, prepared)?;
     actor.carry.demo = pad;
     Ok(actor)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_rooms_accept_a_legacy_picture_without_retaining_it() {
+        let archived = SavedDiscoveryRoom {
+            playback: Playback::OFF,
+            encounter: discovery::DiscoveryState::dormant(),
+            publication: Some(ArchivedPublication::sample()),
+        };
+        let saved = canonical::to_bytes(&archived);
+        let restored: DiscoveryRoom = canonical::from_bytes(&saved).unwrap();
+        let written = canonical::to_bytes(&restored);
+        let decoded: SavedDiscoveryRoom = canonical::from_bytes(&written).unwrap();
+        assert_eq!(decoded.playback, archived.playback);
+        assert_eq!(decoded.encounter, archived.encounter);
+        assert!(decoded.publication.is_none());
+        let recovered: DiscoveryRoom = canonical::from_bytes(&written).unwrap();
+        assert_eq!(recovered, restored);
+    }
 }
