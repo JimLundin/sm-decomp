@@ -57,7 +57,7 @@ use player::appearance::Figure;
 use player::health::PlayedFrame;
 use player::pose::Pose;
 use render::{PALETTE_SLOTS, Palettes};
-use rooms::doors::{Activity, ColourGroup, Doors, Exports, Scene};
+use rooms::doors::{Activity, ColourGroup, Exports};
 use serde::{Deserialize, Serialize};
 use station::Report as StationReport;
 use types::{Buttons, Item, Parity, Set};
