@@ -402,17 +402,19 @@ const fn destination(selected: FileBegins) -> Destination {
     }
 }
 
+fn read_settings(row: Option<SettingsRow>) -> Settings {
+    let Some(row) = row else {
+        return Settings::default();
+    };
+    row.settings()
+}
+
 fn final_settings(vector: &SavedVector) -> Settings {
-    vector
-        .final_settings
-        .map_or_else(Settings::default, SettingsRow::settings)
+    read_settings(vector.final_settings)
 }
 
 fn saved_start(vector: &SavedVector) -> SavedStart {
-    let stored = vector
-        .stored_settings
-        .map_or_else(Settings::default, SettingsRow::settings);
-    let mut profile = base_profile(stored);
+    let mut profile = base_profile(read_settings(vector.stored_settings));
     if let Some(row) = vector.profile {
         apply_profile(&mut profile, row);
     }
@@ -439,18 +441,20 @@ fn station_content() -> Start {
     }
 }
 
+fn options_picture(vector: &SavedVector) -> (Level, Settings) {
+    let Some(prior) = &vector.prior else {
+        return (Level::new(LEAVING_LEVEL).unwrap(), final_settings(vector));
+    };
+    let settings = Settings {
+        moonwalk: prior.options.moonwalk,
+        ..Settings::default()
+    };
+    (prior.options.level, settings)
+}
+
 fn options_before_the_report(vector: &SavedVector) -> OptionsState {
     let begins = vector.report.file_begins().expect("a report into the game");
-    let (level, settings) = vector.prior.as_ref().map_or_else(
-        || (Level::new(LEAVING_LEVEL).unwrap(), final_settings(vector)),
-        |prior| {
-            let settings = Settings {
-                moonwalk: prior.options.moonwalk,
-                ..Settings::default()
-            };
-            (prior.options.level, settings)
-        },
-    );
+    let (level, settings) = options_picture(vector);
     OptionsState {
         stage: OptionsStage::Leaving {
             cursor: OptionsItem::StartGame,
@@ -760,7 +764,7 @@ pub fn check(vector: &SavedVector) {
     };
     receiver.check_row(id, report_row);
     for row in later_rows {
-        if vector.restore_after.is_some_and(|after| after < row.cut) {
+        if matches!(vector.restore_after, Some(after) if after < row.cut) {
             receiver.pending = receiver.pending.as_ref().map(saved_and_restored);
         }
         receiver.opportunity();
