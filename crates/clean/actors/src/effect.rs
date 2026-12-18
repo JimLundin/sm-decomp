@@ -8,7 +8,7 @@ use crate::ceres::picture::{
     Displacement, DrawView, EFFECT_SLOT_COUNT, EffectSlot, FigureId, FigureRequest, PreScrollView,
     RoomPoint, ShaftPictureOrder,
 };
-use crate::slots::{Family, Placement, Slots, TurnOrder, Turned};
+use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
 
 const LIFETIME_MAX: i16 = 255;
 
@@ -111,15 +111,13 @@ impl ActiveEffect {
     }
 }
 
-/// The shaft's stationary bursts: highest-free placement and descending turns.
-const SHAFT_BURSTS: Family = Family {
+const SHAFT_BURSTS: slots::Family = slots::Family {
     placement: Placement::HighestFree,
     turns: TurnOrder::Descending,
 };
 
 pub type EffectPlaces = [Option<ActiveEffect>; EFFECT_SLOT_COUNT];
 
-/// The shaft row of actor slots. It retains exactly its 18 places.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "EffectPlaces", into = "EffectPlaces")]
 pub struct EffectSlots(Slots<ActiveEffect, EFFECT_SLOT_COUNT>);
