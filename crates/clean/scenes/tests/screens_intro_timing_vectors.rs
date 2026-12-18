@@ -62,7 +62,6 @@ struct TimingVector {
     cuts: Option<Vec<CutPart>>,
 }
 
-/// The one shape a timing case may take.
 enum Case<'v> {
     Entry(&'v EntryPart, &'v ExpectedEntry),
     Scene(&'v Initial, &'v [CutPart]),
@@ -198,7 +197,6 @@ struct PictureRecord {
     fade: Option<u16>,
 }
 
-/// The encounter's invented art: the colour and sprite a picture record names.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct EncounterArt {
     colour: u16,
@@ -215,7 +213,6 @@ impl EncounterArt {
     }
 }
 
-/// One contribution the fixture's room draws, so a picture says which parts it holds.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Drawn {
     Encounter(EncounterArt),
@@ -245,7 +242,6 @@ const SOUND_IDENTITIES: [SoundIdentity; 4] = [
     SoundIdentity::SamusLandedHard,
 ];
 
-/// What the Intro asked of the room's owner, in the order it asked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Call {
     Install(IntroInstallation),
@@ -268,8 +264,6 @@ impl Call {
     }
 }
 
-/// The room's owner. It keeps its own installed room apart from the Intro's checkpoint, and
-/// records a turn of a room it never accepted.
 struct Room {
     sounds: Vec<(SoundRequest, String)>,
     art: EncounterArt,
@@ -277,9 +271,7 @@ struct Room {
     installed: Option<IntroRoom>,
     calls: Vec<Call>,
     untimely: Vec<Call>,
-    /// Whether the owner plays a turn it is asked for, or refuses it as work it can't do.
     turns: Installation,
-    /// Each turn's scene dissolve and the stage step's requests it answers.
     heard: Vec<(u16, Vec<IntroEvent>)>,
 }
 
@@ -292,7 +284,6 @@ const fn turned_room(turn: IntroRoomTurn) -> IntroRoom {
 
 impl IntroRoomPlay for Room {
     type Picture = Drawn;
-    /// The room whose turn the owner can't play.
     type Refusal = IntroRoom;
 
     fn install(&mut self, request: IntroInstallation) -> Installation {
@@ -661,7 +652,6 @@ fn sound_name(event: &Event, room: &Room) -> Option<String> {
     }
 }
 
-/// The call each returned event says the room's owner received, by its name and room.
 const fn call_reported(event: &Event) -> Option<(&'static str, IntroRoom)> {
     match event {
         IntroCutEvent::Installed(room) | IntroCutEvent::InstallationRefused(room) => {
@@ -703,7 +693,6 @@ struct Run {
     shown: Shown,
 }
 
-/// One cut's returned events and the calls the room's owner received while it was taken.
 struct CutTaken {
     events: Vec<Event>,
     calls: Vec<Call>,
@@ -772,8 +761,6 @@ fn run_cuts(
     taken_cuts
 }
 
-/// Checks what the room's owner itself received, beyond what the Intro returned: installs
-/// and turns in the stated order, each one also reported by an event.
 fn check_calls(failures: &mut Failures, expect: &Expect, events: &[Event], calls: &[Call]) {
     let reported: Vec<(&str, IntroRoom)> = events.iter().filter_map(call_reported).collect();
     let received: Vec<(&str, IntroRoom)> = calls
@@ -884,7 +871,6 @@ fn check_fight(failures: &mut Failures, expect: &Expect, events: &[Event], run: 
     }
 }
 
-/// Whether a vector expects Samus and her shots in the room picture.
 #[derive(Clone, Copy)]
 enum ActorPicture {
     Shown,
@@ -906,8 +892,6 @@ impl ActorPicture {
     }
 }
 
-/// Checks the contributions a room picture actually holds: Samus and her shots both shown or
-/// both suppressed, and the encounter's art kept either way.
 fn check_contributions(
     failures: &mut Failures,
     which: &str,
@@ -1038,8 +1022,6 @@ fn bare_cut(offer: [bool; 3]) -> CutPart {
     }
 }
 
-/// C-uninterrupted's start, with every permission on one cut, against an owner that accepts or
-/// refuses the fight's installation.
 fn fight_start_on_one_cut(answer: Installation) -> (CutTaken, Vec<String>) {
     let vectors = timing_vectors();
     let start = vectors
@@ -1057,7 +1039,6 @@ fn fight_start_on_one_cut(answer: Installation) -> (CutTaken, Vec<String>) {
     (taken.remove(0), failures.found)
 }
 
-// Spec: IntroRoomAdvances, Order that matters across cuts.
 #[test]
 fn an_accepted_installation_precedes_the_turn_on_one_cut() {
     let (taken, failures) = fight_start_on_one_cut(Installation::Accepted);
@@ -1071,12 +1052,8 @@ fn an_accepted_installation_precedes_the_turn_on_one_cut() {
     );
 }
 
-/// The picture's height page 1 stands at, which the fight starts from (`PageOneIsMadeReady`).
 const PAGE_ONE_HEIGHT: i16 = 8;
 
-// Spec: IntroWorkBegins, IntroRoomAdvances, BattleBegins. The press at page 1's wait starts
-// the fight from page 1's settled picture. The room's owner receives that height with the
-// installation, before the fight's first turn, and the background keeps its position.
 #[test]
 fn the_fight_starts_from_the_current_picture_height() {
     let vectors = timing_vectors();
@@ -1130,8 +1107,6 @@ fn the_fight_starts_from_the_current_picture_height() {
     assert_eq!(shown, Some(PAGE_ONE_HEIGHT));
 }
 
-// Spec: IntroRoomAdvances. A refused installation leaves no installed room, so the room's
-// owner is asked for no turn and the frame keeps waiting for its room.
 #[test]
 fn a_refused_installation_takes_no_turn_on_one_cut() {
     let (taken, failures) = fight_start_on_one_cut(Installation::Refused);
@@ -1175,8 +1150,6 @@ fn a_mixed_case_is_refused() {
     assert!(mixed.timing_vector[0].case().is_err());
 }
 
-/// C-uninterrupted's start on one cut with every permission, against an owner that accepts the
-/// fight's installation and plays or refuses its turn as `turns` says.
 fn fight_turn_on_one_cut(turns: Installation) -> (Timing, Room, Vec<Event>) {
     let vectors = timing_vectors();
     let start = vectors
@@ -1212,8 +1185,6 @@ fn fight_turn_on_one_cut(turns: Installation) -> (Timing, Room, Vec<Event>) {
     (state, room, events)
 }
 
-// Spec: IntroRoomAdvances, VisibleFightTurn. The fight's first turn answers the stage step that
-// started it: on the cut it is taken, it hears the scene's dissolve and the stage's request.
 #[test]
 fn the_room_turn_hears_its_stage_step() {
     let (state, room, _) = fight_turn_on_one_cut(Installation::Accepted);
@@ -1229,8 +1200,6 @@ fn the_room_turn_hears_its_stage_step() {
     );
 }
 
-// Spec: IntroRoomAdvances. An owner that refuses the turn leaves the frame waiting for its
-// room: nothing is turned or published, and the held stage step is the one the turn heard.
 #[test]
 fn a_refused_turn_keeps_the_frame_waiting() {
     let (state, room, events) = fight_turn_on_one_cut(Installation::Refused);

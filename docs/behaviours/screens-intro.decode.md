@@ -515,8 +515,8 @@ picture. They keep their existing masks and comparisons.
 
 ### Current adapter and replacement
 
-At Progress `3ed9b8b130`, `replay/played/power_on.rs::intro_timing` infers five kinds
-from the interrupted instruction and stack. `replay/played/screens.rs` calls it even
+At Progress `3ed9b8b130`, `crates/verify/src/replay/played/power_on.rs` infers five kinds
+from the interrupted instruction and stack. `crates/verify/src/replay/played/screens.rs` calls it even
 under the declared lag schedule. The same decoder gates the extra random comparison.
 The names explain how to audit the old timing and belong on this side of the barrier.
 For the new played path use a declared run schedule for the three opportunities, with
@@ -524,7 +524,7 @@ no read of native instruction or stack to supply timing or select an observation
 Select random-observation boundaries from the declared comparison cuts and compare the
 actual random value independently. The timing declaration supplies no output values.
 
-`front_end/intro.rs` currently distinguishes an opening with the equipment already
+`crates/game/src/production/played/front_end/intro.rs` currently distinguishes an opening with the equipment already
 applied, a fight room installed while the visible scene is waiting, a Discovery room
 with setup state already visible, work before its room turn, and work that already
 advanced while display is held. Preserve the difference in early visible state. Capture

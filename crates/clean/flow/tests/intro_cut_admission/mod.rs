@@ -1,5 +1,3 @@
-//! The modes file's Intro cut admission vectors, checked against Flow's admission.
-
 use flow::modes::{
     AdmittedIntroCut, FirstIntroWork, IntroAdmission, IntroCutTiming, Mode, admit_intro_cut,
 };
@@ -144,7 +142,6 @@ fn admitted(part: &AdmissionPart) -> ExpectedAdmission {
     observed(admission)
 }
 
-/// Each vector's failure: what Flow admitted where the vector expected something else.
 pub fn failures(vectors: &[IntroCutVector]) -> Vec<String> {
     vectors
         .iter()
