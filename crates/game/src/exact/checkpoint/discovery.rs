@@ -15,18 +15,3 @@ pub(crate) struct Publication {
     reply: DiscoveryReply,
     groups: Option<Vec<DrawGroup>>,
 }
-
-#[cfg(test)]
-impl Publication {
-    pub(crate) fn sample() -> Self {
-        Self {
-            room: Participation::Ran,
-            sounds: Vec::new(),
-            reply: DiscoveryReply::Playing,
-            groups: Some(vec![
-                DrawGroup::Encounter(SpriteDraw::default()),
-                DrawGroup::Room,
-            ]),
-        }
-    }
-}

@@ -240,20 +240,64 @@ fn release(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::intent::SpriteDraw;
+    use actors::actor::Participation;
+    use scenes::discovery::scene::{SoundOffer, SoundRef};
+    use types::QueueAllowance;
+
+    #[derive(serde::Serialize)]
+    enum PriorDrawGroup {
+        Encounter(SpriteDraw),
+        Room,
+    }
+
+    #[derive(serde::Serialize)]
+    struct PriorPublication {
+        room: Participation,
+        sounds: Vec<SoundOffer>,
+        reply: discovery::DiscoveryReply,
+        groups: Option<Vec<PriorDrawGroup>>,
+    }
+
+    #[derive(serde::Serialize)]
+    struct PriorRoom {
+        playback: Playback,
+        encounter: discovery::DiscoveryState,
+        publication: Option<PriorPublication>,
+    }
 
     #[test]
     fn saved_rooms_accept_a_legacy_picture_without_retaining_it() {
-        let archived = SavedDiscoveryRoom {
+        let mut draw = SpriteDraw::default();
+        draw.lone(
+            Pair { x: -1, y: 12 },
+            data::spritemap::SpriteAttributes {
+                tile: 17,
+                palette: 7,
+                priority: 2,
+                flip: types::Flip::Down,
+            },
+        );
+        let prior = PriorRoom {
             playback: Playback::OFF,
             encounter: discovery::DiscoveryState::dormant(),
-            publication: Some(ArchivedPublication::sample()),
+            publication: Some(PriorPublication {
+                room: Participation::Ran,
+                sounds: vec![SoundOffer {
+                    sound: SoundRef(3),
+                    allowance: QueueAllowance(2),
+                }],
+                reply: discovery::DiscoveryReply::Playing,
+                groups: Some(vec![PriorDrawGroup::Encounter(draw), PriorDrawGroup::Room]),
+            }),
         };
-        let saved = canonical::to_bytes(&archived);
-        let restored: DiscoveryRoom = canonical::from_bytes(&saved).unwrap();
+        let saved = canonical::to_bytes(&prior);
+        let mut restored: DiscoveryRoom = canonical::from_bytes(&saved).unwrap();
+        assert!(restored.take_publication().is_none());
         let written = canonical::to_bytes(&restored);
         let decoded: SavedDiscoveryRoom = canonical::from_bytes(&written).unwrap();
-        assert_eq!(decoded.playback, archived.playback);
-        assert_eq!(decoded.encounter, archived.encounter);
+        assert_eq!(decoded.playback, prior.playback);
+        assert_eq!(decoded.encounter, prior.encounter);
         assert!(decoded.publication.is_none());
         let recovered: DiscoveryRoom = canonical::from_bytes(&written).unwrap();
         assert_eq!(recovered, restored);
