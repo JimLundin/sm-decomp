@@ -1,7 +1,7 @@
 use crate::exact::vram_map::{RoomRegion, room_region};
 use crate::state::video::Video;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ShaftBackground {
     #[default]
     Pending,

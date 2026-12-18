@@ -55,13 +55,13 @@ pub struct EnemyGraphics {
     pub row: SpriteRow,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyTilePatch {
     pub offset: usize,
     pub bytes: Vec<u8>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DoorEnemyTiles {
     pub to: usize,
     pub words: Vec<u16>,
