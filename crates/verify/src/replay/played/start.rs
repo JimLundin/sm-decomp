@@ -95,12 +95,7 @@ pub(crate) fn admit(
             },
             colours: super::colours::palette(&admitting.wram)?,
             hud: unseen_hud().ok_or_else(bad)?,
-            screens: carried
-                .game
-                .screens
-                .concat()
-                .try_into()
-                .map_err(|_| bad())?,
+            screens: carried.game.screens,
             energy: carried.game.health.energy.whole,
             brightness,
         },
