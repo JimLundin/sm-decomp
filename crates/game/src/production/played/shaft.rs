@@ -62,7 +62,7 @@ impl EscapeShaft {
             rotation: ShaftRotation {
                 mode: ShaftRotationMode::Still,
                 next,
-                direction: crate::exact::shaft_picture::tilt(entry.rotation.reverse),
+                direction: crate::production::frame::shaft_picture::tilt(entry.rotation.reverse),
                 hold: entry.rotation.hold,
                 view: ShaftView {
                     matrix: transform.matrix,
@@ -155,7 +155,7 @@ impl EscapeShaft {
             .unwrap_or_default()
             .saturating_sub(i16::try_from(Self::CENTRE_SAMPLE).unwrap_or_default());
         entry.view.rotation.reverse =
-            crate::exact::shaft_picture::direction(self.rotation.direction);
+            crate::production::frame::shaft_picture::direction(self.rotation.direction);
         entry.view.rotation.hold = self.rotation.hold;
         if matches!(timing.publishes, PassagePublication::Publishes) {
             entry.displayed = entry.view.transform();

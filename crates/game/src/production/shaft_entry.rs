@@ -50,7 +50,7 @@ impl TryFrom<HazeColour> for Haze {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rotation {
     pub sample: i16,
-    #[serde(with = "crate::exact::shaft_picture::saved_direction")]
+    #[serde(with = "crate::production::frame::shaft_picture::saved_direction")]
     pub reverse: RotationDirection,
     pub hold: u16,
 }
