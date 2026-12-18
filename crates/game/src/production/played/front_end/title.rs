@@ -8,6 +8,7 @@ pub(super) fn step(title: TitleState, work: FrameEnd, rules: Rules) -> Result<St
     let report = scenes::title::end_frame(title, rules, &work).map_err(|_| Fault::TitleLeft)?;
     let finished = finished(work);
     Ok(Stepped {
+        discovery: None,
         screen: Screen::Title(report.state),
         finished,
         drawn: finished,
