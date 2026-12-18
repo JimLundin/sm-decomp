@@ -4,6 +4,7 @@ use super::{
 };
 use crate::production::played::{self, front_end};
 use actors::ceres::ElevatorLock;
+use flow::modes::HandOn;
 use render::light::{Level, ScreenLight};
 use scenes::blackout::{
     AdmissionFault, BlackoutPicture, CarriedOwners, ElevatorEntry, ElevatorReach, FinishedPasses,
@@ -42,7 +43,7 @@ impl LiveRoom {
 
     pub fn reached(
         room: &mut played::State,
-        reach: ElevatorLock,
+        handoff: &HandOn<ElevatorLock>,
         cut: ReachCut,
         (ordinary, language): (OrdinaryHudInputs, Language),
     ) -> Result<Self, Fault> {
@@ -51,7 +52,7 @@ impl LiveRoom {
         };
         let mut scene = ElevatorEntry {
             reach: ElevatorReach {
-                hold: reach.hold,
+                hold: handoff.entry.hold,
                 countdown: TimerCentiseconds(timer.time_left.hundredths()),
             },
             picture: PreparedPicture {
