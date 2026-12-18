@@ -2,9 +2,8 @@ use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
 use actors::ceres::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint,
 };
-use actors::ceres::{
-    ActorPosition, MountedVent, MountedVentParticipation, OverlayTurn, PuffFigure, VentFacing,
-};
+use actors::ceres::{MountedVent, MountedVentParticipation, OverlayTurn, PuffFigure, VentFacing};
+use actors::slots::Slot;
 use effects::quake::ActorShake;
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px};
@@ -38,7 +37,7 @@ impl ActorPictures {
     pub(in crate::production::played) fn resolve(
         clocks: &mut Clocks,
         (overlay, radius): (OverlayTurn, u16),
-        vents: impl Iterator<Item = (MountedVent, (ActorPosition, Participation))>,
+        vents: impl Iterator<Item = (MountedVent, (Slot, Participation))>,
         (before, draw, refresh): (PreScrollView, DrawView, ActorShake),
     ) -> Self {
         let shown = overlay.figure.map(|centre| {
@@ -70,7 +69,7 @@ impl ActorPictures {
 
 fn vent_picture(
     vent: MountedVent,
-    (position, turn): (ActorPosition, Participation),
+    (slot, turn): (Slot, Participation),
     clock: &mut ActorClock,
     (before, draw, refresh): (PreScrollView, DrawView, ActorShake),
 ) -> Option<(VentFacing, PuffFigure, FigureRequest)> {
@@ -80,7 +79,7 @@ fn vent_picture(
             i16::from_le_bytes([lo, hi])
         };
         let actor = ShaftActor::Vent {
-            position,
+            slot,
             mount: room_point(vent.vent.position),
             offset: Displacement {
                 dx: narrow(vent.offset.0.x),

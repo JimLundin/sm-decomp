@@ -1,7 +1,8 @@
 use super::sources;
 use crate::replay::played::{Run, appearance, movement, open_rows, ordinary, read_lock, rows};
 use crate::replay::{ceres, result::Outcome, ridley_warning_native};
-use actors::ceres::{HeadActor, RoomActor, StationActors};
+use actors::ceres::{HeadActor, RoomActor, StationActor, StationActors};
+use actors::slots::Slot;
 use game::production::played::Outputs;
 
 #[test]
@@ -79,7 +80,7 @@ fn mounted_vent_offers(outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Ou
         .flat_map(|pass| &pass.turns)
         .filter_map(|turn| {
             let participation = turn.vent?.mounted()?;
-            Some((turn.at.0, matches!(participation, Ran { .. })))
+            Some((turn.at.index(), matches!(participation, Ran { .. })))
         });
     let expected = crate::replay::played::steam::slots(&turn.current.wram)?
         .into_iter()
@@ -130,11 +131,37 @@ fn carry(
             rows::Playback::new(origin, controller, cuts),
             (),
             |(), turn, _| {
-                let (_, outputs) = turn.advance(&mut run)?;
-                observe(&run, &outputs, turn)
+                let restored = restore_roster(&run, turn.cut);
+                let direct = turn.advance(&mut run)?;
+                if let Some(mut restored) = restored {
+                    turn.check_continuation(&mut restored, &run, &direct)?;
+                }
+                observe(&run, &direct.1, turn)
             },
         )
         .unwrap_or_else(|problem| panic!("{row} carried comparison: {problem:?}"));
+}
+
+fn restore_roster<'c>(run: &Run<'c>, cut: u64) -> Option<Run<'c>> {
+    if !matches!(cut, 1158 | 1271) {
+        return None;
+    }
+    let actors = &run.state.station.actors;
+    let head = match actors.get(Slot::FIRST) {
+        Some(StationActor::Head(head)) => Some(*head),
+        Some(StationActor::Room(_)) | None => None,
+    };
+    let rest = actors
+        .occupied()
+        .filter_map(|(_, actor)| match actor {
+            StationActor::Room(room_actor) => Some(*room_actor),
+            StationActor::Head(_) => None,
+        })
+        .collect();
+    let bytes = canonical::try_to_bytes(&LegacyRoster { head, rest }).unwrap();
+    let mut restored = run.clone();
+    restored.state.station.actors = canonical::from_bytes(&bytes).unwrap();
+    Some(restored)
 }
 
 fn room_population(actors: &StationActors, turn: rows::Turn<'_>) -> Result<(), Outcome> {
@@ -156,12 +183,15 @@ fn room_population(actors: &StationActors, turn: rows::Turn<'_>) -> Result<(), O
     } else {
         None
     };
-    if actors.head != head
-        || !actors
-            .rest
-            .iter()
-            .copied()
-            .eq(expected.into_iter().map(|(_, occupant)| occupant))
+    let expected = head.into_iter().map(StationActor::Head).chain(
+        expected
+            .into_iter()
+            .map(|(_, occupant)| StationActor::Room(occupant)),
+    );
+    if !actors
+        .occupied()
+        .map(|(slot, actor)| (slot.index(), *actor))
+        .eq(expected.enumerate())
     {
         return Err(Outcome::Difference {
             cut: turn.cut,
@@ -174,10 +204,11 @@ fn room_population(actors: &StationActors, turn: rows::Turn<'_>) -> Result<(), O
 fn wall_slots(actors: &StationActors, turn: rows::Turn<'_>) -> Result<(), Outcome> {
     for slot in [2, 3] {
         let expected = ceres::seed(&turn.current.wram, ceres::Slot(slot))?;
-        let actual = usize::from(slot)
-            .checked_sub(usize::from(actors.head.is_some()))
-            .and_then(|rest| actors.rest.get(rest));
-        if actual != Some(&RoomActor::Door(expected)) {
+        let actual = u8::try_from(slot)
+            .ok()
+            .and_then(StationActors::slot)
+            .and_then(|slot| actors.get(slot));
+        if actual != Some(&StationActor::Room(RoomActor::Door(expected))) {
             return Err(Outcome::Difference {
                 cut: turn.cut,
                 field: format!("ceres.station.slot-{slot}"),
@@ -194,14 +225,15 @@ fn warning_changes_head(
 ) -> Result<(), Outcome> {
     let native = ridley_warning_native::state(turn.current)?;
     let station = &run.state.station;
+    let first = station.actors.get(Slot::FIRST);
     let agrees = match native.phase {
         ridley_warning_native::Phase::Ready => {
-            station.actors.head == Some(HeadActor::Ridley)
+            first == Some(&StationActor::Head(HeadActor::Ridley))
                 && station.ridley_warning_ready()
                 && outputs.warning.is_none()
         }
         ridley_warning_native::Phase::Art(_) => {
-            station.actors.head == Some(HeadActor::Warning) && outputs.warning.is_some()
+            first == Some(&StationActor::Head(HeadActor::Warning)) && outputs.warning.is_some()
         }
         _ => false,
     };
@@ -213,4 +245,62 @@ fn warning_changes_head(
             field: "ceres.station.warning-handoff".into(),
         })
     }
+}
+
+#[derive(serde::Serialize)]
+struct LegacyRoster {
+    head: Option<HeadActor>,
+    rest: Vec<RoomActor>,
+}
+
+#[test]
+fn dense_station_rosters_keep_the_legacy_checkpoint_bytes() {
+    for (head, ordinary) in [
+        (None, 0),
+        (None, 32),
+        (Some(HeadActor::Overlay), 31),
+        (Some(HeadActor::Ridley), 2),
+        (Some(HeadActor::Warning), 2),
+    ] {
+        let roster = LegacyRoster {
+            head,
+            rest: vec![RoomActor::Vent; ordinary],
+        };
+        let bytes = canonical::try_to_bytes(&roster).unwrap();
+        let restored: StationActors = canonical::from_bytes(&bytes).unwrap();
+        let expected = head
+            .map(StationActor::Head)
+            .into_iter()
+            .chain(roster.rest.into_iter().map(StationActor::Room));
+        assert!(
+            restored
+                .occupied()
+                .map(|(slot, actor)| (slot.index(), *actor))
+                .eq(expected.enumerate())
+        );
+        assert_eq!(canonical::try_to_bytes(&restored).unwrap(), bytes);
+    }
+}
+
+#[test]
+fn invalid_legacy_station_checkpoints_are_refused() {
+    for (head, ordinary) in [(None, 33), (Some(HeadActor::Overlay), 32)] {
+        let oversized = canonical::try_to_bytes(&LegacyRoster {
+            head,
+            rest: vec![RoomActor::Vent; ordinary],
+        })
+        .unwrap();
+        assert!(canonical::from_bytes::<StationActors>(&oversized).is_err());
+    }
+
+    let mut malformed = canonical::try_to_bytes(&LegacyRoster {
+        head: Some(HeadActor::Ridley),
+        rest: Vec::new(),
+    })
+    .unwrap();
+    malformed[1] = u8::MAX;
+    assert!(matches!(
+        canonical::from_bytes::<StationActors>(&malformed),
+        Err(canonical::DecodeError::UnknownVariant { .. })
+    ));
 }
