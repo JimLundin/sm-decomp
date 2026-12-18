@@ -214,22 +214,19 @@ fn publish(
     if (counts.finished.0, counts.status_bar_frames.0) != (clock.finished_frames, clock.count.0) {
         return Err(Fault::State);
     }
-    if cut.publication.requested() {
-        room_video.published_light = Some(scene.published.light);
-    }
-    display.stage(|| encode_light(&mut room_video.video, scene, cut.publication));
+    crate::exact::encode::light::carry_room_publication(
+        room_video,
+        scene.published.light,
+        cut.publication.requested().into(),
+    );
+    display.stage(|| {
+        crate::exact::encode::light::encode_live_blackout(
+            &mut room_video.video,
+            scene.light,
+            Some(scene.published.light).filter(|_| cut.publication.requested()),
+        )
+    });
     Ok(())
-}
-
-fn encode_light(
-    video: &mut crate::state::video::Video,
-    scene: &BlackoutState,
-    publication: Publication,
-) {
-    crate::exact::light::write(&mut video.batch.registers, scene.light);
-    if publication.requested() {
-        crate::exact::light::publish(video, scene.published.light);
-    }
 }
 
 impl played::State {
