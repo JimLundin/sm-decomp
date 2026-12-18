@@ -6,13 +6,25 @@ Mechanism spec: its music requests are rows of the
 [music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
 `sound::MusicReply`.
 
-F4 owns the cinematic after the escape elevator blacks out and saves. It takes
-`BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
-that blanks. The scheduler carries the Landing Site destination through both scenes.
-The scene keeps its own opening wait in the dark. The scheduler reads the stage and the
-dark wait to see whether the scene is on its first dark frame, still dark, being prepared,
-playing or complete. The elevator owner's
-stop and three silence requests are already in flight at intake.
+## Header
+
+Area crate: `scenes`, module `scenes::explosion`.
+
+Vectors: [station explosion](../../scenarios/vectors/screens-explosion.toml) and
+[station admission](../../scenarios/vectors/screens-explosion-entry.toml).
+
+The station receives the completed [elevator blackout](screens-blackout.md#departurehandoff)
+through `scenes::explosion::HandOn`. The receiver owns its route check, opening state,
+and inherited scene facts. The entry takes `scenes::blackout::FinishedPasses`,
+`scenes::zebes::content::SubtitleChoice`, `rooms::NamedStart`, and `render::Palette`.
+Health and sprites are opaque carries. `render::colour_effects::ColourEffectsState`
+takes the positive place capacity supplied by the colour effect owner. The elevator's
+music stop and three silence requests are already in flight at intake.
+[Flow](screens-departure.md#scheduling-and-exchanges-in-flow) owns the mode change, first
+opportunity, display selection, and the next scene's work. The station reports
+`BeginZebesFlight` when it publishes its last picture, as in `SceneBlacksOut`.
+The scheduled flight receives `scenes::zebes::HandOn` from the existing departure exchange.
+
 The elevator, save, escape countdown and gameplay state belong to their existing
 owners. Button presses leave the scene unchanged. It replaces the engine's own opening wait,
 its start of the navigation light and its choice of sprite order and hidden pieces.
@@ -88,6 +100,26 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 
 ## Opening
 
+### StationAdmitsBlackout
+
+- kind: mechanic and timing
+- summary: the explosion receives the last shaft picture as it starts in the dark.
+- switch: Fixed
+- the live blackout hands on its Landing Site destination → take her Health, subtitle
+  choice, finished pass count, last published palette and sprite picture, and that
+  destination. Start in the dark state of `SceneStartsDark` with all colour effect
+  places free at the supplied capacity. Admission emits no effect requests, music
+  requests, or new picture [C-entry-held, C-entry-finished, R-station-entry-242].
+- the live blackout offers a different destination → refuse admission before any work.
+  The carried values stay available to their owners [C-entry-route-refused].
+- a stalled first opportunity keeps the inherited picture and counts. A finished
+  first opportunity takes one dark wait frame and advances the finished count by
+  the supplied completed frames. Both retain the carried values and emit no new
+  scene picture. A restore before or during the wait resumes the same scene
+  [C-entry-held, C-entry-finished, R-station-entry-242].
+- checked: oracle (R-station-entry-242); constructed (C-entry-held,
+  C-entry-finished, C-entry-route-refused)
+
 ### SceneStartsDark
 
 - kind: mechanic.
@@ -95,7 +127,8 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - params: 9 finished frames.
 - switch: Fixed.
 - `BeginStationExplosion` → begin `Pending` with 9 dark frames left, nothing placed
-  and the view blank [C-begin, C-begin-first, R-dark-first].
+  and the view blank [C-begin, C-begin-first, R-dark-first]. The live blackout
+  supplies the entry described by `StationAdmitsBlackout`.
 - `Pending`, dark frames left above 0, finished frame → subtract one. The screen
   stays black, and the cut publishes no picture and no events [R-dark-first, R-dark-last,
   C-dark-waits].
