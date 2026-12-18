@@ -616,20 +616,19 @@ impl State {
             palettes: mut palette,
             ..
         } = exports.scene.clone();
-        let mut enemies = match early {
-            Some(enemies) => enemies,
-            None if !self.passage.doors.brightening() && exports.report.runs[Activity::Enemies] => {
-                self.enemies(
-                    (
-                        (station::Running::Passage, passing.timing),
-                        *clock,
-                        progress,
-                    ),
-                    (content, rules),
-                    (&mut random, &mut palette),
-                )?
-            }
-            None => station::Enemies::none(self.quake),
+        let late = play::actors_after_door_report(&self.passage.doors, &exports.report);
+        let mut enemies = match (early, late) {
+            (Some(enemies), _) => enemies,
+            (None, play::ActorsAfterDoor::Opportunity) => self.enemies(
+                (
+                    (station::Running::Passage, passing.timing),
+                    *clock,
+                    progress,
+                ),
+                (content, rules),
+                (&mut random, &mut palette),
+            )?,
+            (None, play::ActorsAfterDoor::Held) => station::Enemies::none(self.quake),
         };
         let mut drawn = self.samus.clone();
         drawn.movement.position = her;
