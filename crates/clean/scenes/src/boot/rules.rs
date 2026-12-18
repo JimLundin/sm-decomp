@@ -5,7 +5,7 @@ use crate::fading::FadeBothWays;
 
 const REFERENCE_HOLD: LogoHoldFrames = LogoHoldFrames(120);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Rules {
     pub fade_step: Levels,
     pub hold: LogoHoldFrames,

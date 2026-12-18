@@ -8,6 +8,7 @@ pub fn save_state(
     state: &OwnedState,
 ) -> Result<(Vec<u8>, Option<Selection>), canonical::EncodeError> {
     Ok(match state {
+        OwnedState::FrontEnd(state) => (canonical::try_to_bytes(state)?, None),
         OwnedState::Played(state) => (canonical::try_to_bytes(state)?, None),
         OwnedState::Escape(state) => (escape_bytes(state)?, None),
         OwnedState::Blackout(state) => (canonical::try_to_bytes(state)?, None),
@@ -46,6 +47,11 @@ pub fn restore_seed(
     selection: Option<Selection>,
 ) -> Result<OwnedState, AdmissionFault> {
     Ok(match content {
+        ProductionContent::FrontEnd(content) => {
+            let mut state: Box<crate::production::played::front_end::Continuation> = decode(state)?;
+            state.reattach(content).map_err(AdmissionFault::FrontEnd)?;
+            OwnedState::FrontEnd(state)
+        }
         ProductionContent::Played(_) => OwnedState::Played(decode(state)?),
         ProductionContent::Escape(_) => OwnedState::Escape(Box::new(restore_live_escape(state)?)),
         ProductionContent::Blackout(_) => OwnedState::Blackout(decode(state)?),

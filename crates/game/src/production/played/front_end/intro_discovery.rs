@@ -7,7 +7,7 @@ use types::playback::{PadAction, ScenePhase};
 use types::supplies::Ammo;
 use types::{Pair, Parity, Parts};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DiscoveryRoom {
     playback: Playback,
     encounter: discovery::DiscoveryState,
@@ -27,6 +27,10 @@ pub(super) struct Frame {
 }
 
 impl DiscoveryRoom {
+    pub(super) fn accepts_playback(&self, pad: &playback::Content) -> bool {
+        pad.accepts_phase(self.playback.phase())
+    }
+
     pub(super) fn start(room: &mut rooms::State, content: &ActorsContent) -> Result<Self, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
         room.start(
@@ -35,8 +39,8 @@ impl DiscoveryRoom {
             &content.room.appearance,
         )
         .map_err(Fault::IntroRoom)?;
-        let mut playback = Playback::new(content.pad.clone());
-        if playback.start(playback::SceneStart::Discovery)
+        let mut playback = Playback::OFF;
+        if playback.start(&content.pad, playback::SceneStart::Discovery)
             != Some(playback::Handoff::StartDiscovery)
         {
             return Err(Fault::IntroControls);
@@ -114,6 +118,7 @@ fn advance_room(
 ) -> Result<Vec<player::appearance::SoundOffer>, Fault> {
     let phase = playback.phase();
     let turn = playback.turn(
+        &content.pad,
         playback::WholeX(room.actor.samus.movement.position.x.pixel().0),
         playback::CrossfadeCount(frame.dissolve),
     );
