@@ -145,9 +145,11 @@ from the prepared picture. The complete prepared shadow differs across the parti
 page-three boundary, so its equality is outside the physical hold assertion.
 
 The scoped case seeds the room projection and provides an invented room sprite.
-Compare through the same production composer. A live witness also needs the intro
-caret figure and a request from its finished report, Samus's finished appearance
-and projectile requests, the room's picture view, and a receiver which services
-the new sprite frame. The existing front-end result carries sounds and mode.
-Its intro room adapter supplies zero scroll and stores the encounter publication.
-Neither route establishes a live sprite upload.
+The production-report witness samples the real intro caret report and composes it with
+the imported caret figure and an invented room request. Compare the caret's prepared
+position and attributes and its precedence relative to the encounter and room groups.
+The room precedes the caret on Samus-first cuts, and the caret precedes the encounter
+within either group order. Check that interrupted cuts emit no new sprite report.
+The finished hidden report can carry the caret alone. Real room art, a live picture-view
+provider, tile and palette installation, and a platform receiver for physical upload
+remain outside this comparison.

@@ -249,8 +249,9 @@ room picture subtracts the room's whole-pixel scroll from its rounded anchor. E1
 clipping and the picture's own tile priorities.
 
 Each cinematic drawing supplies one `render::sprite::SpriteDrawRequest` with its
-imported figure in content order. The intro supplies the caret's current picture and
-anchor from the same finished turn. A blank caret sample supplies no request. Subtract
+imported figure in content order. The intro supplies the imported caret figure and
+samples its picture and anchor from the same finished `scenes::intro::IntroReport`.
+A blank caret sample supplies no request. Subtract
 the whole-pixel picture view from each cinematic anchor once. A visible encounter reads
 the view after room motion. When the room stops, the intro uses its carried picture view.
 
@@ -258,7 +259,8 @@ The cinematic rows use `SceneObjects`, `Parks`, `Capped`, zero art base and the 
 replacement colour row. Their origin window includes rows −128 through 382 and accepts
 any column. A parked piece uses one place in the frame's budget. Size, picture, priority
 and flips come from the imported piece. The first listed drawing in each cohort has the
-lower rank. The caret, when present, goes first within `SceneObjects`. Samus and her
+lower rank. The caret uses sprite colour row 6 and goes first within `SceneObjects`.
+On a `SamusFirst` cut the room still precedes the caret. Samus and her
 projectiles give their own requests in `Samus` and `SamusShots`.
 
 | Publication | Requests and application |
@@ -279,10 +281,12 @@ The indexed `discovery/egg-to-page-three` case must call that production compose
 Its invented room piece witnesses both relative orders, and its existing observations
 cover the visible encounter pieces and their absence at hide. A planted swap of the
 visible order rows must fail that comparison. Constructed vectors cover the cinematic
-origin window, parking and a mixed-owner budget. The indexed case cannot prove the
-actual caret figure, Samus and projectile requests, a moving camera, tile or palette
-installation, or physical sprite publication. Live claims about those outputs need
-their corresponding producers and a comparison at the front-end platform boundary.
+origin window, parking and a mixed-owner budget. The native production-report witness
+samples the real caret and compares its prepared sprite entries and cohort precedence,
+using an invented room request. It checks that an interrupted cut emits no new report
+and a finished hidden cut can carry the caret alone. Real Samus and projectile requests,
+a live picture-view provider, tile and palette installation, and physical sprite
+publication remain separate work.
 
 [Recorded and constructed vectors](../../scenarios/vectors/screens-discovery.toml)
 
