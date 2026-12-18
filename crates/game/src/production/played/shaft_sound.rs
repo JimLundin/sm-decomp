@@ -1,8 +1,8 @@
 use crate::production::played::station::ActorFault;
 use actors::ceres::OverlayTurn;
-use rooms::doors::{Report, RoomSound};
+use rooms::doors::Report;
 use sound::audio::Request;
-use sound::{Offer, RUMBLE_ALLOWANCE, RumbleSender, RumbleTurn};
+use sound::{Offer, RUMBLE_ALLOWANCE, RumbleSender};
 
 pub(super) fn turn(
     sender: &mut RumbleSender,
@@ -15,10 +15,10 @@ pub(super) fn turn(
     if burst.iter().any(|burst| burst.sound_limit != allowed) {
         return Err(super::Fault::Actor(ActorFault::SHAFT_SOUND_ALLOWANCE));
     }
-    Ok(sender.turn(RumbleTurn {
-        hold: doors.room_sounds[RoomSound::Held].into(),
-        cue: burst.is_some().into(),
-        release: doors.room_sounds[RoomSound::LetThrough].into(),
+    Ok(play::room_sound_work(
+        sender,
+        doors,
+        burst.is_some().into(),
         reply,
-    }))
+    ))
 }

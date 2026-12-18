@@ -305,14 +305,67 @@ pub(super) fn advance(
     shot: Opportunity<'_>,
     content: &PowerContent,
     rules: beam::Rules,
-) -> Result<WeaponsOutputs, ProductionFault> {
-    let events = update(state, shot, content, rules)?;
-    let contacts = shot
-        .contacts
-        .iter()
-        .map(|&opportunity| contact(state, opportunity))
-        .collect();
-    Ok(WeaponsOutputs { events, contacts })
+    drawing: Option<FlyingDraw<'_>>,
+) -> Result<(WeaponsOutputs, Option<FlyingPicture>), ProductionFault> {
+    let mut owner = ShotOwner {
+        state,
+        shot,
+        content,
+        rules,
+        picture: None,
+    };
+    let report = play::ShotWork {
+        contacts: shot.contacts.iter().copied(),
+        draw: drawing,
+    }
+    .run(&mut owner)?;
+    let weapons = WeaponsOutputs {
+        events: report.events,
+        contacts: shot
+            .contacts
+            .iter()
+            .copied()
+            .zip(report.consumed)
+            .map(|(opportunity, consumed)| DoorReceipt {
+                opportunity,
+                consumed,
+            })
+            .collect(),
+    };
+    Ok((weapons, owner.picture))
+}
+
+pub(super) struct FlyingPicture {
+    pub pictures: Vec<beam::PictureIntent>,
+    pub first_sprite: u16,
+    pub batch: NmiBatch,
+}
+
+struct ShotOwner<'state, 'input> {
+    state: &'state mut beam::State,
+    shot: Opportunity<'input>,
+    content: &'state PowerContent,
+    rules: beam::Rules,
+    picture: Option<FlyingPicture>,
+}
+
+impl<'input> play::ShotOwner for ShotOwner<'_, 'input> {
+    type Contact = DoorOpportunity;
+    type Draw = FlyingDraw<'input>;
+    type Refusal = ProductionFault;
+
+    fn update(&mut self) -> Result<Vec<beam::Event>, Self::Refusal> {
+        update(self.state, self.shot, self.content, self.rules)
+    }
+
+    fn contact(&mut self, opportunity: DoorOpportunity) -> Option<beam::ShotSlot> {
+        contact(self.state, opportunity).consumed
+    }
+
+    fn draw(&mut self, drawing: FlyingDraw<'input>) -> Result<(), Self::Refusal> {
+        self.picture = Some(draw_flying(self.state, self.content, drawing)?);
+        Ok(())
+    }
 }
 
 fn update(
@@ -353,12 +406,11 @@ pub(super) fn contact(state: &mut beam::State, opportunity: DoorOpportunity) -> 
     }
 }
 
-pub(super) fn draw_flying(
+fn draw_flying(
     state: &beam::State,
-    weapons: WeaponsOutputs,
     content: &PowerContent,
     drawing: FlyingDraw<'_>,
-) -> Result<ShotDrawingOutputs, ProductionFault> {
+) -> Result<FlyingPicture, ProductionFault> {
     let beam::PictureIntents { flying, impact } =
         beam::pictures(state, drawing.phase, drawing.view);
     if !impact.is_empty() {
@@ -412,8 +464,7 @@ pub(super) fn draw_flying(
     batch
         .append_sprite_writes(&placed)
         .map_err(|refusal| unsupported(Unsupported::Sprites(refusal)))?;
-    Ok(ShotDrawingOutputs {
-        weapons,
+    Ok(FlyingPicture {
         pictures: flying,
         first_sprite,
         batch,

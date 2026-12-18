@@ -2287,25 +2287,25 @@ name = "shaft-sound-ignore-room-hold"
 rule = "audio-transport/OfferAcceptance"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played/shaft_sound.rs"
-before = '''    Ok(sender.turn(RumbleTurn {
-        hold: doors.room_sounds[RoomSound::Held].into(),
-        cue: burst.is_some().into(),
-        release: doors.room_sounds[RoomSound::LetThrough].into(),
+before = '''    Ok(play::room_sound_work(
+        sender,
+        doors,
+        burst.is_some().into(),
         reply,
-    }))'''
-after = '''    let kept = if doors.room_sounds[RoomSound::Held] {
+    ))'''
+after = '''    let kept = if doors.room_sounds[rooms::doors::RoomSound::Held] {
         sound::Sounds::Disabled
     } else {
         sender.permission
     };
     sender.permission = sound::Sounds::Enabled;
-    let offer = sender.turn(RumbleTurn {
+    let offer = sender.turn(sound::RumbleTurn {
         hold: false.into(),
         cue: burst.is_some().into(),
         release: false.into(),
         reply,
     });
-    sender.permission = if doors.room_sounds[RoomSound::LetThrough] {
+    sender.permission = if doors.room_sounds[rooms::doors::RoomSound::LetThrough] {
         sound::Sounds::Enabled
     } else {
         kept
@@ -2317,21 +2317,16 @@ case = "audio-sender/shaft-bursts"
 name = "shaft-sound-service-before-offer"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played/shaft_sound.rs"
-before = '''    Ok(sender.turn(RumbleTurn {
-        hold: doors.room_sounds[RoomSound::Held].into(),
-        cue: burst.is_some().into(),
-        release: doors.room_sounds[RoomSound::LetThrough].into(),
+before = '''    Ok(play::room_sound_work(
+        sender,
+        doors,
+        burst.is_some().into(),
         reply,
-    }))'''
+    ))'''
 after = '''    if let Some(reply) = reply {
         sound::serve(&mut sender.sender, &mut sender.request, reply);
     }
-    Ok(sender.turn(RumbleTurn {
-        hold: doors.room_sounds[RoomSound::Held].into(),
-        cue: burst.is_some().into(),
-        release: doors.room_sounds[RoomSound::LetThrough].into(),
-        reply: None,
-    }))'''
+    Ok(play::room_sound_work(sender, doors, burst.is_some().into(), None))'''
 case = "audio-sender/shaft-bursts"
 
 [[fault]]
