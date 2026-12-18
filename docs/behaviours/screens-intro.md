@@ -776,13 +776,13 @@ frame count (`VisibleFightTurn`). The existing Intro stage and scene owners keep
 - The pending frame needs a room, its installation has been accepted, and room advance is
   admitted → advance the room exactly once and receive the encounter reply. Use the stage's
   current request and the pending work's sampled input. Room work follows the scene selected
-  by §§9–11. A start from the page wait installs the corresponding room before its first turn.
+  by §§9 to 11. A start from the page wait installs the corresponding room before its first turn.
   The outbound, encounter and pending-return work uses that room, through the final return
   turn. Later ordinary actor participation ends at the hide or finish. Any remaining encounter
   work follows its own rules. A retained room alone does not require a turn. The sampled Intro
   press remains the work frame's press, and the demo supplies the room's controls.
-  Keep the resulting prepared frame if
-  publication must wait [R-fight-first-turn, R-discovery-first-turn, R-advanced-held,
+  Keep the resulting prepared frame if publication must wait [R-fight-first-turn,
+  R-discovery-first-turn, R-advanced-held,
   R-text-resume, R-return-resume].
 - The pending frame needs room work but room advance waits → retain the pending frame and any
   admitted installation or preparation [R-text-held, R-return-held].
