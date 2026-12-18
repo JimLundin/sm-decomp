@@ -1,6 +1,6 @@
 use super::{
     BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud, OrdinaryHudInputs, Owners,
-    Part, Publication, Reach, RoomWork, State, TimerCentiseconds, WorkPass, picture, save_files,
+    Part, Publication, Reach, RoomWork, State, TimerCentiseconds, WorkPass, picture,
 };
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{self, front_end};
@@ -145,21 +145,20 @@ impl LiveRoom {
             played::frame::State,
             &Progress,
         ),
-        cartridge: front_end::Cartridge,
+        cartridge: &front_end::Cartridge,
         hud: LockedHud,
     ) -> Result<(State, Box<crate::state::video::Video>), TransferFault> {
         if !self.awaits_blank() || self.standing.is_none() {
             return Err(TransferFault::Phase);
         }
         let location = (room.passage.room.area, room.passage.station);
-        let (files, capture) = cartridge
-            .into_shaft_save((room, progress), location)
+        let capture = cartridge
+            .capture_shaft_save((room, progress), location)
             .map_err(TransferFault::Cartridge)?;
         let state = State {
             owners: Owners {
                 scene: self.scene,
                 countdown: Countdown::Dormant,
-                files: save_files::State::new(files),
                 run: capture.run,
                 live_map: capture.live_map,
                 location: capture.location,

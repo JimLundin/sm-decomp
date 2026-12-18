@@ -27,8 +27,13 @@ pub struct Cartridge {
 impl Cartridge {
     #[must_use]
     pub fn power_on(format: &Format, battery: &BatteryImage) -> Self {
+        Self::from_saved_state(power_on(format, battery))
+    }
+
+    #[must_use]
+    pub fn from_saved_state(state: SaveFilesState) -> Self {
         Self {
-            state: power_on(format, battery),
+            state,
             files: Set::default(),
             cursor: None,
         }
@@ -66,27 +71,21 @@ impl Cartridge {
         })
     }
 
-    pub fn into_shaft_save(
-        self,
+    pub fn capture_shaft_save(
+        &self,
         room: (
             &crate::production::played::State,
             &session::progress::Progress,
         ),
         location: (types::Area, types::StationId),
-    ) -> Result<
-        (
-            SaveFilesState,
-            crate::production::played::save_snapshot::Capture,
-        ),
-        Fault,
-    > {
+    ) -> Result<crate::production::played::save_snapshot::Capture, Fault> {
         let selected = self.started().ok_or(Fault::FileUnstarted)?;
         if self.state.active.is_none() || self.state.pending != PendingAction::Idle {
             return Err(Fault::CartridgeReceipt);
         }
         let capture = crate::production::played::save_snapshot::capture(selected, room, location)
             .ok_or(Fault::CartridgeReceipt)?;
-        Ok((self.state, capture))
+        Ok(capture)
     }
 
     pub fn frame_end(

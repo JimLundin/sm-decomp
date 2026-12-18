@@ -35,7 +35,7 @@ pub(in crate::production) fn supplies() -> Supplies {
     }
 }
 
-fn pending() -> (State, Video, Content) {
+fn pending() -> (State, Video, Cartridge, Content) {
     let format = Format::test_format();
     let mut files = save_files::power_on(&format, &BatteryImage::zeroed());
     files.active = Some(types::file_select::Slot::Second);
@@ -68,7 +68,6 @@ fn pending() -> (State, Video, Content) {
             })
             .unwrap(),
         }),
-        files: save_files::State::new(files),
         run: format.decode(&EncodedRun::zeroed()),
         live_map: ExploredCells::zeroed(),
         location: (Area::Ceres, StationId(0)),
@@ -89,6 +88,7 @@ fn pending() -> (State, Video, Content) {
             hud: None,
         },
         Video::default(),
+        Cartridge::from_saved_state(files),
         Content {
             format,
             graphics: data::dma::Graphics::default(),
@@ -106,7 +106,7 @@ fn pending() -> (State, Video, Content) {
 
 #[test]
 fn a_restored_save_publishes_the_room_before_dispatching_once() {
-    let (mut state, mut video, content) = pending();
+    let (mut state, mut video, mut cartridge, content) = pending();
     state.owners.run.profile.energy.count = 42;
     state.owners.health.energy.whole = types::WholeEnergy::new(24).unwrap();
     let new = Cut {
@@ -129,14 +129,16 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
             ..new
         },
     ] {
-        let report = state.advance(&mut video, cut, &content).unwrap();
+        let report = state
+            .advance((&mut video, &mut cartridge), cut, &content)
+            .unwrap();
         assert!(report.dispatch.is_none());
-        assert!(state.validate(Some(&video), &content).is_ok());
+        assert!(state.validate((Some(&video), &cartridge), &content).is_ok());
         let bytes = canonical::to_bytes(&state);
         assert_eq!(canonical::from_bytes::<State>(&bytes).unwrap(), state);
     }
     let run = &state.owners.run;
-    let saved = &state.owners.files.cartridge.cartridge.slots[types::file_select::Slot::Second];
+    let saved = &cartridge.state.cartridge.slots[types::file_select::Slot::Second];
     assert_eq!(run.profile.energy.count, 42);
     assert_eq!(
         content.format.decode(&saved.payload).profile.energy.count,
@@ -149,7 +151,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
     assert!(
         state
             .advance(
-                &mut video,
+                (&mut video, &mut cartridge),
                 Cut {
                     work: Work::Interrupted,
                     publication: Publication::Requested,
@@ -163,14 +165,14 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
     );
     assert!(
         state
-            .advance(&mut video, new, &content)
+            .advance((&mut video, &mut cartridge), new, &content)
             .unwrap()
             .dispatch
             .is_some()
     );
     assert!(
         state
-            .advance(&mut video, new, &content)
+            .advance((&mut video, &mut cartridge), new, &content)
             .unwrap()
             .dispatch
             .is_none()
@@ -186,7 +188,7 @@ fn lit_room(state: &mut State, phase: BlackoutPhase) {
 
 #[test]
 fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
-    let (mut state, mut video, content) = pending();
+    let (mut state, mut video, mut cartridge, content) = pending();
     let blank = state.owners.scene.clone();
     for phase in [
         BlackoutPhase::Shaft,
@@ -194,7 +196,7 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
         BlackoutPhase::Fade,
     ] {
         lit_room(&mut state, phase);
-        assert_eq!(state.validate(Some(&video), &content), Ok(()));
+        assert_eq!(state.validate((Some(&video), &cartridge), &content), Ok(()));
         assert_restores(&state.owners);
     }
     state.owners.scene = blank;
@@ -207,7 +209,7 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
     ] {
         state
             .advance(
-                &mut video,
+                (&mut video, &mut cartridge),
                 Cut {
                     work,
                     publication,
@@ -216,7 +218,7 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
                 &content,
             )
             .unwrap();
-        assert_eq!(state.validate(Some(&video), &content), Ok(()));
+        assert_eq!(state.validate((Some(&video), &cartridge), &content), Ok(()));
         assert_restores(&state.owners);
     }
 }
@@ -230,7 +232,7 @@ fn assert_restores(owners: &crate::production::blackout::Owners) {
 
 #[test]
 fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
-    let (mut state, _, _) = pending();
+    let (mut state, _, _, _) = pending();
     lit_room(&mut state, BlackoutPhase::Shaft);
     let mut wire = canonical::to_bytes(&state.owners);
     for (stored_tag, phase) in [(0, BlackoutPhase::Shaft), (2, BlackoutPhase::Fade)] {
@@ -242,9 +244,12 @@ fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
 
 #[test]
 fn an_unpublished_departure_cannot_be_admitted_as_finished() {
-    let (mut state, video, content) = pending();
+    let (mut state, video, cartridge, content) = pending();
     state.owners.scene.pass = WorkPass::Finished;
-    assert_eq!(state.validate(Some(&video), &content), Err(Fault::State));
+    assert_eq!(
+        state.validate((Some(&video), &cartridge), &content),
+        Err(Fault::State)
+    );
 }
 
 fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
@@ -337,7 +342,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     use crate::state::video::OamEntry;
     use render::budget::SlotsUsed;
 
-    let (mut state, mut video, mut content) = pending();
+    let (mut state, mut video, mut cartridge, mut content) = pending();
     lit_room(
         &mut state,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
@@ -353,7 +358,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     let live = video.memory.clone();
     let prepared = state
         .advance(
-            &mut video,
+            (&mut video, &mut cartridge),
             Cut {
                 work: Work::Fresh(ElevatorArrival::Continuing),
                 publication: Publication::Held,
@@ -364,10 +369,10 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         .unwrap();
     assert_eq!(video.memory, live);
     assert_eq!(prepared.standing_publication, StandingStrips::default());
-    let saved = canonical::to_bytes(&(&state, &video));
-    let restored: (State, Video) = canonical::from_bytes(&saved).unwrap();
-    assert_eq!(restored, (state, video));
-    let (mut state, mut video) = restored;
+    let saved = canonical::to_bytes(&(&state, &video, &cartridge));
+    let restored: (State, Video, Cartridge) = canonical::from_bytes(&saved).unwrap();
+    assert_eq!(restored, (state, video, cartridge));
+    let (mut state, mut video, mut cartridge) = restored;
     let strips = video.batch.standing_strips;
     assert_eq!(strips.upper_second, None);
     let pending_oam = video.batch.oam;
@@ -379,7 +384,9 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         publication: Publication::Held,
         standing: None,
     };
-    let held = state.advance(&mut video, suspended, &content).unwrap();
+    let held = state
+        .advance((&mut video, &mut cartridge), suspended, &content)
+        .unwrap();
     assert_eq!(video.memory, live);
     assert_eq!(video.batch.oam, pending_oam);
     assert_eq!(video.batch.sprites, SlotsUsed(2));
@@ -388,7 +395,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
 
     let published = state
         .advance(
-            &mut video,
+            (&mut video, &mut cartridge),
             Cut {
                 publication: Publication::Requested,
                 ..suspended
@@ -413,7 +420,7 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
     use player::appearance::Step;
     use player::pose::{Aim, Pose};
 
-    let (mut state, mut video, mut content) = pending();
+    let (mut state, mut video, mut cartridge, mut content) = pending();
     lit_room(
         &mut state,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
@@ -437,7 +444,7 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
         (missing_step, Fault::StandingArt),
     ] {
         let result = state.advance(
-            &mut video,
+            (&mut video, &mut cartridge),
             Cut {
                 work: Work::Fresh(ElevatorArrival::Continuing),
                 publication: Publication::Requested,
