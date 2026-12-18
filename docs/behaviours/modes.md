@@ -29,9 +29,11 @@ and entry seam, with the scheduler's bridge above
 the owners. The table names the entry contracts; #1352 and #1017 own how the receiver
 turns the contract into entry State.
 
-This replaces the selection in game's `frame/scene_mode.rs`, `frame/front_end.rs`,
-`production/escape_departure.rs`, and the mode decisions in `production/played/front_end.rs`
-and `production/played/departure.rs`. Platform encoders stay with their outputs.
+The platform calls flow for front-end mode handoffs, shaft dispatch and departure cuts.
+[Scene bridge](../../crates/game/src/frame/scene_mode.rs) ·
+[Front-end runner](../../crates/game/src/frame/front_end.rs) ·
+[Shaft dispatch](../../crates/game/src/production/escape_departure.rs) ·
+[Departure runner](../../crates/game/src/frame/departure.rs)
 
 | Quantity | Domain type and unit | Read by |
 | --- | --- | --- |
