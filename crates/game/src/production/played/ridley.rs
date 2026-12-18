@@ -1,4 +1,5 @@
 use super::{Content, Fault, Rules, station};
+use crate::production::played::station::ActorFault;
 use actors::ColourRun;
 use actors::ceres::{CeresRidley, Fight, FlybyRequests, RidleyPhase, RidleyRun, RidleyTurn};
 use render::Palettes;
@@ -14,10 +15,10 @@ pub(super) fn run(
     (content, rules): (&Content, &Rules),
 ) -> Result<RidleyRun, Fault> {
     match ridley.phase {
-        RidleyPhase::Attacking(_) => return Err(Fault::RidleyAttacks),
-        RidleyPhase::FakeRetreat => return Err(Fault::RidleyGivesUp),
+        RidleyPhase::Attacking(_) => return Err(Fault::Actor(ActorFault::RIDLEY_ATTACKS)),
+        RidleyPhase::FakeRetreat => return Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP)),
         RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::WarningReady) => {
-            return Err(Fault::RidleyWarning);
+            return Err(Fault::Actor(ActorFault::WARNING_STATE));
         }
         RidleyPhase::Getaway(_)
         | RidleyPhase::Awake
@@ -37,7 +38,7 @@ pub(super) fn run(
         (&content.ridley, &rules.ceres),
     );
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {
-        return Err(Fault::RidleyGivesUp);
+        return Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP));
     }
     Ok(run)
 }
@@ -65,7 +66,7 @@ pub(super) fn show(
     palette
         .current
         .lay(&content.owner_sets, run.over, &run.colours)
-        .map_err(|_| Fault::StationActor)
+        .map_err(|_| Fault::Actor(ActorFault::STATION_STATE))
 }
 
 pub(super) fn flyby_effects(

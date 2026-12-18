@@ -1,4 +1,5 @@
 use super::*;
+use crate::production::played::station::ActorFault;
 
 #[test]
 fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
@@ -77,6 +78,9 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     ] {
         places[2] = Some(ActiveEffect { burst, cursor });
         saved.slots = places.into();
-        assert_eq!(saved.validate(Some(&art)), Err(Fault::ShaftEffectContent));
+        assert_eq!(
+            saved.validate(Some(&art)),
+            Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
+        );
     }
 }
