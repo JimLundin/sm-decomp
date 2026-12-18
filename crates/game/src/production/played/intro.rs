@@ -1,3 +1,7 @@
+#[path = "../../frame/intro_delivery.rs"]
+mod delivery;
+pub use delivery::{Delivery, DeliveryCut};
+
 use data::assets::intro::{self as asset, Scene};
 use enum_map::enum_map;
 use render::{Colour, Palette};

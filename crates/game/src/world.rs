@@ -30,4 +30,5 @@ pub enum IntroState {
     Discovery(Box<scenes::discovery::state::DiscoveryState>),
     Script(Box<crate::production::played::intro::State>),
     Playback(types::playback::ScenePhase),
+    Delivery(Box<crate::production::played::intro::Delivery>),
 }

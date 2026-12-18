@@ -120,6 +120,7 @@ pub enum SceneFrame<'a> {
     Flashback(flashback::Cut<'a>),
     Discovery(discovery::Frame),
     Intro(&'a intro::FrameEnd),
+    IntroDelivery(intro::DeliveryCut<'a>),
     Departure(&'a departure::Input),
     Zebes(flight::Cut),
     LandingSite(landing_site::Work),
@@ -401,7 +402,10 @@ fn validate_scene(
         }
         (Some(ModeState::Intro(IntroState::Flashback(_))), Some(SceneContent::Flashback(_)))
         | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_)))
-        | (Some(ModeState::Intro(IntroState::Script(_))), Some(SceneContent::Intro(_))) => Ok(()),
+        | (
+            Some(ModeState::Intro(IntroState::Script(_) | IntroState::Delivery(_))),
+            Some(SceneContent::Intro(_)),
+        ) => Ok(()),
         (Some(ModeState::Escape(state)), Some(content)) => validate_escape(state, content),
         (Some(ModeState::Played(state)), Some(SceneContent::Played(content)))
             if rules.played.is_some() =>
@@ -787,6 +791,14 @@ impl<'a> FrameWork<'a> {
                 Some((SceneContent::Intro(content), rules)),
                 SceneFrame::Intro(frame),
             ) => intro::played(state, frame.clone(), content, rules.intro)
+                .map(|report| SceneOutputs::Intro(report.map(Box::new)))
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
+            (
+                Some(ModeState::Intro(IntroState::Delivery(state))),
+                Some((SceneContent::Intro(content), rules)),
+                SceneFrame::IntroDelivery(cut),
+            ) => state
+                .advance(content, rules.intro, cut)
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
             (Some(ModeState::Escape(state)), Some((content, rules)), frame) => {

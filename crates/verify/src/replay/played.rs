@@ -406,6 +406,8 @@ impl<'content> CutCheck<'_, 'content> {
     }
 }
 
+type RoomFrameResult = (Vec<Observation>, played::Outputs, Option<ReadyForBlank>);
+
 impl<'a> Run<'a> {
     fn decode_room(&self, cut: u64) -> Result<played::State, Outcome> {
         let saved = self
@@ -682,30 +684,22 @@ impl<'a> Run<'a> {
         turn: &rows::Turn<'_>,
         check: &mut CutCheck<'_, 'a>,
     ) -> Result<(Vec<Observation>, Option<ReadyForBlank>), Outcome> {
-        let mut decoded = if rows.proving_checkpoints() {
+        let checkpoint = if rows.proving_checkpoints() || matches!(check, CutCheck::Compared(_)) {
             Some(self.restore_room(turn.cut.saturating_sub(1))?)
         } else {
             None
         };
-        let (fields, outputs, room_progress) = self.step_with_room_handoff(turn)?;
+        let direct = self.step_with_room_handoff(turn)?;
         let rows::Turn { current, cut, .. } = *turn;
+        self.compare_departure_room(current, cut)?;
+        self.compare_cartridge(current, cut)?;
+        if let Some(restored) = checkpoint {
+            self.compare_room_checkpoint(restored, turn, &direct)?;
+        }
+        let (fields, outputs, room_progress) = direct;
         #[cfg(test)]
         if fields.iter().any(|field| field.field == play_time::FIELD) {
             rows.clock_cuts.push(cut);
-        }
-        self.compare_departure_room(current, cut)?;
-        self.compare_cartridge(current, cut)?;
-        if let Some(decoded) = &mut decoded {
-            let (replayed_fields, replayed_outputs, replayed_handoff) =
-                decoded.step_with_room_handoff(turn)?;
-            decoded.compare_cartridge(current, cut)?;
-            if replayed_fields != fields
-                || replayed_outputs != outputs
-                || replayed_handoff != room_progress
-                || !rows::Turn::same_room(decoded, self)
-            {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
         }
         check.recorded(current, cut)?;
         rows.lag_work(
@@ -720,6 +714,23 @@ impl<'a> Run<'a> {
             },
         );
         Ok((fields, room_progress))
+    }
+
+    fn compare_room_checkpoint(
+        &self,
+        mut restored: Self,
+        turn: &rows::Turn<'_>,
+        direct: &RoomFrameResult,
+    ) -> Result<(), Outcome> {
+        let failure = || Outcome::CheckpointFailure { cut: turn.cut };
+        let replayed = restored
+            .step_with_room_handoff(turn)
+            .map_err(|_| failure())?;
+        restored.compare_cartridge(turn.current, turn.cut)?;
+        if replayed != *direct || !rows::Turn::same_room(&restored, self) {
+            return Err(failure());
+        }
+        Ok(())
     }
 
     fn finish_shaft(
@@ -922,7 +933,7 @@ impl<'a> Run<'a> {
     fn step_with_room_handoff(
         &mut self,
         turn: &rows::Turn<'_>,
-    ) -> Result<(Vec<Observation>, played::Outputs, Option<ReadyForBlank>), Outcome> {
+    ) -> Result<RoomFrameResult, Outcome> {
         let rows::Turn {
             controller,
             previous,

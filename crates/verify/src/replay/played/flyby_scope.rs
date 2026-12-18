@@ -33,13 +33,30 @@ impl Run<'_> {
             Playback::new(previous, controller, cuts),
             (),
             |(), turn, _| {
-                let (expected, actual) = self.flyby_scoped_turn(turn)?;
+                let restored = self.restore_room(turn.cut)?;
+                let compared = self.flyby_scoped_turn(turn)?;
+                self.compare_flyby_checkpoint(restored, turn, &compared)?;
+                let (expected, actual) = compared;
                 record(turn.cut, expected, &held)?;
                 held = actual;
                 hold_flyby_outputs(&self.state, &mut held);
                 Ok(())
             },
         )
+    }
+
+    fn compare_flyby_checkpoint(
+        &self,
+        mut restored: Self,
+        turn: Turn<'_>,
+        direct: &(Vec<Observation>, Vec<Observation>),
+    ) -> Result<(), Outcome> {
+        let failure = || Outcome::CheckpointFailure { cut: turn.cut };
+        let replayed = restored.flyby_scoped_turn(turn).map_err(|_| failure())?;
+        if replayed != *direct || !Turn::same_room(&restored, self) {
+            return Err(failure());
+        }
+        Ok(())
     }
 
     fn prepare_flyby_origin(

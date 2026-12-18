@@ -108,7 +108,17 @@ pub(crate) fn run(
                 image(PHYSICAL, packed(&video.memory.oam)),
             ]
         });
+        let checkpoint = if append.is_some() {
+            Some(restored(run, cut)?)
+        } else {
+            None
+        };
         let fields = frame(run)?;
+        if let Some(mut checkpoint) = checkpoint {
+            let rerun = frame(&mut checkpoint).map_err(|_| Outcome::CheckpointFailure { cut })?;
+            compare_checkpoint(cut, (&rerun, &fields), (&checkpoint.state, &run.state))?;
+            result.restored(1)?;
+        }
         if let Some(checkpoint) = &mut continuation {
             let rerun = frame(checkpoint).map_err(|_| Outcome::CheckpointFailure { cut })?;
             compare_checkpoint(cut, (&rerun, &fields), (&checkpoint.state, &run.state))?;
@@ -127,8 +137,6 @@ pub(crate) fn run(
             "ordinary fight picture checkpoint",
         ));
     }
-    result.restored(1)?;
-
     Ok(())
 }
 
@@ -180,7 +188,7 @@ fn ordinary_fight_image_reaches_both_native_door_cursors() {
     let result = crate::replay::run(case, &super::tests::sources());
     assert_eq!(result.outcome, Outcome::Pass, "{result:#?}");
     assert_eq!(result.counts.cuts, 2);
-    assert_eq!(result.counts.restorations, 1);
+    assert_eq!(result.counts.restorations, 2);
     assert_eq!(result.counts.null_cuts, 0);
     writeln!(
         std::io::stdout().lock(),
