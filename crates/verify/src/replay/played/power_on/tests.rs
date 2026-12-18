@@ -105,18 +105,14 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         for fork in &mut resumed {
             fork.step(&began, ObservedCut::new(&previous, &frame, cut))
                 .unwrap();
-            assert_eq!(fork.state, uninterrupted.state, "front end at {cut}");
-            assert_eq!(
-                fork.cartridge, uninterrupted.cartridge,
-                "cartridge at {cut}"
-            );
+            assert_eq!(fork.owners, uninterrupted.owners, "front end at {cut}");
         }
         if checkpoints.contains(&cut) {
             assert!(!super::super::finished(&frame));
-            resumed.push(uninterrupted.clone());
+            resumed.push(uninterrupted.fork(cut).unwrap());
         }
         if [2474, 2614, 2615].contains(&cut) {
-            resumed.push(uninterrupted.clone());
+            resumed.push(uninterrupted.fork(cut).unwrap());
         }
         if super::super::finished(&frame) {
             began = frame.clone();
@@ -156,7 +152,7 @@ fn discovery_seed(
     }
 
     let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
-    let super::front_end::State::Screens(screens) = &mut run.state else {
+    let super::front_end::State::Screens(screens) = &mut run.owners.state else {
         panic!("intro front end");
     };
     let super::front_end::Screen::Intro(intro) = &mut screens.screen else {
@@ -262,7 +258,7 @@ fn check_constructed_release(
     use projectiles::FrameWord;
     use types::supplies::{Ammo, Selectable};
 
-    let (mut state, mut cartridge) = (run.state.clone(), run.cartridge.clone());
+    let (mut state, mut cartridge) = (run.owners.state.clone(), run.owners.cartridge.clone());
     let actors = discovery_actors(&mut state);
     let actor = &mut actors.rooms.as_mut().unwrap().actor;
     let selected = Selection::OneShot(Selectable::Ammo(Ammo::Missiles));
@@ -331,9 +327,9 @@ fn discovery_frame<'a>(
     controller: super::Controller,
     content: &'a super::Content,
     answers: &'a super::Borrowed,
-) -> super::CartridgeFrame<'a, super::Borrowed> {
+) -> super::front_end::CartridgeFrame<'a, super::Borrowed> {
     let pressed = super::screens::pressed(controller);
-    super::CartridgeFrame {
+    super::front_end::CartridgeFrame {
         end: super::FrameInput {
             work: match ending {
                 CutEnd::Finished => scenes::menu::FrameEnd::OneFinished(pressed),
@@ -371,7 +367,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         &previous,
         named("intro-rooms/fight-first-turn"),
     );
-    let actors = run.content.actors.as_ref().unwrap();
+    let actors = run.admitted.scenes.actors.as_ref().unwrap();
     let art = actors.discovery.as_ref().unwrap();
     let mut began = previous.clone();
     let mut controller = super::Controller::seeded(&previous.wram).unwrap();
@@ -385,10 +381,10 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let observed = ObservedCut::new(&previous, &current, cut);
         let finished = observed.finished();
         let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
-        let frame = discovery_frame(observed.ending, controller, &run.content, &answers);
+        let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
         let advance =
             |state: &mut super::front_end::State, cartridge: &mut super::Cartridge| match state
-                .step_with_cartridge(cartridge, &run.format, &frame)
+                .step_with_cartridge(cartridge, &run.admitted.format, &frame)
             {
                 Ok(sound) => sound,
                 Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
@@ -399,13 +395,16 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             check_constructed_release(&run, cut, advance);
             releases += 1;
         }
-        let sound = advance(&mut run.state, &mut run.cartridge);
-        for (state, cartridge) in restored.iter_mut().chain(restored_release.iter_mut()) {
+        let sound = advance(&mut run.owners.state, &mut run.owners.cartridge);
+        for continuation in restored.iter_mut().chain(restored_release.iter_mut()) {
+            let super::Continuation {
+                state, cartridge, ..
+            } = continuation;
             assert!(advance(state, cartridge) == sound, "sound at {cut}");
-            assert!(*state == run.state, "front end at {cut}");
-            assert!(*cartridge == run.cartridge, "cartridge at {cut}");
+            assert_eq!(*continuation, run.owners, "front end at {cut}");
         }
-        let discovery = checked_discovery_room(observed, *cuts.start(), &run.state, &mut scenes);
+        let discovery =
+            checked_discovery_room(observed, *cuts.start(), &run.owners.state, &mut scenes);
         let publication = if finished || cut == *cuts.start() {
             Some(discovery.publication.as_ref().unwrap())
         } else {
@@ -428,11 +427,11 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             .unwrap();
         recorded_interruptions += usize::from(!discovery::completed(&previous, &current));
         if !finished {
-            restored.push((run.state.clone(), run.cartridge.clone()));
+            restored.push(run.decoded(cut).unwrap());
         }
         if releases_control {
             assert!(cut < *cuts.end(), "release checkpoint has a continuation");
-            restored_release = Some((run.state.clone(), run.cartridge.clone()));
+            restored_release = Some(run.decoded(cut).unwrap());
         }
         controller = controller.read(&current);
         if finished {

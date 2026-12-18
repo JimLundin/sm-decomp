@@ -18,6 +18,7 @@ pub struct Continuation {
     pub video: Option<Box<Video>>,
 }
 
+#[derive(Clone, Copy)]
 pub struct Cut<'a> {
     pub end: FrameInput,
     pub in_flight: Set<ControllerButton>,
@@ -26,11 +27,7 @@ pub struct Cut<'a> {
 
 impl Continuation {
     pub(in crate::production) fn validate(&self, content: &CheckpointContent) -> Result<(), Fault> {
-        if self
-            .video
-            .as_ref()
-            .is_some_and(|video| video.memory.vram.len() != VRAM_WORDS)
-        {
+        if matches!(&self.video, Some(video) if video.memory.vram.len() != VRAM_WORDS) {
             return Err(Fault::CheckpointContent);
         }
         let State::Screens(Screens {
@@ -49,14 +46,8 @@ impl Continuation {
             .actors
             .as_ref()
             .ok_or(Fault::CheckpointContent)?;
-        if actors
-            .battle
-            .as_ref()
-            .is_some_and(|battle| !art.pad.accepts_phase(battle.playback.phase()))
-            || actors
-                .discovery
-                .as_ref()
-                .is_some_and(|encounter| !encounter.accepts_playback(&art.pad))
+        if matches!(&actors.battle, Some(battle) if !art.pad.accepts_phase(battle.playback.phase()))
+            || matches!(&actors.discovery, Some(encounter) if !encounter.accepts_playback(&art.pad))
         {
             return Err(Fault::CheckpointContent);
         }
