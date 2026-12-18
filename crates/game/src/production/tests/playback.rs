@@ -3,7 +3,8 @@ use core::num::NonZeroU16;
 use data::assets::playback::{PadHold, ScenePad};
 use types::playback::{PadAction, PadSample, ScenePhase, TimelinePlace, TimelineProgress};
 
-use super::{AdmissionFault, OwnedState, Production, ProductionContent, ProductionRules};
+use crate::production::{AdmissionFault, Production, Rules, SceneContent};
+use crate::{IntroState, ModeState};
 
 #[test]
 fn playback_admission_checks_the_saved_phase_against_its_content() {
@@ -12,7 +13,7 @@ fn playback_admission_checks_the_saved_phase_against_its_content() {
         turns: NonZeroU16::MIN,
         sample,
     };
-    let content = ProductionContent::Playback(
+    let content = SceneContent::Playback(
         ScenePad {
             battle: vec![hold],
             approach: vec![hold; 2],
@@ -21,10 +22,10 @@ fn playback_admission_checks_the_saved_phase_against_its_content() {
         .into(),
     );
     let admit = |phase| {
-        Production::admit(
-            OwnedState::Playback(phase),
+        Production::admit_scene(
+            ModeState::Intro(IntroState::Playback(phase)),
             content.clone(),
-            ProductionRules::Playback,
+            Rules::default(),
         )
     };
     let place = TimelinePlace {

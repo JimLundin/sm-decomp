@@ -275,8 +275,13 @@ impl ActualReader {
             (Self::Flashback, InputReader::Flashback(_), ProductionOutputs::Flashback(outputs)) => {
                 super::flashback::actual(production, &outputs, Some(cut))
             }
-            (Self::Playback, InputReader::Playback(_), ProductionOutputs::Playback(outputs)) => {
-                super::playback::actual(production, outputs)
+            (Self::Playback, InputReader::Playback(_), ProductionOutputs::Systems(bus)) => {
+                match bus.scene {
+                    Some(game::production::SceneOutputs::Playback(output)) => {
+                        super::playback::actual(production, output)
+                    }
+                    _ => Err(data_failure(Some(cut), "playback scene output")),
+                }
             }
             (
                 Self::IntroMissiles,
