@@ -80,7 +80,6 @@ pub fn ordinary_samples<R: OrdinaryRoom>(
     })
 }
 
-/// The draw offset is captured before the quake advances.
 pub fn ordinary_doors<R: OrdinaryRoom>(
     room: &mut R,
     candidate: &mut R::Candidate,
