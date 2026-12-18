@@ -166,8 +166,9 @@ layer of the play row (the stationary effects in `ActorShotsInFront`); the order
 that spec's.
 
 These rows use [the sprite budget](sprite-budget.md). Each contribution retains the
-owner's placing, piece counts and within-row order. Stable effect slots rank the effects within
-their row; the mounted vents keep the population's order.
+owner's placing, piece counts and within-row order. Stationary effects offer available figures
+in decreasing stable slot order before composition [C-effects-order, R-effect-order]. The mounted
+vents keep the population's order.
 
 | Contribution, earliest first | Ordinary play | Passage | Within the row |
 | --- | --- | --- | --- |
