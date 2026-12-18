@@ -3,7 +3,7 @@ use crate::file_select::phase::HelmetTurn;
 use crate::file_select::state::MenuPace;
 use render::light::{AtEnd, Due, FadeRow, Levels, Pace};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Rules {
     pub menu_pace: MenuPace,
     pub helmet_turn: HelmetTurn,

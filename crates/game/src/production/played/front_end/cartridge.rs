@@ -188,13 +188,13 @@ pub trait Platform {
     fn music(&self) -> Option<sound::MusicReply>;
 }
 
-struct LiveAnswers<'a, P> {
+struct LiveAnswers<'a, P: ?Sized> {
     cartridge: &'a Cartridge,
     platform: &'a P,
     pressed: Set<ControllerButton>,
 }
 
-impl<P> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
+impl<P: ?Sized> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
     fn files(&self) -> Set<Slot> {
         self.cartridge.files
     }
@@ -204,7 +204,7 @@ impl<P> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
     }
 }
 
-impl<P: Platform> Answers for LiveAnswers<'_, P> {
+impl<P: Platform + ?Sized> Answers for LiveAnswers<'_, P> {
     fn intro_timing(&self) -> super::IntroTiming {
         self.platform.intro_timing()
     }
@@ -230,7 +230,7 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
     }
 }
 
-pub struct CartridgeFrame<'a, P> {
+pub struct CartridgeFrame<'a, P: ?Sized> {
     pub end: FrameInput,
     pub in_flight: Set<ControllerButton>,
     pub rules: &'a Rules,
@@ -249,11 +249,11 @@ impl State {
             .map(|report| report.sounds)
     }
 
-    pub fn step_with_cartridge_report(
+    pub fn step_with_cartridge_report<P: Platform + ?Sized>(
         &mut self,
         cartridge: &mut Cartridge,
         format: &Format,
-        frame: &CartridgeFrame<'_, impl Platform>,
+        frame: &CartridgeFrame<'_, P>,
     ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
         let mut save = cartridge.clone();

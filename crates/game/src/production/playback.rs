@@ -29,26 +29,21 @@ impl From<asset::ScenePad> for Content {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Playback {
-    content: Content,
     phase: ScenePhase,
 }
 
 impl Content {
-    pub(super) fn accepts_phase(&self, phase: ScenePhase) -> bool {
+    pub(in crate::production) fn accepts_phase(&self, phase: ScenePhase) -> bool {
         self.0.accepts_phase(phase)
     }
 }
 
 impl Playback {
-    #[must_use]
-    pub fn new(content: asset::ScenePad) -> Self {
-        Self {
-            content: content.into(),
-            phase: ScenePhase::Off,
-        }
-    }
+    pub const OFF: Self = Self {
+        phase: ScenePhase::Off,
+    };
 
     #[must_use]
     pub const fn phase(&self) -> ScenePhase {
@@ -56,13 +51,13 @@ impl Playback {
     }
 
     #[must_use]
-    pub fn start(&mut self, scene: SceneStart) -> Option<Handoff> {
-        start(&mut self.phase, &self.content, scene)
+    pub fn start(&mut self, content: &Content, scene: SceneStart) -> Option<Handoff> {
+        start(&mut self.phase, content, scene)
     }
 
     #[must_use]
-    pub fn turn(&mut self, x: WholeX, fade: CrossfadeCount) -> TurnReport {
-        actor_turn(&mut self.phase, &self.content, x, fade)
+    pub fn turn(&mut self, content: &Content, x: WholeX, fade: CrossfadeCount) -> TurnReport {
+        actor_turn(&mut self.phase, content, x, fade)
     }
 }
 

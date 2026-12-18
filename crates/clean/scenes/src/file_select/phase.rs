@@ -28,7 +28,7 @@ pub enum CopyAndClear {
     NotOffered,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct HelmetTurn(u8);
 
 impl HelmetTurn {
