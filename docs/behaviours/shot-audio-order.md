@@ -23,12 +23,11 @@ rules, sound transport and sprite encoding keep their own work.
 ### ShotWork
 
 - kind: mechanic
-- summary: the flying picture is drawn after the shot has a chance to be consumed.
+- summary: draw the state left by the selected shot update and contact visits.
 - switch: none
 - A selected ordinary shot → advance weapon work once and visit each admitted
   contact once in supplied order [R-power-contact, C-contact-order].
-- Draw selected → request the remaining flying picture from the post-contact
-  projectile state and give it to the existing sprite append consumer
+- Draw selected → request the flying picture from the post-contact projectile state and give it to the existing sprite append consumer
   [R-power-flies, R-power-consumed].
 - Draw absent → finish with the update and contact results
   [C-no-drawing]. If update refuses, issue neither contact nor draw

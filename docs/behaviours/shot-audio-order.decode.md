@@ -23,9 +23,13 @@ $E757 releases, and $896E sends after the mode turn. Use the existing integrated
 The admitted CPU reply says when service has its opportunity.
 Integrate in `played/shaft_sound.rs`; the audio model keeps queue and service rules.
 
-For the scoped shot faults, reverse the admitted contacts and compare the
-ordered receiver receipt. Separately sample the flying shot before its
-contact on the consumed cut 160 and compare attributed insertion.
+The native drawing control moved the Play draw ahead of contacts. Its
+indexed receipt survived. The projectile picture owner reads the current
+flying body, including the retained picture of a just-consumed shot. That
+owner's flicker and later clearing can leave both orders equal for this
+capture. The constructed Play schedule proves the post-contact sample;
+the selected Game contact test detects actual callback reversal by
+comparing every returned contact identity in its executed order.
 
 For shaft sound, omit the room's hold at the Play handoff or omit the
 borrowed service input through the same production call, then restore.
