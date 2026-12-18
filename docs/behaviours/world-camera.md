@@ -36,6 +36,9 @@ touches them; layer 2 and the backgrounds' scroll; the grapple beam's own camera
 domain that moves where the camera saw her; a boss that changes the lead setting; the room rules
 that move the view after it follows; what stops time.
 
+The view the camera gives feeds [room lines entering view](world-level-exposure.md), which
+can also take a view from a passage.
+
 **Notation.** A quantity written `P.S` is a pixel part and a subpixel part, each 16 bits, in hex,
 as in samus-movement: `2.C000` is 2.75 px. x grows rightward, y grows downward. A room is a grid of
 screens, each 256 px square; the view is 256 px across.

@@ -19,8 +19,9 @@ pub use io::{
 pub use load::{PendingRoomLoad, RoomLoadCompletion, RoomLoadCompletionRefusal};
 pub use music::RoomMusic;
 pub use passage::{
-    Arrival, ArrivalMusic, ArrivalPlacement, Door, DoorRule, Doors, ItemVisibility, LAST_ARRIVING,
-    LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase, SilenceRequest, WorkFrames,
+    Arrival, ArrivalMusic, ArrivalPlacement, Door, DoorRule, Doors, EscapeContext, EscapeRoute,
+    ItemVisibility, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase,
+    SilenceRequest, WorkFrames,
 };
 pub use rules::{Axis, Rules};
 pub use touch::{DoorCell, FrameOfPlay, Leads, Unlisted};
