@@ -1,6 +1,7 @@
 # Recorded rows identify witnessed distinctions. Constructed
 # coordinates exercise routing without requiring game content.
-# The map-equal record compares the map only.
+# On recorded rows, map_observed records the comparison mask.
+# On constructed rows, map selects participation. The map-equal record compares the map only.
 [[running_frame]]
 id = "R-running"
 entries = ["RunningFrame"]
@@ -8,7 +9,7 @@ source = "recorded: Ceres running"
 row = "Ceres running"
 first = 7
 last = 15
-map = false
+map_observed = false
 holds = 5
 advances = 4
 contact = 10
@@ -21,7 +22,7 @@ source = "recorded: Ceres running"
 row = "Ceres running"
 first = 127
 last = 142
-map = false
+map_observed = false
 
 [[running_frame]]
 id = "R-map-distinct"
@@ -30,7 +31,7 @@ source = "recorded: Ceres running"
 row = "Ceres running"
 first = 79
 last = 79
-map = true
+map_observed = true
 map_position_differs = true
 map_cells = 15
 
@@ -41,7 +42,7 @@ source = "recorded: Ceres running"
 row = "Ceres running"
 first = 80
 last = 80
-map = true
+map_observed = true
 map_position_differs = false
 map_cells = 15
 
