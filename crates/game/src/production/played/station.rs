@@ -134,6 +134,7 @@ impl Report {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub actors: StationActors,
+    #[serde(default = "actors::SupplementaryActors::empty")]
     pub supplementary: actors::SupplementaryActors,
     pub vents: Vec<Vent>,
     pub pad_and_cover: PadAndCover,
@@ -151,6 +152,13 @@ struct Running<'a> {
 }
 
 impl Running<'_> {
+    const fn her_presence(self) -> HerPresence {
+        match self.presence {
+            PlayerPresence::Ordinary(_) => HerPresence::InTheRoom,
+            PlayerPresence::Passage => HerPresence::InPassage,
+        }
+    }
+
     const fn ridley_passage(self) -> actors::ceres::RidleyPassage {
         match self.presence {
             PlayerPresence::Ordinary(_) => actors::ceres::RidleyPassage::Clear,
@@ -224,20 +232,11 @@ impl PopulationTurn for Population<'_> {
             (self.content, self.rules),
             (&mut inputs.random, &mut inputs.palette),
         )?;
-        let mut blocking = enemies
-            .frame
-            .as_ref()
-            .map(|frame| frame.blocking.clone())
-            .unwrap_or_default();
         let supplementary = self
             .state
             .station
             .supplementary
-            .turn(match offer.view.presence {
-                PlayerPresence::Ordinary(_) => actors::ceres::HerPresence::InTheRoom,
-                PlayerPresence::Passage => actors::ceres::HerPresence::InPassage,
-            });
-        blocking.extend(supplementary.blocking);
+            .after_station(running.her_presence(), enemies.frame.as_ref());
         enemies.supplementary = Some(supplementary.candidate);
         enemies.deferred.population_sounds = supplementary.deferred;
         let hit = enemies.contact.take();
@@ -249,7 +248,7 @@ impl PopulationTurn for Population<'_> {
             },
             encounter: PopulationEncounter {
                 hit,
-                blocking: FrameStartBlocking(blocking),
+                blocking: FrameStartBlocking(supplementary.blocking),
             },
         })
     }
@@ -319,9 +318,7 @@ impl State {
         if let Some(actors) = enemies.actors.take() {
             self.actors = actors;
         }
-        if let Some(supplementary) = enemies.supplementary.take() {
-            self.supplementary = supplementary;
-        }
+        self.supplementary.accept(enemies.supplementary.take());
         if let Some(frame) = &enemies.frame {
             self.stage = frame.progress.stage;
         }
@@ -411,10 +408,7 @@ impl super::State {
                 x: position.x.pixel(),
                 y: position.y.pixel(),
             },
-            presence: match running.presence {
-                PlayerPresence::Ordinary(_) => HerPresence::InTheRoom,
-                PlayerPresence::Passage => HerPresence::InPassage,
-            },
+            presence: running.her_presence(),
             progress: StationProgress {
                 stage: station.stage,
                 ridley: progress.defeated[types::Area::Ceres][types::BossKind::MainBoss].into(),
