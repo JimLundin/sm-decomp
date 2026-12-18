@@ -352,6 +352,7 @@ impl super::State {
                 graphics
                     .map(|graphics| graphics.shaft_effects.as_slice())
                     .unwrap_or_default(),
+                display,
             )?;
         }
         if admitted.enemy_tiles == EnemyTileTransfer::Published {
@@ -370,6 +371,7 @@ impl super::State {
         room_video: &mut RoomVideo,
         work: super::room_tiles::ShaftBackground,
         effects: &[u16],
+        display: super::RoomDisplay,
     ) -> Result<(), Fault> {
         if !self.passage.room.entry.view.affine() {
             return Ok(());
@@ -378,7 +380,7 @@ impl super::State {
         background.advance(work);
         if background != self.room_tiles {
             background
-                .install_background(&mut room_video.video, effects)
+                .install_background(&mut room_video.video, effects, display)
                 .ok_or(Fault::Load(LoadFault::Tileset))?;
             self.room_tiles = background;
         }

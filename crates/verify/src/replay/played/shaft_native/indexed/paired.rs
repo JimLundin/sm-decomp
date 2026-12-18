@@ -343,10 +343,10 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         ordinary_turns: 0,
         dust_changes: 0,
         sinks: played::PictureSinks {
-            display: played::RoomDisplay::Encode,
-            shaft: played::ShaftPictureSink::Encode,
+            display: played::RoomDisplay::Discard,
+            shaft: played::ShaftPictureSink::Discard,
             front_scroll: played::FrontScrollSink::Discard,
-            ridley_body: played::RidleyBodySink::Encode,
+            ridley_body: played::RidleyBodySink::Discard,
         },
         front: Some(FrontScrollEvidence {
             enabled: run.room_video.video.batch.registers.scroll[0],
