@@ -8,7 +8,8 @@ use crate::state::video::{NmiBatch, VRAM_WORDS, VramSource, VramStep, VramTransf
 use data::assets::art::{BackgroundPriority, Cell, PaletteRow, TileRef};
 use data::assets::ridley_ribs::Strips;
 use data::assets::ridley_warning::{Letter, Line, Place, SheetPatch};
-use rooms::landing_load::{Bytes, CellPriority, ColourRow, MapCell, UploadDestination};
+use data::map::MapCells;
+use rooms::landing_load::{Bytes, CellPriority, ColourRow, MapCell, MapSquare, UploadDestination};
 use std::ops::Range;
 use types::Picture;
 
@@ -126,6 +127,32 @@ pub(crate) fn word_bytes(words: usize) -> Option<Bytes> {
         .ok()
         .and_then(|words| words.checked_mul(2))
         .map(Bytes)
+}
+
+pub(crate) fn map_squares(cells: &MapCells) -> std::collections::BTreeSet<MapSquare> {
+    let mut squares = std::collections::BTreeSet::new();
+    for (row, &word) in (0_u32..).zip(&cells.0) {
+        let start = row.wrapping_mul(u64::BITS);
+        squares.extend(
+            (0..u64::BITS)
+                .filter(|&column| word.wrapping_shr(column) & 1 != 0)
+                .filter_map(|column| u16::try_from(start.wrapping_add(column)).ok())
+                .map(MapSquare),
+        );
+    }
+    squares
+}
+
+pub(crate) fn map_cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) -> Option<MapCells> {
+    let mut cells = MapCells::default();
+    for square in squares {
+        let index = u32::from(square.0);
+        let word = cells
+            .0
+            .get_mut(usize::try_from(index.checked_div(u64::BITS)?).ok()?)?;
+        *word |= 1_u64.wrapping_shl(index.checked_rem(u64::BITS)?);
+    }
+    Some(cells)
 }
 
 #[cfg(test)]
