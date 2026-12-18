@@ -250,6 +250,10 @@ name = "room-player-admission"
 crate = "play"
 
 [[model]]
+name = "selected-room-continuation"
+crate = "play"
+
+[[model]]
 name = "flow-handoffs"
 crate = "flow"
 
