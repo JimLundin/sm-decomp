@@ -1,6 +1,6 @@
 use super::{Content, Fault};
 use crate::exact::direct_dma::Transfer;
-use crate::exact::encode::{dma, room, tiles};
+use crate::exact::encode::{display, dma, room, tiles};
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::shaft_picture::{self, ShaftDraw};
@@ -86,10 +86,8 @@ impl Default for RoomVideo {
 
 impl RoomVideo {
     pub(super) fn back_scroll(&mut self, scroll: BackScroll, publication: PassagePublication) {
-        use crate::state::video::Scroll;
-
         if let Some(prepared) = scroll.prepared {
-            self.video.batch.registers.scroll[1] = Scroll::from_pixels(prepared);
+            display::prepare_back_scroll(&mut self.video, prepared);
         }
         if let Some(publishable) = scroll.publishable.filter(|_| publication.publishes()) {
             self.video.publish_back_scroll(publishable);

@@ -3,20 +3,6 @@ use types::Pair;
 
 use crate::state::video::{Mode7, Registers, Scroll, Video};
 
-#[derive(Clone, Copy)]
-pub enum FrontScrollSink {
-    Encode,
-    Discard,
-}
-
-impl FrontScrollSink {
-    pub(crate) const fn write(self, registers: &mut Registers, scroll: Scroll) {
-        if matches!(self, Self::Encode) {
-            registers.scroll[0] = scroll;
-        }
-    }
-}
-
 pub const fn write(registers: &mut Registers, transform: PlaneTransform, origin: Pair<i16>) {
     let matrix = transform.matrix;
     registers.mode7.matrix = [matrix.a, matrix.b, matrix.c, matrix.d];
