@@ -210,7 +210,7 @@ impl<'a> Rows<'a> {
         self.checkpoint_next.is_some()
     }
 
-    pub(super) fn checked_checkpoint(&mut self, cut: u64) -> Result<(), Outcome> {
+    pub(super) const fn checked_checkpoint(&mut self, cut: u64) -> Result<(), Outcome> {
         if let Some(next) = &mut self.checkpoint_next {
             if *next != cut {
                 return Err(Outcome::CheckpointFailure { cut });
