@@ -1092,5 +1092,17 @@ countdown as the frame leaves it.
   starts at slot zero with replacement settings for its occupied slots. Where the pass offers the
   standing picture, it follows the countdown and replaces settings for its own occupied slots
   [C-append-carried-settings].
+- On `Shown` or `Absent`, each of the eleven content figures must have at most 65,535
+  pieces, including unused digits. On `Shown`, the total of the seven selected occurrences
+  must also fit that bound before the capped budget runs. A refusal leaves both countdown
+  projections, the shared table and its cursor as they were. `Kept` reads no figure content
+  [C-countdown-append-aggregate, C-countdown-append-unused, C-countdown-append-unread].
+- For a supplied piece, use its signed column offset modulo 512, represented from −256 to 255,
+  and its signed row offset. Use the low nine bits of its picture and the low two bits of its
+  priority. Keep its size and flips and replace its colour row with 5
+  [C-countdown-append-normalise].
+- The blackout's zero-piece publication guard and the refusal when the standing picture
+  reaches or passes the table end are compatibility rules owned by #1352.
 - checked: constructed (C-countdown-append-order, C-countdown-append-full, C-countdown-append-hold,
-  C-append-carried-settings).
+  C-append-carried-settings, C-countdown-append-aggregate, C-countdown-append-unused,
+  C-countdown-append-unread, C-countdown-append-normalise).
