@@ -24,8 +24,7 @@ impl RoomAdmission {
         let identity = Identity::new(
             &ProductionContent::Played(Arc::clone(&content)),
             &ProductionRules::Played(Arc::clone(&rules)),
-        )?
-        .ok_or(AdmissionFault::ContentEncoding)?;
+        )?;
         Ok(Self {
             content,
             rules,
@@ -50,7 +49,7 @@ impl RoomAdmission {
         let context = Context {
             content: ProductionContent::Played(Arc::clone(&self.content)),
             rules: ProductionRules::Played(Arc::clone(&self.rules)),
-            identity: Some(self.identity),
+            identity: self.identity,
         };
         let OwnedState::Played(state) = Production::restore_admitted(saved, &context)? else {
             return Err(AdmissionFault::WrongScope);
