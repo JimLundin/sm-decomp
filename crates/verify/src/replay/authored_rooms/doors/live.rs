@@ -56,8 +56,7 @@ impl Scenario {
                     passing: &passing(),
                     hud: &self.hud,
                 },
-                &self.content,
-                &self.rules,
+                (&self.content, &self.rules),
             )
             .unwrap()
     }

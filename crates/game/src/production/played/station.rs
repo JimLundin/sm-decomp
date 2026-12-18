@@ -665,8 +665,7 @@ impl super::State {
         &mut self,
         (clock, progress): (&mut super::frame::State, &session::progress::Progress),
         passing: &Passing,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
     ) -> Result<FlybyOutput, Fault> {
         if !passing.timing.work_begun.began()
             || !passing.timing.work_done.is_ready()

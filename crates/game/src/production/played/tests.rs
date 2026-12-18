@@ -525,8 +525,7 @@ pub(super) fn play_with(
             passing: &passing(),
             hud: &hud_frame(),
         },
-        content,
-        &rules(),
+        (content, &rules()),
     )
 }
 
@@ -575,8 +574,7 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
                     passing: &passing(),
                     hud: &hud_frame(),
                 },
-                &content,
-                &rules(),
+                (&content, &rules()),
             )
             .unwrap();
         let after = state.samus.movement.position;
@@ -606,8 +604,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
                     passing: &passing(),
                     hud: &hud_frame(),
                 },
-                &content,
-                &rules(),
+                (&content, &rules()),
             )
             .unwrap();
         assert_eq!(clock.count.0, hud_count);
@@ -651,8 +648,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
                 passing: &passing,
                 hud: &hud_frame(),
             },
-            &content,
-            &rules,
+            (&content, &rules),
         )
         .unwrap();
     assert!(matches!(state.passage.doors, Doors::Passing(_)));
@@ -669,8 +665,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
                 passing: &passing,
                 hud: &hud_frame(),
             },
-            &content,
-            &rules,
+            (&content, &rules),
         )
         .unwrap();
     assert_eq!(state.passage.doors, Doors::Play);
@@ -688,8 +683,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
                 passing: &passing,
                 hud: &hud_frame(),
             },
-            &content,
-            &rules,
+            (&content, &rules),
         )
         .unwrap();
     assert_eq!(state.samus.last_draw_jump, JumpButton::Held);
@@ -741,8 +735,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
                 passing: &passing(),
                 hud: &hud_frame(),
             },
-            &content(),
-            &rules(),
+            (&content(), &rules()),
         )
         .unwrap();
     let samus = &state.samus.movement;
@@ -775,8 +768,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
                 passing: &passing(),
                 hud: &hud_frame(),
             },
-            &content(),
-            &rules(),
+            (&content(), &rules()),
         )
         .unwrap();
 

@@ -121,7 +121,7 @@ pub(super) fn advance(
     content: &played::Content,
     rules: &played::Rules,
 ) -> Result<played::Outputs, played::Fault> {
-    let output = state.step((video, clock, progress), frame, content, rules)?;
+    let output = state.step((video, clock, progress), frame, (content, rules))?;
     if let Some(cartridge) = cartridge.filter(|_| frame.passing.timing.publishes()) {
         cartridge
             .frame_end(

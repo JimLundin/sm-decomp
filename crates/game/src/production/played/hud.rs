@@ -55,8 +55,7 @@ impl super::State {
     pub(super) fn hud_frame(
         &self,
         (clock, progress): (super::frame::State, &session::progress::Progress),
-        hud: &HudFrame,
-        after: PostMoveHud,
+        (hud, after): (&HudFrame, PostMoveHud),
         (content, rules): (&Content, &Rules),
     ) -> Result<(hud::HudState, FrameOutputs), Fault> {
         let hud_content = hud::HudContent {

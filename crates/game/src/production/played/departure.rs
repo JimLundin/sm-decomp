@@ -186,7 +186,6 @@ impl Run {
 
 impl Carry {
     fn flight_cut(
-        &self,
         (video, content): (&mut Video, &data::assets::zebes::Zebes),
         capacity: types::WholeEnergy,
         flight: &mut zebes::State,

@@ -24,8 +24,7 @@ fn frame_of_play(
                 passing: &passing(),
                 hud,
             },
-            &content(),
-            &rules(),
+            (&content(), &rules()),
         )
         .unwrap();
     outputs.hud.unwrap()
@@ -153,12 +152,14 @@ fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Faul
     played
         .hud_frame(
             (clock(), &session::progress::Progress::default()),
-            hud,
-            super::PostMoveHud {
-                pose: samus.pose,
-                position_before_pose_fit: samus.position,
-                energy: played.health.energy.whole,
-            },
+            (
+                hud,
+                super::PostMoveHud {
+                    pose: samus.pose,
+                    position_before_pose_fit: samus.position,
+                    energy: played.health.energy.whole,
+                },
+            ),
             (&content(), &rules()),
         )
         .map(|_| ())
