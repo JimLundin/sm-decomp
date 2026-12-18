@@ -539,11 +539,7 @@ impl Run {
         };
         let prior_stage = self.owners.journey.stage;
         let mut decoded = checkpoint.map(|prior| self.decoded(prior)).transpose()?;
-        let start = if super::finished(previous) {
-            Some(flight::WorkStart)
-        } else {
-            None
-        };
+        let start = super::finished(previous).then_some(flight::WorkStart);
         let report = self
             .admitted
             .advance(

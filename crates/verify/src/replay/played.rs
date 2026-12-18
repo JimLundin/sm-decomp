@@ -772,7 +772,7 @@ impl<'a> Run<'a> {
     }
 
     fn finish_shaft(
-        &mut self,
+        &self,
         rows: &mut rows::Rows<'_>,
         rows::Playback {
             previous,
