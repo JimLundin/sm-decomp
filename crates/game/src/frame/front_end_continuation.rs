@@ -45,12 +45,20 @@ impl Continuation {
         if !Video::has_valid_image(video) {
             return Err(Fault::CheckpointContent);
         }
-        let State::Screens(Screens {
-            screen: Screen::Intro(intro),
-            ..
-        }) = &self.state
-        else {
+        let State::Screens(screens) = &self.state else {
             return Ok(());
+        };
+        let intro = match &screens.screen {
+            Screen::Intro(intro) => intro,
+            Screen::SavedArrival(entry) if !entry.can_begin() => {
+                return Err(Fault::CheckpointContent);
+            }
+            Screen::Title(_)
+            | Screen::FileSelect(_)
+            | Screen::Options(_)
+            | Screen::SavedArrival(_) => {
+                return Ok(());
+            }
         };
         let actors = &intro.actors;
         if actors.rooms.is_none() && actors.battle.is_none() && actors.discovery.is_none() {

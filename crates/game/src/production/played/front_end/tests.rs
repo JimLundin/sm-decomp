@@ -923,3 +923,97 @@ fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
         .unwrap();
     assert_eq!(cartridge, continuous);
 }
+
+fn pending_arrival(
+    destination: ::save_files::Destination,
+    light: ScreenLight,
+) -> scenes::arrival::SavedArrival {
+    let mut run = selected_run();
+    run.restart.destination = destination;
+    scenes::arrival::SavedArrival {
+        start: ::save_files::SavedStart {
+            settings: run.profile.settings,
+            run,
+        },
+        light,
+    }
+}
+
+fn refused_entries() -> [scenes::arrival::SavedArrival; 4] {
+    use ::save_files::Destination::{CeresArrival, Intro};
+    [
+        pending_arrival(Intro, ScreenLight::BLACK),
+        pending_arrival(CeresArrival, ScreenLight::Lit(Level::BLACK)),
+        pending_arrival(CeresArrival, ScreenLight::Blank(Level::FULL)),
+        pending_arrival(CeresArrival, ScreenLight::FULL),
+    ]
+}
+
+#[test]
+fn options_cannot_release_a_wrong_or_unblanked_arrival() {
+    use scenes::arrival::SavedArrival;
+    use scenes::options::WayOut;
+
+    for entry in refused_entries() {
+        let released =
+            SavedArrival::released(WayOut::CeresBegins, entry.start.clone(), entry.light);
+        assert_eq!(released, Err(entry.start));
+    }
+}
+
+#[test]
+fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
+    use super::{Cartridge, CheckpointContent, Continuation};
+    use crate::exact::save_files::Format;
+    use crate::production::{AdmissionFault, FrontEndAdmission};
+    use crate::state::video::Video;
+    use ::save_files::{BatteryImage, Destination};
+
+    let format = Format::test_format();
+    let admission = FrontEndAdmission::new(
+        CheckpointContent {
+            format: format.clone(),
+            scenes: content(),
+        },
+        Rules::REFERENCE,
+    )
+    .unwrap();
+    let mut cartridge = Cartridge::power_on(&format, &BatteryImage::zeroed());
+    cartridge.state.active = Some(Slot::First);
+    let mut restore = |entry: scenes::arrival::SavedArrival| {
+        cartridge.state.run = Some((*entry.start.run).clone());
+        let state = Continuation {
+            state: State::Screens(Screens {
+                screen: Screen::SavedArrival(Box::new(entry)),
+                next_owner: None,
+                enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
+            }),
+        };
+        let saved = admission
+            .save(
+                &state,
+                (&Video::default(), &cartridge, Some(fixture_clock())),
+            )
+            .unwrap();
+        admission
+            .restore(&saved)
+            .map(|restored| restored.0 == state)
+    };
+    let valid = pending_arrival(Destination::CeresArrival, ScreenLight::BLACK);
+    assert_eq!(restore(valid), Ok(true));
+    for entry in refused_entries() {
+        assert_eq!(
+            restore(entry),
+            Err(AdmissionFault::FrontEnd(Fault::CheckpointContent))
+        );
+    }
+}
+
+#[test]
+fn first_work_cannot_bypass_route_and_blank_level() {
+    let content = crate::production::played::tests::content();
+    for entry in refused_entries() {
+        let goal = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
+        assert_eq!(entry.clone().begin(&content.start, goal), Err(entry));
+    }
+}
