@@ -95,7 +95,7 @@ pub(crate) fn play(
         }
         let boundary = run.boundary();
         let observed = ObservedCut::new(&previous, &current, cut);
-        let (owner, journey, work) = match run.step(&began, observed) {
+        let (owner, journey, work) = match run.step(&began, observed, rows.proving_checkpoints()) {
             Ok(output) => output,
             Err(outcome) => return Ok(report(held, Stop::At(outcome))),
         };
@@ -111,7 +111,10 @@ pub(crate) fn play(
                 }),
             ));
         }
-        if owner != previous_mode || run.boundary() != boundary {
+        rows.checked_checkpoint(cut.saturating_sub(1))?;
+        if (!rows.proving_checkpoints() && (owner != previous_mode || run.boundary() != boundary))
+            || (rows.proving_checkpoints() && journey.is_some())
+        {
             run.restore(cut)?;
         }
         previous_mode = expected;
@@ -416,6 +419,7 @@ impl Run {
         &mut self,
         began: &FrameRecord,
         observed: ObservedCut<'_>,
+        prove_checkpoint: bool,
     ) -> Result<(front_end::Mode, Option<Journey>, ModelWork), Outcome> {
         let ObservedCut {
             previous,
@@ -462,20 +466,29 @@ impl Run {
         let answers =
             Borrowed::read(began, previous, record).map_err(|outcome| super::at(cut, outcome))?;
         let was_started = self.owners.cartridge.started().is_some();
+        let mut decoded = if prove_checkpoint {
+            Some(self.decoded(cut.saturating_sub(1))?)
+        } else {
+            None
+        };
+        let input = front_end::Cut {
+            end: frame,
+            in_flight: pressed,
+            platform: &answers,
+        };
         let report = self
             .admitted
-            .advance(
-                &mut self.owners,
-                front_end::Cut {
-                    end: frame,
-                    in_flight: pressed,
-                    platform: &answers,
-                },
-            )
+            .advance(&mut self.owners, input)
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
+        if let Some(owners) = &mut decoded {
+            let replayed = self.admitted.advance(owners, input);
+            if replayed.as_ref() != Ok(&report) {
+                return Err(Outcome::CheckpointFailure { cut });
+            }
+        }
         let work = ModelWork::FrontEnd {
             turns_finished: work,
             sound_requests: report.sounds.len(),
@@ -483,7 +496,13 @@ impl Run {
         if matches!(before, front_end::State::PowerOn(_))
             && matches!(self.owners.state, front_end::State::Screens(_))
         {
-            self.boot_cartridge(observed)?;
+            self.boot_cartridge(decoded.as_mut(), observed)?;
+        }
+        if decoded
+            .as_ref()
+            .is_some_and(|owners| owners != &self.owners)
+        {
+            return Err(Outcome::CheckpointFailure { cut });
         }
         self.compare_carried_hardware(record, cut)?;
         if !was_started {
@@ -509,7 +528,11 @@ impl Run {
         Ok((report.mode, report.ceres_flight, work))
     }
 
-    fn boot_cartridge(&mut self, observed: ObservedCut<'_>) -> Result<(), Outcome> {
+    fn boot_cartridge(
+        &mut self,
+        decoded: Option<&mut Continuation>,
+        observed: ObservedCut<'_>,
+    ) -> Result<(), Outcome> {
         let ObservedCut { cut, record, .. } = observed;
         let report = self
             .owners
@@ -519,6 +542,11 @@ impl Run {
                 cut: Some(cut),
                 dependency: format!("cartridge startup {}", crate::replay::failure_text(&fault)),
             })?;
+        if let Some(decoded) = decoded
+            && decoded.cartridge.boot(&self.admitted.format).as_ref() != Ok(&report)
+        {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
         if NUM_DEMO_SETS.read(&record.wram).ok() != Some(report.demos.sets()) {
             return Err(Outcome::Difference {
                 cut,

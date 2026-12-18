@@ -531,3 +531,28 @@ fn early_map_reads_after_movement_in_both_consecutive_frames() {
         assert_eq!(report.held, 80_u64.saturating_sub(start));
     }
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn every_any_power_on_cut_resumes() {
+    const LAST: u64 = 15_196;
+    const ROW: &str = "any-power-on";
+    let sources = sources();
+    let lock = super::read_lock(&sources).unwrap();
+    let mut rows = super::open_rows(&sources, &lock, ROW).unwrap();
+    rows.prove_checkpoints();
+    let report = super::power_on::play(&mut rows, &sources.rom, ROW, 0..=LAST + 1).unwrap();
+    assert_eq!(report.held, LAST, "{report:?}");
+    assert_eq!(
+        report.stop,
+        super::Stop::At(super::Outcome::Unsupported {
+            cut: Some(LAST + 1),
+            dependency: "Landing Site sprite DMA needs the live source after the ROM bank wraps"
+                .into(),
+        }),
+    );
+    assert_eq!(rows.checkpoints_checked(), Some(LAST + 1));
+    diagnostic(format_args!(
+        "{ROW}: restored cuts 0..={LAST} and matched their next progression and outputs"
+    ));
+}

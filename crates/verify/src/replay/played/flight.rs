@@ -292,27 +292,28 @@ pub(crate) fn through(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "played rows join"));
         }
-        let prior_stage = run.owners.journey.stage;
         let observed = crate::replay::departure::ReceivingCut {
             previous: &previous,
             current: &current,
             cut,
         };
-        let compared = run.step(&began, observed).and_then(|work| {
-            rows.lag_work(cut, &current, work);
-            run.check_handoff(prior_stage, observed)
-        });
-        let save_work = match compared {
-            Ok(work) => work,
+        let (work, save_work) = match run.step(&began, observed, rows.proving_checkpoints()) {
+            Ok(result) => result,
             Err(outcome) => return Ok((held, Stop::At(super::at(cut, outcome)))),
         };
+        rows.lag_work(cut, &current, work);
         #[cfg(test)]
         if save_work == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn) {
             rows.clock_cuts.push(cut);
         }
         #[cfg(not(test))]
         let _ = save_work;
-        run.restore(cut)?;
+        rows.checked_checkpoint(cut.saturating_sub(1))?;
+        if !rows.proving_checkpoints()
+            || matches!(run.owners.journey.stage, flight::Stage::Arrival(_))
+        {
+            run.restore(cut)?;
+        }
         #[cfg(test)]
         if run.owners.journey.arrival_waiting() {
             pending_arrival = Some(cut);
@@ -492,7 +493,7 @@ impl Run {
         })
     }
 
-    fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
+    fn decoded(&self, cut: u64) -> Result<flight_admission::Continuation, Outcome> {
         let saved = self
             .admitted
             .save(&self.owners)
@@ -504,7 +505,11 @@ impl Run {
         if owners != self.owners {
             return Err(Outcome::CheckpointFailure { cut });
         }
-        self.owners = owners;
+        Ok(owners)
+    }
+
+    fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
+        self.owners = self.decoded(cut)?;
         Ok(())
     }
 
@@ -512,7 +517,8 @@ impl Run {
         &mut self,
         began: &FrameRecord,
         observed: crate::replay::departure::ReceivingCut<'_>,
-    ) -> Result<ModelWork, Outcome> {
+        prove_checkpoint: bool,
+    ) -> Result<(ModelWork, save_files::FrameOfWork), Outcome> {
         let crate::replay::departure::ReceivingCut {
             previous,
             current,
@@ -524,17 +530,16 @@ impl Run {
         } else {
             FrameEnd::Lagged
         };
+        let prior_stage = self.owners.journey.stage;
+        let mut decoded = if prove_checkpoint {
+            Some(self.decoded(cut.saturating_sub(1))?)
+        } else {
+            None
+        };
+        let start = super::finished(previous).then_some(flight::WorkStart);
         let report = self
             .admitted
-            .advance(
-                &mut self.owners,
-                if super::finished(previous) {
-                    Some(flight::WorkStart)
-                } else {
-                    None
-                },
-                &end,
-            )
+            .advance(&mut self.owners, start, &end)
             .map_err(|fault| match fault {
                 AdvanceFault::Journey(fault) => Outcome::Unsupported {
                     cut: Some(cut),
@@ -542,6 +547,12 @@ impl Run {
                 },
                 AdvanceFault::Sprites(fault) => crate::replay::sprite_refusal(Some(cut))(fault),
             })?;
+        if let Some(owners) = &mut decoded {
+            let replayed = self.admitted.advance(owners, start, &end);
+            if replayed.as_ref() != Ok(&report) {
+                return Err(Outcome::CheckpointFailure { cut });
+            }
+        }
         let work = work_counts(report.as_ref());
         let oam_settled = match self.owners.journey.stage {
             flight::Stage::Flight(state) => {
@@ -578,7 +589,20 @@ impl Run {
             actual.push(frame::random_observation(self.owners.journey.frame.random));
         }
         flight_compared(&expected, &actual, cut)?;
-        Ok(work)
+        let save_work = self.check_handoff(prior_stage, observed)?;
+        if let Some(mut decoded) = decoded {
+            Self::observe_cartridge(
+                &mut decoded,
+                self.cartridge_witness.as_ref(),
+                self.admitted.format(),
+                observed,
+                save_work,
+            )?;
+            if decoded != self.owners {
+                return Err(Outcome::CheckpointFailure { cut });
+            }
+        }
+        Ok((work, save_work))
     }
 
     fn check_handoff(
@@ -602,14 +626,29 @@ impl Run {
                 &[observation(self.owners.arrival.play_time)],
             )?;
         }
-        let (Some(cartridge), Some(witness)) =
-            (&mut self.owners.cartridge, &self.cartridge_witness)
-        else {
-            return Ok(work);
-        };
-        witness.observe((cartridge, self.admitted.format()), (current, cut), work)?;
-        super::power_on::compare_oam_dma(self.owners.video.dma()[0], current, cut)?;
+        Self::observe_cartridge(
+            &mut self.owners,
+            self.cartridge_witness.as_ref(),
+            self.admitted.format(),
+            observed,
+            work,
+        )?;
         Ok(work)
+    }
+
+    fn observe_cartridge(
+        owners: &mut flight_admission::Continuation,
+        witness: Option<&super::power_on::CartridgeWitness>,
+        format: &game::exact::save_files::Format,
+        observed: crate::replay::departure::ReceivingCut<'_>,
+        work: save_files::FrameOfWork,
+    ) -> Result<(), Outcome> {
+        let crate::replay::departure::ReceivingCut { current, cut, .. } = observed;
+        let (Some(cartridge), Some(witness)) = (&mut owners.cartridge, witness) else {
+            return Ok(());
+        };
+        witness.observe((cartridge, format), (current, cut), work)?;
+        super::power_on::compare_oam_dma(owners.video.dma()[0], current, cut)
     }
 
     fn physical_oam_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
