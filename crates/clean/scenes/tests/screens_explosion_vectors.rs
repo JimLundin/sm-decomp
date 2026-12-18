@@ -45,6 +45,7 @@ const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     vector: Vec<Vector>,
+    entry_vector: Vec<EntryVector>,
 }
 
 #[derive(Deserialize)]
@@ -168,10 +169,12 @@ fn effect_ref(name: &str) -> ColourEffectRef {
     }
 }
 
+fn vector_file() -> VectorFile {
+    toml::from_str(&vector_file::read("screens-explosion").unwrap()).unwrap()
+}
+
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("screens-explosion").unwrap())
-        .unwrap()
-        .vector
+    vector_file().vector
 }
 
 fn subpixels(pixels: f64) -> Fixed {
@@ -1004,12 +1007,6 @@ const UNLISTED_HOLD: u16 = 1;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct EntryFile {
-    vector: Vec<EntryVector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct EntryVector {
     id: String,
     source: String,
@@ -1094,9 +1091,7 @@ struct EntryAfter {
 }
 
 fn entry_vectors() -> Vec<EntryVector> {
-    toml::from_str::<EntryFile>(&vector_file::read("screens-explosion-entry").unwrap())
-        .unwrap()
-        .vector
+    vector_file().entry_vector
 }
 
 fn palette_named(name: &str) -> Box<Palette> {
