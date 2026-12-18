@@ -242,7 +242,7 @@ cartridge follow their existing owners.
 grant and its actual result completes the pass. The saved state is still the
 prepared picture until publication. The prior clone with a no-reach/dummy-picture
 advance served solely to discover the request (`blackout.rs::State::begin`).
-For the live reach `blackout/live_room.rs::LiveRoom::reached` previously created
+For the live reach `LiveRoom::reached` in `crates/game/src/production/blackout/live_room.rs` previously created
 shaft state and advanced it past the same ordinary work. The receiver adopts the
 completed pass and retains the supplied visible state while the publication is
 held. The live lock pose work happens in the ordinary path. The scoped reach
@@ -255,15 +255,15 @@ while a pass awaits publication produce no second work. The retained dispatch
 vectors check the terminal case with no room work. This is a receiving exchange
 change, with no new field masks or migrated replay observations.
 
-- Live path: `crates/verify/src/replay/played.rs::Run::blackout_turn` calls the
+- Live path: `Run::blackout_turn` in `crates/verify/src/replay/played.rs` calls the
   production `LiveRoom::reached`; repeat `played chain-any-0010-DF8D 0 518` and
   compare the live scene and room video at `chain-any-0011-DF45` cut 164 (whole
   movie cut 13,236) and the first locked pass at cut 165.
-- Scoped path: `blackout/elevator-through-dispatch` borrows the reach at cut 164
+- Scoped path: blackout/elevator-through-dispatch borrows the reach at cut 164
   and proves ordinary then locked work, frozen timer, save and terminal receipt.
-  `blackout/pending-room-publication` starts in the suspended final dim pass at
+  blackout/pending-room-publication starts in the suspended final dim pass at
   239 and checks publication and restoration through 242. The adjacent
-  `explosion/dark-light-and-draws` proves the station's own first work. Retain the
+  explosion/dark-light-and-draws proves the station's own first work. Retain the
   indexed claims, counts and digests from the reviewed baseline.
 - For integration proof, plant a dropped/duplicated live admission carry or wrong
   wait initialization and require the played reach witness to detect it at 164 or
@@ -296,8 +296,8 @@ Production mutation plan for integration:
 | Route | Fault to plant | Expected first distinguishing cut or boundary |
 | --- | --- | --- |
 | Played live reach | Drop the incoming finished count or replace the completed timer with a default | `chain-any-0011-DF45` 164 (13,236); compare the affected live scene field. |
-| `blackout/elevator-through-dispatch` | Lose or reverse the ordinary `RoomPass` and `StandAndLock` ordering | `chain-any-0011-DF45` 164; compare the ordered requests or work counts. |
-| `blackout/pending-room-publication` | Publish before the final completed cut, or rerun the seeded work after restore | Cuts 240 through 242; compare the first changed pending or published observation. The case seeds after cut 239's work. |
+| blackout/elevator-through-dispatch | Lose or reverse the ordinary `RoomPass` and `StandAndLock` ordering | `chain-any-0011-DF45` 164; compare the ordered requests or work counts. |
+| blackout/pending-room-publication | Publish before the final completed cut, or rerun the seeded work after restore | Cuts 240 through 242; compare the first changed pending or published observation. The case seeds after cut 239's work. |
 
 Record observed first row, cut and field, then revert and rerun the passing
 cases. Add a comparison before relying on a mutation for an unobserved carry.
