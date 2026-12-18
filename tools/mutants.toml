@@ -127,21 +127,30 @@ name = "connected-playhead-reseed"
 rule = "samus-appearance/ClipPlays"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = '''        self.samus
-            .frame('''
+before = '''        let player = play::Player {
+            state: &self.samus,'''
 after = '''        let mut reseeded = self.samus.clone();
         reseeded.appearance.animation.playhead = player::appearance::Playhead { step: player::appearance::Step::FIRST, time_left: player::appearance::Frames::NONE };
-        reseeded
-            .frame('''
+        let player = play::Player {
+            state: &reseeded,'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "early-map-reads-end-position"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = '''let early_map_position = her.after_moves();'''
-after = '''let early_map_position = samus.position;'''
+file = "crates/game/src/production/played/samus.rs"
+before = "let early_map_position = turn.mini_map().ok_or(Fault::Hud)?;"
+after = "let early_map_position = turn.mini_map().map(|_| turn.camera().samus.position).ok_or(Fault::Hud)?;"
 case = "played chain-any-0003-DFD7 0 80"
+
+[[fault]]
+name = "running-camera-reads-carried-position"
+rule = "world-camera/FollowingHer"
+responsibility = "played"
+file = "crates/game/src/production/played.rs"
+before = "frame.samus.position = completed_position.unwrap_or(frame.samus.position);"
+after = "frame.samus.position = completed_position.map(|_| self.samus.movement.position).unwrap_or(frame.samus.position);"
+case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "connected-wrap-omitted"
@@ -540,12 +549,12 @@ case = "played chain-any-0001-DF45 0 300"
 name = "played-movement-choices-forgotten"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = '''        self.samus
-            .frame('''
+before = '''        let player = play::Player {
+            state: &self.samus,'''
 after = '''        let mut forgetful = self.samus.clone();
         forgetful.movement.choices = player::movement::Choices::starting_in(forgetful.movement.pose);
-        forgetful
-            .frame('''
+        let player = play::Player {
+            state: &forgetful,'''
 case = "played chain-any-0002-DF8D 0 30"
 
 [[fault]]
@@ -1216,17 +1225,17 @@ name = "played-leap-landing-retains-facing"
 rule = "samus-movement/BackwardLeap"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = '''            .map_err(unplayed)
+before = '''        .and_then(RoomTurn::running)
     }'''
-after = '''            .map_err(unplayed)
-            .map(|mut her| {
-                if self.samus.movement.pose.action == player::pose::Action::Leaping
-                    && her.outcome.as_ref().is_some_and(|outcome| outcome.floor_response.is_some())
-                {
-                    her.samus.pose.facing = self.samus.movement.pose.facing;
-                }
-                her
-            })
+after = '''        .and_then(RoomTurn::running)
+        .map(|mut turn| {
+            if self.samus.movement.pose.action == player::pose::Action::Leaping
+                && turn.report.outcome.as_ref().is_some_and(|outcome| outcome.floor_response.is_some())
+            {
+                turn.report.samus.pose.facing = self.samus.movement.pose.facing;
+            }
+            turn
+        })
     }'''
 case = "played chain-any-0010-DF8D 0 518"
 
