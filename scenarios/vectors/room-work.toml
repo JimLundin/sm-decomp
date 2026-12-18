@@ -129,3 +129,41 @@ entries = ["RoomClock"]
 completion = "Finished"
 before = [65535, 255]
 after = [0, 0]
+
+[[selected_systems]]
+id = "R-selected-touchdown"
+entries = ["SelectedSystems"]
+source = "recorded"
+row = "Magnet Stairs touchdown"
+cuts = [57, 124]
+selected = ["Movement", "Audio"]
+visited = ["Movement", "Audio"]
+
+[[selected_systems]]
+id = "C-selected-all"
+entries = ["SelectedSystems"]
+source = "constructed"
+selected = ["Appearance", "Camera", "Movement", "Audio", "Projectiles", "Scene", "Progress"]
+visited = ["Movement", "Appearance", "Camera", "Progress", "Audio", "Projectiles", "Scene"]
+
+[[selected_systems]]
+id = "C-selected-scene"
+entries = ["SelectedSystems"]
+source = "constructed"
+selected = ["Scene"]
+visited = ["Scene"]
+
+[[selected_systems]]
+id = "C-selected-subset"
+entries = ["SelectedSystems"]
+source = "constructed"
+selected = ["Progress", "Appearance", "Camera"]
+visited = ["Appearance", "Camera", "Progress"]
+
+[[selected_systems]]
+id = "C-selected-refuses"
+entries = ["SelectedSystems"]
+source = "constructed"
+selected = ["Progress", "Appearance", "Camera", "Scene"]
+refusal = "Camera"
+visited = ["Appearance", "Camera"]
