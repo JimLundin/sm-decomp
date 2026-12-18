@@ -431,17 +431,15 @@ impl super::State {
             (&mut Palettes, &mut shared_random::RandomSequence),
         ),
     ) -> Result<Option<Taken>, Fault> {
-        load.map(|load| {
-            let mut taken = self.load_next_room(
-                (room_video, progress, display),
-                load.doorway(),
-                (content, carry),
-            )?;
-            load.loaded(taken.completion.take())
-                .map_err(Fault::RoomLoadCompletion)?;
-            Ok(taken)
+        play::passage_load_handoff(load, |doorway| {
+            let mut taken =
+                self.load_next_room((room_video, progress, display), doorway, (content, carry))?;
+            Ok(play::LoadedPassageRoom {
+                completion: taken.completion.take(),
+                output: taken,
+            })
         })
-        .transpose()
+        .map_err(|refusal| refusal.fold(std::convert::identity, Fault::RoomLoadCompletion))
     }
 
     pub(super) fn load_next_room(
