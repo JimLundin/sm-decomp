@@ -172,7 +172,7 @@ impl ShownColours {
 
     fn of_set(set: ActorSet) -> Self {
         Self::of_row(match set {
-            ActorSet::Sprite(set) => SPRITE_ROWS_FROM.saturating_add(usize::from(set.get())),
+            ActorSet::Sprite(set) => sprite_row(set),
             ActorSet::Tile(set) => usize::from(set.get()),
         })
     }
@@ -204,7 +204,22 @@ impl OwnerSets {
     }
 }
 
+fn sprite_row(set: SpriteSet) -> usize {
+    SPRITE_ROWS_FROM.saturating_add(usize::from(set.get()))
+}
+
 impl Palette {
+    pub fn replace_sprite_row(&mut self, set: SpriteSet, colours: RowColours) {
+        if let Some(row) = self
+            .0
+            .as_chunks_mut::<ROW_COLOURS>()
+            .0
+            .get_mut(sprite_row(set))
+        {
+            *row = colours.0;
+        }
+    }
+
     pub fn lay(
         &mut self,
         sets: &OwnerSets,

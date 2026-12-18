@@ -76,5 +76,3 @@ pub fn version(world: &World, destination: RoomVersion) -> Option<&world::Versio
     };
     room.version(place)
 }
-
-pub(crate) const SPRITE_ROWS_FROM: usize = 8;

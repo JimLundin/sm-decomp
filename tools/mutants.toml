@@ -1033,10 +1033,8 @@ name = "intro-finishes-without-encounter-reply"
 rule = "screens-intro/PageTwoBegins"
 responsibility = "intro"
 file = "crates/game/src/production/played/intro.rs"
-before = '''        let replies = room_play(&room)?;
-        let report = room.finish(replies);'''
-after = '''        let replies = room_play(&room)?;
-        let report = room.finish(EncounterReplies { fight: FightReply::Fighting, ..replies });'''
+before = "        let report = room.finish(replies);"
+after = "        let report = room.finish(EncounterReplies { fight: FightReply::Fighting, ..replies });"
 case = "intro/flashback-from-page-one"
 
 [[fault]]
@@ -1082,8 +1080,8 @@ name = "flashback-flash-written-to-neighbouring-row"
 rule = "screens-flashback/BrainFlashes"
 responsibility = "flashback"
 file = "crates/game/src/production/played/flashback.rs"
-before = ".nth(usize::from(flash.sprite.0))"
-after = ".nth(usize::from(flash.sprite.0.saturating_sub(1)))"
+before = "flash.apply_to(palette);"
+after = "FlashRow { sprite: scenes::flashback::ImagePalette(flash.sprite.0.saturating_sub(1)), ..flash }.apply_to(palette);"
 case = "flashback/zebes-encounter"
 
 [[fault]]

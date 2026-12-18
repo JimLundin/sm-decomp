@@ -1,3 +1,4 @@
+use crate::flashback::FlashRow;
 use crate::intro::state::{ColourSet, TextPlace};
 use render::Palette;
 use sound::MusicRequest;
@@ -102,6 +103,15 @@ pub struct IntroReport {
 }
 
 impl IntroReport {
+    pub fn publish_colours(&self, palette: &mut Palette, flash: Option<FlashRow>) {
+        if let Some(colours) = &self.colours {
+            *palette = colours.clone();
+        }
+        if let Some(flash) = flash {
+            flash.apply_to(palette);
+        }
+    }
+
     pub fn equipment_changes(&self) -> impl Iterator<Item = Equipment> + '_ {
         self.events.iter().copied().filter_map(equipment_change)
     }
