@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+mod saved_arrival;
+
 use core::num;
 
 use render::light::{FadeCount, Level, ScreenLight};
@@ -17,7 +19,9 @@ use types::{Facing, Pair, Set, StationId};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<toml::Table>,
+    vector: Vec<Vector>,
+    #[serde(default)]
+    saved_vector: Vec<saved_arrival::SavedVector>,
 }
 
 #[derive(Deserialize)]
@@ -492,48 +496,35 @@ before = { stage = "FadingIn", level = 1, screen = "Shown", count = 0 }
 after = { stage = "FadingIn", level = 2, screen = "Shown", count = 0 }
 "#;
 
-// The `ASavedArrivalBegins` vectors run from the Options report through flow's envelope, so
-// flow's `screens_arrival_saved_vectors` test runs them; this one checks they cite only that entry.
-const SAVED_ENTRY: &str = "ASavedArrivalBegins";
-const SAVED_REPORT_KEY: &str = "report";
+fn table_count(text: &str, header: &str) -> usize {
+    text.lines().filter(|line| line.starts_with(header)).count()
+}
 
-fn is_saved_entry(table: &toml::Table) -> bool {
-    table.contains_key(SAVED_REPORT_KEY)
+fn read_file(text: &str) -> VectorFile {
+    let file = toml::from_str::<VectorFile>(text).unwrap();
+    assert_ne!(file.vector.len(), 0);
+    assert_eq!(file.vector.len(), table_count(text, "[[vector]]"));
+    assert_eq!(
+        file.saved_vector.len(),
+        table_count(text, "[[saved_vector]]")
+    );
+    file
 }
 
 fn read_vectors(text: &str) -> Vec<Vector> {
-    let tables = toml::from_str::<VectorFile>(text).unwrap().vector;
-    assert_ne!(tables.len(), 0);
-    let headers = text
-        .lines()
-        .filter(|line| line.starts_with("[[vector]]"))
-        .count();
-    assert_eq!(tables.len(), headers);
-    tables
-        .into_iter()
-        .filter(|table| !is_saved_entry(table))
-        .map(|table| toml::Value::Table(table).try_into().unwrap())
-        .collect()
+    read_file(text).vector
+}
+
+fn saved_vectors() -> Vec<saved_arrival::SavedVector> {
+    read_file(&vector_file::read("screens-arrival").unwrap()).saved_vector
 }
 
 #[test]
-fn the_saved_entry_vectors_cite_only_the_saved_entry() {
-    let text = vector_file::read("screens-arrival").unwrap();
-    let saved: Vec<toml::Table> = toml::from_str::<VectorFile>(&text)
-        .unwrap()
-        .vector
-        .into_iter()
-        .filter(is_saved_entry)
-        .collect();
-    assert_ne!(saved.len(), 0);
-    for table in saved {
-        let entries = table["entries"].as_array().unwrap();
-        assert_eq!(
-            entries,
-            &[toml::Value::from(SAVED_ENTRY)],
-            "{}",
-            table["id"]
-        );
+fn every_saved_arrival_vector_passes() {
+    let vectors = saved_vectors();
+    assert_ne!(vectors.len(), 0);
+    for vector in &vectors {
+        saved_arrival::check(vector);
     }
 }
 

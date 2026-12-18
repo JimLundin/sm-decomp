@@ -29,7 +29,7 @@ pub struct SavedArrivalStation {
     pub load: RoomLoadRequest,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedArrival {
     pub start: SavedStart,
     pub light: ScreenLight,
