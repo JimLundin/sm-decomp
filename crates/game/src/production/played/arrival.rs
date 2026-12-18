@@ -194,7 +194,7 @@ impl super::State {
     }
 
     fn prepare_graphics(
-        &mut self,
+        &self,
         room_video: &mut RoomVideo,
         readiness: Readiness,
         timing: Timing,
@@ -257,7 +257,7 @@ impl super::State {
     }
 
     fn prepare_actor_graphics(
-        &mut self,
+        &self,
         room_video: &mut RoomVideo,
         content: &Content,
     ) -> Result<(), Fault> {

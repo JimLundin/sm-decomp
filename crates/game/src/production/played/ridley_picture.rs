@@ -231,7 +231,7 @@ pub(super) struct Spans {
 
 impl State {
     pub(super) fn write_ordinary_sprites(
-        &mut self,
+        &self,
         room_video: &mut RoomVideo,
         (samus, view): (Option<&super::samus_picture::BodyDraws>, Position),
         enemies: &mut Enemies,
@@ -244,7 +244,7 @@ impl State {
         ) else {
             return Ok(Spans {
                 samus: samus
-                    .map(|body| self.write_ordinary_fight_body(room_video, body))
+                    .map(|body| Self::write_ordinary_fight_body(room_video, body))
                     .transpose()?,
                 door: None,
             });

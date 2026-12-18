@@ -147,7 +147,6 @@ impl State {
     }
 
     pub(super) fn write_ordinary_fight_body(
-        &mut self,
         room_video: &mut RoomVideo,
         body: &BodyDraws,
     ) -> Result<core::ops::Range<usize>, Fault> {

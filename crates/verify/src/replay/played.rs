@@ -954,6 +954,23 @@ impl<'a> Run<'a> {
             .map(|(fields, outputs, _)| (fields, outputs))
     }
 
+    #[cfg(test)]
+    fn compare_paired(
+        &mut self,
+        cut: u64,
+        frame: played::Frame<'_>,
+        outputs: &played::Outputs,
+    ) -> Result<(), Outcome> {
+        if let Some(pair) = &mut self.paired_gameplay {
+            pair.advance(
+                cut,
+                (frame, &self.played),
+                (&self.state, &self.room_video, self.clock, outputs),
+            )?;
+        }
+        Ok(())
+    }
+
     fn step_with_room_handoff(
         &mut self,
         turn: &rows::Turn<'_>,
@@ -1024,13 +1041,7 @@ impl<'a> Run<'a> {
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
         #[cfg(test)]
-        if let Some(pair) = &mut self.paired_gameplay {
-            pair.advance(
-                cut,
-                (admitted, &self.played),
-                (&self.state, &self.room_video, self.clock, &outputs),
-            )?;
-        }
+        self.compare_paired(cut, admitted, &outputs)?;
         if self.cartridge.is_some() && arrival::handoff(previous, current)? != outputs.next_mode {
             return Err(Outcome::Difference {
                 cut,
