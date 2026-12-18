@@ -35,6 +35,23 @@ pub fn discovery_signals(state: &mut IntroState, reply: DiscoveryReply, report: 
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiscoveryPictureClear;
+
+#[must_use]
+pub fn discovery_picture_clear(
+    before: IntroStage,
+    scene: &IntroState,
+    report: &IntroReport,
+) -> Option<DiscoveryPictureClear> {
+    let returned =
+        matches!(before, IntroStage::OutOfDiscovery) && matches!(scene.stage, IntroStage::Text);
+    let plain_text = report.events.contains(&IntroEvent::Layout(
+        crate::intro::report::PictureLayout::PlainText,
+    ));
+    (returned && plain_text).then_some(DiscoveryPictureClear)
+}
+
 pub fn page_three_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
     text_returns(state, ReturnPage::Three, content, report);
 }

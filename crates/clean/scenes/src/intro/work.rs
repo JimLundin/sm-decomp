@@ -60,10 +60,15 @@ impl IntroCut {
     // Spec: VisibleFightTurn.
     #[must_use]
     pub const fn encounter_parity(&self) -> Parity {
-        match self.frame_count {
-            Parity::Even => Parity::Odd,
-            Parity::Odd => Parity::Even,
-        }
+        encounter_parity(self.frame_count)
+    }
+}
+
+#[must_use]
+pub const fn encounter_parity(frame_count: Parity) -> Parity {
+    match frame_count {
+        Parity::Even => Parity::Odd,
+        Parity::Odd => Parity::Even,
     }
 }
 
@@ -71,6 +76,22 @@ impl IntroCut {
 pub enum SamusTurn {
     Plays,
     Withheld,
+}
+
+impl SamusTurn {
+    #[must_use]
+    pub const fn of(visible: FightVisibility) -> Self {
+        match visible {
+            FightVisibility::InFront => Self::Plays,
+            FightVisibility::Hidden => Self::Withheld,
+        }
+    }
+}
+
+impl From<FightVisibility> for SamusTurn {
+    fn from(visible: FightVisibility) -> Self {
+        Self::of(visible)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -331,10 +352,7 @@ impl<Picture> CutRun<'_, Picture> {
 const fn room_turn(room: IntroRoom, visible: FightVisibility, cut: &IntroCut) -> IntroRoomTurn {
     match room {
         IntroRoom::Fight => IntroRoomTurn::Fight {
-            samus: match visible {
-                FightVisibility::InFront => SamusTurn::Plays,
-                FightVisibility::Hidden => SamusTurn::Withheld,
-            },
+            samus: SamusTurn::of(visible),
             encounter: cut.encounter_parity(),
         },
         IntroRoom::Discovery => IntroRoomTurn::Discovery,
