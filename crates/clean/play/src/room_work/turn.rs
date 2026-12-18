@@ -1,8 +1,6 @@
 use rooms::doors::Doors;
-use serde::Deserialize;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomPreparation {
     Ready,
     Preparing,
@@ -29,7 +27,7 @@ pub trait RoomWork {
     fn play(self) -> Result<Self::Outcome, Self::Refusal>;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomTurn {
     Preparation,
     Passage,
