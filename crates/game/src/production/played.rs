@@ -307,10 +307,7 @@ impl State {
         } else {
             self.play(frame, content, rules)
         }?;
-        warning_drawing::publish(
-            &mut self.room_video.video.memory.vram,
-            output.warning.as_ref(),
-        )?;
+        warning_drawing::publish(&mut self.room_video.video, output.warning.as_ref())?;
         self.prepare_affine();
         if passing.timing.publishes() {
             self.publish_sprites(content);

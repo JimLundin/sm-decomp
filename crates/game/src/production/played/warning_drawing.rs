@@ -1,24 +1,17 @@
 use super::passage::Timing;
 use super::{Fault, warning::Output};
 use crate::exact::encode::tiles;
+use crate::state::video::Video;
 use render::Colour;
 use render::Palettes;
 
-pub(super) fn publish(vram: &mut Vec<u16>, warning: Option<&Output>) -> Result<(), Fault> {
+pub(super) fn publish(video: &mut Video, warning: Option<&Output>) -> Result<(), Fault> {
     let Some(warning) =
         warning.filter(|warning| !warning.art.is_empty() || !warning.text.is_empty())
     else {
         return Ok(());
     };
-    let mut updated = vram.clone();
-    for patch in &warning.art {
-        tiles::warning_sheet(&mut updated, patch).ok_or(Fault::RidleyWarning)?;
-    }
-    for glyph in &warning.text {
-        tiles::warning_letter(&mut updated, glyph).ok_or(Fault::RidleyWarning)?;
-    }
-    *vram = updated;
-    Ok(())
+    tiles::publish_warning(video, &warning.art, &warning.text).ok_or(Fault::RidleyWarning)
 }
 
 const ENGLISH: std::ops::Range<usize> = 81..84;

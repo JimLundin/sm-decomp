@@ -17,7 +17,6 @@
 ["crates/game/src/production/blackout/picture.rs"]
 "fn draw" = { "2" = 1, "3" = 1, "4" = 2 }
 "fn sprites_only" = { "9" = 1 }
-"impl Platform::fn publish" = { "0xff00" = 1, "4" = 1 }
 "struct Platform" = { "4" = 1 }
 
 ["crates/game/src/production/hud.rs"]
@@ -46,18 +45,12 @@
 "struct Placement" = { "2" = 2 }
 "struct Run" = { "8" = 1 }
 
-["crates/game/src/production/played/room_tiles.rs"]
-"impl ShaftBackground::fn install_background" = { "0x0338" = 1, "0x184e" = 1, "0x420" = 1 }
-"impl ShaftBackground::fn shadow_word" = { "0x0338" = 1, "0x184e" = 1 }
-
 ["crates/game/src/production/played/room_video.rs"]
 "const OVERLAY_PALETTE" = { "7" = 1 }
 "const SHADOW_WORDS" = { "1024" = 1 }
 "impl RoomVideo::fn finish_shaft_hdma" = { "3" = 1 }
 "impl RoomVideo::fn idle_hdma" = { "2" = 1, "5" = 1, "6" = 1 }
 "impl RoomVideo::fn queue_overlay_tiles" = { "2" = 1 }
-"impl RoomVideo::fn tileset" = { "2" = 1 }
-"impl ShaftOverlay::fn publish" = { "2" = 1 }
 
 ["crates/game/src/production/played/save_snapshot.rs"]
 "fn explored" = { "64" = 1 }
