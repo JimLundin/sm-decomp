@@ -6,7 +6,7 @@ use core::num::Wrapping;
 use player::movement::{JumpButton, Outcome};
 use player::pose::Pose;
 use player::{PlayerFrame, PlayerReport, Unplayed};
-use types::{Parts, Px};
+use types::{Parts, Position, Px};
 
 pub type TurnContent<'a> =
     player::PlayerContent<'a, super::MovementContent, super::AppearanceContent>;
@@ -77,26 +77,60 @@ pub(super) const fn unplayed(unplayed: Unplayed<tilemap::MotionRefusal>) -> Faul
     }
 }
 
+pub(super) struct RoomTurn {
+    pub(super) report: PlayerReport,
+    pub(super) early_map_position: Position,
+    pub(super) camera: Option<camera::Samus>,
+}
+
+impl RoomTurn {
+    pub(super) const fn held(player: &player::State) -> Self {
+        let report = player.held();
+        Self {
+            early_map_position: report.samus.position,
+            report,
+            camera: None,
+        }
+    }
+
+    fn running(turn: play::Running) -> Result<Self, Fault> {
+        let early_map_position = turn.mini_map().ok_or(Fault::Hud)?;
+        let completed = turn.camera();
+        let camera =
+            super::super::camera_semantic::subject(&completed.samus, completed.outcome.as_ref());
+        Ok(Self {
+            report: turn.into_candidate(),
+            early_map_position,
+            camera: Some(camera),
+        })
+    }
+}
+
 impl super::State {
     pub(super) fn her_frame(
         &self,
         (inputs, blocking): (&Inputs, &[types::Hitbox]),
         content: TurnContent<'_>,
         (hit, energy): (Option<Contact>, types::WholeEnergy),
-    ) -> Result<PlayerReport, Fault> {
+    ) -> Result<RoomTurn, Fault> {
         let room = &self.passage.room;
         let terrain = world::room(&room.blocks.cells, &room.content, &room.enemies);
         let world = super::ceres_doors::WithDoors::new(terrain, blocking);
-        self.samus
-            .frame(
-                &PlayerFrame {
-                    view_left: self.camera.position().x.pixel(),
-                    ..frame_inputs(inputs, hit.map(Contact::push), energy)
-                },
-                &world,
-                content,
-            )
-            .map_err(unplayed)
+        let player = play::Player {
+            state: &self.samus,
+            world: &world,
+            content,
+        };
+        play::RunningFrame {
+            player,
+            map: play::EarlyMiniMap::Present,
+        }
+        .run(&PlayerFrame {
+            view_left: self.camera.position().x.pixel(),
+            ..frame_inputs(inputs, hit.map(Contact::push), energy)
+        })
+        .map_err(unplayed)
+        .and_then(RoomTurn::running)
     }
 }
 
