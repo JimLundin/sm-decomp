@@ -583,25 +583,28 @@ fn native_ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super:
     Ok(advanced)
 }
 
-fn compare_brightening_progress(
+fn compare_passage_fade(
     state: &game::production::played::State,
     turn: &super::rows::Turn<'_>,
 ) -> Result<(), super::Outcome> {
-    use rooms::doors::{Doors, Passage, Phase};
+    use rooms::doors::{Doors, FadeTime, Passage, Phase};
 
     let wram = &turn.current.wram;
     let read = |at| super::shaft_native::word(turn.current, at);
-    let still_brightening = read(0x0998)? == 11 && read(0x099c)? == 0xe737;
-    let expected_fade = if still_brightening {
-        Some(read(0xc400)?)
+    let expected_fade = if read(0x0998)? == 11 {
+        match read(0x099c)? {
+            0xe2db => Some(Phase::Darkening(FadeTime(read(0xc400)?))),
+            0xe737 => Some(Phase::Brightening(FadeTime(read(0xc400)?))),
+            _ => None,
+        }
     } else {
         None
     };
     let actual_fade = match &state.passage.doors {
         Doors::Passing(Passage {
-            phase: Phase::Brightening(time),
+            phase: phase @ (Phase::Darkening(_) | Phase::Brightening(_)),
             ..
-        }) => Some(time.0),
+        }) => Some(*phase),
         Doors::Passing(_) | Doors::Play => None,
     };
     assert_eq!(
@@ -635,7 +638,7 @@ fn check_brightening_turn(
         turn.place.0,
         turn.cut
     );
-    compare_brightening_progress(&run.state, turn)
+    compare_passage_fade(&run.state, turn)
 }
 
 #[test]
@@ -682,13 +685,7 @@ fn check_darkening_actor_turn(
         turn.place.0,
         turn.cut
     );
-    let expected = super::frame::seed(&turn.current.wram)?;
-    assert_eq!(
-        run.state.frame.finished_frames, expected.finished_frames,
-        "{} cut {}: finished frames",
-        turn.place.0, turn.cut
-    );
-    Ok(())
+    compare_passage_fade(&run.state, turn)
 }
 
 #[test]
