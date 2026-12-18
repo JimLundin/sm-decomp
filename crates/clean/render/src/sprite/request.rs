@@ -71,14 +71,13 @@ impl<'figure> SpriteDrawRequest<'figure> {
     #[must_use]
     pub const fn unclipped(
         layer: SpriteLayer,
-        rank: SpriteRank,
         figure: &'figure SpriteFigure,
         place: Pair<i16>,
         placing: Placing,
     ) -> Self {
         Self {
             layer,
-            rank,
+            rank: SpriteRank::of::<0>(),
             figure,
             place,
             colours: SpriteColours::Own,

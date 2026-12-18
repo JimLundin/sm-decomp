@@ -2,7 +2,7 @@ use super::{ProductionFault, Unsupported};
 use crate::{state::video::NmiBatch, weapons_projectiles_bridge::PowerContent};
 use projectiles as beam;
 use render::budget::{Pieces, Placing, Rules as SpriteRules};
-use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer, SpriteRank};
+use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer};
 use serde::{Deserialize, Serialize};
 
 const BLOCK_PIXELS: u16 = 16;
@@ -397,13 +397,7 @@ pub(super) fn draw_flying(
                 x: screen.x.cast_signed(),
                 y: screen.y.cast_signed(),
             };
-            SpriteDrawRequest::unclipped(
-                layer,
-                SpriteRank::of::<0>(),
-                figure,
-                place,
-                Placing::Wrapping,
-            )
+            SpriteDrawRequest::unclipped(layer, figure, place, Placing::Wrapping)
         })
         .collect();
     let placed = sprite::contribution(SpriteRules::REFERENCE, &order, batch.sprites, &requests)

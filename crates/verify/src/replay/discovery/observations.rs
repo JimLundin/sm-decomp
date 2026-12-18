@@ -5,7 +5,7 @@ use render::budget::Placing;
 use render::piece::PieceOffset;
 use render::sprite::{
     SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteLayer, SpritePicture, SpritePiece,
-    SpritePriority, SpriteRank, SpriteSize,
+    SpritePriority, SpriteSize,
 };
 use scenes::clip;
 use scenes::discovery::{
@@ -465,7 +465,6 @@ fn composed(
     .ok_or_else(|| super::data_failure(None, "discovery room witness figure"))?;
     let room = SpriteDrawRequest::unclipped(
         SpriteLayer::Samus,
-        SpriteRank::of::<0>(),
         &room_figure,
         Pair { x: 0, y: 0 },
         Placing::Lone,
