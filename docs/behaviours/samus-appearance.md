@@ -1294,6 +1294,52 @@ elevator reach (§18). The rotating view is the one carried into the turn, befor
 late tilt step (§13).
 
 
+### OrdinaryBodyAppends
+
+The migration covers the ordinary Ridley fight. Shaft, passage, held and locked
+pictures and tile uploads keep their existing paths. The constructed rotating
+case checks the conversion from appearance coordinates to the sprite plane.
+[Vectors](../../scenarios/vectors/samus-ordinary-append.toml).
+
+- kind: output.
+- summary: her picture joins the picture being prepared at its current sprite cursor.
+- params: none.
+- switch: none.
+- A drawing opportunity with body art and a visible look → resolve the whole selected
+  step picture before opening the sprite preparation. A missing selected figure or step
+  refuses with `SamusBody` before either the sprite table or its cursor changes
+  [C-ordinary-append-missing-step].
+- An ordinary body picture offered → upper map as one wrapping group, chest as
+  one lone group, lower map as one wrapping group, each in its original order.
+  An absent map offers no group. An empty map takes no slot. Keep the
+  groups distinct and carry the next cursor between them
+  [C-ordinary-append-projected, C-ordinary-append-wrap, C-ordinary-append-empty].
+- Each map piece → wrap its absolute screen position onto the plane with column
+  modulo 512 and row modulo 256, using its picture, own colour row, priority,
+  size and flips. An ordinary map piece introduces the resulting column's
+  ninth bit and its size into the current slot settings. The chest writes the
+  low eight bits of each axis and contributes zero settings. Existing ordinary
+  slot settings stay joined. Her chest follows its unprojected anchor even at
+  a rotating view. Her signed screen positions remain the appearance output
+  that determines this projection [C-ordinary-append-projected].
+- Content look values take their picture modulo 512, colour row modulo 8 and
+  priority modulo 4. For each group, check the piece count before counting destinations,
+  then check budget reach and each encoder destination before committing any of the
+  group's writes or its cursor advance. An oversized group reports `Pieces`, a budget
+  refusal reports `PastTheReach`, and an unencodable destination reports its encoder
+  refusal. Earlier successful groups keep their writes and cursor advance
+  [C-ordinary-append-malformed, C-ordinary-append-late-refusal, C-ordinary-append-stray,
+  C-ordinary-append-reach].
+- A body contribution reports the cursor interval before and after its groups
+  to the ordinary fight caller. No opportunity or available body art yields
+  an absent result. Flicker yields a present empty interval at the current
+  cursor and reads no step picture [C-ordinary-append-empty,
+  C-ordinary-append-wrap].
+- checked: constructed (C-ordinary-append-projected, C-ordinary-append-wrap,
+  C-ordinary-append-empty, C-ordinary-append-malformed,
+  C-ordinary-append-late-refusal, C-ordinary-append-stray, C-ordinary-append-missing-step,
+  C-ordinary-append-reach).
+
 ## 17. The push time her drawing reads, and her body in a passage
 
 `ProtectionFlicker` (§14) reads the push time left at the drawing. A frame's hit can give her a
