@@ -109,7 +109,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   choice, finished pass count, last published palette and sprite picture, and that
   destination. Start in the dark state of `SceneStartsDark` with all colour effect
   places free at the supplied capacity. Admission emits no effect requests, music
-  requests, or new picture [C-entry-held, C-entry-finished, R-station-entry-242].
+  requests, page installs, or new picture [C-entry-only].
 - the live blackout offers a different destination → refuse admission before any work.
   The carried values stay available to their owners [C-entry-route-refused].
 - a stalled first opportunity keeps the inherited picture and counts. A finished
@@ -117,8 +117,8 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   the supplied completed frames. Both retain the carried values and emit no new
   scene picture. A restore before or during the wait resumes the same scene
   [C-entry-held, C-entry-finished, R-station-entry-242].
-- checked: oracle (R-station-entry-242); constructed (C-entry-held,
-  C-entry-finished, C-entry-route-refused)
+- checked: oracle (R-station-entry-242); constructed (C-entry-only,
+  C-entry-held, C-entry-finished, C-entry-route-refused)
 
 ### SceneStartsDark
 
