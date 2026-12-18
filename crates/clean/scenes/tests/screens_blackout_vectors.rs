@@ -491,12 +491,13 @@ struct Run {
 
 impl Run {
     fn take(&mut self, requests: Vec<Request>) {
-        for request in requests {
-            if request == Request::StandAndLock {
-                self.exchanges.push(Exchange::Admitted);
-            }
-            self.requests.push(request);
-        }
+        self.exchanges.extend(
+            requests
+                .iter()
+                .filter(|request| **request == Request::StandAndLock)
+                .map(|_| Exchange::Admitted),
+        );
+        self.requests.extend(requests);
     }
 
     fn offer(
@@ -505,19 +506,22 @@ impl Run {
         owners: CarriedOwners,
         completion: Option<RoomPassResult>,
     ) {
-        match offer(state, owners) {
-            RoomOpportunity::Pass(grant) => {
-                self.exchanges.push(Exchange::Granted);
-                self.requests.push(Request::RoomPass(grant.pass().clone()));
-                if let Some(result) = completion {
-                    self.exchanges.push(Exchange::Completed);
-                    self.take(grant.complete(result));
-                }
-            }
+        let grant = match offer(state, owners) {
+            RoomOpportunity::Pass(grant) => grant,
             RoomOpportunity::Dispatched(handoff) => {
                 self.requests.push(Request::DispatchExplosion(handoff));
+                return;
             }
-            RoomOpportunity::Withheld => assert!(completion.is_none(), "nothing to complete"),
+            RoomOpportunity::Withheld => {
+                assert!(completion.is_none(), "nothing to complete");
+                return;
+            }
+        };
+        self.exchanges.push(Exchange::Granted);
+        self.requests.push(Request::RoomPass(grant.pass().clone()));
+        if let Some(result) = completion {
+            self.exchanges.push(Exchange::Completed);
+            self.take(grant.complete(result));
         }
     }
 
