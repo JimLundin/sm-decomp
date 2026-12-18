@@ -37,6 +37,20 @@ pub struct SpriteFrame {
     pub hidden: Option<HiddenSlots>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpriteContribution {
+    pub pieces: Vec<SpritePlacedPiece>,
+    pub missing_layers: Vec<SpriteRequestIndex>,
+    pub dropped: Vec<SpriteRequestIndex>,
+    pub unshown: Vec<SpriteUnshown>,
+    pub next: SlotsUsed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpriteContributionRefused {
+    pub refused: Vec<SpriteRequestIndex>,
+}
+
 #[must_use]
 pub fn frame(
     rules: Rules,
@@ -44,15 +58,31 @@ pub fn frame(
     requests: &[SpriteDrawRequest<'_>],
 ) -> SpriteFrame {
     let mut drawing = Drawing::begin(rules);
-    let listed = in_frame_order(order, requests, &mut drawing.frame.missing_layers);
-    for (request, drawn) in listed {
-        if window_keeps(drawn) {
-            drawing.request(request, drawn);
-        } else {
-            drawing.frame.dropped.push(request);
-        }
-    }
+    drawing.draw_listed(order, requests);
     drawing.finish()
+}
+
+pub fn contribution(
+    rules: Rules,
+    order: &SpriteFrameOrder,
+    from: SlotsUsed,
+    requests: &[SpriteDrawRequest<'_>],
+) -> Result<SpriteContribution, SpriteContributionRefused> {
+    let mut drawing = Drawing::from_slots(rules, from);
+    drawing.draw_listed(order, requests);
+    let drawn = drawing.frame;
+    if !drawn.refused.is_empty() {
+        return Err(SpriteContributionRefused {
+            refused: drawn.refused,
+        });
+    }
+    Ok(SpriteContribution {
+        pieces: drawn.pieces,
+        missing_layers: drawn.missing_layers,
+        dropped: drawn.dropped,
+        unshown: drawn.unshown,
+        next: drawing.used,
+    })
 }
 
 fn window_keeps(request: &SpriteDrawRequest<'_>) -> bool {
@@ -114,6 +144,22 @@ impl Drawing {
     const fn begin(rules: Rules) -> Self {
         let mut used = SlotsUsed::NONE;
         begin_frame(&mut used);
+        Self::from_slots(rules, used)
+    }
+
+    fn draw_listed(&mut self, order: &SpriteFrameOrder, requests: &[SpriteDrawRequest<'_>]) {
+        let listed = in_frame_order(order, requests, &mut self.frame.missing_layers);
+        for (request, drawn) in listed {
+            if window_keeps(drawn) {
+                self.request(request, drawn);
+            } else {
+                self.frame.dropped.push(request);
+            }
+        }
+        self.frame.dropped.sort_unstable();
+    }
+
+    const fn from_slots(rules: Rules, used: SlotsUsed) -> Self {
         Self {
             rules,
             used,
@@ -171,7 +217,6 @@ impl Drawing {
     }
 
     fn finish(mut self) -> SpriteFrame {
-        self.frame.dropped.sort_unstable();
         self.frame.hidden = finish_frame(self.rules, &mut self.used);
         self.frame
     }
