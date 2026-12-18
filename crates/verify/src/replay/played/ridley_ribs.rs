@@ -147,7 +147,7 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
 
 pub(crate) fn compare(
     frame: Frame<'_>,
-    state: &played::State,
+    (state, video): (&played::State, &game::state::video::Video),
     serviced: &[VramTransfer],
     (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
 ) -> Result<(), Outcome> {
@@ -174,7 +174,7 @@ pub(crate) fn compare(
     actual.extend(observations(
         clock(ridley.ribs),
         &observed,
-        &state.room_video.video.memory.vram,
+        &video.memory.vram,
     )?);
     Ok(())
 }

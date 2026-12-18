@@ -87,7 +87,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let first = *window.cuts.start();
     let lock = super::read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, window.row)?;
-    let (departure, last) = carry_flight(sources, &mut rows, window.origin)?;
+    let ((departure, video), last) = carry_flight(sources, &mut rows, window.origin)?;
     let graphics = graphics(sources)?;
     let (arrival, accepted) = receiving(&mut rows, first, &last, &graphics)?;
 
@@ -114,9 +114,15 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             .ok_or_else(|| data_failure(Some(cut), "landing word progress"))?;
         inputs.push(Work::Transfer(TransferPosition::BetweenReads(progress)));
     }
-    let observations = observations(&departure, &arrival, &graphics, window.cuts.clone())?;
-    let production = Production::admit_scene(
-        game::ModeState::Escape(Box::new(Escape::LandingSite(Box::new(departure)))),
+    let observations = observations(&video.published, &arrival, &graphics, window.cuts.clone())?;
+    let production = Production::admit_scene_state(
+        game::State {
+            mode: Some(game::ModeState::Escape(Box::new(Escape::LandingSite(
+                Box::new(departure),
+            )))),
+            video: Some(video.into()),
+            ..game::State::default()
+        },
         SceneContent::LandingSite(Box::new(graphics)),
         game::production::Rules::default(),
     )
@@ -164,7 +170,7 @@ fn carry_flight(
     sources: &Sources,
     rows: &mut Rows<'_>,
     departure: u64,
-) -> Result<(Run, FrameRecord), Outcome> {
+) -> Result<((Run, Box<game::state::video::Video>), FrameRecord), Outcome> {
     let (seed, mut last, crateria) = flight_origin(rows, departure)?;
     let mut vram = last.vram.to_vec();
     let mut random = RandomSequence {
@@ -232,24 +238,23 @@ fn carry_flight(
                 bg2: tilemap(&last, 0x3000)?,
             },
         ),
-        publication,
-        video: game::exact::encode::dma::seeded(
-            VideoMemory {
-                vram,
-                cgram: state.colours.cgram(),
-                oam: oam(&last)?,
-            },
-            publication,
-            last.ppu.dma.map(channel),
-            NmiBatch {
-                registers: publication,
-                fixed_colour: queued_colour(&last)?.map(ColourWrite),
-                sprites: SlotsUsed(word(&last, 0x0590)?),
-                ..NmiBatch::default()
-            },
-        ),
     };
-    Ok((run, last))
+    let video = game::exact::encode::dma::seeded(
+        VideoMemory {
+            vram,
+            cgram: state.colours.cgram(),
+            oam: oam(&last)?,
+        },
+        publication,
+        last.ppu.dma.map(channel),
+        NmiBatch {
+            registers: publication,
+            fixed_colour: queued_colour(&last)?.map(ColourWrite),
+            sprites: SlotsUsed(word(&last, 0x0590)?),
+            ..NmiBatch::default()
+        },
+    );
+    Ok(((run, Box::new(video)), last))
 }
 
 fn bytes(record: &FrameRecord, address: usize, length: usize) -> Result<&[u8], Outcome> {
@@ -495,7 +500,9 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         .maps()
         .ok_or_else(|| data_failure(None, "landing active map"))?;
     let shadow = loader.shadow();
-    let video = &run.video;
+    let video = production
+        .video()
+        .ok_or_else(|| data_failure(None, "landing video"))?;
     let entrance = match loader.entrance() {
         Entrance::Carried => run.previous_entrance,
         Entrance::LandingSite => 0x12,
@@ -546,7 +553,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         ),
         values(
             "landing.display.published",
-            canonical::to_bytes(&run.publication),
+            canonical::to_bytes(&video.published),
         ),
         values(
             "landing.display.mirrors",
@@ -564,7 +571,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
 }
 
 struct CapturedArrival<'a> {
-    run: &'a Run,
+    published: &'a Registers,
     arrival: &'a FrameRecord,
     graphics: &'a Graphics,
 }
@@ -583,7 +590,7 @@ struct TransferProgress {
 }
 
 fn observations(
-    run: &Run,
+    published: &Registers,
     arrival: &FrameRecord,
     graphics: &Graphics,
     cuts: std::ops::RangeInclusive<u64>,
@@ -597,7 +604,7 @@ fn observations(
         .ok_or_else(|| data_failure(Some(first), "landing observed sprite cursor"))?;
     let mut vram = arrival.vram.to_vec();
     let capture = CapturedArrival {
-        run,
+        published,
         arrival,
         graphics,
     };
@@ -661,7 +668,7 @@ fn expected(
     use game::exact::direct_dma::{PendingWrite, Transfer};
 
     let CapturedArrival {
-        run,
+        published,
         arrival,
         graphics,
     } = *capture;
@@ -735,10 +742,7 @@ fn expected(
                 "landing.display.live",
                 canonical::to_bytes(&crate::ppu::registers(&arrival.ppu)),
             ),
-            values(
-                "landing.display.published",
-                canonical::to_bytes(&run.publication),
-            ),
+            values("landing.display.published", canonical::to_bytes(published)),
             values("landing.display.mirrors", observed_mirrors(arrival)?),
             values("landing.dma", dma.into_iter().flatten().collect()),
             packed(

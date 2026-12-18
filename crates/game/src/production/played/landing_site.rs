@@ -19,7 +19,7 @@ use crate::commit::write_words;
 use crate::exact::direct_dma::{self, Transfer, TransferPosition};
 pub use crate::exact::encode::display::VideoControl;
 use crate::exact::encode::{colours, display, tiles};
-use crate::state::video::{Registers, Video};
+use crate::state::video::Video;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExploredMap {
@@ -422,8 +422,6 @@ fn words(map: &PreparedMap) -> Vec<u16> {
 pub struct Run {
     pub flow: Flow,
     pub loader: State,
-    pub video: Video,
-    pub publication: Registers,
     pub random: u16,
     pub finished: u16,
     pub health: player::health::State,
@@ -444,7 +442,7 @@ pub struct Placement {
 impl Run {
     pub(in crate::production) fn advance(
         &mut self,
-        content: &Graphics,
+        (video, content): (&mut Video, &Graphics),
         work: Work,
     ) -> Result<(), Fault> {
         let Flow::Loading(NamedStart::LandingSite) = self.flow else {
@@ -457,7 +455,7 @@ impl Run {
             NamedStart::LandingSite,
             Loader {
                 random: &mut random,
-                video: &mut self.video,
+                video,
                 content,
             },
             work,

@@ -43,7 +43,7 @@ impl Picture {
     pub(crate) fn checked(
         &mut self,
         frame: &Frame<'_>,
-        room: &played::State,
+        (room, video): (&played::State, &game::state::video::Video),
         outputs: &played::Outputs,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let Frame {
@@ -82,13 +82,13 @@ impl Picture {
             ));
         }
         fields.extend(self.art(expected.phase, &current.vram).ok_or_else(bad)?);
-        let actual = self.produced(room, state, outputs.warning.as_ref())?;
+        let actual = self.produced((room, video), state, outputs.warning.as_ref())?;
         Ok((fields, actual))
     }
 
     fn produced(
         &self,
-        room: &played::State,
+        (room, video): (&played::State, &game::state::video::Video),
         state: actors::ceres::ceres_warning::WarningState,
         warning: Option<&played::warning::Output>,
     ) -> Result<Vec<Observation>, Outcome> {
@@ -108,11 +108,8 @@ impl Picture {
             ));
         }
         fields.extend(
-            self.art(
-                model_phase(state.phase)?,
-                &room.room_video.video.memory.vram,
-            )
-            .ok_or_else(|| data_failure(None, "Ceres warning picture"))?,
+            self.art(model_phase(state.phase)?, &video.memory.vram)
+                .ok_or_else(|| data_failure(None, "Ceres warning picture"))?,
         );
         Ok(fields)
     }
@@ -125,10 +122,13 @@ impl Picture {
         ])
     }
 
-    pub(crate) fn held(&self, room: &played::State) -> Result<Vec<Observation>, Outcome> {
+    pub(crate) fn held(
+        &self,
+        (room, video): (&played::State, &game::state::video::Video),
+    ) -> Result<Vec<Observation>, Outcome> {
         let state = admitted_state(&room.station)
             .ok_or_else(|| data_failure(None, "held warning state"))?;
-        let mut fields = self.produced(room, state, None)?;
+        let mut fields = self.produced((room, video), state, None)?;
         fields.extend(super::ceres_doors::actual(&room.station));
         fields.extend(super::quake::actual(room, None));
         fields.extend(super::frame::actual(room.frame));

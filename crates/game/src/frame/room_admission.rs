@@ -1,3 +1,4 @@
+use super::played::room_video::RoomVideo;
 use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played,
@@ -14,11 +15,11 @@ pub struct RoomAdmission {
 
 impl RoomAdmission {
     pub fn new(
-        state: &played::State,
+        (state, video): (&played::State, &RoomVideo),
         content: played::Content,
         rules: played::Rules,
     ) -> Result<Self, AdmissionFault> {
-        validate(state, &content)?;
+        validate(state, video, &content)?;
         let content = Arc::new(content);
         let rules = Arc::new(rules);
         let identity = Identity::new(
@@ -37,14 +38,21 @@ impl RoomAdmission {
         &self.rules
     }
 
-    pub fn save(&self, state: &played::State) -> Result<SavedProduction, canonical::EncodeError> {
+    pub fn save(
+        &self,
+        (state, video): (&played::State, &RoomVideo),
+    ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
             crate::ModeState::Played(Box::new(state.clone())),
+            crate::VideoState::Room(Box::new(video.clone())),
             self.identity,
         )
     }
 
-    pub fn restore(&self, saved: &SavedProduction) -> Result<played::State, AdmissionFault> {
+    pub fn restore(
+        &self,
+        saved: &SavedProduction,
+    ) -> Result<(played::State, Box<RoomVideo>), AdmissionFault> {
         let context = Context {
             content: context_content(Arc::clone(&self.content)),
             rules: context_rules(Arc::clone(&self.rules)),
@@ -54,7 +62,13 @@ impl RoomAdmission {
         let Some(crate::ModeState::Played(state)) = world.mode else {
             return Err(AdmissionFault::WrongScope);
         };
-        Ok(*state)
+        Ok((
+            *state,
+            world
+                .video
+                .and_then(crate::VideoState::into_room)
+                .ok_or(AdmissionFault::WrongScope)?,
+        ))
     }
 }
 
@@ -82,11 +96,12 @@ impl Deref for RoomAdmission {
 
 pub(super) fn validate(
     state: &played::State,
+    video: &RoomVideo,
     content: &played::Content,
 ) -> Result<(), AdmissionFault> {
     use played::Fault;
     content.movement.validate()?;
-    if state.room_video.video.memory.vram.len() != crate::state::video::VRAM_WORDS {
+    if !video.video.has_vram() {
         return Err(AdmissionFault::Played(Fault::VideoMemory));
     }
     let Some(shaft) = &state.station.escape_shaft else {

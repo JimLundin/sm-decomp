@@ -16,6 +16,7 @@ pub fn seeded(
     let mut video = with_snapshot(Video::default(), dma);
     video.memory = memory;
     video.committed = committed;
+    video.published = committed;
     video.batch = batch;
     video
 }
@@ -24,6 +25,10 @@ pub fn seeded(
 pub const fn with_snapshot(mut video: Video, dma: [DmaChannel; DMA_CHANNELS]) -> Video {
     *video.dma_mut() = dma;
     video
+}
+
+pub(crate) fn boot_oam(video: &mut Video) {
+    video.dma_mut()[0].upload_oam();
 }
 
 pub(crate) fn prepare_room(video: &mut Video) {

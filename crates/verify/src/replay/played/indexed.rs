@@ -183,7 +183,7 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
         field: "room-video.shaft-bg2-scroll-mirrors",
         recorded: |field, turn| prepared_scroll(field, turn.current),
         actual: |field, run, _| {
-            let scroll = run.state.room_video.video.batch.registers.scroll[1];
+            let scroll = run.room_video.video.batch.registers.scroll[1];
             Observation::encoded(field, &[scroll.x, scroll.y])
         },
         quiet: prepared_scroll,
@@ -192,7 +192,7 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
         field: "room-video.shaft-bg2-scroll",
         recorded: |field, turn| Ok(latched_scroll(field, turn.current)),
         actual: |field, run, _| {
-            let scroll = run.state.room_video.video.committed.scroll[1];
+            let scroll = run.room_video.video.committed.scroll[1];
             Observation::encoded(field, &[scroll.x, scroll.y])
         },
         quiet: |field, seed| Ok(latched_scroll(field, seed)),
@@ -423,7 +423,9 @@ fn warning(
     }
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
-        let held = run.warning_picture.held(&run.state)?;
+        let held = run
+            .warning_picture
+            .held((&run.state, &run.room_video.video))?;
         let mut restored = run.restore_room(cut)?;
         let fields = turn.fields(run)?;
         let replayed = turn.fields(&mut restored);

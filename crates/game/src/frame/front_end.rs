@@ -49,7 +49,6 @@ impl Screens {
             next_owner,
             screen: stepped.screen,
             counts,
-            oam_dma: self.oam_dma,
             enemy_staging: self.enemy_staging,
         };
         Ok((
