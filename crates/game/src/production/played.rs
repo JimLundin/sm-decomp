@@ -389,14 +389,7 @@ impl State {
         let (doors, room, report) = doors.into_parts();
         let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
 
-        if let Some(uploads) = uploads {
-            self.room_video.video.batch.samus_tiles = uploads;
-        }
-        self.prepare_play_picture(
-            content,
-            ::camera::ViewPosition(camera.position()),
-            shaken.front,
-        );
+        self.prepare_play_tiles(uploads, content, &camera, shaken.front);
 
         self.samus
             .played(samus, &her, player::movement::JumpButton::of(inputs.held));
@@ -409,8 +402,7 @@ impl State {
         self.record_warning_progress(enemies.warning.as_ref());
         self.hud = hud_state;
         self.clock_picture = clock_picture;
-        self.finish_room_actors(&mut enemies, *timing);
-        self.prepare_ordinary_back_scroll(Some(shaken), timing.publishes);
+        self.finish_room_actors(&mut enemies, *timing, shaken);
         self.quake = quake;
         self.finish_room_frame(report.finishing, *timing, random);
         let next_mode = self
@@ -456,11 +448,30 @@ impl State {
         )
     }
 
-    fn finish_room_actors(&mut self, enemies: &mut station::Enemies, timing: Timing) {
+    fn prepare_play_tiles(
+        &mut self,
+        uploads: Option<crate::state::video::SamusTileUploads>,
+        content: &Content,
+        camera: &::camera::Camera,
+        shake: effects::quake::Offset,
+    ) {
+        if let Some(uploads) = uploads {
+            self.room_video.video.batch.samus_tiles = uploads;
+        }
+        self.prepare_play_picture(content, ::camera::ViewPosition(camera.position()), shake);
+    }
+
+    fn finish_room_actors(
+        &mut self,
+        enemies: &mut station::Enemies,
+        timing: Timing,
+        quake: effects::quake::Effects,
+    ) {
         if let Some(shaft) = &enemies.shaft {
             shaft.update_entry(&mut self.passage.room.entry, timing);
         }
         self.station.ran(enemies);
+        self.prepare_ordinary_back_scroll(Some(quake), timing.publishes);
     }
 
     fn finish_room_frame(
