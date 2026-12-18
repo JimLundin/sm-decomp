@@ -243,6 +243,37 @@ fn the_fixture_tells_the_completion_music_from_the_staged_music() {
     assert_ne!(REQUESTED, FOREIGN);
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum CallerFault {
+    Load(LoaderFault),
+    Completion(RoomLoadCompletionRefusal),
+}
+
+#[test]
+fn a_refusal_folds_into_the_callers_own_variants() {
+    let foreign = RoomLoadCompletionRefusal::OtherDoorway {
+        asked: REQUESTED,
+        completed: FOREIGN,
+    };
+    let fold = |refusal: PassageLoadRefusal<LoaderFault>| {
+        refusal.fold(CallerFault::Load, CallerFault::Completion)
+    };
+    assert_eq!(
+        fold(PassageLoadRefusal::Loader(LoaderFault)),
+        CallerFault::Load(LoaderFault)
+    );
+    assert_eq!(
+        fold(PassageLoadRefusal::Rooms(
+            RoomLoadCompletionRefusal::Missing
+        )),
+        CallerFault::Completion(RoomLoadCompletionRefusal::Missing)
+    );
+    assert_eq!(
+        fold(PassageLoadRefusal::Rooms(foreign)),
+        CallerFault::Completion(foreign)
+    );
+}
+
 #[test]
 fn each_door_export_hands_its_load_to_the_requesting_doorway() {
     for row in vectors() {

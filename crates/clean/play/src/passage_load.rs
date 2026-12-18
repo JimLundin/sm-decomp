@@ -20,6 +20,19 @@ pub enum PassageLoadRefusal<R> {
     Rooms(RoomLoadCompletionRefusal),
 }
 
+impl<R> PassageLoadRefusal<R> {
+    pub fn fold<T>(
+        self,
+        loader: impl FnOnce(R) -> T,
+        rooms: impl FnOnce(RoomLoadCompletionRefusal) -> T,
+    ) -> T {
+        match self {
+            Self::Loader(refusal) => loader(refusal),
+            Self::Rooms(refusal) => rooms(refusal),
+        }
+    }
+}
+
 pub type PassageLoadOutcome<L> =
     Result<Option<<L as PassageLoader>::Output>, PassageLoadRefusal<<L as PassageLoader>::Refusal>>;
 
