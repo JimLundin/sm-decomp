@@ -7,8 +7,8 @@ pub enum ActorsAfterDoor {
 }
 
 #[must_use]
-pub fn actors_after_door_report(carried: &Doors, report: &Report) -> ActorsAfterDoor {
-    if carried.brightening() || !report.runs[Activity::Enemies] {
+pub fn actors_after_door_report(before_door: &Doors, report: &Report) -> ActorsAfterDoor {
+    if before_door.brightening() || !report.runs[Activity::Enemies] {
         ActorsAfterDoor::Held
     } else {
         ActorsAfterDoor::Opportunity

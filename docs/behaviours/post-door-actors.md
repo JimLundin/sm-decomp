@@ -45,3 +45,8 @@ For the after-door route, the door's turn prepares the scene before the
 actors read it. The resulting picture acknowledgment and the work start
 do not grant an extra visit. Keep the carried phase from before the door
 turn when selecting between brightening and after-door work.
+
+## Source references
+
+- [Play's after-door admission](../../crates/clean/play/src/after_door.rs)
+  uses the phase before the door's turn and the report from that turn.
