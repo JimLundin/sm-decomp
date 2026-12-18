@@ -140,7 +140,9 @@ fn check_admission(live: &Run<'_>) {
     let saved = live.played.save(&corrupt).unwrap();
     assert_eq!(
         live.played.restore(&saved),
-        Err(AdmissionFault::Played(Fault::ShaftCursor))
+        Err(AdmissionFault::Played(Fault::Actor(
+            game::production::played::station::ActorFault::SHAFT_CURSOR
+        )))
     );
 }
 
