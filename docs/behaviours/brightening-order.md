@@ -39,7 +39,8 @@ the visits within a population and picture publication stay with their owners.
   [R-ordinary-interrupted, R-ordinary-boss-door, R-shaft-interrupted].
 - checked: oracle (R-ordinary-interrupted, R-ordinary-boss-door, R-shaft-interrupted,
   R-ordinary-same-cut, R-boss-door-same-cut, R-shaft-same-cut);
-  constructed (C-start-and-step, C-continuation-keeps-shade).
+  constructed (C-start-and-step, C-continuation-keeps-shade,
+  C-start-holds-shade, C-continuation-steps-fade).
 
 ## Order that matters
 
