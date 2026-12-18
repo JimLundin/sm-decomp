@@ -8,9 +8,6 @@
 "impl Video::fn transfer_samus_half" = { "2" = 1 }
 "impl Video::fn upload_cgram" = { "2" = 1 }
 
-["crates/game/src/intent.rs"]
-"impl BlockLine::fn blocks" = { "16" = 1, "17" = 1 }
-
 ["crates/game/src/production/blackout/body.rs"]
 "fn prepare" = { "2" = 1, "3" = 1, "4" = 2 }
 
@@ -48,10 +45,6 @@
 "impl State::fn open" = { "4096" = 1 }
 "struct Placement" = { "2" = 2 }
 "struct Run" = { "8" = 1 }
-
-["crates/game/src/production/played/room_bg1.rs"]
-"const BLOCK_PIXEL_SHIFT" = { "4" = 1 }
-"fn edge" = { "15" = 1, "16" = 1 }
 
 ["crates/game/src/production/played/room_tiles.rs"]
 "impl ShaftBackground::fn install_background" = { "0x0338" = 1, "0x184e" = 1, "0x420" = 1 }
