@@ -10,7 +10,7 @@ use super::{
     result::Outcome,
 };
 use game::production::{
-    Production, ProductionContent, Rules, SceneContent,
+    Production, Rules, SceneContent,
     played::discovery::{
         CutEnd, Discovery, DiscoveryOrder, DiscoveryRequest, DiscoveryState, Frame, Publication,
         RoomView,
@@ -177,14 +177,10 @@ pub(crate) fn actual(
     prod: &Production,
     output: Option<&Publication>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Discovery(state))) =
-        prod.world().and_then(|world| world.mode.as_ref())
-    else {
+    let Some(ModeState::Intro(IntroState::Discovery(state))) = prod.world().mode.as_ref() else {
         return Err(data_failure(None, "discovery owned state"));
     };
-    let ProductionContent::Systems(content) = prod.content() else {
-        return Err(data_failure(None, "discovery content"));
-    };
+    let content = prod.content();
     let Some(SceneContent::Discovery(scene)) = &content.scene else {
         return Err(data_failure(None, "discovery content"));
     };

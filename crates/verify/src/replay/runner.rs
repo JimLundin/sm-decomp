@@ -422,8 +422,7 @@ fn credit_restoration(result: &mut Receipt, write: SaveWrite) -> Result<(), Outc
 }
 
 fn pending_write(production: &Production) -> SaveWrite {
-    use game::state::owned::OwnedState;
-    let OwnedState::Blackout(state) = production.state() else {
+    let Some(state) = production.scoped_blackout() else {
         return SaveWrite::Settled;
     };
     if matches!(

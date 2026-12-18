@@ -51,9 +51,7 @@ pub(crate) fn actual(
     production: &Production,
     report: Option<&IntroReport>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Script(state))) =
-        production.world().and_then(|world| world.mode.as_ref())
-    else {
+    let Some(ModeState::Intro(IntroState::Script(state))) = production.world().mode.as_ref() else {
         return Err(data_failure(None, "intro owned scope"));
     };
     let (mut fields, outputs) = super::actual(Part::Flashback, state, report);
@@ -62,9 +60,7 @@ pub(crate) fn actual(
 }
 
 pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Script(state))) =
-        production.world().and_then(|world| world.mode.as_ref())
-    else {
+    let Some(ModeState::Intro(IntroState::Script(state))) = production.world().mode.as_ref() else {
         return Err(data_failure(None, "intro null scope"));
     };
     let mut fields = super::observations(&super::View {
