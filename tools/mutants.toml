@@ -472,7 +472,7 @@ after = '''        let health = self.health_frame(turn.encounter.hit, rules);
                 opportunity: play::PopulationOpportunity::BeforePlayer,
                 view: play::PopulationView {
                     start: player.early_map_position,
-                    presence: play::PlayerPresence::Ordinary((!locked).into()),
+                    presence: play::PlayerPresence::Ordinary((!self.elevator_locked()).into()),
                 },
             },
             &mut inputs,
