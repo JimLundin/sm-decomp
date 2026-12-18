@@ -1,3 +1,6 @@
+#[cfg(test)]
+pub(in crate::replay::played) mod paired;
+
 use super::word;
 use crate::replay::played::room_video::{Lane, Picture};
 use crate::replay::{
