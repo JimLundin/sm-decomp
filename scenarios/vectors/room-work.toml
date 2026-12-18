@@ -129,3 +129,21 @@ entries = ["RoomClock"]
 completion = "Finished"
 before = [65535, 255]
 after = [0, 0]
+
+
+[[frame_clock]]
+id = "C-opening-from-supplied"
+source = "constructed"
+entries = ["RoomClock"]
+room_turn = "Passage"
+work_begins = true
+supplied_starting_sequence = true
+draws_per_cut = 1
+
+[[frame_clock]]
+id = "C-continuing-from-carried"
+source = "constructed"
+entries = ["RoomClock"]
+room_turn = "Play"
+work_begins = false
+draws_per_cut = 0
