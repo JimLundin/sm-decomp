@@ -8,14 +8,10 @@
 "impl Video::fn transfer_samus_half" = { "2" = 1 }
 "impl Video::fn upload_cgram" = { "2" = 1 }
 
-["crates/game/src/production/blackout/body.rs"]
-"fn prepare" = { "2" = 1, "3" = 1, "4" = 2 }
-
 ["crates/game/src/production/blackout/live_room.rs"]
 "fn sprites" = { "5" = 1 }
 
 ["crates/game/src/production/blackout/picture.rs"]
-"fn draw" = { "2" = 1, "3" = 1, "4" = 2 }
 "struct Platform" = { "4" = 1 }
 
 ["crates/game/src/production/hud.rs"]
