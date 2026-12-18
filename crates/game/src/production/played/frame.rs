@@ -61,31 +61,22 @@ pub(super) const fn parity(count: u16) -> types::Parity {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Counts {
-    pub finished_frames: u16,
-    pub random: shared_random::RandomSequence,
-}
-
-impl Counts {
+impl State {
     #[must_use]
-    pub const fn before_room(self) -> State {
-        State {
-            count: FrameCount(self.finished_frames.to_le_bytes()[0]),
-            finished_frames: self.finished_frames,
-            random: self.random,
+    pub const fn opening(finished_frames: u16, random: shared_random::RandomSequence) -> Self {
+        Self {
+            count: FrameCount(finished_frames.to_le_bytes()[0]),
+            finished_frames,
+            random,
         }
     }
 
-    pub(super) fn after(self, finished: u16, drawn: u16) -> Self {
+    pub(super) fn after_opening(self, finished: u16, drawn: u16) -> Self {
         let mut random = self.random;
         for _ in 0..drawn {
             shared_random::advance_random(&mut random);
         }
-        Self {
-            finished_frames: self.finished_frames.wrapping_add(finished),
-            random,
-        }
+        Self::opening(self.finished_frames.wrapping_add(finished), random)
     }
 }
 

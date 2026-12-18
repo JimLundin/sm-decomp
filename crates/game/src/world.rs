@@ -11,6 +11,8 @@ pub struct State {
     pub projectiles: Option<Box<projectiles::State>>,
     pub audio: Option<Box<sound::State>>,
     pub video: Option<VideoState>,
+    pub cartridge: Option<Box<crate::production::played::front_end::Cartridge>>,
+    pub frame_clock: Option<crate::production::played::frame::State>,
 }
 
 use crate::production::played::room_video::RoomVideo;

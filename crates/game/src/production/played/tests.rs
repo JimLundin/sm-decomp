@@ -111,7 +111,6 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
     let her = fixtures::samus().position;
     State {
         blackout: None,
-        cartridge: None,
         shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
         play_time: ::save_files::NO_PLAY_TIME,
         clock_picture: super::clock_picture::ClockPicture::default(),

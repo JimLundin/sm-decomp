@@ -3,6 +3,7 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played,
 };
+use played::front_end;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -38,13 +39,30 @@ impl RoomAdmission {
         &self.rules
     }
 
+    pub fn advance(
+        &self,
+        owners: (
+            &mut played::State,
+            &mut RoomVideo,
+            Option<&mut front_end::Cartridge>,
+        ),
+        frame: played::Frame<'_>,
+    ) -> Result<played::Outputs, played::Fault> {
+        advance(owners, frame, &self.content, &self.rules)
+    }
+
     pub fn save(
         &self,
-        (state, video): (&played::State, &RoomVideo),
+        (state, video, cartridge): (&played::State, &RoomVideo, Option<&front_end::Cartridge>),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            crate::ModeState::Played(Box::new(state.clone())),
-            crate::VideoState::Room(Box::new(video.clone())),
+            crate::State {
+                mode: Some(crate::ModeState::Played(Box::new(state.clone()))),
+                video: Some(crate::VideoState::Room(Box::new(video.clone()))),
+                cartridge: cartridge.cloned().map(Box::new),
+                frame_clock: None,
+                ..crate::State::default()
+            },
             self.identity,
         )
     }
@@ -52,7 +70,14 @@ impl RoomAdmission {
     pub fn restore(
         &self,
         saved: &SavedProduction,
-    ) -> Result<(played::State, Box<RoomVideo>), AdmissionFault> {
+    ) -> Result<
+        (
+            played::State,
+            Box<RoomVideo>,
+            Option<Box<front_end::Cartridge>>,
+        ),
+        AdmissionFault,
+    > {
         let context = Context {
             content: context_content(Arc::clone(&self.content)),
             rules: context_rules(Arc::clone(&self.rules)),
@@ -68,8 +93,35 @@ impl RoomAdmission {
                 .video
                 .and_then(crate::VideoState::into_room)
                 .ok_or(AdmissionFault::WrongScope)?,
+            world.cartridge,
         ))
     }
+}
+
+pub(super) fn advance(
+    (state, video, cartridge): (
+        &mut played::State,
+        &mut RoomVideo,
+        Option<&mut front_end::Cartridge>,
+    ),
+    frame: played::Frame<'_>,
+    content: &played::Content,
+    rules: &played::Rules,
+) -> Result<played::Outputs, played::Fault> {
+    let output = state.step(video, frame, content, rules)?;
+    if let Some(cartridge) = cartridge.filter(|_| frame.passing.timing.publishes()) {
+        cartridge
+            .frame_end(
+                &content.cartridge_format,
+                ::save_files::FrameOfWork::Arrival,
+                scenes::cut::CutEnd::Finished,
+            )
+            .map_err(|fault| match fault {
+                played::front_end::Fault::Cartridge(fault) => played::Fault::Cartridge(fault),
+                _ => played::Fault::CartridgeReceipt,
+            })?;
+    }
+    Ok(output)
 }
 
 fn context_content(content: Arc<played::Content>) -> ProductionContent {
