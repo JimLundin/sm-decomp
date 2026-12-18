@@ -107,7 +107,7 @@ impl play::DoorExport for ExportTurn<'_> {
         doors: &Doors,
         fade: PassageWork,
         inputs: &mut Self::Inputs,
-    ) -> Result<play::DoorExportReceipt<Exports>, Fault> {
+    ) -> Result<Exports, Fault> {
         let state = self.state;
         let content = self.content;
         let arrival = doors
@@ -130,10 +130,11 @@ impl play::DoorExport for ExportTurn<'_> {
             &self.rules.doors,
         );
         inputs.palette = candidate.scene.palettes.clone();
-        Ok(play::DoorExportReceipt {
-            report: candidate.report.clone(),
-            candidate,
-        })
+        Ok(candidate)
+    }
+
+    fn report(candidate: &Exports) -> &rooms::doors::Report {
+        &candidate.report
     }
 }
 

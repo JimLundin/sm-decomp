@@ -223,7 +223,7 @@ impl PopulationTurn for Population<'_> {
             .as_ref()
             .map(|frame| frame.blocking.clone())
             .unwrap_or_default();
-        let hit = enemies.contact();
+        let hit = enemies.contact.take();
         let deferred = core::mem::take(&mut enemies.deferred);
         Ok(PopulationReceipt {
             owner: OwnerCandidate {
@@ -239,11 +239,13 @@ impl PopulationTurn for Population<'_> {
 }
 
 impl Enemies {
-    pub(super) const fn contact(&self) -> Option<Contact> {
-        self.contact
-    }
-
-    pub(super) fn from_owner(owner: OwnerCandidate<Self, Deferred>) -> Self {
+    pub(super) fn from_turn(
+        owner: Option<OwnerCandidate<Self, Deferred>>,
+        quake: effects::quake::State,
+    ) -> Self {
+        let Some(owner) = owner else {
+            return Self::none(quake);
+        };
         Self {
             deferred: owner.deferred,
             ..owner.candidate

@@ -9,12 +9,6 @@ use crate::population::{
     PopulationView,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DoorExportReceipt<X> {
-    pub candidate: X,
-    pub report: Report,
-}
-
 pub trait DoorExport {
     type Inputs;
     type Candidate;
@@ -25,7 +19,9 @@ pub trait DoorExport {
         doors: &Doors,
         fade: PassageWork,
         inputs: &mut Self::Inputs,
-    ) -> Result<DoorExportReceipt<Self::Candidate>, Self::Refusal>;
+    ) -> Result<Self::Candidate, Self::Refusal>;
+
+    fn report(candidate: &Self::Candidate) -> &Report;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,7 +34,7 @@ pub enum PassageRefusal<A, E> {
 pub struct PassageCandidates<I, C, D, X> {
     pub inputs: I,
     pub population: Option<OwnerCandidate<C, D>>,
-    pub export: DoorExportReceipt<X>,
+    pub export: X,
 }
 
 pub type PassageOutcome<A, E> = Result<
@@ -51,8 +47,8 @@ pub type PassageOutcome<A, E> = Result<
     PassageRefusal<<A as PopulationTurn>::Refusal, <E as DoorExport>::Refusal>,
 >;
 
-pub struct PassageCut<A, E> {
-    pub doors: Doors,
+pub struct PassageCut<'a, A, E> {
+    pub doors: &'a Doors,
     pub work: WorkStart,
     pub fade: PassageWork,
     pub start: Position,
@@ -60,13 +56,12 @@ pub struct PassageCut<A, E> {
     pub export: E,
 }
 
-impl<A, E> PassageCut<A, E>
+impl<A, E> PassageCut<'_, A, E>
 where
     A: PopulationTurn,
     E: DoorExport<Inputs = A::Inputs>,
 {
-    pub fn run(self, inputs: A::Inputs) -> PassageOutcome<A, E> {
-        // Spec: PassagePopulation.
+    pub fn run(self, mut inputs: A::Inputs) -> PassageOutcome<A, E> {
         let Self {
             doors,
             work,
@@ -75,7 +70,6 @@ where
             population,
             export,
         } = self;
-        let mut inputs = inputs;
         let offer = |opportunity| PopulationOffer {
             opportunity,
             view: PopulationView {
@@ -83,7 +77,7 @@ where
                 presence: PlayerPresence::Passage,
             },
         };
-        let (late_population, early) = if offers_before_export(&doors, work, fade) {
+        let (late_population, early) = if offers_before_export(doors, work, fade) {
             let receipt = population
                 .turn(offer(PopulationOpportunity::BeforeExport), &mut inputs)
                 .map_err(PassageRefusal::Population)?;
@@ -92,11 +86,11 @@ where
             (Some(population), None)
         };
         let export = export
-            .export(&doors, fade, &mut inputs)
+            .export(doors, fade, &mut inputs)
             .map_err(PassageRefusal::Export)?;
         let late = match (
             late_population,
-            actors_after_door_report(&doors, &export.report),
+            actors_after_door_report(doors, E::report(&export)),
         ) {
             (Some(population), ActorsAfterDoor::Opportunity) => Some(
                 population
