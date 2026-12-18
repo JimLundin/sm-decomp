@@ -83,8 +83,11 @@ impl Production {
         let current =
             crate::exact::encode::colours::read_palette(&video.memory.cgram).ok_or(wrong)?;
         let begun = pending.begin(&cut.content.start, current.clone());
-        crate::exact::encode::light::write(&mut video.committed, begun.state.brightness);
-        crate::exact::encode::light::write(&mut video.batch.registers, begun.state.brightness);
+        crate::exact::encode::light::held_or_published(
+            &mut video,
+            begun.state.brightness,
+            rooms::doors::PassagePublication::Publishes,
+        );
         let station = begun.station;
         let (progress, hud, energy) = owners(&begun).ok_or(wrong)?;
         let (state, mut room_video) = played::State::saved_arrival(
