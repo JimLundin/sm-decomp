@@ -161,10 +161,13 @@ const fn door(name: DoorName) -> Option<DoorwayId> {
 }
 
 fn door_name(door: Option<DoorwayId>) -> DoorName {
-    door.map_or(DoorName::None, |doorway| {
-        assert_eq!(doorway, ENTERED_BY);
-        DoorName::Entered
-    })
+    match door {
+        None => DoorName::None,
+        Some(doorway) => {
+            assert_eq!(doorway, ENTERED_BY);
+            DoorName::Entered
+        }
+    }
 }
 
 fn next_cut<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<NextCut>, D::Error> {

@@ -11,7 +11,8 @@ pub(super) fn begin(
     let file = answers.file();
     let start = file
         .as_ref()
-        .map_or(FileStart::NoWay, |file| file.entry.file);
+        .map(|file| file.entry.file)
+        .unwrap_or(FileStart::NoWay);
     match scenes::options::begin(file_select.menu.stage, start, work) {
         MenuBegins::NotYet => Ok(None),
         MenuBegins::NoWayToStart => Err(Fault::FileUnstarted),
