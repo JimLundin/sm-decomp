@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use types::bounded_quantity;
 use types::{Hit, Hitbox, Pair, Px};
 
-use crate::ceres::door::{CeresDoor, DoorKind, OpeningSound};
+use crate::ceres::door::{CeresDoor, DoorKind, OpeningSound, Run};
 use crate::ceres::flyby::{FlybyColourUpdate, QuakeRequest};
 use crate::ceres::inputs::Inputs;
 use crate::ceres::rules::Rules;
@@ -305,29 +305,142 @@ struct TurnsSoFar<'f, D> {
     turns: Vec<TurnResult>,
 }
 
+enum Reply {
+    Door { run: Run, shake_frames_left: u16 },
+    Vent(VentTurn),
+    Ridley(RidleyTurn),
+    Warning(WarningTurn),
+    Overlay(OverlayTurn),
+}
+
 impl<D: FnOnce(u16) -> u16> TurnsSoFar<'_, D> {
     fn turn(&mut self, at: Slot, actor: StationActor, own: &mut impl OwnTurns) -> Taken {
+        let reply = self.reply(at, actor, own);
+        self.fold(at, reply)
+    }
+
+    fn reply(&mut self, at: Slot, actor: StationActor, own: &mut impl OwnTurns) -> Reply {
         match actor {
-            StationActor::Head(HeadActor::Ridley) => Turned {
-                stays: Some(actor),
-                arrivals: self.ridley(at, own.ridley()),
-            },
-            StationActor::Head(HeadActor::Warning) => {
-                self.warning(at, own.warning());
-                stays(actor)
-            }
-            StationActor::Head(HeadActor::Overlay) => {
-                self.overlay(at, &own.overlay());
-                stays(actor)
-            }
+            StationActor::Head(HeadActor::Ridley) => Reply::Ridley(own.ridley()),
+            StationActor::Head(HeadActor::Warning) => Reply::Warning(own.warning()),
+            StationActor::Head(HeadActor::Overlay) => Reply::Overlay(own.overlay()),
             StationActor::Room(RoomActor::Door(door)) => {
-                stays(StationActor::Room(RoomActor::Door(self.door(at, door))))
+                let inputs = Inputs {
+                    her: self.start.her,
+                    stage: self.progress.stage,
+                    random: self.random,
+                    shake_frames_left: self.shake_frames_left(),
+                    ridley: self.progress.ridley,
+                };
+                Reply::Door {
+                    run: door.run(&inputs, self.rules),
+                    shake_frames_left: inputs.shake_frames_left,
+                }
             }
             StationActor::Room(RoomActor::Vent) => {
-                self.vent(at, own);
-                stays(actor)
+                let ordinal = self.next_vent;
+                self.next_vent = ordinal.following();
+                Reply::Vent(own.vent(at, ordinal))
             }
         }
+    }
+
+    fn fold(&mut self, at: Slot, reply: Reply) -> Taken {
+        let (result, taken) = match reply {
+            Reply::Door {
+                run,
+                shake_frames_left,
+            } => {
+                self.shake_started(at, run.shake);
+                let result = TurnResult {
+                    shake: run.shake,
+                    door: Some(DoorTurn {
+                        shake_frames_left,
+                        sound: run.sound,
+                    }),
+                    ..TurnResult::quiet(at)
+                };
+                (result, stays(StationActor::Room(RoomActor::Door(run.door))))
+            }
+            Reply::Vent(turn) => {
+                let result = TurnResult {
+                    hit: self.touched(at, (turn.touch(), PUFF_WORTH)),
+                    vent: Some(turn),
+                    ..TurnResult::quiet(at)
+                };
+                (result, stays(StationActor::Room(RoomActor::Vent)))
+            }
+            Reply::Ridley(turn) => self.fold_ridley(at, turn),
+            Reply::Warning(turn) => self.fold_warning(at, turn),
+            Reply::Overlay(turn) => {
+                let drew = turn
+                    .burst
+                    .and_then(|_| self.draw.take())
+                    .map(|draw| draw(self.random));
+                self.random = drew.unwrap_or(self.random);
+                let beacon = turn.lights.and_then(|lights| lights.beacon);
+                let result = TurnResult {
+                    drew,
+                    colours: beacon.map(|_| ShownColours::Beacon).into_iter().collect(),
+                    ..TurnResult::quiet(at)
+                };
+                (result, stays(StationActor::Head(HeadActor::Overlay)))
+            }
+        };
+        self.turns.push(result);
+        taken
+    }
+
+    fn fold_ridley(&mut self, at: Slot, turn: RidleyTurn) -> (TurnResult, Taken) {
+        self.shake_started(at, turn.shake);
+        let hit = self.touched(at, (turn.touch, TAIL_DAMAGE));
+        if let Some(stage) = turn.stage {
+            self.progress.stage = stage;
+        }
+        let arrivals = turn.walls.and_then(|walls| self.admitted(walls));
+        let placed = turn.walls.filter(|_| arrivals.is_some());
+        if let Some(walls) = placed {
+            self.goal = Some(walls.left.colours(self.progress.stage));
+        }
+        self.flyby = turn.flyby;
+        let result = TurnResult {
+            shake: turn.shake,
+            stage: turn.stage,
+            hit,
+            placed,
+            colours: turn
+                .colours
+                .into_iter()
+                .map(|(set, run)| ShownColours::Ridley(set, run))
+                .collect(),
+            ..TurnResult::quiet(at)
+        };
+        let taken = Turned {
+            stays: Some(StationActor::Head(HeadActor::Ridley)),
+            arrivals: arrivals.into_iter().flatten().collect(),
+        };
+        (result, taken)
+    }
+
+    fn fold_warning(&mut self, at: Slot, turn: WarningTurn) -> (TurnResult, Taken) {
+        let stage = turn.defeat.map(|_| Stage::Escape);
+        if let Some(stage) = stage {
+            self.progress = StationProgress {
+                stage,
+                ridley: RidleyOutcome::Defeated,
+            };
+        }
+        let colours = match turn.glow {
+            WarningGlowUpdate::Keep => Vec::new(),
+            WarningGlowUpdate::Publish => vec![ShownColours::Glow],
+        };
+        let result = TurnResult {
+            stage,
+            defeat: turn.defeat,
+            colours,
+            ..TurnResult::quiet(at)
+        };
+        (result, stays(StationActor::Head(HeadActor::Warning)))
     }
 
     const fn shake_frames_left(&self) -> u16 {
@@ -350,104 +463,10 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<'_, D> {
         hit
     }
 
-    fn door(&mut self, at: Slot, door: CeresDoor) -> CeresDoor {
-        let inputs = Inputs {
-            her: self.start.her,
-            stage: self.progress.stage,
-            random: self.random,
-            shake_frames_left: self.shake_frames_left(),
-            ridley: self.progress.ridley,
-        };
-        let run = door.run(&inputs, self.rules);
-        self.shake_started(at, run.shake);
-        self.turns.push(TurnResult {
-            shake: run.shake,
-            door: Some(DoorTurn {
-                shake_frames_left: inputs.shake_frames_left,
-                sound: run.sound,
-            }),
-            ..TurnResult::quiet(at)
-        });
-        run.door
-    }
-
-    fn vent(&mut self, at: Slot, own: &mut impl OwnTurns) {
-        let ordinal = self.next_vent;
-        self.next_vent = ordinal.following();
-        let turn = own.vent(at, ordinal);
-        let hit = self.touched(at, (turn.touch(), PUFF_WORTH));
-        self.turns.push(TurnResult {
-            hit,
-            vent: Some(turn),
-            ..TurnResult::quiet(at)
-        });
-    }
-
     fn admitted(&mut self, walls: PlacedWalls) -> Option<[StationActor; 2]> {
         let pair = walls.arrivals();
         self.free = self.free.checked_sub(pair.len())?;
         Some(pair)
-    }
-
-    fn ridley(&mut self, at: Slot, turn: RidleyTurn) -> Vec<StationActor> {
-        self.shake_started(at, turn.shake);
-        let hit = self.touched(at, (turn.touch, TAIL_DAMAGE));
-        if let Some(stage) = turn.stage {
-            self.progress.stage = stage;
-        }
-        let arrivals = turn.walls.and_then(|walls| self.admitted(walls));
-        let placed = turn.walls.filter(|_| arrivals.is_some());
-        if let Some(walls) = placed {
-            self.goal = Some(walls.left.colours(self.progress.stage));
-        }
-        self.flyby = turn.flyby;
-        self.turns.push(TurnResult {
-            shake: turn.shake,
-            stage: turn.stage,
-            hit,
-            placed,
-            colours: turn
-                .colours
-                .into_iter()
-                .map(|(set, run)| ShownColours::Ridley(set, run))
-                .collect(),
-            ..TurnResult::quiet(at)
-        });
-        arrivals.into_iter().flatten().collect()
-    }
-
-    fn warning(&mut self, at: Slot, turn: WarningTurn) {
-        let stage = turn.defeat.map(|_| Stage::Escape);
-        if let Some(stage) = stage {
-            self.progress = StationProgress {
-                stage,
-                ridley: RidleyOutcome::Defeated,
-            };
-        }
-        let colours = match turn.glow {
-            WarningGlowUpdate::Keep => Vec::new(),
-            WarningGlowUpdate::Publish => vec![ShownColours::Glow],
-        };
-        self.turns.push(TurnResult {
-            stage,
-            defeat: turn.defeat,
-            colours,
-            ..TurnResult::quiet(at)
-        });
-    }
-
-    fn overlay(&mut self, at: Slot, turn: &OverlayTurn) {
-        let drew = turn
-            .burst
-            .and_then(|_| self.draw.take())
-            .map(|draw| draw(self.random));
-        self.random = drew.unwrap_or(self.random);
-        let beacon = turn.lights.and_then(|lights| lights.beacon);
-        self.turns.push(TurnResult {
-            drew,
-            colours: beacon.map(|_| ShownColours::Beacon).into_iter().collect(),
-            ..TurnResult::quiet(at)
-        });
     }
 }
 
