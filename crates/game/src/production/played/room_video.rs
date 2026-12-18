@@ -6,7 +6,7 @@ use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::intent::SpriteDraw;
 use crate::production::blackout::Platform;
-use crate::production::frame::shaft_picture::{self, ShaftDraw};
+use crate::production::systems::shaft_picture::{self, ShaftDraw};
 use crate::production::hud;
 use crate::state::video::{
     DmaChannel, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer,
