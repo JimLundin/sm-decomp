@@ -80,7 +80,7 @@ pub(crate) fn actual(
     let game::production::played::departure::Scene::Station(state) = &run.scene else {
         return Err(data_failure(None, "station actual scope"));
     };
-    let scene = &state.scene;
+    let scene = &state.model.scene;
     let (phase, hold) = match scene.stage {
         ExplosionStage::Pending(_) => (0, 0),
         ExplosionStage::WaitingForMusic => (1, 0),
@@ -103,14 +103,14 @@ pub(crate) fn actual(
         words(
             "context",
             [
-                state.finished,
-                u16::from(state.destination == rooms::NamedStart::LandingSite),
+                state.model.carried.finished.0,
+                u16::from(state.model.carried.destination == rooms::NamedStart::LandingSite),
                 run.carry.progress.inventory.supplies.energy_capacity.get(),
                 u16::from(state.subtitles_enabled()),
                 u16::from(scene.stage == ExplosionStage::Complete),
             ],
         ),
-        bytes("health", framed(&state.health)),
+        bytes("health", framed(&state.model.carried.health)),
     ]);
     if let ExplosionStage::Pending(dark) = scene.stage {
         fields.push(quantity("dark", dark.get()));
@@ -253,7 +253,7 @@ fn drawn(
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
-    let scene = &state.scene;
+    let scene = &state.model.scene;
     let mut pose = Vec::from([u16::from(scene.pose.angle.0), scene.pose.zoom.get()]);
     append_fixed(&mut pose, scene.pose.scroll.x);
     append_fixed(&mut pose, scene.pose.scroll.y);
@@ -311,16 +311,24 @@ fn drawn(
         "oam",
         visible(
             state
-                .oam
+                .model
+                .carried
+                .sprites
                 .low
                 .iter()
                 .map(|e| [e.x, e.y, e.tile, e.attributes]),
-            &state.oam.high,
+            &state.model.carried.sprites.high,
         ),
     ));
     fields.push(words(
         "palette",
-        state.colours.palette.0.iter().map(|colour| colour.bits()),
+        state
+            .model
+            .carried
+            .palette
+            .0
+            .iter()
+            .map(|colour| colour.bits()),
     ));
     Ok(fields)
 }
