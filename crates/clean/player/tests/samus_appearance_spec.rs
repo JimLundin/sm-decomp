@@ -2,6 +2,9 @@ const SPEC: &str = include_str!("../../../../docs/behaviours/samus-appearance.md
 
 #[test]
 fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {
-    let vectors = vector_file::read("samus-appearance")?;
-    vector_file::spec::check(SPEC, &vector_file::spec::cited(&vectors)?)
+    let mut cited = vector_file::spec::cited(&vector_file::read("samus-appearance")?)?;
+    cited.extend(vector_file::spec::cited(&vector_file::read(
+        "samus-ordinary-append",
+    )?)?);
+    vector_file::spec::check(SPEC, &cited)
 }

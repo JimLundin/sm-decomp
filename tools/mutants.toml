@@ -2602,3 +2602,20 @@ file = "crates/game/src/exact/encode/tiles.rs"
 before = "        *word = cell_word(cell);"
 after = "        *word = cell_word(cell) ^ 1;"
 case = "ridley/alternate-warning"
+
+[[fault]]
+name = "ceres-samus-restarts-sprite-table"
+responsibility = "ceres"
+file = "crates/game/src/exact/encode/sprites.rs"
+before = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {'''
+after = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
+        self.restart_sprites();'''
+case = "ridley/ordinary-picture"
+
+[[fault]]
+name = "ceres-countdown-skips-first-sprite-slot"
+responsibility = "ceres"
+file = "crates/game/src/production/played/clock_picture.rs"
+before = '''Rules::REFERENCE, SlotsUsed::NONE'''
+after = '''Rules::REFERENCE, SlotsUsed(1)'''
+case = "ridley/alternate-warning"

@@ -1,5 +1,6 @@
 use enum_map::{Enum, EnumMap};
 use render::budget::{Draw, Pieces};
+use render::sprite::SpriteColourRow;
 use types::Pair;
 
 use crate::countdown::{CountdownPicture, PicturePlace, TimeLeft};
@@ -71,16 +72,26 @@ pub struct PlacedFigure {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SpriteColourSet(u8);
+pub struct SpriteColourSet(SpriteColourRow);
 
 impl SpriteColourSet {
     #[must_use]
     pub const fn number(self) -> u8 {
+        self.0.get()
+    }
+
+    #[must_use]
+    pub const fn row(self) -> SpriteColourRow {
         self.0
     }
 }
 
-pub const COUNTDOWN_COLOURS: SpriteColourSet = SpriteColourSet(5);
+const COUNTDOWN_ROW: u8 = 5;
+
+pub const COUNTDOWN_COLOURS: SpriteColourSet = match SpriteColourRow::new(COUNTDOWN_ROW) {
+    Some(row) => SpriteColourSet(row),
+    None => SpriteColourSet(SpriteColourRow::FIRST),
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TimePart {
@@ -117,7 +128,7 @@ impl Shows {
     }
 }
 
-const FIGURES: usize = 7;
+pub const FIGURES: usize = 7;
 
 const ROW: [(Shows, i16); FIGURES] = [
     (Shows::Word, 0),
@@ -147,21 +158,31 @@ impl CountdownPicture {
 }
 
 fn laid_out(place: PicturePlace, time: TimeLeft, pieces: &FigurePieces) -> CountdownFigures {
+    let figures = placed_figures(place, time);
+    let count = total_pieces(&figures, pieces).unwrap_or(Pieces(u16::MAX));
+    CountdownFigures {
+        figures,
+        colours: COUNTDOWN_COLOURS,
+        draw: Draw::Capped(count),
+    }
+}
+
+pub fn placed_figures(place: PicturePlace, time: TimeLeft) -> [PlacedFigure; FIGURES] {
     let Pair { x, y } = place.pixels();
-    let figures = ROW.map(|(shows, across)| PlacedFigure {
+    ROW.map(|(shows, across)| PlacedFigure {
         figure: shows.figure(time),
         at: Pair {
             x: x.saturating_add_signed(across),
             y,
         },
-    });
-    let count = figures
+    })
+}
+
+pub fn total_pieces(figures: &[PlacedFigure; FIGURES], pieces: &FigurePieces) -> Option<Pieces> {
+    figures
         .iter()
-        .map(|placed| pieces.of(placed.figure).0)
-        .fold(0, u16::saturating_add);
-    CountdownFigures {
-        figures,
-        colours: COUNTDOWN_COLOURS,
-        draw: Draw::Capped(Pieces(count)),
-    }
+        .try_fold(0, |total: u16, placed| {
+            total.checked_add(pieces.of(placed.figure).0)
+        })
+        .map(Pieces)
 }
