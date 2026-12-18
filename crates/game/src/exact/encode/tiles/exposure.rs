@@ -3,8 +3,8 @@ use data::dma::{BG1_COLUMN_BUFFER, BG1_ROW_BUFFER, BG2_BUFFER_OFFSET};
 use render::level_lines::{LineAxis, PlacedLine};
 use types::Cell as BlockCell;
 
-use super::BG1_TILEMAP;
 use crate::commit::{VRAM_CHANNEL, write_words};
+use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, place};
 use crate::state::video::{
     BusAddress, DmaChannel, LayerUploads, LevelUploads, TilemapPart, UploadRequests, Video,
     VramStep, VramWord,
@@ -29,14 +29,6 @@ struct Tilemap {
 }
 
 impl Tilemap {
-    const fn of(target: ExposureTarget) -> Self {
-        let base = match target {
-            ExposureTarget::Front => BG1_TILEMAP,
-            ExposureTarget::Back { gap } => VramWord(BG1_TILEMAP.0.wrapping_sub(gap.0)),
-        };
-        Self { base }
-    }
-
     const fn screens(self, column: u16) -> (VramWord, VramWord) {
         let left = self.base;
         let right = VramWord(self.base.0.wrapping_add(SCREEN_WORDS));
@@ -65,17 +57,21 @@ pub fn expose(
     placed: PlacedLine,
     looks: impl IntoIterator<Item = BlockLook>,
 ) {
-    let tilemap = Tilemap::of(target);
-    let (layer, offset) = match target {
-        ExposureTarget::Front => (&mut uploads.bg1, 0),
-        ExposureTarget::Back { .. } => (&mut uploads.bg2, BG2_BUFFER_OFFSET),
+    let front = place(Room(RoomTarget::Bg1Map));
+    let (layer, offset, base) = match target {
+        ExposureTarget::Front => (&mut uploads.bg1, 0, front),
+        ExposureTarget::Back { gap } => (
+            &mut uploads.bg2,
+            BG2_BUFFER_OFFSET,
+            VramWord(front.0.wrapping_sub(gap.0)),
+        ),
     };
     let [column, row] = layer_uploads(layer, offset);
     let mut upload = match placed.axis {
         LineAxis::Column => column,
         LineAxis::Row => row,
     };
-    upload.prepare(tilemap, placed.first_block, looks);
+    upload.prepare(Tilemap { base }, placed.first_block, looks);
 }
 
 struct Upload<'a> {

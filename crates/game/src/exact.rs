@@ -9,5 +9,4 @@ pub use encode::{light, plane, sprites as oam};
 pub mod pad;
 pub mod save_files;
 pub(crate) mod shaft_picture;
-pub mod tilemap;
 pub(crate) mod vram_map;

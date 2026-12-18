@@ -373,7 +373,7 @@ impl RoomVideo {
                 .map_err(|_| Fault::Escape)?;
         }
         let serviced = self.video.process_vram_writes(&Graphics::default());
-        crate::exact::tilemap::commit_exposures(&mut self.video);
+        tiles::commit_exposures(&mut self.video);
         Ok(serviced)
     }
 
