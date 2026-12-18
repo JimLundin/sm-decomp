@@ -175,6 +175,6 @@ fn owners(begun: &SavedArrivalBegun) -> Option<(Progress, hud::HudState, WholeEn
             explored.set(Pair { x, y }, row & (1u64 << x) != 0);
         }
     }
-    let hud = hud::HudState::before_opening(begun.countdown, explored);
+    let hud = hud::HudState::before_opening(begun.countdown, &explored);
     Some((progress, hud, WholeEnergy::new(profile.energy.count)?))
 }
