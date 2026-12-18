@@ -124,25 +124,23 @@ pub(crate) fn read(
         finished: FinishedPasses(word(ram, 0x5b6)?),
         status_bar_frames: StatusBarFrames(super::byte(ram, 0x5b5)?),
     };
-    Ok((
-        State {
-            owners: Owners {
-                scene,
-                countdown: hud::countdown_origin(ram)?,
-                files: production::save_files::State::new(files),
-                run,
-                live_map: capture.live_map,
-                location: (capture.area, capture.station),
-                health: health_tail::decode(ram, Some(r.index))?,
-                random: RandomSequence {
-                    number: RandomNumber(word(ram, 0x5e5)?),
-                },
+    let state = State {
+        owners: Owners {
+            scene,
+            countdown: hud::countdown_origin(ram)?,
+            files: production::save_files::State::new(files),
+            run,
+            live_map: capture.live_map,
+            location: (capture.area, capture.station),
+            health: health_tail::decode(ram, Some(r.index))?,
+            random: RandomSequence {
+                number: RandomNumber(word(ram, 0x5e5)?),
             },
-            platform,
-            hud: None,
         },
-        video,
-    ))
+        platform,
+        hud: None,
+    };
+    Ok((state, video))
 }
 
 fn colours(r: &FrameRecord) -> Result<render::Palette, Outcome> {
