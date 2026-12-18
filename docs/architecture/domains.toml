@@ -246,6 +246,10 @@ name = "passage-load-handoff"
 crate = "play"
 
 [[model]]
+name = "room-player-admission"
+crate = "play"
+
+[[model]]
 name = "flow-handoffs"
 crate = "flow"
 
