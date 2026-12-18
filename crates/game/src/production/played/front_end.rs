@@ -57,6 +57,7 @@ pub enum Screen {
     FileSelect(FileSelect),
     Options(Options),
     Intro(Box<PlayingIntro>),
+    SavedArrival(Box<scenes::arrival::SavedArrival>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

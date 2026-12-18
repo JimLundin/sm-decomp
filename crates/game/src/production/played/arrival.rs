@@ -120,7 +120,9 @@ impl super::State {
             self.palette.target.0 = up.goal.0;
         }
         let upper_row = opening.map(|opening| {
+            let explored = self.hud.explored;
             self.hud = opening.state;
+            self.hud.explored = explored;
             opening.upper_row
         });
         if let Some(arrived) = report.and_then(|report| report.arrival) {

@@ -134,6 +134,7 @@ pub enum SceneFrame<'a> {
     FrontEnd(front_end::Cut<'a>),
     Blackout(blackout::Cut),
     CeresFlight(flight_admission::Cut<'a>),
+    SavedArrival(super::saved_arrival::FirstCut<'a>),
 }
 
 impl<'a> From<SceneFrame<'a>> for super::AdvanceInput<'a> {
@@ -158,6 +159,7 @@ pub enum SceneOutputs {
     Played(Box<super::RoomOutput>),
     RidleyFlyby(Box<played::station::FlybyOutput>),
     FrontEnd(Box<front_end::FrameReport>),
+    SavedArrival(Box<super::saved_arrival::Started>),
     Blackout(Box<blackout::Output>),
     CeresFlight(Option<Box<scenes::flight::FlightReport>>),
 }

@@ -66,7 +66,7 @@ impl PlayingIntro {
         self.pending.is_some()
     }
 
-    pub(super) fn begin(scene: State, entry: &scenes::intro::HandOn) -> Self {
+    pub(in crate::production) fn begin(scene: State, entry: &scenes::intro::HandOn) -> Self {
         Self {
             scene,
             actors: Actors::waiting(&entry.profile, entry.settings),

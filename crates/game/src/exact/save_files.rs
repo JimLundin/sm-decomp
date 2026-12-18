@@ -1,4 +1,5 @@
 mod run;
+pub(crate) use run::visited_stations;
 
 use ::save_files::{
     BatteryImage, Cartridge, CheckPair, EncodedRun, RememberedSelection, RetainedBytes,
