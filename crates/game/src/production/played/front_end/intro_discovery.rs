@@ -56,7 +56,7 @@ pub(super) struct Frame {
 }
 
 impl DiscoveryRoom {
-    pub(super) fn take_publication(&mut self) -> Option<discovery::Publication> {
+    pub(super) const fn take_publication(&mut self) -> Option<discovery::Publication> {
         self.publication.take()
     }
 
