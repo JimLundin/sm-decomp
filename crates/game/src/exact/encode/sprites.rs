@@ -37,17 +37,22 @@ impl NmiBatch {
         if !frame.refused.is_empty() {
             return Err(Refusal::PastTheReach);
         }
-        let placed: Vec<_> = frame
-            .pieces
-            .iter()
-            .map(|piece| (placed_piece(piece), piece.placement))
-            .collect();
-        for (piece, placement) in &placed {
-            Oam::encodable(piece, *placement).map_err(Refusal::Unencodable)?;
+        for piece in &frame.pieces {
+            Oam::check_destination(piece.placement, placed_high(piece))
+                .map_err(Refusal::Unencodable)?;
         }
         self.clear_high_oam();
-        for (piece, placement) in &placed {
-            self.oam.write(piece, *placement);
+        for piece in &frame.pieces {
+            let [x, _] = piece.column.to_le_bytes();
+            let look = SpriteAttributes {
+                tile: piece.picture.get(),
+                palette: piece.colour_row.get(),
+                priority: piece.priority.get(),
+                flip: piece.flip,
+            };
+            let entry = low_entry(x, piece.row, look);
+            self.oam
+                .write_entry(piece.placement, entry, placed_high(piece));
         }
         if let Some(hidden) = frame.hidden {
             self.oam.hide(hidden.first.get()..=hidden.last.get());
@@ -57,23 +62,9 @@ impl NmiBatch {
     }
 }
 
-fn placed_piece(piece: &SpritePlacedPiece) -> SpritePiece {
-    SpritePiece {
-        at: Pair {
-            x: i32::from(piece.column),
-            y: i32::from(piece.row),
-        },
-        look: SpriteAttributes {
-            tile: piece.picture.get(),
-            palette: piece.colour_row.get(),
-            priority: piece.priority.get(),
-            flip: piece.flip,
-        },
-        placing: Placing::Mapped(match piece.size {
-            sprite::SpriteSize::Small => SpriteSize::Small,
-            sprite::SpriteSize::Large => SpriteSize::Large,
-        }),
-    }
+fn placed_high(piece: &SpritePlacedPiece) -> u8 {
+    let [_, x_high] = piece.column.to_le_bytes();
+    mapped_high(x_high, piece.size == sprite::SpriteSize::Large)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,19 +82,32 @@ impl Oam {
     }
 
     pub(crate) fn encodable(piece: &SpritePiece, placement: Placement) -> Result<(), Unencodable> {
+        Self::check_destination(placement, high_bits(piece))
+    }
+
+    fn check_destination(placement: Placement, high: u8) -> Result<(), Unencodable> {
         match placement {
             Placement::Slot(slot) if usize::from(slot.get()) < OAM_SPRITES => Ok(()),
             Placement::Beyond(setting) if setting_bytes(setting).end <= OAM_HIGH_BYTES => {
-                encode_beyond(piece)
+                if high == 0 {
+                    Ok(())
+                } else {
+                    Err(Unencodable::StrayWrite)
+                }
             }
             Placement::Slot(_) | Placement::Beyond(_) => Err(Unencodable::OutsideTheTable),
         }
     }
 
     pub(crate) fn write(&mut self, piece: &SpritePiece, placement: Placement) {
-        let entry = low_entry(piece);
+        let [x, ..] = piece.at.x.to_le_bytes();
+        let [y, ..] = piece.at.y.to_le_bytes();
+        self.write_entry(placement, low_entry(x, y, piece.look), high_bits(piece));
+    }
+
+    fn write_entry(&mut self, placement: Placement, entry: OamEntry, high: u8) {
         match placement {
-            Placement::Slot(slot) => self.write_slot(slot, entry, high_bits(piece)),
+            Placement::Slot(slot) => self.write_slot(slot, entry, high),
             Placement::Beyond(setting) => self.write_beyond(setting, entry),
         }
     }
@@ -145,14 +149,6 @@ impl Oam {
     }
 }
 
-fn encode_beyond(piece: &SpritePiece) -> Result<(), Unencodable> {
-    if high_bits(piece) == 0 {
-        Ok(())
-    } else {
-        Err(Unencodable::StrayWrite)
-    }
-}
-
 const SETTING_BYTES: usize = 4;
 
 fn setting_bytes(setting: SettingIndex) -> Range<usize> {
@@ -164,16 +160,18 @@ fn high_bits(piece: &SpritePiece) -> u8 {
     match piece.placing {
         Placing::Mapped(size) => {
             let [_, x_high, ..] = piece.at.x.to_le_bytes();
-            (x_high & 1) | (u8::from(size == SpriteSize::Large) << 1)
+            mapped_high(x_high, size == SpriteSize::Large)
         }
         Placing::Lone => 0,
     }
 }
 
-fn low_entry(piece: &SpritePiece) -> OamEntry {
-    let [x, ..] = piece.at.x.to_le_bytes();
-    let [y, ..] = piece.at.y.to_le_bytes();
-    let [tile, attributes] = piece.look.word().to_le_bytes();
+fn mapped_high(column: u8, large: bool) -> u8 {
+    (column & 1) | (u8::from(large) << 1)
+}
+
+fn low_entry(x: u8, y: u8, look: SpriteAttributes) -> OamEntry {
+    let [tile, attributes] = look.word().to_le_bytes();
     OamEntry {
         x,
         y,

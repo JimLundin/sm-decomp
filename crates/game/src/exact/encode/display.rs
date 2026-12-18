@@ -1,34 +1,16 @@
-use crate::exact::vram_map::{LandingTarget, VideoLayout::LandingLoad, place};
-use data::map::MapCells;
-use render::Colour;
+use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
+use crate::state::video::{
+    BgMode, ColourMath, ColourWrite, DisplaySettings as Setini, Layer, Layers, Mode7Select, Mosaic,
+    ObjectSelect, Registers, TileBases, TilemapBase, Windows,
+};
 use render::light::{Level, ScreenLight};
 use rooms::landing_load::{
-    BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow, DisplaySettings,
-    Layer as ModelLayer, MapCell, MapSquare, Mosaic as ModelMosaic, MosaicSize, ObjectSizes,
-    Scanning, TileSize, UploadDestination, WindowMask,
+    BackgroundMode, Bg3Placement, ColourBlending, DisplaySettings, Layer as ModelLayer,
+    Mosaic as ModelMosaic, MosaicSize, ObjectSizes, Scanning, TileSize, WindowMask,
 };
-use types::{Picture, Set};
-
-use crate::state::video::{
-    BgMode, Brightness, ColourMath, ColourWrite, DisplaySettings as Setini, FixedColour, Layer,
-    Layers, Mosaic, ObjectSelect, Registers, VramWord, Windows,
-};
-
-#[must_use]
-pub const fn page(destination: UploadDestination) -> VramWord {
-    place(LandingLoad(match destination {
-        UploadDestination::HudPage => LandingTarget::HudPage,
-        UploadDestination::SpritePage => LandingTarget::SpritePage,
-    }))
-}
-
-#[must_use]
-pub fn word_bytes(words: usize) -> Option<Bytes> {
-    u32::try_from(words)
-        .ok()
-        .and_then(|words| words.checked_mul(2))
-        .map(Bytes)
-}
+use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
+use scenes::zebes::{ZebesPublication, ZebesView};
+use types::{Pair, Set};
 
 const MODE_BITS: u8 = 0x07;
 const BG3_FRONT: u8 = 0x08;
@@ -70,7 +52,7 @@ fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
 }
 
 #[must_use]
-pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> Option<()> {
+pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()> {
     let ObjectSizes { small, large } = settings.object_sizes;
     let size = OBJECT_SIZES
         .iter()
@@ -88,8 +70,6 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
     let mosaic = settings.mosaic.size.get().wrapping_shl(MOSAIC_SIZE_AT)
         | u8::try_from(layers(mosaic_layers).bits).ok()?;
     *registers = Registers {
-        forced_blank: matches!(settings.brightness, ScreenLight::Blank(_)).into(),
-        brightness: Brightness(settings.brightness.level().get()),
         mode: BgMode(
             settings.mode.0
                 | match settings.bg3 {
@@ -117,6 +97,7 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
         }),
         ..*registers
     };
+    super::light::write(registers, settings.brightness);
     registers.set_gameplay_tile_layout();
     registers.objects =
         ObjectSelect((registers.objects.0 & OBJECT_BASES) | size.wrapping_shl(OBJECT_SIZE_AT));
@@ -124,7 +105,7 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
 }
 
 #[must_use]
-pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
+pub fn read(registers: &Registers) -> Option<DisplaySettings> {
     let (small, large) = *OBJECT_SIZES.get(usize::from(
         registers.objects.0.wrapping_shr(OBJECT_SIZE_AT),
     ))?;
@@ -176,98 +157,81 @@ pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
     })
 }
 
-#[must_use]
-pub fn colour(fixed: FixedColour) -> Colour {
-    Colour::from_channels([fixed.red, fixed.green, fixed.blue].map(u16::from))
-}
-
-#[must_use]
-pub fn fixed(colour: Colour) -> FixedColour {
-    let [red, green, blue] = colour.channels().map(|channel| channel.to_le_bytes()[0]);
-    FixedColour { red, green, blue }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PartialWrite;
-
-pub fn queued(base: FixedColour, writes: [ColourWrite; 3]) -> Result<Option<Colour>, PartialWrite> {
-    let selects = writes
-        .iter()
-        .fold(0, |selects, write| selects | (write.0 & !INTENSITY));
-    match selects {
-        0 => Ok(None),
-        ALL_COMPONENTS => Ok(Some(colour(
-            writes.into_iter().fold(base, FixedColour::with),
-        ))),
-        _ => Err(PartialWrite),
+pub(crate) fn write_flight(registers: &mut Registers, report: &FlightReport) {
+    let (mode, tilemap, tiles) = match report.view {
+        FlightView::GunshipPlane => (BgMode::AFFINE, TilemapBase(0), TileBases(0)),
+        FlightView::StationTiles => (BgMode(1), TilemapBase(0x5c), TileBases(6)),
+    };
+    registers.mode = mode;
+    registers.mode7.select = match report.view.plane_overflow() {
+        PlaneOverflow::Transparent => Mode7Select(0x80),
+        PlaneOverflow::Cleared => Mode7Select(0),
+    };
+    if let Some(bg1) = registers.tilemaps.first_mut() {
+        *bg1 = tilemap;
     }
+    if let Some(bg12) = registers.tile_bases.first_mut() {
+        *bg12 = tiles;
+    }
+    registers.main_screen = [Layer::Bg1, Layer::Objects].into_iter().collect();
+    super::light::write(registers, report.brightness);
+    super::plane::write(registers, report.plane, report.origin);
 }
 
-const INTENSITY: u8 = 0x1F;
-const ALL_COMPONENTS: u8 = !INTENSITY;
-
-const TILE: u16 = 0x03FF;
-const ROW_AT: u32 = 10;
-const ROW: u16 = 0x07;
-const PRIORITY: u16 = 0x2000;
-const FLIPS: u16 = 0xC000;
-
-#[must_use]
-pub fn cell_word(cell: MapCell) -> u16 {
-    u16::from(cell.tile)
-        | u16::from(cell.row.get()).wrapping_shl(ROW_AT)
-        | match cell.priority {
-            CellPriority::Front => PRIORITY,
-            CellPriority::Behind => 0,
+pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
+    let (mode, overflow, tilemap, tiles) = match view {
+        ZebesView::MosaicPage => {
+            let [map, _] = place(VideoLayout::Zebes(ZebesTarget::FlatMap))
+                .0
+                .to_be_bytes();
+            let [tiles, _] = (place(VideoLayout::Zebes(ZebesTarget::Tiles)).0 >> 12).to_le_bytes();
+            (
+                BgMode(1),
+                Mode7Select(0),
+                TilemapBase(map),
+                TileBases(tiles),
+            )
         }
+        ZebesView::ShipAndSprites | ZebesView::SpritesOnly => (
+            BgMode::AFFINE,
+            Mode7Select(0x80),
+            TilemapBase(0),
+            TileBases(0),
+        ),
+    };
+    registers.mode = mode;
+    registers.mode7.select = overflow;
+    registers.tilemaps = [tilemap, TilemapBase(0), TilemapBase(0), TilemapBase(0)];
+    registers.tile_bases = [tiles, TileBases(0)];
+    let mut main = Layers::default();
+    main.insert(Layer::Objects);
+    if view != ZebesView::SpritesOnly {
+        main.insert(Layer::Bg1);
+    }
+    registers.main_screen = main;
+    registers.sub_screen = Layers::default();
 }
 
-#[must_use]
-pub fn word_cell(word: u16) -> Option<MapCell> {
-    if word & FLIPS != 0 {
-        return None;
-    }
-    Some(MapCell {
-        tile: Picture::new(word & TILE)?,
-        row: ColourRow::new(u8::try_from(word.wrapping_shr(ROW_AT) & ROW).ok()?)?,
-        priority: if word & PRIORITY == 0 {
-            CellPriority::Behind
-        } else {
-            CellPriority::Front
+pub(crate) fn write_zebes(registers: &mut Registers, picture: &ZebesPublication) {
+    select_zebes(registers, picture.view);
+    super::light::write(registers, picture.light);
+    super::plane::write(
+        registers,
+        picture.plane,
+        Pair {
+            x: picture.origin.x,
+            y: picture.origin.y,
         },
-    })
+    );
+    registers.mosaic = Mosaic(picture.mosaic.get().saturating_sub(1) << 4 | 1);
 }
 
-#[must_use]
-pub fn squares(cells: &MapCells) -> std::collections::BTreeSet<MapSquare> {
-    let mut squares = std::collections::BTreeSet::new();
-    for (row, &word) in (0_u32..).zip(&cells.0) {
-        let start = row.wrapping_mul(u64::BITS);
-        squares.extend(
-            (0..u64::BITS)
-                .filter(|&column| word.wrapping_shr(column) & 1 != 0)
-                .filter_map(|column| u16::try_from(start.wrapping_add(column)).ok())
-                .map(MapSquare),
-        );
-    }
-    squares
+pub(crate) fn setup_zebes(registers: &mut Registers, fixed_colour: &mut [ColourWrite; 3]) {
+    registers.windows = Windows::default();
+    registers.colour_math = ColourMath::default();
+    registers.sub_window_mask = Layers::default();
+    *fixed_colour = [ColourWrite(0x20), ColourWrite(0x40), ColourWrite(0x80)];
 }
-
-#[must_use]
-pub fn cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) -> Option<MapCells> {
-    let mut cells = MapCells::default();
-    for square in squares {
-        let index = u32::from(square.0);
-        let word = cells
-            .0
-            .get_mut(usize::try_from(index.checked_div(u64::BITS)?).ok()?)?;
-        *word |= 1_u64.wrapping_shl(index.checked_rem(u64::BITS)?);
-    }
-    Some(cells)
-}
-
-#[cfg(test)]
-mod tests;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VideoControl {
@@ -279,5 +243,26 @@ impl VideoControl {
     #[must_use]
     pub const fn auto_read(self) -> bool {
         matches!(self, Self::Loading)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_flight_display_round_trips() {
+        let mut registers = Registers {
+            forced_blank: true.into(),
+            objects: ObjectSelect(3),
+            mode: BgMode(7),
+            mosaic: Mosaic(1),
+            ..Registers::default()
+        };
+        registers.main_screen.insert(Layer::Objects);
+        let settings = read(&registers).unwrap();
+        let mut encoded = registers;
+        write(&mut encoded, &settings).unwrap();
+        assert_eq!(read(&encoded), Some(settings));
     }
 }
