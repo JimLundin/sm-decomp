@@ -97,6 +97,54 @@ fn his_sideways_shake_reaches_the_rooms_quake() {
 }
 
 #[test]
+fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
+    use crate::production::played::Frame;
+    use crate::production::played::tests::{clock, hud_frame, inputs};
+    use actors::ceres::picture::ElevatorAtStart;
+    use session::progress::Progress;
+
+    let mut room = his_room(
+        flying(
+            FlightPhase::Hovering,
+            Pair { x: 100, y: 40 },
+            Pair { x: 0, y: 0 },
+        ),
+        99,
+        vec![far_door()],
+    );
+    let mut shaft = super::shaft::EscapeShaft::place(
+        &room.passage.room.entry.view,
+        actors::ceres::ShaftOverlay {
+            anchor: far_door().position,
+            phase: actors::ceres::ShaftOverlayPhase::Hidden,
+        },
+        Vec::new(),
+    )
+    .unwrap();
+    shaft.locked = ElevatorAtStart::Locked;
+    room.station.escape_shaft = Some(shaft);
+    let position = room.samus.movement.position;
+    let candidate = room
+        .play_actors_and_samus(
+            (
+                Frame {
+                    inputs: &inputs(types::button::RIGHT),
+                    passing: &passing(),
+                    hud: &hud_frame(),
+                },
+                clock(),
+                &Progress::default(),
+            ),
+            (&content(), &rules()),
+        )
+        .unwrap();
+    assert_eq!(candidate.player.report.samus.position, position);
+    assert!(candidate.player.report.outcome.is_none());
+    assert_eq!(candidate.enemies.ridley_clock.unwrap().count, 1);
+    assert_eq!(candidate.enemies.frame.unwrap().turns.len(), 2);
+}
+
+#[test]
 fn the_shaft_door_reads_the_overlay_bursts_draw() {
     use actors::ceres::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
     use actors::ceres::{ShaftOverlay, ShaftRotation, ShaftRotationMode, TiltDirection};

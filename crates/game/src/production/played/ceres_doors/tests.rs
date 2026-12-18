@@ -1,5 +1,7 @@
 use crate::production::played::Fault;
-use crate::production::played::tests::{play, state};
+use crate::production::played::tests::{
+    clock, content, hud_frame, inputs, passing, play, rules, state,
+};
 use crate::production::tests::fixtures;
 use actors::ceres::{CeresDoor, DoorKind, Phase, Quarter, Stage, Wait};
 use core::num::Wrapping;
@@ -100,4 +102,30 @@ fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
         Err(Fault::Escape)
     );
     assert_eq!(escaping, before);
+}
+
+#[test]
+fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
+    use crate::production::played::Frame;
+    use crate::production::played::room_video::RoomVideo;
+    use session::progress::Progress;
+
+    let mut room = state(vec![door(opening_ends())]);
+    room.station.stage = Stage::Escape;
+    room.samus.figure.sprite = player::pose::Sprite::OtherSuit;
+    let mut video = RoomVideo::default();
+    let mut clock = clock();
+    let mut progress = Progress::default();
+    let before = (room.clone(), video.clone(), clock, progress.clone());
+    let received = room.step(
+        (&mut video, &mut clock, &mut progress),
+        Frame {
+            inputs: &inputs(types::Buttons::default()),
+            passing: &passing(),
+            hud: &hud_frame(),
+        },
+        (&content(), &rules()),
+    );
+    assert!(matches!(received, Err(Fault::Clip(_))), "{received:?}");
+    assert_eq!((room, video, clock, progress), before);
 }
