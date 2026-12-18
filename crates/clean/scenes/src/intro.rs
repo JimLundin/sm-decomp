@@ -21,7 +21,7 @@ mod work;
 
 pub use crate::fade_rhythm::Rules;
 pub use content::{Dissolve, DissolveSets, IndexedColour, IntroContent};
-pub use discovery::DiscoveryReply;
+pub use discovery::{DiscoveryPictureClear, DiscoveryReply, discovery_picture_clear};
 pub use entry::{HandOn, IntroEntered, enter};
 pub use flashback::FightReply;
 pub use frame::{
@@ -39,5 +39,5 @@ pub use types::options::Language;
 pub use work::{
     Installation, IntroCut, IntroCutEvent, IntroInstallation, IntroRoomContext, IntroRoomPlay,
     IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, PreparedFrame, RoomContributions,
-    RoomPicture, SamusTurn, take_cut,
+    RoomPicture, SamusTurn, encounter_parity, take_cut,
 };
