@@ -1,5 +1,6 @@
 #![cfg(not(doctest))]
 mod countdown;
+mod countdown_sprites;
 mod events;
 mod figures;
 mod grid;
@@ -23,6 +24,7 @@ pub use countdown::{
     CountdownPicture, CountdownPlace, CountdownRuns, FinishedFrames, PassageDraws, PicturePlace,
     StartTime, TimeLeft, UnsupportedFrame,
 };
+pub use countdown_sprites::{CountdownArt, CountdownContribution, CountdownRefusal};
 pub use events::HudEvent;
 pub use figures::{
     COUNTDOWN_COLOURS, CountdownFigures, Digit, Figure, FigurePieces, PlacedFigure, SpriteColourSet,
