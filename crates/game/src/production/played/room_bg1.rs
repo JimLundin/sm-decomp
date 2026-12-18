@@ -1,7 +1,6 @@
 use super::passage::{Room, Timing};
 use crate::exact::encode::tiles::{ExposureTarget, commit_exposures, expose};
 use crate::production::played::{FrontScrollSink, room_video::RoomVideo};
-use crate::state::video::Scroll;
 use camera::ViewPosition;
 use data::assets::art::BlockLook;
 use data::assets::tilesets::Tilesets;
@@ -132,12 +131,13 @@ impl super::State {
         sink: FrontScrollSink,
     ) {
         let offset = room_video.picture.alignment.0;
-        sink.write(
-            &mut room_video.video.batch.registers,
-            Scroll {
-                x: (view.x.pixel() + offset.x).0.wrapping_add_signed(shake.x),
-                y: (view.y.pixel() + offset.y).0.wrapping_add_signed(shake.y),
+        sink.prepare(
+            &mut room_video.video,
+            Pair {
+                x: view.x.pixel() + offset.x,
+                y: view.y.pixel() + offset.y,
             },
+            shake,
         );
     }
 

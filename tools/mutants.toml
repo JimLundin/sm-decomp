@@ -2628,3 +2628,12 @@ file = "crates/game/src/exact/encode/display.rs"
 before = "    registers.mode = BgMode(1 | BG3_FRONT);"
 after = "    registers.mode = BgMode(1);"
 case = "blackout/elevator-through-dispatch"
+
+[[fault]]
+name = "encode-room-back-scroll-shifts"
+rule = "world-background-picture/ShaftBackgroundTravels"
+responsibility = "camera"
+file = "crates/game/src/exact/encode/display.rs"
+before = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);"
+after = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);\n    video.batch.registers.scroll[1].x ^= 1;"
+case = "world-background-picture/shaft-slide-scroll"
