@@ -405,7 +405,7 @@ impl super::State {
         let mut palette = self.palette.clone();
         let mut random = clock.random;
         let taken = self.load_next_room(
-            (room_video, progress),
+            (room_video, progress, super::RoomDisplay::Encode),
             through,
             (content, (&mut palette, &mut random)),
         )?;
@@ -426,7 +426,7 @@ impl super::State {
 
     pub(super) fn load_passage_room(
         &mut self,
-        (room_video, progress): (&mut RoomVideo, &Progress),
+        (room_video, progress, display): (&mut RoomVideo, &Progress, super::RoomDisplay),
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
         (content, carry): (
             &Content,
@@ -434,8 +434,11 @@ impl super::State {
         ),
     ) -> Result<Option<Taken>, Fault> {
         load.map(|load| {
-            let mut taken =
-                self.load_next_room((room_video, progress), load.doorway(), (content, carry))?;
+            let mut taken = self.load_next_room(
+                (room_video, progress, display),
+                load.doorway(),
+                (content, carry),
+            )?;
             load.loaded(taken.completion.take())
                 .map_err(Fault::RoomLoadCompletion)?;
             Ok(taken)
@@ -445,7 +448,7 @@ impl super::State {
 
     pub(super) fn load_next_room(
         &mut self,
-        (room_video, progress): (&mut RoomVideo, &Progress),
+        (room_video, progress, display): (&mut RoomVideo, &Progress, super::RoomDisplay),
         through: types::DoorwayId,
         (content, carry): (
             &Content,
@@ -482,7 +485,7 @@ impl super::State {
         room_video.room_loaded(enemy_tiles.clone());
         if taken.shaft_placement.is_some() {
             let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
-            super::room_video::ShaftOverlay::publish(&mut room_video.video, art)
+            super::room_video::ShaftOverlay::install(&mut room_video.video, art, display)
                 .ok_or(Fault::Escape)?;
         }
         Ok(taken)

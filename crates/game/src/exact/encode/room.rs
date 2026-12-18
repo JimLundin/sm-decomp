@@ -9,7 +9,11 @@ use data::assets::art::{Cell, TileSheet};
 use data::assets::landing_site::Graphics;
 use data::assets::shaft::OVERLAY_BYTES;
 
-pub(crate) fn shaft_overlay(video: &mut Video, bytes: &[u8; OVERLAY_BYTES]) -> Option<()> {
+pub(crate) fn shaft_overlay(
+    video: &mut Video,
+    bytes: &[u8; OVERLAY_BYTES],
+    display: super::display::RoomDisplay,
+) -> Option<()> {
     if video.memory.vram.len() != VRAM_WORDS {
         return None;
     }
@@ -17,9 +21,11 @@ pub(crate) fn shaft_overlay(video: &mut Video, bytes: &[u8; OVERLAY_BYTES]) -> O
         .memory
         .vram
         .get_mut(room_region(RoomRegion::ShaftOverlay))?;
-    for (word, &source) in words.iter_mut().zip(bytes.as_chunks::<2>().0) {
-        *word = u16::from_le_bytes(source);
-    }
+    display.stage(|| {
+        for (word, &source) in words.iter_mut().zip(bytes.as_chunks::<2>().0) {
+            *word = u16::from_le_bytes(source);
+        }
+    });
     Some(())
 }
 

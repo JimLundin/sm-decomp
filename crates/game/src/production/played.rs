@@ -727,7 +727,7 @@ impl State {
         self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(room_video, content, (&exports, passing.timing, sinks));
         let taken = self.load_passage_room(
-            (room_video, progress),
+            (room_video, progress, sinks.display),
             exports.room_load(),
             (content, (&mut palette, &mut random)),
         )?;
