@@ -32,7 +32,7 @@ impl scenes::file_select::SaveMemory for Begins {
 }
 
 impl Answers for Begins {
-    fn intro_timing(&self) -> super::IntroTiming {
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
         NewGame.intro_timing()
     }
     fn pending_buttons(&self) -> Set<ControllerButton> {
@@ -102,8 +102,8 @@ fn file_start(begins: FileBegins, run: Box<::save_files::RunSnapshot>) -> FileSt
 }
 
 impl Answers for NewGame {
-    fn intro_timing(&self) -> super::IntroTiming {
-        super::IntroTiming::Unspecified
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
+        flow::modes::IntroCutTiming::Ordinary
     }
     fn pending_buttons(&self) -> Set<ControllerButton> {
         Set::default()
@@ -271,6 +271,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         ..scenes::options::OptionsState::begin(settings)
     };
     let mut run = selected_run();
+    run.profile.energy.count = 73;
     run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Y);
     let controls = run.profile.controls;
     let mut clock = Some(fixture_clock());
@@ -311,6 +312,33 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         [Sound::Music(_), Sound::Music(_)]
     ));
     assert_eq!(clock.unwrap().finished_frames, 7);
+    let State::Screens(Screens {
+        screen: Screen::Intro(intro),
+        ..
+    }) = &state
+    else {
+        panic!("the first Intro work left its receiver");
+    };
+    let actor = &intro
+        .actors
+        .rooms
+        .as_ref()
+        .expect("the equipment loan created Samus")
+        .actor;
+    assert_eq!(
+        actor.health.energy.whole.get(),
+        73,
+        "selected new-file energy at first work"
+    );
+    assert_eq!(
+        intro.actors.entry.settings, settings,
+        "selected Options settings at first work"
+    );
+    assert_eq!(
+        intro.actors.players_map(),
+        Some(&controls),
+        "selected file controls after the loan"
+    );
 }
 
 #[test]
@@ -697,7 +725,7 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
 }
 
 impl super::Platform for NewGame {
-    fn intro_timing(&self) -> super::IntroTiming {
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
         Answers::intro_timing(self)
     }
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {

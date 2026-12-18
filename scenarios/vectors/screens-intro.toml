@@ -1124,3 +1124,222 @@ before = { stage = "OutOfDelivery", dissolve = 0, colours = { 70 = [[264, 0, 0],
 inputs = { scene = { sets = { to_text = { dims = [70], brightens = [71] } }, caret_colours = { 71 = "1234" } } }
 after = { stage = "Text", dissolve = 65535, colours = { 70 = [[256, 0, 0], [8, 0, 0]], 71 = [[0, 256, 0], [0, 8, 0]] } }
 output = { picture = "text", shown = { 70 = "0001", 71 = "1234" } }
+
+# Timing projection for screens-intro.md §14. Each vector contains one or
+# more sequential cuts. State is fresh per vector. Each cut names three offered
+# opportunities in order (begin, room, publish) and optionally reloads the
+# preceding checkpoint. "next" supplies invented work and a sampled pad only
+# for the next begin. The cut's pad and music can change during a continuation.
+# Picture records carry invented colour and sprite values. A continuation's
+# next_picture is the fixture's result if preparation is asked for again.
+# Publication itself receives no new picture. A room's installed state and scene visibility come from
+# the model/fixture, separately from timing admissions.
+#
+# Recorded vectors use change/presence observations and abstract placeholders
+# for unseen input or state. The decode note maps observations to native cuts.
+
+[[timing_vector]]
+id = "C-entry"
+source = "constructed"
+entries = ["IntroWorkBegins"]
+entry = { binding = "Jump", durable_energy = 44, language = "English" }
+expected_entry = { binding = "Jump", durable_energy = 44, waiting = true, dark = true }
+
+[[timing_vector]]
+id = "C-uninterrupted"
+source = "constructed"
+entries = ["IntroWorkBegins", "IntroPicturePublishes"]
+initial = { next = "fight-start", pad = "Press", room_sounds = ["actor", "encounter"], text_sounds = ["click"] }
+cuts = [
+  { offer = [true, true, true], expect = { draw = 1, install = "fight", turn = 1, publish = 1, sample = "Press", order = ["sample", "draw", "install", "turn", "publish"], sounds = ["actor", "encounter", "click"] } },
+]
+
+[[timing_vector]]
+id = "C-hold"
+source = "constructed"
+entries = ["IntroWorkBegins"]
+initial = { next = "fight-start", pad = "Press" }
+cuts = [
+  { offer = [true, false, false], expect = { install = "fight", sample = "Press", draw = 1 } },
+  { offer = [true, false, false], pad = "Release", expect = { install = "", sample = "Press", draw = 0, turn = 0, publish = 0 } },
+]
+
+[[timing_vector]]
+id = "C-no-waiting-room"
+source = "constructed"
+entries = ["IntroWorkBegins", "IntroRoomAdvances"]
+initial = { next = "text" }
+cuts = [
+  { offer = [false, true, true], expect = { draw = 0, turn = 0, publish = 0 } },
+  { offer = [true, false, true], expect = { draw = 1, turn = 0, publish = 1 } },
+]
+
+[[timing_vector]]
+id = "C-missing-room"
+source = "constructed"
+entries = ["IntroRoomAdvances"]
+initial = { next = "fight" }
+cuts = [
+  { offer = [true, true, true], expect = { refused = true, turn = 0, publish = 0, pending = "room" } },
+]
+
+[[timing_vector]]
+id = "C-publish-too-soon"
+source = "constructed"
+entries = ["IntroPicturePublishes"]
+initial = { next = "fight", installed = "fight" }
+cuts = [
+  { offer = [true, false, true], expect = { draw = 1, turn = 0, publish = 0, pending = "room" } },
+]
+
+[[timing_vector]]
+id = "C-restore-installed"
+source = "constructed"
+entries = ["IntroPicturePublishes"]
+initial = { next = "discovery-start", pad = "Press", prior_picture = { colour = 39, sprite = 5 }, next_picture = { colour = 70, sprite = 9 } }
+cuts = [
+  { offer = [true, false, false], expect = { install = "discovery", turn = 0, publish = 0, pending = "room", shown = { colour = 39, sprite = 5 } } },
+  { offer = [false, true, true], restore = true, pad = "Release", expect = { install = "", draw = 0, turn = 1, publish = 1, pending = "", shown = { colour = 70, sprite = 9 } } },
+  { offer = [false, true, true], expect = { turn = 0, publish = 0, shown = { colour = 70, sprite = 9 } } },
+]
+
+[[timing_vector]]
+id = "C-restore-prepared"
+source = "constructed"
+entries = ["IntroPicturePublishes"]
+initial = { next = "fight", installed = "fight", room_sounds = ["encounter"], prior_picture = { colour = 17, sprite = 4 }, next_picture = { colour = 83, sprite = 8 } }
+cuts = [
+  { offer = [true, true, false], expect = { draw = 1, turn = 1, publish = 0, pending = "picture", sounds = ["encounter"], shown = { colour = 17, sprite = 4 } } },
+  { offer = [false, true, true], restore = true, next_picture = { colour = 135, sprite = 12 }, expect = { draw = 0, turn = 0, publish = 1, pending = "", sounds = [], shown = { colour = 83, sprite = 8 } } },
+  { offer = [false, false, true], expect = { publish = 0, shown = { colour = 83, sprite = 8 } } },
+]
+
+[[timing_vector]]
+id = "C-held-press-clears-text"
+source = "constructed"
+entries = ["IntroWorkBegins", "IntroPicturePublishes"]
+initial = { next = "text", stage = "WaitingForPress", pad = "Press", prior_picture = { page = 5 } }
+cuts = [
+  { offer = [true, false, false], expect = { draw = 1, publish = 0, shown = { page = 5 } } },
+  { offer = [false, false, true], restore = true, pad = "Release", expect = { draw = 0, publish = 1, shown = { page = 6, text_cleared = true, stage = "Text" } } },
+]
+
+[[timing_vector]]
+id = "C-held-music-delays-brightening"
+source = "constructed"
+entries = ["IntroWorkBegins", "IntroPicturePublishes"]
+initial = { next = "text", stage = "OpeningLoads", track_waits = true, prior_picture = { stage = "OpeningLoads" } }
+cuts = [
+  { offer = [true, false, false], expect = { draw = 1, publish = 0 } },
+  { offer = [false, false, true], restore = true, track_waits = false, expect = { draw = 0, publish = 1, shown = { stage = "OpeningLoads" } } },
+  { offer = [true, false, true], track_waits = false, expect = { draw = 1, publish = 1, shown = { stage = "OpeningBrightens", fade = 2 } } },
+]
+
+[[timing_vector]]
+id = "C-hide"
+source = "constructed"
+entries = ["VisibleFightTurn"]
+initial = { next = "fight-hide", installed = "fight", fight_visible = true, prior_parity = 0 }
+cuts = [
+  { offer = [true, true, true], expect = { actor = 1, weapons = 1, health = 1, actor_picture = false, parity = 1 } },
+]
+
+[[timing_vector]]
+id = "C-already-hidden"
+source = "constructed"
+entries = ["VisibleFightTurn"]
+initial = { next = "fight", installed = "fight", fight_visible = false, prior_parity = 1 }
+cuts = [
+  { offer = [true, true, true], expect = { actor = 0, weapons = 0, health = 0, actor_picture = false, parity = 0, turn = 1 } },
+]
+
+[[timing_vector]]
+id = "R-opening-loan"
+source = "recorded"
+entries = ["IntroWorkBegins"]
+initial = { next = "opening" }
+cuts = [{ offer = [true, false, false], expect = { loan = true, draw = 1, publish = 0 } }]
+
+[[timing_vector]]
+id = "R-opening-publishes"
+source = "recorded"
+entries = ["IntroPicturePublishes"]
+initial = { pending = "picture", next = "opening" }
+cuts = [{ offer = [false, false, true], expect = { draw = 0, loan = false, publish = 1 } }]
+
+[[timing_vector]]
+id = "R-fight-install"
+source = "recorded"
+entries = ["IntroWorkBegins"]
+initial = { next = "fight-start" }
+cuts = [{ offer = [true, false, false], expect = { install = "fight", draw = 1, turn = 0, publish = 0 } }]
+
+[[timing_vector]]
+id = "R-fight-first-turn"
+source = "recorded"
+entries = ["IntroRoomAdvances"]
+initial = { next = "fight", installed = "fight", pending = "room", prior_parity = 0, fight_visible = true }
+cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, publish = 1, parity = 1 } }]
+
+[[timing_vector]]
+id = "R-advanced-held"
+source = "recorded"
+entries = ["IntroRoomAdvances", "IntroPicturePublishes"]
+initial = { next = "fight", installed = "fight", prior_parity = 0, fight_visible = true }
+cuts = [{ offer = [true, true, false], expect = { draw = 1, turn = 1, publish = 0, parity = 1 } }]
+
+[[timing_vector]]
+id = "R-display-resumes"
+source = "recorded"
+entries = ["IntroPicturePublishes"]
+initial = { next = "fight", installed = "fight", pending = "picture" }
+cuts = [{ offer = [false, false, true], expect = { draw = 0, turn = 0, publish = 1 } }]
+
+[[timing_vector]]
+id = "R-text-held"
+source = "recorded"
+entries = ["IntroRoomAdvances"]
+initial = { next = "fight", installed = "fight" }
+cuts = [{ offer = [true, false, false], expect = { draw = 1, turn = 0, publish = 0, pending = "room" } }]
+
+[[timing_vector]]
+id = "R-text-resume"
+source = "recorded"
+entries = ["IntroRoomAdvances"]
+initial = { next = "fight", installed = "fight", pending = "room", prior_parity = 0, fight_visible = true }
+cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, publish = 1, parity = 1 } }]
+
+[[timing_vector]]
+id = "R-return-held"
+source = "recorded"
+entries = ["IntroRoomAdvances"]
+initial = { next = "fight", installed = "fight" }
+cuts = [{ offer = [true, false, false], expect = { draw = 1, turn = 0, publish = 0, pending = "room" } }]
+
+[[timing_vector]]
+id = "R-return-resume"
+source = "recorded"
+entries = ["IntroRoomAdvances"]
+initial = { next = "fight", installed = "fight", pending = "room", prior_parity = 0, fight_visible = true }
+cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, publish = 1, parity = 1 } }]
+
+[[timing_vector]]
+id = "R-last-visible-turn"
+source = "recorded"
+entries = ["VisibleFightTurn"]
+initial = { next = "fight-hide", installed = "fight", prior_parity = 1, fight_visible = true }
+cuts = [{ offer = [true, true, true], expect = { turn = 1, actor_picture = false, parity = 0 } }]
+
+[[timing_vector]]
+id = "R-discovery-install"
+source = "recorded"
+entries = ["IntroWorkBegins"]
+initial = { next = "discovery-start" }
+cuts = [{ offer = [true, false, false], expect = { install = "discovery", turn = 0, draw = 1, publish = 0 } }]
+
+[[timing_vector]]
+id = "R-discovery-first-turn"
+source = "recorded"
+entries = ["IntroRoomAdvances"]
+initial = { next = "discovery", installed = "discovery", pending = "room" }
+cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, publish = 1 } }]

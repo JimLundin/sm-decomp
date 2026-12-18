@@ -1,8 +1,10 @@
 #![cfg(test)]
 
+mod intro_cut_admission;
 mod mode_report;
 
 use flow::modes::{Mode, hand_on};
+use intro_cut_admission::IntroCutVector;
 use mode_report::Report;
 use serde::Deserialize;
 
@@ -10,6 +12,7 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields)]
 struct ModesFile {
     vector: Vec<TakeVector>,
+    intro_cut_vector: Vec<IntroCutVector>,
 }
 
 #[derive(Deserialize)]
@@ -57,6 +60,14 @@ fn every_take_selects_the_expected_owner() {
     for vector in modes_file().vector {
         check_takes(&vector);
     }
+}
+
+#[test]
+fn every_intro_cut_is_admitted_as_expected() {
+    let vectors = modes_file().intro_cut_vector;
+    assert!(!vectors.is_empty(), "the file holds Intro cut vectors");
+    let failures = intro_cut_admission::failures(&vectors);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 fn check_takes(vector: &TakeVector) {

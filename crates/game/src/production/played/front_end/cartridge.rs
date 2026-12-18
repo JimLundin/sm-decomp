@@ -198,7 +198,7 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
 }
 
 pub trait Platform {
-    fn intro_timing(&self) -> super::IntroTiming;
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_>;
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
     fn settled_random(&self) -> RandomSequence;
@@ -222,7 +222,7 @@ impl<P: ?Sized> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
 }
 
 impl<P: Platform + ?Sized> Answers for LiveAnswers<'_, P> {
-    fn intro_timing(&self) -> super::IntroTiming {
+    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
         self.platform.intro_timing()
     }
     fn pending_buttons(&self) -> Set<ControllerButton> {

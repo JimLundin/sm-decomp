@@ -73,6 +73,7 @@ impl Screens {
         Ok((
             screens,
             FrameReport {
+                intro_picture: stepped.intro_picture,
                 cartridge_boot: None,
                 cartridge_work: None,
                 sounds: stepped.sounds,

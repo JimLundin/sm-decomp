@@ -60,6 +60,10 @@ impl DiscoveryRoom {
         self.publication.take()
     }
 
+    pub(super) fn retain_publication(&mut self, publication: Option<discovery::Publication>) {
+        self.publication = publication;
+    }
+
     pub(super) fn accepts_playback(&self, pad: &playback::Content) -> bool {
         pad.accepts_phase(self.playback.phase())
     }

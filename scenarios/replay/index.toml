@@ -71,6 +71,16 @@ cue = [[3, 6], [9, 12], [16, 19], [22, 25], [28, 31], [34, 37], [39, 42]]
 opening_hud = { row = "any-ceres-arrival", first = 184, last = 222 }
 extra_finished = { any-power-on = [308] }
 
+[played_witnesses.front_end.intro_permissions]
+row = "any-power-on"
+first_eligible = 569
+last_intro_work = 7512
+empty_holds = [[570, 621], [639, 672], [980, 1003], [1307, 1341]]
+begin_only = [569, 2219, 2350, 2739, 3517, 3646, 4323, 4941, 5070, 5344, 6012, 6141, 6415]
+begin_and_room = [2320, 2325]
+room_and_publish = [2220, 2351, 2740, 3518, 3647, 4324]
+publish_only = [622, 2321, 2326, 4942, 5071, 5345, 6013, 6142, 6416]
+
 # Body drawer writes attributed by the native trace, including the seed cut.
 [[played_witnesses.samus_body]]
 row = "chain-any-0006-E0B5"
