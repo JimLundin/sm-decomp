@@ -10,17 +10,10 @@ use render::level_lines::{
 use serde::Deserialize;
 use types::{Pair, Position, Px, fixed};
 
-const HEADER_KEYS: [&str; 9] = [
-    "id",
-    "source",
-    "entries",
-    "row",
-    "frame",
-    "alignment",
-    "anchor",
-    "prepared",
-    "cut",
-];
+#[path = "common/cut_vectors.rs"]
+mod cut_vectors;
+
+const START_KEYS: [&str; 3] = ["alignment", "anchor", "prepared"];
 
 const UNCITED_ROOM_BLOCK: RoomBlock = Pair { x: 0, y: 0 };
 
@@ -28,31 +21,10 @@ type Whole = [i32; 2];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct File {
-    vector: Vec<toml::Table>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Source {
-    Constructed,
-    Recorded,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Header {
-    id: String,
-    source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    row: Option<String>,
-    frame: Option<u32>,
+struct Start {
     alignment: Option<Whole>,
     anchor: Option<Whole>,
     prepared: Option<Whole>,
-    #[serde(default)]
-    cut: Vec<Cut>,
 }
 
 #[derive(Deserialize)]
@@ -152,12 +124,12 @@ fn restored(picture: &BackgroundPicture) -> BackgroundPicture {
     toml::from_str(&saved).unwrap()
 }
 
-fn starting(header: &Header) -> BackgroundPicture {
-    let mut picture = BackgroundPicture::fresh(pixels(header.prepared.unwrap_or([0, 0])));
-    if let Some(alignment) = header.alignment {
+fn starting(start: &Start) -> BackgroundPicture {
+    let mut picture = BackgroundPicture::fresh(pixels(start.prepared.unwrap_or([0, 0])));
+    if let Some(alignment) = start.alignment {
         picture.alignment = FrontAlignment(pixels(alignment));
     }
-    picture.anchor = header.anchor.map(|anchor| ShaftAnchor(pixels(anchor)));
+    picture.anchor = start.anchor.map(|anchor| ShaftAnchor(pixels(anchor)));
     picture
 }
 
@@ -201,42 +173,12 @@ fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) 
     }
 }
 
-fn split(mut vector: toml::Table) -> (Header, Vec<Cut>) {
-    let head: toml::Table = HEADER_KEYS
-        .iter()
-        .filter_map(|&key| vector.remove_entry(key))
-        .collect();
-    let header: Header = toml::Value::Table(head).try_into().unwrap();
-    if vector.is_empty() {
-        return (header, Vec::new());
-    }
-    let cut: Cut = toml::Value::Table(vector).try_into().unwrap();
-    (header, vec![cut])
-}
-
 #[test]
 fn every_vector_holds() {
-    let text = vector_file::read("world-background-picture").unwrap();
-    let file: File = toml::from_str(&text).unwrap();
-    for vector in file.vector {
-        let (mut header, own) = split(vector);
-        assert!(
-            header.cut.is_empty() != own.is_empty(),
-            "{}: a vector is one cut or a sequence of cuts",
-            header.id
-        );
-        match header.source {
-            Source::Recorded => assert!(header.row.is_some() && header.frame.is_some()),
-            Source::Constructed => {}
-        }
-        let mut picture = starting(&header);
-        let cuts = if own.is_empty() {
-            core::mem::take(&mut header.cut)
-        } else {
-            own
-        };
-        for (number, cut) in cuts.iter().enumerate() {
-            run_cut(&header.id, number, &mut picture, cut);
+    for vector in cut_vectors::read::<Start, Cut>("world-background-picture", &START_KEYS) {
+        let mut picture = starting(&vector.start);
+        for (number, cut) in vector.cuts.iter().enumerate() {
+            run_cut(&vector.id, number, &mut picture, cut);
         }
     }
 }
