@@ -19,6 +19,8 @@ cries and glows. Written behaviour first,
 from the oracle's records over time. Vectors:
 [`scenarios/vectors/boss-ceres-ridley.toml`](../../scenarios/vectors/boss-ceres-ridley.toml).
 
+Mechanism spec: station actor placement and turns are rows of [actor slots](actor-slots.md).
+
 ## Header
 
 **Scope: the first of the domain's pieces.** The plan's B8, Ceres Ridley and the escape, is
@@ -2516,16 +2518,18 @@ reads their results. A door's turn reads the shake's frames left, the random num
 and whether Ridley is beaten as earlier actors leave them, so a vector states each door in full,
 in part 1's form.
 
-An actor is named by its position in the list as the frame starts, the head at 0.
+**Actor-slot rows.** This family uses [actor slots](actor-slots.md#ceres-station-actors) for room
+replacement and ordered turns. A room load places the supplied population in order in adjacent
+slots starting at 0. Each actor is identified by its slot ordinal.
 
 ### 22.1 What it remembers: state a caller can hold
 
 | Quantity | Type and units | Read by |
 | --- | --- | --- |
-| the room's actors | `StationActors`, a list in the room's order. Each is one of `Ridley` (§§12 to 17), `Warning` (part 4c-4), `Overlay` (§§9 and 18), `Door` (§1, the walls included) or `Vent` (§16, §20). At most one `Ridley`, `Warning` or `Overlay`, and only at the head | `ActorsTakeTurns`, `WallsJoin`, `ActorsLeave`, `ActorsArrive` |
+| the room's actors | `StationActors`, the occupied actor slots in ascending order. Each is one of `Ridley` (§§12 to 17), `Warning` (part 4c-4), `Overlay` (§§9 and 18), `Door` (§1, the walls included) or `Vent` (§16, §20). At most one `Ridley`, `Warning` or `Overlay`, and only at the head | `ActorsTakeTurns`, `WallsJoin`, `ActorsLeave`, `ActorsArrive` |
 
-A caller can build the list with any actors in any state their own entries allow, and read it
-back.
+A caller can construct the dense population with actors in the states their entries allow, and
+read the occupied slots back.
 
 ### 22.2 What it reads (Inputs)
 
@@ -2551,9 +2555,9 @@ The frames of the passage around that call show none of the actors (world-doors'
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| the turns' results | in turn order, one per actor that took a turn: its position, and what its turn did that a later turn or the engine acts on: the shake it started, the number it drew, the stage and Ridley beaten it set, whether its touch became the frame's hit, the actors it placed and the colour sets it showed. A door's phase, step and wait after its turn are in the list (22.1), in part 1's form, not in its result | the engine, which carries each turn out in this order; a cut part-way through the turns finds those before it carried out |
-| the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the position of the actor that started it | the room's quake (R3), which then takes its own update |
-| the frame's hit | none, or the shared hit (§14.4) with its worth and the position of the actor it came from | samus-health and samus-movement, the same frame |
+| the turns' results | in turn order, one per actor that took a turn: its slot ordinal, and what its turn did that a later turn or the engine acts on: the shake it started, the number it drew, the stage and Ridley beaten it set, whether its touch became the frame's hit, the actors it placed and the colour sets it showed. A door's phase, step and wait after its turn are in the list (22.1), in part 1's form, not in its result | the engine, which carries each turn out in this order; a cut part-way through the turns finds those before it carried out |
+| the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the slot ordinal of the actor that started it | the room's quake (R3), which then takes its own update |
+| the frame's hit | none, or the shared hit (§14.4) with its worth and the slot ordinal of the actor it came from | samus-health and samus-movement, the same frame |
 | the boxes that block her | `types::Hitbox` list: the boxes the actors answered as the frame began, before any turn (`SolidAsTheFrameBegan`) | samus-movement, as `types::World`'s solid enemies |
 | the colours shown | the colour sets the turns show, by name, each set's colours staying in the result of the actor that shows it; and the walls' colour set for the fade's goal, with its owner, `Doors` (`TheDoorsColours`) | drawing; the fade (world-doors) |
 | the flyby's effects | the push for her movement, the shake and the picture's body colours of a flyby turn (`GetawayPass`, `GetawayPicture`), taking effect after her moves (`FlybyEffects`) | samus-movement, the room's quake, drawing |
@@ -2569,11 +2573,15 @@ frame the actors don't run.
 - summary: on each frame the actors run, each takes one turn, in the room's order.
 - params: none.
 - switch: Fixed.
-- A frame the actors run → each actor in the list takes one turn, from the head to the last.
+- A frame the actors run → offer turns to the eligible occupants in ascending slot order
+  ([`SlotsTakeTurns`](actor-slots.md#slotstaketurns)).
   The turns' results come in that order [S-his-shake-first, S-two-doors, S-doors-in-turn,
   S-burst-recorded, S-no-burst]
 - A frame the actors don't run → no actor takes a turn. Nothing of any actor changes, and none
   starts a shake, draws a number, touches her or shows a colour [S-no-turn]
+- A mounted vent offered a turn reports [`MountedVentParticipation`](#mountedventparticipation).
+  Its own `VentInView` test determines whether it runs. A held pass offers no turns
+  [R-mounted-first-turn, R-mounted-first-outside, R-mounted-held].
 - An actor placed by an earlier turn this frame → it takes no turn this frame. Its first turn
   is on the next frame the actors run (`WallsJoin`) [S-walls-placed]
 - So a cut part-way through the turns finds the earlier actors' turns taken and the later
@@ -2681,9 +2689,10 @@ frame the actors don't run.
   turn the next frame.
 - params: none.
 - switch: Fixed.
-- His turn places the walls (`GetawayBackdrop`) → the left wall joins the end of the list, and
-  then the right wall, both `Placed` with a wait of 1. They take no turn this frame
-  [S-walls-placed]
+- His turn places the walls (`GetawayBackdrop`) → append the left wall and then the right
+  wall after the existing occupants, both `Placed` with a wait of 1. They take no turn
+  this frame. In the recorded placement, Ridley and his door were the two prior occupants,
+  so the walls joined at slots 2 and 3 [S-walls-placed].
 - The next frame the actors run → the walls take their turns after every actor that was there
   before them, his and the door's [S-walls-first-turn, S-getaway-walls-first]
 - checked: oracle (`chain-any-0006-E0B5`, the frame the walls are placed and the one after);
@@ -2695,8 +2704,8 @@ frame the actors don't run.
 - params: none.
 - switch: Fixed.
 - At the head, Ridley, his getaway `WarningReady` as the frame starts (`GetawayPass`) → the
-  warning takes the turn in his place, from `WarningReady` (part 4c-4). He takes no turn of his
-  own, then or later [S-warning-head, S-escape-start]
+  warning replaces him in slot 0 before the pass selects its eligible occupants. It takes
+  that slot's turn from `WarningReady` (part 4c-4) [S-warning-head, S-escape-start]
 - At the head, the warning → it takes the turn [S-escape-start]
 - checked: oracle (his room from the flyby's end to the escape's start,
   `chain-any-0006-E0B5`); constructed.
@@ -2706,8 +2715,8 @@ frame the actors don't run.
 - summary: as she passes into the next room, the old room's actors all leave.
 - params: none.
 - switch: Fixed.
-- The next room's population given (22.2) → every actor of the list leaves, Ridley, the warning
-  or the overlay at the head with them, before the next room's arrive [S-leave-all]
+- The next room's population given (22.2) → clear the old room's slots before placing the
+  new population ([`ReplaceRoomOccupants`](actor-slots.md#replaceroomoccupants)) [S-leave-all]
 - The stage and Ridley beaten stay as they were [S-leave-all]
 - checked: oracle (his room cleared whole in `chain-any-0006-E0B5`); constructed.
 
@@ -2717,8 +2726,8 @@ frame the actors don't run.
   population's order.
 - params: none.
 - switch: Fixed.
-- Room loading places the next room's actors, after the old room's have left (22.2) → they make
-  up the list, in the population's order, the first of them at the head [S-arrive-escape,
+- Room loading places the next room's actors, after the old room's have left (22.2) → they occupy
+  adjacent slots in the population's order, starting at slot 0 [S-arrive-escape,
   S-arrive-ridley]
 - It places Ridley → the stage becomes the one his placing sets (`RidleyPlaced`)
   [S-arrive-ridley-stage]
@@ -2766,10 +2775,12 @@ frame the actors don't run.
 
 ### 22.4 Order that matters
 
-The actors' turns come before her moves and read her as the frame starts (§4). Within the
-turns, each reads what earlier ones left: the shake under way, the number the overlay drew, the
-stage and Ridley beaten. The engine carries out the turns' results in turn order. A flyby turn's
-effects take effect after her moves. The walls placed in a turn first run on the next frame.
+The actors' turns come before her moves and read her as the frame starts (§4). Colour sets are
+carried with the slot's turn result, with the wall fade goal and flyby timing as stated in
+`ColoursTogether` and `FlybyEffects`. Each turn reads what earlier ones left: the shake under
+way, the number the overlay drew, the stage and Ridley beaten. The engine carries out the
+turns' results in turn order. A flyby turn's effects take effect after her moves. The walls
+placed in a turn first run on the next frame.
 Every order here is in the vectors' `after` tables.
 
 ### 22.5 The room loader's population

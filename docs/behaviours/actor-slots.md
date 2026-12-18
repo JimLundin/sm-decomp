@@ -75,6 +75,25 @@ supplies its ordered placements to the store as occupants for the new room. See 
   defines its eligible occupants and order.
 - checked: constructed.
 
+## Ceres station actors
+
+[Station actor turns](boss-ceres-ridley.md#22-part-6-the-stations-actors-together) use capacity 32,
+slots 0 through 31, lowest-free placement and ascending turns.
+
+| Actor-slot rule | Ceres row |
+| --- | --- |
+| [ReplaceRoomOccupants](#replaceroomoccupants) | Clear the old room and place the incoming population in its supplied order, occupying slots 0 through the population count minus one. |
+| [SlotsTakeTurns](#slotstaketurns) | On an advancing frame, replace a ready Ridley with the warning in slot 0 before selecting the pass's eligible occupants. Offer turns in ascending slot order. A held pass offers no turns. |
+| [SlotsTakeTurns](#slotstaketurns), arrivals from a turn | At the end of Ridley's coast, append the left wall and then the right wall to the dense tail. Their first turn is on the next advancing actor frame. |
+
+Ceres admits an empty population or a dense prefix of adjacent slots starting at 0, with
+space for both walls when the room reaches their placement. The recorded Ceres populations
+and wall placement exercise dense occupancy below capacity. Sparse populations and arrivals
+that exceed this capacity are outside the witnessed Ceres contract. Slot order supplies the turn
+sequence. The Ceres family supplies eligibility and each turn's effects, including
+[vent participation](boss-ceres-ridley.md#mountedventparticipation) and
+[colour timing](boss-ceres-ridley.md#colourstogether).
+
 ## Source references
 
 - [src/slots.rs](../../crates/clean/actors/src/slots.rs)
