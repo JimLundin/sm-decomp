@@ -256,23 +256,22 @@ impl State {
         content: &Content,
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
-        self.step_with_shaft_picture_sink(frame, content, rules, ShaftPictureSink::Encode)
+        self.step_with_shaft_picture_sink(frame, (content, rules), ShaftPictureSink::Encode)
     }
 
     pub fn step_with_shaft_picture_sink(
         &mut self,
         frame: Frame<'_>,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
         shaft_picture: ShaftPictureSink,
     ) -> Result<Outputs, Fault> {
         let passing = frame.passing;
         let mut output = if self.arrival.preparing() {
             self.prepare(passing, content, rules)
         } else if matches!(self.passage.doors, Doors::Passing(_)) {
-            self.pass(frame, content, rules, shaft_picture)
+            self.pass(frame, (content, rules), shaft_picture)
         } else {
-            self.play(frame, content, rules, shaft_picture)
+            self.play(frame, (content, rules), shaft_picture)
         }?;
         warning_drawing::publish(
             &mut self.room_video.video.memory.vram,
@@ -311,8 +310,7 @@ impl State {
     fn play(
         &mut self,
         turn: Frame<'_>,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
         shaft_picture_sink: ShaftPictureSink,
     ) -> Result<Outputs, Fault> {
         let inputs = turn.inputs;
@@ -378,8 +376,7 @@ impl State {
         let sprites = self.assemble_play_picture(
             &mut enemies,
             (&hud_state, shaft_picture, picture),
-            content,
-            shaft_picture_sink,
+            (content, shaft_picture_sink),
         )?;
         enemies.shake_ridley(shaken.actor_shake);
         let (doors, room, report) = doors.into_parts();
@@ -579,8 +576,7 @@ impl State {
         Frame {
             inputs, passing, ..
         }: Frame<'_>,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
         shaft_picture_sink: ShaftPictureSink,
     ) -> Result<Outputs, Fault> {
         let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
@@ -617,8 +613,7 @@ impl State {
         self.prepare_passage_shaft_picture(
             &mut enemies,
             (view, moved, inputs),
-            content,
-            shaft_picture_sink,
+            (content, shaft_picture_sink),
         )?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, &passing.admitted)?;
