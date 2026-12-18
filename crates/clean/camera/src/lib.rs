@@ -5,25 +5,26 @@
 )]
 
 mod axis;
+mod exposure;
 mod follow;
 mod input;
 mod room;
 mod rules;
+mod view;
 
+pub use exposure::{ExposureState, ExposureTurn, HorizontalTravel};
 pub use input::{
     Ascent, CameraTime, Frame, LeadChanges, LeadSetting, Motion, MotionOutputs, PlacementY,
     Reading, RoomBuild, Samus, Travel, TurnsRound,
 };
 pub use room::{Heights, Room, RoomError};
 pub use rules::{Leads, Rules};
+pub use view::ViewPosition;
 
 use axis::{Line, ViewLine};
 use core::num;
 use follow::{aim, distance};
 use types::{Fixed, Pair, Parts, Position, Px, fixed};
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct ViewPosition(pub Pair<Fixed>);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RememberedPosition(pub Position);

@@ -314,6 +314,7 @@ impl DoorCase {
             sounds_sent: true.into(),
             timer_running: false.into(),
             doorway: None,
+            escape: rooms::doors::EscapeContext::NoEscape,
             groups: [rooms::doors::ColourGroup::Other; render::PALETTE_SLOTS],
             music_reply: &crate::replay::music_request::READY_IN_SILENCE,
             room_music: &live.music,

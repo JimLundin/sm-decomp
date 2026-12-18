@@ -91,6 +91,20 @@ pub struct Scroll {
 }
 
 impl Scroll {
+    pub(crate) const fn pixels(self) -> types::Pair<types::Px> {
+        types::Pair {
+            x: core::num::Wrapping(self.x),
+            y: core::num::Wrapping(self.y),
+        }
+    }
+
+    pub(crate) const fn from_pixels(pixels: types::Pair<types::Px>) -> Self {
+        Self {
+            x: pixels.x.0,
+            y: pixels.y.0,
+        }
+    }
+
     pub(crate) const fn latched(self) -> Self {
         Self {
             x: self.x & SCROLL_BITS,

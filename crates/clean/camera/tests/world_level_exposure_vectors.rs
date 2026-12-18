@@ -1,0 +1,130 @@
+#![cfg(test)]
+
+use core::num::Wrapping;
+
+use camera::{ExposureState, ExposureTurn, HorizontalTravel, ViewPosition};
+use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis, RoomBlock};
+use serde::Deserialize;
+use types::{Pair, fixed};
+
+#[path = "../../render/tests/common/cut_vectors.rs"]
+mod cut_vectors;
+
+const START_KEYS: [&str; 1] = ["old"];
+
+type Whole = [i32; 2];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Start {
+    old: Option<[i16; 2]>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum TurnShape {
+    Depart,
+    Move,
+    Hold,
+    Start,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cut {
+    restore: Option<bool>,
+    turn: Option<TurnShape>,
+    direction: Option<HorizontalTravel>,
+    service_view: Option<Whole>,
+    #[serde(rename = "carried_view")]
+    _carried_view: Option<Whole>,
+    after: [i16; 2],
+    lines: Vec<(LineAxis, i16, i16, u8)>,
+}
+
+fn view([x, y]: Whole) -> ViewPosition {
+    let px = |whole: i32| Wrapping(u16::try_from(whole.rem_euclid(0x1_0000)).unwrap());
+    ViewPosition(Pair {
+        x: fixed(px(x), 0),
+        y: fixed(px(y), 0),
+    })
+}
+
+const fn blocks([x, y]: [i16; 2]) -> RoomBlock {
+    Pair { x, y }
+}
+
+fn service(cut: &Cut, at: &str) -> ViewPosition {
+    view(
+        cut.service_view
+            .unwrap_or_else(|| panic!("{at}: a service view")),
+    )
+}
+
+fn run_cut(
+    at: &str,
+    state: Option<ExposureState>,
+    cut: &Cut,
+) -> (ExposureState, Option<LevelLines>) {
+    let mut state = state.map(|state| {
+        if cut.restore == Some(true) {
+            toml::from_str(&toml::to_string(&state).unwrap()).unwrap()
+        } else {
+            state
+        }
+    });
+    let mut carried = || state.take().unwrap_or_else(|| panic!("{at}: an old pair"));
+    let mut serviced = |turn: ExposureTurn| {
+        let mut state = carried();
+        let lines = state.passage(turn);
+        (state, lines)
+    };
+    match cut.turn {
+        None => {
+            let mut state = carried();
+            let lines = state.play(service(cut, at));
+            (state, lines)
+        }
+        Some(TurnShape::Start) => (ExposureState::filled(service(cut, at)), None),
+        Some(TurnShape::Depart) => serviced(ExposureTurn::Depart {
+            service: service(cut, at),
+            travel: cut.direction.unwrap_or_else(|| panic!("{at}: a direction")),
+        }),
+        Some(TurnShape::Move) => serviced(ExposureTurn::Slide(service(cut, at))),
+        Some(TurnShape::Hold) => serviced(ExposureTurn::Hold),
+    }
+}
+
+fn expected(cut: &Cut) -> Option<LevelLines> {
+    if cut.lines.is_empty() {
+        return None;
+    }
+    let lines = cut
+        .lines
+        .iter()
+        .map(|&(axis, x, y, edge)| LevelLine {
+            axis,
+            first_block: Pair { x, y },
+            edge: EdgeDistance::new(edge).unwrap(),
+        })
+        .collect();
+    Some(LevelLines {
+        service_view: view(cut.service_view?).0,
+        lines,
+    })
+}
+
+#[test]
+fn every_vector_holds() {
+    for vector in cut_vectors::read::<Start, Cut>("world-level-exposure", &START_KEYS) {
+        let mut state = vector.start.old.map(|old| ExposureState {
+            serviced: blocks(old),
+        });
+        for (number, cut) in vector.cuts.iter().enumerate() {
+            let at = format!("{} cut {number}", vector.id);
+            let (after, lines) = run_cut(&at, state, cut);
+            assert_eq!(after.serviced, blocks(cut.after), "{at}: last serviced");
+            assert_eq!(lines, expected(cut), "{at}: lines");
+            state = Some(after);
+        }
+    }
+}

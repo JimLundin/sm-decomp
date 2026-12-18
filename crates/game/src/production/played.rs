@@ -126,6 +126,7 @@ pub struct State {
     pub room_tiles: room_tiles::ShaftBackground,
     pub samus: player::State,
     pub camera: ::camera::Camera,
+    pub exposure: ::camera::ExposureState,
     pub health: player::health::State,
     pub hud: ::hud::HudState,
     pub progress: session::progress::Progress,
@@ -285,7 +286,7 @@ impl State {
             &mut self.room_video.video.memory.vram,
             output.warning.as_ref(),
         )?;
-        self.prepare_affine(output.quake);
+        self.prepare_affine();
         if passing.timing.publishes() {
             self.publish_sprites(content);
             output.serviced_vram = self.room_video.publish(content.standing.as_ref())?;
@@ -293,7 +294,7 @@ impl State {
         Ok(output)
     }
 
-    fn prepare_affine(&mut self, quake: Option<effects::quake::Effects>) {
+    fn prepare_affine(&mut self) {
         let entry = &self.passage.room.entry;
         if !entry.view.affine() {
             return;
@@ -304,11 +305,6 @@ impl State {
         video.batch.registers.mode7.centre = transform.centre;
         video.committed.mode7.matrix = entry.displayed.matrix;
         video.committed.mode7.centre = entry.displayed.centre;
-        let Some(quake) = quake else {
-            return;
-        };
-        self.room_video
-            .prepare_shaft_bg2_scroll(self.camera.position(), quake.back);
     }
 
     fn publish_sprites(&mut self, content: &Content) {
@@ -394,7 +390,7 @@ impl State {
         let (doors, room, report) = doors.into_parts();
         let shaft_sound_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
 
-        self.prepare_play_tiles(uploads, content, camera.position());
+        self.prepare_play_tiles(uploads, content, &camera, shaken.front);
 
         self.samus
             .played(samus, &her, player::movement::JumpButton::of(inputs.held));
@@ -407,7 +403,7 @@ impl State {
         self.record_warning_progress(enemies.warning.as_ref())?;
         self.hud = hud_state;
         self.clock_picture = clock_picture;
-        self.finish_room_actors(&mut enemies, *timing);
+        self.finish_room_actors(&mut enemies, *timing, shaken);
         self.quake = quake;
         self.finish_room_frame(report.finishing, *timing, random);
         let next_mode = self
@@ -457,19 +453,26 @@ impl State {
         &mut self,
         uploads: Option<crate::state::video::SamusTileUploads>,
         content: &Content,
-        view: types::Position,
+        camera: &::camera::Camera,
+        shake: effects::quake::Offset,
     ) {
         if let Some(uploads) = uploads {
             self.room_video.video.batch.samus_tiles = uploads;
         }
-        self.prepare_bg1(content, view);
+        self.prepare_play_picture(content, ::camera::ViewPosition(camera.position()), shake);
     }
 
-    fn finish_room_actors(&mut self, enemies: &mut station::Enemies, timing: Timing) {
+    fn finish_room_actors(
+        &mut self,
+        enemies: &mut station::Enemies,
+        timing: Timing,
+        quake: effects::quake::Effects,
+    ) {
         if let Some(shaft) = &enemies.shaft {
             shaft.update_entry(&mut self.passage.room.entry, timing);
         }
         self.station.ran(enemies);
+        self.prepare_ordinary_back_scroll(Some(quake), timing.publishes);
     }
 
     fn finish_room_frame(
@@ -624,7 +627,7 @@ impl State {
         self.station.pad_and_cover = pad_and_cover;
         self.samus.movement = moved;
         self.samus.last_draw_jump = drawn.last_draw_jump;
-        self.apply_passage_view(content, &exports.scene, exports.report.layer_2);
+        self.apply_passage_view(content, &exports.scene, &exports.report, passing.timing);
         let taken =
             self.load_passage_room(exports.room_load(), content, (&mut palette, &mut random))?;
         self.passage_video(taken.as_ref(), &passing.admitted, content)?;
@@ -693,6 +696,7 @@ impl State {
             passage::scene(&self.samus.movement, &self.camera, before),
             &rooms::doors::Inputs {
                 doorway: arrival,
+                escape: self.escape_picture_context(),
                 ..passing.doors_inputs(
                     passage::OUT_OF_PLAY,
                     hud::countdown_begun(&self.hud),
