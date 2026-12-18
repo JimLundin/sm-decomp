@@ -54,15 +54,6 @@ struct ShotVector {
     visits: Vec<String>,
 }
 
-impl ShotVector {
-    fn draws(&self) -> bool {
-        if let Some(draw) = self.draw {
-            return draw;
-        }
-        self.visits.iter().any(|visit| visit == "Draw")
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RoomSoundVector {
@@ -189,7 +180,11 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
         .filter(|row| row.source == Source::Constructed)
     {
         let id = &row.id;
-        let draw = if row.draws() { Some(()) } else { None };
+        let draw = if row.draw == Some(true) {
+            Some(())
+        } else {
+            None
+        };
         let (owner, result) = run_shot(&row.contacts, draw, row.refusal);
         assert_eq!(owner.visits, row.visits, "{id}: visits");
         assert_eq!(result.as_ref().err().copied(), row.refusal, "{id}: refusal");
@@ -204,7 +199,7 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
             })
             .collect();
         assert_eq!(report.contacts, receipts, "{id}: contact receipts in order");
-        let drawing = if row.draws() {
+        let drawing = if row.draw == Some(true) {
             Some(Drawing {
                 after: owner.consumed.clone(),
             })

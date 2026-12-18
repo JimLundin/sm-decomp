@@ -28,6 +28,7 @@ id = "C-contact-order"
 entries = ["ShotWork"]
 source = "constructed"
 contacts = [1, 0]
+draw = true
 visits = ["Update", "Contact1", "Contact0", "Draw"]
 
 [[shot_work]]
