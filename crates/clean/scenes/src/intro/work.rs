@@ -224,7 +224,8 @@ impl<Picture> CutRun<'_, Picture> {
         {
             self.install(state, started, room);
         }
-        if let Some(needed) = state.scene.stage.room() {
+        let needed = final_turn_room(&frame.stage_step).or_else(|| state.scene.stage.room());
+        if let Some(needed) = needed {
             state.work = IntroWork::AwaitingRoom {
                 room: needed,
                 frame: Box::new(frame),
@@ -352,14 +353,17 @@ fn shown_room<Picture>(
         samus,
         shots,
     } = drawn;
-    let samus_shows = match room {
-        IntroRoom::Fight => matches!(visible, FightVisibility::InFront),
-        IntroRoom::Discovery => true,
+    let (samus, shots) = match (room, visible) {
+        (IntroRoom::Fight, FightVisibility::Hidden) => (None, None),
+        (IntroRoom::Fight, FightVisibility::InFront)
+        | (IntroRoom::Discovery, FightVisibility::InFront | FightVisibility::Hidden) => {
+            (Some(samus), Some(shots))
+        }
     };
     RoomPicture {
         encounter,
-        samus: samus_shows.then_some(samus),
-        shots: samus_shows.then_some(shots),
+        samus,
+        shots,
     }
 }
 
@@ -392,6 +396,27 @@ impl Delivered {
             events: report.events.len(),
             music: report.music.len(),
         }
+    }
+}
+
+// Spec: IntroRoomAdvances. The room a final show or hide closes takes its turn first.
+fn final_turn_room(stage_step: &IntroReport) -> Option<IntroRoom> {
+    stage_step.events.iter().copied().find_map(room_finished)
+}
+
+const fn room_finished(event: IntroEvent) -> Option<IntroRoom> {
+    match event {
+        IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots) => Some(IntroRoom::Fight),
+        IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery) => Some(IntroRoom::Discovery),
+        IntroEvent::Flashback(FlashbackRequest::StartZebesFight)
+        | IntroEvent::Discovery(DiscoveryRequest::StartDiscovery)
+        | IntroEvent::TextCleared
+        | IntroEvent::Click
+        | IntroEvent::EquipmentSet(_)
+        | IntroEvent::PictureSelected(_)
+        | IntroEvent::FlashingLightsBegin
+        | IntroEvent::Layout(_)
+        | IntroEvent::TextUpdates(_) => None,
     }
 }
 
