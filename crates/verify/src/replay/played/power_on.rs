@@ -798,32 +798,32 @@ impl Run {
             cut,
             ending,
         } = observed;
-        let intro = intro_frame.intro;
         let mut pairs = screens::Pairs::default();
         self.compare_intro_random(observed, intro_frame.counts, &mut pairs)?;
         let discovery_selected = super::intro::delivery::discovery_selected(&record.wram)?;
         let (expected, actual) = self
             .scenes
-            .compared(record, &intro.scene)
+            .compared(record, &intro_frame.intro.scene)
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
         if let Some((expected, actual)) =
-            super::intro::flashback_composite_row(record, &intro.scene.colours)?
+            super::intro::flashback_composite_row(record, &intro_frame.intro.scene.colours)?
         {
             pairs.expected.push(expected);
             pairs.actual.push(actual);
         }
-        let fight_visible = intro.scene.intro.fight == FightVisibility::InFront
-            || matches!(&intro.actors.rooms, Some(room) if room.pending() && room.active() == Some(rooms::Start::Fight));
-        let room = intro
+        let fight_visible = intro_frame.intro.scene.intro.fight == FightVisibility::InFront
+            || matches!(&intro_frame.intro.actors.rooms, Some(room) if room.pending() && room.active() == Some(rooms::Start::Fight));
+        let room = intro_frame
+            .intro
             .actors
             .rooms
             .as_ref()
             .and_then(rooms::State::active)
             .filter(|kind| match kind {
                 rooms::Start::Fight => fight_visible,
-                rooms::Start::Discovery => matches!(&intro.actors.discovery, Some(room)
+                rooms::Start::Discovery => matches!(&intro_frame.intro.actors.discovery, Some(room)
                     if room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden),
             });
         let content = self
@@ -847,7 +847,8 @@ impl Run {
         )?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
-        let encounter = intro
+        let encounter = intro_frame
+            .intro
             .actors
             .battle
             .as_ref()
@@ -862,7 +863,7 @@ impl Run {
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
         let (expected, actual) =
-            crate::replay::intro_rooms::opening_fields(&intro.actors, &record.wram)?;
+            crate::replay::intro_rooms::opening_fields(&intro_frame.intro.actors, &record.wram)?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
         let (expected, actual) = self
@@ -873,7 +874,8 @@ impl Run {
                     current: record,
                 },
                 (
-                    intro
+                    intro_frame
+                        .intro
                         .actors
                         .discovery
                         .as_ref()
