@@ -1,7 +1,8 @@
 # The intro: decode and harness
 
 Companion to the [intro's behaviour spec](screens-intro.md). Keep this note outside confined
-exports.
+exports. See [Intro work across cuts](#intro-work-across-cuts) for the room-work
+and publication admissions.
 
 ## How it was made
 
@@ -472,3 +473,93 @@ colour's levels under an invented index, with invented content and the recorded 
   (`$94D6`, `$94C3`), then a separate instruction starts page 5 (`$B34E`): in the spec, one
   repeat step (ten times in all) and a signal step.
 - The caret is placed for the next letter by each letter, not by its own script.
+
+## Intro work across cuts
+
+Source mapping for [Intro work across cuts](screens-intro.md#14-intro-work-across-cuts).
+
+### Sources and fields
+
+Native cuts come from the locked records of `any-power-on`, `any-intro-0568`,
+`any-intro-2219`, `any-intro-4323` and `any-intro-6012`. The table gives
+the source cut and the comparable output. The same source is read by the played
+runner. It compares the model's result independently of the timing admission.
+
+| Vector | Source cut | Diff from prior record |
+| --- | --- | --- |
+| R-opening-loan | `any-intro-0568` 1 (movie 569) | Missile stock and random change. No finished work, physical OAM or music-queue change. |
+| R-opening-publishes | `any-intro-0568` 54 (622) | One finished frame; the first music request reaches its queue and CGRAM changes, with random held. |
+| R-fight-install | `any-intro-2219` 0 (2219), prior row's last cut for the predecessor | Fight actor is present and random changes. The encounter beat, finished counter and physical OAM hold. |
+| R-fight-first-turn | `any-intro-2219` 1 (2220) | The encounter beat, finished counter, physical OAM and CGRAM advance. Random holds. |
+| R-advanced-held | `any-intro-2219` 101 and 106 (2320 and 2325) | Encounter beat, random and prepared palette change. Physical OAM, CGRAM and finished counter hold. |
+| R-display-resumes | `any-intro-2219` 102 and 107 (2321 and 2326) | Physical OAM, CGRAM and finished counter advance. Encounter beat and random hold. |
+| R-text-held and R-text-resume | `any-intro-2219` 131 to 132 (2350 to 2351) | Random and prepared palette change first. Room turn, OAM and CGRAM change on the continuation. |
+| R-return-held and R-return-resume | `any-intro-2219` 520 to 521 (2739 to 2740) | Return preparation and random change first. Room turn, OAM and CGRAM change on the continuation. |
+| R-last-visible-turn | `any-intro-2219` 648 (2867) | An encounter beat occurs and the actor is hidden by publication. The independent final-turn fixture in the played verifier distinguishes a missing room/protection turn from suppression of both weapon draws. The next native record still advances the Intro, with Samus hidden. |
+| R-discovery-install and R-discovery-first-turn | `any-intro-2219` 1298 to 1299 (3517 to 3518) | The room and setup picture state exist with no physical OAM change at 1298. The scoped Intro/discovery witness reads the retained scripts, layout and first room turn. Physical OAM changes without a second random draw at 1299. |
+
+Read completed work count at `$05B6`, interrupts at `$05B8`, random at `$05E5`,
+fight visibility at `$1A57` and fight beat at `$1A51`. The low bits of the prior
+completed count and post-turn fight beat are witnesses for parity. The fight beat is
+not a Discovery room counter. Read current missiles `$09C6`, weapon count `$0CCE`,
+protection `$18AC`, Intro device `$1F51`, fade/return count `$1A4B`, prepared palette
+`$C000..$C1FF`, music queue block `$0619..$0628` and the library-3 tail at
+`$0648`. Read physical OAM, CGRAM and the screen registers from the native record.
+The chained predecessor of `any-intro-2219` cut 0 is `any-intro-0568` cut 1650.
+
+Ordinary missile release at `any-intro-2219` cut 91 (2310) distinguishes one work
+frame, one room turn and new visible output, along with missile stock, protection and
+shot count. Keep the separate paired draw witness. Later interruptions at movie 3646,
+4323, 4941, 5070, 5344 and 6012 hold physical OAM while the engine prepares the next
+picture. They keep their existing masks and comparisons.
+
+### Current adapter and replacement
+
+At Progress `3ed9b8b130`, `replay/played/power_on.rs::intro_timing` infers five kinds
+from the interrupted instruction and stack. `replay/played/screens.rs` calls it even
+under the declared lag schedule. The same decoder gates the extra random comparison.
+The names explain how to audit the old timing and belong on this side of the barrier.
+For the new played path use a declared run schedule for the three opportunities, with
+no read of native instruction or stack to supply timing or select an observation.
+Select random-observation boundaries from the declared comparison cuts and compare the
+actual random value independently. The timing declaration supplies no output values.
+
+`front_end/intro.rs` currently distinguishes an opening with the equipment already
+applied, a fight room installed while the visible scene is waiting, a Discovery room
+with setup state already visible, work before its room turn, and work that already
+advanced while display is held. Preserve the difference in early visible state. Capture
+input when new work starts and resume its same work. Existing saved checkpoints carry
+the prior representations. The integration gate should verify compatibility and
+restore into each equivalent continuation, including one that consumes publication
+without reproducing a report that has already delivered sound.
+
+Retain the scoped Intro cases, the separate 650-cut paired missile case, and reviewed
+`any-power-on` through 15,196 matches and the existing 15,197 source-wrap stop.
+Keep the existing interrupted masks for workspace palette, text and incomplete native
+program state. The Intro owns the prepared logical palette and script results. The
+encounter owns the flash row when it supplies one. Platform publication owns physical
+OAM, CGRAM and the screen mirrors. Audio owns when an offer reaches a queue after
+submission. Existing played sound comparison sorts the offers by finished cut, so it
+gives no independent cross-queue order proof for an interrupted frame. Use constructed
+ordered offers for the scene's order, and retain the observed music-queue boundary in
+the native witness.
+
+Proof should fail separately for a second draw on resume, early room work on a held
+cut, early physical publication, reinstall on restore, final visibility used as the
+participation gate, and unflipped encounter parity. Compare each first failing cut and
+field and rerun with the plant removed. Scheduled full production replay and these
+plants are integration evidence.
+
+### Observer reference
+
+The scratch Python reference consumes the constructed vector file and applies a hand
+listed admission declaration to the retained native projections. The native check uses
+the observed change/presence fields and ignores the diagnostic instruction classification.
+It compares the opening loan and music, non-Discovery room beats, random change, physical
+OAM changes at the named fight and Discovery cuts, the final hide, and encounter parity.
+Discovery's first room turn is independently checked by the existing scoped harness.
+All 10 constructed vectors and 13 recorded projections agree. Across 19 selected
+native cuts, 60 of 60 fields agree, against 27 of 60 for a do-nothing projection.
+The reference checks JSON-round-tripped pending state as a constructed restore; the
+production binary checkpoint remains an integration check. Equal OAM on unrelated
+finished cuts is outside this narrow change-of-picture projection.
