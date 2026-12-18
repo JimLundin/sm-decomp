@@ -662,6 +662,7 @@ impl<'a> Run<'a> {
                 Err(outcome) => return Ok((held, Stop::At(at(cut, outcome)))),
             };
             check.compared(self, cut, fields)?;
+            rows.checked_checkpoint(cut.saturating_sub(1))?;
             held = held.saturating_add(1);
             let remaining = cut.saturating_add(1)..=end;
             let playback = |record| rows::Playback::new(record, controller, remaining);
@@ -681,6 +682,11 @@ impl<'a> Run<'a> {
         turn: &rows::Turn<'_>,
         check: &mut CutCheck<'_, 'a>,
     ) -> Result<(Vec<Observation>, Option<ReadyForBlank>), Outcome> {
+        let mut decoded = if rows.proving_checkpoints() {
+            Some(self.restore_room(turn.cut.saturating_sub(1))?)
+        } else {
+            None
+        };
         let (fields, outputs, room_progress) = self.step_with_room_handoff(turn)?;
         let rows::Turn { current, cut, .. } = *turn;
         #[cfg(test)]
@@ -689,6 +695,18 @@ impl<'a> Run<'a> {
         }
         self.compare_departure_room(current, cut)?;
         self.compare_cartridge(current, cut)?;
+        if let Some(decoded) = &mut decoded {
+            let (replayed_fields, replayed_outputs, replayed_handoff) =
+                decoded.step_with_room_handoff(turn)?;
+            decoded.compare_cartridge(current, cut)?;
+            if replayed_fields != fields
+                || replayed_outputs != outputs
+                || replayed_handoff != room_progress
+                || !rows::Turn::same_room(decoded, self)
+            {
+                return Err(Outcome::CheckpointFailure { cut });
+            }
+        }
         check.recorded(current, cut)?;
         rows.lag_work(
             cut,
@@ -765,7 +783,7 @@ impl<'a> Run<'a> {
         Outcome,
     > {
         use game::production::escape_departure::Shaft;
-        self.state = self.decode_room(next)?;
+        self.state = self.decode_room(next.saturating_sub(1))?;
         let unsupported = |dependency| Outcome::Unsupported {
             cut: Some(next),
             dependency,
