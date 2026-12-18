@@ -84,6 +84,7 @@ pub enum AdmissionFault {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsupported {
+    CeresFlight(flight_admission::AdvanceFault),
     FrontEnd(played::front_end::Fault),
     Played(played::Fault),
     Blackout(blackout::Fault),

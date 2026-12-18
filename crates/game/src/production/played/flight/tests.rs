@@ -134,7 +134,10 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
 #[test]
 fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     use crate::exact::save_files::Format;
-    use crate::production::{AdmissionFault, flight_admission as checkpoint};
+    use crate::production::{
+        AdmissionFault, Production, ProductionContent, ProductionRules, SceneContent, SceneFrame,
+        SceneOutputs, System, flight_admission as checkpoint,
+    };
     use crate::state::video::Video;
 
     let initial = crate::production::played::tests::state(Vec::new());
@@ -185,12 +188,35 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         admit(art.clone(), different_rules).restore(&saved),
         Err(AdmissionFault::RulesChanged)
     );
-    let admitted = admit(art, rules);
-    let mut restored = admitted.restore(&saved).unwrap();
-    assert_eq!(restored.arrival, arrival);
+    let mut unselected = saved.clone();
+    unselected.selection[System::Scene] = false;
     assert_eq!(
-        admitted.advance(&mut restored, Some(WorkStart), &FrameEnd::Lagged),
-        Ok(None)
+        admitted.restore(&unselected),
+        Err(AdmissionFault::WrongScope)
     );
-    assert_eq!(restored.journey.stage, Stage::Arrival(ScreenLight::BLACK));
+
+    let content = ProductionContent {
+        scene: Some(SceneContent::CeresFlight(std::sync::Arc::new(
+            checkpoint::CheckpointContent::new(art, format, rules),
+        ))),
+        ..ProductionContent::default()
+    };
+    let rules = ProductionRules {
+        ceres_flight: Some(rules),
+        ..ProductionRules::default()
+    };
+    let mut restored = Production::restore(&saved, content, rules).unwrap();
+    let input = SceneFrame::CeresFlight(checkpoint::Cut {
+        work: Some(WorkStart),
+        end: &FrameEnd::Lagged,
+    });
+    assert_eq!(
+        restored.advance(input.into()).unwrap().scene,
+        Some(SceneOutputs::CeresFlight(None))
+    );
+    let Some(crate::ModeState::CeresFlight(state)) = &restored.state().mode else {
+        panic!("restored flight owner");
+    };
+    assert_eq!(state.arrival, arrival);
+    assert_eq!(state.journey.stage, Stage::Arrival(ScreenLight::BLACK));
 }

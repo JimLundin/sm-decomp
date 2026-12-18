@@ -1,7 +1,7 @@
 use super::escape_departure::{self, State as Escape};
 use super::played::front_end;
 use super::played::{departure, landing_site, zebes as flight};
-use super::{blackout, played};
+use super::{blackout, flight_admission, played};
 use std::sync::Arc;
 #[path = "frame/zebes.rs"]
 pub mod zebes;
@@ -49,6 +49,8 @@ pub struct Rules {
     pub zebes: flight::Rules,
     pub played: Option<Arc<played::Rules>>,
     pub front_end: Option<front_end::Rules>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ceres_flight: Option<flight_admission::Rules>,
 }
 
 impl Default for Rules {
@@ -65,6 +67,7 @@ impl Default for Rules {
             zebes: flight::Rules::REFERENCE,
             played: None,
             front_end: None,
+            ceres_flight: None,
         }
     }
 }
@@ -107,6 +110,7 @@ pub enum SceneContent {
     Played(Arc<played::Content>),
     FrontEnd(Arc<front_end::CheckpointContent>),
     Blackout(Box<blackout::Content>),
+    CeresFlight(Arc<flight_admission::CheckpointContent>),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -122,6 +126,7 @@ pub enum SceneFrame<'a> {
     Played(played::Frame<'a>),
     FrontEnd(front_end::Cut<'a>),
     Blackout(blackout::Cut),
+    CeresFlight(flight_admission::Cut<'a>),
 }
 
 impl<'a> From<SceneFrame<'a>> for super::AdvanceInput<'a> {
@@ -146,6 +151,7 @@ pub enum SceneOutputs {
     Played(Box<played::Outputs>),
     FrontEnd(Box<front_end::FrameReport>),
     Blackout(Box<blackout::Output>),
+    CeresFlight(Option<Box<scenes::flight::FlightReport>>),
 }
 
 impl super::ProductionOutputs {
@@ -406,6 +412,11 @@ fn validate_scene(
             if rules.front_end.is_some() =>
         {
             state.validate(content).map_err(AdmissionFault::FrontEnd)
+        }
+        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content)))
+            if rules.ceres_flight == Some(content.rules()) =>
+        {
+            content.validate(state)
         }
         (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(content))) => {
             state.validate(content).map_err(AdmissionFault::Blackout)
@@ -774,6 +785,14 @@ impl<'a> FrameWork<'a> {
                     .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
                     .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))
             }
+            (
+                Some(ModeState::CeresFlight(state)),
+                Some((SceneContent::CeresFlight(content), rules)),
+                SceneFrame::CeresFlight(cut),
+            ) if rules.ceres_flight == Some(content.rules()) => content
+                .advance(state, cut)
+                .map(|report| SceneOutputs::CeresFlight(report.map(Box::new)))
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
             (
                 Some(ModeState::Blackout(state)),
                 Some((SceneContent::Blackout(content), _)),
