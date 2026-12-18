@@ -35,17 +35,14 @@ pub(super) const fn file_select_end(stage: FileSelectStage) -> Option<ModeEnd> {
 }
 
 pub(super) fn intro_file(
-    way: scenes::options::WayOut,
+    report: scenes::options::WayOut,
+    begins: FileBegins,
     selected: save_files::SavedStart,
 ) -> Option<(ModeEnd, scenes::intro::HandOn)> {
     use scenes::options::WayOut;
-    let begins = match way {
-        WayOut::IntroBegins => FileBegins::Intro,
-        WayOut::EscapeBegins => FileBegins::Escape,
-        WayOut::CeresBegins => FileBegins::CeresArrival,
-        WayOut::PlayContinues => FileBegins::InPlay,
-        WayOut::FileSelectAgain | WayOut::ControlsBegin => return None,
-    };
+    if matches!(report, WayOut::FileSelectAgain | WayOut::ControlsBegin) {
+        return None;
+    }
     let end = file_start_end(begins);
     let handoff = hand_on(Mode::Options, end, selected)?;
     if handoff.owner != Mode::Intro {

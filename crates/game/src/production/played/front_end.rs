@@ -69,7 +69,7 @@ pub struct FileSelect {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
     pub menu: OptionsState,
-    pub run: Box<::save_files::RunSnapshot>,
+    pub selected: FileStart,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,15 +133,12 @@ pub trait Answers: SaveMemory {
     fn settled_random(&self) -> RandomSequence;
     fn music(&self) -> Option<sound::MusicReply>;
     fn file(&self) -> Option<FileStart>;
-    fn file_begins(&self) -> Option<FileBegins> {
-        self.file().map(|file| file.begins)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileStart {
     pub begins: FileBegins,
-    pub run: Box<::save_files::RunSnapshot>,
+    pub entry: scenes::options::HandOn,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

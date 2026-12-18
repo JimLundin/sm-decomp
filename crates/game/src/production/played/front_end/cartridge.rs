@@ -57,7 +57,10 @@ impl Cartridge {
     pub fn file_start(&self) -> Option<FileStart> {
         let run = self.started()?;
         Some(FileStart {
-            run: Box::new(run.clone()),
+            entry: scenes::options::HandOn {
+                file: scenes::options::FileStart::Starts(run.profile.settings),
+                run: Box::new(run.clone()),
+            },
             begins: file_begins(run.restart.destination)?,
         })
     }
@@ -223,10 +226,6 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
 
     fn file(&self) -> Option<FileStart> {
         self.cartridge.file_start()
-    }
-
-    fn file_begins(&self) -> Option<types::options::FileBegins> {
-        file_begins(self.cartridge.started()?.restart.destination)
     }
 }
 
