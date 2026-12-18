@@ -1,0 +1,26 @@
+[[vector]]
+id = "C-shutter-admitted"
+entries = ["ShutterPlacement"]
+source = "constructed"
+takes = ["Place"]
+states = ["Closed"]
+blocking = [true]
+clicks = [0]
+
+[[vector]]
+id = "C-shutter-held-then-opens"
+entries = ["ShutterOpens"]
+source = "constructed"
+takes = ["Hold", "Turn", "Turn"]
+states = ["Closed", "Open", "Open"]
+blocking = [true, true, false]
+clicks = [0, 1, 0]
+
+[[vector]]
+id = "C-shutter-refusal-and-restore"
+entries = ["ShutterRollback"]
+source = "constructed"
+takes = ["Refuse", "Restore", "Turn", "Restore", "Turn"]
+states = ["Closed", "Closed", "Open", "Open", "Open"]
+blocking = [true, true, true, false, false]
+clicks = [0, 0, 1, 0, 0]
