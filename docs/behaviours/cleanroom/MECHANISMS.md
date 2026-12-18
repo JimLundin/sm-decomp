@@ -167,20 +167,20 @@ own rounds or repair lanes.
 | [the music request](../audio-music-request.md) | `sound::music_request` | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../audio-music-request.md#the-senders-rows)) | landed; screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
 | [sprite-draw-list](../sprite-draw-list.md) | `render::sprite` | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | screens-flight, screens-explosion |
 | [the room loader](../world-room-loader.md) | `rooms` | a room load: its kind, its destination and version, and which of its parts are ready, a passage's on the passage's calls and a start's in one turn | a domain's row: which call or start makes its part ready; an entrance's rule or a version's setup | world-doors, world-shaft-entry, world-intro-rooms, world-landing-load, boss-ceres-ridley |
+| [actor slots](../actor-slots.md) | `actors::slots` | stable occupied slots, ordered placement and turn passes, and replacement at room load | a family row gives capacity, placement and turn order and supplies occupant arrivals and turn results | enemy-interactions |
 
 ## Area crate modules
 
 These modules of `actors` and `collision` are a family's or a domain's own, not a shared
 mechanism, so a spec's `Mechanisms:` line doesn't name them. Each family of actors is a module
-of `actors`. `actor` and `effect` become rows of the actor slots and the actor turn when their
-mechanism spec lands.
+of `actors`. `actor` becomes a row of the actor turn when its mechanism spec lands.
 
 | Module | What it holds | Its specs |
 | --- | --- | --- |
 | `actors::ceres` | the Ceres station's family: Ridley, the doors, the vents, the overlay, the shaft's rotation, the pad, the lights, the warning and the baby; `ceres::picture`, the return shaft's picture order and composition | boss-ceres-ridley, enemy-interactions |
 | `actors::actor` | the shaft actors' clocks, their turn participation and their drawing visit | enemy-interactions |
 | `actors::colour` | colour runs for an owner, carried with family placement and Ridley draws | world-room-loader, boss-ceres-ridley |
-| `actors::effect` | the room's 18 slots of stationary bursts and their clips | enemy-interactions |
+| `actors::effect` | the shaft's stationary burst row of actor slots, with clip and lifetime rules | enemy-interactions |
 | `actors::population` | the population a room load hands the families, its families' closed enum and their answer, a reply or `Unsupported`; giving the population clears the old room's actors, all of them; one row per family hands that family its own entries, and the placed actors become `actors`' own State | world-room-loader, boss-ceres-ridley |
 
 ## Domain modules
