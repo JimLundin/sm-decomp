@@ -84,7 +84,7 @@ pub(super) struct RoomTurn {
 }
 
 impl RoomTurn {
-    pub(super) fn held(player: &player::State) -> Self {
+    pub(super) const fn held(player: &player::State) -> Self {
         let report = player.held();
         Self {
             early_map_position: report.samus.position,

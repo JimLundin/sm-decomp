@@ -331,20 +331,16 @@ impl State {
         let room = self.ordinary_room(inputs)?;
         let mut random = self.frame.drawn(*timing, admitted.random);
         let mut palette = self.palette.clone();
-        let (
-            samus::RoomTurn {
-                report: mut her,
-                early_map_position,
-                camera_subject,
-            },
-            (mut enemies, health),
-        ) = self.play_actors_and_samus(turn, (content, rules), (&mut random, &mut palette))?;
+        let (player, (mut enemies, health)) =
+            self.play_actors_and_samus(turn, (content, rules), (&mut random, &mut palette))?;
+        let mut her = player.report;
         let uploads = samus::tiles(&her, content)?;
         samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
-        let subject =
-            camera_subject.unwrap_or_else(|| super::camera_semantic::subject(&samus, None));
+        let subject = player
+            .camera_subject
+            .unwrap_or_else(|| super::camera_semantic::subject(&samus, None));
         let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);
         let camera = camera::follow(self.camera, &rules.camera, &frame)?;
         let (body, shaft_picture) = self.play_body_picture(
@@ -359,7 +355,7 @@ impl State {
             &warning::countdown_input(turn.hud, enemies.warning.as_ref())?,
             hud::PostMoveHud {
                 pose: samus.pose,
-                position_before_pose_fit: early_map_position,
+                position_before_pose_fit: player.early_map_position,
                 energy: health.state.energy.whole,
             },
             (content, rules),
@@ -427,7 +423,7 @@ impl State {
             contact: her.contact,
             health: Some(health),
             hud: Some(hud_outputs),
-            early_map_position: Some(early_map_position),
+            early_map_position: Some(player.early_map_position),
             shaft_sound_offer,
             elevator_reach,
             next_mode,
