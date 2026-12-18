@@ -286,13 +286,13 @@ impl State {
         warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
         self.prepare_affine(room_video);
         if passing.timing.publishes() {
-            self.publish_sprites(room_video, content);
+            Self::publish_sprites(room_video, content);
             output.serviced_vram = room_video.publish(content.standing.as_ref())?;
         }
         Ok(output)
     }
 
-    fn prepare_affine(&mut self, room_video: &mut RoomVideo) {
+    fn prepare_affine(&self, room_video: &mut RoomVideo) {
         let entry = &self.passage.room.entry;
         if !entry.view.affine() {
             return;
@@ -304,7 +304,7 @@ impl State {
         );
     }
 
-    fn publish_sprites(&mut self, room_video: &mut RoomVideo, content: &Content) {
+    fn publish_sprites(room_video: &mut RoomVideo, content: &Content) {
         room_video.publish_sprites();
         let Some(art) = &content.samus_body_art else {
             return;
@@ -374,7 +374,7 @@ impl State {
             },
         )?;
 
-        self.queue_ridley_ribs(room_video, &enemies, content)?;
+        Self::queue_ridley_ribs(room_video, &enemies, content)?;
         let picture = shaft::composition::PictureFrame {
             view: camera.position(),
             shake: draw_shake,
@@ -412,8 +412,7 @@ impl State {
         self.record_warning_progress(enemies.warning.as_ref())?;
         self.hud = hud_state;
         self.clock_picture = clock_picture;
-        self.finish_room_actors(room_video, &mut enemies, *timing, shaken);
-        self.quake = quake;
+        self.finish_room_actors(room_video, &mut enemies, *timing, (quake, shaken));
         self.finish_room_frame(clock, report.finishing, *timing, random);
         let arrival_mode = self.after_play(content, rules)?;
         let blackout_handoff = super::scene_mode::rooms_handoff(reach);
@@ -446,7 +445,6 @@ impl State {
     }
 
     fn queue_ridley_ribs(
-        &mut self,
         room_video: &mut RoomVideo,
         enemies: &station::Enemies,
         content: &Content,
@@ -476,13 +474,14 @@ impl State {
         room_video: &mut RoomVideo,
         enemies: &mut station::Enemies,
         timing: Timing,
-        quake: effects::quake::Effects,
+        (quake, offsets): (effects::quake::State, effects::quake::Effects),
     ) {
         if let Some(shaft) = &enemies.shaft {
             shaft.update_entry(&mut self.passage.room.entry, timing);
         }
         self.station.ran(enemies);
-        self.prepare_ordinary_back_scroll(room_video, Some(quake), timing.publishes);
+        self.prepare_ordinary_back_scroll(room_video, Some(offsets), timing.publishes);
+        self.quake = quake;
     }
 
     fn finish_room_frame(
@@ -660,7 +659,7 @@ impl State {
             (&mut palette, &mut random),
         )?;
         self.passage_video(room_video, taken.as_ref(), &passing.admitted, content)?;
-        self.queue_ridley_ribs(room_video, &enemies, content)?;
+        Self::queue_ridley_ribs(room_video, &enemies, content)?;
         let ridley_placed = taken
             .as_ref()
             .and_then(|taken| taken.placed.as_ref())
