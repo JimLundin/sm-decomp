@@ -1,7 +1,6 @@
 use super::lag_schedule::ModelWork;
 use flow::modes::StationOpening;
 use game::production::escape_departure::Output as EscapeOutput;
-use game::production::escape_departure::State as Escape;
 use game::production::{SceneContent, SceneFrame};
 pub(crate) mod carry;
 pub(super) mod shaft;
@@ -414,19 +413,7 @@ fn admit_seed(path: &Path, record: &FrameRecord) -> Result<(Production, Content)
 pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
     let content = departure_content(&crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
-    let ((carry, departure), video, progress) = carry::origin(&station, record)?;
-    let run = Run::from_station(station, departure, carry);
-    Ok((
-        game::State {
-            mode: Some(game::ModeState::Escape(Box::new(Escape::Departure(
-                Box::new(run),
-            )))),
-            video: Some(video.into()),
-            progress: Some(progress),
-            ..game::State::default()
-        },
-        content,
-    ))
+    Ok((carry::origin(station, record)?, content))
 }
 
 fn departure_content(assets: &data::assets::Content) -> Content {
