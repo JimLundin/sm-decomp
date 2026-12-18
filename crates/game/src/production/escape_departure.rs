@@ -1,5 +1,5 @@
-use super::played::{departure, explosion, landing_site, zebes};
-use super::{AdmissionFault, ProductionFault, Unsupported, blackout, save_files};
+use super::played::{departure, explosion, front_end::Cartridge, landing_site, zebes};
+use super::{AdmissionFault, ProductionFault, Unsupported, blackout};
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
 use flow::modes::{Mode, ModeEnd, hand_on};
@@ -23,15 +23,9 @@ pub struct Shaft {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct Cinematics {
-    pub run: departure::Run,
-    files: Box<crate::production::save_files::State>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum State {
     Shaft(Box<Shaft>),
-    Cinematics(Box<Cinematics>),
+    Cinematics(Box<departure::Run>),
     Departure(Box<departure::Run>),
     Zebes(Box<zebes::Alone>),
     LandingSite(Box<landing_site::Run>),
@@ -48,7 +42,7 @@ pub enum Output {
 impl State {
     pub(super) fn validate(
         &self,
-        video: Option<&Video>,
+        (video, cartridge): (Option<&Video>, &Cartridge),
         content: &Content,
     ) -> Result<(), AdmissionFault> {
         match self {
@@ -58,11 +52,10 @@ impl State {
                     .as_ref()
                     .ok_or(AdmissionFault::Blackout(blackout::Fault::Hud))?;
                 s.blackout
-                    .validate(video, &content.shaft)
+                    .validate((video, cartridge), &content.shaft)
                     .map_err(AdmissionFault::Blackout)
             }
-            Self::Cinematics(c) => c
-                .run
+            Self::Cinematics(run) => run
                 .validate(video, &content.departure)
                 .map_err(AdmissionFault::Departure),
             Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
@@ -71,28 +64,17 @@ impl State {
         }
     }
 
-    pub(super) const fn files(&self) -> Option<&save_files::State> {
-        if let Self::Shaft(shaft) = self {
-            Some(&shaft.blackout.owners.files)
-        } else if let Self::Cinematics(cinematic) = self {
-            Some(&cinematic.files)
-        } else {
-            None
-        }
-    }
-
     pub(super) fn advance(
         &mut self,
-        (video, progress, content): (&mut Video, &Progress, &Content),
-        rules: departure::Rules,
+        (video, cartridge): (&mut Video, &mut Cartridge),
+        (progress, content, rules): (&Progress, &Content, departure::Rules),
         input: departure::Input,
     ) -> Result<Output, ProductionFault> {
         let departure_fault = |fault| ProductionFault::Unsupported(Unsupported::Departure(fault));
         let shaft = match self {
             Self::Shaft(shaft) => shaft,
-            Self::Cinematics(cinematic) => {
-                return cinematic
-                    .run
+            Self::Cinematics(run) => {
+                return run
                     .advance((video, progress, &content.departure), rules, input)
                     .map_err(departure_fault);
             }
@@ -105,7 +87,11 @@ impl State {
         };
         let out = shaft
             .blackout
-            .step((video, &content.shaft), work, progress.inventory.supplies)
+            .step(
+                (video, cartridge),
+                work,
+                (&content.shaft, progress.inventory.supplies),
+            )
             .map_err(|f| ProductionFault::Unsupported(Unsupported::Blackout(f)))?;
         if out
             .requests
@@ -119,22 +105,21 @@ impl State {
             return Ok(Output::Blackout(Box::new(out)));
         };
         video.published = video.committed;
-        let mut cinematic = shaft
+        let mut run = shaft
             .dispatch(
                 (video, &content.departure),
                 &dispatch,
                 rules.station.effects,
             )
             .map_err(departure_fault)?;
-        let out = cinematic
-            .run
+        let out = run
             .advance(
                 (video, progress, &content.departure),
                 rules,
                 departure::Input::Scene(station),
             )
             .map_err(departure_fault)?;
-        *self = Self::Cinematics(Box::new(cinematic));
+        *self = Self::Cinematics(Box::new(run));
         Ok(out)
     }
 }
@@ -145,7 +130,7 @@ impl Shaft {
         (video, content): (&Video, &departure::Content),
         receipt: &blackout::Dispatch,
         effects: effects::palette::Rules,
-    ) -> Result<Cinematics, departure::Fault> {
+    ) -> Result<departure::Run, departure::Fault> {
         let run = &receipt.run;
         let entry = scenes::explosion::HandOn {
             finished: run.finished,
@@ -184,8 +169,7 @@ impl Shaft {
             flow::modes::DepartureState::dispatched(self.entry_door),
             carry,
         );
-        let files = Box::new(self.blackout.owners.files.clone());
         run.validate(Some(video), content)?;
-        Ok(Cinematics { run, files })
+        Ok(run)
     }
 }

@@ -414,6 +414,7 @@ fn validate_scene(
             (
                 world.video.as_ref().and_then(VideoState::platform),
                 world.progress.as_ref(),
+                world.cartridge.as_deref(),
             ),
             content,
         ),
@@ -444,7 +445,16 @@ fn validate_scene(
             content.validate(state, world.video.as_ref().and_then(VideoState::platform))
         }
         (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(content))) => state
-            .validate(world.video.as_ref().and_then(VideoState::platform), content)
+            .validate(
+                (
+                    world.video.as_ref().and_then(VideoState::platform),
+                    world
+                        .cartridge
+                        .as_deref()
+                        .ok_or(AdmissionFault::WrongScope)?,
+                ),
+                content,
+            )
             .map_err(AdmissionFault::Blackout),
         _ => Err(AdmissionFault::WrongScope),
     }
@@ -508,6 +518,7 @@ fn advance_video_mode(
             (
                 video.and_then(VideoState::platform_mut),
                 progress.as_deref(),
+                cartridge,
                 content,
             ),
             rules,
@@ -542,11 +553,10 @@ fn advance_video_mode(
         ) => state
             .output(
                 (
-                    video
-                        .and_then(VideoState::platform_mut)
-                        .ok_or(ProductionFault::WrongScope)?,
-                    content,
+                    video.and_then(VideoState::platform_mut).ok_or(missing)?,
+                    cartridge.ok_or(missing)?,
                 ),
+                content,
                 cut,
             )
             .map(|out| SceneOutputs::Blackout(Box::new(out))),
@@ -556,14 +566,19 @@ fn advance_video_mode(
 
 fn validate_escape(
     state: &Escape,
-    (video, progress): (Option<&Video>, Option<&Progress>),
+    (video, progress, cartridge): (
+        Option<&Video>,
+        Option<&Progress>,
+        Option<&front_end::Cartridge>,
+    ),
     content: &SceneContent,
 ) -> Result<(), AdmissionFault> {
     match (state, content) {
         (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(content))
             if progress.is_some() =>
         {
-            state.validate(video, content)
+            let cartridge = cartridge.ok_or(AdmissionFault::WrongScope)?;
+            state.validate((video, cartridge), content)
         }
         (Escape::Departure(run), SceneContent::Departure(content)) if progress.is_some() => run
             .validate(video, content)
@@ -581,7 +596,12 @@ fn validate_escape(
 
 fn advance_escape(
     state: &mut Escape,
-    (video, progress, content): (Option<&mut Video>, Option<&Progress>, &SceneContent),
+    (video, progress, cartridge, content): (
+        Option<&mut Video>,
+        Option<&Progress>,
+        Option<&mut front_end::Cartridge>,
+        &SceneContent,
+    ),
     rules: &Rules,
     input: SceneFrame<'_>,
 ) -> Result<escape_departure::Output, ProductionFault> {
@@ -593,8 +613,8 @@ fn advance_escape(
             SceneContent::Escape(content),
             SceneFrame::Departure(input),
         ) => state.advance(
-            (video.ok_or(missing)?, progress.ok_or(missing)?, content),
-            rules.departure,
+            (video.ok_or(missing)?, cartridge.ok_or(missing)?),
+            (progress.ok_or(missing)?, content, rules.departure),
             input.clone(),
         ),
         (

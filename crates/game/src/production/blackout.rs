@@ -1,3 +1,4 @@
+use super::played::front_end::Cartridge;
 pub(crate) mod body;
 mod hud;
 mod live_room;
@@ -43,7 +44,6 @@ pub struct Content {
 pub struct Owners {
     pub scene: BlackoutState,
     pub countdown: Countdown,
-    pub files: save_files::State,
     pub run: RunSnapshot,
     pub live_map: ExploredCells,
     pub location: (Area, StationId),
@@ -135,7 +135,8 @@ pub enum Fault {
 impl State {
     pub(super) fn output(
         &mut self,
-        (video, content): (&mut Video, &Content),
+        owners: (&mut Video, &mut Cartridge),
+        content: &Content,
         cut: Cut,
     ) -> Result<Output, super::ProductionFault> {
         let supplies = content
@@ -143,11 +144,15 @@ impl State {
             .ok_or(super::ProductionFault::Unsupported(
                 super::Unsupported::Blackout(Fault::OrdinaryHud),
             ))?;
-        self.step((video, content), cut, supplies)
+        self.step(owners, cut, (content, supplies))
             .map_err(|why| super::ProductionFault::Unsupported(super::Unsupported::Blackout(why)))
     }
 
-    pub(super) fn validate(&self, video: Option<&Video>, content: &Content) -> Result<(), Fault> {
+    pub(super) fn validate(
+        &self,
+        (video, cartridge): (Option<&Video>, &Cartridge),
+        content: &Content,
+    ) -> Result<(), Fault> {
         let o = &self.owners;
         let s = &o.scene;
         let prepared = matches!(s.pass, WorkPass::Prepared(_));
@@ -173,7 +178,7 @@ impl State {
             || retired != (s.timer.activity == TimerActivity::Retired)
             || retired != (s.shaft == ShaftStage::Cleared)
             || retired != matches!(countdown, Countdown::Dormant)
-            || saving != matches!(o.files.cartridge.pending, PendingAction::Write { .. })
+            || saving != matches!(cartridge.state.pending, PendingAction::Write { .. })
             || retired && !prepared && s.published.light != ScreenLight::BLACK
             || !matches!(video, Some(video) if video.has_vram())
         {
@@ -184,32 +189,44 @@ impl State {
 
     pub fn advance(
         &mut self,
-        video: &mut Video,
+        (video, cartridge): (&mut Video, &mut Cartridge),
         cut: Cut,
         content: &Content,
     ) -> Result<Output, Fault> {
         let mut next = self.clone();
         let mut next_video = video.clone();
+        let mut next_cartridge = cartridge.clone();
         let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
-        let output = next.step((&mut next_video, content), cut, supplies)?;
+        let output = next.step(
+            (&mut next_video, &mut next_cartridge),
+            cut,
+            (content, supplies),
+        )?;
         *self = next;
         *video = next_video;
+        *cartridge = next_cartridge;
         Ok(output)
     }
 
     pub(super) fn step(
         &mut self,
-        (video, content): (&mut Video, &Content),
+        (video, cartridge): (&mut Video, &mut Cartridge),
         cut: Cut,
-        supplies: Supplies,
+        (content, supplies): (&Content, Supplies),
     ) -> Result<Output, Fault> {
-        Step { state: self, video }.advance(cut, content, supplies)
+        Step {
+            state: self,
+            video,
+            cartridge,
+        }
+        .advance(cut, content, supplies)
     }
 }
 
 struct Step<'a> {
     state: &'a mut State,
     video: &'a mut Video,
+    cartridge: &'a mut Cartridge,
 }
 
 impl Step<'_> {
@@ -254,7 +271,7 @@ impl Step<'_> {
                 let mut capture = o.run.clone();
                 capture.profile.energy.count = o.health.energy.whole.get();
                 save_files::advance(
-                    &mut o.files.cartridge,
+                    &mut self.cartridge.state,
                     &content.format,
                     save_files::Input::Write {
                         cut: ::save_files::SaveCut::CeresEscape { area, station },
@@ -267,7 +284,7 @@ impl Step<'_> {
             }
             Request::FinishSaveWrite => {
                 save_files::advance(
-                    &mut o.files.cartridge,
+                    &mut self.cartridge.state,
                     &content.format,
                     save_files::Input::FinishWrite,
                 )

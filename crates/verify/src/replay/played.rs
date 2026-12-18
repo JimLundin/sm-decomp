@@ -883,7 +883,7 @@ impl<'a> Run<'a> {
                     self.clock,
                     &self.progress,
                 ),
-                *cartridge,
+                &cartridge,
                 locked_hud,
             )
             .map_err(|fault| {
@@ -899,7 +899,7 @@ impl<'a> Run<'a> {
             landing,
         };
         Ok((
-            explosion::shaft::world(shaft, video, std::mem::take(&mut self.progress)),
+            explosion::shaft::world(shaft, video, std::mem::take(&mut self.progress), cartridge),
             assets,
         ))
     }

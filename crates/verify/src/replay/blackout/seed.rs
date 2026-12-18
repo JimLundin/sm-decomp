@@ -3,6 +3,7 @@ use crate::replay::{health_tail, hud, save_files::Capture};
 use ::save_files::{BatteryImage, PendingAction, Stored};
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
+use game::production::played::front_end::Cartridge;
 use game::state::video::{CgramWord, Oam, OamEntry, Video, VramWord};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
@@ -40,7 +41,7 @@ pub(crate) fn read(
     rom: Lorom<'_>,
     format: &Format,
     entry: super::Entry,
-) -> Result<(State, Box<Video>), Outcome> {
+) -> Result<(State, Box<Video>, Box<Cartridge>), Outcome> {
     let bad = || data_failure(Some(r.index), "blackout start owners");
     let ram = &r.wram;
     let light = |n| {
@@ -128,7 +129,6 @@ pub(crate) fn read(
         owners: Owners {
             scene,
             countdown: hud::countdown_origin(ram)?,
-            files: production::save_files::State::new(files),
             run,
             live_map: capture.live_map,
             location: (capture.area, capture.station),
@@ -140,7 +140,7 @@ pub(crate) fn read(
         platform,
         hud: None,
     };
-    Ok((state, video))
+    Ok((state, video, Box::new(Cartridge::from_saved_state(files))))
 }
 
 fn colours(r: &FrameRecord) -> Result<render::Palette, Outcome> {
