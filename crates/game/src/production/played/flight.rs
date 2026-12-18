@@ -16,21 +16,20 @@ pub enum FrameEnd {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorkStart;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum SetupDraw {
     Pending,
     AlreadyDrawn,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Journey {
     pub stage: Stage,
-    pub frame: frame::State,
     setup_draw: SetupDraw,
     arrival_on_next_work: Option<ScreenLight>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Stage {
     Flight(State),
     Arrival(ScreenLight),
@@ -44,50 +43,44 @@ pub enum Fault {
 
 impl Journey {
     #[must_use]
-    pub fn after_intro(intro: &super::intro::State, frame: frame::State) -> Option<Self> {
+    pub fn after_intro(intro: &super::intro::State) -> Option<Self> {
         if intro.intro.stage != scenes::intro::state::IntroStage::Done {
             return None;
         }
-        Some(Self::start(frame))
-    }
-
-    pub(in crate::production) fn from_intro(entry: scenes::flight::HandOn) -> Self {
-        Self::start(
-            frame::Counts {
-                finished_frames: entry.finished.0,
-                random: entry.random,
-            }
-            .before_room(),
-        )
+        Some(Self::start())
     }
 
     #[must_use]
-    pub fn start(frame: frame::State) -> Self {
+    pub fn start() -> Self {
         Self {
             stage: Stage::Flight(State::begins()),
-            frame,
             setup_draw: SetupDraw::Pending,
             arrival_on_next_work: None,
         }
     }
 
     #[must_use]
-    pub fn resume_setup(frame: frame::State) -> Self {
+    pub fn resume_setup() -> Self {
         Self {
             setup_draw: SetupDraw::AlreadyDrawn,
-            ..Self::start(frame)
+            ..Self::start()
         }
+    }
+
+    #[must_use]
+    pub const fn arrival_waiting(&self) -> bool {
+        self.arrival_on_next_work.is_some()
     }
 
     pub fn step(
         &mut self,
-        work: Option<WorkStart>,
-        end: &FrameEnd,
+        clock: &mut frame::State,
+        (work, end): (Option<WorkStart>, &FrameEnd),
         scene: &Flight,
     ) -> Result<Option<FlightReport>, Fault> {
         let finishing =
             rooms::doors::PassageWork::from(matches!(end, FrameEnd::Finished(_))).finishing();
-        let mut random = self.frame.random;
+        let mut random = clock.random;
         let report = match &mut self.stage {
             Stage::Flight(_) if self.arrival_on_next_work.is_some() => {
                 self.stage =
@@ -105,7 +98,7 @@ impl Journey {
             }
             Stage::Arrival(_) => return Err(Fault::RoomBegun),
         };
-        self.frame = self.frame.after(finishing, random);
+        *clock = clock.after(finishing, random);
         Ok(report)
     }
 

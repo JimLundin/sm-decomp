@@ -1,5 +1,5 @@
 use super::Figures;
-use crate::intent::SpriteDraw;
+use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::Enemies;
 use crate::production::played::tests::{content, state};
 use actors::ceres::{BabyLook, HisPicture, RoomAsDrawn};
@@ -61,19 +61,27 @@ fn the_content_keeps_the_babys_palette_and_refuses_one_the_writer_would_or_in() 
 
 #[test]
 fn without_ridley_only_her_picture_is_written() {
-    let mut room = state(Vec::new());
-    let mut lone = SpriteDraw::default();
-    lone.lone(Pair { x: 0, y: 0 }, SpriteAttributes::default());
-    let samus = crate::production::played::samus_picture::BodyDraws(vec![(
-        render::budget::Placing::Lone,
-        lone,
-    )]);
+    let room = state(Vec::new());
+    let samus =
+        crate::production::played::samus_picture::BodyDraws(vec![player::appearance::BodyDraw {
+            placing: render::budget::Placing::Lone,
+            pieces: vec![player::appearance::BodyObject {
+                position: Pair { x: 0, y: 0 },
+                style: player::appearance::ObjectStyle {
+                    tile: 0,
+                    palette: 0,
+                    size: player::appearance::ObjectSize::Small,
+                    priority: 0,
+                    flips: Pair { x: false, y: false },
+                },
+            }],
+        }]);
     let mut enemies = Enemies::none(room.quake);
     let spans = room
         .write_ordinary_sprites(
+            &mut RoomVideo::default(),
             (Some(&samus), room.camera.position()),
-            &mut enemies,
-            &content(),
+            (&mut enemies, &content()),
         )
         .unwrap();
     assert_eq!(spans.samus, Some(0..1));

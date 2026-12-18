@@ -1,4 +1,5 @@
 use super::{Content, Fault, Rules};
+use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::ActorFault;
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
@@ -11,6 +12,7 @@ use rooms::doors::{
     RoomMusic, Scene,
 };
 use rooms::loader::{LoadTurn, PlayRoom, RoomLoad, RoomLoadEvent, RoomVersion};
+use session::progress::Progress;
 use types::{Pair, Parts};
 
 pub const NO_MUSIC_NAMED: RoomMusic = RoomMusic {
@@ -244,6 +246,7 @@ impl State {
 impl super::State {
     fn publish_tileset(
         &mut self,
+        room_video: &mut RoomVideo,
         tileset: data::id::TilesetId,
         content: &Content,
     ) -> Result<(), Fault> {
@@ -253,7 +256,7 @@ impl super::State {
             .get(tileset)
             .map(|tileset| &tileset.sheet)
             .ok_or(Fault::Load(LoadFault::Tileset))?;
-        self.room_video
+        room_video
             .tileset(sheet)
             .ok_or(Fault::Load(LoadFault::Tileset))?;
         self.passage.room.tileset = Some(tileset);
@@ -262,18 +265,18 @@ impl super::State {
 
     pub(super) fn passage_video(
         &mut self,
-        taken: Option<&Taken>,
-        admitted: &Admitted,
+        room_video: &mut RoomVideo,
+        (taken, admitted): (Option<&Taken>, &Admitted),
         content: &Content,
     ) -> Result<(), Fault> {
         let graphics = content.graphics.as_deref();
         let room = &self.passage.room;
         match admitted.room_hdma {
-            RoomHdma::Reset => self.room_video.reset_ridley_main_screen(),
+            RoomHdma::Reset => room_video.reset_ridley_main_screen(),
             RoomHdma::RidleyMainScreenComplete
                 if room.id == data::assets::world::rooms::CERES_RIDLEY_ROOM =>
             {
-                self.room_video.finish_ridley_main_screen(
+                room_video.finish_ridley_main_screen(
                     graphics
                         .ok_or(Fault::Actor(ActorFault::RIDLEY_MAIN_SCREEN))?
                         .ridley_main_screen,
@@ -294,9 +297,10 @@ impl super::State {
             None
         };
         if let Some(tileset) = taken.and_then(|taken| taken.uploads) {
-            self.publish_tileset(tileset, content)?;
+            self.publish_tileset(room_video, tileset, content)?;
         } else {
             self.finish_shaft_background(
+                room_video,
                 admitted.shaft_background,
                 graphics
                     .map(|graphics| graphics.shaft_effects.as_slice())
@@ -304,18 +308,19 @@ impl super::State {
             )?;
         }
         if admitted.enemy_tiles == EnemyTileTransfer::Published {
-            self.room_video
+            room_video
                 .install_door_enemy_tiles()
                 .ok_or(Fault::DoorEnemyGraphics)?;
         }
         if let Some(raster) = raster {
-            self.room_video.finish_shaft_hdma(raster);
+            room_video.finish_shaft_hdma(raster);
         }
         Ok(())
     }
 
     pub(super) fn finish_shaft_background(
         &mut self,
+        room_video: &mut RoomVideo,
         work: super::room_tiles::ShaftBackground,
         effects: &[u16],
     ) -> Result<(), Fault> {
@@ -326,7 +331,7 @@ impl super::State {
         background.advance(work);
         if background != self.room_tiles {
             background
-                .install_background(&mut self.room_video.video, effects)
+                .install_background(&mut room_video.video, effects)
                 .ok_or(Fault::Load(LoadFault::Tileset))?;
             self.room_tiles = background;
         }
@@ -344,18 +349,22 @@ impl super::State {
 
     pub fn load_whole_at_seed(
         &mut self,
+        (room_video, clock, progress): (&mut RoomVideo, super::frame::State, &Progress),
         through: types::DoorwayId,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
     ) -> Result<(), Fault> {
         let mut palette = self.palette.clone();
-        let mut random = self.frame.random;
-        let taken = self.load_next_room(through, content, (&mut palette, &mut random))?;
-        if random != self.frame.random {
+        let mut random = clock.random;
+        let taken = self.load_next_room(
+            (room_video, progress),
+            through,
+            (content, (&mut palette, &mut random)),
+        )?;
+        if random != clock.random {
             return Err(Fault::FamiliesDrawAtSeed);
         }
         let mut enemies = super::station::Enemies::none(self.quake);
-        self.queue_ridley_ribs(&enemies, content)?;
+        Self::queue_ridley_ribs(room_video, &enemies, content)?;
         let ridley = taken
             .placed
             .as_ref()
@@ -368,12 +377,16 @@ impl super::State {
 
     pub(super) fn load_passage_room(
         &mut self,
+        (room_video, progress): (&mut RoomVideo, &Progress),
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
-        content: &Content,
-        carry: (&mut Palettes, &mut shared_random::RandomSequence),
+        (content, carry): (
+            &Content,
+            (&mut Palettes, &mut shared_random::RandomSequence),
+        ),
     ) -> Result<Option<Taken>, Fault> {
         load.map(|load| {
-            let mut taken = self.load_next_room(load.doorway(), content, carry)?;
+            let mut taken =
+                self.load_next_room((room_video, progress), load.doorway(), (content, carry))?;
             load.loaded(taken.completion.take())
                 .map_err(Fault::RoomLoadCompletion)?;
             Ok(taken)
@@ -383,9 +396,12 @@ impl super::State {
 
     pub(super) fn load_next_room(
         &mut self,
+        (room_video, progress): (&mut RoomVideo, &Progress),
         through: types::DoorwayId,
-        content: &Content,
-        carry: (&mut Palettes, &mut shared_random::RandomSequence),
+        (content, carry): (
+            &Content,
+            (&mut Palettes, &mut shared_random::RandomSequence),
+        ),
     ) -> Result<Taken, Fault> {
         let turn = LoadTurn {
             load: RoomLoad::Passage {
@@ -394,7 +410,7 @@ impl super::State {
             },
             content: &content.loader,
             owner_sets: &content.owner_sets,
-            run: &self.progress,
+            run: progress,
             stage: self.station.stage,
         };
         let passage = &mut self.passage;
@@ -414,10 +430,10 @@ impl super::State {
         )?;
         passage.room.entered_through = Some(through);
         let enemy_tiles = enemy_tiles.ok_or(Fault::Load(LoadFault::Room(through)))?;
-        self.room_video.room_loaded(enemy_tiles.clone());
+        room_video.room_loaded(enemy_tiles.clone());
         if taken.shaft_placement.is_some() {
             let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
-            super::room_video::ShaftOverlay::publish(&mut self.room_video.video, art)
+            super::room_video::ShaftOverlay::publish(&mut room_video.video, art)
                 .ok_or(Fault::Escape)?;
         }
         Ok(taken)
@@ -504,12 +520,15 @@ pub struct Taken {
     pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
 }
 
-pub(super) fn draws_jump(doors: &Doors, timing: Timing, report: &rooms::doors::Report) -> bool {
-    if doors.brightening() {
-        timing.work_begun.began()
-    } else {
-        report.runs[rooms::doors::Activity::Drawn]
-    }
+pub(super) fn write_jump_history(
+    drawn: &mut player::State,
+    visit: play::JumpHistoryVisit,
+    jump: player::movement::JumpButton,
+) {
+    let play::JumpHistoryVisit::Offered = visit else {
+        return;
+    };
+    drawn.passage_draw(jump);
 }
 
 pub(super) struct Placed {

@@ -6,7 +6,7 @@ mod state;
 
 pub use content::{FillTile, LandingContent};
 pub use entry::LandingLoadEntry;
-pub use load::{Opening, Progress, Unsupported, accept, drain, open};
+pub use load::{LandingView, Opening, Progress, Unsupported, accept, drain, open};
 pub use rules::{Rules, Run};
 pub use state::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow, Colours, Display,

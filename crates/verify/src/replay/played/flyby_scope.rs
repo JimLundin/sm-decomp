@@ -4,6 +4,7 @@ use super::{
     seed_controller,
 };
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
+use game::production::{RoomAdmission, SceneFrame, SceneOutputs};
 use oracle_record::FrameRecord;
 
 impl Run<'_> {
@@ -26,20 +27,37 @@ impl Run<'_> {
         let mut held = self.drawing.origin(&self.state)?;
         held.extend(ceres_doors::actual(&self.state.station));
         held.extend(ridley::actual(&self.state.station));
-        held.extend(frame::actual(self.state.frame));
+        held.extend(frame::actual(self.clock));
         hold_flyby_outputs(&self.state, &mut held);
         let controller = super::Controller::seeded(&previous.wram)?;
         rows.replay(
             Playback::new(previous, controller, cuts),
             (),
             |(), turn, _| {
-                let (expected, actual) = self.flyby_scoped_turn(turn)?;
+                let restored = self.restore_room(turn.cut)?;
+                let compared = self.flyby_scoped_turn(turn)?;
+                self.compare_flyby_checkpoint(restored, turn, &compared)?;
+                let (expected, actual) = compared;
                 record(turn.cut, expected, &held)?;
                 held = actual;
                 hold_flyby_outputs(&self.state, &mut held);
                 Ok(())
             },
         )
+    }
+
+    fn compare_flyby_checkpoint(
+        &self,
+        mut restored: Self,
+        turn: Turn<'_>,
+        direct: &(Vec<Observation>, Vec<Observation>),
+    ) -> Result<(), Outcome> {
+        let failure = || Outcome::CheckpointFailure { cut: turn.cut };
+        let replayed = restored.flyby_scoped_turn(turn).map_err(|_| failure())?;
+        if replayed != *direct || !Turn::same_room(&restored, self) {
+            return Err(failure());
+        }
+        Ok(())
     }
 
     fn prepare_flyby_origin(
@@ -98,13 +116,23 @@ impl Run<'_> {
                 start: played::arrival::Readiness::NotYet,
             },
         };
-        let effects = self
-            .state
-            .step_flyby(&passing, &self.played, self.played.rules())
+        let mut production = self.room_production(cut)?;
+        let output = production
+            .advance(SceneFrame::RidleyFlyby(&passing).into())
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played flyby frame {}", crate::replay::failure_text(&fault)),
             })?;
+        let Some(SceneOutputs::RidleyFlyby(effects)) = output.scene else {
+            return Err(Outcome::CheckpointFailure { cut });
+        };
+        (
+            self.state,
+            self.room_video,
+            self.cartridge,
+            self.clock,
+            self.progress,
+        ) = RoomAdmission::into_room(production).map_err(|_| Outcome::CheckpointFailure { cut })?;
         let mut expected = ridley::flyby::expected(previous, current)?;
         expected.extend(ridley::expected(&current.wram)?);
         expected.extend(ceres_doors::expected(&current.wram)?);
@@ -119,7 +147,7 @@ impl Run<'_> {
         actual.extend(ridley::actual(&self.state.station));
         actual.extend(ceres_doors::actual(&self.state.station));
         actual.extend(quake::actual(&self.state, Some(effects.quake)));
-        actual.extend(frame::actual(self.state.frame));
+        actual.extend(frame::actual(self.clock));
         compare(&expected, &actual).map_err(|fault| comparison_failure(cut, fault))?;
         Ok((expected, actual))
     }

@@ -1,11 +1,10 @@
 pub mod art;
 pub(crate) mod checkpoint;
 pub(crate) mod checkpoint_identity;
-pub mod colours;
 pub mod direct_dma;
 pub mod encode;
-pub(crate) mod enemy_tiles;
 pub use encode::{light, plane, sprites as oam};
+pub(crate) mod enemy_tiles;
 pub mod pad;
 pub mod save_files;
 pub(crate) mod shaft_picture;

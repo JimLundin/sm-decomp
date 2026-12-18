@@ -1,5 +1,5 @@
 use super::Rules;
-use super::{Alone, Colours, Cut, Flow, Frame, SceneSeed, State};
+use super::{Colours, Cut, Flow, Frame, SceneSeed, State};
 use crate::state::video::Oam;
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
@@ -80,7 +80,6 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     };
     let mut flight = State::start(
         SceneSeed {
-            finished: 0,
             health,
             colours: Colours {
                 palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
@@ -96,14 +95,18 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     let capacity = WholeEnergy::new(99).unwrap();
     let restored: State = canonical::from_bytes(&canonical::to_bytes(&flight)).unwrap();
     for mut live in [flight, restored] {
+        let mut clock = crate::production::played::tests::clock();
         assert_eq!(live.validate(&content), Ok(()));
         let out = live
             .advance(
                 &content,
-                Frame {
-                    rules: Rules::REFERENCE,
-                    cut: Cut::Finished,
-                },
+                (
+                    Frame {
+                        rules: Rules::REFERENCE,
+                        cut: Cut::Finished,
+                    },
+                    &mut clock,
+                ),
                 capacity,
             )
             .unwrap();
@@ -125,7 +128,6 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
     for destination in [NamedStart::LandingSite, NamedStart::StationStart] {
         let seeded = State::start(
             SceneSeed {
-                finished: 0,
                 health,
                 colours: Colours {
                     palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
@@ -136,13 +138,9 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
             },
             destination,
         );
-        let alone = Alone {
-            flight: seeded,
-            capacity: WholeEnergy::new(99).unwrap(),
-        };
-        let encoded = canonical::to_bytes(&alone);
-        let restored: Alone = canonical::from_bytes(&encoded).unwrap();
-        assert_eq!(restored, alone);
-        assert_eq!(restored.flight.flow, Flow::Flight(destination));
+        let encoded = canonical::to_bytes(&seeded);
+        let restored: State = canonical::from_bytes(&encoded).unwrap();
+        assert_eq!(restored, seeded);
+        assert_eq!(restored.flow, Flow::Flight(destination));
     }
 }

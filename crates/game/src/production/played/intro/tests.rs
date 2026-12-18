@@ -46,6 +46,7 @@ fn scene() -> Scene {
         to_text: none(),
         text: vec![],
         caret_colours: vec![],
+        caret_figure: render::sprite::SpriteFigure::EMPTY,
         caret_home: [8, 24],
     }
 }
@@ -137,7 +138,7 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
         .play(&mut state, (AdvancePress::Any, &NONE_WAITS), |room| {
             assert_eq!(room.state().stage, IntroStage::IntoFight);
             assert!(room.requests().eq([FlashbackRequest::StartZebesFight]));
-            Ok(EncounterReplies::QUIET)
+            Ok((EncounterReplies::QUIET, None))
         })
         .unwrap();
 
@@ -151,7 +152,7 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
                 room.requests()
                     .eq([FlashbackRequest::HideFightSamusAndShots])
             );
-            Ok(EncounterReplies::QUIET)
+            Ok((EncounterReplies::QUIET, None))
         })
         .unwrap();
     assert_eq!(state.intro.fight, FightVisibility::Hidden);

@@ -6,6 +6,7 @@ use types::program::{self, StepIndex};
 use types::{Pair, Px};
 
 use crate::fade_rhythm::Rules;
+use crate::flashback::FightCue;
 use crate::intro::baby::{baby_crosses_the_picture, baby_leaves, baby_rises};
 use crate::intro::content::IntroContent;
 use crate::intro::delivery::{delivery_begins, examination_begins, page_four_begins};
@@ -29,6 +30,7 @@ use crate::intro::report::{
     DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, ShownPicture,
 };
 use crate::intro::script::{IntroPictures, Letter, PictureName, Shows, walk};
+use crate::intro::state::FightVisibility;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameInputs {
@@ -117,6 +119,16 @@ impl FrameAwaitingReply<'_> {
     #[must_use]
     pub const fn state(&self) -> &IntroState {
         self.state
+    }
+
+    #[must_use]
+    pub const fn fight_in_front(&self) -> bool {
+        matches!(self.state.fight, FightVisibility::InFront)
+    }
+
+    #[must_use]
+    pub const fn draws_fight_weapons(&self, cue: Option<FightCue>) -> bool {
+        self.fight_in_front() && !matches!(cue, Some(FightCue::HideSamus))
     }
 
     pub fn requests(&self) -> impl Iterator<Item = FlashbackRequest> {

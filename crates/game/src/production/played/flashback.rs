@@ -1,6 +1,6 @@
 use crate::intent::{SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
-use render::{Palette, ROW_COLOURS, RowColours};
+use render::{Palette, RowColours};
 use scenes::flashback::{Art, BurstSize};
 pub use scenes::flashback::{
     Effects, EncounterState, EncounterTurn, FightCue, FlashRow, ReturnDissolve, RingKnockback,
@@ -52,13 +52,7 @@ pub fn draw(state: &EncounterState, art: &Scene, camera: Pair<Px>) -> SpriteDraw
 }
 
 pub fn publish_flash(palette: &mut Palette, flash: FlashRow) {
-    let rows = palette.0.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
-    if let Some(row) = rows
-        .skip(crate::production::room_loading::SPRITE_ROWS_FROM)
-        .nth(usize::from(flash.sprite.0))
-    {
-        *row = flash.row_colours().0;
-    }
+    flash.apply_to(palette);
 }
 
 #[derive(Clone, Copy, Debug)]

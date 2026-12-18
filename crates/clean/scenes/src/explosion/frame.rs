@@ -1,4 +1,4 @@
-use crate::blackout::CompletedFrames;
+use crate::blackout::{CompletedFrames, FinishedPasses};
 use crate::explosion::entry::StationState;
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState};
 use render::budget;
@@ -40,6 +40,7 @@ pub enum FrameAdvance<'a> {
 
 pub fn step<'scene, Health, Sprites>(
     station: &mut StationState<Health, Sprites>,
+    finished: &mut FinishedPasses,
     scene: &'scene ExplosionScene,
     advance: FrameAdvance<'_>,
 ) -> Result<ExplosionReport<'scene>, OriginOutsideRows> {
@@ -75,7 +76,7 @@ pub fn step<'scene, Health, Sprites>(
         (PublishedPicture::None, None)
     };
     *state = next;
-    station.carried.finished = station.carried.finished.counted_on(completed);
+    *finished = finished.counted_on(completed);
     Ok(ExplosionReport {
         events,
         picture,

@@ -1,0 +1,77 @@
+# Work start and draw activity are separate inputs. The actor palette and picture
+# publication do not enter this schedule. Native row and cut mapping is in the decode.
+[[visit]]
+id = "R-darkening-draw"
+entries = ["PassageJumpHistory"]
+source = "recorded"
+phase = "OtherPassage"
+reported_draw = true
+visit = true
+
+[[visit]]
+id = "R-last-darkening-hold"
+entries = ["PassageJumpHistory"]
+source = "recorded"
+phase = "OtherPassage"
+reported_draw = false
+visit = false
+
+[[visit]]
+id = "R-brightening-start"
+entries = ["PassageJumpHistory"]
+source = "recorded"
+phase = "Brightening"
+work_start = true
+visit = true
+
+[[visit]]
+id = "R-brightening-continuation"
+entries = ["PassageJumpHistory"]
+source = "recorded"
+phase = "Brightening"
+work_start = false
+visit = false
+
+[[visit]]
+id = "R-brightening-release"
+entries = ["PassageJumpHistory"]
+source = "recorded"
+phase = "Brightening"
+work_start = true
+visit = true
+
+[[visit]]
+id = "C-brightening-start"
+entries = ["PassageJumpHistory"]
+source = "constructed"
+phase = "Brightening"
+work_start = true
+reported_draw = false
+visit = true
+
+[[visit]]
+id = "C-brightening-hold"
+entries = ["PassageJumpHistory"]
+source = "constructed"
+phase = "Brightening"
+work_start = false
+reported_draw = true
+visit = false
+
+[[visit]]
+id = "C-other-draw"
+entries = ["PassageJumpHistory"]
+source = "constructed"
+phase = "OtherPassage"
+work_start = false
+reported_draw = true
+visit = true
+
+[[visit]]
+id = "C-other-hold"
+entries = ["PassageJumpHistory"]
+source = "constructed"
+phase = "OtherPassage"
+work_start = true
+reported_draw = false
+visit = false

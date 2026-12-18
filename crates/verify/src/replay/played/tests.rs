@@ -215,7 +215,7 @@ fn warning_defeat_is_carried_by_production() {
         let ready = rows.record(1585).unwrap();
         let active = rows.record(1586).unwrap();
         let next = rows.record(1587).unwrap();
-        let before = run.state.progress.clone();
+        let before = run.progress.clone();
         let native_before = crate::replay::progress::decode(&ready.wram).unwrap();
         let native_after = crate::replay::progress::decode(&active.wram).unwrap();
         assert!(!native_before.defeated[Area::Ceres][BossKind::MainBoss]);
@@ -236,10 +236,7 @@ fn warning_defeat_is_carried_by_production() {
                     .unwrap(),
                 (1, Stop::End),
             );
-            assert!(
-                played.state.progress == expected,
-                "{row} 1586 carried MainBoss"
-            );
+            assert!(played.progress == expected, "{row} 1586 carried MainBoss");
         }
         assert!(run.state == restored.state, "{row} 1586 restored state");
         let controller = super::seed_controller(&active).unwrap();
@@ -253,10 +250,7 @@ fn warning_defeat_is_carried_by_production() {
                     .unwrap(),
                 (1, Stop::End),
             );
-            assert!(
-                played.state.progress == expected,
-                "{row} 1587 held progress"
-            );
+            assert!(played.progress == expected, "{row} 1587 held progress");
         }
         assert!(run.state == restored.state, "{row} 1587 restored state");
         assert!(
@@ -534,6 +528,31 @@ fn early_map_reads_after_movement_in_both_consecutive_frames() {
     }
 }
 
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn every_any_power_on_cut_resumes() {
+    const LAST: u64 = 15_196;
+    const ROW: &str = "any-power-on";
+    let sources = sources();
+    let lock = super::read_lock(&sources).unwrap();
+    let mut rows = super::open_rows(&sources, &lock, ROW).unwrap();
+    rows.prove_checkpoints();
+    let report = super::power_on::play(&mut rows, &sources.rom, ROW, 0..=LAST + 1).unwrap();
+    assert_eq!(report.held, LAST, "{report:?}");
+    assert_eq!(
+        report.stop,
+        super::Stop::At(super::Outcome::Unsupported {
+            cut: Some(LAST + 1),
+            dependency: "Landing Site sprite DMA needs the live source after the ROM bank wraps"
+                .into(),
+        }),
+    );
+    assert_eq!(rows.checkpoints_checked(), Some(LAST + 1));
+    diagnostic(format_args!(
+        "{ROW}: restored cuts 0..={LAST} and matched their next progression and outputs"
+    ));
+}
+
 fn native_ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super::Outcome> {
     use crate::replay::ceres;
     use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_PARAMETER_1};
@@ -559,7 +578,10 @@ fn native_ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super:
 }
 
 fn compare_passage_fade(
-    state: &game::production::played::State,
+    (state, clock): (
+        &game::production::played::State,
+        game::production::played::frame::State,
+    ),
     turn: &super::rows::Turn<'_>,
 ) -> Result<(), super::Outcome> {
     use rooms::doors::{Doors, FadeTime, Passage, Phase};
@@ -589,7 +611,7 @@ fn compare_passage_fade(
     );
     let expected_clock = super::frame::seed(wram)?;
     assert_eq!(
-        state.frame.finished_frames, expected_clock.finished_frames,
+        clock.finished_frames, expected_clock.finished_frames,
         "{} cut {}: finished frames",
         turn.place.0, turn.cut
     );
@@ -613,7 +635,7 @@ fn check_brightening_turn(
         turn.place.0,
         turn.cut
     );
-    compare_passage_fade(&run.state, turn)
+    compare_passage_fade((&run.state, run.clock), turn)
 }
 
 #[test]
@@ -660,7 +682,7 @@ fn check_darkening_actor_turn(
         turn.place.0,
         turn.cut
     );
-    compare_passage_fade(&run.state, turn)
+    compare_passage_fade((&run.state, run.clock), turn)
 }
 
 #[test]

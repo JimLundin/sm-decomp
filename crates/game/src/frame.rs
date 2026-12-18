@@ -1,3 +1,11 @@
+use super::escape_departure::{self, State as Escape};
+use super::played::front_end;
+use super::played::{departure, landing_site, zebes as flight};
+use super::{blackout, flight_admission, played};
+use crate::VideoState;
+use crate::state::video::Video;
+use session::progress::Progress;
+use std::sync::Arc;
 #[path = "frame/zebes.rs"]
 pub mod zebes;
 
@@ -40,6 +48,12 @@ pub struct Rules {
     pub projectiles: projectiles::Rules,
     pub flashback: flashback::Rules,
     pub intro: scenes::intro::Rules,
+    pub departure: departure::Rules,
+    pub zebes: flight::Rules,
+    pub played: Option<Arc<played::Rules>>,
+    pub front_end: Option<front_end::Rules>,
+    #[serde(skip)]
+    pub ceres_flight: Option<flight_admission::Rules>,
 }
 
 impl Default for Rules {
@@ -52,6 +66,11 @@ impl Default for Rules {
             projectiles: projectiles::Rules::REFERENCE,
             flashback: flashback::Rules::REFERENCE,
             intro: scenes::intro::Rules::REFERENCE,
+            departure: departure::Rules::REFERENCE,
+            zebes: flight::Rules::REFERENCE,
+            played: None,
+            front_end: None,
+            ceres_flight: None,
         }
     }
 }
@@ -87,6 +106,14 @@ pub enum SceneContent {
     Flashback(Box<data::assets::flashback::Scene>),
     Discovery(Box<discovery::Discovery>),
     Intro(Box<scenes::intro::IntroContent>),
+    Escape(Box<escape_departure::Content>),
+    Departure(Box<departure::Content>),
+    Zebes(Box<data::assets::zebes::Zebes>),
+    LandingSite(Box<data::assets::landing_site::Graphics>),
+    Played(Arc<played::Content>),
+    FrontEnd(Arc<front_end::CheckpointContent>),
+    Blackout(Box<blackout::Content>),
+    CeresFlight(Arc<flight_admission::CheckpointContent>),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -96,16 +123,25 @@ pub enum SceneFrame<'a> {
     Flashback(flashback::Cut<'a>),
     Discovery(discovery::Frame),
     Intro(&'a intro::FrameEnd),
+    IntroDelivery(intro::DeliveryCut<'a>),
+    Departure(&'a departure::Input),
+    Zebes(flight::Cut),
+    LandingSite(landing_site::Work),
+    Played(super::RoomCut<'a>),
+    RidleyFlyby(&'a played::passage::Passing),
+    FrontEnd(front_end::Cut<'a>),
+    Blackout(blackout::Cut),
+    CeresFlight(flight_admission::Cut<'a>),
 }
 
 impl<'a> From<SceneFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: SceneFrame<'a>) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 scene: Some(frame),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
@@ -116,6 +152,22 @@ pub enum SceneOutputs {
     Flashback(Box<flashback::Publication>),
     Discovery(Box<discovery::Publication>),
     Intro(Option<Box<scenes::intro::IntroReport>>),
+    Escape(escape_departure::Output),
+    Played(Box<super::RoomOutput>),
+    RidleyFlyby(Box<played::station::FlybyOutput>),
+    FrontEnd(Box<front_end::FrameReport>),
+    Blackout(Box<blackout::Output>),
+    CeresFlight(Option<Box<scenes::flight::FlightReport>>),
+}
+
+impl super::ProductionOutputs {
+    #[must_use]
+    pub const fn escape(&self) -> Option<&escape_departure::Output> {
+        let Some(SceneOutputs::Escape(output)) = &self.scene else {
+            return None;
+        };
+        Some(output)
+    }
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -167,12 +219,12 @@ impl<'a> From<super::weapons::Opportunity<'a>> for super::AdvanceInput<'a> {
 
 impl<'a> From<ProjectileFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: ProjectileFrame<'a>) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 projectiles: Some(frame),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
@@ -190,34 +242,34 @@ pub struct FrameInput<'a> {
 
 impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: MovementFrame<'a>) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 movement: Some(frame),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
 impl<'a> From<AudioFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: AudioFrame<'a>) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 audio: Some(frame),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
 impl<'a> From<&'a [session::progress::Report]> for super::AdvanceInput<'a> {
     fn from(reports: &'a [session::progress::Report]) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 progress: Some(reports),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
@@ -245,6 +297,7 @@ pub(super) fn validate(
     world: &State,
     selection: Selection,
     content: &Content,
+    rules: &Rules,
 ) -> Result<(), AdmissionFault> {
     if !selection.iter().any(|(_, &selected)| selected) {
         return Err(AdmissionFault::EmptySelection);
@@ -291,7 +344,7 @@ pub(super) fn validate(
         content.validate(state, world.mode.as_ref())?;
     }
     if selection[System::Scene] {
-        validate_scene(world, selection, content)?;
+        validate_scene(world, selection, content, rules)?;
     }
     if let Some(figure) = world.figure
         && !intro_room_selected(selection, world.mode.as_ref())
@@ -317,6 +370,7 @@ fn validate_scene(
     world: &State,
     selection: Selection,
     content: &Content,
+    rules: &Rules,
 ) -> Result<(), AdmissionFault> {
     match (&world.mode, &content.scene) {
         (Some(ModeState::Intro(IntroState::Rooms(_))), Some(SceneContent::IntroRooms(_))) => {
@@ -353,14 +407,290 @@ fn validate_scene(
         }
         (Some(ModeState::Intro(IntroState::Flashback(_))), Some(SceneContent::Flashback(_)))
         | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_)))
-        | (Some(ModeState::Intro(IntroState::Script(_))), Some(SceneContent::Intro(_))) => Ok(()),
+        | (
+            Some(ModeState::Intro(IntroState::Script(_) | IntroState::Delivery(_))),
+            Some(SceneContent::Intro(_)),
+        ) => Ok(()),
+        (Some(ModeState::Escape(state)), Some(content)) => validate_escape(
+            state,
+            (
+                world.video.as_ref().and_then(VideoState::platform),
+                world.progress.as_ref(),
+                world.cartridge.as_deref(),
+                world.frame_clock.as_ref(),
+            ),
+            content,
+        ),
+        (Some(ModeState::Played(state)), Some(SceneContent::Played(content)))
+            if rules.played.is_some()
+                && world.frame_clock.is_some()
+                && world.progress.is_some() =>
+        {
+            let video = world
+                .video
+                .as_ref()
+                .and_then(VideoState::room)
+                .ok_or(AdmissionFault::WrongScope)?;
+            super::room_admission::validate(state, video, content)
+        }
+        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content)))
+            if rules.front_end.is_some()
+                && world.cartridge.is_some()
+                && state.has_clock(world.frame_clock) =>
+        {
+            state
+                .validate(world.video.as_ref().and_then(VideoState::platform), content)
+                .map_err(AdmissionFault::FrontEnd)
+        }
+        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content)))
+            if rules.ceres_flight == Some(content.rules()) && world.frame_clock.is_some() =>
+        {
+            content.validate(state, world.video.as_ref().and_then(VideoState::platform))
+        }
+        (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(content)))
+            if world.frame_clock.is_some() =>
+        {
+            state
+                .validate(
+                    (
+                        world.video.as_ref().and_then(VideoState::platform),
+                        world
+                            .cartridge
+                            .as_deref()
+                            .ok_or(AdmissionFault::WrongScope)?,
+                    ),
+                    content,
+                )
+                .map_err(AdmissionFault::Blackout)
+        }
         _ => Err(AdmissionFault::WrongScope),
+    }
+}
+
+type SceneOwners<'a> = (
+    Option<&'a mut ModeState>,
+    Option<&'a mut VideoState>,
+    Option<&'a mut front_end::Cartridge>,
+    Option<&'a mut Option<played::frame::State>>,
+    Option<&'a mut Progress>,
+);
+
+fn advance_video_mode(
+    (state, video, cartridge, clock, progress): SceneOwners<'_>,
+    admitted: Option<(&SceneContent, &Rules)>,
+    input: SceneFrame<'_>,
+) -> Result<SceneOutputs, ProductionFault> {
+    let missing = ProductionFault::WrongScope;
+    match (state, admitted, input) {
+        (
+            Some(ModeState::FrontEnd(state)),
+            Some((SceneContent::FrontEnd(content), rules)),
+            SceneFrame::FrontEnd(cut),
+        ) => {
+            let rules = rules.front_end.as_ref().ok_or(missing)?;
+            state
+                .advance(
+                    (
+                        video.and_then(VideoState::platform_mut).ok_or(missing)?,
+                        cartridge.ok_or(missing)?,
+                        clock.ok_or(missing)?,
+                    ),
+                    (content, rules),
+                    cut,
+                )
+                .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))
+        }
+        (
+            Some(ModeState::CeresFlight(state)),
+            Some((SceneContent::CeresFlight(content), rules)),
+            SceneFrame::CeresFlight(cut),
+        ) if rules.ceres_flight == Some(content.rules()) => content
+            .advance(
+                (
+                    state,
+                    video.and_then(VideoState::platform_mut).ok_or(missing)?,
+                    cartridge,
+                    clock.and_then(Option::as_mut).ok_or(missing)?,
+                ),
+                cut,
+            )
+            .map(|report| SceneOutputs::CeresFlight(report.map(Box::new)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
+        (Some(ModeState::Escape(state)), Some((content, rules)), frame) => advance_escape(
+            state,
+            (
+                video.and_then(VideoState::platform_mut),
+                progress.as_deref(),
+                cartridge,
+                clock.and_then(Option::as_mut),
+                content,
+            ),
+            rules,
+            frame,
+        )
+        .map(SceneOutputs::Escape),
+        (
+            Some(ModeState::Played(state)),
+            Some((SceneContent::Played(content), rules)),
+            SceneFrame::Played(cut),
+        ) => super::room_admission::advance_room(
+            (
+                state,
+                video.and_then(VideoState::room_mut).ok_or(missing)?,
+                cartridge,
+                clock.and_then(Option::as_mut).ok_or(missing)?,
+                progress.ok_or(missing)?,
+            ),
+            cut,
+            (content, rules.played.as_deref().ok_or(missing)?),
+        )
+        .map(|out| SceneOutputs::Played(Box::new(out))),
+        (
+            Some(ModeState::Played(state)),
+            Some((SceneContent::Played(content), rules)),
+            SceneFrame::RidleyFlyby(passing),
+        ) => state
+            .step_flyby(
+                (
+                    clock.and_then(Option::as_mut).ok_or(missing)?,
+                    progress.ok_or(missing)?,
+                ),
+                passing,
+                (content, rules.played.as_deref().ok_or(missing)?),
+            )
+            .map(|out| SceneOutputs::RidleyFlyby(Box::new(out)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault))),
+        (
+            Some(ModeState::Blackout(state)),
+            Some((SceneContent::Blackout(content), _)),
+            SceneFrame::Blackout(cut),
+        ) => state
+            .output(
+                (
+                    video.and_then(VideoState::platform_mut).ok_or(missing)?,
+                    cartridge.ok_or(missing)?,
+                    clock.and_then(Option::as_mut).ok_or(missing)?,
+                ),
+                content,
+                cut,
+            )
+            .map(|out| SceneOutputs::Blackout(Box::new(out))),
+        _ => Err(ProductionFault::WrongScope),
+    }
+}
+
+fn validate_escape(
+    state: &Escape,
+    (video, progress, cartridge, clock): (
+        Option<&Video>,
+        Option<&Progress>,
+        Option<&front_end::Cartridge>,
+        Option<&played::frame::State>,
+    ),
+    content: &SceneContent,
+) -> Result<(), AdmissionFault> {
+    match (state, content) {
+        (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(content))
+            if progress.is_some() && clock.is_some() =>
+        {
+            let cartridge = cartridge.ok_or(AdmissionFault::WrongScope)?;
+            state.validate((video, cartridge), content)
+        }
+        (Escape::Departure(run), SceneContent::Departure(content))
+            if progress.is_some() && clock.is_some() =>
+        {
+            run.validate(video, content)
+                .map_err(AdmissionFault::Departure)
+        }
+        (Escape::Zebes(state), SceneContent::Zebes(content))
+            if progress.is_some() && clock.is_some() =>
+        {
+            state.validate(content).map_err(AdmissionFault::Zebes)
+        }
+        (Escape::LandingSite(_), SceneContent::LandingSite(_))
+            if progress.is_some() && clock.is_some() && Video::has_valid_image(video) =>
+        {
+            Ok(())
+        }
+        _ => Err(AdmissionFault::WrongScope),
+    }
+}
+
+fn advance_escape(
+    state: &mut Escape,
+    (video, progress, cartridge, clock, content): (
+        Option<&mut Video>,
+        Option<&Progress>,
+        Option<&mut front_end::Cartridge>,
+        Option<&mut played::frame::State>,
+        &SceneContent,
+    ),
+    rules: &Rules,
+    input: SceneFrame<'_>,
+) -> Result<escape_departure::Output, ProductionFault> {
+    use escape_departure::Output;
+    let missing = ProductionFault::WrongScope;
+    match (state, content, input) {
+        (
+            state @ (Escape::Shaft(_) | Escape::Cinematics(_)),
+            SceneContent::Escape(content),
+            SceneFrame::Departure(input),
+        ) => state.advance(
+            (
+                video.ok_or(missing)?,
+                cartridge.ok_or(missing)?,
+                clock.ok_or(missing)?,
+            ),
+            (progress.ok_or(missing)?, content, rules.departure),
+            input.clone(),
+        ),
+        (
+            Escape::Departure(run),
+            SceneContent::Departure(content),
+            SceneFrame::Departure(input),
+        ) => run
+            .advance(
+                (video.ok_or(missing)?, clock.ok_or(missing)?),
+                (progress.ok_or(missing)?, content, rules.departure),
+                input.clone(),
+            )
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Departure(fault))),
+        (Escape::Zebes(state), SceneContent::Zebes(content), SceneFrame::Zebes(cut)) => state
+            .advance(
+                content,
+                (
+                    flight::Frame {
+                        rules: rules.zebes,
+                        cut,
+                    },
+                    clock.ok_or(missing)?,
+                ),
+                progress.ok_or(missing)?.inventory.supplies.energy_capacity,
+            )
+            .map(|out| Output::Zebes(Box::new(out)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Zebes(fault))),
+        (
+            Escape::LandingSite(state),
+            SceneContent::LandingSite(content),
+            SceneFrame::LandingSite(work),
+        ) => state
+            .advance(
+                (video.ok_or(missing)?, clock.ok_or(missing)?, content),
+                work,
+            )
+            .map(|()| Output::LandingSite)
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::LandingSite(fault))),
+        _ => Err(ProductionFault::WrongScope),
     }
 }
 
 #[derive(Default)]
 pub(super) struct FrameWork<'a> {
     mode: Option<&'a mut ModeState>,
+    video: Option<&'a mut VideoState>,
+    cartridge: Option<&'a mut front_end::Cartridge>,
+    clock: Option<&'a mut Option<played::frame::State>>,
     scene: Option<(&'a SceneContent, &'a Rules)>,
     figure: Option<&'a mut appearance::Figure>,
     movement: Option<(
@@ -390,6 +720,9 @@ impl<'a> FrameWork<'a> {
     pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
         Self {
             mode: world.mode.as_mut(),
+            video: world.video.as_mut(),
+            cartridge: world.cartridge.as_deref_mut(),
+            clock: Some(&mut world.frame_clock),
             scene: content.scene.as_ref().map(|content| (content, rules)),
             figure: world.figure.as_mut(),
             movement: world
@@ -505,7 +838,7 @@ impl<'a> FrameWork<'a> {
                 super::camera_semantic::step(state, rules, borrowed.camera.ok_or(missing)?);
             }
             System::Progress => {
-                let (state, rules) = self.progress.take().ok_or(ProductionFault::WrongScope)?;
+                let (state, rules) = self.progress.as_mut().ok_or(ProductionFault::WrongScope)?;
                 bus.progress = Some(state.apply(rules, borrowed.progress.ok_or(missing)?));
             }
             System::Audio => self.step_audio(borrowed, bus, missing)?,
@@ -629,7 +962,25 @@ impl<'a> FrameWork<'a> {
             ) => intro::played(state, frame.clone(), content, rules.intro)
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
-            _ => Err(ProductionFault::WrongScope),
+            (
+                Some(ModeState::Intro(IntroState::Delivery(state))),
+                Some((SceneContent::Intro(content), rules)),
+                SceneFrame::IntroDelivery(cut),
+            ) => state
+                .advance(content, rules.intro, cut)
+                .map(|report| SceneOutputs::Intro(report.map(Box::new)))
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
+            (state, content, input) => advance_video_mode(
+                (
+                    state,
+                    self.video.as_deref_mut(),
+                    self.cartridge.as_deref_mut(),
+                    self.clock.as_deref_mut(),
+                    self.progress.as_mut().map(|(progress, _)| &mut **progress),
+                ),
+                content,
+                input,
+            ),
         }
     }
 
@@ -664,16 +1015,41 @@ impl<'a> FrameWork<'a> {
 }
 
 impl super::Production {
+    pub(super) fn admit_known_scene(
+        world: State,
+        context: super::Context,
+    ) -> Result<Self, AdmissionFault> {
+        let selection = Selection::from_fn(|system| system == System::Scene);
+        validate(&world, selection, &context.content, &context.rules)?;
+        Ok(Self {
+            state: Box::new(world),
+            selection,
+            context: Arc::new(context),
+        })
+    }
+
     pub fn admit_scene(
         mode: ModeState,
         scene: SceneContent,
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {
-        Self::admit_world(
+        Self::admit_scene_state(
             State {
                 mode: Some(mode),
                 ..State::default()
             },
+            scene,
+            rules,
+        )
+    }
+
+    pub fn admit_scene_state(
+        world: State,
+        scene: SceneContent,
+        rules: Rules,
+    ) -> Result<Self, AdmissionFault> {
+        Self::admit_world(
+            world,
             Selection::from_fn(|system| system == System::Scene),
             Content {
                 scene: Some(scene),
@@ -689,22 +1065,11 @@ impl super::Production {
         content: Content,
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {
-        Self::admit(
-            super::OwnedState::Systems {
-                world: Box::new(world),
-                selection,
-            },
-            super::ProductionContent::Systems(Box::new(content)),
-            super::ProductionRules::Systems(Box::new(rules)),
-        )
+        Self::admit((Box::new(world), selection), content, rules)
     }
 
     #[must_use]
-    pub const fn world(&self) -> Option<&State> {
-        if let crate::state::owned::OwnedState::Systems { world, .. } = &self.state {
-            Some(world)
-        } else {
-            None
-        }
+    pub const fn world(&self) -> &State {
+        &self.state
     }
 }

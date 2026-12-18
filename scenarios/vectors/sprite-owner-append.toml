@@ -84,6 +84,7 @@ hide = [2, 127]
 
 [[countdown]]
 id = "C-countdown-append-order"
+entries = ["CountdownInTheSharedPicture"]
 start = 124
 place = [128, 48]
 time = [1, 2, 3]
@@ -98,6 +99,7 @@ next = 128
 
 [[countdown]]
 id = "C-countdown-append-full"
+entries = ["CountdownInTheSharedPicture"]
 start = 128
 place = [220, 48]
 time = [0, 0, 0]
@@ -108,6 +110,7 @@ next = 128
 
 [[countdown]]
 id = "C-countdown-append-hold"
+entries = ["CountdownInTheSharedPicture"]
 prepared_before = "A"
 displayed_before = "B"
 cuts = [
@@ -120,11 +123,12 @@ cuts = [
 # Content counts list TIME first, then digits 0 through 9.
 [[countdown]]
 id = "C-countdown-append-aggregate"
+entries = ["CountdownInTheSharedPicture"]
 picture = "Shown"
 start = 127
 time = [0, 0, 0]
 counts = [65530, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-refusal = "Pieces"
+refusal = "Aggregate"
 written_slots = []
 next = 127
 prepared_before = "A"
@@ -134,9 +138,10 @@ displayed = "B"
 
 [[countdown]]
 id = "C-countdown-append-unused"
+entries = ["CountdownInTheSharedPicture"]
 picture = "Absent"
 counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
-refusal = "Pieces"
+refusal = "Art"
 publishes = true
 prepared_before = "A"
 displayed_before = "B"
@@ -145,6 +150,7 @@ displayed = "B"
 
 [[countdown]]
 id = "C-countdown-append-unread"
+entries = ["CountdownInTheSharedPicture"]
 picture = "Kept"
 counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
 publishes = true
@@ -155,6 +161,7 @@ displayed = "A"
 
 [[countdown]]
 id = "C-countdown-append-normalise"
+entries = ["CountdownInTheSharedPicture"]
 place = [128, 48]
 # An invented TIME piece with a signed column offset and a row offset as supplied by content.
 input_piece = { x = 511, y = 255, picture = 1025, colour = 7, priority = 7, size = "Large", flip = "Both" }

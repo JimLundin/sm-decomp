@@ -64,7 +64,6 @@ pub(crate) struct Frame {
 }
 
 pub struct SceneSeed {
-    pub finished: u16,
     pub health: player::health::State,
     pub colours: Colours,
     pub oam: Oam,
@@ -75,17 +74,10 @@ pub struct SceneSeed {
 pub struct State {
     pub scene: scenes::zebes::ZebesState,
     pub flow: Flow,
-    pub finished: u16,
     pub health: player::health::State,
     pub oam: Oam,
     japanese_subtitles: StoredSubtitles,
     pub colours: crate::production::played::zebes::Colours,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct Alone {
-    pub flight: State,
-    pub capacity: types::WholeEnergy,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -119,7 +111,6 @@ impl State {
         Self {
             scene: scenes::zebes::ZebesState::pending(),
             flow: Flow::Flight(destination),
-            finished: seed.finished,
             health: seed.health,
             oam: seed.oam,
             japanese_subtitles: StoredSubtitles(seed.subtitles),
@@ -150,7 +141,7 @@ impl State {
     pub(in crate::production) fn advance(
         &mut self,
         content: &Zebes,
-        frame: Frame,
+        (frame, clock): (Frame, &mut super::frame::State),
         capacity: types::WholeEnergy,
     ) -> Result<Output, Fault> {
         if let Flow::Loading(destination) = self.flow {
@@ -171,7 +162,7 @@ impl State {
         );
         self.play_colours(&content.effects, scene.requests.colour_effect, frame)?;
         if cut.finished() {
-            self.finished = self.finished.wrapping_add(1);
+            clock.finished_frames = clock.finished_frames.wrapping_add(1);
             self.draw(content, &scene)?;
         }
         if let Some(LandingHandoff {
@@ -196,16 +187,11 @@ impl State {
         request: Option<ColourEffectRequest>,
         frame: Frame,
     ) -> Result<(), Fault> {
-        let requests = match request {
-            Some(ColourEffectRequest::ReplaceActive { accent, .. }) => {
-                vec![Request::StopAll, Request::Start(accent)]
-            }
-            Some(
-                ColourEffectRequest::CaptionBrightens(effect)
-                | ColourEffectRequest::CaptionDims(effect),
-            ) => vec![Request::Start(effect)],
-            None => Vec::new(),
-        };
+        let request = request.map(|request| match request {
+            ColourEffectRequest::ReplaceActive { accent, .. } => Request::ReplaceActive(accent),
+            ColourEffectRequest::CaptionBrightens(effect)
+            | ColourEffectRequest::CaptionDims(effect) => Request::Start(effect),
+        });
         let frames = u8::from(frame.cut.finished());
         let Colours { palette, effects } = &mut self.colours;
         effects::palette::play_cut(
@@ -214,7 +200,7 @@ impl State {
             effects::palette::Cut {
                 content,
                 rules: frame.rules.effects,
-                requests: &requests,
+                requests: request.as_slice(),
                 finished_frames: frames,
             },
         )

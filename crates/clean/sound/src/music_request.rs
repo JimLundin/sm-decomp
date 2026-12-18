@@ -156,14 +156,14 @@ impl MusicCountdown {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MusicReply {
     pub waiting: MusicWaiting,
     pub set: Option<MusicSet>,
     pub track: MusicHeard,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MusicWaiting {
     Ready,
     Pending,

@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "7f6cbae0c2103eaeadd00ca381d50b75f0e5cb6d4d73db56695968e2f7ed0ad2"
+index_sha256 = "7f8f6a55e4fa024657ea829d1925bf745b8b8f3aaa9844da1bec393453aea72c"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -159,7 +159,7 @@ publications = 0
 replies = 0
 null_cuts = 0
 null_fields = 18
-restorations = 0
+restorations = 1
 pending_boundaries = 0
 pending_restorations = 0
 
@@ -969,7 +969,7 @@ publications = 0
 replies = 0
 null_cuts = 0
 null_fields = 0
-restorations = 1
+restorations = 2
 pending_boundaries = 0
 pending_restorations = 0
 
@@ -987,7 +987,7 @@ publications = 0
 replies = 0
 null_cuts = 0
 null_fields = 2214
-restorations = 0
+restorations = 39
 pending_boundaries = 0
 pending_restorations = 0
 
@@ -1005,7 +1005,7 @@ publications = 0
 replies = 0
 null_cuts = 0
 null_fields = 3892
-restorations = 0
+restorations = 67
 pending_boundaries = 0
 pending_restorations = 0
 
@@ -1023,7 +1023,7 @@ publications = 0
 replies = 0
 null_cuts = 6
 null_fields = 67218
-restorations = 0
+restorations = 2497
 pending_boundaries = 1
 pending_restorations = 1
 
@@ -1041,7 +1041,7 @@ publications = 0
 replies = 0
 null_cuts = 0
 null_fields = 12310
-restorations = 0
+restorations = 164
 pending_boundaries = 0
 pending_restorations = 0
 
@@ -1113,7 +1113,7 @@ publications = 0
 replies = 0
 null_cuts = 0
 null_fields = 295
-restorations = 0
+restorations = 113
 pending_boundaries = 0
 pending_restorations = 0
 
@@ -1329,7 +1329,7 @@ publications = 0
 replies = 0
 null_cuts = 98
 null_fields = 0
-restorations = 1
+restorations = 101
 pending_boundaries = 1
 pending_restorations = 1
 
@@ -1347,6 +1347,6 @@ publications = 0
 replies = 0
 null_cuts = 0
 null_fields = 0
-restorations = 1
+restorations = 64
 pending_boundaries = 1
 pending_restorations = 1

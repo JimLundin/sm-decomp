@@ -3,20 +3,20 @@ use types::Pair;
 
 pub type ScreenPoint = Pair<i32>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Placing {
     Mapped(SpriteSize),
     Lone,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpritePiece {
     pub at: ScreenPoint,
     pub look: SpriteAttributes,
     pub placing: Placing,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SpriteDraw {
     pub pieces: Vec<SpritePiece>,
 }

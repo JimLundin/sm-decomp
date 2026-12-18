@@ -9,6 +9,10 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramByte, WramWord};
 use core::num::Wrapping;
 use game::production::played::intro::{self, FightInput, FrameEnd};
+use game::production::{
+    Production, Rules as ProductionRules, SceneContent, SceneFrame, SceneOutputs,
+};
+use game::{IntroState as GameIntro, ModeState};
 use import::intro::{ListPlaces, Places};
 use import::rom::Rom;
 use oracle_record::FrameRecord;
@@ -367,10 +371,9 @@ pub(crate) fn play(
         Ok(controller) => controller,
         Err(outcome) => return Ok(report(0, Stop::At(super::at(start, outcome)))),
     };
-    let run = Run {
-        state,
-        content,
-        reading,
+    let run = match Run::admit(state, content, reading, start) {
+        Ok(run) => run,
+        Err(outcome) => return Ok(report(0, Stop::At(outcome))),
     };
     let (held, stop) = through(
         run,
@@ -450,10 +453,10 @@ fn through(
         if cut < end
             && let Some((frame, carry)) = last_pages
             && let Some(journey) =
-                game::production::played::flight::Journey::after_intro(&run.state, frame)
+                game::production::played::flight::Journey::after_intro(run.intro(cut)?)
         {
             let checkpoint = Departure {
-                intro: run.state,
+                intro: run.intro(cut)?.clone(),
                 frame,
                 controller,
                 carry,
@@ -514,12 +517,10 @@ impl Departure {
     ) -> Result<super::flight::Continuation, Outcome> {
         let restored = super::flight::restored(&self, cut, "intro departure checkpoint")?;
         Ok(super::flight::Continuation {
-            journey: game::production::played::flight::Journey::after_intro(
-                &restored.intro,
-                restored.frame,
-            )
-            .filter(|after| *after == journey)
-            .ok_or(Outcome::CheckpointFailure { cut })?,
+            journey: game::production::played::flight::Journey::after_intro(&restored.intro)
+                .filter(|after| *after == journey)
+                .ok_or(Outcome::CheckpointFailure { cut })?,
+            frame: restored.frame,
             controller: restored.controller,
             carry: restored.carry,
             video: None,
@@ -528,26 +529,71 @@ impl Departure {
 }
 
 struct Run {
-    state: intro::State,
-    content: IntroContent,
+    selected: Production,
+    independently_admitted: Production,
     reading: Reading,
 }
 
 impl Run {
+    fn admit(
+        state: intro::State,
+        content: IntroContent,
+        reading: Reading,
+        cut: u64,
+    ) -> Result<Self, Outcome> {
+        let model = ModeState::Intro(GameIntro::Script(Box::new(state)));
+        let scene = SceneContent::Intro(Box::new(content));
+        let rules = ProductionRules {
+            intro: RULES,
+            ..ProductionRules::default()
+        };
+        let refuse = |fault| data_failure(Some(cut), &crate::replay::failure_text(&fault));
+        let independently_admitted =
+            Production::admit_scene(model.clone(), scene.clone(), rules.clone()).map_err(refuse)?;
+        let selected = Production::admit_scene(model, scene, rules).map_err(refuse)?;
+        Ok(Self {
+            selected,
+            independently_admitted,
+            reading,
+        })
+    }
+
+    fn intro(&self, cut: u64) -> Result<&intro::State, Outcome> {
+        let Some(ModeState::Intro(GameIntro::Script(state))) = &self.selected.world().mode else {
+            return Err(Outcome::CheckpointFailure { cut });
+        };
+        Ok(state)
+    }
+
     fn step(&mut self, input: InputCut<'_>, cut: u64) -> Result<(), Outcome> {
         let part = self.reading.part;
         let frame = frame_input(part, input)?;
-        let report =
-            intro::played(&mut self.state, frame, &self.content, RULES).map_err(|fault| {
-                Outcome::Unsupported {
-                    cut: Some(cut),
-                    dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
-                }
+        let selected = SceneFrame::Intro(&frame).into();
+        let fail = || Outcome::CheckpointFailure { cut };
+        let checkpoint = self.selected.save().map_err(|_| fail())?;
+        let mut restored = self
+            .independently_admitted
+            .restore_from(&checkpoint)
+            .map_err(|_| fail())?;
+        let report = self
+            .selected
+            .advance(selected)
+            .map_err(|fault| Outcome::Unsupported {
+                cut: Some(cut),
+                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
-        let expected = self
-            .reading
-            .expected(input.began, input.current, &self.content)?;
-        let (mut actual, outputs) = actual(part, &self.state, report.as_ref());
+        let replayed = restored.advance(selected).map_err(|_| fail())?;
+        if replayed != report || restored != self.selected {
+            return Err(fail());
+        }
+        let Some(SceneOutputs::Intro(report)) = report.scene else {
+            return Err(fail());
+        };
+        let Some(SceneContent::Intro(content)) = &self.selected.content().scene else {
+            return Err(fail());
+        };
+        let expected = self.reading.expected(input.began, input.current, content)?;
+        let (mut actual, outputs) = actual(part, self.intro(cut)?, report.as_deref());
         actual.extend(outputs);
         crate::replay::compared(cut, &expected.fields, &actual)
     }
@@ -687,6 +733,28 @@ fn published_palette(palette: &Palette, rows: PaletteRows) -> Observation {
             .flat_map(|colour| colour.bits().to_le_bytes())
             .collect(),
     }
+}
+
+pub(crate) fn flashback_composite_row(
+    current: &FrameRecord,
+    colours: &Palette,
+) -> Result<Option<(Observation, Observation)>, Outcome> {
+    if !matches!(current.video_frame, 2331 | 2335) || !finished(current) {
+        return Ok(None);
+    }
+    let field = "intro.flashback-composite-sprite7";
+    let expected = Observation {
+        field: field.into(),
+        bytes: (240..256)
+            .map(|index| table(&current.wram, SHOWN_COLOURS, index))
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .flat_map(u16::to_le_bytes)
+            .collect(),
+    };
+    let mut actual = published_palette(colours, PaletteRows::SpriteSeven);
+    actual.field = field.into();
+    Ok(Some((expected, actual)))
 }
 
 fn count(report: &Frame, event: IntroEvent) -> i64 {

@@ -10,7 +10,7 @@ use super::{
     result::Outcome,
 };
 use game::production::{
-    Production, ProductionContent, Rules, SceneContent,
+    Production, Rules, SceneContent,
     played::discovery::{
         CutEnd, Discovery, DiscoveryOrder, DiscoveryRequest, DiscoveryState, Frame, Publication,
         RoomView,
@@ -177,14 +177,10 @@ pub(crate) fn actual(
     prod: &Production,
     output: Option<&Publication>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Discovery(state))) =
-        prod.world().and_then(|world| world.mode.as_ref())
-    else {
+    let Some(ModeState::Intro(IntroState::Discovery(state))) = prod.world().mode.as_ref() else {
         return Err(data_failure(None, "discovery owned state"));
     };
-    let ProductionContent::Systems(content) = prod.content() else {
-        return Err(data_failure(None, "discovery content"));
-    };
+    let content = prod.content();
     let Some(SceneContent::Discovery(scene)) = &content.scene else {
         return Err(data_failure(None, "discovery content"));
     };
@@ -227,6 +223,7 @@ pub(crate) struct WitnessFrame<'a> {
     pub state: &'a DiscoveryState,
     pub scene: &'a Discovery,
     pub publication: Option<&'a Publication>,
+    pub caret_figure: &'a render::sprite::SpriteFigure,
     pub cut: u64,
 }
 
@@ -246,6 +243,7 @@ impl PlayedWitness {
             state,
             scene,
             publication,
+            caret_figure,
             cut,
         } = frame;
         let expected_offers = publication
@@ -258,7 +256,11 @@ impl PlayedWitness {
             .at(records.previous, records.current)
             .ok_or_else(|| data_failure(Some(cut), "native discovery cut"))?;
         let actual = actual_fields(state, scene, publication)?;
-        super::compared(cut, &expected.fields, &actual)
+        super::compared(cut, &expected.fields, &actual)?;
+        if let Some(picture) = publication {
+            observations::check_caret(cut, records.current, picture, caret_figure)?;
+        }
+        Ok(())
     }
 }
 

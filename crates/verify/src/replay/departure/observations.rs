@@ -326,11 +326,19 @@ pub(crate) fn native(
 pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observation>, Outcome> {
     let run = joined::state(production, cut)?;
     let carry = &run.carry;
-    let maximum = carry.progress.inventory.supplies.energy_capacity.get();
-    let (phase, finished, destination, japanese, health) = match &run.scene {
+    let progress = production
+        .world()
+        .progress
+        .as_ref()
+        .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
+    let maximum = progress.inventory.supplies.energy_capacity.get();
+    let clock = production
+        .world()
+        .frame_clock
+        .ok_or_else(|| data_failure(Some(cut), "departure clock"))?;
+    let (phase, destination, japanese, health) = match &run.scene {
         Scene::Station(s) => (
             u16::from(s.model.scene.stage == scenes::explosion::state::ExplosionStage::Complete),
-            s.model.carried.finished.0,
             crate::replay::zebes::destination_word(s.model.carried.destination)?,
             s.subtitles_enabled(),
             &s.model.carried.health,
@@ -347,22 +355,29 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
             };
             (
                 phase,
-                s.finished,
                 crate::replay::zebes::destination_word(s.flow.destination())?,
                 s.subtitles_enabled(),
                 &s.health,
             )
         }
     };
-    let video = &carry.video;
+    let video = production
+        .video()
+        .ok_or_else(|| data_failure(Some(cut), "departure video"))?;
     let result = Vec::from([
         words(
             "schedule",
-            [phase, finished, destination, maximum, u16::from(japanese)],
+            [
+                phase,
+                clock.finished_frames,
+                destination,
+                maximum,
+                u16::from(japanese),
+            ],
         ),
         bytes("health", framed(health)),
-        words("random", [carry.random]),
-        progress_fields(&carry.progress, health.energy.whole.get()),
+        words("random", [clock.random.number.0]),
+        progress_fields(progress, health.energy.whole.get()),
         room(
             carry.room.clone(),
             run.departure.entry_door,
@@ -398,7 +413,7 @@ pub(crate) fn actual(production: &Production, cut: u64) -> Result<Vec<Observatio
         palette(video.memory.cgram.iter().map(|c| c.0)),
         plane(&video.committed),
         bytes("display", canonical::to_bytes(&video.committed)),
-        bytes("published", canonical::to_bytes(&carry.publication)),
+        bytes("published", canonical::to_bytes(&video.published)),
         bytes(
             "mirrors",
             landing_site::display_mirrors(&video.batch, carry.landing.control()),

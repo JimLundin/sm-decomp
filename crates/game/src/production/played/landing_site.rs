@@ -12,13 +12,12 @@ use rooms::landing_load::{
     UploadContent,
 };
 use shared_random::RandomSequence;
-use types::WholeEnergy;
 
 use super::zebes::Flow;
 use crate::exact::direct_dma::{self, Transfer, TransferPosition};
 pub use crate::exact::encode::display::VideoControl;
 use crate::exact::encode::{colours, display, tiles};
-use crate::state::video::{Registers, Video};
+use crate::state::video::Video;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExploredMap {
@@ -151,7 +150,7 @@ impl State {
             Self::Begun(begun) => (begun.load.clone(), begun.crateria),
         };
         let stored = stored(&crateria);
-        let Opening::Began { hud } =
+        let Opening::Began { hud, view } =
             rooms::landing_load::open(&mut load, &Rules::reference(), &supplied, &stored)
         else {
             return Err(Fault::Work);
@@ -176,8 +175,7 @@ impl State {
             .map_err(Fault::Dma)?;
         let mut live = video.committed;
         let mut next = video.batch.registers;
-        display::write(&mut live, &load.display.live).ok_or(Fault::Carried)?;
-        display::write(&mut next, &load.display.next).ok_or(Fault::Carried)?;
+        load.display = display::write_landing(&mut live, &mut next, view).ok_or(Fault::Carried)?;
         live.colour_math.fixed = colours::fixed(load.colours.backdrop);
         if colours::queued(live.colour_math.fixed, video.batch.fixed_colour)
             != Ok(load.colours.queued)
@@ -416,12 +414,7 @@ fn words(map: &PreparedMap) -> Vec<u16> {
 pub struct Run {
     pub flow: Flow,
     pub loader: State,
-    pub video: Video,
-    pub publication: Registers,
-    pub random: u16,
-    pub finished: u16,
     pub health: player::health::State,
-    pub capacity: WholeEnergy,
     pub placement: Placement,
     pub entry_door: Option<types::DoorwayId>,
     pub affine: [u16; 8],
@@ -438,25 +431,21 @@ pub struct Placement {
 impl Run {
     pub(in crate::production) fn advance(
         &mut self,
-        content: &Graphics,
+        (video, clock, content): (&mut Video, &mut super::frame::State, &Graphics),
         work: Work,
     ) -> Result<(), Fault> {
         let Flow::Loading(NamedStart::LandingSite) = self.flow else {
             return Err(Fault::Work);
         };
-        let mut random = RandomSequence {
-            number: shared_random::RandomNumber(self.random),
-        };
         self.loader.advance(
             NamedStart::LandingSite,
             Loader {
-                random: &mut random,
-                video: &mut self.video,
+                random: &mut clock.random,
+                video,
                 content,
             },
             work,
         )?;
-        self.random = random.number.0;
         Ok(())
     }
 }

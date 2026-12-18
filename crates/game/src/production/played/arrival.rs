@@ -1,5 +1,6 @@
 use super::passage::{Passing, Timing};
 use super::{Content, Fault, Outputs, Rules, frame};
+use crate::production::played::room_video::RoomVideo;
 use crate::production::scene_mode;
 use actors::ceres::PadAndCover;
 use flow::modes::Mode;
@@ -7,6 +8,7 @@ use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{ArrivalScene, LoadingNews, Start};
 use serde::{Deserialize, Serialize};
+use session::progress::Progress;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
@@ -75,9 +77,9 @@ impl State {
 impl super::State {
     pub(super) fn prepare(
         &mut self,
+        (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &Progress),
         passing: &Passing,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
     ) -> Result<Outputs, Fault> {
         let news = news(passing.admitted.start);
         if !passing.timing.work_done.is_ready() && news != types::Set::default() {
@@ -85,10 +87,11 @@ impl super::State {
         }
         let mut arrival = self.arrival.arrival;
         let report = if passing.timing.work_done.is_ready() {
-            Some(
-                self.arrival_scene(content, rules)
-                    .step(&mut arrival, news, &self.palette.target),
-            )
+            Some(Self::arrival_scene(progress, content, rules).step(
+                &mut arrival,
+                news,
+                &self.palette.target,
+            ))
         } else {
             None
         };
@@ -96,20 +99,22 @@ impl super::State {
             .as_ref()
             .and_then(|report| report.status_bar_up.as_ref());
         let opening = status_bar_up
-            .map(|_| self.new_file_status_bar(content, rules))
+            .map(|_| self.new_file_status_bar((*clock, progress), content, rules))
             .transpose()?;
         if report.iter().any(|report| report.arrival.is_some())
             && arrival.status_bar != StatusBarWait::Up
         {
             return Err(Fault::HudStartup);
         }
-        self.prepare_graphics(passing.admitted.start, passing.timing, content)?;
+        self.prepare_graphics(
+            room_video,
+            (passing.admitted.start, passing.timing),
+            content,
+        )?;
         if let Some(opening) = &opening {
-            self.room_video
-                .opening_hud(opening)
-                .ok_or(Fault::HudStartup)?;
+            room_video.opening_hud(opening).ok_or(Fault::HudStartup)?;
         }
-        self.room_video.video.publish_oam(passing.timing.publishes);
+        room_video.video.publish_oam(passing.timing.publishes);
         self.arrival.arrival = arrival;
         if let Some(up) = status_bar_up {
             self.palette.target.0 = up.goal.0;
@@ -126,15 +131,13 @@ impl super::State {
             self.station.pad_and_cover =
                 PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover;
             self.palette.current.0 = arrived.colours.0;
-            self.prepare_room_palette(passing.timing);
+            self.prepare_room_palette(room_video, passing.timing);
         }
         let doors = rooms::doors::Report {
             finishing: passing.timing.work_done.finishing(),
             ..rooms::doors::Report::play()
         };
-        self.frame = self
-            .arrival
-            .prepare_frame(self.frame, passing, doors.finishing);
+        *clock = self.arrival.prepare_frame(*clock, passing, doors.finishing);
         Ok(Outputs {
             opening_hud: upper_row,
             ..Outputs::quiet(doors)
@@ -143,6 +146,7 @@ impl super::State {
 
     fn new_file_status_bar(
         &self,
+        (clock, progress): (frame::State, &Progress),
         content: &Content,
         rules: &Rules,
     ) -> Result<hud::NewFileHud, Fault> {
@@ -155,15 +159,16 @@ impl super::State {
             hud::OpeningHud {
                 opening,
                 preview,
-                frame: self.frame.count,
+                frame: clock.count,
             },
             self.health.energy.whole,
-            &self.progress.inventory.supplies,
+            &progress.inventory.supplies,
         ))
     }
 
     pub(super) fn after_play(
         &mut self,
+        progress: &Progress,
         content: &Content,
         rules: &Rules,
     ) -> Result<Option<Mode>, Fault> {
@@ -171,7 +176,7 @@ impl super::State {
             return Ok(None);
         }
         let mut arrival = self.arrival.arrival;
-        let report = self.arrival_scene(content, rules).step(
+        let report = Self::arrival_scene(progress, content, rules).step(
             &mut arrival,
             types::Set::default(),
             &self.palette.target,
@@ -181,23 +186,27 @@ impl super::State {
         Ok(mode)
     }
 
-    fn arrival_scene<'a>(&self, content: &'a Content, rules: &Rules) -> ArrivalScene<'a> {
+    fn arrival_scene<'a>(
+        progress: &Progress,
+        content: &'a Content,
+        rules: &Rules,
+    ) -> ArrivalScene<'a> {
         ArrivalScene {
             start: &content.start,
             suit: content
                 .loader
                 .her
                 .suits
-                .worn(&self.progress.inventory.items_switched_on),
+                .worn(&progress.inventory.items_switched_on),
             sets: &content.owner_sets,
             rules: rules.arrival,
         }
     }
 
     fn prepare_graphics(
-        &mut self,
-        readiness: Readiness,
-        timing: Timing,
+        &self,
+        room_video: &mut RoomVideo,
+        (readiness, timing): (Readiness, Timing),
         content: &Content,
     ) -> Result<(), Fault> {
         match readiness {
@@ -207,12 +216,12 @@ impl super::State {
                     .as_deref()
                     .map(|graphics| &graphics.standard)
                     .ok_or(Fault::ArrivalGraphics)?;
-                self.room_video
+                room_video
                     .standard_graphics(graphics, accepted)
                     .ok_or(Fault::ArrivalGraphics)?;
-                self.room_video.video.clear_first_live_sprite_position();
-                self.room_video.video.batch.clear_high_oam();
-                self.room_video.video.batch.restart_sprites();
+                room_video.video.clear_first_live_sprite_position();
+                room_video.video.batch.clear_high_oam();
+                room_video.video.batch.restart_sprites();
             }
             Readiness::StandardObjectsFinished => {
                 let graphics = content
@@ -220,7 +229,7 @@ impl super::State {
                     .as_deref()
                     .map(|graphics| &graphics.standard)
                     .ok_or(Fault::ArrivalGraphics)?;
-                self.room_video
+                room_video
                     .finish_standard_objects(&graphics.sprites)
                     .ok_or(Fault::ArrivalGraphics)?;
             }
@@ -230,23 +239,23 @@ impl super::State {
                     .as_deref()
                     .map(|graphics| &graphics.beam)
                     .ok_or(Fault::ArrivalGraphics)?;
-                self.room_video.queue_beam_tiles(*from, words);
-                self.room_video.publish(None)?;
+                room_video.queue_beam_tiles(*from, words);
+                room_video.publish(None)?;
             }
             Readiness::RoomEffects => {
-                self.room_video
+                room_video
                     .prepare_enemy_tiles()
                     .ok_or(Fault::ArrivalGraphics)?;
-                self.room_video.initialize_effects();
+                room_video.initialize_effects();
             }
             Readiness::EnemyGraphics if timing.work_done.is_ready() => {
-                self.room_video
+                room_video
                     .queue_enemy_tiles()
                     .ok_or(Fault::ArrivalGraphics)?;
-                self.room_video.publish(None)?;
+                room_video.publish(None)?;
             }
             Readiness::EnemyActors if timing.work_done.is_ready() => {
-                self.prepare_actor_graphics(content)?;
+                self.prepare_actor_graphics(room_video, content)?;
             }
             Readiness::BeamGraphics | Readiness::EnemyGraphics | Readiness::EnemyActors => {
                 return Err(Fault::ArrivalGraphics);
@@ -256,7 +265,11 @@ impl super::State {
         Ok(())
     }
 
-    fn prepare_actor_graphics(&mut self, content: &Content) -> Result<(), Fault> {
+    fn prepare_actor_graphics(
+        &self,
+        room_video: &mut RoomVideo,
+        content: &Content,
+    ) -> Result<(), Fault> {
         if !self.station.shaft_overlay() {
             return Ok(());
         }
@@ -266,8 +279,8 @@ impl super::State {
             .ok_or(Fault::ArrivalGraphics)?
             .shaft
             .overlay;
-        self.room_video.queue_overlay_tiles(bytes);
-        self.room_video.publish(None).map(|_| ())
+        room_video.queue_overlay_tiles(bytes);
+        room_video.publish(None).map(|_| ())
     }
 }
 

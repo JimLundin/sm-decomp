@@ -1,4 +1,4 @@
-use render::{Colour, ROW_COLOURS, RowColours};
+use render::{Colour, Palette, ROW_COLOURS, RowColours, SpriteSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ImagePalette(pub u8);
@@ -18,6 +18,12 @@ pub struct FlashRow {
 }
 
 impl FlashRow {
+    pub fn apply_to(self, palette: &mut Palette) {
+        if let Some(set) = SpriteSet::new(self.sprite.0) {
+            palette.replace_sprite_row(set, self.row_colours());
+        }
+    }
+
     #[must_use]
     pub const fn row_colours(self) -> RowColours {
         match self.colours {

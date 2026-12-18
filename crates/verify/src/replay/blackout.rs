@@ -8,10 +8,7 @@ use super::readers::{
     ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, Tape, record,
 };
 use super::{Sources, data_failure, production_failure, result::Outcome};
-use game::production::{
-    self, AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs,
-    ProductionRules, blackout,
-};
+use game::production::{self, Production, ProductionOutputs, blackout};
 #[cfg(test)]
 use import::rom::Rom;
 pub(crate) use observe::actual;
@@ -60,7 +57,7 @@ impl Tape<blackout::Cut> {
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
         production
-            .advance(AdvanceInput::Blackout(*self.at(cut)?))
+            .advance(game::production::SceneFrame::Blackout(*self.at(cut)?).into())
             .map_err(|why| production_failure(cut, why))
     }
 }
@@ -109,19 +106,19 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         origin,
         Origin::Suspended | Origin::SuspendedStanding
     ));
-    let mut state = seed::read(&previous, rom.lorom(), &format, entry)?;
+    let (state, mut video, cartridge, clock) = seed::read(&previous, rom.lorom(), &format, entry)?;
     let locked_look = if body && entry == Entry::Ordinary {
         Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
     } else {
         None
     };
     let art = if body {
-        standing::prepare_art(&previous, &mut state, rom.lorom(), entry)?;
+        standing::prepare_art(&previous, &mut video, rom.lorom(), entry)?;
         Some(assets.standing_samus)
     } else {
         None
     };
-    let content = ProductionContent::Blackout(Box::new(blackout::Content {
+    let content = game::production::SceneContent::Blackout(Box::new(blackout::Content {
         figures,
         format,
         graphics: data::dma::Graphics::default(),
@@ -130,14 +127,23 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         ordinary: Some(seed::ordinary(&previous)?),
         scoped_supplies: Some(seed::supplies(&previous)?),
     }));
-    let rules = ProductionRules::Blackout;
-    let production = Production::admit(OwnedState::Blackout(Box::new(state)), content, rules)
-        .map_err(|why| {
-            data_failure(
-                Some(frame),
-                &format!("blackout admission {}", crate::replay::failure_text(&why)),
-            )
-        })?;
+    let production = Production::admit_scene_state(
+        game::State {
+            mode: Some(game::ModeState::Blackout(Box::new(state))),
+            video: Some(video.into()),
+            cartridge: Some(cartridge),
+            frame_clock: Some(clock),
+            ..game::State::default()
+        },
+        content,
+        game::production::Rules::default(),
+    )
+    .map_err(|why| {
+        data_failure(
+            Some(frame),
+            &format!("blackout admission {}", crate::replay::failure_text(&why)),
+        )
+    })?;
     let schedule: Vec<_> = (frame.saturating_add(1)..=case.end.cut_inclusive).collect();
     let mut inputs = Vec::new();
     let mut expected = Vec::new();

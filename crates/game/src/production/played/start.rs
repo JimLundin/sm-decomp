@@ -9,10 +9,10 @@ use types::{Pair, fixed};
 impl State {
     pub fn new_game(
         begins: NewGameBegins<'_>,
-        mut frame: frame::State,
+        clock: &mut frame::State,
         quake: effects::quake::State,
         staging: Option<super::room_video::EnemyStaging>,
-    ) -> Result<(Self, (hud::Room, types::Area)), Fault> {
+    ) -> Result<(Self, (hud::Room, types::Area), super::room_video::RoomVideo), Fault> {
         let NewGameBegins {
             start,
             loader,
@@ -33,11 +33,12 @@ impl State {
             current: colours.current,
             target: handed_on.goal.clone(),
         };
+        let mut random = clock.random;
         let mut started = Started::load(
             &loader,
             Room::before_start(screens).ok_or(Fault::NewGame)?,
             &mut palettes,
-            &mut frame.random,
+            &mut random,
         )?;
         let samus = fresh(whole(handed_on.place), handed_on.facing, energy);
         started.room.entry.view.hud = crate::state::video::BgMode::TILED;
@@ -52,11 +53,10 @@ impl State {
             .clone();
         room_video.offer_enemy_tiles(staging, enemy_tiles);
         let map = (started.map, started.room.area);
+        clock.random = random;
         Ok((
             Self {
-                room_video,
                 blackout: None,
-                cartridge: None,
                 play_time: ::save_files::NO_PLAY_TIME,
                 clock_picture: super::clock_picture::ClockPicture::default(),
                 shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
@@ -69,7 +69,6 @@ impl State {
                 exposure: camera::ExposureState::filled(ViewPosition(whole(handed_on.view))),
                 health: player::health::State::start_of_play(energy),
                 hud,
-                progress: session::progress::Progress::default(),
                 passage: super::passage::State {
                     doors: Doors::Play,
                     room: started.room,
@@ -88,10 +87,10 @@ impl State {
                     stage: actors::ceres::Stage::Calm,
                 },
                 quake,
-                frame,
                 arrival: arrival::State::after_flight(arrival_state),
             },
             map,
+            room_video,
         ))
     }
 }

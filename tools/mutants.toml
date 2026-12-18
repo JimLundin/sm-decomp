@@ -3,6 +3,7 @@
 
 
 [runtime_callers]
+"crates/game/src/exact/encode/light.rs" = ["publish"]
 "crates/game/src/production/played/health.rs" = ["health_frame", "energy_the_hit_leaves"]
 "crates/game/src/production/played/frame.rs" = ["after"]
 
@@ -52,8 +53,8 @@ name = "hud-clock-offset"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(hud, self, after)'''
-after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, self, after).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, after) }'''
+before = '''&hud_inputs(hud, (self, clock, progress), after)'''
+after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, (self, clock, progress), after).frame.0.wrapping_add(8)), ..hud_inputs(hud, (self, clock, progress), after) }'''
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]
@@ -157,11 +158,9 @@ name = "connected-wrap-omitted"
 rule = "samus-appearance/ClipPlays"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''if her.appearance.animation.playhead.step < self.samus.appearance.animation.playhead.step { her.appearance.animation.playhead.step = self.samus.appearance.animation.playhead.step; }
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
@@ -178,22 +177,18 @@ name = "connected-motion-placement-omitted"
 rule = "samus-movement/MovesAsShePosed"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''samus.position = self.samus.movement.position;
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "connected-playing-publication-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''her.figure = self.samus.figure;
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
@@ -263,11 +258,9 @@ case = "played chain-any-0006-E0B5 992 994"
 name = "health-tail-stale-history-commit"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''her.appearance.drawn_energy = self.samus.appearance.drawn_energy;
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
@@ -275,8 +268,8 @@ name = "health-tail-gauge-reads-energy-before-the-frame"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(hud, self, after)'''
-after = '''&hud_inputs(hud, self, PostMoveHud { energy: self.health.energy.whole, ..after })'''
+before = '''&hud_inputs(hud, (self, clock, progress), after)'''
+after = '''&hud_inputs(hud, (self, clock, progress), PostMoveHud { energy: self.health.energy.whole, ..after })'''
 case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
@@ -434,8 +427,8 @@ name = "played-hud-frame-count-late"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "frame: state.frame.count,"
-after = "frame: hud::FrameCount(state.frame.count.0.wrapping_add(1)),"
+before = "frame: clock.count,"
+after = "frame: hud::FrameCount(clock.count.0.wrapping_add(1)),"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -443,8 +436,8 @@ name = "played-hud-energy-not-health"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "&hud_inputs(hud, self, after)"
-after = "&hud_inputs(hud, self, PostMoveHud { energy: after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..after })"
+before = "&hud_inputs(hud, (self, clock, progress), after)"
+after = "&hud_inputs(hud, (self, clock, progress), PostMoveHud { energy: after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..after })"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -471,11 +464,11 @@ after = '''            let her = self.her_frame((inputs, &blocking), samus::cont
             let mut moved = self.clone();
             moved.samus.movement.position = her.early_map_position;
             let running = station::Running::Play(at_start.as_ref());
-            let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
+            let mut random = clock.drawn(passing.timing, passing.admitted.random);
             let mut palette = self.palette.clone();
             let mut played = played;
             played.0.actors = moved.enemies(
-                (running, passing.timing),
+                ((running, passing.timing), clock, progress),
                 (content, rules),
                 (&mut random, &mut palette),
             )?.actors;
@@ -524,8 +517,10 @@ name = "played-beacon-reads-the-count-after-the-frame"
 rule = "boss-ceres-ridley/BeaconCycles"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
-before = "self.frame.finished_frames,"
-after = "self.frame.finished_frames.wrapping_add(1),"
+before = """let lights = shaft::lights(
+            clock.finished_frames,"""
+after = """let lights = shaft::lights(
+            clock.finished_frames.wrapping_add(1),"""
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]
@@ -675,8 +670,8 @@ name = "played-power-on-hold-short"
 rule = "screens-boot/LogoHeld"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "rules: &RULES,"
-after = "rules: &Rules { power_on: scenes::boot::Rules { hold: scenes::boot::LogoHoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE },"
+before = "            RULES,"
+after = "            Rules { power_on: scenes::boot::Rules { hold: scenes::boot::LogoHoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE },"
 case = "played any-power-on 0 567"
 
 [[fault]]
@@ -691,8 +686,8 @@ case = "played any-power-on 0 567"
 name = "played-title-fast-step-3"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "rules: &RULES,"
-after = "rules: &Rules { title: scenes::title::Rules { fast_step: scenes::title::Levels::new(3).unwrap(), ..scenes::title::Rules::REFERENCE }, ..Rules::REFERENCE },"
+before = "            RULES,"
+after = "            Rules { title: scenes::title::Rules { fast_step: scenes::title::Levels::new(3).unwrap(), ..scenes::title::Rules::REFERENCE }, ..Rules::REFERENCE },"
 case = "played any-power-on 0 567"
 
 [[fault]]
@@ -700,8 +695,8 @@ name = "played-file-select-menu-pace-3"
 rule = "screens-file-select/MenuBrightens"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "rules: &RULES,"
-after = "rules: &Rules { file_select: scenes::file_select::Rules { menu_pace: scenes::file_select::MenuPace::new(3).unwrap(), ..scenes::file_select::Rules::REFERENCE }, ..Rules::REFERENCE },"
+before = "            RULES,"
+after = "            Rules { file_select: scenes::file_select::Rules { menu_pace: scenes::file_select::MenuPace::new(3).unwrap(), ..scenes::file_select::Rules::REFERENCE }, ..Rules::REFERENCE },"
 case = "played any-power-on 0 567"
 
 [[fault]]
@@ -941,8 +936,8 @@ name = "played-countdown-finished-frames-ahead"
 rule = "interface-hud/CountdownTicks"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "finished: FinishedFrames(state.frame.finished_frames),"
-after = "finished: FinishedFrames(state.frame.finished_frames.wrapping_add(1)),"
+before = "finished: FinishedFrames(clock.finished_frames),"
+after = "finished: FinishedFrames(clock.finished_frames.wrapping_add(1)),"
 case = "played chain-any-0007-E06B 0 258"
 
 [[fault]]
@@ -958,8 +953,8 @@ name = "played-return-countdown-finished-frames-behind"
 rule = "interface-hud/CountdownTicks"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "finished: FinishedFrames(state.frame.finished_frames),"
-after = "finished: FinishedFrames(state.frame.finished_frames.wrapping_sub(1)),"
+before = "finished: FinishedFrames(clock.finished_frames),"
+after = "finished: FinishedFrames(clock.finished_frames.wrapping_sub(1)),"
 case = "played chain-any-0006-E0B5 1776 1781"
 
 [[fault]]
@@ -1001,8 +996,8 @@ name = "played-opening-hud-uses-a-later-clock"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "                frame: self.frame.count,"
-after = "                frame: hud::FrameCount(self.frame.count.0.wrapping_add(8)),"
+before = "                frame: clock.count,"
+after = "                frame: hud::FrameCount(clock.count.0.wrapping_add(8)),"
 case = "played any-fly-to-ceres 0 1437"
 
 [[fault]]
@@ -1030,10 +1025,8 @@ name = "intro-finishes-without-encounter-reply"
 rule = "screens-intro/PageTwoBegins"
 responsibility = "intro"
 file = "crates/game/src/production/played/intro.rs"
-before = '''        let replies = room_play(&room)?;
-        let report = room.finish(replies);'''
-after = '''        let replies = room_play(&room)?;
-        let report = room.finish(EncounterReplies { fight: FightReply::Fighting, ..replies });'''
+before = "        let report = room.finish(replies);"
+after = "        let report = room.finish(EncounterReplies { fight: FightReply::Fighting, ..replies });"
 case = "intro/flashback-from-page-one"
 
 [[fault]]
@@ -1079,8 +1072,8 @@ name = "flashback-flash-written-to-neighbouring-row"
 rule = "screens-flashback/BrainFlashes"
 responsibility = "flashback"
 file = "crates/game/src/production/played/flashback.rs"
-before = ".nth(usize::from(flash.sprite.0))"
-after = ".nth(usize::from(flash.sprite.0.saturating_sub(1)))"
+before = "flash.apply_to(palette);"
+after = "FlashRow { sprite: scenes::flashback::ImagePalette(flash.sprite.0.saturating_sub(1)), ..flash }.apply_to(palette);"
 case = "flashback/zebes-encounter"
 
 [[fault]]
@@ -1192,18 +1185,26 @@ case = "weapons/intro-ordinary-missiles"
 [[fault]]
 name = "played-brightening-jump-draw-at-completion"
 responsibility = "played"
-file = "crates/game/src/production/played/passage.rs"
-before = '''        timing.work_begun.began()'''
-after = '''        timing.work_done.is_ready()'''
+file = "crates/game/src/production/played.rs"
+before = '''        let jump_visit = play::passage_jump_history(
+            &self.passage.doors,
+            passing.timing.work_begun,
+            &exports.report,
+        );'''
+after = '''        let jump_visit = play::passage_jump_history(
+            &self.passage.doors,
+            passing.timing.work_done.is_ready().into(),
+            &exports.report,
+        );'''
 case = "played chain-any-0009-DFD7 0 330"
 
 [[fault]]
 name = "passage-jump-count-held"
 rule = "samus-movement/Jumping"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = '''drawn.passage_draw(player::movement::JumpButton::of(inputs.held));'''
-after = '''drawn.last_draw_jump = player::movement::JumpButton::of(inputs.held);'''
+file = "crates/game/src/production/played/passage.rs"
+before = '''drawn.passage_draw(jump);'''
+after = '''drawn.last_draw_jump = jump;'''
 case = "played chain-any-0009-DFD7 0 330"
 
 [[fault]]
@@ -1243,8 +1244,8 @@ case = "played chain-any-0010-DF8D 0 518"
 name = "played-active-jump-latch-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
-after = '''            .played(samus, &her, self.samus.last_draw_jump);'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
+after = '''self.samus.played(samus, &her, self.samus.last_draw_jump);'''
 case = "played chain-any-0010-DF8D 0 86"
 
 [[fault]]
@@ -1737,8 +1738,8 @@ name = "discovery-shell-drawn-behind-samus"
 rule = "screens-discovery/DiscoveryRoomTurn"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
-before = "for group in self.groups.as_ref()? {"
-after = "for group in self.groups.as_ref()?.iter().rev() {"
+before = "for group in &picture.groups {"
+after = "for group in picture.groups.iter().rev() {"
 case = "discovery/egg-to-page-three"
 
 [[fault]]
@@ -1822,7 +1823,7 @@ rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
 before = '''        if !cut.publication.requested() {'''
-after = '''        if scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
+after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
         if !cut.publication.requested() {'''
 case = "blackout/elevator-through-dispatch"
 
@@ -1891,8 +1892,8 @@ name = "colour-effects-setup-keeps-running-effects"
 rule = "world-palette-effects/EffectStarts"
 responsibility = "colour-effects"
 file = "crates/game/src/production/played/zebes.rs"
-before = "vec![Request::StopAll, Request::Start(accent)]"
-after = "vec![Request::Start(accent)]"
+before = "=> Request::ReplaceActive(accent),"
+after = "=> Request::Start(accent),"
 case = "colour-effects/flight-to-zebes"
 
 [[fault]]
@@ -1975,13 +1976,14 @@ case = "landing-site/receiving-prefix"
 name = "landing-checkpoint-corrupts-pending-high-byte"
 responsibility = "landing-site"
 file = "crates/game/src/exact/checkpoint.rs"
-before = "OwnedState::Escape(Box::new(Escape::LandingSite(decode(state)?)))"
-after = '''{
-                let mut run: Box<crate::production::played::landing_site::Run> = decode(state)?;
-                if let crate::production::played::landing_site::State::Begun(ref mut begun) = run.loader
-                    && let Some(ref mut write) = begun.transfer.pending
-                { write.value ^= 1; }
-                OwnedState::Escape(Box::new(Escape::LandingSite(run)))
+before = "let mut world: Box<State> = decode(state)?;"
+after = '''let mut world: Box<State> = decode(state)?;
+            if let Some(crate::ModeState::Escape(state)) = &mut world.mode
+                && let crate::production::escape_departure::State::LandingSite(run) = state.as_mut()
+                && let crate::production::played::landing_site::State::Begun(begun) = &mut run.loader
+                && let Some(write) = &mut begun.transfer.pending
+            {
+                write.value ^= 1;
             }'''
 case = "landing-site/receiving-prefix"
 
@@ -2032,8 +2034,8 @@ rule = "samus-movement/GetawayTravels"
 name = "departure-loses-flight-capacity"
 responsibility = "played"
 file = "crates/game/src/production/played/departure.rs"
-before = "self.progress.inventory.supplies.energy_capacity,"
-after = "flight.health.energy.whole,"
+before = ".advance(content, (frame, clock), capacity)"
+after = ".advance(content, (frame, clock), flight.health.energy.whole)"
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -2079,12 +2081,20 @@ name = "departure-station-cuts-skip-their-draws"
 rule = "screens-departure/CinematicRandomDraws"
 responsibility = "departure"
 file = "crates/game/src/production/played/departure.rs"
-before = "Input::Scene(cut) => self.scene_cut(content, rules, &cut),"
+before = """Input::Scene(cut) => self.scene_cut(
+                (video, clock, progress.inventory.supplies.energy_capacity),
+                (content, rules),
+                &cut,
+            ),"""
 after = """Input::Scene(cut) => {
-                let before_cut = self.carry.random;
-                let output = self.scene_cut(content, rules, &cut)?;
-                if matches!(output, ProductionOutputs::Explosion(_)) {
-                    self.carry.random = before_cut;
+                let before_cut = clock.random;
+                let output = self.scene_cut(
+                    (video, clock, progress.inventory.supplies.energy_capacity),
+                    (content, rules),
+                    &cut,
+                )?;
+                if matches!(output, Output::Explosion(_)) {
+                    clock.random = before_cut;
                 }
                 Ok(output)
             },"""
@@ -2102,8 +2112,9 @@ case = "played chain-any-0011-DF45 239 2124"
 name = "played-shaft-loses-cinematic-work-count"
 responsibility = "played"
 file = "crates/game/src/production/escape_departure.rs"
-before = "            finished: run.finished,"
-after = "            finished: run.finished.counted_up(),"
+before = "        let mut run = shaft"
+after = """        clock.finished_frames = clock.finished_frames.wrapping_add(1);
+        let mut run = shaft"""
 case = "played chain-any-0011-DF45 239 2124"
 
 
@@ -2490,8 +2501,9 @@ name = "station-burst-first-show-held"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
-            .map_err(Fault::Origin)?;'''
+before = '''        let report =
+            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
+                .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
         let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::First].program;
         if let Some(types::program::Step::Show { hold, .. }) = track.0.first_mut() {
@@ -2499,7 +2511,7 @@ after = '''        let mut scene = content.scene.clone();
                 *hold = longer;
             }
         }
-        let report = scenes::explosion::step(&mut next.model, &scene, advance)
+        let report = scenes::explosion::step(&mut next.model, &mut finished, &scene, advance)
             .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
 
@@ -2508,8 +2520,9 @@ name = "station-burst-middle-pass-omitted"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
-            .map_err(Fault::Origin)?;'''
+before = '''        let report =
+            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
+                .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
         let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::Middle].program;
         for row in &mut track.0 {
@@ -2519,7 +2532,7 @@ after = '''        let mut scene = content.scene.clone();
                 }
             }
         }
-        let report = scenes::explosion::step(&mut next.model, &scene, advance)
+        let report = scenes::explosion::step(&mut next.model, &mut finished, &scene, advance)
             .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
 
@@ -2537,8 +2550,8 @@ name = "played-hud-capacity-not-inventory"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "&self.progress.inventory.supplies,"
-after = "&types::supplies::Supplies { energy_capacity: types::WholeEnergy::new(self.progress.inventory.supplies.energy_capacity.get().wrapping_add(1)).unwrap_or(types::WholeEnergy::MAX), ..self.progress.inventory.supplies },"
+before = "&progress.inventory.supplies,"
+after = "&types::supplies::Supplies { energy_capacity: types::WholeEnergy::new(progress.inventory.supplies.energy_capacity.get().wrapping_add(1)).unwrap_or(types::WholeEnergy::MAX), ..progress.inventory.supplies },"
 case = "played any-power-on 0 9000"
 
 [[fault]]
@@ -2588,6 +2601,23 @@ responsibility = "ceres"
 file = "crates/game/src/exact/encode/tiles.rs"
 before = "        *word = cell_word(cell);"
 after = "        *word = cell_word(cell) ^ 1;"
+case = "ridley/alternate-warning"
+
+[[fault]]
+name = "ceres-samus-restarts-sprite-table"
+responsibility = "ceres"
+file = "crates/game/src/exact/encode/sprites.rs"
+before = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {'''
+after = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
+        self.restart_sprites();'''
+case = "ridley/ordinary-picture"
+
+[[fault]]
+name = "ceres-countdown-skips-first-sprite-slot"
+responsibility = "ceres"
+file = "crates/game/src/production/played/clock_picture.rs"
+before = '''Rules::REFERENCE, SlotsUsed::NONE'''
+after = '''Rules::REFERENCE, SlotsUsed(1)'''
 case = "ridley/alternate-warning"
 
 [[fault]]

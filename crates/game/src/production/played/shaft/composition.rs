@@ -2,6 +2,7 @@ use super::actor_picture::{ActorPictures, participation, room_point};
 use crate::exact::shaft_picture::{ShaftDraw, ShaftSprite, countdown_draw, dust_draw};
 use crate::production::blackout::StandingFrame;
 use crate::production::played::Inputs;
+use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{
     Content, Fault, ShaftPictureSink, State,
     ridley_picture::Spans,
@@ -48,9 +49,10 @@ impl State {
     pub(in crate::production::played) fn play_body_picture(
         &self,
         (her, health, view): (&player::PlayerReport, player::health::PlayedFrame, Position),
-        (enemies, route): (&Enemies, ShaftRoute),
+        (enemies, timing): (&Enemies, super::super::passage::Timing),
         (inputs, content): (&Inputs, &Content),
     ) -> Result<(Option<BodyDraws>, ShaftPictureOpportunity), Fault> {
+        let route = ShaftRoute::Play(timing.work_begun.began().into());
         let opportunity = self.shaft_picture_opportunity(route, enemies);
         let when = route.ordinary_draw(|| samus_picture::DrawFrame::new(view, inputs));
         let body = self.ordinary_fight_body(
@@ -66,29 +68,40 @@ impl State {
     }
 
     pub(in crate::production::played) fn assemble_play_picture(
-        &mut self,
-        enemies: &mut Enemies,
+        &self,
+        (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
+        (enemies, content): (&mut Enemies, &Content),
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
-        (content, sink): (&Content, ShaftPictureSink),
     ) -> Result<Spans, Fault> {
+        Self::queue_ridley_ribs(room_video, enemies, content)?;
+        let refresh = frame.refresh;
         let ordinary = if enemies.shaft.is_some() {
-            self.prepare_shaft_picture(enemies, (opportunity, frame), (content, sink))?;
+            self.prepare_shaft_picture(
+                (room_video, sink),
+                (enemies, content),
+                (opportunity, frame),
+            )?;
             Spans {
                 samus: None,
                 door: None,
             }
         } else {
-            self.write_ordinary_sprites((frame.body.as_ref(), frame.view), enemies, content)?
+            self.write_ordinary_sprites(
+                room_video,
+                (frame.body.as_ref(), frame.view),
+                (enemies, content),
+            )?
         };
-        self.room_video.prepare_play_hud(hud)?;
+        room_video.prepare_play_hud(hud)?;
+        enemies.shake_ridley(refresh);
         Ok(ordinary)
     }
 
     pub(in crate::production::played) fn prepare_passage_shaft_picture(
-        &mut self,
-        enemies: &mut Enemies,
+        &self,
+        (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
+        (enemies, content): (&mut Enemies, &Content),
         (view, samus, inputs): (Position, player::movement::Samus, &Inputs),
-        (content, sink): (&Content, ShaftPictureSink),
     ) -> Result<(), Fault> {
         let opportunity = self.shaft_picture_opportunity(ShaftRoute::Passage, enemies);
         let ShaftPictureOpportunity::Prepare(_) = opportunity else {
@@ -105,23 +118,20 @@ impl State {
             held_body,
             samus_turn: None,
         };
-        self.prepare_shaft_picture(enemies, (opportunity, frame), (content, sink))
+        self.prepare_shaft_picture((room_video, sink), (enemies, content), (opportunity, frame))
     }
 
     fn prepare_shaft_picture(
-        &mut self,
-        enemies: &mut Enemies,
+        &self,
+        (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
+        (enemies, content): (&mut Enemies, &Content),
         (opportunity, frame): (ShaftPictureOpportunity, PictureFrame<'_>),
-        (content, sink): (&Content, ShaftPictureSink),
     ) -> Result<(), Fault> {
         let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
             return Ok(());
         };
         let sampled = self.sample_shaft_picture(enemies, (preparation, frame), content)?;
-        sink.write(|| {
-            self.room_video
-                .prepare_shaft_picture(sampled.platform, sampled.draws, content)
-        })
+        sink.write(|| room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content))
     }
 
     fn sample_shaft_picture(

@@ -1,5 +1,5 @@
 use crate::production::blackout;
-use crate::production::hud::CountdownFigures;
+use crate::production::hud::countdown_art;
 use crate::production::played::room_video::ShaftOverlay;
 use crate::production::played::samus_picture::BodyDraws;
 use crate::production::played::shaft::{dust, vent};
@@ -7,7 +7,8 @@ use crate::production::played::{Content, Fault};
 use crate::state::video::NmiBatch;
 use actors::ceres::picture::{FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder};
 use actors::ceres::{PuffFigure, VentFacing};
-use hud::CountdownPicture;
+use hud::{CountdownContribution, CountdownPicture, CountdownRefusal};
+use render::budget::Rules;
 use types::Pair;
 
 #[derive(Clone, Copy)]
@@ -80,13 +81,7 @@ pub fn encode(batch: &mut NmiBatch, draws: Vec<ShaftDraw>, content: &Content) ->
             }
         };
         match draw {
-            ShaftSprite::Countdown(picture) => {
-                let (count, timer) = CountdownFigures::new(&content.clock_figures)
-                    .map_err(|_| Fault::Hud)?
-                    .sprites(picture)
-                    .ok_or(Fault::Hud)?;
-                batch.draw_counted(count, &timer).map_err(Fault::Sprites)?;
-            }
+            ShaftSprite::Countdown(picture) => countdown(batch, picture, &content.clock_figures)?,
             ShaftSprite::Effect(figure) => effects.draw(batch, figure)?,
             ShaftSprite::Overlay(origin) => ShaftOverlay::draw(batch, art, point(origin))?,
             ShaftSprite::Dust(dust) => {
@@ -107,6 +102,26 @@ pub fn encode(batch: &mut NmiBatch, draws: Vec<ShaftDraw>, content: &Content) ->
         }
     }
     Ok(())
+}
+
+fn countdown(
+    batch: &mut NmiBatch,
+    picture: CountdownPicture,
+    art: &data::assets::countdown::Figures,
+) -> Result<(), Fault> {
+    use crate::production::sprite_budget::Refusal;
+
+    let planned = picture
+        .sprite_contribution(|| countdown_art(art), Rules::REFERENCE, batch.sprites)
+        .map_err(|fault| match fault {
+            CountdownRefusal::Art(_) => Fault::Hud,
+            CountdownRefusal::TooManyPieces => Fault::Sprites(Refusal::Pieces),
+            CountdownRefusal::Budget(_) => Fault::Sprites(Refusal::PastTheReach),
+        })?;
+    let CountdownContribution::Placed(placed) = planned else {
+        return Err(Fault::Hud);
+    };
+    batch.append_sprite_writes(&placed).map_err(Fault::Sprites)
 }
 
 pub const fn tilt(

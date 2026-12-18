@@ -248,32 +248,45 @@ encounter, Samus and her projectiles, and the intro can still draw its caret. Ea
 room picture subtracts the room's whole-pixel scroll from its rounded anchor. E1 applies
 clipping and the picture's own tile priorities.
 
+Each cinematic drawing supplies one `render::sprite::SpriteDrawRequest` with its
+imported figure in content order. The intro supplies the imported caret figure and
+samples its picture and anchor from the same finished `scenes::intro::IntroReport`.
+A blank caret sample supplies no request. Subtract
+the whole-pixel picture view from each cinematic anchor once. A visible encounter reads
+the view after room motion. When the room stops, the intro uses its carried picture view.
 
-Each encounter drawing supplies one `render::sprite::SpriteDrawRequest` with the
-imported figure, with its pieces in content order, and the drawing's existing whole-pixel
-screen anchor. Take that anchor from the resulting room turn's view. The rows use
-`SceneObjects`, `Wraps`, `Wrapping`, no window, zero art base and the drawing's
-replacement colour row. Size, picture, priority and flips come from the imported piece.
-The first listed drawing in each cohort has the lower rank. Enumerating the existing
-front-to-back sequence gives the within-layer rank, after the caret when present.
+The cinematic rows use `SceneObjects`, `Parks`, `Capped`, zero art base and the drawing's
+replacement colour row. Their origin window includes rows −128 through 382 and accepts
+any column. A parked piece uses one place in the frame's budget. Size, picture, priority
+and flips come from the imported piece. The first listed drawing in each cohort has the
+lower rank. The caret uses sprite colour row 6 and goes first within `SceneObjects`.
+On a `SamusFirst` cut the room still precedes the caret. Samus and her
+projectiles give their own requests in `Samus` and `SamusShots`.
 
 | Publication | Requests and application |
 | --- | --- |
-| Unfinished | No sprite publication. Retain the last published picture. |
-| Finished, visible | Use the order selected on this cut. Place the encounter and any room requests once against the same frame budget. |
-| Finished, hidden | Publish the empty encounter and omit the room group. If the intro has a caret on this cut, publish its request alone. Without a caret, publish an empty frame, which clears the previous sprite picture. |
+| Unfinished | No new sprite frame. Retain the last published picture. |
+| Finished, visible | Use the resulting order on this cut. Compose the encounter, any caret, and both room layers once against one budget. |
+| Finished, hidden | Omit the encounter and room layers. Publish the caret alone when shown. A finished frame with no requests clears the earlier sprite picture. |
 
-The deferred Discovery consumer round replaces `production::played::discovery::Discovery::draw`,
-`Discovery::draw_figure` and the piece concatenation in `Publication::sprites`. The
-encounter gives drawing rows and frame order. Game resolves the content and available
-neighbouring requests and encodes the resulting frame. Keep the current borrow boundaries
-of the indexed `discovery/egg-to-page-three` case, whose invented room piece checks
-both relative orders. The existing scoped case checks visible encounter pieces and their absence at
-hide. The consumer round will add live sprite delivery. The scoped case leaves the real caret,
-Samus and projectile pictures to their owners. A planted swap of the two visible order rows in
-the shared production path must fail its
-`discovery.oam` comparison. A constructed mixed-owner frame checks that the layer order
-is applied to the pieces sharing one frame budget.
+The consumer replaces the placing in `production::played::discovery::Discovery::draw`
+and `Discovery::draw_figure` and the concatenation in `Publication::sprites`. The
+encounter supplies drawing rows and order. The intro and room picture owners supply
+their own rows. They meet in the same production composer before the platform
+publishes the frame. The platform receives a new frame on a finished publication
+and retains the published picture across a cut with no new frame. Prepared and
+published output have separate proof boundaries.
+
+The indexed discovery/egg-to-page-three case must call that production composer.
+Its invented room piece witnesses both relative orders, and its existing observations
+cover the visible encounter pieces and their absence at hide. A planted swap of the
+visible order rows must fail that comparison. Constructed vectors cover the cinematic
+origin window, parking and a mixed-owner budget. The native production-report witness
+samples the real caret and compares its prepared sprite entries and cohort precedence,
+using an invented room request. It checks that an interrupted cut emits no new report
+and a finished hidden cut can carry the caret alone. Real Samus and projectile requests,
+a live picture-view provider, tile and palette installation, and physical sprite
+publication remain separate work.
 
 [Recorded and constructed vectors](../../scenarios/vectors/screens-discovery.toml)
 

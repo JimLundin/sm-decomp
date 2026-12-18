@@ -1,6 +1,11 @@
+#[path = "../../frame/intro_delivery.rs"]
+mod delivery;
+pub use delivery::{Delivery, DeliveryCut};
+
 use data::assets::intro::{self as asset, Scene};
 use enum_map::enum_map;
 use render::{Colour, Palette};
+use scenes::flashback::FlashRow;
 use scenes::intro::state::RoomTurnCheckpoint;
 use scenes::intro::state::{
     BabyScript, ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Pan,
@@ -105,13 +110,16 @@ pub fn played(
     };
     let before = state.intro.stage;
     Script { content, rules }
-        .play(state, (pressed.into(), &music), |room| match fight {
-            FightInput::Integrated => without_room(before, room),
-            FightInput::Scoped(fight) => Ok(EncounterReplies {
-                fight,
-                ..EncounterReplies::QUIET
-            }),
-            FightInput::ScopedScene(replies) => Ok(replies),
+        .play(state, (pressed.into(), &music), |room| {
+            let replies = match fight {
+                FightInput::Integrated => without_room(before, room)?,
+                FightInput::Scoped(fight) => EncounterReplies {
+                    fight,
+                    ..EncounterReplies::QUIET
+                },
+                FightInput::ScopedScene(replies) => replies,
+            };
+            Ok((replies, None))
         })
         .map(Some)
 }
@@ -129,7 +137,9 @@ impl Script<'_> {
         self,
         state: &mut State,
         (pressed, music): (AdvancePress, &MusicReply),
-        room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<EncounterReplies, Fault>,
+        room_play: impl FnOnce(
+            &FrameAwaitingReply<'_>,
+        ) -> Result<(EncounterReplies, Option<FlashRow>), Fault>,
     ) -> Result<IntroReport, Fault> {
         if state.intro.stage == IntroStage::Done {
             return Err(Fault::FlightBegins);
@@ -144,12 +154,10 @@ impl Script<'_> {
                 rules: self.rules,
             },
         );
-        let replies = room_play(&room)?;
+        let (replies, flash) = room_play(&room)?;
         let report = room.finish(replies);
         state.intro = next;
-        if let Some(colours) = &report.colours {
-            state.colours = colours.clone();
-        }
+        report.publish_colours(&mut state.colours, flash);
         Ok(report)
     }
 }
@@ -199,9 +207,7 @@ impl PendingRoom {
     ) -> (State, IntroReport) {
         let Self { mut state, turn } = self;
         let report = turn.resume(&mut state.intro, ScriptContext { content, rules }, replies);
-        if let Some(colours) = &report.colours {
-            state.colours = colours.clone();
-        }
+        report.publish_colours(&mut state.colours, None);
         (state, report)
     }
 }
@@ -226,9 +232,7 @@ impl Script<'_> {
             },
         )
         .interrupt();
-        if let Some(colours) = &report.colours {
-            state.colours = colours.clone();
-        }
+        report.publish_colours(&mut state.colours, None);
         Ok((PendingRoom { state, turn }, report))
     }
 }

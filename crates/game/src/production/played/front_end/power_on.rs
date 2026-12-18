@@ -1,10 +1,10 @@
-use super::{Answers, Boot, Fault, FrameInput, FrameReport, Screens, Session, State};
+use super::{Answers, Boot, Fault, FrameClock, FrameInput, FrameReport, Screens, Session, State};
 use crate::production::scene_mode;
 use flow::modes::{Mode, ModeEnd};
 use scenes::boot::{CutEnd, Outcome};
 
 pub(super) fn step(
-    mut boot: Boot,
+    (mut boot, clock): (Boot, &mut Option<FrameClock>),
     end: FrameInput,
     context: &Session<'_>,
     answers: &impl Answers,
@@ -14,9 +14,6 @@ pub(super) fn step(
         scenes::menu::FrameEnd::OneFinished(_) => CutEnd::Finished,
         scenes::menu::FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
     };
-    if work == CutEnd::Finished {
-        boot.oam_dma.upload_oam();
-    }
     let boot_end = scenes::boot::PowerOnFrame {
         work,
         upload: end.upload,
@@ -27,6 +24,8 @@ pub(super) fn step(
             Ok((
                 State::PowerOn(boot),
                 FrameReport {
+                    cartridge_boot: None,
+                    discovery: None,
                     sounds: Vec::new(),
                     ceres_flight: None,
                     mode: Mode::PowerOn,
@@ -36,8 +35,10 @@ pub(super) fn step(
         Outcome::TitleBegins => {
             scene_mode::require(Mode::PowerOn, ModeEnd::BootSettled, Mode::Title)
                 .ok_or(Fault::ModeEnd)?;
+            let mut settled = FrameClock::opening(boot.model.frames.0, answers.settled_random());
             let (screens, report) =
-                Screens::settled(boot, answers).step(end.work, context, answers)?;
+                Screens::settled(boot).step((&mut settled, end.work), context, answers)?;
+            *clock = Some(settled);
             Ok((State::Screens(screens), report))
         }
     }

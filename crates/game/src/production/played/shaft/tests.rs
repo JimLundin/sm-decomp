@@ -66,8 +66,15 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
         &mut shaft.station.actors,
         actors::ceres::HeadActor::Overlay,
     );
-    shaft.frame.finished_frames = 24;
-    let outputs = play_with(&mut shaft, &content, types::Buttons::default(), Stage::Calm).unwrap();
+    let mut clock = crate::production::played::tests::clock();
+    clock.finished_frames = 24;
+    let outputs = play_with(
+        (&mut shaft, &mut clock),
+        &content,
+        types::Buttons::default(),
+        Stage::Calm,
+    )
+    .unwrap();
     assert_eq!(
         outputs
             .station
@@ -84,10 +91,10 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
             .all(|colour| colour.bits() == 4)
     );
     assert_eq!(shaft.palette.current.0[first + 6], render::Colour::BLACK);
-    assert_eq!(shaft.frame.finished_frames, 25);
+    assert_eq!(clock.finished_frames, 25);
     assert_eq!(
         play_with(
-            &mut shaft,
+            (&mut shaft, &mut clock),
             &content,
             types::Buttons::default(),
             Stage::Escape
@@ -119,8 +126,13 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
             contents: rooms::doors::ContentsProgress::BeforeSet,
             pending_music: Vec::new(),
         });
-        let outputs =
-            play_with(&mut shaft, &content, types::Buttons::default(), Stage::Calm).unwrap();
+        let outputs = play_with(
+            (&mut shaft, &mut crate::production::played::tests::clock()),
+            &content,
+            types::Buttons::default(),
+            Stage::Calm,
+        )
+        .unwrap();
         (
             outputs.station.lights.and_then(|lights| lights.beacon),
             shaft,

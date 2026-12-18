@@ -32,9 +32,7 @@ fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_h
 
 #[test]
 fn movement_uses_the_fight_rooms_opened_marks() {
-    use crate::production::{
-        Content, OwnedState, ProductionContent, SceneContent, Selection, System,
-    };
+    use crate::production::{Content, SceneContent, Selection, System};
     use crate::{IntroState, ModeState};
     use rooms::intro_rooms::state::{CollisionGrid, GridSize, IntroActor};
     use rooms::loader::FlashbackRooms;
@@ -103,20 +101,17 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     };
     scoped.room.phase = Some(super::Phase::Pending(super::Start::Fight));
     scoped.room.movement_world_cache = live.room.movement_world_cache;
-    let seed = OwnedState::Systems {
-        world: Box::new(world),
-        selection: Selection::from_fn(|system| system == System::Scene),
-    };
-    let (saved, selection) = crate::exact::checkpoint::save_state(&seed).unwrap();
+    let selection = Selection::from_fn(|system| system == System::Scene);
+    let saved = canonical::to_bytes(&world);
     let actual = crate::exact::checkpoint::restore_seed(
-        &ProductionContent::Systems(Box::new(Content {
+        &Content {
             scene: Some(SceneContent::IntroRooms(Box::new(content))),
             ..Content::default()
-        })),
+        },
         &saved,
         selection,
     );
-    assert_eq!(actual, Ok(seed));
+    assert_eq!(actual.as_deref(), Ok(&world));
 }
 
 #[test]

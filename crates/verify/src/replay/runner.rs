@@ -422,14 +422,10 @@ fn credit_restoration(result: &mut Receipt, write: SaveWrite) -> Result<(), Outc
 }
 
 fn pending_write(production: &Production) -> SaveWrite {
-    use game::state::owned::OwnedState;
-    let OwnedState::Blackout(state) = production.state() else {
-        return SaveWrite::Settled;
-    };
-    if matches!(
-        state.owners.files.cartridge.pending,
-        ::save_files::PendingAction::Write { .. }
-    ) {
+    if production.scoped_blackout().is_some()
+        && matches!(production.world().cartridge.as_deref(), Some(cartridge)
+            if matches!(cartridge.state.pending, ::save_files::PendingAction::Write { .. }))
+    {
         SaveWrite::Pending
     } else {
         SaveWrite::Settled
@@ -461,6 +457,7 @@ fn origin_checkpoint(
     };
     if matches!(actual, ActualReader::StandingBody)
         || matches!(inputs, InputReader::MovementTouchdown(_))
+        || case.inputs == InputProvider::ObservedFixedProgressEvents
         || (case.inputs == InputProvider::PrecedingCutMovementInputs
             && case.declares(&super::movement::NAMES, super::movement::LANDING_FLOOR)?
             && frame.checked_add(1) == Some(case.end.cut_inclusive))

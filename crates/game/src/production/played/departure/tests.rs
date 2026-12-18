@@ -7,18 +7,20 @@ use types::supplies::{Ammo, Stock};
 #[test]
 fn the_tank_request_updates_health_without_adding_energy_to_progress() {
     let mut room = tests::state(Vec::new());
+    let mut progress = session::progress::Progress::default();
     room.health.energy.whole = WholeEnergy::new(61).unwrap();
     room.health.energy.fraction = 0x8000;
-    room.progress.inventory.supplies.ammunition[Ammo::Missiles] = Stock {
+    progress.inventory.supplies.ammunition[Ammo::Missiles] = Stock {
         count: 3,
         capacity: 5,
     };
     let health = room.health;
-    let mut expected = room.progress.clone();
+    let mut expected = progress.clone();
     let capacity = WholeEnergy::new(199).unwrap();
     expected.inventory.supplies.energy_capacity = capacity;
     let rules = Rules::reference();
     room.record_progress(
+        &mut progress,
         &rules,
         &[Report::Taken {
             pickup: Pickup::Tank {
@@ -29,16 +31,13 @@ fn the_tank_request_updates_health_without_adding_energy_to_progress() {
         }],
     )
     .unwrap();
-    assert_eq!(room.progress, expected);
+    assert_eq!(progress, expected);
     assert_eq!(room.health, health.refilled(capacity));
 }
 
 #[test]
 fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
-    use crate::production::{
-        Bus, Content, Production, ProductionContent, ProductionOutputs, ProductionRules, Selection,
-        System,
-    };
+    use crate::production::{Bus, Content, Production, Selection, System};
     let rules = crate::production::Rules {
         progress: Rules::reference(),
         ..crate::production::Rules::default()
@@ -62,20 +61,13 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
     }];
     let first_output = first.advance(pickup.as_slice().into()).unwrap();
     let checkpoint = first.save().unwrap();
-    let mut restored = Production::restore(
-        &checkpoint,
-        ProductionContent::Systems(Box::default()),
-        ProductionRules::Systems(Box::new(rules)),
-    )
-    .unwrap();
+    let mut restored = Production::restore(&checkpoint, Content::default(), rules).unwrap();
     assert_eq!(restored.world(), first.world());
-    let fill = |energy| {
-        ProductionOutputs::Systems(Box::new(Bus {
-            progress: Some(session::progress::Asked::FillEnergy(
-                WholeEnergy::new(energy).unwrap(),
-            )),
-            ..Bus::default()
-        }))
+    let fill = |energy| Bus {
+        progress: Some(session::progress::Asked::FillEnergy(
+            WholeEnergy::new(energy).unwrap(),
+        )),
+        ..Bus::default()
     };
     assert_eq!(first_output, fill(199));
     assert_eq!(
@@ -90,17 +82,17 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         Carry, DepartureState, Room, Rules, Run, Scene, explosion, frame::flight, landing_site,
         zebes,
     };
-    use crate::state::video::{Oam, Registers, Video};
+    use crate::state::video::{Oam, Video};
     use flow::modes::{SceneObservation, schedule_scene_cut};
     use scenes::explosion::state::ExplosionStage;
 
     let mut room = super::super::tests::state(Vec::new());
     let capacity = WholeEnergy::new(299).unwrap();
+    let mut progress = session::progress::Progress::default();
     room.health.energy.whole = WholeEnergy::new(61).unwrap();
-    room.progress.inventory.supplies.energy_capacity = capacity;
+    progress.inventory.supplies.energy_capacity = capacity;
     let mut station = explosion::State {
         model: scenes::explosion::HandOn {
-            finished: scenes::blackout::FinishedPasses(0),
             health: room.health,
             subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
             palette: Box::new(render::Palette(room.palette.current.0)),
@@ -112,8 +104,8 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     };
     station.model.scene.stage = ExplosionStage::Complete;
     let departure = DepartureState::dispatched(None);
+    let mut video = Video::default();
     let carry = Carry {
-        video: Video::default(),
         room: Room {
             placement: landing_site::Placement {
                 room: data::id::RoomId(0),
@@ -130,9 +122,6 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
                 bg2: Vec::new(),
             },
         ),
-        progress: room.progress,
-        publication: Registers::default(),
-        random: 0,
     };
     let live = Run::from_station(station, departure, carry);
     let checkpoint = canonical::to_bytes(&live);
@@ -143,7 +132,8 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         let Scene::Station(station) = &run.scene else {
             panic!("the checkpoint must contain the last station picture");
         };
-        let observed = SceneObservation::Station(station.model.observe());
+        let observed =
+            SceneObservation::Station(station.model.observe(scenes::blackout::FinishedPasses(0)));
         let plan = schedule_scene_cut(&run.departure, observed);
         let start = plan
             .flight_entry()
@@ -156,17 +146,21 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let checkpoint = canonical::to_bytes(&flights[1]);
     flights[1] = canonical::from_bytes(&checkpoint).unwrap();
     let content = zebes::tests::bare_content();
-    for (mut carry, mut flying) in flights {
-        let out = carry
-            .flight_cut(
-                &content,
-                &mut flying,
+    for (_, mut flying) in flights {
+        let mut clock = crate::production::played::tests::clock();
+        let out = Carry::flight_cut(
+            (&mut video, &content),
+            progress.inventory.supplies.energy_capacity,
+            &mut flying,
+            (
                 zebes::Frame {
                     rules: Rules::REFERENCE.flight,
                     cut: zebes::Cut::Finished,
                 },
-            )
-            .unwrap();
+                &mut clock,
+            ),
+        )
+        .unwrap();
         assert!(out.scene.requests.handoff.is_some());
         assert_eq!(
             flying.flow,
