@@ -267,7 +267,7 @@ impl Receiver<'_> {
     ) -> Result<scenes::intro::IntroRoomTurned<Picture>, intro::Fault> {
         use super::super::intro_actor::FightWork;
         use crate::production::played::flashback::ReturnDissolve;
-        let returning = if turn.events.contains(&IntroEvent::Flashback(
+        let returning = if turn.report.events.contains(&IntroEvent::Flashback(
             FlashbackRequest::HideFightSamusAndShots,
         )) {
             ReturnDissolve::ReachesZero
@@ -323,6 +323,7 @@ impl Receiver<'_> {
         turn: &scenes::intro::IntroRoomContext<'_>,
     ) -> Result<scenes::intro::IntroRoomTurned<Picture>, intro::Fault> {
         let finish = turn
+            .report
             .events
             .contains(&IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery))
             .then_some(DiscoveryRequest::FinishDiscovery);
@@ -361,6 +362,7 @@ impl Receiver<'_> {
 
 impl scenes::intro::IntroRoomPlay for Receiver<'_> {
     type Picture = Picture;
+    type Refusal = intro::Fault;
 
     fn install(
         &mut self,
@@ -378,5 +380,22 @@ impl scenes::intro::IntroRoomPlay for Receiver<'_> {
                 Installation::Refused
             }
         }
+    }
+
+    fn turn(
+        &mut self,
+        work: scenes::intro::IntroRoomTurn,
+        context: scenes::intro::IntroRoomContext<'_>,
+    ) -> Result<scenes::intro::IntroRoomTurned<Picture>, Self::Refusal> {
+        let result = match work {
+            scenes::intro::IntroRoomTurn::Fight { samus, encounter } => {
+                self.fight(samus, encounter, &context)
+            }
+            scenes::intro::IntroRoomTurn::Discovery => self.discovery(&context),
+        };
+        if let Err(fault) = result {
+            self.fault = Some(fault);
+        }
+        result
     }
 }
