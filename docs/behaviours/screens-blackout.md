@@ -111,7 +111,8 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 - each granted pass accepts one result, tied to its grant. The exchange consumes
   the grant with that result in one work operation. The caller can only supply
   the result for that grant. A new offer, scene save or publication operates
-  outside this operation. Reach data belongs to ordinary results. Publication applies to completed passes under `CutsMakeWork`
+  outside this operation. Reach data belongs to ordinary results. Publication applies
+  to completed passes under `CutsMakeWork`
   [B-exchange-ordinary, B-exchange-reach, B-exchange-locked, B-exchange-terminal].
 - an opportunity grants no room pass → there is no room result to consume. The terminal receipt
   is timed by `DepartureHandoff`. An already prepared room pass stays prepared until publication
