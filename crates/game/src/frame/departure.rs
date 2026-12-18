@@ -84,9 +84,9 @@ impl Run {
                 let out = station
                     .advance(&content.station, rules.station, cut)
                     .map_err(Fault::Station)?;
-                for page in &out.pages {
-                    self.carry.station_page(page)?;
-                }
+                out.pages
+                    .iter()
+                    .try_for_each(|page| self.carry.station_page(page))?;
                 (ProductionOutputs::Explosion(Box::new(out)), false)
             }
             (Scene::Station(_), CutOwner::Flight) => {
@@ -94,9 +94,7 @@ impl Run {
                 let mut flight = flight(entry.clone());
                 flight.validate(&content.flight).map_err(Fault::Flight)?;
                 let out = self.carry.flight_cut(&content.flight, &mut flight, frame)?;
-                if out.scene.requests.handoff.is_some() {
-                    return Err(Fault::Timing);
-                }
+                require_first_flight_cut(&out)?;
                 self.scene = Scene::Flight(Box::new(flight));
                 (ProductionOutputs::Zebes(Box::new(out)), false)
             }
@@ -130,6 +128,13 @@ impl Run {
             self.carry.publication = self.carry.video.committed;
         }
         Ok(output)
+    }
+}
+
+fn require_first_flight_cut(out: &zebes::Output) -> Result<(), Fault> {
+    match out.scene.requests.handoff {
+        Some(_) => Err(Fault::Timing),
+        None => Ok(()),
     }
 }
 
