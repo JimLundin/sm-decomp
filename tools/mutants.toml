@@ -2651,3 +2651,17 @@ file = "crates/game/src/frame/shaft_picture.rs"
 before = "colours: SpriteColours::Replaced(OVERLAY_COLOUR_ROW),"
 after = "colours: { let _ = OVERLAY_COLOUR_ROW; SpriteColours::Own },"
 case = "enemy-interactions/shaft-actor-picture"
+
+[[fault]]
+name = "zebes-sprites-not-appended"
+rule = "screens-zebes/PlanetAppears"
+responsibility = "played"
+file = "crates/game/src/production/played/zebes.rs"
+before = """    batch
+        .append_sprite_writes(&placement)
+        .map_err(Fault::Sprites)
+}"""
+after = """    let _ = placement;
+    Ok(())
+}"""
+case = "played chain-any-0011-DF45 1004 2124"
