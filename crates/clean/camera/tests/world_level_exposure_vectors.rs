@@ -7,8 +7,6 @@ use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis, RoomBlo
 use serde::Deserialize;
 use types::{Pair, fixed};
 
-const START_KEYS: [&str; 1] = ["old"];
-
 type Whole = [i32; 2];
 
 #[derive(Deserialize)]
@@ -50,11 +48,15 @@ const fn blocks([x, y]: [i16; 2]) -> RoomBlock {
     Pair { x, y }
 }
 
+fn required<T>(value: Option<T>, at: &str, needed: &str) -> T {
+    let Some(required) = value else {
+        panic!("{at}: {needed}");
+    };
+    required
+}
+
 fn service(cut: &Cut, at: &str) -> ViewPosition {
-    view(
-        cut.service_view
-            .unwrap_or_else(|| panic!("{at}: a service view")),
-    )
+    view(required(cut.service_view, at, "a service view"))
 }
 
 fn run_cut(
@@ -69,7 +71,7 @@ fn run_cut(
             state
         }
     });
-    let mut carried = || state.take().unwrap_or_else(|| panic!("{at}: an old pair"));
+    let mut carried = || required(state.take(), at, "an old pair");
     let mut serviced = |turn: ExposureTurn| {
         let mut state = carried();
         let lines = state.passage(turn);
@@ -84,7 +86,7 @@ fn run_cut(
         Some(TurnShape::Start) => (ExposureState::filled(service(cut, at)), None),
         Some(TurnShape::Depart) => serviced(ExposureTurn::Depart {
             service: service(cut, at),
-            travel: cut.direction.unwrap_or_else(|| panic!("{at}: a direction")),
+            travel: required(cut.direction, at, "a direction"),
         }),
         Some(TurnShape::Move) => serviced(ExposureTurn::Slide(service(cut, at))),
         Some(TurnShape::Hold) => serviced(ExposureTurn::Hold),
@@ -113,7 +115,7 @@ fn expected(cut: &Cut) -> Option<LevelLines> {
 #[test]
 fn every_vector_holds() {
     let text = vector_file::read("world-level-exposure").unwrap();
-    for vector in vector_file::spec::cut_vectors(&text, &START_KEYS).unwrap() {
+    for vector in vector_file::spec::cut_vectors(&text).unwrap() {
         let start: Start = vector.start;
         let mut state = start.old.map(|old| ExposureState {
             serviced: blocks(old),

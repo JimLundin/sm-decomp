@@ -246,7 +246,6 @@ impl Report {
     }
 
     pub(crate) fn down_the_shaft(&mut self) {
-        // Spec: ShaftBackgroundTravels.
         self.shaft_departure = self
             .aligned_start
             .map(|aligned_start| ShaftDeparture { aligned_start });
