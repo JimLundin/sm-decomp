@@ -19,6 +19,7 @@ owner combines this family's geometry and offers through common channels.
 - kind: mechanic.
 - summary: Place a closed Shutter at room admission.
 - switch: Fixed.
+- checked: constructed.
 - arms:
   - The Shutter row uses [PlaceInASlot](actor-slots.md#placeinaslot) and
     [SlotsTakeTurns](actor-slots.md#slotstaketurns) with one slot of its own,
@@ -36,6 +37,7 @@ owner combines this family's geometry and offers through common channels.
 - kind: mechanic.
 - summary: The first ordinary turn opens the Shutter.
 - switch: Fixed.
+- checked: constructed.
 - arms:
   - `BeforePlayer` with ordinary presence and a closed Shutter returns the
     starting blocking box, proposes open state and defers one Door click.
@@ -51,6 +53,7 @@ owner combines this family's geometry and offers through common channels.
 - kind: mechanic.
 - summary: The turn candidate and sound commit together.
 - switch: Fixed.
+- checked: constructed.
 - arms:
   - A refused selected turn discards the would-open candidate and its deferred
     click. Restoring the pre-turn checkpoint keeps the closed Shutter.
