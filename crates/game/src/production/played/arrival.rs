@@ -172,8 +172,7 @@ impl super::State {
         &mut self,
         (room_video, timing): (&mut RoomVideo, Timing),
         progress: &Progress,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
     ) -> Result<Option<Mode>, Fault> {
         if self.arrival.arrival.stage != ArrivalStage::FadingIn {
             return Ok(None);
@@ -188,7 +187,7 @@ impl super::State {
         crate::exact::encode::light::held_or_published(
             &mut room_video.video,
             report.brightness,
-            timing.publishes(),
+            timing.publishes,
         );
         self.arrival.arrival = arrival;
         Ok(mode)
