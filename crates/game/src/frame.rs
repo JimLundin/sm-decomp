@@ -32,6 +32,27 @@ pub enum System {
 
 pub type Selection = EnumMap<System, bool>;
 
+fn selected_frame(selection: Selection) -> flow::SelectedFrame<System> {
+    let selected = |system| {
+        if selection[system] {
+            Some(system)
+        } else {
+            None
+        }
+    };
+    flow::SelectedFrame {
+        systems: play::SelectedSystems {
+            movement: selected(System::Movement),
+            appearance: selected(System::Appearance),
+            camera: selected(System::Camera),
+            progress: selected(System::Progress),
+            audio: selected(System::Audio),
+            projectiles: selected(System::Projectiles),
+        },
+        scene: selected(System::Scene),
+    }
+}
+
 #[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Content {
     pub movement: Option<Box<super::MovementContent>>,
@@ -796,24 +817,7 @@ impl<'a> FrameWork<'a> {
         {
             return Err(ProductionFault::WrongScope);
         }
-        let selected = |system| {
-            if selection[system] {
-                Some(system)
-            } else {
-                None
-            }
-        };
-        let selected = flow::SelectedFrame {
-            systems: play::SelectedSystems {
-                movement: selected(System::Movement),
-                appearance: selected(System::Appearance),
-                camera: selected(System::Camera),
-                progress: selected(System::Progress),
-                audio: selected(System::Audio),
-                projectiles: selected(System::Projectiles),
-            },
-            scene: selected(System::Scene),
-        };
+        let selected = selected_frame(selection);
         let mut bus = Bus::default();
         selected.visit(|system| self.step(system, borrowed, &mut bus))?;
         Ok(bus)
