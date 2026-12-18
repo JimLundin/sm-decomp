@@ -1,4 +1,3 @@
-
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
