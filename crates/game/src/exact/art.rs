@@ -1,4 +1,5 @@
 use crate::exact::vram_map::{StationTarget, VideoLayout::Station, index};
+use crate::state::video::Video;
 use data::assets::art::{Cell, TILE_SIDE, Tile, TileSheet};
 
 #[must_use]
@@ -46,11 +47,12 @@ fn row_planes(row: [u8; TILE_SIDE]) -> [u8; 4] {
 }
 
 pub(crate) fn station_pages(
-    vram: &mut [u16],
+    video: &mut Video,
     map: &[u8],
     graphics: &[u8],
     sprites: &[u8],
 ) -> Option<()> {
+    let vram = &mut video.memory.vram;
     let start = index(Station(StationTarget::UpperMap));
     let words = vram.get_mut(start..start.checked_add(map.len())?)?;
     if words.len() != graphics.len() || !sprites.len().is_multiple_of(2) {
@@ -69,8 +71,11 @@ pub(crate) fn station_pages(
     Some(())
 }
 
-pub(crate) fn station_map(vram: &mut [u16], start: usize, map: &[u8]) -> Option<()> {
-    let words = vram.get_mut(start..start.saturating_add(map.len()))?;
+pub(crate) fn station_map(video: &mut Video, start: usize, map: &[u8]) -> Option<()> {
+    let words = video
+        .memory
+        .vram
+        .get_mut(start..start.saturating_add(map.len()))?;
     for (word, &cell) in words.iter_mut().zip(map) {
         *word = (*word & 0xff00) | u16::from(cell);
     }
