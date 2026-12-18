@@ -24,9 +24,14 @@ impl SpriteColourRow {
     pub const FIRST: Self = Self(Bounded::LOWEST);
 
     #[must_use]
-    pub const fn wrapping(value: u16) -> Self {
+    pub const fn of<const ROW: u16>() -> Self {
+        Self(Bounded::constant::<ROW>())
+    }
+
+    #[must_use]
+    pub const fn from_wrapped(value: u16) -> Option<Self> {
         let [low, _] = (value & LAST_COLOUR_ROW).to_le_bytes();
-        Self::new(low).expect("masked sprite colour row is in range")
+        Self::new(low)
     }
 }
 

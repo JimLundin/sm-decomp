@@ -38,8 +38,7 @@ pub struct Scene {
     pub caret_home: [u16; 2],
 }
 
-pub const CARET_COLOUR_ROW: SpriteColourRow =
-    SpriteColourRow::new(6).expect("the caret colour row is in range");
+pub const CARET_COLOUR_ROW: SpriteColourRow = SpriteColourRow::of::<6>();
 
 pub const BACKED_CELLS: usize = 512;
 
