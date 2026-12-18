@@ -131,7 +131,7 @@ decisions = 21
 decisions = 15
 
 ["crates/game/src/production/played/landing_site.rs"]
-decisions = 45
+decisions = 44
 
 ["crates/game/src/production/played/passage.rs"]
 decisions = 36

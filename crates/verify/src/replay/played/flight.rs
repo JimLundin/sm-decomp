@@ -523,7 +523,7 @@ impl Run {
             return Ok(());
         };
         cartridge.observe(current, cut, work)?;
-        super::power_on::compare_oam_dma(self.video.dma[0], current, cut)
+        super::power_on::compare_oam_dma(self.video.dma()[0], current, cut)
     }
 
     fn physical_oam_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
