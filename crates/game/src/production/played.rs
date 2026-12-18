@@ -339,7 +339,7 @@ impl State {
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
         let subject = player
-            .camera_subject
+            .camera
             .unwrap_or_else(|| super::camera_semantic::subject(&samus, None));
         let frame = super::camera_semantic::frame(subject, &room, inputs.camera_frame);
         let camera = camera::follow(self.camera, &rules.camera, &frame)?;
