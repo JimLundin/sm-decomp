@@ -60,7 +60,8 @@ replace the shaft departure and preparation decisions in `start_shaft_bg2_scroll
   Back preparation is compared against the scroll shadow, and the named publication boundary
   against the separately latched scroll if available in the cache tier.
 - Transfer queue sizes, splits, source storage, destination layout and priority at publication
-  belong to the encoder. `queue_enemy_tiles` in room video is assigned there.
+  belong to the encoder. The [exact enemy-tile encoder](../../crates/game/src/exact/enemy_tiles.rs)
+  owns arrival preparation and transfer requests, the upload cursor, and doorway VRAM writes.
   The room-loader opportunities stay in [world-room-loader](world-room-loader.md).
 
 ## Reference proof
