@@ -1,6 +1,6 @@
 actors = ["render", "shared_random", "sound", "types", "vector_file"]
 app = ["data", "game"]
-camera = ["types", "vector_file"]
+camera = ["render", "types", "vector_file"]
 canonical = []
 collision = ["types", "vector_file"]
 data = ["actors", "canonical", "player", "render", "rooms", "scenes", "session", "sound", "tilemap", "types"]
