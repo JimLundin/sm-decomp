@@ -1,7 +1,8 @@
 use super::played::{flight, front_end, room_video::EnemyStaging};
 use super::{
-    AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
-    SavedProduction, SceneContent, Selection, System,
+    AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionFault,
+    ProductionRules, SavedProduction, SceneContent, SceneFrame, SceneOutputs, Selection, System,
+    Unsupported,
 };
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
@@ -37,6 +38,7 @@ pub struct Rules {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AdvanceFault {
+    Checkpoint,
     Journey(flight::Fault),
     Sprites(super::sprite_budget::Refusal),
     Cartridge(front_end::Fault),
@@ -202,8 +204,32 @@ impl Admission {
         work: Option<flight::WorkStart>,
         end: &flight::FrameEnd,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
-        self.content
-            .advance((state, video, cartridge, clock), Cut { work, end })
+        let mut production = Production::admit_known_scene(
+            world(state, (video, cartridge.as_deref(), *clock)),
+            self.context(),
+        )
+        .map_err(|_| AdvanceFault::Checkpoint)?;
+        let output = match production.advance(SceneFrame::CeresFlight(Cut { work, end }).into()) {
+            Ok(output) => output,
+            Err(ProductionFault::Unsupported(Unsupported::CeresFlight(fault))) => {
+                return Err(fault);
+            }
+            Err(_) => {
+                return Err(AdvanceFault::Checkpoint);
+            }
+        };
+        let Some(SceneOutputs::CeresFlight(report)) = output.scene else {
+            return Err(AdvanceFault::Checkpoint);
+        };
+        let (next, next_video, next_cartridge, next_clock) =
+            snapshot(*production.state).map_err(|_| AdvanceFault::Checkpoint)?;
+        *state = next;
+        *video = *next_video;
+        if let Some((live, next)) = cartridge.zip(next_cartridge) {
+            *live = *next;
+        }
+        *clock = next_clock;
+        Ok(report.map(|report| *report))
     }
 
     pub fn save(
@@ -215,41 +241,56 @@ impl Admission {
             super::played::frame::State,
         ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
-        SavedProduction::for_scene(
-            &crate::State {
-                mode: Some(crate::ModeState::CeresFlight(Box::new(state.clone()))),
-                video: Some(Box::new(video.clone()).into()),
-                cartridge: cartridge.cloned().map(Box::new),
-                frame_clock: Some(clock),
-                ..crate::State::default()
-            },
-            self.identity,
-        )
+        SavedProduction::for_scene(&world(state, (video, cartridge, clock)), self.identity)
     }
 
     pub fn restore(&self, saved: &SavedProduction) -> Result<FlightSnapshot, AdmissionFault> {
         if saved.selection != Selection::from_fn(|system| system == System::Scene) {
             return Err(AdmissionFault::WrongScope);
         }
-        let context = Context {
+        let world = Production::restore_admitted(saved, &self.context())?;
+        snapshot(*world)
+    }
+
+    fn context(&self) -> Context {
+        Context {
             content: context_content(Arc::clone(&self.content)),
             rules: context_rules(self.content.rules()),
             identity: self.identity,
-        };
-        let world = Production::restore_admitted(saved, &context)?;
-        let Some(crate::ModeState::CeresFlight(state)) = world.mode else {
-            return Err(AdmissionFault::WrongScope);
-        };
-        Ok((
-            *state,
-            world
-                .video
-                .and_then(crate::VideoState::into_platform)
-                .ok_or(AdmissionFault::WrongScope)?,
-            world.cartridge,
-            world.frame_clock.ok_or(AdmissionFault::WrongScope)?,
-        ))
+        }
     }
+}
+
+fn world(
+    state: &Continuation,
+    (video, cartridge, clock): (
+        &Video,
+        Option<&front_end::Cartridge>,
+        super::played::frame::State,
+    ),
+) -> crate::State {
+    crate::State {
+        mode: Some(crate::ModeState::CeresFlight(Box::new(state.clone()))),
+        video: Some(Box::new(video.clone()).into()),
+        cartridge: cartridge.cloned().map(Box::new),
+        frame_clock: Some(clock),
+        ..crate::State::default()
+    }
+}
+
+fn snapshot(world: crate::State) -> Result<FlightSnapshot, AdmissionFault> {
+    let Some(crate::ModeState::CeresFlight(state)) = world.mode else {
+        return Err(AdmissionFault::WrongScope);
+    };
+    Ok((
+        *state,
+        world
+            .video
+            .and_then(crate::VideoState::into_platform)
+            .ok_or(AdmissionFault::WrongScope)?,
+        world.cartridge,
+        world.frame_clock.ok_or(AdmissionFault::WrongScope)?,
+    ))
 }
 
 fn context_content(content: Arc<CheckpointContent>) -> ProductionContent {
