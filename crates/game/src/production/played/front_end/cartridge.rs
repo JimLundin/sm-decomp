@@ -94,6 +94,15 @@ impl Cartridge {
         frame: FrameOfWork,
         cut: CutEnd,
     ) -> Result<(), Fault> {
+        self.frame_end_report(format, frame, cut).map(drop)
+    }
+
+    pub(in crate::production) fn frame_end_report(
+        &mut self,
+        format: &Format,
+        frame: FrameOfWork,
+        cut: CutEnd,
+    ) -> Result<SaveWork, Fault> {
         let mut owner = SaveFiles::new(format.clone(), self.state.clone());
         let end = match cut {
             CutEnd::Unfinished => SaveFrameEnd::FirstMilestone,
@@ -103,12 +112,12 @@ impl Cartridge {
         if let (SaveWork::PayloadWritten | SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
             writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
         }
-        if let SaveWork::Inspected(report) = work {
-            self.files = inspected_files(report.receipts);
+        if let SaveWork::Inspected(report) = &work {
+            self.files = inspected_files(&report.receipts);
             self.cursor = Some(report.cursor);
         }
         self.state = owner.state;
-        Ok(())
+        Ok(work)
     }
 }
 
@@ -120,7 +129,7 @@ fn cartridge_fault(refusal: Refusal) -> Fault {
     }
 }
 
-fn inspected_files(receipts: Vec<ReadReceipt>) -> Set<Slot> {
+fn inspected_files(receipts: &[ReadReceipt]) -> Set<Slot> {
     let mut files = Set::default();
     for receipt in receipts {
         files[receipt.slot] = receipt.is_valid();
@@ -288,7 +297,8 @@ impl State {
             None
         };
         if let Some(work) = ran {
-            save.frame_end(format, work, cut)?;
+            let receipt = save.frame_end_report(format, work, cut)?;
+            report.cartridge_work = Some((work, receipt));
         }
         report.cartridge_boot = self.finish_boot(&next, &mut save, format)?;
         *self = next;

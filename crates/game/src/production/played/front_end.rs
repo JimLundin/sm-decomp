@@ -155,6 +155,7 @@ pub struct FrameReport {
     pub sounds: Vec<Sound>,
     pub discovery: Option<super::discovery::Publication>,
     pub cartridge_boot: Option<::save_files::BootReport>,
+    pub cartridge_work: Option<(::save_files::FrameOfWork, ::save_files::SaveWork)>,
     pub ceres_flight: Option<flow::modes::HandOn<()>>,
     pub mode: Mode,
 }
