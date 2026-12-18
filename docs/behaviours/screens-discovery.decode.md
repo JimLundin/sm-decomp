@@ -124,3 +124,30 @@ It compares 936 cuts across the two records, with all 936 matching. A reference
 that always holds the publication with no room work matches 3 cuts. The room
 turn comparison uses the pre-turn gate. The draw comparison uses the picture
 groups independently visible in the OAM shadow.
+
+### Discovery consumer proof
+
+The cinematic request row follows the shared [draw-list sources](sprite-draw-list.decode.md).
+The intro already imports the caret's shown and blank program rows and publishes its
+picture name and place in `scenes::intro::IntroReport`. The name resolves to the original
+intro caret spritemap through the same source lookup as the program. Import that
+figure under the intro owner. The sampler's anchor and the picture view are distinct
+inputs. Compare the result of subtracting the view once per cinematic anchor.
+
+The private record scan found zero room scroll throughout the indexed encounter and
+its adjacent setup and return cuts. Use invented nonzero scroll to prove anchoring.
+The prior caret publication holds at `any-intro-2219:1298`; compare the first finished
+scene-first frame at 1299 and the first Samus-first frame at 1896. The partial
+`any-intro-4323:0` holds physical sprites. The caret is drawn again at 1, and the
+scene takes foreground precedence at 3. At 128 the published picture has the caret
+alone. The physical picture holds through 129. Check the published sprites separately
+from the prepared picture. The complete prepared shadow differs across the partial
+page-three boundary, so its equality is outside the physical hold assertion.
+
+The scoped case seeds the room projection and provides an invented room sprite.
+Compare through the same production composer. A live witness also needs the intro
+caret figure and a request from its finished report, Samus's finished appearance
+and projectile requests, the room's picture view, and a receiver which services
+the new sprite frame. The existing front-end result carries sounds and mode.
+Its intro room adapter supplies zero scroll and stores the encounter publication.
+Neither route establishes a live sprite upload.
