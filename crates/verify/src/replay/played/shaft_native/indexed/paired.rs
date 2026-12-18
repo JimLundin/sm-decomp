@@ -6,12 +6,14 @@ use crate::replay::{
 };
 use game::production::{RoomAdmission, played};
 use rooms::doors::Doors;
+use session::progress::Progress;
 
 #[derive(Clone)]
 pub(in crate::replay::played) struct Witness {
     right: played::State,
     right_clock: played::frame::State,
     right_video: Box<played::room_video::RoomVideo>,
+    right_progress: Progress,
     ordinary_turns: u64,
     dust_changes: u64,
 }
@@ -22,10 +24,11 @@ impl Witness {
         cut: u64,
         frame: played::Frame<'_>,
         room: &RoomAdmission,
-        (left, left_video, left_clock, output): (
+        (left, left_video, left_clock, progress, output): (
             &played::State,
             &played::room_video::RoomVideo,
             played::frame::State,
+            &Progress,
             &played::Outputs,
         ),
     ) -> Result<(), Outcome> {
@@ -36,7 +39,11 @@ impl Witness {
         let right_output = self
             .right
             .step_with_shaft_picture_sink(
-                (&mut self.right_video, &mut self.right_clock),
+                (
+                    &mut self.right_video,
+                    &mut self.right_clock,
+                    &mut self.right_progress,
+                ),
                 frame,
                 room,
                 room.rules(),
@@ -62,6 +69,12 @@ impl Witness {
                 Some(cut),
                 "shaft sink did not discard the pending picture",
             ));
+        }
+        if self.right_progress != *progress {
+            return Err(Outcome::Difference {
+                cut,
+                field: "paired.state.progress".into(),
+            });
         }
         compare(cut, left, &self.right, output, &right_output)
     }
@@ -95,7 +108,7 @@ fn compare(
         fields!("state.station.escape_shaft", left, right; actor_clocks, effects);
     }
     fields!("state", left, right;
-        samus, health, hud, camera, progress, passage, station, quake,
+        samus, health, hud, camera, passage, station, quake,
         play_time, shaft_sound, arrival, palette,
     );
     fields!("output", output, paired;
@@ -151,6 +164,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
                     right: run.state.clone(),
                     right_video: run.room_video.clone(),
                     right_clock: run.clock,
+                    right_progress: run.progress.clone(),
                     ordinary_turns: 0,
                     dust_changes: 0,
                 });

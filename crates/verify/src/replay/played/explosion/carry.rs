@@ -86,14 +86,17 @@ fn ram(record: &FrameRecord, at: usize, count: usize) -> Result<&[u8], Outcome> 
 }
 
 pub(crate) fn check_placement_and_maps(
-    state: &game::production::played::State,
+    (state, progress): (
+        &game::production::played::State,
+        &session::progress::Progress,
+    ),
     selected: &::save_files::RunSnapshot,
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
     let (room, door, area, maps) =
         state
-            .departure_room(selected)
+            .departure_room(selected, progress)
             .ok_or_else(|| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: "live departure room and exploration".into(),
@@ -127,9 +130,9 @@ pub(crate) fn origin(
     record: &FrameRecord,
 ) -> Result<
     (
-        Carry,
-        flow::modes::DepartureState,
+        (Carry, flow::modes::DepartureState),
         Box<game::state::video::Video>,
+        session::progress::Progress,
     ),
     Outcome,
 > {
@@ -137,7 +140,6 @@ pub(crate) fn origin(
     let carry = Carry {
         room,
         landing: landing_site::State::new(area, maps, shadow),
-        progress: crate::replay::progress::decode(&record.wram)?,
         random: word(record, 0x05e5)?,
     };
     let video = game::exact::encode::dma::seeded(
@@ -158,11 +160,19 @@ pub(crate) fn origin(
         },
     );
     let dispatched = flow::modes::DepartureState::dispatched(door);
-    Ok((carry, dispatched, Box::new(video)))
+    Ok((
+        (carry, dispatched),
+        Box::new(video),
+        crate::replay::progress::decode(&record.wram)?,
+    ))
 }
 
 pub(crate) fn check(
-    (run, video): (&Run, &game::state::video::Video),
+    (run, video, progress): (
+        &Run,
+        &game::state::video::Video,
+        &session::progress::Progress,
+    ),
     record: &FrameRecord,
     timing: &Cut,
     cut: u64,
@@ -190,7 +200,7 @@ pub(crate) fn check(
     {
         return Err(differs("room-map"));
     }
-    if carry.progress != crate::replay::progress::decode(&record.wram)? {
+    if *progress != crate::replay::progress::decode(&record.wram)? {
         return Err(differs("progress"));
     }
     let (health, settled) = match &run.scene {

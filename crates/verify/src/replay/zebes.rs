@@ -212,7 +212,12 @@ fn state(production: &Production) -> Result<(&State, types::WholeEnergy), Outcom
     } else if let Some(run) = production.departure()
         && let game::production::played::departure::Scene::Flight(state) = &run.scene
     {
-        Ok((state, run.carry.progress.inventory.supplies.energy_capacity))
+        let progress = production
+            .world()
+            .progress
+            .as_ref()
+            .ok_or_else(|| data_failure(None, "flight actual progress"))?;
+        Ok((state, progress.inventory.supplies.energy_capacity))
     } else {
         Err(data_failure(None, "flight actual state"))
     }

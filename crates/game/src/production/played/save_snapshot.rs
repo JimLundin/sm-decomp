@@ -15,11 +15,10 @@ pub struct Capture {
 #[must_use]
 pub fn capture(
     selected: &RunSnapshot,
-    room: &super::State,
+    (room, progress): (&super::State, &session::progress::Progress),
     location: (Area, StationId),
 ) -> Option<Capture> {
     let mut run = selected.clone();
-    let progress = &room.progress;
     let inventory = &progress.inventory;
     let supplies = &inventory.supplies;
     run.profile.owned = Gear {
