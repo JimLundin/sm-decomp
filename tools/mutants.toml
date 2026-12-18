@@ -2105,8 +2105,8 @@ name = "ridley-warning-glow-withheld"
 rule = "boss-ceres-ridley/WarningGlow"
 responsibility = "played"
 file = "crates/game/src/production/played/warning.rs"
-before = "        *palette\n            .current\n            .0\n            .get_mut(position)\n            .ok_or(Fault::RidleyWarning)? = colour;"
-after = "        if output.glow.len() != 3 {\n            *palette\n                .current\n                .0\n                .get_mut(position)\n                .ok_or(Fault::RidleyWarning)? = colour;\n        }"
+before = "        *palette\n            .current\n            .0\n            .get_mut(position)\n            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))? = colour;"
+after = "        if output.glow.len() != 3 {\n            *palette\n                .current\n                .0\n                .get_mut(position)\n                .ok_or(Fault::Actor(ActorFault::WARNING_STATE))? = colour;\n        }"
 case = "played chain-any-0006-E0B5 0 3149"
 
 [[fault]]

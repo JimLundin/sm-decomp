@@ -199,10 +199,10 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
             );
         }
 
-        if outputs.shaft_overlay_placement.is_some() {
+        if outputs.station.shaft_overlay_placement.is_some() {
             placement.push(cut);
         }
-        if outputs.elevator_reach.is_some() {
+        if outputs.station.elevator_reach.is_some() {
             reach.push(cut);
         }
         if place == (SHAFT, 163) {
@@ -249,14 +249,14 @@ fn check_work_edge(place: (&str, u64), record: &oracle_record::FrameRecord, outp
     match place {
         (HALL, 239) => {
             assert!(!super::finished(record));
-            assert!(matches!(outputs.shaft_actors, Some(turn) if turn.figure.is_some()));
+            assert!(matches!(outputs.station.shaft_actors, Some(turn) if turn.figure.is_some()));
         }
         (HALL, 240) => {
             assert!(super::finished(record));
-            assert!(outputs.shaft_actors.is_none());
+            assert!(outputs.station.shaft_actors.is_none());
         }
         (HALL, 241) => {
-            assert!(matches!(outputs.shaft_actors, Some(turn) if turn.burst.is_some()));
+            assert!(matches!(outputs.station.shaft_actors, Some(turn) if turn.burst.is_some()));
         }
         _ => {}
     }
