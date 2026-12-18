@@ -757,8 +757,10 @@ impl State {
         (content, rules): (&Content, &Rules),
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<Option<station::Enemies>, Fault> {
-        let first = play::brightening_turns(timing.work_begun, timing.work_done).next();
-        if !self.passage.doors.brightening() || first != Some(play::BrighteningTurn::Actors) {
+        if !self.passage.doors.brightening()
+            || play::admitted_brightening_turns(timing.work_begun, timing.work_done).next()
+                != Some(play::BrighteningTurn::Actors)
+        {
             return Ok(None);
         }
         self.enemies(
