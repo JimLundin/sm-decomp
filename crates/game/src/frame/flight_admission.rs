@@ -1,5 +1,8 @@
 use super::played::{flight, front_end, room_video::EnemyStaging};
-use super::{AdmissionFault, Identity, SavedProduction};
+use super::{
+    AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
+    SavedProduction, SceneContent, Selection, System,
+};
 use crate::exact::save_files::Format;
 use crate::state::video::{VRAM_WORDS, Video};
 use scenes::flight::{
@@ -7,9 +10,7 @@ use scenes::flight::{
     state::{FlightStage, Scene},
 };
 use serde::{Deserialize, Serialize};
-
-const FLIGHT_CONTENT: &[u8] = b"game.production.ceres-flight.content";
-const FLIGHT_RULES: &[u8] = b"game.production.ceres-flight.rules";
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrivalCarry {
@@ -36,52 +37,59 @@ pub struct Rules {
     pub sprites: render::budget::Rules,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AdvanceFault {
     Journey(flight::Fault),
     Sprites(super::sprite_budget::Refusal),
 }
 
-pub struct Admission {
-    scene: Flight,
-    format: Format,
-    identity: Identity,
+#[derive(Clone, Copy, Debug)]
+pub struct Cut<'a> {
+    pub work: Option<flight::WorkStart>,
+    pub end: &'a flight::FrameEnd,
 }
 
-impl Admission {
-    pub fn new(scene: Scene, format: Format, rules: Rules) -> Result<Self, AdmissionFault> {
-        let identity =
-            Identity::in_domain((FLIGHT_CONTENT, FLIGHT_RULES), &(&scene, &format), &rules)?;
-        Ok(Self {
-            scene: Flight {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckpointContent {
+    flight: Flight,
+    format: Format,
+}
+
+impl Serialize for CheckpointContent {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        (&self.flight.scene, &self.format).serialize(serializer)
+    }
+}
+
+impl CheckpointContent {
+    #[must_use]
+    pub const fn new(scene: Scene, format: Format, rules: Rules) -> Self {
+        Self {
+            flight: Flight {
                 scene,
                 rules: rules.scene,
                 sprite_budget: rules.sprites,
             },
             format,
-            identity,
-        })
+        }
     }
 
     #[must_use]
-    pub const fn scene(&self) -> &Scene {
-        &self.scene.scene
+    pub const fn rules(&self) -> Rules {
+        Rules {
+            scene: self.flight.rules,
+            sprites: self.flight.sprite_budget,
+        }
     }
 
-    #[must_use]
-    pub const fn format(&self) -> &Format {
-        &self.format
-    }
-
-    pub fn advance(
+    pub(super) fn advance(
         &self,
         state: &mut Continuation,
-        work: Option<flight::WorkStart>,
-        end: &flight::FrameEnd,
+        cut: Cut<'_>,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
         let mut journey = state.journey;
         let report = journey
-            .step(work, end, &self.scene)
+            .step(cut.work, cut.end, &self.flight)
             .map_err(AdvanceFault::Journey)?;
         if let Some(report) = &report {
             flight::publish(&mut state.video, report).map_err(AdvanceFault::Sprites)?;
@@ -90,24 +98,7 @@ impl Admission {
         Ok(report)
     }
 
-    pub fn save(&self, state: &Continuation) -> Result<SavedProduction, canonical::EncodeError> {
-        Ok(SavedProduction {
-            state: canonical::try_to_bytes(state)?,
-            selection: None,
-            identity: self.identity,
-        })
-    }
-
-    pub fn restore(&self, saved: &SavedProduction) -> Result<Continuation, AdmissionFault> {
-        saved.identity.check_content(self.identity.content)?;
-        saved.identity.check_rules(self.identity.rules)?;
-        let state: Continuation =
-            canonical::from_bytes(&saved.state).map_err(AdmissionFault::Checkpoint)?;
-        self.validate(&state)?;
-        Ok(state)
-    }
-
-    fn validate(&self, state: &Continuation) -> Result<(), AdmissionFault> {
+    pub(super) fn validate(&self, state: &Continuation) -> Result<(), AdmissionFault> {
         use canonical::DecodeError::Refused;
 
         if state.video.memory.vram.len() != VRAM_WORDS
@@ -119,12 +110,84 @@ impl Admission {
         let flight::Stage::Flight(scene) = state.journey.stage else {
             return Ok(());
         };
-        let art = self.scene();
+        let art = &self.flight.scene;
         if matches!(scene.stage, FlightStage::Label(cursor) if art.label.showing(cursor).is_none())
             || matches!(scene.sprites.vortex.and_then(|vortex| vortex.cursor), Some(cursor) if art.vortex.showing(cursor).is_none())
         {
             return Err(AdmissionFault::Checkpoint(Refused));
         }
         Ok(())
+    }
+}
+
+pub struct Admission {
+    content: Arc<CheckpointContent>,
+    identity: Identity,
+}
+
+impl Admission {
+    pub fn new(scene: Scene, format: Format, rules: Rules) -> Result<Self, AdmissionFault> {
+        let content = Arc::new(CheckpointContent::new(scene, format, rules));
+        let identity = Identity::new(
+            &context_content(Arc::clone(&content)),
+            &context_rules(rules),
+        )?;
+        Ok(Self { content, identity })
+    }
+
+    #[must_use]
+    pub fn scene(&self) -> &Scene {
+        &self.content.flight.scene
+    }
+
+    #[must_use]
+    pub fn format(&self) -> &Format {
+        &self.content.format
+    }
+
+    pub fn advance(
+        &self,
+        state: &mut Continuation,
+        work: Option<flight::WorkStart>,
+        end: &flight::FrameEnd,
+    ) -> Result<Option<FlightReport>, AdvanceFault> {
+        self.content.advance(state, Cut { work, end })
+    }
+
+    pub fn save(&self, state: &Continuation) -> Result<SavedProduction, canonical::EncodeError> {
+        SavedProduction::for_scene(
+            crate::ModeState::CeresFlight(Box::new(state.clone())),
+            self.identity,
+        )
+    }
+
+    pub fn restore(&self, saved: &SavedProduction) -> Result<Continuation, AdmissionFault> {
+        if saved.selection != Selection::from_fn(|system| system == System::Scene) {
+            return Err(AdmissionFault::WrongScope);
+        }
+        let context = Context {
+            content: context_content(Arc::clone(&self.content)),
+            rules: context_rules(self.content.rules()),
+            identity: self.identity,
+        };
+        let world = Production::restore_admitted(saved, &context)?;
+        let Some(crate::ModeState::CeresFlight(state)) = world.mode else {
+            return Err(AdmissionFault::WrongScope);
+        };
+        Ok(*state)
+    }
+}
+
+fn context_content(content: Arc<CheckpointContent>) -> ProductionContent {
+    Content {
+        scene: Some(SceneContent::CeresFlight(content)),
+        ..Content::default()
+    }
+}
+
+fn context_rules(rules: Rules) -> ProductionRules {
+    ProductionRules {
+        ceres_flight: Some(rules),
+        ..ProductionRules::default()
     }
 }
