@@ -65,6 +65,7 @@ pub(crate) struct Rows<'a> {
     cache: &'a Path,
     opened: Vec<Cache>,
     required_watch: Option<u32>,
+    checkpoint_next: Option<u64>,
     lag_schedule: Option<&'a Schedule>,
     lag_work: Option<&'a mut BTreeMap<u64, ModelWork>>,
     #[cfg(test)]
@@ -192,11 +193,36 @@ impl<'a> Rows<'a> {
             cache,
             opened: Vec::new(),
             required_watch: None,
+            checkpoint_next: None,
             lag_schedule: None,
             lag_work: None,
             #[cfg(test)]
             clock_cuts: Vec::new(),
         })
+    }
+
+    #[cfg(test)]
+    pub(super) const fn prove_checkpoints(&mut self) {
+        self.checkpoint_next = Some(0);
+    }
+
+    pub(super) const fn proving_checkpoints(&self) -> bool {
+        self.checkpoint_next.is_some()
+    }
+
+    pub(super) fn checked_checkpoint(&mut self, cut: u64) -> Result<(), Outcome> {
+        if let Some(next) = &mut self.checkpoint_next {
+            if *next != cut {
+                return Err(Outcome::CheckpointFailure { cut });
+            }
+            *next = cut.saturating_add(1);
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) const fn checkpoints_checked(&self) -> Option<u64> {
+        self.checkpoint_next
     }
 
     pub(super) const fn use_lag_schedule(&mut self, schedule: &'a Schedule) {

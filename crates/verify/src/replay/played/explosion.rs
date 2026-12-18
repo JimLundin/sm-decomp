@@ -105,8 +105,17 @@ fn through(
                 station: timing.clone(),
             },
         };
-        let restored = shaft_checkpoint(&production, checkpoints, &input, cut)?;
-        let output = match production.advance(SceneFrame::Departure(&input).into()) {
+        let prove_checkpoint = rows.proving_checkpoints();
+        let restored = shaft_checkpoint(&production, checkpoints, &input, cut, prove_checkpoint)?;
+        let direct = production.advance(SceneFrame::Departure(&input).into());
+        if let Some(mut restored) = restored {
+            let replayed = restored.advance(SceneFrame::Departure(&input).into());
+            if replayed != direct || restored != production {
+                return Ok((held, Stop::At(Outcome::CheckpointFailure { cut })));
+            }
+            rows.checked_checkpoint(cut.saturating_sub(1))?;
+        }
+        let output = match direct {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::Landing(
                 landing_site::Fault::Dma(game::exact::direct_dma::Fault::Source),
@@ -137,15 +146,6 @@ fn through(
                 ));
             }
         };
-        if let Some(mut restored) = restored
-            && (restored
-                .advance(SceneFrame::Departure(&input).into())
-                .as_ref()
-                != Ok(&output)
-                || restored != production)
-        {
-            return Ok((held, Stop::At(Outcome::CheckpointFailure { cut })));
-        }
         let observed = crate::replay::departure::ReceivingCut {
             previous: &previous,
             current: &current,
@@ -205,19 +205,21 @@ fn shaft_checkpoint(
     checkpoints: Checkpoints,
     input: &Input,
     cut: u64,
+    prove_checkpoint: bool,
 ) -> Result<Option<Production>, Outcome> {
     use game::production::blackout::{Cut, Work};
-    if checkpoints == Checkpoints::Omitted
-        || !matches!(
-            input,
-            Input::Shaft {
-                work: Cut {
-                    work: Work::VerticalEnded | Work::SaveCompleted,
+    if !prove_checkpoint
+        && (checkpoints == Checkpoints::Omitted
+            || !matches!(
+                input,
+                Input::Shaft {
+                    work: Cut {
+                        work: Work::VerticalEnded | Work::SaveCompleted,
+                        ..
+                    },
                     ..
-                },
-                ..
-            }
-        )
+                }
+            ))
     {
         return Ok(None);
     }
