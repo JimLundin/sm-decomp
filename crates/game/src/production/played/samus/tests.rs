@@ -33,7 +33,8 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
             super::content(&content, &rules()),
             (Some(contact), energy),
         )
-        .unwrap();
+        .unwrap()
+        .report;
     assert!(bool::from(her.outcome.as_ref().unwrap().push_started));
     assert_eq!(her.samus.knockback.time_left, PushFrames::new(4).unwrap());
     assert_eq!(her.samus.knockback.side, Side::Left);
@@ -53,7 +54,8 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
             super::content(&content, &rules()),
             (None, energy),
         )
-        .unwrap();
+        .unwrap()
+        .report;
     assert_eq!(next.samus.knockback.time_left, PushFrames::new(3).unwrap());
     assert_eq!(next.samus.pose.action, Action::Recoiling);
     assert_eq!(next.appearance.hurt_count.frames(), 3);
