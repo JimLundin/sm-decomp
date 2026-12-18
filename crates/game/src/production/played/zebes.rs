@@ -10,10 +10,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::exact::checkpoint::StoredSubtitles;
 use crate::exact::encode::colours;
-use crate::intent::SpriteDraw;
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{CgramWord, NmiBatch, Oam};
-use render::budget::Placing;
+use data::spritemap::{Spritemap, wrapping_column};
+use render::budget::{Placing, Rules as SpriteRules};
+use render::piece::PieceOffset;
+use render::sprite::{
+    self, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder,
+    SpriteLayer,
+};
 use types::Pair;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,32 +219,58 @@ impl State {
         };
         batch.clear_high_oam();
         for intent in &report.picture.sprites {
-            let mut drawn = SpriteDraw::default();
-            drawn.place(
-                &content
-                    .pictures
-                    .iter()
-                    .find(|(id, _)| *id == intent.picture)
-                    .ok_or(Fault::Sprite)?
-                    .1,
-                Pair {
-                    x: i32::from(intent.anchor.x),
-                    y: i32::from(intent.anchor.y),
-                },
-            );
-            let palette = u8::try_from(intent.palette.0)
-                .ok()
-                .filter(|&p| p < 8)
+            let (_, map) = content
+                .pictures
+                .iter()
+                .find(|(id, _)| *id == intent.picture)
                 .ok_or(Fault::Sprite)?;
-            crate::exact::oam::place_flight_pieces(&mut drawn, palette);
-            batch
-                .draw_sprites(Placing::Wrapping, &drawn)
-                .map_err(Fault::Sprites)?;
+            append_picture(&mut batch, map, *intent)?;
         }
         batch.finalise_oam();
         self.oam = batch.oam;
         Ok(())
     }
+}
+
+fn append_picture(
+    batch: &mut NmiBatch,
+    map: &Spritemap,
+    intent: scenes::zebes::SpriteDraw,
+) -> Result<(), Fault> {
+    let palette = u8::try_from(intent.palette.0)
+        .ok()
+        .and_then(SpriteColourRow::new)
+        .ok_or(Fault::Sprite)?;
+    let pieces = map.entries.iter().map(|entry| {
+        let mut piece = entry.wrapping_piece()?;
+        let point = intent.piece_position(piece.offset);
+        piece.offset = PieceOffset::new(
+            wrapping_column(point.x),
+            point.y.to_le_bytes()[0].cast_signed(),
+        )?;
+        Some(piece)
+    });
+    let figure = SpriteFigure::new(pieces.collect::<Option<_>>().ok_or(Fault::Sprite)?)
+        .ok_or(Fault::Sprite)?;
+    let request = SpriteDrawRequest {
+        colours: SpriteColours::Replaced(palette),
+        ..SpriteDrawRequest::unclipped(
+            SpriteLayer::SceneObjects,
+            &figure,
+            Pair { x: 0, y: 0 },
+            Placing::Wrapping,
+        )
+    };
+    let placement = sprite::contribution(
+        SpriteRules::REFERENCE,
+        &SpriteFrameOrder::ANY_OTHER_SCREEN,
+        batch.sprites,
+        &[request],
+    )
+    .map_err(|_| Fault::Sprites(crate::production::sprite_budget::Refusal::PastTheReach))?;
+    batch
+        .append_sprite_writes(&placement)
+        .map_err(Fault::Sprites)
 }
 
 fn load_pages(
