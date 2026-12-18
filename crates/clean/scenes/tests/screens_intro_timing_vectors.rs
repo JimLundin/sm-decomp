@@ -13,9 +13,10 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     AdvancePress, CutPermissions, DissolveSets, EncounterReplies, Equipment, HandOn, HeldFrame,
-    IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent, IntroReport, IntroRoomPlay,
-    IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, Language, Letter, Offer, PreparedFrame,
-    Rules, SamusTurn, ScriptContext, Shows, Step, enter, take_cut,
+    Installation, IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent, IntroReport,
+    IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, Language, Letter, Offer,
+    PreparedFrame, RoomContributions, RoomPicture, Rules, SamusTurn, ScriptContext, Shows, Step,
+    enter, take_cut,
 };
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -61,6 +62,42 @@ struct TimingVector {
     cuts: Option<Vec<CutPart>>,
     admission: Option<IgnoredAny>,
     expected_admission: Option<IgnoredAny>,
+}
+
+/// The one shape a timing case may take. Flow's admission test checks the admission cases.
+enum Case<'v> {
+    Entry(&'v EntryPart, &'v ExpectedEntry),
+    Scene(&'v Initial, &'v [CutPart]),
+    Admission,
+}
+
+impl TimingVector {
+    fn case(&self) -> Result<Case<'_>, String> {
+        let admission = self.admission.is_some() || self.expected_admission.is_some();
+        let entry = self.entry.is_some() || self.expected_entry.is_some();
+        let scene = self.initial.is_some() || self.cuts.is_some();
+        let refused = |why: &str| Err(format!("{}: {why}", self.id));
+        match (admission, entry, scene) {
+            (true, false, false) => match (&self.admission, &self.expected_admission) {
+                (Some(_), Some(_)) => Ok(Case::Admission),
+                _ => refused("an admission case states its admission and what it admits"),
+            },
+            (false, true, false) => match (&self.entry, &self.expected_entry) {
+                (Some(entry), Some(expected)) => Ok(Case::Entry(entry, expected)),
+                _ => refused("an entry case supplies entry and expected_entry"),
+            },
+            (false, false, true) => match (&self.initial, self.cuts.as_deref()) {
+                (Some(initial), Some(cuts))
+                    if !cuts.is_empty()
+                        && cuts.iter().all(|cut| cut.expect != Expect::default()) =>
+                {
+                    Ok(Case::Scene(initial, cuts))
+                }
+                _ => refused("a scene case has an initial state and cuts that each assert"),
+            },
+            _ => refused("a case is exactly one of admission, entry or scene"),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -137,7 +174,7 @@ struct CutPart {
     expect: Expect,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Expect {
     draw: Option<usize>,
@@ -158,7 +195,7 @@ struct Expect {
     parity: Option<u8>,
 }
 
-#[derive(Deserialize, Clone, Copy, Debug, Default)]
+#[derive(Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct PictureRecord {
     colour: Option<u16>,
@@ -169,19 +206,43 @@ struct PictureRecord {
     fade: Option<u16>,
 }
 
+/// The encounter's invented art: the colour and sprite a picture record names.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct RoomPicture {
+struct EncounterArt {
     colour: u16,
     sprite: u16,
 }
 
-impl RoomPicture {
+impl EncounterArt {
     fn of(record: Option<PictureRecord>) -> Option<Self> {
         let record = record?;
         Some(Self {
             colour: record.colour?,
             sprite: record.sprite?,
         })
+    }
+}
+
+/// One contribution the fixture's room draws, so a picture says which parts it holds.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Drawn {
+    Encounter(EncounterArt),
+    Samus,
+    Shots,
+}
+
+fn every_contribution(art: EncounterArt) -> RoomPicture<Drawn> {
+    RoomPicture {
+        encounter: Drawn::Encounter(art),
+        samus: Some(Drawn::Samus),
+        shots: Some(Drawn::Shots),
+    }
+}
+
+const fn art_of(picture: &RoomPicture<Drawn>) -> Option<EncounterArt> {
+    match picture.encounter {
+        Drawn::Encounter(art) => Some(art),
+        Drawn::Samus | Drawn::Shots => None,
     }
 }
 
@@ -192,19 +253,65 @@ const SOUND_IDENTITIES: [SoundIdentity; 4] = [
     SoundIdentity::SamusLandedHard,
 ];
 
+/// What the Intro asked of the room's owner, in the order it asked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Call {
+    Install(IntroRoom),
+    Turn(IntroRoom),
+}
+
+impl Call {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Install(_) => "install",
+            Self::Turn(_) => "turn",
+        }
+    }
+}
+
+/// The room's owner. It keeps its own installed room apart from the Intro's checkpoint, and
+/// records a turn of a room it never accepted.
 struct Room {
     sounds: Vec<(SoundRequest, String)>,
-    picture: RoomPicture,
+    art: EncounterArt,
+    answer: Installation,
+    installed: Option<IntroRoom>,
+    calls: Vec<Call>,
+    untimely: Vec<Call>,
+}
+
+const fn turned_room(turn: IntroRoomTurn) -> IntroRoom {
+    match turn {
+        IntroRoomTurn::Fight { .. } => IntroRoom::Fight,
+        IntroRoomTurn::Discovery => IntroRoom::Discovery,
+    }
 }
 
 impl IntroRoomPlay for Room {
-    type Picture = RoomPicture;
+    type Picture = Drawn;
 
-    fn turn(&mut self, _turn: IntroRoomTurn) -> IntroRoomTurned<Self::Picture> {
+    fn install(&mut self, room: IntroRoom) -> Installation {
+        self.calls.push(Call::Install(room));
+        if self.answer == Installation::Accepted {
+            self.installed = Some(room);
+        }
+        self.answer
+    }
+
+    fn turn(&mut self, turn: IntroRoomTurn) -> IntroRoomTurned<Self::Picture> {
+        let call = Call::Turn(turned_room(turn));
+        self.calls.push(call);
+        if self.installed != Some(turned_room(turn)) {
+            self.untimely.push(call);
+        }
         IntroRoomTurned {
             replies: EncounterReplies::QUIET,
             sounds: self.sounds.iter().map(|(sound, _)| *sound).collect(),
-            picture: self.picture,
+            picture: RoomContributions {
+                encounter: Drawn::Encounter(self.art),
+                samus: Drawn::Samus,
+                shots: Drawn::Shots,
+            },
         }
     }
 }
@@ -356,14 +463,14 @@ const fn room_name(room: IntroRoom) -> &'static str {
     }
 }
 
-const UNNAMED_PICTURE: RoomPicture = RoomPicture {
+const UNNAMED_ART: EncounterArt = EncounterArt {
     colour: 0,
     sprite: 0,
 };
 
-type Timing = IntroTiming<RoomPicture>;
-type Prepared = PreparedFrame<RoomPicture>;
-type Event = IntroCutEvent<RoomPicture>;
+type Timing = IntroTiming<Drawn>;
+type Prepared = PreparedFrame<Drawn>;
+type Event = IntroCutEvent<Drawn>;
 
 fn timing(initial: &Initial) -> Timing {
     let scene = scene(initial);
@@ -381,7 +488,7 @@ fn timing(initial: &Initial) -> Timing {
         Pending::Picture => IntroWork::AwaitingPublication(Box::new(PreparedFrame {
             scene: scene.clone(),
             report: IntroReport::empty(),
-            room: RoomPicture::of(initial.next_picture),
+            room: EncounterArt::of(initial.next_picture).map(every_contribution),
         })),
     };
     IntroTiming {
@@ -445,8 +552,8 @@ impl Shown {
         match self {
             Self::Prior(record) => *record,
             Self::Published(frame) => PictureRecord {
-                colour: frame.room.map(|picture| picture.colour),
-                sprite: frame.room.map(|picture| picture.sprite),
+                colour: frame.room.as_ref().and_then(art_of).map(|art| art.colour),
+                sprite: frame.room.as_ref().and_then(art_of).map(|art| art.sprite),
                 page: frame.scene.page.map(|page| page_number(page.script)),
                 text_cleared: Some(frame.report.events.contains(&IntroEvent::TextCleared)),
                 stage: Some(frame.scene.stage),
@@ -514,6 +621,7 @@ fn order_name(event: &Event) -> Option<&'static str> {
         IntroCutEvent::Published(_) => Some("publish"),
         IntroCutEvent::Scene(_)
         | IntroCutEvent::Music(_)
+        | IntroCutEvent::InstallationRefused(_)
         | IntroCutEvent::RoomRefused(_)
         | IntroCutEvent::RoomSound(_) => None,
     }
@@ -532,8 +640,26 @@ fn sound_name(event: &Event, room: &Room) -> Option<String> {
         | IntroCutEvent::DrawAsked
         | IntroCutEvent::Scene(_)
         | IntroCutEvent::Installed(_)
+        | IntroCutEvent::InstallationRefused(_)
         | IntroCutEvent::RoomRefused(_)
         | IntroCutEvent::RoomTurned(_)
+        | IntroCutEvent::Published(_) => None,
+    }
+}
+
+/// The call each returned event says the room's owner received.
+const fn call_reported(event: &Event) -> Option<Call> {
+    match event {
+        IntroCutEvent::Installed(room) | IntroCutEvent::InstallationRefused(room) => {
+            Some(Call::Install(*room))
+        }
+        IntroCutEvent::RoomTurned(turn) => Some(Call::Turn(turned_room(*turn))),
+        IntroCutEvent::Sampled { .. }
+        | IntroCutEvent::DrawAsked
+        | IntroCutEvent::Scene(_)
+        | IntroCutEvent::Music(_)
+        | IntroCutEvent::RoomRefused(_)
+        | IntroCutEvent::RoomSound(_)
         | IntroCutEvent::Published(_) => None,
     }
 }
@@ -563,17 +689,33 @@ struct Run {
     shown: Shown,
 }
 
-fn run_cuts(vector: &TimingVector, initial: &Initial, failures: &mut Failures) {
+/// One cut's returned events and the calls the room's owner received while it was taken.
+struct CutTaken {
+    events: Vec<Event>,
+    calls: Vec<Call>,
+}
+
+fn run_cuts(
+    initial: &Initial,
+    cuts: &[CutPart],
+    answer: Installation,
+    failures: &mut Failures,
+) -> Vec<CutTaken> {
     let scene = content();
     let script = ScriptContext {
         content: &scene,
         rules: Rules::REFERENCE,
     };
+    let installed = initial.installed.as_deref().and_then(room_named);
     let mut run = Run {
         state: timing(initial),
         room: Room {
             sounds: room_sounds(initial.room_sounds.as_deref().unwrap_or_default()),
-            picture: RoomPicture::of(initial.next_picture).unwrap_or(UNNAMED_PICTURE),
+            art: EncounterArt::of(initial.next_picture).unwrap_or(UNNAMED_ART),
+            answer,
+            installed,
+            calls: Vec::new(),
+            untimely: Vec::new(),
         },
         pad: initial.pad.unwrap_or_else(|| work_pad(initial.next)),
         track_waits: MusicWaiting::from(initial.track_waits.unwrap_or(false)),
@@ -585,14 +727,15 @@ fn run_cuts(vector: &TimingVector, initial: &Initial, failures: &mut Failures) {
         sample: None,
         shown: Shown::Prior(initial.prior_picture.unwrap_or_default()),
     };
-    for cut in vector.cuts.as_deref().unwrap_or_default() {
+    let mut taken_cuts = Vec::new();
+    for cut in cuts {
         if cut.restore == Some(true) {
             run.state = restored(&run.state, failures);
         }
         run.pad = cut.pad.unwrap_or(run.pad);
         run.track_waits = cut.track_waits.map_or(run.track_waits, MusicWaiting::from);
-        if let Some(next) = RoomPicture::of(cut.next_picture) {
-            run.room.picture = next;
+        if let Some(next) = EncounterArt::of(cut.next_picture) {
+            run.room.art = next;
         }
         let taken = IntroCut {
             permissions: permissions(cut.offer),
@@ -601,8 +744,42 @@ fn run_cuts(vector: &TimingVector, initial: &Initial, failures: &mut Failures) {
             frame_count: run.frame_count,
         };
         let events = take_cut(&mut run.state, &taken, script, &mut run.room);
+        let calls = core::mem::take(&mut run.room.calls);
+        check_calls(failures, &cut.expect, &events, &calls);
         check_cut(failures, &cut.expect, &events, &mut run);
+        taken_cuts.push(CutTaken { events, calls });
     }
+    failures.check("untimely room calls", Some(Vec::new()), &run.room.untimely);
+    taken_cuts
+}
+
+/// Checks what the room's owner itself received, beyond what the Intro returned: installs
+/// and turns in the stated order, each one also reported by an event.
+fn check_calls(failures: &mut Failures, expect: &Expect, events: &[Event], calls: &[Call]) {
+    let reported: Vec<Call> = events.iter().filter_map(call_reported).collect();
+    failures.check("calls reported", Some(calls.to_vec()), &reported);
+    let names: Vec<String> = calls.iter().map(|call| call.name().to_owned()).collect();
+    let stated = expect.order.as_ref().map(|order| {
+        order
+            .iter()
+            .filter(|name| matches!(name.as_str(), "install" | "turn"))
+            .cloned()
+            .collect::<Vec<_>>()
+    });
+    failures.check("room call order", stated, &names);
+    let installs: Vec<&str> = calls
+        .iter()
+        .filter_map(|call| match call {
+            Call::Install(room) => Some(room_name(*room)),
+            Call::Turn(_) => None,
+        })
+        .collect();
+    failures.check("room installs", expect.install.clone(), &installs.concat());
+    let turns = calls
+        .iter()
+        .filter(|call| matches!(call, Call::Turn(_)))
+        .count();
+    failures.check("room turns", expect.turn, &turns);
 }
 
 fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &mut Run) {
@@ -668,13 +845,68 @@ fn check_fight(failures: &mut Failures, expect: &Expect, events: &[Event], run: 
         Some(parity_number(*encounter))
     });
     failures.check("encounter parity", expect.parity.map(Some), &parity);
-    let prepared = match (&run.state.work, &run.shown) {
-        (IntroWork::AwaitingPublication(frame), _) | (_, Shown::Published(frame)) => {
-            Some(frame.scene.fight == FightVisibility::InFront)
-        }
-        (IntroWork::AtRest | IntroWork::AwaitingRoom { .. }, Shown::Prior(_)) => None,
+    let Some(expected) = expect.actor_picture.map(ActorPicture::from) else {
+        return;
     };
-    failures.check("actor picture", expect.actor_picture.map(Some), &prepared);
+    if let IntroWork::AwaitingPublication(frame) = &run.state.work {
+        check_contributions(failures, "prepared", expected, frame);
+    }
+    match &run.shown {
+        Shown::Published(frame) => check_contributions(failures, "shown", expected, frame),
+        Shown::Prior(_) if matches!(run.state.work, IntroWork::AwaitingPublication(_)) => {}
+        Shown::Prior(_) => failures.found.push(format!(
+            "{}: no prepared or shown room picture",
+            failures.id
+        )),
+    }
+}
+
+/// Whether a vector expects Samus and her shots in the room picture.
+#[derive(Clone, Copy)]
+enum ActorPicture {
+    Shown,
+    Suppressed,
+}
+
+impl From<bool> for ActorPicture {
+    fn from(shown: bool) -> Self {
+        if shown { Self::Shown } else { Self::Suppressed }
+    }
+}
+
+impl ActorPicture {
+    const fn holds(self, part: Drawn) -> Option<Drawn> {
+        match self {
+            Self::Shown => Some(part),
+            Self::Suppressed => None,
+        }
+    }
+}
+
+/// Checks the contributions a room picture actually holds: Samus and her shots both shown or
+/// both suppressed, and the encounter's art kept either way.
+fn check_contributions(
+    failures: &mut Failures,
+    which: &str,
+    expected: ActorPicture,
+    frame: &Prepared,
+) {
+    let Some(picture) = &frame.room else {
+        failures.found.push(format!(
+            "{} {which}: the frame has no room picture",
+            failures.id
+        ));
+        return;
+    };
+    let samus = expected.holds(Drawn::Samus);
+    failures.check(&format!("{which} samus"), Some(samus), &picture.samus);
+    let shots = expected.holds(Drawn::Shots);
+    failures.check(&format!("{which} shots"), Some(shots), &picture.shots);
+    failures.check(
+        &format!("{which} encounter kept"),
+        Some(true),
+        &art_of(picture).is_some(),
+    );
 }
 
 fn profile(entry: &EntryPart) -> PlayerProfile {
@@ -743,36 +975,118 @@ fn run(vector: &TimingVector) -> Vec<String> {
         id: &vector.id,
         found: Vec::new(),
     };
-    if let (Some(entry), Some(expected)) = (&vector.entry, &vector.expected_entry) {
-        check_entry(&mut failures, entry, expected);
-    }
-    if let Some(initial) = &vector.initial {
-        run_cuts(vector, initial, &mut failures);
+    match vector.case() {
+        Ok(Case::Entry(entry, expected)) => check_entry(&mut failures, entry, expected),
+        Ok(Case::Scene(initial, cuts)) => {
+            run_cuts(initial, cuts, Installation::Accepted, &mut failures);
+        }
+        Ok(Case::Admission) => {}
+        Err(shape) => failures.found.push(shape),
     }
     failures.found
 }
 
-#[test]
-fn every_timing_vector_passes() {
+fn timing_vectors() -> Vec<TimingVector> {
     let file: VectorFile = toml::from_str(&vector_file::read("screens-intro").unwrap())
         .expect("the vector file reads");
-    let (admissions, scene): (Vec<_>, Vec<_>) = file
-        .timing_vector
-        .iter()
-        .partition(|vector| vector.admission.is_some());
-    assert!(!scene.is_empty());
+    file.timing_vector
+}
+
+#[test]
+fn every_timing_vector_passes() {
+    let vectors = timing_vectors();
     assert!(
-        admissions
+        vectors
             .iter()
-            .all(|vector| vector.expected_admission.is_some()),
-        "an admission vector states what it admits"
+            .any(|vector| matches!(vector.case(), Ok(Case::Scene(..)))),
+        "the file holds scene timing vectors"
     );
-    assert!(
-        scene
-            .iter()
-            .all(|vector| vector.initial.is_some() != vector.entry.is_some()),
-        "a scene timing vector has cuts or an entry"
-    );
-    let failures: Vec<String> = scene.into_iter().flat_map(run).collect();
+    let failures: Vec<String> = vectors.iter().flat_map(run).collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn bare_cut(offer: [bool; 3]) -> CutPart {
+    CutPart {
+        offer,
+        restore: None,
+        pad: None,
+        track_waits: None,
+        next_picture: None,
+        expect: Expect::default(),
+    }
+}
+
+/// C-uninterrupted's start, with every permission on one cut, against an owner that accepts or
+/// refuses the fight's installation.
+fn fight_start_on_one_cut(answer: Installation) -> (CutTaken, Vec<String>) {
+    let vectors = timing_vectors();
+    let start = vectors
+        .iter()
+        .find(|vector| vector.id == "C-uninterrupted")
+        .expect("the file holds C-uninterrupted");
+    let Ok(Case::Scene(initial, _)) = start.case() else {
+        panic!("C-uninterrupted is a scene case");
+    };
+    let mut failures = Failures {
+        id: &start.id,
+        found: Vec::new(),
+    };
+    let mut taken = run_cuts(initial, &[bare_cut([true; 3])], answer, &mut failures);
+    (taken.remove(0), failures.found)
+}
+
+// Spec: IntroRoomAdvances, Order that matters across cuts.
+#[test]
+fn an_accepted_installation_precedes_the_turn_on_one_cut() {
+    let (taken, failures) = fight_start_on_one_cut(Installation::Accepted);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(
+        taken.calls,
+        [
+            Call::Install(IntroRoom::Fight),
+            Call::Turn(IntroRoom::Fight)
+        ]
+    );
+}
+
+// Spec: IntroRoomAdvances. A refused installation leaves no installed room, so the room's
+// owner is asked for no turn and the frame keeps waiting for its room.
+#[test]
+fn a_refused_installation_takes_no_turn_on_one_cut() {
+    let (taken, failures) = fight_start_on_one_cut(Installation::Refused);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(taken.calls, [Call::Install(IntroRoom::Fight)]);
+    assert!(
+        taken
+            .events
+            .contains(&IntroCutEvent::InstallationRefused(IntroRoom::Fight))
+    );
+    assert!(
+        taken
+            .events
+            .contains(&IntroCutEvent::RoomRefused(IntroRoom::Fight))
+    );
+    assert!(!taken.events.iter().any(|event| matches!(
+        event,
+        IntroCutEvent::Installed(_) | IntroCutEvent::RoomTurned(_) | IntroCutEvent::Published(_)
+    )));
+}
+
+#[test]
+fn a_mixed_case_is_refused() {
+    let mixed: VectorFile = toml::from_str(
+        r#"
+        vector = []
+        [[timing_vector]]
+        id = "mixed"
+        source = "constructed"
+        entries = []
+        initial = { next = "text" }
+        cuts = [{ offer = [true, true, true], expect = { draw = 1 } }]
+        admission = { active = "Intro" }
+        expected_admission = { completion = 1 }
+        "#,
+    )
+    .expect("the mixed case reads");
+    assert!(mixed.timing_vector[0].case().is_err());
 }
