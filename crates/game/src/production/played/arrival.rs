@@ -77,7 +77,7 @@ impl State {
 impl super::State {
     pub(super) fn prepare(
         &mut self,
-        (room_video, progress): (&mut RoomVideo, &Progress),
+        (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &Progress),
         passing: &Passing,
         content: &Content,
         rules: &Rules,
@@ -100,7 +100,7 @@ impl super::State {
             .as_ref()
             .and_then(|report| report.status_bar_up.as_ref());
         let opening = status_bar_up
-            .map(|_| self.new_file_status_bar(progress, content, rules))
+            .map(|_| self.new_file_status_bar((*clock, progress), content, rules))
             .transpose()?;
         if report.iter().any(|report| report.arrival.is_some())
             && arrival.status_bar != StatusBarWait::Up
@@ -134,9 +134,7 @@ impl super::State {
             finishing: passing.timing.work_done.finishing(),
             ..rooms::doors::Report::play()
         };
-        self.frame = self
-            .arrival
-            .prepare_frame(self.frame, passing, doors.finishing);
+        *clock = self.arrival.prepare_frame(*clock, passing, doors.finishing);
         Ok(Outputs {
             opening_hud: upper_row,
             ..Outputs::quiet(doors)
@@ -145,7 +143,7 @@ impl super::State {
 
     fn new_file_status_bar(
         &self,
-        progress: &Progress,
+        (clock, progress): (frame::State, &Progress),
         content: &Content,
         rules: &Rules,
     ) -> Result<hud::NewFileHud, Fault> {
@@ -158,7 +156,7 @@ impl super::State {
             hud::OpeningHud {
                 opening,
                 preview,
-                frame: self.frame.count,
+                frame: clock.count,
             },
             self.health.energy.whole,
             &progress.inventory.supplies,

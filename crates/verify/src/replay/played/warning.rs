@@ -125,14 +125,19 @@ impl Picture {
 
     pub(crate) fn held(
         &self,
-        (room, video, progress): (&played::State, &game::state::video::Video, &Progress),
+        (room, video, clock, progress): (
+            &played::State,
+            &game::state::video::Video,
+            played::frame::State,
+            &Progress,
+        ),
     ) -> Result<Vec<Observation>, Outcome> {
         let state = admitted_state(&room.station)
             .ok_or_else(|| data_failure(None, "held warning state"))?;
         let mut fields = self.produced((room, video, progress), state, None)?;
         fields.extend(super::ceres_doors::actual(&room.station));
         fields.extend(super::quake::actual(room, None));
-        fields.extend(super::frame::actual(room.frame));
+        fields.extend(super::frame::actual(clock));
         fields.extend(super::hud::countdown(room.hud.countdown));
         fields.push(super::hud::expiry_actual(hud::CountdownExpiry::NoExpiry));
         if let hud::Countdown::Begun(clock) = room.hud.countdown {
