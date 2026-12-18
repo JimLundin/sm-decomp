@@ -1,7 +1,7 @@
 use super::{Content, Fault};
-use crate::commit::VRAM_CHANNEL;
 use crate::exact::art::planar_4bpp;
 use crate::exact::direct_dma::{Transfer, TransferPosition};
+use crate::exact::encode::dma;
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::encode::tiles;
@@ -13,8 +13,7 @@ use crate::intent::SpriteDraw;
 use crate::production::blackout::Platform;
 use crate::production::hud;
 use crate::state::video::{
-    BBusRegister, DmaChannel, DmaControl, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep,
-    VramTransfer,
+    DmaChannel, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer,
 };
 use crate::state::video::{RoomEffects, ShaftRaster, Sprites};
 use ::hud::HudState;
@@ -84,7 +83,7 @@ pub struct RoomVideo {
 impl Default for RoomVideo {
     fn default() -> Self {
         let mut video = Box::<Video>::default();
-        video.dma[4..=6].fill(DmaChannel::AT_POWER_ON);
+        dma::prepare_room(&mut video);
         Self {
             video,
             picture: BackgroundPicture::fresh(crate::state::video::Scroll::default().pixels()),
@@ -108,22 +107,16 @@ impl RoomVideo {
             self.video.batch.registers.scroll[1] = Scroll::from_pixels(prepared);
         }
         if let Some(publishable) = scroll.publishable.filter(|_| publication.publishes()) {
-            self.video.committed.scroll[1] = Scroll::from_pixels(publishable).latched();
+            self.video.publish_back_scroll(publishable);
         }
     }
 
     pub(super) fn reset_ridley_main_screen(&mut self) {
-        self.video.dma[4].clear_room_effect();
+        dma::reset_ridley_main_screen(&mut self.video);
     }
 
     pub(super) fn finish_ridley_main_screen(&mut self, raster: data::dma::DirectHdmaProgram) {
-        let channel = &mut self.video.dma[4];
-        channel.control = DmaControl::from_byte(raster.control);
-        channel.destination = BBusRegister::from_byte(raster.destination);
-        channel.source = raster.source.offset;
-        channel.source_bank = raster.source.bank;
-        channel.table = raster.terminal_cursor;
-        channel.line_counter = 0;
+        dma::finish_ridley_main_screen(&mut self.video, raster);
     }
 
     #[must_use]
@@ -181,7 +174,7 @@ impl RoomVideo {
     #[must_use]
     pub const fn idle_hdma(&self) -> Option<[DmaChannel; 2]> {
         if self.effects.initialized() {
-            Some([self.video.dma[5], self.video.dma[6]])
+            Some([self.video.dma()[5], self.video.dma()[6]])
         } else {
             None
         }
@@ -250,7 +243,7 @@ impl RoomVideo {
     }
 
     pub(super) fn install_door_enemy_tiles(&mut self) -> Option<()> {
-        enemy_tiles::install_door_tiles(&mut self.video.memory.vram, &self.door_enemy_tiles)
+        enemy_tiles::install_door_tiles(&mut self.video, &self.door_enemy_tiles)
     }
 
     #[must_use]
@@ -278,7 +271,7 @@ impl RoomVideo {
             .vram
             .get_mut(room_region(RoomRegion::StandardBg3))?
             .copy_from_slice(background);
-        transfer.project_channel(self.video.dma.get_mut(VRAM_CHANNEL)?);
+        dma::project_vram_channel(&mut self.video, &transfer);
         self.standard_objects = Some(transfer);
         self.video.committed.set_gameplay_tile_layout();
         self.video.batch.registers.set_gameplay_tile_layout();
