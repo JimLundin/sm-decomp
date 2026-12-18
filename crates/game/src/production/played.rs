@@ -36,6 +36,7 @@ pub mod warning_drawing;
 pub mod zebes;
 
 pub use crate::content::{ImportFault, RoomIntake};
+pub use crate::exact::shaft_picture::ShaftPictureSink;
 pub use hud::{HudFrame, UnproducedInput};
 pub use start::{NewGameBegins, StartContent};
 
@@ -239,13 +240,6 @@ pub struct Frame<'a> {
     pub inputs: &'a Inputs,
     pub passing: &'a Passing,
     pub hud: &'a HudFrame,
-}
-
-/// Selects the destination for sampled shaft sprite and platform requests.
-#[derive(Clone, Copy)]
-pub enum ShaftPictureSink {
-    Encode,
-    Discard,
 }
 
 struct Work<'a> {
