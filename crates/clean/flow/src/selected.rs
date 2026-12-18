@@ -1,11 +1,5 @@
 use play::SelectedSystems;
 
-pub trait SelectedTurn<Adapter> {
-    type Refusal;
-
-    fn visit(self, adapter: &mut Adapter) -> Result<(), Self::Refusal>;
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelectedFrame<Turn> {
     pub systems: SelectedSystems<Turn>,
@@ -13,13 +7,10 @@ pub struct SelectedFrame<Turn> {
 }
 
 impl<Turn> SelectedFrame<Turn> {
-    pub fn visit<Adapter>(self, adapter: &mut Adapter) -> Result<(), Turn::Refusal>
-    where
-        Turn: SelectedTurn<Adapter>,
-    {
+    pub fn visit<E>(self, visit: impl FnMut(Turn) -> Result<(), E>) -> Result<(), E> {
         self.systems
             .in_order()
             .chain(self.scene)
-            .try_for_each(|turn| turn.visit(adapter))
+            .try_for_each(visit)
     }
 }

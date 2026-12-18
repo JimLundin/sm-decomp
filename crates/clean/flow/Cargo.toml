@@ -16,8 +16,6 @@ types = { path = "../types" }
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
-hud = { path = "../hud" }
-session = { path = "../session" }
 vector_file = { path = "../../vector_file" }
 toml.workspace = true
 
