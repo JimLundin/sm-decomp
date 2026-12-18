@@ -158,11 +158,9 @@ name = "connected-wrap-omitted"
 rule = "samus-appearance/ClipPlays"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''if her.appearance.animation.playhead.step < self.samus.appearance.animation.playhead.step { her.appearance.animation.playhead.step = self.samus.appearance.animation.playhead.step; }
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
@@ -179,22 +177,18 @@ name = "connected-motion-placement-omitted"
 rule = "samus-movement/MovesAsShePosed"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''samus.position = self.samus.movement.position;
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
 name = "connected-playing-publication-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''her.figure = self.samus.figure;
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0003-DFD7 0 15"
 
 [[fault]]
@@ -264,11 +258,9 @@ case = "played chain-any-0006-E0B5 992 994"
 name = "health-tail-stale-history-commit"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 after = '''her.appearance.drawn_energy = self.samus.appearance.drawn_energy;
-        self.samus
-            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
 case = "played chain-any-0006-E0B5 992 994"
 
 [[fault]]
@@ -1244,8 +1236,8 @@ case = "played chain-any-0010-DF8D 0 518"
 name = "played-active-jump-latch-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''            .played(samus, &her, player::movement::JumpButton::of(inputs.held));'''
-after = '''            .played(samus, &her, self.samus.last_draw_jump);'''
+before = '''self.samus.played(samus, &her, JumpButton::of(inputs.held));'''
+after = '''self.samus.played(samus, &her, self.samus.last_draw_jump);'''
 case = "played chain-any-0010-DF8D 0 86"
 
 [[fault]]
