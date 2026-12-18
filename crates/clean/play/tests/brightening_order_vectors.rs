@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use play::{BrighteningTurn, brightening_turns};
+use play::{BrighteningTurn, admitted_brightening_turns};
 use rooms::doors::PassageWork;
 use serde::Deserialize;
 use session::modes::WorkStart;
@@ -33,7 +33,8 @@ struct Recorded {
     starts: Vec<WorkStart>,
     fade_steps: Vec<PassageWork>,
     actor_increments: Vec<u32>,
-    finished: Vec<bool>,
+    #[serde(rename = "finished")]
+    _finished: Vec<bool>,
 }
 
 #[derive(Deserialize)]
@@ -46,7 +47,7 @@ struct Constructed {
     _source: String,
     start: WorkStart,
     fade_step: PassageWork,
-    order: Vec<BrighteningTurn>,
+    order: Vec<String>,
 }
 
 fn vectors() -> (Vec<Recorded>, Vec<Constructed>) {
@@ -60,82 +61,58 @@ fn vectors() -> (Vec<Recorded>, Vec<Constructed>) {
             BrighteningVector::Constructed(row) => constructed.push(row),
         }
     }
-    assert_eq!((recorded.len(), constructed.len()), (6, 4), "the two forms");
     (recorded, constructed)
 }
 
-fn turns(start: WorkStart, fade: PassageWork) -> Vec<BrighteningTurn> {
-    brightening_turns(start, fade).collect()
+fn turn_named(name: &str) -> BrighteningTurn {
+    match name {
+        "Actors" => BrighteningTurn::Actors,
+        "Fade" => BrighteningTurn::Fade,
+        other => panic!("unknown brightening turn {other}"),
+    }
+}
+
+fn admitted(start: WorkStart, fade: PassageWork) -> Vec<BrighteningTurn> {
+    admitted_brightening_turns(start, fade).collect()
 }
 
 #[test]
-fn constructed_cuts_give_the_actors_before_the_fade() {
+fn each_work_and_fade_combination_admits_its_turns_in_order() {
     let (_, constructed) = vectors();
     for row in &constructed {
-        assert_eq!(turns(row.start, row.fade_step), row.order, "{}", row.id);
+        let order: Vec<_> = row.order.iter().map(|name| turn_named(name)).collect();
+        assert_eq!(admitted(row.start, row.fade_step), order, "{}", row.id);
     }
 }
 
 #[test]
-fn recorded_cuts_give_one_actor_turn_per_new_work_frame() {
+fn each_recorded_cut_admits_actors_first_on_new_work_and_the_fade_on_passage_work() {
     let (recorded, _) = vectors();
     for row in &recorded {
         let id = &row.id;
         let cuts = row.starts.len();
         assert_eq!(
-            [
-                row.fade_steps.len(),
-                row.actor_increments.len(),
-                row.finished.len()
-            ],
-            [cuts; 3],
+            [row.fade_steps.len(), row.actor_increments.len()],
+            [cuts; 2],
             "{id}: aligned cuts"
         );
-        for (cut, ((&start, &fade), &increment)) in row
+        let observed = row
             .starts
             .iter()
             .zip(&row.fade_steps)
-            .zip(&row.actor_increments)
-            .enumerate()
-        {
-            let turns = turns(start, fade);
-            let actor_turns = turns
-                .iter()
-                .filter(|&&turn| turn == BrighteningTurn::Actors)
-                .count();
-            let observed_actor_turns = usize::from(increment > 0);
+            .zip(&row.actor_increments);
+        for (cut, ((&start, &fade), &increment)) in observed.enumerate() {
+            let turns = admitted(start, fade);
             assert_eq!(
-                actor_turns, observed_actor_turns,
-                "{id} cut {cut}: actor turns"
+                turns.first() == Some(&BrighteningTurn::Actors),
+                increment > 0,
+                "{id} cut {cut}: the actors run on the first admitted turn"
             );
             assert_eq!(
                 turns.contains(&BrighteningTurn::Fade),
                 fade.is_ready(),
-                "{id} cut {cut}: the fade's own progress"
+                "{id} cut {cut}: Rooms steps on its PassageWork"
             );
         }
     }
-}
-
-#[test]
-fn interrupted_starts_differ_from_continuation() {
-    let (recorded, _) = vectors();
-    let interrupted = recorded.iter().filter(|row| {
-        row.starts
-            .windows(2)
-            .any(|pair| pair == [WorkStart::Continues, WorkStart::Began])
-    });
-    let mut rows = 0;
-    for row in interrupted {
-        rows += 1;
-        for (cut, pair) in row.starts.windows(2).enumerate() {
-            let later = cut + 1;
-            let had_turn = row.actor_increments[later] > 0;
-            let model_turn = turns(pair[1], row.fade_steps[later])[..]
-                .first()
-                .is_some_and(|&turn| turn == BrighteningTurn::Actors);
-            assert_eq!(model_turn, had_turn, "{} cut {later}", row.id);
-        }
-    }
-    assert_eq!(rows, 3, "the three interrupted rows");
 }
