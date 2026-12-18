@@ -15,7 +15,7 @@ fn first_requested_nmi_programs_oam_dma() {
     run.compare_carried_hardware(&previous, 0).unwrap();
     for cut in 1..=18 {
         let current = rows.record(cut).unwrap();
-        run.step(&began, ObservedCut::new(&previous, &current, cut), false)
+        run.step(&began, ObservedCut::new(&previous, &current, cut), None)
             .unwrap();
         previous = current;
     }
@@ -99,10 +99,10 @@ fn power_on_resumes_after_opening_and_battle_setup() {
             assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
         }
         uninterrupted
-            .step(&began, ObservedCut::new(&previous, &frame, cut), false)
+            .step(&began, ObservedCut::new(&previous, &frame, cut), None)
             .unwrap();
         for fork in &mut resumed {
-            fork.step(&began, ObservedCut::new(&previous, &frame, cut), false)
+            fork.step(&began, ObservedCut::new(&previous, &frame, cut), None)
                 .unwrap();
             assert_eq!(fork.owners, uninterrupted.owners, "front end at {cut}");
         }
@@ -142,7 +142,7 @@ fn discovery_seed(
         .video_frame;
     for cut in 1..=u64::from(first_turn.checked_sub(previous.video_frame).unwrap()) {
         let current = power_row.record(cut).unwrap();
-        run.step(&began, ObservedCut::new(&previous, &current, cut), false)
+        run.step(&began, ObservedCut::new(&previous, &current, cut), None)
             .unwrap();
         if super::super::finished(&current) {
             began = current.clone();
