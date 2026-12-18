@@ -96,13 +96,13 @@ fn graphics_refusal_rolls_back_the_contact_visit() {
                 Unsupported::MovementTouchdownAir
             ))
         ));
-        assert!(candidate.save().unwrap() == before);
+        assert_eq!(candidate.save().unwrap(), before);
 
         let mut direct = admitted.production;
         let retried = candidate.advance(accepted.into()).unwrap();
         let expected = direct.advance(accepted.into()).unwrap();
         assert_eq!(retried, expected);
-        assert!(candidate.save().unwrap() == direct.save().unwrap());
+        assert_eq!(candidate.save().unwrap(), direct.save().unwrap());
     }
 }
 
