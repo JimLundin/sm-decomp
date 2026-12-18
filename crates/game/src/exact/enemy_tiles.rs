@@ -21,8 +21,11 @@ pub(crate) enum EnemyUploads {
 
 impl EnemyUploads {
     pub(crate) fn offer(staging: Option<EnemyStaging>, tiles: Vec<EnemyTilePatch>) -> Option<Self> {
-        (staging == Some(EnemyStaging::Cleared) && !tiles.is_empty())
-            .then_some(Self::Waiting(tiles))
+        if staging == Some(EnemyStaging::Cleared) && !tiles.is_empty() {
+            Some(Self::Waiting(tiles))
+        } else {
+            None
+        }
     }
 
     pub(crate) fn prepare(&mut self) -> Option<()> {
