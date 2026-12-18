@@ -2,6 +2,8 @@ use super::{Content, Fault};
 use crate::commit::VRAM_CHANNEL;
 use crate::exact::art::planar_4bpp;
 use crate::exact::direct_dma::{Transfer, TransferPosition};
+pub use crate::exact::enemy_tiles::EnemyStaging;
+use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::shaft_picture::{self, ShaftDraw};
 use crate::exact::tilemap::TileQueue;
 use crate::exact::vram_map::{
@@ -12,7 +14,7 @@ use crate::production::blackout::Platform;
 use crate::production::hud;
 use crate::state::video::{
     BBusRegister, DmaChannel, DmaControl, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep,
-    VramTransfer, VramWord,
+    VramTransfer,
 };
 use crate::state::video::{RoomEffects, ShaftRaster, Sprites};
 use ::hud::HudState;
@@ -21,7 +23,7 @@ use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
-use data::dma::{BusAddress, ENEMY_TILE_BUFFER, Graphics};
+use data::dma::{BusAddress, Graphics};
 use render::budget::Placing;
 use render::level_lines::{BackScroll, BackgroundPicture};
 use rooms::doors::PassagePublication;
@@ -62,45 +64,6 @@ impl ShaftOverlay {
         batch
             .draw_sprites(Placing::Wrapping, &draw)
             .map_err(Fault::Sprites)
-    }
-}
-
-const ENEMY_SHEET_BYTES: usize = 0x2800;
-const ENEMY_UPLOAD_BYTES: usize = 0x0800;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum EnemyStaging {
-    Cleared,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-enum EnemyUploads {
-    Waiting(Vec<EnemyTilePatch>),
-    Staged { source: Box<[u8]>, queued: usize },
-    FullyQueued,
-}
-
-impl EnemyUploads {
-    fn stage(tiles: &[EnemyTilePatch]) -> Option<Self> {
-        let mut source = vec![0; ENEMY_SHEET_BYTES];
-        for patch in tiles {
-            let end = patch.offset.checked_add(patch.bytes.len())?;
-            source
-                .get_mut(patch.offset..end)?
-                .copy_from_slice(&patch.bytes);
-        }
-        Some(Self::Staged {
-            source: source.into_boxed_slice(),
-            queued: 0,
-        })
-    }
-
-    const fn queued_bytes(&self) -> usize {
-        match self {
-            Self::Waiting(_) => 0,
-            Self::Staged { queued, .. } => *queued,
-            Self::FullyQueued => ENEMY_SHEET_BYTES,
-        }
     }
 }
 
@@ -229,62 +192,29 @@ impl RoomVideo {
         staging: Option<EnemyStaging>,
         tiles: Vec<EnemyTilePatch>,
     ) {
-        if staging == Some(EnemyStaging::Cleared) && !tiles.is_empty() {
-            self.enemy_uploads = Some(EnemyUploads::Waiting(tiles));
+        if let Some(uploads) = EnemyUploads::offer(staging, tiles) {
+            self.enemy_uploads = Some(uploads);
         }
     }
 
     pub(super) fn prepare_enemy_tiles(&mut self) -> Option<()> {
-        let Some(EnemyUploads::Waiting(tiles)) = self.enemy_uploads.as_ref() else {
-            return None;
-        };
-        self.enemy_uploads = Some(EnemyUploads::stage(tiles)?);
-        Some(())
+        self.enemy_uploads.as_mut()?.prepare()
     }
 
     #[must_use]
     pub fn staged_enemy_tiles(&self) -> Option<&[u8]> {
-        match self.enemy_uploads.as_ref()? {
-            EnemyUploads::Staged { source, .. } => Some(source),
-            EnemyUploads::Waiting(_) | EnemyUploads::FullyQueued => None,
-        }
+        self.enemy_uploads.as_ref()?.staged()
     }
 
     pub(super) fn queue_enemy_tiles(&mut self) -> Option<()> {
-        let Some(EnemyUploads::Staged { source, queued }) = self.enemy_uploads.as_mut() else {
-            return None;
-        };
-        let start = *queued;
-        let end = start.checked_add(ENEMY_UPLOAD_BYTES)?;
-        let to = u16::try_from(index(Room(RoomTarget::EnemySheet)).checked_add(start / 2)?).ok()?;
-        let from = ENEMY_TILE_BUFFER.advanced(u16::try_from(start).ok()?);
-        let source = source.get(start..end)?;
-        self.video.batch.vram.push(VramTransfer {
-            to: VramWord(to),
-            step: VramStep::Row,
-            source: VramSource::Words {
-                from,
-                words: source
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .copied()
-                    .map(u16::from_le_bytes)
-                    .collect(),
-            },
-        });
-        *queued = end;
-        if end == ENEMY_SHEET_BYTES {
-            self.enemy_uploads = Some(EnemyUploads::FullyQueued);
-        }
-        Some(())
+        self.enemy_uploads.as_mut()?.queue(&mut self.video.batch)
     }
 
     #[must_use]
     pub fn uploaded_enemy_tiles(&self) -> Option<&[u16]> {
-        let start = index(Room(RoomTarget::EnemySheet));
-        let end = start.checked_add(self.enemy_uploads.as_ref()?.queued_bytes() / 2)?;
-        self.video.memory.vram.get(start..end)
+        self.enemy_uploads
+            .as_ref()?
+            .uploaded(&self.video.memory.vram)
     }
 
     pub(super) fn queue_beam_tiles(&mut self, from: BusAddress, words: &[u16]) {
@@ -320,23 +250,7 @@ impl RoomVideo {
     }
 
     pub(super) fn install_door_enemy_tiles(&mut self) -> Option<()> {
-        let tiles = &self.door_enemy_tiles;
-        let vram = &mut self.video.memory.vram;
-        if tiles.is_empty()
-            || !tiles.iter().all(|tile| {
-                vram.get(tile.to..)
-                    .and_then(|tail| tail.get(..tile.words.len()))
-                    .is_some()
-            })
-        {
-            return None;
-        }
-        for tile in tiles {
-            vram.get_mut(tile.to..)?
-                .get_mut(..tile.words.len())?
-                .copy_from_slice(&tile.words);
-        }
-        Some(())
+        enemy_tiles::install_door_tiles(&mut self.video.memory.vram, &self.door_enemy_tiles)
     }
 
     #[must_use]
