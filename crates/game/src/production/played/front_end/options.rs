@@ -47,7 +47,7 @@ pub(super) fn step(options: Options, work: scenes::menu::FrameEnd) -> Result<Ste
                 scene_mode::intro_file(way, begins, selected).ok_or(Fault::HandedOn(way))?;
             let begun = intro::begins(entry.settings.language).map_err(|_| Fault::IntroLanguage)?;
             return Ok(Stepped {
-                screen: Screen::Intro(Box::new(super::PlayingIntro::begin(begun, entry))),
+                screen: Screen::Intro(Box::new(super::PlayingIntro::begin(begun, &entry))),
                 finished,
                 drawn: finished,
                 end: Some(end),
