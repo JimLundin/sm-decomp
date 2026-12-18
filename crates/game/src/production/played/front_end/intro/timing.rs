@@ -184,14 +184,11 @@ impl PlayingIntro {
             return Err(Fault::Intro(fault));
         }
         let room_sounds = std::mem::take(&mut recipient.sounds);
+        let discovery_installed = events.contains(&IntroCutEvent::Installed(
+            scenes::intro::state::IntroRoom::Discovery,
+        ));
         let mut output = self.receive(events, room_sounds)?;
-        if let IntroWork::AwaitingRoom {
-            room: scenes::intro::state::IntroRoom::Discovery,
-            ..
-        } = work.timing.work
-            && starting
-            && self.actors.discovery.is_some()
-        {
+        if discovery_installed && matches!(work.timing.work, IntroWork::AwaitingRoom { .. }) {
             self.scene.intro = work.timing.scene.clone();
         }
         if !matches!(work.timing.work, IntroWork::AtRest) {
