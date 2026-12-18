@@ -84,9 +84,7 @@ impl Run {
                 let out = station
                     .advance(&content.station, rules.station, cut)
                     .map_err(Fault::Station)?;
-                out.pages
-                    .iter()
-                    .try_for_each(|page| self.carry.station_page(page))?;
+                self.carry.station_pages(&out.pages)?;
                 (ProductionOutputs::Explosion(Box::new(out)), false)
             }
             (Scene::Station(_), CutOwner::Flight) => {
@@ -131,7 +129,16 @@ impl Run {
     }
 }
 
-fn require_first_flight_cut(out: &zebes::Output) -> Result<(), Fault> {
+impl super::Carry {
+    fn station_pages(&mut self, pages: &[explosion::Pages]) -> Result<(), Fault> {
+        for page in pages {
+            self.station_page(page)?;
+        }
+        Ok(())
+    }
+}
+
+const fn require_first_flight_cut(out: &zebes::Output) -> Result<(), Fault> {
     match out.scene.requests.handoff {
         Some(_) => Err(Fault::Timing),
         None => Ok(()),
