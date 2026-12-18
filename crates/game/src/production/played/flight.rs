@@ -51,16 +51,6 @@ impl Journey {
         Some(Self::start(frame))
     }
 
-    pub(in crate::production) fn from_intro(entry: scenes::flight::HandOn) -> Self {
-        Self::start(
-            frame::Counts {
-                finished_frames: entry.finished.0,
-                random: entry.random,
-            }
-            .before_room(),
-        )
-    }
-
     #[must_use]
     pub fn start(frame: frame::State) -> Self {
         Self {
@@ -82,6 +72,17 @@ impl Journey {
     #[must_use]
     pub const fn arrival_waiting(&self) -> bool {
         self.arrival_on_next_work.is_some()
+    }
+
+    #[must_use]
+    pub const fn save_work(self, before: Stage) -> ::save_files::FrameOfWork {
+        use ::save_files::{FlightFrame, FrameOfWork};
+
+        match (before, self.stage) {
+            (Stage::Flight(_), Stage::Arrival(_)) => FrameOfWork::Flight(FlightFrame::HandsOn),
+            (Stage::Flight(_), Stage::Flight(_)) => FrameOfWork::Flight(FlightFrame::Continues),
+            (Stage::Arrival(_), _) => FrameOfWork::Arrival,
+        }
     }
 
     pub fn step(

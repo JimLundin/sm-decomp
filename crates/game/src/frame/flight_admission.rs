@@ -41,6 +41,7 @@ pub struct Rules {
 pub enum AdvanceFault {
     Journey(flight::Fault),
     Sprites(super::sprite_budget::Refusal),
+    Cartridge(front_end::Fault),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -91,10 +92,21 @@ impl CheckpointContent {
         let report = journey
             .step(cut.work, cut.end, &self.flight)
             .map_err(AdvanceFault::Journey)?;
+        let mut cartridge = state.cartridge.clone();
+        if let Some(cartridge) = &mut cartridge {
+            let end = match cut.end {
+                flight::FrameEnd::Finished(_) => scenes::cut::CutEnd::Finished,
+                flight::FrameEnd::Lagged => scenes::cut::CutEnd::Unfinished,
+            };
+            cartridge
+                .frame_end(&self.format, journey.save_work(state.journey.stage), end)
+                .map_err(AdvanceFault::Cartridge)?;
+        }
         if let Some(report) = &report {
             flight::publish(&mut state.video, report).map_err(AdvanceFault::Sprites)?;
         }
         state.journey = journey;
+        state.cartridge = cartridge;
         Ok(report)
     }
 

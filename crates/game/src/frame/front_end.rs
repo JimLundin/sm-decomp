@@ -31,13 +31,9 @@ impl Screens {
             _ => return Err(Fault::ModeEnd),
         };
         let counts = self.counts.after(stepped.finished, stepped.drawn);
-        let carried = scenes::flight::HandOn {
-            finished: scenes::blackout::FinishedPasses(counts.finished_frames),
-            random: counts.random,
-        };
         let transition = stepped
             .end
-            .map(|end| hand_on(active, end, carried).ok_or(Fault::ModeEnd))
+            .map(|end| hand_on(active, end, ()).ok_or(Fault::ModeEnd))
             .transpose()?;
         let mode = match &transition {
             Some(handoff) if handoff.opportunity.admission == Admission::ReportCut => handoff.owner,
@@ -45,13 +41,10 @@ impl Screens {
         };
         let following_cut =
             transition.filter(|handoff| handoff.opportunity.first_work == FirstWork::FollowingCut);
-        let ceres_flight = following_cut
-            .as_ref()
-            .filter(|handoff| handoff.owner == Mode::FlightToCeres)
-            .map(|handoff| crate::production::played::flight::Journey::from_intro(handoff.entry));
-        let next_owner = following_cut
-            .map(|handoff| handoff.owner)
-            .filter(|owner| *owner != stepped.screen.kind() && ceres_flight.is_none());
+        let next_owner = following_cut.as_ref().map(|handoff| handoff.owner);
+        let ceres_flight = following_cut.filter(|handoff| handoff.owner == Mode::FlightToCeres);
+        let next_owner =
+            next_owner.filter(|owner| *owner != stepped.screen.kind() && ceres_flight.is_none());
         let screens = Self {
             next_owner,
             screen: stepped.screen,

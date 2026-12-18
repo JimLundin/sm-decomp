@@ -122,8 +122,7 @@ pub(crate) fn play(
         if cut < end
             && let Some(journey) = journey
         {
-            let continuation = run.flight(journey, &current, cut)?;
-            let live = LiveCartridge::new(run.owners.cartridge, run.admitted.format.clone())?;
+            let (continuation, live) = run.into_flight(journey, &current, cut)?;
             let (more, stop) = super::flight::through(
                 continuation,
                 rows,
@@ -220,31 +219,11 @@ impl LiveCartridge {
 }
 
 impl CartridgeWitness {
-    pub(crate) fn observe(
+    pub(crate) fn compare(
         &self,
-        (cartridge, format): (&mut Cartridge, &Format),
+        (cartridge, format): (&Cartridge, &Format),
         (record, cut): (&FrameRecord, u64),
-        frame: save_files::FrameOfWork,
     ) -> Result<(), Outcome> {
-        let status = if super::finished(record) {
-            scenes::cut::CutEnd::Finished
-        } else {
-            scenes::cut::CutEnd::Unfinished
-        };
-        cartridge
-            .frame_end(format, frame, status)
-            .map_err(|fault| Outcome::Unsupported {
-                cut: Some(cut),
-                dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
-            })?;
-        let entered = frame == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn);
-        if entered {
-            cartridge.state = super::flight::restored(
-                &cartridge.state,
-                cut,
-                "Ceres arrival cartridge checkpoint",
-            )?;
-        }
         if cartridge.state.active != self.selected || cartridge.started() != Some(&self.started) {
             return Err(Outcome::Difference {
                 cut,
@@ -420,7 +399,7 @@ impl Run {
         began: &FrameRecord,
         observed: ObservedCut<'_>,
         prove_checkpoint: bool,
-    ) -> Result<(front_end::Mode, Option<Journey>, ModelWork), Outcome> {
+    ) -> Result<(front_end::Mode, Option<flow::modes::HandOn<()>>, ModelWork), Outcome> {
         let ObservedCut {
             previous,
             record,
@@ -601,12 +580,12 @@ impl Run {
         Ok(())
     }
 
-    fn flight(
-        &mut self,
-        journey: Journey,
+    fn into_flight(
+        mut self,
+        handoff: flow::modes::HandOn<()>,
         record: &FrameRecord,
         cut: u64,
-    ) -> Result<super::flight::Continuation, Outcome> {
+    ) -> Result<(super::flight::Continuation, LiveCartridge), Outcome> {
         let front_end::State::Screens(screens) = &self.owners.state else {
             return Err(data_failure(
                 Some(cut),
@@ -655,21 +634,26 @@ impl Run {
                 camera_frame: crate::replay::ordinary::camera_frame(&record.wram, &record.wram)?,
             },
         };
-        let mut continuation = super::intro::Departure {
-            intro: intro.scene.clone(),
-            frame: screens.counts.before_room(),
-            controller: self.controller,
-            carry,
+        if handoff.owner != front_end::Mode::FlightToCeres {
+            return Err(Outcome::CheckpointFailure { cut });
         }
-        .continue_flight(journey, cut)?;
-        if let Some(video) = self.owners.video.take() {
+        let journey = Journey::after_intro(&intro.scene, screens.counts.before_room())
+            .ok_or(Outcome::CheckpointFailure { cut })?;
+        let video = self.owners.video.take().map(|video| {
             let mut dma = *video.dma();
             dma[0] = self.owners.state.oam_dma();
-            continuation.video = Some(Box::new(game::exact::encode::dma::with_snapshot(
-                *video, dma,
-            )));
-        }
-        Ok(continuation)
+            Box::new(game::exact::encode::dma::with_snapshot(*video, dma))
+        });
+        let live = LiveCartridge::new(self.owners.cartridge, self.admitted.format.clone())?;
+        Ok((
+            super::flight::Continuation {
+                journey,
+                controller: self.controller,
+                carry,
+                video,
+            },
+            live,
+        ))
     }
 
     fn compare_power_on(

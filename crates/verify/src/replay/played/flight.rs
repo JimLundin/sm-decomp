@@ -237,19 +237,6 @@ pub(crate) fn restored<T: serde::Serialize + serde::de::DeserializeOwned + Parti
     Ok(restored)
 }
 
-const fn save_frame(stage: flight::Stage, next: flight::Stage) -> save_files::FrameOfWork {
-    use save_files::{FlightFrame, FrameOfWork};
-    match (stage, next) {
-        (flight::Stage::Flight(_), flight::Stage::Arrival(_)) => {
-            FrameOfWork::Flight(FlightFrame::HandsOn)
-        }
-        (flight::Stage::Flight(_), flight::Stage::Flight(_)) => {
-            FrameOfWork::Flight(FlightFrame::Continues)
-        }
-        (flight::Stage::Arrival(_), _) => FrameOfWork::Arrival,
-    }
-}
-
 pub(crate) struct Continuation {
     pub(crate) journey: flight::Journey,
     pub(crate) controller: super::Controller,
@@ -546,6 +533,10 @@ impl Run {
                     dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
                 },
                 AdvanceFault::Sprites(fault) => crate::replay::sprite_refusal(Some(cut))(fault),
+                AdvanceFault::Cartridge(fault) => Outcome::Unsupported {
+                    cut: Some(cut),
+                    dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
+                },
             })?;
         if let Some(owners) = &mut decoded {
             let replayed = self.admitted.advance(owners, start, &end);
@@ -590,17 +581,10 @@ impl Run {
         }
         flight_compared(&expected, &actual, cut)?;
         let save_work = self.check_handoff(prior_stage, observed)?;
-        if let Some(mut decoded) = decoded {
-            Self::observe_cartridge(
-                &mut decoded,
-                self.cartridge_witness.as_ref(),
-                self.admitted.format(),
-                observed,
-                save_work,
-            )?;
-            if decoded != self.owners {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
+        if let Some(decoded) = decoded
+            && decoded != self.owners
+        {
+            return Err(Outcome::CheckpointFailure { cut });
         }
         Ok((work, save_work))
     }
@@ -617,7 +601,7 @@ impl Run {
             &super::health::parts(&expected),
             &super::health::parts(&self.owners.arrival.health),
         )?;
-        let work = save_frame(prior_stage, self.owners.journey.stage);
+        let work = self.owners.journey.save_work(prior_stage);
         if work == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn) {
             use super::play_time::{observation, read};
             crate::replay::compared(
@@ -626,29 +610,22 @@ impl Run {
                 &[observation(self.owners.arrival.play_time)],
             )?;
         }
-        Self::observe_cartridge(
-            &mut self.owners,
-            self.cartridge_witness.as_ref(),
-            self.admitted.format(),
-            observed,
-            work,
-        )?;
+        self.compare_cartridge(observed)?;
         Ok(work)
     }
 
-    fn observe_cartridge(
-        owners: &mut flight_admission::Continuation,
-        witness: Option<&super::power_on::CartridgeWitness>,
-        format: &game::exact::save_files::Format,
+    fn compare_cartridge(
+        &self,
         observed: crate::replay::departure::ReceivingCut<'_>,
-        work: save_files::FrameOfWork,
     ) -> Result<(), Outcome> {
         let crate::replay::departure::ReceivingCut { current, cut, .. } = observed;
-        let (Some(cartridge), Some(witness)) = (&mut owners.cartridge, witness) else {
+        let (Some(cartridge), Some(witness)) =
+            (&self.owners.cartridge, self.cartridge_witness.as_ref())
+        else {
             return Ok(());
         };
-        witness.observe((cartridge, format), (current, cut), work)?;
-        super::power_on::compare_oam_dma(owners.video.dma()[0], current, cut)
+        witness.compare((cartridge, self.admitted.format()), (current, cut))?;
+        super::power_on::compare_oam_dma(self.owners.video.dma()[0], current, cut)
     }
 
     fn physical_oam_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
