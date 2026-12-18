@@ -623,7 +623,10 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
         compare_shaft_bg2_scroll(&run.state.room_video.video, &current, cut)?;
         if cut == 172 {
             assert_eq!(current.nmi().unwrap().kind, oracle_record::NmiKind::Overrun);
-            assert!(outputs.serviced_vram.is_empty());
+            assert_eq!(
+                outputs.serviced_vram,
+                [] as [game::state::video::VramTransfer; 0]
+            );
         }
         controller = controller.read(&current);
         previous = current;

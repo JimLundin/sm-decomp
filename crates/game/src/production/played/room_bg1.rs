@@ -100,7 +100,7 @@ impl super::State {
         self.room_video.back_scroll(update.back, publication);
     }
 
-    fn ordinary_picture_cut(&self) -> PictureCut {
+    const fn ordinary_picture_cut(&self) -> PictureCut {
         PictureCut {
             form: self.front_picture(),
             passage: PassagePicture::FollowsDestination,
@@ -111,7 +111,7 @@ impl super::State {
         }
     }
 
-    fn front_picture(&self) -> FrontPicture {
+    const fn front_picture(&self) -> FrontPicture {
         if self.passage.room.entry.view.affine() {
             FrontPicture::Turning
         } else {
