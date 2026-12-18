@@ -1,4 +1,4 @@
-use super::{map_cell_word, map_word_cell, queue_ribs};
+use super::{MapCells, map_cell_word, map_cells, map_squares, map_word_cell, queue_ribs};
 use crate::state::video::Video;
 use data::assets::ridley_ribs::{STRIP_WORDS, Strip};
 use data::dma::BusAddress;
@@ -36,4 +36,12 @@ fn prepared_cells_preserve_words_without_flips() {
         let expected = (word < 0x4000).then_some(word);
         assert_eq!(map_word_cell(word).map(map_cell_word), expected);
     }
+}
+
+#[test]
+fn explored_cells_round_trip_through_squares() {
+    let mut explored = MapCells::default();
+    explored.0[0] = 1;
+    explored.0[3] = 1 << 63 | 1 << 5;
+    assert_eq!(map_cells(&map_squares(&explored)), Some(explored));
 }
