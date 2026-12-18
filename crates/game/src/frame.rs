@@ -1,7 +1,7 @@
 #[path = "frame/zebes.rs"]
 pub mod zebes;
 
-use super::played::{discovery, flashback, intro_rooms};
+use super::played::{discovery, flashback, intro, intro_rooms};
 use crate::{IntroState, ModeState, State};
 use enum_map::{Enum, EnumMap};
 use player::appearance;
@@ -39,6 +39,7 @@ pub struct Rules {
     pub progress: session::progress::Rules,
     pub projectiles: projectiles::Rules,
     pub flashback: flashback::Rules,
+    pub intro: scenes::intro::Rules,
 }
 
 impl Default for Rules {
@@ -50,6 +51,7 @@ impl Default for Rules {
             progress: session::progress::Rules::default(),
             projectiles: projectiles::Rules::REFERENCE,
             flashback: flashback::Rules::REFERENCE,
+            intro: scenes::intro::Rules::REFERENCE,
         }
     }
 }
@@ -84,6 +86,7 @@ pub enum SceneContent {
     Playback(super::playback::Content),
     Flashback(Box<data::assets::flashback::Scene>),
     Discovery(Box<discovery::Discovery>),
+    Intro(Box<scenes::intro::IntroContent>),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -92,6 +95,7 @@ pub enum SceneFrame<'a> {
     Playback(super::playback::Cut),
     Flashback(flashback::Cut<'a>),
     Discovery(discovery::Frame),
+    Intro(&'a intro::FrameEnd),
 }
 
 impl<'a> From<SceneFrame<'a>> for super::AdvanceInput<'a> {
@@ -111,6 +115,7 @@ pub enum SceneOutputs {
     Playback(super::playback::CutReport),
     Flashback(Box<flashback::Publication>),
     Discovery(Box<discovery::Publication>),
+    Intro(Option<Box<scenes::intro::IntroReport>>),
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -347,9 +352,8 @@ fn validate_scene(
             }
         }
         (Some(ModeState::Intro(IntroState::Flashback(_))), Some(SceneContent::Flashback(_)))
-        | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_))) => {
-            Ok(())
-        }
+        | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_)))
+        | (Some(ModeState::Intro(IntroState::Script(_))), Some(SceneContent::Intro(_))) => Ok(()),
         _ => Err(AdmissionFault::WrongScope),
     }
 }
@@ -357,7 +361,7 @@ fn validate_scene(
 #[derive(Default)]
 pub(super) struct FrameWork<'a> {
     mode: Option<&'a mut ModeState>,
-    scene: Option<(&'a SceneContent, flashback::Rules)>,
+    scene: Option<(&'a SceneContent, &'a Rules)>,
     figure: Option<&'a mut appearance::Figure>,
     movement: Option<(
         &'a mut player::movement::Samus,
@@ -386,10 +390,7 @@ impl<'a> FrameWork<'a> {
     pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
         Self {
             mode: world.mode.as_mut(),
-            scene: content
-                .scene
-                .as_ref()
-                .map(|content| (content, rules.flashback)),
+            scene: content.scene.as_ref().map(|content| (content, rules)),
             figure: world.figure.as_mut(),
             movement: world
                 .movement
@@ -611,13 +612,23 @@ impl<'a> FrameWork<'a> {
                 Some((SceneContent::Flashback(art), rules)),
                 SceneFrame::Flashback(cut),
             ) => Ok(SceneOutputs::Flashback(Box::new(flashback::advance(
-                state, art, rules, cut,
+                state,
+                art,
+                rules.flashback,
+                cut,
             )))),
             (
                 Some(ModeState::Intro(IntroState::Discovery(state))),
                 Some((SceneContent::Discovery(art), _)),
                 SceneFrame::Discovery(cut),
             ) => Ok(SceneOutputs::Discovery(Box::new(art.scoped(state, cut)))),
+            (
+                Some(ModeState::Intro(IntroState::Script(state))),
+                Some((SceneContent::Intro(content), rules)),
+                SceneFrame::Intro(frame),
+            ) => intro::played(state, frame.clone(), content, rules.intro)
+                .map(|report| SceneOutputs::Intro(report.map(Box::new)))
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
             _ => Err(ProductionFault::WrongScope),
         }
     }

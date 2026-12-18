@@ -66,8 +66,6 @@ impl MovementContent {
 pub enum ProductionContent {
     Escape(Box<super::escape_departure::Content>),
     Blackout(Box<super::blackout::Content>),
-    #[serde(skip_serializing)]
-    Intro(Box<scenes::intro::IntroContent>),
     Departure(Box<super::played::departure::Content>),
     LandingSite(Box<data::assets::landing_site::Graphics>),
     Zebes(Box<data::assets::zebes::Zebes>),
@@ -77,8 +75,6 @@ pub enum ProductionContent {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum ProductionRules {
     Blackout,
-    #[serde(skip_serializing)]
-    Intro(scenes::intro::Rules),
     Departure(super::played::departure::Rules),
     LandingSite,
     Zebes(crate::production::played::zebes::Rules),
@@ -89,7 +85,7 @@ pub enum ProductionRules {
 pub(super) struct Context {
     pub content: ProductionContent,
     pub rules: ProductionRules,
-    pub identity: Option<Identity>,
+    pub identity: Identity,
 }
 
 #[cfg(test)]

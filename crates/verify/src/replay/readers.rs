@@ -247,6 +247,35 @@ pub(crate) struct Projection<'a> {
 }
 
 impl ActualReader {
+    fn accept_scene(
+        &self,
+        inputs: &InputReader,
+        scene: game::production::SceneOutputs,
+        (production, cut): (&Production, u64),
+    ) -> Result<Vec<Observation>, Outcome> {
+        use game::production::SceneOutputs;
+        match (self, inputs, scene) {
+            (Self::Intro, InputReader::Intro(_), SceneOutputs::Intro(report)) => {
+                super::played::intro::indexed::actual(production, report.as_deref())
+            }
+            (
+                Self::IntroRooms { missiles },
+                InputReader::IntroRooms(_),
+                SceneOutputs::IntroRooms(_),
+            ) => super::intro_rooms::actual(production, *missiles),
+            (Self::Flashback, InputReader::Flashback(_), SceneOutputs::Flashback(output)) => {
+                super::flashback::actual(production, &output, Some(cut))
+            }
+            (Self::Playback, InputReader::Playback(_), SceneOutputs::Playback(output)) => {
+                super::playback::actual(production, output)
+            }
+            (Self::Discovery, InputReader::Discovery(_), SceneOutputs::Discovery(output)) => {
+                super::discovery::actual(production, Some(&output))
+            }
+            _ => Err(data_failure(Some(cut), "selected scene output")),
+        }
+    }
+
     pub fn accept(
         &mut self,
         inputs: &InputReader,
@@ -254,53 +283,20 @@ impl ActualReader {
     ) -> Result<Vec<Observation>, Outcome> {
         let Projection {
             production,
-            outputs,
+            mut outputs,
             cut,
         } = projection;
+        if let ProductionOutputs::Systems(bus) = &mut outputs
+            && let Some(scene) = bus.scene.take()
+        {
+            return self.accept_scene(inputs, scene, (production, cut));
+        }
         match (self, inputs, outputs) {
-            (Self::Intro, InputReader::Intro(_), ProductionOutputs::Intro(report)) => {
-                super::played::intro::indexed::actual(production, report.as_deref())
-            }
-            (
-                Self::IntroRooms { missiles },
-                InputReader::IntroRooms(_),
-                ProductionOutputs::Systems(bus),
-            ) if matches!(
-                bus.scene,
-                Some(game::production::SceneOutputs::IntroRooms(_))
-            ) =>
-            {
-                super::intro_rooms::actual(production, *missiles)
-            }
-            (Self::Flashback, InputReader::Flashback(_), ProductionOutputs::Systems(bus)) => {
-                match bus.scene {
-                    Some(game::production::SceneOutputs::Flashback(output)) => {
-                        super::flashback::actual(production, &output, Some(cut))
-                    }
-                    _ => Err(data_failure(Some(cut), "flashback scene output")),
-                }
-            }
-            (Self::Playback, InputReader::Playback(_), ProductionOutputs::Systems(bus)) => {
-                match bus.scene {
-                    Some(game::production::SceneOutputs::Playback(output)) => {
-                        super::playback::actual(production, output)
-                    }
-                    _ => Err(data_failure(Some(cut), "playback scene output")),
-                }
-            }
             (
                 Self::IntroMissiles,
                 InputReader::IntroMissiles(_),
                 ProductionOutputs::Systems(bus),
             ) => super::intro_missiles::actual_turn(production, *bus, cut),
-            (Self::Discovery, InputReader::Discovery(_), ProductionOutputs::Systems(bus)) => {
-                match bus.scene {
-                    Some(game::production::SceneOutputs::Discovery(output)) => {
-                        super::discovery::actual(production, Some(&output))
-                    }
-                    _ => Err(data_failure(Some(cut), "discovery scene output")),
-                }
-            }
             (Self::StandingBody, InputReader::Blackout(_), ProductionOutputs::Blackout(out)) => {
                 super::blackout::standing::actual(production, &out)
             }

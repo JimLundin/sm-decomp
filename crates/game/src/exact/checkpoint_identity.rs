@@ -19,23 +19,17 @@ pub(crate) struct Identity {
 }
 
 impl ContentDigest {
-    pub fn of(content: &ProductionContent) -> Result<Option<Self>, AdmissionFault> {
-        if let ProductionContent::Intro(_) = content {
-            return Ok(None);
-        }
+    pub fn of(content: &ProductionContent) -> Result<Self, AdmissionFault> {
         digest(CONTENT_DOMAIN, content)
-            .map(|bytes| Some(Self(bytes)))
+            .map(Self)
             .map_err(|_| AdmissionFault::ContentEncoding)
     }
 }
 
 impl RulesDigest {
-    pub fn of(rules: &ProductionRules) -> Result<Option<Self>, AdmissionFault> {
-        if let ProductionRules::Intro(_) = rules {
-            return Ok(None);
-        }
+    pub fn of(rules: &ProductionRules) -> Result<Self, AdmissionFault> {
         digest(RULES_DOMAIN, rules)
-            .map(|bytes| Some(Self(bytes)))
+            .map(Self)
             .map_err(|_| AdmissionFault::RulesEncoding)
     }
 }
@@ -44,21 +38,22 @@ impl Identity {
     pub fn new(
         content: &ProductionContent,
         rules: &ProductionRules,
-    ) -> Result<Option<Self>, AdmissionFault> {
-        Ok(ContentDigest::of(content)?
-            .zip(RulesDigest::of(rules)?)
-            .map(|(content, rules)| Self { content, rules }))
+    ) -> Result<Self, AdmissionFault> {
+        Ok(Self {
+            content: ContentDigest::of(content)?,
+            rules: RulesDigest::of(rules)?,
+        })
     }
 
-    pub fn check_content(self, candidate: Option<ContentDigest>) -> Result<(), AdmissionFault> {
-        if candidate != Some(self.content) {
+    pub fn check_content(self, candidate: ContentDigest) -> Result<(), AdmissionFault> {
+        if candidate != self.content {
             return Err(AdmissionFault::ContentChanged);
         }
         Ok(())
     }
 
-    pub fn check_rules(self, candidate: Option<RulesDigest>) -> Result<(), AdmissionFault> {
-        if candidate != Some(self.rules) {
+    pub fn check_rules(self, candidate: RulesDigest) -> Result<(), AdmissionFault> {
+        if candidate != self.rules {
             return Err(AdmissionFault::RulesChanged);
         }
         Ok(())
