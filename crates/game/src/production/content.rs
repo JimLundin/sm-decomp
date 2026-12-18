@@ -68,7 +68,6 @@ pub enum ProductionContent {
     Blackout(Box<super::blackout::Content>),
     #[serde(skip_serializing)]
     Intro(Box<scenes::intro::IntroContent>),
-    Discovery(Box<super::played::discovery::Discovery>),
     Departure(Box<super::played::departure::Content>),
     LandingSite(Box<data::assets::landing_site::Graphics>),
     Zebes(Box<data::assets::zebes::Zebes>),
@@ -80,7 +79,6 @@ pub enum ProductionRules {
     Blackout,
     #[serde(skip_serializing)]
     Intro(scenes::intro::Rules),
-    Discovery,
     Departure(super::played::departure::Rules),
     LandingSite,
     Zebes(crate::production::played::zebes::Rules),

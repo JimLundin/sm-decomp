@@ -10,13 +10,14 @@ use super::{
     result::Outcome,
 };
 use game::production::{
-    OwnedState, Production, ProductionContent, ProductionRules,
+    Production, ProductionContent, Rules, SceneContent,
     played::discovery::{
         CutEnd, Discovery, DiscoveryOrder, DiscoveryRequest, DiscoveryState, Frame, Publication,
         RoomView,
     },
 };
 
+use game::{IntroState, ModeState};
 use oracle_record::FrameRecord;
 use scenes::discovery::DiscoveryReply;
 use types::Pair;
@@ -110,12 +111,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
             Ok(())
         },
     )?;
-    let content = ProductionContent::Discovery(Box::new(scene));
-    let rules = ProductionRules::Discovery;
-    let production = Production::admit(
-        OwnedState::Discovery(Box::new(DiscoveryState::dormant())),
-        content,
-        rules,
+    let production = Production::admit_scene(
+        ModeState::Intro(IntroState::Discovery(Box::new(DiscoveryState::dormant()))),
+        SceneContent::Discovery(Box::new(scene)),
+        Rules::default(),
     )
     .map_err(|_| data_failure(None, "discovery production admission"))?;
     Ok(readers::AdmittedCase {
@@ -178,10 +177,15 @@ pub(crate) fn actual(
     prod: &Production,
     output: Option<&Publication>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::Discovery(state) = prod.state() else {
+    let Some(ModeState::Intro(IntroState::Discovery(state))) =
+        prod.world().and_then(|world| world.mode.as_ref())
+    else {
         return Err(data_failure(None, "discovery owned state"));
     };
-    let ProductionContent::Discovery(scene) = prod.content() else {
+    let ProductionContent::Systems(content) = prod.content() else {
+        return Err(data_failure(None, "discovery content"));
+    };
+    let Some(SceneContent::Discovery(scene)) = &content.scene else {
         return Err(data_failure(None, "discovery content"));
     };
     actual_fields(state, scene, output)

@@ -40,10 +40,7 @@ fn validate_standalone(
     rules: &ProductionRules,
 ) -> Result<(), AdmissionFault> {
     match (state, content, rules) {
-        (OwnedState::Intro(_), ProductionContent::Intro(_), ProductionRules::Intro(_))
-        | (OwnedState::Discovery(_), ProductionContent::Discovery(_), ProductionRules::Discovery) => {
-            Ok(())
-        }
+        (OwnedState::Intro(_), ProductionContent::Intro(_), ProductionRules::Intro(_)) => Ok(()),
         (
             OwnedState::Escape(state),
             ProductionContent::LandingSite(_),
@@ -94,12 +91,6 @@ pub(super) fn advance_scene(
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault)))?
                 .map(Box::new),
         ),
-        (
-            OwnedState::Discovery(state),
-            ProductionContent::Discovery(art),
-            ProductionRules::Discovery,
-            AdvanceInput::Discovery(cut),
-        ) => ProductionOutputs::Discovery(art.scoped(state, cut)),
         (
             OwnedState::Escape(state),
             ProductionContent::Zebes(content),

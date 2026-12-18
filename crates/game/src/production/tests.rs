@@ -220,7 +220,7 @@ fn wrong_scope_and_missing_input_leave_movement_and_checkpoint_unchanged() {
     let (mut production, _, _) = movement();
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(AdvanceInput::Missing(Scope::Discovery)),
+        production.advance(AdvanceInput::Missing(Scope::Blackout)),
         Err(ProductionFault::WrongScope)
     );
     assert_eq!(

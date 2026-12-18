@@ -1,4 +1,3 @@
-use self::played::discovery;
 use self::played::explosion;
 use self::played::intro_rooms;
 use self::played::zebes;
@@ -52,14 +51,12 @@ pub enum Scope {
     Escape,
     Blackout,
     Intro,
-    Discovery,
     Systems,
 }
 
 pub enum AdvanceInput<'a> {
     Blackout(blackout::Cut),
     Intro(played::intro::FrameEnd),
-    Discovery(discovery::Frame),
     Departure(departure::Input),
     LandingSite(landing_site::Work),
     Zebes(zebes::Cut),
@@ -72,7 +69,6 @@ pub enum ProductionOutputs {
     Explosion(Box<explosion::Output>),
     Blackout(Box<blackout::Output>),
     Intro(Option<Box<scenes::intro::IntroReport>>),
-    Discovery(discovery::Publication),
     LandingSite,
     Zebes(Box<zebes::Output>),
     Systems(Box<Bus>),
@@ -261,7 +257,6 @@ impl Production {
             OwnedState::Escape(_) => Scope::Escape,
             OwnedState::Blackout(_) => Scope::Blackout,
             OwnedState::Intro(_) => Scope::Intro,
-            OwnedState::Discovery(_) => Scope::Discovery,
             OwnedState::Systems { .. } => Scope::Systems,
         }
     }
@@ -305,10 +300,7 @@ impl Production {
     pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
-            OwnedState::Intro(_)
-            | OwnedState::Discovery(_)
-            | OwnedState::Escape(_)
-            | OwnedState::Blackout(_) => None,
+            OwnedState::Intro(_) | OwnedState::Escape(_) | OwnedState::Blackout(_) => None,
         }
     }
 
