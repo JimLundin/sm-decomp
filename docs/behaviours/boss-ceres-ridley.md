@@ -2529,7 +2529,8 @@ slots starting at 0. Each actor is identified by its slot ordinal.
 | the room's actors | `StationActors`, the occupied actor slots in ascending order. Each is one of `Ridley` (§§12 to 17), `Warning` (part 4c-4), `Overlay` (§§9 and 18), `Door` (§1, the walls included) or `Vent` (§16, §20). At most one `Ridley`, `Warning` or `Overlay`, and only at the head | `ActorsTakeTurns`, `WallsJoin`, `ActorsLeave`, `ActorsArrive` |
 
 A caller can construct the dense population with actors in the states their entries allow, and
-read the occupied slots back.
+read the occupied slots back. [The Ceres slot row](actor-slots.md#ceres-station-actors)
+states population admission and the capacity bound.
 
 ### 22.2 What it reads (Inputs)
 
@@ -2690,7 +2691,7 @@ frame the actors don't run.
 - params: none.
 - switch: Fixed.
 - His turn places the walls (`GetawayBackdrop`) → append the left wall and then the right
-  wall after the existing occupants, both `Placed` with a wait of 1. They take no turn
+  wall after the existing occupants as a pair, both `Placed` with a wait of 1. They take no turn
   this frame. In the recorded placement, Ridley and his door were the two prior occupants,
   so the walls joined at slots 2 and 3 [S-walls-placed].
 - The next frame the actors run → the walls take their turns after every actor that was there
@@ -2704,8 +2705,10 @@ frame the actors don't run.
 - params: none.
 - switch: Fixed.
 - At the head, Ridley, his getaway `WarningReady` as the frame starts (`GetawayPass`) → the
-  warning replaces him in slot 0 before the pass selects its eligible occupants. It takes
-  that slot's turn from `WarningReady` (part 4c-4) [S-warning-head, S-escape-start]
+  warning replaces him in occupied slot 0 in place, before the advancing pass selects its
+  eligible occupants. The replacement preserves the rest of the roster. The warning takes
+  that slot's turn from `WarningReady` (part 4c-4) and publishes its first output on that
+  turn. A held pass leaves the roster and output as they stood [S-warning-head, S-escape-start]
 - At the head, the warning → it takes the turn [S-escape-start]
 - checked: oracle (his room from the flyby's end to the escape's start,
   `chain-any-0006-E0B5`); constructed.
