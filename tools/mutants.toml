@@ -2493,8 +2493,9 @@ name = "station-burst-first-show-held"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
-            .map_err(Fault::Origin)?;'''
+before = '''        let report =
+            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
+                .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
         let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::First].program;
         if let Some(types::program::Step::Show { hold, .. }) = track.0.first_mut() {
@@ -2502,7 +2503,7 @@ after = '''        let mut scene = content.scene.clone();
                 *hold = longer;
             }
         }
-        let report = scenes::explosion::step(&mut next.model, &scene, advance)
+        let report = scenes::explosion::step(&mut next.model, &mut finished, &scene, advance)
             .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
 
@@ -2511,8 +2512,9 @@ name = "station-burst-middle-pass-omitted"
 rule = "screens-explosion/StationBursts"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = '''        let report = scenes::explosion::step(&mut next.model, &content.scene, advance)
-            .map_err(Fault::Origin)?;'''
+before = '''        let report =
+            scenes::explosion::step(&mut next.model, &mut finished, &content.scene, advance)
+                .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
         let track = &mut scene.tracks[scenes::explosion::state::BurstGroup::Middle].program;
         for row in &mut track.0 {
@@ -2522,7 +2524,7 @@ after = '''        let mut scene = content.scene.clone();
                 }
             }
         }
-        let report = scenes::explosion::step(&mut next.model, &scene, advance)
+        let report = scenes::explosion::step(&mut next.model, &mut finished, &scene, advance)
             .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
 
