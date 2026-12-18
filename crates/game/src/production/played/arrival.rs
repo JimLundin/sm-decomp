@@ -170,6 +170,7 @@ impl super::State {
 
     pub(super) fn after_play(
         &mut self,
+        (room_video, timing): (&mut RoomVideo, Timing),
         progress: &Progress,
         content: &Content,
         rules: &Rules,
@@ -184,6 +185,11 @@ impl super::State {
             &self.palette.target,
         );
         let mode = scene_mode::arrival_mode(report.stage).map_err(|_| Fault::ArrivalHandoff)?;
+        crate::exact::encode::light::held_or_published(
+            &mut room_video.video,
+            report.brightness,
+            timing.publishes(),
+        );
         self.arrival.arrival = arrival;
         Ok(mode)
     }
