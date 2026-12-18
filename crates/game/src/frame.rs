@@ -481,8 +481,7 @@ fn advance_video_mode(
                         cartridge.ok_or(missing)?,
                         clock.ok_or(missing)?,
                     ),
-                    content,
-                    rules,
+                    (content, rules),
                     cut,
                 )
                 .map(|out| SceneOutputs::FrontEnd(Box::new(out)))

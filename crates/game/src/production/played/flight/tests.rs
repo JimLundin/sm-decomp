@@ -74,7 +74,7 @@ fn the_setup_reports_music_requests_in_order() {
     let scene = authored_flight();
     let mut step = |end| {
         journey
-            .step(&mut frame, Some(WorkStart), end, &scene)
+            .step(&mut frame, (Some(WorkStart), end), &scene)
             .unwrap()
     };
     assert_eq!(step(&FrameEnd::Lagged), None);
@@ -113,7 +113,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     let mut journey = Journey::start();
     let scene = authored_flight();
     let mut step =
-        |journey: &mut Journey, end| journey.step(&mut frame, Some(WorkStart), end, &scene);
+        |journey: &mut Journey, end| journey.step(&mut frame, (Some(WorkStart), end), &scene);
     let mut frames = 0;
     let brightness = loop {
         let report = step(&mut journey, &CLEAR).unwrap().unwrap();

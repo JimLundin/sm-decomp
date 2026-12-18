@@ -93,7 +93,7 @@ pub struct Cut {
 }
 
 impl Cut {
-    fn without_standing(self) -> Result<(), Fault> {
+    const fn without_standing(self) -> Result<(), Fault> {
         if self.standing.is_none() {
             Ok(())
         } else {

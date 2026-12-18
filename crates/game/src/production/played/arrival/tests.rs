@@ -244,8 +244,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         frame(
             &mut arriving,
             (&mut room_video, &mut clock, &mut progress),
-            true.into(),
-            true.into(),
+            (true.into(), true.into()),
             Readiness::NotYet,
         );
     }

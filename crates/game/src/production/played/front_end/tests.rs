@@ -180,8 +180,7 @@ fn step(
     frame: FrameInput,
 ) -> Result<Vec<Sound>, Fault> {
     state.step(
-        clock,
-        frame,
+        (clock, frame),
         &super::Session {
             rules: &Rules::REFERENCE,
             content: &content(),
@@ -394,8 +393,7 @@ fn step_with(
     save: &Begins,
 ) -> Result<Vec<Sound>, Fault> {
     state.step(
-        clock,
-        frame,
+        (clock, frame),
         &super::Session {
             rules: &Rules::REFERENCE,
             content: &content(),
@@ -723,8 +721,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let content = content();
     let mut play = |pressed: Set<ControllerButton>| {
         state.step_with_cartridge(
-            &mut cartridge,
-            &mut clock,
+            (&mut cartridge, &mut clock),
             &format,
             &super::CartridgeFrame {
                 end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
@@ -756,14 +753,12 @@ fn options_with_run(
 
 fn play_with_cartridge(
     state: &mut State,
-    cartridge: &mut super::Cartridge,
-    clock: &mut Option<FrameClock>,
+    (cartridge, clock): (&mut super::Cartridge, &mut Option<FrameClock>),
     format: &crate::exact::save_files::Format,
     pressed: Set<ControllerButton>,
 ) -> Result<Vec<Sound>, Fault> {
     state.step_with_cartridge(
-        cartridge,
-        clock,
+        (cartridge, clock),
         format,
         &super::CartridgeFrame {
             end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
@@ -788,7 +783,7 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
     });
     let mut a = Set::default();
     a[ControllerButton::A] = true;
-    play_with_cartridge(&mut state, &mut cartridge, &mut clock, &format, a).unwrap();
+    play_with_cartridge(&mut state, (&mut cartridge, &mut clock), &format, a).unwrap();
     let settings = cartridge.started().unwrap().profile.settings;
     assert_eq!(settings.language, Language::Japanese);
 }
@@ -808,8 +803,7 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
     });
     play_with_cartridge(
         &mut state,
-        &mut cartridge,
-        &mut clock,
+        (&mut cartridge, &mut clock),
         &format,
         Set::default(),
     )

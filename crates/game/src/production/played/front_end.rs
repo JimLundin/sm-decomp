@@ -179,27 +179,26 @@ impl State {
 
     pub fn step(
         &mut self,
-        clock: &mut Option<FrameClock>,
-        end: FrameInput,
+        (clock, end): (&mut Option<FrameClock>, FrameInput),
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Vec<Sound>, Fault> {
-        self.step_report(clock, end, context, answers)
+        self.step_report((clock, end), context, answers)
             .map(|report| report.sounds)
     }
 
     fn step_report(
         &mut self,
-        clock: &mut Option<FrameClock>,
-        end: FrameInput,
+        (clock, end): (&mut Option<FrameClock>, FrameInput),
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<FrameReport, Fault> {
         let (next, report) = match self {
-            Self::PowerOn(power_on) => power_on::step(*power_on, clock, end, context, answers)?,
+            Self::PowerOn(power_on) => power_on::step((*power_on, clock), end, context, answers)?,
             Self::Screens(screens) => {
                 let clock = clock.as_mut().ok_or(Fault::CheckpointContent)?;
-                let (screens, report) = screens.clone().step(clock, end.work, context, answers)?;
+                let (screens, report) =
+                    screens.clone().step((clock, end.work), context, answers)?;
                 (Self::Screens(screens), report)
             }
         };
