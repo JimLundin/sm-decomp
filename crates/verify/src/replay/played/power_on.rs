@@ -97,7 +97,12 @@ pub(crate) fn play(
         }
         let boundary = run.boundary();
         let observed = ObservedCut::new(&previous, &current, cut);
-        let (owner, journey, work) = match run.step(&began, observed, rows.proving_checkpoints()) {
+        let checkpoint = if rows.proving_checkpoints() {
+            Some(cut.saturating_sub(1))
+        } else {
+            None
+        };
+        let (owner, journey, work) = match run.step(&began, observed, checkpoint) {
             Ok(output) => output,
             Err(outcome) => return Ok(report(held, Stop::At(outcome))),
         };
@@ -124,7 +129,7 @@ pub(crate) fn play(
         if cut < end
             && let Some(journey) = journey
         {
-            let (continuation, live) = run.into_flight(journey, &current, cut)?;
+            let (continuation, live) = run.into_flight(&journey, &current, cut)?;
             let (more, stop) = super::flight::through(
                 continuation,
                 rows,
@@ -412,7 +417,7 @@ impl Run {
         &mut self,
         began: &FrameRecord,
         observed: ObservedCut<'_>,
-        prove_checkpoint: bool,
+        checkpoint: Option<u64>,
     ) -> Result<(front_end::Mode, Option<flow::modes::HandOn<()>>, ModelWork), Outcome> {
         let ObservedCut {
             previous,
@@ -466,7 +471,7 @@ impl Run {
                 platform: &answers,
             },
             observed,
-            prove_checkpoint,
+            checkpoint,
         )?;
         let work = ModelWork::FrontEnd {
             turns_finished: work,
@@ -500,14 +505,10 @@ impl Run {
         &mut self,
         input: front_end::Cut<'_>,
         observed: ObservedCut<'_>,
-        prove_checkpoint: bool,
+        checkpoint: Option<u64>,
     ) -> Result<front_end::FrameReport, Outcome> {
         let cut = observed.cut;
-        let mut decoded = if prove_checkpoint {
-            Some(self.decoded(cut.saturating_sub(1))?)
-        } else {
-            None
-        };
+        let mut decoded = checkpoint.map(|cut| self.decoded(cut)).transpose()?;
         let report = self
             .admitted
             .advance(
@@ -523,13 +524,14 @@ impl Run {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
-        if let Some((owners, video, cartridge, frame)) = &mut decoded {
-            let replayed = self
+        if let Some((owners, video, cartridge, frame)) = &mut decoded
+            && self
                 .admitted
-                .advance((owners, video, cartridge, frame), input);
-            if replayed.as_ref() != Ok(&report) {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
+                .advance((owners, video, cartridge, frame), input)
+                .as_ref()
+                != Ok(&report)
+        {
+            return Err(Outcome::CheckpointFailure { cut });
         }
         if let Some(boot) = &report.cartridge_boot
             && NUM_DEMO_SETS.read(&observed.record.wram).ok() != Some(boot.demos.sets())
@@ -584,7 +586,7 @@ impl Run {
 
     fn into_flight(
         self,
-        handoff: flow::modes::HandOn<()>,
+        handoff: &flow::modes::HandOn<()>,
         record: &FrameRecord,
         cut: u64,
     ) -> Result<(super::flight::Continuation, LiveCartridge), Outcome> {
