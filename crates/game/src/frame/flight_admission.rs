@@ -94,7 +94,7 @@ impl CheckpointContent {
         let mut journey = state.journey;
         let mut next_clock = *clock;
         let report = journey
-            .step(&mut next_clock, cut.work, cut.end, &self.flight)
+            .step(&mut next_clock, (cut.work, cut.end), &self.flight)
             .map_err(AdvanceFault::Journey)?;
         let mut candidate = cartridge.as_deref().cloned();
         if let Some(cartridge) = &mut candidate {
