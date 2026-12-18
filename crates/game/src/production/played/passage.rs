@@ -11,6 +11,7 @@ use rooms::doors::{
     RoomMusic, Scene,
 };
 use rooms::loader::{LoadTurn, PlayRoom, RoomLoad, RoomLoadEvent, RoomVersion};
+use session::progress::Progress;
 use types::{Pair, Parts};
 
 pub const NO_MUSIC_NAMED: RoomMusic = RoomMusic {
@@ -342,15 +343,19 @@ impl super::State {
 
     pub fn load_whole_at_seed(
         &mut self,
-        (room_video, clock): (&mut RoomVideo, super::frame::State),
+        (room_video, clock, progress): (&mut RoomVideo, super::frame::State, &Progress),
         through: types::DoorwayId,
         content: &Content,
         rules: &Rules,
     ) -> Result<(), Fault> {
         let mut palette = self.palette.clone();
         let mut random = clock.random;
-        let taken =
-            self.load_next_room(room_video, through, content, (&mut palette, &mut random))?;
+        let taken = self.load_next_room(
+            (room_video, progress),
+            through,
+            content,
+            (&mut palette, &mut random),
+        )?;
         if random != clock.random {
             return Err(Fault::FamiliesDrawAtSeed);
         }
@@ -368,13 +373,14 @@ impl super::State {
 
     pub(super) fn load_passage_room(
         &mut self,
-        room_video: &mut RoomVideo,
+        (room_video, progress): (&mut RoomVideo, &Progress),
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
         content: &Content,
         carry: (&mut Palettes, &mut shared_random::RandomSequence),
     ) -> Result<Option<Taken>, Fault> {
         load.map(|load| {
-            let mut taken = self.load_next_room(room_video, load.doorway(), content, carry)?;
+            let mut taken =
+                self.load_next_room((room_video, progress), load.doorway(), content, carry)?;
             load.loaded(taken.completion.take())
                 .map_err(Fault::RoomLoadCompletion)?;
             Ok(taken)
@@ -384,7 +390,7 @@ impl super::State {
 
     pub(super) fn load_next_room(
         &mut self,
-        room_video: &mut RoomVideo,
+        (room_video, progress): (&mut RoomVideo, &Progress),
         through: types::DoorwayId,
         content: &Content,
         carry: (&mut Palettes, &mut shared_random::RandomSequence),
@@ -396,7 +402,7 @@ impl super::State {
             },
             content: &content.loader,
             owner_sets: &content.owner_sets,
-            run: &self.progress,
+            run: progress,
             stage: self.station.stage,
         };
         let passage = &mut self.passage;

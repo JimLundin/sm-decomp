@@ -56,7 +56,7 @@ impl Run {
 
     pub(super) fn scene_cut(
         &mut self,
-        video: &mut Video,
+        (video, capacity): (&mut Video, types::WholeEnergy),
         content: &Content,
         rules: Rules,
         cut: &explosion::Cut,
@@ -93,17 +93,20 @@ impl Run {
                 let entry = scheduled.flight_entry().ok_or(Fault::Timing)?;
                 let mut flight = flight(entry.clone());
                 flight.validate(&content.flight).map_err(Fault::Flight)?;
-                let out = self
-                    .carry
-                    .flight_cut((video, &content.flight), &mut flight, frame)?;
+                let out = self.carry.flight_cut(
+                    (video, &content.flight),
+                    capacity,
+                    &mut flight,
+                    frame,
+                )?;
                 require_first_flight_cut(&out)?;
                 self.scene = Scene::Flight(Box::new(flight));
                 (Output::Zebes(Box::new(out)), false)
             }
             (Scene::Flight(flight), CutOwner::Flight) => {
-                let out = self
-                    .carry
-                    .flight_cut((video, &content.flight), flight, frame)?;
+                let out =
+                    self.carry
+                        .flight_cut((video, &content.flight), capacity, flight, frame)?;
                 let requested_load = out.scene.requests.handoff.is_some();
                 (Output::Zebes(Box::new(out)), requested_load)
             }

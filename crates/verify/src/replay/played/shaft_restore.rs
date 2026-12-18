@@ -120,6 +120,7 @@ fn check_admission(live: &Run<'_>) {
             &live.room_video,
             live.cartridge.as_deref(),
             live.clock,
+            &live.progress,
         ))
         .unwrap();
     let admit = |content, rules| {
@@ -154,6 +155,7 @@ fn check_admission(live: &Run<'_>) {
             &live.room_video,
             live.cartridge.as_deref(),
             live.clock,
+            &live.progress,
         ))
         .unwrap();
     assert_eq!(

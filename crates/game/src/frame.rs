@@ -4,6 +4,7 @@ use super::played::{departure, landing_site, zebes as flight};
 use super::{blackout, flight_admission, played};
 use crate::VideoState;
 use crate::state::video::Video;
+use session::progress::Progress;
 use std::sync::Arc;
 #[path = "frame/zebes.rs"]
 pub mod zebes;
@@ -410,11 +411,16 @@ fn validate_scene(
         ) => Ok(()),
         (Some(ModeState::Escape(state)), Some(content)) => validate_escape(
             state,
-            world.video.as_ref().and_then(VideoState::platform),
+            (
+                world.video.as_ref().and_then(VideoState::platform),
+                world.progress.as_ref(),
+            ),
             content,
         ),
         (Some(ModeState::Played(state)), Some(SceneContent::Played(content)))
-            if rules.played.is_some() && world.frame_clock.is_some() =>
+            if rules.played.is_some()
+                && world.frame_clock.is_some()
+                && world.progress.is_some() =>
         {
             let video = world
                 .video
@@ -449,10 +455,11 @@ type SceneOwners<'a> = (
     Option<&'a mut VideoState>,
     Option<&'a mut front_end::Cartridge>,
     Option<&'a mut Option<played::frame::State>>,
+    Option<&'a mut Progress>,
 );
 
 fn advance_video_mode(
-    (state, video, cartridge, clock): SceneOwners<'_>,
+    (state, video, cartridge, clock, progress): SceneOwners<'_>,
     admitted: Option<(&SceneContent, &Rules)>,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
@@ -498,7 +505,11 @@ fn advance_video_mode(
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
         (Some(ModeState::Escape(state)), Some((content, rules)), frame) => advance_escape(
             state,
-            (video.and_then(VideoState::platform_mut), content),
+            (
+                video.and_then(VideoState::platform_mut),
+                progress.as_deref(),
+                content,
+            ),
             rules,
             frame,
         )
@@ -515,6 +526,7 @@ fn advance_video_mode(
                     video.and_then(VideoState::room_mut).ok_or(missing)?,
                     cartridge,
                     clock.and_then(Option::as_mut).ok_or(missing)?,
+                    progress.ok_or(missing)?,
                 ),
                 frame,
                 content,
@@ -544,14 +556,16 @@ fn advance_video_mode(
 
 fn validate_escape(
     state: &Escape,
-    video: Option<&Video>,
+    (video, progress): (Option<&Video>, Option<&Progress>),
     content: &SceneContent,
 ) -> Result<(), AdmissionFault> {
     match (state, content) {
-        (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(content)) => {
+        (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(content))
+            if progress.is_some() =>
+        {
             state.validate(video, content)
         }
-        (Escape::Departure(run), SceneContent::Departure(content)) => run
+        (Escape::Departure(run), SceneContent::Departure(content)) if progress.is_some() => run
             .validate(video, content)
             .map_err(AdmissionFault::Departure),
         (Escape::Zebes(state), SceneContent::Zebes(content)) => state
@@ -569,7 +583,7 @@ fn validate_escape(
 
 fn advance_escape(
     state: &mut Escape,
-    (video, content): (Option<&mut Video>, &SceneContent),
+    (video, progress, content): (Option<&mut Video>, Option<&Progress>, &SceneContent),
     rules: &Rules,
     input: SceneFrame<'_>,
 ) -> Result<escape_departure::Output, ProductionFault> {
@@ -581,7 +595,7 @@ fn advance_escape(
             SceneContent::Escape(content),
             SceneFrame::Departure(input),
         ) => state.advance(
-            (video.ok_or(missing)?, content),
+            (video.ok_or(missing)?, progress.ok_or(missing)?, content),
             rules.departure,
             input.clone(),
         ),
@@ -591,7 +605,7 @@ fn advance_escape(
             SceneFrame::Departure(input),
         ) => run
             .advance(
-                (video.ok_or(missing)?, content),
+                (video.ok_or(missing)?, progress.ok_or(missing)?, content),
                 rules.departure,
                 input.clone(),
             )
@@ -773,7 +787,7 @@ impl<'a> FrameWork<'a> {
                 super::camera_semantic::step(state, rules, borrowed.camera.ok_or(missing)?);
             }
             System::Progress => {
-                let (state, rules) = self.progress.take().ok_or(ProductionFault::WrongScope)?;
+                let (state, rules) = self.progress.as_mut().ok_or(ProductionFault::WrongScope)?;
                 bus.progress = Some(state.apply(rules, borrowed.progress.ok_or(missing)?));
             }
             System::Audio => self.step_audio(borrowed, bus, missing)?,
@@ -911,6 +925,7 @@ impl<'a> FrameWork<'a> {
                     self.video.as_deref_mut(),
                     self.cartridge.as_deref_mut(),
                     self.clock.as_deref_mut(),
+                    self.progress.as_mut().map(|(progress, _)| &mut **progress),
                 ),
                 content,
                 input,

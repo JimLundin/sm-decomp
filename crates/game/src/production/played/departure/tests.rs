@@ -7,18 +7,20 @@ use types::supplies::{Ammo, Stock};
 #[test]
 fn the_tank_request_updates_health_without_adding_energy_to_progress() {
     let mut room = tests::state(Vec::new());
+    let mut progress = session::progress::Progress::default();
     room.health.energy.whole = WholeEnergy::new(61).unwrap();
     room.health.energy.fraction = 0x8000;
-    room.progress.inventory.supplies.ammunition[Ammo::Missiles] = Stock {
+    progress.inventory.supplies.ammunition[Ammo::Missiles] = Stock {
         count: 3,
         capacity: 5,
     };
     let health = room.health;
-    let mut expected = room.progress.clone();
+    let mut expected = progress.clone();
     let capacity = WholeEnergy::new(199).unwrap();
     expected.inventory.supplies.energy_capacity = capacity;
     let rules = Rules::reference();
     room.record_progress(
+        &mut progress,
         &rules,
         &[Report::Taken {
             pickup: Pickup::Tank {
@@ -29,7 +31,7 @@ fn the_tank_request_updates_health_without_adding_energy_to_progress() {
         }],
     )
     .unwrap();
-    assert_eq!(room.progress, expected);
+    assert_eq!(progress, expected);
     assert_eq!(room.health, health.refilled(capacity));
 }
 
@@ -87,8 +89,9 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
 
     let mut room = super::super::tests::state(Vec::new());
     let capacity = WholeEnergy::new(299).unwrap();
+    let mut progress = session::progress::Progress::default();
     room.health.energy.whole = WholeEnergy::new(61).unwrap();
-    room.progress.inventory.supplies.energy_capacity = capacity;
+    progress.inventory.supplies.energy_capacity = capacity;
     let mut station = explosion::State::start(
         zebes::SceneSeed {
             finished: 0,
@@ -124,7 +127,6 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
                 bg2: Vec::new(),
             },
         ),
-        progress: room.progress,
         random: 0,
     };
     let live = Run::from_station(station, departure, carry);
@@ -153,6 +155,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         let out = carry
             .flight_cut(
                 (&mut video, &content),
+                progress.inventory.supplies.energy_capacity,
                 &mut flying,
                 zebes::Frame {
                     rules: Rules::REFERENCE.flight,

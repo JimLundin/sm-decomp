@@ -155,7 +155,11 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     ));
     let actors = room
         .enemies(
-            ((Running::Passage, passing().timing), clock),
+            (
+                (Running::Passage, passing().timing),
+                clock,
+                &session::progress::Progress::default(),
+            ),
             (&content, &rules()),
             (&mut random, &mut palette),
         )

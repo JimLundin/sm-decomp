@@ -69,7 +69,6 @@ impl State {
                 exposure: camera::ExposureState::filled(ViewPosition(whole(handed_on.view))),
                 health: player::health::State::start_of_play(energy),
                 hud,
-                progress: session::progress::Progress::default(),
                 passage: super::passage::State {
                     doors: Doors::Play,
                     room: started.room,
