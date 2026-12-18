@@ -9,7 +9,8 @@ use player::appearance::BodyDraw;
 use render::budget::Placing as Budget;
 use render::budget::{Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
 use render::sprite::{
-    self, SpriteContribution, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
+    self, SpriteContribution, SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder,
+    SpriteLayer, SpritePlacedPiece,
 };
 use types::Pair;
 
@@ -69,6 +70,30 @@ impl NmiBatch {
         Ok(())
     }
 
+    pub(crate) fn append_archived_draw(
+        &mut self,
+        picture: &SpriteDraw,
+        mode: Budget,
+        layer: SpriteLayer,
+    ) -> Result<(), Refusal> {
+        let runs = picture.runs(mode).map_err(|_| Refusal::Pieces)?;
+        let figures = runs
+            .into_iter()
+            .map(|(draw, pieces)| Some((draw.placing(), archived_figure(pieces)?)))
+            .collect::<Option<Vec<_>>>()
+            .ok_or(Refusal::Pieces)?;
+        let requests: Vec<_> = figures
+            .iter()
+            .map(|(mode, figure)| {
+                SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, *mode)
+            })
+            .collect();
+        let order = SpriteFrameOrder::only(layer);
+        let placed = sprite::contribution(Rules::REFERENCE, &order, self.sprites, &requests)
+            .map_err(|_| Refusal::PastTheReach)?;
+        self.append_sprite_writes(&placed)
+    }
+
     pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
         let order = SpriteFrameOrder::new(vec![SpriteLayer::Samus]).ok_or(Refusal::Pieces)?;
         for draw in groups {
@@ -95,6 +120,16 @@ impl NmiBatch {
                 .write_entry(piece.placement, entry, placed_high(piece));
         }
     }
+}
+
+fn archived_figure(pieces: &[SpritePiece]) -> Option<SpriteFigure> {
+    SpriteFigure::new(
+        pieces
+            .iter()
+            .copied()
+            .map(SpritePiece::wrapping_piece)
+            .collect::<Option<_>>()?,
+    )
 }
 
 fn check_placed(pieces: &[SpritePlacedPiece]) -> Result<(), Refusal> {

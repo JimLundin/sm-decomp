@@ -1,10 +1,14 @@
 use crate::intent::SpriteDraw;
+use crate::production::sprite_budget::Refusal;
+use crate::state::video::{NmiBatch, Oam};
 use crate::weapons_projectiles_bridge::{
     Fault, PowerContent, draw_pictures, picture_index, projectile_clip, screen_point,
 };
 use data::assets::projectile as asset;
 use hud::{Ammo, Selectable, Selection};
 use projectiles as w1;
+use render::budget::Placing;
+use render::sprite::SpriteLayer;
 use std::collections::BTreeMap;
 use types::supplies::Stock;
 
@@ -245,4 +249,13 @@ fn draw(pictures: w1::IntroPictures, content: &Content) -> Result<SpriteDraw, Fa
         draw.lone(screen_point(puff.screen), frame.look);
     }
     Ok(draw)
+}
+
+pub fn prepare_sprite_visits(visits: &[SpriteDraw]) -> Result<Oam, Refusal> {
+    let mut batch = NmiBatch::default();
+    visits.iter().try_for_each(|visit| {
+        batch.append_archived_draw(visit, Placing::Wrapping, SpriteLayer::SamusShots)
+    })?;
+    batch.finalise_oam();
+    Ok(batch.oam)
 }

@@ -320,14 +320,9 @@ fn contains_impact(visible: &[[u16; 4]], map: &Spritemap, x: u16, y: u16) -> boo
 }
 
 fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<[u16; 4]>, Outcome> {
-    let mut batch = game::state::video::NmiBatch::default();
-    for visit in draws {
-        batch
-            .draw_sprites(render::budget::Placing::Wrapping, visit)
-            .map_err(crate::replay::sprite_refusal(None))?;
-    }
-    batch.finalise_oam();
-    Ok(super::observe::actual_oam(&batch.oam))
+    let oam = game::production::played::intro_missiles::prepare_sprite_visits(draws)
+        .map_err(crate::replay::sprite_refusal(None))?;
+    Ok(super::observe::actual_oam(&oam))
 }
 
 fn impact_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<u16>, Outcome> {

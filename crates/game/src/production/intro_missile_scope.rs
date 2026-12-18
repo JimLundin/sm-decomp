@@ -5,7 +5,6 @@ use crate::{
 };
 use hud::Selection;
 use projectiles as w1;
-use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::supplies::Stock;
 
@@ -158,12 +157,6 @@ fn prepare(
 ) -> Result<Oam, ProductionFault> {
     let visits =
         intro_missiles::draw_twice(weapons, view, content).map_err(ProductionFault::Weapons)?;
-    let mut batch = NmiBatch::default();
-    for visit in &visits {
-        batch
-            .draw_sprites(Placing::Wrapping, visit)
-            .map_err(|refusal| ProductionFault::Unsupported(Unsupported::Sprites(refusal)))?;
-    }
-    batch.finalise_oam();
-    Ok(batch.oam)
+    intro_missiles::prepare_sprite_visits(&visits)
+        .map_err(|refusal| ProductionFault::Unsupported(Unsupported::Sprites(refusal)))
 }
