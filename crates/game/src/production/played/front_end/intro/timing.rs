@@ -191,7 +191,7 @@ impl PlayingIntro {
     fn receive(
         &mut self,
         events: Vec<IntroCutEvent<Picture>>,
-        room_sounds: Vec<Sound>,
+        mut room_sounds: Vec<Sound>,
     ) -> Result<PreparedOutput, Fault> {
         let mut offered = Vec::new();
         let mut report = None;
@@ -202,7 +202,7 @@ impl PlayingIntro {
                     self.actors.equip(equipment).map_err(Fault::Intro)?
                 }
                 IntroCutEvent::Scene(IntroEvent::Click) => offered.push(Sound::IntroClick),
-                IntroCutEvent::RoomTurned(_) => offered.extend(room_sounds.iter().cloned()),
+                IntroCutEvent::RoomTurned(_) => offered.append(&mut room_sounds),
                 IntroCutEvent::Published(frame) => {
                     self.scene.intro = frame.scene;
                     frame.report.publish_colours(&mut self.scene.colours, None);
