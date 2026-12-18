@@ -1,4 +1,3 @@
-use core::fmt;
 use core::num::Wrapping;
 
 use serde::{Deserialize, Serialize};
@@ -6,7 +5,7 @@ use sound::{CueAllowance, CueId, Offer, OfferPermission};
 use types::{Hitbox, Pair, Px, Radius};
 
 use crate::ceres::HerPresence;
-use crate::population::{ActorFamily, Population};
+use crate::population::exchange::{SupplementaryEntry, SupplementaryRefused};
 use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
 
 const SHUTTER_SLOTS: usize = 1;
@@ -72,94 +71,53 @@ impl Shutter {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SecondShutter;
-
-impl fmt::Display for SecondShutter {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("the population holds a second Shutter")
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    from = "[Option<Shutter>; SHUTTER_SLOTS]",
-    into = "[Option<Shutter>; SHUTTER_SLOTS]"
-)]
-pub struct ShutterSlots {
-    slots: Slots<Shutter, SHUTTER_SLOTS>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShutterTurn {
-    pub candidate: ShutterSlots,
-    pub blocking: Vec<Hitbox>,
-    pub deferred: Vec<Offer>,
+/// The Shutter family's own slot, held as the plain places it fills.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ShutterSlots {
+    places: [Option<Shutter>; SHUTTER_SLOTS],
 }
 
 impl ShutterSlots {
-    #[must_use]
-    pub fn empty() -> Self {
+    pub(crate) const fn empty() -> Self {
         Self {
-            slots: Slots::new(SHUTTER_FAMILY),
+            places: [None; SHUTTER_SLOTS],
         }
     }
 
-    pub fn admit(population: &Population) -> Result<Self, SecondShutter> {
-        let shutters: Vec<Shutter> = population
-            .entries
-            .iter()
-            .filter(|entry| entry.family == ActorFamily::Shutter)
-            .map(|entry| Shutter::placed(entry.place))
-            .collect();
-        if shutters.len() > SHUTTER_SLOTS {
-            return Err(SecondShutter);
+    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, SupplementaryRefused> {
+        if centres.len() > SHUTTER_SLOTS {
+            return Err(SupplementaryRefused {
+                family: SupplementaryEntry::Shutter,
+            });
         }
-        let mut admitted = Self::empty();
-        admitted.slots.replace(shutters);
-        Ok(admitted)
+        let mut slots = Self::empty().slots();
+        slots.replace(centres.into_iter().map(Shutter::placed));
+        Ok(Self::from(&slots))
     }
 
-    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (slots::Slot, &Shutter)> {
-        self.slots.occupied()
+    pub(crate) fn occupants(&self) -> impl Iterator<Item = Shutter> + '_ {
+        self.places.iter().flatten().copied()
     }
 
-    #[must_use]
-    pub fn blocking(&self) -> Vec<Hitbox> {
-        self.occupied()
-            .filter_map(|(_, shutter)| shutter.hitbox())
-            .collect()
+    pub(crate) fn blocking(&self) -> impl Iterator<Item = Hitbox> + '_ {
+        self.occupants().filter_map(Shutter::hitbox)
     }
 
-    #[must_use]
-    pub fn turn(&self, presence: HerPresence) -> ShutterTurn {
-        let blocking = match presence {
-            HerPresence::InTheRoom => self.blocking(),
-            HerPresence::InPassage => Vec::new(),
-        };
-        let mut candidate = self.clone();
-        let mut deferred = Vec::new();
-        candidate
-            .slots
-            .take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence, &mut deferred))));
-        ShutterTurn {
-            candidate,
-            blocking,
-            deferred,
-        }
+    pub(crate) fn turn(self, presence: HerPresence, deferred: &mut Vec<Offer>) -> Self {
+        let mut slots = self.slots();
+        slots.take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence, deferred))));
+        Self::from(&slots)
+    }
+
+    const fn slots(self) -> Slots<Shutter, SHUTTER_SLOTS> {
+        Slots::restored(SHUTTER_FAMILY, self.places)
     }
 }
 
-impl From<[Option<Shutter>; SHUTTER_SLOTS]> for ShutterSlots {
-    fn from(places: [Option<Shutter>; SHUTTER_SLOTS]) -> Self {
+impl From<&Slots<Shutter, SHUTTER_SLOTS>> for ShutterSlots {
+    fn from(slots: &Slots<Shutter, SHUTTER_SLOTS>) -> Self {
         Self {
-            slots: Slots::restored(SHUTTER_FAMILY, places),
+            places: *slots.places(),
         }
-    }
-}
-
-impl From<ShutterSlots> for [Option<Shutter>; SHUTTER_SLOTS] {
-    fn from(shutters: ShutterSlots) -> Self {
-        *shutters.slots.places()
     }
 }

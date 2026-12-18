@@ -6,8 +6,12 @@ use actors::ceres::{
     CeresEntry, CeresOwners, ColourSet, DoorEntry, HerPresence, PopulationColourSets,
     RidleyRoomColours, Stage, StationActors, StationProgress, VentFacing, VentMount,
 };
-use actors::shutter::{SecondShutter, ShutterSlots, ShutterState, ShutterTurn};
-use actors::{ActorFamily, Population, PopulationEntry, answer_population};
+use actors::shutter::ShutterState;
+use actors::{
+    ActorFamily, Population, PopulationEntry, Species, SupplementaryActor, SupplementaryActors,
+    SupplementaryEntry, SupplementaryRefused, SupplementaryTurn, admit_supplementary,
+    answer_population,
+};
 use enum_map::enum_map;
 use render::{ActorOwner, SeenColours};
 use serde::{Deserialize, Serialize};
@@ -23,6 +27,7 @@ const PLACE: Pair<Px> = Pair {
     x: Wrapping(0x80),
     y: Wrapping(0x60),
 };
+const SHUTTER: ActorFamily = ActorFamily::Supplementary(SupplementaryEntry::Shutter);
 const CALM: StationProgress = StationProgress {
     stage: Stage::Calm,
     ridley: actors::ceres::ceres_progress::RidleyOutcome::Undefeated,
@@ -107,16 +112,18 @@ struct Observed {
     proposed: usize,
 }
 
+/// The fixture room as a caller holds it: only the neutral supplementary
+/// roster, its committed sounds and its checkpoints.
 struct Room {
-    shutters: ShutterSlots,
+    actors: SupplementaryActors,
     queue: CueQueue,
-    before_turn: ShutterSlots,
-    after_turn: ShutterSlots,
+    before_turn: SupplementaryActors,
+    after_turn: SupplementaryActors,
 }
 
 fn population(shutters: usize) -> Population {
     let shutter = PopulationEntry {
-        family: ActorFamily::Shutter,
+        family: SHUTTER,
         place: PLACE,
     };
     Population {
@@ -126,12 +133,12 @@ fn population(shutters: usize) -> Population {
     }
 }
 
-fn seen(shutters: &ShutterSlots) -> Seen {
-    shutters
-        .occupied()
+fn seen(actors: &SupplementaryActors) -> Seen {
+    actors
+        .occupants()
         .next()
-        .map_or(Seen::Unplaced(Unplaced::Empty), |(_, shutter)| {
-            Seen::Shutter(shutter.state)
+        .map_or(Seen::Unplaced(Unplaced::Empty), |occupant| match occupant {
+            SupplementaryActor::Shutter(shutter) => Seen::Shutter(shutter.state),
         })
 }
 
@@ -142,29 +149,31 @@ fn flag(boxes: &[types::Hitbox]) -> RecordedFlag {
 impl Room {
     fn fixture() -> Self {
         Self {
-            shutters: ShutterSlots::admit(&population(1)).expect("the fixture admits its Shutter"),
+            actors: admit_supplementary(&population(1)).expect("the fixture admits its Shutter"),
             queue: CueQueue::default(),
-            before_turn: ShutterSlots::empty(),
-            after_turn: ShutterSlots::empty(),
+            before_turn: SupplementaryActors::empty(),
+            after_turn: SupplementaryActors::empty(),
         }
     }
 
     fn standing(&self) -> Observed {
         Observed {
-            state: seen(&self.shutters),
-            blocking: flag(&self.shutters.blocking()),
+            state: seen(&self.actors),
+            blocking: flag(&self.actors.blocking()),
             clicks: 0,
             proposed: 0,
         }
     }
 
     fn admit(&mut self, shutters: usize) -> Observed {
-        match ShutterSlots::admit(&population(shutters)) {
+        match admit_supplementary(&population(shutters)) {
             Ok(admitted) => {
-                self.shutters = admitted;
+                self.actors = admitted;
                 self.standing()
             }
-            Err(SecondShutter) => Observed {
+            Err(SupplementaryRefused {
+                family: SupplementaryEntry::Shutter,
+            }) => Observed {
                 state: Seen::Unplaced(Unplaced::Refused),
                 blocking: RecordedFlag::Clear,
                 clicks: 0,
@@ -173,32 +182,32 @@ impl Room {
         }
     }
 
-    fn commit(&mut self, turn: ShutterTurn) -> Observed {
+    fn commit(&mut self, turn: SupplementaryTurn) -> Observed {
         let queued = self.queue.len();
         let proposed = turn.deferred.len();
         for offer in turn.deferred {
             sound::offer(&mut self.queue, offer);
         }
-        self.shutters = turn.candidate;
+        self.actors = turn.candidate;
         Observed {
-            state: seen(&self.shutters),
+            state: seen(&self.actors),
             blocking: flag(&turn.blocking),
             clicks: self.queue.len().saturating_sub(queued),
             proposed,
         }
     }
 
-    fn refuse(&self, turn: &ShutterTurn) -> Observed {
+    fn refuse(&self, turn: &SupplementaryTurn) -> Observed {
         Observed {
-            state: seen(&self.shutters),
+            state: seen(&self.actors),
             blocking: flag(&turn.blocking),
             clicks: 0,
             proposed: turn.deferred.len(),
         }
     }
 
-    fn restore(&mut self, checkpoint: &ShutterSlots) -> Observed {
-        self.shutters = saved_and_loaded(checkpoint);
+    fn restore(&mut self, checkpoint: &SupplementaryActors) -> Observed {
+        self.actors = saved_and_loaded(checkpoint);
         self.standing()
     }
 
@@ -209,15 +218,15 @@ impl Room {
             Take::ReplaceEmpty => self.admit(0),
             Take::Hold => self.standing(),
             Take::Turn | Take::TurnWithoutContact => {
-                self.before_turn = self.shutters.clone();
-                let observed = self.commit(self.shutters.turn(HerPresence::InTheRoom));
-                self.after_turn = self.shutters.clone();
+                self.before_turn = self.actors.clone();
+                let observed = self.commit(self.actors.turn(HerPresence::InTheRoom));
+                self.after_turn = self.actors.clone();
                 observed
             }
-            Take::Passage => self.commit(self.shutters.turn(HerPresence::InPassage)),
+            Take::Passage => self.commit(self.actors.turn(HerPresence::InPassage)),
             Take::RefuseWouldOpen => {
-                self.before_turn = self.shutters.clone();
-                self.refuse(&self.shutters.turn(HerPresence::InTheRoom))
+                self.before_turn = self.actors.clone();
+                self.refuse(&self.actors.turn(HerPresence::InTheRoom))
             }
             Take::RestoreBeforeTurn => {
                 let checkpoint = self.before_turn.clone();
@@ -233,17 +242,17 @@ impl Room {
 
 #[derive(Serialize, Deserialize)]
 struct Checkpoint {
-    shutters: ShutterSlots,
+    actors: SupplementaryActors,
 }
 
-fn saved_and_loaded(shutters: &ShutterSlots) -> ShutterSlots {
+fn saved_and_loaded(actors: &SupplementaryActors) -> SupplementaryActors {
     let saved = toml::to_string(&Checkpoint {
-        shutters: shutters.clone(),
+        actors: actors.clone(),
     })
-    .expect("a Shutter checkpoint saves");
+    .expect("a supplementary checkpoint saves");
     toml::from_str::<Checkpoint>(&saved)
-        .expect("a Shutter checkpoint loads")
-        .shutters
+        .expect("a supplementary checkpoint loads")
+        .actors
 }
 
 fn check(vector: &Vector) {
@@ -264,7 +273,7 @@ fn check(vector: &Vector) {
         .collect();
     assert_eq!(observed, expected, "{id}");
     if let Some([x, y]) = vector.radius {
-        let boxes = ShutterSlots::admit(&population(1))
+        let boxes = admit_supplementary(&population(1))
             .expect("one Shutter is admitted")
             .blocking();
         let radii: Vec<[u16; 2]> = boxes
@@ -338,22 +347,39 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
     let door = ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left)));
     let vent = ActorFamily::Ceres(CeresEntry::Vent(VentMount::Facing(VentFacing::Down)));
     let without = mixed(&[door, vent, door]);
-    let with = mixed(&[door, ActorFamily::Shutter, vent, door]);
+    let with = mixed(&[door, SHUTTER, vent, door]);
     let mut held_without = StationActors::empty();
     let mut held_with = StationActors::empty();
     let ceres_without = answer_population(&without, &mut held_without, &colour_sets());
     let ceres_with = answer_population(&with, &mut held_with, &colour_sets());
     assert_eq!(ceres_with, ceres_without);
     assert_eq!(held_with, held_without);
-    let shutters = ShutterSlots::admit(&with).expect("one Shutter is admitted");
+    let shutters = admit_supplementary(&with).expect("one Shutter is admitted");
     assert_eq!(seen(&shutters), Seen::Shutter(ShutterState::Closed));
-    let ceres_only = ShutterSlots::admit(&without).expect("no Shutter is admitted");
+    let ceres_only = admit_supplementary(&without).expect("no Shutter is admitted");
     assert_eq!(seen(&ceres_only), Seen::Unplaced(Unplaced::Empty));
 }
 
 #[test]
-fn a_refused_turn_leaves_the_held_shutters_untouched() {
-    let held = ShutterSlots::admit(&population(1)).expect("one Shutter is admitted");
+fn an_unknown_entry_stays_inert_beside_the_supplementary_roster() {
+    let door = ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left)));
+    let other = ActorFamily::Other(Species(0x0007));
+    let without = mixed(&[door, SHUTTER]);
+    let with = mixed(&[other, door, other, SHUTTER, other]);
+    let mut held_without = StationActors::empty();
+    let mut held_with = StationActors::empty();
+    let ceres_without = answer_population(&without, &mut held_without, &colour_sets());
+    let ceres_with = answer_population(&with, &mut held_with, &colour_sets());
+    assert_eq!(ceres_with, ceres_without);
+    assert_eq!(held_with, held_without);
+    assert_eq!(admit_supplementary(&with), admit_supplementary(&without));
+    let others = admit_supplementary(&mixed(&[other, other])).expect("no entry is refused");
+    assert_eq!(others, SupplementaryActors::empty());
+}
+
+#[test]
+fn a_refused_turn_leaves_the_held_roster_untouched() {
+    let held = admit_supplementary(&population(1)).expect("one Shutter is admitted");
     let refused = held.turn(HerPresence::InTheRoom);
     assert_eq!(refused.deferred.len(), 1);
     drop(refused);
@@ -361,4 +387,13 @@ fn a_refused_turn_leaves_the_held_shutters_untouched() {
     let retried = held.turn(HerPresence::InTheRoom);
     assert_eq!(retried.deferred.len(), 1);
     assert_eq!(seen(&retried.candidate), Seen::Shutter(ShutterState::Open));
+}
+
+#[test]
+fn a_passage_turn_contributes_no_box_and_no_sound() {
+    let held = admit_supplementary(&population(1)).expect("one Shutter is admitted");
+    let passage = held.turn(HerPresence::InPassage);
+    assert_eq!(passage.blocking, Vec::new());
+    assert_eq!(passage.deferred, Vec::new());
+    assert_eq!(passage.candidate, held);
 }

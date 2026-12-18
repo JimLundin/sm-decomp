@@ -12,5 +12,6 @@ pub use colour::ColourRun;
 
 pub use population::{
     ActorFamily, FamiliesAnswer, FamilyEntry, Population, PopulationEntry, PopulationReply,
-    Species, answer_population,
+    Species, SupplementaryActor, SupplementaryActors, SupplementaryEntry, SupplementaryRefused,
+    SupplementaryTurn, admit_supplementary, answer_population,
 };
