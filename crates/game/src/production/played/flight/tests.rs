@@ -69,10 +69,14 @@ const CLEAR: FrameEnd = FrameEnd::Finished(MusicReply {
 
 #[test]
 fn the_setup_reports_music_requests_in_order() {
-    let frame = crate::production::played::tests::state(Vec::new()).frame;
-    let mut journey = Journey::start(frame);
+    let mut frame = crate::production::played::tests::state(Vec::new()).frame;
+    let mut journey = Journey::start();
     let scene = authored_flight();
-    let mut step = |end| journey.step(Some(WorkStart), end, &scene).unwrap();
+    let mut step = |end| {
+        journey
+            .step(&mut frame, Some(WorkStart), end, &scene)
+            .unwrap()
+    };
     assert_eq!(step(&FrameEnd::Lagged), None);
     let report = step(&CLEAR).unwrap();
     assert_eq!(
@@ -105,10 +109,11 @@ fn a_lagged_frame_changes_nothing() {
 
 #[test]
 fn the_flight_plays_to_its_end_and_then_hands_on() {
-    let frame = crate::production::played::tests::state(Vec::new()).frame;
-    let mut journey = Journey::start(frame);
+    let mut frame = crate::production::played::tests::state(Vec::new()).frame;
+    let mut journey = Journey::start();
     let scene = authored_flight();
-    let step = |journey: &mut Journey, end| journey.step(Some(WorkStart), end, &scene);
+    let mut step =
+        |journey: &mut Journey, end| journey.step(&mut frame, Some(WorkStart), end, &scene);
     let mut frames = 0;
     let brightness = loop {
         let report = step(&mut journey, &CLEAR).unwrap().unwrap();
@@ -150,7 +155,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     let admit = |art, rules| checkpoint::Admission::new(art, format.clone(), rules).unwrap();
     let admitted = admit(art.clone(), rules);
     let mut live = checkpoint::Continuation {
-        journey: Journey::start(initial.frame),
+        journey: Journey::start(),
         arrival: checkpoint::ArrivalCarry {
             screens: [types::ScreenKind::Open; tilemap::SCREEN_COUNT],
             play_time: initial.play_time,
@@ -159,12 +164,16 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
             quake: initial.quake,
             enemy_staging: Some(crate::production::played::room_video::EnemyStaging::Cleared),
         },
-        cartridge: None,
     };
     let mut video = Video::default();
+    let mut clock = initial.frame;
     for _ in 0..1000 {
         let report = admitted
-            .advance((&mut live, &mut video), Some(WorkStart), &CLEAR)
+            .advance(
+                (&mut live, &mut video, None, &mut clock),
+                Some(WorkStart),
+                &CLEAR,
+            )
             .unwrap()
             .unwrap();
         if report.arrived() {
@@ -172,7 +181,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         }
     }
     assert!(live.journey.arrival_waiting());
-    let saved = admitted.save(&live, &video).unwrap();
+    let saved = admitted.save(&live, (&video, None, clock)).unwrap();
     let arrival = live.arrival;
     drop(live);
 

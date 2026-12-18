@@ -27,7 +27,6 @@ pub struct ArrivalCarry {
 pub struct Continuation {
     pub journey: flight::Journey,
     pub arrival: ArrivalCarry,
-    pub cartridge: Option<front_end::Cartridge>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -40,6 +39,7 @@ pub struct Rules {
 pub enum AdvanceFault {
     Journey(flight::Fault),
     Sprites(super::sprite_budget::Refusal),
+    Cartridge(front_end::Fault),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -83,17 +83,37 @@ impl CheckpointContent {
 
     pub(super) fn advance(
         &self,
-        (state, video): (&mut Continuation, &mut Video),
+        (state, video, cartridge, clock): (
+            &mut Continuation,
+            &mut Video,
+            Option<&mut front_end::Cartridge>,
+            &mut super::played::frame::State,
+        ),
         cut: Cut<'_>,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
         let mut journey = state.journey;
+        let mut next_clock = *clock;
         let report = journey
-            .step(cut.work, cut.end, &self.flight)
+            .step(&mut next_clock, cut.work, cut.end, &self.flight)
             .map_err(AdvanceFault::Journey)?;
+        let mut candidate = cartridge.as_deref().cloned();
+        if let Some(cartridge) = &mut candidate {
+            let end = match cut.end {
+                flight::FrameEnd::Finished(_) => scenes::cut::CutEnd::Finished,
+                flight::FrameEnd::Lagged => scenes::cut::CutEnd::Unfinished,
+            };
+            cartridge
+                .frame_end(&self.format, journey.save_work(state.journey.stage), end)
+                .map_err(AdvanceFault::Cartridge)?;
+        }
         if let Some(report) = &report {
             flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
         }
         state.journey = journey;
+        *clock = next_clock;
+        if let Some((cartridge, candidate)) = cartridge.zip(candidate) {
+            *cartridge = candidate;
+        }
         Ok(report)
     }
 
@@ -150,21 +170,36 @@ impl Admission {
 
     pub fn advance(
         &self,
-        (state, video): (&mut Continuation, &mut Video),
+        (state, video, cartridge, clock): (
+            &mut Continuation,
+            &mut Video,
+            Option<&mut front_end::Cartridge>,
+            &mut super::played::frame::State,
+        ),
         work: Option<flight::WorkStart>,
         end: &flight::FrameEnd,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
-        self.content.advance((state, video), Cut { work, end })
+        self.content
+            .advance((state, video, cartridge, clock), Cut { work, end })
     }
 
     pub fn save(
         &self,
         state: &Continuation,
-        video: &Video,
+        (video, cartridge, clock): (
+            &Video,
+            Option<&front_end::Cartridge>,
+            super::played::frame::State,
+        ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            crate::ModeState::CeresFlight(Box::new(state.clone())),
-            Box::new(video.clone()).into(),
+            crate::State {
+                mode: Some(crate::ModeState::CeresFlight(Box::new(state.clone()))),
+                video: Some(Box::new(video.clone()).into()),
+                cartridge: cartridge.cloned().map(Box::new),
+                frame_clock: Some(clock),
+                ..crate::State::default()
+            },
             self.identity,
         )
     }
@@ -172,7 +207,15 @@ impl Admission {
     pub fn restore(
         &self,
         saved: &SavedProduction,
-    ) -> Result<(Continuation, Box<Video>), AdmissionFault> {
+    ) -> Result<
+        (
+            Continuation,
+            Box<Video>,
+            Option<Box<front_end::Cartridge>>,
+            super::played::frame::State,
+        ),
+        AdmissionFault,
+    > {
         if saved.selection != Selection::from_fn(|system| system == System::Scene) {
             return Err(AdmissionFault::WrongScope);
         }
@@ -191,6 +234,8 @@ impl Admission {
                 .video
                 .and_then(crate::VideoState::into_platform)
                 .ok_or(AdmissionFault::WrongScope)?,
+            world.cartridge,
+            world.frame_clock.ok_or(AdmissionFault::WrongScope)?,
         ))
     }
 }

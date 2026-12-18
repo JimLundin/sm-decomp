@@ -128,15 +128,9 @@ pub struct SavedProduction {
 
 impl SavedProduction {
     pub(super) fn for_scene(
-        mode: crate::ModeState,
-        video: crate::VideoState,
+        world: State,
         identity: Identity,
     ) -> Result<Self, canonical::EncodeError> {
-        let world = State {
-            mode: Some(mode),
-            video: Some(video),
-            ..State::default()
-        };
         let selection = Selection::from_fn(|system| system == System::Scene);
         Ok(Self {
             state: canonical::try_to_bytes(&world)?,

@@ -143,7 +143,6 @@ pub struct Rules {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub blackout: Option<super::blackout::LiveRoom>,
-    pub cartridge: Option<front_end::Cartridge>,
     pub play_time: types::PlayTime,
     pub clock_picture: clock_picture::ClockPicture,
     pub room_tiles: room_tiles::ShaftBackground,
@@ -254,6 +253,8 @@ pub enum Fault {
     HudStartup,
     ArrivalNews,
     ArrivalHandoff,
+    Cartridge(crate::production::save_files::Fault),
+    CartridgeReceipt,
     ShaftRaster,
     RidleyMainScreen,
     ArrivalGraphics,
