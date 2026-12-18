@@ -314,12 +314,12 @@ const STATION_ZERO: LocationRow = LocationRow {
     station: StationId(0),
 };
 const STATION_PLACE: Pair<Wrapping<u16>> = Pair {
-    x: Wrapping(0x0080),
-    y: Wrapping(0x0048),
+    x: Wrapping(128),
+    y: Wrapping(72),
 };
 const STATION_VIEW: Pair<Wrapping<u16>> = Pair {
-    x: Wrapping(0x0000),
-    y: Wrapping(0x0100),
+    x: Wrapping(0),
+    y: Wrapping(256),
 };
 const LEAVING_LEVEL: u8 = 1;
 const LONGEST_ARRIVAL: usize = 1_000;
