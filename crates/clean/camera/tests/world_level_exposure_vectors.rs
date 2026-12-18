@@ -7,9 +7,6 @@ use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis, RoomBlo
 use serde::Deserialize;
 use types::{Pair, fixed};
 
-#[path = "../../render/tests/common/cut_vectors.rs"]
-mod cut_vectors;
-
 const START_KEYS: [&str; 1] = ["old"];
 
 type Whole = [i32; 2];
@@ -115,7 +112,8 @@ fn expected(cut: &Cut) -> Option<LevelLines> {
 
 #[test]
 fn every_vector_holds() {
-    for vector in cut_vectors::read::<Start, Cut>("world-level-exposure", &START_KEYS) {
+    let text = vector_file::read("world-level-exposure").unwrap();
+    for vector in vector_file::cut_vectors::parse::<Start, Cut>(&text, &START_KEYS) {
         let mut state = vector.start.old.map(|old| ExposureState {
             serviced: blocks(old),
         });
