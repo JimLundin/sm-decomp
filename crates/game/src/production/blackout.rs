@@ -95,10 +95,11 @@ pub struct Cut {
 
 impl Cut {
     fn without_standing(self) -> Result<(), Fault> {
-        self.standing
-            .is_none()
-            .then_some(())
-            .ok_or(Fault::StandingPicture)
+        if self.standing.is_some() {
+            Err(Fault::StandingPicture)
+        } else {
+            Ok(())
+        }
     }
 }
 
