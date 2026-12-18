@@ -3,11 +3,12 @@ use crate::exact::shaft_picture::{ShaftDraw, ShaftSprite, countdown_draw, dust_d
 use crate::production::blackout::StandingFrame;
 use crate::production::played::Inputs;
 use crate::production::played::{
-    Content, Fault, State,
+    Content, Fault, ShaftPictureSink, State,
     ridley_picture::Spans,
     samus_picture::{self, BodyDraws},
     station::Enemies,
 };
+use actors::ceres::AlternatingLook;
 use actors::ceres::picture::{
     BodyChoice, DrawView, PreScrollView, ShaftContribution, ShaftPictureOpportunity,
     ShaftPictureOrder, ShaftPreparation, ShaftRoute,
@@ -24,6 +25,11 @@ pub(in crate::production::played) struct PictureFrame<'a> {
     pub(in crate::production::played) body: Option<BodyDraws>,
     pub(in crate::production::played) held_body: Option<BodyDraws>,
     pub(in crate::production::played) samus_turn: Option<&'a mut player::PlayerReport>,
+}
+
+struct SampledPicture {
+    platform: Option<AlternatingLook>,
+    draws: Vec<ShaftDraw>,
 }
 
 impl State {
@@ -64,9 +70,10 @@ impl State {
         enemies: &mut Enemies,
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
         content: &Content,
+        sink: ShaftPictureSink,
     ) -> Result<Spans, Fault> {
         let ordinary = if enemies.shaft.is_some() {
-            self.prepare_shaft_picture(enemies, (opportunity, frame), content)?;
+            self.prepare_shaft_picture(enemies, (opportunity, frame), content, sink)?;
             Spans {
                 samus: None,
                 door: None,
@@ -83,6 +90,7 @@ impl State {
         enemies: &mut Enemies,
         (view, samus, inputs): (Position, player::movement::Samus, &Inputs),
         content: &Content,
+        sink: ShaftPictureSink,
     ) -> Result<(), Fault> {
         let opportunity = self.shaft_picture_opportunity(ShaftRoute::Passage, enemies);
         let ShaftPictureOpportunity::Prepare(_) = opportunity else {
@@ -99,7 +107,7 @@ impl State {
             held_body,
             samus_turn: None,
         };
-        self.prepare_shaft_picture(enemies, (opportunity, frame), content)
+        self.prepare_shaft_picture(enemies, (opportunity, frame), content, sink)
     }
 
     fn prepare_shaft_picture(
@@ -107,10 +115,25 @@ impl State {
         enemies: &mut Enemies,
         (opportunity, frame): (ShaftPictureOpportunity, PictureFrame<'_>),
         content: &Content,
+        sink: ShaftPictureSink,
     ) -> Result<(), Fault> {
         let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
             return Ok(());
         };
+        let sampled = self.sample_shaft_picture(enemies, (preparation, frame), content)?;
+        if let ShaftPictureSink::Encode = sink {
+            self.room_video
+                .prepare_shaft_picture(sampled.platform, sampled.draws, content)?;
+        }
+        Ok(())
+    }
+
+    fn sample_shaft_picture(
+        &self,
+        enemies: &mut Enemies,
+        (preparation, frame): (ShaftPreparation, PictureFrame<'_>),
+        content: &Content,
+    ) -> Result<SampledPicture, Fault> {
         let shaft = enemies.shaft.as_mut().ok_or(Fault::Escape)?;
         let turn = enemies.shaft_actors.ok_or(Fault::Escape)?;
         let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
@@ -162,8 +185,10 @@ impl State {
         draws.extend(actors.vents.into_iter().map(|(facing, look, figure)| {
             sprite(figure.order, ShaftSprite::Vent(facing, look, figure.origin))
         }));
-        self.room_video
-            .prepare_shaft_picture(turn, preparation.compose(draws), content)
+        Ok(SampledPicture {
+            platform: turn.lights.and_then(|lights| lights.platform),
+            draws: preparation.compose(draws),
+        })
     }
 
     fn shaft_body_draws(
