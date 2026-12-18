@@ -23,10 +23,14 @@ Physical publication remains with the platform.
 - Return that owner's optional lock/standing result or refusal to the
   existing caller [C-refused].
 - checked: oracle (R-shaft-reach); constructed (C-completed-player,
-  C-refused).
+  C-refused, C-no-reach).
 
 The optional semantic result is a receiver-owned lock/standing receipt.
 The owner supplies track and lock content. The existing caller applies
 the receipt to Appearance and continues with its earlier camera, body
 and HUD samples. This port does not resample them, run Rooms or accept
 a physical publication flag.
+
+An optional result without a receipt means the reach owner found no new
+lock on that opportunity. It still received the current movement and
+carried pose once [C-no-reach].
