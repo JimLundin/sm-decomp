@@ -133,7 +133,7 @@ pub struct Frame {
     pub room: RoomView,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct SceneFigure {
     figure: SpriteFigure,
     place: Pair<i16>,
@@ -145,7 +145,7 @@ const fn scene_coordinate(coordinate: i32) -> i16 {
     i16::from_le_bytes([low, high])
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum DrawGroup {
     Encounter(Vec<SceneFigure>),
     Room,
@@ -171,7 +171,7 @@ impl DrawGroup {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct ScenePicture {
     groups: Vec<DrawGroup>,
     scroll: Pair<i32>,
@@ -184,7 +184,7 @@ impl ScenePicture {
     };
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Publication {
     pub room: Participation,
     pub sounds: Vec<SoundOffer>,
