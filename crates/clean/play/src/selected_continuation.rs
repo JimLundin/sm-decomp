@@ -1,9 +1,10 @@
-use hud::{FrameOutputs, HudState, OutOfPlayInputs};
+use hud::{FrameOutputs, HudState};
 use player::movement::Samus;
 use rooms::doors::{Exports, Report};
 
 pub trait OrdinaryRoom {
     type Candidate;
+    type CameraSubject;
     type Camera;
     type Body;
     type Quake;
@@ -13,7 +14,9 @@ pub trait OrdinaryRoom {
     type Refusal;
 
     fn pad(&mut self, candidate: &mut Self::Candidate);
-    fn camera(&mut self, candidate: &Self::Candidate) -> Result<Self::Camera, Self::Refusal>;
+    fn completed_camera_subject(&self, candidate: &Self::Candidate) -> Option<Self::CameraSubject>;
+    fn held_camera_subject(&self, candidate: &Self::Candidate) -> Self::CameraSubject;
+    fn camera(&mut self, subject: Self::CameraSubject) -> Result<Self::Camera, Self::Refusal>;
     fn body(
         &mut self,
         candidate: &Self::Candidate,
@@ -39,6 +42,7 @@ pub trait OrdinaryRoom {
 }
 
 pub struct OrdinarySamples<R: OrdinaryRoom> {
+    candidate: R::Candidate,
     camera: R::Camera,
     body: R::Body,
     hud_state: HudState,
@@ -53,6 +57,7 @@ impl<R: OrdinaryRoom> OrdinarySamples<R> {
 }
 
 pub struct OrdinaryDoors<R: OrdinaryRoom> {
+    pub candidate: R::Candidate,
     pub camera: R::Camera,
     pub body: R::Body,
     pub hud_state: HudState,
@@ -66,13 +71,19 @@ pub struct OrdinaryDoors<R: OrdinaryRoom> {
 
 pub fn ordinary_samples<R: OrdinaryRoom>(
     room: &mut R,
-    candidate: &mut R::Candidate,
+    mut candidate: R::Candidate,
 ) -> Result<OrdinarySamples<R>, R::Refusal> {
-    room.pad(candidate);
-    let camera = room.camera(candidate)?;
-    let body = room.body(candidate, &camera)?;
-    let (hud_state, hud_outputs) = room.hud(candidate)?;
+    room.pad(&mut candidate);
+    let camera = if let Some(completed) = room.completed_camera_subject(&candidate) {
+        room.camera(completed)
+    } else {
+        let held = room.held_camera_subject(&candidate);
+        room.camera(held)
+    }?;
+    let body = room.body(&candidate, &camera)?;
+    let (hud_state, hud_outputs) = room.hud(&candidate)?;
     Ok(OrdinarySamples {
+        candidate,
         camera,
         body,
         hud_state,
@@ -82,21 +93,22 @@ pub fn ordinary_samples<R: OrdinaryRoom>(
 
 pub fn ordinary_doors<R: OrdinaryRoom>(
     room: &mut R,
-    candidate: &mut R::Candidate,
     samples: OrdinarySamples<R>,
 ) -> Result<OrdinaryDoors<R>, R::Refusal> {
     let OrdinarySamples {
+        mut candidate,
         camera,
         body,
         hud_state,
         hud_outputs,
     } = samples;
-    let mut quake = room.flight(candidate)?;
-    let reach = room.reach(candidate)?;
+    let mut quake = room.flight(&mut candidate)?;
+    let reach = room.reach(&mut candidate)?;
     let draw_shake = room.quake_sample(&quake);
     let shaken = room.quake_advance(&mut quake)?;
-    let doors = room.door(candidate, &camera, &hud_state)?;
+    let doors = room.door(&candidate, &camera, &hud_state)?;
     Ok(OrdinaryDoors {
+        candidate,
         camera,
         body,
         hud_state,
@@ -109,25 +121,19 @@ pub fn ordinary_doors<R: OrdinaryRoom>(
     })
 }
 
-pub fn room_camera_subject<T>(sample: Option<T>, held: impl FnOnce() -> T) -> T {
-    let Some(completed) = sample else {
-        return held();
-    };
-    completed
-}
-
 pub trait PassageRoom {
     type Pad;
+    type Hud;
 
     fn jump_history(&mut self, player: &mut player::State, report: &Report);
     fn pad(&mut self, movement: &mut Samus, report: &Report) -> Self::Pad;
-    fn hud(&mut self, report: &Report) -> OutOfPlayInputs<'static>;
+    fn hud(&mut self, report: &Report) -> Self::Hud;
 }
 
 pub struct PassageSamples<R: PassageRoom> {
     pub drawn: player::State,
     pub pad: R::Pad,
-    pub hud: OutOfPlayInputs<'static>,
+    pub hud: R::Hud,
 }
 
 pub fn passage_samples<R: PassageRoom>(
