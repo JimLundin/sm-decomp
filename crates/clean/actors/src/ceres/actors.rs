@@ -33,8 +33,16 @@ bounded_quantity! {
 }
 
 impl VentOrdinal {
-    fn in_order() -> impl Iterator<Item = Self> {
-        (0..=u8::MAX).map_while(Self::new)
+    const FIRST: Self = Self::new(0).expect("0 is the first vent ordinal");
+
+    /// The ordinal of the vent offered after this one. The station's 32 slots hold at most 32
+    /// vents, so the last ordinal falls only to a vent in the last slot, which no vent follows:
+    /// it keeps the last ordinal rather than read past the bound.
+    fn following(self) -> Self {
+        self.get()
+            .checked_add(1)
+            .and_then(Self::new)
+            .unwrap_or(self)
     }
 }
 
@@ -288,7 +296,7 @@ const fn stays(actor: StationActor) -> Taken {
 struct TurnsSoFar<'f, D> {
     start: &'f FrameStart,
     rules: &'f Rules,
-    vents: Vec<(Slot, VentOrdinal)>,
+    next_vent: VentOrdinal,
     free: usize,
     progress: StationProgress,
     random: u16,
@@ -367,9 +375,8 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<'_, D> {
     }
 
     fn vent(&mut self, at: Slot, own: &mut impl OwnTurns) {
-        let Some(&(_, ordinal)) = self.vents.iter().find(|(vent, _)| *vent == at) else {
-            return;
-        };
+        let ordinal = self.next_vent;
+        self.next_vent = ordinal.following();
         let turn = own.vent(at, ordinal);
         let hit = self.touched(at, (turn.touch(), PUFF_WORTH));
         self.turns.push(TurnResult {
@@ -522,14 +529,6 @@ impl StationActors {
         })
     }
 
-    fn vents(&self) -> Vec<(Slot, VentOrdinal)> {
-        self.occupied()
-            .filter(|(_, actor)| **actor == StationActor::Room(RoomActor::Vent))
-            .map(|(slot, _)| slot)
-            .zip(VentOrdinal::in_order())
-            .collect()
-    }
-
     fn warning_takes_his_place(&mut self, start: &FrameStart) {
         if start.warning != WarningHandoff::Ready {
             return;
@@ -557,7 +556,7 @@ impl StationActors {
         let mut frame = TurnsSoFar {
             start,
             rules,
-            vents: self.vents(),
+            next_vent: VentOrdinal::FIRST,
             free: self.slots.free(),
             progress: start.progress,
             random: start.random,
