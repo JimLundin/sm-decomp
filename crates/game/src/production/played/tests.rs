@@ -909,7 +909,7 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
         video: Some(VideoState::Room(Box::new(video))),
         ..crate::State::default()
     };
-    let restore = |bytes| {
+    let restore = |bytes: &[u8]| {
         crate::exact::checkpoint::restore_seed(
             &ProductionContent::default(),
             bytes,
