@@ -1,5 +1,5 @@
 use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
-use actors::ceres::ActorPosition;
+use actors::ceres::StationActors;
 use actors::ceres::picture::{
     BodyChoice, Displacement, DrawView, ElevatorAtStart, FigureId, FigureRequest, PreScrollView,
     RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture, ShaftPictureOpportunity,
@@ -82,7 +82,7 @@ impl Vent {
     fn shown(&self) -> Option<(ShaftActor, FigureId)> {
         Some((
             ShaftActor::Vent {
-                position: ActorPosition(self.position),
+                slot: station_slot(self.position)?,
                 mount: point(self.mount?),
                 offset: displacement(self.offset?),
             },
@@ -366,6 +366,12 @@ fn check_picture(vector: &Vector, mut requests: Vec<FigureRequest>) {
     } else {
         assert!(actual.is_empty(), "{} should not draw", vector.id);
     }
+}
+
+pub fn station_slot(ordinal: usize) -> Option<actors::slots::Slot> {
+    let slot = u8::try_from(ordinal).ok().and_then(StationActors::slot);
+    assert!(slot.is_some(), "a vector vent sits in a station slot");
+    slot
 }
 
 #[test]
