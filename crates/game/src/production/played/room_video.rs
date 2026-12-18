@@ -296,7 +296,9 @@ impl RoomVideo {
         display: super::RoomDisplay,
     ) -> Result<Vec<VramTransfer>, Fault> {
         display.receive((), || self.publish_picture(standing))?;
-        let serviced = self.video.process_vram_writes(&Graphics::default());
+        let serviced = self
+            .video
+            .service_vram_writes(&Graphics::default(), display);
         display.stage(|| tiles::commit_exposures(&mut self.video));
         Ok(serviced)
     }
