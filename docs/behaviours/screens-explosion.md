@@ -23,7 +23,8 @@ music stop and three silence requests are already in flight at intake.
 [Flow](screens-departure.md#scheduling-and-exchanges-in-flow) owns the mode change, first
 opportunity, display selection, and the next scene's work. The station reports
 `BeginZebesFlight` when it publishes its last picture, as in `SceneBlacksOut`.
-The scheduled flight receives `scenes::zebes::HandOn` from the existing departure exchange.
+`scenes::explosion::StationObservation` receives the station's pre-cut report.
+The scheduled flight receives `scenes::zebes::HandOn` under `StationObservesCut`.
 
 The elevator, save, escape countdown and gameplay state belong to their existing
 owners. Button presses leave the scene unchanged. It replaces the engine's own opening wait,
@@ -314,6 +315,35 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - `Complete` → the last picture stays, and the cut publishes no picture and no events
   [C-complete].
 - checked: oracle; constructed.
+
+### StationObservesCut
+
+- kind: timing and output
+- summary: the station describes the scene and its last picture before the next cut.
+- switch: Fixed
+- `Pending`, one or more dark frames → report `Dark` before work. This includes
+  the cut that spends the last dark frame [R-observe-dark-last, C-observe-dark].
+- `Pending`, zero dark frames → report `Setup` before work. A stalled setup
+  keeps this observation and the earlier publication. On the cut that finishes
+  setup, its opening observation is still `Setup`
+  [R-observe-setup-stall, R-observe-setup-finish].
+- `WaitingForMusic`, `Revealing`, `Station`, `Departing`, `Holding`, or
+  `Dimming` → report `Running` before work. This includes the last station cut
+  that publishes the forced-blank picture [C-observe-running, R-observe-end].
+- `Complete` → report `HandOnPending` with `scenes::zebes::HandOn`: the
+  finished count, full Health, subtitle choice, destination, last published
+  palette and sprites, and the colour effect places as the last station pass
+  left them. Restore preserves the report and its carried values. Observing
+  does not advance the scene or consume the report
+  [C-observe-complete, R-observe-flight].
+- The same observation selects work and the opening/publication rules in
+  [SceneTakesTheCut](screens-departure.md#scenetakesthecut) and
+  [StationDisplay](screens-departure.md#stationdisplay). Flow takes the pending
+  flight report on the next cut through its existing destination check
+  [R-observe-end, R-observe-flight].
+- checked: oracle (R-observe-dark-last, R-observe-setup-stall,
+  R-observe-setup-finish, R-observe-end, R-observe-flight); constructed
+  (C-observe-dark, C-observe-running, C-observe-complete)
 
 ## Order that matters
 
