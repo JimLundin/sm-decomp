@@ -185,6 +185,8 @@ struct Run {
     frame: Option<FrameClock>,
     video: Box<Video>,
     extra_finished: Vec<u64>,
+    intro_permissions: super::witnesses::IntroPermissions,
+    row: String,
     admitted: FrontEndAdmission,
     scenes: Scenes,
     missile_observations: crate::replay::intro_missiles::Expected,
@@ -328,6 +330,8 @@ impl Run {
             cartridge,
             frame,
             extra_finished: self.extra_finished.clone(),
+            intro_permissions: self.intro_permissions.clone(),
+            row: self.row.clone(),
             admitted: self.admitted.clone(),
             scenes: self.scenes.clone(),
             missile_observations: self.missile_observations.clone(),
@@ -397,6 +401,8 @@ impl Run {
                 [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
             )),
             extra_finished: rows.extra_finished(row)?,
+            intro_permissions: rows.witnesses()?.front_end()?.intro_permissions().clone(),
+            row: row.to_owned(),
             admitted,
             scenes,
             missile_observations: crate::replay::intro_missiles::Expected::load(rom.lorom())?,
@@ -456,8 +462,21 @@ impl Run {
                 DriverUpload::Continuing
             },
         };
+        let declarations = self.intro_permissions.declarations(cut);
+        let timing = if self.intro_permissions.covers(&self.row, cut)
+            && (!finished || !declarations.is_empty())
+        {
+            Some(
+                declarations
+                    .into_iter()
+                    .map(super::witnesses::IntroPermission::permissions)
+                    .collect(),
+            )
+        } else {
+            None
+        };
         let answers =
-            Borrowed::read(began, previous, record).map_err(|outcome| super::at(cut, outcome))?;
+            Borrowed::read(began, previous, timing).map_err(|outcome| super::at(cut, outcome))?;
         let was_started = self.cartridge.started().is_some();
         let report = self.advance(
             front_end::Cut {
@@ -468,6 +487,7 @@ impl Run {
             observed,
             checkpoint,
         )?;
+        self.compare_intro_publication(&report, observed)?;
         let work = ModelWork::FrontEnd {
             turns_finished: work,
             sound_requests: report.sounds.len(),
@@ -669,6 +689,28 @@ impl Run {
         differs(&expected, &actual, cut)
     }
 
+    fn compare_intro_publication(
+        &self,
+        report: &front_end::FrameReport,
+        observed: ObservedCut<'_>,
+    ) -> Result<(), Outcome> {
+        if !self.intro_permissions.covers(&self.row, observed.cut) {
+            return Ok(());
+        }
+        let Some(expected) = intro_picture_boundary(observed.cut) else {
+            return Ok(());
+        };
+        let video_moved = observed.previous.cgram != observed.record.cgram
+            || observed.previous.oam != observed.record.oam;
+        if video_moved != expected || report.intro_picture.is_some() != expected {
+            return Err(Outcome::Difference {
+                cut: observed.cut,
+                field: "front-end.intro-picture-publication".into(),
+            });
+        }
+        Ok(())
+    }
+
     fn compare_screens(
         &mut self,
         after: &front_end::Screens,
@@ -737,6 +779,16 @@ impl Run {
         } = observed;
         let intro = intro_frame.intro;
         let mut pairs = screens::Pairs::default();
+        if self.intro_permissions.covers(&self.row, cut) && intro_draw_boundary(cut) {
+            pairs.expected.push(Observation::quantity(
+                "front-end.random",
+                i64::from(word(&record.wram, source::RANDOM_NUMBER)?),
+            ));
+            pairs.actual.push(Observation::quantity(
+                "front-end.random",
+                i64::from(intro_frame.counts.random.number.0),
+            ));
+        }
         let discovery_selected = super::intro::delivery::discovery_selected(&record.wram)?;
         let (expected, actual) = self
             .scenes
@@ -842,7 +894,6 @@ impl Run {
             ..
         } = observed;
         if let Some(battle) = &intro.actors.battle {
-            observe_fight_random(observed, counts, pairs)?;
             let room = intro
                 .actors
                 .rooms
@@ -874,70 +925,32 @@ impl Run {
     }
 }
 
-fn observe_fight_random(
-    observed: ObservedCut<'_>,
-    counts: FrameClock,
-    pairs: &mut screens::Pairs,
-) -> Result<(), Outcome> {
-    let record = observed.record;
-    if !observed.finished() && intro_timing(record)? != front_end::IntroTiming::Unspecified {
-        pairs.expected.push(Observation::quantity(
-            "front-end.random",
-            i64::from(word(&record.wram, source::RANDOM_NUMBER)?),
-        ));
-        pairs.actual.push(Observation::quantity(
-            "front-end.random",
-            i64::from(counts.random.number.0),
-        ));
-    }
-    Ok(())
+const fn intro_draw_boundary(cut: u64) -> bool {
+    matches!(
+        cut,
+        569 | 2219
+            | 2320
+            | 2325
+            | 2350
+            | 2739
+            | 3517
+            | 3646
+            | 4323
+            | 4941
+            | 5070
+            | 5344
+            | 6012
+            | 6141
+            | 6415
+    )
 }
 
-pub(crate) fn intro_timing(record: &FrameRecord) -> Result<front_end::IntroTiming, Outcome> {
-    use front_end::IntroTiming;
-    use oracle_record::{Cut, Nmi, NmiKind};
-    let Cut::NmiReturn(Nmi {
-        kind: NmiKind::Overrun,
-        interrupted_pc,
-        ..
-    }) = record.cut
-    else {
-        return Ok(IntroTiming::Unspecified);
-    };
-    let stack = usize::from(record.cpu.s);
-    let at = |offset: usize| {
-        stack
-            .checked_add(offset)
-            .and_then(|index| record.wram.get(index..))
-    };
-    let near = |offset| {
-        at(offset)
-            .and_then(|src| src.first_chunk::<2>())
-            .map(|word| u16::from_le_bytes(*word))
-    };
-    let far = |offset| {
-        at(offset)
-            .and_then(|src| src.first_chunk::<3>())
-            .map(|&[a, b, c]| u32::from_le_bytes([a, b, c, 0]))
-    };
-    let stage = |inner: usize, caller| {
-        near(inner) == Some(caller)
-            && near(inner.saturating_add(2)) == Some(0xa366)
-            && far(inner.saturating_add(6)) == Some(0x0082_8b11)
-            && near(inner.saturating_add(9)) == Some(0x896d)
-    };
-    let timing = match interrupted_pc {
-        0x0080_8a37 | 0x0080_8985 if far(2) == Some(0x0082_8975) => IntroTiming::FinalisingSprites,
-        0x008b_8cf1 if stage(2, 0xb072) => IntroTiming::SettingUpDiscovery,
-        0x008b_8d09 if stage(2, 0xb072) => IntroTiming::SettingUpFight,
-        0x008b_a876 if stage(6, 0xb2be) => IntroTiming::ClearingText,
-        0x008b_8d1e if stage(2, 0xb3e5) => IntroTiming::PreparingReturn,
-        _ => return Ok(IntroTiming::Unspecified),
-    };
-    if interrupted_pc != u32::from(record.cpu.k) << 16 | u32::from(record.cpu.pc) {
-        return Err(data_failure(None, "intro interrupted instruction"));
+const fn intro_picture_boundary(cut: u64) -> Option<bool> {
+    match cut {
+        2320 | 2325 => Some(false),
+        2321 | 2326 => Some(true),
+        _ => None,
     }
-    Ok(timing)
 }
 
 fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result<(), Outcome> {
