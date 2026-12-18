@@ -1,5 +1,6 @@
 use data::assets::explosion::Station;
 use effects::palette::Request;
+use flow::modes::StationOpening;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
 use rooms::NamedStart;
@@ -56,6 +57,7 @@ pub enum Pages {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
+    pub opening: StationOpening,
     pub events: Vec<SceneEvent>,
     pub picture: Option<SpriteFrame>,
     pub plane: Option<AffinePlane>,
@@ -101,6 +103,7 @@ impl State {
         content: &Station,
         rules: Rules,
         cut: &Cut,
+        opening: StationOpening,
     ) -> Result<Output, Fault> {
         if self.model.scene.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);
@@ -147,6 +150,7 @@ impl State {
             .map(|transform| (transform, content.scene.pivot));
         *self = next;
         Ok(Output {
+            opening,
             events: report.events,
             picture,
             plane,
