@@ -214,7 +214,7 @@ impl PlayingIntro {
         match event {
             IntroCutEvent::Music(music) => output.2.push(Sound::Music(music)),
             IntroCutEvent::Scene(IntroEvent::EquipmentSet(equipment)) => {
-                self.actors.equip(equipment).map_err(Fault::Intro)?
+                self.actors.equip(equipment).map_err(Fault::Intro)?;
             }
             IntroCutEvent::Scene(IntroEvent::Click) => output.2.push(Sound::IntroClick),
             IntroCutEvent::RoomTurned(_) => output.2.append(room_sounds),

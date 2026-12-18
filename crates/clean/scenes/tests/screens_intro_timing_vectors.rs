@@ -721,6 +721,7 @@ fn run_cuts(
         rules: Rules::REFERENCE,
     };
     let installed = initial.installed.as_deref().and_then(room_named);
+    let default_pad = work_pad(initial.next);
     let mut run = Run {
         state: timing(initial),
         room: Room {
@@ -733,7 +734,7 @@ fn run_cuts(
             turns: Installation::Accepted,
             heard: Vec::new(),
         },
-        pad: initial.pad.unwrap_or(work_pad(initial.next)),
+        pad: initial.pad.unwrap_or(default_pad),
         track_waits: MusicWaiting::from(initial.track_waits.unwrap_or(false)),
         frame_count: if initial.prior_parity == Some(1) {
             Parity::Odd
