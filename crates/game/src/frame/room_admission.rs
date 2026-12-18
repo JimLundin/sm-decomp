@@ -121,15 +121,17 @@ pub(super) fn advance(
                 ::save_files::FrameOfWork::Arrival,
                 scenes::cut::CutEnd::Finished,
             )
-            .map_err(|fault| {
-                if let front_end::Fault::Cartridge(fault) = fault {
-                    played::Fault::Cartridge(fault)
-                } else {
-                    played::Fault::CartridgeReceipt
-                }
-            })?;
+            .map_err(cartridge_fault)?;
     }
     Ok(output)
+}
+
+const fn cartridge_fault(fault: front_end::Fault) -> played::Fault {
+    if let front_end::Fault::Cartridge(fault) = fault {
+        played::Fault::Cartridge(fault)
+    } else {
+        played::Fault::CartridgeReceipt
+    }
 }
 
 fn context_content(content: Arc<played::Content>) -> ProductionContent {

@@ -4,8 +4,7 @@ use flow::modes::{Mode, ModeEnd};
 use scenes::boot::{CutEnd, Outcome};
 
 pub(super) fn step(
-    mut boot: Boot,
-    clock: &mut Option<FrameClock>,
+    (mut boot, clock): (Boot, &mut Option<FrameClock>),
     end: FrameInput,
     context: &Session<'_>,
     answers: &impl Answers,
@@ -37,7 +36,7 @@ pub(super) fn step(
                 .ok_or(Fault::ModeEnd)?;
             let mut settled = FrameClock::opening(boot.model.frames.0, answers.settled_random());
             let (screens, report) =
-                Screens::settled(boot).step(&mut settled, end.work, context, answers)?;
+                Screens::settled(boot).step((&mut settled, end.work), context, answers)?;
             *clock = Some(settled);
             Ok((State::Screens(screens), report))
         }
