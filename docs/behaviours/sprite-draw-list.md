@@ -27,11 +27,13 @@ per figure it wants drawn this frame. The frame's owner gives `render::sprite::S
   `render::sprite::SpriteRank` (to add);
 - its figure, `render::sprite::SpriteFigure`: its pieces in order, each a
   `render::sprite::SpritePiece` with its offset `render::piece::PieceOffset` and its
-  `render::sprite::SpriteLook` (to add). That look has its size `render::sprite::SpriteSize` (to add), its picture `render::sprite::SpritePicture`
-  (to add), its colour row `render::sprite::SpriteColourRow` (to add), its priority over the
+  `render::sprite::SpriteLook` (to add). The look holds the size `render::sprite::SpriteSize`,
+  its picture `render::sprite::SpritePicture` (to add), its colour row
+  `render::sprite::SpriteColourRow` (to add), its priority over the
   background `render::sprite::SpritePriority` (to add) and its flips `types::Flip` (landed);
 - its place, `types::Pair<i16>` (landed);
-- its colours, `render::sprite::SpriteColours` (to add), and its art base, `render::sprite::SpriteArtBase` (to add);
+- its colours, `render::sprite::SpriteColours` (to add), and its art base,
+  `render::sprite::SpriteArtBase` (to add);
 - its placing, `render::budget::Placing` (landed);
 - its clip, `render::sprite::SpriteClip` (to add), and its window,
   `render::sprite::SpriteWindow` (to add), or none.
