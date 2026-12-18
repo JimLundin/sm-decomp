@@ -625,7 +625,7 @@ impl<'a> Run<'a> {
             blackout: None,
             shaft_sound: shaft_sound::seed(&seed.wram)?,
             play_time: play_time::read(&seed.wram)?,
-            clock_picture: played::clock_picture::ClockPicture::default(),
+            saved_clock_picture: played::clock_picture::ClockPicture::default(),
             room_tiles: played::room_tiles::ShaftBackground::Pending,
             samus: samus::seed(&seed.wram, &content.appearance)?,
             camera: camera::seed(&seed.wram, &camera::Content)?,
@@ -1233,6 +1233,7 @@ impl<'a> Run<'a> {
             .advance(
                 SceneFrame::Played(RoomCut {
                     frame,
+                    pictures: played::PictureSinks::ENCODE,
                     arrival: arrival.as_ref().map(|hud| (hud, self.language)),
                 })
                 .into(),
@@ -1574,7 +1575,9 @@ impl<'a> Run<'a> {
             actual.extend(warning_actual);
         }
         if self.state.station.warning.is_some() {
-            let (clock_expected, clock_actual) = self.warning_picture.clock(frame, &self.state)?;
+            let (clock_expected, clock_actual) = self
+                .warning_picture
+                .clock(frame, &self.room_video.clock_picture)?;
             expected.extend(clock_expected);
             actual.extend(clock_actual);
         }
