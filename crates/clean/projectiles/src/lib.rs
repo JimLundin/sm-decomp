@@ -8,12 +8,13 @@ pub use domain::{
     Axis, BeamSpeed, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary,
     Contact, ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event, ExhaustAppearance,
     ExhaustFrame, ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition, FlickerPhase, Frame,
-    FrameHold, FrameWord, Heading, Inheritance, IntroFightUpdate, IntroPictures, IntroPresentation,
-    MissileCandidate, MissileContent, MissileLaunch, MissileRelease, MissileSelection,
-    MissileSupply, MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PictureId,
-    PictureIntent, PictureIntents, PixelFraction, PowerBeam, Radius, RoomScreens, SamusCentre,
-    ScreenCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody, ShotConsumption, ShotCount,
-    ShotKind, ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput, WeaponContent, World,
+    FrameHold, FrameWord, Heading, INTRO_PRESENTATIONS, Inheritance, IntroFightUpdate,
+    IntroPictures, IntroPresentation, MissileCandidate, MissileContent, MissileLaunch,
+    MissileRelease, MissileSelection, MissileSupply, MovementDistance, Muzzle, MuzzleAim,
+    MuzzleMotion, Offset, PictureId, PictureIntent, PictureIntents, PixelFraction, PowerBeam,
+    Radius, RoomScreens, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton, ShootPress,
+    ShotBody, ShotConsumption, ShotCount, ShotKind, ShotSlot, ShotState, State, TrailAppearanceId,
+    UpdateInput, WeaponContent, World,
 };
 use types::Pair;
 use types::weapons::UpdateMode;

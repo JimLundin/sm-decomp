@@ -588,6 +588,8 @@ pub struct IntroPictures {
     pub missiles: Vec<PictureIntent>,
     pub exhaust: Vec<ExhaustIntent>,
 }
+pub const INTRO_PRESENTATIONS: usize = 2;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IntroPresentation {
     pub first: IntroPictures,
