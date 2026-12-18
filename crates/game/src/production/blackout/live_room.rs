@@ -214,6 +214,9 @@ fn publish(
     if (counts.finished.0, counts.status_bar_frames.0) != (clock.finished_frames, clock.count.0) {
         return Err(Fault::State);
     }
+    if cut.publication.requested() {
+        room_video.published_light = Some(scene.published.light);
+    }
     display.stage(|| encode_light(&mut room_video.video, scene, cut.publication));
     Ok(())
 }

@@ -8,11 +8,12 @@ pub fn restore_seed(
     state: &[u8],
     selection: Selection,
 ) -> Result<Box<State>, AdmissionFault> {
-    let mut world: Box<State> = decode(state)?;
+    let (mut world, published_light) = decode_world(state)?;
     if let (Some(ModeState::Played(room)), Some(video)) = (&mut world.mode, &mut world.video)
         && let Some(video) = video.room_mut()
     {
         video.clock_picture = core::mem::take(&mut room.saved_clock_picture);
+        video.published_light = published_light;
     }
     if selection[System::Scene]
         && let Some(SceneContent::IntroRooms(content)) = &content.scene
@@ -43,9 +44,27 @@ pub(crate) fn save_world(world: &State) -> Result<Vec<u8>, canonical::EncodeErro
         if let Some(ModeState::Played(room)) = &mut stored.mode {
             room.saved_clock_picture = video.clock_picture.clone();
         }
-        return canonical::try_to_bytes(&stored);
+        let bytes = canonical::try_to_bytes(&stored)?;
+        if let Some(light) = video.published_light {
+            let mut checkpoint = LIGHT_CHECKPOINT.to_vec();
+            checkpoint.extend(canonical::try_to_bytes(&(light, bytes))?);
+            return Ok(checkpoint);
+        }
+        return Ok(bytes);
     }
     canonical::try_to_bytes(world)
+}
+
+const LIGHT_CHECKPOINT: &[u8] = b"\xffSM-room-light-1";
+
+fn decode_world(
+    state: &[u8],
+) -> Result<(Box<State>, Option<render::light::ScreenLight>), AdmissionFault> {
+    if let Some(payload) = state.strip_prefix(LIGHT_CHECKPOINT) {
+        let (light, world): (_, Vec<u8>) = decode(payload)?;
+        return Ok((decode(&world)?, Some(light)));
+    }
+    Ok((decode(state)?, None))
 }
 
 fn decode<S: serde::de::DeserializeOwned>(state: &[u8]) -> Result<S, AdmissionFault> {
