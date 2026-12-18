@@ -370,56 +370,8 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<'_, D> {
                 };
                 (result, stays(StationActor::Room(RoomActor::Vent)))
             }
-            Reply::Ridley(turn) => {
-                self.shake_started(at, turn.shake);
-                let hit = self.touched(at, (turn.touch, TAIL_DAMAGE));
-                if let Some(stage) = turn.stage {
-                    self.progress.stage = stage;
-                }
-                let arrivals = turn.walls.and_then(|walls| self.admitted(walls));
-                let placed = turn.walls.filter(|_| arrivals.is_some());
-                if let Some(walls) = placed {
-                    self.goal = Some(walls.left.colours(self.progress.stage));
-                }
-                self.flyby = turn.flyby;
-                let result = TurnResult {
-                    shake: turn.shake,
-                    stage: turn.stage,
-                    hit,
-                    placed,
-                    colours: turn
-                        .colours
-                        .into_iter()
-                        .map(|(set, run)| ShownColours::Ridley(set, run))
-                        .collect(),
-                    ..TurnResult::quiet(at)
-                };
-                let taken = Turned {
-                    stays: Some(StationActor::Head(HeadActor::Ridley)),
-                    arrivals: arrivals.into_iter().flatten().collect(),
-                };
-                (result, taken)
-            }
-            Reply::Warning(turn) => {
-                let stage = turn.defeat.map(|_| Stage::Escape);
-                if let Some(stage) = stage {
-                    self.progress = StationProgress {
-                        stage,
-                        ridley: RidleyOutcome::Defeated,
-                    };
-                }
-                let colours = match turn.glow {
-                    WarningGlowUpdate::Keep => Vec::new(),
-                    WarningGlowUpdate::Publish => vec![ShownColours::Glow],
-                };
-                let result = TurnResult {
-                    stage,
-                    defeat: turn.defeat,
-                    colours,
-                    ..TurnResult::quiet(at)
-                };
-                (result, stays(StationActor::Head(HeadActor::Warning)))
-            }
+            Reply::Ridley(turn) => self.fold_ridley(at, turn),
+            Reply::Warning(turn) => self.fold_warning(at, turn),
             Reply::Overlay(turn) => {
                 let drew = turn
                     .burst
@@ -437,6 +389,58 @@ impl<D: FnOnce(u16) -> u16> TurnsSoFar<'_, D> {
         };
         self.turns.push(result);
         taken
+    }
+
+    fn fold_ridley(&mut self, at: Slot, turn: RidleyTurn) -> (TurnResult, Taken) {
+        self.shake_started(at, turn.shake);
+        let hit = self.touched(at, (turn.touch, TAIL_DAMAGE));
+        if let Some(stage) = turn.stage {
+            self.progress.stage = stage;
+        }
+        let arrivals = turn.walls.and_then(|walls| self.admitted(walls));
+        let placed = turn.walls.filter(|_| arrivals.is_some());
+        if let Some(walls) = placed {
+            self.goal = Some(walls.left.colours(self.progress.stage));
+        }
+        self.flyby = turn.flyby;
+        let result = TurnResult {
+            shake: turn.shake,
+            stage: turn.stage,
+            hit,
+            placed,
+            colours: turn
+                .colours
+                .into_iter()
+                .map(|(set, run)| ShownColours::Ridley(set, run))
+                .collect(),
+            ..TurnResult::quiet(at)
+        };
+        let taken = Turned {
+            stays: Some(StationActor::Head(HeadActor::Ridley)),
+            arrivals: arrivals.into_iter().flatten().collect(),
+        };
+        (result, taken)
+    }
+
+    fn fold_warning(&mut self, at: Slot, turn: WarningTurn) -> (TurnResult, Taken) {
+        let stage = turn.defeat.map(|_| Stage::Escape);
+        if let Some(stage) = stage {
+            self.progress = StationProgress {
+                stage,
+                ridley: RidleyOutcome::Defeated,
+            };
+        }
+        let colours = match turn.glow {
+            WarningGlowUpdate::Keep => Vec::new(),
+            WarningGlowUpdate::Publish => vec![ShownColours::Glow],
+        };
+        let result = TurnResult {
+            stage,
+            defeat: turn.defeat,
+            colours,
+            ..TurnResult::quiet(at)
+        };
+        (result, stays(StationActor::Head(HeadActor::Warning)))
     }
 
     const fn shake_frames_left(&self) -> u16 {
