@@ -1,0 +1,40 @@
+[[admission]]
+id = "C-locked"
+entries = ["RoomPlayerAdmission"]
+source = "constructed"
+lock = "Locked"
+pad = "Holding"
+player = "Held"
+contact = "Withheld"
+
+[[admission]]
+id = "C-pad-held"
+entries = ["RoomPlayerAdmission"]
+source = "constructed"
+lock = "Open"
+pad = "Holding"
+player = "Held"
+contact = "Available"
+
+[[admission]]
+id = "C-free"
+entries = ["RoomPlayerAdmission"]
+source = "constructed"
+lock = "Open"
+pad = "Released"
+player = "Admitted"
+contact = "Available"
+
+[[admission]]
+id = "C-passage-pad"
+entries = ["RoomPlayerAdmission"]
+source = "constructed"
+projectiles = "Admitted"
+pad_visit = true
+
+[[admission]]
+id = "C-passage-held"
+entries = ["RoomPlayerAdmission"]
+source = "constructed"
+projectiles = "Held"
+pad_visit = false
