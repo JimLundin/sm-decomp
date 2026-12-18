@@ -701,8 +701,8 @@ first Intro work from Options, the installation and first turn of the fight and 
 rooms, an interrupted turn before and after room work, and the publication of their prepared
 picture. It preserves the [Intro's order](#11-order-that-matters). The choices
 replace `IntroTiming`, `Pending`, the room start selection, the work draw count and the sound
-ordering in game's `production/played/front_end/intro.rs`, and the fight participation and
-parity choices in `production/played/front_end/intro_actor.rs`.
+ordering in game's `crates/game/src/production/played/front_end/intro.rs`, and the fight participation and
+parity choices in `crates/game/src/production/played/front_end/intro_actor.rs`.
 
 **Reads and writes.** The Intro takes `scenes::intro::HandOn`, the selected settings and
 durable profile. It uses `player::intro_entry` for the waiting actor and the Intro's

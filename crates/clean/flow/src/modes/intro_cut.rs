@@ -32,7 +32,6 @@ pub enum UnsupportedCutCoverage {
     DeclarationsConflict,
 }
 
-// Spec: IntroCutAdmission.
 pub fn admit_intro_cut(
     active: Mode,
     first_work: FirstIntroWork,

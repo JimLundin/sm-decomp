@@ -21,7 +21,6 @@ pub struct IntroEntered<Picture> {
     pub samus: IntroEntryState,
 }
 
-// Spec: IntroWorkBegins.
 pub fn enter<Picture>(hand_on: &HandOn) -> Result<IntroEntered<Picture>, UnsupportedLanguage> {
     plays(hand_on.settings.language)?;
     Ok(IntroEntered {

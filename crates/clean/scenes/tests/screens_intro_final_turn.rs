@@ -18,7 +18,6 @@ use scenes::intro::{
 use sound::{MusicHeard, MusicReply, MusicWaiting};
 use types::{Pair, Parity};
 
-/// A Discovery owner that records each turn's stage-step requests.
 #[derive(Default)]
 struct Discovery {
     heard: Vec<Vec<IntroEvent>>,
@@ -97,7 +96,6 @@ fn finishing_discovery() -> IntroState {
     }
 }
 
-// Spec: IntroRoomAdvances. The Discovery takes its final turn and hears the finish request.
 #[test]
 fn the_discovery_finish_reaches_its_final_turn() {
     let mut state = IntroTiming {

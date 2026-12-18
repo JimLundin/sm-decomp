@@ -31,8 +31,6 @@ pub struct PreparedFrame<Picture> {
     pub room: Option<RoomPicture<Picture>>,
 }
 
-/// The room's part of a prepared frame, after the frame's final fight visibility has chosen
-/// which contributions show. A suppressed contribution is absent, not carried hidden.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomPicture<Picture> {
     pub encounter: Picture,
@@ -40,7 +38,6 @@ pub struct RoomPicture<Picture> {
     pub shots: Option<Picture>,
 }
 
-/// What the room's turn drew, kept apart so the Intro can choose what is shown.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomContributions<Picture> {
     pub encounter: Picture,
@@ -57,7 +54,6 @@ pub struct IntroCut {
 }
 
 impl IntroCut {
-    // Spec: VisibleFightTurn.
     #[must_use]
     pub const fn encounter_parity(&self) -> Parity {
         match self.frame_count {
@@ -92,14 +88,9 @@ pub enum Installation {
     Refused,
 }
 
-/// What the Intro asks its room's owner to install, with what the room starts from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IntroInstallation {
-    /// The fight starts at the picture's height after the stage step, so the background keeps
-    /// the position it already has.
-    Fight {
-        height: i16,
-    },
+    Fight { height: i16 },
     Discovery,
 }
 
@@ -122,28 +113,18 @@ impl IntroInstallation {
     }
 }
 
-/// What the room's turn answers: the scene after the stage step, with its dissolve, and the
-/// stage step's report, with the fight hide and Discovery finish requests it already made.
 #[derive(Clone, Copy, Debug)]
 pub struct IntroRoomContext<'a> {
     pub scene: &'a IntroState,
     pub report: &'a IntroReport,
 }
 
-/// The room owner the Intro drives. The Intro asks it to install a room when the stage starts
-/// one, and asks for a turn only of a room whose installation it accepted.
-///
-/// A refused turn leaves the frame waiting for the room; the refusal itself stays with the
-/// owner's caller.
 pub trait IntroRoomPlay {
     type Picture;
     type Refusal;
 
     fn install(&mut self, request: IntroInstallation) -> Installation;
 
-    /// # Errors
-    ///
-    /// The owner's refusal when it can't play the room's turn.
     fn turn(
         &mut self,
         turn: IntroRoomTurn,
@@ -196,7 +177,6 @@ struct CutRun<'cut, Picture> {
 }
 
 impl<Picture> CutRun<'_, Picture> {
-    // Spec: IntroWorkBegins.
     fn begin_work<Room: IntroRoomPlay<Picture = Picture>>(
         &mut self,
         state: &mut IntroTiming<Picture>,
@@ -236,7 +216,6 @@ impl<Picture> CutRun<'_, Picture> {
         state.work = prepared(&state.scene, report, None);
     }
 
-    // Spec: IntroRoomAdvances. A room counts as installed only once its owner accepts it.
     fn install<Room: IntroRoomPlay<Picture = Picture>>(
         &mut self,
         state: &mut IntroTiming<Picture>,
@@ -255,7 +234,6 @@ impl<Picture> CutRun<'_, Picture> {
         }
     }
 
-    // Spec: IntroRoomAdvances.
     fn advance_room<Room: IntroRoomPlay<Picture = Picture>>(
         &mut self,
         state: &mut IntroTiming<Picture>,
@@ -295,7 +273,6 @@ impl<Picture> CutRun<'_, Picture> {
         state.work = prepared(&state.scene, report, Some(picture));
     }
 
-    // Spec: IntroPicturePublishes.
     fn publish(&mut self, state: &mut IntroTiming<Picture>) {
         let IntroWork::AwaitingPublication(_) = state.work else {
             return;
@@ -327,7 +304,6 @@ impl<Picture> CutRun<'_, Picture> {
     }
 }
 
-// Spec: VisibleFightTurn.
 const fn room_turn(room: IntroRoom, visible: FightVisibility, cut: &IntroCut) -> IntroRoomTurn {
     match room {
         IntroRoom::Fight => IntroRoomTurn::Fight {
@@ -341,8 +317,6 @@ const fn room_turn(room: IntroRoom, visible: FightVisibility, cut: &IntroCut) ->
     }
 }
 
-// Spec: VisibleFightTurn. The fight's visibility after the encounter's reply decides whether
-// Samus and her shots are drawn. The encounter's own art is always kept.
 fn shown_room<Picture>(
     room: IntroRoom,
     visible: FightVisibility,
@@ -399,7 +373,6 @@ impl Delivered {
     }
 }
 
-// Spec: IntroRoomAdvances. The room a final show or hide closes takes its turn first.
 fn final_turn_room(stage_step: &IntroReport) -> Option<IntroRoom> {
     stage_step.events.iter().copied().find_map(room_finished)
 }
