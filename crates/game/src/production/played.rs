@@ -259,7 +259,6 @@ impl State {
         self.step_with_shaft_picture_sink(frame, content, rules, ShaftPictureSink::Encode)
     }
 
-    /// Runs every admitted logical visit before encoding or discarding the shaft picture.
     pub fn step_with_shaft_picture_sink(
         &mut self,
         frame: Frame<'_>,
