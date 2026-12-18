@@ -999,7 +999,7 @@ impl<'a> Run<'a> {
             })?;
         #[cfg(test)]
         if let Some(pair) = &mut self.paired_gameplay {
-            pair.advance(cut, admitted, &self.played, (&self.state, &outputs))?;
+            pair.advance(cut, (admitted, &self.played), (&self.state, &outputs))?;
         }
         if self.state.cartridge.is_some()
             && arrival::handoff(previous, current)? != outputs.next_mode
