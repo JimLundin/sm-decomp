@@ -888,8 +888,6 @@ impl SpacedWeaponsTurn {
         }
     }
 }
-/// Presents her missiles and exhaust for one visible intro weapon presentation. The two
-/// visits run in order, so the second begins with the exhaust the first aged.
 pub fn intro_presentation(
     state: &mut State,
     view: ScreenOrigin,
