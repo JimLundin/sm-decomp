@@ -92,12 +92,42 @@ pub enum Installation {
     Refused,
 }
 
+/// What the Intro asks its room's owner to install, with what the room starts from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IntroInstallation {
+    /// The fight starts at the picture's height after the stage step, so the background keeps
+    /// the position it already has.
+    Fight {
+        height: i16,
+    },
+    Discovery,
+}
+
+impl IntroInstallation {
+    #[must_use]
+    pub const fn room(self) -> IntroRoom {
+        match self {
+            Self::Fight { .. } => IntroRoom::Fight,
+            Self::Discovery => IntroRoom::Discovery,
+        }
+    }
+
+    const fn starting(room: IntroRoom, scene: &IntroState) -> Self {
+        match room {
+            IntroRoom::Fight => Self::Fight {
+                height: scene.height,
+            },
+            IntroRoom::Discovery => Self::Discovery,
+        }
+    }
+}
+
 /// The room owner the Intro drives. The Intro asks it to install a room when the stage starts
 /// one, and asks for a turn only of a room whose installation it accepted.
 pub trait IntroRoomPlay {
     type Picture;
 
-    fn install(&mut self, room: IntroRoom) -> Installation;
+    fn install(&mut self, request: IntroInstallation) -> Installation;
 
     fn turn(&mut self, turn: IntroRoomTurn) -> IntroRoomTurned<Self::Picture>;
 }
@@ -193,7 +223,7 @@ impl<Picture> CutRun<'_, Picture> {
         started: IntroRoom,
         room: &mut Room,
     ) {
-        match room.install(started) {
+        match room.install(IntroInstallation::starting(started, &state.scene)) {
             Installation::Accepted => {
                 state.room = Some(started);
                 self.events.push(IntroCutEvent::Installed(started));
