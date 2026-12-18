@@ -20,7 +20,7 @@ decisions = 5
 decisions = 7
 
 ["crates/game/src/production/blackout/live_room.rs"]
-decisions = 18
+decisions = 17
 
 ["crates/game/src/production/blackout/picture.rs"]
 decisions = 1
