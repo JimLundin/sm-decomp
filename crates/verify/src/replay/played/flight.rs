@@ -629,7 +629,7 @@ impl Run {
     }
 
     fn check_handoff(
-        &mut self,
+        &self,
         prior_stage: flight::Stage,
         observed: crate::replay::departure::ReceivingCut<'_>,
     ) -> Result<save_files::FrameOfWork, Outcome> {

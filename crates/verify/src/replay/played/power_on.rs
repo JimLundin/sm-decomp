@@ -124,7 +124,7 @@ pub(crate) fn play(
         if cut < end
             && let Some(journey) = journey
         {
-            let (continuation, live) = run.into_flight(journey, &current, cut)?;
+            let (continuation, live) = run.into_flight(&journey, &current, cut)?;
             let (more, stop) = super::flight::through(
                 continuation,
                 rows,
@@ -581,7 +581,7 @@ impl Run {
 
     fn into_flight(
         self,
-        handoff: flow::modes::HandOn<()>,
+        handoff: &flow::modes::HandOn<()>,
         record: &FrameRecord,
         cut: u64,
     ) -> Result<(super::flight::Continuation, LiveCartridge), Outcome> {
