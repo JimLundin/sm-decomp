@@ -128,7 +128,7 @@ fn discovery_seed(
     fight: &crate::replay::index::Case,
 ) -> (super::Run, super::Scenes) {
     use crate::replay::{intro_rooms, played::frame};
-    use game::production::played::{frame::Counts, intro_rooms as rooms};
+    use game::production::played::intro_rooms as rooms;
 
     let mut power_row = super::super::open_rows(sources, lock, "any-power-on").unwrap();
     let mut previous = power_row.record(0).unwrap();
@@ -166,10 +166,10 @@ fn discovery_seed(
     intro.actors.entry.supplies.ammunition[types::supplies::Ammo::Missiles].count =
         super::word(&seed.wram, super::source::SAMUS_MISSILES).unwrap();
     intro.actors.battle = None;
-    screens.counts = Counts {
-        finished_frames: super::word(&seed.wram, super::source::NMI_FRAME_COUNTER_WORD).unwrap(),
-        random: frame::random(&seed.wram).unwrap(),
-    };
+    run.frame = Some(super::FrameClock::opening(
+        super::word(&seed.wram, super::source::NMI_FRAME_COUNTER_WORD).unwrap(),
+        frame::random(&seed.wram).unwrap(),
+    ));
 
     (run, scenes)
 }
@@ -249,6 +249,7 @@ fn check_constructed_release(
     advance: impl FnOnce(
         &mut super::front_end::State,
         &mut super::Cartridge,
+        &mut Option<super::FrameClock>,
     ) -> Vec<super::front_end::Sound>,
 ) {
     use game::production::played::intro_rooms::DemoPad;
@@ -257,6 +258,7 @@ fn check_constructed_release(
     use projectiles::FrameWord;
     use types::supplies::{Ammo, Selectable};
 
+    let mut clock = run.frame;
     let (mut state, mut cartridge) = (run.owners.state.clone(), *run.cartridge.clone());
     let actors = discovery_actors(&mut state);
     let actor = &mut actors.rooms.as_mut().unwrap().actor;
@@ -269,7 +271,7 @@ fn check_constructed_release(
     let poses = actor.turns.poses;
     let stock = actors.entry.supplies.ammunition;
 
-    let _ = advance(&mut state, &mut cartridge);
+    let _ = advance(&mut state, &mut cartridge, &mut clock);
 
     let actors = discovery_actors(&mut state);
     let actor = &actors.rooms.as_ref().unwrap().actor;
@@ -381,28 +383,30 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let finished = observed.finished();
         let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
         let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
-        let advance =
-            |state: &mut super::front_end::State, cartridge: &mut super::Cartridge| match state
-                .step_with_cartridge(cartridge, &run.admitted.format, &frame)
-            {
-                Ok(sound) => sound,
-                Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
-            };
+        let advance = |state: &mut super::front_end::State,
+                       cartridge: &mut super::Cartridge,
+                       clock: &mut Option<super::FrameClock>| match state
+            .step_with_cartridge(cartridge, clock, &run.admitted.format, &frame)
+        {
+            Ok(sound) => sound,
+            Err(fault) => panic!("discovery production cut {cut}: {fault:?}"),
+        };
         let releases_control =
             crate::replay::playback::discovery_released(&previous.wram, &current.wram).unwrap();
         if releases_control {
             check_constructed_release(&run, cut, advance);
             releases += 1;
         }
-        let sound = advance(&mut run.owners.state, &mut *run.cartridge);
+        let sound = advance(&mut run.owners.state, &mut *run.cartridge, &mut run.frame);
         for continuation in restored.iter_mut().chain(restored_release.iter_mut()) {
-            let (owners, _, cartridge) = continuation;
+            let (owners, _, cartridge, clock) = continuation;
             assert!(
-                advance(&mut owners.state, cartridge.as_mut()) == sound,
+                advance(&mut owners.state, cartridge.as_mut(), clock) == sound,
                 "sound at {cut}"
             );
             assert_eq!(*owners, run.owners, "front end at {cut}");
             assert_eq!(*cartridge, run.cartridge, "cartridge at {cut}");
+            assert_eq!(*clock, run.frame, "frame clock at {cut}");
         }
         let discovery =
             checked_discovery_room(observed, *cuts.start(), &run.owners.state, &mut scenes);

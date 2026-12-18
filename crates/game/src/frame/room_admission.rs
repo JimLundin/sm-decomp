@@ -56,9 +56,13 @@ impl RoomAdmission {
         (state, video, cartridge): (&played::State, &RoomVideo, Option<&front_end::Cartridge>),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            crate::ModeState::Played(Box::new(state.clone())),
-            crate::VideoState::Room(Box::new(video.clone())),
-            cartridge.cloned().map(Box::new),
+            crate::State {
+                mode: Some(crate::ModeState::Played(Box::new(state.clone()))),
+                video: Some(crate::VideoState::Room(Box::new(video.clone()))),
+                cartridge: cartridge.cloned().map(Box::new),
+                frame_clock: None,
+                ..crate::State::default()
+            },
             self.identity,
         )
     }

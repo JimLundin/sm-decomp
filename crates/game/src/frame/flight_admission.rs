@@ -83,16 +83,18 @@ impl CheckpointContent {
 
     pub(super) fn advance(
         &self,
-        (state, video, cartridge): (
+        (state, video, cartridge, clock): (
             &mut Continuation,
             &mut Video,
             Option<&mut front_end::Cartridge>,
+            &mut super::played::frame::State,
         ),
         cut: Cut<'_>,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
         let mut journey = state.journey;
+        let mut next_clock = *clock;
         let report = journey
-            .step(cut.work, cut.end, &self.flight)
+            .step(&mut next_clock, cut.work, cut.end, &self.flight)
             .map_err(AdvanceFault::Journey)?;
         let mut candidate = cartridge.as_deref().cloned();
         if let Some(cartridge) = &mut candidate {
@@ -108,6 +110,7 @@ impl CheckpointContent {
             flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
         }
         state.journey = journey;
+        *clock = next_clock;
         if let Some((cartridge, candidate)) = cartridge.zip(candidate) {
             *cartridge = candidate;
         }
@@ -167,27 +170,36 @@ impl Admission {
 
     pub fn advance(
         &self,
-        (state, video, cartridge): (
+        (state, video, cartridge, clock): (
             &mut Continuation,
             &mut Video,
             Option<&mut front_end::Cartridge>,
+            &mut super::played::frame::State,
         ),
         work: Option<flight::WorkStart>,
         end: &flight::FrameEnd,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
         self.content
-            .advance((state, video, cartridge), Cut { work, end })
+            .advance((state, video, cartridge, clock), Cut { work, end })
     }
 
     pub fn save(
         &self,
         state: &Continuation,
-        (video, cartridge): (&Video, Option<&front_end::Cartridge>),
+        (video, cartridge, clock): (
+            &Video,
+            Option<&front_end::Cartridge>,
+            super::played::frame::State,
+        ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            crate::ModeState::CeresFlight(Box::new(state.clone())),
-            Box::new(video.clone()).into(),
-            cartridge.cloned().map(Box::new),
+            crate::State {
+                mode: Some(crate::ModeState::CeresFlight(Box::new(state.clone()))),
+                video: Some(Box::new(video.clone()).into()),
+                cartridge: cartridge.cloned().map(Box::new),
+                frame_clock: Some(clock),
+                ..crate::State::default()
+            },
             self.identity,
         )
     }
@@ -195,7 +207,15 @@ impl Admission {
     pub fn restore(
         &self,
         saved: &SavedProduction,
-    ) -> Result<(Continuation, Box<Video>, Option<Box<front_end::Cartridge>>), AdmissionFault> {
+    ) -> Result<
+        (
+            Continuation,
+            Box<Video>,
+            Option<Box<front_end::Cartridge>>,
+            super::played::frame::State,
+        ),
+        AdmissionFault,
+    > {
         if saved.selection != Selection::from_fn(|system| system == System::Scene) {
             return Err(AdmissionFault::WrongScope);
         }
@@ -215,6 +235,7 @@ impl Admission {
                 .and_then(crate::VideoState::into_platform)
                 .ok_or(AdmissionFault::WrongScope)?,
             world.cartridge,
+            world.frame_clock.ok_or(AdmissionFault::WrongScope)?,
         ))
     }
 }

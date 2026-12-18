@@ -1,10 +1,11 @@
-use super::{Answers, Fault, FrameReport, Screen, Screens, Session};
+use super::{Answers, Fault, FrameClock, FrameReport, Screen, Screens, Session};
 use super::{file_select, options, title};
 use flow::modes::{Admission, FirstWork, Mode, hand_on};
 
 impl Screens {
     pub(super) fn step(
         self,
+        clock: &mut FrameClock,
         work: scenes::menu::FrameEnd,
         context: &Session<'_>,
         answers: &impl Answers,
@@ -26,11 +27,10 @@ impl Screens {
             }
             (Screen::Options(state), Mode::Options) => options::step(state, work)?,
             (Screen::Intro(state), Mode::Intro) => {
-                state.step((work, self.counts.finished_frames), context, answers)?
+                state.step((work, clock.finished_frames), context, answers)?
             }
             _ => return Err(Fault::ModeEnd),
         };
-        let counts = self.counts.after(stepped.finished, stepped.drawn);
         let transition = stepped
             .end
             .map(|end| hand_on(active, end, ()).ok_or(Fault::ModeEnd))
@@ -48,9 +48,9 @@ impl Screens {
         let screens = Self {
             next_owner,
             screen: stepped.screen,
-            counts,
             enemy_staging: self.enemy_staging,
         };
+        *clock = clock.after_opening(stepped.finished, stepped.drawn);
         Ok((
             screens,
             FrameReport {
