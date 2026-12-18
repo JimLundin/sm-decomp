@@ -1,8 +1,11 @@
-use super::{MapCells, map_cell_word, map_cells, map_squares, map_word_cell, queue_ribs};
-use crate::state::video::Video;
+use super::{
+    MapCells, map_cell_word, map_cells, map_squares, map_word_cell, queue_overlay, queue_ribs,
+};
+use crate::state::video::{NmiBatch, Video, VramSource, VramStep, VramTransfer, VramWord};
+use data::assets::art::Cell;
 use data::assets::ridley_ribs::{STRIP_WORDS, Strip};
-use data::dma::BusAddress;
 use data::dma::Graphics;
+use data::dma::{BusAddress, HUD_TILEMAP_BUFFER};
 
 #[test]
 fn restored_ribs_queue_publishes_two_complete_rows() {
@@ -44,4 +47,20 @@ fn explored_cells_round_trip_through_squares() {
     explored.0[0] = 1;
     explored.0[3] = 1 << 63 | 1 << 5;
     assert_eq!(map_cells(&map_squares(&explored)), Some(explored));
+}
+
+#[test]
+fn the_overlays_rows_go_up_in_one_upload_from_the_huds_buffer() {
+    let mut batch = NmiBatch::default();
+    let cells: Vec<_> = (0..96).map(Cell::from_tilemap_word).collect();
+    queue_overlay(&mut batch, 1, &cells);
+    let upload = VramTransfer {
+        to: VramWord(0x5820),
+        step: VramStep::Row,
+        source: VramSource::Words {
+            from: HUD_TILEMAP_BUFFER,
+            words: (0..96).collect(),
+        },
+    };
+    assert_eq!(batch.vram, [upload]);
 }

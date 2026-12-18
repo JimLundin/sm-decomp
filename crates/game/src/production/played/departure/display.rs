@@ -1,14 +1,13 @@
 use super::{explosion, zebes};
-use crate::exact;
+use crate::exact::encode::{colours, display, light, plane};
 use crate::state::video::{Oam, Video};
 
 pub(super) fn opening(video: &mut Video, view: scenes::zebes::ZebesView) {
-    exact::flight::select_zebes(&mut video.committed, view);
-    exact::flight::select_zebes(&mut video.batch.registers, view);
+    display::open_zebes(video, view);
 }
 
 fn publish(video: &mut Video, palette: &render::Palette, oam: &Oam) {
-    video.batch.cgram = exact::colours::palette(palette);
+    video.batch.cgram = colours::palette(palette);
     video.batch.oam = *oam;
     video.upload_oam_and_cgram();
     video.commit_registers();
@@ -19,8 +18,8 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
         return;
     };
     let regs = &mut video.batch.registers;
-    exact::light::write(regs, state.model.scene.light);
-    exact::plane::write(regs, transform, pivot);
+    light::write(regs, state.model.scene.light);
+    plane::write(regs, transform, pivot);
     publish(
         video,
         &state.model.carried.palette,
@@ -30,11 +29,9 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
 
 pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Output) {
     let picture = &out.scene.picture;
-    let regs = &mut video.batch.registers;
-    exact::flight::write_zebes(regs, picture);
+    display::write_zebes(&mut video.batch.registers, picture);
     if out.pages.is_some() {
-        exact::flight::setup_zebes(regs, &mut video.batch.fixed_colour);
-        video.committed.mode7 = regs.mode7;
+        display::setup_flight(video);
     }
     publish(video, &state.colours.palette, &state.oam);
 }

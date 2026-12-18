@@ -16,16 +16,7 @@ pub struct Platform {
 
 impl Platform {
     pub(in crate::production) fn publish(self, video: &mut Video) -> Result<(), Fault> {
-        let words = video
-            .memory
-            .vram
-            .get_mut(usize::from(self.start.0)..)
-            .and_then(<[_]>::first_chunk_mut::<4>)
-            .ok_or(Fault::Picture)?;
-        for (word, tile) in words.iter_mut().zip(self.tiles) {
-            *word = (*word & 0xff00) | u16::from(tile);
-        }
-        Ok(())
+        crate::exact::encode::room::platform(video, self.start, self.tiles).ok_or(Fault::Picture)
     }
 }
 

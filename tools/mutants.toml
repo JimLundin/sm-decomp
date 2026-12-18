@@ -1829,7 +1829,7 @@ case = "blackout/elevator-through-dispatch"
 [[fault]]
 name = "blackout-loses-final-platform"
 responsibility = "blackout"
-file = "crates/game/src/production/blackout/picture.rs"
+file = "crates/game/src/exact/encode/room.rs"
 before = '''*word = (*word & 0xff00) | u16::from(tile);'''
 after = '''let _ = (word, tile);'''
 case = "blackout/pending-room-publication"
@@ -2110,7 +2110,7 @@ case = "played chain-any-0011-DF45 239 2124"
 [[fault]]
 name = "played-shaft-loses-raster-opening"
 responsibility = "played"
-file = "crates/game/src/production/escape_departure.rs"
+file = "crates/game/src/exact/encode/dma.rs"
 before = "!channel.restart_indirect_hdma(*header)"
 after = "!channel.restart_indirect_hdma(IndirectHdmaStart { lines: 1, ..*header })"
 case = "played chain-any-0011-DF45 239 2124"
@@ -2555,3 +2555,37 @@ after = """encounter: Encounter::new({
                 content
             }),"""
 case = "discovery/egg-to-page-three"
+
+[[fault]]
+name = "encode-departure-palette-changes-red"
+responsibility = "played"
+file = "crates/game/src/exact/encode/colours.rs"
+before = "palette.0.map(|colour| CgramWord(colour.bits()))"
+after = "palette.0.map(|colour| CgramWord(colour.bits() ^ 1))"
+case = "played chain-any-0011-DF45 239 2124"
+
+[[fault]]
+name = "encode-affine-centre-moves"
+responsibility = "played"
+file = "crates/game/src/exact/encode/plane.rs"
+before = "    registers.mode7.centre = [origin.x, origin.y];"
+after = "    registers.mode7.centre = [origin.x ^ 1, origin.y];"
+case = "played any-fly-to-ceres 0 802"
+
+[[fault]]
+name = "encode-landing-display-changes-mode"
+rule = "world-landing-load/LandedViewPrepared"
+responsibility = "landing-site"
+file = "crates/game/src/exact/encode/display.rs"
+before = "    registers.set_gameplay_tile_layout();"
+after = "    registers.set_gameplay_tile_layout();\n    registers.mode.0 ^= 1;"
+case = "landing-site/receiving-prefix"
+
+[[fault]]
+name = "encode-warning-cell-changes-tile"
+rule = "boss-ceres-ridley/WarningSchedule"
+responsibility = "ceres"
+file = "crates/game/src/exact/encode/tiles.rs"
+before = "        *word = cell_word(cell);"
+after = "        *word = cell_word(cell) ^ 1;"
+case = "ridley/alternate-warning"

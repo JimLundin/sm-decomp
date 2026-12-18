@@ -1,4 +1,4 @@
-use crate::state::video::{Brightness, ForcedBlank, Registers};
+use crate::state::video::{Brightness, ForcedBlank, Registers, Video};
 use render::light::{Level, ScreenLight};
 
 pub const fn write(registers: &mut Registers, light: ScreenLight) {
@@ -7,6 +7,10 @@ pub const fn write(registers: &mut Registers, light: ScreenLight) {
         ScreenLight::Lit(_) => ForcedBlank::Inactive,
     };
     registers.brightness = Brightness(light.level().get());
+}
+
+pub(crate) const fn publish(video: &mut Video, light: ScreenLight) {
+    write(&mut video.committed, light);
 }
 
 #[must_use]

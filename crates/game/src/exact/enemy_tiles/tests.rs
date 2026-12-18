@@ -43,8 +43,8 @@ fn validates_every_door_tile_range_before_installing() {
             words: vec![0x0304, 0x0506],
         },
     ];
-    assert_eq!(install_door_tiles(&mut vram, &tiles), None);
+    assert_eq!(install_tiles(&mut vram, &tiles), None);
     assert_eq!(vram, [0; 4]);
-    assert_eq!(install_door_tiles(&mut vram, &tiles[..1]), Some(()));
+    assert_eq!(install_tiles(&mut vram, &tiles[..1]), Some(()));
     assert_eq!(vram, [0, 0x0102, 0, 0]);
 }

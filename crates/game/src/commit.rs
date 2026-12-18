@@ -29,15 +29,38 @@ impl Video {
 
     pub(crate) const fn upload_oam(&mut self) {
         self.memory.oam = self.batch.oam;
-        self.dma[OAM_CHANNEL].upload_oam();
+        self.dma_mut()[OAM_CHANNEL].upload_oam();
     }
 
     pub(crate) const fn upload_cgram(&mut self) {
         self.memory.cgram = self.batch.cgram;
-        let palette = &mut self.dma[VRAM_CHANNEL];
+        let palette = &mut self.dma_mut()[VRAM_CHANNEL];
         palette.control = DmaControl::TO_ONE_REGISTER;
         palette.destination = BBusRegister::ColourData;
         palette.transferred(PALETTE_BUFFER, CGRAM_COLOURS * 2);
+    }
+
+    pub(crate) const fn publish_back_scroll(&mut self, pixels: types::Pair<types::Px>) {
+        self.committed.scroll[1] = Scroll::from_pixels(pixels).latched();
+    }
+
+    pub(crate) const fn clear_first_live_sprite_position(&mut self) {
+        self.memory.oam.clear_first_position();
+    }
+
+    pub(crate) const fn install_landing_display(
+        &mut self,
+        live: crate::state::video::Registers,
+        next: crate::state::video::Registers,
+    ) {
+        self.committed = live;
+        self.batch.registers = next;
+        self.batch.restart_sprites();
+        self.clear_first_live_sprite_position();
+    }
+
+    pub(crate) fn install_row(&mut self, to: VramWord, words: impl Iterator<Item = u16>) {
+        write_words(&mut self.memory.vram, to, 1, words);
     }
 
     pub fn commit_registers(&mut self) {
@@ -66,9 +89,10 @@ impl Video {
 
     pub fn process_vram_writes(&mut self, graphics: &Graphics) -> Vec<VramTransfer> {
         let serviced = std::mem::take(&mut self.batch.vram);
-        let channel = &mut self.dma[VRAM_CHANNEL];
+        let (dma, memory, _) = self.dma_parts();
+        let channel = &mut dma[VRAM_CHANNEL];
         for transfer in &serviced {
-            let (from, bytes) = write_vram(&mut self.memory.vram, transfer, graphics);
+            let (from, bytes) = write_vram(&mut memory.vram, transfer, graphics);
             channel.select_vram();
             channel.transferred(from, bytes);
         }
@@ -81,7 +105,8 @@ impl Video {
             (SAMUS_TOP, [strips.upper_first, strips.upper_second]),
             (SAMUS_BOTTOM, [strips.lower_first, strips.lower_second]),
         ];
-        let Some(channel) = self.dma.get_mut(VRAM_CHANNEL) else {
+        let (dma, memory, _) = self.dma_parts();
+        let Some(channel) = dma.get_mut(VRAM_CHANNEL) else {
             return StandingStrips::default();
         };
         let uploads = transfers
@@ -93,7 +118,7 @@ impl Video {
         });
         for (to, strip, bytes) in defined {
             channel.select_vram();
-            write_words(&mut self.memory.vram, to, 1, words(bytes));
+            write_words(&mut memory.vram, to, 1, words(bytes));
             channel.transferred(strip.from.into(), bytes.len());
         }
         strips
@@ -121,11 +146,12 @@ impl Video {
         source: BusAddress,
         [first, second]: [VramWord; 2],
     ) {
-        let Some(channel) = self.dma.get_mut(VRAM_CHANNEL) else {
+        let (dma, memory, _) = self.dma_parts();
+        let Some(channel) = dma.get_mut(VRAM_CHANNEL) else {
             return;
         };
         channel.select_vram();
-        let vram = &mut self.memory.vram;
+        let vram = &mut memory.vram;
         let mut transfer = |bytes: &[u8], source, to| {
             write_words(vram, to, 1, words(bytes));
             channel.transferred(source, bytes.len());
