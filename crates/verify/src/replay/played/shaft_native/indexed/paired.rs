@@ -99,7 +99,7 @@ fn compare(
     );
     fields!("output", output, paired;
         movement, sounds, contact, doors, health, hud, early_map_position,
-        station.ceres_doors, station.shaft_actors, station.shaft_sound_offer, station.elevator_reach, next_mode, quake,
+        station.ceres_doors, station.shaft_actors, station.shaft_sound_offer, blackout_handoff, next_mode, quake,
     );
     Ok(())
 }

@@ -45,7 +45,8 @@ use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
 use ::hud::{FrameOutputs, HerMap, HudPictures};
-use actors::ceres::{RidleyContent, RidleyPlacing};
+use actors::ceres::{ElevatorLock, RidleyContent, RidleyPlacing};
+use flow::modes::HandOn;
 use passage::{Admitted, Passing, Timing};
 use player::PlayerReport;
 use player::appearance::Figure;
@@ -176,6 +177,7 @@ pub struct Outputs {
     pub opening_hud: Option<::hud::UpperRow>,
     pub station: station::Report,
     pub next_mode: Option<flow::modes::Mode>,
+    pub blackout_handoff: Option<HandOn<ElevatorLock>>,
     pub quake: Option<effects::quake::Effects>,
 }
 
@@ -193,6 +195,7 @@ impl Outputs {
             early_map_position: None,
             opening_hud: None,
             station: station::Report::quiet(),
+            blackout_handoff: None,
             next_mode: None,
             quake: None,
         }
@@ -398,9 +401,10 @@ impl State {
         self.finish_room_actors(&mut enemies, *timing, shaken);
         self.quake = quake;
         self.finish_room_frame(report.finishing, *timing, random);
-        let next_mode = self
-            .after_play(content, rules)?
-            .or_else(|| super::scene_mode::rooms_mode(reach));
+        let arrival_mode = self.after_play(content, rules)?;
+        let blackout_handoff = super::scene_mode::rooms_handoff(reach);
+        let next_mode =
+            arrival_mode.or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner));
         Ok(Outputs {
             movement: her.outcome,
             samus_body: sprites.samus,
@@ -409,7 +413,8 @@ impl State {
             health: Some(health),
             hud: Some(hud_outputs),
             early_map_position: Some(player.early_map_position),
-            station: StationReport::played(enemies, sprites.door, shaft_offer, reach),
+            station: StationReport::played(enemies, sprites.door, shaft_offer),
+            blackout_handoff,
             next_mode,
             quake: Some(shaken),
             ..Outputs::quiet(report)

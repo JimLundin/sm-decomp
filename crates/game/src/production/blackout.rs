@@ -14,7 +14,10 @@ pub use hud::{HudContent, LockedHud};
 pub use live_room::{LiveRoom, ReachCut, ReadyForBlank, TransferFault};
 pub use picture::Platform;
 use render::light::ScreenLight;
-use scenes::blackout::{BlackoutCut as Part, PassSprite, Reach, RoomPass, Surroundings};
+use scenes::blackout::{
+    BlackoutCut as Part, CarriedOwners, ElevatorReach, PassSprite, PreparedPicture, Reach,
+    RoomOpportunity, RoomPass, RoomPassResult,
+};
 use scenes::blackout::{
     BlackoutPhase, BlackoutState, DepartureHandoff, FlightRoute, Health, Mover, OrdinaryHudInputs,
     ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
@@ -91,8 +94,8 @@ pub struct Cut {
 }
 
 impl Cut {
-    const fn without_standing(self) -> Result<(), Fault> {
-        if self.standing.is_some() {
+    fn check_standing(self, body: Option<StandingFrame>) -> Result<(), Fault> {
+        if body != self.standing {
             return Err(Fault::StandingPicture);
         }
         Ok(())
@@ -270,7 +273,7 @@ impl State {
     }
 
     fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
-        cut.without_standing()?;
+        cut.check_standing(None)?;
         Ok(scenes::blackout::advance(&mut self.owners.scene, part))
     }
 
@@ -282,36 +285,32 @@ impl State {
     ) -> Result<Vec<Request>, Fault> {
         let ordinary = content.ordinary.as_ref().ok_or(Fault::OrdinaryHud)?;
         let o = &self.owners;
-        let health = Health {
-            energy: o.health.energy.whole,
-        };
-        let language = o.run.profile.settings.language;
-        let surroundings = |reach, timer_sprites| Surroundings {
-            reach,
-            timer_sprites,
-            health,
+        let owners = CarriedOwners {
+            health: Health {
+                energy: o.health.energy.whole,
+            },
             supplies,
             ordinary_hud: ordinary.clone(),
-            language,
+            language: o.run.profile.settings.language,
         };
-        let mut asked = o.scene.clone();
-        let plan = scenes::blackout::advance(
-            &mut asked,
-            Part::Begin(surroundings(Reach::NotReached, Vec::new())),
-        );
-        let Some(Request::RoomPass(pass)) = plan.first() else {
-            cut.without_standing()?;
-            self.owners.scene = asked;
-            return Ok(plan);
+        let mut scene = o.scene.clone();
+        let requests = match scenes::blackout::offer(&mut scene, owners) {
+            RoomOpportunity::Pass(grant) => {
+                let result = self.room(grant.pass(), cut, content)?;
+                let mut requests = vec![Request::RoomPass(grant.pass().clone())];
+                requests.extend(grant.complete(result));
+                requests
+            }
+            RoomOpportunity::Dispatched(handoff) => {
+                cut.check_standing(None)?;
+                vec![Request::DispatchExplosion(handoff)]
+            }
+            RoomOpportunity::Withheld => {
+                cut.check_standing(None)?;
+                Vec::new()
+            }
         };
-        let (reach, timer_sprites) = self.room(pass, cut, content)?;
-        let requests = scenes::blackout::advance(
-            &mut self.owners.scene,
-            Part::Begin(surroundings(reach, timer_sprites)),
-        );
-        if requests.first() != plan.first() {
-            return Err(Fault::State);
-        }
+        self.owners.scene = scene;
         Ok(requests)
     }
 
@@ -320,13 +319,16 @@ impl State {
         pass: &RoomPass,
         cut: Cut,
         content: &Content,
-    ) -> Result<(Reach, Vec<TimerSprite>), Fault> {
+    ) -> Result<RoomPassResult, Fault> {
         let timer = self.timer_picture(pass, content)?;
         let CountdownPicture::Shown { time, .. } = timer else {
             return Err(Fault::Timer);
         };
         let reach = if matches!(cut.work, Work::Fresh(ElevatorArrival::Reached)) {
-            Reach::Reached(TimerCentiseconds(time.hundredths()))
+            Reach::Reached(ElevatorReach {
+                hold: ElevatorReach::FULL_HOLD,
+                countdown: TimerCentiseconds(time.hundredths()),
+            })
         } else {
             Reach::NotReached
         };
@@ -338,9 +340,7 @@ impl State {
                 PassSprite::StandingPicture => body = self.standing(cut.standing, content)?,
             }
         }
-        if body != cut.standing {
-            return Err(Fault::StandingPicture);
-        }
+        cut.check_standing(body)?;
         let o = &mut self.owners;
         for _ in 0..pass.play_frames {
             o.run.profile.play_time = session::play_time::after_work(
@@ -352,7 +352,10 @@ impl State {
         for _ in 0..pass.random_draws {
             shared_random::advance_random(&mut o.random);
         }
-        Ok((reach, timer_sprites))
+        Ok(RoomPassResult {
+            reach,
+            picture: PreparedPicture { timer_sprites },
+        })
     }
 
     fn timer(

@@ -1,13 +1,14 @@
 use super::{
     BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud, OrdinaryHudInputs, Owners,
-    Part, Publication, Reach, Request, RoomPass, RoomWork, ShaftStage, State, Surroundings,
-    TimerActivity, TimerCentiseconds, WorkPass, picture, save_files,
+    Part, Publication, Reach, RoomWork, State, TimerCentiseconds, WorkPass, picture, save_files,
 };
 use crate::production::played::{self, front_end};
 use actors::ceres::ElevatorLock;
+use flow::modes::HandOn;
 use render::light::{Level, ScreenLight};
 use scenes::blackout::{
-    BlackoutPicture, BlackoutTimer, FinishedPasses, StatusBarFrames, TimerSprite,
+    AdmissionFault, BlackoutPicture, CarriedOwners, ElevatorEntry, ElevatorReach, FinishedPasses,
+    PreparedPicture, RoomOpportunity, RoomPassResult, StatusBarFrames, TimerSprite,
 };
 use types::options::Language;
 
@@ -42,56 +43,48 @@ impl LiveRoom {
 
     pub fn reached(
         room: &mut played::State,
-        reach: ElevatorLock,
+        handoff: &HandOn<ElevatorLock>,
         cut: ReachCut,
         (ordinary, language): (OrdinaryHudInputs, Language),
     ) -> Result<Self, Fault> {
         let Countdown::Begun(timer) = room.hud.countdown else {
             return Err(Fault::Timer);
         };
-        let time = TimerCentiseconds(timer.time_left.hundredths());
-        let light = room_light(room)?;
-        let mut live = Self {
-            scene: BlackoutState {
-                phase: BlackoutPhase::Shaft,
-                light,
-                published: BlackoutPicture {
-                    light,
-                    timer_sprites: sprites(&room.clock_picture.published),
-                    colours: picture::colours(&room.room_video.video.memory.cgram)?,
-                },
-                pass: WorkPass::Finished,
-                timer: BlackoutTimer {
-                    activity: TimerActivity::Active,
-                    time,
-                },
-                shaft: ShaftStage::Rotating,
-                finished: cut.finished_before_work,
-                status_bar_frames: cut.status_bar_before_work,
+        let mut scene = ElevatorEntry {
+            reach: ElevatorReach {
+                hold: handoff.entry.hold,
+                countdown: TimerCentiseconds(timer.time_left.hundredths()),
             },
+            picture: PreparedPicture {
+                timer_sprites: sprites(&room.clock_picture.prepared),
+            },
+            light: room.arrival.arrival.brightness,
+            published: BlackoutPicture {
+                light: crate::exact::light::read(&room.room_video.video.committed)
+                    .ok_or(Fault::Picture)?,
+                timer_sprites: sprites(&room.clock_picture.published),
+                colours: picture::colours(&room.room_video.video.memory.cgram)?,
+            },
+            finished: cut.finished_before_work,
+            status_bar_frames: cut.status_bar_before_work,
+        }
+        .admit()
+        .map_err(|refused| match refused.fault {
+            AdmissionFault::Light => Fault::Picture,
+            AdmissionFault::Hold => Fault::State,
+        })?;
+        publish(&mut scene, room, cut.publication)?;
+        Ok(Self {
+            scene,
             standing: None,
             ordinary,
             language,
-        };
-        let mut scene = live.scene.clone();
-        let requests =
-            scenes::blackout::advance(&mut scene, live.begin(room, Reach::Reached(time)));
-        if !matches!(
-            requests.as_slice(),
-            [
-                Request::RoomPass(RoomPass {
-                    work: RoomWork::Ordinary,
-                    ..
-                }),
-                Request::StandAndLock
-            ]
-        ) || !matches!(scene.phase, BlackoutPhase::Hold(wait) if wait.get() == reach.hold)
-        {
-            return Err(Fault::State);
-        }
-        publish(&mut scene, room, cut.publication)?;
-        live.scene = scene;
-        Ok(live)
+        })
+    }
+
+    #[must_use]
+    pub const fn pending_publication(&self) -> bool {
+        matches!(self.scene.pass, WorkPass::Prepared(_))
     }
 
     #[must_use]
@@ -112,16 +105,20 @@ impl LiveRoom {
         publication: Publication,
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.scene.clone();
-        let requests = scenes::blackout::advance(&mut scene, self.begin(room, Reach::NotReached));
-        if !matches!(
-            requests.as_slice(),
-            [Request::RoomPass(RoomPass {
-                work: RoomWork::Locked(_),
-                ..
-            })]
-        ) {
+        let RoomOpportunity::Pass(grant) = scenes::blackout::offer(&mut scene, self.owners(room))
+        else {
+            return Err(Fault::State);
+        };
+        if !matches!(grant.pass().work, RoomWork::Locked(_)) {
             return Err(Fault::State);
         }
+        let result = RoomPassResult {
+            reach: Reach::NotReached,
+            picture: PreparedPicture {
+                timer_sprites: sprites(&room.clock_picture.prepared),
+            },
+        };
+        let _ = grant.complete(result);
         publish(&mut scene, room, publication)?;
         self.scene = scene;
         self.standing = Some(standing);
@@ -164,17 +161,15 @@ impl LiveRoom {
 }
 
 impl LiveRoom {
-    fn begin(&self, room: &played::State, reach: Reach) -> Part {
-        Part::Begin(Surroundings {
-            reach,
-            timer_sprites: sprites(&room.clock_picture.prepared),
+    fn owners(&self, room: &played::State) -> CarriedOwners {
+        CarriedOwners {
             health: Health {
                 energy: room.health.energy.whole,
             },
             supplies: room.progress.inventory.supplies,
             ordinary_hud: self.ordinary.clone(),
             language: self.language,
-        })
+        }
     }
 }
 
@@ -182,12 +177,6 @@ impl LiveRoom {
 pub enum TransferFault {
     Phase,
     Cartridge(front_end::Fault),
-}
-
-fn room_light(room: &played::State) -> Result<ScreenLight, Fault> {
-    Some(room.arrival.arrival.brightness)
-        .filter(|light| matches!(light, ScreenLight::Lit(level) if *level != Level::BLACK))
-        .ok_or(Fault::Picture)
 }
 
 fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
@@ -225,6 +214,17 @@ fn publish(
 }
 
 impl played::State {
+    pub fn publish_blackout(&mut self) -> Result<(), Fault> {
+        let mut live = self.blackout.take().ok_or(Fault::State)?;
+        let mut scene = live.scene.clone();
+        let result = publish(&mut scene, self, Publication::Requested);
+        if result.is_ok() {
+            live.scene = scene;
+        }
+        self.blackout = Some(live);
+        result
+    }
+
     pub fn advance_blackout(
         &mut self,
         standing: super::StandingFrame,
