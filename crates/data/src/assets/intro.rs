@@ -1,3 +1,4 @@
+use render::sprite::SpriteFigure;
 pub use render::{Colour, Palette};
 use rooms::intro_rooms::state::CollisionGrid;
 pub use rooms::intro_rooms::state::GridSize;
@@ -33,6 +34,7 @@ pub struct Scene {
     pub to_text: DissolveSets,
     pub text: Vec<u8>,
     pub caret_colours: Vec<(u8, Colour)>,
+    pub caret_figure: SpriteFigure,
     pub caret_home: [u16; 2],
 }
 

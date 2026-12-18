@@ -124,3 +124,32 @@ It compares 936 cuts across the two records, with all 936 matching. A reference
 that always holds the publication with no room work matches 3 cuts. The room
 turn comparison uses the pre-turn gate. The draw comparison uses the picture
 groups independently visible in the OAM shadow.
+
+### Discovery consumer proof
+
+The cinematic request row follows the shared [draw-list sources](sprite-draw-list.decode.md).
+The intro already imports the caret's shown and blank program rows and publishes its
+picture name and place in `scenes::intro::IntroReport`. The name resolves to the original
+intro caret spritemap through the same source lookup as the program. Import that
+figure under the intro owner. The sampler's anchor and the picture view are distinct
+inputs. Compare the result of subtracting the view once per cinematic anchor.
+
+The private record scan found zero room scroll throughout the indexed encounter and
+its adjacent setup and return cuts. Use invented nonzero scroll to prove anchoring.
+The prior caret publication holds at `any-intro-2219:1298`; compare the first finished
+scene-first frame at 1299 and the first Samus-first frame at 1896. The partial
+`any-intro-4323:0` holds physical sprites. The caret is drawn again at 1, and the
+scene takes foreground precedence at 3. At 128 the published picture has the caret
+alone. The physical picture holds through 129. Check the published sprites separately
+from the prepared picture. The complete prepared shadow differs across the partial
+page-three boundary, so its equality is outside the physical hold assertion.
+
+The scoped case seeds the room projection and provides an invented room sprite.
+The production-report witness samples the real intro caret report and composes it with
+the imported caret figure and an invented room request. Compare the caret's prepared
+position and attributes and its precedence relative to the encounter and room groups.
+The room precedes the caret on Samus-first cuts, and the caret precedes the encounter
+within either group order. Check that interrupted cuts emit no new sprite report.
+The finished hidden report can carry the caret alone. Real room art, a live picture-view
+provider, tile and palette installation, and a platform receiver for physical upload
+remain outside this comparison.

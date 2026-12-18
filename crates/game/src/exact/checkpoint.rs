@@ -1,3 +1,5 @@
+pub(crate) mod discovery;
+
 use crate::production::{AdmissionFault, ProductionContent, SceneContent, Selection, System};
 use crate::{IntroState, ModeState, State};
 

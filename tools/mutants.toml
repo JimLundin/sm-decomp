@@ -1730,8 +1730,8 @@ name = "discovery-shell-drawn-behind-samus"
 rule = "screens-discovery/DiscoveryRoomTurn"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
-before = "for group in self.groups.as_ref()? {"
-after = "for group in self.groups.as_ref()?.iter().rev() {"
+before = "for group in &picture.groups {"
+after = "for group in picture.groups.iter().rev() {"
 case = "discovery/egg-to-page-three"
 
 [[fault]]

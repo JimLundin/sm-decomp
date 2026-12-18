@@ -326,7 +326,7 @@ impl PlayingIntro {
         let beat = || super::intro_actor::ActorBeat::new(count, answers);
         let finished = finished(work);
         let mut drawn = finished;
-        let report = match work {
+        let mut report = match work {
             FrameEnd::NoneFinished if self.pending.is_some() => None,
             FrameEnd::NoneFinished
                 if self.actors.battle.is_some()
@@ -369,8 +369,18 @@ impl PlayingIntro {
             FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
         };
         let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
+        let discovery = self
+            .actors
+            .discovery
+            .as_mut()
+            .and_then(super::DiscoveryRoom::take_publication)
+            .map(|mut publication| {
+                publication.show_caret(report.as_mut().and_then(|(intro, _)| intro.caret.take()));
+                publication
+            });
         Ok(Stepped {
             screen: Screen::Intro(self),
+            discovery,
             finished,
             drawn,
             sounds: sounds(report),
