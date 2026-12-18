@@ -1,6 +1,5 @@
 use super::lag_schedule::ModelWork;
 use game::production::escape_departure::Output as EscapeOutput;
-use game::production::escape_departure::State as Escape;
 use game::production::{SceneContent, SceneFrame};
 pub(crate) mod carry;
 pub(super) mod shaft;
@@ -81,6 +80,11 @@ fn through(
     (assets, checkpoints): (&Content, Checkpoints),
 ) -> Result<(u64, Stop), Outcome> {
     let mut station = StationWitness::default();
+    let checkpoints = match (rows.proving_checkpoints(), checkpoints) {
+        (true, _) => CheckpointPlacement::EveryCut,
+        (false, Checkpoints::Required) => CheckpointPlacement::Shaft,
+        (false, Checkpoints::Omitted) => CheckpointPlacement::None,
+    };
     let mut held = 0_u64;
     for cut in cuts {
         let current = rows.record(cut)?;
@@ -102,16 +106,15 @@ fn through(
                 station: timing.clone(),
             },
         };
-        let prove_checkpoint = rows.proving_checkpoints();
-        let restored = shaft_checkpoint(&production, checkpoints, &input, cut, prove_checkpoint)?;
+        let restored = shaft_checkpoint(&production, checkpoints, &input, cut)?;
         let direct = production.advance(SceneFrame::Departure(&input).into());
-        if let Some(mut restored) = restored {
-            let replayed = restored.advance(SceneFrame::Departure(&input).into());
-            if replayed != direct || restored != production {
-                return Ok((held, Stop::At(Outcome::CheckpointFailure { cut })));
-            }
-            rows.checked_checkpoint(cut.saturating_sub(1))?;
+        if let Some(mut restored) = restored
+            && (restored.advance(SceneFrame::Departure(&input).into()) != direct
+                || restored != production)
+        {
+            return Ok((held, Stop::At(Outcome::CheckpointFailure { cut })));
         }
+        rows.checked_checkpoint(cut.saturating_sub(1))?;
         let output = match direct {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::Landing(
@@ -205,26 +208,32 @@ fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CheckpointPlacement {
+    EveryCut,
+    Shaft,
+    None,
+}
+
 fn shaft_checkpoint(
     production: &Production,
-    checkpoints: Checkpoints,
+    checkpoints: CheckpointPlacement,
     input: &Input,
     cut: u64,
-    prove_checkpoint: bool,
 ) -> Result<Option<Production>, Outcome> {
     use game::production::blackout::{Cut, Work};
-    if !prove_checkpoint
-        && (checkpoints == Checkpoints::Omitted
-            || !matches!(
-                input,
-                Input::Shaft {
-                    work: Cut {
-                        work: Work::VerticalEnded | Work::SaveCompleted,
-                        ..
-                    },
-                    ..
-                }
-            ))
+    let shaft = matches!(
+        input,
+        Input::Shaft {
+            work: Cut {
+                work: Work::VerticalEnded | Work::SaveCompleted,
+                ..
+            },
+            ..
+        }
+    );
+    if checkpoints == CheckpointPlacement::None
+        || (checkpoints == CheckpointPlacement::Shaft && !shaft)
     {
         return Ok(None);
     }
@@ -369,19 +378,7 @@ fn admit_seed(path: &Path, record: &FrameRecord) -> Result<(Production, Content)
 pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
     let content = departure_content(&crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
-    let ((carry, departure), video, progress) = carry::origin(&station, record)?;
-    let run = Run::from_station(station, departure, carry);
-    Ok((
-        game::State {
-            mode: Some(game::ModeState::Escape(Box::new(Escape::Departure(
-                Box::new(run),
-            )))),
-            video: Some(video.into()),
-            progress: Some(progress),
-            ..game::State::default()
-        },
-        content,
-    ))
+    Ok((carry::origin(station, record)?, content))
 }
 
 fn departure_content(assets: &data::assets::Content) -> Content {

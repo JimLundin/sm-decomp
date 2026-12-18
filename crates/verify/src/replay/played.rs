@@ -990,8 +990,7 @@ impl<'a> Run<'a> {
     ) -> Result<(), Outcome> {
         if let Some(pair) = &mut self.paired_gameplay {
             pair.advance(
-                cut,
-                frame,
+                (cut, frame),
                 &self.played,
                 (
                     &self.state,
