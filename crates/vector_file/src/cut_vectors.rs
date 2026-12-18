@@ -47,50 +47,49 @@ fn take(vector: &mut toml::Table, keys: &[&str]) -> toml::Table {
         .collect()
 }
 
-fn decode<T: DeserializeOwned>(table: toml::Table, part: &str, id: &str) -> T {
+fn decode<T: DeserializeOwned>(table: toml::Table, part: &str, id: &str) -> Result<T, String> {
     toml::Value::Table(table)
         .try_into()
-        .unwrap_or_else(|error| panic!("{id}: {part}: {error}"))
+        .map_err(|error| format!("{id}: {part}: {error}"))
 }
 
 fn cut_vector<Start: DeserializeOwned, Cut: DeserializeOwned>(
     mut vector: toml::Table,
     start_keys: &[&str],
-) -> CutVector<Start, Cut> {
-    let envelope: Envelope = decode(take(&mut vector, &ENVELOPE_KEYS), "envelope", "a vector");
+) -> Result<CutVector<Start, Cut>, String> {
+    let envelope: Envelope = decode(take(&mut vector, &ENVELOPE_KEYS), "envelope", "a vector")?;
     let id = envelope.id;
-    if matches!(envelope.source, Source::Recorded) {
-        assert!(
-            envelope.row.is_some() && envelope.frame.is_some(),
-            "{id}: a recorded vector names its row and frame"
-        );
+    if matches!(envelope.source, Source::Recorded)
+        && (envelope.row.is_none() || envelope.frame.is_none())
+    {
+        return Err(format!("{id}: a recorded vector names its row and frame"));
     }
-    let start = decode(take(&mut vector, start_keys), "start", &id);
+    let start = decode(take(&mut vector, start_keys), "start", &id)?;
     let sequence: Vec<Cut> = vector
         .remove(SEQUENCE_KEY)
         .map(|cuts| {
             cuts.try_into()
-                .unwrap_or_else(|error| panic!("{id}: cuts: {error}"))
+                .map_err(|error| format!("{id}: cuts: {error}"))
         })
+        .transpose()?
         .unwrap_or_default();
-    assert!(
-        vector.is_empty() != sequence.is_empty(),
-        "{id}: a vector is one cut or a sequence of cuts"
-    );
+    if vector.is_empty() == sequence.is_empty() {
+        return Err(format!("{id}: a vector is one cut or a sequence of cuts"));
+    }
     let cuts = if vector.is_empty() {
         sequence
     } else {
-        vec![decode(vector, "cut", &id)]
+        vec![decode(vector, "cut", &id)?]
     };
-    CutVector { id, start, cuts }
+    Ok(CutVector { id, start, cuts })
 }
 
 /// Decodes vectors from TOML, taking `start_keys` from each vector as its starting state.
 pub fn parse<Start: DeserializeOwned, Cut: DeserializeOwned>(
     text: &str,
     start_keys: &[&str],
-) -> Vec<CutVector<Start, Cut>> {
-    let file: File = toml::from_str(text).unwrap();
+) -> Result<Vec<CutVector<Start, Cut>>, String> {
+    let file: File = toml::from_str(text).map_err(|error| error.to_string())?;
     file.vector
         .into_iter()
         .map(|vector| cut_vector(vector, start_keys))

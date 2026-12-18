@@ -113,8 +113,9 @@ fn expected(cut: &Cut) -> Option<LevelLines> {
 #[test]
 fn every_vector_holds() {
     let text = vector_file::read("world-level-exposure").unwrap();
-    for vector in vector_file::cut_vectors::parse::<Start, Cut>(&text, &START_KEYS) {
-        let mut state = vector.start.old.map(|old| ExposureState {
+    for vector in vector_file::spec::cut_vectors(&text, &START_KEYS).unwrap() {
+        let start: Start = vector.start;
+        let mut state = start.old.map(|old| ExposureState {
             serviced: blocks(old),
         });
         for (number, cut) in vector.cuts.iter().enumerate() {
