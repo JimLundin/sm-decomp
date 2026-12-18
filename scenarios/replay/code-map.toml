@@ -1165,24 +1165,25 @@ targets = [
 [[rule]]
 id = "screens-departure/CinematicRandomDraws"
 targets = [
-  { role = "model", path = "crates/clean/scenes/src/departure/take.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/departure.rs" },
+  { role = "model", path = "crates/clean/flow/src/modes/departure/take.rs" },
+  { role = "adapter", path = "crates/game/src/frame/departure.rs" },
   { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]
 
 [[rule]]
 id = "screens-departure/EntryDoorForgotten"
 targets = [
-  { role = "model", path = "crates/clean/scenes/src/departure/take.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/departure.rs" },
+  { role = "model", path = "crates/clean/flow/src/modes/departure/take.rs" },
+  { role = "adapter", path = "crates/game/src/frame/departure.rs" },
   { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]
 
 [[rule]]
 id = "screens-departure/SceneTakesTheCut"
 targets = [
-  { role = "model", path = "crates/clean/scenes/src/departure/take.rs" },
-  { role = "adapter", path = "crates/game/src/production/played/departure.rs" },
+  { role = "model", path = "crates/clean/flow/src/modes/departure/take.rs" },
+  { role = "model", path = "crates/clean/flow/src/modes/departure/schedule.rs" },
+  { role = "adapter", path = "crates/game/src/frame/departure.rs" },
   { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]
 
