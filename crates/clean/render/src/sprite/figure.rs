@@ -1,44 +1,10 @@
 use serde::{Deserialize, Serialize};
-use types::bounded::Bounded;
-use types::{Flip, bounded_quantity};
+use types::Flip;
 
+use super::look::{SpriteColourRow, SpriteLook, SpritePicture, SpritePriority, SpriteSize};
 use crate::piece::PieceOffset;
 
-const LAST_PICTURE: u16 = 511;
-const LAST_COLOUR_ROW: u16 = 7;
-const LAST_PRIORITY: u16 = 3;
 const MOST_PIECES: usize = 65_535;
-
-bounded_quantity! {
-    pub struct SpritePicture(Bounded<u16, 0, LAST_PICTURE>) as u16;
-}
-
-impl SpritePicture {
-    pub const FIRST: Self = Self(Bounded::LOWEST);
-}
-
-bounded_quantity! {
-    pub struct SpriteColourRow(Bounded<u8, 0, LAST_COLOUR_ROW>) as u8;
-}
-
-impl SpriteColourRow {
-    pub const FIRST: Self = Self(Bounded::LOWEST);
-}
-
-bounded_quantity! {
-    pub struct SpritePriority(Bounded<u8, 0, LAST_PRIORITY>) as u8;
-}
-
-impl SpritePriority {
-    pub const BEHIND_ALL: Self = Self(Bounded::LOWEST);
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SpriteSize {
-    Small,
-    Large,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpritePiece {
@@ -48,6 +14,19 @@ pub struct SpritePiece {
     pub colour_row: SpriteColourRow,
     pub priority: SpritePriority,
     pub flip: Flip,
+}
+
+impl SpritePiece {
+    #[must_use]
+    pub const fn look(&self) -> SpriteLook {
+        SpriteLook {
+            size: self.size,
+            picture: self.picture,
+            colour_row: self.colour_row,
+            priority: self.priority,
+            flip: self.flip,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
