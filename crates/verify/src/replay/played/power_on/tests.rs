@@ -213,6 +213,9 @@ fn power_on_resumes_after_opening_and_battle_setup() {
                 .unwrap();
             assert_eq!(fork.owners, uninterrupted.owners, "front end at {cut}");
         }
+        if cut == 2219 || cut == 2220 {
+            compare_live_fight_entry(&mut uninterrupted.owners.state, &frame, cut);
+        }
         if checkpoints.contains(&cut) {
             assert!(!super::super::finished(&frame));
             resumed.push(uninterrupted.fork(cut).unwrap());
@@ -226,6 +229,35 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         previous = frame;
     }
     assert_eq!(resumed.len(), checkpoints.len() + 3);
+}
+
+fn compare_live_fight_entry(
+    state: &mut super::front_end::State,
+    record: &oracle_record::FrameRecord,
+    cut: u64,
+) {
+    const FLASHBACK_BG_Y: crate::source::WramWord = crate::source::WramWord {
+        name: "FLASHBACK_BG_Y",
+        offset: 0x1997,
+    };
+    let actors = intro_actors(state);
+    let encounter = &actors
+        .battle
+        .as_ref()
+        .expect("admitted live fight")
+        .encounter;
+    assert_eq!(
+        encounter.background_y.0,
+        super::word(&record.wram, FLASHBACK_BG_Y)
+            .unwrap()
+            .cast_signed(),
+        "live fight starting background at native cut {cut}",
+    );
+    assert_eq!(
+        actors.rooms.as_ref().unwrap().pending(),
+        cut == 2219,
+        "fight installation and first actor turn at native cut {cut}",
+    );
 }
 
 fn discovery_seed(
