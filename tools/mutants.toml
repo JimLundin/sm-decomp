@@ -453,25 +453,32 @@ name = "played-ceres-doors-read-her-after-moves"
 rule = "boss-ceres-ridley/SheIsNear"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''            self.her_frame(
-                (inputs, &blocking),
-                samus::content(content, rules),
-                (hit, energy),
-            )
-            .map(|her| (her, played))'''
-after = '''            let her = self.her_frame((inputs, &blocking), samus::content(content, rules), (hit, energy))?;
-            let mut moved = self.clone();
-            moved.samus.movement.position = her.early_map_position;
-            let running = station::Running::Play(at_start.as_ref());
-            let mut random = clock.drawn(passing.timing, passing.admitted.random);
-            let mut palette = self.palette.clone();
-            let mut played = played;
-            played.0.actors = moved.enemies(
-                ((running, passing.timing), clock, progress),
-                (content, rules),
-                (&mut random, &mut palette),
-            )?.actors;
-            Ok((her, played))'''
+before = '''        let health = self.health_frame(turn.encounter.hit, rules);
+        Ok(OrdinaryCandidates {
+            player,
+            enemies,
+            health,
+            inputs: turn.inputs,
+        })'''
+after = '''        let health = self.health_frame(turn.encounter.hit, rules);
+        let mut enemies = enemies;
+        let mut inputs = station::OwnerInputs {
+            random: clock.drawn(passing.timing, passing.admitted.random),
+            palette: self.palette.clone(),
+        };
+        let moved = play::PopulationTurn::turn(
+            station::Population { state: self, timing: passing.timing, clock, progress, content, rules },
+            play::PopulationOffer {
+                opportunity: play::PopulationOpportunity::BeforePlayer,
+                view: play::PopulationView {
+                    start: player.early_map_position,
+                    presence: play::PlayerPresence::Ordinary((!locked).into()),
+                },
+            },
+            &mut inputs,
+        )?;
+        enemies.actors = moved.owner.candidate.actors;
+        Ok(OrdinaryCandidates { player, enemies, health, inputs: turn.inputs })'''
 case = "played chain-any-0003-DFD7 0 41"
 
 # In flight the adapter drops his upward speed before each run: the lift-off at 879 leaves
@@ -572,10 +579,9 @@ case = "played any-power-on 0 8600"
 [[fault]]
 name = "played-tail-hit-not-reacted"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = '''let energy = self.energy_the_hit_leaves(hit);'''
-after = '''let energy = self.energy_the_hit_leaves(hit);
-            let hit = None;'''
+file = "crates/game/src/production/played/samus.rs"
+before = "(encounter.hit, energy),"
+after = "(None, energy),"
 case = "played chain-any-0006-E0B5 0 620"
 
 [[fault]]
@@ -583,8 +589,8 @@ name = "played-tail-hit-kept-from-health"
 rule = "samus-health/TailHit"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''(enemies, self.health_frame(hit, rules))'''
-after = '''(enemies, self.health_frame(None, rules))'''
+before = "let health = self.health_frame(turn.encounter.hit, rules);"
+after = "let health = self.health_frame(None, rules);"
 case = "played chain-any-0006-E0B5 0 620"
 
 [[fault]]
@@ -608,8 +614,8 @@ case = "played chain-any-0005-E06B 0 320"
 name = "played-ridley-waits-in-the-passage"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "Self::Passage => actors::ceres::RidleyPassage::UnderWay,"
-after = "Self::Passage => actors::ceres::RidleyPassage::Clear,"
+before = "PlayerPresence::Passage => actors::ceres::RidleyPassage::UnderWay,"
+after = "PlayerPresence::Passage => actors::ceres::RidleyPassage::Clear,"
 case = "played chain-any-0005-E06B 0 320"
 
 [[fault]]
@@ -837,9 +843,9 @@ case = "played any-intro-6012 1 1499"
 [[fault]]
 name = "played-doors-countdown-always-begun"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = "                hud::countdown_begun(&self.hud),"
-after = "                rooms::doors::PassageTimer::Running,"
+file = "crates/game/src/production/played/passage.rs"
+before = "super::hud::countdown_begun(&state.hud),"
+after = "rooms::doors::PassageTimer::Running,"
 case = "played chain-any-0003-DFD7 0 300"
 
 [[fault]]
@@ -959,9 +965,9 @@ case = "played chain-any-0006-E0B5 1776 1781"
 [[fault]]
 name = "played-doors-countdown-dormant-in-passage"
 responsibility = "played"
-file = "crates/game/src/production/played.rs"
-before = "                    hud::countdown_begun(&self.hud),"
-after = "                    rooms::doors::PassageTimer::Dormant,"
+file = "crates/game/src/production/played/passage.rs"
+before = "super::hud::countdown_begun(&state.hud),"
+after = "rooms::doors::PassageTimer::Dormant,"
 case = "played chain-any-0007-E06B 0 258"
 
 [[fault]]
