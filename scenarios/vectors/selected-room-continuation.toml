@@ -1,0 +1,79 @@
+[[continuation]]
+id = "C-ordinary"
+entries = ["OrdinaryRoomContinuation"]
+source = "constructed"
+mode = "Ordinary"
+visits = ["PlayerAndPopulation", "FigurePreparation", "Pad", "Camera", "Body", "Hud", "ClockPicture", "Flight", "Reach", "QuakeSample", "QuakeAdvance", "Door", "PictureStaging", "Sound"]
+
+[[continuation]]
+id = "C-passage"
+entries = ["PassageRoomContinuation"]
+source = "constructed"
+mode = "Passage"
+visits = ["PopulationAndDoor", "JumpHistory", "Pad", "Hud", "ClockPicture", "PictureStaging", "Sound", "PassageView", "Load"]
+
+[[continuation]]
+id = "C-refusal"
+entries = ["OrdinaryRoomContinuation"]
+source = "constructed"
+mode = "Ordinary"
+refuses = "Body"
+visits = ["PlayerAndPopulation", "FigurePreparation", "Pad", "Camera", "Body"]
+
+[[continuation]]
+id = "C-passage-refusal"
+entries = ["PassageRoomContinuation"]
+source = "constructed"
+mode = "Passage"
+refuses = "PictureStaging"
+visits = ["PopulationAndDoor", "JumpHistory", "Pad", "Hud", "ClockPicture", "PictureStaging"]
+
+[[continuation]]
+id = "C-scene"
+entries = ["OrdinaryRoomContinuation"]
+source = "constructed"
+mode = "Scene"
+visits = []
+
+[[observation]]
+id = "R-camera"
+entries = ["OrdinaryRoomContinuation"]
+source = "recorded"
+cut = 7
+sample = "CompletedMovement"
+
+[[observation]]
+id = "R-map"
+entries = ["OrdinaryRoomContinuation"]
+source = "recorded"
+row = "Ceres early map"
+cut = 79
+sample = "EarlyMapPosition"
+
+[[observation]]
+id = "R-reach"
+entries = ["OrdinaryRoomContinuation"]
+source = "recorded"
+row = "Ceres shaft elevator"
+cut = 164
+sample = "CompletedMovement"
+
+[[observation]]
+id = "R-sound"
+entries = ["OrdinaryRoomContinuation"]
+source = "recorded"
+cut = 2911
+request = "ShaftService"
+
+[[observation]]
+id = "R-paired"
+entries = ["PassageRoomContinuation"]
+source = "recorded"
+sample = "SameDoorReportAcrossDisplaySinks"
+
+[[observation]]
+id = "R-placement"
+entries = ["PassageRoomContinuation"]
+source = "recorded"
+cut = 146
+request = "RoomLoadCompletion"
