@@ -101,7 +101,7 @@ impl<T, const N: usize> Slots<T, N> {
     ) {
         let present = self.places.each_ref().map(Option::is_some);
         let listed = present.into_iter().zip(Self::slots());
-        let visits = listed.filter_map(|(present, slot)| present.then_some(slot));
+        let visits = listed.filter(|(present, _)| *present).map(|(_, slot)| slot);
         match self.family.turns {
             TurnOrder::Ascending => self.visit(visits, &mut turn),
             TurnOrder::Descending => self.visit(visits.rev(), &mut turn),
