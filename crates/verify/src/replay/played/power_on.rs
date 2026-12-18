@@ -466,44 +466,19 @@ impl Run {
         let answers =
             Borrowed::read(began, previous, record).map_err(|outcome| super::at(cut, outcome))?;
         let was_started = self.owners.cartridge.started().is_some();
-        let mut decoded = if prove_checkpoint {
-            Some(self.decoded(cut.saturating_sub(1))?)
-        } else {
-            None
-        };
-        let input = front_end::Cut {
-            end: frame,
-            in_flight: pressed,
-            platform: &answers,
-        };
-        let report = self
-            .admitted
-            .advance(&mut self.owners, input)
-            .map_err(|fault| Outcome::Unsupported {
-                cut: Some(cut),
-                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
-            })?;
-        if let Some(owners) = &mut decoded {
-            let replayed = self.admitted.advance(owners, input);
-            if replayed.as_ref() != Ok(&report) {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
-        }
+        let report = self.advance(
+            front_end::Cut {
+                end: frame,
+                in_flight: pressed,
+                platform: &answers,
+            },
+            observed,
+            prove_checkpoint,
+        )?;
         let work = ModelWork::FrontEnd {
             turns_finished: work,
             sound_requests: report.sounds.len(),
         };
-        if matches!(before, front_end::State::PowerOn(_))
-            && matches!(self.owners.state, front_end::State::Screens(_))
-        {
-            self.boot_cartridge(decoded.as_mut(), observed)?;
-        }
-        if decoded
-            .as_ref()
-            .is_some_and(|owners| owners != &self.owners)
-        {
-            return Err(Outcome::CheckpointFailure { cut });
-        }
         self.compare_carried_hardware(record, cut)?;
         if !was_started {
             self.compare_working_profile(record, cut)?;
@@ -526,6 +501,44 @@ impl Run {
             }
         }?;
         Ok((report.mode, report.ceres_flight, work))
+    }
+
+    fn advance(
+        &mut self,
+        input: front_end::Cut<'_>,
+        observed: ObservedCut<'_>,
+        prove_checkpoint: bool,
+    ) -> Result<front_end::FrameReport, Outcome> {
+        let cut = observed.cut;
+        let was_boot = matches!(self.owners.state, front_end::State::PowerOn(_));
+        let mut decoded = if prove_checkpoint {
+            Some(self.decoded(cut.saturating_sub(1))?)
+        } else {
+            None
+        };
+        let report = self
+            .admitted
+            .advance(&mut self.owners, input)
+            .map_err(|fault| Outcome::Unsupported {
+                cut: Some(cut),
+                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
+            })?;
+        if let Some(owners) = &mut decoded {
+            let replayed = self.admitted.advance(owners, input);
+            if replayed.as_ref() != Ok(&report) {
+                return Err(Outcome::CheckpointFailure { cut });
+            }
+        }
+        if was_boot && matches!(self.owners.state, front_end::State::Screens(_)) {
+            self.boot_cartridge(decoded.as_mut(), observed)?;
+        }
+        if decoded
+            .as_ref()
+            .is_some_and(|owners| owners != &self.owners)
+        {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
+        Ok(report)
     }
 
     fn boot_cartridge(
