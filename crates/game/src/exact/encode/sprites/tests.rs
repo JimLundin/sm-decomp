@@ -244,4 +244,44 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     assert_eq!(batch.oam.high[0], 0b11);
     assert!(batch.oam.low[1..].iter().all(|entry| entry.y == HIDDEN_Y));
     assert_eq!(batch.sprites, SlotsUsed::NONE);
+
+    let wrapping = SpriteFigure::new(vec![
+        Piece {
+            size: Size::Small,
+            picture: SpritePicture::new(0x20).unwrap(),
+            ..figure.pieces()[0]
+        };
+        usize::from(Rules::REFERENCE.slots.slots())
+    ])
+    .unwrap();
+    let after = SpriteDrawRequest {
+        figure: &wrapping,
+        placing: Budgeted::Wrapping,
+        place: Pair { x: 20, y: 24 },
+        ..request
+    };
+    let wrapped = frame(
+        Rules::REFERENCE,
+        &SpriteFrameOrder::ANY_OTHER_SCREEN,
+        &[request, after],
+    );
+    batch.write_sprite_frame(&wrapped).unwrap();
+    assert_eq!(
+        (
+            batch.oam.low[0].x,
+            batch.oam.low[0].y,
+            batch.oam.low[0].tile
+        ),
+        (24, 22, 0x20)
+    );
+    assert_eq!(batch.oam.high[0], 0b11);
+    assert_eq!(
+        (
+            batch.oam.low[1].x,
+            batch.oam.low[1].y,
+            batch.oam.low[1].tile
+        ),
+        (24, HIDDEN_Y, 0x20)
+    );
+    assert!(batch.oam.low[1..].iter().all(|entry| entry.y == HIDDEN_Y));
 }
