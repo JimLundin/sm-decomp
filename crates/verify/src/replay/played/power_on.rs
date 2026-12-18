@@ -807,12 +807,7 @@ impl Run {
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(expected);
         pairs.actual.extend(actual);
-        if let Some((expected, actual)) =
-            super::intro::flashback_composite_row(record, &intro_frame.intro.scene.colours)?
-        {
-            pairs.expected.push(expected);
-            pairs.actual.push(actual);
-        }
+        compare_intro_flashback_palette(record, &intro_frame.intro.scene.colours, &mut pairs)?;
         let fight_visible = intro_frame.intro.scene.intro.fight == FightVisibility::InFront
             || matches!(&intro_frame.intro.actors.rooms, Some(room) if room.pending() && room.active() == Some(rooms::Start::Fight));
         let room = intro_frame
@@ -937,6 +932,18 @@ impl Run {
         }
         Ok(())
     }
+}
+
+fn compare_intro_flashback_palette(
+    record: &FrameRecord,
+    colours: &render::Palette,
+    pairs: &mut screens::Pairs,
+) -> Result<(), Outcome> {
+    if let Some((expected, actual)) = super::intro::flashback_composite_row(record, colours)? {
+        pairs.expected.push(expected);
+        pairs.actual.push(actual);
+    }
+    Ok(())
 }
 
 const fn intro_draw_boundary(cut: u64) -> bool {

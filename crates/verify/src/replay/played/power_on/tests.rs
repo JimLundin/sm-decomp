@@ -488,6 +488,14 @@ fn discovery_frame<'a>(
     }
 }
 
+fn discovery_caret(sources: &crate::replay::Sources) -> render::sprite::SpriteFigure {
+    crate::replay::cartridge::load(&sources.rom)
+        .unwrap()
+        .scenes
+        .intro
+        .caret_figure
+}
+
 fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPermissions>> {
     use super::super::witnesses::IntroPermission;
     let offer = match cut.checked_sub(first) {
@@ -511,11 +519,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     .unwrap();
     let named = |id: &str| index.cases.iter().find(|case| case.id.0 == id).unwrap();
     let window = named("discovery/egg-to-page-three").cache_window().unwrap();
-    let caret_figure = crate::replay::cartridge::load(&sources.rom)
-        .unwrap()
-        .scenes
-        .intro
-        .caret_figure;
+    let caret_figure = discovery_caret(&sources);
     let cuts = window.cuts;
     let mut rows = super::super::open_rows(&sources, &lock, window.row).unwrap();
     let mut previous = rows.record(window.origin).unwrap();
@@ -538,8 +542,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
         let finished = observed.finished();
-        let declarations = discovery_entry_cuts(*cuts.start(), cut);
-        let answers = super::Borrowed::read(&began, &previous, declarations).unwrap();
+        let answers =
+            super::Borrowed::read(&began, &previous, discovery_entry_cuts(*cuts.start(), cut))
+                .unwrap();
         let frame = discovery_frame(observed.ending, controller, &run.admitted.scenes, &answers);
         let advance = |state: &mut super::front_end::State,
                        cartridge: &mut super::Cartridge,
