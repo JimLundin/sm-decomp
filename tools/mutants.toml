@@ -1829,7 +1829,7 @@ case = "blackout/elevator-through-dispatch"
 [[fault]]
 name = "blackout-loses-final-platform"
 responsibility = "blackout"
-file = "crates/game/src/production/blackout/picture.rs"
+file = "crates/game/src/exact/encode/room.rs"
 before = '''*word = (*word & 0xff00) | u16::from(tile);'''
 after = '''let _ = (word, tile);'''
 case = "blackout/pending-room-publication"
