@@ -404,6 +404,7 @@ fn arrival(record: &ArrivalRecord) -> Arrival {
         view: pixels(&record.view),
         speed: record.speed.as_deref().map(ps),
         spawn: record.spawn.as_ref().map(position),
+        escape_route: rooms::doors::EscapeRoute::Elsewhere,
     }
 }
 
@@ -748,6 +749,7 @@ fn inputs<'a>(
         music_reply: &play.music_reply,
         room_music: &play.room_music,
         contents: record.contents.map(contents).unwrap_or_default(),
+        escape: rooms::doors::EscapeContext::NoEscape,
     }
 }
 
@@ -1233,6 +1235,7 @@ fn arriving(n: u8, contents: ContentsProgress) -> Passage {
             },
             speed: None,
             spawn: None,
+            escape_route: rooms::doors::EscapeRoute::Elsewhere,
         }),
         slide_frames: CONTENTS_WORK_SLIDE,
         contents,

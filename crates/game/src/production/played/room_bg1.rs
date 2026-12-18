@@ -1,151 +1,155 @@
-use super::passage::Room;
+use super::passage::{Room, Timing};
 use crate::exact::tilemap::{commit_exposures, expose};
 use crate::intent::{BlockLine, BlockLook, LayerExposure, LevelLayer};
 use crate::state::render::BlockPoint;
 use crate::state::video::{Scroll, VramWord};
+use camera::ViewPosition;
 use data::assets::tilesets::Tilesets;
 use data::level::Tile;
-use rooms::doors::{Doors, Passage, Phase, Scene, WorkFrames};
+use render::level_lines::{
+    BackPreparation, FrontDeparture, FrontPicture, LevelLine, PassagePicture, PictureCut,
+    PlacedLine,
+};
+use rooms::doors::{EscapeContext, PassagePublication, Report, Scene};
 use types::{Pair, Parts, Position};
 
-const BLOCK_PIXEL_SHIFT: u32 = 4;
-
 impl super::State {
+    pub(super) fn escape_picture_context(&self) -> EscapeContext {
+        if self.station.stage == actors::ceres::Stage::Escape {
+            EscapeContext::Escaping
+        } else {
+            EscapeContext::NoEscape
+        }
+    }
+
     pub(super) fn apply_passage_view(
         &mut self,
         content: &super::Content,
         scene: &Scene,
-        step: Option<Position>,
+        report: &Report,
+        timing: Timing,
     ) {
-        if let Some(step) = step {
-            self.prepare_passage_bg1(content, scene.camera, step);
+        let prior_front_scroll = self.room_video.video.batch.registers.scroll[0].pixels();
+        let lines = self.exposure.passage(report.exposure);
+        let cut = PictureCut {
+            form: self.front_picture(),
+            passage: report.picture,
+            departure: report.aligned_start.map(|aligned_start| FrontDeparture {
+                aligned_start,
+                prior_front_scroll,
+            }),
+            lines,
+            shaft_departure: report.shaft_departure,
+            back: report.back,
+        };
+        let latch = if report.back.is_some() {
+            timing.shaft_slide_latch
+        } else {
+            timing.publishes
+        };
+        self.prepare_room_picture(content, cut, latch);
+        if report.layer_2.is_some() {
             commit_exposures(&mut self.room_video.video);
         }
-        self.camera = self
-            .camera
-            .passed(camera::ViewPosition(scene.camera), scene.seen);
+        self.prepare_front_scroll(scene.camera, effects::quake::NO_OFFSET);
+        self.camera = self.camera.passed(ViewPosition(scene.camera), scene.seen);
     }
 
-    fn prepare_passage_bg1(&mut self, content: &super::Content, view: Position, step: Position) {
-        let before = self.camera.position();
-        let setting_off = matches!(
-            self.passage.doors,
-            Doors::Passing(Passage {
-                phase: Phase::BeforeTheSlide(_),
-                ..
-            })
-        );
-        if setting_off && step.x.0 != 0 {
-            self.start_horizontal_bg1(content, view, step);
-        } else if view.x == before.x + step.x && view.y == before.y + step.y {
-            self.prepare_bg1(content, view);
-        }
-    }
-
-    fn start_horizontal_bg1(&mut self, content: &super::Content, view: Position, step: Position) {
-        let before = self.camera.position();
-        let starting = Pair {
-            x: view.x - step.x,
-            y: view.y - step.y,
+    pub(super) fn prepare_play_picture(
+        &mut self,
+        content: &super::Content,
+        view: ViewPosition,
+        shake: effects::quake::Offset,
+    ) {
+        let lines = self.exposure.play(view);
+        let cut = PictureCut {
+            lines,
+            ..self.ordinary_picture_cut()
         };
-        if step.x.negative()
-            && self.station.stage == actors::ceres::Stage::Escape
-            && self.passage.held() == Some(data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR)
-        {
-            self.room_video.start_shaft_bg2_scroll(starting);
-        }
-        let offset = &mut self.room_video.bg1_offset;
-        offset.x = offset
-            .x
-            .wrapping_add(before.x.pixel().0.wrapping_sub(starting.x.pixel().0));
-        offset.y = offset
-            .y
-            .wrapping_add(before.y.pixel().0.wrapping_sub(starting.y.pixel().0));
-        let layer = block_at(view, Scroll::default());
-        let background = block_at(view, *offset);
-        self.expose_bg1(
-            content,
-            edge(BlockLine::Column, layer, background, step.x.0.cast_signed()),
-        );
+        self.prepare_room_picture(content, cut, PassagePublication::Held);
+        self.prepare_front_scroll(view.0, shake);
     }
 
-    pub(super) fn prepare_bg1(&mut self, content: &super::Content, view: Position) {
-        let before = block_at(self.camera.position(), Scroll::default());
-        let layer = block_at(view, Scroll::default());
-        let background = block_at(view, self.room_video.bg1_offset);
-        let motions = [
-            (
-                BlockLine::Column,
-                layer.x.wrapping_sub(before.x).cast_signed(),
-            ),
-            (BlockLine::Row, layer.y.wrapping_sub(before.y).cast_signed()),
-        ];
-        for (line, motion) in motions.into_iter().filter(|&(_, motion)| motion != 0) {
-            self.expose_bg1(content, edge(line, layer, background, i32::from(motion)));
+    pub(super) fn prepare_ordinary_back_scroll(
+        &mut self,
+        quake: Option<effects::quake::Effects>,
+        publication: PassagePublication,
+    ) {
+        let cut = PictureCut {
+            back: quake.map(|effects| BackPreparation::Ordinary {
+                view: self.camera.position(),
+                shake: effects.back,
+            }),
+            ..self.ordinary_picture_cut()
+        };
+        let update = self.room_video.picture.step(&cut);
+        self.room_video.back_scroll(update.back, publication);
+    }
+
+    fn prepare_room_picture(
+        &mut self,
+        content: &super::Content,
+        cut: PictureCut,
+        publication: PassagePublication,
+    ) {
+        let update = self.room_video.picture.step(&cut);
+        let sources = cut.lines.into_iter().flat_map(|offer| offer.lines);
+        for (line, placed) in sources.zip(update.front_lines) {
+            self.expose_bg1(content, line, placed);
+        }
+        self.room_video.back_scroll(update.back, publication);
+    }
+
+    const fn ordinary_picture_cut(&self) -> PictureCut {
+        PictureCut {
+            form: self.front_picture(),
+            passage: PassagePicture::FollowsDestination,
+            departure: None,
+            lines: None,
+            shaft_departure: None,
+            back: None,
         }
     }
 
-    fn expose_bg1(&mut self, content: &super::Content, exposure: LayerExposure) {
+    const fn front_picture(&self) -> FrontPicture {
+        if self.passage.room.entry.view.affine() {
+            FrontPicture::Turning
+        } else {
+            FrontPicture::Tiled
+        }
+    }
+
+    fn prepare_front_scroll(&mut self, view: Position, shake: Pair<i16>) {
+        let offset = self.room_video.picture.alignment.0;
+        self.room_video.video.batch.registers.scroll[0] = Scroll {
+            x: (view.x.pixel() + offset.x).0.wrapping_add_signed(shake.x),
+            y: (view.y.pixel() + offset.y).0.wrapping_add_signed(shake.y),
+        };
+    }
+
+    fn expose_bg1(&mut self, content: &super::Content, line: LevelLine, placed: PlacedLine) {
         let room = &self.passage.room;
-        if room.entry.view.affine() && !self.shows_the_old_mode() {
-            return;
-        }
-        let Some(looks) = line_looks(room, &content.rooms.tilesets, exposure.line, exposure.level)
-        else {
+        let level = BlockPoint {
+            x: line.first_block.x.cast_unsigned(),
+            y: line.first_block.y.cast_unsigned(),
+        };
+        let Some(looks) = line_looks(room, &content.rooms.tilesets, line.axis, level) else {
             return;
         };
         expose(
             &mut self.room_video.video.batch.level,
-            &exposure,
+            &LayerExposure {
+                layer: LevelLayer::One,
+                line: placed.axis,
+                level,
+                background: BlockPoint {
+                    x: placed.first_block.x,
+                    y: placed.first_block.y,
+                },
+            },
             VramWord::default(),
             looks,
         );
-    }
-
-    const fn shows_the_old_mode(&self) -> bool {
-        matches!(
-            self.passage.doors,
-            Doors::Passing(Passage {
-                phase: Phase::BeforeTheSlide(_)
-                    | Phase::Arriving {
-                        n: WorkFrames::LOWEST,
-                        ..
-                    },
-                ..
-            })
-        )
-    }
-}
-
-fn block_at(view: Position, offset: Scroll) -> BlockPoint {
-    let block = |pixel: u16, offset: u16| {
-        (pixel.wrapping_add(offset).cast_signed() >> BLOCK_PIXEL_SHIFT).cast_unsigned()
-    };
-    BlockPoint {
-        x: block(view.x.pixel().0, offset.x),
-        y: block(view.y.pixel().0, offset.y),
-    }
-}
-
-fn edge(line: BlockLine, level: BlockPoint, background: BlockPoint, motion: i32) -> LayerExposure {
-    let [back, forward] = match line {
-        BlockLine::Column => [0u16, 16],
-        BlockLine::Row => [1, 15],
-    };
-    let ahead = if motion < 0 { back } else { forward };
-    let shift = |mut at: BlockPoint| {
-        let coordinate = match line {
-            BlockLine::Column => &mut at.x,
-            BlockLine::Row => &mut at.y,
-        };
-        *coordinate = coordinate.wrapping_add(ahead);
-        at
-    };
-    LayerExposure {
-        layer: LevelLayer::One,
-        line,
-        level: shift(level),
-        background: shift(background),
     }
 }
 
