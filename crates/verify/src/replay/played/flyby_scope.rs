@@ -120,8 +120,7 @@ impl Run<'_> {
             .step_flyby(
                 (&mut self.clock, &self.progress),
                 &passing,
-                &self.played,
-                self.played.rules(),
+                (&self.played, self.played.rules()),
             )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),

@@ -145,7 +145,7 @@ impl Run {
         video: Option<&Video>,
         content: &Content,
     ) -> Result<(), Fault> {
-        if !video.is_some_and(Video::has_vram) || !self.carry.landing.holds_maps() {
+        if !matches!(video, Some(video) if video.has_vram()) || !self.carry.landing.holds_maps() {
             return Err(Fault::Intake);
         }
         match (&self.scene, self.departure.scene) {
@@ -176,8 +176,7 @@ impl Run {
             Input::Loader(work) => self.load(video, content, work),
             Input::Scene(cut) => self.scene_cut(
                 (video, progress.inventory.supplies.energy_capacity),
-                content,
-                rules,
+                (content, rules),
                 &cut,
             ),
             Input::Shaft { .. } => Err(Fault::Timing),
@@ -187,7 +186,6 @@ impl Run {
 
 impl Carry {
     fn flight_cut(
-        &self,
         (video, content): (&mut Video, &data::assets::zebes::Zebes),
         capacity: types::WholeEnergy,
         flight: &mut zebes::State,

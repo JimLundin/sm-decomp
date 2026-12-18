@@ -231,8 +231,7 @@ impl State {
         &self,
         room_video: &mut RoomVideo,
         (samus, view): (Option<&super::samus_picture::BodyDraws>, Position),
-        enemies: &mut Enemies,
-        content: &Content,
+        (enemies, content): (&mut Enemies, &Content),
     ) -> Result<Spans, Fault> {
         let (Some(art), Some(run), Some(clock)) = (
             content.ridley_picture.as_ref(),

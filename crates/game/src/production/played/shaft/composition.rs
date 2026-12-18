@@ -49,9 +49,10 @@ impl State {
     pub(in crate::production::played) fn play_body_picture(
         &self,
         (her, health, view): (&player::PlayerReport, player::health::PlayedFrame, Position),
-        (enemies, route): (&Enemies, ShaftRoute),
+        (enemies, timing): (&Enemies, super::super::passage::Timing),
         (inputs, content): (&Inputs, &Content),
     ) -> Result<(Option<BodyDraws>, ShaftPictureOpportunity), Fault> {
+        let route = ShaftRoute::Play(timing.work_begun.began().into());
         let opportunity = self.shaft_picture_opportunity(route, enemies);
         let when = route.ordinary_draw(|| samus_picture::DrawFrame::new(view, inputs));
         let body = self.ordinary_fight_body(
@@ -68,14 +69,16 @@ impl State {
 
     pub(in crate::production::played) fn assemble_play_picture(
         &self,
-        room_video: &mut RoomVideo,
-        enemies: &mut Enemies,
+        (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
+        (enemies, content): (&mut Enemies, &Content),
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
-        content: &Content,
-        sink: ShaftPictureSink,
     ) -> Result<Spans, Fault> {
         let ordinary = if enemies.shaft.is_some() {
-            self.prepare_shaft_picture(room_video, enemies, (opportunity, frame), content, sink)?;
+            self.prepare_shaft_picture(
+                (room_video, sink),
+                (enemies, content),
+                (opportunity, frame),
+            )?;
             Spans {
                 samus: None,
                 door: None,
@@ -84,8 +87,7 @@ impl State {
             self.write_ordinary_sprites(
                 room_video,
                 (frame.body.as_ref(), frame.view),
-                enemies,
-                content,
+                (enemies, content),
             )?
         };
         room_video.prepare_play_hud(hud)?;
@@ -94,11 +96,9 @@ impl State {
 
     pub(in crate::production::played) fn prepare_passage_shaft_picture(
         &self,
-        room_video: &mut RoomVideo,
-        enemies: &mut Enemies,
+        (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
+        (enemies, content): (&mut Enemies, &Content),
         (view, samus, inputs): (Position, player::movement::Samus, &Inputs),
-        content: &Content,
-        sink: ShaftPictureSink,
     ) -> Result<(), Fault> {
         let opportunity = self.shaft_picture_opportunity(ShaftRoute::Passage, enemies);
         let ShaftPictureOpportunity::Prepare(_) = opportunity else {
@@ -115,22 +115,20 @@ impl State {
             held_body,
             samus_turn: None,
         };
-        self.prepare_shaft_picture(room_video, enemies, (opportunity, frame), content, sink)
+        self.prepare_shaft_picture((room_video, sink), (enemies, content), (opportunity, frame))
     }
 
     fn prepare_shaft_picture(
         &self,
-        room_video: &mut RoomVideo,
-        enemies: &mut Enemies,
+        (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
+        (enemies, content): (&mut Enemies, &Content),
         (opportunity, frame): (ShaftPictureOpportunity, PictureFrame<'_>),
-        content: &Content,
-        sink: ShaftPictureSink,
     ) -> Result<(), Fault> {
         let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
             return Ok(());
         };
         let sampled = self.sample_shaft_picture(enemies, (preparation, frame), content)?;
-        if let ShaftPictureSink::Encode = sink {
+        if matches!(sink, ShaftPictureSink::Encode) {
             room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content)?;
         }
         Ok(())

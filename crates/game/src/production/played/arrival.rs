@@ -79,8 +79,7 @@ impl super::State {
         &mut self,
         (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &Progress),
         passing: &Passing,
-        content: &Content,
-        rules: &Rules,
+        (content, rules): (&Content, &Rules),
     ) -> Result<Outputs, Fault> {
         let news = news(passing.admitted.start);
         if !passing.timing.work_done.is_ready() && news != types::Set::default() {
@@ -88,7 +87,7 @@ impl super::State {
         }
         let mut arrival = self.arrival.arrival;
         let report = if passing.timing.work_done.is_ready() {
-            Some(self.arrival_scene(progress, content, rules).step(
+            Some(Self::arrival_scene(progress, content, rules).step(
                 &mut arrival,
                 news,
                 &self.palette.target,
@@ -107,7 +106,11 @@ impl super::State {
         {
             return Err(Fault::HudStartup);
         }
-        self.prepare_graphics(room_video, passing.admitted.start, passing.timing, content)?;
+        self.prepare_graphics(
+            room_video,
+            (passing.admitted.start, passing.timing),
+            content,
+        )?;
         if let Some(opening) = &opening {
             room_video.opening_hud(opening).ok_or(Fault::HudStartup)?;
         }
@@ -173,7 +176,7 @@ impl super::State {
             return Ok(None);
         }
         let mut arrival = self.arrival.arrival;
-        let report = self.arrival_scene(progress, content, rules).step(
+        let report = Self::arrival_scene(progress, content, rules).step(
             &mut arrival,
             types::Set::default(),
             &self.palette.target,
@@ -184,7 +187,6 @@ impl super::State {
     }
 
     fn arrival_scene<'a>(
-        &self,
         progress: &Progress,
         content: &'a Content,
         rules: &Rules,
@@ -204,8 +206,7 @@ impl super::State {
     fn prepare_graphics(
         &self,
         room_video: &mut RoomVideo,
-        readiness: Readiness,
-        timing: Timing,
+        (readiness, timing): (Readiness, Timing),
         content: &Content,
     ) -> Result<(), Fault> {
         match readiness {

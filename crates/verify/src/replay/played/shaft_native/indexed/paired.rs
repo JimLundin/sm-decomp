@@ -45,9 +45,7 @@ impl Witness {
                     &mut self.right_progress,
                 ),
                 frame,
-                room,
-                room.rules(),
-                played::ShaftPictureSink::Discard,
+                (room, room.rules(), played::ShaftPictureSink::Discard),
             )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
