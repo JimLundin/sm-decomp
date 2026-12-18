@@ -127,7 +127,7 @@ after = { phase = "Explosion", final_room_published = true, pending_timer_pieces
 [[vector]]
 id = "B-dispatch-once"
 source = "constructed"
-entries = ["DepartureHandoff"]
+entries = ["RoomPassExchange", "DepartureHandoff"]
 before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 41, final_room_published = true }
 takes = ["Begin", "Begin"]
 after = { phase = "Dispatched", finished = 41, room_work = 0, events = ["DispatchExplosion"] }
@@ -258,7 +258,7 @@ after = { phase = "Explosion", final_room_published = true, timer = 4914, timer_
 [[vector]]
 id = "R-dispatch-242"
 source = "recorded: chain-any-0011-DF45 cut 241 to 242"
-entries = ["CutsMakeWork", "DepartureHandoff"]
+entries = ["RoomPassExchange", "CutsMakeWork", "DepartureHandoff"]
 before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer = 4914, timer_visible = false, shaft_rotates = false, finished = 12033, final_room_published = true, language = "English" }
 takes = ["Begin"]
 after = { phase = "Dispatched", room_work = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 12033, subtitles = "EnglishOnly", destination = "LandingSite" } }
@@ -294,3 +294,109 @@ entries = ["CutsMakeWork"]
 before = { phase = "Hold", hold = 12, light = 15, finished = 70 }
 takes = ["VblankEnded", "Begin", "VblankEnded", "Publish"]
 after = { phase = "Hold", hold = 11, light = 15, finished = 71, room_work = 1, events = ["ContinueRoom"] }
+
+# Receiver takes exercise both paths. Admit takes an already completed ordinary pass.
+# Offer asks for a pass. Complete returns that same pass's result. Each path admits only
+# once. Input fields for these vectors are the completed pass facts. offer_count counts
+# granted room passes, completed_count counts accepted room results, and entry_count
+# counts accepted elevator admissions. accepted_hold is the actor's carried hold.
+# prepared_timer_pieces is the completed pass's invented countdown picture.
+# Publish may supply a new palette as input.published_colours.
+
+[[vector]]
+id = "R-entry-164"
+source = "recorded: chain-any-0011-DF45 cut 163 to 164"
+entries = ["AdmitElevatorWork"]
+before = { timer = 4916, light = 15, finished = 11957, hud_count = 180 }
+takes = ["Admit", "Publish"]
+input = { accepted_hold = 60, drawn_timer = 4914 }
+after = { phase = "Hold", hold = 60, timer = 4914, light = 15, published_light = 15, finished = 11958, hud_count = 181, offer_count = 0, entry_count = 1, random_draws = 0, play_frames = 0, timer_visible = true, shaft_rotates = true }
+
+[[vector]]
+id = "R-entry-first-wait-165"
+source = "recorded: chain-any-0011-DF45 cut 163 to 165"
+entries = ["AdmitElevatorWork"]
+before = { timer = 4916, light = 15, finished = 11957, hud_count = 180 }
+takes = ["Admit", "Publish", "Offer", "Complete", "Publish"]
+input = { accepted_hold = 60, drawn_timer = 4914 }
+after = { phase = "Hold", hold = 59, timer = 4914, light = 15, published_light = 15, finished = 11959, hud_count = 182, offer_count = 1, completed_count = 1, entry_count = 1, clock = "Frozen", random_draws = 1, play_frames = 1 }
+
+[[vector]]
+id = "B-entry-held"
+source = "constructed"
+entries = ["AdmitElevatorWork"]
+before = { timer = 900, light = 9, published_light = 8, finished = 65535, hud_count = 255, colours = "Colours-6", displayed_timer_pieces = [2, 3] }
+takes = ["Admit", "Restore", "Interrupt", "Offer"]
+input = { accepted_hold = 60, drawn_timer = 898, prepared_timer_pieces = [5, 7] }
+after = { phase = "Hold", hold = 60, timer = 898, light = 9, published_light = 8, finished = 65535, hud_count = 255, colours = "Colours-6", displayed_timer_pieces = [2, 3], pending_timer_pieces = [5, 7], final_room_published = false, offer_count = 0, entry_count = 1, random_draws = 0, play_frames = 0 }
+
+[[vector]]
+id = "B-entry-publish"
+source = "constructed"
+entries = ["AdmitElevatorWork"]
+before = { timer = 900, light = 9, published_light = 8, finished = 65535, hud_count = 255, colours = "Colours-6", displayed_timer_pieces = [2, 3] }
+takes = ["Admit", "Restore", "Interrupt", "Publish", "Publish"]
+input = { accepted_hold = 60, drawn_timer = 898, prepared_timer_pieces = [5, 7], published_colours = "Colours-11" }
+after = { phase = "Hold", hold = 60, timer = 898, light = 9, published_light = 9, finished = 0, hud_count = 0, colours = "Colours-11", displayed_timer_pieces = [5, 7], final_room_published = true, offer_count = 0, entry_count = 1, random_draws = 0, play_frames = 0 }
+
+[[vector]]
+id = "B-entry-first-wait"
+source = "constructed"
+entries = ["AdmitElevatorWork"]
+before = { light = 9, finished = 200, hud_count = 100, energy = 31, ordinary = { position = [131, 75], room = "Shaft" } }
+takes = ["Admit", "Publish", "Offer", "Complete"]
+input = { accepted_hold = 60, drawn_timer = 898, prepared_timer_pieces = [5, 7] }
+after = { phase = "Hold", hold = 59, timer = 898, finished = 201, hud_count = 101, hud_energy = 31, hud_frame = 101, hud_finished = 201, hud_carried = { position = [131, 75], room = "Shaft" }, displayed_timer_pieces = [5, 7], pending_timer_pieces = [5, 7], offer_count = 1, completed_count = 1, entry_count = 1, clock = "Frozen", random_draws = 1, play_frames = 1 }
+
+[[vector]]
+id = "B-exchange-ordinary"
+source = "constructed"
+entries = ["RoomPassExchange"]
+before = { timer = 900, light = 9, finished = 61, hud_count = 8 }
+takes = ["Offer", "Complete", "Offer"]
+input = { prepared_timer_pieces = [6, 8] }
+after = { phase = "Shaft", hold = 0, timer = 900, light = 9, finished = 61, hud_count = 8, pending_timer_pieces = [6, 8], offer_count = 1, completed_count = 1, entry_count = 0, clock = "Counting", random_draws = 1, play_frames = 1 }
+
+[[vector]]
+id = "B-exchange-reach"
+source = "constructed"
+entries = ["RoomPassExchange"]
+before = { timer = 900, light = 9, finished = 61, hud_count = 8 }
+takes = ["Offer", "Complete", "Offer"]
+input = { accepted_hold = 60, drawn_timer = 898, prepared_timer_pieces = [5, 7] }
+after = { phase = "Hold", hold = 60, timer = 898, light = 9, finished = 61, hud_count = 8, pending_timer_pieces = [5, 7], offer_count = 1, completed_count = 1, entry_count = 1, clock = "Counting", random_draws = 1, play_frames = 1, events = ["StandAndLock"] }
+
+[[vector]]
+id = "B-exchange-locked"
+source = "constructed"
+entries = ["RoomPassExchange"]
+before = { phase = "Fade", light = 4, timer = 898, energy = 31, finished = 200, hud_count = 100 }
+takes = ["Offer", "Complete", "Offer"]
+input = { accepted_hold = 60, drawn_timer = 897, prepared_timer_pieces = [6, 8] }
+after = { phase = "Fade", hold = 0, timer = 898, light = 3, published_light = 4, finished = 200, hud_count = 100, hud_energy = 31, hud_frame = 100, hud_finished = 200, pending_timer_pieces = [6, 8], offer_count = 1, completed_count = 1, entry_count = 0, clock = "Frozen", random_draws = 1, play_frames = 1, events = ["ContinueRoom"] }
+
+[[vector]]
+id = "B-exchange-blocked"
+source = "constructed"
+entries = ["RoomPassExchange"]
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 1, finished = 88, hud_count = 19, timer_visible = false, shaft_rotates = false, pending_timer_pieces = [6, 8], displayed_timer_pieces = [4, 5], colours = "Colours-6" }
+takes = ["Offer", "Restore", "Offer"]
+after = { phase = "Explosion", finished = 88, hud_count = 19, published_light = 1, pending_timer_pieces = [6, 8], displayed_timer_pieces = [4, 5], colours = "Colours-6", offer_count = 0, completed_count = 0, entry_count = 0, random_draws = 0, play_frames = 0, events = [] }
+
+[[vector]]
+id = "B-entry-bad-hold"
+source = "constructed"
+entries = ["AdmitElevatorWork"]
+before = { timer = 900, light = 9, finished = 61, hud_count = 8 }
+takes = ["Admit"]
+input = { accepted_hold = 3, drawn_timer = 898 }
+after = { admission_refused = true, offer_count = 0, entry_count = 0, random_draws = 0, play_frames = 0 }
+
+[[vector]]
+id = "B-entry-blank"
+source = "constructed"
+entries = ["AdmitElevatorWork"]
+before = { timer = 900, light = 0, finished = 61, hud_count = 8 }
+takes = ["Admit"]
+input = { accepted_hold = 60, drawn_timer = 898 }
+after = { admission_refused = true, offer_count = 0, entry_count = 0, random_draws = 0, play_frames = 0 }
