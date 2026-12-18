@@ -472,11 +472,11 @@ after = '''            let her = self.her_frame((inputs, &blocking), samus::cont
             let mut moved = self.clone();
             moved.samus.movement.position = her.early_map_position;
             let running = station::Running::Play(at_start.as_ref());
-            let mut random = self.frame.drawn(passing.timing, passing.admitted.random);
+            let mut random = clock.drawn(passing.timing, passing.admitted.random);
             let mut palette = self.palette.clone();
             let mut played = played;
             played.0.actors = moved.enemies(
-                (running, passing.timing),
+                ((running, passing.timing), clock, progress),
                 (content, rules),
                 (&mut random, &mut palette),
             )?.actors;
