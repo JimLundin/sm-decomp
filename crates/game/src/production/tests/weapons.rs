@@ -177,7 +177,7 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
         let world = ordinary_world(bottom);
         let input = input();
         let (mut production, _, _) = admit(state(128, 2));
-        let ProductionOutputs::Systems(bus) = production
+        let bus = production
             .advance(
                 Opportunity {
                     input: &input,
@@ -186,14 +186,11 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
                 }
                 .into(),
             )
-            .unwrap()
-        else {
-            panic!("weapons output")
-        };
+            .unwrap();
         let Some(ProjectileOutputs::Contact(output)) = bus.projectiles else {
             panic!("projectile contact")
         };
-        let held = production.world().unwrap().projectiles.as_deref().unwrap();
+        let held = production.world().projectiles.as_deref().unwrap();
         assert_eq!(
             matches!(
                 held.slots[beam::ShotSlot::Slot0],
@@ -239,20 +236,20 @@ fn reached_unsupported_cell_discards_prior_query_motion_and_trail() {
 }
 
 fn admit(state: beam::State) -> (Production, ProductionContent, ProductionRules) {
-    let content = ProductionContent::Systems(Box::new(Content {
+    let content = Content {
         projectiles: Some(ProjectileContent::Ordinary(Box::new(content()))),
         ..Content::default()
-    }));
-    let rules = ProductionRules::Systems(Box::default());
+    };
+    let rules = ProductionRules::default();
     (
         Production::admit(
-            OwnedState::Systems {
-                world: Box::new(State {
+            (
+                Box::new(State {
                     projectiles: Some(Box::new(state)),
                     ..State::default()
                 }),
-                selection: Selection::from_fn(|system| system == System::Projectiles),
-            },
+                Selection::from_fn(|system| system == System::Projectiles),
+            ),
             content.clone(),
             rules.clone(),
         )
@@ -302,7 +299,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         opportunity(2, door(200)),
         opportunity(3, door(132)),
     ];
-    let ProductionOutputs::Systems(bus) = production
+    let bus = production
         .advance(
             Opportunity {
                 input: &input,
@@ -311,10 +308,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
             }
             .into(),
         )
-        .unwrap()
-    else {
-        panic!("weapons output");
-    };
+        .unwrap();
     let Some(ProjectileOutputs::Contact(output)) = bus.projectiles else {
         panic!("projectile contact")
     };
@@ -351,7 +345,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
             appearance: None
         }]
     );
-    let held = production.world().unwrap().projectiles.as_deref().unwrap();
+    let held = production.world().projectiles.as_deref().unwrap();
     let beam::ShotState::Flying { body, consumed } = &held.slots[beam::ShotSlot::Slot0] else {
         panic!("retained shot");
     };
@@ -380,7 +374,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         Ok(next)
     );
     assert_eq!(production.state(), restored.state());
-    let held = production.world().unwrap().projectiles.as_deref().unwrap();
+    let held = production.world().projectiles.as_deref().unwrap();
     assert!(matches!(
         held.slots[beam::ShotSlot::Slot0],
         beam::ShotState::Free { .. }

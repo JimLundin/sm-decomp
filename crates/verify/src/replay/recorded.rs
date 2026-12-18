@@ -11,9 +11,8 @@ use crate::cache::Cache;
 use game::production::escape_departure::Output as EscapeOutput;
 use game::production::escape_departure::State as Escape;
 use game::production::{
-    AdvanceInput, Borrowed, Content as WorldContent, FrameInput, OwnedState, Production,
-    ProductionContent, ProductionOutputs, ProductionRules, ProjectileContent, ProjectileOutputs,
-    Selection, System,
+    Borrowed, Content as WorldContent, FrameInput, Production, ProductionContent,
+    ProductionOutputs, ProductionRules, ProjectileContent, ProjectileOutputs, Selection, System,
 };
 use game::production::{SceneContent, SceneFrame};
 
@@ -167,7 +166,7 @@ impl Eq for Actual {}
 struct Recipe {
     source: Context,
     actual: Actual,
-    seed: OwnedState,
+    seed: (Box<game::State>, Selection),
     content: ProductionContent,
     rules: ProductionRules,
 }
@@ -179,19 +178,19 @@ fn weapons_recipe(
     cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
     let content = Arc::new(weapons::Content::load(&sources.rom)?);
-    let seed = OwnedState::Systems {
-        world: Box::new(game::State {
+    let seed = (
+        Box::new(game::State {
             projectiles: Some(Box::new(weapons::seed(wram, &content)?)),
             ..game::State::default()
         }),
-        selection: Selection::from_fn(|system| system == System::Projectiles),
-    };
-    let production_content = ProductionContent::Systems(Box::new(WorldContent {
+        Selection::from_fn(|system| system == System::Projectiles),
+    );
+    let production_content = WorldContent {
         projectiles: Some(ProjectileContent::Ordinary(Box::new(
             content.weapons.clone(),
         ))),
         ..WorldContent::default()
-    }));
+    };
     let (source, actual) = if case.inputs == InputProvider::ScopedShotDrawingInputs {
         let fixtures = case.fixture_pair()?;
         (
@@ -233,25 +232,25 @@ fn weapons_recipe(
         actual,
         seed,
         content: production_content,
-        rules: ProductionRules::Systems(Box::default()),
+        rules: Default::default(),
     })
 }
 
-fn escape_seed(seed: Escape) -> OwnedState {
-    OwnedState::Systems {
-        world: Box::new(game::State {
+fn escape_seed(seed: Escape) -> (Box<game::State>, Selection) {
+    (
+        Box::new(game::State {
             mode: Some(game::ModeState::Escape(Box::new(seed))),
             ..game::State::default()
         }),
-        selection: Selection::from_fn(|system| system == System::Scene),
-    }
+        Selection::from_fn(|system| system == System::Scene),
+    )
 }
 
 fn scene_content(scene: SceneContent) -> ProductionContent {
-    ProductionContent::Systems(Box::new(WorldContent {
+    WorldContent {
         scene: Some(scene),
         ..WorldContent::default()
-    }))
+    }
 }
 
 fn departure_recipe(case: &Case, sources: &Sources, cache: &mut Cache) -> Result<Recipe, Outcome> {
@@ -267,7 +266,7 @@ fn departure_recipe(case: &Case, sources: &Sources, cache: &mut Cache) -> Result
         actual: Actual::Departure,
         seed: escape_seed(seed),
         content: scene_content(SceneContent::Departure(Box::new(departure))),
-        rules: ProductionRules::Systems(Box::default()),
+        rules: Default::default(),
     })
 }
 
@@ -284,12 +283,12 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
     Ok(Recipe {
         source: Context::Appearance(content.clone()),
         actual: Actual::Appearance(content),
-        seed: OwnedState::Systems {
-            world: Box::new(world),
-            selection: Selection::from_fn(|system| system == System::Appearance),
-        },
-        content: ProductionContent::Systems(Box::new(clips)),
-        rules: ProductionRules::Systems(Box::default()),
+        seed: (
+            Box::new(world),
+            Selection::from_fn(|system| system == System::Appearance),
+        ),
+        content: clips,
+        rules: Default::default(),
     })
 }
 
@@ -311,12 +310,12 @@ fn recipe(
             (
                 Context::Camera,
                 Actual::Camera,
-                OwnedState::Systems {
-                    world: Box::new(world),
-                    selection: Selection::from_fn(|system| system == System::Camera),
-                },
-                ProductionContent::Systems(Box::default()),
-                ProductionRules::Systems(Box::default()),
+                (
+                    Box::new(world),
+                    Selection::from_fn(|system| system == System::Camera),
+                ),
+                Default::default(),
+                Default::default(),
             )
         }
         [Responsibility::Appearance] => return appearance_recipe(wram, sources),
@@ -334,7 +333,7 @@ fn recipe(
                 Actual::ColourEffects,
                 escape_seed(Escape::Zebes(Box::new(state))),
                 scene_content(SceneContent::Zebes(Box::new((*flight).clone()))),
-                ProductionRules::Systems(Box::default()),
+                Default::default(),
             )
         }
         [Responsibility::Explosion] => {
@@ -352,25 +351,25 @@ fn recipe(
                 Actual::Explosion(station),
                 escape_seed(seed),
                 scene_content(SceneContent::Departure(Box::new(departure))),
-                ProductionRules::Systems(Box::default()),
+                Default::default(),
             )
         }
         [Responsibility::Departure] => return departure_recipe(case, sources, cache),
         [Responsibility::Progress] => (
             Context::Progress,
             Actual::Progress,
-            OwnedState::Systems {
-                world: Box::new(game::State {
+            (
+                Box::new(game::State {
                     progress: Some(progress::decode(wram)?),
                     ..game::State::default()
                 }),
-                selection: Selection::from_fn(|system| system == System::Progress),
-            },
-            ProductionContent::Systems(Box::default()),
-            ProductionRules::Systems(Box::new(game::production::Rules {
+                Selection::from_fn(|system| system == System::Progress),
+            ),
+            Default::default(),
+            game::production::Rules {
                 progress: session::progress::Rules::reference(),
                 ..game::production::Rules::default()
-            })),
+            },
         ),
         _ => return Err(data_failure(None, "recorded production recipe")),
     };
@@ -496,22 +495,22 @@ impl Inputs {
             Context::Camera => {
                 camera::validate_step(&prior.wram, &record(&mut self.cache, cut)?.wram)?;
                 let input = camera::input(&prior.wram, &camera::Content)?;
-                production.advance(AdvanceInput::Systems(FrameInput {
+                production.advance(FrameInput {
                     borrowed: Borrowed {
                         camera: Some(&input.frame()),
                         ..Borrowed::default()
                     },
-                }))
+                })
             }
             Context::Appearance(content) => {
                 appearance::validate_step(&prior.wram, &record(&mut self.cache, cut)?.wram)?;
                 let input = appearance::input(&prior.wram, content)?;
-                production.advance(AdvanceInput::Systems(FrameInput {
+                production.advance(FrameInput {
                     borrowed: Borrowed {
                         appearance: Some(&input),
                         ..Borrowed::default()
                     },
-                }))
+                })
             }
             Context::Progress => {
                 let input = progress::input(&record(&mut self.cache, cut)?);
@@ -584,16 +583,12 @@ impl Actual {
         cut: u64,
     ) -> Result<Vec<Observation>, Outcome> {
         match (self, production.state(), outputs) {
-            (
-                actual @ (Self::Weapons | Self::ShotDrawing),
-                OwnedState::Systems { world, .. },
-                ProductionOutputs::Systems(bus),
-            ) => actual.projectile(world, bus.projectiles.as_ref(), cut),
-            (
-                actual @ (Self::Camera | Self::Appearance(_) | Self::Progress),
-                OwnedState::Systems { .. },
-                ProductionOutputs::Systems(_),
-            ) => actual.initial(production),
+            (actual @ (Self::Weapons | Self::ShotDrawing), world, bus) => {
+                actual.projectile(world, bus.projectiles.as_ref(), cut)
+            }
+            (actual @ (Self::Camera | Self::Appearance(_) | Self::Progress), _, _) => {
+                actual.initial(production)
+            }
             (Self::ColourEffects, _, output)
                 if matches!(output.escape(), Some(EscapeOutput::Zebes(_))) =>
             {
@@ -643,27 +638,27 @@ impl Actual {
 
     pub fn initial(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
         match (self, production.state()) {
-            (Self::Weapons, OwnedState::Systems { world, .. }) => world
+            (Self::Weapons, world) => world
                 .projectiles
                 .as_deref()
                 .map(weapons::initial)
                 .ok_or_else(|| data_failure(None, "recorded projectile state")),
-            (Self::ShotDrawing, OwnedState::Systems { world, .. }) => world
+            (Self::ShotDrawing, world) => world
                 .projectiles
                 .as_deref()
                 .map(super::shot_drawing::held)
                 .ok_or_else(|| data_failure(None, "recorded projectile state")),
-            (Self::Camera, OwnedState::Systems { world, .. }) => world
+            (Self::Camera, world) => world
                 .camera
                 .as_ref()
                 .map(camera::initial)
                 .ok_or_else(|| data_failure(None, "recorded camera state")),
-            (Self::Appearance(content), OwnedState::Systems { world, .. }) => world
+            (Self::Appearance(content), world) => world
                 .appearance
                 .as_ref()
                 .map(|state| appearance::actual(state, content))
                 .ok_or_else(|| data_failure(None, "recorded appearance state")),
-            (Self::Progress, OwnedState::Systems { world, .. }) => world
+            (Self::Progress, world) => world
                 .progress
                 .as_ref()
                 .map(progress::actual)
@@ -678,7 +673,6 @@ impl Actual {
                 super::explosion::scoped::actual(production, None, content)
             }
             (Self::Departure, _) => super::departure::scoped::actual(production),
-            _ => Err(data_failure(None, "recorded initial scope")),
         }
     }
 }

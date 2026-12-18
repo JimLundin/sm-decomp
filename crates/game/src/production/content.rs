@@ -62,26 +62,10 @@ impl MovementContent {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub enum ProductionContent {
-    Blackout(Box<super::blackout::Content>),
-    Systems(Box<super::Content>),
-    Played(std::sync::Arc<super::played::Content>),
-    FrontEnd(std::sync::Arc<super::played::front_end::CheckpointContent>),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub enum ProductionRules {
-    Blackout,
-    Systems(Box<super::Rules>),
-    Played(std::sync::Arc<super::played::Rules>),
-    FrontEnd(super::played::front_end::Rules),
-}
-
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Context {
-    pub content: ProductionContent,
-    pub rules: ProductionRules,
+    pub content: super::Content,
+    pub rules: super::Rules,
     pub identity: Identity,
 }
 

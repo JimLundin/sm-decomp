@@ -1,52 +1,31 @@
-use crate::production::{
-    AdmissionFault, OwnedState, ProductionContent, SceneContent, Selection, System,
-};
+use crate::production::{AdmissionFault, ProductionContent, SceneContent, Selection, System};
 use crate::{IntroState, ModeState, State};
-
-pub fn save_state(
-    state: &OwnedState,
-) -> Result<(Vec<u8>, Option<Selection>), canonical::EncodeError> {
-    Ok(match state {
-        OwnedState::FrontEnd(state) => (canonical::try_to_bytes(state)?, None),
-        OwnedState::Played(state) => (canonical::try_to_bytes(state)?, None),
-        OwnedState::Blackout(state) => (canonical::try_to_bytes(state)?, None),
-        OwnedState::Systems { world, selection } => {
-            (canonical::try_to_bytes(world)?, Some(*selection))
-        }
-    })
-}
 
 pub fn restore_seed(
     content: &ProductionContent,
     state: &[u8],
-    selection: Option<Selection>,
-) -> Result<OwnedState, AdmissionFault> {
-    Ok(match content {
-        ProductionContent::FrontEnd(content) => {
-            let mut state: Box<crate::production::played::front_end::Continuation> = decode(state)?;
-            state.reattach(content).map_err(AdmissionFault::FrontEnd)?;
-            OwnedState::FrontEnd(state)
-        }
-        ProductionContent::Played(_) => OwnedState::Played(decode(state)?),
-        ProductionContent::Blackout(_) => OwnedState::Blackout(decode(state)?),
-        ProductionContent::Systems(content) => {
-            let selection = selection.ok_or(AdmissionFault::WrongScope)?;
-            let mut world: Box<State> = decode(state)?;
-            if selection[System::Scene]
-                && let Some(SceneContent::IntroRooms(content)) = &content.scene
-                && let Some(ModeState::Intro(IntroState::Rooms(state))) = &mut world.mode
-            {
-                let movement = world
-                    .movement
-                    .as_ref()
-                    .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
-                state
-                    .restore_movement(movement, content)
-                    .map_err(AdmissionFault::IntroRooms)?;
-            }
-            OwnedState::Systems { world, selection }
-        }
-    })
+    selection: Selection,
+) -> Result<Box<State>, AdmissionFault> {
+    let mut world: Box<State> = decode(state)?;
+    if selection[System::Scene]
+        && let Some(SceneContent::IntroRooms(content)) = &content.scene
+        && let Some(ModeState::Intro(IntroState::Rooms(state))) = &mut world.mode
+    {
+        let movement = world
+            .movement
+            .as_ref()
+            .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
+        state
+            .restore_movement(movement, content)
+            .map_err(AdmissionFault::IntroRooms)?;
+    }
+    if selection[System::Scene]
+        && let Some(SceneContent::FrontEnd(content)) = &content.scene
+        && let Some(ModeState::FrontEnd(state)) = &mut world.mode
+    {
+        state.reattach(content).map_err(AdmissionFault::FrontEnd)?;
+    }
+    Ok(world)
 }
 
 fn decode<S: serde::de::DeserializeOwned>(state: &[u8]) -> Result<S, AdmissionFault> {

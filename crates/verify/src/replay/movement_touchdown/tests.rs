@@ -81,14 +81,12 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Outputs 
     let contact = &before.senders[sound::SoundGroup::Contact];
     let queue = contact.queue.clone();
     let progress = contact.progress.clone();
-    let ProductionOutputs::Systems(bus) = owner.advance(input.into()).unwrap() else {
-        panic!("touchdown outputs");
-    };
+    let bus = owner.advance(input.into()).unwrap();
     let state = owner.transport().unwrap();
     let contact = &state.senders[sound::SoundGroup::Contact];
     assert_eq!(contact.queue, queue);
     assert_eq!(contact.progress, progress);
-    outputs(*bus, 0).unwrap()
+    outputs(bus, 0).unwrap()
 }
 
 #[test]

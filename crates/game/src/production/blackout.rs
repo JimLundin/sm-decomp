@@ -137,14 +137,13 @@ impl State {
         &mut self,
         content: &Content,
         cut: Cut,
-    ) -> Result<super::ProductionOutputs, super::ProductionFault> {
+    ) -> Result<Output, super::ProductionFault> {
         let supplies = content
             .scoped_supplies
             .ok_or(super::ProductionFault::Unsupported(
                 super::Unsupported::Blackout(Fault::OrdinaryHud),
             ))?;
         self.step(cut, content, supplies)
-            .map(|out| super::ProductionOutputs::Blackout(Box::new(out)))
             .map_err(|why| super::ProductionFault::Unsupported(super::Unsupported::Blackout(why)))
     }
 

@@ -669,11 +669,11 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     assert!(matches!(
         Production::restore(
             &checkpoint,
-            game::production::ProductionContent::Systems(Box::new(game::production::Content {
+            game::production::Content {
                 scene: Some(SceneContent::Zebes(Box::new(changed))),
                 ..game::production::Content::default()
-            })),
-            game::production::ProductionRules::Systems(Box::default()),
+            },
+            game::production::Rules::default(),
         ),
         Err(game::production::AdmissionFault::ContentChanged)
     ));

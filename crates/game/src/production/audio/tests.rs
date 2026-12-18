@@ -1,5 +1,5 @@
 use crate::production::tests::fixtures;
-use crate::production::{AudioFrame, Production, ProductionOutputs};
+use crate::production::{AudioFrame, Production};
 
 use sound::{CueId, OfferPermission, QueueAllowance, Request, SoundGroup};
 
@@ -26,7 +26,7 @@ fn a_frame_offers_then_serves_and_the_service_presents_the_offered_cue() {
             }
             .into()
         ),
-        Ok(ProductionOutputs::Systems(Box::default()))
+        Ok(Default::default())
     );
     let state = production.transport().unwrap();
     assert_eq!(

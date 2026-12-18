@@ -1,5 +1,8 @@
 use super::escape_departure::{self, State as Escape};
+use super::played::front_end;
 use super::played::{departure, landing_site, zebes as flight};
+use super::{blackout, played};
+use std::sync::Arc;
 #[path = "frame/zebes.rs"]
 pub mod zebes;
 
@@ -44,6 +47,8 @@ pub struct Rules {
     pub intro: scenes::intro::Rules,
     pub departure: departure::Rules,
     pub zebes: flight::Rules,
+    pub played: Option<Arc<played::Rules>>,
+    pub front_end: Option<front_end::Rules>,
 }
 
 impl Default for Rules {
@@ -58,6 +63,8 @@ impl Default for Rules {
             intro: scenes::intro::Rules::REFERENCE,
             departure: departure::Rules::REFERENCE,
             zebes: flight::Rules::REFERENCE,
+            played: None,
+            front_end: None,
         }
     }
 }
@@ -97,6 +104,9 @@ pub enum SceneContent {
     Departure(Box<departure::Content>),
     Zebes(Box<data::assets::zebes::Zebes>),
     LandingSite(Box<data::assets::landing_site::Graphics>),
+    Played(Arc<played::Content>),
+    FrontEnd(Arc<front_end::CheckpointContent>),
+    Blackout(Box<blackout::Content>),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -109,16 +119,19 @@ pub enum SceneFrame<'a> {
     Departure(&'a departure::Input),
     Zebes(flight::Cut),
     LandingSite(landing_site::Work),
+    Played(played::Frame<'a>),
+    FrontEnd(front_end::Cut<'a>),
+    Blackout(blackout::Cut),
 }
 
 impl<'a> From<SceneFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: SceneFrame<'a>) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 scene: Some(frame),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
@@ -130,18 +143,18 @@ pub enum SceneOutputs {
     Discovery(Box<discovery::Publication>),
     Intro(Option<Box<scenes::intro::IntroReport>>),
     Escape(escape_departure::Output),
+    Played(Box<played::Outputs>),
+    FrontEnd(Box<front_end::FrameReport>),
+    Blackout(Box<blackout::Output>),
 }
 
 impl super::ProductionOutputs {
     #[must_use]
     pub fn escape(&self) -> Option<&escape_departure::Output> {
-        if let Self::Systems(bus) = self
-            && let Some(SceneOutputs::Escape(output)) = &bus.scene
-        {
-            Some(output)
-        } else {
-            None
-        }
+        let Some(SceneOutputs::Escape(output)) = &self.scene else {
+            return None;
+        };
+        Some(output)
     }
 }
 
@@ -194,12 +207,12 @@ impl<'a> From<super::weapons::Opportunity<'a>> for super::AdvanceInput<'a> {
 
 impl<'a> From<ProjectileFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: ProjectileFrame<'a>) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 projectiles: Some(frame),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
@@ -217,34 +230,34 @@ pub struct FrameInput<'a> {
 
 impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: MovementFrame<'a>) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 movement: Some(frame),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
 impl<'a> From<AudioFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: AudioFrame<'a>) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 audio: Some(frame),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
 impl<'a> From<&'a [session::progress::Report]> for super::AdvanceInput<'a> {
     fn from(reports: &'a [session::progress::Report]) -> Self {
-        Self::Systems(FrameInput {
+        Self {
             borrowed: Borrowed {
                 progress: Some(reports),
                 ..Borrowed::default()
             },
-        })
+        }
     }
 }
 
@@ -272,6 +285,7 @@ pub(super) fn validate(
     world: &State,
     selection: Selection,
     content: &Content,
+    rules: &Rules,
 ) -> Result<(), AdmissionFault> {
     if !selection.iter().any(|(_, &selected)| selected) {
         return Err(AdmissionFault::EmptySelection);
@@ -318,7 +332,7 @@ pub(super) fn validate(
         content.validate(state, world.mode.as_ref())?;
     }
     if selection[System::Scene] {
-        validate_scene(world, selection, content)?;
+        validate_scene(world, selection, content, rules)?;
     }
     if let Some(figure) = world.figure
         && !intro_room_selected(selection, world.mode.as_ref())
@@ -344,6 +358,7 @@ fn validate_scene(
     world: &State,
     selection: Selection,
     content: &Content,
+    rules: &Rules,
 ) -> Result<(), AdmissionFault> {
     match (&world.mode, &content.scene) {
         (Some(ModeState::Intro(IntroState::Rooms(_))), Some(SceneContent::IntroRooms(_))) => {
@@ -382,6 +397,19 @@ fn validate_scene(
         | (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_)))
         | (Some(ModeState::Intro(IntroState::Script(_))), Some(SceneContent::Intro(_))) => Ok(()),
         (Some(ModeState::Escape(state)), Some(content)) => validate_escape(state, content),
+        (Some(ModeState::Played(state)), Some(SceneContent::Played(content)))
+            if rules.played.is_some() =>
+        {
+            super::room_admission::validate(state, content)
+        }
+        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content)))
+            if rules.front_end.is_some() =>
+        {
+            state.validate(content).map_err(AdmissionFault::FrontEnd)
+        }
+        (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(content))) => {
+            state.validate(content).map_err(AdmissionFault::Blackout)
+        }
         _ => Err(AdmissionFault::WrongScope),
     }
 }
@@ -721,6 +749,38 @@ impl<'a> FrameWork<'a> {
             (Some(ModeState::Escape(state)), Some((content, rules)), frame) => {
                 advance_escape(state, content, rules, frame).map(SceneOutputs::Escape)
             }
+            (
+                Some(ModeState::Played(state)),
+                Some((SceneContent::Played(content), rules)),
+                SceneFrame::Played(frame),
+            ) => {
+                let rules = rules.played.as_deref().ok_or(ProductionFault::WrongScope)?;
+                state
+                    .step(frame, content, rules)
+                    .map(|out| SceneOutputs::Played(Box::new(out)))
+                    .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))
+            }
+            (
+                Some(ModeState::FrontEnd(state)),
+                Some((SceneContent::FrontEnd(content), rules)),
+                SceneFrame::FrontEnd(cut),
+            ) => {
+                let rules = rules
+                    .front_end
+                    .as_ref()
+                    .ok_or(ProductionFault::WrongScope)?;
+                state
+                    .advance(content, rules, cut)
+                    .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
+                    .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))
+            }
+            (
+                Some(ModeState::Blackout(state)),
+                Some((SceneContent::Blackout(content), _)),
+                SceneFrame::Blackout(cut),
+            ) => state
+                .output(content, cut)
+                .map(|out| SceneOutputs::Blackout(Box::new(out))),
             _ => Err(ProductionFault::WrongScope),
         }
     }
@@ -781,22 +841,11 @@ impl super::Production {
         content: Content,
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {
-        Self::admit(
-            super::OwnedState::Systems {
-                world: Box::new(world),
-                selection,
-            },
-            super::ProductionContent::Systems(Box::new(content)),
-            super::ProductionRules::Systems(Box::new(rules)),
-        )
+        Self::admit((Box::new(world), selection), content, rules)
     }
 
     #[must_use]
-    pub const fn world(&self) -> Option<&State> {
-        if let crate::state::owned::OwnedState::Systems { world, .. } = &self.state {
-            Some(world)
-        } else {
-            None
-        }
+    pub const fn world(&self) -> &State {
+        &self.state
     }
 }
