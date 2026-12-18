@@ -5,7 +5,7 @@
 # Depart supplies direction, and Move supplies the service view, independent of carried_view.
 # Hold has no service view. Start fills a fresh picture at service_view.
 # The default turn is ordinary service.
-# A vector.cut sequence starts from the vector old value and carries each cut after.
+# Each vector.cut sequence begins at start.old and carries each cut after.
 # A cut marked restore restores the carried pair before applying that cut; it never derives
 # the restored pair from the view.
 
@@ -15,7 +15,9 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0013-92FD"
 frame = 288
-old = [57, 0]
+start = { old = [57, 0] }
+
+[[vector.cut]]
 after = [58, 0]
 lines = [["Column", 74, 0, 16]]
 service_view = [928, 0]
@@ -26,7 +28,9 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0012-91F8"
 frame = 614
-old = [64, 61]
+start = { old = [64, 61] }
+
+[[vector.cut]]
 after = [63, 61]
 lines = [["Column", 63, 61, 0]]
 service_view = [1023, 979]
@@ -37,7 +41,9 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "area-brinstar"
 frame = 84
-old = [80, 0]
+start = { old = [80, 0] }
+
+[[vector.cut]]
 after = [80, 1]
 lines = [["Row", 80, 16, 15]]
 service_view = [1280, 16]
@@ -48,7 +54,9 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0012-91F8"
 frame = 419
-old = [64, 64]
+start = { old = [64, 64] }
+
+[[vector.cut]]
 after = [64, 63]
 lines = [["Row", 64, 64, 1]]
 service_view = [1024, 1023]
@@ -59,7 +67,9 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0012-91F8"
 frame = 629
-old = [62, 61]
+start = { old = [62, 61] }
+
+[[vector.cut]]
 after = [61, 60]
 lines = [["Column", 61, 60, 0], ["Row", 61, 61, 1]]
 service_view = [989, 975]
@@ -70,7 +80,9 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0232-D5A7"
 frame = 116
-old = [1, 20]
+start = { old = [1, 20] }
+
+[[vector.cut]]
 after = [2, 20]
 lines = [["Column", 18, 20, 16]]
 service_view = [32, 321]
@@ -81,7 +93,9 @@ source = "recorded"
 entries = ["FirstSlideLine"]
 row = "chain-any-0010-DF8D"
 frame = 170
-old = [0, 0]
+start = { old = [0, 0] }
+
+[[vector.cut]]
 turn = "Depart"
 direction = "Left"
 after = [15, 32]
@@ -94,7 +108,9 @@ source = "recorded"
 entries = ["FirstSlideLine"]
 row = "area-norfair"
 frame = 177
-old = [0, 0]
+start = { old = [0, 0] }
+
+[[vector.cut]]
 turn = "Depart"
 direction = "Right"
 after = [-16, 16]
@@ -105,7 +121,9 @@ service_view = [-252, 256]
 id = "L-slide-hold"
 source = "constructed"
 entries = ["FirstSlideLine"]
-old = [12, 2]
+start = { old = [12, 2] }
+
+[[vector.cut]]
 turn = "Hold"
 after = [12, 2]
 lines = []
@@ -115,7 +133,9 @@ carried_view = [192, 48]
 id = "L-slide-place"
 source = "constructed"
 entries = ["FirstSlideLine"]
-old = [12, 2]
+start = { old = [12, 2] }
+
+[[vector.cut]]
 turn = "Hold"
 after = [12, 2]
 lines = []
@@ -125,7 +145,9 @@ carried_view = [220, 48]
 id = "L-slide-follows"
 source = "constructed"
 entries = ["FirstSlideLine"]
-old = [12, 2]
+start = { old = [12, 2] }
+
+[[vector.cut]]
 turn = "Move"
 after = [13, 2]
 lines = [["Column", 29, 2, 16]]
@@ -135,7 +157,9 @@ service_view = [208, 32]
 id = "L-slide-right-same-block"
 source = "constructed"
 entries = ["FirstSlideLine"]
-old = [1, 2]
+start = { old = [1, 2] }
+
+[[vector.cut]]
 turn = "Depart"
 direction = "Right"
 after = [1, 2]
@@ -146,7 +170,9 @@ service_view = [20, 32]
 id = "L-same-block"
 source = "constructed"
 entries = ["LinesAsTheViewMoves"]
-old = [2, 2]
+start = { old = [2, 2] }
+
+[[vector.cut]]
 after = [2, 2]
 lines = []
 service_view = [37, 33]
@@ -155,7 +181,9 @@ service_view = [37, 33]
 id = "L-many-blocks"
 source = "constructed"
 entries = ["LinesAsTheViewMoves"]
-old = [1, 2]
+start = { old = [1, 2] }
+
+[[vector.cut]]
 after = [4, -1]
 lines = [["Column", 20, -1, 16], ["Row", 4, 0, 1]]
 service_view = [78, -1]
@@ -164,8 +192,10 @@ service_view = [78, -1]
 id = "L-slide-final-placement"
 source = "constructed"
 entries = ["FirstSlideLine"]
+start = { old = [16, 1] }
+
+[[vector.cut]]
 turn = "Move"
-old = [16, 1]
 service_view = [255, 28]
 carried_view = [256, 32]
 after = [15, 1]
@@ -175,7 +205,7 @@ lines = [["Column", 15, 1, 0]]
 id = "L-restore-pending"
 source = "constructed"
 entries = ["LinesAsTheViewMoves"]
-old = [1, 20]
+start = { old = [1, 20] }
 
 [[vector.cut]]
 turn = "Hold"
@@ -193,6 +223,9 @@ lines = [["Column", 18, 20, 16]]
 id = "L-start-picture"
 source = "constructed"
 entries = ["LinesAsTheViewMoves"]
+start = {}
+
+[[vector.cut]]
 turn = "Start"
 service_view = [328, -1]
 after = [20, -1]

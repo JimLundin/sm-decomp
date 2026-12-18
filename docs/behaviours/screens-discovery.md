@@ -267,7 +267,7 @@ The deferred Discovery consumer round replaces `production::played::discovery::D
 `Discovery::draw_figure` and the piece concatenation in `Publication::sprites`. The
 encounter gives drawing rows and frame order. Game resolves the content and available
 neighbouring requests and encodes the resulting frame. Keep the current borrow boundaries
-of the indexed `discovery/egg-to-page-three` case, whose invented room piece checks
+of the indexed discovery/egg-to-page-three case, whose invented room piece checks
 both relative orders. The existing scoped case checks visible encounter pieces and their absence at
 hide. The consumer round will add live sprite delivery. The scoped case leaves the real caret,
 Samus and projectile pictures to their owners. A planted swap of the two visible order rows in
