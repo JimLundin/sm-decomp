@@ -254,7 +254,7 @@ fn compare_sender<'content>(
     compared(
         cut,
         &observed.fields,
-        &actual(live, outputs.1.shaft_sound_offer).fields,
+        &actual(live, outputs.1.station.shaft_sound_offer).fields,
     )?;
     turn.check_continuation(restored, live, outputs)
         .map_err(|_| Outcome::CheckpointFailure { cut })?;

@@ -5,6 +5,8 @@ use actors::{
     effect::{Burst, BurstKind, EffectSlots},
 };
 use core::num::NonZeroU16;
+#[cfg(test)]
+use game::production::played::station::ActorFault;
 use oracle_record::FrameRecord;
 use types::program::{At, StepIndex};
 
@@ -196,7 +198,7 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
     for rejected in [None, Some(&foreign)] {
         assert_eq!(
             restored.restore_effects(&bytes, rejected),
-            Err(Fault::ShaftEffectContent)
+            Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
         );
         let slots = restored.effects.slots();
         assert!(slots.places().iter().all(Option::is_none));

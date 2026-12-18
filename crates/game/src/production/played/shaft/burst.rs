@@ -1,5 +1,6 @@
 use super::{EscapeShaft, actor_picture::room_point};
 use crate::production::played::Fault;
+use crate::production::played::station::ActorFault;
 use crate::state::video::NmiBatch;
 use actors::ceres::{RumbleBurst, RumbleParticle};
 use actors::{
@@ -128,7 +129,7 @@ impl ShaftEffects {
             {
                 Ok(())
             }
-            _ => Err(Fault::ShaftEffectContent),
+            _ => Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT)),
         }
     }
 }
@@ -144,7 +145,7 @@ impl EscapeShaft {
         if arrival.is_none() && self.effects.empty() {
             return Ok(());
         }
-        let art = art.ok_or(Fault::ShaftEffectContent)?;
+        let art = art.ok_or(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
         self.effects.art = Some(art.fingerprint);
         self.effects.slots.accept(arrival.map(|burst| Burst {
             kind: match burst.particle {
@@ -181,8 +182,8 @@ impl EscapeShaft {
     }
 
     pub fn restore_effects(&mut self, bytes: &[u8], art: Option<&BurstArt>) -> Result<(), Fault> {
-        let restored: ShaftEffects =
-            canonical::from_bytes(bytes).map_err(|_| Fault::ShaftEffectContent)?;
+        let restored: ShaftEffects = canonical::from_bytes(bytes)
+            .map_err(|_| Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
         restored.validate(art)?;
         self.effects = restored;
         Ok(())

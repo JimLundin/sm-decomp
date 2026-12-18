@@ -104,7 +104,7 @@ pub(crate) enum FrontLayer {
 
 impl FrontLayer {
     pub(crate) const fn for_outputs(outputs: &played::Outputs) -> Self {
-        if matches!(&outputs.ridley, Some(run) if run.getaway.is_some()) {
+        if matches!(&outputs.station.ridley, Some(run) if run.getaway.is_some()) {
             Self::Flyby
         } else {
             Self::Quake

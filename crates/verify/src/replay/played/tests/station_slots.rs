@@ -39,7 +39,7 @@ fn room_transfer_does_not_offer_the_cleared_ceres_population() {
             && crate::replay::played::steam::slots(wram)?.is_empty()
             && crate::replay::ridley::seed(wram)?.is_none()
             && !ceres::shaft_overlay(wram)?;
-        if native_empty && outputs.actor_pass.is_none() {
+        if native_empty && outputs.station.actor_pass.is_none() {
             Ok(())
         } else {
             Err(Outcome::Difference {
@@ -58,7 +58,7 @@ fn mounted_vent_offers_distinguish_skipped_from_held() {
         1..=240,
         |_, outputs, turn| match turn.cut {
             239 => mounted_vent_offers(outputs, turn),
-            240 if outputs.actor_pass.is_some() => Err(Outcome::Difference {
+            240 if outputs.station.actor_pass.is_some() => Err(Outcome::Difference {
                 cut: turn.cut,
                 field: "ceres.station.held-vent-offers".into(),
             }),
@@ -72,6 +72,7 @@ fn mounted_vent_offers(outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Ou
     use actors::ceres::MountedVentParticipation::Ran;
 
     let actual = outputs
+        .station
         .actor_pass
         .iter()
         .flat_map(|pass| &pass.turns)
@@ -234,10 +235,11 @@ fn warning_changes_head(
         ridley_warning_native::Phase::Ready => {
             first == Some(&StationActor::Head(HeadActor::Ridley))
                 && station.ridley_warning_ready()
-                && outputs.warning.is_none()
+                && outputs.station.warning.is_none()
         }
         ridley_warning_native::Phase::Art(_) => {
-            first == Some(&StationActor::Head(HeadActor::Warning)) && outputs.warning.is_some()
+            first == Some(&StationActor::Head(HeadActor::Warning))
+                && outputs.station.warning.is_some()
         }
         ridley_warning_native::Phase::Heading(_)
         | ridley_warning_native::Phase::Typing { .. }
