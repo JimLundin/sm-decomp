@@ -19,10 +19,10 @@ pub struct SpriteRef {
     pub palette: PaletteRef,
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct SoundRef(pub u16);
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct SoundOffer {
     pub sound: SoundRef,
     pub allowance: QueueAllowance,

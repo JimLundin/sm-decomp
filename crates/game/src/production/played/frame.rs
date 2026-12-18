@@ -61,7 +61,7 @@ pub(super) const fn parity(count: u16) -> types::Parity {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Counts {
     pub finished_frames: u16,
     pub random: shared_random::RandomSequence,

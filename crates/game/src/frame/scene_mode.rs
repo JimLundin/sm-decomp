@@ -110,6 +110,7 @@ impl super::Production {
     #[must_use]
     pub const fn scope(&self) -> super::Scope {
         match self.state {
+            OwnedState::FrontEnd(_) => super::Scope::FrontEnd,
             OwnedState::Played(_) => super::Scope::Played,
             OwnedState::Escape(_) => super::Scope::Escape,
             OwnedState::Blackout(_) => super::Scope::Blackout,

@@ -16,6 +16,8 @@ mod content;
 #[path = "frame/scene_entries.rs"]
 mod entries;
 pub mod escape_departure;
+#[path = "frame/front_end_admission.rs"]
+mod front_end_admission;
 pub mod hud;
 pub mod intro_missile_scope;
 mod movement;
@@ -25,6 +27,7 @@ pub mod played;
 pub mod ridley;
 #[path = "frame/room_admission.rs"]
 mod room_admission;
+pub use front_end_admission::FrontEndAdmission;
 pub mod room_loading;
 pub use room_admission::RoomAdmission;
 pub mod save_files;
@@ -52,6 +55,7 @@ pub use systems::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
+    FrontEnd,
     Played,
     Escape,
     Blackout,
@@ -59,6 +63,7 @@ pub enum Scope {
 }
 
 pub enum AdvanceInput<'a> {
+    FrontEnd(played::front_end::Cut<'a>),
     Played(played::Frame<'a>),
     Blackout(blackout::Cut),
     Departure(departure::Input),
@@ -70,6 +75,7 @@ pub enum AdvanceInput<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProductionOutputs {
+    FrontEnd(Box<played::front_end::FrameReport>),
     Played(Box<played::Outputs>),
     Explosion(Box<explosion::Output>),
     Blackout(Box<blackout::Output>),
@@ -80,6 +86,7 @@ pub enum ProductionOutputs {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum AdmissionFault {
+    FrontEnd(played::front_end::Fault),
     Played(played::Fault),
     Departure(departure::Fault),
     Blackout(blackout::Fault),
@@ -105,6 +112,7 @@ pub enum AdmissionFault {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsupported {
+    FrontEnd(played::front_end::Fault),
     Played(played::Fault),
     Blackout(blackout::Fault),
     Intro(played::intro::Fault),
@@ -291,7 +299,10 @@ impl Production {
     pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
-            OwnedState::Played(_) | OwnedState::Escape(_) | OwnedState::Blackout(_) => None,
+            OwnedState::FrontEnd(_)
+            | OwnedState::Played(_)
+            | OwnedState::Escape(_)
+            | OwnedState::Blackout(_) => None,
         }
     }
 
