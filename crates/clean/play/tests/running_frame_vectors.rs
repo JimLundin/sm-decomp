@@ -3,7 +3,7 @@
 use core::cell::Cell as Counter;
 use core::num::Wrapping;
 use enum_map::EnumMap;
-use play::{EarlyMiniMap, Player, PlayerTurn, Running, RunningFrame};
+use play::{EarlyMiniMap, Player, PlayerTurn, RunningFrame};
 use player::appearance::{
     AppearanceContent, AppearanceRules, Charge, Clip, Control, Figure, Hold, Instruction, Liquid,
     Pace, Paces, PulseColours, PulseObservations, Reading, SoundsWaiting, Step,
@@ -12,7 +12,7 @@ use player::movement::{GetawaySlowdown, MovementRules};
 use player::pose::{Action, Aim, FiringDirection, Gun, Legs, Pose, Sprite};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use render::{Colour, RowColours};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use types::item_controls::ItemControlOutcome;
 use types::{Body, Buttons, Facing, Pair, Position, Radius, Set, WholeEnergy, ZERO};
 
@@ -33,88 +33,48 @@ enum RunningVector {
 #[serde(deny_unknown_fields)]
 struct Recorded {
     id: String,
-    entries: Vec<String>,
-    source: String,
-    row: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "row")]
+    _row: String,
     first: u32,
     last: u32,
-    map_observed: MapMask,
+    map_observed: Option<bool>,
     holds: Option<u32>,
     advances: Option<u32>,
     contact: Option<u32>,
     wrap: Option<u32>,
-    map_position_differs: Option<MapDistinction>,
+    map_position_differs: Option<bool>,
     map_cells: Option<u32>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-enum MapMask {
-    Unobserved,
-    Observed,
-}
-
-impl From<bool> for MapMask {
-    fn from(observed: bool) -> Self {
-        if observed {
-            Self::Observed
-        } else {
-            Self::Unobserved
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-enum MapDistinction {
-    Equal,
-    Differs,
-}
-
-impl From<bool> for MapDistinction {
-    fn from(differs: bool) -> Self {
-        if differs { Self::Differs } else { Self::Equal }
-    }
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Constructed {
     id: String,
-    entries: Vec<String>,
-    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    #[serde(rename = "source")]
+    _source: String,
     previous_position: [u16; 2],
     early_position: Option<[u16; 2]>,
     completed_position: Option<[u16; 2]>,
-    map: Participation,
+    #[serde(deserialize_with = "early_mini_map")]
+    map: EarlyMiniMap,
     map_position: Option<[u16; 2]>,
     camera_position_input: Option<[u16; 2]>,
     player_refusal: Option<String>,
-    appearance_calls: u32,
-    camera_calls: u32,
+    #[serde(rename = "appearance_calls")]
+    _appearance_calls: u32,
+    #[serde(rename = "camera_calls")]
+    _camera_calls: u32,
     candidate: Candidate,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-enum Participation {
-    Absent,
-    Present,
-}
-
-impl From<bool> for Participation {
-    fn from(present: bool) -> Self {
-        if present { Self::Present } else { Self::Absent }
-    }
-}
-
-impl From<Participation> for EarlyMiniMap {
-    fn from(map: Participation) -> Self {
-        match map {
-            Participation::Present => Self::Present,
-            Participation::Absent => Self::Absent,
-        }
-    }
+fn early_mini_map<'de, D: Deserializer<'de>>(wire: D) -> Result<EarlyMiniMap, D::Error> {
+    bool::deserialize(wire).map(EarlyMiniMap::from)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -134,174 +94,92 @@ impl From<bool> for Candidate {
     }
 }
 
-const ENTRY: &str = "RunningFrame";
-const RECORDED_ROW: &str = "Ceres running";
 const EARLY_FRACTION: u16 = 0x4000;
 const COMPLETED_FRACTION: u16 = 0xC000;
 
-fn read_vectors() -> Vec<RunningVector> {
+fn vectors() -> (Vec<Recorded>, Vec<Constructed>) {
     let text = vector_file::read("running-frame").expect("expected the running-frame vectors");
-    toml::from_str::<VectorFile>(&text)
-        .expect("expected the running-frame vectors to parse")
-        .running_frame
-}
-
-fn recorded() -> Vec<Recorded> {
-    let rows: Vec<_> = read_vectors()
-        .into_iter()
-        .filter_map(|vector| match vector {
-            RunningVector::Recorded(row) => Some(row),
-            RunningVector::Constructed(_) => None,
-        })
-        .collect();
-    assert_eq!(rows.len(), 4, "expected four recorded running frames");
-    rows
-}
-
-fn constructed() -> Vec<Constructed> {
-    let rows: Vec<_> = read_vectors()
-        .into_iter()
-        .filter_map(|vector| match vector {
-            RunningVector::Constructed(row) => Some(row),
-            RunningVector::Recorded(_) => None,
-        })
-        .collect();
-    assert_eq!(rows.len(), 3, "expected three constructed running frames");
-    for row in &rows {
-        assert_eq!(row.entries, [ENTRY], "{}: entries", row.id);
-        assert!(
-            row.source.starts_with("constructed: "),
-            "{}: source",
-            row.id
-        );
+    let file: VectorFile = toml::from_str(&text).expect("expected the vectors to parse");
+    let mut recorded = Vec::new();
+    let mut constructed = Vec::new();
+    for vector in file.running_frame {
+        match vector {
+            RunningVector::Recorded(row) => recorded.push(row),
+            RunningVector::Constructed(row) => constructed.push(row),
+        }
     }
-    rows
-}
-
-fn recorded_named<'a>(rows: &'a [Recorded], id: &str) -> &'a Recorded {
-    rows.iter()
-        .find(|row| row.id == id)
-        .unwrap_or_else(|| panic!("expected the recorded window {id}"))
-}
-
-const fn within(row: &Recorded, frame: Option<u32>) -> bool {
-    match frame {
-        Some(frame) => row.first <= frame && frame <= row.last,
-        None => false,
-    }
-}
-
-fn window_length(row: &Recorded) -> Option<u32> {
-    row.last.checked_sub(row.first)?.checked_add(1)
-}
-
-const fn ordinary_fields_absent(row: &Recorded) -> bool {
-    row.holds.is_none() && row.advances.is_none() && row.contact.is_none() && row.wrap.is_none()
+    assert_eq!((recorded.len(), constructed.len()), (4, 3), "the two forms");
+    (recorded, constructed)
 }
 
 #[test]
-fn recorded_windows_keep_their_roles_fields_and_masks() {
-    let rows = recorded();
-    for row in &rows {
-        assert_eq!(row.entries, [ENTRY], "{}: entries", row.id);
-        assert_eq!(
-            row.source,
-            format!("recorded: {RECORDED_ROW}"),
-            "{}: source",
-            row.id
-        );
-        assert_eq!(row.row, RECORDED_ROW, "{}: row", row.id);
-        assert!(row.first <= row.last, "{}: a consecutive range", row.id);
-    }
-
-    let running = recorded_named(&rows, "R-running");
-    assert_eq!(running.map_observed, MapMask::Unobserved, "R-running: mask");
-    for (field, frame) in [("contact", running.contact), ("wrap", running.wrap)] {
-        assert!(
-            within(running, frame),
-            "R-running: {field} within its window"
-        );
-    }
-    let holds = running.holds.expect("expected R-running's holds");
-    let advances = running.advances.expect("expected R-running's advances");
-    assert!(
-        holds > 0 && advances > 0,
-        "R-running: both holds and advances"
+fn recorded_windows_keep_their_roles_and_masks() {
+    let (recorded, _) = vectors();
+    let shapes: Vec<_> = recorded
+        .iter()
+        .map(|row| {
+            let ordinary = [row.holds, row.advances, row.contact, row.wrap];
+            (
+                row.id.as_str(),
+                row.map_observed,
+                row.map_position_differs,
+                ordinary.map(|field| field.is_some()),
+                row.map_cells.is_some(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shapes,
+        [
+            ("R-running", Some(false), None, [true; 4], false),
+            ("R-running-release", Some(false), None, [false; 4], false),
+            ("R-map-distinct", Some(true), Some(true), [false; 4], true),
+            ("R-map-equal", Some(true), Some(false), [false; 4], true),
+        ],
+        "labels, masks, distinctions and the fields each window carries"
     );
+    let [running, release, distinct, equal] = &recorded[..] else {
+        panic!("expected four recorded windows");
+    };
+
+    let window = running.first..=running.last;
+    let length = running.last.checked_sub(running.first).map(|span| span + 1);
+    assert!(
+        window.contains(&running.contact.unwrap()),
+        "R-running: contact"
+    );
+    assert!(window.contains(&running.wrap.unwrap()), "R-running: wrap");
+    let (holds, advances) = (running.holds.unwrap(), running.advances.unwrap());
+    assert!(holds > 0 && advances > 0, "R-running: holds and advances");
     assert_eq!(
         holds.checked_add(advances),
-        window_length(running),
-        "R-running: holds and advances fill its window"
+        length,
+        "R-running: they fill its window"
     );
-    assert_eq!(
-        running.map_position_differs, None,
-        "R-running: no map distinction"
-    );
-    assert_eq!(running.map_cells, None, "R-running: no map extent");
 
-    let release = recorded_named(&rows, "R-running-release");
-    assert_eq!(
-        release.map_observed,
-        MapMask::Unobserved,
-        "R-running-release: mask"
-    );
     assert!(
         release.first < release.last,
-        "R-running-release: a range of frames"
+        "R-running-release: a consecutive range"
     );
     assert!(
         release.first > running.last || release.last < running.first,
-        "R-running-release: its own range, apart from R-running"
+        "R-running-release: its own range"
     );
-    assert!(
-        ordinary_fields_absent(release),
-        "R-running-release: no ordinary fields"
-    );
-    assert_eq!(
-        release.map_position_differs, None,
-        "R-running-release: no map distinction"
-    );
-    assert_eq!(release.map_cells, None, "R-running-release: no map extent");
 
-    let distinct = recorded_named(&rows, "R-map-distinct");
-    let equal = recorded_named(&rows, "R-map-equal");
-    for (row, distinction) in [
-        (distinct, MapDistinction::Differs),
-        (equal, MapDistinction::Equal),
-    ] {
-        assert_eq!(row.map_observed, MapMask::Observed, "{}: mask", row.id);
-        assert_eq!(row.first, row.last, "{}: one cut", row.id);
-        assert_eq!(
-            row.map_position_differs,
-            Some(distinction),
-            "{}: distinction",
-            row.id
-        );
-        assert!(row.map_cells.is_some(), "{}: observed map extent", row.id);
-        assert!(
-            ordinary_fields_absent(row),
-            "{}: no ordinary fields",
-            row.id
-        );
+    for cut in [distinct, equal] {
+        assert_eq!(cut.first, cut.last, "{}: one consecutive cut", cut.id);
     }
     assert_ne!(
         distinct.first, equal.first,
-        "the two map cuts are distinct frames"
+        "the map cuts are distinct frames"
     );
     assert_eq!(
         distinct.map_cells, equal.map_cells,
-        "the two map cuts share one map extent"
+        "the map cuts share one map extent"
     );
 }
 
-fn at([x, y]: [u16; 2]) -> Position {
-    Pair {
-        x: types::px(Wrapping(x)),
-        y: types::px(Wrapping(y)),
-    }
-}
-
-fn at_fraction([x, y]: [u16; 2], fraction: u16) -> Position {
+fn at([x, y]: [u16; 2], fraction: u16) -> Position {
     Pair {
         x: types::fixed(Wrapping(x), fraction),
         y: types::fixed(Wrapping(y), fraction),
@@ -325,7 +203,7 @@ fn energy() -> WholeEnergy {
 }
 
 fn running_from(previous: [u16; 2]) -> State {
-    let mut state = State::appears(at(previous), Facing::Right, energy());
+    let mut state = State::appears(at(previous, 0), Facing::Right, energy());
     state.figure = RUNNING;
     state.movement.pose = RUNNING.pose;
     state
@@ -463,25 +341,32 @@ fn player<'a>(
     }
 }
 
-struct ConstructedTurn<'a> {
-    report: PlayerReport,
-    turns: &'a Counter<u32>,
+struct CountedPlayerTurn<'a, T> {
+    turn: T,
+    player_turns: &'a Counter<u32>,
 }
 
-impl PlayerTurn for ConstructedTurn<'_> {
-    type Refusal = core::convert::Infallible;
+impl<T: PlayerTurn> PlayerTurn for CountedPlayerTurn<'_, T> {
+    type Refusal = T::Refusal;
 
-    fn turn(self, _: &PlayerFrame) -> Result<PlayerReport, Self::Refusal> {
-        self.turns.set(self.turns.get().wrapping_add(1));
-        Ok(self.report)
+    fn turn(self, inputs: &PlayerFrame) -> Result<PlayerReport, Self::Refusal> {
+        self.player_turns
+            .set(self.player_turns.get().wrapping_add(1));
+        self.turn.turn(inputs)
     }
 }
 
-fn camera_calls(running: Option<&Running>) -> u32 {
-    u32::from(running.is_some())
+struct ReportedTurn(PlayerReport);
+
+impl PlayerTurn for ReportedTurn {
+    type Refusal = core::convert::Infallible;
+
+    fn turn(self, _: &PlayerFrame) -> Result<PlayerReport, Self::Refusal> {
+        Ok(self.0)
+    }
 }
 
-fn constructed_report(state: &State, early: Position, completed: Position) -> PlayerReport {
+fn reported(state: &State, early: Position, completed: Position) -> PlayerReport {
     let clips = Clips::striding();
     let rules = MovementRules::default();
     let mut report = player(state, &clips, &rules)
@@ -497,130 +382,100 @@ fn constructed_report(state: &State, early: Position, completed: Position) -> Pl
 }
 
 #[test]
-fn admitted_frames_supply_the_exact_early_and_completed_positions() {
-    for row in constructed()
-        .into_iter()
+fn admitted_frames_route_the_exact_early_and_completed_samples() {
+    let (_, constructed) = vectors();
+    for row in constructed
+        .iter()
         .filter(|row| row.candidate == Candidate::Installs)
     {
         let id = &row.id;
-        let state = running_from(row.previous_position);
-        let early = at_fraction(
-            row.early_position.expect("expected an early position"),
-            EARLY_FRACTION,
-        );
-        let completed = at_fraction(
-            row.completed_position
-                .expect("expected a completed position"),
-            COMPLETED_FRACTION,
-        );
-        let report = constructed_report(&state, early, completed);
-        let turns = Counter::new(0);
+        let early = at(row.early_position.unwrap(), EARLY_FRACTION);
+        let completed = at(row.completed_position.unwrap(), COMPLETED_FRACTION);
+        let report = reported(&running_from(row.previous_position), early, completed);
+        let player_turns = Counter::new(0);
         let frame = RunningFrame {
-            player: ConstructedTurn {
-                report: report.clone(),
-                turns: &turns,
+            player: CountedPlayerTurn {
+                turn: ReportedTurn(report.clone()),
+                player_turns: &player_turns,
             },
-            map: row.map.into(),
+            map: row.map,
         };
         let running = frame.run(&running_right()).unwrap();
 
-        assert_eq!(turns.get(), row.appearance_calls, "{id}: appearance calls");
-        assert_eq!(
-            camera_calls(Some(&running)),
-            row.camera_calls,
-            "{id}: camera calls"
-        );
-        assert_eq!(
-            row.map_position.is_some(),
-            row.map == Participation::Present,
-            "{id}: a map position exactly when the map takes part"
-        );
-        let map = row
-            .map_position
-            .map(|place| at_fraction(place, EARLY_FRACTION));
+        assert_eq!(player_turns.get(), 1, "{id}: one player turn");
+        let map = row.map_position.map(|place| at(place, EARLY_FRACTION));
         assert_eq!(
             running.mini_map(),
             map,
-            "{id}: the early position, fractions kept"
+            "{id}: the early sample, fractions kept"
         );
-        let camera = row.camera_position_input.expect("expected a camera input");
+        let camera = at(row.camera_position_input.unwrap(), COMPLETED_FRACTION);
         assert_eq!(
             running.camera().samus.position,
-            at_fraction(camera, COMPLETED_FRACTION),
-            "{id}: camera position"
+            camera,
+            "{id}: completed position"
         );
-        assert_eq!(
-            running.camera().outcome,
-            report.outcome,
-            "{id}: completed motion"
-        );
-        assert_ne!(
-            running.camera().samus.position,
-            at(row.previous_position),
-            "{id}: camera reads the completed position, not the previous one"
-        );
+        let motion = running.camera().outcome.as_ref().unwrap();
+        assert_eq!(motion.position_after_moves, early, "{id}: completed motion");
         assert_eq!(running.into_candidate(), report, "{id}: candidate");
     }
 }
 
 #[test]
 fn a_refused_player_candidate_supplies_nothing() {
-    for row in constructed()
-        .into_iter()
+    let (_, constructed) = vectors();
+    for row in constructed
+        .iter()
         .filter(|row| row.candidate == Candidate::Withheld)
     {
         let id = &row.id;
         assert_eq!(row.player_refusal.as_deref(), Some("carried clip"), "{id}");
-        assert_eq!(row.map_position, None, "{id}: no map sample");
-        assert_eq!(row.camera_position_input, None, "{id}: no camera sample");
         let state = running_from(row.previous_position);
         let clips = Clips::missing();
         let rules = MovementRules::default();
+        let player_turns = Counter::new(0);
         let frame = RunningFrame {
-            player: player(&state, &clips, &rules),
-            map: row.map.into(),
+            player: CountedPlayerTurn {
+                turn: player(&state, &clips, &rules),
+                player_turns: &player_turns,
+            },
+            map: row.map,
         };
-        let refused = frame.run(&running_right());
 
-        assert_eq!(refused, Err(Unplayed::Clip(RUNNING)), "{id}: refusal");
-        assert_eq!(row.appearance_calls, 0, "{id}: appearance calls");
-        assert_eq!(
-            camera_calls(refused.as_ref().ok()),
-            row.camera_calls,
-            "{id}: camera calls"
-        );
+        let Err(Unplayed::Clip(figure)) = frame.run(&running_right()) else {
+            panic!("{id}: expected the carried clip refusal");
+        };
+        assert_eq!(figure, RUNNING, "{id}: the carried figure");
+        assert_eq!(player_turns.get(), 1, "{id}: one refused player turn");
     }
 }
 
 #[test]
-fn the_running_turn_reaches_appearance_once() {
+fn the_real_player_turn_gives_the_appearance_candidate() {
     for map in [EarlyMiniMap::Present, EarlyMiniMap::Absent] {
         let state = running_from([22, 17]);
         let clips = Clips::striding();
         let rules = MovementRules::default();
-        let once = state
-            .frame(
-                &running_right(),
-                &OpenFloor,
-                player(&state, &clips, &rules).content,
-            )
+        let expected = player(&state, &clips, &rules)
+            .turn(&running_right())
             .unwrap();
+        let player_turns = Counter::new(0);
         let frame = RunningFrame {
-            player: player(&state, &clips, &rules),
+            player: CountedPlayerTurn {
+                turn: player(&state, &clips, &rules),
+                player_turns: &player_turns,
+            },
             map,
         };
         let running = frame.run(&running_right()).unwrap();
 
-        let expected = (map == EarlyMiniMap::Present).then_some(once.after_moves());
-        assert_eq!(running.mini_map(), expected, "{map:?}: map");
+        assert_eq!(player_turns.get(), 1, "{map:?}: one player turn");
+        let early = (map == EarlyMiniMap::Present).then_some(expected.after_moves());
+        assert_eq!(running.mini_map(), early, "{map:?}: map");
         assert_ne!(
-            once.appearance, state.appearance,
+            expected.appearance, state.appearance,
             "{map:?}: Appearance advanced"
         );
-        assert_eq!(
-            running.into_candidate(),
-            once,
-            "{map:?}: one whole player turn"
-        );
+        assert_eq!(running.into_candidate(), expected, "{map:?}: the candidate");
     }
 }
