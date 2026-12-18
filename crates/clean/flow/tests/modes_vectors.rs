@@ -46,23 +46,30 @@ fn next_owner(mode: Mode, report: Report) -> Next {
     let Report::End(end) = report else {
         return Next::Unchanged;
     };
-    hand_on(mode, end, ()).map_or(Next::Unchanged, |hand_on| Next::Owner(hand_on.owner))
+    match hand_on(mode, end, ()) {
+        Some(next) => Next::Owner(next.owner),
+        None => Next::Unchanged,
+    }
 }
 
 #[test]
 fn every_take_selects_the_expected_owner() {
     for vector in modes_file().vector {
-        let mut carried = None;
-        for (index, take) in vector.takes.iter().enumerate() {
-            if let Some(owner) = carried {
-                assert_eq!(take.mode, owner, "{} take {index}: active owner", vector.id);
-            }
-            let next = next_owner(take.mode, take.report);
-            assert_eq!(next, take.next, "{} take {index}: next", vector.id);
-            carried = match next {
-                Next::Owner(owner) => Some(owner),
-                Next::Unchanged => None,
-            };
+        check_takes(&vector);
+    }
+}
+
+fn check_takes(vector: &TakeVector) {
+    let mut carried = None;
+    for (index, take) in vector.takes.iter().enumerate() {
+        if let Some(owner) = carried {
+            assert_eq!(take.mode, owner, "{} take {index}: active owner", vector.id);
         }
+        let next = next_owner(take.mode, take.report);
+        assert_eq!(next, take.next, "{} take {index}: next", vector.id);
+        carried = match next {
+            Next::Owner(owner) => Some(owner),
+            Next::Unchanged => None,
+        };
     }
 }
