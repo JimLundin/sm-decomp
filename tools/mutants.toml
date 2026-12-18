@@ -1823,7 +1823,7 @@ rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
 before = '''        if !cut.publication.requested() {'''
-after = '''        if scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
+after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
         if !cut.publication.requested() {'''
 case = "blackout/elevator-through-dispatch"
 
