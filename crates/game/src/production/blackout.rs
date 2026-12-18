@@ -94,11 +94,11 @@ pub struct Cut {
 }
 
 impl Cut {
-    const fn without_standing(self) -> Result<(), Fault> {
-        match self.standing {
-            None => Ok(()),
-            Some(_) => Err(Fault::StandingPicture),
+    fn check_standing(self, body: Option<StandingFrame>) -> Result<(), Fault> {
+        if body != self.standing {
+            return Err(Fault::StandingPicture);
         }
+        Ok(())
     }
 }
 
@@ -273,7 +273,7 @@ impl State {
     }
 
     fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
-        cut.without_standing()?;
+        cut.check_standing(None)?;
         Ok(scenes::blackout::advance(&mut self.owners.scene, part))
     }
 
@@ -302,11 +302,11 @@ impl State {
                 requests
             }
             RoomOpportunity::Dispatched(handoff) => {
-                cut.without_standing()?;
+                cut.check_standing(None)?;
                 vec![Request::DispatchExplosion(handoff)]
             }
             RoomOpportunity::Withheld => {
-                cut.without_standing()?;
+                cut.check_standing(None)?;
                 Vec::new()
             }
         };
@@ -340,9 +340,7 @@ impl State {
                 PassSprite::StandingPicture => body = self.standing(cut.standing, content)?,
             }
         }
-        if body != cut.standing {
-            return Err(Fault::StandingPicture);
-        }
+        cut.check_standing(body)?;
         let o = &mut self.owners;
         for _ in 0..pass.play_frames {
             o.run.profile.play_time = session::play_time::after_work(
