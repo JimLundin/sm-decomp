@@ -425,7 +425,7 @@ fn warning(
         let cut = turn.cut;
         let held = run
             .warning_picture
-            .held((&run.state, &run.room_video.video))?;
+            .held((&run.state, &run.room_video.video, run.clock))?;
         let mut restored = run.restore_room(cut)?;
         let fields = turn.fields(run)?;
         let replayed = turn.fields(&mut restored);

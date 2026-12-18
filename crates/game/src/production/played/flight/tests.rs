@@ -69,7 +69,7 @@ const CLEAR: FrameEnd = FrameEnd::Finished(MusicReply {
 
 #[test]
 fn the_setup_reports_music_requests_in_order() {
-    let mut frame = crate::production::played::tests::state(Vec::new()).frame;
+    let mut frame = crate::production::played::tests::clock();
     let mut journey = Journey::start();
     let scene = authored_flight();
     let mut step = |end| {
@@ -109,7 +109,7 @@ fn a_lagged_frame_changes_nothing() {
 
 #[test]
 fn the_flight_plays_to_its_end_and_then_hands_on() {
-    let mut frame = crate::production::played::tests::state(Vec::new()).frame;
+    let mut frame = crate::production::played::tests::clock();
     let mut journey = Journey::start();
     let scene = authored_flight();
     let mut step =
@@ -166,7 +166,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         },
     };
     let mut video = Video::default();
-    let mut clock = initial.frame;
+    let mut clock = crate::production::played::tests::clock();
     for _ in 0..1000 {
         let report = admitted
             .advance(

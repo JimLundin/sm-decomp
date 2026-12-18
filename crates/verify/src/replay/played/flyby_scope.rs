@@ -26,7 +26,7 @@ impl Run<'_> {
         let mut held = self.drawing.origin(&self.state)?;
         held.extend(ceres_doors::actual(&self.state.station));
         held.extend(ridley::actual(&self.state.station));
-        held.extend(frame::actual(self.state.frame));
+        held.extend(frame::actual(self.clock));
         hold_flyby_outputs(&self.state, &mut held);
         let controller = super::Controller::seeded(&previous.wram)?;
         rows.replay(
@@ -117,7 +117,7 @@ impl Run<'_> {
         };
         let effects = self
             .state
-            .step_flyby(&passing, &self.played, self.played.rules())
+            .step_flyby(&mut self.clock, &passing, &self.played, self.played.rules())
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played flyby frame {}", crate::replay::failure_text(&fault)),
@@ -136,7 +136,7 @@ impl Run<'_> {
         actual.extend(ridley::actual(&self.state.station));
         actual.extend(ceres_doors::actual(&self.state.station));
         actual.extend(quake::actual(&self.state, Some(effects.quake)));
-        actual.extend(frame::actual(self.state.frame));
+        actual.extend(frame::actual(self.clock));
         compare(&expected, &actual).map_err(|fault| comparison_failure(cut, fault))?;
         Ok((expected, actual))
     }

@@ -141,7 +141,7 @@ impl Run<'_> {
         let wram = &record.wram;
         self.state.station =
             station::seed(wram, ceres_doors::seed(wram)?, self.state.station.stage)?;
-        self.state.frame = frame::seed(wram)?;
+        self.clock = frame::seed(wram)?;
         self.state.quake = quake::seed(wram)?;
         self.drawing = ridley::flyby::Drawing::new(self.drawing.art.clone(), record);
         Ok(())

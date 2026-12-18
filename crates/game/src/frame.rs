@@ -414,7 +414,7 @@ fn validate_scene(
             content,
         ),
         (Some(ModeState::Played(state)), Some(SceneContent::Played(content)))
-            if rules.played.is_some() =>
+            if rules.played.is_some() && world.frame_clock.is_some() =>
         {
             let video = world
                 .video
@@ -513,6 +513,7 @@ fn advance_video_mode(
                     state,
                     video.and_then(VideoState::room_mut).ok_or(missing)?,
                     cartridge,
+                    clock.and_then(Option::as_mut).ok_or(missing)?,
                 ),
                 frame,
                 content,
