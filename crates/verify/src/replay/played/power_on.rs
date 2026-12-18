@@ -175,7 +175,6 @@ struct IntroFrame<'a> {
     counts: game::production::played::frame::Counts,
 }
 
-#[derive(Clone)]
 struct Run {
     owners: Continuation,
     extra_finished: Vec<u64>,
@@ -306,19 +305,18 @@ impl Run {
     fn boundary(&self) -> Boundary {
         match &self.owners.state {
             front_end::State::PowerOn(boot) => Boundary::Boot(boot.model.stage),
-            front_end::State::Screens(screens) => {
-                if let front_end::Screen::Intro(intro) = &screens.screen {
-                    return Boundary::Intro(
-                        std::mem::discriminant(&intro.scene.intro.stage),
-                        intro.has_pending(),
-                    );
-                }
-                Boundary::Menu
-            }
+            front_end::State::Screens(front_end::Screens {
+                screen: front_end::Screen::Intro(intro),
+                ..
+            }) => Boundary::Intro(
+                std::mem::discriminant(&intro.scene.intro.stage),
+                intro.has_pending(),
+            ),
+            front_end::State::Screens(_) => Boundary::Menu,
         }
     }
 
-    fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
+    fn decoded(&self, cut: u64) -> Result<Continuation, Outcome> {
         let saved = self
             .admitted
             .save(&self.owners)
@@ -330,10 +328,30 @@ impl Run {
         if owners != self.owners {
             return Err(Outcome::CheckpointFailure { cut });
         }
-        self.owners = owners;
+        Ok(owners)
+    }
+
+    fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
+        self.owners = self.decoded(cut)?;
         #[cfg(test)]
         super::tests::diagnostic(format_args!("FRONT END CHECKPOINT {cut}"));
         Ok(())
+    }
+
+    #[cfg(test)]
+    fn fork(&self, cut: u64) -> Result<Self, Outcome> {
+        Ok(Self {
+            owners: self.decoded(cut)?,
+            extra_finished: self.extra_finished.clone(),
+            admitted: self.admitted.clone(),
+            scenes: self.scenes.clone(),
+            missile_observations: self.missile_observations.clone(),
+            discovery_observations: self.discovery_observations.clone(),
+            ended: self.ended,
+            controller: self.controller,
+            queues: self.queues.clone(),
+            sounds: self.sounds.clone(),
+        })
     }
 
     fn begin(
