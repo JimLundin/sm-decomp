@@ -46,10 +46,10 @@ fn next_owner(mode: Mode, report: Report) -> Next {
     let Report::End(end) = report else {
         return Next::Unchanged;
     };
-    match hand_on(mode, end, ()) {
-        Some(next) => Next::Owner(next.owner),
-        None => Next::Unchanged,
-    }
+    let Some(next) = hand_on(mode, end, ()) else {
+        return Next::Unchanged;
+    };
+    Next::Owner(next.owner)
 }
 
 #[test]
