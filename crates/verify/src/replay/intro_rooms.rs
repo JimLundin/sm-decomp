@@ -18,7 +18,7 @@ use data::assets::samus::{
 use data::level::{Block, cell};
 use data::pose::PoseId;
 use game::production::{
-    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
+    Production, ProductionOutputs, Rules, SceneContent, SceneFrame, Selection as Systems, System,
     played::intro_rooms as rooms,
 };
 
@@ -48,7 +48,7 @@ impl Inputs {
             self.completion
         };
         production
-            .advance(AdvanceInput::IntroRooms(input))
+            .advance(SceneFrame::IntroRooms(input).into())
             .map_err(|fault| production_failure(cut, fault))
     }
 }
@@ -117,18 +117,20 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let (content, appearance) = room_content(&sources.rom, &rom)?;
     let actor = actor(previous, &appearance)?;
     let missiles = ActorView::read(previous)?.missiles;
-    let production_content = ProductionContent::IntroRooms(Box::new(content));
-    let rules = ProductionRules::IntroRooms(Box::new(rooms::ScopedRules {
-        movement: player::movement::MovementRules::default(),
-        appearance: player::appearance::AppearanceRules::VANILLA,
-    }));
-    let state = rooms::Scoped {
-        rooms: rooms::State::new(actor, Some(backed_grid(previous)?)),
-        finished_frames: clock,
+    let production_content = game::production::Content {
+        movement: Some(Box::new(content.movement)),
+        appearance: Some(Box::new(content.appearance)),
+        scene: Some(SceneContent::IntroRooms(Box::new(content.rooms))),
+        ..game::production::Content::default()
     };
-    let seeded = OwnedState::IntroRooms(Box::new(state));
-    let production = Production::admit(seeded, production_content, rules)
-        .map_err(|_| data_failure(Some(origin), "intro room production admission"))?;
+    let seeded = rooms::Scoped::seed(actor, backed_grid(previous)?, clock);
+    let production = Production::admit_world(
+        seeded,
+        Systems::from_fn(|system| system == System::Scene),
+        production_content,
+        Rules::default(),
+    )
+    .map_err(|_| data_failure(Some(origin), "intro room production admission"))?;
     let waiting = byte(previous, 0x0644)?.wrapping_sub(byte(previous, 0x0645)?) & 15;
     let setup = rooms::Opportunity {
         start: Some(start),
@@ -418,16 +420,25 @@ impl ActorView {
 }
 
 pub(crate) fn actual(production: &Production, missiles: u16) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::IntroRooms(state) = production.state() else {
-        return Err(data_failure(None, "intro room owned scope"));
+    let missing = || data_failure(None, "intro room owned scope");
+    let world = production.world().ok_or_else(missing)?;
+    let Some(game::ModeState::Intro(game::IntroState::Rooms(state))) = &world.mode else {
+        return Err(missing());
     };
     let backed = state
-        .rooms
-        .grid
-        .as_ref()
+        .grid()
         .ok_or_else(|| data_failure(None, "intro room mirror scope"))?;
     let mut fields = grid(backed)?;
-    fields.extend(actor_fields(&state.rooms.actor, missiles)?);
+    fields.extend(actor_fields(
+        (
+            world.movement.as_ref().ok_or_else(missing)?,
+            world.appearance.as_ref().ok_or_else(missing)?,
+            state.energy(),
+        ),
+        (&state.carry, &state.turns),
+        world.projectiles.as_deref().ok_or_else(missing)?,
+        missiles,
+    )?);
     fields.push(clock(state.finished_frames));
     Ok(fields)
 }
@@ -439,12 +450,16 @@ pub(crate) fn discovery_actor(wram: &[u8]) -> Result<(Position, rooms::DemoPad),
 }
 
 fn actor_fields(
-    actor: &rooms::Actor,
+    (movement, appearance, energy): (
+        &player::movement::Samus,
+        &player::appearance::AppearanceState,
+        types::WholeEnergy,
+    ),
+    (carry, turns): (&rooms::ActorCarry, &player::intro_turns::IntroTurnsState),
+    shots: &beam::State,
     missiles: u16,
 ) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
-    let carry = &actor.carry;
-    let turns = &actor.turns;
-    let playhead = actor.samus.appearance.animation.playhead;
+    let playhead = appearance.animation.playhead;
     let selected = match carry.selection {
         Selection::None => 0,
         Selection::Item(Selectable::Ammo(Ammo::Missiles)) => 1,
@@ -453,9 +468,9 @@ fn actor_fields(
         }
     };
     Ok(ActorView {
-        centre: actor.samus.movement.position,
+        centre: movement.position,
         previous: turns.previous_centre,
-        pose: pose_id(actor.samus.movement.pose)?,
+        pose: pose_id(movement.pose)?,
         prior_pose: pose_id(turns.poses.last)?,
         older_pose: pose_id(turns.poses.older)?,
         radius: turns.radius,
@@ -463,10 +478,10 @@ fn actor_fields(
         hold: u16::from(playhead.time_left.0),
         selected,
         missiles,
-        energy: actor.health.energy.whole.get(),
+        energy: energy.get(),
         demo: carry.demo,
-        cooldown: actor.shots.cooldown.0,
-        shots: actor.shots.count.0,
+        cooldown: shots.cooldown.0,
+        shots: shots.count.0,
     }
     .observations())
 }
@@ -509,7 +524,13 @@ pub(crate) fn opening_fields(
             i64::from(room.actor.samus.movement.knockback.time_left.get()),
         ));
         actual.extend(actor_fields(
-            &room.actor,
+            (
+                &room.actor.samus.movement,
+                &room.actor.samus.appearance,
+                room.actor.health.energy.whole,
+            ),
+            (&room.actor.carry, &room.actor.turns),
+            &room.actor.shots,
             actors.ammunition(Ammo::Missiles).count,
         )?);
         actual.push(quantity(

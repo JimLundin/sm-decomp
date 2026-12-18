@@ -14,5 +14,11 @@ pub struct State {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ModeState {
-    Intro(Box<crate::production::intro_missile_scope::State>),
+    Intro(IntroState),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IntroState {
+    Missiles(Box<crate::production::intro_missile_scope::State>),
+    Rooms(Box<crate::production::played::intro_rooms::Scoped>),
 }

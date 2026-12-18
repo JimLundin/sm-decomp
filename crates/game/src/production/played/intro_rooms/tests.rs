@@ -32,6 +32,10 @@ fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_h
 
 #[test]
 fn movement_uses_the_fight_rooms_opened_marks() {
+    use crate::production::{
+        Content, OwnedState, ProductionContent, SceneContent, Selection, System,
+    };
+    use crate::{IntroState, ModeState};
     use rooms::intro_rooms::state::{CollisionGrid, GridSize, IntroActor};
     use rooms::loader::FlashbackRooms;
     use types::room_cell::{CellKind, Mark, RoomCell, StandInWay};
@@ -82,15 +86,37 @@ fn movement_uses_the_fight_rooms_opened_marks() {
 
     let actor = super::Actor::created(&player::intro_entry::Creation { energy: 99 }).unwrap();
     let mut live = super::State::new(actor, None);
-    live.phase = Some(super::Phase::Played(super::Start::Fight));
-    live.movement_world_cache = Some(opened);
+    live.room.phase = Some(super::Phase::Played(super::Start::Fight));
+    live.room.movement_world_cache = Some(opened);
     let saved = canonical::to_bytes(&live);
     let mut restored: super::State = canonical::from_bytes(&saved).unwrap();
-    assert!(restored.movement_world_cache.is_none());
+    assert!(restored.room.movement_world_cache.is_none());
     restored.restore_movement(&content).unwrap();
-    let restored_world = restored.movement_world_cache.as_ref().unwrap();
+    let restored_world = restored.room.movement_world_cache.as_ref().unwrap();
     assert_eq!(restored_world.one(first), Ok(Block::StandsFor(None)));
     assert_eq!(restored, live);
+
+    let grid = content.opened.of(super::Start::Fight).clone();
+    let mut world = super::Scoped::seed(live.actor, grid, 5);
+    let Some(ModeState::Intro(IntroState::Rooms(scoped))) = &mut world.mode else {
+        panic!("intro room state");
+    };
+    scoped.room.phase = Some(super::Phase::Pending(super::Start::Fight));
+    scoped.room.movement_world_cache = live.room.movement_world_cache;
+    let seed = OwnedState::Systems {
+        world: Box::new(world),
+        selection: Selection::from_fn(|system| system == System::Scene),
+    };
+    let (saved, selection) = crate::exact::checkpoint::save_state(&seed).unwrap();
+    let actual = crate::exact::checkpoint::restore_seed(
+        &ProductionContent::Systems(Box::new(Content {
+            scene: Some(SceneContent::IntroRooms(Box::new(content))),
+            ..Content::default()
+        })),
+        &saved,
+        selection,
+    );
+    assert_eq!(actual, Ok(seed));
 }
 
 #[test]

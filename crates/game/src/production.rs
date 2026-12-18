@@ -44,7 +44,8 @@ pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{
     AudioFrame, Borrowed, Bus, Content, FrameInput, MovementFrame, ProjectileContent,
-    ProjectileFrame, ProjectileOutputs, Rules, Selection, System,
+    ProjectileFrame, ProjectileOutputs, Rules, SceneContent, SceneFrame, SceneOutputs, Selection,
+    System,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +53,6 @@ pub enum Scope {
     Escape,
     Blackout,
     Intro,
-    IntroRooms,
     Playback,
     Flashback,
     Discovery,
@@ -62,7 +62,6 @@ pub enum Scope {
 pub enum AdvanceInput<'a> {
     Blackout(blackout::Cut),
     Intro(played::intro::FrameEnd),
-    IntroRooms(intro_rooms::Opportunity),
     Flashback(flashback::Cut<'a>),
     Playback(playback::Cut),
     Discovery(discovery::Frame),
@@ -78,7 +77,6 @@ pub enum ProductionOutputs {
     Explosion(Box<explosion::Output>),
     Blackout(Box<blackout::Output>),
     Intro(Option<Box<scenes::intro::IntroReport>>),
-    IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
     Flashback(flashback::Publication),
     Playback(playback::CutReport),
     Discovery(discovery::Publication),
@@ -291,7 +289,6 @@ impl Production {
             OwnedState::Blackout(_) => Scope::Blackout,
             OwnedState::Intro(_) => Scope::Intro,
             OwnedState::Playback(_) => Scope::Playback,
-            OwnedState::IntroRooms(_) => Scope::IntroRooms,
             OwnedState::Flashback(_) => Scope::Flashback,
             OwnedState::Discovery(_) => Scope::Discovery,
             OwnedState::Systems { .. } => Scope::Systems,
@@ -324,18 +321,6 @@ impl Production {
                     .advance(*selection, input.borrowed)?,
             )),
             (
-                OwnedState::IntroRooms(state),
-                ProductionContent::IntroRooms(content),
-                ProductionRules::IntroRooms(rules),
-                AdvanceInput::IntroRooms(input),
-            ) => ProductionOutputs::IntroRooms(
-                state
-                    .advance(input, content, rules)
-                    .map_err(|fault| ProductionFault::Unsupported(Unsupported::IntroRooms(fault)))?
-                    .map(Box::new),
-            ),
-
-            (
                 OwnedState::Flashback(state),
                 ProductionContent::Flashback(art),
                 ProductionRules::Flashback(rules),
@@ -362,7 +347,6 @@ impl Production {
         match &self.state {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
             OwnedState::Intro(_)
-            | OwnedState::IntroRooms(_)
             | OwnedState::Flashback(_)
             | OwnedState::Playback(_)
             | OwnedState::Discovery(_)
