@@ -11,7 +11,15 @@ pub fn admitted_brightening_turns(
     work: WorkStart,
     fade: PassageWork,
 ) -> impl Iterator<Item = BrighteningTurn> {
-    let actors = work.began().then_some(BrighteningTurn::Actors);
-    let fade = fade.is_ready().then_some(BrighteningTurn::Fade);
+    let actors = if work.began() {
+        Some(BrighteningTurn::Actors)
+    } else {
+        None
+    };
+    let fade = if fade.is_ready() {
+        Some(BrighteningTurn::Fade)
+    } else {
+        None
+    };
     actors.into_iter().chain(fade)
 }
