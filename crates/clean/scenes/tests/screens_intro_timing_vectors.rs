@@ -954,7 +954,7 @@ fn check_entry(failures: &mut Failures, entry: &EntryPart, expected: &ExpectedEn
         },
         profile: Box::new(profile(entry)),
     };
-    let Ok(IntroEntered::<()> { timing, samus }) = enter(&hand_on) else {
+    let Ok(IntroEntered { timing, samus }) = enter::<()>(&hand_on) else {
         failures
             .found
             .push(format!("{}: the entry is refused", failures.id));
