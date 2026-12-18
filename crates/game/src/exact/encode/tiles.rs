@@ -1,17 +1,24 @@
 use crate::exact::art::{cell_word, planar_4bpp};
 use crate::exact::vram_map::{
-    LandingTarget, RIDLEY_RIBS,
-    VideoLayout::{LandingLoad, RidleyWarning},
+    LandingTarget, RIDLEY_RIBS, RoomTarget,
+    VideoLayout::{LandingLoad, RidleyWarning, Room},
     WarningTarget, index, place,
 };
-use crate::state::video::{NmiBatch, VRAM_WORDS, VramSource, VramStep, VramTransfer, VramWord};
+use crate::state::video::{
+    NmiBatch, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer, VramWord,
+};
 use data::assets::art::{BackgroundPriority, Cell, PaletteRow, TileRef};
 use data::assets::ridley_ribs::Strips;
 use data::assets::ridley_warning::{Letter, Line, Place, SheetPatch};
+use data::dma::{BusAddress, HUD_TILEMAP_BUFFER};
 use data::map::MapCells;
 use rooms::landing_load::{Bytes, CellPriority, ColourRow, MapCell, MapSquare, UploadDestination};
 use std::ops::Range;
 use types::Picture;
+
+mod exposure;
+
+pub use exposure::{ExposureTarget, commit_exposures, expose};
 
 const TILE_WORDS: usize = 16;
 const MAP_SIDE: usize = 32;
@@ -50,6 +57,22 @@ pub fn warning_letter(vram: &mut [u16], letter: &Letter) -> Option<Range<usize>>
     Some(span)
 }
 
+pub(crate) fn publish_warning(
+    video: &mut Video,
+    art: &[SheetPatch],
+    text: &[Letter],
+) -> Option<()> {
+    let mut updated = video.memory.vram.clone();
+    for patch in art {
+        warning_sheet(&mut updated, patch)?;
+    }
+    for glyph in text {
+        warning_letter(&mut updated, glyph)?;
+    }
+    video.memory.vram = updated;
+    Some(())
+}
+
 fn cells(vram: &mut [u16], place: Place, updates: &[Cell]) -> Option<Range<usize>> {
     let span = map_span(place, updates.len())?;
     for (word, &cell) in vram.get_mut(span.clone())?.iter_mut().zip(updates) {
@@ -75,15 +98,32 @@ pub fn queue_ribs(batch: &mut NmiBatch, strips: &Strips) {
         RIDLEY_RIBS
             .into_iter()
             .zip(strips)
-            .map(|(to, strip)| VramTransfer {
-                to,
-                step: VramStep::Row,
-                source: VramSource::Words {
-                    from: strip.source,
-                    words: strip.words.to_vec(),
-                },
-            }),
+            .map(|(to, strip)| row_upload(to, strip.source, strip.words.to_vec())),
     );
+}
+
+const HUD_BUFFER_ROW: u16 = 1;
+const ROW_WORDS: u16 = 32;
+const WORD_BYTES: u16 = 2;
+
+pub(crate) fn queue_overlay(batch: &mut NmiBatch, row: u16, cells: &[Cell]) {
+    let base = place(Room(RoomTarget::OverlayMap));
+    let to = VramWord(base.0.wrapping_add(row.wrapping_mul(ROW_WORDS)));
+    let source = HUD_TILEMAP_BUFFER.advanced(
+        row.wrapping_sub(HUD_BUFFER_ROW)
+            .wrapping_mul(ROW_WORDS)
+            .wrapping_mul(WORD_BYTES),
+    );
+    let words = cells.iter().copied().map(cell_word).collect();
+    batch.vram.push(row_upload(to, source, words));
+}
+
+const fn row_upload(to: VramWord, from: BusAddress, words: Vec<u16>) -> VramTransfer {
+    VramTransfer {
+        to,
+        step: VramStep::Row,
+        source: VramSource::Words { from, words },
+    }
 }
 
 #[must_use]
@@ -157,3 +197,31 @@ pub(crate) fn map_cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) ->
 
 #[cfg(test)]
 mod tests;
+
+impl crate::production::played::zebes::Pages {
+    pub(crate) fn install_video(&self, video: &mut Video) {
+        self.install(&mut video.memory.vram);
+    }
+
+    pub fn install(&self, vram: &mut [u16]) {
+        use crate::commit::write_words;
+        use crate::exact::vram_map::{VideoLayout, ZebesTarget};
+
+        for (word, &low) in vram.iter_mut().zip(&self.ship_map) {
+            let [_, high] = word.to_le_bytes();
+            *word = u16::from_le_bytes([low, high]);
+        }
+        write_words(
+            vram,
+            place(VideoLayout::Zebes(ZebesTarget::FlatMap)),
+            1,
+            self.flat_map.iter().copied(),
+        );
+        write_words(
+            vram,
+            place(VideoLayout::Zebes(ZebesTarget::Tiles)),
+            1,
+            self.zebes_tiles.iter().copied(),
+        );
+    }
+}

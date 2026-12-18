@@ -41,7 +41,7 @@ fn the_queue_writes_in_order_and_empties() {
     assert_eq!(video.memory.vram[0x10..0x13], [1, 9, 3]);
     assert_eq!(video.batch.vram, []);
     assert_eq!(
-        video.dma[1],
+        video.dma()[1],
         DmaChannel {
             control: DmaControl::TO_TWO_REGISTERS,
             destination: BBusRegister::VramData,
@@ -56,19 +56,19 @@ fn the_queue_writes_in_order_and_empties() {
 #[test]
 fn an_empty_queue_leaves_channel_1_as_it_was() {
     let mut video = Video::default();
-    video.dma[1].source = 0x1234;
-    let before = video.dma[1];
+    video.dma_mut()[1].source = 0x1234;
+    let before = video.dma()[1];
     video.process_vram_writes(&Graphics::default());
-    assert_eq!(video.dma[1], before);
+    assert_eq!(video.dma()[1], before);
 }
 
 #[test]
 fn oam_and_cgram_leave_channels_0_and_1_past_their_buffers() {
     let mut video = Video::default();
-    video.dma[1].table = 0x1234;
+    video.dma_mut()[1].table = 0x1234;
     video.upload_oam_and_cgram();
     assert_eq!(
-        video.dma[0],
+        video.dma()[0],
         DmaChannel {
             control: DmaControl::TO_ONE_REGISTER,
             destination: BBusRegister::OamData,
@@ -78,7 +78,7 @@ fn oam_and_cgram_leave_channels_0_and_1_past_their_buffers() {
         }
     );
     assert_eq!(
-        video.dma[1],
+        video.dma()[1],
         DmaChannel {
             control: DmaControl::TO_ONE_REGISTER,
             destination: BBusRegister::ColourData,
@@ -103,7 +103,7 @@ fn a_rom_upload_leaves_its_bank_and_the_bytes_past_it() {
     )];
     video.process_vram_writes(&graphics());
     assert_eq!(
-        (video.dma[1].source_bank, video.dma[1].source),
+        (video.dma()[1].source_bank, video.dma()[1].source),
         (at(0x8006).bank, 0x8006)
     );
 }
@@ -150,7 +150,7 @@ fn samus_tiles(second: &[u8]) -> SpriteSheet {
 #[test]
 fn samus_halves_upload_both_parts_through_dma_1() {
     let mut video = Video::default();
-    video.dma[1].table = 0x1234;
+    video.dma_mut()[1].table = 0x1234;
     video.batch.samus_tiles = SamusTileUploads {
         top: Some(TilesId(0)),
         bottom: Some(TilesId(0)),
@@ -161,7 +161,7 @@ fn samus_halves_upload_both_parts_through_dma_1() {
     assert_eq!(video.memory.vram[0x6080..0x6082], [0x0201, 0x0403]);
     assert_eq!(video.memory.vram[0x6180..0x6182], [0x0605, 0x0807]);
     assert_eq!(
-        video.dma[1],
+        video.dma()[1],
         DmaChannel {
             control: DmaControl::TO_TWO_REGISTERS,
             destination: BBusRegister::VramData,
@@ -179,12 +179,12 @@ fn samus_halves_upload_both_parts_through_dma_1() {
 fn a_part_2_of_size_0_and_an_empty_queue_transfer_nothing_more() {
     let mut video = Video::default();
     video.transfer_samus_tiles(&samus_tiles(&[]), &[at(0x8000).into()]);
-    assert_eq!(video.dma[1], DmaChannel::default());
+    assert_eq!(video.dma()[1], DmaChannel::default());
     video.batch.samus_tiles.top = Some(TilesId(0));
     video.transfer_samus_tiles(&samus_tiles(&[]), &[at(0x8000).into()]);
     assert_eq!(video.memory.vram[0x6000..0x6002], [0x0201, 0x0403]);
     assert_eq!(video.memory.vram[0x6100], 0);
-    assert_eq!(video.dma[1].source, 0x8004);
+    assert_eq!(video.dma()[1].source, 0x8004);
 }
 
 #[test]

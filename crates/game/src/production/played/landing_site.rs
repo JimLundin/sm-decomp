@@ -15,7 +15,6 @@ use shared_random::RandomSequence;
 use types::WholeEnergy;
 
 use super::zebes::Flow;
-use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer, TransferPosition};
 pub use crate::exact::encode::display::VideoControl;
 use crate::exact::encode::{colours, display, tiles};
@@ -187,20 +186,15 @@ impl State {
         }
 
         shared_random::advance_random(random);
-        video.committed = live;
-        video.batch.registers = next;
-        video.batch.restart_sprites();
-        video.memory.oam.clear_first_position();
-        write_words(
-            &mut video.memory.vram,
+        video.install_landing_display(live, next);
+        video.install_row(
             tiles::upload_page(hud.destination),
-            1,
             content.background.iter().copied(),
         );
         transfer
-            .advance(&mut video.memory.vram, &content.sprites, position)
+            .advance_video(video, &content.sprites, position)
             .map_err(Fault::Dma)?;
-        project(video, &transfer);
+        crate::exact::encode::dma::project_vram_channel(video, &transfer);
         *self = Self::Begun(Box::new(Begun {
             load,
             crateria,
@@ -306,9 +300,9 @@ impl Begun {
             .ok_or(Fault::Dma(direct_dma::Fault::Position))?;
         progress(&mut load, content, bytes)?;
         transfer
-            .advance(&mut video.memory.vram, &content.sprites, position)
+            .advance_video(video, &content.sprites, position)
             .map_err(Fault::Dma)?;
-        project(video, &transfer);
+        crate::exact::encode::dma::project_vram_channel(video, &transfer);
         self.load = load;
         self.transfer = transfer;
         Ok(())
@@ -320,8 +314,8 @@ impl Begun {
             return Err(Fault::Work);
         }
         let mut transfer = self.transfer;
-        transfer.drain(&mut video.memory.vram).map_err(Fault::Dma)?;
-        project(video, &transfer);
+        transfer.drain_video(video).map_err(Fault::Dma)?;
+        crate::exact::encode::dma::project_vram_channel(video, &transfer);
         self.load = load;
         self.transfer = transfer;
         Ok(())
@@ -416,12 +410,6 @@ fn words(map: &PreparedMap) -> Vec<u16> {
         .iter()
         .map(|&cell| tiles::map_cell_word(cell))
         .collect()
-}
-
-fn project(video: &mut Video, transfer: &Transfer) {
-    if let Some(channel) = video.dma.get_mut(VRAM_CHANNEL) {
-        transfer.project_channel(channel);
-    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
