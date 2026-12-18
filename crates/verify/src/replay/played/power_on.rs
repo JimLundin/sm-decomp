@@ -95,7 +95,7 @@ pub(crate) fn play(
         }
         let boundary = run.boundary();
         let observed = ObservedCut::new(&previous, &current, cut);
-        let (owner, journey, work) = match run.step(&began, observed, rows.proving_checkpoints()) {
+        let (owner, journey, work) = match run.step(&began, observed, rows.checkpoint_before(cut)) {
             Ok(output) => output,
             Err(outcome) => return Ok(report(held, Stop::At(outcome))),
         };
@@ -419,7 +419,7 @@ impl Run {
         &mut self,
         began: &FrameRecord,
         observed: ObservedCut<'_>,
-        prove_checkpoint: bool,
+        checkpoint: Option<u64>,
     ) -> Result<(front_end::Mode, Option<Journey>, ModelWork), Outcome> {
         let ObservedCut {
             previous,
@@ -473,7 +473,7 @@ impl Run {
                 platform: &answers,
             },
             observed,
-            prove_checkpoint,
+            checkpoint,
         )?;
         let work = ModelWork::FrontEnd {
             turns_finished: work,
@@ -507,15 +507,11 @@ impl Run {
         &mut self,
         input: front_end::Cut<'_>,
         observed: ObservedCut<'_>,
-        prove_checkpoint: bool,
+        checkpoint: Option<u64>,
     ) -> Result<front_end::FrameReport, Outcome> {
         let cut = observed.cut;
         let was_boot = matches!(self.owners.state, front_end::State::PowerOn(_));
-        let mut decoded = if prove_checkpoint {
-            Some(self.decoded(cut.saturating_sub(1))?)
-        } else {
-            None
-        };
+        let mut decoded = checkpoint.map(|prior| self.decoded(prior)).transpose()?;
         let report = self
             .admitted
             .advance(&mut self.owners, input)
@@ -523,18 +519,16 @@ impl Run {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
-        if let Some(owners) = &mut decoded {
-            let replayed = self.admitted.advance(owners, input);
-            if replayed.as_ref() != Ok(&report) {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
+        if let Some(owners) = &mut decoded
+            && self.admitted.advance(owners, input).as_ref() != Ok(&report)
+        {
+            return Err(Outcome::CheckpointFailure { cut });
         }
         if was_boot && matches!(self.owners.state, front_end::State::Screens(_)) {
             self.boot_cartridge(decoded.as_mut(), observed)?;
         }
-        if decoded
-            .as_ref()
-            .is_some_and(|owners| owners != &self.owners)
+        if let Some(owners) = decoded
+            && owners != self.owners
         {
             return Err(Outcome::CheckpointFailure { cut });
         }

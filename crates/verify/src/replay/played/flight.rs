@@ -297,7 +297,7 @@ pub(crate) fn through(
             current: &current,
             cut,
         };
-        let (work, save_work) = match run.step(&began, observed, rows.proving_checkpoints()) {
+        let (work, save_work) = match run.step(&began, observed, rows.checkpoint_before(cut)) {
             Ok(result) => result,
             Err(outcome) => return Ok((held, Stop::At(super::at(cut, outcome)))),
         };
@@ -517,7 +517,7 @@ impl Run {
         &mut self,
         began: &FrameRecord,
         observed: crate::replay::departure::ReceivingCut<'_>,
-        prove_checkpoint: bool,
+        checkpoint: Option<u64>,
     ) -> Result<(ModelWork, save_files::FrameOfWork), Outcome> {
         let crate::replay::departure::ReceivingCut {
             previous,
@@ -531,12 +531,12 @@ impl Run {
             FrameEnd::Lagged
         };
         let prior_stage = self.owners.journey.stage;
-        let mut decoded = if prove_checkpoint {
-            Some(self.decoded(cut.saturating_sub(1))?)
+        let mut decoded = checkpoint.map(|prior| self.decoded(prior)).transpose()?;
+        let start = if super::finished(previous) {
+            Some(flight::WorkStart)
         } else {
             None
         };
-        let start = super::finished(previous).then_some(flight::WorkStart);
         let report = self
             .admitted
             .advance(&mut self.owners, start, &end)
@@ -547,11 +547,10 @@ impl Run {
                 },
                 AdvanceFault::Sprites(fault) => crate::replay::sprite_refusal(Some(cut))(fault),
             })?;
-        if let Some(owners) = &mut decoded {
-            let replayed = self.admitted.advance(owners, start, &end);
-            if replayed.as_ref() != Ok(&report) {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
+        if let Some(owners) = &mut decoded
+            && self.admitted.advance(owners, start, &end).as_ref() != Ok(&report)
+        {
+            return Err(Outcome::CheckpointFailure { cut });
         }
         let work = work_counts(report.as_ref());
         let oam_settled = match self.owners.journey.stage {
@@ -590,17 +589,18 @@ impl Run {
         }
         flight_compared(&expected, &actual, cut)?;
         let save_work = self.check_handoff(prior_stage, observed)?;
-        if let Some(mut decoded) = decoded {
+        if let Some(restored) = &mut decoded {
             Self::observe_cartridge(
-                &mut decoded,
-                self.cartridge_witness.as_ref(),
-                self.admitted.format(),
+                restored,
+                (self.cartridge_witness.as_ref(), self.admitted.format()),
                 observed,
                 save_work,
             )?;
-            if decoded != self.owners {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
+        }
+        if let Some(restored) = decoded
+            && restored != self.owners
+        {
+            return Err(Outcome::CheckpointFailure { cut });
         }
         Ok((work, save_work))
     }
@@ -628,8 +628,7 @@ impl Run {
         }
         Self::observe_cartridge(
             &mut self.owners,
-            self.cartridge_witness.as_ref(),
-            self.admitted.format(),
+            (self.cartridge_witness.as_ref(), self.admitted.format()),
             observed,
             work,
         )?;
@@ -638,8 +637,10 @@ impl Run {
 
     fn observe_cartridge(
         owners: &mut flight_admission::Continuation,
-        witness: Option<&super::power_on::CartridgeWitness>,
-        format: &game::exact::save_files::Format,
+        (witness, format): (
+            Option<&super::power_on::CartridgeWitness>,
+            &game::exact::save_files::Format,
+        ),
         observed: crate::replay::departure::ReceivingCut<'_>,
         work: save_files::FrameOfWork,
     ) -> Result<(), Outcome> {

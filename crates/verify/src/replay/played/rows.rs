@@ -210,13 +210,18 @@ impl<'a> Rows<'a> {
         self.checkpoint_next.is_some()
     }
 
+    pub(super) fn checkpoint_before(&self, cut: u64) -> Option<u64> {
+        self.checkpoint_next.map(|_| cut.saturating_sub(1))
+    }
+
     pub(super) const fn checked_checkpoint(&mut self, cut: u64) -> Result<(), Outcome> {
-        if let Some(next) = &mut self.checkpoint_next {
-            if *next != cut {
-                return Err(Outcome::CheckpointFailure { cut });
-            }
-            *next = cut.saturating_add(1);
+        let Some(next) = &mut self.checkpoint_next else {
+            return Ok(());
+        };
+        if *next != cut {
+            return Err(Outcome::CheckpointFailure { cut });
         }
+        *next = cut.saturating_add(1);
         Ok(())
     }
 
