@@ -284,3 +284,20 @@ The played witness uses `LiveRoom::needs_final_room_work` with the borrowed T1
 overrun at 239. Its final dim eligibility is the existing `PlatformWait` row
 for brightness 1. Keep that eligibility scene-owned if the pass exchange
 exposes it. The timing of the overrun remains a replay input.
+
+The recorded live reach is published at 164. A held reach must also be able to
+publish on a continuation without obtaining another room grant. Keep that
+publication entry distinct from the next locked work. The existing played reach
+record does not provide a held-reach cut; the new held and publish vectors
+exercise that branch with an invented picture.
+
+Production mutation plan for integration:
+
+| Route | Fault to plant | Expected first distinguishing cut or boundary |
+| --- | --- | --- |
+| Played live reach | Drop the incoming finished count or replace the completed timer with a default | `chain-any-0011-DF45` 164 (13,236); compare the affected live scene field. |
+| `blackout/elevator-through-dispatch` | Lose or reverse the ordinary `RoomPass` and `StandAndLock` ordering | `chain-any-0011-DF45` 164; compare the ordered requests or work counts. |
+| `blackout/pending-room-publication` | Publish before the final completed cut, or rerun the seeded work after restore | Cuts 240 through 242; compare the first changed pending or published observation. The case seeds after cut 239's work. |
+
+Record observed first row, cut and field, then revert and rerun the passing
+cases. Add a comparison before relying on a mutation for an unobserved carry.
