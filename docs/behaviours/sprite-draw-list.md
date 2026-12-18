@@ -302,6 +302,7 @@ taking its slot), or left out (taking no slot).
 - summary: the frame gives each placed write with its destination, place and resolved look,
   followed by cleanup.
 - params: none.
+- switch: none.
 - A piece the budget places → one write carrying its request, budget destination, place
   and resolved look [C-piece-passes-through, C-count-lone-past-the-end].
 - An ordinary place at plane column `c` and row `r` → decoded at `(c, r)` through row 223, or
