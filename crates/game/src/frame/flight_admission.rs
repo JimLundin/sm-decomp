@@ -4,7 +4,7 @@ use super::{
     SavedProduction, SceneContent, Selection, System,
 };
 use crate::exact::save_files::Format;
-use crate::state::video::{VRAM_WORDS, Video};
+use crate::state::video::Video;
 use scenes::flight::{
     Flight, FlightReport,
     state::{FlightStage, Scene},
@@ -27,7 +27,6 @@ pub struct ArrivalCarry {
 pub struct Continuation {
     pub journey: flight::Journey,
     pub arrival: ArrivalCarry,
-    pub video: Box<Video>,
     pub cartridge: Option<front_end::Cartridge>,
 }
 
@@ -85,7 +84,7 @@ impl CheckpointContent {
 
     pub(super) fn advance(
         &self,
-        state: &mut Continuation,
+        (state, video): (&mut Continuation, &mut Video),
         cut: Cut<'_>,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
         let mut journey = state.journey;
@@ -103,17 +102,21 @@ impl CheckpointContent {
                 .map_err(AdvanceFault::Cartridge)?;
         }
         if let Some(report) = &report {
-            flight::publish(&mut state.video, report).map_err(AdvanceFault::Sprites)?;
+            flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
         }
         state.journey = journey;
         state.cartridge = cartridge;
         Ok(report)
     }
 
-    pub(super) fn validate(&self, state: &Continuation) -> Result<(), AdmissionFault> {
+    pub(super) fn validate(
+        &self,
+        state: &Continuation,
+        video: Option<&Video>,
+    ) -> Result<(), AdmissionFault> {
         use canonical::DecodeError::Refused;
 
-        if state.video.memory.vram.len() != VRAM_WORDS
+        if !video.is_some_and(Video::has_vram)
             || matches!(state.journey.stage, flight::Stage::Arrival(_))
                 && state.journey.arrival_waiting()
         {
@@ -159,21 +162,29 @@ impl Admission {
 
     pub fn advance(
         &self,
-        state: &mut Continuation,
+        (state, video): (&mut Continuation, &mut Video),
         work: Option<flight::WorkStart>,
         end: &flight::FrameEnd,
     ) -> Result<Option<FlightReport>, AdvanceFault> {
-        self.content.advance(state, Cut { work, end })
+        self.content.advance((state, video), Cut { work, end })
     }
 
-    pub fn save(&self, state: &Continuation) -> Result<SavedProduction, canonical::EncodeError> {
+    pub fn save(
+        &self,
+        state: &Continuation,
+        video: &Video,
+    ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
             crate::ModeState::CeresFlight(Box::new(state.clone())),
+            Box::new(video.clone()).into(),
             self.identity,
         )
     }
 
-    pub fn restore(&self, saved: &SavedProduction) -> Result<Continuation, AdmissionFault> {
+    pub fn restore(
+        &self,
+        saved: &SavedProduction,
+    ) -> Result<(Continuation, Box<Video>), AdmissionFault> {
         if saved.selection != Selection::from_fn(|system| system == System::Scene) {
             return Err(AdmissionFault::WrongScope);
         }
@@ -186,7 +197,13 @@ impl Admission {
         let Some(crate::ModeState::CeresFlight(state)) = world.mode else {
             return Err(AdmissionFault::WrongScope);
         };
-        Ok(*state)
+        Ok((
+            *state,
+            world
+                .video
+                .and_then(crate::VideoState::into_platform)
+                .ok_or(AdmissionFault::WrongScope)?,
+        ))
     }
 }
 

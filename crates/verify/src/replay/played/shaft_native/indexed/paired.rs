@@ -10,6 +10,7 @@ use rooms::doors::Doors;
 #[derive(Clone)]
 pub(in crate::replay::played) struct Witness {
     right: played::State,
+    right_video: Box<played::room_video::RoomVideo>,
     ordinary_turns: u64,
     dust_changes: u64,
 }
@@ -20,7 +21,11 @@ impl Witness {
         cut: u64,
         frame: played::Frame<'_>,
         room: &RoomAdmission,
-        (left, output): (&played::State, &played::Outputs),
+        (left, left_video, output): (
+            &played::State,
+            &played::room_video::RoomVideo,
+            &played::Outputs,
+        ),
     ) -> Result<(), Outcome> {
         if self.right.passage.doors == Doors::Play && !self.right.arrival.preparing() {
             self.ordinary_turns = self.ordinary_turns.saturating_add(1);
@@ -29,6 +34,7 @@ impl Witness {
         let right_output = self
             .right
             .step_with_shaft_picture_sink(
+                &mut self.right_video,
                 frame,
                 room,
                 room.rules(),
@@ -45,9 +51,9 @@ impl Witness {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
         if cut == 239
-            && (left.room_video.pending_platform().is_none()
-                || self.right.room_video.pending_platform().is_some()
-                || left.room_video.video.batch.oam == self.right.room_video.video.batch.oam)
+            && (left_video.pending_platform().is_none()
+                || self.right_video.pending_platform().is_some()
+                || left_video.video.batch.oam == self.right_video.video.batch.oam)
         {
             return Err(data_failure(
                 Some(cut),
@@ -129,7 +135,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             check_hall_publication(&prior, &run, cut, selected.writer)?;
             let retained = usize::from(witnesses.shaft()?.locked_prefix);
             let (physical, _) = picture(
-                (&run.state.room_video, &prior.state.room_video),
+                (&run.room_video, &prior.room_video),
                 &turn,
                 &selected,
                 retained,
@@ -140,6 +146,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             if cut == 224 {
                 run.paired_gameplay = Some(Witness {
                     right: run.state.clone(),
+                    right_video: run.room_video.clone(),
                     ordinary_turns: 0,
                     dust_changes: 0,
                 });

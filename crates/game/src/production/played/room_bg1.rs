@@ -1,5 +1,6 @@
 use super::passage::{Room, Timing};
 use crate::exact::encode::tiles::{ExposureTarget, commit_exposures, expose};
+use crate::production::played::room_video::RoomVideo;
 use crate::state::video::Scroll;
 use camera::ViewPosition;
 use data::assets::art::BlockLook;
@@ -23,12 +24,13 @@ impl super::State {
 
     pub(super) fn apply_passage_view(
         &mut self,
+        room_video: &mut RoomVideo,
         content: &super::Content,
         scene: &Scene,
         report: &Report,
         timing: Timing,
     ) {
-        let prior_front_scroll = self.room_video.video.batch.registers.scroll[0].pixels();
+        let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
         let lines = self.exposure.passage(report.exposure);
         let cut = PictureCut {
             form: self.front_picture(),
@@ -46,16 +48,17 @@ impl super::State {
         } else {
             timing.publishes
         };
-        self.prepare_room_picture(content, cut, latch);
+        self.prepare_room_picture(room_video, content, cut, latch);
         if report.layer_2.is_some() {
-            commit_exposures(&mut self.room_video.video);
+            commit_exposures(&mut room_video.video);
         }
-        self.prepare_front_scroll(scene.camera, effects::quake::NO_OFFSET);
+        self.prepare_front_scroll(room_video, scene.camera, effects::quake::NO_OFFSET);
         self.camera = self.camera.passed(ViewPosition(scene.camera), scene.seen);
     }
 
     pub(super) fn prepare_play_picture(
         &mut self,
+        room_video: &mut RoomVideo,
         content: &super::Content,
         view: ViewPosition,
         shake: effects::quake::Offset,
@@ -65,12 +68,13 @@ impl super::State {
             lines,
             ..self.ordinary_picture_cut()
         };
-        self.prepare_room_picture(content, cut, PassagePublication::Held);
-        self.prepare_front_scroll(view.0, shake);
+        self.prepare_room_picture(room_video, content, cut, PassagePublication::Held);
+        self.prepare_front_scroll(room_video, view.0, shake);
     }
 
     pub(super) fn prepare_ordinary_back_scroll(
         &mut self,
+        room_video: &mut RoomVideo,
         quake: Option<effects::quake::Effects>,
         publication: PassagePublication,
     ) {
@@ -81,22 +85,23 @@ impl super::State {
             }),
             ..self.ordinary_picture_cut()
         };
-        let update = self.room_video.picture.step(&cut);
-        self.room_video.back_scroll(update.back, publication);
+        let update = room_video.picture.step(&cut);
+        room_video.back_scroll(update.back, publication);
     }
 
     fn prepare_room_picture(
         &mut self,
+        room_video: &mut RoomVideo,
         content: &super::Content,
         cut: PictureCut,
         publication: PassagePublication,
     ) {
-        let update = self.room_video.picture.step(&cut);
+        let update = room_video.picture.step(&cut);
         let sources = cut.lines.into_iter().flat_map(|offer| offer.lines);
         for (line, placed) in sources.zip(update.front_lines) {
-            self.expose_bg1(content, line, placed);
+            self.expose_bg1(room_video, content, line, placed);
         }
-        self.room_video.back_scroll(update.back, publication);
+        room_video.back_scroll(update.back, publication);
     }
 
     const fn ordinary_picture_cut(&self) -> PictureCut {
@@ -118,15 +123,26 @@ impl super::State {
         }
     }
 
-    fn prepare_front_scroll(&mut self, view: Position, shake: Pair<i16>) {
-        let offset = self.room_video.picture.alignment.0;
-        self.room_video.video.batch.registers.scroll[0] = Scroll {
+    fn prepare_front_scroll(
+        &mut self,
+        room_video: &mut RoomVideo,
+        view: Position,
+        shake: Pair<i16>,
+    ) {
+        let offset = room_video.picture.alignment.0;
+        room_video.video.batch.registers.scroll[0] = Scroll {
             x: (view.x.pixel() + offset.x).0.wrapping_add_signed(shake.x),
             y: (view.y.pixel() + offset.y).0.wrapping_add_signed(shake.y),
         };
     }
 
-    fn expose_bg1(&mut self, content: &super::Content, line: LevelLine, placed: PlacedLine) {
+    fn expose_bg1(
+        &mut self,
+        room_video: &mut RoomVideo,
+        content: &super::Content,
+        line: LevelLine,
+        placed: PlacedLine,
+    ) {
         let room = &self.passage.room;
         let level = Cell {
             x: line.first_block.x.cast_unsigned(),
@@ -136,7 +152,7 @@ impl super::State {
             return;
         };
         expose(
-            &mut self.room_video.video.batch.level,
+            &mut room_video.video.batch.level,
             ExposureTarget::Front,
             placed,
             looks,

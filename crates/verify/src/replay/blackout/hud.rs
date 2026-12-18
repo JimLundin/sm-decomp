@@ -132,14 +132,15 @@ pub(crate) fn actual(
     let bad = || data_failure(None, "production locked HUD");
     let state = production.blackout().ok_or_else(bad)?;
     let hud = state.hud.as_ref().ok_or_else(bad)?;
+    let video = production.video().ok_or_else(bad)?;
     fields(
         hud::state_fields(&hud.model)?,
         state.owners.scene.status_bar_frames.0,
         Transfers {
-            pending: queue_bytes(&state.video.batch.vram)?,
+            pending: queue_bytes(&video.batch.vram)?,
             serviced: queue_bytes(serviced)?,
         },
-        &state.video.memory.vram,
+        &video.memory.vram,
     )
 }
 

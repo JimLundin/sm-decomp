@@ -40,7 +40,7 @@ pub(crate) fn read(
     rom: Lorom<'_>,
     format: &Format,
     entry: super::Entry,
-) -> Result<State, Outcome> {
+) -> Result<(State, Box<Video>), Outcome> {
     let bad = || data_failure(Some(r.index), "blackout start owners");
     let ram = &r.wram;
     let light = |n| {
@@ -124,23 +124,25 @@ pub(crate) fn read(
         finished: FinishedPasses(word(ram, 0x5b6)?),
         status_bar_frames: StatusBarFrames(super::byte(ram, 0x5b5)?),
     };
-    Ok(State {
-        owners: Owners {
-            scene,
-            countdown: hud::countdown_origin(ram)?,
-            files: production::save_files::State::new(files),
-            run,
-            live_map: capture.live_map,
-            location: (capture.area, capture.station),
-            health: health_tail::decode(ram, Some(r.index))?,
-            random: RandomSequence {
-                number: RandomNumber(word(ram, 0x5e5)?),
+    Ok((
+        State {
+            owners: Owners {
+                scene,
+                countdown: hud::countdown_origin(ram)?,
+                files: production::save_files::State::new(files),
+                run,
+                live_map: capture.live_map,
+                location: (capture.area, capture.station),
+                health: health_tail::decode(ram, Some(r.index))?,
+                random: RandomSequence {
+                    number: RandomNumber(word(ram, 0x5e5)?),
+                },
             },
+            platform,
+            hud: None,
         },
         video,
-        platform,
-        hud: None,
-    })
+    ))
 }
 
 fn colours(r: &FrameRecord) -> Result<render::Palette, Outcome> {

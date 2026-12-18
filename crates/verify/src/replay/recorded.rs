@@ -237,11 +237,15 @@ fn weapons_recipe(
 }
 
 fn escape_seed(seed: Escape) -> (Box<game::State>, Selection) {
+    scene_seed(game::State {
+        mode: Some(game::ModeState::Escape(Box::new(seed))),
+        ..game::State::default()
+    })
+}
+
+fn scene_seed(seed: game::State) -> (Box<game::State>, Selection) {
     (
-        Box::new(game::State {
-            mode: Some(game::ModeState::Escape(Box::new(seed))),
-            ..game::State::default()
-        }),
+        Box::new(seed),
         Selection::from_fn(|system| system == System::Scene),
     )
 }
@@ -264,7 +268,7 @@ fn departure_recipe(case: &Case, sources: &Sources, cache: &mut Cache) -> Result
     Ok(Recipe {
         source: Context::Departure,
         actual: Actual::Departure,
-        seed: escape_seed(seed),
+        seed: scene_seed(seed),
         content: scene_content(SceneContent::Departure(Box::new(departure))),
         rules: ProductionRules::default(),
     })
@@ -349,7 +353,7 @@ fn recipe(
             (
                 Context::Explosion(frame),
                 Actual::Explosion(station),
-                escape_seed(seed),
+                scene_seed(seed),
                 scene_content(SceneContent::Departure(Box::new(departure))),
                 ProductionRules::default(),
             )

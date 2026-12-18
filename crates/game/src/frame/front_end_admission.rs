@@ -2,6 +2,7 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played::front_end,
 };
+use crate::state::video::Video;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -31,18 +32,20 @@ impl FrontEndAdmission {
 
     pub fn advance(
         &self,
-        state: &mut front_end::Continuation,
+        (state, video): (&mut front_end::Continuation, &mut Video),
         cut: front_end::Cut<'_>,
     ) -> Result<front_end::FrameReport, front_end::Fault> {
-        state.advance(&self.content, &self.rules, cut)
+        state.advance((video, &self.content), &self.rules, cut)
     }
 
     pub fn save(
         &self,
         state: &front_end::Continuation,
+        video: &Video,
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
             crate::ModeState::FrontEnd(Box::new(state.clone())),
+            Box::new(video.clone()).into(),
             self.identity,
         )
     }
@@ -50,7 +53,7 @@ impl FrontEndAdmission {
     pub fn restore(
         &self,
         saved: &SavedProduction,
-    ) -> Result<front_end::Continuation, AdmissionFault> {
+    ) -> Result<(front_end::Continuation, Box<Video>), AdmissionFault> {
         let context = Context {
             content: context_content(Arc::clone(&self.content)),
             rules: context_rules(self.rules),
@@ -60,7 +63,13 @@ impl FrontEndAdmission {
         let Some(crate::ModeState::FrontEnd(state)) = world.mode else {
             return Err(AdmissionFault::WrongScope);
         };
-        Ok(*state)
+        Ok((
+            *state,
+            world
+                .video
+                .and_then(crate::VideoState::into_platform)
+                .ok_or(AdmissionFault::WrongScope)?,
+        ))
     }
 }
 
