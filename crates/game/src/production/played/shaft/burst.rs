@@ -1,4 +1,6 @@
 use super::{EscapeShaft, actor_picture::room_point};
+use crate::exact::oam::HIDDEN_Y;
+use crate::intent::{ScreenPoint, SpriteDraw};
 use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
 use crate::state::video::NmiBatch;
@@ -13,7 +15,8 @@ use data::assets::{
     fingerprint::ContentFingerprint,
     room_effects::{Picture, ShaftBurst},
 };
-use data::spritemap::SpriteSize;
+use data::spritemap::{SpriteSize, Spritemap};
+use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px, program::Frames};
 
@@ -55,16 +58,22 @@ impl BurstArt {
             .chain(&self.art.small_explosion)
             .nth(usize::from(figure.figure.0))
             .ok_or(Fault::Escape)?;
+        let origin = Pair {
+            x: i32::from(figure.origin.x),
+            y: i32::from(figure.origin.y),
+        };
         batch
-            .draw_room_effect(
-                &picture.sprites,
-                Pair {
-                    x: i32::from(figure.origin.x),
-                    y: i32::from(figure.origin.y),
-                },
-            )
+            .draw_sprites(Placing::Wrapping, &burst_picture(&picture.sprites, origin))
             .map_err(Fault::Sprites)
     }
+}
+
+fn burst_picture(picture: &Spritemap, origin: ScreenPoint) -> SpriteDraw {
+    let mut draw = SpriteDraw::default();
+    draw.place_with_rows(picture, origin, |row| {
+        FigureRequest::burst_piece_row(row, HIDDEN_Y)
+    });
+    draw
 }
 
 fn effect_clip(mut next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {

@@ -52,11 +52,20 @@ impl SpriteDraw {
     }
 
     pub fn place(&mut self, map: &Spritemap, origin: ScreenPoint) {
+        self.place_with_rows(map, origin, core::convert::identity);
+    }
+
+    pub(crate) fn place_with_rows(
+        &mut self,
+        map: &Spritemap,
+        origin: ScreenPoint,
+        row: impl Fn(i32) -> i32,
+    ) {
         self.pieces
             .extend(map.entries.iter().map(|entry| SpritePiece {
                 at: Pair {
                     x: origin.x.wrapping_add(i32::from(entry.x)),
-                    y: origin.y.wrapping_add(i32::from(entry.y.cast_signed())),
+                    y: row(origin.y.wrapping_add(i32::from(entry.y.cast_signed()))),
                 },
                 look: entry.attributes,
                 placing: Placing::Mapped(entry.size),
