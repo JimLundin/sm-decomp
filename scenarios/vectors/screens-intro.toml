@@ -1149,9 +1149,9 @@ expected_entry = { binding = "Jump", durable_energy = 44, waiting = true, dark =
 id = "C-uninterrupted"
 source = "constructed"
 entries = ["IntroWorkBegins", "IntroPicturePublishes"]
-initial = { next = "fight-start", pad = "Press", stage_sounds = ["music"], room_sounds = ["actor", "encounter"], text_sounds = ["click"] }
+initial = { next = "fight-start", pad = "Press", room_sounds = ["actor", "encounter"], text_sounds = ["click"] }
 cuts = [
-  { offer = [true, true, true], expect = { draw = 1, install = "fight", turn = 1, publish = 1, sample = "Press", order = ["sample", "draw", "install", "turn", "publish"], sounds = ["music", "actor", "encounter", "click"] } },
+  { offer = [true, true, true], expect = { draw = 1, install = "fight", turn = 1, publish = 1, sample = "Press", order = ["sample", "draw", "install", "turn", "publish"], sounds = ["actor", "encounter", "click"] } },
 ]
 
 [[timing_vector]]
