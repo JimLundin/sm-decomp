@@ -21,4 +21,5 @@ id = "C-refused"
 entries = ["LateRoomReach"]
 source = "constructed"
 late_reach = "Refused"
-later_doorway_visit = false
+receiver_visits = 1
+result = "Refused"
