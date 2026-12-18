@@ -33,7 +33,7 @@ fn restored_ribs_queue_publishes_two_complete_rows() {
 #[test]
 fn prepared_cells_preserve_words_without_flips() {
     for word in 0..=u16::MAX {
-        let expected = (word < 0x4000).then_some(word);
+        let expected = if word < 0x4000 { Some(word) } else { None };
         assert_eq!(map_word_cell(word).map(map_cell_word), expected);
     }
 }
