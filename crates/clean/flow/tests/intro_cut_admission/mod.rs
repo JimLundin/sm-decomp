@@ -132,14 +132,16 @@ fn admitted(part: &AdmissionPart) -> ExpectedAdmission {
         Eligibility::Eligible => FirstIntroWork::Eligible,
         Eligibility::NotYet => FirstIntroWork::NotYet,
     };
-    admit_intro_cut(part.active, first_work, timing, completion(part.completion)).map_or(
-        ExpectedAdmission {
+    let Ok(admission) =
+        admit_intro_cut(part.active, first_work, timing, completion(part.completion))
+    else {
+        return ExpectedAdmission {
             offer: None,
             completion: None,
             unsupported: Some(Refusal::Coverage),
-        },
-        observed,
-    )
+        };
+    };
+    observed(admission)
 }
 
 /// Each vector's failure: what Flow admitted where the vector expected something else.
@@ -149,8 +151,13 @@ pub fn failures(vectors: &[IntroCutVector]) -> Vec<String> {
         .filter_map(|vector| {
             let actual = admitted(&vector.admission);
             let expected = &vector.expected_admission;
-            (&actual != expected)
-                .then(|| format!("{}: expected {expected:?}, got {actual:?}", vector.id))
+            if &actual == expected {
+                return None;
+            }
+            Some(format!(
+                "{}: expected {expected:?}, got {actual:?}",
+                vector.id
+            ))
         })
         .collect()
 }
