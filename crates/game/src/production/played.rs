@@ -39,7 +39,7 @@ pub mod warning_drawing;
 pub mod zebes;
 
 pub use crate::content::{ImportFault, RoomIntake};
-pub use crate::exact::encode::display::FrontScrollSink;
+pub use crate::exact::encode::display::{FrontScrollSink, RoomDisplay};
 pub use crate::exact::encode::sprites::RidleyBodySink;
 pub use crate::production::systems::shaft_picture::ShaftPictureSink;
 pub use hud::{HudFrame, UnproducedInput};
@@ -47,6 +47,7 @@ pub use start::{NewGameBegins, StartContent};
 
 #[derive(Clone, Copy, Debug)]
 pub struct PictureSinks {
+    pub display: RoomDisplay,
     pub shaft: ShaftPictureSink,
     pub front_scroll: FrontScrollSink,
     pub ridley_body: RidleyBodySink,
@@ -54,6 +55,7 @@ pub struct PictureSinks {
 
 impl PictureSinks {
     pub const ENCODE: Self = Self {
+        display: RoomDisplay::Encode,
         shaft: ShaftPictureSink::Encode,
         front_scroll: FrontScrollSink::Encode,
         ridley_body: RidleyBodySink::Encode,
@@ -313,6 +315,7 @@ impl State {
                 content,
                 rules,
                 PictureSinks {
+                    display: RoomDisplay::Encode,
                     shaft: shaft_picture,
                     front_scroll: FrontScrollSink::Encode,
                     ridley_body: RidleyBodySink::Encode,
@@ -335,11 +338,17 @@ impl State {
             frame,
             admitted: (content, rules, sinks),
         })?;
-        warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
-        self.prepare_affine(room_video);
+        sinks.display.receive((), || {
+            warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
+            self.prepare_affine(room_video);
+            Ok(())
+        })?;
         if passing.timing.publishes() {
-            Self::publish_sprites(room_video, content);
-            output.serviced_vram = room_video.publish(content.standing.as_ref())?;
+            sinks
+                .display
+                .stage(|| Self::publish_sprites(room_video, content));
+            output.serviced_vram =
+                room_video.publish_room(content.standing.as_ref(), sinks.display)?;
         }
         Ok(output)
     }
@@ -430,32 +439,37 @@ impl State {
             samus_turn: Some(&mut her),
         };
         let sprites = self.assemble_play_picture(
-            (room_video, (sinks.shaft, sinks.ridley_body)),
+            (room_video, sinks),
             (&mut enemies, content),
             (&hud_state, shaft_picture, picture),
         )?;
         let (doors, room, report) = doors.into_parts();
         let shaft_offer = self.shaft_outputs(enemies.shaft_actors, &report, admitted)?;
 
-        self.prepare_play_tiles(
-            room_video,
-            uploads,
-            (content, &camera, shaken.front, sinks.front_scroll),
-        );
+        self.prepare_play_tiles(room_video, uploads, (content, &camera, shaken.front, sinks));
 
         self.samus.played(samus, &her, JumpButton::of(inputs.held));
         self.station.pad_and_cover = pad_and_cover;
         self.camera = camera;
         self.passage.doors = doors;
         self.palette = room.palettes;
-        self.prepare_room_palette(room_video, *timing);
+        sinks
+            .display
+            .stage(|| self.prepare_room_palette(room_video, *timing));
         self.health = health.state;
         self.record_warning_progress(progress, enemies.warning.as_ref())?;
         self.hud = hud_state;
         room_video.clock_picture = clock_picture;
-        self.finish_room_actors(room_video, &mut enemies, (*timing, quake, shaken));
+        self.finish_room_actors(&mut enemies, (*timing, quake));
+        sinks.display.stage(|| {
+            self.prepare_ordinary_back_scroll(room_video, Some(shaken), timing.publishes)
+        });
         self.finish_room_frame(clock, (report.finishing, *timing), random);
-        let arrival_mode = self.after_play((room_video, *timing), progress, (content, rules))?;
+        let arrival_mode = self.after_play(
+            (room_video, *timing, sinks.display),
+            progress,
+            (content, rules),
+        )?;
         let blackout_handoff = super::scene_mode::rooms_handoff(reach);
         Ok(Outputs {
             movement: her.outcome,
@@ -490,11 +504,11 @@ impl State {
         &mut self,
         room_video: &mut RoomVideo,
         uploads: Option<crate::state::video::SamusTileUploads>,
-        (content, camera, shake, front_scroll): (
+        (content, camera, shake, sinks): (
             &Content,
             &::camera::Camera,
             effects::quake::Offset,
-            FrontScrollSink,
+            PictureSinks,
         ),
     ) {
         if let Some(uploads) = uploads {
@@ -503,25 +517,19 @@ impl State {
         self.prepare_play_picture(
             room_video,
             content,
-            (
-                ::camera::ViewPosition(camera.position()),
-                shake,
-                front_scroll,
-            ),
+            (::camera::ViewPosition(camera.position()), shake, sinks),
         );
     }
 
     fn finish_room_actors(
         &mut self,
-        room_video: &mut RoomVideo,
         enemies: &mut station::Enemies,
-        (timing, quake, offsets): (Timing, effects::quake::State, effects::quake::Effects),
+        (timing, quake): (Timing, effects::quake::State),
     ) {
         if let Some(shaft) = &enemies.shaft {
             shaft.update_entry(&mut self.passage.room.entry, timing);
         }
         self.station.ran(enemies);
-        self.prepare_ordinary_back_scroll(room_video, Some(offsets), timing.publishes);
         self.quake = quake;
     }
 
@@ -686,11 +694,7 @@ impl State {
         self.station.pad_and_cover = pad_and_cover;
         self.samus.movement = drawn.movement;
         self.samus.last_draw_jump = drawn.last_draw_jump;
-        self.apply_passage_view(
-            room_video,
-            content,
-            (&exports, passing.timing, sinks.front_scroll),
-        );
+        self.apply_passage_view(room_video, content, (&exports, passing.timing, sinks));
         let taken = self.load_passage_room(
             (room_video, progress),
             exports.room_load(),
@@ -720,7 +724,9 @@ impl State {
                 inputs.camera_frame.lead_set,
             ));
         self.palette = palette;
-        self.prepare_room_palette(room_video, passing.timing);
+        sinks
+            .display
+            .stage(|| self.prepare_room_palette(room_video, passing.timing));
         *clock = clock.after(report.finishing, random);
         room_video.clock_picture = clock_picture;
         self.hud.out_of_play(&out_of_play);

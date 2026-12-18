@@ -71,10 +71,7 @@ impl State {
 
     pub(in crate::production::played) fn assemble_play_picture(
         &self,
-        (room_video, (sink, ridley_body)): (
-            &mut RoomVideo,
-            (ShaftPictureSink, super::super::RidleyBodySink),
-        ),
+        (room_video, sinks): (&mut RoomVideo, super::super::PictureSinks),
         (enemies, content): (&mut Enemies, &Content),
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
     ) -> Result<Spans, Fault> {
@@ -82,7 +79,7 @@ impl State {
         let refresh = frame.refresh;
         let ordinary = if enemies.shaft.is_some() {
             self.prepare_shaft_picture(
-                (room_video, sink),
+                (room_video, sinks.shaft),
                 (enemies, content),
                 (opportunity, frame),
             )?;
@@ -94,10 +91,12 @@ impl State {
             self.write_ordinary_sprites(
                 room_video,
                 (frame.body.as_ref(), frame.view),
-                (enemies, content, ridley_body),
+                (enemies, content, sinks),
             )?
         };
-        room_video.prepare_play_hud(hud)?;
+        sinks
+            .display
+            .receive((), || room_video.prepare_play_hud(hud))?;
         enemies.shake_ridley(refresh);
         Ok(ordinary)
     }

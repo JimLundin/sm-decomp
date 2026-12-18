@@ -83,6 +83,8 @@ impl Witness {
         let before = self.right_video.video.batch.oam;
         let used = self.right_video.video.batch.sprites;
         let before_scroll = self.right_video.video.batch.registers.scroll[0];
+        let prior_palette = self.right_video.video.batch.cgram;
+        let prior_published_oam = self.right_video.video.memory.oam;
         let (right_output, blackout) = self.advance_production(cut, frame, room)?;
         if blackout.is_some() {
             return Err(data_failure(
@@ -101,6 +103,15 @@ impl Witness {
             });
         }
         let video = &self.right_video;
+        if matches!(self.sinks.display, played::RoomDisplay::Discard)
+            && (video.video.batch.cgram != prior_palette
+                || video.video.memory.oam != prior_published_oam)
+        {
+            return Err(data_failure(
+                Some(cut),
+                "discarded room display published picture data",
+            ));
+        }
         if let Some(front) = &mut self.front {
             front.compare(
                 cut,
@@ -276,6 +287,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
                 ordinary_turns: 0,
                 dust_changes: 0,
                 sinks: played::PictureSinks {
+                    display: played::RoomDisplay::Discard,
                     shaft: played::ShaftPictureSink::Discard,
                     front_scroll: played::FrontScrollSink::Discard,
                     ridley_body: played::RidleyBodySink::Discard,
@@ -331,6 +343,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         ordinary_turns: 0,
         dust_changes: 0,
         sinks: played::PictureSinks {
+            display: played::RoomDisplay::Encode,
             shaft: played::ShaftPictureSink::Encode,
             front_scroll: played::FrontScrollSink::Discard,
             ridley_body: played::RidleyBodySink::Encode,
