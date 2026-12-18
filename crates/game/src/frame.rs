@@ -431,10 +431,10 @@ fn validate_scene(
 
 fn advance_opening(
     state: Option<&mut ModeState>,
-    context: Option<(&SceneContent, &Rules)>,
+    resources: Option<(&SceneContent, &Rules)>,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
-    match (state, context, input) {
+    match (state, resources, input) {
         (
             Some(ModeState::FrontEnd(state)),
             Some((SceneContent::FrontEnd(content), rules)),
