@@ -13,8 +13,6 @@ use types::DoorwayId;
 struct VectorFile {
     frame_room: Vec<RoomVector>,
     frame_clock: Vec<ClockVector>,
-    #[serde(rename = "selected_systems")]
-    _selected_systems: Vec<toml::Table>,
 }
 
 #[derive(Deserialize)]
@@ -182,11 +180,14 @@ fn room_case(vector: &RoomVector) -> Result<(), String> {
 
 #[test]
 fn constructed_room_turns_visit_the_chosen_turn_once() -> Result<(), String> {
-    vectors()?
+    for vector in vectors()?
         .frame_room
         .iter()
         .filter(|vector| constructed(&vector.source))
-        .try_for_each(room_case)
+    {
+        room_case(vector)?;
+    }
+    Ok(())
 }
 
 const CARRIED: RandomSequence = RandomSequence {
@@ -261,9 +262,12 @@ fn clock_case(vector: &ClockVector) -> Result<(), String> {
 
 #[test]
 fn constructed_room_clock_rows_open_and_count() -> Result<(), String> {
-    vectors()?
+    for vector in vectors()?
         .frame_clock
         .iter()
         .filter(|vector| constructed(&vector.source))
-        .try_for_each(clock_case)
+    {
+        clock_case(vector)?;
+    }
+    Ok(())
 }
