@@ -31,7 +31,7 @@ deny = [
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.
   { crate = "types", wrappers = ["data", "game", "import", "verify", "player", "tilemap", "camera", "hud", "actors", "rooms", "projectiles", "effects", "scenes", "sound", "save_files", "render", "session", "collision", "flow", "play"], reason = "MODEL §5: the clean room's shared types" },
   { crate = "play", wrappers = ["game", "flow"], reason = "MODEL decision 47: game runs the frame adapter, and flow orders play and scene opportunities" },
-  { crate = "player", wrappers = ["data", "game", "hud", "import", "verify", "play"], reason = "the importer writes appearance inputs, the HUD reads the player action, and play orders the player turn" },
+  { crate = "player", wrappers = ["data", "game", "hud", "import", "verify", "play", "scenes"], reason = "the importer writes appearance inputs, the HUD reads the player action, play orders the player turn, and Intro readies the selected player" },
   { crate = "tilemap", wrappers = ["game", "verify", "data", "import", "rooms"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types; rooms writes a room's cells" },
   { crate = "camera", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; game runs the model and verify checks it" },
   { crate = "hud", wrappers = ["game", "verify", "rooms", "scenes", "play"], reason = "MODEL decision 43: scenes carries the mini-map power and turn in HUD's types; game runs the model and verify checks it" },
