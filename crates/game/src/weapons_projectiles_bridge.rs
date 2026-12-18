@@ -149,8 +149,19 @@ impl PowerContent {
         }
     }
 
-    pub fn draw(&self, pictures: &[beam::PictureIntent]) -> Result<SpriteDraw, Fault> {
-        draw_pictures(&self.assets.power.sheet, pictures)
+    pub(crate) fn flying_art(
+        &self,
+        pictures: &[beam::PictureIntent],
+    ) -> Result<Vec<(&Spritemap, beam::ScreenCentre)>, Fault> {
+        pictures
+            .iter()
+            .map(|intent| {
+                Ok((
+                    sprite(&self.assets.power.sheet, &intent.picture)?,
+                    intent.screen,
+                ))
+            })
+            .collect()
     }
 
     #[must_use]

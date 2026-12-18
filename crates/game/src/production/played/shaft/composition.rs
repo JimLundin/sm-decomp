@@ -1,5 +1,4 @@
 use super::actor_picture::{ActorPictures, participation, room_point};
-use crate::exact::shaft_picture::{ShaftDraw, ShaftSprite, countdown_draw, dust_draw};
 use crate::production::blackout::StandingFrame;
 use crate::production::played::Inputs;
 use crate::production::played::room_video::RoomVideo;
@@ -8,6 +7,9 @@ use crate::production::played::{
     ridley_picture::Spans,
     samus_picture::{self, BodyDraws},
     station::Enemies,
+};
+use crate::production::systems::shaft_picture::{
+    ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
 };
 use actors::ceres::AlternatingLook;
 use actors::ceres::picture::{
@@ -73,6 +75,8 @@ impl State {
         (enemies, content): (&mut Enemies, &Content),
         (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
     ) -> Result<Spans, Fault> {
+        Self::queue_ridley_ribs(room_video, enemies, content)?;
+        let refresh = frame.refresh;
         let ordinary = if enemies.shaft.is_some() {
             self.prepare_shaft_picture(
                 (room_video, sink),
@@ -91,6 +95,7 @@ impl State {
             )?
         };
         room_video.prepare_play_hud(hud)?;
+        enemies.shake_ridley(refresh);
         Ok(ordinary)
     }
 

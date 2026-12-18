@@ -2,7 +2,7 @@
 # `game-boundary --write` rewrites it from the working tree.
 
 ["crates/game/src/production.rs"]
-decisions = 7
+decisions = 6
 
 ["crates/game/src/production/animation.rs"]
 decisions = 7
@@ -11,10 +11,10 @@ decisions = 7
 decisions = 0
 
 ["crates/game/src/production/blackout.rs"]
-decisions = 56
+decisions = 55
 
 ["crates/game/src/production/blackout/body.rs"]
-decisions = 7
+decisions = 5
 
 ["crates/game/src/production/blackout/hud.rs"]
 decisions = 7
@@ -23,7 +23,7 @@ decisions = 7
 decisions = 18
 
 ["crates/game/src/production/blackout/picture.rs"]
-decisions = 3
+decisions = 1
 
 ["crates/game/src/production/camera_semantic.rs"]
 decisions = 2
@@ -32,7 +32,7 @@ decisions = 2
 decisions = 6
 
 ["crates/game/src/production/escape_departure.rs"]
-decisions = 9
+decisions = 7
 
 ["crates/game/src/production/hud.rs"]
 decisions = 7
@@ -50,7 +50,7 @@ decisions = 0
 decisions = 0
 
 ["crates/game/src/production/played.rs"]
-decisions = 21
+decisions = 20
 
 ["crates/game/src/production/played/arrival.rs"]
 decisions = 27
@@ -62,7 +62,7 @@ decisions = 0
 decisions = 4
 
 ["crates/game/src/production/played/clock_picture.rs"]
-decisions = 4
+decisions = 3
 
 ["crates/game/src/production/played/departure.rs"]
 decisions = 17
@@ -134,7 +134,7 @@ decisions = 15
 decisions = 44
 
 ["crates/game/src/production/played/passage.rs"]
-decisions = 36
+decisions = 35
 
 ["crates/game/src/production/played/quake.rs"]
 decisions = 2

@@ -11,6 +11,8 @@ player, the entrance pad and the escape elevator are outside this entry.
 Admission and installation of the candidate remain with game. This replaces
 the game's choice of samples linking the ordinary player turn to camera
 following and the early mini-map in the continuous played room.
+The passage history entry separately covers the opportunity to write jump
+history while movement is held. Doors supply passage phase and activity.
 
 The player turn takes `player::PlayerFrame` and gives
 `player::PlayerReport`. Camera receives `camera::Frame` with
@@ -48,6 +50,25 @@ position for `hud::MiniMapInputs`. [Movement](samus-movement.md),
   [C-player-candidate-refused].
 - checked: oracle (R-running, R-running-release, R-map-distinct, R-map-equal);
   constructed (C-moving-and-turning, C-moving-without-map, C-player-candidate-refused).
+
+### PassageJumpHistory
+
+- kind: timing
+- summary: a passage can sample the jump button while movement and pose choice hold.
+- switch: none
+- A cut that starts fresh work while the new room brightens → offer one
+  history-writing visit, including when fade progress and picture publication are
+  held [R-brightening-start, R-brightening-release, C-brightening-start].
+- A continuation in brightening → offer no new visit, including when a pending
+  picture publishes or the fade advances [R-brightening-continuation, C-brightening-hold].
+- A passage in another phase → offer the visit when its room activity includes
+  `rooms::doors::Activity::Drawn`. Otherwise hold the history
+  [R-darkening-draw, R-last-darkening-hold, C-other-draw, C-other-hold].
+- The visit supplies the sampled jump to [Jumping](samus-movement.md#jumping).
+  Movement and pose choice stay with their existing owners. The schedule uses the
+  phase the cut starts in, `session::modes::WorkStart` and the room's draw activity.
+  The sprite encoder's result has no role in the visit.
+- checked: oracle and constructed.
 
 ## Order that matters
 

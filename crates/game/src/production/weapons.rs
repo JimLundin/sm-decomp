@@ -1,7 +1,8 @@
 use super::{ProductionFault, Unsupported};
 use crate::{state::video::NmiBatch, weapons_projectiles_bridge::PowerContent};
 use projectiles as beam;
-use render::budget::Placing;
+use render::budget::{Pieces, Placing, Rules as SpriteRules};
+use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer};
 use serde::{Deserialize, Serialize};
 
 const BLOCK_PIXELS: u16 = 16;
@@ -363,14 +364,50 @@ pub(super) fn draw_flying(
     if !impact.is_empty() {
         return Err(unsupported(Unsupported::BeamDrawing));
     }
-    let draw = content.draw(&flying).map_err(ProductionFault::Weapons)?;
+    let art = content
+        .flying_art(&flying)
+        .map_err(ProductionFault::Weapons)?;
     let mut batch = drawing.batch.clone();
     let first_sprite = batch.sprites.0;
-    if batch.reaches_the_table_end(&draw) {
+    let pieces = art
+        .iter()
+        .try_fold(0_u16, |count, (map, _)| {
+            count.checked_add(u16::try_from(map.entries.len()).ok()?)
+        })
+        .map(Pieces)
+        .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
+    if SpriteRules::REFERENCE
+        .slots
+        .reaches_the_end(batch.sprites, pieces)
+    {
         return Err(unsupported(Unsupported::BeamDrawing));
     }
+    let figures = art
+        .into_iter()
+        .map(|(map, screen)| Some((map.wrapping_figure()?, screen.0)))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
+    let layer = SpriteLayer::SamusShots;
+    let order =
+        SpriteFrameOrder::new(vec![layer]).ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
+    let requests: Vec<_> = figures
+        .iter()
+        .map(|(figure, screen)| {
+            let place = types::Pair {
+                x: screen.x.cast_signed(),
+                y: screen.y.cast_signed(),
+            };
+            SpriteDrawRequest::unclipped(layer, figure, place, Placing::Wrapping)
+        })
+        .collect();
+    let placed = sprite::contribution(SpriteRules::REFERENCE, &order, batch.sprites, &requests)
+        .map_err(|_| {
+            unsupported(Unsupported::Sprites(
+                super::sprite_budget::Refusal::PastTheReach,
+            ))
+        })?;
     batch
-        .draw_sprites(Placing::Wrapping, &draw)
+        .append_sprite_writes(&placed)
         .map_err(|refusal| unsupported(Unsupported::Sprites(refusal)))?;
     Ok(ShotDrawingOutputs {
         weapons,

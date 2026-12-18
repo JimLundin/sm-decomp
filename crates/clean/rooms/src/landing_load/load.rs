@@ -10,8 +10,13 @@ use crate::landing_load::state::{
 use crate::named_start::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LandingView {
+    Loading,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opening {
-    Began { hud: Upload },
+    Began { hud: Upload, view: LandingView },
     OtherLoad,
     Refused,
 }
@@ -40,8 +45,6 @@ pub fn open(
     }
     state.selection = rules.arrival;
     state.explored = stored[rules.arrival.area].clone();
-    state.display.live = rules.landed_view;
-    state.display.next = rules.landed_view;
     state.colours.backdrop = rules.backdrop;
     fill(&mut state.first_map, rules.first_map, content);
     fill(&mut state.second_map, rules.second_map, content);
@@ -51,7 +54,10 @@ pub fn open(
     };
     state.finished.push(hud.content);
     state.phase = LoadPhase::Sprites(started(UploadContent::SpriteGraphics, content));
-    Opening::Began { hud }
+    Opening::Began {
+        hud,
+        view: LandingView::Loading,
+    }
 }
 
 pub fn accept(

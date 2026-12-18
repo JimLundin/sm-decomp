@@ -1,16 +1,39 @@
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
-    BgMode, ColourMath, ColourWrite, DisplaySettings as Setini, Layer, Layers, Mode7Select, Mosaic,
-    ObjectSelect, Registers, TileBases, TilemapBase, Windows,
+    BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, DisplaySettings as Setini,
+    Layer, Layers, Mode7Select, Mosaic, ObjectSelect, Registers, Scroll, TileBases, TilemapBase,
+    Video, Windows,
 };
 use render::light::{Level, ScreenLight};
 use rooms::landing_load::{
-    BackgroundMode, Bg3Placement, ColourBlending, DisplaySettings, Layer as ModelLayer,
-    Mosaic as ModelMosaic, MosaicSize, ObjectSizes, Scanning, TileSize, WindowMask,
+    BackgroundMode, Bg3Placement, ColourBlending, Display, DisplaySettings, LandingView,
+    Layer as ModelLayer, Mosaic as ModelMosaic, MosaicSize, ObjectSizes, Scanning, TileSize,
+    WindowMask,
 };
 use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
 use scenes::zebes::{ZebesPublication, ZebesView};
-use types::{Pair, Set};
+use types::{Pair, Px, Set, set_of};
+
+#[derive(Clone, Copy)]
+pub enum FrontScrollSink {
+    Encode,
+    Discard,
+}
+
+impl FrontScrollSink {
+    pub(crate) const fn prepare(self, video: &mut Video, pixels: Pair<Px>, shake: Pair<i16>) {
+        if matches!(self, Self::Encode) {
+            video.batch.registers.scroll[0] = Scroll {
+                x: pixels.x.0.wrapping_add_signed(shake.x),
+                y: pixels.y.0.wrapping_add_signed(shake.y),
+            };
+        }
+    }
+}
+
+pub(crate) const fn prepare_back_scroll(video: &mut Video, pixels: Pair<Px>) {
+    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);
+}
 
 const MODE_BITS: u8 = 0x07;
 const BG3_FRONT: u8 = 0x08;
@@ -157,6 +180,45 @@ pub fn read(registers: &Registers) -> Option<DisplaySettings> {
     })
 }
 
+pub(crate) fn write_landing(
+    live: &mut Registers,
+    next: &mut Registers,
+    view: LandingView,
+) -> Option<Display> {
+    let settings = match view {
+        LandingView::Loading => DisplaySettings {
+            brightness: ScreenLight::BLACK,
+            mode: BackgroundMode(1),
+            bg3: Bg3Placement::Front,
+            tiles: TileSize::Small,
+            object_sizes: ObjectSizes {
+                small: 8,
+                large: 16,
+            },
+            primary: set_of([
+                ModelLayer::Bg1,
+                ModelLayer::Bg2,
+                ModelLayer::Bg3,
+                ModelLayer::Objects,
+            ]),
+            secondary: set_of([]),
+            windows: WindowMask::Clear,
+            blending: ColourBlending::Off,
+            scanning: Scanning::Noninterlaced,
+            mosaic: ModelMosaic {
+                size: MosaicSize::NONE,
+                layers: set_of([]),
+            },
+        },
+    };
+    write(live, &settings)?;
+    write(next, &settings)?;
+    Some(Display {
+        live: settings,
+        next: settings,
+    })
+}
+
 pub(crate) fn write_flight(registers: &mut Registers, report: &FlightReport) {
     let (mode, tilemap, tiles) = match report.view {
         FlightView::GunshipPlane => (BgMode::AFFINE, TilemapBase(0), TileBases(0)),
@@ -222,6 +284,18 @@ pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
     registers.sub_screen = Layers::default();
 }
 
+pub(crate) fn blackout_sprites_only(video: &mut Video) {
+    let registers = &mut video.batch.registers;
+    registers.mode = BgMode(1 | BG3_FRONT);
+    registers.main_screen = Layers::default();
+    registers.main_screen.insert(Layer::Objects);
+    registers.sub_screen = Layers::default();
+    registers.main_window_mask = Layers::default();
+    registers.sub_window_mask = Layers::default();
+    registers.colour_math.layers = ColourMathLayers::default();
+    registers.colour_math.select = ColourMathSelect::default();
+}
+
 pub(crate) fn write_zebes(registers: &mut Registers, picture: &ZebesPublication) {
     select_zebes(registers, picture.view);
     super::light::write(registers, picture.light);
@@ -259,6 +333,49 @@ impl VideoControl {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn landing_loading_encodes_the_same_profile_for_both_register_sets() {
+        let mut live = Registers {
+            objects: ObjectSelect(0xA0),
+            mode: BgMode::AFFINE,
+            mosaic: Mosaic(0x31),
+            ..Registers::default()
+        };
+        live.mode7.select = Mode7Select(0x80);
+        let mut next = Registers {
+            settings: Setini(1),
+            ..Registers::default()
+        };
+        next.main_screen.insert(Layer::Bg4);
+        let [live_before, next_before] = [live, next];
+
+        let snapshot = write_landing(&mut live, &mut next, LandingView::Loading).unwrap();
+        for (registers, before, saved) in [
+            (live, live_before, snapshot.live),
+            (next, next_before, snapshot.next),
+        ] {
+            let expected = Registers {
+                forced_blank: true.into(),
+                objects: ObjectSelect(3),
+                mode: BgMode::TILED,
+                tilemaps: [
+                    TilemapBase(0x51),
+                    TilemapBase(0x49),
+                    TilemapBase(0x5a),
+                    TilemapBase(0),
+                ],
+                tile_bases: [TileBases(0), TileBases(4)],
+                main_screen: [Layer::Bg1, Layer::Bg2, Layer::Bg3, Layer::Objects]
+                    .into_iter()
+                    .collect(),
+                mode7: before.mode7,
+                ..Registers::default()
+            };
+            assert_eq!(registers, expected);
+            assert_eq!(read(&registers), Some(saved));
+        }
+    }
 
     #[test]
     fn the_flight_display_round_trips() {

@@ -132,10 +132,9 @@ impl Shaft {
     ) -> Result<departure::Run, departure::Fault> {
         let run = &receipt.run;
         let entry = scenes::explosion::HandOn {
-            finished: run.finished,
             health: receipt.health,
             subtitles: run.subtitles,
-            palette: Box::new(run.colours.clone()),
+            palette: Box::new(receipt.colours.clone()),
             sprites: receipt.oam,
             destination: run.destination,
         };

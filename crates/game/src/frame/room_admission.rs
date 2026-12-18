@@ -3,7 +3,9 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played,
 };
-use crate::production::blackout::{LiveRoom, Publication, RoomCut as ReachCut, ReadyForBlank, StandingFrame};
+use crate::production::blackout::{
+    LiveRoom, Publication, ReadyForBlank, RoomCut as ReachCut, StandingFrame,
+};
 use crate::production::played::station::ActorFault;
 use played::front_end;
 use scenes::blackout::{FinishedPasses, RoomName, StatusBarFrames, StatusBarStock};
@@ -73,16 +75,7 @@ impl RoomAdmission {
     }
 
     pub fn admit(&self, snapshot: RoomSnapshot) -> Result<Production, AdmissionFault> {
-        let (state, video, cartridge, clock, progress) = snapshot;
-        let world = crate::State {
-            mode: Some(crate::ModeState::Played(Box::new(state))),
-            video: Some(crate::VideoState::Room(video)),
-            cartridge,
-            frame_clock: Some(clock),
-            progress: Some(progress),
-            ..crate::State::default()
-        };
-        Production::admit_known_scene(world, self.context())
+        Production::admit_known_scene(room_world(snapshot), self.context())
     }
 
     pub fn into_room(production: Production) -> Result<RoomSnapshot, AdmissionFault> {
@@ -108,14 +101,13 @@ impl RoomAdmission {
         ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            &crate::State {
-                mode: Some(crate::ModeState::Played(Box::new(state.clone()))),
-                video: Some(crate::VideoState::Room(Box::new(video.clone()))),
-                cartridge: cartridge.cloned().map(Box::new),
-                frame_clock: Some(clock),
-                progress: Some(progress.clone()),
-                ..crate::State::default()
-            },
+            &room_world((
+                state.clone(),
+                Box::new(video.clone()),
+                cartridge.cloned().map(Box::new),
+                clock,
+                progress.clone(),
+            )),
             self.identity,
         )
     }
@@ -197,6 +189,17 @@ impl Production {
         *self = Self::admit_scene_state(*world, SceneContent::Escape(Box::new(content)), rules)
             .map_err(ShaftAdmissionFault::Admission)?;
         Ok(())
+    }
+}
+
+fn room_world((room, video, cartridge, frame_clock, progress): RoomSnapshot) -> crate::State {
+    crate::State {
+        mode: Some(crate::ModeState::Played(Box::new(room))),
+        video: Some(crate::VideoState::Room(video)),
+        cartridge,
+        frame_clock: Some(frame_clock),
+        progress: Some(progress),
+        ..crate::State::default()
     }
 }
 

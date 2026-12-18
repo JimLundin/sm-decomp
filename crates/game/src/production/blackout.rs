@@ -5,6 +5,7 @@ mod hud;
 mod live_room;
 mod picture;
 use super::save_files;
+use crate::exact::encode::display;
 use crate::exact::save_files::Format;
 use crate::samus_appearance_bridge::elevator::Art as StandingArt;
 use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
@@ -94,18 +95,18 @@ pub struct Cut {
 }
 
 impl Cut {
-    const fn without_standing(self) -> Result<(), Fault> {
-        if self.standing.is_some() {
-            Err(Fault::StandingPicture)
-        } else {
-            Ok(())
+    fn check_standing(self, body: Option<StandingFrame>) -> Result<(), Fault> {
+        if body != self.standing {
+            return Err(Fault::StandingPicture);
         }
+        Ok(())
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dispatch {
     pub run: DepartureHandoff,
+    pub colours: render::Palette,
     pub health: player::health::State,
     pub oam: Oam,
 }
@@ -270,7 +271,7 @@ impl Step<'_> {
     ) -> Result<Option<Box<Dispatch>>, Fault> {
         let o = &mut self.state.owners;
         match request {
-            Request::PrepareSpriteOnly => picture::sprites_only(&mut self.video.batch.registers),
+            Request::PrepareSpriteOnly => display::blackout_sprites_only(self.video),
             Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
                 let (area, station) = o.location;
                 let mut capture = o.run.clone();
@@ -307,6 +308,7 @@ impl Step<'_> {
             Request::DispatchExplosion(run) => {
                 return Ok(Some(Box::new(Dispatch {
                     run: (**run).clone(),
+                    colours: picture::colours(&self.video.memory.cgram)?,
                     health: o.health,
                     oam: self.video.memory.oam,
                 })));
@@ -329,7 +331,7 @@ impl Step<'_> {
     }
 
     fn part(&mut self, part: Part, cut: Cut) -> Result<Vec<Request>, Fault> {
-        cut.without_standing()?;
+        cut.check_standing(None)?;
         Ok(self.scene_cut(part))
     }
 
@@ -358,11 +360,11 @@ impl Step<'_> {
                 requests
             }
             RoomOpportunity::Dispatched(handoff) => {
-                cut.without_standing()?;
+                cut.check_standing(None)?;
                 vec![Request::DispatchExplosion(handoff)]
             }
             RoomOpportunity::Withheld => {
-                cut.without_standing()?;
+                cut.check_standing(None)?;
                 Vec::new()
             }
         };
@@ -396,9 +398,7 @@ impl Step<'_> {
                 PassSprite::StandingPicture => body = self.standing(cut.standing, content)?,
             }
         }
-        if body != cut.standing {
-            return Err(Fault::StandingPicture);
-        }
+        cut.check_standing(body)?;
         let o = &mut self.state.owners;
         for _ in 0..pass.play_frames {
             o.run.profile.play_time = session::play_time::after_work(
@@ -478,8 +478,7 @@ impl Step<'_> {
         if !cut.publication.requested() {
             return Ok(Default::default());
         }
-        let colours = picture::colours(&self.video.batch.cgram)?;
-        self.scene_cut(Part::Published(Box::new(colours)));
+        self.scene_cut(Part::Published);
         if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
             return Ok(Default::default());
         }
