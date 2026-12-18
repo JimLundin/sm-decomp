@@ -20,7 +20,7 @@ use game::production::{
 };
 
 use game::state::video::{
-    BBusRegister, ColourWrite, DmaChannel, DmaControl, NmiBatch, Oam, OamEntry, Registers, Video,
+    BBusRegister, ColourWrite, DmaChannel, DmaControl, NmiBatch, Oam, OamEntry, Registers,
     VideoMemory, VramWord,
 };
 use oracle_record::{Cut, FrameRecord};
@@ -239,22 +239,21 @@ fn carry_flight(
             },
         ),
         publication,
-        video: Video {
-            committed: publication,
-            memory: VideoMemory {
+        video: game::exact::encode::dma::seeded(
+            VideoMemory {
                 vram,
                 cgram: state.colours.cgram(),
                 oam: oam(&last)?,
             },
-            dma: last.ppu.dma.map(channel),
-            batch: NmiBatch {
+            publication,
+            last.ppu.dma.map(channel),
+            NmiBatch {
                 registers: publication,
                 fixed_colour: queued_colour(&last)?.map(ColourWrite),
                 sprites: SlotsUsed(word(&last, 0x0590)?),
                 ..NmiBatch::default()
             },
-            ..Video::default()
-        },
+        ),
     };
     Ok((run, last))
 }
@@ -564,7 +563,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         ),
         values(
             "landing.dma",
-            video.dma.into_iter().flat_map(io_bytes).collect(),
+            video.dma().iter().copied().flat_map(io_bytes).collect(),
         ),
         packed(
             "landing.tilemaps",

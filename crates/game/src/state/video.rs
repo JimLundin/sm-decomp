@@ -531,33 +531,6 @@ impl DmaChannel {
     }
 }
 
-impl Video {
-    pub fn finish_shaft_hdma(
-        &mut self,
-        programs: &[data::assets::countdown::IndirectHdmaProgram; 3],
-    ) {
-        let [_, _, haze, mode, _, _, _, scroll] = &mut self.dma;
-        for (registers, raster) in [haze, mode, scroll].into_iter().zip(programs) {
-            *registers = DmaChannel {
-                control: DmaControl::from_byte(raster.control),
-                destination: BBusRegister::from_byte(raster.destination),
-                source: raster.opening.source.offset,
-                source_bank: raster.opening.source.bank,
-                indirect_bank: raster.data_bank,
-                count: raster.terminal_address,
-                table: raster.terminal_cursor,
-                line_counter: 0,
-            };
-        }
-    }
-
-    pub fn reset_room_hdma(&mut self) {
-        for channel in self.dma.iter_mut().skip(2) {
-            channel.clear_room_effect();
-        }
-    }
-}
-
 pub const DMA_CHANNELS: usize = 8;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -740,9 +713,30 @@ impl From<NmiRequest> for bool {
 pub struct Video {
     pub memory: VideoMemory,
     pub committed: Registers,
-    pub dma: [DmaChannel; DMA_CHANNELS],
+    dma: [DmaChannel; DMA_CHANNELS],
     pub batch: NmiBatch,
     pub nmi_requested: NmiRequest,
+}
+
+impl Video {
+    #[must_use]
+    pub const fn dma(&self) -> &[DmaChannel; DMA_CHANNELS] {
+        &self.dma
+    }
+
+    pub(crate) const fn dma_mut(&mut self) -> &mut [DmaChannel; DMA_CHANNELS] {
+        &mut self.dma
+    }
+
+    pub(crate) const fn dma_parts(
+        &mut self,
+    ) -> (
+        &mut [DmaChannel; DMA_CHANNELS],
+        &mut VideoMemory,
+        &mut NmiBatch,
+    ) {
+        (&mut self.dma, &mut self.memory, &mut self.batch)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -2,7 +2,7 @@ use super::played::{departure, explosion, landing_site, zebes};
 use super::{
     AdmissionFault, ProductionFault, ProductionOutputs, Unsupported, blackout, save_files,
 };
-use crate::state::video::{DMA_CHANNELS, Video};
+use crate::state::video::DMA_CHANNELS;
 use data::assets::countdown::IndirectHdmaStart;
 use flow::modes::{Mode, ModeEnd, hand_on};
 use rooms::NamedStart;
@@ -101,8 +101,12 @@ impl State {
             .requests
             .contains(&blackout::Request::DisableShaftInterrupts)
         {
-            restart_indirect_hdma(&mut shaft.blackout.video, &content.raster_opening)
-                .map_err(|why| ProductionFault::Unsupported(Unsupported::Blackout(why)))?;
+            crate::exact::encode::dma::restart_indirect(
+                &mut shaft.blackout.video,
+                &content.raster_opening,
+            )
+            .ok_or(blackout::Fault::Picture)
+            .map_err(|why| ProductionFault::Unsupported(Unsupported::Blackout(why)))?;
         }
         let Some(dispatch) = out.dispatch else {
             return Ok(ProductionOutputs::Blackout(Box::new(out)));
@@ -172,18 +176,4 @@ impl Shaft {
         run.validate(content)?;
         Ok(Cinematics { run, files })
     }
-}
-
-fn restart_indirect_hdma(
-    video: &mut Video,
-    opening: &[Option<IndirectHdmaStart>; DMA_CHANNELS],
-) -> Result<(), blackout::Fault> {
-    for (channel, header) in video.dma.iter_mut().zip(opening) {
-        if let Some(header) = header
-            && !channel.restart_indirect_hdma(*header)
-        {
-            return Err(blackout::Fault::Picture);
-        }
-    }
-    Ok(())
 }

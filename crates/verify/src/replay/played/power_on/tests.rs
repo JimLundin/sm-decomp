@@ -54,12 +54,11 @@ fn shaft_carries_completed_hdma_until_the_vblank_reload() {
     let channels = [2, 3, 7];
     let mut video = Video::default();
     video.finish_shaft_hdma(&programs);
+    let mut dma = *video.dma();
     for cut in 13_031..=13_313 {
         for (index, program) in channels.into_iter().zip(programs).filter(|_| cut == 13_312) {
             assert!(
-                video
-                    .dma
-                    .get_mut(index)
+                dma.get_mut(index)
                     .unwrap()
                     .restart_indirect_hdma(program.opening),
                 "opening HDMA descriptor {index}",
@@ -68,7 +67,7 @@ fn shaft_carries_completed_hdma_until_the_vblank_reload() {
         let current = rows.record(cut).unwrap();
         for index in channels {
             let matches =
-                video.dma.get(index).copied() == current.ppu.dma.get(index).copied().map(channel);
+                dma.get(index).copied() == current.ppu.dma.get(index).copied().map(channel);
             assert!(matches, "video.dma[{index}] at movie cut {cut}");
         }
     }
