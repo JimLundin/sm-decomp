@@ -81,7 +81,7 @@ fn without_ridley_only_her_picture_is_written() {
         .write_ordinary_sprites(
             &mut RoomVideo::default(),
             (Some(&samus), room.camera.position()),
-            (&mut enemies, &content()),
+            (&mut enemies, &content(), super::RidleyBodySink::Encode),
         )
         .unwrap();
     assert_eq!(spans.samus, Some(0..1));
@@ -109,4 +109,84 @@ fn without_ridley_only_her_picture_is_written() {
     };
     let draws = figures.with_art(|art| picture.late_draws(art, room));
     assert_eq!(draws.len(), 1);
+}
+
+#[test]
+fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
+    use actors::actor::ActorClock;
+    use actors::ceres::ceres_progress::RidleyOutcome;
+    use actors::ceres::{CeresRidley, FlightPhase, RidleyLook, RidleyPhase, RidleyRun};
+
+    let mut room = state(Vec::new());
+    let mut content = content();
+    content.ridley_picture = Some(art(0));
+    let ridley = CeresRidley {
+        phase: RidleyPhase::InFlight(FlightPhase::Hovering),
+        look: Some(RidleyLook::Rest),
+        position: Pair {
+            x: Wrapping(100),
+            y: Wrapping(40),
+        },
+        ..CeresRidley::place(RidleyOutcome::Undefeated)
+            .unwrap()
+            .ridley
+    };
+    let mut enabled = Enemies::none(room.quake);
+    enabled.ridley = Some(RidleyRun {
+        ridley,
+        cry: None,
+        colours: None,
+        eye_colours: None,
+        body_colours: None,
+        music: None,
+        roar: None,
+        hit: None,
+        tail_places: None,
+        swish: None,
+        bound: None,
+        shake: None,
+        backdrop: None,
+        getaway: None,
+        parts: None,
+        rib_reveal: None,
+        hurt_refresh: None,
+    });
+    enabled.ridley_clock = Some(ActorClock { count: 1, shake: 2 });
+    let mut disabled = Enemies::none(room.quake);
+    disabled.ridley = enabled.ridley.clone();
+    disabled.ridley_clock = enabled.ridley_clock;
+    let mut enabled_video = RoomVideo::default();
+    let mut disabled_video = enabled_video.clone();
+    let unchanged = disabled_video.video.batch.oam;
+
+    for (enemies, video, sink) in [
+        (
+            &mut enabled,
+            &mut enabled_video,
+            super::RidleyBodySink::Encode,
+        ),
+        (
+            &mut disabled,
+            &mut disabled_video,
+            super::RidleyBodySink::Discard,
+        ),
+    ] {
+        room.write_ordinary_sprites(
+            video,
+            (None, room.camera.position()),
+            (enemies, &content, sink),
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        enabled.ridley_clock,
+        Some(ActorClock { count: 1, shake: 1 })
+    );
+    assert_eq!(disabled.ridley_clock, enabled.ridley_clock);
+    assert_ne!(enabled_video.video.batch.oam, unchanged);
+    assert_eq!(disabled_video.video.batch.oam, unchanged);
+    assert_eq!(usize::from(enabled_video.video.batch.sprites.0), 1);
+    assert_eq!(usize::from(disabled_video.video.batch.sprites.0), 0);
+    room.station.ran(&mut disabled);
+    assert_eq!(room.station.ridley_clock.shake, 1);
 }
