@@ -2081,10 +2081,10 @@ name = "departure-station-cuts-skip-their-draws"
 rule = "screens-departure/CinematicRandomDraws"
 responsibility = "departure"
 file = "crates/game/src/production/played/departure.rs"
-before = "Input::Scene(cut) => self.scene_cut(content, rules, &cut),"
+before = "Input::Scene(cut) => self.scene_cut(video, content, rules, &cut),"
 after = """Input::Scene(cut) => {
                 let before_cut = self.carry.random;
-                let output = self.scene_cut(content, rules, &cut)?;
+                let output = self.scene_cut(video, content, rules, &cut)?;
                 if matches!(output, Output::Explosion(_)) {
                     self.carry.random = before_cut;
                 }
