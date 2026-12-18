@@ -72,11 +72,11 @@ pub enum EnemyStaging {
     Cleared,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum EnemyUploads {
     Waiting(Vec<EnemyTilePatch>),
     Staged { source: Box<[u8]>, queued: usize },
-    Published,
+    FullyQueued,
 }
 
 impl EnemyUploads {
@@ -98,12 +98,12 @@ impl EnemyUploads {
         match self {
             Self::Waiting(_) => 0,
             Self::Staged { queued, .. } => *queued,
-            Self::Published => ENEMY_SHEET_BYTES,
+            Self::FullyQueued => ENEMY_SHEET_BYTES,
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomVideo {
     pub video: Box<Video>,
     standard_objects: Option<Transfer>,
@@ -116,13 +116,6 @@ pub struct RoomVideo {
     enemy_uploads: Option<EnemyUploads>,
     effects: RoomEffects,
     door_enemy_tiles: Vec<DoorEnemyTiles>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct SavedRoomPicture {
-    video: Box<Video>,
-    pending_platform: Option<Platform>,
-    sprite_pending: Sprites,
 }
 
 impl Default for RoomVideo {
@@ -273,7 +266,7 @@ impl RoomVideo {
     pub fn staged_enemy_tiles(&self) -> Option<&[u8]> {
         match self.enemy_uploads.as_ref()? {
             EnemyUploads::Staged { source, .. } => Some(source),
-            EnemyUploads::Waiting(_) | EnemyUploads::Published => None,
+            EnemyUploads::Waiting(_) | EnemyUploads::FullyQueued => None,
         }
     }
 
@@ -302,7 +295,7 @@ impl RoomVideo {
         });
         *queued = end;
         if end == ENEMY_SHEET_BYTES {
-            self.enemy_uploads = Some(EnemyUploads::Published);
+            self.enemy_uploads = Some(EnemyUploads::FullyQueued);
         }
         Some(())
     }
@@ -472,23 +465,6 @@ impl RoomVideo {
         }
     }
 
-    #[must_use]
-    pub fn picture_checkpoint(&self) -> Vec<u8> {
-        canonical::to_bytes(&SavedRoomPicture {
-            video: self.video.clone(),
-            pending_platform: self.pending_platform,
-            sprite_pending: self.sprite_pending,
-        })
-    }
-
-    pub fn restore_picture(&mut self, bytes: &[u8]) -> Result<(), canonical::DecodeError> {
-        let saved: SavedRoomPicture = canonical::from_bytes(bytes)?;
-        self.video = saved.video;
-        self.pending_platform = saved.pending_platform;
-        self.sprite_pending = saved.sprite_pending;
-        Ok(())
-    }
-
     pub(super) fn publish(
         &mut self,
         standing: Option<&crate::samus_appearance_bridge::elevator::Art>,
@@ -565,3 +541,6 @@ pub(super) fn show_affine(entry: &mut crate::production::shaft_entry::State) {
         entry.displayed.centre = transform.centre;
     }
 }
+
+#[cfg(test)]
+mod tests;
