@@ -71,7 +71,9 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
     assert!(room.queue_enemy_tiles().is_none());
     let sheet = room.uploaded_enemy_tiles().unwrap();
     assert!(sheet.iter().all(|&word| word == 0));
-    let serviced = room.publish(None).unwrap();
+    let serviced = room
+        .publish_room(None, super::super::RoomDisplay::Encode)
+        .unwrap();
     assert_eq!(serviced.len(), ENEMY_SHEET_BYTES / ENEMY_UPLOAD_BYTES);
     let sheet = room.uploaded_enemy_tiles().unwrap();
     assert_eq!(sheet[0], 0x3412);
@@ -124,7 +126,8 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
 
     room.install_door_enemy_tiles(super::super::RoomDisplay::Encode)
         .unwrap();
-    room.publish(None).unwrap();
+    room.publish_room(None, super::super::RoomDisplay::Encode)
+        .unwrap();
     room.back_scroll(
         BackScroll {
             prepared: None,

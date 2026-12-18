@@ -110,6 +110,19 @@ impl Transfer {
         source: &[u8],
         position: TransferPosition,
     ) -> Result<(), Fault> {
+        self.advance_with_display(
+            memory,
+            source,
+            (position, super::encode::display::RoomDisplay::Encode),
+        )
+    }
+
+    pub(crate) fn advance_with_display(
+        &mut self,
+        memory: &mut [u16],
+        source: &[u8],
+        (position, display): (TransferPosition, super::encode::display::RoomDisplay),
+    ) -> Result<(), Fault> {
         self.validate(memory, source, position)?;
         let accepted = position.accepted();
         for value in source
@@ -118,7 +131,7 @@ impl Transfer {
             .take(usize::from(accepted))
             .skip(usize::from(self.accepted))
         {
-            self.write_pending(memory);
+            self.write_pending(memory, display);
             self.pending = Some(PendingWrite {
                 offset: self.accepted,
                 value,
@@ -140,23 +153,31 @@ impl Transfer {
     }
 
     pub fn retire_pending(&mut self, memory: &mut [u16]) -> Result<(), Fault> {
+        self.retire_with_display(memory, super::encode::display::RoomDisplay::Encode)
+    }
+
+    pub(crate) fn retire_with_display(
+        &mut self,
+        memory: &mut [u16],
+        display: super::encode::display::RoomDisplay,
+    ) -> Result<(), Fault> {
         if self.selected.is_some()
             || self.pending.is_none()
             || memory.len() != crate::state::video::VRAM_WORDS
         {
             return Err(Fault::Position);
         }
-        self.write_pending(memory);
+        self.write_pending(memory, display);
         Ok(())
     }
 
-    fn write_pending(&mut self, memory: &mut [u16]) {
+    fn write_pending(&mut self, memory: &mut [u16], display: super::encode::display::RoomDisplay) {
         let Some(write) = self.pending.take() else {
             return;
         };
         let word = usize::from(self.destination.0.wrapping_add(write.offset / 2) & 0x7fff);
         if let Some(slot) = memory.get_mut(word) {
-            *slot = write.into_word(*slot);
+            display.stage(|| *slot = write.into_word(*slot));
         }
         self.committed = self.committed.saturating_add(1);
     }
