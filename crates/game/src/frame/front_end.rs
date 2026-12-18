@@ -1,4 +1,4 @@
-use super::{Answers, Fault, FrameClock, FrameReport, Screen, Screens, Session};
+use super::{Answers, Cartridge, Fault, FrameClock, FrameReport, Screen, Screens, Session, State};
 use super::{file_select, options, title};
 use flow::modes::{Admission, FirstWork, Mode, hand_on};
 
@@ -70,6 +70,20 @@ impl Screen {
             Self::FileSelect(_) => Mode::FileSelect,
             Self::Options(_) => Mode::Options,
             Self::Intro(_) => Mode::Intro,
+        }
+    }
+}
+
+impl State {
+    pub(super) fn finish_boot(
+        &self,
+        next: &Self,
+        cartridge: &mut Cartridge,
+        format: &crate::exact::save_files::Format,
+    ) -> Result<Option<::save_files::BootReport>, Fault> {
+        match (self, next) {
+            (Self::PowerOn(_), Self::Screens(_)) => cartridge.boot(format).map(Some),
+            _ => Ok(None),
         }
     }
 }

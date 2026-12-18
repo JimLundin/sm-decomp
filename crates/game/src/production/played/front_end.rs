@@ -222,7 +222,7 @@ struct Stepped {
 }
 
 impl Screens {
-    fn settled(boot: Boot) -> Self {
+    const fn settled(boot: Boot) -> Self {
         Self {
             screen: Screen::Title(TitleState::begun(boot.model.screen)),
             next_owner: None,
