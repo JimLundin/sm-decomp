@@ -73,7 +73,7 @@ fn a_column_goes_down_the_tilemap_in_both_halves_and_wraps() {
     assert_eq!(vram(&video, 0x5001, 1), [0x204]);
     assert_eq!(vram(&video, 0x5000 + 27 * 32, 1), [0x104 + 27]);
     assert_eq!(
-        video.dma[1],
+        video.dma()[1],
         DmaChannel {
             control: DmaControl::TO_TWO_REGISTERS,
             destination: BBusRegister::VramData,
@@ -91,9 +91,9 @@ fn a_wrapped_size_of_zero_leaves_the_channel_at_the_wrapped_source() {
     let mut video = Video::default();
     video.batch.level.bg1.column = column(64, 0);
     commit_exposures(&mut video);
-    assert_eq!(video.dma[1].source, BG1_COLUMN_BUFFER.offset + 64);
-    assert_eq!(video.dma[1].count, 0);
-    assert_eq!(video.dma[1].source_bank, BG1_COLUMN_BUFFER.bank);
+    assert_eq!(video.dma()[1].source, BG1_COLUMN_BUFFER.offset + 64);
+    assert_eq!(video.dma()[1].count, 0);
+    assert_eq!(video.dma()[1].source_bank, BG1_COLUMN_BUFFER.bank);
     assert_eq!(vram(&video, 0x5000, 1), [0]);
 }
 
@@ -107,7 +107,7 @@ fn a_row_goes_along_the_tilemap_and_its_bottom_half_is_20h_on() {
     assert_eq!(vram(&video, 0x5400, 2), [0x304, 0x305]);
     assert_eq!(vram(&video, 0x5420, 2), [0x404, 0x405]);
     assert_eq!(
-        video.dma[1],
+        video.dma()[1],
         DmaChannel {
             control: DmaControl::TO_TWO_REGISTERS,
             destination: BBusRegister::VramData,
@@ -128,14 +128,14 @@ fn bg2_reads_its_own_buffers_after_bg1() {
     video.batch.level.bg2.row = row(68, 0);
     commit_exposures(&mut video);
     assert_eq!(
-        video.dma[1].source,
+        video.dma()[1].source,
         BG1_ROW_BUFFER.offset + BG2_BUFFER_OFFSET + 68
     );
     let mut video = Video::default();
     video.batch.level.bg2.column = column(60, 4);
     commit_exposures(&mut video);
     assert_eq!(
-        video.dma[1].source,
+        video.dma()[1].source,
         BG1_COLUMN_BUFFER.offset + RIGHT_HALF + BG2_BUFFER_OFFSET + 60 + 4
     );
     assert_eq!(video.batch.level.bg2.column.requests, UploadRequests(0));
@@ -147,14 +147,14 @@ fn only_the_low_byte_gates_and_the_high_byte_stays() {
     video.batch.level.bg1.column = column(64, 0);
     video.batch.level.bg1.column.requests = UploadRequests(0x0300);
     commit_exposures(&mut video);
-    assert_eq!(video.dma[1], DmaChannel::default());
+    assert_eq!(video.dma()[1], DmaChannel::default());
     video.batch.level.bg1.column.requests = UploadRequests(0x0305);
     commit_exposures(&mut video);
     assert_eq!(
         video.batch.level.bg1.column.requests,
         UploadRequests(0x0300)
     );
-    assert_ne!(video.dma[1], DmaChannel::default());
+    assert_ne!(video.dma()[1], DmaChannel::default());
 }
 
 fn look(first: u16) -> BlockLook {

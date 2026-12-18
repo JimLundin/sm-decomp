@@ -608,7 +608,7 @@ impl Run {
             return Ok(work);
         };
         witness.observe((cartridge, self.admitted.format()), (current, cut), work)?;
-        super::power_on::compare_oam_dma(self.owners.video.dma[0], current, cut)?;
+        super::power_on::compare_oam_dma(self.owners.video.dma()[0], current, cut)?;
         Ok(work)
     }
 
