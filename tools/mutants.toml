@@ -673,7 +673,7 @@ case = "played any-power-on 0 567"
 [[fault]]
 name = "played-light-level-one-low"
 responsibility = "played"
-file = "crates/game/src/exact/light.rs"
+file = "crates/game/src/exact/encode/light.rs"
 before = "registers.brightness = Brightness(light.level().get());"
 after = "registers.brightness = Brightness(light.level().get().saturating_sub(1));"
 case = "played any-power-on 0 567"
@@ -2435,9 +2435,9 @@ case = "played chain-any-0010-DF8D 0 518"
 [[fault]]
 name = "played-flight-piece-row-moves"
 responsibility = "played"
-file = "crates/game/src/exact/oam.rs"
-before = "            y: i32::from(piece.row),"
-after = "            y: i32::from(piece.row).wrapping_add(1),"
+file = "crates/game/src/exact/encode/sprites.rs"
+before = "            let entry = low_entry(x, piece.row, look);"
+after = "            let entry = low_entry(x, piece.row.wrapping_add(1), look);"
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
