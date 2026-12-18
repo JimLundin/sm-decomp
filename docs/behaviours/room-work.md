@@ -101,8 +101,8 @@ entry keeps its existing candidate transaction.
 - checked: oracle (R-touchdown-input); constructed (C-selected-touchdown,
   C-selected-all, C-selected-scene, C-selected-subset, C-selected-refuses).
 
-The platform keeps its current checkpoint selection and validates its selected
-inputs and the existing grouped Movement and Audio admission before dispatch.
+The platform keeps its current checkpoint selection and validates the selected scope and the existing grouped Movement and Audio
+admission before dispatch. Each owner keeps its existing borrowed input check.
 It binds each selected room owner's existing dispatch token to the matching
 named `Option<Turn>` field of `play::SelectedSystems<Turn>`. Play yields those
 tokens in order. Flow owns `flow::SelectedFrame<Turn>`, which takes the Play

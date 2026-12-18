@@ -24,8 +24,9 @@ on their own cuts. The actor's contribution is already owned by its actor turn.
 The suspended picture on shaft cuts 239 through 241 holds both counts at 240.
 Both increment once at 241. The escape room's ordinary Overrun override is a distinct production
 case from that suspended passage. Preserve the override without claiming that
-the suspended-passage witness exercises it. Use an invented ordinary shaft cut with
-a prepared outcome, held publication and a requested finish to distinguish the override.
+the suspended-passage witness exercises it. Retain the existing Rooms resolution for an ordinary shaft cut with a
+prepared outcome, held publication and a requested finish. The integrator
+checks that the resulting Overrun reaches production counts without changes.
 The doorway's forced completion rules stay in world-doors.
 
 Integrate through the room clock calls in `played.rs` and the corresponding room
@@ -42,3 +43,7 @@ retains its existing ordered fields and names. Game's selected transaction
 test supplies an independent refusal discriminator: with both Camera and
 Progress selected but missing, Camera refuses first. Scene-only selection
 continues existing scene mode execution and makes no scoped Play visit.
+
+Use the integrated played comparisons for production clock proof. The scoped
+return-fade helper derives its counters from its own Rooms instance, so it
+proves the finishing report rather than production counter installation.
