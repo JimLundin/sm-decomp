@@ -71,7 +71,6 @@ impl Shutter {
     }
 }
 
-/// The Shutter family's own slot, held as the plain places it fills.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ShutterSlots {
     places: [Option<Shutter>; SHUTTER_SLOTS],

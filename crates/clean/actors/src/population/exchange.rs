@@ -19,13 +19,11 @@ pub enum ActorFamily {
     Other(Species),
 }
 
-/// A family registered beside Ceres, each with slots of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SupplementaryEntry {
     Shutter,
 }
 
-/// The population holds more entries of a supplementary family than its slots.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SupplementaryRefused {
     pub family: SupplementaryEntry,

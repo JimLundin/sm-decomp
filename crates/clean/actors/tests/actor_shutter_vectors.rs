@@ -112,8 +112,6 @@ struct Observed {
     proposed: usize,
 }
 
-/// The fixture room as a caller holds it: only the neutral supplementary
-/// roster, its committed sounds and its checkpoints.
 struct Room {
     actors: SupplementaryActors,
     queue: CueQueue,
