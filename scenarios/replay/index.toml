@@ -1651,7 +1651,7 @@ responsibilities = ["intro"]
 content = "player-rom-import"
 inputs = "scoped-intro-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["intro.state"], outputs = ["intro.publications"] }
-checkpoints = false
+checkpoints = true
 limits = ["The last finished cut of page 1 supplies the sole seed and latched press. Production carries State through interrupted cut 1651 in the next record row.", "Compares the intro through the last finished cut of page 2. The fight room, demo, Samus, weapons, encounter and rendering need their own cases.", "The boss owns sprite palette 7 during its hurt flash. Intro palette comparison covers the other entries on those cuts."]
 
 [[case.borrowed]]

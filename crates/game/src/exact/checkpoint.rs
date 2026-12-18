@@ -4,21 +4,24 @@ use crate::production::{
 };
 use crate::{IntroState, ModeState, State};
 
-pub fn save_state(state: &OwnedState) -> Option<(Vec<u8>, Option<Selection>)> {
-    Some(match state {
-        OwnedState::Escape(state) => (escape_bytes(state), None),
-        OwnedState::Blackout(state) => (canonical::to_bytes(state), None),
-        OwnedState::Systems { world, selection } => (canonical::to_bytes(world), Some(*selection)),
-        OwnedState::Intro(_) => return None,
+pub fn save_state(
+    state: &OwnedState,
+) -> Result<(Vec<u8>, Option<Selection>), canonical::EncodeError> {
+    Ok(match state {
+        OwnedState::Escape(state) => (escape_bytes(state)?, None),
+        OwnedState::Blackout(state) => (canonical::try_to_bytes(state)?, None),
+        OwnedState::Systems { world, selection } => {
+            (canonical::try_to_bytes(world)?, Some(*selection))
+        }
     })
 }
 
-fn escape_bytes(state: &Escape) -> Vec<u8> {
+fn escape_bytes(state: &Escape) -> Result<Vec<u8>, canonical::EncodeError> {
     match state {
-        Escape::Departure(run) => canonical::to_bytes(run),
-        Escape::Zebes(flight) => canonical::to_bytes(flight),
-        Escape::LandingSite(receiving) => canonical::to_bytes(receiving),
-        Escape::Shaft(_) | Escape::Cinematics(_) => canonical::to_bytes(state),
+        Escape::Departure(run) => canonical::try_to_bytes(run),
+        Escape::Zebes(flight) => canonical::try_to_bytes(flight),
+        Escape::LandingSite(receiving) => canonical::try_to_bytes(receiving),
+        Escape::Shaft(_) | Escape::Cinematics(_) => canonical::try_to_bytes(state),
     }
 }
 
@@ -68,7 +71,6 @@ pub fn restore_seed(
             }
             OwnedState::Systems { world, selection }
         }
-        ProductionContent::Intro(_) => return Err(AdmissionFault::WrongScope),
     })
 }
 

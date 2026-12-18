@@ -6,10 +6,9 @@ use crate::replay::readers::{
     ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader,
 };
 use crate::replay::{Outcome, Sources, data_failure, production_failure};
-use game::production::{
-    AdvanceInput, OwnedState, Production, ProductionContent, ProductionOutputs, ProductionRules,
-};
+use game::production::{Production, ProductionOutputs, Rules, SceneContent, SceneFrame};
 
+use game::{IntroState, ModeState};
 use scenes::intro::IntroReport;
 
 pub(crate) struct Inputs {
@@ -25,7 +24,7 @@ impl Inputs {
     ) -> Result<ProductionOutputs, Outcome> {
         let frame = lookup(&self.frames, self.first, cut)?;
         production
-            .advance(AdvanceInput::Intro(frame.clone()))
+            .advance(SceneFrame::Intro(frame).into())
             .map_err(|fault| production_failure(cut, fault))
     }
 }
@@ -52,7 +51,9 @@ pub(crate) fn actual(
     production: &Production,
     report: Option<&IntroReport>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::Intro(state) = production.state() else {
+    let Some(ModeState::Intro(IntroState::Script(state))) =
+        production.world().and_then(|world| world.mode.as_ref())
+    else {
         return Err(data_failure(None, "intro owned scope"));
     };
     let (mut fields, outputs) = super::actual(Part::Flashback, state, report);
@@ -61,7 +62,9 @@ pub(crate) fn actual(
 }
 
 pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
-    let OwnedState::Intro(state) = production.state() else {
+    let Some(ModeState::Intro(IntroState::Script(state))) =
+        production.world().and_then(|world| world.mode.as_ref())
+    else {
         return Err(data_failure(None, "intro null scope"));
     };
     let mut fields = super::observations(&super::View {
@@ -128,10 +131,15 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         }
         previous = current;
     }
-    let content = ProductionContent::Intro(Box::new(content));
-    let rules = ProductionRules::Intro(super::RULES);
-    let production = Production::admit(OwnedState::Intro(Box::new(state)), content, rules)
-        .map_err(|_| data_failure(Some(start), "indexed intro production"))?;
+    let production = Production::admit_scene(
+        ModeState::Intro(IntroState::Script(Box::new(state))),
+        SceneContent::Intro(Box::new(content)),
+        Rules {
+            intro: super::RULES,
+            ..Rules::default()
+        },
+    )
+    .map_err(|_| data_failure(Some(start), "indexed intro production"))?;
     Ok(AdmittedCase {
         production,
         actual: ActualReader::Intro,

@@ -1,15 +1,16 @@
-use super::{
-    AdmissionFault, OwnedState, Pair, Production, ProductionContent, ProductionRules, SaveFault,
-    Scope, Wrapping, movement, played,
+use super::{AdmissionFault, Pair, Production, Wrapping, movement, played};
+use crate::{
+    IntroState, ModeState,
+    production::{Rules, SceneContent},
 };
-use scenes::intro::{DissolveSets, IntroContent, Language, Rules};
+use scenes::intro::{DissolveSets, IntroContent, Language};
 use types::program::Program;
 
 #[test]
-fn intro_admission_keeps_the_unsupported_checkpoint_boundary() {
-    let (systems, systems_content, _) = movement();
+fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
+    let (systems, systems_content, systems_rules) = movement();
     let saved = systems.save().unwrap();
-    let content = ProductionContent::Intro(Box::new(IntroContent {
+    let content = SceneContent::Intro(Box::new(IntroContent {
         pages: enum_map::EnumMap::from_fn(|_| Program(Vec::new())),
         eyes: enum_map::EnumMap::from_fn(|_| Program(Vec::new())),
         baby: enum_map::EnumMap::from_fn(|_| Program(Vec::new())),
@@ -26,25 +27,23 @@ fn intro_admission_keeps_the_unsupported_checkpoint_boundary() {
             y: Wrapping(0),
         },
     }));
-    let rules = ProductionRules::Intro(Rules::REFERENCE);
-    let intro = Production::admit(
-        OwnedState::Intro(Box::new(played::intro::begins(Language::English).unwrap())),
-        content.clone(),
-        rules.clone(),
+    let intro = Production::admit_scene(
+        ModeState::Intro(IntroState::Script(Box::new(
+            played::intro::begins(Language::English).unwrap(),
+        ))),
+        content,
+        Rules::default(),
     )
     .unwrap();
 
-    assert_eq!(intro.save(), Err(SaveFault::Unsupported(Scope::Intro)));
+    let intro_saved = intro.save().unwrap();
+    assert_eq!(intro.restore_from(&intro_saved), Ok(intro.clone()));
     assert_eq!(
         intro.restore_from(&saved),
         Err(AdmissionFault::ContentChanged)
     );
     assert_eq!(
-        Production::restore(&saved, content, rules.clone()),
+        Production::restore(&intro_saved, systems_content, systems_rules),
         Err(AdmissionFault::ContentChanged)
-    );
-    assert_eq!(
-        Production::restore(&saved, systems_content, rules),
-        Err(AdmissionFault::RulesChanged)
     );
 }

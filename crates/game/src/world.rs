@@ -23,5 +23,6 @@ pub enum IntroState {
     Rooms(Box<crate::production::played::intro_rooms::Scoped>),
     Flashback(Box<scenes::flashback::EncounterState>),
     Discovery(Box<scenes::discovery::state::DiscoveryState>),
+    Script(Box<crate::production::played::intro::State>),
     Playback(types::playback::ScenePhase),
 }

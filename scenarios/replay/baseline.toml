@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "cde1f21f5a1b4515e245188d9ad09726a8d7cf24e29a1164c63a345bb01dac28"
+index_sha256 = "c640c21c2fa78d708f471b63a0a50a2bb07530969a51d80a779e834c71ea16cf"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -789,7 +789,7 @@ publications = 0
 replies = 0
 null_cuts = 5
 null_fields = 32403
-restorations = 0
+restorations = 1298
 pending_boundaries = 0
 pending_restorations = 0
 

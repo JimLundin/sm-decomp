@@ -50,13 +50,11 @@ pub use systems::{
 pub enum Scope {
     Escape,
     Blackout,
-    Intro,
     Systems,
 }
 
 pub enum AdvanceInput<'a> {
     Blackout(blackout::Cut),
-    Intro(played::intro::FrameEnd),
     Departure(departure::Input),
     LandingSite(landing_site::Work),
     Zebes(zebes::Cut),
@@ -68,7 +66,6 @@ pub enum AdvanceInput<'a> {
 pub enum ProductionOutputs {
     Explosion(Box<explosion::Output>),
     Blackout(Box<blackout::Output>),
-    Intro(Option<Box<scenes::intro::IntroReport>>),
     LandingSite,
     Zebes(Box<zebes::Output>),
     Systems(Box<Bus>),
@@ -131,11 +128,6 @@ pub enum ProductionFault {
     Movement(player::movement::Unmoved<tilemap::MotionRefusal>),
     Weapons(crate::weapons_projectiles_bridge::Fault),
     Appearance(ClipFault),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SaveFault {
-    Unsupported(Scope),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -256,7 +248,6 @@ impl Production {
         match self.state {
             OwnedState::Escape(_) => Scope::Escape,
             OwnedState::Blackout(_) => Scope::Blackout,
-            OwnedState::Intro(_) => Scope::Intro,
             OwnedState::Systems { .. } => Scope::Systems,
         }
     }
@@ -300,18 +291,16 @@ impl Production {
     pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
             OwnedState::Systems { world, .. } => world.audio.as_deref(),
-            OwnedState::Intro(_) | OwnedState::Escape(_) | OwnedState::Blackout(_) => None,
+            OwnedState::Escape(_) | OwnedState::Blackout(_) => None,
         }
     }
 
-    pub fn save(&self) -> Result<SavedProduction, SaveFault> {
-        let unsupported = || SaveFault::Unsupported(self.scope());
-        let identity = self.context.identity.ok_or_else(unsupported)?;
-        let (state, selection) = checkpoint::save_state(&self.state).ok_or_else(unsupported)?;
+    pub fn save(&self) -> Result<SavedProduction, canonical::EncodeError> {
+        let (state, selection) = checkpoint::save_state(&self.state)?;
         Ok(SavedProduction {
             state,
             selection,
-            identity,
+            identity: self.context.identity,
         })
     }
 
@@ -328,18 +317,15 @@ impl Production {
             context: Arc::new(Context {
                 content,
                 rules,
-                identity: Some(saved.identity),
+                identity: saved.identity,
             }),
         })
     }
 
     pub fn restore_from(&self, saved: &SavedProduction) -> Result<Self, AdmissionFault> {
-        let identity = self
-            .context
-            .identity
-            .ok_or(AdmissionFault::ContentChanged)?;
-        saved.identity.check_content(Some(identity.content))?;
-        saved.identity.check_rules(Some(identity.rules))?;
+        let identity = self.context.identity;
+        saved.identity.check_content(identity.content)?;
+        saved.identity.check_rules(identity.rules)?;
         let state = Self::restore_state(saved, &self.context.content, &self.context.rules)?;
         Ok(Self {
             state,

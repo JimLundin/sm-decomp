@@ -7,18 +7,12 @@ use super::readers::{
 };
 use super::result::Outcome;
 use super::{append_digest, compared, data_failure};
-use game::production::{Production, SaveFault, SavedProduction};
+use game::production::{Production, SavedProduction};
 
 fn save_cut(production: &Production, cut: u64) -> Result<SavedProduction, Outcome> {
     production
         .save()
-        .map_err(|SaveFault::Unsupported(scope)| Outcome::Unsupported {
-            cut: Some(cut),
-            dependency: format!(
-                "checkpoint codec for {}",
-                crate::replay::failure_text(&scope)
-            ),
-        })
+        .map_err(|_| Outcome::CheckpointFailure { cut })
 }
 
 fn count(counter: &mut usize, amount: usize) -> Result<(), Outcome> {

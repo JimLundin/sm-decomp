@@ -397,15 +397,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     if case.checkpoints == Checkpoints::Required {
         production
             .save()
-            .map_err(
-                |game::production::SaveFault::Unsupported(scope)| Outcome::Unsupported {
-                    cut: None,
-                    dependency: format!(
-                        "checkpoint codec for {}",
-                        crate::replay::failure_text(&scope)
-                    ),
-                },
-            )?;
+            .map_err(|_| Outcome::CheckpointFailure { cut: frame })?;
     }
     Ok(AdmittedCase {
         production,
