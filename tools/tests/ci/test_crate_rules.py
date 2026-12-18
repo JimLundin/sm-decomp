@@ -274,6 +274,9 @@ mod tests {
 
 def test_crate_rules_reject_raw_video_writes() -> None:
     code = "fn step() { let image = &mut video.memory; image.vram.clear(); }"
-    assert tuple(rules(code)) == ("video-write",)
-    assert tuple(rules(code, "crates/game/src/exact/encode/example.rs")) == ()
-    assert tuple(rules(code, "crates/verify/src/example.rs")) == ()
+    assert FrozenList(rules(code)) == FrozenList(("video-write",))
+    assert (
+        FrozenList(rules(code, "crates/game/src/exact/encode/example.rs"))
+        == FrozenList()
+    )
+    assert FrozenList(rules(code, "crates/verify/src/example.rs")) == FrozenList()

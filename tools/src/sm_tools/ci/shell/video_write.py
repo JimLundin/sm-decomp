@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+from std.collections import FrozenList
+
 from sm_tools.ci.core.video_write import writes
 from sm_tools.ci.shell.game_source import working_files
 from sm_tools.shell.process import output
@@ -12,7 +14,7 @@ def main() -> int:
         .stdout.decode()
         .strip()
     )
-    findings = tuple(
+    findings = FrozenList(
         f"{path}:{write.line}: {write.kind} of Video.{write.field} outside the encoder or commit"
         for path, source in working_files(root).items()
         for write in writes(path, source)
