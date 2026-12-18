@@ -1330,14 +1330,16 @@ fn run_entry<'scene>(
     scene: &'scene ExplosionScene,
     station: Option<Station>,
 ) -> EntryRun<'scene> {
+    let flight = vector
+        .before
+        .as_ref()
+        .and_then(|before| before.flight.as_ref());
+    let finished = match flight {
+        Some(row) => FinishedPasses(row.finished),
+        None => FinishedPasses(0),
+    };
     let mut run = EntryRun {
-        finished: FinishedPasses(
-            vector
-                .before
-                .as_ref()
-                .and_then(|before| before.flight.as_ref())
-                .map_or(0, |row| row.finished),
-        ),
+        finished,
         station,
         ..EntryRun::default()
     };
