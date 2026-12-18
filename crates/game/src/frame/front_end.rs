@@ -24,7 +24,7 @@ impl Screens {
             (Screen::FileSelect(state), Mode::Options) => {
                 options::begin(&state, work, answers)?.ok_or(Fault::ModeEnd)?
             }
-            (Screen::Options(state), Mode::Options) => options::step(state, work, answers)?,
+            (Screen::Options(state), Mode::Options) => options::step(state, work)?,
             (Screen::Intro(state), Mode::Intro) => {
                 state.step((work, self.counts.finished_frames), context, answers)?
             }
