@@ -418,12 +418,14 @@ fn validate_scene(
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content)))
             if rules.front_end.is_some() =>
         {
-            state.validate(content).map_err(AdmissionFault::FrontEnd)
+            state
+                .validate(world.video.as_deref(), content)
+                .map_err(AdmissionFault::FrontEnd)
         }
         (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content)))
             if rules.ceres_flight == Some(content.rules()) =>
         {
-            content.validate(state)
+            content.validate(state, world.video.as_deref())
         }
         (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(content))) => state
             .validate(world.video.as_deref(), content)
@@ -433,10 +435,11 @@ fn validate_scene(
 }
 
 fn advance_opening(
-    state: Option<&mut ModeState>,
+    (state, video): (Option<&mut ModeState>, Option<&mut Video>),
     context: Option<(&SceneContent, &Rules)>,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
+    let video = video.ok_or(ProductionFault::WrongScope)?;
     match (state, context, input) {
         (
             Some(ModeState::FrontEnd(state)),
@@ -448,7 +451,7 @@ fn advance_opening(
                 .as_ref()
                 .ok_or(ProductionFault::WrongScope)?;
             state
-                .advance(content, rules, cut)
+                .advance((video, content), rules, cut)
                 .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))
         }
@@ -457,7 +460,7 @@ fn advance_opening(
             Some((SceneContent::CeresFlight(content), rules)),
             SceneFrame::CeresFlight(cut),
         ) if rules.ceres_flight == Some(content.rules()) => content
-            .advance(state, cut)
+            .advance((state, video), cut)
             .map(|report| SceneOutputs::CeresFlight(report.map(Box::new)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
         _ => Err(ProductionFault::WrongScope),
@@ -853,7 +856,9 @@ impl<'a> FrameWork<'a> {
                     cut,
                 )
                 .map(|out| SceneOutputs::Blackout(Box::new(out))),
-            (state, content, input) => advance_opening(state, content, input),
+            (state, content, input) => {
+                advance_opening((state, self.video.as_deref_mut()), content, input)
+            }
         }
     }
 

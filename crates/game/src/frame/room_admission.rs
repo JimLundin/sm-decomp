@@ -40,6 +40,7 @@ impl RoomAdmission {
     pub fn save(&self, state: &played::State) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
             crate::ModeState::Played(Box::new(state.clone())),
+            None,
             self.identity,
         )
     }

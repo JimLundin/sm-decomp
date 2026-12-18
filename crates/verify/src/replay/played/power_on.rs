@@ -180,6 +180,7 @@ struct IntroFrame<'a> {
 
 struct Run {
     owners: Continuation,
+    video: Box<Video>,
     extra_finished: Vec<u64>,
     admitted: FrontEndAdmission,
     scenes: Scenes,
@@ -309,23 +310,23 @@ impl Run {
         }
     }
 
-    fn decoded(&self, cut: u64) -> Result<Continuation, Outcome> {
+    fn decoded(&self, cut: u64) -> Result<(Continuation, Box<Video>), Outcome> {
         let saved = self
             .admitted
-            .save(&self.owners)
+            .save(&self.owners, &self.video)
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        let owners = self
+        let (owners, video) = self
             .admitted
             .restore(&saved)
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        if owners != self.owners {
+        if owners != self.owners || video != self.video {
             return Err(Outcome::CheckpointFailure { cut });
         }
-        Ok(owners)
+        Ok((owners, video))
     }
 
     fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
-        self.owners = self.decoded(cut)?;
+        (self.owners, self.video) = self.decoded(cut)?;
         #[cfg(test)]
         super::tests::diagnostic(format_args!("FRONT END CHECKPOINT {cut}"));
         Ok(())
@@ -333,8 +334,10 @@ impl Run {
 
     #[cfg(test)]
     fn fork(&self, cut: u64) -> Result<Self, Outcome> {
+        let (owners, video) = self.decoded(cut)?;
         Ok(Self {
-            owners: self.decoded(cut)?,
+            owners,
+            video,
             extra_finished: self.extra_finished.clone(),
             admitted: self.admitted.clone(),
             scenes: self.scenes.clone(),
@@ -398,11 +401,11 @@ impl Run {
             owners: Continuation {
                 state: front_end::State::AT_POWER_ON,
                 cartridge,
-                video: Some(Box::new(game::exact::encode::dma::with_snapshot(
-                    Video::default(),
-                    [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
-                ))),
             },
+            video: Box::new(game::exact::encode::dma::with_snapshot(
+                Video::default(),
+                [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
+            )),
             extra_finished: rows.extra_finished(row)?,
             admitted,
             scenes,
@@ -518,23 +521,23 @@ impl Run {
         };
         let report = self
             .admitted
-            .advance(&mut self.owners, input)
+            .advance((&mut self.owners, &mut self.video), input)
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
-        if let Some(owners) = &mut decoded {
-            let replayed = self.admitted.advance(owners, input);
+        if let Some((owners, video)) = &mut decoded {
+            let replayed = self.admitted.advance((owners, video), input);
             if replayed.as_ref() != Ok(&report) {
                 return Err(Outcome::CheckpointFailure { cut });
             }
         }
         if was_boot && matches!(self.owners.state, front_end::State::Screens(_)) {
-            self.boot_cartridge(decoded.as_mut(), observed)?;
+            self.boot_cartridge(decoded.as_mut().map(|(owners, _)| owners), observed)?;
         }
         if decoded
             .as_ref()
-            .is_some_and(|owners| owners != &self.owners)
+            .is_some_and(|(owners, video)| owners != &self.owners || video != &self.video)
         {
             return Err(Outcome::CheckpointFailure { cut });
         }
@@ -594,7 +597,7 @@ impl Run {
     }
 
     fn compare_carried_hardware(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        compare_oam_dma(self.owners.state.oam_dma(), record, cut)?;
+        compare_oam_dma(self.video.dma()[0], record, cut)?;
         if matches!(self.owners.state, front_end::State::Screens(_)) {
             compare_battery(&self.owners.cartridge, &self.admitted.format, record, cut)?;
         }
@@ -662,13 +665,7 @@ impl Run {
             carry,
         }
         .continue_flight(journey, cut)?;
-        if let Some(video) = self.owners.video.take() {
-            let mut dma = *video.dma();
-            dma[0] = self.owners.state.oam_dma();
-            continuation.video = Some(Box::new(game::exact::encode::dma::with_snapshot(
-                *video, dma,
-            )));
-        }
+        continuation.video = Some(std::mem::take(&mut self.video));
         Ok(continuation)
     }
 

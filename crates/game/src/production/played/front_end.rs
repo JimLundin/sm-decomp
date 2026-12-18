@@ -19,7 +19,6 @@ mod power_on;
 mod title;
 
 use super::frame::Counts;
-use crate::state::video::DmaChannel;
 pub use flow::modes::Mode;
 use flow::modes::ModeEnd;
 use scenes::boot::{DriverUpload, PowerOnState};
@@ -43,7 +42,6 @@ pub enum State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Boot {
     pub model: PowerOnState,
-    oam_dma: DmaChannel,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -51,7 +49,6 @@ pub struct Screens {
     pub screen: Screen,
     next_owner: Option<Mode>,
     pub counts: Counts,
-    oam_dma: DmaChannel,
     pub enemy_staging: super::room_video::EnemyStaging,
 }
 
@@ -178,16 +175,7 @@ pub enum Fault {
 impl State {
     pub const AT_POWER_ON: Self = Self::PowerOn(Boot {
         model: PowerOnState::AT_POWER_ON,
-        oam_dma: DmaChannel::AT_POWER_ON,
     });
-
-    #[must_use]
-    pub const fn oam_dma(&self) -> DmaChannel {
-        match self {
-            Self::PowerOn(boot) => boot.oam_dma,
-            Self::Screens(screens) => screens.oam_dma,
-        }
-    }
 
     pub fn step(
         &mut self,
@@ -239,7 +227,6 @@ impl Screens {
                 finished_frames: boot.model.frames.0,
                 random: answers.settled_random(),
             },
-            oam_dma: boot.oam_dma,
             enemy_staging: super::room_video::EnemyStaging::Cleared,
         }
     }
