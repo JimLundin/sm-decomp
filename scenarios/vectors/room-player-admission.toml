@@ -3,7 +3,7 @@ id = "C-locked"
 entries = ["RoomPlayerAdmission"]
 source = "constructed"
 lock = "Locked"
-pad = "Holding"
+pad = "Released"
 player = "Held"
 contact = "Withheld"
 
