@@ -243,10 +243,20 @@ fn room_outputs(
         .collect::<Result<Vec<_>, _>>()?;
     let mut continuation = None;
     room.replay(case, |live, turn, _| {
-        let step = turn.advance(live)?;
         let cut = turn.cut;
         if cut < first {
+            turn.advance(live)?;
             return Ok(());
+        }
+        let checkpoint = if case.checkpoints == Checkpoints::Required {
+            Some(live.restore_room(cut)?)
+        } else {
+            None
+        };
+        let step = turn.advance(live)?;
+        if let Some(mut restored) = checkpoint {
+            turn.check_continuation(&mut restored, live, &step)?;
+            result.restored(1)?;
         }
         if let Some(restored) = &mut continuation {
             turn.check_continuation(restored, live, &step)?;
@@ -265,7 +275,6 @@ fn room_outputs(
         if case.checkpoints == Checkpoints::Required && cut == first {
             continuation = Some(restore_passage(live, cut)?);
             result.pending()?;
-            result.restored(1)?;
         }
         if cut == case.end.cut_inclusive && cut > first && continuation.is_some() {
             result.resumed()?;
@@ -324,7 +333,7 @@ fn tail(
             let observed = ExpectedCut::select(fields, |field| selection(field, retreat));
             result.record(&observed, &held, cut)?;
             held = tail_held(run, retreat);
-            Ok(())
+            result.restored(1)
         },
     );
 
@@ -374,7 +383,8 @@ fn flyby(
         },
         |cut, fields, held| {
             let observed = ExpectedCut::select(fields, flyby_selection);
-            result.record(&observed, held, cut)
+            result.record(&observed, held, cut)?;
+            result.restored(1)
         },
     )?;
 
@@ -414,7 +424,7 @@ fn warning(
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
         let held = run.warning_picture.held(&run.state)?;
-        let mut restored = run.clone();
+        let mut restored = run.restore_room(cut)?;
         let fields = turn.fields(run)?;
         let replayed = turn.fields(&mut restored);
         if replayed.as_ref() != Ok(&fields) || !super::rows::Turn::same_room(&restored, run) {

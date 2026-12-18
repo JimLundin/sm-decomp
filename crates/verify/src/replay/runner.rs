@@ -460,6 +460,7 @@ fn origin_checkpoint(
     };
     if matches!(actual, ActualReader::StandingBody)
         || matches!(inputs, InputReader::MovementTouchdown(_))
+        || case.inputs == InputProvider::ObservedFixedProgressEvents
         || (case.inputs == InputProvider::PrecedingCutMovementInputs
             && case.declares(&super::movement::NAMES, super::movement::LANDING_FLOOR)?
             && frame.checked_add(1) == Some(case.end.cut_inclusive))
