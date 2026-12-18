@@ -66,3 +66,26 @@ pub struct SpriteDrawRequest<'figure> {
     pub clip: SpriteClip,
     pub window: Option<SpriteWindow>,
 }
+
+impl<'figure> SpriteDrawRequest<'figure> {
+    #[must_use]
+    pub const fn unclipped(
+        layer: SpriteLayer,
+        rank: SpriteRank,
+        figure: &'figure SpriteFigure,
+        place: Pair<i16>,
+        placing: Placing,
+    ) -> Self {
+        Self {
+            layer,
+            rank,
+            figure,
+            place,
+            colours: SpriteColours::Own,
+            art_base: SpritePicture::FIRST,
+            placing,
+            clip: SpriteClip::Wraps,
+            window: None,
+        }
+    }
+}
