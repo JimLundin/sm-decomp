@@ -4,7 +4,6 @@ use core::num::Wrapping;
 
 use enum_map::EnumMap;
 use render::light::{Level, ScreenLight};
-use render::{Colour, PALETTE_SLOTS, Palette};
 use rooms::NamedStart;
 use scenes::blackout::{
     AdmissionFault, BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer,
@@ -25,10 +24,6 @@ const NOTHING: [Request; 0] = [];
 
 fn timer_sprites() -> Vec<TimerSprite> {
     Vec::from([TimerSprite(7), TimerSprite(3), TimerSprite(9)])
-}
-
-fn colours(bits: u16) -> Palette {
-    Palette([Colour::new(bits).unwrap(); PALETTE_SLOTS])
 }
 
 fn ordinary_hud() -> OrdinaryHudInputs {
@@ -106,10 +101,6 @@ fn begin(reach: Reach) -> BlackoutCut {
     })
 }
 
-fn published(bits: u16) -> BlackoutCut {
-    BlackoutCut::Published(Box::new(colours(bits)))
-}
-
 fn in_shaft() -> BlackoutState {
     BlackoutState {
         phase: BlackoutPhase::Shaft,
@@ -117,7 +108,6 @@ fn in_shaft() -> BlackoutState {
         published: BlackoutPicture {
             light: ScreenLight::Lit(Level::new(5).unwrap()),
             timer_sprites: Vec::new(),
-            colours: colours(0),
         },
         pass: WorkPass::Finished,
         timer: BlackoutTimer {
@@ -137,7 +127,7 @@ const fn counts() -> Counts {
 
 fn whole_pass(state: &mut BlackoutState, counts: &mut Counts, reach: Reach) -> Vec<Request> {
     let mut requests = advance(state, counts, begin(reach));
-    requests.extend(advance(state, counts, published(1)));
+    requests.extend(advance(state, counts, BlackoutCut::Published));
     requests
 }
 
@@ -193,7 +183,7 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     assert_eq!(state.light, ScreenLight::BLACK);
     for held in [
         BlackoutCut::Continue,
-        published(2),
+        BlackoutCut::Published,
         begin(Reach::NotReached),
     ] {
         assert_eq!(advance(&mut state, &mut counts, held), NOTHING);
@@ -243,11 +233,17 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
         NOTHING
     );
 
-    assert_eq!(advance(&mut state, &mut counts, published(3)), NOTHING);
+    assert_eq!(
+        advance(&mut state, &mut counts, BlackoutCut::Published),
+        NOTHING
+    );
     assert_eq!(counts.finished, before_blank.counted_up());
     assert_eq!(state.published.light, ScreenLight::BLACK);
     assert_eq!(state.published.timer_sprites, timer_sprites());
-    assert_eq!(advance(&mut state, &mut counts, published(4)), NOTHING);
+    assert_eq!(
+        advance(&mut state, &mut counts, BlackoutCut::Published),
+        NOTHING
+    );
     assert_eq!(counts.finished, before_blank.counted_up());
 
     assert_eq!(
@@ -257,7 +253,6 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
             subtitles: SubtitleChoice::WithJapanese,
             destination: NamedStart::LandingSite,
             sprites: timer_sprites(),
-            colours: colours(3),
         }))],
     );
     assert_eq!(
@@ -343,7 +338,7 @@ fn a_prepared_wait_pass_survives_a_restore() {
     let mut restored: BlackoutState = toml::from_str(&saved).unwrap();
     assert_eq!(restored, state);
     let mut restored_counts: Counts = toml::from_str(&toml::to_string(&counts).unwrap()).unwrap();
-    advance(&mut restored, &mut restored_counts, published(1));
+    advance(&mut restored, &mut restored_counts, BlackoutCut::Published);
     assert_eq!(restored.published.timer_sprites, timer_sprites());
     assert_eq!(restored_counts.finished, FinishedPasses(101));
 }

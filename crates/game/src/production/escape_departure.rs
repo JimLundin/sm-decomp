@@ -135,7 +135,7 @@ impl Shaft {
             finished: run.finished,
             health: receipt.health,
             subtitles: run.subtitles,
-            palette: Box::new(run.colours.clone()),
+            palette: Box::new(receipt.colours.clone()),
             sprites: receipt.oam,
             destination: run.destination,
         };

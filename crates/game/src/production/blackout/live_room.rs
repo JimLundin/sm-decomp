@@ -1,6 +1,6 @@
 use super::{
     BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud, OrdinaryHudInputs, Owners,
-    Part, Publication, Reach, RoomWork, State, TimerCentiseconds, WorkPass, picture,
+    Part, Publication, Reach, RoomWork, State, TimerCentiseconds, WorkPass,
 };
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{self, front_end};
@@ -74,7 +74,6 @@ impl LiveRoom {
                 light: crate::exact::light::read(&room_video.video.committed)
                     .ok_or(Fault::Picture)?,
                 timer_sprites: sprites(&room.clock_picture.published),
-                colours: picture::colours(&room_video.video.memory.cgram)?,
             },
         }
         .admit()
@@ -206,8 +205,7 @@ fn publish(
 ) -> Result<(), Fault> {
     let mut counts = cut.counts();
     if cut.publication.requested() {
-        let colours = picture::colours(&room_video.video.memory.cgram)?;
-        scenes::blackout::advance(scene, &mut counts, Part::Published(Box::new(colours)));
+        scenes::blackout::advance(scene, &mut counts, Part::Published);
         if !matches!(scene.pass, WorkPass::Finished)
             || scene.published.timer_sprites != sprites(&room.clock_picture.published)
         {
