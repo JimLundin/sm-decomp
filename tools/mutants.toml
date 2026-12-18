@@ -2093,7 +2093,7 @@ case = "departure/dispatch-to-load"
 [[fault]]
 name = "departure-loader-disables-pad-reads"
 responsibility = "played"
-file = "crates/game/src/production/played/landing_site.rs"
+file = "crates/game/src/exact/encode/display.rs"
 before = "matches!(self, Self::Loading)"
 after = "false"
 case = "played chain-any-0011-DF45 239 2124"

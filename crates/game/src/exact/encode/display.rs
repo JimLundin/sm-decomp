@@ -154,6 +154,19 @@ pub fn read(registers: &Registers) -> Option<DisplaySettings> {
     })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VideoControl {
+    Carried,
+    Loading,
+}
+
+impl VideoControl {
+    #[must_use]
+    pub const fn auto_read(self) -> bool {
+        matches!(self, Self::Loading)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
