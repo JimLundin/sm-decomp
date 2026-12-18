@@ -3,10 +3,10 @@ use crate::exact::direct_dma::Transfer;
 use crate::exact::encode::{display, dma, room, tiles};
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
-use crate::production::frame::shaft_picture::{self, ShaftDraw};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::intent::SpriteDraw;
 use crate::production::blackout::Platform;
+use crate::production::frame::shaft_picture::{self, ShaftDraw};
 use crate::production::hud;
 use crate::state::video::{
     DmaChannel, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer,

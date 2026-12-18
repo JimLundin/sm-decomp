@@ -11,10 +11,10 @@ decisions = 7
 decisions = 0
 
 ["crates/game/src/production/blackout.rs"]
-decisions = 56
+decisions = 55
 
 ["crates/game/src/production/blackout/body.rs"]
-decisions = 7
+decisions = 5
 
 ["crates/game/src/production/blackout/hud.rs"]
 decisions = 7
@@ -23,7 +23,7 @@ decisions = 7
 decisions = 18
 
 ["crates/game/src/production/blackout/picture.rs"]
-decisions = 3
+decisions = 1
 
 ["crates/game/src/production/camera_semantic.rs"]
 decisions = 2
