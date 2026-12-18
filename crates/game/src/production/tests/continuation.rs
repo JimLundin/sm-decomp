@@ -49,17 +49,13 @@ fn camera_checkpoint_refuses_changed_unselected_movement_content() {
         rules.clone(),
     )
     .unwrap();
-    let different = ProductionContent::Systems(Box::new(Content {
+    let different = Content {
         movement: Some(Box::new(super::movement_content(Wrapping(6)))),
         ..Content::default()
-    }));
+    };
 
     assert_eq!(
-        Production::restore(
-            &production.save().unwrap(),
-            different,
-            ProductionRules::Systems(Box::new(rules)),
-        ),
+        Production::restore(&production.save().unwrap(), different, rules,),
         Err(AdmissionFault::ContentChanged)
     );
 }
@@ -116,47 +112,42 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     let mut frame = stopped_camera(&camera, &room);
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(AdvanceInput::Systems(FrameInput::default())),
+        production.advance(FrameInput::default()),
         Err(ProductionFault::Unsupported(
             Unsupported::MissingSystemInput(System::Camera)
         )),
     );
     assert_eq!(production.save().unwrap(), saved);
     production.advance(camera_frame(&frame)).unwrap();
-    let first = production.world().unwrap().camera.unwrap();
+    let first = production.world().camera.unwrap();
     assert_eq!(first.position(), camera.position());
     assert_eq!(first.vertical_fraction(), camera::VerticalFraction(0x8000));
     assert_eq!(first.seen(), frame.samus.position);
-    let mut restored = Production::restore(
-        &production.save().unwrap(),
-        ProductionContent::Systems(Box::new(content)),
-        ProductionRules::Systems(Box::new(rules)),
-    )
-    .unwrap();
+    let mut restored = Production::restore(&production.save().unwrap(), content, rules).unwrap();
     frame.samus.position.y = Wrapping((128 * 65536) + 0xC000);
     let expected = production.advance(camera_frame(&frame)).unwrap();
     assert_eq!(restored.advance(camera_frame(&frame)), Ok(expected));
     assert_eq!(restored.world(), production.world());
-    let held = restored.world().unwrap().camera.unwrap();
+    let held = restored.world().camera.unwrap();
     assert_eq!(held.vertical_fraction(), camera::VerticalFraction(0x4000));
 }
 
 fn camera_frame<'a>(frame: &'a camera::Frame<'a>) -> AdvanceInput<'a> {
-    AdvanceInput::Systems(FrameInput {
+    FrameInput {
         borrowed: Borrowed {
             camera: Some(frame),
             ..Borrowed::default()
         },
-    })
+    }
 }
 
 fn appearance_frame(frame: &player::appearance::AppearanceFrame) -> AdvanceInput<'_> {
-    AdvanceInput::Systems(FrameInput {
+    FrameInput {
         borrowed: Borrowed {
             appearance: Some(frame),
             ..Borrowed::default()
         },
-    })
+    }
 }
 
 fn animation() -> (
@@ -170,7 +161,7 @@ fn animation() -> (
         pose: super::fixtures::samus().pose,
         sprite: player::pose::Sprite::Plain,
     };
-    let content = ProductionContent::Systems(Box::new(Content {
+    let content = Content {
         appearance: Some(Box::new(
             AppearanceContent::new(
                 vec![FigureClip {
@@ -197,8 +188,8 @@ fn animation() -> (
             .unwrap(),
         )),
         ..Content::default()
-    }));
-    let rules = ProductionRules::Systems(Box::default());
+    };
+    let rules = ProductionRules::default();
     let state = animation::AppearanceState {
         animation: animation::Animation {
             playhead: animation::Playhead {
@@ -212,13 +203,13 @@ fn animation() -> (
         ..animation::AppearanceState::initialized(types::WholeEnergy::new(99).unwrap())
     };
     let production = Production::admit(
-        OwnedState::Systems {
-            world: Box::new(State {
+        (
+            Box::new(State {
                 appearance: Some(state),
                 ..State::default()
             }),
-            selection: Selection::from_fn(|system| system == System::Appearance),
-        },
+            Selection::from_fn(|system| system == System::Appearance),
+        ),
         content.clone(),
         rules.clone(),
     )
@@ -253,12 +244,12 @@ fn animation() -> (
 #[test]
 fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advancing() {
     let (mut production, content, rules, frame) = animation();
-    let Ok(ProductionOutputs::Systems(bus)) = production.advance(appearance_frame(&frame)) else {
+    let Ok(bus) = production.advance(appearance_frame(&frame)) else {
         panic!("appearance outputs")
     };
     assert_eq!(bus.appearance.unwrap().sounds, Vec::new());
     let saved = production.save().unwrap();
-    let held = production.world().unwrap().appearance.unwrap();
+    let held = production.world().appearance.unwrap();
     assert_eq!(
         held.animation.playhead.time_left,
         player::appearance::Frames(2)
@@ -278,7 +269,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         assert_eq!(restored.advance(appearance_frame(&frame)), Ok(expected));
     }
     assert_eq!(restored.state(), production.state());
-    let held = restored.world().unwrap().appearance.unwrap();
+    let held = restored.world().appearance.unwrap();
     assert_eq!(
         held.animation.playhead.step,
         player::appearance::Step::SECOND
@@ -293,15 +284,12 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
 #[test]
 fn selected_systems_commit_together_after_the_later_input_arrives() {
     let (appearance, content, _, frame) = animation();
-    let ProductionContent::Systems(content) = content else {
-        panic!("appearance content")
-    };
     let camera = camera_seed();
     let mut production = Production::admit_world(
         State {
             camera: Some(camera),
             progress: Some(session::progress::Progress::default()),
-            ..appearance.world().unwrap().clone()
+            ..appearance.world().clone()
         },
         Selection::from_fn(|system| {
             matches!(
@@ -309,7 +297,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
                 System::Appearance | System::Camera | System::Progress
             )
         }),
-        *content,
+        content,
         Rules::default(),
     )
     .unwrap();
@@ -330,7 +318,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
         ..Borrowed::default()
     };
     assert_eq!(
-        production.advance(AdvanceInput::Systems(FrameInput { borrowed })),
+        production.advance(FrameInput { borrowed }),
         Err(ProductionFault::Unsupported(
             Unsupported::MissingSystemInput(System::Progress)
         )),
@@ -338,20 +326,17 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     assert_eq!(production.save().unwrap(), saved);
 
     let reports = [session::progress::Report::ZebetiteDestroyed];
-    let ProductionOutputs::Systems(bus) = production
-        .advance(AdvanceInput::Systems(FrameInput {
+    let bus = production
+        .advance(FrameInput {
             borrowed: Borrowed {
                 progress: Some(&reports),
                 ..borrowed
             },
-        }))
-        .unwrap()
-    else {
-        panic!("selected system publications")
-    };
+        })
+        .unwrap();
     assert!(bus.appearance.is_some());
     assert_eq!(bus.progress, Some(session::progress::Asked::Nothing));
-    let world = production.world().unwrap();
+    let world = production.world();
     assert_eq!(world.progress.as_ref().unwrap().zebetites.get(), 1);
     assert_eq!(
         world.camera.unwrap().vertical_fraction(),

@@ -6,6 +6,8 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source::{self, WramWord};
 use core::num::Wrapping;
 use enum_map::EnumMap;
+use game::exact::save_files::Format;
+use game::production::flight_admission::{self, AdvanceFault};
 use game::production::played::flight::{self, FrameEnd};
 use game::production::played::room_video::RoomVideo;
 use game::state::video::Video;
@@ -13,7 +15,7 @@ use import::rom::Rom;
 use oracle_record::FrameRecord;
 use render::light::ScreenLight;
 use scenes::flight::state::{Drifter, FlightStage, Scene, State, TypedLetter, VortexLook};
-use scenes::flight::{Appearance, Flight, FlightReport, Rules};
+use scenes::flight::{Appearance, FlightReport, Rules};
 use std::path::Path;
 use types::Fixed;
 use types::program::At;
@@ -268,30 +270,20 @@ pub(crate) fn through(
     ContinueCuts {
         mut previous,
         cuts,
-        mut cartridge,
+        cartridge,
     }: ContinueCuts,
 ) -> Result<(u64, Stop), Outcome> {
-    let image = crate::replay::cartridge::open(rom)?;
-    let assets = crate::replay::cartridge::from_rom(&image)?;
-    let scene = Flight {
-        scene: assets.scenes.flight,
-        rules: RULES,
-        sprite_budget: render::budget::Rules::REFERENCE,
-    };
     let Continuation {
         journey,
         mut controller,
-        carry,
+        carry: super::start::Carried { game, input },
         video,
     } = continuation;
-    let mut run = Run {
-        journey,
-        report: None,
-        scene,
-        label_steps: 0,
-        video: admitted_video(video),
-        image,
-    };
+    let entry_cut = cuts.start().saturating_sub(1);
+    let mut run = Run::admit(rom, (journey, game, video), cartridge, entry_cut)?;
+    run.restore(entry_cut)?;
+    #[cfg(test)]
+    let mut pending_arrival = None;
     let mut held: u64 = 0;
     let mut began = previous.clone();
     let end = *cuts.end();
@@ -300,7 +292,7 @@ pub(crate) fn through(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "played rows join"));
         }
-        let prior_stage = run.journey.stage;
+        let prior_stage = run.owners.journey.stage;
         let observed = crate::replay::departure::ReceivingCut {
             previous: &previous,
             current: &current,
@@ -308,21 +300,47 @@ pub(crate) fn through(
         };
         let compared = run.step(&began, observed).and_then(|work| {
             rows.lag_work(cut, &current, work);
-            run.check_handoff((prior_stage, &carry), observed, (rows, cartridge.as_mut()))
+            run.check_handoff(prior_stage, observed)
         });
-        if let Err(outcome) = compared {
-            return Ok((held, Stop::At(super::at(cut, outcome))));
+        let save_work = match compared {
+            Ok(work) => work,
+            Err(outcome) => return Ok((held, Stop::At(super::at(cut, outcome)))),
+        };
+        #[cfg(test)]
+        if save_work == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn) {
+            rows.clock_cuts.push(cut);
+        }
+        #[cfg(not(test))]
+        let _ = save_work;
+        run.restore(cut)?;
+        #[cfg(test)]
+        if run.owners.journey.arrival_waiting() {
+            pending_arrival = Some(cut);
         }
         controller = controller.read(&current);
-        if let flight::Stage::Arrival(brightness) = run.journey.stage {
+        if let flight::Stage::Arrival(brightness) = run.owners.journey.stage {
+            #[cfg(test)]
+            report_restores(entry_cut, cut, pending_arrival);
+            let cartridge =
+                run.owners
+                    .cartridge
+                    .zip(run.cartridge_witness)
+                    .map(|(cartridge, witness)| super::power_on::LiveCartridge {
+                        cartridge,
+                        witness,
+                        format: run.admitted.format().clone(),
+                    });
             let entry = ArrivalEntry {
                 brightness,
-                frame: run.journey.frame,
+                frame: run.owners.journey.frame,
                 controller,
-                carry,
+                carry: super::start::Carried {
+                    game: run.owners.arrival,
+                    input,
+                },
             };
             let (more, stop) = new_game(
-                (entry, run.video),
+                (entry, run.owners.video),
                 rows,
                 rom,
                 ContinueCuts {
@@ -339,7 +357,21 @@ pub(crate) fn through(
         }
         previous = current;
     }
+    #[cfg(test)]
+    report_restores(entry_cut, end, pending_arrival);
     Ok((held, Stop::End))
+}
+
+#[cfg(test)]
+fn report_restores(entry: u64, cut: u64, pending: Option<u64>) {
+    let pending = match pending {
+        Some(cut) => cut.to_string(),
+        None => String::from("none"),
+    };
+    super::tests::diagnostic(format_args!(
+        "FLIGHT CHECKPOINTS {} through cut {cut}, pending arrival {pending}",
+        cut.saturating_sub(entry).saturating_add(1)
+    ));
 }
 
 fn admitted_video(video: Option<Box<Video>>) -> Box<Video> {
@@ -410,15 +442,74 @@ fn flight_compared(
 }
 
 struct Run {
-    journey: flight::Journey,
+    owners: flight_admission::Continuation,
+    admitted: flight_admission::Admission,
+    cartridge_witness: Option<super::power_on::CartridgeWitness>,
     report: Option<FlightReport>,
-    scene: Flight,
     label_steps: u64,
-    video: Box<Video>,
     image: Rom,
 }
 
 impl Run {
+    fn admit(
+        rom: &Path,
+        (journey, game, video): (
+            flight::Journey,
+            flight_admission::ArrivalCarry,
+            Option<Box<Video>>,
+        ),
+        cartridge: Option<super::power_on::LiveCartridge>,
+        entry_cut: u64,
+    ) -> Result<Self, Outcome> {
+        let image = crate::replay::cartridge::open(rom)?;
+        let assets = crate::replay::cartridge::from_rom(&image)?;
+        let admitted = flight_admission::Admission::new(
+            assets.scenes.flight,
+            Format(assets.save),
+            flight_admission::Rules {
+                scene: RULES,
+                sprites: render::budget::Rules::REFERENCE,
+            },
+        )
+        .map_err(|fault| data_failure(None, &crate::replay::failure_text(&fault)))?;
+        let (cartridge, cartridge_witness) = match cartridge {
+            Some(live) if &live.format == admitted.format() => {
+                (Some(live.cartridge), Some(live.witness))
+            }
+            Some(_) => return Err(Outcome::CheckpointFailure { cut: entry_cut }),
+            None => (None, None),
+        };
+        Ok(Self {
+            owners: flight_admission::Continuation {
+                journey,
+                arrival: game,
+                video: admitted_video(video),
+                cartridge,
+            },
+            report: None,
+            admitted,
+            cartridge_witness,
+            label_steps: 0,
+            image,
+        })
+    }
+
+    fn restore(&mut self, cut: u64) -> Result<(), Outcome> {
+        let saved = self
+            .admitted
+            .save(&self.owners)
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
+        let owners = self
+            .admitted
+            .restore(&saved)
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
+        if owners != self.owners {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
+        self.owners = owners;
+        Ok(())
+    }
+
     fn step(
         &mut self,
         began: &FrameRecord,
@@ -436,26 +527,25 @@ impl Run {
             FrameEnd::Lagged
         };
         let report = self
-            .journey
-            .step(
+            .admitted
+            .advance(
+                &mut self.owners,
                 if super::finished(previous) {
                     Some(flight::WorkStart)
                 } else {
                     None
                 },
                 &end,
-                &self.scene,
             )
-            .map_err(|fault| Outcome::Unsupported {
-                cut: Some(cut),
-                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
+            .map_err(|fault| match fault {
+                AdvanceFault::Journey(fault) => Outcome::Unsupported {
+                    cut: Some(cut),
+                    dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
+                },
+                AdvanceFault::Sprites(fault) => crate::replay::sprite_refusal(Some(cut))(fault),
             })?;
         let work = work_counts(report.as_ref());
-        if let Some(report) = &report {
-            flight::publish(&mut self.video, report)
-                .map_err(crate::replay::sprite_refusal(Some(cut)))?;
-        }
-        let oam_settled = match self.journey.stage {
+        let oam_settled = match self.owners.journey.stage {
             flight::Stage::Flight(state) => {
                 super::finished(current) && Stage::of(state.stage).turned()
             }
@@ -471,65 +561,63 @@ impl Run {
             && STAGES
                 .iter()
                 .any(|(function, _)| previous_function == *function);
-        if recorded_flight != matches!(self.journey.stage, flight::Stage::Flight(_)) {
+        if recorded_flight != matches!(self.owners.journey.stage, flight::Stage::Flight(_)) {
             return Err(Outcome::Difference {
                 cut,
                 field: "flight.active".into(),
             });
         }
-        let (mut expected, mut actual) = match self.journey.stage {
+        let (mut expected, mut actual) = match self.owners.journey.stage {
             flight::Stage::Flight(state) => self.compared(&state, report, observed).map_err(at)?,
             flight::Stage::Arrival(_) => (Vec::new(), Vec::new()),
         };
         expected.extend(frame::expected(&current.wram).map_err(at)?);
-        actual.extend(frame::actual(self.journey.frame));
+        actual.extend(frame::actual(self.owners.journey.frame));
         if !recorded_flight || super::finished(current) {
             expected.push(frame::random_observation(
                 frame::random(&current.wram).map_err(at)?,
             ));
-            actual.push(frame::random_observation(self.journey.frame.random));
+            actual.push(frame::random_observation(self.owners.journey.frame.random));
         }
         flight_compared(&expected, &actual, cut)?;
         Ok(work)
     }
 
     fn check_handoff(
-        &self,
-        (prior_stage, carry): (flight::Stage, &super::start::Carried),
+        &mut self,
+        prior_stage: flight::Stage,
         observed: crate::replay::departure::ReceivingCut<'_>,
-        (rows, cartridge): (&mut Rows<'_>, Option<&mut super::power_on::LiveCartridge>),
-    ) -> Result<(), Outcome> {
+    ) -> Result<save_files::FrameOfWork, Outcome> {
         let crate::replay::departure::ReceivingCut { current, cut, .. } = observed;
         let expected = crate::replay::health_tail::decode(&current.wram, Some(cut))?;
         crate::replay::compared(
             cut,
             &super::health::parts(&expected),
-            &super::health::parts(&carry.health),
+            &super::health::parts(&self.owners.arrival.health),
         )?;
-        let work = save_frame(prior_stage, self.journey.stage);
+        let work = save_frame(prior_stage, self.owners.journey.stage);
         if work == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn) {
             use super::play_time::{observation, read};
             crate::replay::compared(
                 cut,
                 &[observation(read(&current.wram)?)],
-                &[observation(carry.play_time)],
+                &[observation(self.owners.arrival.play_time)],
             )?;
-            #[cfg(test)]
-            rows.clock_cuts.push(cut);
-            #[cfg(not(test))]
-            let _ = rows;
         }
-        let Some(cartridge) = cartridge else {
-            return Ok(());
+        let (Some(cartridge), Some(witness)) =
+            (&mut self.owners.cartridge, &self.cartridge_witness)
+        else {
+            return Ok(work);
         };
-        cartridge.observe(current, cut, work)?;
-        super::power_on::compare_oam_dma(self.video.dma[0], current, cut)
+        witness.observe((cartridge, self.admitted.format()), (current, cut), work)?;
+        super::power_on::compare_oam_dma(self.owners.video.dma[0], current, cut)?;
+        Ok(work)
     }
 
     fn physical_oam_compared(&self, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         let physical =
             crate::replay::landing_site::oam(current).map_err(|outcome| super::at(cut, outcome))?;
-        if self.video.memory.oam == physical {
+        if self.owners.video.memory.oam == physical {
             Ok(())
         } else {
             Err(Outcome::Difference {
@@ -543,7 +631,7 @@ impl Run {
         let at = |outcome| super::at(cut, outcome);
         let lanes = drawn_lanes(&current.wram, &self.image).map_err(at)?;
         let physical = crate::replay::landing_site::oam(current).map_err(at)?;
-        let played = &self.video.memory.oam;
+        let played = &self.owners.video.memory.oam;
         let high = |oam: &game::state::video::Oam, lane: usize| {
             let shift = u32::try_from((lane % 4).wrapping_mul(2)).unwrap_or(0);
             oam.high
@@ -586,7 +674,7 @@ impl Run {
         let (mut expected, mut actual) = if let Some(report) = &self.report {
             (
                 recorded.observations(),
-                played(state, report, typed, &self.scene.scene).observations(),
+                played(state, report, typed, self.admitted.scene()).observations(),
             )
         } else {
             (
@@ -601,7 +689,7 @@ impl Run {
                 &mut expected,
                 &mut actual,
                 &current.ppu,
-                &self.video.committed,
+                &self.owners.video.committed,
             );
         }
         let display = |value| Observation::quantity("flight.display", i64::from(value));

@@ -219,3 +219,85 @@ new owner. Compare the pending and published pictures, both counts, route and ph
 compare the re-encoded bytes with the fixture and continue to dispatch once. A same-version
 round trip still checks restore on every existing vector. The old-shape fixture guards the
 relocation against a matching mistake in both the new reader and writer.
+
+## Receiver admission and pass exchange, #1352(a)
+
+`AdmitElevatorWork` takes the B8 report and HUD result from the existing ordinary
+reach work. The source for the hold, facing, pose and fade values is the B8 owner
+listed in [ElevatorReached](boss-ceres-ridley.md#elevatorreached). Cut 163 has
+finished count 11,957 and HUD count 180. Cut 164 has 11,958, 181 and the full 60
+waiting passes, with the HUD's newly drawn 49.14 seconds at light 15. Cut 165 has
+11,959, 182 and 59 waiting passes. Decode the finished count at `$05B6`, HUD count
+at `$05B5`, hold at `$0AA0`, shown time at `$0945..0946` and light at `$51`
+using the light mask above. The timer's work and the B8 lock are upstream of
+admission. There is no additional timer tick, play time, random draw, standing
+draw, or locked HUD call on live admission. The recorded reach publishes on the
+same cut. The retained earlier publication, pending timer picture and wrapping
+counts at an unpublished reach are constructed cases using invented sprites and
+palettes. The real room's palette, OAM, transfers, platform, room state and
+cartridge follow their existing owners.
+
+`RoomPassExchange` keeps the current `RoomPass` rows of `LockedRoomPass` and
+`LockedStatusBar`. In scoped production the real room work is supplied once on a
+grant and its actual result completes the pass. The saved state is still the
+prepared picture until publication. The prior clone with a no-reach/dummy-picture
+advance served solely to discover the request (`blackout.rs::State::begin`).
+For the live reach `LiveRoom::reached` in `crates/game/src/production/blackout/live_room.rs` previously created
+shaft state and advanced it past the same ordinary work. The receiver adopts the
+completed pass and retains the supplied visible state while the publication is
+held. The live lock pose work happens in the ordinary path. The scoped reach
+continues to expose the existing `StandAndLock` request in its observations.
+
+Harness note. The strict vector fixture adds `Admit`, `Offer` and `Complete`
+takes and the associated result and counters. The ordinary offer can be built
+before the room returns a timer picture or reach, and duplicate opportunities
+while a pass awaits publication produce no second work. The retained dispatch
+vectors check the terminal case with no room work. This is a receiving exchange
+change, with no new field masks or migrated replay observations.
+
+- Live path: `Run::blackout_turn` in `crates/verify/src/replay/played.rs` calls the
+  production `LiveRoom::reached`; repeat `played chain-any-0010-DF8D 0 518` and
+  compare the live scene and room video at `chain-any-0011-DF45` cut 164 (whole
+  movie cut 13,236) and the first locked pass at cut 165.
+- Scoped path: blackout/elevator-through-dispatch borrows the reach at cut 164
+  and proves ordinary then locked work, frozen timer, save and terminal receipt.
+  blackout/pending-room-publication starts in the suspended final dim pass at
+  239 and checks publication and restoration through 242. The adjacent
+  explosion/dark-light-and-draws proves the station's own first work. Retain the
+  indexed claims, counts and digests from the reviewed baseline.
+- For integration proof, plant a dropped/duplicated live admission carry or wrong
+  wait initialization and require the played reach witness to detect it at 164 or
+  165. Exercise delayed/duplicated publication through receiver vectors and the
+  indexed pending-work witness. A first differing comparison and restoration to
+  the passing tip are required for each used production mutation.
+
+Live light validation at the base is `LiveRoom::room_light`'s nonzero lit room
+brightness check. The earlier live display supplied the same level on the lone
+recorded reach. The distinct levels in `B-entry-held` discriminate the two
+receiver carries without assigning distinct levels to that original cut. The
+base also rejects a live actor hold other than the full 60. Scoped replay's
+borrowed reach supplies exactly that same value; it does not need another actor
+turn to produce it. The remaining wait's 1..60 range does not turn the initial
+hold into a switch.
+
+The played witness uses `LiveRoom::needs_final_room_work` with the borrowed T1
+overrun at 239. Its final dim eligibility is the existing `PlatformWait` row
+for brightness 1. Keep that eligibility scene-owned if the pass exchange
+exposes it. The timing of the overrun remains a replay input.
+
+The recorded live reach is published at 164. A held reach must also be able to
+publish on a continuation without obtaining another room grant. Keep that
+publication entry distinct from the next locked work. The existing played reach
+record does not provide a held-reach cut; the new held and publish vectors
+exercise that branch with an invented picture.
+
+Production mutation plan for integration:
+
+| Route | Fault to plant | Expected first distinguishing cut or boundary |
+| --- | --- | --- |
+| Played live reach | Drop the incoming finished count or replace the completed timer with a default | `chain-any-0011-DF45` 164 (13,236); compare the affected live scene field. |
+| blackout/elevator-through-dispatch | Lose or reverse the ordinary `RoomPass` and `StandAndLock` ordering | `chain-any-0011-DF45` 164; compare the ordered requests or work counts. |
+| blackout/pending-room-publication | Publish before the final completed cut, or rerun the seeded work after restore | Cuts 240 through 242; compare the first changed pending or published observation. The case seeds after cut 239's work. |
+
+Record observed first row, cut and field, then revert and rerun the passing
+cases. Add a comparison before relying on a mutation for an unobserved carry.

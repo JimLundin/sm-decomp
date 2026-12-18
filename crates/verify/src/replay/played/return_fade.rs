@@ -60,6 +60,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             sounds_sent: super::sounds_sent(&previous.wram)?.into(),
             timer_running: matches!(hud.countdown, hud::Countdown::Begun(_)).into(),
             doorway: Some(door.arrival),
+            escape: rooms::doors::EscapeContext::Escaping,
             groups: colours::groups(),
             music_reply: &super::music_reply(&previous.wram)?,
             room_music: &game::production::played::passage::NO_MUSIC_NAMED,

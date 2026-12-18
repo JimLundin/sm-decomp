@@ -25,14 +25,14 @@ pub enum IntroTiming {
     FinalisingSprites,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlayingIntro {
     pub scene: State,
     pub actors: Actors,
     pending: Option<Pending>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Pending {
     Opening(Box<(State, IntroReport)>),
     Fight {
@@ -61,6 +61,11 @@ const fn intro_script<'a>(context: &Session<'a>) -> Script<'a> {
 }
 
 impl PlayingIntro {
+    #[must_use]
+    pub const fn has_pending(&self) -> bool {
+        self.pending.is_some()
+    }
+
     pub(super) fn begin(scene: State, entry: &scenes::intro::HandOn) -> Self {
         Self {
             scene,

@@ -87,8 +87,7 @@ pub(crate) fn actual(
     output: &Publication,
     cut: Option<u64>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Flashback(state))) =
-        production.world().and_then(|world| world.mode.as_ref())
+    let Some(ModeState::Intro(IntroState::Flashback(state))) = production.world().mode.as_ref()
     else {
         return Err(data_failure(cut, "flashback owned scope"));
     };

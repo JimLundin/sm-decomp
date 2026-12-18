@@ -1,7 +1,10 @@
 mod cartridge;
+#[path = "../../frame/front_end_continuation.rs"]
+mod continuation;
 #[path = "../../frame/front_end.rs"]
 mod schedule;
 pub use cartridge::{Cartridge, CartridgeFrame, Platform};
+pub use continuation::{CheckpointContent, Continuation, Cut};
 mod file_select;
 mod intro;
 mod intro_actor;
@@ -31,19 +34,19 @@ use shared_random::RandomSequence;
 use types::options::FileBegins;
 use types::{ControllerButton, Set};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum State {
     PowerOn(Boot),
     Screens(Screens),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Boot {
     pub model: PowerOnState,
     oam_dma: DmaChannel,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Screens {
     pub screen: Screen,
     next_owner: Option<Mode>,
@@ -52,7 +55,7 @@ pub struct Screens {
     pub enemy_staging: super::room_video::EnemyStaging,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Screen {
     Title(TitleState),
     FileSelect(FileSelect),
@@ -60,13 +63,13 @@ pub enum Screen {
     Intro(Box<PlayingIntro>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileSelect {
     pub menu: FileSelectState,
     pub frame: FrameOfWork,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Options {
     pub menu: OptionsState,
     pub selected: FileStart,
@@ -86,7 +89,7 @@ const fn finished(work: scenes::menu::FrameEnd) -> u16 {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Rules {
     pub power_on: scenes::boot::Rules,
     pub title: scenes::title::Rules,
@@ -103,20 +106,20 @@ impl Rules {
     };
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Content {
     pub intro: IntroContent,
     pub actors: Option<ActorsContent>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct ActorsContent {
     pub room: super::intro_rooms::ScopedContent,
     pub rules: super::intro_rooms::ScopedRules,
     pub encounter: data::assets::flashback::Scene,
     pub discovery: Option<super::discovery::Discovery>,
     pub missiles: super::intro_missiles::Content,
-    pub pad: data::assets::playback::ScenePad,
+    pub pad: crate::production::playback::Content,
 }
 
 #[derive(Clone, Copy)]
@@ -135,7 +138,7 @@ pub trait Answers: SaveMemory {
     fn file(&self) -> Option<FileStart>;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileStart {
     pub begins: FileBegins,
     pub entry: scenes::options::HandOn,
@@ -159,6 +162,7 @@ pub struct FrameReport {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
+    CheckpointContent,
     Cartridge(crate::production::save_files::Fault),
     CartridgeReceipt,
     ModeEnd,

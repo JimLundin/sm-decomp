@@ -92,6 +92,7 @@ pub struct Timing {
     pub work_begun: WorkStart,
     pub work_done: PassageWork,
     pub publishes: PassagePublication,
+    pub shaft_slide_latch: PassagePublication,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -156,6 +157,7 @@ pub struct PassageCheckpoint {
     map_room: hud::Room,
     samus: player::State,
     camera: camera::Camera,
+    exposure: camera::ExposureState,
     palette: Palettes,
 }
 
@@ -170,6 +172,7 @@ impl super::State {
             map_room: passage.map_room,
             samus: self.samus.clone(),
             camera: self.camera,
+            exposure: self.exposure,
             palette: self.palette.clone(),
         }
     }
@@ -184,6 +187,7 @@ impl super::State {
         self.passage.map_room = checkpoint.map_room;
         self.samus = checkpoint.samus.clone();
         self.camera = checkpoint.camera;
+        self.exposure = checkpoint.exposure;
         self.palette.clone_from(&checkpoint.palette);
         Ok(())
     }
@@ -578,6 +582,7 @@ impl Passing {
             sounds_sent: self.admitted.audio.sounds_sent,
             timer_running,
             doorway: None,
+            escape: rooms::doors::EscapeContext::NoEscape,
             groups: content.colour_groups,
             music_reply: &self.admitted.audio.music,
             room_music,

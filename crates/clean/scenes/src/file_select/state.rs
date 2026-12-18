@@ -6,7 +6,7 @@ use types::file_select::LoadStep;
 const MENU_PACE_MOST: u16 = 256;
 const REFERENCE_MENU_PACE: u16 = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct MenuPace(FadeCount);
 
 impl MenuPace {

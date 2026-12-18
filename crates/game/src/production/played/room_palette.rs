@@ -1,14 +1,10 @@
 use super::passage::Timing;
-use crate::state::video::CgramWord;
+use crate::exact::encode::colours;
 
 impl super::State {
     pub(super) fn prepare_room_palette(&mut self, timing: Timing) {
         let video = &mut self.room_video.video;
-        video.batch.cgram = self
-            .palette
-            .current
-            .0
-            .map(|colour| CgramWord(colour.bits()));
+        video.batch.cgram = colours::palette(&self.palette.current);
         if timing.publishes() {
             video.upload_cgram();
         }

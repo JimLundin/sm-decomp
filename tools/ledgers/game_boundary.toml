@@ -2,7 +2,7 @@
 # `game-boundary --write` rewrites it from the working tree.
 
 ["crates/game/src/production.rs"]
-decisions = 22
+decisions = 7
 
 ["crates/game/src/production/animation.rs"]
 decisions = 7
@@ -20,7 +20,7 @@ decisions = 7
 decisions = 7
 
 ["crates/game/src/production/blackout/live_room.rs"]
-decisions = 22
+decisions = 18
 
 ["crates/game/src/production/blackout/picture.rs"]
 decisions = 4
@@ -149,7 +149,7 @@ decisions = 23
 decisions = 3
 
 ["crates/game/src/production/played/room_bg1.rs"]
-decisions = 24
+decisions = 10
 
 ["crates/game/src/production/played/room_palette.rs"]
 decisions = 1
@@ -158,7 +158,7 @@ decisions = 1
 decisions = 13
 
 ["crates/game/src/production/played/room_video.rs"]
-decisions = 33
+decisions = 22
 
 ["crates/game/src/production/played/samus.rs"]
 decisions = 5
@@ -203,7 +203,7 @@ decisions = 10
 decisions = 3
 
 ["crates/game/src/production/played/zebes.rs"]
-decisions = 21
+decisions = 20
 
 ["crates/game/src/production/ridley.rs"]
 decisions = 6
@@ -237,9 +237,6 @@ decisions = 3
 
 ["crates/game/src/samus_appearance_bridge/elevator.rs"]
 decisions = 1
-
-["crates/game/src/state/owned.rs"]
-decisions = 0
 
 ["crates/game/src/weapons_projectiles_bridge.rs"]
 decisions = 32

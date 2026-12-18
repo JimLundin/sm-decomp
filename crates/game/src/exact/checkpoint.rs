@@ -1,79 +1,31 @@
-use crate::production::escape_departure::{Cinematics, Shaft, State as Escape};
-use crate::production::{
-    AdmissionFault, OwnedState, ProductionContent, SceneContent, Selection, System,
-};
+use crate::production::{AdmissionFault, ProductionContent, SceneContent, Selection, System};
 use crate::{IntroState, ModeState, State};
-
-pub fn save_state(
-    state: &OwnedState,
-) -> Result<(Vec<u8>, Option<Selection>), canonical::EncodeError> {
-    Ok(match state {
-        OwnedState::Played(state) => (canonical::try_to_bytes(state)?, None),
-        OwnedState::Escape(state) => (escape_bytes(state)?, None),
-        OwnedState::Blackout(state) => (canonical::try_to_bytes(state)?, None),
-        OwnedState::Systems { world, selection } => {
-            (canonical::try_to_bytes(world)?, Some(*selection))
-        }
-    })
-}
-
-fn escape_bytes(state: &Escape) -> Result<Vec<u8>, canonical::EncodeError> {
-    match state {
-        Escape::Departure(run) => canonical::try_to_bytes(run),
-        Escape::Zebes(flight) => canonical::try_to_bytes(flight),
-        Escape::LandingSite(receiving) => canonical::try_to_bytes(receiving),
-        Escape::Shaft(_) | Escape::Cinematics(_) => canonical::try_to_bytes(state),
-    }
-}
-
-#[derive(serde::Deserialize)]
-#[serde(rename = "State")]
-enum LiveEscape {
-    Shaft(Box<Shaft>),
-    Cinematics(Box<Cinematics>),
-}
-
-fn restore_live_escape(state: &[u8]) -> Result<Escape, AdmissionFault> {
-    Ok(match decode(state)? {
-        LiveEscape::Shaft(shaft) => Escape::Shaft(shaft),
-        LiveEscape::Cinematics(cinematics) => Escape::Cinematics(cinematics),
-    })
-}
 
 pub fn restore_seed(
     content: &ProductionContent,
     state: &[u8],
-    selection: Option<Selection>,
-) -> Result<OwnedState, AdmissionFault> {
-    Ok(match content {
-        ProductionContent::Played(_) => OwnedState::Played(decode(state)?),
-        ProductionContent::Escape(_) => OwnedState::Escape(Box::new(restore_live_escape(state)?)),
-        ProductionContent::Blackout(_) => OwnedState::Blackout(decode(state)?),
-        ProductionContent::Departure(_) => {
-            OwnedState::Escape(Box::new(Escape::Departure(decode(state)?)))
-        }
-        ProductionContent::LandingSite(_) => {
-            OwnedState::Escape(Box::new(Escape::LandingSite(decode(state)?)))
-        }
-        ProductionContent::Zebes(_) => OwnedState::Escape(Box::new(Escape::Zebes(decode(state)?))),
-        ProductionContent::Systems(content) => {
-            let selection = selection.ok_or(AdmissionFault::WrongScope)?;
-            let mut world: Box<State> = decode(state)?;
-            if selection[System::Scene]
-                && let Some(SceneContent::IntroRooms(content)) = &content.scene
-                && let Some(ModeState::Intro(IntroState::Rooms(state))) = &mut world.mode
-            {
-                let movement = world
-                    .movement
-                    .as_ref()
-                    .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
-                state
-                    .restore_movement(movement, content)
-                    .map_err(AdmissionFault::IntroRooms)?;
-            }
-            OwnedState::Systems { world, selection }
-        }
-    })
+    selection: Selection,
+) -> Result<Box<State>, AdmissionFault> {
+    let mut world: Box<State> = decode(state)?;
+    if selection[System::Scene]
+        && let Some(SceneContent::IntroRooms(content)) = &content.scene
+        && let Some(ModeState::Intro(IntroState::Rooms(state))) = &mut world.mode
+    {
+        let movement = world
+            .movement
+            .as_ref()
+            .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
+        state
+            .restore_movement(movement, content)
+            .map_err(AdmissionFault::IntroRooms)?;
+    }
+    if selection[System::Scene]
+        && let Some(SceneContent::FrontEnd(content)) = &content.scene
+        && let Some(ModeState::FrontEnd(state)) = &mut world.mode
+    {
+        state.reattach(content).map_err(AdmissionFault::FrontEnd)?;
+    }
+    Ok(world)
 }
 
 fn decode<S: serde::de::DeserializeOwned>(state: &[u8]) -> Result<S, AdmissionFault> {
@@ -126,6 +78,13 @@ pub(crate) mod departure {
         entry_door: Door,
     }
 
+    const fn stored_door(entry: Option<DoorwayId>) -> Door {
+        let Some(door) = entry else {
+            return Door::NoDoor;
+        };
+        Door::Entered(door)
+    }
+
     pub(crate) fn serialize<S: Serializer>(
         state: impl Borrow<DepartureState>,
         serializer: S,
@@ -134,7 +93,7 @@ pub(crate) mod departure {
         StoredDeparture {
             scene: state.scene,
             next_cut: state.next_cut,
-            entry_door: state.entry_door.map_or(Door::NoDoor, Door::Entered),
+            entry_door: stored_door(state.entry_door),
         }
         .serialize(serializer)
     }

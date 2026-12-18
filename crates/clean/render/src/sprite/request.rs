@@ -1,17 +1,10 @@
 use serde::{Deserialize, Serialize};
 use types::Pair;
 
-use super::figure::{SpriteColourRow, SpriteFigure, SpritePicture};
+use super::figure::SpriteFigure;
+use super::look::{SpriteColours, SpritePicture};
 use super::order::{SpriteLayer, SpriteRank};
 use crate::budget::Placing;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SpriteColours {
-    Own,
-    Replaced(SpriteColourRow),
-    Joined(SpriteColourRow),
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpriteSpan {
@@ -20,6 +13,15 @@ pub struct SpriteSpan {
 }
 
 impl SpriteSpan {
+    #[must_use]
+    pub const fn new(from: i16, to: i16) -> Option<Self> {
+        if from <= to {
+            Some(Self { from, to })
+        } else {
+            None
+        }
+    }
+
     pub(super) fn holds(self, value: i16) -> bool {
         (self.from..=self.to).contains(&value)
     }

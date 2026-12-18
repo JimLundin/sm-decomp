@@ -126,13 +126,13 @@ pub struct Frame {
     pub room: RoomView,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum DrawGroup {
     Encounter(SpriteDraw),
     Room,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Publication {
     pub room: Participation,
     pub sounds: Vec<SoundOffer>,

@@ -311,14 +311,17 @@ pub(crate) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
             } else {
                 Placement::Retained
             },
-            reach: outputs.and_then(|out| out.elevator_reach).map(|arrival| {
-                let [fade_delay, fade_count] = arrival.scene_fade;
-                [
-                    u16::from(arrival.hold),
-                    u16::from(fade_delay),
-                    u16::from(fade_count),
-                ]
-            }),
+            reach: outputs
+                .and_then(|out| out.blackout_handoff.as_ref())
+                .map(|handoff| {
+                    let arrival = handoff.entry;
+                    let [fade_delay, fade_count] = arrival.scene_fade;
+                    [
+                        u16::from(arrival.hold),
+                        u16::from(fade_delay),
+                        u16::from(fade_count),
+                    ]
+                }),
             locked: shaft.locked,
         },
     );

@@ -483,7 +483,7 @@ impl<'a> Run<'a> {
         };
         let hud = super::hud::Content::from_screens(&assets.screens)?;
         let language = match origin {
-            Start::Preparing(preparing) => preparing.carried.language,
+            Start::Preparing(preparing) => preparing.carried.game.language,
             Start::Room(seed) => seed::language(&seed.wram)?,
         };
         let warning_art = &assets.ceres.warning;
@@ -576,7 +576,7 @@ impl<'a> Run<'a> {
         if station.ridley.is_some() {
             ridley_ribs::admit(&mut room_video.video, seed)?;
         }
-        room_video.bg1_offset = seed::bg1_offset(&seed.wram)?;
+        seed::room_picture(seed, &mut room_video, &seeded, station.stage)?;
         let state = played::State {
             room_video,
             blackout: None,
@@ -587,6 +587,7 @@ impl<'a> Run<'a> {
             room_tiles: played::room_tiles::ShaftBackground::Pending,
             samus: samus::seed(&seed.wram, &content.appearance)?,
             camera: camera::seed(&seed.wram, &camera::Content)?,
+            exposure: seed::room_exposure(&seed.wram)?,
             progress,
             passage: played::passage::State {
                 doors: match pending {
@@ -858,6 +859,7 @@ impl<'a> Run<'a> {
                 .into(),
                 work_done: contents.ready,
                 publishes: platform.publishes,
+                shaft_slide_latch: current.nmi().is_some().into(),
             },
             admitted: played::passage::Admitted {
                 contents: contents.progress,
@@ -1178,10 +1180,10 @@ impl<'a> Run<'a> {
         };
         match (
             &self.state.blackout,
-            outputs.elevator_reach,
+            outputs.blackout_handoff.as_ref(),
             outputs.next_mode,
         ) {
-            (None, Some(reach), Some(Mode::Blackout)) => {
+            (None, Some(handoff), Some(Mode::Blackout)) => {
                 let ordinary = self
                     .state
                     .ordinary_hud(super::blackout::seed::unproduced(previous)?)
@@ -1190,7 +1192,7 @@ impl<'a> Run<'a> {
                 self.state.blackout = Some(
                     LiveRoom::reached(
                         &mut self.state,
-                        reach,
+                        handoff,
                         ReachCut {
                             finished_before_work: finished_passes,
                             status_bar_before_work: status_bar_frames,
@@ -1217,6 +1219,9 @@ impl<'a> Run<'a> {
                     .state
                     .advance_blackout(standing, publication)
                     .map_err(unsupported);
+            }
+            (Some(live), None, _) if publication.requested() && live.pending_publication() => {
+                self.state.publish_blackout().map_err(unsupported)?;
             }
             (Some(_) | None, None, _) => {}
         }

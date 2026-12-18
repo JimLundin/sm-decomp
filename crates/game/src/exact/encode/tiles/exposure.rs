@@ -1,10 +1,10 @@
-use data::assets::art::Cell;
+use data::assets::art::{BlockLook, Cell};
 use data::dma::{BG1_COLUMN_BUFFER, BG1_ROW_BUFFER, BG2_BUFFER_OFFSET};
+use render::level_lines::{LineAxis, PlacedLine};
+use types::Cell as BlockCell;
 
-use super::BG1_TILEMAP;
 use crate::commit::{VRAM_CHANNEL, write_words};
-use crate::intent::{BlockLine, BlockLook, LayerExposure, LevelLayer};
-use crate::state::render::BlockPoint;
+use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, place};
 use crate::state::video::{
     BusAddress, DmaChannel, LayerUploads, LevelUploads, TilemapPart, UploadRequests, Video,
     VramStep, VramWord,
@@ -18,19 +18,17 @@ const ROW_HALF_OFFSET: u16 = 0x0020;
 const WORD_BYTES: u16 = 2;
 
 #[derive(Clone, Copy, Debug)]
+pub enum ExposureTarget {
+    Front,
+    Back { gap: VramWord },
+}
+
+#[derive(Clone, Copy, Debug)]
 struct Tilemap {
     base: VramWord,
 }
 
 impl Tilemap {
-    const fn of(layer: LevelLayer, gap: VramWord) -> Self {
-        let base = match layer {
-            LevelLayer::One => BG1_TILEMAP,
-            LevelLayer::Two => VramWord(BG1_TILEMAP.0.wrapping_sub(gap.0)),
-        };
-        Self { base }
-    }
-
     const fn screens(self, column: u16) -> (VramWord, VramWord) {
         let left = self.base;
         let right = VramWord(self.base.0.wrapping_add(SCREEN_WORDS));
@@ -55,41 +53,29 @@ impl Tilemap {
 
 pub fn expose(
     uploads: &mut LevelUploads,
-    exposure: &LayerExposure,
-    gap: VramWord,
+    target: ExposureTarget,
+    placed: PlacedLine,
     looks: impl IntoIterator<Item = BlockLook>,
 ) {
-    let tilemap = Tilemap::of(exposure.layer, gap);
-    let (layer, offset) = match exposure.layer {
-        LevelLayer::One => (&mut uploads.bg1, 0),
-        LevelLayer::Two => (&mut uploads.bg2, BG2_BUFFER_OFFSET),
+    let front = place(Room(RoomTarget::Bg1Map));
+    let (layer, offset, base) = match target {
+        ExposureTarget::Front => (&mut uploads.bg1, 0, front),
+        ExposureTarget::Back { gap } => (
+            &mut uploads.bg2,
+            BG2_BUFFER_OFFSET,
+            VramWord(front.0.wrapping_sub(gap.0)),
+        ),
     };
     let [column, row] = layer_uploads(layer, offset);
-    let mut upload = match exposure.line {
-        BlockLine::Column => column,
-        BlockLine::Row => row,
+    let mut upload = match placed.axis {
+        LineAxis::Column => column,
+        LineAxis::Row => row,
     };
-    upload.prepare(tilemap, exposure.background, looks);
-}
-
-impl BlockLine {
-    const fn step(self) -> VramStep {
-        match self {
-            Self::Column => VramStep::Column,
-            Self::Row => VramStep::Row,
-        }
-    }
-
-    const fn second_half(self, to: VramWord) -> VramWord {
-        match self {
-            Self::Column => VramWord(to.0.wrapping_add(1)),
-            Self::Row => VramWord(to.0 | ROW_HALF_OFFSET),
-        }
-    }
+    upload.prepare(Tilemap { base }, placed.first_block, looks);
 }
 
 struct Upload<'a> {
-    line: BlockLine,
+    line: LineAxis,
     halves: [&'a mut [Cell]; 2],
     buffer: BusAddress,
     first: &'a mut TilemapPart,
@@ -101,7 +87,7 @@ const fn layer_uploads(layer: &mut LayerUploads, offset: u16) -> [Upload<'_>; 2]
     let LayerUploads { column, row } = layer;
     [
         Upload {
-            line: BlockLine::Column,
+            line: LineAxis::Column,
             halves: [&mut column.left, &mut column.right],
             buffer: BG1_COLUMN_BUFFER.advanced(offset),
             first: &mut column.first,
@@ -109,7 +95,7 @@ const fn layer_uploads(layer: &mut LayerUploads, offset: u16) -> [Upload<'_>; 2]
             requests: &mut column.requests,
         },
         Upload {
-            line: BlockLine::Row,
+            line: LineAxis::Row,
             halves: [&mut row.top, &mut row.bottom],
             buffer: BG1_ROW_BUFFER.advanced(offset),
             first: &mut row.first,
@@ -123,12 +109,12 @@ impl Upload<'_> {
     fn prepare(
         &mut self,
         tilemap: Tilemap,
-        at: BlockPoint,
+        at: BlockCell,
         looks: impl IntoIterator<Item = BlockLook>,
     ) {
         let (screen, other) = tilemap.screens(at.x);
         let (bytes, wrapped) = match self.line {
-            BlockLine::Column => {
+            LineAxis::Column => {
                 let bytes = (at.y % SCREEN_BLOCKS).wrapping_mul(BLOCK_BYTES);
                 (
                     self.line
@@ -141,7 +127,7 @@ impl Upload<'_> {
                     },
                 )
             }
-            BlockLine::Row => {
+            LineAxis::Row => {
                 let column = at.x % SCREEN_BLOCKS;
                 (
                     SCREEN_BLOCKS.wrapping_sub(column).wrapping_mul(BLOCK_BYTES),
@@ -166,8 +152,8 @@ impl Upload<'_> {
         for (look, (first, second)) in looks.into_iter().zip(cells) {
             let [tl, tr, bl, br] = look.cells();
             [*first, *second] = match self.line {
-                BlockLine::Column => [[tl, bl], [tr, br]],
-                BlockLine::Row => [[tl, tr], [bl, br]],
+                LineAxis::Column => [[tl, bl], [tr, br]],
+                LineAxis::Row => [[tl, tr], [bl, br]],
             };
         }
         *self.requests = self.requests.requested();
@@ -196,12 +182,13 @@ impl Upload<'_> {
 
     fn part(&self, vram: &mut VramDma<'_>, skip: u16, part: TilemapPart) {
         let words = |bytes: u16| usize::from(bytes / WORD_BYTES);
+        let (step, second_half) = match self.line {
+            LineAxis::Column => (VramStep::Column, VramWord(part.to.0.wrapping_add(1))),
+            LineAxis::Row => (VramStep::Row, VramWord(part.to.0 | ROW_HALF_OFFSET)),
+        };
         let halves = [
             (part.to, self.buffer),
-            (
-                self.line.second_half(part.to),
-                self.buffer.advanced(self.half_bytes()),
-            ),
+            (second_half, self.buffer.advanced(self.half_bytes())),
         ];
         for (half, (to, from)) in self.halves.iter().zip(halves) {
             let entries = half
@@ -210,7 +197,7 @@ impl Upload<'_> {
                 .take(words(part.bytes))
                 .copied()
                 .map(crate::exact::art::cell_word);
-            write_words(vram.words, to, self.line.step().words(), entries);
+            write_words(vram.words, to, step.words(), entries);
             vram.channel
                 .transferred(from.advanced(skip), usize::from(part.bytes));
         }

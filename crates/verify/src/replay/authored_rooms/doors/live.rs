@@ -200,6 +200,7 @@ fn passing() -> played::passage::Passing {
             work_begun: true.into(),
             work_done: true.into(),
             publishes: true.into(),
+            shaft_slide_latch: true.into(),
         },
         admitted: passage::Admitted {
             contents: rooms::doors::ContentsProgress::BeforeSet,

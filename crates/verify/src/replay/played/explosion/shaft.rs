@@ -2,9 +2,10 @@ use super::{carry, departure_content};
 use crate::replay::{blackout, compared, data_failure, explosion, result::Outcome};
 use data::assets::countdown::IndirectHdmaStart;
 use game::exact::save_files::Format;
-use game::production::played::{departure, landing_site};
+use game::production::SceneContent;
+use game::production::played::landing_site;
 use game::production::{
-    OwnedState, Production, ProductionContent, ProductionRules, blackout as owner,
+    Production, blackout as owner,
     escape_departure::{Content, Shaft, State},
 };
 
@@ -68,10 +69,10 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
 }
 
 pub(crate) fn admit_owned(shaft: Shaft, assets: Content, cut: u64) -> Result<Production, Outcome> {
-    Production::admit(
-        OwnedState::Escape(Box::new(State::Shaft(Box::new(shaft)))),
-        ProductionContent::Escape(Box::new(assets)),
-        ProductionRules::Departure(departure::Rules::REFERENCE),
+    Production::admit_scene(
+        game::ModeState::Escape(Box::new(State::Shaft(Box::new(shaft)))),
+        SceneContent::Escape(Box::new(assets)),
+        game::production::Rules::default(),
     )
     .map_err(|why| {
         data_failure(
@@ -181,10 +182,10 @@ pub(crate) fn check_cartridge(
     current: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let OwnedState::Escape(state) = production.state() else {
+    let Some(state) = production.escape() else {
         return Ok(());
     };
-    if !matches!(state.as_ref(), State::Shaft(_) | State::Cinematics(_)) {
+    if !matches!(state, State::Shaft(_) | State::Cinematics(_)) {
         return Ok(());
     }
     let image = production

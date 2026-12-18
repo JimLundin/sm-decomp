@@ -244,4 +244,119 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     assert_eq!(batch.oam.high[0], 0b11);
     assert!(batch.oam.low[1..].iter().all(|entry| entry.y == HIDDEN_Y));
     assert_eq!(batch.sprites, SlotsUsed::NONE);
+
+    let wrapping = SpriteFigure::new(vec![
+        Piece {
+            size: Size::Small,
+            picture: SpritePicture::new(0x20).unwrap(),
+            ..figure.pieces()[0]
+        };
+        usize::from(Rules::REFERENCE.slots.slots())
+    ])
+    .unwrap();
+    let after = SpriteDrawRequest {
+        figure: &wrapping,
+        placing: Budgeted::Wrapping,
+        place: Pair { x: 20, y: 24 },
+        ..request
+    };
+    let wrapped = frame(
+        Rules::REFERENCE,
+        &SpriteFrameOrder::ANY_OTHER_SCREEN,
+        &[request, after],
+    );
+    batch.write_sprite_frame(&wrapped).unwrap();
+    assert_eq!(
+        (
+            batch.oam.low[0].x,
+            batch.oam.low[0].y,
+            batch.oam.low[0].tile
+        ),
+        (24, 22, 0x20)
+    );
+    assert_eq!(batch.oam.high[0], 0b11);
+    assert_eq!(
+        (
+            batch.oam.low[1].x,
+            batch.oam.low[1].y,
+            batch.oam.low[1].tile
+        ),
+        (24, HIDDEN_Y, 0x20)
+    );
+    assert!(batch.oam.low[1..].iter().all(|entry| entry.y == HIDDEN_Y));
+}
+
+#[test]
+fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
+    use render::budget::{Placing::Lone, Rules};
+    use render::piece::PieceOffset;
+    use render::sprite::{
+        SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
+        SpriteFrameOrder, SpriteLayer, SpritePicture, SpritePiece as Piece, SpritePriority,
+        SpriteRank, SpriteSize as Size, frame,
+    };
+
+    let large = Piece {
+        offset: PieceOffset::new(0, 0).unwrap(),
+        size: Size::Large,
+        picture: SpritePicture::new(0x121).unwrap(),
+        colour_row: SpriteColourRow::new(5).unwrap(),
+        priority: SpritePriority::new(2).unwrap(),
+        flip: Flip::Down,
+    };
+    let lone_figure = SpriteFigure::new(vec![large]).unwrap();
+    let lone = SpriteDrawRequest {
+        layer: SpriteLayer::SceneObjects,
+        rank: SpriteRank::of::<1>(),
+        figure: &lone_figure,
+        place: Pair { x: -1, y: 12 },
+        colours: SpriteColours::Own,
+        art_base: SpritePicture::FIRST,
+        placing: Lone,
+        clip: SpriteClip::Wraps,
+        window: None,
+    };
+    let order = &SpriteFrameOrder::ANY_OTHER_SCREEN;
+    let mut normal = batch(0);
+    normal
+        .write_sprite_frame(&frame(Rules::REFERENCE, order, &[lone]))
+        .unwrap();
+    let [tile, attributes] = SpriteAttributes {
+        flip: Flip::Down,
+        ..look(0x121, 5, 2)
+    }
+    .word()
+    .to_le_bytes();
+    assert_eq!(
+        normal.oam.low[0],
+        OamEntry {
+            x: 255,
+            y: 12,
+            tile,
+            attributes,
+        }
+    );
+    assert_eq!(normal.oam.high, [0; _]);
+
+    let filler = SpriteFigure::new(vec![
+        Piece {
+            size: Size::Small,
+            ..large
+        };
+        usize::from(Rules::REFERENCE.slots.slots())
+    ])
+    .unwrap();
+    let first = SpriteDrawRequest {
+        rank: SpriteRank::of::<0>(),
+        figure: &filler,
+        place: Pair { x: 10, y: 9 },
+        placing: Budget::Capped,
+        ..lone
+    };
+    let mut full = batch(0);
+    full.write_sprite_frame(&frame(Rules::REFERENCE, order, &[first, lone]))
+        .unwrap();
+    assert_eq!(&full.oam.high[..4], &[255, 12, tile, attributes]);
+    assert_eq!(full.oam.low[0].x, 10);
+    assert_eq!(full.oam.low[0].y, 9);
 }

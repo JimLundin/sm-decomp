@@ -1,12 +1,14 @@
+use camera::{ExposureTurn, ViewPosition};
 use enum_map::Enum;
+use render::level_lines::{BackPreparation, PassagePicture, ShaftDeparture};
 use render::{PALETTE_SLOTS, Palettes};
 use sound::{MusicReply, MusicRequest};
-use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
+use types::{DoorwayId, Fixed, Heading, Pair, Position, Px, Set, Side};
 
 use crate::doors::colours::ColourGroup;
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::music::RoomMusic;
-use crate::doors::passage::{Arrival, Doors, Passage};
+use crate::doors::passage::{Arrival, Doors, EscapeContext, Passage};
 use crate::doors::touch::FrameOfPlay;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,6 +31,7 @@ pub struct Inputs<'a> {
     pub music_reply: &'a MusicReply,
     pub room_music: &'a RoomMusic,
     pub contents: ContentsProgress,
+    pub escape: EscapeContext,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -187,6 +190,11 @@ pub struct Report {
     pub minimap_on: PassageMiniMap,
     pub layer_2: Option<Pair<Fixed>>,
     pub contents: &'static [ContentsOpportunity],
+    pub exposure: ExposureTurn,
+    pub picture: PassagePicture,
+    pub aligned_start: Option<Position>,
+    pub shaft_departure: Option<ShaftDeparture>,
+    pub back: Option<BackPreparation>,
 }
 
 impl Report {
@@ -212,7 +220,39 @@ impl Report {
             minimap_on: PassageMiniMap::Unchanged,
             layer_2: None,
             contents: &[],
+            exposure: ExposureTurn::Hold,
+            picture: PassagePicture::FollowsDestination,
+            aligned_start: None,
+            shaft_departure: None,
+            back: None,
         }
+    }
+
+    pub(crate) const fn slid(&mut self, service_view: Position) {
+        self.exposure = ExposureTurn::Slide(ViewPosition(service_view));
+    }
+
+    pub(crate) const fn set_off(&mut self, aligned_start: Position, way: Heading) {
+        let ExposureTurn::Slide(service) = self.exposure else {
+            return;
+        };
+        let travel = match way {
+            Heading::Left => Side::Left,
+            Heading::Right => Side::Right,
+            Heading::Down | Heading::Up => return,
+        };
+        self.exposure = ExposureTurn::Depart { service, travel };
+        self.aligned_start = Some(aligned_start);
+    }
+
+    pub(crate) fn down_the_shaft(&mut self) {
+        self.shaft_departure = self
+            .aligned_start
+            .map(|aligned_start| ShaftDeparture { aligned_start });
+        self.back = self
+            .exposure
+            .service_view()
+            .map(|service| BackPreparation::ShaftSlide(service.0));
     }
 }
 

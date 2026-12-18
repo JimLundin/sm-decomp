@@ -29,6 +29,7 @@ fn frame(
             work_begun,
             work_done,
             publishes: (work_done == rooms::doors::PassageWork::Ready).into(),
+            shaft_slide_latch: rooms::doors::PassagePublication::Held,
         },
         admitted: Admitted {
             start,
