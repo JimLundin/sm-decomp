@@ -138,7 +138,10 @@ pub(super) fn check_native_publication_rollback(
     let Some(game::VideoState::Platform(video)) = &live.world().video else {
         panic!("shaft video at cut {cut}");
     };
-    assert!(video.batch.standing_strips != Default::default());
+    assert_ne!(
+        video.batch.standing_strips,
+        game::state::video::StandingStrips::default()
+    );
     let Some(SceneContent::Escape(assets)) = &live.content().scene else {
         panic!("shaft content at cut {cut}");
     };
