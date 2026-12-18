@@ -352,7 +352,7 @@ fn strict_cannon_parser_rejects_unknown_fields_and_names() {
     );
     assert!(
         toml::from_str::<VectorFile>(&format!(
-            "{}\nunknown=1",
+            "unknown=1\n{}",
             vector_file::read("samus-appearance").unwrap()
         ))
         .is_err(),
