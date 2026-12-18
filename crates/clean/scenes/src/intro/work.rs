@@ -28,7 +28,24 @@ pub enum IntroWork<Picture> {
 pub struct PreparedFrame<Picture> {
     pub scene: IntroState,
     pub report: IntroReport,
-    pub room: Option<Picture>,
+    pub room: Option<RoomPicture<Picture>>,
+}
+
+/// The room's part of a prepared frame, after the frame's final fight visibility has chosen
+/// which contributions show. A suppressed contribution is absent, not carried hidden.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomPicture<Picture> {
+    pub encounter: Picture,
+    pub samus: Option<Picture>,
+    pub shots: Option<Picture>,
+}
+
+/// What the room's turn drew, kept apart so the Intro can choose what is shown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoomContributions<Picture> {
+    pub encounter: Picture,
+    pub samus: Picture,
+    pub shots: Picture,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,11 +83,21 @@ pub enum IntroRoomTurn {
 pub struct IntroRoomTurned<Picture> {
     pub replies: EncounterReplies,
     pub sounds: Vec<SoundRequest>,
-    pub picture: Picture,
+    pub picture: RoomContributions<Picture>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Installation {
+    Accepted,
+    Refused,
+}
+
+/// The room owner the Intro drives. The Intro asks it to install a room when the stage starts
+/// one, and asks for a turn only of a room whose installation it accepted.
 pub trait IntroRoomPlay {
     type Picture;
+
+    fn install(&mut self, room: IntroRoom) -> Installation;
 
     fn turn(&mut self, turn: IntroRoomTurn) -> IntroRoomTurned<Self::Picture>;
 }
@@ -85,6 +112,7 @@ pub enum IntroCutEvent<Picture> {
     Scene(IntroEvent),
     Music(MusicRequest),
     Installed(IntroRoom),
+    InstallationRefused(IntroRoom),
     RoomRefused(IntroRoom),
     RoomTurned(IntroRoomTurn),
     RoomSound(SoundRequest),
@@ -102,7 +130,7 @@ pub fn take_cut<Room: IntroRoomPlay>(
         events: Vec::new(),
     };
     if cut.permissions.new_work.offered() {
-        run.begin_work(state, cut);
+        run.begin_work(state, cut, room);
     }
     if cut.permissions.room_advance.offered() {
         run.advance_room(state, cut, room);
@@ -120,7 +148,12 @@ struct CutRun<'cut, Picture> {
 
 impl<Picture> CutRun<'_, Picture> {
     // Spec: IntroWorkBegins.
-    fn begin_work(&mut self, state: &mut IntroTiming<Picture>, cut: &IntroCut) {
+    fn begin_work<Room: IntroRoomPlay<Picture = Picture>>(
+        &mut self,
+        state: &mut IntroTiming<Picture>,
+        cut: &IntroCut,
+        room: &mut Room,
+    ) {
         if !matches!(state.work, IntroWork::AtRest) {
             return;
         }
@@ -140,18 +173,36 @@ impl<Picture> CutRun<'_, Picture> {
             .copied()
             .find_map(room_started)
         {
-            state.room = Some(started);
-            self.events.push(IntroCutEvent::Installed(started));
+            self.install(state, started, room);
         }
-        if let Some(room) = state.scene.stage.room() {
+        if let Some(needed) = state.scene.stage.room() {
             state.work = IntroWork::AwaitingRoom {
-                room,
+                room: needed,
                 frame: Box::new(frame),
             };
             return;
         }
         let report = self.completed(frame, &mut state.scene, EncounterReplies::QUIET);
         state.work = prepared(&state.scene, report, None);
+    }
+
+    // Spec: IntroRoomAdvances. A room counts as installed only once its owner accepts it.
+    fn install<Room: IntroRoomPlay<Picture = Picture>>(
+        &mut self,
+        state: &mut IntroTiming<Picture>,
+        started: IntroRoom,
+        room: &mut Room,
+    ) {
+        match room.install(started) {
+            Installation::Accepted => {
+                state.room = Some(started);
+                self.events.push(IntroCutEvent::Installed(started));
+            }
+            Installation::Refused => {
+                self.events
+                    .push(IntroCutEvent::InstallationRefused(started));
+            }
+        }
     }
 
     // Spec: IntroRoomAdvances.
@@ -179,7 +230,8 @@ impl<Picture> CutRun<'_, Picture> {
         self.events
             .extend(turned.sounds.into_iter().map(IntroCutEvent::RoomSound));
         let report = self.completed(*frame, &mut state.scene, turned.replies);
-        state.work = prepared(&state.scene, report, Some(turned.picture));
+        let picture = shown_room(needed, state.scene.fight, turned.picture);
+        state.work = prepared(&state.scene, report, Some(picture));
     }
 
     // Spec: IntroPicturePublishes.
@@ -228,10 +280,33 @@ const fn room_turn(room: IntroRoom, visible: FightVisibility, cut: &IntroCut) ->
     }
 }
 
+// Spec: VisibleFightTurn. The fight's visibility after the encounter's reply decides whether
+// Samus and her shots are drawn. The encounter's own art is always kept.
+fn shown_room<Picture>(
+    room: IntroRoom,
+    visible: FightVisibility,
+    drawn: RoomContributions<Picture>,
+) -> RoomPicture<Picture> {
+    let RoomContributions {
+        encounter,
+        samus,
+        shots,
+    } = drawn;
+    let samus_shows = match room {
+        IntroRoom::Fight => matches!(visible, FightVisibility::InFront),
+        IntroRoom::Discovery => true,
+    };
+    RoomPicture {
+        encounter,
+        samus: samus_shows.then_some(samus),
+        shots: samus_shows.then_some(shots),
+    }
+}
+
 fn prepared<Picture>(
     scene: &IntroState,
     report: IntroReport,
-    room: Option<Picture>,
+    room: Option<RoomPicture<Picture>>,
 ) -> IntroWork<Picture> {
     IntroWork::AwaitingPublication(Box::new(PreparedFrame {
         scene: scene.clone(),
