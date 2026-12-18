@@ -133,7 +133,7 @@ fn played(state: &mut State, frame: &FrameEnd, scene: &Flight) -> Option<FlightR
 pub fn publish(video: &mut Video, report: &FlightReport) -> Result<(), Refusal> {
     video.batch.write_sprite_frame(&report.sprite_frame)?;
     video.upload_oam();
-    crate::exact::flight::write(&mut video.batch.registers, report);
+    crate::exact::encode::display::write_flight(&mut video.batch.registers, report);
     video.commit_registers();
     Ok(())
 }
