@@ -1,9 +1,6 @@
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap};
 use types::Pair;
 
-use crate::state::render::BlockPoint;
-pub use data::assets::art::BlockLook;
-
 pub type ScreenPoint = Pair<i32>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,20 +46,4 @@ impl SpriteDraw {
 #[must_use]
 pub fn on_screen(at: u16, camera: u16) -> i32 {
     i32::from(at.wrapping_sub(camera).cast_signed())
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LevelLayer {
-    One,
-    Two,
-}
-
-pub use render::level_lines::LineAxis as BlockLine;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LayerExposure {
-    pub layer: LevelLayer,
-    pub line: BlockLine,
-    pub level: BlockPoint,
-    pub background: BlockPoint,
 }
