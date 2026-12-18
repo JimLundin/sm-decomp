@@ -5,10 +5,8 @@ use player::appearance::{
     BodyDraw, OrdinaryBodyDraw, PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
 };
 use player::health::PlayedFrame;
-use render::budget::Placing;
 use types::{Pair, Parity, Position};
 
-use crate::intent::SpriteDraw;
 use crate::samus_appearance_bridge::body::{HerBody, sprite_draw};
 use crate::state::video::NmiBatch;
 
@@ -17,16 +15,13 @@ use crate::production::played::Inputs;
 use player::PlayerReport;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BodyDraws(pub(super) Vec<(Placing, SpriteDraw)>);
+pub struct BodyDraws(pub(super) Vec<BodyDraw>);
 
 impl BodyDraws {
-    fn of(draws: &[BodyDraw]) -> Self {
-        Self(draws.iter().map(sprite_draw).collect())
-    }
-
     pub(crate) fn write(&self, batch: &mut NmiBatch) -> Result<(), Fault> {
-        for (placing, draw) in &self.0 {
-            batch.draw_sprites(*placing, draw).map_err(Fault::Sprites)?;
+        for group in &self.0 {
+            let (placing, draw) = sprite_draw(group);
+            batch.draw_sprites(placing, &draw).map_err(Fault::Sprites)?;
         }
         Ok(())
     }
@@ -110,7 +105,7 @@ impl State {
             .body_drawing(camera, self.rotating_view())
             .picture(&body_content(content))
             .map_err(|missing| Fault::SamusBody(missing.0.figure))?;
-        Ok(Some(BodyDraws::of(&draws)))
+        Ok(Some(BodyDraws(draws)))
     }
 
     pub(super) fn passage_shaft_body(
@@ -140,10 +135,7 @@ impl State {
         let bodies = drawing
             .bodies(&body_content(content))
             .map_err(|missing| Fault::SamusBody(missing.0.figure))?;
-        Ok((
-            bodies.ordinary.as_deref().map(BodyDraws::of),
-            Some(BodyDraws::of(&bodies.held)),
-        ))
+        Ok((bodies.ordinary.map(BodyDraws), Some(BodyDraws(bodies.held))))
     }
 
     pub(super) fn write_ordinary_fight_body(

@@ -1,6 +1,6 @@
 use data::assets::countdown::Figures;
 use enum_map::EnumMap;
-use hud::{CountdownPicture, Draw, Figure, FigurePieces, HudState, Pieces, Place};
+use hud::{CountdownArt, CountdownPicture, Draw, Figure, FigurePieces, HudState, Pieces, Place};
 use types::Pair;
 
 use crate::intent::SpriteDraw;
@@ -84,6 +84,24 @@ impl<'a> CountdownFigures<'a> {
         }
         Some((layout.draw, sprites))
     }
+}
+
+pub(crate) fn countdown_art(figures: &Figures) -> Result<CountdownArt, CountdownFault> {
+    let time = figures
+        .frame
+        .wrapping_figure()
+        .ok_or(CountdownFault::Pieces)?;
+    let digits: Vec<_> = figures
+        .digits
+        .iter()
+        .map(data::spritemap::Spritemap::wrapping_figure)
+        .collect::<Option<_>>()
+        .ok_or(CountdownFault::Pieces)?;
+    let digits = digits.try_into().map_err(|_| CountdownFault::Pieces)?;
+    Ok(CountdownArt {
+        time,
+        digits: EnumMap::from_array(digits),
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

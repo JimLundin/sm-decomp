@@ -276,7 +276,10 @@ impl RoomVideo {
         body: &super::samus_picture::BodyDraws,
     ) -> Result<core::ops::Range<usize>, Fault> {
         let start = usize::from(self.video.batch.sprites.0);
-        body.write(&mut self.video.batch)?;
+        self.video
+            .batch
+            .append_body(&body.0)
+            .map_err(Fault::Sprites)?;
         Ok(start..usize::from(self.video.batch.sprites.0))
     }
 
