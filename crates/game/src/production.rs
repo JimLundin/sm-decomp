@@ -130,8 +130,10 @@ impl SavedProduction {
         mode: crate::ModeState,
         identity: Identity,
     ) -> Result<Self, canonical::EncodeError> {
-        let mut world = crate::State::default();
-        world.mode = Some(mode);
+        let world = State {
+            mode: Some(mode),
+            ..State::default()
+        };
         let selection = Selection::from_fn(|system| system == System::Scene);
         Ok(Self {
             state: canonical::try_to_bytes(&world)?,
@@ -215,18 +217,20 @@ impl Production {
 
     #[must_use]
     pub fn battery(&self) -> Option<::save_files::BatteryImage> {
-        let content = self.content();
-        match content.scene.as_ref()? {
-            SceneContent::Blackout(content) => Some(save_files::image(
+        let scene = self.content().scene.as_ref()?;
+        if let SceneContent::Blackout(content) = scene {
+            return Some(save_files::image(
                 &content.format,
                 &self.scoped_blackout()?.owners.files.cartridge,
-            )),
-            SceneContent::Escape(content) => Some(save_files::image(
-                &content.shaft.format,
-                &self.escape()?.files()?.cartridge,
-            )),
-            _ => None,
+            ));
         }
+        let SceneContent::Escape(content) = scene else {
+            return None;
+        };
+        Some(save_files::image(
+            &content.shaft.format,
+            &self.escape()?.files()?.cartridge,
+        ))
     }
 
     #[must_use]

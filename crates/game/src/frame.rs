@@ -150,7 +150,7 @@ pub enum SceneOutputs {
 
 impl super::ProductionOutputs {
     #[must_use]
-    pub fn escape(&self) -> Option<&escape_departure::Output> {
+    pub const fn escape(&self) -> Option<&escape_departure::Output> {
         let Some(SceneOutputs::Escape(output)) = &self.scene else {
             return None;
         };

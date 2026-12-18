@@ -152,7 +152,7 @@ pub(crate) fn admit_movement(
         movement: Some(Box::new(movement)),
         ..Content::default()
     };
-    let rules = Default::default();
+    let rules = game::production::Rules::default();
     Production::admit(
         (
             Box::new(game::State {

@@ -30,7 +30,12 @@ fn progress_carries_ordered_world_reports_through_a_checkpoint() {
         Ok(expected.clone())
     );
     let saved = production.save().unwrap();
-    let mut restored = Production::restore(&saved, Default::default(), Default::default()).unwrap();
+    let mut restored = Production::restore(
+        &saved,
+        crate::production::Content::default(),
+        crate::production::Rules::default(),
+    )
+    .unwrap();
     assert_eq!(restored.world(), production.world());
     assert_eq!(restored.advance(reports.as_slice().into()), Ok(expected));
     assert_eq!(
