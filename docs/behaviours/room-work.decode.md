@@ -30,7 +30,7 @@ checks that the resulting Overrun reaches production counts without changes.
 The doorway's forced completion rules stay in world-doors.
 
 Integrate through the room clock calls in `played.rs` and the corresponding room
-methods in `played/frame.rs`. Leave flight, settling and arrival clocks in place
+methods in `crates/game/src/production/played/frame.rs`. Leave flight, settling and arrival clocks in place
 until their own schedule scope is selected.
 
 
