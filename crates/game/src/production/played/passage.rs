@@ -143,7 +143,7 @@ pub struct PassageAudio {
     pub music: sound::MusicReply,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub doors: Doors,
     pub room: Room,

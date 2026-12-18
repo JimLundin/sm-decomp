@@ -80,10 +80,12 @@ pub struct Inputs {
     pub camera_frame: CameraFrame,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Content {
+    pub cartridge_format: crate::exact::save_files::Format,
     pub clock_figures: data::assets::countdown::Figures,
     pub standing: Option<crate::samus_appearance_bridge::elevator::Art>,
+    #[serde(serialize_with = "serialize_track")]
     pub shaft_track: Option<shaft::Track>,
     pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
     pub wall_jump_dust_art: Option<data::assets::samus::WallJumpDustArt>,
@@ -92,7 +94,9 @@ pub struct Content {
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
     pub samus_body_art: Option<crate::samus_appearance_bridge::body::BodyArt>,
+    #[serde(with = "serde_big_array::BigArray")]
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
+    #[serde(serialize_with = "serialize_rooms")]
     pub rooms: Rooms,
     pub loader: rooms::loader::LoaderContent,
     pub owner_sets: render::OwnerSets,
@@ -107,7 +111,22 @@ pub struct Content {
     pub ridley_picture: Option<data::assets::ridley_picture::Art>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+fn serialize_rooms<S: serde::Serializer>(rooms: &Rooms, serializer: S) -> Result<S::Ok, S::Error> {
+    (&rooms.world, &rooms.tilesets, &rooms.actors.beacon).serialize(serializer)
+}
+
+fn serialize_track<S: serde::Serializer>(
+    track: impl core::borrow::Borrow<Option<shaft::Track>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    track
+        .borrow()
+        .as_ref()
+        .map(<[_; data::assets::shaft::ROTATION_SAMPLES]>::as_slice)
+        .serialize(serializer)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Rules {
     pub movement: player::movement::MovementRules,
     pub appearance: player::appearance::AppearanceRules,
@@ -119,9 +138,11 @@ pub struct Rules {
     pub arrival: scenes::arrival::Rules,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub room_video: room_video::RoomVideo,
+    pub blackout: Option<super::blackout::LiveRoom>,
+    pub cartridge: Option<front_end::Cartridge>,
     pub play_time: types::PlayTime,
     pub clock_picture: clock_picture::ClockPicture,
     pub room_tiles: room_tiles::ShaftBackground,
@@ -202,6 +223,7 @@ pub enum Fault {
     DoorEnemyGraphics,
     NewGame,
     Escape,
+    VideoMemory,
     StandingPicture(super::blackout::Fault),
     Quake,
     Lights(LightsFault),

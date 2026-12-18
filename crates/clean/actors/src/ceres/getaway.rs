@@ -7,7 +7,7 @@ use crate::ceres::station::Stage;
 const BODY_COLOURS: usize = 15;
 const WALL_COLOURS: usize = 8;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct GetawayContent {
     pub left_wall: Pair<Px>,
     pub right_wall: Pair<Px>,

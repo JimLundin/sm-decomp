@@ -24,13 +24,13 @@ pub struct TileUpload {
     pub second: Vec<u8>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct FrameTiles {
     pub top: TilesId,
     pub bottom: Option<TilesId>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Frame {
     pub top: Option<SpriteId>,
     pub bottom: Option<SpriteId>,
@@ -39,7 +39,7 @@ pub struct Frame {
     pub tiles: Option<FrameTiles>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ChestLayer {
     Hidden,
     Shown,
@@ -48,21 +48,21 @@ pub enum ChestLayer {
 #[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FrameNumber(pub u16);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct PoseArt<Shown = Frame> {
     pub key: Pose,
     pub worn: Worn,
     pub frames: Vec<Shown>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Chest {
     pub left: u16,
     pub up: u16,
     pub attributes: SpriteAttributes,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct WallJumpDustArt {
     pub looks: [SpriteAttributes; 4],
     pub visits: [NonZeroU16; 4],
@@ -86,13 +86,13 @@ impl SpriteSheet {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Unkeyed {
     pub id: PoseId,
     pub frames: Vec<Frame>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct SamusAssets<Shown = Frame> {
     pub sheet: SpriteSheet,
     pub clips: Vec<PoseArt<Shown>>,

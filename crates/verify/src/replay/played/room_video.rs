@@ -1116,7 +1116,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         controller = controller.read(&current);
         previous = current;
     }
-    assert!(matches!(&run.blackout, Some(blackout) if blackout.awaits_blank()));
+    assert!(matches!(&run.state.blackout, Some(blackout) if blackout.awaits_blank()));
     super::tests::diagnostic(format_args!(
         "LOCKED_SHAFT hall=0..{final_overrun} shaft=165..239 cuts={}",
         final_overrun - first_locked + 1

@@ -7,7 +7,7 @@ const DOOR_ROWS: [u16; 4] = [0, 1, 2, 3];
 
 pub const CLOSING_PLACEMENT_TOP: Cell = Pair { x: 15, y: 38 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum ShaftVersion {
     Ordinary,
     Escape,

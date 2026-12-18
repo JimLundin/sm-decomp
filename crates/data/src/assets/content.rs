@@ -68,7 +68,7 @@ pub struct Looks {
     pub ridley_ribs: ridley_ribs::Art,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct RoomGraphics {
     pub standard: landing_site::Graphics,
     pub beam: (dma::BusAddress, Vec<u16>),

@@ -215,7 +215,6 @@ pub(crate) fn play(
     Ok(report(held, stop))
 }
 
-#[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct ArrivalEntry {
     brightness: ScreenLight,
     frame: game::production::played::frame::State,
@@ -232,16 +231,6 @@ pub(crate) fn restored<T: serde::Serialize + serde::de::DeserializeOwned + Parti
     let restored = canonical::from_bytes(&canonical::to_bytes(original)).map_err(|_| failure())?;
     if original != &restored {
         return Err(failure());
-    }
-    Ok(restored)
-}
-
-fn restored_video(video: &Video, cut: u64) -> Result<Box<Video>, Outcome> {
-    let failed = || Outcome::CheckpointFailure { cut };
-    let restored: Box<Video> =
-        canonical::from_bytes(&canonical::to_bytes(video)).map_err(|_| failed())?;
-    if video != restored.as_ref() {
-        return Err(failed());
     }
     Ok(restored)
 }
@@ -333,7 +322,7 @@ pub(crate) fn through(
                 carry,
             };
             let (more, stop) = new_game(
-                (&entry, &run.video),
+                (entry, run.video),
                 rows,
                 rom,
                 ContinueCuts {
@@ -361,7 +350,7 @@ fn admitted_video(video: Option<Box<Video>>) -> Box<Video> {
 }
 
 fn new_game(
-    (entry, video): (&ArrivalEntry, &Video),
+    (entry, video): (ArrivalEntry, Box<Video>),
     rows: &mut Rows<'_>,
     rom: &Path,
     ContinueCuts {
@@ -375,7 +364,6 @@ fn new_game(
         movement: super::movement::Content::load(rom)?,
         appearance: super::appearance::Content::load(rom)?,
     };
-    let entry = restored(entry, cut, "Ceres entry checkpoint")?;
     let start = super::Start::Preparing(super::start::Preparing {
         brightness: entry.brightness,
         frame: entry.frame,
@@ -392,8 +380,15 @@ fn new_game(
     if cut == end {
         return Ok((1, Stop::End));
     }
-    play.state.room_video.video = restored_video(video, cut)?;
-    play.cartridge = cartridge;
+    play.state.room_video.video = video;
+    if let Some(live) = cartridge {
+        if live.format != play.played.cartridge_format {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
+        play.state.cartridge = Some(live.cartridge);
+        play.cartridge_witness = Some(live.witness);
+    }
+    play.state = play.decode_room(cut)?;
     let (more, stop) = play.through(
         rows,
         Playback::new(current, entry.controller, cut.saturating_add(1)..=end),

@@ -86,7 +86,7 @@ impl ItemVisibility {
 
 types::stored_choice!(ItemVisibility, false => Visible, true => Dark);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum DoorRule {
     FromCeresElevatorShaft,
     Nothing,

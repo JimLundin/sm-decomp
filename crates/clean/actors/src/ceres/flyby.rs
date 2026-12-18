@@ -24,7 +24,7 @@ const PIVOT: Pair<i16> = Pair { x: 64, y: 64 };
 const BABY_PERIOD: u16 = 4;
 const WING_PERIOD: u16 = 8;
 const BEFORE_PASS: usize = 104;
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct QuakeRequest {
     pub kind: QuakeKind,
     pub duration: QuakeDuration,
@@ -50,26 +50,26 @@ impl FlybyZoom {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct FlybyFrame {
     pub shift: Pair<i16>,
     pub zoom: FlybyZoom,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct FlybyPath {
     pub first: FlybyFrame,
     pub rest: Vec<FlybyFrame>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
 pub enum FlybyBabyLook {
     First,
     Middle,
     Third,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct FlybyContent {
     pub path: FlybyPath,
     pub body_shades: [[Colour; COLOURS_PER_SHADE]; SHADES],

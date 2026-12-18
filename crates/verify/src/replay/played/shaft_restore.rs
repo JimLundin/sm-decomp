@@ -1,126 +1,13 @@
-use super::{Run, shaft_native::ElevatorLock};
-use super::{appearance, movement, open_rows, ordinary, read_lock, seed_controller};
+use super::{Run, appearance, movement, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::result::Outcome;
-use actors::ceres::{MountedVent, ShaftOverlay, ShaftRotation, TiltTrack, VentDrawOffset};
-use canonical::{from_bytes, to_bytes};
-use game::production::played::Outputs;
-use game::production::played::{Content, shaft};
-use serde::{Deserialize, Serialize};
+use game::production::played::{Fault, Outputs};
+use game::production::{AdmissionFault, RoomAdmission};
 
 const RETURN: &str = "chain-any-0006-E0B5";
 const HALL: &str = "chain-any-0010-DF8D";
 const SHAFT: &str = "chain-any-0011-DF45";
 const HALL_START: u64 = 2631;
 const SHAFT_START: u64 = 2910;
-
-#[derive(Serialize, Deserialize)]
-struct ShaftOwner {
-    overlay: ShaftOverlay,
-    rotation: ShaftRotation,
-    offsets: Vec<VentDrawOffset>,
-    locked: ElevatorLock,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Refused {
-    Content,
-    Cursor,
-    Encoding,
-}
-
-struct Checkpoint {
-    art: data::assets::shaft::Shaft,
-    passage: game::production::played::passage::PassageCheckpoint,
-    clock_picture: Vec<u8>,
-    actors: Option<Vec<u8>>,
-}
-
-impl Checkpoint {
-    pub(crate) fn capture(run: &Run<'_>) -> Result<Self, Refused> {
-        let actors = run.state.station.escape_shaft.as_ref().map(|shaft| {
-            to_bytes(&ShaftOwner {
-                overlay: shaft.overlay,
-                rotation: shaft.rotation,
-                offsets: shaft.vents.iter().map(|vent| vent.offset).collect(),
-                locked: shaft.locked,
-            })
-        });
-        Ok(Self {
-            art: run
-                .played
-                .graphics
-                .as_deref()
-                .ok_or(Refused::Content)?
-                .shaft
-                .clone(),
-            passage: run.state.passage_checkpoint(),
-            clock_picture: to_bytes(&run.state.clock_picture),
-            actors,
-        })
-    }
-
-    fn check_content(&self, content: &Content) -> Result<(), Refused> {
-        let track = content.shaft_track.as_ref().ok_or(Refused::Content)?;
-        if content.graphics.as_deref().map(|graphics| &graphics.shaft) != Some(&self.art)
-            || *track != shaft::track(&self.art)
-            || TiltTrack::new(track).is_none()
-        {
-            return Err(Refused::Content);
-        }
-        Ok(())
-    }
-
-    pub(crate) fn restore<'a>(&self, live: &Run<'a>) -> Result<Run<'a>, Refused> {
-        self.check_content(&live.played)?;
-        let mut restored = live.clone();
-        restored
-            .state
-            .restore_passage(&self.passage)
-            .map_err(|_| Refused::Encoding)?;
-        restored.state.clock_picture = decode(&self.clock_picture)?;
-        restored.state.station.escape_shaft =
-            match (&self.actors, restored.state.station.escape_shaft.take()) {
-                (Some(bytes), Some(carried)) => Some(self.restore_shaft(bytes, carried)?),
-                (None, None) => None,
-                (Some(_), None) | (None, Some(_)) => return Err(Refused::Encoding),
-            };
-        Ok(restored)
-    }
-
-    fn restore_shaft(
-        &self,
-        bytes: &[u8],
-        carried: shaft::EscapeShaft,
-    ) -> Result<shaft::EscapeShaft, Refused> {
-        let owner: ShaftOwner = decode(bytes)?;
-        if self.art.rotation.get(owner.rotation.next).is_none() {
-            return Err(Refused::Cursor);
-        }
-        if owner.offsets.len() != carried.vents.len() {
-            return Err(Refused::Encoding);
-        }
-        Ok(shaft::EscapeShaft {
-            overlay: owner.overlay,
-            rotation: owner.rotation,
-            locked: owner.locked,
-            actor_clocks: carried.actor_clocks,
-            effects: carried.effects,
-            vents: carried
-                .vents
-                .into_iter()
-                .zip(owner.offsets)
-                .map(|(mounted, offset)| MountedVent {
-                    vent: mounted.vent,
-                    offset,
-                })
-                .collect(),
-        })
-    }
-}
-
-fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Refused> {
-    from_bytes(bytes).map_err(|_| Refused::Encoding)
-}
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -209,10 +96,7 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
             check_admission(&live);
         }
         if let Some(&checkpoint) = checkpoints.iter().find(|&&checkpoint| checkpoint == place) {
-            restored.push((
-                checkpoint,
-                Checkpoint::capture(&live).unwrap().restore(&live).unwrap(),
-            ));
+            restored.push((checkpoint, live.restore_room(cut)?));
         }
         controller = controller.read(&current);
         previous = current;
@@ -229,20 +113,35 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
 }
 
 fn check_admission(live: &Run<'_>) {
-    let mut saved = Checkpoint::capture(live).unwrap();
-    let mut mismatched = live.clone();
-    mismatched.played.shaft_track.as_mut().unwrap().reverse();
-    assert!(matches!(saved.restore(&mismatched), Err(Refused::Content)));
-    mismatched.played.shaft_track = live.played.shaft_track;
-    let graphics = std::sync::Arc::make_mut(mismatched.played.graphics.as_mut().unwrap());
-    let art = &mut graphics.shaft;
-    *art.overlay.first_mut().unwrap() ^= 1;
-    assert!(matches!(saved.restore(&mismatched), Err(Refused::Content)));
-
-    let mut owner: ShaftOwner = decode(saved.actors.as_deref().unwrap()).unwrap();
-    owner.rotation.next = saved.art.rotation.len();
-    saved.actors = Some(to_bytes(&owner));
-    assert!(matches!(saved.restore(live), Err(Refused::Cursor)));
+    let saved = live.played.save(&live.state).unwrap();
+    let admit = |content, rules| RoomAdmission::new(&live.state, content, rules).unwrap();
+    let mut content = (*live.played).clone();
+    content.shaft_track.as_mut().unwrap().reverse();
+    assert_eq!(
+        admit(content, live.played.rules().clone()).restore(&saved),
+        Err(AdmissionFault::ContentChanged)
+    );
+    let mut content = (*live.played).clone();
+    let graphics = std::sync::Arc::make_mut(content.graphics.as_mut().unwrap());
+    *graphics.shaft.overlay.first_mut().unwrap() ^= 1;
+    assert_eq!(
+        admit(content, live.played.rules().clone()).restore(&saved),
+        Err(AdmissionFault::ContentChanged)
+    );
+    let mut rules = live.played.rules().clone();
+    rules.ceres.reach = rules.ceres.reach.saturating_add(1);
+    assert_eq!(
+        admit((*live.played).clone(), rules).restore(&saved),
+        Err(AdmissionFault::RulesChanged)
+    );
+    let mut corrupt = live.state.clone();
+    corrupt.station.escape_shaft.as_mut().unwrap().rotation.next =
+        live.played.shaft_track.as_ref().unwrap().len();
+    let saved = live.played.save(&corrupt).unwrap();
+    assert_eq!(
+        live.played.restore(&saved),
+        Err(AdmissionFault::Played(Fault::ShaftCursor))
+    );
 }
 
 fn check_work_edge(place: (&str, u64), record: &oracle_record::FrameRecord, outputs: &Outputs) {

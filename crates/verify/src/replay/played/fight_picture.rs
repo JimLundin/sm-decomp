@@ -79,23 +79,7 @@ pub(crate) fn observations(
 }
 
 fn restored<'a>(run: &super::Run<'a>, cut: u64) -> Result<super::Run<'a>, Outcome> {
-    let failed = || Outcome::CheckpointFailure { cut };
-    let mut restored = run.clone();
-    let state = &mut restored.state;
-    let ridley = state.station.ridley.as_mut().ok_or_else(failed)?;
-    let clock = canonical::to_bytes(&ridley.wings);
-    ridley.wings = canonical::from_bytes(&clock).map_err(|_| failed())?;
-    let camera = canonical::to_bytes(&state.camera);
-    state.camera = canonical::from_bytes(&camera).map_err(|_| failed())?;
-    let view = &mut state.passage.room.entry.view;
-    let encoded_view = canonical::to_bytes(view);
-    *view = canonical::from_bytes(&encoded_view).map_err(|_| failed())?;
-    state.room_video =
-        canonical::from_bytes(&canonical::to_bytes(&run.state.room_video)).map_err(|_| failed())?;
-    if state != &run.state {
-        return Err(failed());
-    }
-    Ok(restored)
+    run.restore_room(cut)
 }
 
 pub(crate) fn run(

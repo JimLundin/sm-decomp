@@ -107,6 +107,8 @@ fn room() -> passage::Room {
 pub(super) fn state(doors: Vec<CeresDoor>) -> State {
     let her = fixtures::samus().position;
     State {
+        blackout: None,
+        cartridge: None,
         room_video: super::room_video::RoomVideo::default(),
         shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
         play_time: ::save_files::NO_PLAY_TIME,
@@ -340,6 +342,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         ceres_colours: crate::content::loader::ceres_colours(&rooms.actors).unwrap(),
         samus_body_art: None,
         ridley_picture: None,
+        cartridge_format: crate::exact::save_files::Format::test_format(),
         clock_figures: clock_figures(),
         standing: None,
         shaft_track: None,
@@ -770,4 +773,44 @@ pub(super) fn set_station_head(
         .chain(rest)
         .collect();
     actors.replace(roster).unwrap();
+}
+
+#[test]
+fn production_restores_a_room_and_advances_without_the_original_owner() {
+    use crate::production::{
+        AdvanceInput, OwnedState, Production, ProductionContent, ProductionRules,
+    };
+    use std::sync::Arc;
+
+    let content = ProductionContent::Played(Arc::new(content()));
+    let rules = ProductionRules::Played(Arc::new(rules()));
+    let mut room = state(Vec::new());
+    room.samus.movement.vertical.speed = Wrapping(0x1_4000);
+    let mut live = Production::admit(
+        OwnedState::Played(Box::new(room)),
+        content.clone(),
+        rules.clone(),
+    )
+    .unwrap();
+    let inputs = inputs(types::Buttons::default());
+    let passing = passing();
+    let hud = hud_frame();
+    let frame = Frame {
+        inputs: &inputs,
+        passing: &passing,
+        hud: &hud,
+    };
+
+    live.advance(AdvanceInput::Played(frame)).unwrap();
+    let saved = live.save().unwrap();
+    let outputs = live.advance(AdvanceInput::Played(frame)).unwrap();
+    let expected = live.save().unwrap();
+    drop(live);
+
+    let mut restored = Production::restore(&saved, content, rules).unwrap();
+    assert_eq!(
+        restored.advance(AdvanceInput::Played(frame)).unwrap(),
+        outputs
+    );
+    assert_eq!(restored.save().unwrap(), expected);
 }

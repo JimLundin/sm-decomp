@@ -13,7 +13,7 @@ use crate::state::video::{Mode7, NmiBatch, StandingStrips};
 
 use super::Fault;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StandingFrame {
     pub pose: Pose,
     pub step: Step,

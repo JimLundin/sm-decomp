@@ -35,13 +35,13 @@ impl StandingLook {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ShaftView {
     pub diagonal: i16,
     pub cross: i16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ElevatorProjection {
     pub centre: Pair<i32>,
     pub pivot: Pair<i32>,

@@ -15,20 +15,20 @@ use crate::ceres::steam::{MountedVent, Vent};
 use crate::colour::ColourRun;
 use crate::population::exchange::{FamiliesAnswer, FamilyEntry, PopulationReply};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct PopulationColourSets {
     pub doors: EnumMap<ColourSet, SeenColours>,
     pub ridley_room: RidleyRoomColours,
     pub owners: CeresOwners,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct RidleyRoomColours {
     pub baby: SeenColours,
     pub his_door: SeenColours,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CeresOwners {
     pub doors: ActorOwner,
     pub his_door: ActorOwner,

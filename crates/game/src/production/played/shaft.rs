@@ -21,7 +21,7 @@ pub(crate) mod dust;
 
 pub use burst::{BurstArt, ShaftEffects};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EscapeShaft {
     pub overlay: ShaftOverlay,
     pub effects: ShaftEffects,
