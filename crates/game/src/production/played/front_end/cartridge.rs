@@ -97,6 +97,15 @@ impl Cartridge {
         self.frame_end_report(format, frame, cut).map(drop)
     }
 
+    pub(in crate::production) fn arrival_published(
+        &mut self,
+        format: &Format,
+    ) -> Result<(FrameOfWork, SaveWork), Fault> {
+        let arrival = FrameOfWork::Arrival;
+        let receipt = self.frame_end_report(format, arrival, CutEnd::Finished)?;
+        Ok((arrival, receipt))
+    }
+
     pub(in crate::production) fn frame_end_report(
         &mut self,
         format: &Format,

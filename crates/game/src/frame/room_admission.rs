@@ -236,13 +236,14 @@ pub(super) fn advance_room(
     let view = room.passage.room.entry.view.transform();
     let before = *clock;
     let timing = cut.frame.passing.timing;
-    let output = advance(
-        (room, video, cartridge, clock, progress),
-        cut.frame,
-        content,
-        rules,
-    )
-    .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
+    let played_fault = |fault| ProductionFault::Unsupported(Unsupported::Played(fault));
+    let mut output = room
+        .step((video, clock, progress), cut.frame, (content, rules))
+        .map_err(played_fault)?;
+    if let Some(cartridge) = cartridge.filter(|_| timing.publishes()) {
+        let receipt = cartridge.arrival_published(&content.cartridge_format);
+        output.cartridge_work = Some(receipt.map_err(cartridge_fault).map_err(played_fault)?);
+    }
     let publication = if timing.publishes() {
         Publication::Requested
     } else {
@@ -289,27 +290,6 @@ pub(super) fn advance_room(
         room: output,
         blackout,
     })
-}
-
-fn advance(
-    (state, video, cartridge, clock, progress): Owners<'_>,
-    frame: played::Frame<'_>,
-    content: &played::Content,
-    rules: &played::Rules,
-) -> Result<played::Outputs, played::Fault> {
-    let mut output = state.step((video, clock, progress), frame, (content, rules))?;
-    if let Some(cartridge) = cartridge.filter(|_| frame.passing.timing.publishes()) {
-        let work = ::save_files::FrameOfWork::Arrival;
-        let report = cartridge
-            .frame_end_report(
-                &content.cartridge_format,
-                work,
-                scenes::cut::CutEnd::Finished,
-            )
-            .map_err(cartridge_fault)?;
-        output.cartridge_work = Some((work, report));
-    }
-    Ok(output)
 }
 
 const fn cartridge_fault(fault: front_end::Fault) -> played::Fault {
