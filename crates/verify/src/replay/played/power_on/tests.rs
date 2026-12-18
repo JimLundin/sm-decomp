@@ -58,7 +58,7 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     for cut in 1..HIDE {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
-        run.step(&began, observed, false).unwrap();
+        run.step(&began, observed, None).unwrap();
         if cut == FIRST_MISSILE {
             let actor = &intro_actors(&mut run.owners.state)
                 .rooms
@@ -99,7 +99,17 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
         playing_intro(&mut constructed.state).scene.intro.fight,
         FightVisibility::InFront
     );
-    run.admitted.advance(&mut constructed, input).unwrap();
+    run.admitted
+        .advance(
+            (
+                &mut constructed,
+                &mut run.video,
+                &mut run.cartridge,
+                &mut run.frame,
+            ),
+            input,
+        )
+        .unwrap();
     let intro = playing_intro(&mut constructed.state);
     let room = intro.actors.rooms.as_ref().unwrap();
     let battle = intro.actors.battle.as_ref().unwrap();
