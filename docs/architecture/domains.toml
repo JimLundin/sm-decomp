@@ -210,6 +210,10 @@ name = "brightening-order"
 crate = "play"
 
 [[model]]
+name = "post-door-actors"
+crate = "play"
+
+[[model]]
 name = "flow-handoffs"
 crate = "flow"
 
