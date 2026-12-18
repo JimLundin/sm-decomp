@@ -8,7 +8,7 @@ use super::*;
 use crate::source::VRAM_WRITE_QUEUE_TAIL;
 use data::assets::ridley_ribs::{Art, Strips};
 use data::dma::Graphics;
-use game::exact::ridley_ribs::queue;
+use game::exact::encode::tiles::queue_ribs;
 use import::rom::Rom;
 
 use super::super::{Run, Stop, appearance, movement, ordinary, seed_controller};
@@ -121,7 +121,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             let strips = selected_art(&art, &native).unwrap();
             check_first_reveal((cut, reveals), &record, &video, (&strips, &art.closed));
 
-            queue(&mut video.batch, &strips);
+            queue_ribs(&mut video.batch, &strips);
             check_reveal_receipt(cut, &mut video, &native);
             reveals += 1;
         }
