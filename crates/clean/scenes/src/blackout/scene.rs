@@ -22,14 +22,12 @@ pub enum Reach {
     Reached(ElevatorReach),
 }
 
-/// What a granted room pass produced: whether she reached the elevator, and its picture.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomPassResult {
     pub reach: Reach,
     pub picture: PreparedPicture,
 }
 
-/// The carried owners' current values a room opportunity reads before its pass runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CarriedOwners {
     pub health: Health,
@@ -133,7 +131,6 @@ pub fn advance(state: &mut BlackoutState, cut: BlackoutCut) -> Vec<Request> {
     }
 }
 
-/// What a cut that begins new work offers the scene's room supplier.
 #[must_use]
 pub enum RoomOpportunity<'scene> {
     Pass(RoomGrant<'scene>),
@@ -141,7 +138,6 @@ pub enum RoomOpportunity<'scene> {
     Withheld,
 }
 
-/// How a granted pass ends the scene's work for that pass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PassEnd {
     Shaft,
@@ -149,8 +145,6 @@ enum PassEnd {
     Dim,
 }
 
-/// `RoomPassExchange`: one granted room pass, described before it runs. It holds the scene until
-/// its own result completes it, so no other offer, save or publication comes between.
 #[must_use]
 pub struct RoomGrant<'scene> {
     scene: &'scene mut BlackoutState,
@@ -164,11 +158,14 @@ impl RoomGrant<'_> {
         &self.pass
     }
 
-    /// `PlatformWait`: the pass's picture stays prepared until publication, and a locked pass
-    /// ends with the wait or the dimming.
     #[must_use]
     pub fn complete(self, result: RoomPassResult) -> Vec<Request> {
-        self.scene.pass = WorkPass::Prepared(result.picture);
+        let timer_sprites = if self.pass.sprites.contains(&PassSprite::Countdown) {
+            result.picture.timer_sprites
+        } else {
+            Vec::new()
+        };
+        self.scene.pass = WorkPass::Prepared(PreparedPicture { timer_sprites });
         match self.end {
             PassEnd::Shaft => reached(self.scene, result.reach),
             PassEnd::Wait(wait) => {
@@ -183,8 +180,6 @@ impl RoomGrant<'_> {
     }
 }
 
-/// `CutsMakeWork`: a cut that begins new work grants a room pass, dispatches the explosion or
-/// does nothing.
 pub fn offer(state: &mut BlackoutState, owners: CarriedOwners) -> RoomOpportunity<'_> {
     match (state.phase, &state.pass) {
         (BlackoutPhase::Shaft, WorkPass::Finished) => {
@@ -227,8 +222,6 @@ fn begin(state: &mut BlackoutState, surroundings: Surroundings) -> Vec<Request> 
     }
 }
 
-/// `LockedRoomPass`: the countdown is drawn while it is active, her standing picture after it on
-/// a locked pass.
 fn grant(state: &mut BlackoutState, work: RoomWork, end: PassEnd) -> RoomOpportunity<'_> {
     let mut sprites = Vec::new();
     if state.timer.activity == TimerActivity::Active {
@@ -249,12 +242,11 @@ fn grant(state: &mut BlackoutState, work: RoomWork, end: PassEnd) -> RoomOpportu
     })
 }
 
-/// `ElevatorStopsSamus`: an ordinary pass's reach admits the wait through `AdmitElevatorWork`.
 fn reached(state: &mut BlackoutState, reach: Reach) -> Vec<Request> {
     let Reach::Reached(reach) = reach else {
         return Vec::new();
     };
-    let Some(wait) = reach.wait(state.light) else {
+    let Ok(wait) = reach.wait(state.light) else {
         return Vec::new();
     };
     state.timer.time = reach.countdown;
@@ -262,7 +254,6 @@ fn reached(state: &mut BlackoutState, reach: Reach) -> Vec<Request> {
     vec![Request::StandAndLock]
 }
 
-/// `LockedStatusBar`: the elevator holds her and the countdown only shows.
 fn locked_status_bar(state: &BlackoutState, owners: CarriedOwners) -> LockedStatusBar {
     LockedStatusBar {
         mover: Mover::StationElevator,
