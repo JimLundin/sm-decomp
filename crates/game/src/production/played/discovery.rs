@@ -1,11 +1,11 @@
 use actors::actor::Participation;
 use core::convert::Infallible;
-use data::assets::discovery as assets;
+use data::assets::{discovery as assets, intro::CARET_COLOUR_ROW};
 use data::spritemap::Spritemap;
 use render::budget::{Placing, Rules};
 use render::sprite::{
     self, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrame,
-    SpriteFrameOrder, SpriteLayer, SpritePicture, SpriteRank, SpriteSpan, SpriteWindow,
+    SpriteFrameOrder, SpriteLayer, SpritePicture, SpriteRank,
 };
 use scenes::discovery::scene::{DiscoveryScene, SoundOffer};
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
@@ -13,6 +13,7 @@ pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomV
 use scenes::discovery::{
     DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup, Publication as Pictures,
 };
+use scenes::flight::CINEMATIC_SPRITE_WINDOW;
 use scenes::intro::ShownPicture;
 use types::Pair;
 
@@ -84,7 +85,7 @@ impl Discovery {
                         x: scene_coordinate(position.x),
                         y: scene_coordinate(position.y),
                     },
-                    row: SpriteColourRow::new(drawing.sprite.palette.0.to_le_bytes()[0] & 7)?,
+                    row: SpriteColourRow::wrapping(drawing.sprite.palette.0),
                 })
             })
             .collect()
@@ -163,7 +164,7 @@ impl DrawGroup {
                 requests.extend(figures.iter().enumerate().filter_map(scene_request));
             }
             Self::Room => {
-                layers.extend(ROOM_LAYERS);
+                layers.extend([SpriteLayer::Samus, SpriteLayer::SamusShots]);
                 requests.extend_from_slice(room);
             }
         }
@@ -191,14 +192,6 @@ pub struct Publication {
     picture: Option<ScenePicture>,
     caret: Option<ShownPicture>,
 }
-
-const SCENE_ROWS: SpriteSpan = SpriteSpan {
-    from: -128,
-    to: 382,
-};
-const CARET_ROW: SpriteColourRow =
-    SpriteColourRow::new(6).expect("the caret's palette row is in range");
-const ROOM_LAYERS: [SpriteLayer; 2] = [SpriteLayer::Samus, SpriteLayer::SamusShots];
 
 impl Publication {
     pub(crate) fn show_caret(&mut self, caret: Option<ShownPicture>) {
@@ -231,7 +224,7 @@ impl Publication {
                         i32::from(shown.place.y.0.cast_signed()).wrapping_sub(picture.scroll.y),
                     ),
                 };
-                cinematic_request(SpriteRank::of::<0>(), figure, place, CARET_ROW)
+                cinematic_request(SpriteRank::of::<0>(), figure, place, CARET_COLOUR_ROW)
             });
         let mut requests: Vec<_> = caret.into_iter().collect();
         for group in &picture.groups {
@@ -270,9 +263,6 @@ const fn cinematic_request(
         art_base: SpritePicture::FIRST,
         placing: Placing::Capped,
         clip: SpriteClip::Parks,
-        window: Some(SpriteWindow {
-            rows: SCENE_ROWS,
-            columns: None,
-        }),
+        window: Some(CINEMATIC_SPRITE_WINDOW),
     }
 }

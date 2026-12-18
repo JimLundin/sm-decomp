@@ -22,6 +22,12 @@ bounded_quantity! {
 
 impl SpriteColourRow {
     pub const FIRST: Self = Self(Bounded::LOWEST);
+
+    #[must_use]
+    pub const fn wrapping(value: u16) -> Self {
+        let [low, _] = (value & LAST_COLOUR_ROW).to_le_bytes();
+        Self::new(low).expect("masked sprite colour row is in range")
+    }
 }
 
 bounded_quantity! {
