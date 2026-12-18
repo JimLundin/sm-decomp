@@ -864,6 +864,8 @@ pub(super) fn set_station_head(
 
 #[test]
 fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
+    use sha2::{Digest as _, Sha256};
+
     use crate::production::{ProductionContent, Selection, System};
     use crate::{ModeState, VideoState};
 
@@ -881,6 +883,10 @@ fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
         ..crate::State::default()
     };
     let old_bytes = canonical::try_to_bytes(&world).unwrap();
+    assert_eq!(
+        format!("{:x}", Sha256::digest(&old_bytes)),
+        "13461da5771e694c7a88393999a28b915f58db4ff14a0497230b98b3e8ea137d"
+    );
     let Some(ModeState::Played(room)) = &mut world.mode else {
         panic!("played checkpoint");
     };
@@ -899,6 +905,8 @@ fn the_room_video_clock_uses_the_legacy_played_checkpoint_slot() {
 
 #[test]
 fn selected_population_commits_the_supplementary_turn_once() {
+    use player::appearance::AppearanceContent as _;
+
     let fixture = actors::PopulationEntry {
         family: actors::ActorFamily::Supplementary(actors::SupplementaryEntry::Shutter),
         place: Pair {
@@ -941,11 +949,10 @@ fn selected_population_commits_the_supplementary_turn_once() {
             .unwrap()
     };
     let mut live = admit(room.clone(), video.clone(), content.clone());
-    use player::appearance::AppearanceContent as _;
     content.appearance = AppearanceContent::new(
         Vec::new(),
         content.appearance.paces().clone(),
-        content.appearance.pulse_colours().clone(),
+        *content.appearance.pulse_colours(),
     )
     .unwrap();
     let mut refused = admit(room, video, content);
@@ -970,18 +977,18 @@ fn selected_population_commits_the_supplementary_turn_once() {
             room.room.movement.unwrap().position_after_moves.x,
         )
     };
-    let click = sound::Offer {
+    let door_sound = sound::Offer {
         cue: sound::CueId::Door,
         allowance: sound::CueAllowance::One,
         permission: sound::OfferPermission::Enabled,
     };
-    assert_eq!(offered(&mut live), (vec![click], at));
-    assert_eq!(offered(&mut restored), (vec![click], at));
+    assert_eq!(offered(&mut live), (vec![door_sound], at));
+    assert_eq!(offered(&mut restored), (vec![door_sound], at));
     assert_eq!(live.save().unwrap(), restored.save().unwrap());
     let opened = live.save().unwrap();
     let mut restored = live.restore_from(&opened).unwrap();
     let (clicks, to) = offered(&mut restored);
-    assert!(clicks.is_empty());
+    assert_eq!(clicks, []);
     assert!(to.0 > at.0, "{to:?} stands at the former Shutter");
 }
 
@@ -1031,7 +1038,7 @@ fn supplementary_fixture(
     destination.default.level = vec![data::level::Block::default(); 256];
     destination.default.scrolls = vec![data::level::ScrollArea::Green];
     content.rooms.world =
-        data::assets::world::World::new(vec![destination], world.doorways().cloned().collect())
+        data::assets::world::World::new(vec![destination], world.doorways().copied().collect())
             .unwrap();
     content.loader = crate::content::loader::loader_content(
         &content.rooms,
